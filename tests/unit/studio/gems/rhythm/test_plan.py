@@ -7,7 +7,12 @@ import pytest
 
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import RHYTHMS, GemSettings
-from kohakuterrarium.studio.gems.rhythm.plan import due, next_morning, next_wake
+from kohakuterrarium.studio.gems.rhythm.plan import (
+    GIVEN,
+    due,
+    next_morning,
+    next_wake,
+)
 from kohakuterrarium.studio.manage.record.work import STATES, WorkItem
 
 DAY = datetime(2027, 1, 4, tzinfo=timezone.utc).timestamp()  # a Monday
@@ -108,6 +113,31 @@ def test_retries_after_a_failure_and_then_only_the_slots():
         tried = gem({**state, "failures": failures})
         assert next_wake(tried, [], end).at == end + minutes * MINUTE
     assert hour_of(gem({**state, "failures": 4}), end) == 21
+
+
+def test_what_the_user_puts_on_the_list_wakes_it_a_minute_after_the_last_change():
+    now = DAY + 10 * HOUR
+    state = {"last_wake": now, "last_end": now, "used_until": now + 15 * MINUTE}
+    given = dict(what="x", source="user", changed_by="user")
+
+    def when(*items: dict, **more) -> float:
+        entries = [WorkItem(id=f"g{n}", **{**given, **i}) for n, i in enumerate(items)]
+        cause = next_wake(gem({**state, **more}), entries, now + MINUTE)
+        assert (cause.reason == GIVEN) == (cause.at < DAY + 21 * HOUR)
+        return (cause.at - now) / MINUTE
+
+    new = {"created": now + 5 * MINUTE, "changed": now + 5 * MINUTE}
+    evening = 11 * 60
+    assert when(new) == 6
+    assert when(new, {**new, "changed": now + 8 * MINUTE}) == 9
+    # Already told, taken up by the Gem, its own, finished, or with a time of its own.
+    told = {"created": now, "changed": now + 5 * MINUTE}
+    assert when(told) == evening
+    assert when({**new, "changed_by": "gem"}) == evening
+    assert when({**new, "source": "gem"}) == evening
+    assert when({**new, "state": "done"}) == evening
+    rule = {"wake": {"kind": "daily", "at": "21:00"}, "woken_until": now}
+    assert when({**new, **rule}) == evening
 
 
 def test_a_chosen_time_brings_a_wake_forward_but_not_back():

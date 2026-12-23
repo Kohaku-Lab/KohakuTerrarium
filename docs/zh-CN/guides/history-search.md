@@ -15,6 +15,15 @@ tags:
 
 概念先读：[历史与压缩](../concepts/modules/history-and-compaction.md)、[会话](sessions.md)。
 
+## 在哪里设置
+
+| 要做的事 | 网页、桌面应用 | ktui | 命令行、文件 |
+|---|---|---|---|
+| 搜索已保存的会话 | **历史** → **查看** → **Find** | | `kt search <session> <query>` |
+| 创建按意思搜索用的索引 | **历史** → **查看** → **Find** → **构建嵌入向量** | | `kt embedding <session>` |
+| 选择生物用的嵌入模型 | **Studio** → 该生物 → **历史搜索 / 嵌入** | | 生物设置的 `history.embedding` |
+| 让生物自己搜索 | 直接请它找；它的工具是 `search_history` | 相同 | |
+
 ## 哪些内容可搜索
 
 索引将当前选中分支的用户输入、Trigger 内容、Assistant 文本、工具调用

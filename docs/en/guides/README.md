@@ -17,6 +17,9 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 ## Start here
 
 - [Getting Started](getting-started.md): install, authenticate, run your first creature, resume, and open the web UI.
+- [Models and keys](models-and-keys.md): connect a provider, store a key or sign in, choose the model.
+- [Asking before changes](asking-before-changes.md): whether creatures ask before they run a command or change a file.
+- [Cost](cost.md): what a session spends, and how to spend less.
 - [Terminal commands](terminal-commands.md): install with one line, `kt-ui` and its launcher, sessions that outlive the terminal.
 - [Terminal interface](ktui.md): the pages, keys and commands of ktui.
 - [Creatures](creatures.md): anatomy, inheritance, prompt files, tool/subagent wiring, packaging.
@@ -35,6 +38,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [MCP](mcp.md): registering MCP servers per-agent or globally.
 - [MCP server](mcp-server.md): expose KT tools and local delegation to external MCP clients.
 - [Browser](browser.md): the `browser` plugin: a real Chromium, its six tools, network policy, sandbox and permgate.
+- [Computer use](computer-use.md): a screen of their own for creatures, in Docker, in WSL or beside yours on Linux.
 - [Packages](packages.md): `kohaku.yaml` manifests, install modes, publishing.
 - [UI extensions](ui-extensions.md): package-owned settings/overlays, owner RPC, shared controls and observed session work.
 
@@ -71,7 +75,8 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Slash commands in the web chat](web-chat-slash-commands.md)
 - [CLI and UI equivalents](cli-and-ui-equivalents.md): every `kt` command and its place in the web interface.
 - [Rich CLI](cli-multi-creature.md): the older inline front end.
-- [Chat widgets](chat-widgets.md): pages, documents, code and images on the canvas (`canvas`), what the canvas shows, and widget renderers for packages.
+- [Canvas](canvas.md): see, compare and keep the pages, documents, code and images your creatures make.
+- [Chat widgets](chat-widgets.md): inline UI, how a creature uses `canvas`, and widget renderers for packages.
 
 ## Learn from code
 

@@ -51,6 +51,34 @@ export function approvalOf(message) {
   }
 }
 
+const OPTIONS = {
+  allow_once: "touch.ask.allow",
+  allow_session: "touch.ask.always",
+  deny: "touch.ask.deny",
+  never_ask: "touch.ask.never",
+}
+
+/**
+ * The question and the answers of a confirm prompt in the user's language,
+ * `{ prompt, options }`. Of anything but a tool approval they are as they came.
+ */
+export function confirmWords(payload, t) {
+  const { tool, subagent, prompt = "", options = [] } = payload || {}
+  if (!tool || !options.some(({ id }) => id === "allow_once")) return { prompt, options }
+  const always = subagent ? "touch.ask.alwaysRun" : OPTIONS.allow_session
+  const label = ({ id, label }) => {
+    const key = id === "allow_session" ? always : OPTIONS[id]
+    return key ? t(key, { tool }) : label
+  }
+  return {
+    prompt: t(subagent ? "chat.widget.allowToolSub" : "chat.widget.allowTool", {
+      tool,
+      name: subagent,
+    }),
+    options: options.map((option) => ({ ...option, label: label(option) })),
+  }
+}
+
 /**
  * The first and the last lines of a long approval, `{ head, tail }`. The end of
  * a `truncated` call is not known here, so it has no tail.

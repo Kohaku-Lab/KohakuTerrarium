@@ -1,0 +1,49 @@
+/** The names of the places where creatures work at a screen. */
+export default {
+  en: {
+    "computer.section": "Computer use",
+    "computer.desc":
+      "Creatures can work at a screen of their own, with mouse and keyboard. Your own screen, mouse and keyboard stay yours.",
+    "computer.place.linux.docker": "Linux desktop in Docker",
+    "computer.place.linux.wsl": "Linux desktop in WSL",
+    "computer.place.linux.direct": "Second screen on this Linux",
+  },
+  "zh-TW": {
+    "computer.section": "電腦操作",
+    "computer.desc": "生物可以在自己的螢幕上用滑鼠與鍵盤工作。你自己的螢幕、滑鼠和鍵盤不會被動到。",
+    "computer.place.linux.docker": "Docker 裡的 Linux 桌面",
+    "computer.place.linux.wsl": "WSL 裡的 Linux 桌面",
+    "computer.place.linux.direct": "這台 Linux 上的第二個螢幕",
+  },
+  "zh-CN": {
+    "computer.section": "电脑操作",
+    "computer.desc": "生物可以在自己的屏幕上用鼠标和键盘工作。你自己的屏幕、鼠标和键盘不会被动到。",
+    "computer.place.linux.docker": "Docker 里的 Linux 桌面",
+    "computer.place.linux.wsl": "WSL 里的 Linux 桌面",
+    "computer.place.linux.direct": "这台 Linux 上的第二个屏幕",
+  },
+  ja: {
+    "computer.section": "コンピューター操作",
+    "computer.desc":
+      "クリーチャーは自分専用の画面で、マウスとキーボードを使って作業できます。あなたの画面、マウス、キーボードには触れません。",
+    "computer.place.linux.docker": "Docker の Linux デスクトップ",
+    "computer.place.linux.wsl": "WSL の Linux デスクトップ",
+    "computer.place.linux.direct": "この Linux の 2 つ目の画面",
+  },
+  ko: {
+    "computer.section": "컴퓨터 조작",
+    "computer.desc":
+      "크리처가 자기 화면에서 마우스와 키보드로 작업할 수 있습니다. 내 화면, 마우스, 키보드는 건드리지 않습니다.",
+    "computer.place.linux.docker": "Docker의 Linux 데스크톱",
+    "computer.place.linux.wsl": "WSL의 Linux 데스크톱",
+    "computer.place.linux.direct": "이 Linux의 두 번째 화면",
+  },
+  de: {
+    "computer.section": "Computernutzung",
+    "computer.desc":
+      "Kreaturen können an einem eigenen Bildschirm mit Maus und Tastatur arbeiten. Dein Bildschirm, deine Maus und deine Tastatur bleiben unberührt.",
+    "computer.place.linux.docker": "Linux-Desktop in Docker",
+    "computer.place.linux.wsl": "Linux-Desktop in WSL",
+    "computer.place.linux.direct": "Zweiter Bildschirm auf diesem Linux",
+  },
+}

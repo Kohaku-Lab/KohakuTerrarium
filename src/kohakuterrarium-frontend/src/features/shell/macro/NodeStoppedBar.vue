@@ -1,0 +1,30 @@
+<template>
+  <div v-if="node.isStopped" class="kt-tap fixed top-0 inset-x-0 z-50 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 py-1.5 text-xs border-b kt-v2-panel border-coral/40 text-coral" role="alert" data-test="node-stopped">
+    <span class="min-w-0 break-words text-center">{{ t("node.stopped") }}</span>
+    <button type="button" class="shrink-0 px-3 py-0.5 rounded-md bg-coral text-white font-medium disabled:opacity-60" :disabled="node.asking" data-test="node-start" @click="start">{{ t("node.start") }}</button>
+  </div>
+</template>
+
+<script setup>
+import { onBeforeUnmount, onMounted } from "vue"
+import { ElMessage } from "element-plus"
+
+import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { useI18n } from "@/platform/i18n/i18n"
+
+/** Over every page while the process of the creatures waits to be started again. */
+const { t } = useI18n()
+const node = useNodeProcessStore()
+
+async function start() {
+  try {
+    await node.startAgain()
+  } catch (err) {
+    ElMessage.error(apiErrorDetail(err))
+  }
+}
+
+onMounted(node.start)
+onBeforeUnmount(node.stop)
+</script>

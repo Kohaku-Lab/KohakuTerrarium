@@ -13,8 +13,7 @@ from kohakuterrarium.api.routes.persistence.resume.remote import (
     snapshot_mirror,
 )
 from kohakuterrarium.errors import error_text
-from kohakuterrarium.studio._runtime import local_service
-from kohakuterrarium.studio.node.sessions.stopping import stop_session as stop_here
+from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
@@ -83,7 +82,7 @@ async def _undo_here(
     errors: list[str] = []
     for session_id in session_ids:
         try:
-            await stop_here(local_service(service), session_id=session_id)
+            await ask_here(service, "sessions.stop", session_id=session_id)
         except BaseException as exc:
             errors.append(f"rollback {session_id} on {HOST_NODE}: {error_text(exc)}")
     for saved in before:

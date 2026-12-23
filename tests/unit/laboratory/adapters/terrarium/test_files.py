@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import hashlib
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -588,6 +589,43 @@ class TestPushBundlePartialFailure:
         assert len(out["remaining"]) == 1
         assert "disk full" in out["error"]
         assert out["conflicts"] == []
+
+
+class TestSameBundleTwice:
+    FILES = {name: [_sha(b"same"), _b64encode(b"same")] for name in ("a.txt", "b.txt")}
+    PUSH = _msg("push_bundle", {"scope": "recipe://twice", "files": FILES})
+
+    async def test_the_second_waits_and_has_nothing_to_do(self, adapter, monkeypatch):
+        begun, go_on = threading.Event(), threading.Event()
+        replaced = []
+        real = mod.replace_enrolled
+
+        def held(src, dst):
+            replaced.append(dst.name)
+            begun.set()
+            assert go_on.wait(20)
+            real(src, dst)
+
+        monkeypatch.setattr(mod, "replace_enrolled", held)
+        first = asyncio.create_task(adapter._dispatch(self.PUSH))
+        assert await asyncio.to_thread(begun.wait, 20)
+        second = asyncio.create_task(adapter._dispatch(self.PUSH))
+        # The second has looked at the folder by now if nothing held it back.
+        await asyncio.wait({second}, timeout=0.3)
+        go_on.set()
+        assert await first == {"deployed": ["a.txt", "b.txt"], "conflicts": []}
+        assert await second == {"deployed": [], "conflicts": []}
+        assert replaced == ["a.txt", "b.txt"]
+
+    async def test_a_file_another_process_put_there_is_done(self, adapter, monkeypatch):
+        def taken(_src, dst):
+            dst.write_bytes(b"same" if dst.name == "a.txt" else b"other")
+            raise PermissionError(f"{dst.name} is in use")
+
+        monkeypatch.setattr(mod, "replace_enrolled", taken)
+        out = await adapter._dispatch(self.PUSH)
+        assert (out["deployed"], out["remaining"]) == ([], ["b.txt"])
+        assert "b.txt is in use" in out["error"]
 
 
 # ── active-session guard re-checked after admission (#481) ──────

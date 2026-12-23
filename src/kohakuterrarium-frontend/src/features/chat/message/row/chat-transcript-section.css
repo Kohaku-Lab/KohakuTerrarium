@@ -24,8 +24,7 @@
 }
 
 .kt-transcript-reconnect__icon,
-.kt-transcript-processing__dot,
-.kt-transcript-processing__label {
+.kt-transcript-processing__dot {
   animation: kt-transcript-pulse 1.5s steps(22, jump-none) infinite;
 }
 
@@ -146,8 +145,7 @@
   align-items: center;
   gap: 0.625rem;
   padding: 0.5rem 0.25rem;
-  --kt-attention: var(--kt-conversation-attention, var(--kt-color-amber, #d4920a));
-  color: var(--kt-attention);
+  color: var(--kg-ink-amber);
   font-size: 0.875rem;
 }
 
@@ -155,11 +153,7 @@
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 999px;
-  background: currentColor;
-}
-
-.kt-transcript-processing__label {
-  color: color-mix(in srgb, var(--kt-attention) 80%, transparent);
+  background: var(--kg-mark-amber);
 }
 
 .kt-transcript-processing__action {
@@ -197,8 +191,7 @@
 @media (prefers-reduced-motion: reduce) {
   .kt-transcript-top__spinner,
   .kt-transcript-reconnect__icon,
-  .kt-transcript-processing__dot,
-  .kt-transcript-processing__label {
+  .kt-transcript-processing__dot {
     animation: none;
   }
 }

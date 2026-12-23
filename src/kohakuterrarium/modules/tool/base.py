@@ -72,6 +72,8 @@ class ToolContext:
     creature_id: str = ""
     # Name of the sub-agent that makes the call; empty for the creature itself.
     subagent: str = ""
+    # The job of this call, for messages about it while it runs.
+    job_id: str = ""
     # a tool whose command writes to a file tells which one, so its output can be read live
     report_output_file: Callable[[Path], None] | None = None
 
@@ -107,7 +109,9 @@ def resolve_tool_path(path_str: str, context: ToolContext | None = None) -> Path
 
 
 def has_interactive_responder(router: Any) -> bool:
-    """Return whether a router has an output capable of replying interactively."""
+    """Return whether an output of a router, or somebody elsewhere, can reply."""
+    if getattr(router, "answered_from_afar", False) is True:
+        return True
     default = getattr(router, "default_output", None)
     if default is not None and getattr(default, "supports_interactive", True):
         return True

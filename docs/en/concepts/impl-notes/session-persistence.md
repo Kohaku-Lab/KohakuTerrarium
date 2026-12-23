@@ -138,6 +138,22 @@ can read on, and shows tool events as one line unless asked for all of them.
   directory.
 - **Resume is opt-out.** `--no-session` disables the store entirely.
 
+## How an edit, a rerun or a branch switch changes the history
+
+Each of them works on a copy first (`PreparedHistorySource`): the messages, the
+turn, the branch and its parents, the point from which the context begins, and
+the state of compaction. On the copy the framework finds the message, puts in
+the tool results that have arrived since, and rebuilds the summaries that the
+change touches. Only then does the agent take over the copy, all of it at once.
+
+- **A failed preparation changes nothing.** If the message does not exist or
+  cannot be edited, the conversation and the selected branch stay as they are.
+- **History that moves meanwhile is prepared again.** The copy is made beside
+  the event loop. If the agent's history is different by then, the preparation
+  is repeated; the third attempt runs on the event loop, where nothing can move.
+- **It is not a transaction.** If writing the events fails after the takeover,
+  the conversation in memory already has the change.
+
 ## The listing sidecar
 
 `.kohakutr` files are the source of truth, but they are the wrong
@@ -208,7 +224,7 @@ themselves) does not already hold.
 
 ## Where it lives in the code
 
-- `src/kohakuterrarium/session/store.py`: `SessionStore` API.
+- `src/kohakuterrarium/session/store/`: `SessionStore` API.
 - `src/kohakuterrarium/session/output/output.py`: `SessionOutput` records
   events via the `OutputModule` protocol, so nothing special is
   needed at the controller layer.

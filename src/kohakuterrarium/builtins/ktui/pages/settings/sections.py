@@ -35,6 +35,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.rows import Choice, Row
 from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium.spawn.settings import load_settings
+from kohakuterrarium.utils import log_files
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
@@ -50,6 +51,7 @@ LOOK = "look"
 KEYS = "keys"
 APPROVALS = "approvals"
 SPAWNING = "spawning"
+LOGS = "logs"
 DEFAULT_MODEL = "default"
 PACKAGES = "packages"
 LAYOUT = "renderer"
@@ -277,6 +279,14 @@ def _spawning(source: Source, entry: "Entry") -> Reading:
     return Reading(str(load_settings().first), [row])
 
 
+def _logs(source: Source, entry: "Entry") -> Reading:
+    [item] = source.shell.settings.items_of(LOGS)
+    row = Row(item["label"], item["detail"], action=item["value"], enter="change")
+    days = log_files.load_settings().keep_days
+    count = "all kept" if days == log_files.KEEP_ALL else f"{days} days"
+    return Reading("1 day" if days == 1 else count, [row])
+
+
 def _keys(source: Source, entry: "Entry") -> Reading:
     items = source.shell.settings.items_of(KEYS)
     known = [bool(item.get("known")) for item in items]
@@ -440,6 +450,15 @@ SECTIONS = (
         YOUR_KT,
         _look,
         listed="display",
+    ),
+    Section(
+        LOGS,
+        "Log files",
+        "KT deletes its own old log files; sessions are not touched.",
+        YOUR_KT,
+        _logs,
+        listed="logs",
+        seen=lambda source, entry: log_files.load_settings(),
     ),
     Section(
         "environment",

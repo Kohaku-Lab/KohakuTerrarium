@@ -23,6 +23,7 @@ coordination are all real.
 
 import asyncio
 import json
+import re
 import sqlite3
 from contextlib import closing
 from dataclasses import replace
@@ -33,6 +34,7 @@ import pytest
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.builtins.inputs.none import NoneInput
+from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import (
     AgentConfig,
@@ -110,6 +112,11 @@ from kohakuterrarium.terrarium.tools.wire import GroupWireTool
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 pytestmark = pytest.mark.timeout(60)
+
+_PICTURE = (
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk"
+    "+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+)
 
 
 # ---------------------------------------------------------------------------
@@ -664,6 +671,10 @@ class TestTerrariumIntegration:
         assert create_res.error is None, create_res.error
         assert json.loads(create_res.output)["created"] == "orders"
         assert "orders" in engine.get_graph(gid).channels
+        orders = engine._environments[gid].shared_channels.get("orders")
+        meta = {"source_type": "attachment", "source_name": "map.png"}
+        picture = {"type": "image_url", "image_url": {"url": _PICTURE}, "meta": meta}
+        await orders.send(ChannelMessage("human", [picture]))
         # Wire lead as sender + worker as listener on ``orders``.
         await GroupChannelTool()._execute(
             {
@@ -690,15 +701,19 @@ class TestTerrariumIntegration:
             {"channel": "orders", "message": "ship it"}, context=ctx
         )
         assert send_res.error is None, send_res.error
-        orders = engine._environments[gid].shared_channels.get("orders")
         assert orders.history[-1].content == "ship it"
         assert orders.history[-1].sender == "lead"
-        # send_channel on a channel the caller is NOT wired to is rejected.
-        bad_send = await SendChannelTool()._execute(
-            {"channel": "tasks", "message": "nope"}, context=ctx
-        )
-        assert bad_send.error is not None
-        assert "not wired as sender" in bad_send.error
+        # On a channel nobody wired them to, a privileged creature may send and
+        # an ordinary one may not.
+        worker_ctx = replace(ctx, agent_name="worker", creature_id=worker_id)
+        for caller, text in ((ctx, "from the lead"), (worker_ctx, "nope")):
+            sent = await SendChannelTool()._execute(
+                {"channel": "tasks", "message": text}, context=caller
+            )
+            assert (sent.error is None) is (caller is ctx)
+        assert "not wired as sender" in sent.error
+        tasks = engine._environments[gid].shared_channels.get("tasks")
+        assert [m.content for m in tasks.history][-1:] == ["from the lead"]
 
         # 6. group_send — fire-and-forget point-to-point to the worker.
         gs_res = await GroupSendTool()._execute(
@@ -1044,6 +1059,20 @@ class TestTerrariumIntegration:
         )
         assert gone.error is None, gone.error
         assert "team-room" not in engine.get_graph(gid).channels
+
+        # 7a. Each of them opens the picture the user showed there, with its own `read`.
+        for reader in ("lead", worker_id):
+            agent = engine.get_creature(reader).agent
+            told = await GroupChannelTool()._execute(
+                {"action": "read", "channel": "orders", "limit": 50},
+                context=agent.executor._build_tool_context(),
+            )
+            path = re.search(r"\[image map\.png: (.+)\]", told.output)[1]
+            opened = await ReadTool().execute(
+                {"path": path}, context=agent.executor._build_tool_context()
+            )
+            assert opened.error is None, opened.error
+            assert _PICTURE in [getattr(part, "url", "") for part in opened.output]
 
         # 8. group_channel(action="unwire") then (action="delete").
         unwire_res = await GroupChannelTool()._execute(
@@ -2044,6 +2073,29 @@ class TestTerrariumIntegration:
             queued = findings._subscribers[sub_id]
             assert queued.qsize() == 1
             assert queued.get_nowait().content == "found it"
+
+        # The privileged ``root`` has no send edge and sends on each channel at
+        # once; only those the recipe wired as listeners get it.
+        root = engine.get_creature("root")
+        assert graph.send_edges["root"] == set()
+        first = await SendChannelTool()._execute(
+            {"channel": "findings", "message": "look here"},
+            context=ToolContext(
+                agent_name="root",
+                creature_id="root",
+                session=None,
+                working_dir=tmp_path,
+                environment=env,
+            ),
+        )
+        assert first.error is None, first.error
+        assert root.send_channels == [] and graph.send_edges["root"] == set()
+        for sub_id in ("scout_findings", "writer_findings", "root_findings"):
+            queued = findings._subscribers[sub_id]
+            assert queued.get_nowait().content == "look here"
+        await engine._runtime_prompt.refresh_creature(root)
+        prompt = root.agent.get_system_prompt()
+        assert "You may send on every channel of the group" in prompt
 
         # --- per-creature ops the Protocol exposes to Studio -------------
         # The studio panels (scratchpad / triggers / env / system-prompt /

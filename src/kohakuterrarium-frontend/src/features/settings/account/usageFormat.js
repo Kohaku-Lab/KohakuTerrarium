@@ -1,5 +1,7 @@
 /** Shared usage display helpers. Missing values stay unknown — never 0. */
 
+import { dateText } from "@/platform/time/dateText"
+
 export function finiteNumber(value) {
   return typeof value === "number" && Number.isFinite(value) ? value : null
 }
@@ -53,12 +55,12 @@ export function formatDateTime(epochSeconds, style = "full") {
   if (n == null) return ""
   const date = new Date(n * 1000)
   if (!Number.isFinite(date.getTime())) return ""
-  if (style === "full") return date.toLocaleString()
+  if (style === "full") return dateText(date)
   const time = { hour: "2-digit", minute: "2-digit" }
   if (style === "updated" && date.toDateString() === new Date().toDateString()) {
-    return date.toLocaleTimeString(undefined, time)
+    return dateText(date, time)
   }
-  return date.toLocaleString(undefined, { month: "short", day: "numeric", ...time })
+  return dateText(date, { month: "short", day: "numeric", ...time })
 }
 
 export function formatCreditExpiry(iso, style = "compact") {

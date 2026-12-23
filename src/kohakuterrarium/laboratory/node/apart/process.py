@@ -1,0 +1,88 @@
+"""One run of a node process, from its start to its end."""
+
+import asyncio
+import os
+import subprocess
+import sys
+import threading
+
+from kohakuterrarium.laboratory.node.apart.order import NodeOrder
+from kohakuterrarium.utils.interpreter import python_command
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+ENTRY = "kohakuterrarium.serving.node"
+# Read by the interpreter of Windows when it starts.
+VENV_LAUNCHER = "__PYVENV_LAUNCHER__"
+
+
+def _interpreter() -> tuple[list[str], dict[str, str] | None]:
+    """The interpreter to start, and its environment when that is not ours.
+
+    On Windows the ``python.exe`` of a virtual environment only starts the real one;
+    that is started directly, and told which environment it belongs to.
+    """
+    command = python_command()
+    base = getattr(sys, "_base_executable", sys.executable)
+    if sys.platform != "win32" or command != [sys.executable] or base == command[0]:
+        return command, None
+    return [base], {**os.environ, VENV_LAUNCHER: sys.executable}
+
+
+class NodeProcess:
+    """A started process; :attr:`ended` gives its exit code.
+
+    Its stdin stays open as long as this process lives: when that ends, the node
+    process closes its sessions and ends too.
+    """
+
+    def __init__(self, order: NodeOrder) -> None:
+        command, environment = _interpreter()
+        self._process = subprocess.Popen(
+            [*command, "-m", ENTRY],
+            stdin=subprocess.PIPE,
+            env=environment,
+            # A window of its own would take Ctrl+C, which is for the host alone.
+            creationflags=(
+                subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+            ),
+        )
+        self.pid = self._process.pid
+        loop = asyncio.get_running_loop()
+        self.ended: asyncio.Future[int] = loop.create_future()
+        threading.Thread(
+            target=self._wait, args=(loop,), name=f"node-{self.pid}", daemon=True
+        ).start()
+        try:
+            self._process.stdin.write(order.to_line())
+            self._process.stdin.flush()
+        except OSError as exc:
+            logger.warning("the node process ended at once", error=str(exc))
+
+    def _wait(self, loop: asyncio.AbstractEventLoop) -> None:
+        code = self._process.wait()
+        try:
+            loop.call_soon_threadsafe(self._has_ended, code)
+        except RuntimeError:
+            # The loop closed first: nobody waits any more.
+            pass
+
+    def _has_ended(self, code: int) -> None:
+        if not self.ended.done():
+            self.ended.set_result(code)
+
+    async def stop(self, patience: float) -> int:
+        """Ask it to end, and end it after ``patience`` seconds."""
+        try:
+            self._process.stdin.close()
+        except OSError:
+            pass
+        done, _ = await asyncio.wait({self.ended}, timeout=patience)
+        if not done:
+            logger.warning("the node process does not end by itself", pid=self.pid)
+            self._process.kill()
+        return await asyncio.shield(self.ended)
+
+
+__all__ = ["ENTRY", "VENV_LAUNCHER", "NodeProcess"]

@@ -11,7 +11,7 @@ both ``AgentConfig`` (file path or object) and ``CreatureConfig``
 
 import asyncio
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -30,19 +30,21 @@ from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import SpawnConfig
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
-from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
 from kohakuterrarium.core.token_ledger import (
     context_window,
     model_context_window,
     token_snapshot,
 )
 from kohakuterrarium.core.turn import AgentEventStream, ReplyCapture, TurnResult
+from kohakuterrarium.errors import AgentNotRunningError
 from kohakuterrarium.external.access import creature_capabilities, selection_status
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.llm.profiles.resolve import _login_provider_for
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.router.turn import TurnObserver, utc_now
+from kohakuterrarium.session.history.inbound import RESTARTED
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.channels.channels import restore_listen_triggers
 from kohakuterrarium.terrarium.creature.ids import _safe_creature_id
@@ -83,6 +85,26 @@ async def _inject_with_capture(agent: Any, message: Any, reply: ReplyCapture) ->
 # ---------------------------------------------------------------------------
 # Creature — the engine's per-running-agent wrapper
 # ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class CutOff:
+    """What tells a creature to go on; ``on_sent`` runs once it was told."""
+
+    text: str
+    on_sent: Callable[[], Awaitable[None]] | None = None
+
+
+def _restart_event(text: str) -> TriggerEvent:
+    """What the model reads after a restart; clients show it as a notice."""
+    notice = {"trigger_id": RESTARTED, "event_type": EventType.TIMER, "content": text}
+    return TriggerEvent(
+        type=EventType.TIMER,
+        content=text,
+        context={"trigger": RESTARTED},
+        prompt_override=text,
+        notice=EventNotice("trigger_fired", "the server restarted", notice),
+    )
 
 
 @dataclass
@@ -139,6 +161,9 @@ class Creature:
     former_ids: tuple[str, ...] = ()
     # The session file that was created when this creature was added, if any.
     created_session: str | None = None
+    # Set while a turn or jobs of it ended with its process and nobody has had it go on.
+    cut_off: CutOff | None = None
+    _going_on: "asyncio.Task[None] | None" = field(default=None, repr=False)
 
     # Internal queue for chat() output streaming.  Created lazily so
     # the dataclass stays trivially constructible.
@@ -183,11 +208,38 @@ class Creature:
         if self._turn_observer is None:
             return None
         try:
-            return self._turn_observer.read(
+            turn = self._turn_observer.read(
                 self.agent, input_failed_at=self._input_loop_error_at
             )
         except Exception:
             return None
+        if self.cut_off is not None:
+            if self._turn_observer.started_at is None and turn["state"] == "idle":
+                return {**turn, "state": "interrupted", "cut_off": True}
+            # Another turn has started since.
+            self.cut_off = None
+        return turn
+
+    def go_on(self) -> bool:
+        """Have it go on with what was cut off; whether there was something."""
+        cut_off, self.cut_off = self.cut_off, None
+        if cut_off is None:
+            return False
+        self._going_on = asyncio.create_task(self._tell_to_go_on(cut_off))
+        return True
+
+    async def _tell_to_go_on(self, cut_off: CutOff) -> None:
+        try:
+            await self.wait_restoration_ready()
+            if not self.agent.is_running:
+                raise AgentNotRunningError(f"{self.name!r} is not running")
+            await self.agent.inject_event(_restart_event(cut_off.text))
+            if cut_off.on_sent is not None:
+                await cut_off.on_sent()
+        except Exception as exc:
+            logger.warning(
+                "a creature was not told to go on", creature=self.name, error=str(exc)
+            )
 
     def capture_context(self) -> ContextSnapshot:
         """Capture the underlying agent's immutable context snapshot."""

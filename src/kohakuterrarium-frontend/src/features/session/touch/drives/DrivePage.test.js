@@ -3,6 +3,9 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/platform/navigation/useOpeningTap", () => ({ useOpeningTap: () => () => {} }))
+vi.mock("@/features/canvas/store/pearlsApi", () => ({
+  pearlsAPI: { session: vi.fn().mockResolvedValue({}), list: vi.fn().mockResolvedValue([]) },
+}))
 
 import DriveList from "./DriveList.vue"
 import DrivePage from "./DrivePage.vue"

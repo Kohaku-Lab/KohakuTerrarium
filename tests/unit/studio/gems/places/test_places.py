@@ -89,6 +89,7 @@ async def test_a_letter_from_a_group(talk, life):  # noqa: F811
     await life.settled()
     (wake,) = life.wakes(start)
     assert wake["nothing"]
+    assert wake["reasons"] == ["something happened, see below"]
     line = (
         '- #work "fake Office": bo, cy writes to you > "bo: lunch?\ncy (to you): yes!"'
     )

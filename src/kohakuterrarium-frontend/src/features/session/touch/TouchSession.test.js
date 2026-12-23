@@ -54,6 +54,25 @@ describe("TouchSession", () => {
     expect(cloud.classes()).toContain("i-carbon-cloud-offline")
   })
 
+  it("names an open channel under the session and leads to its members", async () => {
+    const { wrapper, ctx, chat } = mountInSession(TouchSession, {
+      stubs: {
+        ...stubs,
+        TouchHeader: { template: "<div><slot name='title' /><slot name='actions' /></div>" },
+      },
+    })
+    await flushPromises()
+    expect(wrapper.find("[data-test='touch-room-members']").exists()).toBe(false)
+    chat.activeTab = "ch:tasks"
+    await flushPromises()
+    const line = wrapper.find("[data-test='touch-session-state']").text()
+    expect(line.replace(/\s+/g, " ")).toBe("# tasks · Work items")
+    const button = wrapper.find("[data-test='touch-room-members']")
+    expect(button.text()).toBe("2")
+    await button.trigger("click")
+    expect(ctx.sheet.value).toMatchObject({ kind: "members", payload: { channel: "tasks" } })
+  })
+
   it("says that it loads while only the number of creatures is known", async () => {
     const line = async (instance) => {
       const { wrapper } = mountInSession(TouchSession, { stubs, instance })

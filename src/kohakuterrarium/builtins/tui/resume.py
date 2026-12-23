@@ -20,6 +20,7 @@ from kohakuterrarium.builtins.tui.widgets import (
     TriggerMessage,
     UserMessage,
 )
+from kohakuterrarium.core.compact.shown import shown_summary, skipped_words
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
@@ -247,13 +248,13 @@ def _build_turn_widgets(
                     current_subagent.update_tool_line(tool_name, done=False, error=True)
 
         elif step_type == "compact_complete":
-            summary = data.get("summary", "") if isinstance(data, dict) else ""
+            summary = shown_summary(data) if isinstance(data, dict) else ""
             widgets.append(CompactSummaryBlock(summary, done=True))
 
         elif step_type == "compact_skipped":
-            reason = data.get("reason", "skipped") if isinstance(data, dict) else ""
+            reason = data.get("reason", "") if isinstance(data, dict) else ""
             widgets.append(
-                CompactSummaryBlock(f"(skipped: {reason or 'skipped'})", done=True)
+                CompactSummaryBlock(f"(skipped: {skipped_words(reason)})", done=True)
             )
 
         elif step_type == "processing_error":

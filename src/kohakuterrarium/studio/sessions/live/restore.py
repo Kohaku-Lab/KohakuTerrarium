@@ -3,7 +3,7 @@
 Each row left by an earlier boot is claimed, its creatures' run records are
 read before anything starts, and the session is resumed in place; then the
 stopped creatures are stopped again, the ones cut off mid-turn are told to
-keep working (a user message that never started a turn is not re-sent), and
+keep working, what was typed and waited for a turn is given to its creature, and
 any whose tool or sub-agent jobs the restart killed are told which. Drive
 work recovers through the Drive runtime's own reconcile on creature start. A
 row that fails keeps its error for the Lab to show with a Retry.
@@ -24,6 +24,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_killed_jobs,
     read_run_classes,
+    read_waiting_inputs,
 )
 from kohakuterrarium.studio.sessions.registry import release_stale_store
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
@@ -47,8 +48,14 @@ async def restore_row(
     target: Path | None = None,
     *,
     refusal_for: RefusalFor | None = None,
+    nudge: bool = True,
+    send_inputs: bool = True,
 ) -> dict:
-    """Resume one live-session row; returns what happened to it."""
+    """Resume one live-session row; returns what happened to it.
+
+    Without ``nudge`` a turn that was cut off waits for the user to continue it.
+    What waited behind it is sent, or waits for the user too without ``send_inputs``.
+    """
     registry = live_sessions()
     path = row["path"]
     if target is None:
@@ -72,6 +79,7 @@ async def restore_row(
                 raise SessionNotResumableError(refusal)
         classes = await asyncio.to_thread(read_run_classes, target)
         jobs = await asyncio.to_thread(read_killed_jobs, target)
+        inputs = await asyncio.to_thread(read_waiting_inputs, target)
         session = await resume_session(service, target, restore_runs=False)
     except Exception as exc:  # noqa: BLE001 - recorded for the Lab's Retry
         logger.warning("session restore failed", path=str(target), error=str(exc))
@@ -83,8 +91,10 @@ async def restore_row(
         host_engine_or_none(service),
         session.session_id,
         classes,
-        nudge=True,
+        nudge=nudge,
         jobs=jobs,
+        inputs=inputs,
+        send_inputs=send_inputs,
     )
     logger.info(
         "Session restored after restart",
@@ -128,13 +138,21 @@ def _held_elsewhere(path: str) -> bool:
 
 
 async def restore_live_sessions(
-    service_for_dir: ServiceForDir, refusal_for: RefusalFor | None = None
+    service_for_dir: ServiceForDir,
+    refusal_for: RefusalFor | None = None,
+    *,
+    rows: list[dict] | None = None,
+    nudge: bool = True,
 ) -> list[dict]:
-    """Restore every row an earlier boot left; ``service_for_dir`` maps a row's session dir to its service."""
+    """Restore the rows an earlier boot left, every one or those of ``rows``.
+
+    ``service_for_dir`` maps a row's session dir to its service; ``nudge`` is the one
+    of :func:`restore_row`.
+    """
     outcomes = []
     seen: set[str] = set()
     registry = live_sessions()
-    for row in registry.rows():
+    for row in registry.rows() if rows is None else rows:
         if (
             row.get("claimed_by") == run_state.BOOT_ID
             or row.get("boot_id") == run_state.BOOT_ID
@@ -167,6 +185,8 @@ async def restore_live_sessions(
             continue
         release_stale_store(service, row["path"])
         outcomes.append(
-            await restore_row(service, row, target, refusal_for=refusal_for)
+            await restore_row(
+                service, row, target, refusal_for=refusal_for, nudge=nudge
+            )
         )
     return outcomes

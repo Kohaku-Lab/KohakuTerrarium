@@ -25,9 +25,14 @@ KohakuTerrarium 每個可擴充的介面都是一個 Python 協定。你實作�
 
 契約 (`kohakuterrarium.modules.tool.base`)：
 
-- `async execute(args: dict, context: ToolContext | None) -> ToolResult`
-- 選用的類別屬性：`needs_context`、`parallel_allowed`、`timeout`、`max_output`
-- 選用的 `get_full_documentation() -> str` (由 `info` 框架指令載入)
+- 繼承 `BaseTool`
+- 實作 `tool_name`、`description` 與 `_execute(args, **kwargs) -> ToolResult`
+- 需要 `context=ToolContext` 時設 `needs_context = True`
+- 選用：覆寫 `execution_mode`
+- 選用：以 `prompt_contribution()` 提供簡短的 prompt 提示
+- 選用：工具必須與其他不安全的工具依序執行時，標記 `is_concurrency_safe = False`
+- 選用：以 `media_policy = MediaPolicy(...)` 說明結果裡的圖片、影片、音訊如何存放與顯示
+- 選用：覆寫 `get_full_documentation()`（由 `info` 框架指令載入）
 - 如果呼叫只讀取、與使用者或隊伍對話、或只記代理自己的筆記，設 `changes_nothing = True`；審批（開了 `skip_unchanging` 的 `permgate`）便不會詢問它
 - 設 `shows_draft = True` 並實作 `draft(arguments)`，用戶端便能在模型還在寫呼叫時顯示已寫出的內容（例如 `canvas`）
 
@@ -39,23 +44,19 @@ from kohakuterrarium.modules.tool.base import BaseTool, ToolContext, ToolResult
 
 
 class MyTool(BaseTool):
-    def __init__(self):
-        super().__init__(
-            name="my_tool",
-            description="Do the thing.",
-            parameters={
-                "type": "object",
-                "properties": {
-                    "target": {"type": "string"},
-                },
-                "required": ["target"],
-            },
-            needs_context=True,
-        )
+    needs_context = True
 
-    async def execute(self, args: dict, context: ToolContext | None = None) -> ToolResult:
+    @property
+    def tool_name(self) -> str:
+        return "my_tool"
+
+    @property
+    def description(self) -> str:
+        return "Do the thing."
+
+    async def _execute(self, args: dict, *, context: ToolContext | None = None) -> ToolResult:
         target = args["target"]
-        # context.pwd、context.session、context.environment、context.file_guard…
+        # context.working_dir, context.session, context.environment, ...
         return ToolResult(output=f"Did the thing to {target}.")
 ```
 
@@ -69,11 +70,26 @@ tools:
     class: MyTool
 ```
 
-工具執行模式 (在 `BaseTool` 設)：
+工具執行模式（以 `BaseTool.execution_mode` 設定）：
 
-- **direct** (預設)：在同一回合 await，結果變成 `tool_complete` 事件。
+- **direct**：在同一回合 await，結果變成 `tool_complete` 事件。
 - **background**：送出後回傳 job id，結果晚點再到。
 - **stateful**：類似 generator，跨回合 yield 中間結果。
+
+並行是另一個設定：工具會不安全地改動共用狀態時（破壞性的 shell 指令、寫入同一個資源等），設 `is_concurrency_safe = False`。executor 會用一把共用的鎖讓它們依序執行。
+
+Provider-native 工具又是另一類。要做這種工具，設 `is_provider_native = True` 與 `provider_support = frozenset({...})`；executor 會略過它，由 provider 在連線的另一端處理。
+
+### 檔案路徑參數
+
+會讀寫檔案的工具，在 `path_arguments` 裡指明那些參數，把每個參數對應到 `"read"` 或 `"write"`：
+
+```python
+class UploadTool(BaseTool):
+    path_arguments = {"media": "read", "save_to": "write"}
+```
+
+內建的 `sandbox` 外掛會在工具執行前，對每個宣告的參數套用 `fs_read` / `fs_write` / `fs_deny` 策略。值可以是一個路徑或路徑清單；相對路徑以 agent 的工作目錄解析，與 `ToolContext.resolve_path` 相同。沒有宣告時沙箱看不到路徑，所以會碰檔案的套件工具都應該宣告。外掛會在 `pre_tool_execute` 的 `tool` 關鍵字參數收到工具實例。
 
 ### 宣告網路使用
 
@@ -120,30 +136,44 @@ class LookupTool(BaseTool):
 
 這樣的類別只透過 `ToolContext.resolve_path` 存取檔案，並在 `path_arguments` 中宣告。子類別需要自己宣告。
 
+### 需要 UI 渲染器的工具
+
+只有在用戶端能畫出它的介面時才有意義的工具（`kt.app` 這類元件渲染器，或套件自己的 renderer id），用 `requires_renderers` 宣告：
+
+```python
+class ShowBoardTool(BaseTool):
+    requires_renderers = frozenset({"mypkg.board"})
+```
+
+沒有任何連著的輸出回報全部列出的 renderer 時，模型看不到這個工具：原生工具 schema 與提示詞裡所有列出工具的區段（`## Available Functions`、`## Function Documentation`、`## Tool guidance`、`{{ tools }}`）都不含它。用戶端連上或離開而使可見的工具改變時，system prompt 會重建；一輪進行中時等到下一次 LLM 請求才重建。工具一直保持註冊，所以恰好在離開時送出的呼叫仍會到達它；那時請回傳文字內容。
+
 ### 工具結果裡的媒體
 
 回傳 `ImagePart` / `FilePart` 媒體的工具，可用
 `media_policy = MediaPolicy(...)` (`kohakuterrarium.modules.tool.media_policy`)
-宣告兩個獨立開關：
+宣告三個獨立開關：
 
-- `persist` (預設 `True`)：內嵌的 `data:` 圖片會複製進 session 的 artifact
-  store，並列在「已儲存的 artifacts」裡。只是「查看」而非「產出」媒體的工具設
-  `persist=False`：什麼都不寫，part 原樣傳遞。
+- `persist` (預設 `True`)：內嵌的 `data:` 圖片會複製進工作階段的 artifact
+  store，並列在「已儲存的 artifacts」裡。`persist=False` 則什麼都不寫，part 原樣傳遞。
 - `pinned` (預設 `True`)：預覽常駐在工具區塊下方。`pinned=False` 則把預覽摺進
   區塊的展開內容裡。
+- `inline_fallback` (預設 `False`)：沒有儲存空間或儲存失敗時，保留內嵌的圖片位元組。否則儲存失敗會變成文字佔位。
 
 ```python
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
 
 
 class ScreenshotViewer(BaseTool):
-    media_policy = MediaPolicy(persist=False, pinned=False)
+    media_policy = MediaPolicy(persist=True, pinned=False, inline_fallback=True)
 ```
 
 單一結果可透過 `ToolResult(metadata={"media_policy": {"persist": True}})`
-覆寫類別預設值，只改它點名的鍵。已在磁碟上的媒體應以 `file://` URL
-(`Path(...).resolve().as_uri()`) 引用而非內嵌：LLM provider 在送出時讀取，
-web UI 則透過 `GET /api/files/raw?path=…` 提供。內建 `read` 工具就是這樣做的。
+覆寫類別預設值，只改它點名的鍵。內建的 `read` 工具以上面的策略回傳已驗證的圖片位元組快照。
+可以時 executor 會把它存成工作階段的 artifact，否則保持內嵌。刪除或覆寫來源檔案不會改變先前的工具結果。
+預覽仍會收合。
+
+刻意要暴露即時檔案的工具可以回傳 `file://` URL（`Path(...).resolve().as_uri()`）。provider 在送出時重新讀取，
+web UI 則透過 `GET /api/files/raw?path=…` 提供；檔案是否存在、內容是什麼，由工具負責。
 
 測試：
 
@@ -333,11 +363,13 @@ triggers:
     prompt: "Check the dashboard."
 ```
 
+每個註冊的觸發器都透過 `bind_host(creature_id, agent_name, agent)` 得知它的宿主。觸發器管理員在加入觸發器時（來自設定、執行期、setup 工具或恢復）呼叫它，宿主身分改變時再呼叫一次。預設實作會存下 `self.host_creature_id`、`self.host_agent_name` 與對 agent 的弱參照，可由 `self.host_agent` 讀取（agent 消失後為 `None`）。由 Terrarium 托管時，`host_creature_id` 是引擎的生物 id；單獨的 agent 則是它的設定名稱；由同一份設定建立的兩隻生物有不同的 id。游標等各生物專屬的鍵請用它。覆寫時應呼叫 `super().bind_host(...)`。
+
 `universal: True` 標記這個類別可以由代理自己 setup。在類別上填 `setup_tool_name`、`setup_description`、`setup_param_schema`、(選用的) `setup_full_doc`；在生物 config 的 `tools:` 下放一筆 `type: trigger` + `name: <setup_tool_name>`。框架會把這個類別包成一個以 `setup_tool_name` 為名的工具，呼叫它時就透過代理的 `TriggerManager` 在背景裝設觸發器。
 
 ## 聊天應用
 
-*3.0 新增。* 聊天應用讓人從 KT 之外和生物說話：Discord、Telegram 或公司自己的聊天軟體。
+聊天應用讓人從 KT 之外和生物說話：Discord、Telegram 或公司自己的聊天軟體。
 目前可以這樣聯絡的是 [Gem](gems.md)。你的類別只負責說該應用的協定，其餘由 KT 處理：聽誰的話、
 把相隔很近的訊息合併、什麼內容發到哪裡，以及斷線或 KT 重啟時不遺失、不重複傳送。
 
@@ -542,7 +574,7 @@ assert env.output.all_text == "..."
 
 - **Module not found。** `module:` 路徑是相對於生物資料夾。如果會有歧義就用絕對路徑。
 - **工具沒出現在 prompt 裡。** 跑 `kt info path/to/creature`。八成是被默默拒絕了：確認 YAML 裡 `class:` 的值跟模組實際的 class 名稱有對上。(YAML key 是 `class`、不是 `class_name`；外掛為了向後相容也接 `class_name`，但 tool / input / output / trigger / 子代理都要用 `class`。)
-- **`needs_context=True` 但測試裡 `context` 是 `None`。** `TestAgentBuilder` 會提供 context；如果要用頻道或草稿區，確認你有呼叫 `.with_session(...)`。
+- **`needs_context=True` 但測試裡 `context` 是 `None`。** `TestAgentBuilder` 會提供 context；如果要用頻道或記憶，確認你有呼叫 `.with_session(...)`。
 - **觸發器不會 resume。** 在類別設 `resumable = True` 並實作 `to_resume_dict()`。
 
 ## 延伸閱讀

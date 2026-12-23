@@ -13,7 +13,7 @@ import kohakuterrarium as kt
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent.tools.gate import one_prompt_refresh
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
-from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.plugin.base import BasePlugin, ToolVisibility
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -83,6 +83,21 @@ class _BoardPrompt(BasePlugin):
     def get_prompt_content(self, context):
         router = context.host_agent.output_router
         return "BOARD-SECTION" if "pkg.board" in router.ui_renderers() else None
+
+
+class _Switched(BasePlugin):
+    """A plugin that hides a tool and its prompt section until something is chosen."""
+
+    name = "switched"
+    chosen = False
+
+    def get_tool_visibility(self, context):
+        if self.chosen:
+            return None
+        return ToolVisibility(hidden_tools=frozenset({"canvas"}))
+
+    def get_prompt_content(self, context):
+        return "SWITCHED-SECTION" if self.chosen else None
 
 
 async def _agent(tmp_path, responses=("ok",), plugins=()):
@@ -293,3 +308,25 @@ class TestOnePromptRefresh:
         with one_prompt_refresh(object()):
             ran.append(1)
         assert ran == [1]
+
+
+class TestPluginVisibilityChanges:
+    async def test_the_prompt_follows_at_the_next_request_both_ways(self, tmp_path):
+        plugin = _Switched()
+        agent, feed = await _agent(tmp_path, responses=["a"] * 4, plugins=[plugin])
+        feed.set({"kt.app": 1})
+        await agent.start()
+        try:
+            await agent.run("hi")
+            calls = _count_refreshes(agent)
+            await agent.run("hi")
+            assert calls == [], "nothing changed"
+            plugin.chosen = True
+            await agent.run("hi")
+            assert "SWITCHED-SECTION" in agent.llm.call_log[-1][0]["content"]
+            plugin.chosen = False
+            await agent.run("hi")
+            assert "SWITCHED-SECTION" not in agent.llm.call_log[-1][0]["content"]
+            assert calls == [1, 1]
+        finally:
+            await agent.stop()

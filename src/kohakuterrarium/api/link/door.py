@@ -159,15 +159,16 @@ async def _seat(
 async def _seat_manager(
     conn: HTTPConnection, inviter: Inviter, keys: LinkKeys, link: Link, name: str
 ) -> dict[str, Any]:
-    host = await symbionts_of(conn, inviter.user)
-    one = await host.seat(link.guest_id, name)
+    seat = await symbionts_of(conn, inviter.user).ask(
+        "seat", symbiont_id=link.guest_id, name=name
+    )
     await asyncio.to_thread(
-        keys.seated, link.guest_id, name=one.name, graph_id="", session_name=""
+        keys.seated, link.guest_id, name=seat["name"], graph_id="", session_name=""
     )
     return {
         "guest_id": link.guest_id,
-        "name": one.name,
-        "cursor": one.cursor(),
+        "name": seat["name"],
+        "cursor": seat["cursor"],
         "session": "the whole KT",
         "privileged": True,
         "whole_kt": True,
@@ -257,12 +258,17 @@ async def _manage(
             async with _as_inviter(
                 conn, link, body if verb == "call" else None
             ) as inviter:
-                host = await symbionts_of(conn, inviter.user)
+                symbionts = symbionts_of(conn, inviter.user)
                 if verb == "leave":
-                    await host.dismiss(link.guest_id)
+                    await symbionts.ask("dismiss", symbiont_id=link.guest_id)
                     return {"left": True}
-                one = await host.seat(link.guest_id, link.name)
-                request = one.handle(verb, body)
+                request = symbionts.ask(
+                    "request",
+                    symbiont_id=link.guest_id,
+                    name=link.name,
+                    verb=verb,
+                    body=body,
+                )
                 try:
                     if verb == "wait" and connected is not None:
                         return await connected.unless_ended(request)

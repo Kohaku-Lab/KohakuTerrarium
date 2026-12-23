@@ -19,6 +19,7 @@ from kohakuterrarium.session.search.rebuild import (
 from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search.build import build_index
+from kohakuterrarium.utils.counted import counted
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -48,7 +49,7 @@ def embedding_cli(
         return 1
 
     print(f"Session: {path.name}")
-    print(f"Agents: {', '.join(result['agents'])}")
+    print(f"Creatures: {', '.join(result['agents'])}")
     # Report the resolved provider because automatic selection may change it.
     print(
         f"Embedding: {result.get('provider', provider)}"
@@ -61,7 +62,7 @@ def embedding_cli(
             print(f"  {agent_name}: no events")
         else:
             print(
-                f"  {agent_name}: {info['blocks']} blocks indexed ({info['events']} events)"
+                f"  {agent_name}: {counted(info['blocks'], 'block')} indexed ({counted(info['events'], 'event')})"
             )
 
     stats = result["stats"] or {}
@@ -104,7 +105,9 @@ def rebuild_index_cli(
             )
         else:
             print("Existing vectors: none")
-        print("Plan: build the Search index of all agents again and compact the file.")
+        print(
+            "Plan: build the Search index of all creatures again and compact the file."
+        )
         print("Source history will remain unchanged; original database is backed up.")
         if dry_run:
             if current.vectors_present and vectors == "auto":
@@ -141,7 +144,7 @@ def rebuild_index_cli(
         )
         print(
             f"Rebuilt {result.fts_rows} FTS and {result.vector_rows} vector blocks "
-            f"from {result.events} events across {len(result.agents)} agents."
+            f"from {counted(result.events, 'event')} across {counted(len(result.agents), 'creature')}."
         )
         if result.vector_policy == "drop":
             print("Old vector index explicitly disabled; re-embed later to restore it.")

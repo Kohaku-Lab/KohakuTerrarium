@@ -16,6 +16,7 @@ from kohakuterrarium.builtins.ktui.format import (
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import RENDERER
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
+from kohakuterrarium.core.compact.shown import shown_summary
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.history.inbound import as_shown
@@ -24,6 +25,7 @@ from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
 )
+from kohakuterrarium.utils.counted import counted
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.view import CreatureView
@@ -119,6 +121,8 @@ class _Replay:
     def __init__(self, view: "CreatureView"):
         self.view = view
         self.text: list[str] = []
+        # Compactions that ended while that text was written.
+        self.compacted: list[tuple[int, str]] = []
         # the turn and branch of the text being collected: they key its <ui> blocks' state
         self.turn: tuple[int, int] | None = None
         self.calls: dict[str, tuple[str, str, Any]] = {}
@@ -131,6 +135,9 @@ class _Replay:
             self.view.render("reply_turn", self.turn)
             self.view.render("text", text)
             self.view.render("assistant_end")
+        compacted, self.compacted = self.compacted, []
+        for round_num, summary in compacted:
+            self.view.render("compact_end", round_num, summary, "")
 
     def handle(self, event: dict) -> None:
         event = as_shown(event)
@@ -206,7 +213,7 @@ class _Replay:
                     False,
                 )
                 turns = data.get("turns", 0)
-                stats = f"{turns} turns" if turns else "done"
+                stats = counted(turns, "turn") if turns else "done"
                 error = str(data.get("error") or "")
                 view.render(
                     "subagent_end",
@@ -244,13 +251,10 @@ class _Replay:
                 label = data.get("error_type") or "Error"
                 view.render("error", f"{label}: {data.get('error', '')}")
             case "compact_complete":
-                self.flush_text()
-                view.render(
-                    "compact_end",
-                    int(data.get("round", 0) or 0),
-                    str(data.get("summary", "") or ""),
-                    "",
-                )
+                round_num = int(data.get("round", 0) or 0)
+                self.compacted.append((round_num, shown_summary(data)))
+                if not self.text:
+                    self.flush_text()
 
     def finish(self) -> None:
         self.flush_text()

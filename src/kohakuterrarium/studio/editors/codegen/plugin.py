@@ -11,13 +11,13 @@ import json
 import libcst as cst
 
 from kohakuterrarium.studio.editors.codegen.common import (
-    RoundTripError,
     find_class,
     first_class,
     parse,
     read_method_body,
     read_property_string,
 )
+from kohakuterrarium.studio.editors.codegen.contract import RoundTripError
 from kohakuterrarium.studio.editors.plugin_hooks import PLUGIN_HOOKS
 from kohakuterrarium.studio.editors.templates import import_block, render
 

@@ -15,6 +15,8 @@ _llm_default_cli = deferred("kohakuterrarium.cli.identity.llm:default_cli")
 _llm_delete_cli = deferred("kohakuterrarium.cli.identity.llm:delete_cli")
 _llm_list_cli = deferred("kohakuterrarium.cli.identity.llm:list_cli")
 _llm_show_cli = deferred("kohakuterrarium.cli.identity.llm:show_cli")
+_logs_set_cli = deferred("kohakuterrarium.cli.identity.logs:set_cli")
+_logs_show_cli = deferred("kohakuterrarium.cli.identity.logs:show_cli")
 _mcp_add_cli = deferred("kohakuterrarium.cli.identity.mcp:add_or_update_cli")
 _mcp_delete_cli = deferred("kohakuterrarium.cli.identity.mcp:delete_cli")
 _mcp_list_cli = deferred("kohakuterrarium.cli.identity.mcp:list_cli")
@@ -22,6 +24,8 @@ _drive_apply_cli = deferred("kohakuterrarium.cli.identity.drive:apply_cli")
 _drive_regs_cli = deferred("kohakuterrarium.cli.identity.drive:registrations_cli")
 _drive_set_cli = deferred("kohakuterrarium.cli.identity.drive:set_cli")
 _drive_show_cli = deferred("kohakuterrarium.cli.identity.drive:show_cli")
+_node_set_cli = deferred("kohakuterrarium.cli.identity.node:set_cli")
+_node_show_cli = deferred("kohakuterrarium.cli.identity.node:show_cli")
 _settings_edit_cli = deferred("kohakuterrarium.cli.identity.settings:edit_cli")
 _settings_path_cli = deferred("kohakuterrarium.cli.identity.settings:path_cli")
 _settings_show_cli = deferred("kohakuterrarium.cli.identity.settings:show_cli")
@@ -149,5 +153,13 @@ def config_cli(args):
             return _spawn_set_cli(args.field, args.value)
         case "spawn":
             return _spawn_show_cli()
+        case "node" if getattr(args, "config_node_command", None) == "set":
+            return _node_set_cli(args.field, args.value)
+        case "node":
+            return _node_show_cli()
+        case "logs" if getattr(args, "config_logs_command", None) == "set":
+            return _logs_set_cli(args.field, args.value)
+        case "logs":
+            return _logs_show_cli()
     print("Usage: kt config")
     return 1

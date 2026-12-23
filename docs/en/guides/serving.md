@@ -15,6 +15,18 @@ Three commands: `kt web` (foreground web server), `kt app` (desktop window via p
 
 Concept primer: [agent as a Python object](../concepts/python-native/agent-as-python-object.md). The serving layer is just another consumer of the core runtime.
 
+## Where to set it
+
+| To do | Web page, desktop app | Command line |
+|---|---|---|
+| Start, stop, see the server | | `kt serve start`, `stop`, `restart`, `status` |
+| Choose address and port | | `--host`, `--port` of `kt serve start` and `kt web` |
+| Read its log | A session's **Debug** page | `kt serve logs` |
+| Start it with the machine (Linux) | | `kt service install` |
+| Use it from other devices | Settings → **Use from outside** | `kt serve tunnel` |
+| [Run creatures in a process of their own](#creatures-in-a-process-of-their-own) | Settings → **Creature runtime** → **Where creatures run** | `kt config node set process separate` |
+| With their own process: restart the creatures, not the page | Settings → **Creature runtime** → **Restart the creatures** | |
+
 ## Which one do I want?
 
 | Surface | Lifecycle | When |
@@ -126,6 +138,18 @@ A stall that goes on is logged again every 10 seconds, and `Event loop responds 
 Records contain file names, line numbers, function names, thread names and durations. They never contain messages, arguments or keys. Include them when you report a frozen server.
 
 `KT_LOOP_STALL_MS` sets the threshold (`0` turns the watch off) and `KT_LOOP_STALL_LOG_SECONDS` the shortest time between records. The watch uses about 0.2% of one CPU core.
+
+## Creatures in a process of their own
+
+With [`node.process: separate`](../reference/configuration.md#node-process-nodejson) the server only answers pages, and the creatures of each account run in a process beside it:
+
+- **It is busy.** A creature that blocks its process for more than 3 seconds shows as busy. Lists show what was known last, and messages are read after the step.
+- **It ends.** KT starts it again and opens its sessions. A turn that was cut off is marked, and goes on only when you press **Continue** (or send a message). A message that was queued behind it is sent.
+- **It ends three times in a row while the same session works.** That session stays closed until you open it, and then shows messages that were still queued as **not sent**; the others come back.
+- **It ends three times within ten minutes without such a session.** It stays stopped until you press **Start again** on the page, or restart KT. Saved sessions stay listed.
+- **You restart it** in Settings (Creature runtime → Restart the creatures). The page stays, and creatures at work go on by themselves, as after a restart of the server.
+
+The log file of the server, in `~/.kohakuterrarium/logs/`, has the exit code of a process that ended. Old log files are [deleted after 30 days](../reference/configuration.md#log-files-logsjson).
 
 ## Troubleshooting
 

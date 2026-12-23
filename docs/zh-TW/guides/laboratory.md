@@ -14,6 +14,19 @@ Laboratory 層讓一個**主機**行程協調執行在遠端 **worker** 機器
 上的生物。本指南是實用 how-to。設計理由請見
 [概念 → Laboratory](../concepts/laboratory.md)。
 
+## 在哪裡設定
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
+|---|---|---|---|
+| 讓其他機器加入 | | | 在第一台機器上 `kt serve start --mode lab-host` |
+| 加入一台機器 | 設定 → **站點** → **啟動用戶端…** 會寫出指令 | | 在第二台機器上 `kt lab-client` |
+| 在那台機器上啟動生物 | **新工作階段** → **執行於** | | |
+| 給它自己的金鑰 | 設定 → **提供者** → **管理位置** | | 在那台機器上以它的 `KT_CONFIG_DIR` 執行 `kt login` |
+| 中斷或封鎖 | 設定 → **站點** → 那台機器的選單 | | |
+| 讓被封鎖的機器重新加入 | 設定 → **站點** → 那一列 → **解除封鎖** | | |
+
+伺服器以 `--mode lab-host` 執行時，才會出現 **站點**、**執行於** 與 **管理位置**。
+
 ## 何時使用
 
 在以下情況使用 lab-host 模式：
@@ -285,11 +298,14 @@ from kohakuterrarium.studio.deploy import deploy_creature_to_node
 
 target_path = await deploy_creature_to_node(
     node.laboratory,     # 來自步驟 1 的節點
-    node_id="worker-gpu-1",
-    src=Path("/home/user/creatures/researcher"),
+    "worker-gpu-1",
+    Path("/home/user/creatures/researcher"),
 )
 info = await service.add_creature(target_path, on_node="worker-gpu-1")
 ```
+
+改動後再送一次即可：檔案會放進獨立的資料夾，執行中的生物仍用自己的那份。
+請一律使用回傳的路徑。
 
 對於 inline `AgentConfig`（任何地方都沒有資料夾在磁碟上），
 直接傳 config 物件，它會以打包過的 dict 形式跨越線路：

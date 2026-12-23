@@ -6,6 +6,7 @@ import AskTextRenderer from "./AskTextRenderer.vue"
 import CardRenderer from "./CardRenderer.vue"
 import ConfirmRenderer from "./ConfirmRenderer.vue"
 import SelectionRenderer from "./SelectionRenderer.vue"
+import { useLocaleStore } from "@/platform/i18n/locale"
 
 const OPTIONS = [
   { id: "allow_once", label: "Allow once" },
@@ -50,6 +51,40 @@ describe("ConfirmRenderer detail", () => {
     const w = show({ detail: "short" })
     await w.vm.$nextTick()
     expect(w.find('[data-test="confirm-detail-more"]').exists()).toBe(false)
+  })
+})
+
+describe("a tool approval in another language", () => {
+  const four = ["allow_once", "allow_session", "deny", "never_ask"].map((id) => ({
+    id,
+    label: `english ${id}`,
+  }))
+  const spec = { tool: "write", prompt: "Allow tool: write?", options: four }
+  beforeEach(() => (useLocaleStore().locale = "zh-TW"))
+
+  it("asks and answers in it", async () => {
+    const w = show(spec)
+    expect(w.get('[data-test="confirm-prompt"]').text()).toBe("允許工具 write？")
+    expect(w.findAll("button").map((b) => b.text())).toEqual([
+      "允許一次",
+      "這個工作階段都允許 write",
+      "拒絕",
+      "之後都不要再問",
+    ])
+    const answered = show(spec, { replied: true, repliedActionId: "deny" })
+    expect(answered.get('[data-test="ui-event-answer"]').text()).toBe("→ 拒絕")
+  })
+
+  it("names the sub-agent, whose permission ends with its run", () => {
+    const w = show({ ...spec, subagent: "explore" })
+    expect(w.get('[data-test="confirm-prompt"]').text()).toContain("子代理 explore")
+    expect(w.findAll("button")[1].text()).toBe("這次執行都允許 write")
+  })
+
+  it("leaves every other question as it came", () => {
+    const w = show({ prompt: "Ship it?", options: [{ id: "deny", label: "Not yet" }] })
+    expect(w.get('[data-test="confirm-prompt"]').text()).toBe("Ship it?")
+    expect(w.get("button").text()).toBe("Not yet")
   })
 })
 

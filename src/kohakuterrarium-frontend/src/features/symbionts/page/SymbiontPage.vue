@@ -51,9 +51,9 @@ import WorkList from "@/features/symbionts/page/WorkList.vue"
 import { useForget } from "@/features/symbionts/store/useForget"
 import { useSymbiont } from "@/features/symbionts/store/useSymbiont"
 import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useLocaleStore } from "@/platform/i18n/locale"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
+import { dateText } from "@/platform/time/dateText"
 
 /** An outside agent that manages KT: what was said and done, in one timeline, and a line to write to it. */
 const props = defineProps({ id: { type: String, required: true } })
@@ -61,7 +61,6 @@ const emit = defineEmits(["gone"])
 
 const { t } = useI18n()
 const { isCompact } = useDensity()
-const locale = useLocaleStore()
 const tabs = useTabsStore()
 const conversations = useConversationsStore()
 const { symbiont, entries, more, work, loaded, error, older, act } = useSymbiont(props.id)
@@ -71,7 +70,7 @@ const name = computed(() => symbiont.value?.name || "")
 const stateText = computed(() => (symbiont.value ? `${t("symbionts.manages")} · ${presenceText(symbiont.value, t)}` : ""))
 // The titles of the sessions it started, for the entries that only have a name.
 const titles = computed(() => Object.fromEntries(entries.value.filter((e) => e.session && e.title).map((e) => [e.session, e.title])))
-const dayOf = (entry) => new Date(entry.at * 1000).toLocaleDateString(locale.locale, { weekday: "long", month: "long", day: "numeric" })
+const dayOf = (entry) => dateText(new Date(entry.at * 1000), { weekday: "long", month: "long", day: "numeric" })
 
 // The newest entry stays in view until the user scrolls up.
 const scroller = ref(null)

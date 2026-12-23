@@ -8,6 +8,7 @@ from uuid import uuid4
 from kohakutui.ui import Card
 
 from kohakuterrarium.builtins.ktui.format import literal
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.texts import text
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -20,6 +21,8 @@ if TYPE_CHECKING:
 
 ACT, NEXT, LEAVE = "act", "next", "leave"
 START, CONNECT, STAY = "start", "connect", "stay"
+# the ways on after the last lesson, in their order
+_AFTER = ("own_folder", "phone", "more")
 # how often a lesson looks whether it happened
 CHECK_SECONDS = 0.5
 
@@ -57,8 +60,11 @@ class Lessons:
         while (view := await lessons.view(self._lang))["lesson"]:
             choice = await self._offer(lessons, view)
             if choice == ACT:
-                if await self._act(lessons):
-                    return True
+                try:
+                    if await self._act(lessons):
+                        return True
+                except (KTError, OSError) as error:
+                    shell.app.notify(str(error), "error")
             elif choice == NEXT:
                 await asyncio.to_thread(run.go_on)
                 if view["lesson"]["last"]:
@@ -133,8 +139,9 @@ class Lessons:
     async def _after(self, view: dict[str, Any]) -> None:
         """Say where to go from here: the first session of their own, or a model for it."""
         said = [
-            f"**{part['title']['text']}**\n{part['detail']['text']}"
-            for part in view["after"]
+            f"**{self._text(f'ktui.after.{way}.title')}**\n"
+            + self._text(f"ktui.after.{way}.detail")
+            for way in _AFTER
         ]
         creature = await self._flow.first_creature() if self._flow.answers() else ""
         name = creature.rstrip("/").rsplit("/", 1)[-1]

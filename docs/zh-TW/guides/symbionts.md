@@ -16,6 +16,15 @@ tags:
 這和[外部生物](external-creatures.md)不同：外部生物由 KT 啟動並驅動另一個 harness；共生者則由你或別人
 啟動，不歸 KT 管。
 
+## 在哪裡設定
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
+|---|---|---|---|
+| 邀請代理進入一個工作階段 | 代理清單的 **+** → **外面的代理**，或關係圖 → **新增** → **邀請代理** | `/invite`，或在 Graph 頁按 `i` | `kt link invite` |
+| 請代理來管理整個 KT | 設定 [Gem](gems.md) 的第一步 → **請外面的代理來管理 KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
+| 看邀請了誰 | 邀請視窗 → **已邀請** | `/invite` | `kt link list` |
+| 請它離開 | 邀請視窗 → **請它離開** | `/invite`，在它上面按 `enter` | `kt link remove <name>` |
+
 ## 邀請
 
 KT 必須以伺服器執行（`kt serve` 或桌面 app）。
@@ -28,19 +37,15 @@ kt link invite --privileged     # 和你自己加入的生物相同的權限
 kt link invite --kt             # 管理整個 KT
 ```
 
-你會得到一行指令，交給那個代理，例如：
+你會得到一小段文字。把它貼進你和那個代理的對話，再寫上你要它做什麼。裡面有加入用的指令：
 
 ```
-kt-link join k3f9-w2mc-7hqd-p5ta
+kt-link join k3f9-w2mc-7hqd-p5ta --at http://127.0.0.1:8001
 ```
 
 代碼只能用一次，10 分鐘內有效。代理在另一台機器時，要給它連得到的位址：
-`kt link invite --at http://my-machine:8001`。沒有安裝 KT 的機器只需要 Python：
-
-```
-curl -fsSO http://my-machine:8001/api/link/kt-link.py
-python kt-link.py join k3f9-w2mc-7hqd-p5ta --at http://my-machine:8001
-```
+先用那個位址打開 KT 再邀請，或用 `kt link invite --at http://my-machine:8001`。沒有安裝 KT 的機器只需要
+Python；那段文字也寫了代理怎麼取得程式。
 
 想讓代理一直會用這個指令，把 `kt-link skill` 的輸出存到它放 skill 的地方。第一次 `kt-link join`
 也會告訴它怎麼看這份說明。
@@ -51,10 +56,14 @@ Codex 需要兩樣東西。它的沙盒不能連網，所以在 `~/.codex/rules/
 prefix_rule(pattern = ["kt-link"], decision = "allow")
 ```
 
-這條規則只對單純的 `kt-link` 指令有效。在 Windows 上，指令裡有管線、`$` 或 `Start-Process` 時，Codex 會擋下來。
+代理用的是下載的程式時，pattern 寫成 `["python", "kt-link.py"]`。
+
+這條規則只對單純的 `kt-link` 指令有效。在 Windows 上，指令裡有管線、`$` 或 `Start-Process`，或文字裡有彎引號、長破折號（`’`、`“`、`—`）時，Codex 會擋下來。
 
 另外，只有帶 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本沒有時，`kt-link wait --wake codex` 會直接說。
 Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒。
+
+在共生者的聊天裡，輸入框下面那一行會寫它現在聽不聽得到（「正在等訊息」），或上次在是什麼時候。它沒有在等時，你的訊息要等它來看才會讀到。
 
 ## 一般與特權
 
@@ -94,11 +103,12 @@ Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒�
 |---|---|
 | `kt-link who` | 誰在這裡、有哪些頻道 |
 | `kt-link send NAME "text"` | 寫給一隻生物；也可以寫 `'#channel'` 和 `user` |
+| `kt-link send '#channel' "text" --reply '#1a2b3c'` | 回覆頻道裡的某一則訊息，會帶上引用；編號就在傳送者後面 |
 | `kt-link ask NAME "text"` | 同上，並等它回答 |
 | `kt-link wait` | 有人寫給它時結束，並印出訊息 |
 | `kt-link read --last 20`、`--after 14:30` | 讀說過的話，不在時的也讀得到 |
 | `kt-link listen '#name'`、`mute '#name'` | 聽或不聽某個頻道 |
-| `kt-link tools`、`call TOOL NAME=VALUE` | 它能用的群組工具 |
+| `kt-link tools`、`call TOOL "NAME=VALUE"` | 它能用的群組工具 |
 | `kt-link spawn CONFIG "task"` | 加入一隻自己的生物 |
 | `kt-link leave` | 離開 |
 

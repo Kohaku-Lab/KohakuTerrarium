@@ -26,7 +26,6 @@ NODE_SIDE = (
 # File → what it still does itself.
 EXCEPTIONS = {
     "api/deps.py": "starts and stops the node of a server without accounts",
-    "api/managers/keeper.py": "gives each account's engine its Gem or Symbionts",
     "api/ext/__init__.py": "current_engine for packages",
     "studio/_runtime.py": "wraps an engine given in place of a service",
     "studio/facade_sessions.py": "the Python facade works beside its engine",
@@ -35,7 +34,7 @@ EXCEPTIONS = {
     "studio/attach/policies.py": "synchronous hints of the facade",
     "studio/persistence/resume.py": "adopts a saved session; run by the node",
     "studio/persistence/workspace_move.py": "moves a workspace; run by the node",
-    "studio/sessions/lifecycle.py": "synchronous session readers",
+    "studio/sessions/live/after_start.py": "brings sessions back; run by the node",
     "studio/sessions/live/restore.py": "restarts sessions at boot",
     "studio/sessions/live/run_classes.py": "restarts sessions at boot",
     "studio/sessions/search/search.py": "searches an open store; run by the node",

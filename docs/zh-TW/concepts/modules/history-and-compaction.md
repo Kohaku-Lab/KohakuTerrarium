@@ -104,7 +104,7 @@ provider 的溢位復原處理。`enabled: false` 也會關閉這項檢查。
 
 ## 我們怎麼實作它
 
-- `session/store.py`：以 KohakuVault 為後端的持久化儲存。
+- `session/store/`：以 KohakuVault 為後端的持久化儲存。
 - `session/output/output.py`：負責寫入事件的 output consumer。
 - `session/resume/resume.py`：把資料重播進新建好的 agent。
 - `session/search/index.py`：FTS5 查詢與向量搜尋。

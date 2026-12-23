@@ -25,7 +25,7 @@
     </div>
     <div v-if="open" class="px-3 py-2 border-t text-xs text-warm-700 dark:text-warm-300 max-h-96 overflow-y-auto flex flex-col gap-1" :class="waiting ? 'border-amber/20' : 'border-iolite/10 dark:border-iolite/15'" data-testid="inbound-list">
       <div v-for="message in messages" :key="message.id" class="flex items-baseline gap-2 min-w-0">
-        <span v-if="senders.length > 1" class="shrink-0 max-w-[30%] truncate font-semibold text-iolite-shadow dark:text-iolite-light">{{ senderOf(message) }}</span>
+        <span v-if="senders.length > 1" class="shrink-0 max-w-[30%] truncate font-semibold text-iolite-shadow dark:text-iolite-light">{{ senderOf(message, t("chat.row.you")) }}</span>
         <span v-if="messages.length > 1" class="shrink-0 min-w-10 max-w-[30%] truncate" :class="message.channel ? PLACE : 'text-warm-500 dark:text-warm-400'">{{ message.channel ? `#${message.channel}` : t("chat.row.inboundDirect") }}</span>
         <span v-if="message.ping" class="opacity-60">{{ t("chat.row.ping") }}</span>
         <component :is="scope || 'div'" v-else v-bind="scope ? { sender: message.from } : { class: 'flex-1 min-w-0' }">
@@ -59,7 +59,7 @@ const PLACE = "text-aquamarine-shadow dark:text-aquamarine-light"
 
 const open = ref(false)
 const last = computed(() => props.messages[props.messages.length - 1])
-const senders = computed(() => sendersOf(props.messages))
+const senders = computed(() => sendersOf(props.messages, t("chat.row.you")))
 const opens = computed(() => props.messages.length > 1 || !!last.value.text)
 const preview = computed(() => last.value.text.trim().split("\n", 1)[0].slice(0, 300))
 

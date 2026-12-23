@@ -9,14 +9,14 @@ tags:
 
 # Chat widgets
 
-A **widget** is interactive UI an agent puts into the conversation: an app in
+A **widget** is interactive UI a creature puts into the conversation: an app in
 the canvas, a card in the chat, a form in the side panel. Widgets are drawn by
 **renderers** in the web interface, and partly in the terminal, and talk back
-to the agent with messages.
+to the creature with messages.
 
-Two optional builtin plugins let the agent answer with more than text:
+Two optional builtin plugins let the creature answer with more than text:
 
-| Plugin | How the agent uses it | Renderer | What the agent writes |
+| Plugin | How the creature uses it | Renderer | What the creature writes |
 |---|---|---|---|
 | `ui.declarative` | inline, in every reply | `kt.ui` | `<ui>` component tags mixed with Markdown |
 | `ui.apps` | the `canvas` tool | `kt.app` | pages (HTML run in a sandboxed frame), documents, code and images |
@@ -33,6 +33,14 @@ This guide covers:
 3. [The canvas (`canvas`)](#the-canvas-canvas)
 4. [What the canvas shows](#what-the-canvas-shows)
 5. [For package authors](#for-package-authors)
+
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Files |
+|---|---|---|---|
+| Switch inline UI or the canvas on for a running creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `ui.declarative`, `ui.apps` | `/plugin` | |
+| Default for every new session | Settings → **Tools & Plugins** | | |
+| Part of a creature | **Studio** → the creature | | `plugins:` in its config |
 
 ## Presenting your answer
 
@@ -98,7 +106,7 @@ Here is the split:
   `diagram`.
 - `send="…"` on a button or form sends that text as the user's next message.
   Everything else (sliders, tabs, toggles) runs in the browser without
-  waking the agent.
+  waking the creature.
 
 The markup converts to the `kt.ui` v1 spec, so the same validator,
 expression language and components serve both. Python and the frontend run
@@ -226,14 +234,14 @@ A page is one HTML document. Inside it, `window.kt` gives:
 |---|---|
 | `kt.data` | JSON the tool passed as `data` |
 | `kt.state.get()` / `kt.state.set(patch)` | state kept with the app across reloads and resume |
-| `kt.send(name, data)` | a message to the agent; needs a recent user click in the app |
+| `kt.send(name, data)` | a message to the creature; needs a recent user click in the app |
 | `kt.openLink(url)` | opens a link after the user confirms |
 | `kt.on("theme" \| "data" \| "state", fn)` | changes pushed by the host |
 
 Style apps with the dashboard tokens: `--kt-bg`, `--kt-fg`, `--kt-muted`,
 `--kt-card`, `--kt-border`, `--kt-accent`, `--kt-font`, `--kt-mono`.
 
-A message the tool is not waiting for reaches the agent as an ordinary
+A message the tool is not waiting for reaches the creature as an ordinary
 `widget_event` trigger, marked as untrusted content. With `wait_for`, the
 tool call returns the first matching message instead, or a script error the
 app hit while the call was waiting.
@@ -283,9 +291,9 @@ the one tool, in every client.
 
 ## What the canvas shows
 
-The canvas holds **pearls** and the chat widgets the user opens there with "Open
-in canvas". A pearl is something a creature made, kept in the session with every
-version:
+The canvas holds **pearls**, which a creature made and the session keeps with every version, and the
+chat widgets the user opens there with "Open in canvas". What the user can do with them is in
+[Canvas](canvas.md).
 
 | Kind | Made by |
 |---|---|
@@ -294,47 +302,17 @@ version:
 | `code` | `canvas`: code or other plain text |
 | `image` | `canvas` with the `path` of a file, or image generation; an image generated from one that a pearl holds is that pearl's next version |
 
-Each version has a card in the chat, except pictures that the message shows
-itself. The canvas header lists the versions; an earlier one can be
-compared with the latest, or restored, which adds it as a new version. The
-canvas opens by itself only for the first pearl and only when the side is free,
-and what was open is open again after a reload.
+Each version has a card in the chat, except pictures that the message shows itself. A code block becomes
+a pearl of its creature when the user opens it in the canvas: an HTML block a page, a Markdown block a
+document. The changes of `write`, `edit` and `multi_edit` show in the tool block.
 
-A page, document or code is on the canvas while the creature still writes it: a
-document as it reads, a page and code as source; the page is drawn once it is
-complete. **Watch** beside "Writing for the canvas…" opens it, on a phone too. A
-call that is stopped leaves no version.
+A user's change of a pearl wakes nobody. With the user's next message the creature reads one line that says
+which pearl changed and how much, with the changed lines when they are short.
 
-A document is drawn as the chat draws Markdown, or shown as source; code has
-line numbers and the colours of the language its title names (`rate.py`).
+The creature reads which pearl and version a place the user points at is in, where the element is in the page,
+its text, and the lines or the area in percent. What comes from the pearl is marked as untrusted.
 
-The user changes the title and text of a page, document or code with the pencil
-in the header, while the session runs. Saving makes a version of theirs. When the
-creature made a newer one meanwhile, nothing is overwritten: the user compares
-the two and chooses. With the user's next message the creature reads one line
-that says which pearl changed and how much, with the changed lines when they are
-short; a change alone never wakes it. On a phone the text cannot be changed.
-
-With the hand in the header the user points at a place: a click takes an element
-of a page or a paragraph, heading or cell of a document, a drag takes an area of a
-page or image, or lines of the source. On a phone it is a tap, and a finger draws
-an area on pictures and `<canvas>` drawings. The place stands above the draft to
-the creature that made the pearl, and goes out only when the user sends the
-message. The creature reads which pearl and version it is, where the element is in
-the page, its text, the lines or the area in percent. What comes from the pearl is
-marked as untrusted. The sent message shows the place too; a click on it opens that
-version.
-
-The **Pearls** page of the Library lists what the creatures of every session made,
-running or not, with a search over title, creature, session and project. Opening
-one opens its session, resumed if necessary, with the pearl on the canvas. With
-accounts it lists the sessions that the account's own session list shows.
-
-Code blocks stay in the chat until the user chooses "Open in canvas": the block
-is then a pearl of that creature, an HTML block a page and a Markdown block a
-document. The changes of `write`, `edit` and `multi_edit` show in the tool
-block. `##canvas##` / `##artifact##` markers in assistant
-text are shown too; they are deprecated.
+`##canvas##` / `##artifact##` markers in assistant text are shown too; they are deprecated.
 
 ## For package authors
 

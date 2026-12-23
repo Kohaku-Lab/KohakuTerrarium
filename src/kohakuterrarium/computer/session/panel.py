@@ -1,0 +1,137 @@
+"""The user's part of a screen: the live picture, and mouse and keyboard on request.
+
+Frames to the panel are ``{"type": "state", …}`` and ``{"type": "frame",
+"jpeg": bytes}``. The panel sends ``start``, ``take``, ``give_back``, ``keep``
+and ``{"type": "input", "step": {…}}``.
+"""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from kohakuterrarium.computer.errors import ComputerError, ScreenError, StepListError
+from kohakuterrarium.computer.places.protocol import Screen
+from kohakuterrarium.computer.session.control import USER
+from kohakuterrarium.computer.session.session import ComputerSession
+from kohakuterrarium.computer.steps.check import checked_steps
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+WATCH_EVERY_S = 0.2
+WORK_EVERY_S = 0.1
+INPUTS = frozenset({"click", "move", "down", "up", "drag", "scroll", "key", "type"})
+
+Send = Callable[[dict[str, Any]], Awaitable[None]]
+Receive = Callable[[], Awaitable[dict[str, Any]]]
+
+
+class Panel:
+    """One open panel on the session's screen; it never starts a computer unasked."""
+
+    def __init__(self, session: ComputerSession, send: Send, receive: Receive) -> None:
+        self._session = session
+        self._send = send
+        self._receive = receive
+        self._viewer: Screen | None = None
+        self._connecting = asyncio.Lock()
+        self._told: dict[str, Any] | None = None
+
+    async def run(self) -> None:
+        """Serve the panel until its connection ends."""
+        jobs = {asyncio.create_task(self._show()), asyncio.create_task(self._listen())}
+        try:
+            done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
+            for job in done:
+                job.result()
+        finally:
+            for job in jobs:
+                job.cancel()
+            await asyncio.gather(*jobs, return_exceptions=True)
+            self._session.control.leave()
+            await self._drop_viewer()
+
+    async def _show(self) -> None:
+        fresh = True
+        while True:
+            await self._tell()
+            if self._session.running:
+                try:
+                    viewer = await self._connected()
+                    picture = await viewer.view(fresh=fresh)
+                    if picture is not None:
+                        await self._send({"type": "frame", "jpeg": picture})
+                    fresh = False
+                except ComputerError as exc:
+                    logger.debug("The view of a screen ended", error=str(exc))
+                    fresh = True
+                    await self._drop_viewer()
+            elif self._viewer is not None:
+                fresh = True
+                await self._drop_viewer()
+            busy = self._session.control.holder == USER
+            await asyncio.sleep(WORK_EVERY_S if busy else WATCH_EVERY_S)
+
+    async def _listen(self) -> None:
+        while True:
+            message = await self._receive()
+            try:
+                await self._take_message(message)
+            except ComputerError as exc:
+                await self._tell(error=str(exc))
+
+    async def _take_message(self, message: dict[str, Any]) -> None:
+        control = self._session.control
+        match message.get("type"):
+            case "start":
+                await self._connected()
+            case "take":
+                await self._connected()
+                control.take()
+            case "give_back":
+                await self._let_go()
+                control.give_back()
+            case "keep":
+                control.touch()
+            case "input" if control.holder == USER and self._session.running:
+                control.touch()
+                await self._input(message.get("step"))
+
+    async def _input(self, step: Any) -> None:
+        viewer = await self._connected()
+        try:
+            for one in checked_steps(step, viewer.size, INPUTS):
+                await viewer.perform(one)
+        except (StepListError, ScreenError) as exc:
+            # a pointer beyond the edge or an unknown key of the user's keyboard
+            logger.debug("An input of the user was left out", error=str(exc))
+
+    async def _let_go(self) -> None:
+        if self._viewer is not None:
+            await self._viewer.let_go()
+
+    async def _tell(self, error: str = "") -> None:
+        """Send the state when it is not what the panel was told last."""
+        state = {
+            "type": "state",
+            "place": self._session.place.id,
+            "running": self._session.running,
+            "size": list(self._session.size or ()),
+            **self._session.control.state(),
+        }
+        if error:
+            await self._send({**state, "error": error})
+        elif state != self._told:
+            await self._send(state)
+        self._told = state
+
+    async def _connected(self) -> Screen:
+        async with self._connecting:
+            if self._viewer is None:
+                self._viewer = await self._session.viewer()
+            return self._viewer
+
+    async def _drop_viewer(self) -> None:
+        viewer, self._viewer = self._viewer, None
+        if viewer is not None:
+            await viewer.close()

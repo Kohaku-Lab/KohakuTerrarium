@@ -1,13 +1,21 @@
 """How a logged message from elsewhere is shown."""
 
+# The trigger whose notice tells that the server restarted.
+RESTARTED = "server_restart"
+# The source of an input that is this note, in sessions of earlier versions.
+_RESTART_SOURCE = "resume"
+
 
 def as_shown(event: dict) -> dict:
     """An ``inbound_message`` row as the activity row that shows it.
 
     A message from another creature becomes an ``activity:wire_inbound`` row and
     a firing a ``trigger_fired`` one, the types that sessions of earlier versions
-    store. Every other row, and one without a notice, is returned as it is.
+    store; the note of a restart is one too. Every other row, and one without a
+    notice, is returned as it is.
     """
+    if event.get("type") == "user_input" and event.get("source") == _RESTART_SOURCE:
+        return {**event, "type": "trigger_fired", "trigger_id": RESTARTED}
     notice = event.get("notice")
     if event.get("type") != "inbound_message" or not isinstance(notice, dict):
         return event

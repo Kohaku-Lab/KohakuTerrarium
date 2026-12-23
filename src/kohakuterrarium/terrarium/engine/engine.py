@@ -173,6 +173,8 @@ class Terrarium:
         # graph_ids whose stores THIS engine minted (closed on shutdown).
         self._owned_sessions: set[str] = set()
         self._subscribers: list[_observability.Subscriber] = []
+        # Each says whether it takes the questions of a creature that nobody sees.
+        self._answerers: list[Callable[[Creature], bool]] = []
         self._running = True
         self._shutting_down = False
         # Live runtime-graph prompt block — refreshed reactively when the
@@ -659,6 +661,7 @@ class Terrarium:
         _channels.register_channel_in_environment(
             env.shared_channels, info, engine=self, graph_id=gid
         )
+        self._emit_channel_change(gid, info.name)
         await _checkpoint.checkpoint(self, gid)
         return info
 
@@ -678,6 +681,12 @@ class Terrarium:
         live = self._environments[gid].shared_channels.get(name)
         if live is not None:
             live.description = info.description
+        self._emit_channel_change(gid, name)
+        await _checkpoint.checkpoint(self, gid)
+        return info
+
+    def _emit_channel_change(self, gid: str, name: str) -> None:
+        """Tell that a channel is new or was changed, with nobody wired anew."""
         self._emit(
             EngineEvent(
                 kind=EventKind.TOPOLOGY_CHANGED,
@@ -691,8 +700,6 @@ class Terrarium:
                 },
             )
         )
-        await _checkpoint.checkpoint(self, gid)
-        return info
 
     async def rename_channel(self, graph: GraphRef, old: str, new: str) -> str:
         """Rename a local channel while retaining its live delivery queues."""

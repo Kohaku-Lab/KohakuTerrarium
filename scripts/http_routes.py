@@ -104,7 +104,7 @@ FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
         },
     ),
     (
-        ("/api/nodes", "/api/lab"),
+        ("/api/nodes", "/api/node", "/api/lab"),
         {"en": "Machines", "zh-TW": "機器", "zh-CN": "机器"},
     ),
     (

@@ -24,11 +24,11 @@ from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.users import count_admins
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.setup.connect.attempt import Attempt
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.tutorial import run
-from kohakuterrarium.studio.setup.tutorial.run import Tutorial
 from kohakuterrarium.studio.setup.view import build_guest
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -241,7 +241,7 @@ async def read_tutorial(
     service: TerrariumService = Depends(get_service),
 ):
     """The practice session and the lesson the user is in."""
-    return await Tutorial(service).view(lang)
+    return await ask_here(service, "tutorial.view", lang=lang)
 
 
 @router.post("/tutorial", dependencies=_owner)
@@ -251,13 +251,12 @@ async def tutorial(
     service: TerrariumService = Depends(get_service),
 ):
     """One step of the tutorial; returns the view, and in ``todo`` what the screen does."""
-    lessons = Tutorial(service)
     todo = None
     match body.action:
         case "start":
-            await lessons.start(lang, demo=body.demo)
+            await ask_here(service, "tutorial.start", lang=lang, demo=body.demo)
         case "act":
-            todo = await lessons.act(lang)
+            todo = await ask_here(service, "tutorial.act", lang=lang)
         case "done":
             await asyncio.to_thread(run.finish, body.lesson)
         case "next":
@@ -265,10 +264,11 @@ async def tutorial(
         case "leave":
             await asyncio.to_thread(run.leave)
         case "remove":
-            await lessons.remove()
+            await ask_here(service, "tutorial.remove")
         case _:
             raise InvalidRequestError(f"Unknown action: {body.action}")
-    return {**await lessons.view(lang), "todo": todo}
+    view = await ask_here(service, "tutorial.view", lang=lang)
+    return {**view, "todo": todo}
 
 
 @router.post("/answered", dependencies=_owner)

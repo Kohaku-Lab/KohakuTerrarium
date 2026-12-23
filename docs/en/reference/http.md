@@ -331,20 +331,21 @@ question of that creature; `count` is how many it has.
 
 Delete a session. Accepts stem or full filename. With `?artifacts=true` its
 pictures, videos and other files are deleted too, unless another saved session
-may show them; by default they stay. The copy on the machine that ran the session
-is deleted as well, with its files under the same rule: at once, or when that
-machine is back.
+may show them; by default they stay. The copies on every machine that ran the
+session are deleted as well, with their files under the same rule: at once, or when
+the machine is back.
 
 Response: `{"status": "deleted", "name", "files", "artifacts", "node",
 "node_waits"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
-`node` names the machine with a copy (empty without one), and `node_waits` says
-that it still has to delete it.
+`node` names the machines with a copy, separated by commas (empty without one).
+With `node_waits` it names those that still have to delete theirs.
 
 ### `GET /api/sessions/{session_name}/deletion`
 
 What deleting a session concerns, for the question before it: `files` and `bytes`
 (its pictures, videos and other files), `shown_elsewhere` (another saved session
-may show them, so they stay), `pearls`, `node` and `node_away`.
+may show them, so they stay), `pearls`, `node` (the machines with a copy) and
+`node_away` (then `node` names only those that are away).
 
 ### `POST /api/sessions/{session_name}/resume`
 
@@ -607,6 +608,27 @@ All project routes follow the request's user under multi-user auth (no admin
 token needed).
 
 ---
+
+## The node process
+
+Requests about creatures wait while their process starts, and get `503` while it is stopped.
+
+### `GET /api/node`
+
+`{"separate": false, "state": "ready"}` when the creatures run in the server. Else
+`state` is `starting`, `ready`, `busy`, `restarting` or `stopped`, with `since` (seconds),
+`crashes`, `exit_code` and `left_out`, the sessions that were not opened again.
+`WS /ws/changes` tells about it as the kind `node`.
+
+### `POST /api/node/start`, `POST /api/node/restart`
+
+Start a stopped process, or close its sessions and open them in a new one. Both answer
+like `GET /api/node`, and `409` when the creatures run in the server.
+
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on`
+
+Have a creature go on with the turn that was cut off (its turn status has
+`"cut_off": true`). Response: `{"going": bool}`, `false` when there is none.
 
 ## Gems
 
@@ -1011,6 +1033,20 @@ The [spawn limits](configuration.md#spawn-limits) of the whole KT:
 a default back. A change counts at once for running creatures. `PUT` needs the
 admin token when one is set.
 
+#### `GET /api/settings/node`, `PUT /api/settings/node`
+
+[Where creatures run](configuration.md#node-process-nodejson): `{"process":
+"same" | "separate", "can_separate", "from_environment"}`. `from_environment` is the
+value of `KT_NODE_PROCESS`, which goes before the setting, or `null`. The body of `PUT`
+is `{"process"}`; `null` brings the default back. The next server start reads it. `PUT`
+needs the admin token when one is set.
+
+#### `GET /api/settings/logs`, `PUT /api/settings/logs`
+
+After how many days KT deletes [its log files](configuration.md#log-files-logsjson):
+`{"keep_days": 30}`, `0` for never. In the body of `PUT`, `null` brings the default back;
+`400` for anything but a whole number from 0 on. `PUT` needs the admin token when one is set.
+
 #### `GET /api/settings/module-defaults`
 
 Returns `{"modules": [...]}`. Each entry includes `type`, `name`, `description`,
@@ -1154,6 +1190,8 @@ From the client:
   `{"type": "input_cancel", "event_id"}`: change or withdraw a message that
   waits. The answer (`input_edit_ack`, `input_cancel_ack`) has the `status`
   `edited`, `cancelled` or `already_sent`.
+- `{"type": "input_send", "event_id"}`: send a message that has `unsent: true` among
+  what waits. KT stopped before a turn took it. `input_cancel` takes it back.
 - `{"type": "ui_reply", "event_id", "action_id", "values"?}`: answer a question or
   an approval. The answer is `ui_reply_ack`.
 - `client_hello` (`{renderers: {...}}`), `widget_msg`, `widget_state` and
@@ -1245,7 +1283,8 @@ Outbound:
 - `{"type": "line", "ts", "level", "module", "text"}`: streamed.
 - `{"type": "error", "text"}`.
 
-The server first replays the last ~200 lines, then streams new ones.
+The server first replays the last ~200 lines, then streams new ones. The file is made
+with the first line; until then only `meta` is sent.
 
 ### `WS /ws/daemon/logs`
 
@@ -1533,7 +1572,8 @@ and `ts` (Unix seconds).
     `trigger_id`, `event_type`, `channel`, `sender`, `content`,
     `prompt_tokens`, `completion_tokens`, `total_tokens`,
     `cached_tokens`, `reasoning_tokens` (only when the provider reports
-    it), `round`, `summary`, `messages_compacted`,
+    it), `round`, `summary`, `messages_compacted`, `notes_chars` (how many characters
+    at the end of `summary` are the notes of the memory),
     `session_id`, `model`, `agent_name`, `max_context`,
     `compact_threshold`, `error_type`, `error`, `messages_cleared`,
     `background`, `subagent`, `tool`, `interrupted`, `final_state`

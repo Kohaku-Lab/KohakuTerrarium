@@ -4,9 +4,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.errors import error_text
-from kohakuterrarium.studio.editors.codegen.tool import (
-    BASE_IMPORTS as TOOL_BASE_IMPORTS,
-)
+from kohakuterrarium.studio.editors.codegen.init import get_codegen
 from kohakuterrarium.studio.editors.templates import import_block, render
 
 router = APIRouter()
@@ -39,7 +37,7 @@ def _defaults(template: str) -> dict:
     match template:
         case "tool.py.j2":
             return {
-                "import_block": import_block(TOOL_BASE_IMPORTS),
+                "import_block": import_block(get_codegen("tools").BASE_IMPORTS),
                 "needs_context": False,
                 "parameters": None,
             }

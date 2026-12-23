@@ -68,7 +68,7 @@
       </div>
 
       <!-- Empty state -->
-      <div v-else-if="currentList.length === 0" class="flex flex-col items-center text-center gap-2 py-12">
+      <div v-else-if="currentList.length === 0" v-show="!errorText" class="flex flex-col items-center text-center gap-2 py-12">
         <span class="i-carbon-search-locate text-[36px] text-warm-400 dark:text-warm-600" aria-hidden="true" />
         <h3 class="text-[12px] font-semibold text-warm-700 dark:text-warm-300">
           {{ emptyTitle }}
@@ -122,6 +122,7 @@ import InstalledPackagesAccordion from "@/features/catalog/InstalledPackagesAcco
 import LibraryModules from "@/features/catalog/LibraryModules.vue"
 import SourceListSettings from "@/features/catalog/SourceListSettings.vue"
 import PackageFilesDrawer from "@/features/catalog/PackageFilesDrawer.vue"
+import { packageName } from "@/features/catalog/packageName"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
 import { packagesAPI, registryAPI } from "@/platform/api/api"
@@ -172,7 +173,7 @@ const loading = computed(() => (activeTab.value === "browse" ? marketplace.loadi
 const errorText = computed(() => {
   const err = activeTab.value === "browse" ? marketplace.error : installedError.value
   if (!err) return ""
-  return typeof err === "string" ? err : err?.message || String(err)
+  return typeof err === "string" ? err : err?.response?.data?.detail || err?.message || String(err)
 })
 
 const allTags = computed(() => marketplace.allTags)
@@ -206,7 +207,7 @@ const currentList = computed(() => {
   const q = query.value.trim().toLowerCase()
   return installed.value.filter((pkg) => {
     if (!q) return true
-    return (pkg.name || "").toLowerCase().includes(q) || (pkg.description || "").toLowerCase().includes(q)
+    return (packageName(pkg, t) || "").toLowerCase().includes(q) || (pkg.description || "").toLowerCase().includes(q)
   })
 })
 

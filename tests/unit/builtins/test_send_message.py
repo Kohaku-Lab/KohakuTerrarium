@@ -80,6 +80,16 @@ class TestSendMessageEngineGate:
             topo_ch = env.shared_channels.get("ops")
             assert topo_ch is not None
             assert not list(topo_ch.history)
+
+            # A privileged creature needs no wire; its message goes to the
+            # channel of the graph.
+            alpha.is_privileged = True
+            result = await tool._execute(
+                {"channel": "ops", "message": "from above"}, context=ctx
+            )
+            assert result.error is None
+            assert [m.content for m in topo_ch.history] == ["from above"]
+            assert not list(private_ch.history)
         finally:
             await engine.shutdown()
 

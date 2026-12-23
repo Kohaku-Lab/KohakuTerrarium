@@ -249,7 +249,7 @@ store 自己的线程上复制：
   recipe 驱动的拓扑重建。
 - `src/kohakuterrarium/terrarium/events.py`：`EngineEvent` 分类、
   `EventFilter`。
-- `src/kohakuterrarium/session/store.py`：协调器使用的
+- `src/kohakuterrarium/session/store/`：协调器使用的
   `SessionStore` API。
 
 ## 另见

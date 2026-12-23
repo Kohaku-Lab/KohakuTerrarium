@@ -250,7 +250,7 @@ def resolve_then_run(
     if agent_path is None:
         if not (sys.stdin.isatty() and sys.stdout.isatty()):
             print(
-                "kt-cli / kt-tui need an interactive terminal to pick an agent.\n"
+                "kt-cli / kt-tui need an interactive terminal to pick a creature.\n"
                 "Pass a creature or recipe explicitly "
                 "(e.g. `kt-cli @kt-biome/creatures/general`),\n"
                 "or run a configured creature headless with `kt run <path>`."

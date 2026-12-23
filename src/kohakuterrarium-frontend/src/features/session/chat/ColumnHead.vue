@@ -3,6 +3,7 @@
     <span v-if="option?.kind === 'channel'" class="text-aquamarine">#</span>
     <CreatureMark v-else-if="option" :state="creatureState(option.status, isCreatureBusy(ctx.chat, tabKey))" />
     <span class="truncate flex-1">{{ option?.name || "" }}</span>
+    <button v-if="option?.kind === 'channel' && membersShown !== null" type="button" class="h-7 px-2 rounded-md flex items-center gap-1.5 hover:bg-warm-100 dark:hover:bg-warm-800" :class="membersShown ? 'text-iolite dark:text-iolite-light' : 'text-warm-500'" :aria-pressed="membersShown" :title="t('members.show')" data-test="v2-column-members" @click="$emit('members')"><span class="i-carbon-user-multiple" />{{ memberCount }}</button>
     <button v-if="closable" type="button" class="w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('rail.closeBeside')" :aria-label="t('rail.closeBeside')" data-test="v2-second-close" @click="$emit('close')"><span class="i-carbon-close" /></button>
   </header>
 </template>
@@ -12,17 +13,20 @@ import { computed } from "vue"
 
 import CreatureMark from "@/design/CreatureMark.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { conversationOptions, creatureState, isCreatureBusy } from "@/features/session/model/sessionModel"
+import { channelMembers, conversationOptions, creatureState, isCreatureBusy } from "@/features/session/model/sessionModel"
 import { useV2T } from "@/features/session/model/v2Strings"
 
 /** Names the conversation of one column while two are shown. */
 const props = defineProps({
   tabKey: { type: String, default: null },
   closable: { type: Boolean, default: false },
+  // Whether the members of a channel are open; null leaves the button out.
+  membersShown: { type: Boolean, default: null },
 })
-defineEmits(["close"])
+defineEmits(["close", "members"])
 
 const ctx = useSessionV2()
 const t = useV2T()
 const option = computed(() => conversationOptions(ctx.instance.value, ctx.chat._rootSourceName).find((o) => o.key === props.tabKey))
+const memberCount = computed(() => (option.value?.kind === "channel" ? channelMembers(ctx.instance.value, option.value.name).length : 0))
 </script>

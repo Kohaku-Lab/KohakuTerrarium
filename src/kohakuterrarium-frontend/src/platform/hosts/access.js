@@ -1,6 +1,7 @@
 /**
  * Whether the signed-in account is limited on the active host. A limited account
- * has its folders, but no commands, terminal, logs or environment.
+ * has its folders, but no commands, terminal, creature's screen, logs or
+ * environment.
  */
 
 import { defineStore } from "pinia"
@@ -9,7 +10,7 @@ import { useAuthStore } from "@/platform/hosts/auth"
 import api from "@/platform/api/api"
 
 /** What a limited account is without, by the id its tabs and tools have. */
-const CLOSED_PARTS = new Set(["logs", "env", "terminal"])
+const CLOSED_PARTS = new Set(["logs", "env", "terminal", "screen"])
 
 export const useAccessStore = defineStore("access", {
   state: () => ({

@@ -88,6 +88,11 @@ def is_local_project(name: str) -> bool:
     return name.strip() == LOCAL_PROJECT_NAME
 
 
+def shown_name(name: str) -> str:
+    """What a list for people calls the package ``name``."""
+    return "Local project" if is_local_project(name) else name
+
+
 def read_link(name: str) -> Path | None:
     """Read a package ``.link`` pointer file and return the target path."""
     link_file = _packages_dir() / f"{name}{LINK_SUFFIX}"

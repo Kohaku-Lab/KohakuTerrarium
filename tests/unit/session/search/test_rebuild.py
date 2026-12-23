@@ -98,7 +98,7 @@ def test_cli_rebuilds_all_agents_preserves_history_and_preferences(tmp_path, cap
     original = events(path)
     args = build_parser().parse_args(["memory", "rebuild", str(path)])
     assert COMMANDS[args.command](args) == 0
-    assert "across 3 agents" in capsys.readouterr().out
+    assert "across 3 creatures" in capsys.readouterr().out
     (backup,) = backups(path)
     assert events(path) == events(backup) == original
     assert inspect_index(backup).fts_rows == 2

@@ -1,0 +1,298 @@
+"""Integration suite for ``laboratory/node/apart`` and ``serving/node``.
+
+A server whose creatures run in a process of their own, which is a real one here. The
+model is scripted in both processes: in the other one by ``KT_TEST_LLM_SCRIPT``.
+"""
+
+import json
+import time
+
+import psutil
+import pytest
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from kohakuterrarium.api import deps
+from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.node import make_node
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory._internal.door import Door
+from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
+from kohakuterrarium.laboratory.node.parts import NodeParts
+from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.sessions.live import live_sessions
+from kohakuterrarium.terrarium import Terrarium
+from tests.helpers.lab_sockets import join
+from tests.helpers.waiting import wait_until
+
+pytestmark = pytest.mark.timeout(130)
+
+SLOW = {"response": "word " * 400, "delay_per_chunk": 0.1, "chunk_size": 5}
+CREATURE = """name: {name}
+system_prompt: You help.
+input: {{type: none}}
+output: {{type: none}}
+"""
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    """Folders of a server, with two creatures; gives a function that sets the replies."""
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+    monkeypatch.setenv("KT_NODE_PROCESS", "separate")
+    script = tmp_path / "script.json"
+    monkeypatch.setenv("KT_TEST_LLM_SCRIPT", str(script))
+    monkeypatch.chdir(tmp_path)
+    for name in ("alice", "bob"):
+        (tmp_path / name).mkdir()
+        text = CREATURE.format(name=name)
+        (tmp_path / name / "config.yaml").write_text(text, encoding="utf-8")
+
+    def replies(*script_entries):
+        script.write_text(json.dumps({"script": script_entries}), encoding="utf-8")
+
+    replies("fine")
+    deps.set_service(None)
+    yield replies
+    deps.set_service(None)
+    close_session_index()
+
+
+def _until(check, seconds=30):
+    end = time.monotonic() + seconds
+    while not (found := check()):
+        assert time.monotonic() < end, "it does not happen"
+        time.sleep(0.05)
+    return found
+
+
+def _read_until(ws, kind):
+    frames = [ws.receive_json()]
+    while frames[-1].get("type") != kind:
+        frames.append(ws.receive_json())
+    return frames
+
+
+def _keepers(client):
+    """Who keeps each of the open conversations for itself."""
+    rows = client.get("/api/sessions/open").json()
+    return sorted((row["kept_by"] for row in rows), key=bool)
+
+
+class TestNodeProcessIntegration:
+    def test_a_server_whose_creatures_run_beside_it(self, world, tmp_path):
+        with TestClient(create_app()) as client:
+
+            def get(url):
+                answer = client.get(url)
+                assert answer.status_code == 200, answer.text
+                return answer.json()
+
+            def row_of(name):
+                rows = get("/api/sessions/open")
+                (row,) = [row for row in rows if row.get("runtime_id") == name]
+                return row
+
+            def turn_of(name):
+                return row_of(name).get("turn") or {}
+
+            _until(lambda: get("/api/node")["state"] == "ready")
+            assert get("/api/node")["separate"] is True
+            keeper = deps._node.keeper
+            first_pid = keeper.status.pid
+            assert psutil.pid_exists(first_pid)
+
+            # A session is started, talked to and watched like any other.
+            made = client.post(
+                "/api/sessions/active/creature",
+                json={"config_path": str(tmp_path / "alice"), "pwd": str(tmp_path)},
+            )
+            assert made.status_code == 200, made.text
+            sid = made.json()["session_id"]
+            cid = made.json()["creatures"][0]["creature_id"]
+            creature = f"/api/sessions/{sid}/creatures/{cid}"
+            chat = f"/ws/sessions/{sid}/creatures/{cid}/chat"
+            with (
+                client.websocket_connect(f"/ws/sessions/{sid}/events") as events,
+                client.websocket_connect(chat) as ws,
+            ):
+                assert events.receive_json()["type"] == "subscribed"
+                ws.send_json({"type": "input", "content": "hello"})
+                said = [f.get("content") for f in _read_until(ws, "idle")]
+                assert "fine" in "".join(text for text in said if text)
+                seen = events.receive_json()
+                assert seen["key"].startswith("alice:e")
+            assert "You help." in get(f"{creature}/system-prompt")["text"]
+            assert get("/api/sessions/active")[0]["session_id"] == sid
+            url = f"/api/sessions/active/terrariums/{sid}/rename"
+            assert client.post(url, json={"name": "Walk"}).status_code == 200
+            assert get("/api/sessions/active")[0]["name"] == "Walk"
+            # The list of saved sessions does not take it for one that was cut off.
+            (saved_row,) = get("/api/sessions")["sessions"]
+            assert saved_row["stop_reason"] is None
+
+            # A Gem lives there too.
+            made = client.post("/api/gems", json={"name": "Ruby"})
+            assert made.status_code == 200, made.text
+            _until(lambda: get("/api/gems/ruby/diary")["entries"])
+            assert get("/api/gems/options")["everywhere"] is True
+            _until(lambda: _keepers(client) == [None, {"kind": "gem", "id": "ruby"}])
+
+            # What else only a node can tell or do.
+            assert get("/api/metrics/snapshot")
+            assert get("/api/symbionts")["symbionts"] == []
+            assert (
+                client.put("/api/settings/spawn", json={"first": 3}).json()["first"]
+                == 3
+            )
+            rows = get("/api/sessions/restore-state")["rows"]
+            assert isinstance(rows, list)
+            saved = row_of(sid)["saved_name"]
+            assert client.delete(f"/api/sessions/active/{sid}").status_code == 200
+            assert sid not in [one["session_id"] for one in get("/api/sessions/active")]
+            again = client.post(f"/api/sessions/{saved}/resume", json={})
+            assert again.status_code == 200, again.text
+            sid = _until(
+                lambda: next(
+                    (
+                        one["session_id"]
+                        for one in get("/api/sessions/active")
+                        if one["name"] == "Walk"
+                    ),
+                    None,
+                )
+            )
+            (one,) = get(f"/api/sessions/active/{sid}")["creatures"]
+            creature = f"/api/sessions/{sid}/creatures/{one['creature_id']}"
+            chat = f"/ws/sessions/{sid}/creatures/{one['creature_id']}/chat"
+            assert "session_id" in get("/api/setup/tutorial")
+
+            # The process ends in the middle of an answer.
+            world(SLOW)
+            assert client.post("/api/node/restart").status_code == 200
+            _until(lambda: get("/api/node")["state"] == "ready")
+            assert keeper.status.pid != first_pid and not psutil.pid_exists(first_pid)
+            assert get("/api/node")["crashes"] == 0
+            _until(lambda: turn_of(sid).get("state") is not None)
+            with client.websocket_connect(chat) as ws:
+                ws.send_json({"type": "input", "content": "a long story"})
+                for _ in range(3):
+                    _read_until(ws, "text")
+                world("back again")
+                psutil.Process(keeper.status.pid).kill()
+                with pytest.raises(WebSocketDisconnect) as closed:
+                    while True:
+                        ws.receive_json()
+            assert closed.value.code == 1012
+            # The page still has its list, and the history as soon as it is back.
+            assert sid in [row["session_id"] for row in get("/api/sessions/active")]
+            history = get(f"{creature}/history?paged=true&limit=100")
+            assert "a long story" in json.dumps(history)
+            _until(lambda: turn_of(sid).get("cut_off"))
+            time.sleep(1)
+            assert turn_of(sid)["cut_off"] and get("/api/node")["crashes"] == 1
+            # It goes on when the user says so, and not before.
+            assert client.post(f"{creature}/go-on").json() == {"going": True}
+            _until(lambda: "back again" in json.dumps(get(f"{creature}/history")))
+            _until(lambda: not turn_of(sid).get("cut_off"))
+            assert client.post(f"{creature}/go-on").json() == {"going": False}
+            # What was typed behind a running turn comes back with the process, once.
+            world(SLOW)
+            assert client.post("/api/node/restart").status_code == 200
+            _until(lambda: turn_of(sid).get("state") not in (None, "running"))
+            with client.websocket_connect(chat) as ws:
+                ws.send_json({"type": "input", "content": "another story"})
+                _read_until(ws, "text")
+                ws.send_json({"type": "input", "content": "and then", "event_id": "p7"})
+                _read_until(ws, "input_queued")
+                world("the end")
+                psutil.Process(keeper.status.pid).kill()
+                with pytest.raises(WebSocketDisconnect):
+                    while True:
+                        ws.receive_json()
+            _until(lambda: "the end" in json.dumps(get(f"{creature}/history")))
+            _until(lambda: turn_of(sid).get("state") not in (None, "running"))
+            events = get(f"{creature}/history")["events"]
+            kinds = [e["type"] for e in events if e.get("pending_id") == "p7"]
+            assert kinds.count("user_input") == 1 and "user_input_injected" not in kinds
+            _until(lambda: [g["id"] for g in get("/api/gems")] == ["ruby"])
+            # The server ends with one more message behind a running turn.
+            world(SLOW)
+            assert client.post("/api/node/restart").status_code == 200
+            _until(lambda: turn_of(sid).get("state") not in (None, "running"))
+            with client.websocket_connect(chat) as ws:
+                ws.send_json({"type": "input", "content": "the last story"})
+                _read_until(ws, "text")
+                ws.send_json({"type": "input", "content": "p.s.", "event_id": "p8"})
+                _read_until(ws, "input_queued")
+            last_pid = keeper.status.pid
+            world("your p.s. came")
+        _until(lambda: not psutil.pid_exists(last_pid))
+
+        # The server comes back. The user opens the session, and sends the message.
+        file = tmp_path / "sessions" / f"{saved}.kohakutr"
+        assert live_sessions().remove(file)
+        deps.set_service(None)
+        with TestClient(create_app()) as client:
+            _until(lambda: client.get("/api/node").json()["state"] == "ready")
+            opened = client.post(f"/api/sessions/{saved}/resume", json={})
+            assert opened.status_code == 200, opened.text
+            sid = opened.json()["instance_id"]
+            (one,) = client.get(f"/api/sessions/active/{sid}").json()["creatures"]
+            creature = f"/api/sessions/{sid}/creatures/{one['creature_id']}"
+            chat = f"/ws/sessions/{sid}/creatures/{one['creature_id']}/chat"
+            with client.websocket_connect(chat) as ws:
+                info = _read_until(ws, "activity")[-1]
+                (unsent,) = info["waiting"]
+                assert unsent["unsent"] and unsent["preview"] == "p.s."
+                history = client.get(f"{creature}/history").json()
+                assert "p.s." not in json.dumps(history["events"])
+                ws.send_json({"type": "input_send", "event_id": "p8"})
+                assert _read_until(ws, "user_input")[-1]["event_id"] == "p8"
+                _read_until(ws, "processing_end")
+            history = json.dumps(client.get(f"{creature}/history").json())
+            assert "your p.s. came" in history and "back again" in history
+            _until(lambda: client.get("/api/gems").json())
+            _until(lambda: _keepers(client).count(None) == 1)
+            assert client.delete("/api/gems/ruby").json() == {"status": "removed"}
+            _until(lambda: not any(_keepers(client)))
+            # A session that runs over there ends before its files are deleted.
+            assert file.exists()
+            gone = client.delete(f"/api/sessions/{saved}")
+            assert gone.status_code == 200, gone.text
+            assert not file.exists() and not client.get("/api/sessions/active").json()
+
+    async def test_its_creatures_work_with_other_machines(self, world, tmp_path):
+        body = f"@@config_path={tmp_path / 'bob'}\n@@machine=w1\n@@task=find the logs\n"
+        world(f"[/group_add_node]\n{body}[group_add_node/]", "it looks")
+        node = make_node(tmp_path / "sessions")
+
+        async def host_of(_token):
+            return await node.open()
+
+        door = Door(WebSocketTransport(), host_of)
+        await door.open("127.0.0.1", 0)
+        there, worker = Terrarium(), None
+        try:
+            await node.begin()
+            lead = await node.service.add_creature(
+                AgentConfig(name="lead", tool_format="bracket"), is_privileged=True
+            )
+            assert node.directory.creature(lead.creature_id) is not None
+            worker = await join(door, "w1")
+            NodeParts(there, worker)
+            await wait_until(lambda: node.service.connected_nodes() == ("w1",))
+            await node.service.inject_input(lead.creature_id, "send somebody")
+            (child,) = await wait_until(there.list_creatures, timeout=30)
+            assert child.name == "bob" and not child.is_privileged
+            status = await node.service.status_snapshot()
+            assert list(status["_host"]["creatures"]) == [lead.creature_id]
+            assert list(status["w1"]["creatures"]) == [child.creature_id]
+        finally:
+            if worker is not None:
+                await worker.stop()
+            await door.close()
+            await node.stop()
+            await there.shutdown()
+        assert node.keeper._process is None

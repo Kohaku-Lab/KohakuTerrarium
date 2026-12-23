@@ -242,11 +242,11 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 Query 参数：
 
-| 参数 | 型别 | 默认 | 说明 |
+| 参数 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `limit` | int | `20` | 最多返回几个。 |
 | `offset` | int | `0` | 跳过 N 个。 |
-| `search` | str | （无） | 依名字、config、代理、preview 过滤 (不分大小写)。 |
+| `search` | str |（无）| 依名字、config、代理、preview 过滤 (不分大小写)。 |
 | `refresh` | bool | `false` | 强制重建索引。 |
 | `project` | str | （无） | 只列这个项目 id 的会话（见 [项目](#项目-projects)）；`none` = 没有工作文件夹的会话。 |
 
@@ -260,7 +260,8 @@ Response：
       "config_path": "...", "agents": [...], "terrarium_name": "...",
       "status": "...", "created_at": "...", "last_active": "...",
       "preview": "...", "pwd": "...",
-      "project": {"id": "p_1a2b3c4d5e6f", "name": "repo-x"}
+      "project": {"id": "p_1a2b3c4d5e6f", "name": "repo-x"},
+      "kept_by": null
     }
   ],
   "total": 123,
@@ -272,7 +273,7 @@ Response：
 Side effect：索引在第一次请求或 30 秒过后会重建。
 
 每一行还带 `"project": {"id", "name"}`（该会话所属的项目，见 [项目](#项目-projects)）
-或 `null`。开启多用户认证时，列表只读取当前用户自己的会话目录。
+或 `null`。启用多用户验证时，列表只读取当前用户自己的会话目录。
 
 ### `GET /api/sessions/open`
 
@@ -288,13 +289,13 @@ Gem 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api
 
 ### `DELETE /api/sessions/{session_name}`
 
-删掉一个会话。接受 stem 或完整档名。加上 `?artifacts=true` 时，图片、视频和其他文件也会删除，除非另一个已保存的会话可能还要显示它们；默认保留。运行过该会话的机器上的副本也会删除，其文件遵循同一规则：立即删除，或在该机器回来后删除。
+删掉一个会话。接受 stem 或完整档名。加上 `?artifacts=true` 时，图片、视频和其他文件也会删除，除非另一个已保存的会话可能还要显示它们；默认保留。每台运行过该会话的机器上的副本也会删除，其文件遵循同一规则：立即删除，或在该机器回来后删除。
 
-Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits"}`。`artifacts` 是 `none`（没有这类文件）、`kept` 或 `deleted`；`node` 是有副本的机器名（没有则为空），`node_waits` 表示它尚未删除。
+Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits"}`。`artifacts` 是 `none`（没有这类文件）、`kept` 或 `deleted`；`node` 是有副本的机器名，多台以逗号分隔（没有则为空）；`node_waits` 为真时，只列出尚未删除副本的机器。
 
 ### `GET /api/sessions/{session_name}/deletion`
 
-删除会话会涉及什么，用于删除前的确认：`files` 与 `bytes`（图片、视频和其他文件）、`shown_elsewhere`（另一个已保存的会话可能还要显示它们，因此会保留）、`pearls`、`node` 和 `node_away`。
+删除会话会涉及什么，用于删除前的确认：`files` 与 `bytes`（图片、视频和其他文件）、`shown_elsewhere`（另一个已保存的会话可能还要显示它们，因此会保留）、`pearls`、`node`（有副本的机器）和 `node_away`（为真时 `node` 只列出不在线的机器）。
 
 ### `POST /api/sessions/{session_name}/resume`
 
@@ -508,6 +509,26 @@ job 不存在时返回 404。
 开启多用户认证时，所有项目路由都跟随请求的用户（不需要 admin token）。
 
 ---
+
+## 节点进程
+
+进程启动期间，关于生物的请求会等待；进程停下时返回 `503`。
+
+### `GET /api/node`
+
+生物在服务器里运行时为 `{"separate": false, "state": "ready"}`。否则 `state` 是
+`starting`、`ready`、`busy`、`restarting` 或 `stopped`，并带有 `since`（秒）、`crashes`、
+`exit_code` 和 `left_out`（没有重新打开的会话）。`WS /ws/changes` 以 `node` 这一类通知变化。
+
+### `POST /api/node/start`、`POST /api/node/restart`
+
+启动停下的进程，或关闭它的会话并在新进程里打开。两者的回应与 `GET /api/node` 相同；生物
+在服务器里运行时为 `409`。
+
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on`
+
+让生物接着做被中断的回合（其回合状态带有 `"cut_off": true`）。Response：
+`{"going": bool}`，没有这样的回合时为 `false`。
 
 ## Gem
 
@@ -802,7 +823,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `GET /api/settings/backends`
 
-`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "built_in", "has_token", "available"}]}`。
+`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available"}]}`。
 
 #### `GET /api/settings/native-tools`
 
@@ -810,7 +831,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `POST /api/settings/backends`
 
-- Body：`BackendRequest` (`name`、`backend_type` 默认 `"openai"`、`base_url`、`api_key_env`)。
+- Body：`BackendRequest` (`name`、`backend_type` 默认 `"openai"`、`base_url`、`api_key_env`、`provider_name`、`provider_native_tools`)。
 - Response：`{"status": "saved", "name"}`。
 
 #### `DELETE /api/settings/backends/{name}`
@@ -855,6 +876,18 @@ Response：`{"status": "deleted", "name"}`。
 
 整个 KT 的[生成上限](configuration.md#生成上限)：`{"first": 16, "ratio": 0.5}`。body 放要变更
 的值；`null` 恢复默认。变更立刻对运行中的生物生效。设有管理令牌时，`PUT` 需要它。
+
+#### `GET /api/settings/node`、`PUT /api/settings/node`
+
+[生物在哪里运行](configuration.md#节点进程-nodejson)：`{"process": "same" | "separate",
+"can_separate", "from_environment"}`。`from_environment` 是优先于设置的 `KT_NODE_PROCESS`
+的值，没有则为 `null`。`PUT` 的 body 是 `{"process"}`；`null` 恢复默认。下次启动服务器时生效。
+设有管理令牌时，`PUT` 需要它。
+
+#### `GET /api/settings/logs`、`PUT /api/settings/logs`
+
+KT 几天后删除[自己的日志文件](configuration.md#日志文件-logsjson)：`{"keep_days": 30}`，`0` 表示不删。
+`PUT` 的 body 里 `null` 恢复默认；不是 0 以上的整数则返回 `400`。设有管理令牌时，`PUT` 需要它。
 
 #### `GET /api/settings/module-defaults`
 
@@ -982,6 +1015,8 @@ Response：`{"status": "removed", "name"}`。
   是你自己给它的 id。
 - `{"type": "input_edit", "event_id", "content"}` 与 `{"type": "input_cancel", "event_id"}`：修改或收回还在等待的
   消息。回答（`input_edit_ack`、`input_cancel_ack`）的 `status` 是 `edited`、`cancelled` 或 `already_sent`。
+- `{"type": "input_send", "event_id"}`：发送等待列表里带有 `unsent: true` 的消息。KT 在它被处理之前就停止了。
+  `input_cancel` 会收回它。
 - `{"type": "ui_reply", "event_id", "action_id", "values"?}`：回答问题或审批。回答是 `ui_reply_ack`。
 - `client_hello`（`{renderers: {...}}`）、`widget_msg`、`widget_state` 与 `inline_ui_state`：客户端能画哪些
   [小工具](../guides/chat-widgets.md)，以及里面发生的事。
@@ -1056,7 +1091,7 @@ Server 程序 log 档的即时 tail。
 - `{"type": "line", "ts", "level", "module", "text"}`：流式。
 - `{"type": "error", "text"}`。
 
-Server 会先重播最后 ~200 行，再开始流式新行。
+Server 会先重播最后 ~200 行，再开始流式新行。文件在写下第一行时才创建，在那之前只送 `meta`。
 
 ### `WS /ws/daemon/logs`
 
@@ -1270,12 +1305,14 @@ Request / response 用到的 Pydantic 模型。
 
 ### `BackendRequest`
 
-| 字段 | 型别 | 必要 | 默认 |
+| 字段 | 类型 | 必要 | 默认 |
 |---|---|---|---|
 | `name` | str | 是 | |
 | `backend_type` | str | 否 | `"openai"` |
 | `base_url` | str | 否 | `""` |
 | `api_key_env` | str | 否 | `""` |
+| `provider_name` | str | 否 | `""` |
+| `provider_native_tools` | list[str] | 否 | `[]` |
 
 ### `DefaultModelRequest`
 
@@ -1319,12 +1356,13 @@ Request / response 用到的 Pydantic 模型。
 
 ## 事件型别
 
-事件会持久化到 `SessionStore`，并通过 WebSocket 流式。每个事件都带 `type`、`source` (来源代理/Creature名称)、`ts` (Unix 秒)。
+事件会持久化到 `SessionStore`，并通过 WebSocket 流式传输。每个事件都带 `type`、`source` (来源代理/生物名称)、`ts` (Unix 秒)。
 
-- `text`：流式文本 chunk。
+- `text`：流式文字 chunk。
   - `content: str`。
-- `activity`：多种类型，以 `activity_type` 区分，例如 `session_info`、`tool_call`、`tool_result`、`token_usage`、`job_update`、`job_completed`、`model_switch`、`interrupt`、`regenerate`、`edit`、`rewind`、`promote`、`background_result`、`memory_compact`、`memory_search`、`memory_save`。
-  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅当提供方上报时）、`round`、`summary`、`messages_compacted`、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`。
+- `activity: assistant_message_edited`：`post_llm_call` 插件改写最终的助手消息时发出。
+- `activity`：多种类型，以 `activity_type` 区分，例如 `session_info`、`tool_call`、`tool_result`、`token_usage`、`job_update`、`job_completed`、`model_switch`、`interrupt`、`regenerate`、`edit`、`rewind`、`promote`、`background_result`、`memory_compact`、`memory_search`、`memory_save`、`assistant_message_edited`。
+  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅在提供方报告时）、`round`、`summary`、`messages_compacted`、`notes_chars`（`summary` 结尾有多少字符是记忆的笔记）、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。
 - `channel_message`：`channel`、`sender`、`content`、`message_id`、`reply_to`、`quote`、`timestamp`。

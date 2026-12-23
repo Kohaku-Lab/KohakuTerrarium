@@ -6,6 +6,11 @@ import { SUPPORTED_LOCALES } from "@/platform/i18n/locale"
 const SOURCES = Object.entries({
   ...import.meta.glob("../**/*.{vue,js}", { query: "?raw", import: "default", eager: true }),
   ...import.meta.glob("../../memory/*.{vue,js}", { query: "?raw", import: "default", eager: true }),
+  ...import.meta.glob("../../room/**/*.{vue,js}", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }),
 })
   .filter(([path]) => !path.endsWith(".test.js") && !path.includes("/strings/"))
   .map(([path, text]) => ({ path, text }))

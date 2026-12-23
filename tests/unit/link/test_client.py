@@ -26,6 +26,12 @@ def message(text, sender="bob", mid="m1", channel=None, to="claude", reply_to=No
     }
 
 
+@pytest.fixture(autouse=True)
+def _started_as_kt_link(monkeypatch):
+    """The client names the command it was started with, here pytest's."""
+    monkeypatch.setattr("sys.argv", ["kt-link"])
+
+
 @pytest.fixture
 def kt(tmp_path, monkeypatch):
     """A scripted server: answers per verb, and what it was asked."""
@@ -338,9 +344,88 @@ class TestCodex:
         assert "inside a Codex session" in capsys.readouterr().err
 
 
+class TestWhoCanBeWoken:
+    def test_a_message_says_so_while_nothing_waits(self, kt, capsys):
+        main(["join", "a"])
+        kt.answers["send"] = [{"to": "bob"}] * 4
+        main(["send", "bob", "hi"])
+        said = capsys.readouterr()
+        assert said.out.endswith("Sent to bob.\n")
+        assert "Nothing wakes you yet: keep `kt-link wait` running" in said.err
+
+        place = client.places()[0]
+        with place.listening():
+            main(["send", "bob", "hi"])
+            assert capsys.readouterr().err == ""
+            # A command that was killed leaves its mark, which runs out.
+            old = time.time() - client._MARK_HOLDS - 1
+            os.utime(place._mark(), (old, old))
+            main(["send", "bob", "hi"])
+            assert "Nothing wakes you yet" in capsys.readouterr().err
+            place.still_listening()
+            assert place.is_listening()
+        assert not place.is_listening()
+        place.still_listening()
+        assert not place.is_listening()
+
+    def test_a_running_wait_counts_and_one_that_ended_does_not(self, kt, monkeypatch):
+        main(["join", "a"])
+        seen, post = [], client.post
+
+        def look(url, path, payload, key=""):
+            seen.append(client.places()[0].is_listening())
+            return post(url, path, payload, key)
+
+        monkeypatch.setattr(client, "post", look)
+        kt.answers["wait"] = [news(message("hi")), LinkError("Removed.", 403)]
+        assert main(["wait"]) == 0
+        assert not client.places()[0].is_listening()
+        assert main(["wait"]) == 1
+        assert not client.places()[0].is_listening()
+        assert seen == [True, True]
+
+    def test_a_started_session_wakes_only_who_waits(self, kt, monkeypatch, capsys):
+        monkeypatch.setenv("CODEX_THREAD_ID", "t")
+        main(["join", "a"])
+        kt.answers["call"] = [
+            {"text": "You are woken when it ends.", "failed": False},
+            {"text": "No such creature.", "failed": True},
+        ]
+        capsys.readouterr()
+        main(["call", "kt_start", "{}"])
+        assert "run `kt-link wait --wake codex` before" in capsys.readouterr().err
+        with pytest.raises(SystemExit):
+            main(["call", "kt_start", "{}"])
+        assert capsys.readouterr().err == ""
+
+    @pytest.mark.parametrize("command", [["join", "a"], ["skill"]])
+    def test_codex_gets_its_rules_at_the_end(self, kt, command, monkeypatch, capsys):
+        main(command)
+        assert "You run in Codex" not in capsys.readouterr().out
+        monkeypatch.setenv("CODEX_THREAD_ID", "t")
+        main(command)
+        rules = capsys.readouterr().out.partition("You run in Codex.\n")[2]
+        assert "`kt-link wait --wake codex` once" in rules
+        assert ("without contractions" in rules) == (os.name == "nt")
+
+
 def test_no_command_that_is_taught_has_a_bare_at_or_hash_sign():
     """PowerShell drops a bare ``@name``; every shell drops a bare ``#name``."""
     assert re.findall(r"(?<!['\w/])[@#]\w+", client.SKILL) == []
+
+
+def test_codex_is_told_that_its_sandbox_has_no_network(monkeypatch):
+    def refused(*args, **kwargs):
+        raise OSError("refused")
+
+    monkeypatch.setattr(client.urllib.request.OpenerDirector, "open", refused)
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    with pytest.raises(Unreachable) as plain:
+        client.post("http://127.0.0.1:1", "join", {})
+    assert "sandbox" not in str(plain.value)
+    monkeypatch.setenv("CODEX_THREAD_ID", "t")
+    with pytest.raises(Unreachable, match="outside the sandbox"):
+        client.post("http://127.0.0.1:1", "join", {})
 
 
 class TestOther:
@@ -357,6 +442,38 @@ class TestOther:
         assert (today.tm_hour, today.tm_min) == (9, 5)
         assert today[:3] == time.localtime()[:3]
         assert client._time("12.5") == 12.5
+
+    def test_a_channel_message_is_printed_with_its_id_and_what_it_answers(
+        self, kt, capsys
+    ):
+        first = {**message("who?", channel="plans"), "ref": "1a2b3c", "quote": None}
+        quote = {"sender": "claude", "sender_id": "c", "text": "I do"}
+        second = {**message("good", channel="plans"), "ref": "4d5e6f", "quote": quote}
+        kt.answers["wait"] = [{"messages": [first, second], "cursor": {"at": 1}}]
+        main(["wait"])
+        lines = [line[22:] for line in capsys.readouterr().out.splitlines()]
+        assert lines == [
+            "#plans bob #1a2b3c: who?",
+            '#plans bob #4d5e6f (in reply to you: "I do"): good',
+        ]
+
+    def test_an_answer_names_the_message_and_says_when_there_is_none(self, kt, capsys):
+        kt.answers["send"] = [
+            {"to": "#plans", "quoted": True},
+            {"to": "#plans", "quoted": False},
+        ]
+        main(["send", "#plans", "I do", "--reply", "#1a2b3c"])
+        assert capsys.readouterr().out == "Sent to #plans.\n"
+        asked = {"to": "#plans", "text": "I do", "reply_to": "#1a2b3c"}
+        assert kt.asked[-1] == ("send", asked)
+        main(["send", "#plans", "I do", "--reply", "#1a2b3c"])
+        assert "there is no message #1a2b3c" in capsys.readouterr().out
+
+    def test_a_name_in_the_quotes_that_cmd_leaves_there(self, kt):
+        kt.answers["send"] = [{"to": "#plans", "quoted": True}]
+        main(["send", "'#plans'", "'hi'", "--reply", "'#1a2b3c'"])
+        asked = {"to": "#plans", "text": "'hi'", "reply_to": "#1a2b3c"}
+        assert kt.asked[-1] == ("send", asked)
 
     def test_a_wrong_time_is_explained(self, capsys):
         with pytest.raises(SystemExit):
@@ -419,7 +536,7 @@ class TestOther:
         assert main(["spawn", "do the work"]) == 1
         assert "The task is missing" in capsys.readouterr().err
         assert main(["call", "group_status", "{at:fox}"]) == 1
-        assert 'group_status NAME=VALUE "NAME=two words"' in capsys.readouterr().err
+        assert 'group_status "NAME=VALUE" "NAME=two words"' in capsys.readouterr().err
         assert "call" not in [verb for verb, _body in kt.asked]
         kt.answers["call"] = [{"text": "done", "failed": False}]
         assert main(["call", "group_status"]) == 0

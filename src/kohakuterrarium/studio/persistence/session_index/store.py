@@ -353,6 +353,11 @@ class SessionIndex:
     def count(self) -> int:
         return len(self._entries)
 
+    @property
+    def folders(self) -> tuple[Path, ...]:
+        """The session folder it lists, as the one part of a list of folders."""
+        return (Path(self._path).parent,)
+
     def location_counts(self) -> dict[tuple[str, str], tuple[int, str]]:
         """Session count and latest ``last_active`` per ``(node_id, pwd)``.
 

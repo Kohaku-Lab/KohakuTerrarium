@@ -5,6 +5,7 @@ from textual.widgets import Collapsible, Static
 
 from kohakuterrarium.builtins.tui._safe_text import escape_markup, plain
 from kohakuterrarium.builtins.tui.widgets.helpers import _summarize_output
+from kohakuterrarium.utils.counted import counted
 
 _TITLE_ARGS_LIMIT = 50
 
@@ -315,7 +316,7 @@ class SubAgentBlock(Collapsible):
         if tools_used:
             parts.append(", ".join(tools_used))
         if turns:
-            parts.append(f"{turns} turns")
+            parts.append(counted(turns, "turn"))
         if duration >= 0.1:
             parts.append(f"{duration:.1f}s")
         self.result_summary = "; ".join(parts) if parts else ""

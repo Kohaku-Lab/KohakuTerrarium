@@ -13,6 +13,10 @@ from pathlib import Path
 
 import yaml
 
+from kohakuterrarium.computer.places import known
+from kohakuterrarium.computer.places.known import known_places
+from kohakuterrarium.computer.places.protocol import CAN_SET_UP, READY, Desk
+from kohakuterrarium.computer.session import ComputerSession
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.ui_owner import UICallContext
 from kohakuterrarium.session.history import paging
@@ -20,6 +24,7 @@ from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.service.node.registry import operation_names
+from tests.helpers.fake_computer import FakePlace
 from tests.helpers.node_link import node_under_test
 
 # A message too long for a page of the history, which then shows a part of it.
@@ -133,6 +138,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert await ask("sessions.bridges") == []
     await ask("sessions.path", name=sid)
     await ask("sessions.conversation_id", name=sid)
+    assert await ask("creatures.go_on", creature_id=alice) is False
+    await ask("sessions.note_team", name=sid, members=[])
     await ask("creatures.require_input", creature_id=alice)
     await ask("creatures.mcp_connections")
     await ask("creatures.reload_credentials")
@@ -261,10 +268,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         "sessions.apply_recipe", session_id=sid, config_path=str(root / "team")
     )
     assert engine.get_creature(joined[0]).name == "rex"
-    assert await ask("sessions.remove_creature", session_id=sid, creature_id=bob)
-    assert (
-        await ask("sessions.remove_creature", session_id=sid, creature_id=bob) is False
-    )
+    await engine.remove_creature(bob)
 
     # Another folder, a copy, another session, the end.
     move = {"name": sid, "session_dir": sessions}
@@ -335,11 +339,44 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.stop", session_id=sid)
     await ask("sessions.path", name=sid)
     assert engine.list_graphs() == []
+    place = await _use_a_computer(ask, sid)
     kept = await ask("sessions.saved_files", session_ids=[sid])
-    await ask("sessions.delete_saved", session_ids=[sid])
+    await ask("sessions.delete_saved", session_ids=[sid], artifacts=True)
     assert await ask("sessions.path", name=sid) is None
-    assert kept == {"files": 0, "bytes": 0}
+    assert kept == {"files": 0, "bytes": 0, "desks": 1}
+    assert await place.desks() == []
     assert index_hooks.registry().keys().isdisjoint({sid, team["session_id"]})
+
+
+async def _use_a_computer(ask, sid: str) -> FakePlace:
+    """Choose a place, set it up and leave the session one desk in it."""
+    place = known_places()["fake.desk"]
+    await ask("computer.clear", place=place.id)
+    before = await ask("computer.settings")
+    assert (before["places"], before["known"][0]["status"]) == ([], CAN_SET_UP)
+    chosen = await ask("computer.save", values={"places": [place.id]})
+    assert chosen["known"][0]["chosen"] is True
+    await ask("computer.set_up", place=place.id)
+    assert (await ask("computer.settings"))["known"][0]["status"] == READY
+    await ask("computer.set_up", place="nowhere")
+    for creature in ("alice", "bob"):
+        await ComputerSession(place, Desk(sid, creature)).look()
+    desks = await ask("computer.desks")
+    assert {desk["creature"] for desk in desks} == {"alice", "bob"}
+    (bobs,) = (desk["id"] for desk in desks if desk["creature"] == "bob")
+    await ask("computer.delete_desk", place=place.id, desk=bobs)
+    assert [desk.creature for desk in await place.desks()] == ["alice"]
+    await ask("computer.save", values={"places": []})
+    return place
+
+
+def _own(name: str) -> bool:
+    """Whether only the host asks this, of its own process (test_node_process.py)."""
+    return name.startswith(("gems.", "node.", "symbionts.", "tutorial.")) or name in {
+        "sessions.bring_one_back",
+        "sessions.brought_back",
+        "sessions.resume",
+    }
 
 
 class TestStudioNodeIntegration:
@@ -347,6 +384,7 @@ class TestStudioNodeIntegration:
         self, tmp_path, monkeypatch
     ):
         monkeypatch.setattr(paging, "MAX_PAGE_BYTES", 20_000)
+        monkeypatch.setattr(known, "_PLACES", {"fake.desk": FakePlace()})
         scripts = {}
         for way in ("local", "cluster"):
             root = tmp_path / way
@@ -357,7 +395,7 @@ class TestStudioNodeIntegration:
                 scripts[way] = _Script(node.service, root)
                 await _live_a_session(scripts[way], engine)
         here, linked = scripts["local"], scripts["cluster"]
-        assert here.asked == set(operation_names())
+        assert here.asked == {name for name in operation_names() if not _own(name)}
         assert [
             (name, mine, theirs)
             for (name, mine), (_, theirs) in zip(

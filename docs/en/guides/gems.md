@@ -29,6 +29,18 @@ Gems live in the KT server (`kt serve`, `kt web` or the app). They stop when it
 stops. When it starts again they go on, and what was due in between becomes one
 wake that says how late it is.
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Set up a Gem | The **Gem** row of the sidebar → **Set up** | | `kt gem new <name> --for "<what>"` |
+| See its diary and its list | Its row → **Diary**, **List** | | `kt gem diary <name>`, `kt gem work <name>` |
+| Talk to it | Its row → **Talk** | | `kt gem open <name>` |
+| Wake it, or let it rest for today | Its row → **Wake now**, **Rest today** | | `kt gem wake <name>`, `kt gem rest <name>` |
+| Change model, rhythm, times or quiet hours | Its row → **Settings** | | `kt gem set <name> <key>=<value>` |
+| Reach it from a chat app | Its row → **Settings** → **Chat apps** | | `kt gem connect <name>`, `kt gem chat <name>` |
+| Remove it | Its row → **Settings** → **Remove** | | `kt gem remove <name>` |
+
 ## When a Gem wakes
 
 There is always a next time, at the latest on the following day. The rhythm
@@ -44,6 +56,8 @@ It also wakes when
 
 - a session it started, or chose to watch, ends its turn, fails or asks something;
 - an entry of its list is due, or a time it chose itself;
+- you put something on its list: about a minute later, once for several entries. While it
+  rests, it reads them when the rest is over;
 - a creature writes to it. Every creature sees the Gems in `group_status` and
   reaches them with `group_send`;
 - you wake it.
@@ -79,9 +93,13 @@ result also rings as a notification of the app on every device that allows them;
 click opens the Gem. Quiet hours hold results back until they are over. Both are in the
 last step of the setup and in the settings of the Gem, and so are the chat apps.
 
+In the installed desktop app, closing the window leaves KT in the tray as long as a Gem
+lives there. The setup also offers to start KT with the computer; later that is
+**Start at login** in [Settings → Desktop](desktop-app.md#tray-and-attention).
+
 ## In Discord
 
-*New in 3.0.* A Gem can be reached from Discord, through a bot that is yours. Discord
+A Gem can be reached from Discord, through a bot that is yours. Discord
 support comes with `kt-biome` (`kt install @kt-biome`).
 
 ```
@@ -131,7 +149,7 @@ answer, files up to 10 MB. Other chat apps can be added by packages, see
 
 ## In Telegram
 
-*New in 3.0.* Telegram support comes with `kt-biome` too. The connection goes out from
+Telegram support comes with `kt-biome` too. The connection goes out from
 your computer; no public address is needed.
 
 ```

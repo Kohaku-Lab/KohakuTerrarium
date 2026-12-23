@@ -14,11 +14,22 @@ tags:
 **内置** 插件 + 注册项发布：`GoalPlugin`
 （`kohakuterrarium.builtins.plugins.goal`）与 `GoalDriveRegistration`
 （`kohakuterrarium.terrarium.drive.goal`）。两者都内置于代码树，但
-**默认禁用**——你按 agent 逐一启用它们，就和其它内置插件（sandbox /
+**默认禁用**——你按生物逐一启用它们，就和其它内置插件（sandbox /
 budget / permgate / compact）一样。Drive 做持久的工作；Goal 加上一个
 人类友好的斜杠命令和一个叫 `goal` 的 kind。因为它只是一个组合，`/goal`
 所做的一切也都能通过 [programmatic 指南](programmatic-drive.md)里的通用
 Drive 工具和 API 触达。
+
+## 在哪里设置
+
+目标是生物会跨越许多轮持续进行、直到达成的事。
+
+| 要做的事 | 网页、桌面应用 | ktui | 命令行、文件 |
+|---|---|---|---|
+| 在这个 KT 允许目标 | 设置 → **生物运行** → **注册项** → `goal` | | `kt config drive set registration:goal on` |
+| 让生物有 `/goal` | 会话的 **设置** → **工具与插件** → **插件** → `goal` | `/plugin` → `goal` | 生物设置的 `plugins:` |
+| 设置目标 | 在聊天里输入 `/goal <objective>`，或 **驱动** → **新建目标** | `/goal <objective>`，或在 Work 页（`alt+3`）按 `n` | |
+| 暂停、修改或结束 | **驱动** | Work | `kt drive` |
 
 ## 两个独立开关
 
@@ -28,7 +39,7 @@ Drive 工具和 API 触达。
 | 开关 | 它是什么 | 你如何启用它 |
 |---|---|---|
 | `goal` **注册项** | 确定性的 `kind="goal"` 策略：schema、感知 autonomy 的就绪、投影、终态验证器。 | 在 [Drive 设置](../reference/configuration.md)里启用内置的 `goal` 注册项，或把 `GoalDriveRegistration()` 传给 `Terrarium(drive_registrations=[...])`。 |
-| `GoalPlugin` | 选用的内置插件，贡献 `/goal` 命令和一段简短的 Goal 语义 prompt。 | 在插件面板（`/plugin`、web/TUI 的 Plugins 标签页）里启用它，或把它列进某只生物的 `plugins:` 配置，或 `agent.add_plugin(GoalPlugin())`。 |
+| `GoalPlugin` | 选用的内置插件，贡献 `/goal` 命令和一段简短的 Goal 语义 prompt。 | 在插件面板（`/plugin`、会话的设置）里启用它，或把它列进某只生物的 `plugins:` 配置，或 `agent.add_plugin(GoalPlugin())`。 |
 
 - **启用 `GoalPlugin` 不会启用 `goal` 注册项**，反之亦然。它们是两个独立的
   内置开关——一个在插件面板，另一个在 Drive 设置。
@@ -56,7 +67,7 @@ registrations:
 ```
 
 然后通过启用内置插件来让某只生物启用 `/goal`——在插件面板
-（`/plugin`、web/TUI 的 Plugins 标签页），或把它列进生物配置：
+（`/plugin`、会话的设置），或把它列进生物配置：
 
 ```yaml
 # 一只 creature 的 config.yaml

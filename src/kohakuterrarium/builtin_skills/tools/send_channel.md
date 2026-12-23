@@ -21,7 +21,9 @@ Publishes onto a named group channel.
 ## Behavior
 
 - Broadcast: every listener receives it, and it is not echoed back to you.
-- The channels you may send on are listed in your group section.
+- The channels you may send on are listed in your group section. A privileged
+  creature sends on every channel of the group, also one that only creatures
+  on another machine use.
 - `held_for` in the result names machines that are away. The message
   waits until they are back, so do not send it again; you are told if
   nobody listens there by then.

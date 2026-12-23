@@ -1,5 +1,6 @@
 """Read the session indexes of several folders as one list."""
 
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.studio.persistence.session_index.store import (
@@ -53,6 +54,11 @@ class JoinedIndex:
         limit, offset = max(1, int(limit)), max(0, int(offset))
         rows = self._matching(reach=limit + offset, **query)
         return page_of(rows, sort=sort, order=order, limit=limit, offset=offset)
+
+    @property
+    def folders(self) -> tuple[Path, ...]:
+        """The session folders it lists."""
+        return tuple(folder for index, _ in self._parts for folder in index.folders)
 
     def location_counts(self) -> dict[tuple[str, str], tuple[int, str]]:
         """Listed sessions and latest ``last_active`` per ``(node_id, pwd)``."""

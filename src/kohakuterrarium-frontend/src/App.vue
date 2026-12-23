@@ -3,6 +3,7 @@
     <AuthGate>
       <MacroShell />
       <DeviceRequest />
+      <NodeStoppedBar />
     </AuthGate>
     <CommandPalette />
     <ShortcutHelp />
@@ -30,6 +31,7 @@ import AuthGate from "@/features/accounts/auth/AuthGate.vue"
 import AddressClosedBar from "@/features/shell/macro/AddressClosedBar.vue"
 import CommandPalette from "@/features/shell/palette/CommandPalette.vue"
 import DesktopBackendBanner from "@/features/shell/desktop/DesktopBackendBanner.vue"
+import NodeStoppedBar from "@/features/shell/macro/NodeStoppedBar.vue"
 import ShortcutHelp from "@/features/shell/commands/ShortcutHelp.vue"
 import UpdateBar from "@/features/shell/update/UpdateBar.vue"
 import UpdateProgress from "@/features/shell/update/UpdateProgress.vue"

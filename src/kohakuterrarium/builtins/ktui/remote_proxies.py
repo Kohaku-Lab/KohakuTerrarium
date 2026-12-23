@@ -531,15 +531,17 @@ class RemoteEngine:
         }
 
     async def invite_guest(self, privileged: bool) -> dict[str, Any]:
-        """A one-time ``code``; the server gives it out only here."""
+        """A one-time ``code`` and the ``text`` for the agent; the server gives it out only here."""
         return await self.session.post(
             f"/api/sessions/{self.session.session_id}/guests/invitations",
-            {"privileged": privileged},
+            {"privileged": privileged, "at": self.session.base_url},
         )
 
     async def invite_manager(self) -> dict[str, Any]:
         """As :meth:`invite_guest`, for one that manages the whole KT."""
-        return await self.session.post("/api/symbionts/invitations", {})
+        return await self.session.post(
+            "/api/symbionts/invitations", {"at": self.session.base_url}
+        )
 
     async def remove_manager(self, guest_id: str) -> None:
         await self.session.delete(f"/api/symbionts/{guest_id}")

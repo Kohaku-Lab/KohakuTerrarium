@@ -2,6 +2,8 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import GemHead from "@/features/gems/face/GemIcon.vue"
+import { GemIcon } from "@/features/gems/lazy"
 import TabItem from "@/features/shell/tabs/strip/TabItem.vue"
 import { tabMenuItems } from "@/features/shell/tabs/strip/tabMenu"
 import { actions, clearActions, registerAction } from "@/ext/kinds/actions"
@@ -12,6 +14,7 @@ import { sessionAPI } from "@/platform/api/api"
 import SessionBar from "@/features/session/bar/SessionBar.vue"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { defineComponent, h, ref } from "vue"
+import { loadView } from "@/platform/pageVersion/lazyView"
 import RailItem from "@/features/shell/rail/RailItem.vue"
 import RailProjectSession from "@/features/shell/rail/RailProjectSession.vue"
 import { CHOICE_EVENT, nativeMenuSupported, showNativeMenu } from "@/platform/desktop/nativeMenu"
@@ -66,6 +69,23 @@ describe("tabMenuItems", () => {
     const rows = tabMenuItems({ ...base, canPopOut: false })
     expect(rows.at(-1)).toEqual({ id: "action:pkg/act", label: "Pin" })
     expect(rows.at(-2)).toEqual({ separator: true })
+  })
+})
+
+describe("the chat with a Gem", () => {
+  it("has the head of the Gem and says that it is the chat", async () => {
+    await loadView(GemIcon)
+    const row = { runtime_id: "g1", saved_name: "s", title: "Opal", is_live: true }
+    const tab = { kind: "attach", id: "attach:g1", target: "g1", config_name: "Opal" }
+    const conversations = useConversationsStore()
+    conversations.rows = [{ ...row, kept_by: { kind: "gem", id: "opal" } }]
+    const wrapper = mount(TabItem, { props: { tab } })
+    expect(wrapper.findComponent(GemHead).props("tabId")).toBe("gem:opal")
+    expect(wrapper.text()).toContain("· chat")
+    conversations.rows = [{ ...row, kept_by: null }]
+    await flushPromises()
+    expect(wrapper.findComponent(GemHead).exists()).toBe(false)
+    expect(wrapper.text()).not.toContain("· chat")
   })
 })
 

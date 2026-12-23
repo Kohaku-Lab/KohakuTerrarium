@@ -11,6 +11,15 @@ from kohakuterrarium.studio.gems.places.places import GemPlaces
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.rhythm.plan import Cause, due, next_morning, next_wake
+from kohakuterrarium.studio.gems.talk.reasons import (
+    ASKED,
+    CUT,
+    LETTER,
+    NEWS,
+    OUTSIDE,
+    TOO_LONG,
+    WROTE,
+)
 from kohakuterrarium.studio.gems.talk.wake_text import wake_text
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.look import creature_state
@@ -30,11 +39,13 @@ AGAIN_AFTER_ERROR_S = 60
 BUSY_LOOK_S = 5
 STOP_PATIENCE_S = 60
 STOP_LOOK_S = 0.05
-CUT = "KT stopped in the middle of it"
-TOO_LONG = "it took too long and was stopped"
-ASKED = "the user woke you"
-NEWS = "something happened, see below"
-WROTE = "a creature wrote to you meanwhile"
+# The reasons that news gives, and whether they are those of letters.
+_HEARD = ((LETTER, True), (NEWS, False))
+
+
+def _is_letter(entry: dict[str, Any]) -> bool:
+    """Whether a creature wrote it to the Gem; words of a chat group are none."""
+    return entry["kind"] == "message" and not entry.get("place")
 
 
 class LivingGem:
@@ -183,7 +194,10 @@ class LivingGem:
 
     def _has_news(self) -> bool:
         """Whether something happened that no wake was tried for."""
-        return any(entry["wake"] for entry in self._news(self.gem.state.news_tried))
+        return bool(self._waking())
+
+    def _waking(self) -> list[dict[str, Any]]:
+        return [e for e in self._news(self.gem.state.news_tried) if e["wake"]]
 
     def _news(self, seq: int) -> list[dict[str, Any]]:
         """What happened after the entry ``seq`` and is not in a turn yet."""
@@ -202,6 +216,8 @@ class LivingGem:
                 sender += f" ({letter['session']})"
             send_direct(creature, letter["text"], sender=sender, kind="group_send")
             state.news_handed.append(letter["seq"])
+            if _is_letter(letter):
+                self.desk.wrote.add(letter["path"])
             self._just_handed.append(letter["seq"])
         if letters:
             if state.open_wake is not None:
@@ -211,6 +227,7 @@ class LivingGem:
     def _take_back_letters(self) -> None:
         """After its turn: what a failed one was handed will wake it again."""
         handed, self._just_handed = self._just_handed, []
+        self.desk.wrote = set()
         creature, state = self.session.creature, self.gem.state
         turn = creature.turn_status() if handed and creature is not None else None
         if (turn or {}).get("state") == "failed":
@@ -224,8 +241,8 @@ class LivingGem:
         since = min((c.at for c in found if c.at <= now), default=None)
         reasons = [ASKED] if self._asked else []
         reasons += [c.reason for c in found] + state.unfinished
-        if self._has_news():
-            reasons.append(NEWS)
+        kinds = {_is_letter(e) for e in self._waking()}
+        reasons += [text for text, is_letter in _HEARD if is_letter in kinds]
         for one in found:
             if one.item:
                 self.folder.work.woken(one.item, now + merge)
@@ -248,6 +265,7 @@ class LivingGem:
         state, told, kept = self.gem.state, self.folder.news.last_seq, []
         news = self._news(state.news_seen)
         self.desk.did = []
+        self.desk.wrote = {e["path"] for e in news if _is_letter(e)}
         replaced = ""
         try:
             creature = await self.session.ready()
@@ -264,12 +282,11 @@ class LivingGem:
             if replaced:
                 text += f"\n\nYour earlier conversation is lost: {replaced}."
             store = self._engine._session_stores[self.session.id]
-            title = f"[gem] {reasons[0]}"
             if self._stopped:
                 # Its creature has read nothing, so the next wake tells the same.
                 report, told, kept = TurnReport("interrupted"), state.news_seen, reasons
             else:
-                report = await run_turn(creature, store, text, title)
+                report = await run_turn(creature, store, text, reasons)
         except Exception as exc:  # noqa: BLE001 - becomes a failed wake
             logger.warning("A wake of a Gem failed", gem=self.name, error=str(exc))
             report = TurnReport("failed", f"{type(exc).__name__}: {exc}")
@@ -293,7 +310,7 @@ class LivingGem:
         if cut is None:
             return
         broken = None if task.cancelled() else task.exception()
-        cause = TOO_LONG if self._too_long else "its turn was stopped from outside"
+        cause = TOO_LONG if self._too_long else OUTSIDE
         error = str(broken) if broken else cause
         self._failed(error, cut["reasons"])
         self.save()
@@ -326,7 +343,8 @@ class LivingGem:
                 "error": report.error,
                 "did": did,
                 "said": report.said,
-                "nothing": report.outcome == "done" and not did,
+                "nothing": not (did or report.changed or self.desk.wrote)
+                and report.outcome == "done",
                 "calls": report.calls,
                 "tokens": {
                     "in": report.tokens_in,

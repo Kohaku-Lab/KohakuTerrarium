@@ -94,6 +94,10 @@ class HostRecord:
     saved_owner: Callable[[str], str] = lambda _graph_id: ""
     # The name the user gave a session, empty when none.
     saved_title: Callable[[str], str] = lambda _graph_id: ""
+    # What a graph had recorded when another machine took it from a worker.
+    saved_ends: Callable[[str, str], Mapping[str, int] | None] = (
+        lambda _graph_id, _node_id: None
+    )
 
     def leave(self, service: "MultiNodeTerrariumService", node_id: str) -> None:
         """Keep what the service knows of a worker that goes away."""
@@ -186,6 +190,12 @@ class HostRecord:
                 if ended:
                     self.awaited |= ended
                     self.unheard |= self._bridges(service, link)
+
+    def own_node_ended(self, service: "MultiNodeTerrariumService") -> None:
+        """Note the channels nobody passes on since the process of this computer ended."""
+        for link in service._cluster_links:
+            if any(node == HOST_NODE for node, _graph in link):
+                self.unheard |= self._bridges(service, link)
 
     def _bridges(self, service: "MultiNodeTerrariumService", link: Link) -> set[Bridge]:
         """The channels that pass between the two graphs of a link."""

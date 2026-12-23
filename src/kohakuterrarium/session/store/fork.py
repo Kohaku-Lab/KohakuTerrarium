@@ -32,6 +32,7 @@ from kohakuterrarium.session.store.events.counters import (
 from kohakuterrarium.session.store.events.digest_store import is_digest_key
 from kohakuterrarium.session.store.joined.names import JOINED_KEY, MANIFEST_KEY
 from kohakuterrarium.session.store.protocol import SessionStoreLike
+from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
 from kohakuterrarium.session.vault.io import (
     copy_rows,
     read_prefix,
@@ -178,6 +179,7 @@ def _build_lineage(
     at_event_id: int,
     mutate: Callable[[dict[str, Any]], dict[str, Any]] | None,
     created_at: str,
+    turn: int | None = None,
 ) -> dict[str, Any]:
     """Build the fork lineage record for the child's meta.
 
@@ -199,6 +201,7 @@ def _build_lineage(
         "parent_session_id": parent_session_id,
         "parent_format_version": parent_meta.get("format_version", 2),
         "fork_point": at_event_id,
+        "fork_turn": turn,
         "fork_mutation": mutation_label,
         "fork_created_at": created_at,
         "parent_path": parent_meta.get("__parent_path__"),
@@ -213,6 +216,7 @@ def _record_child_in_parent(
     child_path: str,
     at_event_id: int,
     created_at: str,
+    turn: int | None = None,
 ) -> None:
     """Append a child record to the parent's ``forked_children`` meta list."""
     try:
@@ -226,6 +230,7 @@ def _record_child_in_parent(
             "session_id": child_session_id,
             "path": child_path,
             "fork_point": at_event_id,
+            "fork_turn": turn,
             "fork_created_at": created_at,
         }
     )
@@ -407,6 +412,7 @@ def perform_fork(
         raise ValueError(
             f"No events found with event_id <= {at_event_id}; refusing to fork"
         )
+    fork_turn = (fork_point_event or {}).get("turn_index")
 
     check_fork_stability(
         in_range,
@@ -455,6 +461,7 @@ def perform_fork(
             at_event_id=at_event_id,
             mutate=mutate,
             created_at=created_at,
+            turn=fork_turn,
         )
         dest.meta["lineage"] = lineage
 
@@ -507,6 +514,8 @@ def perform_fork(
             and not is_digest_key(k)
             and not is_checkpoint_key(k)
             and not k.endswith(":branch_view")
+            # What waits for its turn waits in the parent.
+            and not k.startswith(TYPED_PREFIX)
         ]
         _copy_table(source.state, dest.state, keys=state_keys)
         for agent in checkpointed_agents(_iter_keys(source.state)):
@@ -559,6 +568,7 @@ def perform_fork(
             child_path=str(target),
             at_event_id=at_event_id,
             created_at=created_at,
+            turn=fork_turn,
         )
     except Exception as e:
         logger.warning(

@@ -4,12 +4,12 @@
       <span class="w-2 h-2 rounded-full shrink-0" :class="status.dot" />
       <span class="flex-1 min-w-0 flex flex-col gap-0.5">
         <span class="truncate text-[15px] sm:text-sm font-medium text-warm-800 dark:text-warm-100">{{ hostName(host) }}</span>
-        <span class="truncate text-xs text-warm-500">{{ where }}</span>
+        <span class="truncate text-xs text-warm-500 dark:text-warm-400">{{ where }}</span>
         <span class="truncate text-xs text-warm-600 dark:text-warm-300" data-test="host-status">{{ user ? `${status.text} · ${user}` : status.text }}</span>
       </span>
       <span v-if="active" class="i-carbon-checkmark-filled text-lg shrink-0 text-iolite dark:text-iolite-light" role="img" :aria-label="t('hosts.active')" />
     </button>
-    <button type="button" class="w-12 shrink-0 flex items-center justify-center bg-transparent border-none text-warm-500 hover:text-iolite dark:hover:text-iolite-light" :title="t('hosts.edit')" :aria-label="`${t('hosts.edit')}: ${hostName(host)}`" data-test="host-edit" @click="$emit('edit')"><span class="i-carbon-settings-adjust text-lg" /></button>
+    <button type="button" class="w-12 shrink-0 flex items-center justify-center bg-transparent border-none text-warm-500 dark:text-warm-400 hover:text-iolite dark:hover:text-iolite-light" :title="t('hosts.edit')" :aria-label="`${t('hosts.edit')}: ${hostName(host)}`" data-test="host-edit" @click="$emit('edit')"><span class="i-carbon-settings-adjust text-lg" /></button>
   </li>
 </template>
 

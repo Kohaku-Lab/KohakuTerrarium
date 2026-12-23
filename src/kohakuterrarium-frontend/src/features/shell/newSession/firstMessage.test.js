@@ -20,7 +20,14 @@ function open(overrides = {}) {
     wsStatus: "reconnecting",
     ...overrides,
   })
-  const composer = { inputText: ref(""), attachments: ref([]), send: vi.fn(async () => {}) }
+  const focus = vi.fn()
+  const composer = {
+    inputText: ref(""),
+    attachments: ref([]),
+    send: vi.fn(async () => {}),
+    composerEl: ref({ focus }),
+    focus,
+  }
   scope.run(() => useFirstMessage({ chat, tabKey: ref("root"), composer }))
   return { chat, composer }
 }
@@ -82,6 +89,20 @@ describe("the message a session starts with", () => {
     await connect(chat)
     expect(composer.inputText.value).toBe("look around")
     expect(composer.send).not.toHaveBeenCalled()
+    expect(composer.focus).toHaveBeenCalledTimes(1)
+  })
+
+  it("opens no on-screen keyboard for a draft, and takes no cursor for a sent message", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }))
+    leaveFirstMessage(`s${id}`, { text: "look around", send: false })
+    const { chat, composer } = open()
+    await connect(chat)
+    expect(composer.inputText.value).toBe("look around")
+    vi.unstubAllGlobals()
+    leaveFirstMessage(`s${id}`, { text: "do it" })
+    await flushPromises()
+    expect(composer.send).toHaveBeenCalledTimes(1)
+    expect(composer.focus).not.toHaveBeenCalled()
   })
 
   it("does not go to another session", async () => {
