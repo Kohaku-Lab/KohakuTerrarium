@@ -35,10 +35,10 @@ async def test_words_to_a_session_never_reach_an_agent_from_outside(desk):
     sid = creature.graph_id
     creature.is_privileged = False
     await desk.life.service.seat_guest(
-        creature.creature_id, guest_id="g", name="root", privileged=True
+        creature.creature_id, guest_id="g", name="claude", privileged=True
     )
     assert main_creature(desk.life.service, sid) is creature
-    assert _names(desk, sid) == ["Lead", "root"]
+    assert _names(desk, sid) == ["Lead", "claude"]
 
 
 async def test_the_user_the_own_session_and_strangers(desk):
