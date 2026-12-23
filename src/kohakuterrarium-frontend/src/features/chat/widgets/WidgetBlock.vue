@@ -19,10 +19,17 @@
     <button v-if="canMoveToCanvas" class="widget-to-canvas" :title="t('chat.openInCanvas')" data-test="widget-open-in-canvas" @click="host.openInCanvas()">
       <span class="i-carbon-launch" />
     </button>
-    <button v-if="!bare" class="ui-event-minimize" :title="t(collapsed ? 'chat.widget.expand' : 'chat.widget.minimize')" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
+    <button v-if="collapsed && folded" type="button" class="widget-folded" :title="t('chat.widget.expand')" aria-expanded="false" data-test="widget-folded" @click="collapsed = false">
+      <span class="shrink-0" :class="folded.icon" />
+      <span class="shrink-0 font-mono font-semibold">{{ folded.name }}</span>
+      <span class="flex-1 min-w-0 truncate font-mono">{{ folded.text }}</span>
+      <span class="shrink-0 max-w-[50%] truncate">{{ folded.ending }}</span>
+      <span class="i-carbon-chevron-down shrink-0 text-[10px]" />
+    </button>
+    <button v-else-if="!bare" class="ui-event-minimize" :title="t(collapsed ? 'chat.widget.expand' : 'chat.widget.minimize')" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
       <span :class="collapsed ? 'i-carbon-add' : 'i-carbon-subtract'" />
     </button>
-    <div v-if="collapsed" class="ui-event-collapsed-summary">
+    <div v-if="collapsed && !folded" class="ui-event-collapsed-summary">
       <span :class="icon" class="text-xs" />
       <span class="text-xs">{{ summary }}</span>
       <span v-if="pending" class="text-[10px] text-amber ml-2">{{ t("chat.widget.pending") }}</span>
@@ -69,7 +76,6 @@ const props = defineProps({
   mode: { type: String, default: "chat" },
 })
 
-const collapsed = ref(false)
 const renderError = ref("")
 const dialogOpen = ref(!props.widget.closed)
 const opener = useWidgetSurfaceOpener()
@@ -90,6 +96,8 @@ const bare = computed(() => widgetBare(props.widget))
 const fill = computed(() => props.mode === "inline" && surface.value === "canvas")
 const icon = computed(() => entry.value?.icon?.(props.widget) || "i-carbon-application text-warm-500")
 const summary = computed(() => entry.value?.summary?.(props.widget, t) || props.widget.title || "")
+const folded = computed(() => entry.value?.folded?.(props.widget, t) || null)
+const collapsed = ref(!!folded.value)
 const pending = computed(() => props.widget.awaiting === true && !props.widget.closed)
 const stubLabel = computed(() => t(surface.value === "canvas" ? "chat.widget.inCanvas" : "chat.widget.inSidePanel"))
 const canMoveToCanvas = computed(() => props.mode === "chat" && placement.value === "inline" && !bare.value && !isLegacy.value && !props.widget.closed && (entry.value?.surfaces || []).includes("canvas") && typeof props.host?.openInCanvas === "function")
@@ -100,6 +108,10 @@ watch(
   (closed) => {
     if (closed) dialogOpen.value = false
   },
+)
+watch(
+  () => !!folded.value,
+  (folds) => (collapsed.value = folds),
 )
 watch(
   () => props.widget.renderer,
@@ -192,6 +204,24 @@ function reveal() {
   border-radius: 0.375rem;
   color: var(--color-text-muted, rgba(160, 160, 160, 0.85));
   background: var(--color-card, rgba(160, 160, 160, 0.03));
+}
+.widget-folded {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  color: var(--kg-muted);
+  background: transparent;
+  font-size: 0.75rem;
+  text-align: left;
+  cursor: pointer;
+}
+.widget-folded:hover {
+  background: var(--color-card-hover, rgba(160, 160, 160, 0.12));
 }
 .widget-closed .ui-event-body {
   opacity: 0.75;

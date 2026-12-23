@@ -393,9 +393,11 @@ def test_grok_with_the_login_of_its_command_until_that_cannot_renew_it(
         assert edit[2] == "fourth"
         assert edit[3]["image"]["url"] == f"data:image/png;base64,{PIXEL}"
 
-        # A video takes a while, then KT fetches and keeps it.
+        # A video takes a while, then KT fetches and keeps it; it is paid by now, so
+        # a server that fails for a moment is asked again.
         done = {"url": f"https://{FILES}/video.mp4", "duration": 5}
-        grok.video = [{"status": "pending"}, {"status": "done", "video": done}]
+        grok.video = [{"status": "pending"}, 503, {"status": "done", "video": done}]
+        grok.failed_downloads = 1
         film = {"prompt": "it swims", "input_image": picture, "duration": 5}
         grok.turns = [("video_gen", film), "It swims."]
         assert _turn(ws, "let it swim") == "It swims."

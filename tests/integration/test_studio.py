@@ -82,6 +82,7 @@ from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
 from kohakuterrarium.studio.sessions.live.run_classes import CONTINUE_NUDGE
 from kohakuterrarium.studio.setup.approvals import choose
+from kohakuterrarium.studio.setup.connect.choice import changed, request_for
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.detect import local_servers
 from kohakuterrarium.studio.setup.start import practice_folder
@@ -1798,6 +1799,10 @@ class TestStudioIntegration:
                 # this graph exists in the session dir.
                 session_dir = isolated_paths["session_dir"]
                 assert (session_dir / f"{sid2}.kohakutr").exists()
+                # Its creatures know their group from the start.
+                for row in studio2.sessions.list_creatures(sid2):
+                    one = studio2.sessions.find_creature(sid2, row["creature_id"])
+                    assert "ops-net" in one.agent.get_system_prompt()
                 # Instance-scoped state: the FIRST studio must not see
                 # the second studio's session (and vice versa) — two
                 # engines in one process no longer share bookkeeping.
@@ -1886,6 +1891,23 @@ class TestStudioIntegration:
                 assert done[-1]["model"] == "ollama/test-model"
                 assert studio.identity.llm.get_default() == "ollama/test-model"
                 assert not studio.setup.needed()
+
+                # another provider: an address, its key, and no list of models
+                server.key, server.list_error = "own-key-1", (404, {"error": "none"})
+                address = next(s for s in view["other"] if s["kind"] == "address")
+                typed = server.base_url.replace("/v1", "/anthropic").split("://")[1]
+                request = request_for(address, value=typed)
+                for action, value in (("edit_key", "own-key-1"), ("choose_model", "m")):
+                    with real_llm_providers():
+                        told = [e async for e in studio.setup.connect(request).events()]
+                    actions = [a["id"] for a in told[-1]["problem"]["actions"]]
+                    assert action in actions
+                    request = changed(request, action, value)
+                with real_llm_providers():
+                    done = [e async for e in studio.setup.connect(request).events()]
+                assert studio.identity.llm.get_default() == done[-1]["model"]
+                asked = [path for path, _, body in server.requests if body]
+                assert asked[-1] == "/anthropic/v1/messages"
 
                 creature = await studio.setup.choose_start("own")
                 view = await studio.setup.view("en")

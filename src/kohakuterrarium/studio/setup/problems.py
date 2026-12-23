@@ -20,6 +20,8 @@ from kohakuterrarium.studio.setup.texts import message, text
 
 _DETAIL_LIMIT = 600
 _DEFAULT_WAIT = 30
+# A link to what a status code means in general, which httpx adds.
+_MORE = re.compile(r"\s*For more information check: \S+")
 
 _SECRETS = re.compile(
     r"\b(sk-[\w-]{6,}|AIza[\w-]{6,}|xai-[\w-]{6,}|eyJ[\w.-]{10,})|(?i:(?<=bearer )\S+)"
@@ -85,7 +87,10 @@ class SetupProblem(Exception):
 
 
 def action(name: str, **extra: Any) -> dict[str, Any]:
-    """An action by its id with what a screen needs to carry it out."""
+    """An action by its id with what a screen needs to carry it out.
+
+    ``says`` names another text for its label.
+    """
     return {"id": name, **extra}
 
 
@@ -118,6 +123,7 @@ def explain(
         return error.problem
     chain = list(_chain(error))
     raw = " ".join(dict.fromkeys(provider_error_text(e) for e in chain)).strip()
+    raw = _MORE.sub("", raw)
     detail = without_secrets(raw or type(error).__name__, *secrets)
     found = _name(chain, raw.lower(), base_url, bool(model), signed_in)
     known = providers.info(provider)
@@ -273,8 +279,8 @@ def _explained(name: str) -> dict[str, Any]:
 
 def _action_view(entry: dict[str, Any], lang: str) -> dict[str, Any]:
     values = entry.get("values", {})
-    shown = {key: value for key, value in entry.items() if key not in ("explain",)}
-    shown["label"] = text(f"action.{entry['id']}", lang, **values)
+    shown = {k: v for k, v in entry.items() if k not in ("explain", "says")}
+    shown["label"] = text(f"action.{entry.get('says', entry['id'])}", lang, **values)
     if key := entry.get("explain"):
         shown["text"] = text(key, lang)
     return shown

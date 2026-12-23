@@ -9,7 +9,7 @@
     </template>
     <p v-else :class="HINT">{{ t("setup.signIn.browser") }}</p>
     <div class="flex flex-wrap gap-2">
-      <button type="button" :class="PRIMARY" data-test="setup-open-page" @click="openExternal(signIn.url)"><span class="i-carbon-launch" />{{ t("setup.signIn.open") }}</button>
+      <button type="button" :class="PRIMARY" data-control="setup.sign-in" data-test="setup-open-page" @click="openExternal(signIn.url)"><span class="i-carbon-launch" />{{ t("setup.signIn.open") }}</button>
       <button type="button" :class="SECONDARY" data-test="setup-copy-page" @click="copy(signIn.url)">{{ t(copied === signIn.url ? "setup.copied" : "setup.signIn.copy") }}</button>
     </div>
     <p v-if="signIn.code" :class="HINT" data-test="setup-code-warning">{{ t("setup.signIn.codeWarning") }}</p>

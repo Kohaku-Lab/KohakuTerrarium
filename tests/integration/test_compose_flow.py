@@ -34,10 +34,15 @@ class Review(BaseModel):
 
 
 class Mind(ScriptedLLM):
-    """Answers with ``think(question)``; ``None`` keeps it busy until it is stopped."""
+    """Answers with ``think(question)``; ``None`` keeps it busy until it is stopped.
 
-    def __init__(self, think):
+    No answer comes before ``together`` questions were being thought about at once.
+    """
+
+    def __init__(self, think, together=1):
         super().__init__()
+        self.together = together
+        self.met = asyncio.Event()
         self.think = think
         self.heard: list[str] = []
         self.working = 0
@@ -51,7 +56,10 @@ class Mind(ScriptedLLM):
         self.heard.append(question)
         self.working += 1
         self.most = max(self.most, self.working)
+        if self.working >= self.together:
+            self.met.set()
         try:
+            await self.met.wait()
             answer = self.think(question)
             self.last_usage = {
                 "prompt_tokens": 100,
@@ -96,7 +104,11 @@ async def test_an_audit_of_many_files(tmp_path):
         name = question.rsplit("\n", 1)[-1]
         return "/clear is a command here" if name == "b.py" else f"{name} is fine"
 
-    finder, checker, writer = Mind(find), Mind(check), Mind(lambda q: "REPORT")
+    finder, checker, writer = (
+        Mind(find),
+        Mind(check, together=2),
+        Mind(lambda q: "REPORT"),
+    )
     made = {
         name: factory(_config(name, tmp_path), llm=mind, io="headless")
         for name, mind in (("finder", finder), ("checker", checker), ("writer", writer))

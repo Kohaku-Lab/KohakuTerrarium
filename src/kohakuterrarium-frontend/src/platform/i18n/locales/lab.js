@@ -150,8 +150,6 @@ export default {
     "lab.stats.open": "Open stats",
     "lab.stats.saved": "{n} saved",
     "lab.stats.disk": "{n} on disk",
-    "lab.stats.p95": "answers within {n} s",
-    "lab.stats.errors": "{n} errors in 5 min",
   },
   "zh-TW": {
     "lab.rail.app": "應用",
@@ -293,8 +291,6 @@ export default {
     "lab.stats.open": "開啟統計",
     "lab.stats.saved": "已儲存 {n} 個",
     "lab.stats.disk": "磁碟 {n}",
-    "lab.stats.p95": "{n} 秒內回答",
-    "lab.stats.errors": "5 分鐘內 {n} 個錯誤",
   },
   "zh-CN": {
     "lab.rail.app": "应用",
@@ -436,7 +432,5 @@ export default {
     "lab.stats.open": "打开统计",
     "lab.stats.saved": "已保存 {n} 个",
     "lab.stats.disk": "磁盘 {n}",
-    "lab.stats.p95": "{n} 秒内回答",
-    "lab.stats.errors": "5 分钟内 {n} 个错误",
   },
 }

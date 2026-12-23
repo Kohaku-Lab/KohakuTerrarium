@@ -9,14 +9,14 @@
         <span class="flex-1" />
         <SiteChip :node-id="creature.hostId" />
       </div>
-      <div class="text-xs" :class="status.text">{{ t(`graph.status.${creature.status}`) }}</div>
+      <div class="text-xs" :class="status.text">{{ statusText(creature) }}</div>
     </header>
 
     <div class="flex flex-wrap gap-1.5">
       <button class="kt-graph-action kt-graph-action--primary" @click="$emit('open-chat')"><span class="i-carbon-chat" />{{ t("graph.action.chat") }}</button>
       <button v-if="creature.status === 'busy'" class="kt-graph-action" @click="actions.interrupt(creature)"><span class="i-carbon-stop-outline" />{{ t("graph.action.interrupt") }}</button>
-      <template v-if="!creature.guest">
-        <button v-if="creature.status === 'stopped'" class="kt-graph-action" @click="actions.start(creature)"><span class="i-carbon-play" />{{ t("graph.action.start") }}</button>
+      <template v-if="action">
+        <button v-if="action === 'start'" class="kt-graph-action" @click="actions.start(creature)"><span class="i-carbon-play" />{{ t("graph.action.start") }}</button>
         <button v-else class="kt-graph-action" @click="actions.stop(creature)"><span class="i-carbon-pause" />{{ t("graph.action.stop") }}</button>
       </template>
       <button class="kt-graph-action" @click="actions.openChatTab(creature.sessionId, tabKey)"><span class="i-carbon-launch" />{{ t("graph.action.openTab") }}</button>
@@ -30,13 +30,17 @@
     </dl>
     <dl v-else class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
       <dt class="text-warm-500">{{ t("graph.field.model") }}</dt>
-      <dd class="min-w-0 text-warm-700 dark:text-warm-300"><CreatureModelPicker :key="`${runtimeGeneration}:${creature.sessionId}:${creature.id}`" :creature="creature" :view="view" /></dd>
+      <dd class="min-w-0 text-warm-700 dark:text-warm-300">
+        <CreatureModelPicker v-if="!isAway" :key="`${runtimeGeneration}:${creature.sessionId}:${creature.id}`" :creature="creature" :view="view" /> <span v-else class="font-mono text-warm-700 dark:text-warm-300">{{ creature.model }}</span>
+      </dd>
       <dt class="text-warm-500">{{ t("graph.field.config") }}</dt>
       <dd class="font-mono text-warm-700 dark:text-warm-300 truncate">{{ creature.configName || "—" }}</dd>
       <dt class="text-warm-500">{{ t("graph.field.session") }}</dt>
       <dd class="text-warm-700 dark:text-warm-300 truncate">{{ sessionName }}</dd>
-      <dt class="text-warm-500">{{ t("graph.field.tools") }}</dt>
-      <dd class="font-mono text-warm-700 dark:text-warm-300">{{ creature.tools }}</dd>
+      <template v-if="!isAway">
+        <dt class="text-warm-500">{{ t("graph.field.tools") }}</dt>
+        <dd class="font-mono text-warm-700 dark:text-warm-300">{{ creature.tools }}</dd>
+      </template>
       <dt class="text-warm-500">{{ t("graph.field.tokens") }}</dt>
       <dd class="font-mono text-warm-700 dark:text-warm-300" data-test="creature-tokens">{{ formatTokens(creature.tokens) }}</dd>
       <dt class="text-warm-500">{{ t("graph.field.context") }}</dt>
@@ -59,7 +63,7 @@
       <div v-if="!channelRows.length" class="text-xs text-warm-400">{{ t("graph.empty.noChannels") }}</div>
     </section>
 
-    <section class="flex flex-col gap-1.5">
+    <section v-if="!isAway || wiresIn.length" class="flex flex-col gap-1.5">
       <h4 class="kt-graph-section">{{ t("graph.section.wires") }}</h4>
       <div v-for="w in wiresOut" :key="w.id" class="flex items-center gap-2 text-xs">
         <span class="text-sapphire dark:text-sapphire-light">◆→</span>
@@ -93,8 +97,10 @@
 import { computed, ref, watch } from "vue"
 
 import GuestMark from "@/design/GuestMark.vue"
+import { offeredAction } from "@/features/cluster/away/absent"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { statusStyle } from "@/features/graph/graphTheme"
+import { useStatusText } from "@/features/graph/useStatusText"
 import { creatureDeleteRequest } from "@/features/graph/dock/details/deleteRequests"
 import CreatureModelPicker from "@/features/graph/dock/details/CreatureModelPicker.vue"
 import SpawnLimits from "@/features/graph/dock/details/SpawnLimits.vue"
@@ -115,6 +121,10 @@ const { t } = useI18n()
 const runtimeGeneration = ref(0)
 watch(getRuntimeScope, () => runtimeGeneration.value++, { flush: "sync" })
 
+const statusText = useStatusText()
+const action = computed(() => offeredAction(props.creature))
+// What tools and output wires it has is not known while its machine is away.
+const isAway = computed(() => props.creature.status === "away")
 const status = computed(() => statusStyle(props.creature.status))
 const sessionName = computed(() => props.view.model.sessions.find((s) => s.id === props.creature.sessionId)?.name || props.creature.sessionId)
 const tabKey = computed(() => (props.creature.root ? "root" : props.creature.name))

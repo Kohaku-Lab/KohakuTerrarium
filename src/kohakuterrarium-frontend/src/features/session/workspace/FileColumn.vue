@@ -9,7 +9,7 @@
     </header>
 
     <div class="flex-1 min-h-0">
-      <FileTreeView ref="treeEl" :root="root" :node="node" :editable="!!root" @select="$emit('open-file', $event)" />
+      <FileTreeView ref="treeEl" :root="root" :node="node" :editable="!!root" :changed="fileMarks.changed" @select="$emit('open-file', $event)" />
     </div>
 
     <section class="shrink-0 border-t kt-v2-line flex flex-col" :class="touchedOpen ? 'max-h-[45%] min-h-32' : ''">
@@ -37,8 +37,10 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, shallowRef, toRaw, watch } from "vue"
+import { computed, ref, shallowRef, toRaw } from "vue"
 
+import { useFileMarks } from "@/features/session/model/changes/fileMarks"
+import { useSettled } from "@/features/session/model/changes/useSettled"
 import { TOUCHED_ACTIONS, collectTouched, shortPath } from "@/features/session/model/workspace/touchedFiles"
 import { baseName } from "@/features/session/model/workspace/languageOf"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
@@ -66,6 +68,7 @@ const t = useV2T()
 const session = useSessionV2()
 const chat = session.chat
 const editor = useEditorStore()
+const fileMarks = useFileMarks(session)
 const treeEl = ref(null)
 const root = computed(() => session.instance.value?.pwd || "")
 const node = computed(() => session.instance.value?.home_node || THIS_SERVER)
@@ -99,21 +102,7 @@ function onTouched(entry) {
 }
 
 // A finished turn (in any conversation) or job is when the agent's file work lands.
-let settleTimer = null
-watch(
-  () => [Object.values(chat.processingByTab || {}).some(Boolean), Object.keys(chat.runningJobs || {}).length, chat._instanceGeneration],
-  ([processing, jobs, generation], previous) => {
-    const [wasProcessing, prevJobs, prevGeneration] = previous || []
-    if ((!processing && wasProcessing) || jobs < (prevJobs ?? jobs) || generation !== prevGeneration) {
-      clearTimeout(settleTimer)
-      settleTimer = setTimeout(() => {
-        settleTimer = null
-        refreshAll()
-      }, 500)
-    }
-  },
-)
-onBeforeUnmount(() => clearTimeout(settleTimer))
+useSettled(chat, refreshAll)
 
 rescanTouched()
 </script>

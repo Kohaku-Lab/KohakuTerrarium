@@ -27,6 +27,7 @@
       </p>
     </template>
     <template v-else>
+      <h2 class="m-0 text-sm font-semibold text-warm-800 dark:text-warm-100">{{ t("setup.after.title") }}</h2>
       <ul class="m-0 p-0 list-none grid gap-2 sm:grid-cols-3" data-test="lesson-after">
         <li v-for="way in ways" :key="way.id" class="kt-v2-card p-3 text-[13px] leading-5 text-warm-600 dark:text-warm-300" :data-test="`lesson-way-${way.id}`">
           <strong class="block text-warm-800 dark:text-warm-100">{{ t(`setup.after.${way.id}.title`) }}</strong
@@ -103,7 +104,7 @@ const ways = computed(() =>
     { id: "canvas" },
     { id: "gems", label: "setup.after.gems.go", go: () => tabs.openTab({ kind: "gem", id: "gem" }), absent: useGemsStore().missing },
     { id: "agents", label: "setup.after.agents.go", go: () => tabs.openTab({ kind: "symbiont", id: "symbiont" }), absent: useSymbiontsStore().missing },
-    { id: "more", label: "setup.library", go: () => tabs.openTab({ kind: "catalog", id: "catalog" }) },
+    { id: "more", label: "setup.library", go: () => tabs.openTab({ kind: "catalog", id: "catalog", view: "browse" }) },
   ].filter((way) => !way.absent),
 )
 let gone = false

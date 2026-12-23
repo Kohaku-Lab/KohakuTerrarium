@@ -109,6 +109,26 @@ async def test_a_creature_run_ends_when_the_person_leaves(
     assert "OK" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("team", [False, True])
+async def test_stop_at_its_own_input_stops_the_creature(
+    tmp_path, keyboard, terminal, capsys, team
+):
+    terminal()
+    keyboard.lines += ["/stop", "say more"]
+    folder = tmp_path / "it"
+    if team:
+        path = _recipe(folder, root={})
+    else:
+        folder.mkdir()
+        (folder / "config.yaml").write_text(
+            yaml.safe_dump(_creature("solo")), encoding="utf-8"
+        )
+        path = str(folder)
+    # A stop that waits for the input it was typed at would take five seconds.
+    assert await _run(path, seconds=4.5) == 0
+    assert capsys.readouterr().out.count("OK") == 1
+
+
 async def test_a_creature_goes_on_after_the_end_of_input_without_a_terminal(
     tmp_path, keyboard, terminal
 ):

@@ -495,6 +495,8 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
                 self._handle_subagent_tool(s, name, rest, t, metadata)
             case "trigger_fired":
                 self._handle_trigger_fired(name, t, metadata)
+            case "page_message":
+                self._handle_page_message(t, metadata)
             case "drive_turn":
                 self._handle_drive_turn(t, metadata)
             case "token_usage":
@@ -661,6 +663,12 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         content = metadata.get("content", "")
         label = f"[{channel}] {sender}" if channel else name
         self._tui.add_trigger_message(label, content, target=t)
+
+    def _handle_page_message(self, t: str, metadata: dict) -> None:
+        self._tui.end_streaming(target=self._target)
+        self._turn_started = False
+        page, content = metadata.get("page", ""), metadata.get("content", "")
+        self._tui.add_trigger_message(page, content, target=t)
 
     def _handle_drive_turn(self, t: str, metadata: dict) -> None:
         kind = metadata.get("drive_kind") or "drive"

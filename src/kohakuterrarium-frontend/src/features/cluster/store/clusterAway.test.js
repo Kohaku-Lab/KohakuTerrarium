@@ -42,12 +42,23 @@ beforeEach(() => {
 describe("cluster store: machines that are not there", () => {
   it("names the machine a session waits for, by the lab's record or by the machine it lives on", async () => {
     const cluster = await lab()
-    expect(cluster.awayOf("g1")).toEqual({ nodeId: "desk", since: 1_000_000, sessions: ["g1"] })
+    expect(cluster.awayOf("g1")).toMatchObject({ nodeId: "desk", since: 1_000_000 })
     expect(cluster.awayOf("other")).toBeNull()
     expect(cluster.awayOf("other", "lab-pc")).toBeNull()
     expect(cluster.awayOf("other", "_host")).toBeNull()
     // The lab forgets who was away when the host restarts; the saved row still names the machine.
     expect(cluster.awayOf("old", "attic")).toEqual({ nodeId: "attic", since: null })
+  })
+
+  it("waits for no machine with a session whose creatures were removed", async () => {
+    const cluster = await lab(
+      ["lab-pc"],
+      [{ ...DESK, removed: ["g2"], creatures: { cat: "stop" } }],
+    )
+    expect(cluster.isRemoved("g2")).toBe(true)
+    expect(cluster.awayOf("g2", "desk")).toBeNull()
+    expect(cluster.isRemoved("g1")).toBe(false)
+    expect(cluster.awayOf("g1").creatures).toEqual({ cat: "stop" })
   })
 
   it("does not call a machine away that is connected again", async () => {

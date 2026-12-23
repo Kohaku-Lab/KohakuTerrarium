@@ -88,16 +88,18 @@ def test_migration_does_not_select_an_older_family_member(tmp_path):
 
 @pytest.mark.parametrize("kind", ["malformed", "corrupt", "future_sibling"])
 def test_readonly_discovery_is_not_writable_admission(tmp_path, monkeypatch, kind):
-    path = tmp_path / "session.kohakutr"
+    folder = tmp_path / "sessions"
+    folder.mkdir()
+    path = folder / "session.kohakutr"
     if kind == "corrupt":
         path.write_bytes(b"not a database")
     else:
         _meta(path, "broken" if kind == "malformed" else 1)
     if kind == "future_sibling":
         _meta(Path(f"{path}.v{FUTURE}"), FUTURE)
-    before = {p.name: _snapshot(p) for p in tmp_path.iterdir()}
+    before = {p.name: _snapshot(p) for p in folder.iterdir()}
     assert discover_versions(path)
-    assert {p.name: _snapshot(p) for p in tmp_path.iterdir()} == before
+    assert {p.name: _snapshot(p) for p in folder.iterdir()} == before
 
     def forbidden(*args, **kwargs):
         raise AssertionError("writable native open reached")
@@ -115,7 +117,7 @@ def test_readonly_discovery_is_not_writable_admission(tmp_path, monkeypatch, kin
             call()
     assert {
         p.name: _snapshot(p)
-        for p in tmp_path.iterdir()
+        for p in folder.iterdir()
         if not p.name.endswith(("-wal", "-shm"))
     } == before
 

@@ -39,11 +39,12 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref } from "vue"
+import { computed, onBeforeUnmount, ref, watchEffect } from "vue"
 import { ElMessageBox } from "element-plus"
 
 import KButton from "@/design/ActionButton.vue"
 import SetupScreen from "@/features/setup/screen/SetupScreen.vue"
+import { step } from "@/features/pointing/pointing"
 import { errorOf, openTutorial } from "@/features/setup/sessions"
 import { connecting, loadSetup, ownFolder, setup } from "@/features/setup/state"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
@@ -69,6 +70,9 @@ const leave = () => (connecting.value = ownFolder.value = false)
 
 useInnerPage({ back: leave, isOpen: () => isCompact.value && connecting.value })
 onBeforeUnmount(leave)
+
+// A guide to a model points at what stands on that page.
+watchEffect(() => step.value?.control.startsWith("setup.") && (connecting.value = true))
 
 async function run(work) {
   if (busy.value) return

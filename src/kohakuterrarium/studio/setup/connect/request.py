@@ -6,18 +6,24 @@ from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles.types import LLMBackend
 
 SIGN_INS = ("codex", "openrouter")
+# The kinds of API an own address can have, by the provider type that speaks them.
+APIS = {"openai": "openai", "responses": "codex", "anthropic": "anthropic"}
 KINDS = ("env", "key", "server", "program", *SIGN_INS, *login_consent.SOURCES)
 
 
 @dataclass(frozen=True)
 class ConnectRequest:
-    """One choice of the user. ``key`` is never logged, shown or repeated."""
+    """One choice of the user. ``key`` is never logged, shown or repeated.
+
+    ``api`` is one of :data:`APIS`; empty takes what the address says.
+    """
 
     kind: str
     provider: str = ""
     key: str = ""
     base_url: str = ""
     model: str = ""
+    api: str = ""
     same_computer: bool = False
 
     def __repr__(self) -> str:
@@ -43,4 +49,4 @@ class Target:
         return f"Target(provider={self.provider!r}, base_url={self.base_url!r})"
 
 
-__all__ = ["ConnectRequest", "KINDS", "SIGN_INS", "Target"]
+__all__ = ["APIS", "ConnectRequest", "KINDS", "SIGN_INS", "Target"]

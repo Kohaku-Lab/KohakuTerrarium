@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.builtins.ktui.absence import Absence
 from kohakuterrarium.builtins.ktui.pages.graph.facts import (
     about,
     brief,
@@ -46,6 +47,29 @@ def here():
 )
 def test_the_cell_in_a_sentence(here, row, column, said):
     assert sentence(read(here), Spot(row, column)) == said
+
+
+@pytest.mark.parametrize(
+    "held, then",
+    [
+        ("", []),
+        ("pause", [("then", "pauses once it is back")]),
+        ("stop", [("then", "stops once it is back")]),
+    ],
+)
+def test_one_whose_machine_is_away_is_told_since_when_and_what_waits(held, then):
+    left = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    away = Absence("desk", left.timestamp(), held)
+    here = shell(entry("lead"), entry("far", absence=away))
+    team, at = read(here), Spot(None, "far")
+    (_, rows), *_rest = about(here, team, at)
+    assert rows[: 2 + len(then)] == [
+        ("state", "away since 00:00"),
+        ("machine", "desk"),
+        *then,
+    ]
+    first = " ".join(brief(here, team, at))
+    assert "away since 00:00" in first and "on desk" in first
 
 
 def test_a_cell_is_told_as_its_channel_and_its_creature(here):

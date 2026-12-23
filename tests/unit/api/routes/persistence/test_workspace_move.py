@@ -9,7 +9,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from kohakuterrarium.api.app import kt_error_handler
+from kohakuterrarium.api.errors import kt_error_handler
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.routes.persistence import (
     open_sessions,

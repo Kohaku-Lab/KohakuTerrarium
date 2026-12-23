@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-graph-creature group relative h-full w-full rounded-xl border bg-white dark:bg-warm-900 transition-[opacity,box-shadow] duration-150" :class="[frameClass, data.dimmed ? 'opacity-25' : '']">
+  <div class="kt-graph-creature group relative h-full w-full rounded-xl border bg-white dark:bg-warm-900 transition-[opacity,box-shadow] duration-150" :class="[frameClass, c.status === 'away' ? 'kt-graph-creature--away' : '', data.dimmed ? 'opacity-25' : '']">
     <Handle id="in" type="target" :position="Position.Left" class="kt-graph-port kt-graph-port--in" />
     <Handle id="send" type="source" :position="Position.Right" class="kt-graph-port kt-graph-port--send" :style="{ top: '34%' }" :title="t('graph.legend.sendPort')" />
     <Handle id="wire" type="source" :position="Position.Right" class="kt-graph-port kt-graph-port--wire" :style="{ top: '70%' }" :title="t('graph.legend.wirePort')" />
@@ -21,14 +21,14 @@
         <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
       </div>
       <div class="flex items-center gap-1.5 min-w-0 text-[11px]">
-        <span class="shrink-0 whitespace-nowrap" :class="status.text">{{ statusLabel }}</span>
+        <span class="whitespace-nowrap" :class="[status.text, c.status === 'away' ? 'truncate shrink-0 max-w-[75%]' : 'shrink-0']">{{ statusLabel }}</span>
         <span class="text-warm-300 dark:text-warm-600">·</span>
         <span class="font-mono text-warm-500 truncate">{{ c.guest ? t("guests.mark") : c.model || c.configName || "—" }}</span>
         <FullBadge :creature="c" class="ml-auto" />
       </div>
       <div v-if="lod === 'near'" class="flex items-center gap-1 min-w-0 text-[10px] font-mono">
         <span v-if="c.subagents.length" class="px-1 rounded bg-taaffeite/12 text-taaffeite-shadow dark:text-taaffeite-light" :title="c.subagents.join(', ')">◇ {{ t("graph.node.subagentCount", { count: c.subagents.length }) }}</span>
-        <span class="px-1 rounded bg-warm-100 dark:bg-warm-800 text-warm-500" :title="t('graph.node.tools')">{{ t("graph.node.toolCount", { count: c.tools }) }}</span>
+        <span v-if="c.status !== 'away'" class="px-1 rounded bg-warm-100 dark:bg-warm-800 text-warm-500" :title="t('graph.node.tools')">{{ t("graph.node.toolCount", { count: c.tools }) }}</span>
       </div>
     </div>
   </div>
@@ -41,6 +41,7 @@ import { Handle, Position, useVueFlow } from "@vue-flow/core"
 import GuestMark from "@/design/GuestMark.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { lodForZoom, statusStyle } from "@/features/graph/graphTheme"
+import { useStatusText } from "@/features/graph/useStatusText"
 import FullBadge from "@/features/graph/team/FullBadge.vue"
 import GraphSlots from "@/ext/kinds/GraphSlots.vue"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -58,7 +59,8 @@ const openMenu = inject("ktGraphMenu", () => {})
 const c = computed(() => props.data.creature)
 const lod = computed(() => lodForZoom(viewport.value.zoom))
 const status = computed(() => statusStyle(c.value.status))
-const statusLabel = computed(() => t(`graph.status.${c.value.status}`))
+const statusText = useStatusText()
+const statusLabel = computed(() => statusText(c.value))
 
 const frameClass = computed(() => {
   if (props.selected) return "border-iolite ring-2 ring-iolite/40 shadow-md"

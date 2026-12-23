@@ -24,6 +24,7 @@ vi.mock("@/features/chat/store/chat", () => ({
     activeTab: null,
     attentionByTab: {},
     awayMachine: pending.away,
+    awayByTab: {},
     _reviewWaiting: pending.review,
     initForInstance: pending.init,
     resetForRouteSwitch: vi.fn(),
@@ -180,6 +181,18 @@ describe("AttachTab while the session's machine is away", () => {
     cluster.away = []
     await flushPromises()
     expect(w.find("[data-test='shell-v2']").exists()).toBe(false)
+    w.unmount()
+  })
+
+  it("says that the creatures were removed, not that their machine is away", async () => {
+    const w = await open()
+    pending.load = null
+    cluster.away = [{ nodeId: "desk", since: 1, sessions: [], removed: ["sid"] }]
+    await w.find("[data-test='shell-v2']").trigger("click")
+    await flushPromises()
+    expect(w.find("[data-test='notice']").exists()).toBe(false)
+    expect(w.find("[data-test='shell-v2']").exists()).toBe(false)
+    expect(w.text()).toContain(t("machine.removed"))
     w.unmount()
   })
 

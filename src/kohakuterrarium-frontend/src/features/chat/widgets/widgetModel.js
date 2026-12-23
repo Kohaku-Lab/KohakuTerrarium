@@ -46,6 +46,8 @@ export function widgetFromLegacyMessage(message) {
     cancelled: message.cancelled === true,
     repliedActionId: message.repliedActionId || "",
     repliedValues: message.repliedValues || null,
+    // Who answered in the user's place, as a Gem or an outside agent.
+    repliedBy: message.repliedBy || "",
   }
   return {
     id: message.eventId,

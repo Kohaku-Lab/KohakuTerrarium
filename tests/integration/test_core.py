@@ -126,6 +126,7 @@ from kohakuterrarium.testing.output import OutputRecorder
 from tests.helpers.compact_protocol import exercise_compact_trace
 from tests.helpers.waiting import wait_until
 from tests.helpers.history_protocol import exercise_history_trace
+from tests.helpers.leaving import leave_while_a_subagent_works
 from tests.helpers.two_job_protocol import (
     exercise_mid_turn_fold,
     exercise_two_job_trace,
@@ -1983,7 +1984,9 @@ class TestCoreIntegration:
                     "truncated": False,
                     "pearl_id": image_pearl_id(str(image_path.resolve())),
                 }
-                assert completion["canvas_preview"] == expected
+                shown = completion["canvas_preview"]
+                expected["version_id"] = shown["version_id"]
+                assert shown == expected and expected not in expected_previews
                 expected_previews.append(expected)
                 artifact = (
                     agent.session_store.artifacts_dir / url.split("/artifacts/", 1)[1]
@@ -2043,7 +2046,7 @@ class TestCoreIntegration:
         assert eph_creature.is_running is False
 
     async def test_subagent_dispatch_and_result_routing(
-        self, make_creature, monkeypatch
+        self, make_creature, monkeypatch, tmp_path
     ):
         """Controller dispatches a registered sub-agent; the sub-agent
         runs its own LLM loop; its result routes back into the parent
@@ -2278,6 +2281,10 @@ class TestCoreIntegration:
                     closed[frame["event_id"]] = frame["payload"]["reason"]
             assert closed.pop(question) == "cancelled"
             assert set(closed.values()) == {"replied"}
+
+        # --- The creature leaves while its sub-agent works ---
+        for how in ("stop", "remove_creature", "shutdown"):
+            await leave_while_a_subagent_works(tmp_path / how, how)
 
     async def test_compaction_and_termination(self, make_creature, monkeypatch):
         """One workflow exercising context compaction AND a termination

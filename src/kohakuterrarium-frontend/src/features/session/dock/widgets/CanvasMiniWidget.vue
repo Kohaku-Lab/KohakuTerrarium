@@ -7,7 +7,7 @@
     <div class="grid gap-2" :class="mode === 'side' ? 'grid-cols-3' : 'grid-cols-2'">
       <button v-for="entry in canvas.entries.value" :key="entry.key" class="flex flex-col min-w-0 rounded-lg border kt-v2-line overflow-hidden text-left hover:border-iolite/60 transition-colors" :class="canvas.active.value?.key === entry.key ? 'ring-1 ring-iolite/50' : ''" :title="entry.name" data-test="canvas-mini-entry" @click="open(entry)">
         <div class="h-20 w-full flex items-center justify-center bg-warm-100 dark:bg-warm-800 overflow-hidden">
-          <PearlThumb v-if="entry.pearl?.kind === 'image'" :pearl="entry.pearl" />
+          <PearlPicture v-if="entry.pearl?.kind === 'image'" class="w-full h-full object-cover" :pearl="entry.pearl" />
           <img v-else-if="entry.local?.type === 'image'" :src="entry.local.content" :alt="entry.name" class="w-full h-full object-cover" loading="lazy" />
           <span v-else-if="entry.pearl || entry.local.type === 'widget'" :class="entry.icon" class="text-2xl text-warm-400" data-test="canvas-mini-widget" />
           <pre v-else class="w-full h-full p-1.5 text-[8px] leading-[10px] font-mono text-warm-500 overflow-hidden whitespace-pre">{{ head(entry.local) }}</pre>
@@ -23,7 +23,7 @@
 </template>
 
 <script setup>
-import PearlThumb from "@/features/session/dock/widgets/PearlThumb.vue"
+import PearlPicture from "@/features/canvas/cards/PearlPicture.vue"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useI18n } from "@/platform/i18n/i18n"

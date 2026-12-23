@@ -648,6 +648,23 @@ export const terrariumAPI = {
     return data
   },
 
+  /** The places of a creature's file changes that are taken back now, as `<change id>:<number>`. */
+  async getUndone(sid, cid) {
+    const { data } = await api.get(
+      `/sessions/${encodeTarget(sid)}/creatures/${encodeTarget(cid)}/undone`,
+    )
+    return data.undone
+  },
+
+  /** Take `changes` back, oldest first, or make them `again`; `texts` are unsaved ones by path. */
+  async undoChanges(sid, cid, { changes, again = false, texts = {} }) {
+    const { data } = await api.post(
+      `/sessions/${encodeTarget(sid)}/creatures/${encodeTarget(cid)}/undo`,
+      { changes, again, texts },
+    )
+    return data
+  },
+
   async getEnv(id, target) {
     const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/env`)
     return data
@@ -1120,7 +1137,7 @@ export const sessionAPI = {
   /** Inspect saved workspaces without creating a runtime. */
   async preflightResume(sessionName, opts = {}) {
     const body = {}
-    if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
+    if (opts.onNode) body.on_node = opts.onNode
     if (opts.members) body.members = opts.members
     if (opts.pwd) body.pwd = opts.pwd
     if (opts.workspaceOverrides) {
@@ -1139,7 +1156,7 @@ export const sessionAPI = {
   /** @returns {Promise<{instance_id: string, type: string, session_name: string}>} */
   async resume(sessionName, opts = {}) {
     const body = {}
-    if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
+    if (opts.onNode) body.on_node = opts.onNode
     if (opts.members) body.members = opts.members
     if (opts.pwd) body.pwd = opts.pwd
     if (opts.workspaceOverrides) {

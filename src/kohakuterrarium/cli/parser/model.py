@@ -31,6 +31,11 @@ def add_setup_subparser(subparsers) -> None:
         "--key-env", metavar="NAME", help="environment variable that holds the key"
     )
     parser.add_argument("--url", help="address of a model server (--source server)")
+    parser.add_argument(
+        "--api",
+        choices=("openai", "responses", "anthropic"),
+        help="kind of API behind --url; told from the address without it",
+    )
     parser.add_argument("--model", help="the model to use")
     parser.add_argument(
         "--start",

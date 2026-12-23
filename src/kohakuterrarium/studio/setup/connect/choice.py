@@ -11,17 +11,22 @@ INFORM = ("set_proxy", "certificate", "pull_model", "copy_command")
 
 
 def request_for(
-    source: dict[str, Any], *, value: str = "", same_computer: bool = False
+    source: dict[str, Any],
+    *,
+    value: str = "",
+    key: str = "",
+    api: str = "",
+    same_computer: bool = False,
 ) -> ConnectRequest:
     """The request for a source the user picked.
 
-    ``value`` is the typed key or address.
+    ``value`` is the typed key or address; ``key`` and ``api`` go with an address.
     """
     match source["kind"]:
         case "key":
             return ConnectRequest("key", key=value)
         case "address":
-            return ConnectRequest("server", base_url=value)
+            return ConnectRequest("server", base_url=value, key=key, api=api)
         case "server":
             return ConnectRequest(
                 "server", source["provider"], base_url=source["base_url"]

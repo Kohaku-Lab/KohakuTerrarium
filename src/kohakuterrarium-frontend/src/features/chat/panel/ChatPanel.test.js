@@ -189,7 +189,9 @@ describe("ChatPanel disconnected sends", () => {
     )
     chat._onMessage({ ...status, phase: null, sequence: 3 })
     await flushPromises()
-    expect(wrapper.find(".kt-transcript-processing").text()).toContain("streaming + background jobs: 1")
+    expect(wrapper.find(".kt-transcript-processing").text()).toContain(
+      "streaming + background jobs: 1",
+    )
     expect(chat.messagesByTab.kohaku).toEqual([])
     wrapper.unmount()
   })

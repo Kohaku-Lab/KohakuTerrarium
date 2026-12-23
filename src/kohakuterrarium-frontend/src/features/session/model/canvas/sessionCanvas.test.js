@@ -257,19 +257,22 @@ describe("session canvas", () => {
     expect(busy.ctx.side.value.kind).toBe("file")
   })
 
-  it("comes back after a reload at the pearl and version that were open", async () => {
-    listed.c1 = [pearl("w1", 3), pearl("w2", 9)]
-    const before = await open()
-    before.canvas.show("pearl:lead:w1", "w1-v2")
-    await flushPromises()
-    wrapper.unmount()
+  it.each([false, true])(
+    "comes back after a reload at the pearl and version that were open (phone: %s)",
+    async (phone) => {
+      listed.c1 = [pearl("w1", 3), pearl("w2", 9)]
+      const before = await open({ phone })
+      before.canvas.show("pearl:lead:w1", "w1-v2")
+      await flushPromises()
+      wrapper.unmount()
 
-    setActivePinia(createPinia())
-    const after = await open()
-    expect(after.ctx.side.value?.kind).toBe("canvas")
-    expect(after.canvas.active.value.key).toBe("pearl:lead:w1")
-    expect(after.canvas.version.value.number).toBe(2)
-  })
+      setActivePinia(createPinia())
+      const after = await open({ phone })
+      expect(after.ctx.side.value?.kind).toBe("canvas")
+      expect(after.canvas.active.value.key).toBe("pearl:lead:w1")
+      expect(after.canvas.version.value.number).toBe(2)
+    },
+  )
 
   it("follows new versions unless an earlier one was chosen", async () => {
     listed.c1 = [pearl("w1", 2)]

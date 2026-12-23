@@ -132,6 +132,30 @@ describe("useTouchNav", () => {
     expect(tabs.activeId).toBe("saved-sessions")
   })
 
+  // Chrome lets a page that was not touched yet add no entry that Back stops at.
+  it.each([
+    ["closes a window that a reload opened again", true, "attach:a"],
+    ["leaves the page when the window did not come back", false, "dashboard"],
+  ])("%s with the first Back, before any touch", async (_, comesBack, left) => {
+    start()
+    await open(attach("a"))
+    sheet.value = true
+    await wait()
+    wrapper.unmount()
+    _resetTouchHistoryForTests()
+    sheet.value = false
+    vi.stubGlobal("navigator", { userActivation: { hasBeenActive: false } })
+    start()
+    await wait()
+    sheet.value = comesBack
+    await wait()
+    await back()
+    await vi.waitFor(() => expect(depth()).toBe(comesBack ? 1 : 0))
+    expect([sheet.value, tabs.activeId]).toEqual([false, left])
+    await back()
+    expect(tabs.activeId).toBe("dashboard")
+  })
+
   it("waits for the first tap before giving a page opened from a link its parent", async () => {
     const activation = { hasBeenActive: false }
     vi.stubGlobal("navigator", { userActivation: activation })

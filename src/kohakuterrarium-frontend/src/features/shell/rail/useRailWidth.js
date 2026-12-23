@@ -6,7 +6,7 @@
  * COLLAPSED_RAIL_WIDTH icon strip) under ``kt.rail.collapsed``.
  */
 
-import { onBeforeUnmount, onMounted, ref } from "vue"
+import { onBeforeUnmount, onMounted, readonly, ref } from "vue"
 
 const KEY = "kt.rail.width"
 const COLLAPSED_KEY = "kt.rail.collapsed"
@@ -51,9 +51,14 @@ function saveWidth(w) {
   }
 }
 
+const collapsed = ref(loadCollapsed())
+
+/** Whether the rail is the icon strip, for the pages beside it. */
+export const railCollapsed = readonly(collapsed)
+
 export function useRailWidth() {
   const width = ref(loadWidth())
-  const collapsed = ref(loadCollapsed())
+  collapsed.value = loadCollapsed()
   const dragging = ref(false)
   let pendingPersist = null
 

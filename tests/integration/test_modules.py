@@ -136,6 +136,7 @@ from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
 
 from tests.helpers.git_tree import Tree
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -572,22 +573,6 @@ def make_agent(llm_box, tmp_path):
         return agent
 
     return _build
-
-
-async def _settle(agent: Agent, *, until: Any = None, tries: int = 50) -> None:
-    """Let the event loop drain the sub-agent task + the chained
-    fire-and-forget ``_process_event`` task the background-completion
-    callback (``_on_bg_complete``) schedules.
-
-    The runtime dispatches sub-agents as background tasks, so the
-    follow-up turn that delivers the result back to the parent runs on
-    a *separate* task chain — the test has to yield long enough for it.
-    ``until`` is an optional predicate; we stop early once it holds.
-    """
-    for _ in range(tries):
-        if until is not None and until():
-            return
-        await asyncio.sleep(0.01)
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -1302,14 +1287,14 @@ class TestModulesIntegration:
         try:
             await agent._process_event(create_user_input_event("dispatch the worker"))
             # The sub-agent runs as a background task; the result routes
-            # back via a chained _process_event. Settle until the parent
+            # back via a chained _process_event. Wait until the parent
             # controller's wrap-up turn has landed.
-            await _settle(
-                agent,
-                until=lambda: any(
+            await wait_until(
+                lambda: any(
                     "worker finished" in m.get_text_content()
                     for m in agent.controller.conversation.get_messages()
                 ),
+                timeout=20,
             )
 
             # The sub-agent ran its own loop and produced a result.
@@ -1401,7 +1386,7 @@ class TestModulesIntegration:
             reader_llm = FollowsTheNote(["read it"])
             agent.subagent_manager.llm = reader_llm
             await agent._process_event(create_user_input_event("have it read"))
-            await _settle(agent, until=lambda: reader_llm.call_count == 2)
+            await wait_until(lambda: reader_llm.call_count == 2, timeout=20)
             task = (
                 "Check 设计.py for typos.\n\n[Known files with these names: "
                 "设计.py = src/deep dir/设计.py]"

@@ -18,6 +18,9 @@ from tests.helpers.waiting import finish_within
 
 pytestmark = pytest.mark.timeout(120)
 
+# Takes longer to write than a test waits for it.
+STORY = ScriptEntry("The story begins.\n\n" * 400, "a story", delay_per_chunk=0.1)
+
 
 def _creature(name: str, **extra) -> dict:
     return {
@@ -54,6 +57,7 @@ def says(monkeypatch: pytest.MonkeyPatch):
 
     def script(*answers: tuple[str, str]) -> ScriptedLLM:
         entries = [ScriptEntry(text, match=told) for told, text in answers]
+        entries.append(STORY)
         llm = ScriptedLLM([*entries, ScriptEntry("Nothing more to say.")])
         install_llm_seam(monkeypatch, lambda: llm)
         return llm
@@ -88,6 +92,7 @@ async def test_a_team_on_the_full_screen_and_again_after_a_resume(
         ("Make a helper", spawn),
         ("Ask the helper", ask),
         ("How many pears?", "None that I know of."),
+        ("What was that", "A story."),
         ("After the break", "Back at work."),
     )
     session = tmp_path / "team.kohakutr"
@@ -116,13 +121,26 @@ async def test_a_team_on_the_full_screen_and_again_after_a_resume(
         await screen.open_tab("helper")
         await screen.shows("None that I know of.")
 
-        # Commands: one is answered in the tab, one opens a window in front of it.
+        # Commands: one of the creature whose tab it is, one of the engine, and one
+        # that opens a window in front, as a key does.
+        await screen.type("/system_prompt")
+        await screen.shows("## Execution model")
         await screen.open_tab("root")
         await screen.type("/drives list")
         await screen.shows("No drives in this graph.")
         await screen.type("/module")
         await screen.shows("permgate")
         await screen.press("escape")
+        await screen.press("f2")
+        await screen.shows("permgate")
+        await screen.press("escape")
+
+        # Escape ends a turn, and the next message is answered.
+        await screen.type("Tell me a story")
+        await screen.shows("The story begins.")
+        await screen.press("escape")
+        await screen.type("What was that")
+        await screen.shows("A story.")
         await screen.type("/exit")
         assert await finish_within(running, "leaving", 20) == 0
 
@@ -176,9 +194,8 @@ async def test_a_message_typed_before_leaving_is_there_after_the_resume(
     folder.mkdir()
     config = _creature("alone", input={"type": "cli"})
     (folder / "config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
-    slow = ScriptEntry("The story begins.\n\n" * 200, "a story", delay_per_chunk=0.1)
     pears = ScriptEntry("Four pears.", match="And the pears?")
-    llm = ScriptedLLM([slow, pears, ScriptEntry("Nothing more to say.")])
+    llm = ScriptedLLM([STORY, pears, ScriptEntry("Nothing more to say.")])
     install_llm_seam(monkeypatch, lambda: llm)
     session = tmp_path / "alone.kohakutr"
 

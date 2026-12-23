@@ -34,11 +34,14 @@ import { summarizeBatch } from "./chatToolGrouping.js"
 import { useMediaParts } from "../markdown/mediaResolver.js"
 import { useI18n } from "../../../platform/i18n/i18n"
 import ToolCallBlock from "./ToolCallBlock.vue"
+import { usePearlHost } from "@/features/canvas/cards/pearlHost"
+import { isMediaPinned } from "./pinnedMedia.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import VideoFilePreview from "../message/VideoFilePreview.vue"
 
 const { t } = useI18n()
 const shownMedia = useMediaParts()
+const pearlHost = usePearlHost()
 
 const props = defineProps({
   tools: { type: Array, required: true },
@@ -57,9 +60,9 @@ function toolKey(tc, i) {
 }
 
 const summary = computed(() => summarizeBatch(props.tools))
-// Only media a tool's policy pins stays above the fold; the rest lives in
-// each ToolCallBlock and appears when that block is expanded.
-const mediaParts = computed(() => props.tools.flatMap((tool) => (tool.resultMeta?.media?.pinned === false ? [] : shownMedia(tool.resultParts))))
+// Only pinned media stays above the fold; the rest lives in each
+// ToolCallBlock and appears when that block is expanded.
+const mediaParts = computed(() => props.tools.flatMap((tool) => (isMediaPinned(tool, Boolean(pearlHost)) ? shownMedia(tool.resultParts) : [])))
 
 // Compact name list e.g. ``read x3, bash x1, edit x1``.  Truncated to
 // the top 4 names; remainder collapses into ``+N more`` so the chip

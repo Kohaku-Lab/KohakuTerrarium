@@ -2,7 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.api.app import kt_error_status
+from kohakuterrarium.api.errors import kt_error_status
 from kohakuterrarium.errors import (
     ConflictError,
     KTError,

@@ -18,6 +18,7 @@ from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.events import create_tool_complete_event
 from kohakuterrarium.core.jobs.job import (
+    AGENT_STOPPED,
     FINAL_STATE_LABELS,
     JobResult,
     JobState,
@@ -371,7 +372,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             result = JobResult(
                 job_id=job_id,
                 error=(
-                    "Agent stopped while this job was still running."
+                    AGENT_STOPPED
                     if stop_requested
                     else "User manually interrupted this job."
                 ),
@@ -669,6 +670,9 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         canvas_preview = tool_metadata.get("canvas_preview")
         if canvas_preview:
             metadata["canvas_preview"] = canvas_preview
+        # A call that failed in part has changed its file as well.
+        if change := tool_metadata.get("change"):
+            metadata["change"] = change
         session_metadata = tool_metadata.get("session_metadata")
         if isinstance(session_metadata, dict):
             metadata["tool_metadata"] = dict(session_metadata)

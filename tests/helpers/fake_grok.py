@@ -45,7 +45,9 @@ class FakeGrok:
         self.versions: set[str] = set()
         self.used = 12.5
         self.picture = ""
-        self.video: list[dict[str, Any]] = []
+        # What each question about a video is answered: a body or an HTTP status.
+        self.video: list[dict[str, Any] | int] = []
+        self.failed_downloads = 0
 
     def signs_in(self, access: str, file: str = "auth.json") -> None:
         """The CLI holds this login (or gets it when it renews the present one)."""
@@ -122,10 +124,14 @@ class FakeGrok:
 
         @app.get("/v1/videos/video-1")
         async def progress():
-            return self.video.pop(0)
+            now = self.video.pop(0)
+            return Response(status_code=now) if isinstance(now, int) else now
 
         @app.get("/video.mp4")
         async def file():
+            if self.failed_downloads:
+                self.failed_downloads -= 1
+                return Response(status_code=502)
             return Response(VIDEO, media_type="video/mp4")
 
         return app

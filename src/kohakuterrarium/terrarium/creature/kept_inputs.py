@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import kohakuterrarium.session.typed_inputs as typed_inputs
 from kohakuterrarium.core.pending_input import pending_id_of
+from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.utils.logging import get_logger
 
@@ -93,6 +94,11 @@ class KeptInput:
             return None
 
 
+def plain_content(content: Any) -> Any:
+    """The content of a message as a session file holds it."""
+    return content if isinstance(content, str) else content_parts_to_dicts(content)
+
+
 async def run_kept(
     creature: Any, entries: list[dict[str, Any]], wake: Callable[[], Awaitable[Any]]
 ) -> None:
@@ -128,22 +134,21 @@ async def _inject(creature: Any, kept: KeptInput, entry: dict[str, Any]) -> None
         await kept.settle()
 
 
-async def inject_typed(creature: Any, text: str, source: str) -> bool:
+async def inject_typed(
+    creature: Any, content: Any, source: str, input_id: str = ""
+) -> bool:
     """Give a creature what was typed at a terminal, as ``Agent.inject_input`` does.
 
-    It stays in the session file until a turn had it, also when this call is cancelled.
+    It stays in the session file until a turn had it, also when this call fails or
+    is cancelled. ``input_id`` names it for ``edit_pending`` and ``cancel_pending``.
     """
-    kept = KeptInput(creature, uuid4().hex)
-    if not text.startswith("/"):
-        kept.entry = {"content": text}
+    kept = KeptInput(creature, input_id or uuid4().hex)
+    if not (isinstance(content, str) and content.startswith("/")):
+        kept.entry = {"content": plain_content(content)}
         await kept.take()
-    try:
-        ran = await creature.agent.inject_input(
-            text, source=source, pending_id=kept.input_id
-        )
-    except Exception:
-        await kept.settle()
-        raise
+    ran = await creature.agent.inject_input(
+        content, source=source, pending_id=kept.input_id
+    )
     if ran:
         await kept.settle()
     return ran
@@ -171,6 +176,7 @@ __all__ = [
     "NoClient",
     "drop_unsent",
     "inject_typed",
+    "plain_content",
     "run_detached",
     "run_kept",
     "send_unsent",

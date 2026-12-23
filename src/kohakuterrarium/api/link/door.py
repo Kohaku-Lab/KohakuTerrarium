@@ -18,6 +18,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.link.keys import Link, LinkKeys
 from kohakuterrarium.api.symbionts.keeper import symbionts_of
 from kohakuterrarium.errors import ConflictError, NotFoundError
+from kohakuterrarium.terrarium.multi_node.cluster import is_absent
 from kohakuterrarium.utils.deferred import deferred_module
 
 if TYPE_CHECKING:
@@ -61,7 +62,7 @@ async def open_sessions(service: "TerrariumService") -> list[OpenSession]:
     snapshot = await service.runtime_graph_snapshot()
     found = []
     for graph in snapshot.get("graphs", []):
-        creatures = graph.get("creatures") or []
+        creatures = [c for c in graph.get("creatures") or () if not is_absent(c)]
         found.append(
             OpenSession(
                 graph_id=graph["graph_id"],
