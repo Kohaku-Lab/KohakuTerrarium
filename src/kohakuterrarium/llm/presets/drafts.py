@@ -21,6 +21,7 @@ from kohakuterrarium.llm.presets.groups import (
     _GROK_EFFORT_GROUP,
     _OPENAI_56_REASONING_GROUP,
     _OR_REASONING_GROUP_TOP,
+    REASONING_ORDER,
 )
 from kohakuterrarium.llm.presets.store import load_presets
 from kohakuterrarium.llm.profiles.backend_registry import exclusive_to
@@ -62,6 +63,9 @@ _INHERITED = (
 # Groups whose options are reasoning levels.
 _REASONING_GROUPS = ("reasoning", "thinking")
 _REASONING_EXTRA = {"reasoning", "thinking"}
+# The switch of a KT group and the reported level that both mean no thinking.
+OFF = "off"
+NO_THINKING = "none"
 _EFFORT_PATHS = (
     "reasoning_effort",
     "extra_body.reasoning.effort",
@@ -170,13 +174,17 @@ def _trim_reasoning(fields: dict[str, Any], levels: tuple[str, ...]) -> dict[str
         kept = {name: patch for name, patch in options.items() if name in levels}
         if not kept:
             continue
+        if OFF in options and NO_THINKING in levels:
+            kept = {OFF: options[OFF], **kept}
         default = _default_option(fields, options)
         groups[group_name] = kept
         if not default or default in kept:
             continue
         order = list(options)
-        lower = [name for name in kept if order.index(name) < order.index(default)]
-        choice = lower[-1] if lower else next(lvl for lvl in levels if lvl in kept)
+        thinking = [name for name in kept if name not in (OFF, NO_THINKING)]
+        lower = [name for name in thinking if order.index(name) < order.index(default)]
+        first = next((lvl for lvl in levels if lvl in thinking), next(iter(kept)))
+        choice = lower[-1] if lower else first
         fields.update(apply_patch_map(fields, kept[choice]))
     return fields
 
@@ -210,17 +218,26 @@ def _append_reported_levels(fields: dict[str, Any], levels: tuple[str, ...]) -> 
     groups = fields.get("variation_groups") or {}
     for group_name in _REASONING_GROUPS:
         options = groups.get(group_name)
-        if not options or not levels or not _level_shaped(options):
+        scale = {k: v for k, v in (options or {}).items() if k != OFF}
+        if not scale or not levels or not _level_shaped(scale):
             continue
-        if not (set(options) & set(levels)):
+        if not (set(scale) & set(levels)):
             continue  # different scale: keep the sibling group untouched
         additions = {
-            level: _level_patch(options, level)
+            level: _level_patch(scale, level)
             for level in levels
-            if level not in options
+            if level not in options and not (level == NO_THINKING and OFF in options)
         }
         if additions:
-            fields["variation_groups"][group_name] = {**options, **additions}
+            merged = {**options, **additions}
+            fields["variation_groups"][group_name] = {
+                name: merged[name] for name in sorted(merged, key=_level_rank)
+            }
+
+
+def _level_rank(level: str) -> int:
+    known = level in REASONING_ORDER
+    return REASONING_ORDER.index(level) if known else len(REASONING_ORDER)
 
 
 def _level_shaped(options: dict[str, dict[str, Any]]) -> bool:
