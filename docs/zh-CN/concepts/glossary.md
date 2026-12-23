@@ -68,7 +68,7 @@ LLM 可以带参数调用的具名能力。shell 指令、文件编辑、网页�
 
 ## Memory / 记忆
 
-Creature 的笔记：用 `memory` 工具写下、有名字的短文本。旧消息被摘要之后，笔记会一字不差地跟在摘要后面。你可以在“记忆”面板或用 `/memory` 查看和修改。笔记属于一个会话。完整说明：[历史与压缩](modules/history-and-compaction.md#creature-的记忆)。
+Creature 的笔记：用 `memory` 工具写下、有名字的短文本。旧消息被摘要之后，笔记会一字不差地跟在摘要后面。你可以在“记忆”面板或用 `/memory` 查看和修改。笔记属于一个会话；*保留*的笔记在以后的会话也有，通常是同一个项目文件夹里的。完整说明：[历史与压缩](modules/history-and-compaction.md#creature-的记忆)。
 
 ## Slip / 纸条
 
