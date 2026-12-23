@@ -69,6 +69,7 @@ from kohakuterrarium.laboratory.host_token import load_or_make_host_token
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
+from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
@@ -418,9 +419,12 @@ _FILE_ERROR_STATUS = {
     "denied": 403,
     "missing": 404,
     "not_running": 404,
+    "exists": 409,
     "remote": 409,
     "too_large": 413,
     "binary": 415,
+    "failed": 500,
+    "no_space": 507,
 }
 
 
@@ -432,6 +436,8 @@ def kt_error_status(exc: KTError) -> int:
     """
     if isinstance(exc, (NotFoundError, FileNotFoundError)):
         return 404
+    if isinstance(exc, NodeLostError):
+        return 502
     if isinstance(exc, WorkspaceFileError):
         return _FILE_ERROR_STATUS.get(exc.code, 400)
     if isinstance(exc, ConflictError):

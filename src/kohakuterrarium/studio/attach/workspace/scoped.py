@@ -5,7 +5,6 @@ that names anything outside those two places is refused.
 """
 
 import asyncio
-import mimetypes
 import re
 from collections.abc import Callable
 from datetime import datetime, timezone
@@ -16,17 +15,28 @@ from urllib.parse import unquote
 from kohakuterrarium.errors import KTError, WorkspaceFileError
 from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
 from kohakuterrarium.studio._runtime import host_engine_or_none
+from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.attach.workspace.files import detect_language
+from kohakuterrarium.studio.attach.workspace.machine import readable_refusals
+from kohakuterrarium.studio.attach.workspace.source import (
+    FileSource,
+    file_here,
+    file_in_parts,
+    media_type_of,
+)
 from kohakuterrarium.studio.node.find import find_addressed
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium import TerrariumService
 
-# Raises when the caller may not read a resolved file.
-PathCheck = Callable[[Path], None]
-
 MAX_TEXT_BYTES = 2 * 1024 * 1024
-MAX_RAW_BYTES = 32 * 1024 * 1024
+# What a client may load to show it.
+MAX_SHOWN_BYTES = 32 * 1024 * 1024
+
+_NOT_RUNNING = (
+    "not_running",
+    "Start this session to read files from its folder.",
+)
 
 _ARTIFACT_URL_RE = re.compile(r"/api/sessions/[^/?#]+/artifacts/([^?#]+)")
 _SCHEME_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+:")
@@ -74,20 +84,22 @@ def _names_a_stream(root: Path, text: str) -> bool:
     return ":" in text[len(path.drive) :]
 
 
-def _locate(service: "TerrariumService", session_id: str, creature_id: str):
+async def _elsewhere(
+    service: "TerrariumService", session_id: str, creature_id: str
+) -> str:
+    """The id of a creature of the session that runs on a connected machine."""
+    info = await find_session_creature(service, session_id, creature_id)
+    if info is None:
+        raise WorkspaceFileError(*_NOT_RUNNING)
+    return info.creature_id
+
+
+def _locate(engine: Any, session_id: str, creature_id: str):
     """The live creature that owns the request, or a readable refusal."""
-    engine = host_engine_or_none(service)
-    if engine is None:
-        raise WorkspaceFileError(
-            "remote",
-            "This creature runs on another machine, so its files cannot be shown here.",
-        )
     try:
         return find_addressed(engine, session_id, creature_id)
     except KeyError:
-        raise WorkspaceFileError(
-            "not_running", "Start this session to read files from its folder."
-        ) from None
+        raise WorkspaceFileError(*_NOT_RUNNING) from None
 
 
 def _resolve(creature: Any, raw: str, check: PathCheck | None) -> Path:
@@ -121,25 +133,38 @@ def _resolve(creature: Any, raw: str, check: PathCheck | None) -> Path:
     return path
 
 
-def _load(
-    creature: Any, raw: str, limit: int, check: PathCheck | None
-) -> tuple[Path, bytes, float]:
+def find(
+    creature: Any, raw: str, limit: int | None, check: PathCheck | None
+) -> tuple[Path, str]:
+    """The file ``raw`` names and the type to send it as; HTML is sent as text."""
+    path = _resolve(creature, raw, check)
+    try:
+        size = path.stat().st_size
+    except OSError:
+        raise WorkspaceFileError("denied", f"{raw} cannot be read.") from None
+    if limit is not None and size > limit:
+        raise _too_large(raw, limit)
+    mime = media_type_of(path)
+    return path, "text/plain" if mime in _ACTIVE_TYPES else mime
+
+
+def _too_large(raw: str, limit: int) -> WorkspaceFileError:
+    return WorkspaceFileError(
+        "too_large", f"{raw} is larger than {limit // (1024 * 1024)} MB."
+    )
+
+
+def read_text(creature: Any, raw: str, check: PathCheck | None) -> dict[str, Any]:
+    """The text file ``raw`` names, with the metadata of the unscoped read."""
     path = _resolve(creature, raw, check)
     try:
         with path.open("rb") as handle:
-            data = handle.read(limit + 1)
+            data = handle.read(MAX_TEXT_BYTES + 1)
         modified = path.stat().st_mtime
     except OSError:
         raise WorkspaceFileError("denied", f"{raw} cannot be read.") from None
-    if len(data) > limit:
-        raise WorkspaceFileError(
-            "too_large", f"{raw} is larger than {limit // (1024 * 1024)} MB."
-        )
-    return path, data, modified
-
-
-def _read_text(creature: Any, raw: str, check: PathCheck | None) -> dict[str, Any]:
-    path, data, modified = _load(creature, raw, MAX_TEXT_BYTES, check)
+    if len(data) > MAX_TEXT_BYTES:
+        raise _too_large(raw, MAX_TEXT_BYTES)
     try:
         content = data.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -155,12 +180,6 @@ def _read_text(creature: Any, raw: str, check: PathCheck | None) -> dict[str, An
     }
 
 
-def _read_raw(creature: Any, raw: str, check: PathCheck | None) -> tuple[bytes, str]:
-    path, data, _ = _load(creature, raw, MAX_RAW_BYTES, check)
-    mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-    return data, "text/plain" if mime in _ACTIVE_TYPES else mime
-
-
 async def read_file(
     service: "TerrariumService",
     session_id: str,
@@ -168,20 +187,51 @@ async def read_file(
     path: str,
     *,
     check: PathCheck | None = None,
+    private_closed: bool = True,
 ) -> dict[str, Any]:
-    """Read a text file for a creature, with the metadata of the unscoped read."""
-    creature = _locate(service, session_id, creature_id)
-    return await asyncio.to_thread(_read_text, creature, path, check)
+    """Read a text file for a creature, on the machine that runs it.
+
+    ``check`` judges a file of this machine; ``private_closed`` keeps the own data of
+    another machine closed.
+    """
+    engine = host_engine_or_none(service)
+    if engine is not None:
+        creature = _locate(engine, session_id, creature_id)
+        return await asyncio.to_thread(read_text, creature, path, check)
+    found = await _elsewhere(service, session_id, creature_id)
+    args = {"creature_id": found, "path": path, "private_closed": private_closed}
+    with readable_refusals("that machine"):
+        return await service.node_call("files.creature_text", args, creature=found)
 
 
-async def read_file_raw(
+async def open_file(
     service: "TerrariumService",
     session_id: str,
     creature_id: str,
     path: str,
     *,
+    limit: int | None = None,
     check: PathCheck | None = None,
-) -> tuple[bytes, str]:
-    """Read a file's bytes and media type for a creature; HTML comes back as text."""
-    creature = _locate(service, session_id, creature_id)
-    return await asyncio.to_thread(_read_raw, creature, path, check)
+    private_closed: bool = True,
+) -> FileSource:
+    """A file's bytes for a creature; ``limit`` and the rest as in :func:`read_file`."""
+    engine = host_engine_or_none(service)
+    if engine is not None:
+        creature = _locate(engine, session_id, creature_id)
+        found, mime = await asyncio.to_thread(find, creature, path, limit, check)
+        return await asyncio.to_thread(file_here, found, mime)
+    owner = await _elsewhere(service, session_id, creature_id)
+    args = {
+        "creature_id": owner,
+        "path": path,
+        "limit": limit,
+        "private_closed": private_closed,
+    }
+
+    async def ask(offset: int) -> dict[str, Any]:
+        with readable_refusals("that machine"):
+            return await service.node_call(
+                "files.creature_part", {**args, "offset": offset}, creature=owner
+            )
+
+    return await file_in_parts(ask)

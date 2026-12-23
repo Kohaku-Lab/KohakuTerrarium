@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.packages.locations import linked_folders, packages_dir
+from kohakuterrarium.packages.locations import linked_folders, packages_dir, project_dir
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.file.scope import Access, FolderScope, Refusal
@@ -43,12 +43,11 @@ class OpenFolders:
         private: Iterable[str | Path] = (),
     ) -> FolderScope:
         """The scope of this machine; installed packages are open for reading."""
-        sessions = os.environ.get("KT_SESSION_DIR")
         return FolderScope(
             self.named,
             own=self.own,
             readable=[packages_dir(), *linked_folders(), *readable],
-            private=[config_dir(), *([sessions] if sessions else []), *private],
+            private=[*_private_places(), *private],
         )
 
     def judge(
@@ -85,6 +84,21 @@ class Judged:
         return closed_message(self.folders)
 
 
+def without_private() -> FolderScope:
+    """Everything of this machine except KohakuTerrarium's own data."""
+    return FolderScope(
+        own=[project_dir(), config_dir() / "work"],
+        readable=[packages_dir()],
+        private=_private_places(),
+        everywhere=True,
+    )
+
+
+def _private_places() -> list[str | Path]:
+    sessions = os.environ.get("KT_SESSION_DIR")
+    return [config_dir(), *([sessions] if sessions else [])]
+
+
 def _resolved(value: str | Path, base: Path | None = None) -> Path:
     """``value`` as an absolute path with links followed."""
     path = coerce_fs_path(value)
@@ -101,4 +115,4 @@ def closed_message(folders: Sequence[str], where: str = "this server") -> str:
     return f"{what}. An administrator can name more folders in the account list."
 
 
-__all__ = ["Judged", "OpenFolders", "closed_message"]
+__all__ = ["Judged", "OpenFolders", "closed_message", "without_private"]

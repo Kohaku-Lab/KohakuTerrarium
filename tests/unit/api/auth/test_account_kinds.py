@@ -6,6 +6,7 @@ routes and sockets.
 """
 
 import asyncio
+import errno
 import os
 import re
 import threading
@@ -59,6 +60,7 @@ from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
 from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.laboratory.adapters.terrarium.files import _judge_sync
 from kohakuterrarium.packages import locations
+from kohakuterrarium.studio.attach.workspace import files as workspace_files
 from kohakuterrarium.studio.node.attach import terminal
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
@@ -207,14 +209,16 @@ class TestFiles:
             assert answer.status_code == 403
             assert not closed.exists()
 
-    def test_an_upload_that_is_too_long_leaves_nothing(self, host, monkeypatch):
-        monkeypatch.setattr(
-            "kohakuterrarium.studio.attach.workspace.files.MAX_UPLOAD_BYTES", 3
-        )
+    def test_an_upload_to_a_full_disk_leaves_nothing(self, host, monkeypatch):
+        def full(*_):
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+        monkeypatch.setattr(workspace_files.os, "replace", full)
         ann = _as(_app(), ANN)
         target = {"path": str(host.open / "big")}
         answer = ann.post("/api/files/upload", params=target, content=b"four")
-        assert answer.status_code == 413
+        assert answer.status_code == 507
+        assert answer.json()["code"] == "no_space"
         assert sorted(p.name for p in host.open.iterdir()) == [
             "deep",
             "note.txt",
