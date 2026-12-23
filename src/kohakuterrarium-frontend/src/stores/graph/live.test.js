@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/utils/api", () => ({ runtimeGraphAPI: { snapshot: vi.fn() } }))
-vi.mock("@/utils/wsUrl", () => ({ wsUrl: (path) => `ws://test${path}` }))
+vi.mock("@/utils/wsUrl", () => ({ openSocket: (path) => new WebSocket(`ws://test${path}`) }))
 
 import { runtimeGraphAPI } from "@/utils/api"
 import { useAuthStore } from "@/stores/auth"
