@@ -16,6 +16,18 @@ mix, play, or try the application it builds.
 A creature works at a desktop of its own. Your screen, your mouse, your keyboard
 and the window you are in are not used.
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Choose where creatures work | Settings → **Computer use** | | |
+| Internet and project folder of new desktops | Settings → **Computer use** → **New desktops** | | |
+| Places for one creature only | | | `plugins:` in its config |
+| Watch the screen, take over | The screen button on a card, or **More** → **Screen** | | |
+| See the desktops that are kept | Settings → **Computer use** | `/computer list` | |
+| Delete a desktop | Settings → **Computer use** | `/computer delete <id>` | |
+| Start a creature's desktop over | `/computer reset` in the chat | `/computer reset` | |
+
 ## Choose a place
 
 Open **Settings > Computer use** and turn a place on. That is all: every creature
@@ -71,6 +83,10 @@ When Docker, WSL or the machine is shut down, the desktop stops with it. The cre
 is told, and its next call starts the desktop again: files and installed programs are
 still there, programs that were open are not. An open screen panel starts nothing by
 itself.
+
+The desktop belongs to its creature: it stays with it when the creature is renamed and
+when its session is joined with another or split. A fork of the session begins with a
+new, empty desktop.
 
 - `/computer reset` in the chat starts the desktop of a creature over.
 - Deleting a session offers to delete its desktops together with its pictures and

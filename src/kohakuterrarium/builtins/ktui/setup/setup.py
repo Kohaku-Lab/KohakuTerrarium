@@ -306,6 +306,11 @@ class Setup:
         self._shell.app.notify(self._text("ktui.held"), "info")
         return True
 
+    @property
+    def holds_messages(self) -> bool:
+        """Whether something the user sent waits for a model, and for this session."""
+        return bool(self._held) and not self._shell.next_creature
+
     def forget(self, pending_id: str) -> bool:
         """Take back a held message; False when it is not one."""
         return self._held.pop(pending_id, None) is not None

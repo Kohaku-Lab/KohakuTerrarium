@@ -430,6 +430,16 @@ async function callBoolean(name, ...args) {
   }
 }
 
+/** What the window asks when it closes; its usual question for an empty text. Resolves ``false`` when the shell has none. */
+export function setClosingQuestion(text) {
+  return callBoolean("set_closing_question", String(text))
+}
+
+/** Close the window and end the server, once the user has said yes to `question`. */
+export function quitApp(question) {
+  return callBoolean("quit_app", String(question))
+}
+
 /** Bring the main window forward showing the running session `scope`; called by the HUD window. */
 export function focusSession(scope) {
   return callBoolean("focus_session", String(scope))

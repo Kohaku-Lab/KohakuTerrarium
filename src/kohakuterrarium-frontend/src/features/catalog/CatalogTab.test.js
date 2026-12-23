@@ -9,6 +9,12 @@ vi.mock("@/platform/api/api", () => ({
   registryAPI: {},
 }))
 
+const openWorkspace = vi.hoisted(() => vi.fn())
+vi.mock("@/features/studio/app/useStudioWorkspace", () => ({
+  useStudioWorkspace: () => ({ openWorkspace }),
+}))
+
+import { _resetAppModeForTests, useAppMode } from "@/features/shell/rail/useAppMode"
 import CatalogTab from "./CatalogTab.vue"
 
 beforeEach(() => setActivePinia(createPinia()))
@@ -33,4 +39,23 @@ it("says why the marketplace does not load, and not that nothing matches", async
   await flushPromises()
   expect(nothing().isVisible()).toBe(true)
   w.unmount()
+})
+
+it("goes to Studio with the linked folder, and stays when it cannot be opened", async () => {
+  localStorage.clear()
+  _resetAppModeForTests()
+  listPackages.mockResolvedValue({ packages: [], sources: [] })
+  const { appMode } = useAppMode()
+  const w = shallowMount(CatalogTab)
+  await flushPromises()
+  const { onOpenStudio } = w.vm.$.setupState
+
+  openWorkspace.mockRejectedValueOnce(new Error("the folder is gone"))
+  await onOpenStudio({ name: "mine" })
+  expect(appMode.value).toBe("terrarium")
+
+  await onOpenStudio({ name: "mine" })
+  expect(openWorkspace).toHaveBeenLastCalledWith("@mine")
+  expect(appMode.value).toBe("studio")
+  _resetAppModeForTests()
 })

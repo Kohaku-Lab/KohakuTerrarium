@@ -13,8 +13,8 @@ def home_name() -> str:
 
 
 def desk_name(desk: Desk) -> str:
-    """One name per creature, session and KohakuTerrarium."""
-    whole = "\0".join((home_name(), desk.session, desk.creature))
+    """One name per desk and KohakuTerrarium."""
+    whole = "\0".join((home_name(), desk.identity))
     return hashlib.sha256(whole.encode()).hexdigest()[:16]
 
 

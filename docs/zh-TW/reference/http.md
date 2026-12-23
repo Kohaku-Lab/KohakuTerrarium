@@ -210,7 +210,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ## 首次設定
 
-從畫面接上模型。沒有帳號時，打開伺服器的人就能設定；有帳號時需要管理員身分或管理權杖。`lang` 為 `en`、`zh-TW` 或 `zh-CN`。
+從畫面接上模型。沒有帳號時，打開伺服器的人就能設定；有帳號時需要管理員身分或管理權杖。`lang` 為 `en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。
 
 | 路由 | 作用 |
 |---|---|
@@ -1019,7 +1019,7 @@ Response：`{"status": "removed", "name"}`。
   訊息。回答（`input_edit_ack`、`input_cancel_ack`）的 `status` 是 `edited`、`cancelled` 或 `already_sent`。
 - `{"type": "input_send", "event_id"}`：送出等待清單裡帶有 `unsent: true` 的訊息。KT 在它被處理之前就停止了。
   `input_cancel` 會收回它。
-- `{"type": "ui_reply", "event_id", "action_id", "values"?}`：回答問題或核准。回答是 `ui_reply_ack`。
+- `{"type": "ui_reply", "event_id", "action_id", "values"?}`：回答問題或核准。回答是 `ui_reply_ack`，`status` 為 `accepted`、`superseded`（已在別處回答）或 `unknown`（已經沒有人在等這個回答）。
 - `client_hello`（`{renderers: {...}}`）、`widget_msg`、`widget_state` 與 `inline_ui_state`：用戶端能畫哪些
   [小工具](../guides/chat-widgets.md)，以及裡面發生的事。
 

@@ -1,5 +1,6 @@
 """Every sentence exists in every language, and every problem has a way out."""
 
+import re
 import string
 
 import httpx
@@ -13,7 +14,7 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.studio.setup import problems, texts
 
-LANGS = ("en", "zh-CN", "zh-TW")
+LANGS = ("en", "zh-CN", "zh-TW", "ja", "ko", "de")
 KEY = "sk-proj-canary-0123456789"
 
 
@@ -22,12 +23,14 @@ def _fields(sentence: str) -> set[str]:
 
 
 def test_the_languages_have_the_same_keys_and_the_same_values():
+    assert sorted(texts.LANGUAGES) == sorted(LANGS)
     english = texts.LANGUAGES["en"]
-    for lang in LANGS[1:]:
-        other = texts.LANGUAGES[lang]
+    for lang, other in texts.LANGUAGES.items():
         assert other.keys() == english.keys()
         for key, sentence in english.items():
             assert _fields(other[key]) == _fields(sentence), (lang, key)
+            commands = re.findall(r"`[^`]+`|--[a-z-]+|\b[A-Z]+(?:_[A-Z]+)+\b", sentence)
+            assert all(command in other[key] for command in commands), (lang, key)
 
 
 @pytest.mark.parametrize(
@@ -36,6 +39,11 @@ def test_the_languages_have_the_same_keys_and_the_same_values():
         ("zh-Hant-HK", "zh-TW"),
         ("zh_CN.UTF-8", "zh-CN"),
         ("zh", "zh-CN"),
+        ("ja_JP.UTF-8", "ja"),
+        ("Korean_Korea", "ko"),
+        ("German_Germany", "de"),
+        ("de-AT", "de"),
+        ("den", "en"),
         ("fr", "en"),
         ("", "en"),
     ],

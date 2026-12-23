@@ -17,8 +17,11 @@ These rules are how we earn the right to claim "covered."
 """
 
 import asyncio
+import atexit
 import ipaddress
+import logging
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -50,6 +53,16 @@ os.environ.setdefault("KT_TEST_REAL_HOME", str(Path.home()))
 _SESSION_HOME = Path(tempfile.mkdtemp(prefix="kt-test-session-home-"))
 for _name in ("HOME", "USERPROFILE"):
     os.environ[_name] = str(_SESSION_HOME)
+
+
+def _remove_session_folders() -> None:
+    logging.shutdown()  # Windows deletes no open log file.
+    for folder in (_SESSION_CONFIG_DIR, _SESSION_HOME):
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+atexit.register(_remove_session_folders)
+
 # Colours are compared exactly, so the emulated terminal has all of them everywhere.
 os.environ["COLORTERM"] = "truecolor"
 # LiteLLM reads its bundled cost map instead of retrying a blocked download.

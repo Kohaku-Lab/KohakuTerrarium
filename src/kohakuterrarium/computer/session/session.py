@@ -3,10 +3,10 @@
 import asyncio
 from collections.abc import Callable
 from contextlib import asynccontextmanager, contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
-from kohakuterrarium.computer.desks import note_used
+from kohakuterrarium.computer.desks import note_owner, note_used, remove_desk
 from kohakuterrarium.computer.errors import (
     ComputerError,
     PlaceUnavailableError,
@@ -148,7 +148,7 @@ class ComputerSession:
 
     async def stop(self) -> None:
         """Shut the desk down; what is in it stays for the next use."""
-        self._holds.release(self.place.id, self.desk.creature, self.desk.session)
+        self._holds.release(self.place.id, self.desk)
         async with self._opening:
             screen, self._screen = self._screen, None
             self._shown = None
@@ -159,7 +159,7 @@ class ComputerSession:
     async def start_over(self) -> None:
         """Throw the desk away; the next use starts a new one."""
         await self.stop()
-        await self.place.remove(self.place.desk_id(self.desk))
+        await remove_desk(self.place, self.place.desk_id(self.desk))
 
     def _gate(self) -> None:
         if self.control.holder == USER:
@@ -184,7 +184,7 @@ class ComputerSession:
         if not self.place.features.shared:
             yield
             return
-        who = self.place.id, self.desk.creature, self.desk.session
+        who = self.place.id, self.desk
         self._holds.take(*who)
         try:
             yield
@@ -199,9 +199,15 @@ class ComputerSession:
             if self._screen is None:
                 await self._ready()
                 note_used(self.place.id)
+                note_owner(self.desk)
                 self.used = True
                 self._screen = await self.place.open(self.desk)
             return self._screen
+
+    def belongs_to(self, session: str, creature: str) -> None:
+        """Say whose the desk is now, after a rename or in another session."""
+        if (self.desk.session, self.desk.creature) != (session, creature):
+            self.desk = replace(self.desk, session=session, creature=creature)
 
     async def _forget(self, screen: Screen) -> None:
         """Drop a lost connection. What the creature saw last stays known, so that a

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.serving.desktop import server
+from kohakuterrarium.serving.desktop import server, shell_process
 from kohakuterrarium.utils import process_identity
 
 
@@ -67,7 +67,7 @@ def test_the_server_stops_with_its_shell(monkeypatch, tmp_path, reused):
     monkeypatch.setattr(
         server, "start_desktop_server", lambda *a, source: (instance, 18001)
     )
-    monkeypatch.setattr(server, "_PARENT_POLL_SECONDS", 0.0)
+    monkeypatch.setattr(shell_process, "POLL_SECONDS", 0.0)
     looks = []
 
     def look(pid, recorded, recorded_at):
@@ -78,7 +78,7 @@ def test_the_server_stops_with_its_shell(monkeypatch, tmp_path, reused):
         other = process_identity.identity(os.getpid())
         return process_identity.match(pid, other if reused else recorded, recorded_at)
 
-    monkeypatch.setattr(server, "match", look)
+    monkeypatch.setattr(shell_process, "match", look)
     try:
         state = tmp_path / "state.json"
         assert server.run_server_child(1, "ERROR", state, shell.pid, source=True) == 0

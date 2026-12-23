@@ -360,7 +360,7 @@ class PluginContext:
         if describe is not None:
             return describe()
         name, folder = self.agent_name, self.working_dir
-        return CreatureInfo(name, name, project_key(folder), folder)
+        return CreatureInfo(name, name, project_key(folder), folder, name)
 
     def data_dir(self) -> Path:
         """A folder of the plugin's own that outlives sessions, one per account."""

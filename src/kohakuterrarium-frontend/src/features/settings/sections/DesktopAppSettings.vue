@@ -1,7 +1,10 @@
 <template>
   <SectionShell :title="t('settings.section.desktop')" :hint="t('settings.desc.desktop')" bare>
-    <div v-if="showTerminal || showAutostart || showKeychain || showTray || showSummon || showUpdate || backend.status.value" id="desktop-app-settings" class="flex flex-col gap-6" data-desktop-app-settings>
-      <SettingsGroup v-if="showTray || showRestore || showKeepAwake" :title="t('settings.desktop.sectionWindow')" data-section="window">
+    <div v-if="showStay || showTerminal || showAutostart || showKeychain || showTray || showSummon || showUpdate || backend.status.value" id="desktop-app-settings" class="flex flex-col gap-6" data-desktop-app-settings>
+      <SettingsGroup v-if="showStay || showTray || showRestore || showKeepAwake" :title="t('settings.desktop.sectionWindow')" data-section="window">
+        <SettingsRow v-if="showStay" data-setting="stay" :title="t('settings.desktop.stayTitle')" :hint="t('settings.desktop.stayHint')">
+          <KButton size="sm" data-quit-app @click="quitApp(t('settings.desktop.stayAsk'))">{{ t("settings.desktop.stayQuit") }}</KButton>
+        </SettingsRow>
         <SettingsRow v-if="showTray" data-setting="close-to-tray" :title="t('settings.desktop.trayTitle')" :hint="t('settings.desktop.trayHint')" inline>
           <template v-if="shell.settings.value?.gemLives" #detail>
             <div class="mt-1 text-[12px] text-iolite dark:text-iolite-light" data-tray-gem>{{ t("settings.desktop.trayGem") }}</div>
@@ -115,12 +118,13 @@ import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import KButton from "@/design/ActionButton.vue"
 import { formatMemory, formatUptime, useBackendStatus } from "@/platform/api/useBackendStatus"
+import { useStays } from "@/features/gems/stay/stays"
 import { useShellSettings } from "@/platform/desktop/useShellSettings"
 import { useTerminalCommand } from "@/features/shell/desktop/useTerminalCommand"
 import { acceleratorFromEvent, displayAccelerator } from "@/platform/desktop/accelerator"
 import { appUpdateAPI } from "@/features/shell/update/appUpdateApi"
 import { appSecretsAPI } from "@/features/settings/store/appSecretsApi"
-import { checkShellUpdate, desktopCapabilities, getAutostart, getCloseToTray, getExplorerVerbs, getSummonShortcut, setExplorerVerbs, exportDiagnostics, hasDesktopHost, hostSupports, installShellUpdate, onHostReady, openLogs, repairRuntime, setAutostart, setCloseToTray, setSummonShortcut } from "@/platform/desktop/hostBridge"
+import { checkShellUpdate, desktopCapabilities, getAutostart, getCloseToTray, getExplorerVerbs, getSummonShortcut, setExplorerVerbs, exportDiagnostics, hasDesktopHost, hostSupports, installShellUpdate, onHostReady, openLogs, quitApp, repairRuntime, setAutostart, setCloseToTray, setSummonShortcut } from "@/platform/desktop/hostBridge"
 import { openExternal } from "@/platform/links/openLinks"
 import { useI18n } from "@/platform/i18n/i18n"
 import { followRuntimeChannel } from "@/features/shell/update/shellUpdateChannel"
@@ -182,6 +186,8 @@ const backendSummary = computed(() => {
   if (status.restarts > 0) parts.push(t("settings.desktop.backendRestarts", { count: status.restarts }))
   return parts.join(" · ")
 })
+const { lives, way } = useStays()
+const showStay = computed(() => way.value === "window" && lives.value === true)
 const showTray = computed(() => hostReady.value && hostSupports("get_close_to_tray"))
 const showRestore = computed(() => hostReady.value && shell.settings.value !== null)
 const showKeepAwake = computed(() => showRestore.value && hostSupports("set_keep_awake"))

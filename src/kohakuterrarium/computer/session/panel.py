@@ -39,6 +39,7 @@ class Panel:
 
     async def run(self) -> None:
         """Serve the panel until its connection ends."""
+        self._session.control.come()
         jobs = {asyncio.create_task(self._show()), asyncio.create_task(self._listen())}
         try:
             done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
