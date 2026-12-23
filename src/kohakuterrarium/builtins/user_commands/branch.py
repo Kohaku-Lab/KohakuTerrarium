@@ -1,5 +1,6 @@
 """List or switch the live response branch within the current session."""
 
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.modules.user_command.base import (
@@ -13,13 +14,14 @@ from kohakuterrarium.session.history.replay import (
     collect_user_groups,
     dedupe_adjacent_duplicate_events,
 )
-from kohakuterrarium.utils.counted import counted
 
 
-def _format_listing(meta: dict[int, dict], user_groups: dict[int, dict]) -> str:
+def _format_listing(
+    say: Say, meta: dict[int, dict], user_groups: dict[int, dict]
+) -> str:
     """Format turns with alternatives, distinguishing edits from regenerations."""
     if not meta:
-        return "No branches recorded yet."
+        return say("No branches recorded yet.")
     lines: list[str] = []
     has_any = False
     for ti in sorted(meta.keys()):
@@ -34,21 +36,36 @@ def _format_listing(meta: dict[int, dict], user_groups: dict[int, dict]) -> str:
             for gi, group in enumerate(groups, start=1):
                 preview = (group["content"] or "").replace("\n", " ")[:40]
                 lines.append(
-                    f"  turn {ti} edit {gi}/{edit_count}: branches "
-                    f"{group['branches']} — {preview!r}"
+                    "  "
+                    + say(
+                        "turn {turn} edit {n}/{count}: branches {branches} — {preview!r}",
+                        turn=ti,
+                        n=gi,
+                        count=edit_count,
+                        branches=group["branches"],
+                        preview=preview,
+                    )
                 )
         else:
             branches = info["branches"]
             lines.append(
-                f"  turn {ti} regen 1..{len(branches)}: branches {branches} "
-                f"(latest: {info['latest_branch']})"
+                "  "
+                + say(
+                    "turn {turn} regen 1..{count}: branches {branches} (latest: {latest})",
+                    turn=ti,
+                    count=len(branches),
+                    branches=branches,
+                    latest=info["latest_branch"],
+                )
             )
     if not has_any:
-        return "No multi-branch turns yet — every turn has a single live response."
+        return say("No multi-branch turns yet — every turn has a single live response.")
     return (
-        "Turns with alternatives:\n"
+        say("Turns with alternatives:")
+        + "\n"
         + "\n".join(lines)
-        + ("\n\nUse '/branch <turn> <branch_id>' to switch.")
+        + "\n\n"
+        + say("Use '/branch <turn> <branch_id>' to switch.")
     )
 
 
@@ -62,9 +79,10 @@ class BranchCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         agent = context.agent
         if not agent or agent.session_store is None:
-            return UserCommandResult(error="No agent / session store in context.")
+            return UserCommandResult(error=say("No agent / session store in context."))
         store = agent.session_store
         meta, user_groups, recorded = await store.run(
             _load_branch_history, store, agent.config.name, selected_branch_view(agent)
@@ -72,40 +90,53 @@ class BranchCommand(BaseUserCommand):
 
         tokens = (args or "").split()
         if not tokens:
-            return UserCommandResult(output=_format_listing(meta, user_groups))
+            return UserCommandResult(output=_format_listing(say, meta, user_groups))
 
         if tokens[0] == "latest":
             count = await agent.select_branch()
             return UserCommandResult(
-                output=f"Switched every turn back to its latest branch ({counted(count, 'message')})."
+                output=say(
+                    "Switched every turn back to its latest branch ({messages}).",
+                    messages=say.messages(count),
+                )
             )
 
         if len(tokens) < 2:
             return UserCommandResult(
-                error="Usage: /branch <turn_index> <branch_id>  |  /branch latest  |  /branch"
+                error=say.usage(
+                    "/branch <turn_index> <branch_id>  |  /branch latest  |  /branch"
+                )
             )
         try:
             turn_index = int(tokens[0])
             branch_id = int(tokens[1])
         except ValueError:
-            return UserCommandResult(error="turn_index and branch_id must be integers.")
+            return UserCommandResult(
+                error=say("turn_index and branch_id must be integers.")
+            )
 
         branches = recorded.get(turn_index)
         if not branches:
-            return UserCommandResult(error=f"Turn {turn_index} has no recorded events.")
+            return UserCommandResult(
+                error=say("Turn {turn} has no recorded events.", turn=turn_index)
+            )
         if branch_id not in branches:
             return UserCommandResult(
-                error=(
-                    f"Turn {turn_index} has no branch {branch_id}. "
-                    f"Available: {sorted(branches)}"
+                error=say(
+                    "Turn {turn} has no branch {branch}. Available: {branches}",
+                    turn=turn_index,
+                    branch=branch_id,
+                    branches=sorted(branches),
                 )
             )
 
         count = await agent.select_branch(turn_index, branch_id)
         return UserCommandResult(
-            output=(
-                f"Switched turn {turn_index} → branch {branch_id} "
-                f"({counted(count, 'message')} live)."
+            output=say(
+                "Switched turn {turn} → branch {branch} ({messages} live).",
+                turn=turn_index,
+                branch=branch_id,
+                messages=say.messages(count),
             )
         )
 

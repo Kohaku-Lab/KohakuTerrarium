@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Any
 
+from kohakuterrarium.builtins.command_words import ENGLISH, Say
 from kohakuterrarium.builtins.plugins.persistent.state import (
     CONFIRM,
     FALLBACK,
@@ -49,9 +50,12 @@ def clock_time(timestamp: float) -> str:
     )
 
 
-def _wake_line(wake: Wake, now: float) -> str:
+def _wake_line(wake: Wake, now: float, say: Say = ENGLISH) -> str:
     left = wake.due - now
-    when = f"in {duration(left)}" if left >= 0 else f"{duration(-left)} overdue"
+    time = duration(abs(left))
+    when = (
+        say("in {time}", time=time) if left >= 0 else say("{time} overdue", time=time)
+    )
     note = f': "{wake.note}"' if wake.note else ""
     return f"- {clock_time(wake.due)} ({when}){note}"
 
@@ -113,26 +117,32 @@ def wake_message(
     return f"{head}\n\n{runtime_hint(state, jobs, now)}"
 
 
-def status_text(state: PersistentState, now: float) -> str:
+def status_text(state: PersistentState, now: float, say: Say = ENGLISH) -> str:
     """One paragraph for the user on the mode's current state."""
     if not state.on:
-        return "Persistent mode is off."
-    parts = [f"Persistent mode is on (for {duration(now - state.since)})."]
+        return say("Persistent mode is off.")
+    parts = [
+        say("Persistent mode is on (for {time}).", time=duration(now - state.since))
+    ]
     if state.paused:
-        parts.append("Paused until your next message.")
+        parts.append(say("Paused until your next message."))
     if state.wakes:
-        parts.append(f"{len(state.wakes)} wake(s) pending:")
+        parts.append(
+            say.many(len(state.wakes), "{n} wake pending:", "{n} wakes pending:")
+        )
         parts.extend(
-            _wake_line(wake, now) for wake in sorted(state.wakes, key=lambda w: w.due)
+            _wake_line(wake, now, say)
+            for wake in sorted(state.wakes, key=lambda w: w.due)
         )
     elif state.check_kind == FALLBACK:
-        parts.append(f"Next check {_until(state.check_due, now)}.")
+        left = state.check_due - now
+        parts.append(
+            say("Next check in {time}.", time=duration(left))
+            if left > 0
+            else say("Next check now.")
+        )
     elif state.check_kind == CONFIRM:
-        parts.append("About to ask the agent whether the task is finished.")
+        parts.append(say("About to ask the agent whether the task is finished."))
     else:
-        parts.append("Nothing is scheduled.")
+        parts.append(say("Nothing is scheduled."))
     return "\n".join(parts)
-
-
-def _until(due: float, now: float) -> str:
-    return f"in {duration(due - now)}" if due > now else "now"

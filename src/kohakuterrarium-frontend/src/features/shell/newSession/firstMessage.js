@@ -18,12 +18,15 @@ export function leaveFirstMessage(id, { text, attachments = [], onTaken, send = 
     waiting.set(id, { text, attachments, onTaken, send })
 }
 
+/** The id under which a message waits for `chat`'s session, or null. */
+export const firstMessageOf = (chat) =>
+  [chat._instanceId, chat._instanceGraphId].find((id) => waiting.has(id)) || null
+
 /** Take what was left for `chat`'s session. */
 export function useFirstMessage({ chat, tabKey, composer }) {
-  const idOf = () => [chat._instanceId, chat._instanceGraphId].find((id) => waiting.has(id)) || null
-
   watch(
-    () => (chat._historyLoaded && chat.wsStatus === "open" && tabKey.value ? idOf() : null),
+    () =>
+      chat._historyLoaded && chat.wsStatus === "open" && tabKey.value ? firstMessageOf(chat) : null,
     async (id) => {
       if (!id) return
       const { text, attachments, onTaken, send } = waiting.get(id)

@@ -1,5 +1,6 @@
 """List, enable, disable, or toggle runtime plugins."""
 
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -20,12 +21,13 @@ class PluginCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         if not context.agent:
-            return UserCommandResult(error="No agent context.")
+            return UserCommandResult(error=say("No agent context."))
 
         mgr = context.agent.plugins
         if not mgr:
-            return UserCommandResult(output="No plugins loaded.")
+            return UserCommandResult(output=say("No plugins loaded."))
 
         parts = args.strip().split(maxsplit=1)
         subcmd = parts[0] if parts else ""
@@ -34,37 +36,47 @@ class PluginCommand(BaseUserCommand):
             name = parts[1].strip()
             if mgr.is_enabled(name):
                 mgr.disable(name)
-                return UserCommandResult(output=f"Plugin '{name}' disabled.")
+                return UserCommandResult(
+                    output=say("Plugin '{name}' disabled.", name=name)
+                )
             elif mgr.enable(name):
                 await mgr.load_pending()
-                return UserCommandResult(output=f"Plugin '{name}' enabled.")
+                return UserCommandResult(
+                    output=say("Plugin '{name}' enabled.", name=name)
+                )
             else:
-                return UserCommandResult(error=f"Plugin not found: {name}")
+                return UserCommandResult(
+                    error=say("Plugin not found: {name}", name=name)
+                )
 
         if subcmd == "enable" and len(parts) > 1:
             name = parts[1].strip()
             if mgr.enable(name):
                 await mgr.load_pending()
-                return UserCommandResult(output=f"Plugin '{name}' enabled.")
-            return UserCommandResult(error=f"Plugin not found: {name}")
+                return UserCommandResult(
+                    output=say("Plugin '{name}' enabled.", name=name)
+                )
+            return UserCommandResult(error=say("Plugin not found: {name}", name=name))
 
         if subcmd == "disable" and len(parts) > 1:
             name = parts[1].strip()
             if mgr.disable(name):
-                return UserCommandResult(output=f"Plugin '{name}' disabled.")
-            return UserCommandResult(error=f"Plugin not found: {name}")
+                return UserCommandResult(
+                    output=say("Plugin '{name}' disabled.", name=name)
+                )
+            return UserCommandResult(error=say("Plugin not found: {name}", name=name))
 
         plugins = mgr.list_plugins()
         if not plugins:
-            return UserCommandResult(output="No plugins loaded.")
+            return UserCommandResult(output=say("No plugins loaded."))
 
         lines = []
         options = []
         for p in plugins:
             status = "enabled" if p["enabled"] else "disabled"
-            description = p.get("description") or "No description"
+            description = p.get("description") or say("No description")
             lines.append(
-                f"{status:>8}  {p['name']:<24} p{p['priority']}  {description}"
+                f"{say.enabled(p['enabled'])}  {p['name']:<24} p{p['priority']}  {description}"
             )
             options.append(
                 {
@@ -79,16 +91,16 @@ class PluginCommand(BaseUserCommand):
 
         lines.append("")
         lines.append(
-            "Select a plugin to toggle it, or use /plugin enable|disable <name>"
+            say("Select a plugin to toggle it, or use /plugin enable|disable <name>")
         )
         lines.append(
-            "Tip: /module covers plugins + provider-native tools in one surface."
+            say("Tip: /module covers plugins + provider-native tools in one surface.")
         )
 
         return UserCommandResult(
             output="\n".join(lines),
             data=ui_select(
-                "Plugins",
+                say("Plugins"),
                 options,
                 action="plugin",
             ),

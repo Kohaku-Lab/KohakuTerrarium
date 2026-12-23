@@ -25,6 +25,7 @@ import { createSessionV2, provideSessionV2 } from "@/features/session/model/sess
 import { awayInstance } from "@/features/session/model/sessionModel"
 import { useSessionCommands } from "@/features/session/model/useSessionCommands"
 import { useUnseenWork } from "@/features/session/model/useUnseenWork"
+import { firstMessageOf } from "@/features/shell/newSession/firstMessage"
 import { TouchSession } from "@/features/shell/touch/lazyParts"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useDensity } from "@/platform/device/useDensity"
@@ -78,6 +79,13 @@ watch(
     led.value = ""
     ctx.setTab("chat")
   },
+  { immediate: true },
+)
+
+// A message left for this session is sent, and answered, in its chat.
+watch(
+  () => firstMessageOf(chat),
+  (id) => id && ctx.setTab("chat"),
   { immediate: true },
 )
 

@@ -14,6 +14,8 @@ Laboratory 层让一个 **主机**（host）进程协调跑在远端 **工作节
 点**（worker）机器上的生物。本指南是实战 how-to。设计上的来
 龙去脉请见 [概念 → Laboratory](../concepts/laboratory.md)。
 
+只是要在另一台电脑的浏览器打开这个 KT、生物仍在这里运行，请看[在外面使用](use-from-outside.md)。
+
 ## 在哪里设置
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |

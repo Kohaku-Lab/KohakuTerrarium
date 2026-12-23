@@ -29,6 +29,7 @@ vi.mock("@/platform/api/api", () => ({
 }))
 
 import GemSetup from "@/features/gems/setup/GemSetup.vue"
+import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
 import AppStays from "@/features/gems/stay/AppStays.vue"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
@@ -117,7 +118,7 @@ it("offers to start KT with the computer in the app, and does it only for a Gem 
   await open()
   await step(4)
   await flushPromises()
-  expect(part("gem-app-stays").text()).toContain("leaves KT in the tray")
+  expect(part("gem-app-stays").text()).toContain("KT stays in the tray")
   gems.create.mockRejectedValueOnce(new Error("no"))
   await part("gem-with-computer").trigger("click")
   await part("gem-start").trigger("click")
@@ -151,12 +152,13 @@ it("says in an app without a tray that KT goes on without its window", async () 
   await open()
   await step(4)
   await flushPromises()
-  expect(part("gem-app-stays").text()).toContain("KT keeps running when you close the window")
+  expect(part("gem-app-stays").text()).toContain("KT keeps running, so your Gem")
+  expect(wrapper.text()).not.toContain("Notifications need KT to be open")
   // Nothing lives yet that would go on.
   expect(part("gem-quit-app").exists()).toBe(false)
   expect(part("gem-with-computer").exists()).toBe(false)
   wrapper.unmount()
-  wrapper = mount(AppStays, { global: { plugins: [ElementPlus] } })
+  wrapper = mount(AppStays, { props: { way: "window" }, global: { plugins: [ElementPlus] } })
   await flushPromises()
   await part("gem-quit-app").trigger("click")
   expect(bridge.quitApp).toHaveBeenCalledWith(expect.stringMatching(/your Gem sleeps.*Quit\?/))
@@ -209,6 +211,25 @@ it("turns the notifications of this device on in the same place", async () => {
   await part("gem-device-allow").trigger("click")
   await flushPromises()
   expect(part("gem-device-notices").exists()).toBe(false)
+})
+
+it("says in kt app what a result does there instead of a notification", async () => {
+  const hint = () => part("gem-device-notices").text()
+  window.pywebview = { api: {} }
+  try {
+    bridge.desktopCapabilities.mockResolvedValue({ nativeAttention: true })
+    await open()
+    await step(4)
+    await flushPromises()
+    expect(hint()).toContain("the icon of KT calls you")
+    expect(part("gem-device-allow").exists()).toBe(false)
+    useAttentionPrefs().state.desktopAttention = false
+    await flushPromises()
+    expect(hint()).toBe("KT shows no notifications here. You find results in the diary.")
+  } finally {
+    useAttentionPrefs().state.desktopAttention = true
+    delete window.pywebview
+  }
 })
 
 it("stays with what was written when the server refuses", async () => {

@@ -15,6 +15,9 @@ running on remote **worker** machines. This guide is the practical
 how-to. For the design rationale see
 [Concepts → Laboratory](../concepts/laboratory.md).
 
+To open this KT in the browser of another computer, with the creatures staying here, see
+[Use from outside](use-from-outside.md).
+
 ## Where to set it
 
 | To do | Web page, desktop app | ktui | Command line |
