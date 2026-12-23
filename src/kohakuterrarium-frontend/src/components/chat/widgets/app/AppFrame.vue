@@ -40,6 +40,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElDialog, ElMessageBox } from "element-plus"
 
 import api from "@/utils/api"
+import { useWindowBack } from "@/nav/windowBack"
 import { useI18n } from "@/utils/i18n"
 
 import { createAppBridge } from "./appBridge.js"
@@ -192,6 +193,8 @@ async function exitFullscreen() {
     }
   }
 }
+
+useWindowBack(exitFullscreen, maximized)
 
 function onFullscreenChange() {
   nativeFull.value = Boolean(shell.value) && globalThis.document?.fullscreenElement === shell.value

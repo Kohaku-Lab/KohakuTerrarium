@@ -148,7 +148,7 @@ _PROMPT = (
     "progress (or blocking) with evidence, and propose completion with evidence "
     "rather than asserting it. Obey the goal's budgets; exhausting a budget stops "
     "continuation without completing or resuming the goal — stop and report the "
-    "state so the owner can raise the budget and wake it."
+    "state so the owner can raise the budget; then it can be woken."
 )
 
 # Per-field limits keep goal projections bounded before aggregate size checks.

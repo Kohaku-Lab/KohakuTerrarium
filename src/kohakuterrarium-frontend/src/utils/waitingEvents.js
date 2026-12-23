@@ -4,11 +4,13 @@
  * finished background work), in the order in which they will be taken.
  */
 
+import { inboundRuns, waitingInboundOf } from "./inboundGroups.js"
+
 const ICONS = {
   message: "i-carbon-email",
   wire: "i-carbon-connect",
   channel: "i-carbon-chat",
-  job: "i-carbon-checkmark-outline",
+  job: "i-carbon-checkmark",
   drive: "i-carbon-flag",
   trigger: "i-carbon-flash",
 }
@@ -26,6 +28,21 @@ function eventRow(item) {
   }
 }
 
+/** Messages of other creatures that follow each other as one row with all of them. */
+function grouped(rows) {
+  const inbound = (row) => (row.waitingEvent ? waitingInboundOf(row) : null)
+  return inboundRuns(rows, inbound).map(([start, end]) => {
+    if (end - start === 1) return rows[start]
+    const messages = rows.slice(start, end).map(inbound)
+    return { id: messages[0].id, waitingEvent: true, messages }
+  })
+}
+
+/** How many messages and events stand in `rows`. */
+export function waitingCount(rows) {
+  return rows.reduce((count, row) => count + (row.messages?.length || 1), 0)
+}
+
 /** Merge the queued user messages of a tab with the waiting events of its backend. */
 export function waitingRows(queued = [], waiting = []) {
   const byId = new Map(queued.map((message) => [message.eventId, message]))
@@ -38,7 +55,7 @@ export function waitingRows(queued = [], waiting = []) {
     }
   }
   const placed = new Set(rows)
-  return [...rows, ...queued.filter((message) => !placed.has(message))]
+  return grouped([...rows, ...queued.filter((message) => !placed.has(message))])
 }
 
 /**

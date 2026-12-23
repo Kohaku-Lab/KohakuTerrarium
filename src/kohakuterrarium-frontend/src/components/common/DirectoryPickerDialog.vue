@@ -107,7 +107,7 @@ const { t } = useI18n()
 const hosts = useHostsStore()
 const remote = computed(() => Boolean(props.onNode && props.onNode !== "_host"))
 
-const localOpen = ref(props.modelValue)
+const localOpen = ref(false)
 const loading = ref(false)
 const showLoading = ref(false)
 const error = ref("")
@@ -143,6 +143,7 @@ watch(
       await open()
     }
   },
+  { immediate: true },
 )
 
 /** Use the OS folder dialog when this machine's own filesystem is being browsed; ``false`` means show the web picker. */

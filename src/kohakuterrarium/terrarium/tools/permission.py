@@ -44,6 +44,16 @@ def lifecycle_refusal(gctx: GroupContext, target: "Creature", verb: str) -> str:
     return ""
 
 
+def holds_drive_below(gctx: GroupContext, holders: Iterable[str]) -> bool:
+    """Whether a creature below the caller is one of a Drive's ``holders``.
+
+    The holders are its owner and its assignee; the caller then sees the Drive
+    and sets its status as its owner does.
+    """
+    below = descendants(gctx.graph, gctx.caller.creature_id)
+    return not set(below).isdisjoint(holders)
+
+
 def owns_channel(gctx: GroupContext, channel: str) -> bool:
     """Whether the caller or its team made ``channel``; privileged own them all."""
     if gctx.caller.is_privileged:

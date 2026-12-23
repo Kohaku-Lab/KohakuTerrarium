@@ -1,12 +1,72 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.view`: which finished calls are kept."""
+"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.view`: which finished calls are kept, and
+the widgets that are one line beside the conversation."""
 
 import time
+from types import SimpleNamespace
 
 import pytest
 from kohakutui import App
 
+from kohakuterrarium.builtins.ktui.replay import replay
+from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
+from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.builtins.ktui.view import KEEP_FINISHED, CreatureView
 from kohakuterrarium.builtins.ktui.view_state import Job
+from kohakuterrarium.modules.output.event import OutputEvent
+
+LINE = {
+    "layout": "line",
+    "root": {
+        "type": "accordion",
+        "title": "A note",
+        "date": "2026-12-01",
+        "children": [{"type": "code", "value": "what it holds\n  *as it is*"}],
+    },
+}
+
+
+class Lines:
+    """A view on a screen that is inline or not, with what presses its lines."""
+
+    def __init__(self, app: App, inline: bool):
+        self.inline = inline
+        self.app = app
+        if not inline:
+            self.app.set_mode("fullscreen")
+        self.host = UiHost()
+        ctx = UiContext(self.host, lambda _: None, lambda: self.inline, lambda: None)
+        self.view = CreatureView(self.app, "c", "coder", ui=ctx)
+
+    def live(self) -> None:
+        """A plugin opens the line and closes it at once."""
+        widgets = ToolWidgets(self.app)
+        source = SimpleNamespace(view=self.view)
+        payload = {"renderer": "kt.ui", "spec": LINE}
+        for event in (
+            OutputEvent(type="widget", id="w", payload=payload, interactive=False),
+            OutputEvent(type="widget_close", id="w", update_target="w"),
+        ):
+            widgets.handle(event, SimpleNamespace(), self.view.ui, source)
+        assert not widgets.open
+
+    def recorded(self) -> None:
+        widget = {"type": "widget", "event_id": 2, "turn_index": 1, "renderer": "kt.ui"}
+        framed = {**LINE, "layout": "inline"}
+        events = [
+            {"type": "user_input", "event_id": 1, "turn_index": 1, "content": "hi"},
+            {**widget, "spec": LINE},
+            {**widget, "event_id": 3, "spec": framed},
+            {**widget, "event_id": 4, "spec": {**LINE, "root": {"type": "nope"}}},
+        ]
+        replay(self.view, events, dividers=False)
+
+    def screen(self) -> str:
+        self.app.sync()
+        return "\n".join(self.app.screen())
+
+    def press(self) -> None:
+        control = list(self.host.controls.values())[-1]
+        control.acts["select"](None)
 
 
 @pytest.mark.parametrize(
@@ -37,3 +97,50 @@ def test_only_the_last_finished_calls_are_kept():
         view.jobs[str(i)] = Job(str(i), "bash", kind="tool", background=True)
         view.end_job(str(i), "ok")
     assert len(view.finished) == KEEP_FINISHED and view.job("4") is None
+
+
+@pytest.fixture
+def app():
+    app = App(backend="test", size=(80, 24)).start()
+    yield app
+    app.stop()
+
+
+@pytest.mark.parametrize(
+    "how, lang, day",
+    [("live", "en_US", "Dec 1, 2026"), ("recorded", "zh_TW", "2026年12月1日")],
+)
+def test_a_line_can_be_opened_and_closed_in_full_screen(
+    app, how, lang, day, monkeypatch
+):
+    monkeypatch.setenv("LC_ALL", lang)
+    lines = Lines(app, inline=False)
+    getattr(lines, how)()
+    shown = lines.screen()
+    assert shown.count(f"▸ A note · {day}") == 1 and "what it holds" not in shown
+    lines.press()
+    assert "▾ A note" in lines.screen() and "what it holds" in lines.screen()
+    assert "  *as it is*" in lines.screen()
+    lines.press()
+    assert "what it holds" not in lines.screen()
+
+
+@pytest.mark.parametrize("how", ["live", "recorded"])
+def test_a_line_in_scrollback_is_its_title_only(app, how):
+    lines = Lines(app, inline=True)
+    getattr(lines, how)()
+    shown = lines.screen()
+    assert shown.count("A note") == 1 and "what it holds" not in shown
+    assert "▸" not in shown and not lines.host.controls
+
+
+def test_going_inline_closes_a_line_for_good(app):
+    lines = Lines(app, inline=False)
+    lines.live()
+    lines.press()
+    assert "what it holds" in lines.screen()
+    lines.inline = True
+    lines.view.mode_changed(True)
+    shown = lines.screen()
+    assert "A note" in shown and "▾" not in shown and "what it holds" not in shown
+    assert not lines.host.controls

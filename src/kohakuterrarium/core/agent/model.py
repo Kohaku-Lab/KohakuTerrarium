@@ -3,6 +3,7 @@
 Provide model switching and canonical LLM identifiers for agents.
 """
 
+import time
 from typing import Any
 from uuid import uuid4
 
@@ -19,7 +20,7 @@ from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.external.access import check_model_selection
 from kohakuterrarium.llm.base import fork_llm
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
-from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.llm.profiles import changes, login_consent
 from kohakuterrarium.llm.profiles.background import (
     BackgroundModel,
     least_reasoning,
@@ -40,6 +41,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+_NO_MODEL_SECONDS = 10.0
+
 
 class AgentModelMixin:
     """Switch an agent's model and report its canonical identifier."""
@@ -54,6 +57,8 @@ class AgentModelMixin:
     session_store: Any
     _llm_selector: str | None
     _llm_identifier: str
+    # While no model is found: the count of changes then, and when to look again.
+    _no_model: tuple[int, float] | None = None
 
     def _init_model_state(self, llm: Any) -> None:
         # A chat without a SessionStore still owns one routing ID across switches.
@@ -65,6 +70,7 @@ class AgentModelMixin:
         self._llm_selector = llm if isinstance(llm, str) else None
         # Canonical provider/name[@variations] id; lazy via llm_identifier().
         self._llm_identifier = ""
+        self._no_model = None
 
     def _bind_model_session(self, provider: Any) -> str:
         """Bind the main provider to this chat, including after a model switch."""
@@ -148,6 +154,7 @@ class AgentModelMixin:
             self.llm.reason = str(exc)
             return
         self._llm_identifier = ""
+        self._no_model = None
         identifier = self.llm_identifier()
         self._adopt_llm(new_llm, identifier)
         self._announce_llm(identifier)
@@ -275,10 +282,16 @@ class AgentModelMixin:
         agent goes through the bootstrap path instead, so first access
         resolves from config and caches the result — the banner,
         ``/model`` command, and frontend pill all see the identifier
-        the user can paste back into ``/model``.
+        the user can paste back into ``/model``. Empty while no model is
+        found; that is looked up again after a change of a key, login or
+        profile, and every ``_NO_MODEL_SECONDS`` for changes made elsewhere.
         """
         if self._llm_identifier:
             return self._llm_identifier
+        seen = changes.count()
+        if self._no_model and self._no_model[0] == seen:
+            if time.monotonic() < self._no_model[1]:
+                return ""
         controller_data: dict[str, Any] = {
             "llm": self._llm_selector or self.config.llm_profile or None,
             "model": self.config.model,
@@ -291,4 +304,6 @@ class AgentModelMixin:
             self._llm_identifier = getattr(self.llm, "model", "")
         else:
             self._llm_identifier = profile_to_identifier(profile)
+        if not self._llm_identifier:
+            self._no_model = (seen, time.monotonic() + _NO_MODEL_SECONDS)
         return self._llm_identifier

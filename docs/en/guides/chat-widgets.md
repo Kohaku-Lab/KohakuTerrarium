@@ -105,7 +105,8 @@ one conformance file, `tests/fixtures/kt_ui_markup.json`.
 | Repeat | `each` (`items` expression, `as` name; adds `index`) |
 
 Each `accordion` is one collapsible panel with a required `title` and child
-components. Write several panels as siblings:
+components. `date="2026-12-01"` adds a date after the title, in the reader's
+own language and form. Write several panels as siblings:
 
 ```
 <ui>
@@ -268,6 +269,11 @@ more release.
   `context.widgets.open(renderer, spec, title=..., surface=..., fallback=...)`
   and gets a `WidgetHandle` (`update`, `close`, `wait`, `messages`, `state`).
   `open` raises `RendererUnavailable` when no attached client renders the id.
+- **A side note.** A `kt.ui` spec with `"layout": "line"` is one small, muted
+  line beside the conversation instead of a framed block; with an `accordion`
+  as its root it opens on a click. Close it right after opening when nothing
+  in it is to be answered. ktui shows it in the same way, also after a resume;
+  its inline mode shows the title only.
 - **One question.** `await context.widgets.ask(renderer, spec, names={...},
   timeout_s=..., **open_options)` opens a widget, returns its first message
   with a name in `names` (or `None` on timeout or close), and closes the
@@ -283,8 +289,8 @@ more release.
   `openInCanvas`, `theme`).
 - **Renderer hooks.** A renderer registered in the app itself
   (`registerWidgetRenderer` from `src/ext/widgets.js`, also exported by the
-  shared chat package) takes four more optional functions, each called
-  with `{widget, store, tab}`. `store` is the chat store whose connection
+  shared chat package) takes more optional functions. The first three
+  below are called with `{widget, store, tab}`. `store` is the chat store whose connection
   carried the widget; its `submitWidgetMessage(tab, widget.id, name,
   data)` replies to the creature, and `ownsInput(ids)` says whether that
   store sent one of the given input ids.
@@ -299,10 +305,11 @@ more release.
     shortly after it closed; `ctx.status` is `accepted`, `dropped`,
     `unknown` or `rate_limited` and `ctx.kind` is `message` or `state`.
   - `hidden(widget)` returning `true` makes the chat draw nothing for the
-    widget, frame included.
+    widget, frame included; `bare(widget)` returning `true` makes it draw
+    only the component, without the buttons and the "closed" note.
 
-  None of them runs for widgets rebuilt from history, and a renderer that
-  sets none of them behaves as before. Package `kind: widget`
+  The first three do not run for widgets rebuilt from history, and a
+  renderer that sets none of the options behaves as before. Package `kind: widget`
   contributions do not take these options.
 - **Compaction.** A tool can shorten its own old calls by overriding
   `BaseTool.compact_arguments(args)`; the default keeps arguments unchanged.

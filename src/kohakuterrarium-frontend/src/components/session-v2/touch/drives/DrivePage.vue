@@ -4,7 +4,8 @@
     <div v-else class="pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <h2 class="px-4 pt-4 text-[17px] leading-6 font-semibold text-warm-800 dark:text-warm-100 break-words" data-test="drive-title">{{ record.title || record.drive_id }}</h2>
       <p class="px-4 pt-1 flex items-center gap-1.5 text-sm" :class="TONE_TEXT[look.tone]"><span :class="look.icon" class="shrink-0" />{{ words.status(record.status) }}</p>
-      <p v-if="record.status_reason" class="px-4 pt-1 text-sm text-warm-600 dark:text-warm-400 break-words">{{ record.status_reason }}</p>
+      <p v-if="change" class="px-4 pt-1 text-sm text-warm-600 dark:text-warm-400" data-test="drive-change">{{ change }}</p>
+      <p v-if="record.status_reason && record.status_change?.what !== 'interrupted'" class="px-4 pt-1 text-sm text-warm-600 dark:text-warm-400 break-words">{{ record.status_reason }}</p>
       <p v-for="key in troubles" :key="key" class="mx-4 mt-3 px-3 py-2 rounded-xl bg-amber/12 flex items-center gap-2 text-sm text-warm-800 dark:text-warm-100"><span class="i-carbon-warning-alt text-amber shrink-0" />{{ t(key) }}</p>
       <p v-if="proposal" class="mx-4 mt-3 px-3 py-2 rounded-xl bg-iolite/10 text-sm text-warm-800 dark:text-warm-100" data-test="drive-proposal">{{ t("touch.drive.proposed") }}</p>
 
@@ -18,7 +19,7 @@
       <template v-if="progress.length">
         <h3 :class="HEAD">{{ words.t("section.progress") }}</h3>
         <p v-for="step in progress" :key="step.progress_id || step.created_at" class="px-4 py-1.5 text-sm leading-5 text-warm-800 dark:text-warm-100 break-words">
-          {{ step.summary }} <span class="text-[13px] text-warm-600 dark:text-warm-400">{{ actorLabel(step.actor) }}</span>
+          {{ step.summary }} <span class="text-[13px] text-warm-600 dark:text-warm-400">{{ words.who(step.actor, names) }}</span>
         </p>
       </template>
       <form v-if="may('report_progress')" class="flex items-center gap-2 px-4 pt-3" @submit.prevent="report">
@@ -28,8 +29,8 @@
 
       <h3 v-if="steps.length" :class="HEAD">{{ t("touch.drive.steps") }}</h3>
       <template v-for="step in steps" :key="step.id">
-        <button type="button" :class="[ROW, step.danger ? '!text-coral-shadow dark:!text-coral-light' : '']" :aria-expanded="step.id === 'assign' ? choosing : undefined" :data-test="`drive-step-${step.id}`" @click="run(step.id)">
-          <span :class="step.icon" class="w-5 text-[17px] shrink-0" /><span class="flex-1 min-w-0">{{ t(step.danger && sure ? "touch.drive.do.sure" : `touch.drive.do.${step.id}`) }}</span>
+        <button type="button" :class="[ROW, step.danger ? '!text-coral-shadow dark:!text-coral-light' : '']" :aria-expanded="step.id === 'assign' ? choosing : undefined" :data-test="`drive-step-${step.id}`" @click="RUN[step.id]()">
+          <span :class="step.icon" class="w-5 text-[17px] shrink-0" /><span class="flex-1 min-w-0">{{ t(`touch.drive.do.${step.id}`) }}</span>
           <span v-if="step.id === 'assign'" class="i-carbon-chevron-down shrink-0 text-warm-500 transition-transform" :class="{ 'rotate-180': choosing }" />
         </button>
         <template v-if="step.id === 'assign' && choosing">
@@ -41,7 +42,7 @@
       </template>
 
       <button type="button" :class="[ROW, 'mt-4 text-warm-600 dark:text-warm-400']" :aria-expanded="detailed" data-test="drive-details" @click="detailed = !detailed"><span class="i-carbon-chevron-right w-5 shrink-0 transition-transform" :class="{ 'rotate-90': detailed }" />{{ t("touch.ask.details") }}</button>
-      <DriveDetail v-if="detailed" readonly class="kt-drive-raw !h-auto" :record="record" :detail="detail" :deliveries="store.deliveries[driveId] || []" :flags="store.deliveryFlags[driveId]" :allowed-actions="record.allowed_actions || []" :replaying="actions.replaying.value" @replay="actions.onReplay" />
+      <DriveDetail v-if="detailed" readonly :names="names" class="kt-drive-raw !h-auto" :record="record" :detail="detail" :deliveries="store.deliveries[driveId] || []" :flags="store.deliveryFlags[driveId]" :allowed-actions="record.allowed_actions || []" :replaying="actions.replaying.value" @replay="actions.onReplay" />
     </div>
   </TouchPage>
 </template>
@@ -56,6 +57,7 @@ import { assigneeName, driveSteps, driveTroubles, statusLook } from "@/component
 import TouchPage from "@/components/shell/touch/TouchPage.vue"
 import { useDriveActions } from "@/composables/useDriveActions"
 import { useDriveText } from "@/composables/useDriveText"
+import { useNow } from "@/composables/useNow"
 import { actorLabel, TONE_TEXT } from "@/utils/driveStatus"
 import { useI18n } from "@/utils/i18n"
 
@@ -74,14 +76,15 @@ const actions = useDriveActions(store, { sessionId: ctx.sessionId })
 const note = ref("")
 const choosing = ref(false)
 const detailed = ref(false)
-// A drive that is cancelled stays so: the first tap only asks.
-const sure = ref(false)
+const now = useNow(30000)
 
 const driveId = computed(() => props.payload.driveId)
 const record = computed(() => store.records[driveId.value] || null)
 const detail = computed(() => (store.selectedId === driveId.value ? store.detail : null))
 const proposal = computed(() => store.pendingProposals[driveId.value] || null)
 const creatures = computed(() => ctx.instance.value?.creatures || [])
+const names = computed(() => new Map(creatures.value.map((c) => [c.creature_id, c.name])))
+const change = computed(() => words.change(record.value, names.value, now.value))
 const look = computed(() => statusLook(record.value.status))
 const troubles = computed(() => driveTroubles(record.value, store.deliveryFlags[driveId.value]))
 const progress = computed(() => detail.value?.progress || [])
@@ -93,18 +96,14 @@ const RUN = {
   reject: () => actions.onVerifyTerminal(false),
   wake: () => actions.onWake(),
   resume: () => actions.onTransition("active"),
+  restart: () => actions.onTransition("active"),
   pause: () => actions.onTransition("paused"),
   finish: () => actions.onProposeTerminal(),
   assign: () => (choosing.value = !choosing.value),
   unassign: () => actions.onUnassign(),
   owner: () => actions.onTransferOwner(),
   block: () => actions.onTransition("blocked"),
-  cancel: () => (sure.value ? actions.onTransition("cancelled") : (sure.value = true)),
-}
-
-function run(id) {
-  if (id !== "cancel") sure.value = false
-  RUN[id]()
+  cancel: () => actions.onTransition("cancelled"),
 }
 
 const may = (action) => (record.value.allowed_actions || []).includes(action)
@@ -123,11 +122,18 @@ async function report() {
 watch(
   driveId,
   async (id) => {
-    sure.value = false
     await ensureLoaded()
     if (id && store.selectedId !== id) store.select(id)
   },
   { immediate: true },
+)
+
+// Its history and deliveries follow every change of the drive.
+watch(
+  () => record.value?.revision,
+  (now, before) => {
+    if (before !== undefined && now !== undefined && store.selectedId === driveId.value) store.loadDetail(driveId.value)
+  },
 )
 </script>
 

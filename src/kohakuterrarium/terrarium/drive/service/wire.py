@@ -17,6 +17,7 @@ from typing import Any
 
 from kohakuterrarium.terrarium.drive.errors import DriveValidationError
 from kohakuterrarium.terrarium.drive.models import DriveRecord
+from kohakuterrarium.terrarium.drive.status_change import change_to_dict
 from kohakuterrarium.terrarium.drive.wire import (
     WIRE_SCHEMA_VERSION,
     pack_drive_record,
@@ -50,6 +51,7 @@ class DriveView:
             "title": r.title,
             "status": r.status.value,
             "status_reason": r.status_reason,
+            "status_change": change_to_dict(r),
             "scope_type": r.scope_type,
             "scope_id": r.scope_id,
             "priority": r.priority,

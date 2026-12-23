@@ -3,17 +3,25 @@
 import base64
 import hashlib
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any
+from uuid import uuid4
 
-from kohakuterrarium.session.vault.io import scan_keys
+from kohakuterrarium.session.history.page_paths import (
+    PATH_FIELD,
+    PathReader,
+    common_length,
+)
+from kohakuterrarium.session.vault.io import read_values, scan_keys
 
 DEFAULT_LIMIT = 400
 MAX_LIMIT = 400
 MAX_PAGE_BYTES = 4 * 1024 * 1024
 # Diagnostics recorded beside a conversation; the trace viewer reads them.
 UNPAGED_TYPES = frozenset({"plugin_hook_timing"})
+# Stands for a branch path while the rest of its record is encoded.
+_PATH_SLOT = f"path-{uuid4().hex}"
 
 
 class HistoryPagingError(ValueError):
@@ -143,15 +151,60 @@ def _read(get_record: Callable, ref: str) -> dict | None:
     return record if isinstance(record, dict) else None
 
 
-def _identify(record: dict | None, ref: str) -> tuple[dict | None, str, int]:
-    """A record, its fingerprint, and the length of its canonical JSON."""
+def _read_in_order(table: Any, refs: list[str]) -> Iterator[dict | None]:
+    """The record at each of ``refs``, read in batches as they are asked for."""
+    rows = read_values(table, refs, on_unreadable=lambda key, error: None)
+    ahead: tuple[Any, Any] | None = None
+    for ref in refs:
+        if ahead is None:
+            ahead = next(rows, None)
+        if ahead is None or ahead[0] != ref:
+            yield None
+            continue
+        record = ahead[1]
+        ahead = None
+        yield record if isinstance(record, dict) else None
+
+
+class _PathTexts:
+    """Canonical JSON of records, encoding a branch path once for its neighbours."""
+
+    def __init__(self) -> None:
+        self._reader = PathReader()
+        self._path: list | None = None
+        self._text = b""
+
+    def encode(self, record: dict) -> tuple[bytes, list | None, int]:
+        """The canonical JSON of ``record``, its branch path and that path's length."""
+        path = self._reader.read(record)
+        if path is None:
+            return _canonical_json(record), None, 0
+        if path is not self._path:
+            self._path, self._text = path, _canonical_json(path)
+        rest = _canonical_json({**record, PATH_FIELD: _PATH_SLOT})
+        text = rest.replace(b'"%s"' % _PATH_SLOT.encode(), self._text, 1)
+        return text, path, len(self._text)
+
+
+def _identify(
+    record: dict | None, ref: str, texts: _PathTexts
+) -> tuple[dict | None, str, int, list | None, int]:
+    """A record, its fingerprint and canonical length, its path and that one's length."""
     if record is not None:
         try:
-            text = _canonical_json(record)
-            return record, _text_fingerprint(text), len(text)
+            text, path, path_size = texts.encode(record)
+            return record, _text_fingerprint(text), len(text), path, path_size
         except Exception:
             pass
-    return None, _unavailable_fingerprint(ref), 0
+    return None, _unavailable_fingerprint(ref), 0, None, 0
+
+
+def _path_growth(previous: list, path: list) -> int:
+    """At most how much a page's list of paths grows by ``path`` beside ``previous``."""
+    if path is previous:
+        return 0
+    kept = common_length(previous, path)
+    return len(_canonical_json([len(path), previous[kept:], path[kept:]]))
 
 
 def _keyed_size(record: dict, size: int, key: str) -> int:
@@ -226,12 +279,17 @@ def _page(
     revision: str | None = None,
     whole_turns: bool = False,
     unpaged: frozenset[str] = frozenset(),
+    shared_paths: bool = False,
+    get_records: Callable[[list[str]], Iterator[dict | None]] | None = None,
 ) -> dict:
     """Read one bounded page of ``refs``.
 
     With ``whole_turns`` a page runs past ``limit``, by at most ``limit`` more,
     so that it ends on a turn boundary in the direction it was read. Records
     of an ``unpaged`` type are passed over, and do not count as older or newer.
+    With ``shared_paths`` the page is filled as if each branch path were sent
+    once; see :mod:`page_paths` for the form the response then takes.
+    ``get_records`` reads many refs in order, where ``get_record`` reads one.
     """
     limit = _clamp_limit(limit)
     most = limit * 2 if whole_turns else limit
@@ -242,6 +300,7 @@ def _page(
         identity = _record_fingerprint([identity, revision])
     reset = history_id is not None and history_id != identity
     index = None
+    texts = _PathTexts()
     if before is not None or after is not None:
         cursor = decode_cursor(before if before is not None else after)
         if cursor.stream != stream or cursor.target != target:
@@ -253,7 +312,9 @@ def _page(
         except ValueError:
             reset = True
         else:
-            _, fingerprint, _ = _identify(_read(get_record, cursor.ref), cursor.ref)
+            _, fingerprint, *_ = _identify(
+                _read(get_record, cursor.ref), cursor.ref, texts
+            )
             reset |= fingerprint != cursor.fingerprint
     meta = dict(
         version=1,
@@ -297,17 +358,22 @@ def _page(
     def any_paged(rest: range) -> bool:
         return any(not passed_over(_read(get_record, refs[idx])) for idx in rest)
 
+    if get_records is None:
+        found = (_read(get_record, refs[idx]) for idx in indexes)
+    else:
+        found = get_records([refs[idx] for idx in indexes])
     consumed = []
     total = 0
     edge: Any = None
+    last_path: list = []
     for idx in indexes:
         if len(consumed) == most:
             break
         ref = refs[idx]
-        record = _read(get_record, ref)
+        record = next(found)
         if passed_over(record):
             continue
-        record, fingerprint, size = _identify(record, ref)
+        record, fingerprint, size, path, path_size = _identify(record, ref, texts)
         if len(consumed) >= limit and not _same_turn(record, edge):
             break
         edge = record
@@ -321,9 +387,24 @@ def _page(
         else:
             item = {**record, "_history_key": key}
             size = _keyed_size(record, size, key)
+            if path is not None:
+                # One list for all records of a path, however each was read.
+                item[PATH_FIELD] = path
+            shares = shared_paths and path is not None
+            growth = _path_growth(last_path, path) if shares else 0
+            if growth > budget // 2:
+                # Too long to send whole: shortened with the record.
+                shares, growth = False, 0
+            if shares:
+                size += growth - path_size
+                last_path = path
             if size > budget:
-                item = _bounded_preview(item, token, budget)
-                size = len(_canonical_json(item))
+                if shares:
+                    del item[PATH_FIELD]
+                item = _bounded_preview(item, token, budget - growth)
+                size = len(_canonical_json(item)) + growth
+                if shares:
+                    item[PATH_FIELD] = path
         if total + size > budget:
             if not consumed:
                 raise HistoryPagingError("record identity exceeds page byte budget")
@@ -353,6 +434,7 @@ def page_events(store: Any, agent: str, *, session_id: str, **kwargs) -> dict:
         session_id=session_id,
         whole_turns=True,
         unpaged=UNPAGED_TYPES,
+        get_records=lambda refs: _read_in_order(store.events, refs),
         **kwargs,
     )
 

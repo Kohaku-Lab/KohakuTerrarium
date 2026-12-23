@@ -131,8 +131,7 @@ class Chrome:
         full = shell.mode == "fullscreen"
         if self.tabs is None or not shell.entries:
             return
-        running = sum(len(e.view.jobs) for e in shell.entries.values())
-        self.live.keep(full, f"{running} running" if full and running else "")
+        self.live.keep(full, data.at_work(shell, full))
         self.lay_out()
         if not full:
             return

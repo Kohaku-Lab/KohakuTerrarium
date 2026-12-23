@@ -25,9 +25,13 @@ def _log(line: str) -> None:
             handle.write(line + "\n")
 
 
-def shadowed_read_resume_window(store, namespace, *, replay, needs_replay):
+def shadowed_read_resume_window(
+    store, namespace, *, replay, needs_replay, records=None
+):
     """Run the windowed read, then fail the test if the whole log disagrees."""
-    window = _real(store, namespace, replay=replay, needs_replay=needs_replay)
+    window = _real(
+        store, namespace, replay=replay, needs_replay=needs_replay, records=records
+    )
     try:
         # Read below ``get_events`` so scan-budget tests do not count this pass.
         events = list(store._iter_events(namespace))

@@ -530,7 +530,8 @@ export default {
   "chat.file.tooLarge": "파일이 너무 커서 여기에 표시할 수 없습니다.",
   "chat.file.binary": "텍스트 파일이 아닙니다.",
   "chat.file.notImage": "표시할 수 있는 이미지가 아닙니다.",
-  "chat.file.remote": "이 크리처는 다른 컴퓨터에서 실행 중이라 파일을 표시할 수 없습니다.",
+  "chat.file.remote":
+    "이 크리처가 있는 컴퓨터의 KohakuTerrarium이 너무 오래되어 파일을 표시할 수 없습니다. 그 컴퓨터에서 업데이트하세요.",
   "chat.file.notRunning": "작업 디렉터리의 파일을 읽으려면 이 세션을 시작하세요.",
   "chat.file.invalid": "올바른 파일 경로가 아닙니다.",
   "chat.file.failed": "파일을 읽을 수 없습니다: {error}",
@@ -1437,9 +1438,9 @@ export default {
   "cluster.site.creatureCount": ({ n }) => `크리처 ${n}개`,
   "cluster.chat.crossSiteBadge": "사이트 간",
   "cluster.spawn.label": "실행 위치",
-  "cluster.disconnect.title": "워커 연결 끊김",
+  "cluster.disconnect.title": "기기 연결 끊김",
   "cluster.disconnect.body": ({ site }) =>
-    `${site} 오프라인. 워커가 다시 연결되면 채팅이 재개됩니다.`,
+    `${site}의 연결이 끊겼습니다. 돌아오면 채팅이 이어집니다.`,
   "cluster.graphEditor.crossSiteEdge": "terrarium.broadcast 로 전달되는 사이트 간 채널",
   "cluster.settings.title": "사이트",
   "cluster.settings.empty": "독립 모드 — 클러스터 사이트 없음.",

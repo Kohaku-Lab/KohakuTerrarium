@@ -45,8 +45,11 @@ class Book(Protocol):
     def work(self, args: dict[str, Any]) -> Outcome:
         """Keep its list and its next time."""
 
-    def tell(self, text: str) -> Outcome:
+    def tell(self, text: str, files: list[str]) -> Outcome:
         """Tell the user a result."""
+
+    def post(self, address: str, text: str, files: list[str]) -> Outcome | None:
+        """Write to a chat app; ``None`` when no place there has this address."""
 
     def follow(self, session_path: str, *, always: bool) -> None:
         """Hear from this session: until its next end, or as long as it exists."""

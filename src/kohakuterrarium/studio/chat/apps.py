@@ -1,0 +1,72 @@
+"""The chat apps that installed packages bring along."""
+
+import importlib
+from typing import Any
+
+from kohakuterrarium.errors import ConfigError, InvalidRequestError
+from kohakuterrarium.modules.chat_app.base import ChatApp
+from kohakuterrarium.packages.resolve import ensure_package_importable
+from kohakuterrarium.packages.slots.slots import iter_package_chat_app_entries
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+
+def chat_apps() -> list[dict[str, Any]]:
+    """Every app that can be chosen: ``name``, ``title``, ``package``, ``steps``."""
+    rows = []
+    for name, (package, entry) in sorted(_entries().items()):
+        try:
+            steps = list(_load(package, entry).steps)
+        except ConfigError as exc:
+            logger.warning("A chat app cannot be used", error=str(exc))
+            continue
+        title = app_title(entry)
+        rows.append({"name": name, "title": title, "package": package, "steps": steps})
+    return rows
+
+
+def app_title(entry: dict[str, Any]) -> str:
+    return str(entry.get("title") or str(entry["name"]).title())
+
+
+def chat_app_class(name: str) -> type[ChatApp]:
+    """The class of the app ``name`` (requires blocking)."""
+    found = _entries().get(name)
+    if found is None:
+        raise InvalidRequestError(
+            f"No installed package brings the chat app {name!r}. "
+            "Install one that does, for Discord: kt install @kt-biome"
+        )
+    return _load(*found)
+
+
+def _entries() -> dict[str, tuple[str, dict[str, Any]]]:
+    found: dict[str, tuple[str, dict[str, Any]]] = {}
+    for package, entry in iter_package_chat_app_entries():
+        name = entry["name"]
+        if name in found:
+            raise ConfigError(
+                f"The chat app {name!r} is declared by the packages "
+                f"{found[name][0]} and {package}. Uninstall one of them"
+            )
+        found[name] = (package, entry)
+    return found
+
+
+def _load(package: str, entry: dict[str, Any]) -> type[ChatApp]:
+    where = f"chat_apps entry {entry['name']!r} in package {package!r}"
+    module, class_name = entry.get("module"), entry.get("class")
+    if not module or not class_name:
+        raise ConfigError(f"{where} needs a 'module' and a 'class'")
+    ensure_package_importable(package)
+    try:
+        found = getattr(importlib.import_module(module), class_name)
+    except (ImportError, AttributeError) as exc:
+        raise ConfigError(f"{where} cannot be loaded: {exc}") from exc
+    if not (isinstance(found, type) and issubclass(found, ChatApp)):
+        raise ConfigError(f"{where} is not a ChatApp")
+    return found
+
+
+__all__ = ["app_title", "chat_app_class", "chat_apps"]

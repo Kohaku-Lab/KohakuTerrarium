@@ -3,7 +3,7 @@
 import shutil
 from pathlib import Path
 
-from kohakuterrarium.studio.gems.record.log import EntryLog
+from kohakuterrarium.utils.file.entry_log import EntryLog
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.record.results import Results
 from kohakuterrarium.studio.gems.record.work import WorkList

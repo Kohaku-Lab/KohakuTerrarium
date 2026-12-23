@@ -1,7 +1,8 @@
 <template>
-  <TouchSession v-if="isCompact" @stop="$emit('stop')" />
+  <TouchSession v-if="isCompact" :machine="machine" :session-name="sessionName" @stop="$emit('stop')" />
   <div v-else class="kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="session-v2">
     <SessionBar @stop="$emit('stop')" />
+    <MachineNotice v-if="machine" strip :machine="machine" :session-name="sessionName" />
     <div class="flex-1 min-h-0 relative overflow-hidden">
       <KeepAlive :include="kept">
         <component :is="current" :key="ctx.tab.value" class="absolute inset-0" />
@@ -13,6 +14,7 @@
 <script setup>
 import { computed, provide, toRef, watch } from "vue"
 
+import MachineNotice from "@/components/cluster/away/MachineNotice.vue"
 import SessionBar from "@/components/session-v2/bar/SessionBar.vue"
 import ChatTab from "@/components/session-v2/chat/ChatTab.vue"
 import { provideSessionCanvas } from "@/components/session-v2/model/canvas/sessionCanvas"
@@ -20,7 +22,7 @@ import { TABS } from "@/components/session-v2/model/registry"
 import { createSessionV2, provideSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useSessionCommands } from "@/components/session-v2/model/useSessionCommands"
 import { useUnseenWork } from "@/components/session-v2/model/useUnseenWork"
-import TouchSession from "@/components/session-v2/touch/TouchSession.vue"
+import { TouchSession } from "@/components/shell/touch/lazyParts"
 import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { useDensity } from "@/composables/useDensity"
 import { useChatStore } from "@/stores/chat"
@@ -34,6 +36,9 @@ import { useChatStore } from "@/stores/chat"
 const props = defineProps({
   instance: { type: Object, required: true },
   instanceId: { type: String, required: true },
+  // The machine the session waits for ({nodeId, since, silent}), or null when it is there.
+  machine: { type: Object, default: null },
+  sessionName: { type: String, default: "" },
   // Reloads the instance this shell shows (and the chat store's view of it).
   refresh: { type: Function, default: null },
   // Whether this shell takes keyboard shortcuts (false for a session shown in an unfocused split group).

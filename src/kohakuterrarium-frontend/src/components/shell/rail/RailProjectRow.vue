@@ -54,6 +54,7 @@ import { newHereBlocker, projectMenuItems } from "@/components/shell/rail/projec
 import { projectRowsFromCache, sessionDropAnchor, sessionSavedName } from "@/components/shell/rail/projectSessions"
 import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { buttonMenuAnchor, contextMenuAnchor, useFloatingMenu } from "@/composables/useFloatingMenu"
+import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
 import { isRemoteProject, useProjectsStore } from "@/stores/projects"
 import { useTabsStore } from "@/stores/tabs"
@@ -82,6 +83,7 @@ const MENU_ICONS = {
 const { t } = useI18n()
 const projects = useProjectsStore()
 const conversations = useConversationsStore()
+const cluster = useClusterStore()
 const tabs = useTabsStore()
 const editingName = ref(false)
 const menuAt = ref(null)
@@ -91,7 +93,7 @@ useFloatingMenu({ backdropEl, menuEl, anchor: () => menuAt.value, onClose: () =>
 
 const expanded = computed(() => projects.isExpanded(props.project.id))
 const entry = computed(() => projects.sessions[props.project.id] || null)
-const sessionRows = computed(() => (expanded.value ? projectRowsFromCache(props.project.id, projects.sessions, conversations.rows) : []))
+const sessionRows = computed(() => (expanded.value ? projectRowsFromCache(props.project.id, projects.sessions, conversations.rows, cluster.awayOf) : []))
 const waiting = useWaiting()
 const asks = computed(() => {
   const ids = new Set(conversations.liveRows.filter((row) => row.project?.id === props.project.id).map((row) => row.runtime_id))

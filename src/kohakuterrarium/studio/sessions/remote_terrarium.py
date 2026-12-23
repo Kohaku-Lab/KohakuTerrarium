@@ -129,6 +129,7 @@ async def start_remote_terrarium(
         "created_at": created_at,
         "on_node": on_node,
         "creature_id": creatures[0].creature_id if creatures else None,
+        "creature_name": creatures[0].name if creatures else "",
         "creature_ids": [creature.creature_id for creature in creatures],
         "creatures": [creature.name for creature in creatures],
     }

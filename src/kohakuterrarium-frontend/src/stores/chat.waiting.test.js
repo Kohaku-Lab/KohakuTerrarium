@@ -64,11 +64,12 @@ describe("chat store: events that wait for a creature", () => {
 
     expect(shape(chat.messagesByTab.bob)).toEqual(["text:<ui>half of a block</ui>"])
     const rows = shown()
-    expect(rows.map((row) => [row.kind, row.from, row.channel, row.preview])).toEqual([
-      ["message", "alice", "", "look here"],
-      ["channel", "carol", "team", "team news"],
-      ["job", "", "", "bash[1]"],
+    expect(rows).toHaveLength(2)
+    expect(rows[0].messages.map((m) => [m.from, m.channel, m.text])).toEqual([
+      ["alice", "", "look here"],
+      ["carol", "team", "team news"],
     ])
+    expect([rows[1].kind, rows[1].preview]).toEqual(["job", "bash[1]"])
   })
 
   it("shows taken events between two replies, live as after a reload", () => {

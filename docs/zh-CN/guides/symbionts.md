@@ -20,7 +20,7 @@ tags:
 
 KT 必须以服务器运行（`kt serve` 或桌面 app）。
 
-在网页打开该会话的图，按**添加**，再选**邀请 Agent**；在聊天里则按 Agent 列表的 **+**，选**外面的 Agent**。或在终端：
+在网页打开该会话的图，按**添加**，再选**邀请 Agent**；在聊天里则按 Agent 列表的 **+**，选**外面的 Agent**。在 ktui 输入 `/invite`，或在 Graph 页按 `i`；ktui 要接在服务器上（`kt attach`，或 `kt ui --daemon <creature>`）。或在终端：
 
 ```
 kt link invite                  # 普通 Creature 的权限
@@ -94,7 +94,7 @@ Claude Code 这类工具会注意到后台命令结束了。在 Codex 里，`kt-
 - 它离开后，它加入的 Creature 会留下。
 - KT 不计算也不限制共生者和 Creature 之间的消息数。两个有消息就回的 Agent 可能会一直聊下去，请告诉它们何时停。
 
-要请它离开，用**邀请 Agent**里的名单，或 `kt link list` 和 `kt link remove NAME`。之后它的密钥就打不开任何东西。
+要请它离开，用**邀请 Agent**里的名单、ktui 的 `/invite`，或 `kt link list` 和 `kt link remove NAME`。之后它的密钥就打不开任何东西。
 
 ## 谁能加入
 

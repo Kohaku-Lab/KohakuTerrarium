@@ -46,6 +46,8 @@ async def test_the_user_the_own_session_and_strangers(desk):
     desk.home = own.graph_id
     assert (await desk("kt_send", to="user", text="done")).text == "told"
     assert desk.book.told == ["done"]
+    assert (await desk("kt_send", to="#chat", text="hello")).text == "posted"
+    assert desk.book.told[-1] == ("#chat", "hello") and desk.book.files == []
     for to in (own.graph_id, "nobody", "../../etc/passwd", "C:/x"):
         assert (await desk("kt_send", to=to, text="x")).failed
     assert (await desk("kt_change", action="stop", at=own.graph_id)).failed

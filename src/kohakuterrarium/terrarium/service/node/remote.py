@@ -1,5 +1,6 @@
 """The caller's end of a node stream that runs behind a link."""
 
+import math
 import uuid
 from collections import deque
 from typing import Any
@@ -38,7 +39,7 @@ class RemoteNodeStream(NodeStream):
         self.setup = {}
         self._node = node
         self._demux = demux
-        self._target = target
+        self._target = self.node = target
         self._stream_id = uuid.uuid4().hex
         self._queue = demux.register(self._stream_id, target_node=target)
         self._frames: deque[dict[str, Any]] = deque()
@@ -70,6 +71,10 @@ class RemoteNodeStream(NodeStream):
             await stream.aclose()
             raise
         return stream
+
+    def patience(self) -> float:
+        patience_with = getattr(self._node, "patience_with", None)
+        return math.inf if patience_with is None else patience_with(self._target)
 
     async def __anext__(self) -> dict[str, Any]:
         while not self._frames:

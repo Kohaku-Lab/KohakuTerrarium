@@ -43,7 +43,8 @@ MAX_NODES = 2000
 MAX_DEPTH = 24
 MAX_ERRORS = 20
 TOP_LEVEL_KEYS = frozenset({"version", "title", "layout", "state", "computed", "root"})
-LAYOUTS = ("inline", "page")
+# line: one small, muted line beside the conversation, without a frame
+LAYOUTS = ("inline", "page", "line")
 
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
@@ -388,7 +389,7 @@ def examine(
     if spec.get("version", SPEC_VERSION) != SPEC_VERSION:
         errors.append(("version", f"must be {SPEC_VERSION}"))
     if spec.get("layout", "inline") not in LAYOUTS:
-        errors.append(("layout", "must be 'inline' or 'page'"))
+        errors.append(("layout", "must be 'inline', 'page' or 'line'"))
     if not isinstance(spec.get("title", ""), str):
         errors.append(("title", "must be a string"))
 

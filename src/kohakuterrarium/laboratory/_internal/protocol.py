@@ -34,6 +34,9 @@ LAB_PROTOCOL_VERSION = "1.1"
 It goes up when a worker comes to need something that older hosts lack.
 """
 
+MESSAGE_IDS_SINCE = "1.1"
+"""From this laboratory version on a worker takes a message sent twice only once."""
+
 HOST_NODE_ID = "_host"
 """Sentinel NodeId for the host. Both sides know this convention.
 
@@ -376,6 +379,7 @@ __all__ = [
     "HOST_NODE_ID",
     "HelloPayload",
     "LAB_PROTOCOL_VERSION",
+    "MESSAGE_IDS_SINCE",
     "ProtocolError",
     "RejectPayload",
     "WelcomePayload",

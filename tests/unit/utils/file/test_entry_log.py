@@ -1,6 +1,6 @@
 """``studio/gems/record/log.py``."""
 
-from kohakuterrarium.studio.gems.record.log import EntryLog
+from kohakuterrarium.utils.file.entry_log import EntryLog
 
 
 def test_entries_are_numbered_paged_and_read_again(tmp_path):

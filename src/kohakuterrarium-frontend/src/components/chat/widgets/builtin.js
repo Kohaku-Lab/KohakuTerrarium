@@ -53,6 +53,7 @@ export function ensureBuiltinWidgetRenderers() {
     surfaces: ["chat", "canvas"],
     icon: () => "i-carbon-dashboard text-iolite",
     summary: (w) => w.title || "Widget",
+    bare: (w) => w.spec?.layout === "line",
   })
 }
 

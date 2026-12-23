@@ -6,8 +6,9 @@
         <p class="m-0 text-[13px] leading-[18px] text-warm-800 dark:text-warm-100 break-words" :class="open ? 'whitespace-pre-wrap' : 'line-clamp-2'" :title="open ? '' : headline" data-test="lab-recent-headline">
           {{ headline }}<span v-if="open && row.summary && row.summaryFrom" class="text-[11px] text-warm-400"> · {{ t(`lab.history.summary.${row.summaryFrom}`) }}</span>
         </p>
-        <div v-if="title || STATUS_CHIP[row.status]" class="mt-0.5 flex items-center gap-1.5 min-w-0">
+        <div v-if="title || STATUS_CHIP[row.status] || row.keptFrom" class="mt-0.5 flex items-center gap-1.5 min-w-0">
           <span v-if="STATUS_CHIP[row.status]" class="shrink-0 text-[10px] px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[row.status]" :title="t(`lab.history.status.${row.status}Hint`)" :data-test="`lab-recent-status-${row.status}`"><span class="w-1.5 h-1.5 rounded-full bg-current" />{{ t(`lab.history.status.${row.status}`) }}</span>
+          <KeptFromChip v-if="row.keptFrom" :machine="row.keptFrom" />
           <span v-if="title" class="truncate text-[11px] text-warm-500" data-test="lab-recent-title">{{ title }}</span>
         </div>
       </div>
@@ -30,6 +31,7 @@ import { computed } from "vue"
 
 import { recentHeadline, recentTitle } from "@/components/lab/model/recentRow"
 import HistoryQuote from "@/components/shell/history/HistoryQuote.vue"
+import KeptFromChip from "@/components/shell/history/KeptFromChip.vue"
 import { whenLabel } from "@/components/shell/history/historyRows"
 import { useI18n } from "@/utils/i18n"
 

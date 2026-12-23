@@ -8,6 +8,7 @@ implementation files is a sub-package with the family prefix dropped.
 drive/
 ├── __init__.py          stable public vocabulary (errors, models, requests, wire)
 ├── errors.py  models.py  requests.py  config.py  policy.py  acl.py
+├── status_change.py     who changed the status and when, in words
 ├── wire.py              primitive-dict (de)serialization of records and DTOs
 ├── goal.py  injection.py  prompt.py  sink.py  lifecycle.py  runtime.py
 ├── topology.py  split_intent.py  partition.py  migration.py  fencing.py  memory.py

@@ -3,7 +3,7 @@
 import pytest
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
-from kohakuterrarium.laboratory.adapters.delivery.held import Delivery
+from kohakuterrarium.laboratory.delivery.held import Delivery
 from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
 )

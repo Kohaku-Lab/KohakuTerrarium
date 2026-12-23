@@ -23,6 +23,7 @@ from kohakuterrarium.terrarium.drive.delivery.failure import (
     DeliveryFailureMixin,
 )
 from kohakuterrarium.terrarium.drive.models import (
+    USER_INTERRUPTED_REASON,
     DriveAssignment,
     DriveDelivery,
     DriveRecord,
@@ -65,8 +66,6 @@ RECOVERY_WARNING = (
 
 # Dispatcher shutdown releases claims that have not reached physical admission.
 _CLAIMED_STATE = "claimed"
-# Acknowledgement reason recorded when the user interrupted the drive turn.
-USER_INTERRUPTED_REASON = "user_interrupted"
 
 
 class DriveDispatcher(DeliveryFailureMixin):

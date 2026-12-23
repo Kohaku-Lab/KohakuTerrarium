@@ -92,7 +92,7 @@ Creature 接下来该做什么？进度有意义吗？可以由 Creature、人�
 | `paused` | 否 | 显式挂起，但未宣告失败。 |
 | `completed` | 否 | 已接受的完成提议；终态。 |
 | `failed` | 否 | 已接受的不可恢复失败；终态。 |
-| `cancelled` | 否 | 显式放弃；终态。 |
+| `cancelled` | 否 | 显式停止；除非有人重新开始它，否则到此为止。 |
 | `retired` | 否 | 历史墓碑 / 保留终态。 |
 
 通用转换图：
@@ -109,13 +109,26 @@ Creature 接下来该做什么？进度有意义吗？可以由 Creature、人�
                  +-----> failed
                  +-----> cancelled
 
+ cancelled ---> active
  completed / failed / cancelled ---> retired
 ```
 
-超出这张通用图的任何东西都需要一个已启用注册项的策略。**默认禁止重开
-终态 Drive**；预期做法是创建一个带 `metadata.parent_drive_id` 的后继
-Drive。如果某个注册项显式允许重开，仓库会递增该 Drive 的 `lifecycle_epoch`
-（这会使先前的每次投递失效）并写一条审计记录。waiting 的 Drive 只携带
+超出这张通用图的任何东西都需要一个已启用注册项的策略。`cancelled` 的
+Drive 可以重新开始：它是同一个 Drive，spec、受派者、进度、投递与历史都在。
+**`completed`、`failed` 或 `retired` 的 Drive 默认就保持那样**；预期做法是创建
+一个带 `metadata.parent_drive_id` 的后继 Drive，或由某个注册项显式允许重开。
+
+每条记录都写着是谁、在什么时候给了它目前的状态（`status_change`），审计记录
+保留先前的每一次变更。`drive_status` 告诉 Creature 的就是用户看到的那一行，例如
+「Paused by the user, 2026-12-23 10:32 UTC」。
+
+受派的 Creature、团队里在它上面的 Creature、特权 Creature 与用户，都可以让
+waiting、blocked、paused 或 cancelled 的 Drive 继续，不论是谁停下的。没有所有权
+也没有特权的受派者，此外只能做 `active -> waiting` 与
+`active`/`waiting -> blocked`；在它上面的 Creature 则和 owner 一样控制状态。由
+受派者自己恢复的 Drive 仍看就绪；由其他人恢复或唤醒的会立刻得到一个回合。
+
+waiting 的 Drive 只携带
 确定性的唤醒条件——一个时间戳、一个依赖谓词、一个具名外部信号、一个注册
 就绪函数，或一位被授权 actor 的手动唤醒。管理器绝不从自由文本推断就绪。
 
@@ -147,7 +160,7 @@ Creature 仍是单回合串行器。
 `user_interrupted` 为原因被确认，Drive 以相同的状态原因移到 `paused`，
 并且没有任何就绪扫描会重新武装它。这个暂停持续到用户回来为止：用户在
 被指派的生物上开启的下一个回合（新消息、编辑或重新生成）会把 Drive 移回
-`active`，并在该回合之后以 `resume` 为原因重新投递。被授权的 actor 显式地
+`active`，并在该回合之后以 `resume` 为原因重新投递。显式的
 恢复或唤醒也会结束暂停。其他原因的暂停（例如显式暂停）不受影响。
 
 ### 恢复对不确定性诚实

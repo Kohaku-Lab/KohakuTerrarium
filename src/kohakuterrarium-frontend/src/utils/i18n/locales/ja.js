@@ -539,7 +539,8 @@ export default {
   "chat.file.tooLarge": "ファイルが大きすぎるため、ここでは表示できません。",
   "chat.file.binary": "テキストファイルではありません。",
   "chat.file.notImage": "表示できる画像ではありません。",
-  "chat.file.remote": "このクリーチャーは別のマシンで動作しているため、ファイルを表示できません。",
+  "chat.file.remote":
+    "このクリーチャーのマシンにある KohakuTerrarium が古いため、ファイルを表示できません。そのマシンで更新してください。",
   "chat.file.notRunning":
     "作業ディレクトリのファイルを読むには、このセッションを開始してください。",
   "chat.file.invalid": "有効なファイルパスではありません。",
@@ -1462,9 +1463,9 @@ export default {
   "cluster.site.creatureCount": ({ n }) => `${n} 体のクリーチャー`,
   "cluster.chat.crossSiteBadge": "サイト間",
   "cluster.spawn.label": "実行先",
-  "cluster.disconnect.title": "ワーカーが切断されました",
+  "cluster.disconnect.title": "マシン未接続",
   "cluster.disconnect.body": ({ site }) =>
-    `${site} はオフラインです。ワーカー再接続後にチャットが再開されます。`,
+    `${site} は接続されていません。戻るとチャットが続きます。`,
   "cluster.graphEditor.crossSiteEdge": "terrarium.broadcast 経由のサイト間チャネル",
   "cluster.settings.title": "サイト",
   "cluster.settings.empty": "スタンドアロンモード — クラスターサイトなし。",

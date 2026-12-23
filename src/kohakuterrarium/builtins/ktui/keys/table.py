@@ -139,7 +139,8 @@ def _can(what: str, word: str) -> Hint:
 
 
 def _pause(s: KeyState) -> str:
-    return next((w for w in ("pause", "resume") if s.paging and w in s.can), "")
+    words = {"pause": "pause", "resume": "resume", "restart": "start again"}
+    return next((words[w] for w in words if s.paging and w in s.can), "")
 
 
 def _step_back(s: KeyState) -> str:
@@ -260,6 +261,14 @@ KEYS = (
         page="graph",
     ),
     Key(
+        "i",
+        "invite an agent outside KT; who was invited",
+        GRAPH,
+        (("i", "graph_invite"),),
+        _can("invite", "invite agent"),
+        page="graph",
+    ),
+    Key(
         "↑ ↓ ← →",
         "over the creatures, the channels and where they cross",
         GRAPH,
@@ -298,6 +307,14 @@ KEYS = (
         WORK,
         (("s", "work_stop"),),
         _can("stop", "stop"),
+        page="work",
+    ),
+    Key(
+        "w",
+        "stop what the call waits for",
+        WORK,
+        (("w", "work_stop_holder"),),
+        _can("stop_holder", "stop what it waits for"),
         page="work",
     ),
     Key(

@@ -5,7 +5,6 @@ runs. It stays up as long as a Gem lives in it.
 """
 
 import argparse
-import json
 import os
 import sys
 import time
@@ -15,14 +14,12 @@ from urllib.parse import quote
 import httpx
 
 from kohakuterrarium.cli.entry.ui import attach_cli
+from kohakuterrarium.cli.gem.chat import add_chat_commands, chat, connect, say_chat
+from kohakuterrarium.cli.gem.server import Refused, as_json, ask, headers
 from kohakuterrarium.cli.serve_on_demand import ensure_server
 from kohakuterrarium.studio.gems.record.settings import RHYTHMS
 
 WAIT_S = 60
-
-
-class _Refused(Exception):
-    """The server said no; the text is for the user."""
 
 
 def add_gem_subparser(subparsers: Any) -> None:
@@ -63,6 +60,7 @@ def add_gem_subparser(subparsers: Any) -> None:
     work.add_argument("gem")
     work.add_argument("what", nargs="*")
     work.add_argument("--wake", help="When, such as 'daily 08:30'")
+    add_chat_commands(sub)
     change = sub.add_parser("set", help="Change a setting: key=value ...")
     change.add_argument("gem")
     change.add_argument("values", nargs="+", metavar="key=value")
@@ -77,40 +75,20 @@ def gem_cli(args: argparse.Namespace) -> int:
         url = ensure_server()["url"]
         with httpx.Client(
             base_url=url,
-            headers=_headers(),
+            headers=headers(),
             timeout=WAIT_S,
             trust_env=False,
         ) as server:
             if command == "open":
-                session_id = _ask(server, "POST", f"/{args.gem}/open")["session_id"]
+                session_id = ask(server, "POST", f"/{args.gem}/open")["session_id"]
             else:
                 answer = _COMMANDS[command](server, args)
-                print(_as_json(answer) if args.json else _SAY[command](answer))
+                print(as_json(answer) if args.json else _SAY[command](answer))
                 return 0
-    except (_Refused, RuntimeError, httpx.HTTPError) as exc:
+    except (Refused, RuntimeError, httpx.HTTPError) as exc:
         print(exc, file=sys.stderr)
         return 1
     return attach_cli(session_id, url)
-
-
-def _headers() -> dict[str, str]:
-    token = os.environ.get("KT_HOST_TOKEN")
-    return {"X-KT-Host-Token": token} if token else {}
-
-
-def _ask(server: httpx.Client, method: str, path: str, **more: Any) -> Any:
-    response = server.request(method, f"/api/gems{path}", **more)
-    if response.is_success:
-        return response.json()
-    try:
-        detail = response.json()["detail"]
-    except (KeyError, TypeError, ValueError):
-        detail = response.text
-    raise _Refused(detail if isinstance(detail, str) else _as_json(detail))
-
-
-def _as_json(value: Any) -> str:
-    return json.dumps(value, ensure_ascii=False, indent=2)
 
 
 def _new(server: httpx.Client, args: argparse.Namespace) -> dict:
@@ -128,16 +106,16 @@ def _new(server: httpx.Client, args: argparse.Namespace) -> dict:
         body["looks_after"] = [os.path.abspath(folder) for folder in args.folders]
     if args.rhythm:
         body["settings"] = {"rhythm": args.rhythm}
-    return _ask(server, "POST", "", json=body)
+    return ask(server, "POST", "", json=body)
 
 
 def _set(server: httpx.Client, args: argparse.Namespace) -> dict:
     about, settings = {}, {}
-    known = _ask(server, "GET", "/options")["defaults"]
+    known = ask(server, "GET", "/options")["defaults"]
     for pair in args.values:
         key, sign, text = pair.partition("=")
         if not sign:
-            raise _Refused(f"{pair!r} is not key=value")
+            raise Refused(f"{pair!r} is not key=value")
         if key == "looks_after":
             about[key] = [os.path.abspath(p) for p in text.split(",") if p]
         elif key in known:
@@ -153,8 +131,8 @@ def _set(server: httpx.Client, args: argparse.Namespace) -> dict:
         "looks_after",
     }
     if unknown:
-        raise _Refused(f"No setting {', '.join(sorted(unknown))}")
-    return _ask(server, "PATCH", f"/{args.gem}", json={**about, "settings": settings})
+        raise Refused(f"No setting {', '.join(sorted(unknown))}")
+    return ask(server, "PATCH", f"/{args.gem}", json={**about, "settings": settings})
 
 
 def _value(text: str, default: Any) -> Any:
@@ -167,7 +145,7 @@ def _value(text: str, default: Any) -> Any:
             number = float(text)
             return int(number) if number.is_integer() else number
     except ValueError as exc:
-        raise _Refused(f"{text!r} is not a number") from exc
+        raise Refused(f"{text!r} is not a number") from exc
     return text
 
 
@@ -177,24 +155,26 @@ def _work(server: httpx.Client, args: argparse.Namespace) -> list:
         body = {"what": " ".join(args.what)}
         if args.wake:
             body["wake"] = args.wake
-        return [_ask(server, "POST", path, json=body)]
-    return [i for i in _ask(server, "GET", path) if i["state"] in _OPEN]
+        return [ask(server, "POST", path, json=body)]
+    return [i for i in ask(server, "GET", path) if i["state"] in _OPEN]
 
 
 _OPEN = ("idea", "open", "waiting")
 _COMMANDS = {
-    "list": lambda server, args: _ask(server, "GET", ""),
+    "list": lambda server, args: ask(server, "GET", ""),
     "new": _new,
-    "show": lambda server, args: _ask(server, "GET", f"/{args.gem}"),
-    "wake": lambda server, args: _ask(server, "POST", f"/{args.gem}/wake"),
-    "rest": lambda server, args: _ask(
+    "show": lambda server, args: ask(server, "GET", f"/{args.gem}"),
+    "wake": lambda server, args: ask(server, "POST", f"/{args.gem}/wake"),
+    "rest": lambda server, args: ask(
         server, "POST", f"/{args.gem}/rest", json={"end": args.end}
     ),
-    "remove": lambda server, args: _ask(server, "DELETE", f"/{args.gem}"),
-    "diary": lambda server, args: _ask(
+    "remove": lambda server, args: ask(server, "DELETE", f"/{args.gem}"),
+    "diary": lambda server, args: ask(
         server, "GET", f"/{args.gem}/diary", params={"limit": args.n}
     ),
     "work": _work,
+    "connect": connect,
+    "chat": chat,
     "set": _set,
 }
 
@@ -259,6 +239,8 @@ _SAY = {
     "remove": lambda _answer: "Removed. Its sessions are still in the history.",
     "diary": _say_diary,
     "work": _say_work,
+    "connect": say_chat,
+    "chat": say_chat,
     "set": _say_whole,
 }
 
