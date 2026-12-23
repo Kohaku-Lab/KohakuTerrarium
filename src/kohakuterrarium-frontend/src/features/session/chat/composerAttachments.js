@@ -1,5 +1,6 @@
-/** Names and errors of the files a composer takes. */
+/** Names, icons and errors of the files a composer takes. */
 
+import { pointedFile } from "@/features/canvas/pointing/fileReference"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
 
 /** What to tell the user about a file that was not taken. */
@@ -29,4 +30,15 @@ export function namePastedFile(file, kind, source) {
   } catch {
     return file
   }
+}
+
+const ICONS = {
+  image: "i-carbon-image text-iolite dark:text-iolite-light",
+  pointing: "i-carbon-touch-1 text-iolite dark:text-iolite-light",
+}
+
+/** The icon classes of an attachment in the draft. */
+export function attachmentIcon({ kind, existingPart }) {
+  if (pointedFile(existingPart)) return "i-carbon-code text-iolite dark:text-iolite-light"
+  return ICONS[kind] || "i-carbon-document text-aquamarine"
 }

@@ -7,14 +7,25 @@ list of what its control server was told; ``asleep`` keeps those of ended ones.
 """
 
 import asyncio
+import os
 import re
 import struct
+import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from kohakuterrarium.computer.android import place as place_module
+from kohakuterrarium.computer.android.hand import program
+from kohakuterrarium.computer.android.phone import adb, running
+from kohakuterrarium.computer.android.place import AndroidPlace
+from kohakuterrarium.computer.android.sdk.packages import Host
+from kohakuterrarium.computer.android.sdk.sdk import Sdk
+
+HOST = Host("windows", "x64")
+ENDING = ".exe" if sys.platform == "win32" else ""
 SIZE = (72, 160)
 HOME_ACTIVITY = "launcher/.Main"
 EMULATOR, ADB = "emulator/emulator", "platform-tools/adb"
@@ -342,3 +353,35 @@ def make_sdk(folder: Path, image_folder: str, ending: str) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.touch()
     return folder
+
+
+def use_fake_android(monkeypatch, tmp_path: Path) -> FakeAndroid:
+    """Put the two programs in place; ``~`` holds the word their console asks for."""
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    (home / ".emulator_console_auth_token").write_text("secret\n", "utf-8")
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setitem(os.environ, name, str(home))
+    for name in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):
+        monkeypatch.delenv(name, raising=False)
+    fake = FakeAndroid(tmp_path / "android" / "phones")
+    # each process that runs tests has ports of its own
+    first = 20_000 + 200 * int(os.environ.get("PYTEST_XDIST_WORKER", "gw0")[2:])
+    monkeypatch.setattr(running, "PORTS", range(first, first + 100, 2))
+    monkeypatch.setattr(adb.Program, "start", fake.start)
+    monkeypatch.setattr(running, "ASK_EVERY_S", 0.01)
+    monkeypatch.setattr(running, "SLEEP_S", 5.0)
+    monkeypatch.setattr(place_module, "SETTLE_S", 0.0)
+
+    async def fetch(url, target, checksum, progress=None):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"hand")
+
+    monkeypatch.setattr(program, "fetch_file", fetch)
+    return fake
+
+
+def fake_android_place(tmp_path: Path) -> AndroidPlace:
+    """An ``AndroidPlace`` with Google's programs, not set up yet."""
+    sdk = make_sdk(tmp_path / "sdk", HOST.image_folder, ENDING)
+    return AndroidPlace(tmp_path / "android", Sdk(sdk, HOST), lambda: "")

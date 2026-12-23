@@ -132,6 +132,21 @@ describe("ScreenSide", () => {
     expect(keys.element.value).toBe("")
   })
 
+  it("says for a while that an input did not arrive", async () => {
+    open()
+    await say(PLACES, state({ holder: "user" }), FRAME, { type: "missed", sent: false })
+    expect(part("screen-missed").text()).toContain("was not sent")
+    vi.advanceTimersByTime(4000)
+    await say({ type: "missed", sent: true })
+    expect(part("screen-missed").text()).toContain("may not have arrived")
+    vi.advanceTimersByTime(4000)
+    await nextTick()
+    expect(part("screen-missed").exists()).toBe(true)
+    vi.advanceTimersByTime(2000)
+    await nextTick()
+    expect(part("screen-missed").exists()).toBe(false)
+  })
+
   it("offers to keep the mouse before it goes back", async () => {
     open()
     await say(PLACES, state({ holder: "user" }), FRAME)

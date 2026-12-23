@@ -14,7 +14,12 @@ from pathlib import Path
 
 SITE_DIR = Path(__file__).resolve().parents[1] / "fixtures" / "browser" / "site"
 REQUIRE_BROWSER_ENV = "KT_TEST_REQUIRE_BROWSER"
-BROWSER_SKIP_REASONS = ("no Chromium for Playwright", "could not import 'playwright")
+PAGE_NOT_BUILT = "the page is not built"
+BROWSER_SKIP_REASONS = (
+    "no Chromium for Playwright",
+    "could not import 'playwright",
+    PAGE_NOT_BUILT,
+)
 Route = tuple[int, dict[str, str], bytes] | Callable[[BaseHTTPRequestHandler], None]
 
 

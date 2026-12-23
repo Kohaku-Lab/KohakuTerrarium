@@ -164,6 +164,24 @@ describe("LabPage on a desktop", () => {
     expect(w.findAll("[data-test='lab-new']")).toHaveLength(1)
   })
 
+  it("tells how fast models answered and what failed only once something ran", async () => {
+    statsAPI.metrics.mockResolvedValue({ histograms: {}, rates: { llm: [0, 0], error: [0, 0] } })
+    const numbers = ({ w }) =>
+      ["p95", "errors"].map((id) => {
+        const stat = w.find(`[data-test='lab-stat-${id}']`)
+        return stat.exists() ? stat.text() : null
+      })
+    expect(numbers(await mountLab())).toEqual([null, null])
+    wrapper.unmount()
+    statsAPI.metrics.mockResolvedValue({
+      histograms: { llm_response_ms: { "a|m": { "5m": { p95_ms: 3920 } } } },
+      rates: { llm: [0, 2], error: [1, 1] },
+    })
+    const [answers, errors] = numbers(await mountLab())
+    expect(answers).toMatch(/4\.0$/)
+    expect(errors).toMatch(/2$/)
+  })
+
   it("leaves out the session a Gem lives in, running or saved, and holds back until it knows them", async () => {
     const conversations = useConversationsStore()
     const kept_by = { kind: "gem", id: "ruby" }

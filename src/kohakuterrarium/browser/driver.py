@@ -529,9 +529,9 @@ class PlaywrightPage:
     async def wait_for_text(self, text: str, *, gone: bool, timeout: float) -> None:
         state = "hidden" if gone else "visible"
         await self._run(
-            lambda: self._page.get_by_text(text).first.wait_for(
-                state=state, timeout=timeout * 1000
-            )
+            lambda: self._page.get_by_text(text)
+            .filter(visible=True)
+            .first.wait_for(state=state, timeout=timeout * 1000)
         )
 
     async def screenshot(

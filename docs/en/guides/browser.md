@@ -131,8 +131,8 @@ running script in it. What each one can do beyond its main job:
   same filtering proxy as the page). It is not a read-only tool.
 
 Models that must fill in every argument (strict function calling) can send an
-empty value for each one they do not use: `""`, `0`, `false` or `[]` means
-not given.
+empty value for each one they do not use: `""`, `0`, `false`, `[]` or `{}`
+means not given.
 
 ### Actions in a batch
 
@@ -141,23 +141,47 @@ below.
 
 | kind | Fields |
 |---|---|
-| `click` | `ref`, or `x` / `y` in viewport pixels; `button`, `double`, `modifiers` |
-| `type` | `ref`; `text`, or `secret` (a configured secret name); `submit`; `slowly` (with `text` only) |
-| `select` | `ref`, `values` (option labels) |
-| `check` | `ref`, `checked` (default true) |
-| `press` | `key` such as `Enter` or `Control+A`; optional `ref` |
-| `hover` | `ref`, or `x` / `y` |
-| `scroll` | `ref` to scroll into view, or `dx` / `dy` pixels |
+| `click` | target, or `x` / `y` in viewport pixels; `button`, `double`, `modifiers` |
+| `type` | target; `text`, or `secret` (a configured secret name); `submit`; `slowly` (with `text` only) |
+| `select` | target, `values` (option labels) |
+| `check` | target, `checked` (default true) |
+| `press` | `key` such as `Enter` or `Control+A`; optional target |
+| `hover` | target, or `x` / `y` |
+| `scroll` | target to scroll into view, or `dx` / `dy` pixels |
 | `drag` | start `ref` or `x` / `y`; end `to` (a ref) or `to_x` / `to_y` |
-| `upload` | `ref`, `files` (indexes into the call's `files` list) |
-| `wait` | one of `text`, `text_gone`, `seconds` |
+| `upload` | target, `files` (indexes into the call's `files` list) |
+| `wait` | `until` a condition, with `timeout` seconds; or `seconds` |
+| `repeat` | `steps`; `times` (default 100), `until` a condition |
 | `dialog` | `accept` (default true), `text` for a prompt |
 
+A target is a `ref` from a snapshot, or the `role` and `name` a control has
+there. A name works on pages the creature has not seen yet, so one list can go
+on over several pages:
+
+```json
+[{"kind": "repeat", "times": 50,
+  "steps": [{"kind": "click", "role": "button", "name": "More"}],
+  "until": {"control_gone": {"role": "button", "name": "More"}}},
+ {"kind": "click", "role": "link", "name": "Export"},
+ {"kind": "wait", "until": {"text": "Ready"}, "timeout": 60}]
+```
+
+- The whole name must be the same; upper and lower case do not count. The
+  control is waited for as long as `action_timeout_s`.
+- When several controls are called this, nothing is pressed: the answer lists
+  them with their refs and the part of the page they are in, and `nth` chooses
+  one (1 is the first on the page). When none is, it lists what is called alike.
+- A condition is one of `text`, `text_gone`, `control` and `control_gone`. A
+  disabled control counts as gone. Text inside frames is not looked at.
+- The condition of a `repeat` is looked at after each round. When all rounds
+  are over and it does not hold, the action fails and says so. A failure inside
+  names the round and the step, as in `at 1.3.2`.
+
 Fields an action does not use may be sent empty. Where two could apply, a
-non-empty `ref` wins over `x` / `y` (`0, 0` means none), `secret` wins over
-`text` (an empty `text` clears the field), and `wait` takes `text`, else
-`text_gone`, else `seconds` above 0. A real value on a field that belongs to
-another kind is refused.
+non-empty `ref` wins over `role` / `name`, those win over `x` / `y` (`0, 0`
+means none), `secret` wins over `text` (an empty `text` clears the field), and
+`until` wins over `seconds`. A real value on a field that belongs to another
+kind is refused.
 
 In text tool formats every argument arrives as a string, so `actions` may also
 be a JSON string or the call body.
@@ -189,7 +213,8 @@ batches, read the result.**
    failure; the rest are reported as not executed. An action whose
    navigation the network policy blocked is a failure, and so is the action
    running when the batch reaches its time limit: 60 seconds, or three times
-   (`action_timeout_s` + 10 s) when that is longer. One call per intent matters
+   (`action_timeout_s` + 10 s) when that is longer, plus the `timeout` of each
+   `wait`; 10 minutes with a `repeat`. One call per intent matters
    because tool calls from one turn run concurrently, so separate calls cannot
    express "click, then type, and stop if the click failed", and every round
    trip to the model is the slow part of a browsing task.
@@ -653,8 +678,9 @@ signature.
 
 ## Limits and known gaps
 
-- At most 20 actions per `browser_act`; a `wait` lasts at most 10 seconds,
-  and a batch at most 60 seconds (more with a long `action_timeout_s`).
+- At most 20 actions per `browser_act`, those inside a `repeat` counted once;
+  a `wait` with `seconds` lasts at most 10. A batch runs for 60 seconds (more
+  with a long `action_timeout_s` or `timeout`), and 10 minutes with a `repeat`.
 - At most 20 open tabs; `browser_tabs` refuses to open another, and tabs a
   page opens (or a restored profile brings) beyond that are closed and
   reported.

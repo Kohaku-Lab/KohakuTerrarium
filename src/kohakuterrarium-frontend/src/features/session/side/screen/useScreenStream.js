@@ -5,12 +5,14 @@ import { onBeforeUnmount, ref, watch } from "vue"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 const AGAIN_MS = 2000
+const MISSED_MS = 6000
 
 /**
  * Follow the socket at `path` (a ref; empty closes it).
  *
  * `link` is "connecting", "open", "none" (the creature has no computer) or
- * "closed"; a connection that was open is made again by itself.
+ * "closed"; a connection that was open is made again by itself. `missed` is
+ * "notSent" or "unsure" for a while after an input of the user got lost.
  */
 export function useScreenStream(path) {
   const link = ref("closed")
@@ -18,8 +20,10 @@ export function useScreenStream(path) {
   const screen = ref(null)
   const picture = ref("")
   const error = ref("")
+  const missed = ref("")
   let socket = null
   let timer = 0
+  let missedTimer = 0
 
   function send(message) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
@@ -35,6 +39,10 @@ export function useScreenStream(path) {
       screen.value = message
     } else if (message.type === "frame") {
       picture.value = `data:image/jpeg;base64,${message.jpeg}`
+    } else if (message.type === "missed") {
+      missed.value = message.sent ? "unsure" : "notSent"
+      clearTimeout(missedTimer)
+      missedTimer = setTimeout(() => (missed.value = ""), MISSED_MS)
     } else if (message.type === "error") {
       error.value = message.data
     }
@@ -61,15 +69,16 @@ export function useScreenStream(path) {
 
   function close() {
     clearTimeout(timer)
+    clearTimeout(missedTimer)
     const old = socket
     socket = null
     old?.close()
     link.value = "closed"
     screen.value = null
-    picture.value = error.value = ""
+    picture.value = error.value = missed.value = ""
   }
 
   watch(path, connect, { immediate: true })
   onBeforeUnmount(close)
-  return { link, places, screen, picture, error, send, connect }
+  return { link, places, screen, picture, error, missed, send, connect }
 }

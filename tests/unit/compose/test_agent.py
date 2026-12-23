@@ -7,7 +7,6 @@ Terrarium engine.
 
 import importlib
 from pathlib import Path
-from typing import AsyncIterator
 
 import pytest
 
@@ -18,6 +17,8 @@ from kohakuterrarium.compose.agent import (
     factory,
 )
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.turn import TurnResult
+from kohakuterrarium.errors import TurnError
 
 # ``compose/__init__.py`` does ``from .agent import agent``, so the
 # attribute ``kohakuterrarium.compose.agent`` is the *function*, not
@@ -33,14 +34,15 @@ compose_agent = importlib.import_module("kohakuterrarium.compose.agent")
 class _FakeSession:
     """Conforms to the ``_ChatSession`` protocol."""
 
-    def __init__(self, *, agent_id="fake", chunks=None):
+    def __init__(self, *, agent_id="fake", answer="hello world"):
         self.agent_id = agent_id
-        self._chunks = chunks or ["hello ", "world"]
+        self._answer = answer
+        self.asked: list[str] = []
         self.stop_count = 0
 
-    async def chat(self, message: str) -> AsyncIterator[str]:
-        for c in self._chunks:
-            yield c
+    async def ask(self, message: str) -> str:
+        self.asked.append(message)
+        return self._answer
 
     async def stop(self) -> None:
         self.stop_count += 1
@@ -70,14 +72,8 @@ def _stub_engine_session(monkeypatch, sess, created=None):
 
 
 class TestAgentRunnable:
-    async def test_run_concatenates_chunks(self):
-        sess = _FakeSession(chunks=["a", "b", "c"])
-        a = AgentRunnable(sess)
-        out = await a.run("hi")
-        assert out == "abc"
-
     async def test_run_strips_whitespace(self):
-        sess = _FakeSession(chunks=["  spaced  "])
+        sess = _FakeSession(answer="  spaced  ")
         a = AgentRunnable(sess)
         assert await a.run("x") == "spaced"
 
@@ -102,11 +98,9 @@ class TestAgentRunnable:
         assert "alpha-creature-1" in repr(a)
 
     async def test_input_coerced_to_str(self):
-        # AgentRunnable always passes ``str(input)`` to chat.
-        sess = _FakeSession(chunks=["ok"])
-        a = AgentRunnable(sess)
-        out = await a.run(42)
-        assert out == "ok"
+        sess = _FakeSession(answer="ok")
+        assert await AgentRunnable(sess).run(42) == "ok"
+        assert sess.asked == ["42"]
 
 
 # ── AgentFactory ─────────────────────────────────────────────────
@@ -114,7 +108,7 @@ class TestAgentRunnable:
 
 class TestAgentFactory:
     async def test_run_creates_destroys_session(self, monkeypatch):
-        sess = _FakeSession(chunks=["fresh-"])
+        sess = _FakeSession(answer="fresh-")
         created = []
         _stub_engine_session(monkeypatch, sess, created)
         f = AgentFactory("/some/path")
@@ -125,7 +119,7 @@ class TestAgentFactory:
         assert sess.stop_count == 1
 
     async def test_run_with_agent_config(self, monkeypatch):
-        sess = _FakeSession(chunks=["x"])
+        sess = _FakeSession(answer="x")
         created = []
         _stub_engine_session(monkeypatch, sess, created)
         cfg = AgentConfig(name="c", agent_path=Path("."))
@@ -137,7 +131,7 @@ class TestAgentFactory:
     async def test_engine_pwd_llm_threaded_through(self, monkeypatch):
         # E11: the constructor keywords reach the engine adapter
         # verbatim on EVERY run() — they used to not exist at all.
-        sess = _FakeSession(chunks=["y"])
+        sess = _FakeSession(answer="y")
         created = []
         _stub_engine_session(monkeypatch, sess, created)
         shared_engine = object()
@@ -159,9 +153,7 @@ class TestAgentFactory:
 
     async def test_session_stopped_even_on_exception(self, monkeypatch):
         class _BadSession(_FakeSession):
-            async def chat(self, message):
-                if False:
-                    yield ""
+            async def ask(self, message):
                 raise RuntimeError("chat boom")
 
         sess = _BadSession()
@@ -187,18 +179,18 @@ class TestAgentFactory:
 
 class TestAgentHelper:
     async def test_agent_from_path(self, monkeypatch):
-        sess = _FakeSession(chunks=["from-path"])
+        sess = _FakeSession(answer="from-path")
         created = []
         _stub_engine_session(monkeypatch, sess, created)
         a = await agent("/x")
         # The runnable wraps the session built from the path, and
-        # running it streams through that session.
+        # running it asks that session.
         assert a._session is sess
         assert created[0]["config"] == "/x"
         assert await a.run("hi") == "from-path"
 
     async def test_agent_from_config(self, monkeypatch):
-        sess = _FakeSession(chunks=["from-config"])
+        sess = _FakeSession(answer="from-config")
         _stub_engine_session(monkeypatch, sess)
         cfg = AgentConfig(name="c", agent_path=Path("."))
         a = await agent(cfg)
@@ -231,16 +223,13 @@ class TestFactoryHelper:
 class _FakeCreature:
     creature_id = "cid"
 
-    def __init__(self):
+    def __init__(self, result=None):
         self.received: list[str] = []
+        self.result = result or TurnResult(status="ok", text="answer")
 
-    async def chat(self, message):
-        # Mirror Creature.chat's real shape: an async generator
-        # that yields the response chunks and then simply ends
-        # (no caller-visible sentinel).
-        self.received.append(message)
-        yield "part-1"
-        yield "part-2"
+    async def run(self, content, **kwargs):
+        self.received.append(content)
+        return self.result
 
 
 class _FakeEngine:
@@ -256,12 +245,7 @@ class _FakeEngine:
 
 
 class TestEngineChatSession:
-    async def test_chat_delegates_to_creature_chat(self):
-        """Contract: ``_EngineChatSession.chat`` adapts a Terrarium
-        creature into the chat-session protocol by delegating to the
-        creature's own ``chat`` — the canonical inject + output-drain
-        implementation. (Regression guard for B-compose-1: the prior
-        version called a non-existent ``agent.send_user_input``.)"""
+    async def test_ask_returns_the_text_of_one_turn(self):
         from kohakuterrarium.compose.agent import _EngineChatSession
 
         creature = _FakeCreature()
@@ -269,14 +253,29 @@ class TestEngineChatSession:
         sess = _EngineChatSession(engine, creature, owns_engine=True)
 
         assert sess.agent_id == "cid"
-        chunks = [c async for c in sess.chat("hi")]
-        # The message reached the creature, and every yielded chunk
-        # surfaced — the iteration ends naturally, no hang.
+        assert await sess.ask("hi") == "answer"
         assert creature.received == ["hi"]
-        assert chunks == ["part-1", "part-2"]
 
         await sess.stop()
         assert engine.shut is True
+
+    @pytest.mark.parametrize(
+        ("result", "reason"),
+        [
+            (TurnResult(status="stopped", text="half", error="refused"), "refused"),
+            (TurnResult(status="stopped", text="half"), "a plugin ended"),
+            (TurnResult(status="rejected"), "cid is paused or stopping"),
+        ],
+    )
+    async def test_a_turn_without_an_answer_raises(self, result, reason):
+        """What did not answer must reach ``|`` and ``*`` as a failure."""
+        from kohakuterrarium.compose.agent import _EngineChatSession
+
+        sess = _EngineChatSession(
+            _FakeEngine(), _FakeCreature(result), owns_engine=True
+        )
+        with pytest.raises(TurnError, match=reason):
+            await sess.ask("hi")
 
     async def test_shared_engine_survives_stop(self):
         """E11: with a caller-shared engine, ``stop()`` removes ONLY

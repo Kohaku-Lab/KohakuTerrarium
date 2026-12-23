@@ -8,6 +8,7 @@ import {
   subscribeAttentionEdges,
   totalAttention,
 } from "@/features/attention/store/attention"
+import { claim } from "@/features/attention/store/claim"
 import { useShellSettings } from "@/platform/desktop/useShellSettings"
 import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
 import { useChatStore } from "@/features/chat/store/chat"
@@ -26,6 +27,7 @@ import { confirmWords } from "@/features/shell/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const AUDIO_UNLOCK_EVENT = "kt:attention-audio-unlock"
+const RUNG = "kt.attention.rung"
 const FOCUS_ATTENTION_EVENT = "kt:desktop-focus-attention"
 
 export function requestAttentionAudioUnlock() {
@@ -55,6 +57,7 @@ export function useAttentionEffects() {
   let originalFavicons = []
   let pendingDesktopAttention = false
   let lastBadge = ""
+  const heard = new Set()
 
   async function detectDesktopSurface() {
     if (!hasDesktopHost()) return
@@ -102,6 +105,8 @@ export function useAttentionEffects() {
     }
   }
 
+  const labelOf = (event) => event.target || attentionTargetLabel(event)
+
   /** Whether the user wants to be notified of this; what a Gem tells is set at the Gem. */
   const wanted = (event) =>
     event.kind === "told" ||
@@ -112,7 +117,7 @@ export function useAttentionEffects() {
     if (event.kind === "told")
       return { title: event.title, body: prefs.state.notificationPreview ? event.body : "" }
     const waiting = event.kind === "waiting-input"
-    const target = attentionTargetLabel(event)
+    const target = labelOf(event)
     const title = waiting
       ? t("attention.notify.waitingTitle")
       : t("attention.notify.completedTitle")
@@ -125,6 +130,11 @@ export function useAttentionEffects() {
         ? t("attention.notify.completedBodySummary", { target, summary })
         : t("attention.notify.completedBody", { target })
     return { title, body }
+  }
+
+  function show(event) {
+    if (event.open) event.open()
+    else navigateToAttention(event)
   }
 
   function notifyBrowser(event) {
@@ -143,8 +153,7 @@ export function useAttentionEffects() {
     const notification = new Notification(title, { body })
     notification.onclick = () => {
       window.focus()
-      if (event.kind === "told") event.open()
-      else navigateToAttention(event)
+      show(event)
       notification.close()
     }
   }
@@ -180,7 +189,7 @@ export function useAttentionEffects() {
   }
 
   async function notifyWithActions(event, actions) {
-    const target = attentionTargetLabel(event)
+    const target = labelOf(event)
     const detail = prefs.state.notificationPreview ? event.detail : ""
     const { prompt, options } = confirmWords({ ...event, options: actions }, t)
     const shown = await showActionToast(
@@ -191,7 +200,7 @@ export function useAttentionEffects() {
       },
       (id) => {
         const answered = id && useChatStore(event.scope).submitUIReply(event.tab, event.eventId, id)
-        if (!answered) navigateToAttention(event)
+        if (!answered) show(event)
       },
     )
     if (!shown) {
@@ -214,14 +223,18 @@ export function useAttentionEffects() {
   function forwardToChannels(event) {
     if (!wanted(event)) return
     const { title, body } = notificationContent(event)
-    const target = event.kind === "told" ? event.title : attentionTargetLabel(event)
+    const target = event.kind === "told" ? event.title : labelOf(event)
     void dispatchToChannels({ kind: event.kind, title, body, target })
   }
 
   function onEdge(event) {
+    const asks = event.kind === "waiting-input" && event.eventId
+    // The list of sessions and the stream of a chat can both report a question.
+    if (asks && heard.has(event.eventId)) return
+    if (asks) heard.add(event.eventId)
     forwardToChannels(event)
     const inactive = document.hidden || !document.hasFocus()
-    if (inactive) {
+    if (inactive && (!asks || claim(RUNG, event.eventId))) {
       requestDesktopAttention()
       notifyBrowser(event)
       notifyDesktop(event)

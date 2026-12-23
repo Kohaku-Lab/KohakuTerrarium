@@ -751,6 +751,7 @@ def test_every_path_parameter_refuses_a_closed_folder(host):
         "send_channels": [],
         "config_yaml": None,
         "watched": False,
+        "with_unused": False,
     }
     open_, unused = [], set(NO_FOLDER)
     with TestClient(app):
