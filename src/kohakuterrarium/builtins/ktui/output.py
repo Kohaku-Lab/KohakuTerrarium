@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     delivered_line,
-    duration,
     one_line,
     parse_detail,
     trigger_line,
@@ -23,7 +22,7 @@ from kohakuterrarium.builtins.ktui.replay import (
     replay,
     shown_branches,
 )
-from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS
+from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, child_stats
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
@@ -231,8 +230,10 @@ class KtuiOutput(BaseOutputModule):
                 error = rest if kind == "subagent_error" else ""
                 view.end_job(job_id, "error" if error else "ok")
                 result = str(md.get("result", rest) or "")
-                view.traces.end(job_id, result, error, _stats(md))
-                view.render("subagent_end", job_id, name, result, error, _stats(md))
+                view.traces.end(job_id, result, error, child_stats(md))
+                view.render(
+                    "subagent_end", job_id, name, result, error, child_stats(md)
+                )
             case s if s.startswith("subagent_tool_"):
                 activity = s.removeprefix("subagent_tool_")
                 tool = str(md.get("tool", ""))
@@ -398,18 +399,6 @@ def _waited_for(md: dict) -> str:
 
 def _took(job: Job | None) -> float:
     return time.monotonic() - job.started if job is not None else 0.0
-
-
-def _stats(md: dict) -> str:
-    parts = []
-    if md.get("turns"):
-        parts.append(counted(md["turns"], "turn"))
-    tools = md.get("tools_used")
-    if tools:
-        parts.append(counted(len(tools), "tool"))
-    if md.get("duration"):
-        parts.append(duration(md["duration"]))
-    return " · ".join(parts) or "done"
 
 
 def _command(md: dict) -> str:

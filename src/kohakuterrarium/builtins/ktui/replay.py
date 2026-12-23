@@ -13,7 +13,7 @@ from kohakuterrarium.builtins.ktui.format import (
     one_line,
     trigger_line,
 )
-from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS
+from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, child_stats
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import RENDERER
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
@@ -26,7 +26,6 @@ from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
 )
-from kohakuterrarium.utils.counted import counted
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.view import CreatureView
@@ -217,8 +216,6 @@ class _Replay:
                     self.subagents.pop(job_id, ""),
                     False,
                 )
-                turns = data.get("turns", 0)
-                stats = counted(turns, "turn") if turns else "done"
                 error = str(data.get("error") or "")
                 view.render(
                     "subagent_end",
@@ -226,7 +223,7 @@ class _Replay:
                     name,
                     str(data.get("output", "") or ""),
                     error,
-                    stats,
+                    child_stats(data),
                 )
             case "token_usage":
                 usage.add(data)
