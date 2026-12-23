@@ -4,6 +4,7 @@ creature that messages others without one."""
 import time
 from typing import TYPE_CHECKING
 
+from kohakuterrarium.builtins.ktui.absence import MARK as AWAY, absence_of
 from kohakuterrarium.builtins.ktui.format import clock, one_line
 from kohakuterrarium.builtins.ktui.guests import MARK, guest_of, presence
 from kohakuterrarium.builtins.ktui.pages.graph.team import (
@@ -72,12 +73,13 @@ def _creature(shell: "KtuiShell", cid: str, name: str) -> dict:
     context = f"ctx {pct}%" if pct is not None else "ctx —"
     if guest_of(entry.creature) is not None:
         context = "outside KT"
+    away = absence_of(entry.creature)
     return {
         "label": name,
         "value": cid,
         "icon": icon,
         "icon_tone": tone,
-        "detail": f"{doing}\n{context}",
+        "detail": f"{doing}\n{context}" if away is None else away.brief,
     }
 
 
@@ -88,6 +90,8 @@ def runs(entry: "Entry") -> bool:
 
 def state(shell: "KtuiShell", entry: "Entry") -> tuple[str, str, str]:
     """A creature's mark, its tone, and what the creature is doing in a word or two."""
+    if (away := absence_of(entry.creature)) is not None:
+        return AWAY, "muted", str(away)
     if any(p.view is entry.view for p in shell.interactions.items):
         return "!", "attention", "needs you"
     if shell.is_busy(entry):

@@ -1,3 +1,4 @@
+import { absenceOf } from "@/features/cluster/away/absent"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useSessionRenameStore } from "@/features/shell/store/sessionRename"
@@ -283,8 +284,9 @@ function _mapSession(data) {
     config_name: c.config_name || "",
     config_ref: c.config_ref || "",
     creature_id: c.creature_id || c.agent_id || "",
-    status: c.running ? "running" : "idle",
+    status: absenceOf(c) ? "away" : c.running ? "running" : "idle",
     running: !!c.running,
+    ...absenceOf(c),
     // Its last turn ended with its process and waits to be continued.
     turn_cut_off: !!c.turn?.cut_off,
     is_privileged: !!c.is_privileged,

@@ -115,9 +115,19 @@ export function isPrivileged(c) {
   return !!(c?.is_privileged || c?.is_root)
 }
 
-/** The session as shown while its machine is away: it and its creatures are "away". */
-export function awayInstance(instance) {
-  const creatures = (instance?.creatures || []).map((c) => ({ ...c, status: "away" }))
+/**
+ * The session as shown while its `machine` is away: it and its creatures are
+ * "away", without those removed since.
+ */
+export function awayInstance(instance, machine = {}) {
+  const { nodeId, since = null, creatures: there = null } = machine
+  const stays = (c) => !there || c.home_node !== nodeId || c.creature_id in there
+  const creatures = (instance?.creatures || []).filter(stays).map((c) => ({
+    awaySince: since,
+    ...c,
+    held: there?.[c.creature_id] ?? c.held ?? "",
+    status: "away",
+  }))
   return { ...instance, status: "away", creatures }
 }
 

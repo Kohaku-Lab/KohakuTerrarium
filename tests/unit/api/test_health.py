@@ -104,7 +104,13 @@ class TestLabStatus:
             body = c.get("/api/lab/status").json()
         assert [one["node_id"] for one in body["clients"]] == ["w2"]
         assert body["away"] == [
-            {"node_id": "w1", "last_seen": 12.5, "sessions": ["g1"]}
+            {
+                "node_id": "w1",
+                "last_seen": 12.5,
+                "sessions": ["g1"],
+                "removed": [],
+                "creatures": {},
+            }
         ]
 
     def test_lab_host_lab_status_reports_bind(self):

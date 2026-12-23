@@ -106,7 +106,8 @@ const flowing = computed(() => laid.value.links.filter((l) => l.sends && !l.cont
 .kt-lab-mini-bar--paused {
   opacity: 0.55;
 }
-.kt-lab-mini-bar--stopped {
+.kt-lab-mini-bar--stopped,
+.kt-lab-mini-bar--away {
   fill: var(--kt-color-warm-400);
 }
 .kt-lab-mini-bar--error {

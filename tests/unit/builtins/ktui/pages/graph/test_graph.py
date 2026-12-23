@@ -1,11 +1,14 @@
 """Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.graph.graph`, drawn on a screen."""
 
 import asyncio
+from contextlib import contextmanager
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
 from kohakutui import App
 
+from kohakuterrarium.builtins.ktui.absence import Absence
 from kohakuterrarium.builtins.ktui.keys.stack import Place
 from kohakuterrarium.builtins.ktui.pages.graph.graph import GRAPH, NAME, GraphPage
 from kohakuterrarium.builtins.ktui.pages.graph.team import Spot
@@ -14,10 +17,9 @@ from tests.unit.builtins.ktui.pages.graph.shell import entry, shell
 COUNT = 12
 
 
-@pytest.fixture
-async def page():
-    """Twelve creatures at 80 columns, the first of them with the conversation."""
-    here = shell(*(entry(f"c{i}") for i in range(COUNT)), send_edges={"c11": {"tasks"}})
+@contextmanager
+def _open(here):
+    """The page of ``here`` at 80 columns."""
     app = App(backend="test", size=(80, 24), interrupt="event", mode="fullscreen")
     here.app, here.size = app, (80, 24)
     here.dialogs, here.refresh = 0, lambda: None
@@ -25,6 +27,14 @@ async def page():
     with app:
         made = GraphPage(here)
         made.show(Place(page=GRAPH))
+        yield made
+
+
+@pytest.fixture
+async def page():
+    """Twelve creatures, the first of them with the conversation."""
+    entries = (entry(f"c{i}") for i in range(COUNT))
+    with _open(shell(*entries, send_edges={"c11": {"tasks"}})) as made:
         yield made
 
 
@@ -36,6 +46,28 @@ async def _shows(page, *words):
         if all(w in screen for w in words):
             return screen
     raise AssertionError(f"{words} not in\n{screen}")
+
+
+@pytest.mark.parametrize(
+    "held, running, offered",
+    [
+        ("", True, {"stop"}),
+        ("", False, set()),
+        ("pause", True, {"stop"}),
+        ("stop", True, {"start"}),
+    ],
+)
+async def test_one_whose_machine_is_away_can_be_stopped_and_removed(
+    held, running, offered
+):
+    left = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    away = Absence("desk", left.timestamp(), held)
+    far = entry("far", running=running, absence=away)
+    with _open(shell(entry("lead"), far)) as page:
+        page.key("right")
+        await _shows(page, "– far", "away 00:00", "far · away since 00:00 · on desk")
+        assert page.can() & {"start", "stop", "model"} == offered
+        assert "remove" in page.can()
 
 
 async def test_more_creatures_than_fit_scroll_under_the_channel_names(page):

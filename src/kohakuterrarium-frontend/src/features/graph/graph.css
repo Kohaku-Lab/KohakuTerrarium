@@ -233,6 +233,14 @@ html.dark .kt-graph-chip {
   inset: -7px;
   border-radius: 999px;
 }
+/* Its machine is away: nothing it shows is live. */
+.kt-graph-creature--away {
+  border-style: dashed;
+  background: var(--kt-graph-panel);
+}
+.kt-graph-creature--away > :not(.kt-graph-port) {
+  opacity: 0.75;
+}
 .kt-graph-creature:hover .kt-graph-port,
 .kt-graph-channel:hover .kt-graph-port,
 .vue-flow__node.selected .kt-graph-port,

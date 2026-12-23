@@ -30,6 +30,7 @@ from kohakuterrarium.laboratory._internal.client import (
     ServiceNotAvailableError,
 )
 from kohakuterrarium.terrarium.graph.identity import AmbiguousTargetError
+from kohakuterrarium.terrarium.multi_node.absent import absent_graphs
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.terrarium.multi_node.names import is_here, places
@@ -613,10 +614,11 @@ async def runtime_graph_snapshot_fanout(
 
     Returns ``(engine_graphs, version)`` where ``engine_graphs`` is the
     union of every worker's ``graphs`` list and ``version`` is the max
-    reported version.  Errors on individual workers are logged and
-    skipped.
+    reported version. Workers that are away or do not answer have their
+    graphs in it as they were known last, see :func:`absent_graphs`.
     """
     snaps: list[dict[str, Any]] = []
+    silent: list[str] = []
     for node_id, answer in await ask_each(
         (node_id, svc.runtime_graph_snapshot())
         for node_id, svc in service._remotes.items()
@@ -625,6 +627,8 @@ async def runtime_graph_snapshot_fanout(
             logger.warning(
                 "runtime_graph_snapshot failed on %s", node_id, exc_info=answer
             )
+            if node_id in service._remotes:
+                silent.append(node_id)
         else:
             snaps.append(answer)
     engine_graphs: list[dict[str, Any]] = []
@@ -632,7 +636,7 @@ async def runtime_graph_snapshot_fanout(
     for snap in snaps:
         engine_graphs.extend(snap.get("graphs", []))
         version = max(version, int(snap.get("version", 0)))
-    return engine_graphs, version
+    return [*engine_graphs, *absent_graphs(service, silent)], version
 
 
 __all__ = [

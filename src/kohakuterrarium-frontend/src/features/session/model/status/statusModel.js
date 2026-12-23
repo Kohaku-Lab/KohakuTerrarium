@@ -4,6 +4,7 @@
  * short lists it is given (creatures, channels, jobs) — never messages.
  */
 
+import { offeredAction } from "@/features/cluster/away/absent"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { visibleChannels } from "@/features/session/model/sessionChannels"
 import { creatureState, creatureStatus, isPrivileged } from "@/features/session/model/sessionModel"
@@ -109,8 +110,9 @@ export const STATE_TONE = {
 }
 
 /**
- * One row per creature, privileged first: {name, key, status, state, model,
- * tokens, job, homeNode, privileged}. `state` is its `creatureState`; `job` is the newest running job owned
+ * One row per creature, privileged first: {id, name, key, status, state, model,
+ * tokens, job, homeNode, privileged, action, absence}. `action` is its
+ * `offeredAction`, `absence` what `absentLine` needs of one that is away. `state` is its `creatureState`; `job` is the newest running job owned
  * by that creature's tab, or null. Store maps are read by chat tab key.
  */
 export function agentRows(
@@ -130,6 +132,7 @@ export function agentRows(
       const usage = tokenUsage[key] || {}
       const info = modelByTab[key] || {}
       return {
+        id: c.creature_id || c.name,
         name: c.name,
         key,
         status: creatureStatus(c),
@@ -140,6 +143,8 @@ export function agentRows(
         homeNode: c.home_node || instance?.home_node || "_host",
         privileged: isPrivileged(c),
         guest: !!c.guest,
+        action: offeredAction(c, creatureStatus(c)),
+        absence: { awaySince: c.awaySince, held: c.held, silent: c.silent },
       }
     })
     .sort((a, b) => Number(b.privileged) - Number(a.privileged))
