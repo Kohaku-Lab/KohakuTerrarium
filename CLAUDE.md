@@ -90,9 +90,10 @@ pass." Run this loop until it converges:
 2. **Extend the journey** that uses what you changed. Add a unit test
    only for cases the journey cannot reach, and name the fault each one
    catches.
-3. **Execute the full test suite** for the affected tiers
-   (unit/integration/e2e + frontend vitest). Lint too (`black`,
-   `ruff`, `prettier`).
+3. **Run the affected tests** once the slice is finished: the journeys
+   and unit tests of what changed, frontend vitest included. The whole
+   suite is for a merge or a push. Lint too (`black`, `ruff`,
+   `prettier`).
 4. **Audit** the diff with a critical eye, in three categories:
    - **Clear bugs:** typos, wrong field names, off-by-ones,
      `await` missing on async calls, dead branches.
