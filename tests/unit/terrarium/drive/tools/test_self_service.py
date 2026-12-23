@@ -17,7 +17,7 @@ from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
     default_registrations,
 )
-from kohakuterrarium.terrarium.drive.models import ActorRef
+from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.drive.tools.self_service import (
     DriveCreateTool,
@@ -417,3 +417,107 @@ class TestPerRecordDurability:
             assert got.metadata["drive"]["durability"] == "ephemeral"
         finally:
             await engine.shutdown()
+
+
+class _Shown:
+    """An output router that keeps what the user is shown."""
+
+    def __init__(self):
+        self.events = []
+
+    async def emit(self, event):
+        self.events.append(event)
+
+
+class TestResumingWhatTheUserPaused:
+    @pytest.mark.parametrize("how", ["paused", "interrupted", "paused, then blocked"])
+    async def test_a_privileged_creature_may_and_both_sides_are_told(self, how):
+        engine, worker = await _engine_with_worker()
+        try:
+            worker.is_privileged = True
+            shown = worker.agent.output_router = _Shown()
+            manager, record = await _drive_of_the_user(engine, worker)
+            if how == "interrupted":
+                await manager._on_delivery_user_interrupted(record.drive_id)
+            else:
+                await _move(manager, record.drive_id, DriveStatus.PAUSED, USER)
+            if how == "paused, then blocked":
+                me = ActorRef("creature", "worker")
+                await _move(manager, record.drive_id, DriveStatus.BLOCKED, me)
+            res = await _activate(engine, worker, manager, record.drive_id)
+            assert res.metadata["drive"]["status"] == "active"
+            assert "Notice: The user had paused this drive. Tell them" in res.output
+            [event] = shown.events
+            assert (event.type, event.interactive) == ("card", False)
+            assert event.payload["title"] == "worker resumed a Drive you had paused"
+            assert event.payload["body"] == "x"
+        finally:
+            await engine.shutdown()
+
+    @pytest.mark.parametrize("last", ["creature paused", "user resumed in between"])
+    async def test_nothing_is_said_when_no_pause_of_the_user_holds(self, last):
+        engine, worker = await _engine_with_worker()
+        try:
+            worker.is_privileged = True
+            shown = worker.agent.output_router = _Shown()
+            manager, record = await _drive_of_the_user(engine, worker)
+            if last == "user resumed in between":
+                await _move(manager, record.drive_id, DriveStatus.PAUSED, USER)
+                await _move(manager, record.drive_id, DriveStatus.ACTIVE, USER)
+            me = ActorRef("creature", "worker")
+            await _move(manager, record.drive_id, DriveStatus.PAUSED, me)
+            res = await _activate(engine, worker, manager, record.drive_id)
+            assert res.metadata["drive"]["status"] == "active"
+            assert "Notice" not in res.output and shown.events == []
+        finally:
+            await engine.shutdown()
+
+    async def test_a_refused_attempt_shows_no_notice(self):
+        engine, worker = await _engine_with_worker()
+        try:
+            shown = worker.agent.output_router = _Shown()
+            manager, record = await _drive_of_the_user(engine, worker)
+            await _move(manager, record.drive_id, DriveStatus.PAUSED, USER)
+            res = await _activate(engine, worker, manager, record.drive_id)
+            assert "permission denied" in res.error and shown.events == []
+        finally:
+            await engine.shutdown()
+
+
+async def _drive_of_the_user(engine, worker):
+    manager = engine._drive_runtime.manager_for(worker.graph_id)
+    request = CreateDriveRequest(
+        kind="generic",
+        title="x",
+        scope_type="graph",
+        scope_id=worker.graph_id,
+        owner=USER,
+        owner_scope="graph",
+        created_by=USER,
+        assignee_creature_id="worker",
+    )
+    record = await manager.create_drive(
+        request, actor=USER, graph_id=worker.graph_id, is_privileged=True
+    )
+    return manager, record
+
+
+async def _move(manager, drive_id, status, actor):
+    now = await manager.get_drive(drive_id)
+    await manager.transition(
+        drive_id,
+        status,
+        expected_revision=now.revision,
+        actor=actor,
+        is_privileged=True,
+    )
+
+
+async def _activate(engine, worker, manager, drive_id):
+    now = await manager.get_drive(drive_id)
+    args = {
+        "drive_id": drive_id,
+        "status": "active",
+        "expected_revision": now.revision,
+    }
+    return await DriveTransitionTool()._execute(args, context=_ctx(engine, worker))
