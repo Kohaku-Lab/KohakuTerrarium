@@ -9,7 +9,6 @@ import asyncio
 import base64
 import hashlib
 import json
-import os
 import secrets
 import time
 import webbrowser
@@ -216,17 +215,6 @@ def _build_auth_url(code_challenge: str, state: str) -> str:
         "state": state,
     }
     return f"{AUTH_URL}?{urlencode(params)}"
-
-
-def _is_headless() -> bool:
-    """Detect if running in a headless environment (no display)."""
-    if os.environ.get("SSH_CLIENT") or os.environ.get("SSH_TTY"):
-        return True
-    if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
-        # No display on Linux
-        if os.name != "nt":  # Not Windows
-            return True
-    return False
 
 
 class _OAuthCallbackHandler(BaseHTTPRequestHandler):

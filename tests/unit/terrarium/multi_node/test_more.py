@@ -16,6 +16,12 @@ import pytest
 from kohakuterrarium.terrarium.multi_node import service as mns_mod
 from kohakuterrarium.terrarium.events import EventKind
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo, GraphTopology
+from kohakuterrarium.terrarium.multi_node.replication import (
+    drop_cross_sub,
+    find_channel_elsewhere,
+    local_broadcast_adapter,
+    record_cross_sub,
+)
 
 # Re-import fakes from the sibling test module.
 from tests.unit.terrarium.multi_node.test_service import (
@@ -562,25 +568,25 @@ class TestWireCreatureAndPolicies:
 class TestCrossSubBookkeeping:
     def test_record_increments(self):
         svc = _make_service()
-        svc._record_cross_sub("a", "b", "g", "c")
-        svc._record_cross_sub("a", "b", "g", "c")
+        record_cross_sub(svc, "a", "b", "g", "c")
+        record_cross_sub(svc, "a", "b", "g", "c")
         assert svc._cross_subs[("a", "b", "g", "c")] == 2
 
     def test_drop_decrements_then_removes(self):
         svc = _make_service()
-        svc._record_cross_sub("a", "b", "g", "c")
-        svc._record_cross_sub("a", "b", "g", "c")
-        svc._drop_cross_sub("a", "b", "g", "c")
+        record_cross_sub(svc, "a", "b", "g", "c")
+        record_cross_sub(svc, "a", "b", "g", "c")
+        drop_cross_sub(svc, "a", "b", "g", "c")
         assert svc._cross_subs[("a", "b", "g", "c")] == 1
-        svc._drop_cross_sub("a", "b", "g", "c")
+        drop_cross_sub(svc, "a", "b", "g", "c")
         assert ("a", "b", "g", "c") not in svc._cross_subs
 
     def test_drop_missing_silent(self):
         svc = _make_service()
-        svc._drop_cross_sub("a", "b", "g", "c")  # no error
+        drop_cross_sub(svc, "a", "b", "g", "c")  # no error
 
 
-# ── _local_broadcast_adapter ─────────────────────────────────
+# ── local_broadcast_adapter ─────────────────────────────────
 
 
 class TestLocalBroadcastAdapter:
@@ -588,13 +594,13 @@ class TestLocalBroadcastAdapter:
         # No coordination engine wired → no broadcast adapter.
         svc = _make_service()
         assert svc._coordination_engine is None
-        out = await svc._local_broadcast_adapter()
+        out = await local_broadcast_adapter(svc)
         assert out is None
 
     async def test_returns_adapter_from_coordination_engine(self):
         svc = _make_service()
         svc._coordination_engine = SimpleNamespace(_broadcast_adapter="adapter")
-        out = await svc._local_broadcast_adapter()
+        out = await local_broadcast_adapter(svc)
         assert out == "adapter"
 
 
@@ -771,10 +777,10 @@ class TestCrossNodeChannelReplication:
         svc = _make_service()
         svc._remotes = {"w1": w1}
         svc._cluster_links.add(frozenset({("w1", "g_a"), ("w2", "g_target")}))
-        out = await svc._find_channel_elsewhere("X", exclude="w1", graph_id="g_target")
+        out = await find_channel_elsewhere(svc, "X", exclude="w1", graph_id="g_target")
         assert out is None
-        out2 = await svc._find_channel_elsewhere(
-            "X", exclude="other", graph_id="g_target"
+        out2 = await find_channel_elsewhere(
+            svc, "X", exclude="other", graph_id="g_target"
         )
         assert out2 == ("w1", "g_a")
 
@@ -796,8 +802,8 @@ class TestCrossNodeChannelReplication:
         svc = _make_service()
         svc._remotes = {"bad": broken, "w1": good}
         svc._cluster_links.add(frozenset({("w1", "g_a"), ("w2", "g_target")}))
-        out = await svc._find_channel_elsewhere(
-            "X", exclude="other", graph_id="g_target"
+        out = await find_channel_elsewhere(
+            svc, "X", exclude="other", graph_id="g_target"
         )
         assert out == ("w1", "g_a")
 

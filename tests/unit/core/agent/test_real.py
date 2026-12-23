@@ -4439,16 +4439,6 @@ class TestLoadPlugins:
         await agent._load_plugins()
 
 
-# ── _apply_plugin_hooks ─────────────────────────────────────────
-
-
-class TestApplyPluginHooks:
-    async def test_apply_returns_none(self, make_agent):
-        agent = make_agent()
-        # Just call — it's a documented no-op.
-        assert agent._apply_plugin_hooks() is None
-
-
 # ── get_system_prompt with non-string content ───────────────────
 
 

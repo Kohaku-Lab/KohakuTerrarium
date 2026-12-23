@@ -15,6 +15,7 @@ import pytest
 
 from kohakuterrarium.terrarium.events import ConnectionResult, DisconnectionResult
 from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
+from kohakuterrarium.terrarium.multi_node.replication import record_cross_sub
 
 from tests.unit.terrarium.multi_node.test_service import (
     _info,
@@ -234,7 +235,7 @@ class TestCrossNodeDisconnect:
         )
         # Pre-record a cross-sub so disconnect can drop it.  The key is
         # (receiver_home, sender_home, sender_graph_id, channel).
-        cross_svc._record_cross_sub("w2", "w1", "g-w1", "chat")
+        record_cross_sub(cross_svc, "w2", "w1", "g-w1", "chat")
         result = await cross_svc.disconnect("alice", "bob", channel="chat")
         assert isinstance(result, DisconnectionResult)
         assert result.delta_kind == "cross_node"
