@@ -27,6 +27,7 @@ from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.locations import _packages_dir
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.locations import is_local_project
+from kohakuterrarium.packages.locations import read_link
 from kohakuterrarium.packages.locations import remove_link
 from kohakuterrarium.packages.locations import write_link
 from kohakuterrarium.packages.manifest import DEP_POLICIES
@@ -238,6 +239,19 @@ def can_update(root: Path) -> bool:
         return True
     spec = (_read_install_info(root) or {}).get("spec")
     return bool(spec) and marketplace.is_spec(spec)
+
+
+def changes_on_update(name: str) -> str:
+    """What becomes of changed files of an installed package when it is updated.
+
+    ``lost``: a new version takes its place. ``stop``: it is not updated while files are
+    changed. Empty: it has no updates, or is linked to a folder of the user.
+    """
+    root = get_package_root(name)
+    if root is None or read_link(name) is not None or not can_update(root):
+        return ""
+    info = _read_install_info(root) or {}
+    return "lost" if info.get("spec") or info.get("ref") else "stop"
 
 
 def installs_again(name: str) -> str:

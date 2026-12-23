@@ -25,7 +25,10 @@
         </div>
         <template v-else>
           <SkillDocEditor v-if="activeTab === 'doc'" :kind="kindParam" :name="nameParam" @dirty-change="onDocDirtyChange" @saving-change="onDocSavingChange" @saved="onDocSaved" @close="onTabClose('doc')" />
-          <ModuleMain v-else :kind="kindParam" :name="nameParam" :mode="mod.mode" :form="mod.form" :execute-body="mod.executeBody" :raw-source="mod.rawSource" :warnings="mod.warnings" :refusal="mod.refusal" :switching="mod.switching" :doc-refresh-key="docRefreshKey" @mode-change="onModeChange" @raw-change="onRawChange" @patch-form="onPatchForm" @execute-body-change="onExecuteBodyChange" @save="onSave" @open-doc="openDocTab" />
+          <div v-else class="h-full flex flex-col">
+            <PackageNote class="kt-v2-line shrink-0 px-3 py-2 border-b" />
+            <ModuleMain class="flex-1 min-h-0" :kind="kindParam" :name="nameParam" :mode="mod.mode" :form="mod.form" :execute-body="mod.executeBody" :raw-source="mod.rawSource" :warnings="mod.warnings" :refusal="mod.refusal" :switching="mod.switching" :doc-refresh-key="docRefreshKey" @mode-change="onModeChange" @raw-change="onRawChange" @patch-form="onPatchForm" @execute-body-change="onExecuteBodyChange" @save="onSave" @open-doc="openDocTab" />
+          </div>
         </template>
       </template>
 
@@ -53,6 +56,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 
 import KButton from "@/features/studio/common/KButton.vue"
+import PackageNote from "@/features/studio/common/PackageNote.vue"
 import EditorFrame from "@/features/studio/frame/EditorFrame.vue"
 import IntrospectionPreview from "@/features/studio/module/IntrospectionPreview.vue"
 import ModuleHead from "@/features/studio/module/ModuleHead.vue"
