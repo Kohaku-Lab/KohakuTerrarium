@@ -21,7 +21,8 @@ from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 from kohakuterrarium.api.remote_access.ways.home import HomeWay
 from kohakuterrarium.api.remote_access.ways.ngrok import NgrokWay
 from kohakuterrarium.cli import serve_tunnel
-from kohakuterrarium.cli.serve_tunnel import add_tunnel_subparser, serve_tunnel_cli
+from kohakuterrarium.cli.parser.server import add_tunnel_subparser
+from kohakuterrarium.cli.serve_tunnel import serve_tunnel_cli
 from kohakuterrarium.serving.tunnel.cloudflared.program import ProgramError
 
 from tests.helpers.fake_internet import FakeInternet, name_known

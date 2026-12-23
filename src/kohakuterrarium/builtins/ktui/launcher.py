@@ -165,8 +165,9 @@ async def launch(
     """Runs the launcher in the terminal (inline; ``app``: another one) until something is
     chosen."""
     base = server_url(url)
-    running = await running_sessions(base)
-    runnables = _runnable_items()
+    running, runnables = await asyncio.gather(
+        running_sessions(base), asyncio.to_thread(_runnable_items)
+    )
     app = app or App(mode="inline", interrupt="event")
     app.start()
     try:

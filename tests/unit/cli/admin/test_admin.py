@@ -20,7 +20,8 @@ from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
 )
 from kohakuterrarium.api.auth.users import create_user, get_user_by_username
-from kohakuterrarium.cli.admin.admin import add_admin_subparser, admin_cli
+from kohakuterrarium.cli.admin.admin import admin_cli
+from kohakuterrarium.cli.parser.admin import add_admin_subparser
 
 _TEST_ROUNDS = 4
 
@@ -443,10 +444,6 @@ class TestParserWiring:
         # The function only mutates a passed-in subparsers object;
         # build a fresh parser and verify the verbs land where the
         # dispatch table expects them.
-        import argparse
-
-        from kohakuterrarium.cli.admin.admin import add_admin_subparser
-
         parser = argparse.ArgumentParser(prog="kt-test")
         sub = parser.add_subparsers(dest="command", required=False)
         add_admin_subparser(sub)

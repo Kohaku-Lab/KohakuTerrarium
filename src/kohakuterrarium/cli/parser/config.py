@@ -1,0 +1,103 @@
+"""Options of ``kt config``."""
+
+
+def add_config_subparser(subparsers):
+    """Register configuration management commands."""
+    parser = subparsers.add_parser(
+        "config",
+        help="Manage KohakuTerrarium configuration (providers, presets, keys, MCP)",
+    )
+    sub = parser.add_subparsers(dest="config_command")
+
+    sub.add_parser("show", help="Show all configuration file paths")
+    path_parser = sub.add_parser("path", help="Print the path of a config file")
+    path_parser.add_argument("name", nargs="?", default=None)
+    edit_parser = sub.add_parser("edit", help="Open a config file in EDITOR")
+    edit_parser.add_argument("name", nargs="?", default=None)
+
+    provider_parser = sub.add_parser(
+        "provider",
+        aliases=["backend"],
+        help="Manage LLM providers",
+    )
+    provider_sub = provider_parser.add_subparsers(dest="config_provider_command")
+    provider_sub.add_parser("list", help="List providers")
+    catalog = provider_sub.add_parser("models", help="Discover models from a provider")
+    catalog.add_argument("name")
+    catalog.add_argument(
+        "--save", metavar="MODEL_ID", help="Create a preset for this model"
+    )
+    p_add = provider_sub.add_parser("add", help="Add or update a provider")
+    p_add.add_argument("name", nargs="?", default=None)
+    p_edit = provider_sub.add_parser("edit", help="Edit an existing provider")
+    p_edit.add_argument("name")
+    p_del = provider_sub.add_parser("delete", help="Delete a provider")
+    p_del.add_argument("name")
+
+    llm_parser = sub.add_parser(
+        "llm",
+        aliases=["model", "preset"],
+        help="Manage LLM presets",
+    )
+    llm_sub = llm_parser.add_subparsers(dest="config_llm_command")
+    l_list = llm_sub.add_parser("list", help="List presets")
+    l_list.add_argument(
+        "--all",
+        dest="include_builtins",
+        action="store_true",
+        help="Include built-in presets in the listing",
+    )
+    l_show = llm_sub.add_parser("show", help="Show preset details")
+    l_show.add_argument("name")
+    l_add = llm_sub.add_parser("add", help="Add or update a preset")
+    l_add.add_argument("name", nargs="?", default=None)
+    l_edit = llm_sub.add_parser("edit", help="Edit an existing preset")
+    l_edit.add_argument("name")
+    l_del = llm_sub.add_parser("delete", help="Delete a preset")
+    l_del.add_argument("name")
+    l_def = llm_sub.add_parser("default", help="Get or set the default model")
+    l_def.add_argument("name", nargs="?", default=None)
+
+    key_parser = sub.add_parser("key", help="Manage stored API keys")
+    key_sub = key_parser.add_subparsers(dest="config_key_command")
+    key_sub.add_parser("list", help="List providers with key status")
+    k_set = key_sub.add_parser("set", help="Set the API key for a provider")
+    k_set.add_argument("provider")
+    k_set.add_argument("value", nargs="?", default=None)
+    k_del = key_sub.add_parser("delete", help="Delete the stored key")
+    k_del.add_argument("provider")
+
+    login_parser = sub.add_parser("login", help="Authenticate with a provider")
+    login_parser.add_argument("provider")
+
+    drive_parser = sub.add_parser("drive", help="Manage Drive runtime settings")
+    drive_sub = drive_parser.add_subparsers(dest="config_drive_command")
+    drive_sub.add_parser("show", help="Show Drive runtime + registration settings")
+    drive_sub.add_parser("registrations", help="List installed Drive registrations")
+    d_set = drive_sub.add_parser(
+        "set", help="Set a runtime field or toggle a registration"
+    )
+    d_set.add_argument("field", nargs="?", default=None)
+    d_set.add_argument("value", nargs="?", default=None)
+    drive_sub.add_parser(
+        "apply", help="Validate saved settings (reports restart_required)"
+    )
+
+    spawn_parser = sub.add_parser(
+        "spawn", help="How many creatures may live below a spawned one"
+    )
+    spawn_sub = spawn_parser.add_subparsers(dest="config_spawn_command")
+    spawn_sub.add_parser("show", help="Show the limits, generation by generation")
+    s_set = spawn_sub.add_parser("set", help="Set the first generation or the ratio")
+    s_set.add_argument("field", choices=["first", "ratio"])
+    s_set.add_argument("value", help="a number, 'unlimited' (first) or 'default'")
+
+    mcp_parser = sub.add_parser("mcp", help="Manage MCP servers")
+    mcp_sub = mcp_parser.add_subparsers(dest="config_mcp_command")
+    mcp_sub.add_parser("list", help="List MCP servers")
+    m_add = mcp_sub.add_parser("add", help="Add or update an MCP server")
+    m_add.add_argument("name", nargs="?", default=None)
+    m_edit = mcp_sub.add_parser("edit", help="Edit an existing MCP server")
+    m_edit.add_argument("name")
+    m_del = mcp_sub.add_parser("delete", help="Delete an MCP server")
+    m_del.add_argument("name")

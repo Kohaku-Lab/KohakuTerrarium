@@ -169,30 +169,6 @@ def doctor_cli(
     return 0 if all_ok else 1
 
 
-def add_doctor_subparser(subparsers) -> None:
-    """Register the ``doctor`` subcommand on the main parser."""
-    p = subparsers.add_parser(
-        "doctor",
-        help="Validate your setup (config dir, packages, model, creature)",
-    )
-    p.add_argument(
-        "target",
-        nargs="?",
-        default=None,
-        help="Optional creature config folder or @pkg/... ref to dry-run build",
-    )
-    p.add_argument(
-        "--llm",
-        default=None,
-        help="Model selector to validate (defaults to the configured default)",
-    )
-    p.add_argument(
-        "--ping",
-        action="store_true",
-        help="Also make one real (billed) LLM round-trip",
-    )
-
-
 def dispatch_doctor(args) -> int:
     """Dispatch parsed doctor arguments."""
     return doctor_cli(args.target, llm=args.llm, ping=args.ping)

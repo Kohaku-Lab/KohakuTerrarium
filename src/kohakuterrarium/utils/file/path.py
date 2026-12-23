@@ -3,7 +3,10 @@
 import os
 from pathlib import Path
 from urllib.parse import urlparse
-from urllib.request import url2pathname
+
+from kohakuterrarium.utils.deferred import deferred
+
+url2pathname = deferred("urllib.request:url2pathname")
 
 
 def coerce_fs_path(value: str | Path) -> Path:

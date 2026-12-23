@@ -5,32 +5,23 @@ or user slash commands. They are distinct from built-in tool references and do
 not execute bundled scripts automatically.
 """
 
-from kohakuterrarium.skills.command import SkillCommand
-from kohakuterrarium.skills.discovery import (
-    PROJECT_SKILL_ROOTS,
-    USER_SKILL_ROOTS,
-    discover_skills,
-    load_skill_from_path,
-)
-from kohakuterrarium.skills.index import (
-    DEFAULT_SKILL_INDEX_BUDGET_BYTES,
-    build_skill_index,
-)
-from kohakuterrarium.skills.paths import SkillPathScanner
-from kohakuterrarium.skills.registry import SCRATCHPAD_ENABLED_KEY, Skill, SkillRegistry
-from kohakuterrarium.skills.user_slash import build_user_skill_turn
+from kohakuterrarium.utils.deferred import lazy_exports
 
-__all__ = (
-    "DEFAULT_SKILL_INDEX_BUDGET_BYTES",
-    "PROJECT_SKILL_ROOTS",
-    "SCRATCHPAD_ENABLED_KEY",
-    "Skill",
-    "SkillCommand",
-    "SkillPathScanner",
-    "SkillRegistry",
-    "USER_SKILL_ROOTS",
-    "build_skill_index",
-    "build_user_skill_turn",
-    "discover_skills",
-    "load_skill_from_path",
-)
+_EXPORTS = {
+    "SkillCommand": "kohakuterrarium.skills.command",
+    "PROJECT_SKILL_ROOTS": "kohakuterrarium.skills.discovery",
+    "USER_SKILL_ROOTS": "kohakuterrarium.skills.discovery",
+    "discover_skills": "kohakuterrarium.skills.discovery",
+    "load_skill_from_path": "kohakuterrarium.skills.discovery",
+    "DEFAULT_SKILL_INDEX_BUDGET_BYTES": "kohakuterrarium.skills.index",
+    "build_skill_index": "kohakuterrarium.skills.index",
+    "SkillPathScanner": "kohakuterrarium.skills.paths",
+    "SCRATCHPAD_ENABLED_KEY": "kohakuterrarium.skills.registry",
+    "Skill": "kohakuterrarium.skills.registry",
+    "SkillRegistry": "kohakuterrarium.skills.registry",
+    "build_user_skill_turn": "kohakuterrarium.skills.user_slash",
+}
+
+__all__ = list(_EXPORTS)
+
+__getattr__, __dir__ = lazy_exports(__name__, _EXPORTS)

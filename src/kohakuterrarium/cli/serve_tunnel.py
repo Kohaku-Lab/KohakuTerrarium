@@ -17,8 +17,6 @@ _BASE = "/api/remote-access"
 _POLL_SECONDS = 1.0
 # Fixed addresses, which open again when KT starts.
 _REOPENING = ("cloudflare_fixed", "ngrok")
-DEFAULT_WAY = "home"
-WAYS = ("home", "cloudflare-quick", "cloudflare-fixed", "ngrok")
 
 # What the server reports, in words.
 REASONS = {
@@ -313,34 +311,4 @@ def _print_status(status: dict[str, Any]) -> None:
         print("If something else checks who gets in: kt serve tunnel allow-public")
 
 
-def add_tunnel_subparser(serve_sub: Any) -> None:
-    """Register ``kt serve tunnel`` and its actions."""
-    parser = serve_sub.add_parser(
-        "tunnel", help="Use this computer's KT from a phone (pair with a QR code)"
-    )
-    parser.set_defaults(tunnel_action="open")
-    parser.add_argument(
-        "--way",
-        choices=WAYS,
-        default=DEFAULT_WAY,
-        help="home: the home network; cloudflare-quick: a temporary address on the "
-        "internet through Cloudflare (experimental); cloudflare-fixed: a name of your "
-        "own domain at Cloudflare; ngrok: the address of your ngrok account",
-    )
-    parser.add_argument("--home-dir", default="", help="config home of the server")
-    actions = parser.add_subparsers(dest="tunnel_action")
-    actions.add_parser("status", help="Show the address and the paired devices")
-    actions.add_parser("close", help="Close it; no other device gets in")
-    forget = actions.add_parser("forget", help="Set a fixed address up again")
-    forget.add_argument(
-        "forgotten_way", metavar="way", choices=("cloudflare-fixed", "ngrok")
-    )
-    actions.add_parser(
-        "allow-public", help="Let your own tunnel or proxy reach KT without a login"
-    )
-    actions.add_parser("refuse-public", help="Undo allow-public")
-    remove = actions.add_parser("remove", help="Remove a paired device")
-    remove.add_argument("device", help="its id, as shown by status")
-
-
-__all__ = ["add_tunnel_subparser", "serve_tunnel_cli"]
+__all__ = ["serve_tunnel_cli"]

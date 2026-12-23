@@ -4,7 +4,7 @@ import builtins
 
 import pytest
 
-from kohakuterrarium.cli import _main
+from kohakuterrarium import cli
 
 
 @pytest.mark.parametrize("stop", [EOFError, KeyboardInterrupt])
@@ -23,7 +23,7 @@ def test_an_unanswered_question_ends_the_command_quietly(
 
     monkeypatch.setattr(builtins, "input", unanswered)
     monkeypatch.setattr("sys.argv", ["kt", *argv])
-    assert _main.main() == 1
+    assert cli.main() == 1
     assert "Cancelled" in capsys.readouterr().err
 
 
@@ -31,7 +31,7 @@ def test_an_interrupted_run_is_not_an_unanswered_question(monkeypatch):
     def interrupted(_args):
         raise KeyboardInterrupt
 
-    monkeypatch.setitem(_main.COMMANDS, "list", interrupted)
+    monkeypatch.setattr("kohakuterrarium.cli.packages.list_cli", interrupted)
     monkeypatch.setattr("sys.argv", ["kt", "list"])
     with pytest.raises(KeyboardInterrupt):
-        _main.main()
+        cli.main()

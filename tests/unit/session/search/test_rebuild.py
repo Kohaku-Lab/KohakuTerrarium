@@ -14,7 +14,7 @@ import kohakuterrarium.session.search.rebuild as maintenance
 import kohakuterrarium.session.store.events.values as event_values
 import kohakuterrarium.studio.sessions.search.build as builder
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
-from kohakuterrarium.cli._main import COMMANDS, _build_parser
+from kohakuterrarium.cli.commands import COMMANDS, build_parser
 from kohakuterrarium.cli.history import rebuild_index_cli
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.search.embedding import BaseEmbedder
@@ -96,7 +96,7 @@ def test_cli_rebuilds_all_agents_preserves_history_and_preferences(tmp_path, cap
             "alice", "text", {"content": "MIRRORED_REPLY", "event_id": 10}
         )
     original = events(path)
-    args = _build_parser().parse_args(["memory", "rebuild", str(path)])
+    args = build_parser().parse_args(["memory", "rebuild", str(path)])
     assert COMMANDS[args.command](args) == 0
     assert "across 3 agents" in capsys.readouterr().out
     (backup,) = backups(path)

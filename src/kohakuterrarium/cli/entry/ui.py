@@ -22,10 +22,6 @@ import sys
 from typing import Callable
 
 from kohakuterrarium.cli.entry.first import first_session
-from kohakuterrarium.cli.entry.follow import run_and_follow
-from kohakuterrarium.cli.packages import install_cli
-from kohakuterrarium.cli.resume import resume_cli
-from kohakuterrarium.cli.run import resolve_then_run
 from kohakuterrarium.cli.select.args import (
     add_attach_args,
     add_resume_like_args,
@@ -36,35 +32,25 @@ from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     RENDERER_ENV,
     ktui_unavailable,
 )
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import configure_utf8_stdio
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
 # kohakutui is optional for KT: what needs it is imported once it is known to be there
+attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
+load_config = deferred("kohakuterrarium.builtins.ktui.config:KtuiConfig.load")
+launch = deferred("kohakuterrarium.builtins.ktui.launcher:launch")
 
-
-def attach_cli(*args, **kwargs):
-    from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_cli as attach
-
-    return attach(*args, **kwargs)
+daemon_cli = deferred("kohakuterrarium.cli.entry.daemon:daemon_cli")
+install_cli = deferred("kohakuterrarium.cli.packages:install_cli")
+resolve_then_run = deferred("kohakuterrarium.cli.run:resolve_then_run")
+resume_cli = deferred("kohakuterrarium.cli.resume:resume_cli")
+run_and_follow = deferred("kohakuterrarium.cli.entry.follow:run_and_follow")
 
 
 def remembered_renderer() -> str:
-    from kohakuterrarium.builtins.ktui.config import KtuiConfig
-
-    return KtuiConfig.load().renderer
-
-
-def daemon_cli(*args, **kwargs):
-    from kohakuterrarium.cli.entry.daemon import daemon_cli as run
-
-    return run(*args, **kwargs)
-
-
-def launch(*args, **kwargs):
-    from kohakuterrarium.builtins.ktui.launcher import launch as run
-
-    return run(*args, **kwargs)
+    return load_config().renderer
 
 
 def _renderer_flags(parser: argparse.ArgumentParser) -> None:

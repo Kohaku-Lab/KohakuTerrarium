@@ -13,16 +13,6 @@ TOOL_RESULT_INDEX_CHARS = 50_000
 _TOOL_CALL_CHARS = 1_000
 # Assistant text above this length is indexed paragraph by paragraph.
 _PARAGRAPH_CHARS = 300
-# Index rows store the position of a type in this tuple.
-BLOCK_TYPES = (
-    "user",
-    "text",
-    "tool_call",
-    "tool_result",
-    "trigger",
-    "channel",
-    "subagent",
-)
 # Tools whose calls and results repeat what the history already holds.
 SEARCH_TOOLS = frozenset({"search_history", "search_memory"})
 _ROW_FIELDS = frozenset({"event_id", "ts"})

@@ -14,6 +14,7 @@ from typing import Literal
 
 from kohakuterrarium.cli.run import _resolve_session, _session_dir
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.announce import announce_migration_if_needed
 from kohakuterrarium.session.resume.images import (
     MissingImagesPolicy,
     MissingResumeImagesError,
@@ -21,7 +22,6 @@ from kohakuterrarium.session.resume.images import (
 from kohakuterrarium.session.resume.target import resolve_resume_path
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.identity.drive_settings.settings import resolve_drive_kwargs
-from kohakuterrarium.studio.persistence.resume import announce_migration_if_needed
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (

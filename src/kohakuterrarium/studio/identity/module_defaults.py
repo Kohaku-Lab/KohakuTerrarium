@@ -6,13 +6,15 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.bootstrap.plugins import init_plugins
 from kohakuterrarium.builtins.tool_catalog import list_configurable_tools
 from kohakuterrarium.core.tools.native_validation import validate_native_tool_options
 from kohakuterrarium.modules.plugin.option_validation import validate_plugin_options
 from kohakuterrarium.modules.tool.runtime_options import validate_tool_options
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.lock import FileLock
+
+init_plugins = deferred("kohakuterrarium.bootstrap.plugins:init_plugins")
 
 
 def defaults_path() -> Path:

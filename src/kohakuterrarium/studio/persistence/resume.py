@@ -1,8 +1,7 @@
 """Saved-session resume — Studio wiring layer.
 
 Engine primitives reconstruct creatures and attach saved stores. This Studio
-layer adds lifecycle metadata, returns a ``Session`` handle, and provides a
-shared migration announcement for CLI and HTTP callers.
+layer adds lifecycle metadata and returns a ``Session`` handle.
 """
 
 import asyncio
@@ -11,11 +10,7 @@ from collections.abc import Collection
 from pathlib import Path
 
 from kohakuterrarium.errors import SessionNotFoundError
-from kohakuterrarium.session.migrations import (
-    MAX_SUPPORTED_VERSION,
-    discover_versions,
-    path_for_version,
-)
+from kohakuterrarium.session.migrations import discover_versions
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.images import MissingImagesPolicy
 from kohakuterrarium.session.resume.target import resolve_resume_path
@@ -38,31 +33,6 @@ from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.studio._runtime import as_engine
 
 logger = get_logger(__name__)
-
-
-def announce_migration_if_needed(path: Path) -> None:
-    """Announce when resume will create a migrated session file.
-
-    Migration remains the responsibility of the session resume layer; this
-    function only makes the additional versioned file visible to the user.
-    """
-    candidates = discover_versions(path)
-    if not candidates:
-        return
-    best_version, best_path = candidates[0]
-    if best_version >= MAX_SUPPORTED_VERSION:
-        return
-    target = path_for_version(best_path, MAX_SUPPORTED_VERSION)
-    logger.info(
-        "Upgrading session format",
-        source=str(best_path),
-        source_version=best_version,
-        target=str(target),
-        target_version=MAX_SUPPORTED_VERSION,
-    )
-    print(
-        f"[session.migration] upgrading {best_path.name} -> {target.name}",
-    )
 
 
 async def resume_session(
