@@ -286,6 +286,33 @@ async def test_a_limited_account_works_in_its_folders_there(files, folders):
     assert list(folders.other.iterdir()) == []
 
 
+async def test_a_file_an_outside_agent_names_is_read_with_the_viewers_rights(
+    files, folders
+):
+    (folders.work / "report.md").write_text("done", encoding="utf-8")
+    (folders.other / "secret.md").write_text("no", encoding="utf-8")
+    alice = files.linked.engine.get_creature("alice")
+    alice.build_pwd = str(folders.work)
+    seat = await files.linked.service.seat_guest(
+        alice.creature_id, guest_id="guest_1", name="claude"
+    )
+    at = {"session": seat["graph_id"], "creature": seat["name"]}
+
+    async def look(path):
+        params = {"path": path, **at}
+        return await files.client.get("/files/read", params=params)
+
+    assert (await look("report.md")).json()["content"] == "done"
+    outside = await look(str(folders.other / "secret.md"))
+    assert outside.status_code == 403
+    if files.linked.node == WORKER:
+        authority = CommandAuthority(
+            "user:1", False, {WORKER: OpenFolders((str(folders.other),))}
+        )
+        with acting_as(lambda: authority, Limits(OpenFolders().scope)):
+            assert (await look("report.md")).status_code == 403
+
+
 async def test_an_attachment_is_saved_where_the_creature_runs(files, folders):
     graph = files.linked.engine.get_creature("alice").graph_id
     at = {"session": graph, "creature": "alice"}
