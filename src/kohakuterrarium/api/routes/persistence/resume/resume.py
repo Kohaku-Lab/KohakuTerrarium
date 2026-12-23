@@ -417,21 +417,22 @@ async def _resume_session(
     service = service_factory()
     # A team that comes back by itself is not resumed again by who asks for it.
     async with one_team_at_a_time(service):
-        return await _resume_team(
-            session_name,
-            request,
-            req,
-            path,
-            session_dir,
-            service,
-            work,
-            members,
-            saved,
-            primary_sid,
-            on_node,
-            chosen,
-            by_itself,
-        )
+        with record_of(service).gathers():
+            return await _resume_team(
+                session_name,
+                request,
+                req,
+                path,
+                session_dir,
+                service,
+                work,
+                members,
+                saved,
+                primary_sid,
+                on_node,
+                chosen,
+                by_itself,
+            )
 
 
 async def _resume_team(
