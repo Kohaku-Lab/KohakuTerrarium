@@ -371,9 +371,9 @@ describe("RailProjects: a saved session's context menu", () => {
     await sessionRow(w, "old_s").trigger("contextmenu", { clientX: 10, clientY: 10 })
     await deleteButton(w).trigger("click")
     await flushPromises()
-    expect(api.sessions.delete).toHaveBeenCalledExactlyOnceWith("old_s")
+    expect(api.sessions.delete).toHaveBeenCalledExactlyOnceWith("old_s", { artifacts: false })
     expect(messages.confirm).toHaveBeenCalledWith(
-      "sessions.deleteConfirm",
+      expect.objectContaining({ props: expect.objectContaining({ name: "old_s" }) }),
       "common.delete",
       expect.objectContaining({ type: "warning" }),
     )
@@ -405,7 +405,7 @@ describe("RailProjects: a saved session's context menu", () => {
     await sessionRow(w, "old_s").trigger("contextmenu", { clientX: 10, clientY: 10 })
     await deleteButton(w).trigger("click")
     await flushPromises()
-    expect(api.sessions.delete).toHaveBeenCalledExactlyOnceWith("old_s")
+    expect(api.sessions.delete).toHaveBeenCalledExactlyOnceWith("old_s", { artifacts: false })
     expect(sessionRow(w, "old_s").exists()).toBe(false)
     expect(useProjectsStore().sessions.busy.rows.map((r) => r.name)).toEqual(["live_s"])
     resolveRefresh()
@@ -448,7 +448,7 @@ describe("RailProjects: a saved session's context menu", () => {
     messages.confirm.mockResolvedValueOnce("confirm")
     choose("delete")
     await flushPromises()
-    expect(api.sessions.delete).toHaveBeenCalledExactlyOnceWith("old_s")
+    expect(api.sessions.delete).toHaveBeenCalledExactlyOnceWith("old_s", { artifacts: false })
     expect(messages.success).toHaveBeenCalledWith("sessions.deleted")
     w.unmount()
   })

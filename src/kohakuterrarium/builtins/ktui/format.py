@@ -87,6 +87,15 @@ def tokens(n: int) -> str:
     return f"{n / 1000:.1f}k" if n >= 1000 else str(n)
 
 
+def size_text(count: float) -> str:
+    """A number of bytes, as in ``34 MB``."""
+    for unit in ("B", "KB", "MB"):
+        if count < 1024:
+            return f"{count:.0f} {unit}"
+        count /= 1024
+    return f"{count:.1f} GB"
+
+
 def waiting_line(item: dict) -> tuple[str, str]:
     """The row (text, tone) of an event that waits for the creature's next round."""
     said = one_line(item.get("preview", ""), 70)

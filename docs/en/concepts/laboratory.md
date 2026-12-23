@@ -342,6 +342,12 @@ through ten thousand events doesn't round-trip per page.
   elsewhere, is left alone.
 - When a merge absorbs a session, its mirror is closed and leads to
   the mirror of the merged session on resume, as on a single host.
+- When a session is deleted, the host deletes its mirror and has the
+  worker delete its own file, and the artifacts only when the user
+  chose that. For a worker that is away, a note in the host's session
+  folder waits, also over a restart, and is carried out when the worker
+  joins, before the host asks what it runs. Until then the host takes
+  no events of that session.
 - The host's mirror file is best-effort. The worker's local file is
   always the source of truth for resume.
 

@@ -313,6 +313,11 @@ Studio 的讀取 API（history、viewer、search、fork）都從鏡像讀，
   已有什麼。已被刪除、或已在別處繼續的鏡像不會被更動。
 - 合併吸收了一個 session 時，它的鏡像會被關閉，resume 時會轉到合
   併後 session 的鏡像，與單機相同。
+- 刪除 session 時，主機會刪除它的鏡像，並讓 worker 刪除自己的檔
+  案；產物只有在使用者選擇時才會刪除。worker 不在線時，主機的
+  session 資料夾裡會留一筆記錄，主機重新啟動後仍在，等 worker 重
+  新加入時執行，先於主機詢問它在執行什麼。在此之前，主機不接收該
+  session 的事件。
 - 主機的鏡像檔案是 best-effort。Worker 的本地檔案永遠是 resume
   的真理來源。
 

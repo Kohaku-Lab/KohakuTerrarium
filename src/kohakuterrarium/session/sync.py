@@ -10,7 +10,7 @@ import base64
 import json
 import shutil
 from collections import deque
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
@@ -643,7 +643,7 @@ def _continues(store: SessionStore, ends: Mapping[str, list[Any]]) -> bool:
 DEFAULT_MIRROR_MAX_OPEN_STORES = 64
 
 # In the mirror directory: the saved files that sessions are mirrored into.
-_SAVED_PATHS_FILE = "continued.json"
+SAVED_PATHS_FILE = "continued.json"
 
 
 class SessionMirrorWriter:
@@ -673,7 +673,9 @@ class SessionMirrorWriter:
         self._is_here = is_here
         self._stores: dict[str, SessionStore] = {}
         # Saved files outside ``mirror_dir`` that a worker continues.
-        self._saved_paths = PathList(self._mirror_dir / _SAVED_PATHS_FILE)
+        self._saved_paths = PathList(self._mirror_dir / SAVED_PATHS_FILE)
+        # Sessions deleted here, which nothing brings back but a new resume.
+        self._deleted: set[str] = set()
         # Sessions being resumed, whose metadata does not name their worker yet.
         self._handed_to: dict[str, tuple[str, object]] = {}
         # Per session, the workers whose messages about it were refused.
@@ -685,6 +687,11 @@ class SessionMirrorWriter:
             lambda session_id: artifacts_folder(self.path_of(session_id))
         )
         lab_node.register_app_extension(NAMESPACE, self._dispatch)
+
+    @property
+    def folder(self) -> Path:
+        """The folder of the mirrors, below that of the saved sessions."""
+        return self._mirror_dir
 
     def close(self) -> None:
         """Idempotently unregister and close every cached mirror store."""
@@ -743,6 +750,8 @@ class SessionMirrorWriter:
 
     def _may_write(self, session_id: str, sender: str) -> bool:
         """Whether ``sender`` has the session, or is the first to send it."""
+        if session_id in self._deleted:
+            return False
         owner = self.owner_of(session_id)
         if owner in ("", sender):
             return True
@@ -758,6 +767,7 @@ class SessionMirrorWriter:
 
     def hand_over(self, session_id: str, node: str, *, by: object) -> None:
         """Take a session from ``node`` only, while ``by`` has it resumed there."""
+        self._deleted.discard(session_id)
         self._handed_to[session_id] = (node, by)
         self._refused.discard((session_id, node))
 
@@ -768,6 +778,16 @@ class SessionMirrorWriter:
             for session_id, handed in self._handed_to.items()
             if handed[1] is not by
         }
+
+    def drop(self, session_ids: Iterable[str]) -> None:
+        """Let go of the mirrors of sessions that are deleted, and take no more."""
+        for session_id in session_ids:
+            self._deleted.add(session_id)
+            self.release(session_id)
+
+    def take_again(self, session_ids: Iterable[str]) -> None:
+        """Undo :meth:`drop` for sessions whose files could not be deleted."""
+        self._deleted.difference_update(session_ids)
 
     def release(self, session_id: str) -> None:
         """Close the mirror of a session, with everything written that came for it."""
@@ -788,6 +808,7 @@ class SessionMirrorWriter:
         the next event, so records another writer added meanwhile are kept.
         """
         self.release(session_id)
+        self._deleted.discard(session_id)
         self._saved_paths.add(session_id, path)
 
     def path_of(self, session_id: str) -> Path:
