@@ -64,11 +64,15 @@ person watches it in KT and can write to you there.
 
 
 class LinkError(Exception):
-    """A request the server refused; ``status`` is its HTTP status."""
+    """A request the server refused; ``status`` is its HTTP status.
 
-    def __init__(self, text: str, status: int = 0) -> None:
+    ``code`` is the word KT gives for the reason, if it gives one.
+    """
+
+    def __init__(self, text: str, status: int = 0, code: str = "") -> None:
         super().__init__(text)
         self.status = status
+        self.code = code
 
 
 class Unreachable(LinkError):
@@ -97,17 +101,21 @@ def post(url: str, path: str, payload: dict, key: str = "") -> dict[str, Any]:
             return json.loads(answer.read())
     except urllib.error.HTTPError as exc:
         with exc:
-            raise LinkError(_detail(exc.read(), exc.code), exc.code) from exc
+            text, code = _detail(exc.read(), exc.code)
+            raise LinkError(text, exc.code, code) from exc
     except (OSError, ValueError) as exc:
         raise Unreachable(f"KT does not answer at {url} ({exc}).") from exc
 
 
-def _detail(body: bytes, status: int) -> str:
+def _detail(body: bytes, status: int) -> tuple[str, str]:
+    """What an error answer says, and the word it gives for the reason."""
     try:
         detail = json.loads(body)["detail"]
     except (ValueError, KeyError, TypeError):
-        return f"KT answered with status {status}."
-    return detail if isinstance(detail, str) else json.dumps(detail)
+        return f"KT answered with status {status}.", ""
+    if isinstance(detail, dict) and isinstance(detail.get("message"), str):
+        return detail["message"], str(detail.get("code") or "")
+    return detail if isinstance(detail, str) else json.dumps(detail), ""
 
 
 # ── What is remembered between commands ───────────────────────────
@@ -155,12 +163,12 @@ class Place:
         self.path.unlink(missing_ok=True)
 
     def ask(self, verb: str, **body: Any) -> dict[str, Any]:
-        """Run one request in this seat; a key that opens nothing is forgotten."""
+        """Run one request in this seat; a key that KT calls void is forgotten."""
         data = self.load()
         try:
             return post(data["url"], "call", {"verb": verb, "body": body}, data["key"])
         except LinkError as exc:
-            if exc.status == 403:
+            if exc.code == "link_void":
                 self.forget()
             raise
 

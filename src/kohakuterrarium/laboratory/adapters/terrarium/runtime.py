@@ -49,7 +49,7 @@ from kohakuterrarium.terrarium.service.wire import (
     unpack_content,
     unpack_creature_build_input,
 )
-from kohakuterrarium.terrarium.service.limited import received
+from kohakuterrarium.terrarium.service.limited import received, without_caller
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.errors import ConflictError, HistoryMutationConflictError
 
@@ -539,8 +539,6 @@ class TerrariumRuntimeAdapter:
                 | "read_pearl_version"
                 | "read_pearl_content"
                 | "restore_pearl"
-                | "seat_guest"
-                | "guest_request"
             ):
                 body = dict(msg.body)
                 cid = body.pop("creature_id")
@@ -549,6 +547,12 @@ class TerrariumRuntimeAdapter:
                 if msg.type == "read_pearl_content":
                     return pack_pearl_content(result)
                 return result
+
+            case "seat_guest" | "guest_request":
+                body = without_caller(msg.body)
+                cid = body.pop("creature_id")
+                self._require_hosted(cid)
+                return await getattr(service, msg.type)(cid, **body)
 
             case "chat_history":
                 cid = msg.body["creature_id"]

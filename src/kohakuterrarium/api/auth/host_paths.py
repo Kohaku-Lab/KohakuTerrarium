@@ -29,6 +29,7 @@ from kohakuterrarium.api.auth.dependencies import (
     holds_admin_token,
 )
 from kohakuterrarium.api.auth.kinds import HOST, folders_on
+from kohakuterrarium.api.auth.link_paths import LINK_PATHS
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.open_sockets import open_sockets
 from kohakuterrarium.api.auth.users import get_user_by_id
@@ -394,6 +395,8 @@ class HostPathMiddleware:
         if (
             scope["type"] not in ("http", "websocket")
             or not scope.get("path", "").startswith(("/api/", "/ws/"))
+            # Checked with the rights of the account behind the invitation or key.
+            or scope["path"] in LINK_PATHS
             or not get_auth_config(HTTPConnection(scope)).multi_user_enabled
         ):
             await self._app(scope, receive, send)

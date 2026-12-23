@@ -4,7 +4,12 @@ from typing import Any, Protocol
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.terrarium.guest.requests import handle
-from kohakuterrarium.terrarium.guest.seat import record_of, seat_of, take_seat
+from kohakuterrarium.terrarium.guest.seat import (
+    follow_limits,
+    record_of,
+    seat_of,
+    take_seat,
+)
 
 
 class GuestServiceProtocol(Protocol):
@@ -59,17 +64,20 @@ class LocalGuestServiceMixin:
         guest = seat_of(self._engine, creature_id)
         if guest is None:
             raise NotFoundError("The guest is not in the session.")
+        follow_limits(self._engine, guest)
         return await handle(self._engine, guest, verb, body)
 
 
 class RemoteGuestServiceMixin:
+    """A guest may make creatures, so the limits of its account go along."""
+
     async def seat_guest(self, creature_id: str, **kwargs) -> dict[str, Any]:
-        return await self._checked_req(
+        return await self._making_req(
             "seat_guest", {"creature_id": creature_id, **kwargs}
         )
 
     async def guest_request(self, creature_id: str, **kwargs) -> dict[str, Any]:
-        return await self._checked_req(
+        return await self._making_req(
             "guest_request", {"creature_id": creature_id, **kwargs}
         )
 

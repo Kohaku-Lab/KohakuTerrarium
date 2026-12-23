@@ -100,6 +100,11 @@ def received(type_: str, body: Mapping[str, Any]) -> Iterator[str]:
         yield type_.removeprefix(_PREFIX)
 
 
+def without_caller(body: Mapping[str, Any]) -> dict[str, Any]:
+    """The body of a request as its sender wrote it."""
+    return {key: value for key, value in body.items() if key != _CALLER}
+
+
 __all__ = [
     "acting_as",
     "addressed",
@@ -107,4 +112,5 @@ __all__ = [
     "require_limits_known",
     "rights_here",
     "typing_as",
+    "without_caller",
 ]

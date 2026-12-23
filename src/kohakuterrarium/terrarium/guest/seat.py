@@ -16,7 +16,7 @@ from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
 from kohakuterrarium.terrarium.guest.record import GuestRecord, MemoryRows
-from kohakuterrarium.utils.limits import under
+from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -173,6 +173,13 @@ def seat_of(engine: "Terrarium", guest_id: str) -> Creature | None:
     """The seated guest ``guest_id``, or None while it is away."""
     creature = engine._creatures.get(guest_id)
     return creature if creature is not None and is_guest(creature) else None
+
+
+def follow_limits(engine: "Terrarium", creature: Creature) -> None:
+    """Hold a seated guest to limits that its account got since it came."""
+    limits = engine.limits or current_limits()
+    if limits is not None:
+        creature.agent.limits = creature.agent.executor.limits = limits
 
 
 def seats(engine: "Terrarium") -> list[dict[str, Any]]:

@@ -1,5 +1,9 @@
 """The guest's door: codes, keys, accounts and sessions that open and close."""
 
+import asyncio
+import time
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from kohakuterrarium.api.app import create_app
@@ -103,6 +107,28 @@ class TestInvitation:
         assert call(client, "", "who").status_code == 403
         assert len(engine.list_creatures()) == 1
 
+    def test_a_stranger_cannot_make_the_server_read_much(self, server):
+        client, _engine, _run, session = server
+        read = []
+
+        def much():
+            for _ in range(64):
+                read.append(1)
+                yield b" " * 1024 * 1024
+
+        answer = client.post("/api/link/join", content=much())
+        assert answer.status_code == 413
+        # No key: the answer does not depend on what the body says.
+        assert client.post("/api/link/call", content=b"{").status_code == 403
+
+        key = join(client, invite(client, session("ada"))["code"]).json()["key"]
+        with_key = {"X-KT-Link-Key": key}
+        answer = client.post("/api/link/call", content=much(), headers=with_key)
+        assert answer.status_code == 413
+        broken = client.post("/api/link/call", content=b"{", headers=with_key)
+        assert broken.status_code == 422
+        assert call(client, key, "send", to="@ada", text="x" * 200_000).is_success
+
     def test_an_unknown_session_is_not_invited_to(self, server):
         client, *_ = server
         answer = client.post("/api/sessions/nowhere/guests/invitations", json={})
@@ -166,7 +192,9 @@ class TestCalls:
         run(engine.remove_creature, seat["guest_id"])
         refused = call(client, seat["key"], "who")
         assert refused.status_code == 403
-        assert "removed from this session" in refused.json()["detail"]
+        detail = refused.json()["detail"]
+        assert detail["code"] == "link_void"
+        assert "removed from this session" in detail["message"]
         assert client.get(f"/api/sessions/{sid}/guests").json()["guests"] == []
 
     def test_removing_it_on_the_web_page_ends_its_key_at_once(self, server):
@@ -208,6 +236,12 @@ class TestGates:
         client, _engine, run, _session = server
         client.app.state.auth_config = AuthConfig(multi_user="required")
         pool = client.app.state.engine_pool
+
+        async def running_loop():
+            return asyncio.get_running_loop()
+
+        # As the startup does, which this client leaves out.
+        pool.loop = run(running_loop)
         own = pool.get_or_create(user.id, is_admin=False)
         ada = run(own.add_creature, _config("ada", tmp_path), pwd=str(tmp_path))
         yield {"Authorization": f"Bearer {token}"}, ada.graph_id, own
@@ -230,7 +264,58 @@ class TestGates:
 
         with connection() as conn:
             conn.execute("UPDATE users SET is_active = 0")
-        assert call(client, seat["key"], "who").status_code == 403
+        refused = call(client, seat["key"], "who")
+        assert refused.status_code == 403
+        assert refused.json()["detail"]["code"] == "link_refused"
+        with connection() as conn:
+            conn.execute("UPDATE users SET is_active = 1")
+        assert call(client, seat["key"], "who").status_code == 200
+
+    @pytest.mark.parametrize(
+        ("method", "change", "status", "code"),
+        [
+            ("PATCH", {"is_active": False}, 403, "link_refused"),
+            ("DELETE", None, 403, "link_void"),
+            # Its creatures stop, and with them its sessions.
+            ("PATCH", {"kind": "limited"}, 409, None),
+        ],
+    )
+    def test_a_change_of_the_account_ends_an_open_wait(
+        self, server, accounts, method, change, status, code
+    ):
+        client = server[0]
+        login, sid, _own = accounts
+        with connection() as conn:
+            admin = create_user(conn, "root", "x", role="admin", bcrypt_rounds=4)
+            token, _row = create_token(conn, admin.id, "test")
+            ann = conn.execute("SELECT id FROM users WHERE username='ann'").fetchone()
+        made = client.post(
+            f"/api/sessions/{sid}/guests/invitations", json={}, headers=login
+        )
+        seat = join(client, made.json()["code"]).json()
+        guests = f"/api/sessions/{sid}/guests"
+        with ThreadPoolExecutor(1) as thread:
+            waiting = thread.submit(
+                call, client, seat["key"], "wait", cursor=seat["cursor"], timeout=20
+            )
+            deadline = time.monotonic() + 10
+            while not client.get(guests, headers=login).json()["guests"][0]["waiting"]:
+                assert time.monotonic() < deadline
+                time.sleep(0.02)
+            started = time.monotonic()
+            changed = client.request(
+                method,
+                f"/api/auth/users/{ann[0]}",
+                json=change,
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            assert changed.status_code == 200, changed.text
+            ended = waiting.result(15)
+        assert time.monotonic() - started < 10
+        assert ended.status_code == status, ended.text
+        if code:
+            assert ended.json()["detail"]["code"] == code
+        assert call(client, seat["key"], "who").status_code == status
 
     def test_the_limits_of_that_account_hold_while_its_guest_acts(
         self, server, accounts, monkeypatch

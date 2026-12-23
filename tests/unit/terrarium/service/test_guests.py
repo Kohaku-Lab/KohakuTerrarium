@@ -5,11 +5,17 @@ import pytest
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.laboratory.adapters.terrarium import runtime as adapter_mod
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.service.limited import acting_as
+from kohakuterrarium.terrarium.service.open_folders import OpenFolders
+from kohakuterrarium.terrarium.service.remote import RemoteTerrariumService
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.service.wire import (
     pack_graph_topology,
     unpack_graph_topology,
 )
+from kohakuterrarium.utils.file.scope import FolderScope
+from kohakuterrarium.utils.limits import Limits
 
 from tests.unit.terrarium.guest.conftest import graph  # noqa: F401
 from tests.unit.terrarium.multi_node.test_service import _info
@@ -114,3 +120,69 @@ async def test_a_privileged_guest_is_not_shown_as_the_root(graph):  # noqa: F811
     [shown] = (await service.runtime_graph_snapshot())["graphs"]
     assert [c["name"] for c in shown["creatures"] if c["is_root"]] == []
     assert [c["name"] for c in shown["creatures"] if c.get("guest")] == ["claude"]
+
+
+async def test_a_limited_accounts_guest_is_limited_on_another_machine(
+    graph, tmp_path  # noqa: F811
+):
+    engine, ada, _bob = graph
+    open_dir, other = tmp_path / "open", tmp_path / "other"
+    for folder in (open_dir, other):
+        folder.mkdir()
+        (folder / "config.yaml").write_text(
+            "name: kid\nmodel: scripted\nsystem_prompt: x\n"
+            "input: {type: none}\noutput: {type: none}\n"
+            "tools: [{name: read}, {name: bash}]\n",
+            encoding="utf-8",
+        )
+
+    class Node:
+        node_id = "w1"
+
+        def register_app_extension(self, namespace, handler):
+            pass
+
+        def unregister_app_extension(self, namespace):
+            pass
+
+    adapter = adapter_mod.TerrariumRuntimeAdapter(engine, Node())
+
+    class Wire:
+        async def request(self, *, to_node, namespace, type, body, timeout=None):
+            message = AppMessage(
+                namespace=namespace,
+                type=type,
+                body=body,
+                sender_node="_host",
+                request_id="r",
+                in_reply_to=None,
+            )
+            return await adapter._dispatch(message)
+
+    service = RemoteTerrariumService(sender=Wire(), target_node="w1", demux=None)
+    folders = {"w1": OpenFolders(named=(str(open_dir),))}
+    limited = CommandAuthority("user:7", False, folders)
+
+    async def add(name, folder):
+        """What the guest gets that adds a creature from ``folder``."""
+        args = {"config_path": str(folder), "name": name, "pwd": str(folder)}
+        answer = await service.guest_request(
+            "g", verb="call", body={"tool": "group_add_node", "args": args}
+        )
+        made = [c for c in engine.list_creatures() if c.name == name]
+        return answer, set(made[0].agent.registry.list_tools()) if made else None
+
+    try:
+        # It came while the account was trusted.
+        await service.seat_guest(
+            ada.creature_id, guest_id="g", name="claude", privileged=True
+        )
+        assert "bash" in (await add("free", other))[1]
+        with acting_as(lambda: limited, Limits(FolderScope)):
+            answer, tools = await add("inside", open_dir)
+            assert tools is not None, answer
+            assert "read" in tools and "bash" not in tools
+            answer, tools = await add("outside", other)
+            assert answer["failed"] and tools is None
+    finally:
+        adapter.detach()

@@ -1,16 +1,22 @@
 """``/api/link``: what ``kt-link`` talks to. A code or key is the credential here."""
 
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from kohakuterrarium.api.link.door import GuestRefusedError, call, join
 from kohakuterrarium.link import client
 
 router = APIRouter()
+_Payload = TypeVar("_Payload", bound=BaseModel)
+
+
+# Nobody has shown a code or key before these bytes are read.
+_MAX_JOIN = 16 * 1024
+_MAX_CALL = 16 * 1024 * 1024
 
 
 class JoinPayload(BaseModel):
@@ -27,12 +33,28 @@ class CallPayload(BaseModel):
     body: dict[str, Any] = Field(default_factory=dict)
 
 
+async def _read(request: Request, model: type[_Payload], limit: int) -> _Payload:
+    """The body as ``model``; a longer one than ``limit`` is not read to its end."""
+    parts, size = [], 0
+    async for part in request.stream():
+        size += len(part)
+        if size > limit:
+            raise HTTPException(413, "This request is too large.")
+        parts.append(part)
+    try:
+        return model.model_validate_json(b"".join(parts))
+    except ValidationError as exc:
+        raise HTTPException(422, "This request cannot be read.") from exc
+
+
 def _refused(error: GuestRefusedError) -> HTTPException:
-    return HTTPException(403, str(error))
+    code = "link_void" if error.void else "link_refused"
+    return HTTPException(403, {"code": code, "message": str(error)})
 
 
 @router.post("/join")
-async def join_session(payload: JoinPayload, request: Request) -> dict[str, Any]:
+async def join_session(request: Request) -> dict[str, Any]:
+    payload = await _read(request, JoinPayload, _MAX_JOIN)
     try:
         return await join(request, payload.code, payload.name)
     except GuestRefusedError as exc:
@@ -41,10 +63,14 @@ async def join_session(payload: JoinPayload, request: Request) -> dict[str, Any]
 
 @router.post("/call")
 async def guest_call(
-    payload: CallPayload, request: Request, x_kt_link_key: str = Header(default="")
+    request: Request, x_kt_link_key: str = Header(default="")
 ) -> dict[str, Any]:
+    async def read() -> tuple[str, dict[str, Any]]:
+        payload = await _read(request, CallPayload, _MAX_CALL)
+        return payload.verb, payload.body
+
     try:
-        return await call(request, x_kt_link_key, payload.verb, payload.body)
+        return await call(request, x_kt_link_key, read)
     except GuestRefusedError as exc:
         raise _refused(exc) from exc
     except KeyError as exc:
