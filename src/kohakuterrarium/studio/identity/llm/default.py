@@ -1,5 +1,6 @@
 """Default-model selection — read/write the canonical default identifier."""
 
+from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.llm.profiles.compact_model import set_compact_model
@@ -35,9 +36,7 @@ def resolve_and_set_default(name: str) -> tuple[str, str | None]:
     empty identifier and a caller-facing message.
     """
     identifier, error = _resolved(name)
-    if not error:
-        set_default_model(identifier)
-    return identifier, error
+    return _chosen(set_default_model, identifier) if not error else (identifier, error)
 
 
 def choose_compact_model(name: str) -> tuple[str, str | None]:
@@ -46,9 +45,16 @@ def choose_compact_model(name: str) -> tuple[str, str | None]:
     Answers as :func:`resolve_and_set_default` does.
     """
     identifier, error = _resolved(name) if name else ("", None)
-    if not error:
-        set_compact_model(identifier)
-    return identifier, error
+    return _chosen(set_compact_model, identifier) if not error else (identifier, error)
+
+
+def _chosen(save: Callable[[str], None], identifier: str) -> tuple[str, str | None]:
+    """Save the choice; what no setting may name is answered in words."""
+    try:
+        save(identifier)
+    except ValueError as e:
+        return "", str(e)
+    return identifier, None
 
 
 def _resolved(name: str) -> tuple[str, str | None]:
