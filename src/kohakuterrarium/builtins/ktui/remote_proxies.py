@@ -7,7 +7,6 @@ drives (``remote_drives.py``).
 """
 
 import asyncio
-import os
 from pathlib import Path
 from dataclasses import dataclass, field
 from types import SimpleNamespace
@@ -560,8 +559,3 @@ def _raise_failed(body: Any) -> None:
     error = body.get("execution_error") if isinstance(body, dict) else None
     if error:
         raise RuntimeError(str(error))
-
-
-def server_token() -> str | None:
-    """A host token for a server that asks for one (``KT_HOST_TOKEN``)."""
-    return os.environ.get("KT_HOST_TOKEN") or None

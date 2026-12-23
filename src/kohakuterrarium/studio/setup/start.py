@@ -6,11 +6,15 @@ import tempfile
 from pathlib import Path
 
 from kohakuterrarium.packages.bundled import bundled, ensure_bundled
-from kohakuterrarium.packages.install import ensure
 from kohakuterrarium.packages.locations import get_package_root, project_dir
-from kohakuterrarium.studio.editors.creatures_crud import scaffold_creature
 from kohakuterrarium.studio.setup.state import SetupState
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.deferred import deferred
+
+ensure = deferred("kohakuterrarium.packages.install:ensure")
+scaffold_creature = deferred(
+    "kohakuterrarium.studio.editors.creatures_crud:scaffold_creature"
+)
 
 STARTER_PACKAGE = "kt-biome"
 READY_CREATURE = f"@{STARTER_PACKAGE}/creatures/general"

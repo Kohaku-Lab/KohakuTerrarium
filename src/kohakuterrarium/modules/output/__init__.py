@@ -1,13 +1,15 @@
 """Export output protocols, base classes, routers, and routing state."""
 
-from kohakuterrarium.modules.output.base import BaseOutputModule, OutputModule
-from kohakuterrarium.modules.output.router.router import OutputRouter, OutputState
-from kohakuterrarium.modules.output.router.multi import MultiOutputRouter
+from kohakuterrarium.utils.deferred import lazy_exports
 
-__all__ = [
-    "OutputModule",
-    "BaseOutputModule",
-    "OutputRouter",
-    "MultiOutputRouter",
-    "OutputState",
-]
+_EXPORTS = {
+    "BaseOutputModule": "kohakuterrarium.modules.output.base",
+    "OutputModule": "kohakuterrarium.modules.output.base",
+    "OutputRouter": "kohakuterrarium.modules.output.router.router",
+    "OutputState": "kohakuterrarium.modules.output.router.router",
+    "MultiOutputRouter": "kohakuterrarium.modules.output.router.multi",
+}
+
+__all__ = list(_EXPORTS)
+
+__getattr__, __dir__ = lazy_exports(__name__, _EXPORTS)

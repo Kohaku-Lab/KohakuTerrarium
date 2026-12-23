@@ -13,8 +13,8 @@ import numpy as np
 from kohakuvault import KVault, TextVault
 
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.session.search.block_types import BLOCK_TYPES
 from kohakuterrarium.session.search.blocks import (
-    BLOCK_TYPES,
     Block,
     BlockReader,
     fingerprint,

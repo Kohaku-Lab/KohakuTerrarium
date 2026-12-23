@@ -11,6 +11,7 @@ The script lives outside ``src/``; load it by path so the test runs from
 the in-place layout without requiring a pip install of ``scripts``.
 """
 
+import ast
 import importlib.util
 from pathlib import Path
 
@@ -62,6 +63,21 @@ def test_dep_graph_passes_all_gates(monkeypatch):
         v for v in dep_graph.check_tier_violations(runtime) if v[2] == "browser"
     ]
     assert browser_tier == [], browser_tier
+
+
+def test_a_deferred_function_is_an_edge_of_the_graph():
+    dep_graph = _load_dep_graph()
+    source = 'run = deferred(\n    "kohakuterrarium.studio.studio:Studio.open"\n)\n'
+    facts = dep_graph.extract_imports(
+        ast.parse(source), "kohakuterrarium.core.events", Path("events.py")
+    )
+    modules = {"kohakuterrarium.core.events", "kohakuterrarium.studio.studio"}
+    graph, _ = dep_graph.build_graph(facts, modules, include_in_function=True)
+    assert [v[:2] for v in dep_graph.check_tier_violations(graph)] == [
+        ("kohakuterrarium.core.events", "kohakuterrarium.studio.studio")
+    ]
+    eager, _ = dep_graph.build_graph(facts, modules, include_in_function=False)
+    assert not eager
 
 
 def test_the_browser_runtime_imports_only_errors_and_utils(monkeypatch):

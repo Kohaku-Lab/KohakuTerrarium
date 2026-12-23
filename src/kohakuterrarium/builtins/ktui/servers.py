@@ -6,13 +6,21 @@ launcher: ``--url``, else ``KT_SERVER_URL``, else the server ``kt serve`` record
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 
-from kohakuterrarium.builtins.ktui.remote_proxies import server_token
 from kohakuterrarium.utils.config_dir import server_run_dir
+from kohakuterrarium.utils.host_api import is_loopback
 
 DEFAULT_URL = "http://127.0.0.1:8001"
+# A server on this machine takes a connection at once; Windows tries a closed port for 2 s.
+_LOOPBACK_CONNECT_S = 0.5
+
+
+def server_token() -> str | None:
+    """A host token for a server that asks for one (``KT_HOST_TOKEN``)."""
+    return os.environ.get("KT_HOST_TOKEN") or None
 
 
 def server_url(explicit: str | None = None) -> str:
@@ -64,7 +72,9 @@ def tail(path: Path, lines: int, max_bytes: int = 256 * 1024) -> list[str]:
 def _client(url: str) -> httpx.AsyncClient:
     token = server_token()
     headers = {"X-KT-Host-Token": token} if token else {}
-    return httpx.AsyncClient(base_url=url, headers=headers, timeout=5)
+    here = is_loopback(urlsplit(url).hostname or "")
+    timeout = httpx.Timeout(5, connect=_LOOPBACK_CONNECT_S if here else 5)
+    return httpx.AsyncClient(base_url=url, headers=headers, timeout=timeout)
 
 
 async def stop_session(url: str, session_id: str) -> str | None:
