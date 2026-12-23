@@ -2,7 +2,7 @@
 
 import json
 
-from kohakuterrarium.api.app import lab_transport_error_handler
+from kohakuterrarium.api.errors import lab_transport_error_handler
 from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
     RequestFailedError,

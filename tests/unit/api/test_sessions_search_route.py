@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
 
 from kohakuterrarium.api import session_folders as folders_mod
-from kohakuterrarium.api.app import kt_error_handler
+from kohakuterrarium.api.errors import kt_error_handler
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.api.deps import get_service

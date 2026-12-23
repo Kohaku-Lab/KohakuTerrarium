@@ -154,6 +154,37 @@ async def test_a_model_chosen_by_another_process_is_in_the_next_reading(tmp_path
         await engine.shutdown()
 
 
+async def test_a_session_that_comes_back_is_never_listed_twice(tmp_path):
+    folder = tmp_path / "sessions"
+    engine = await _running(tmp_path, 1)
+    await engine.shutdown()
+    (saved_file,) = folder.glob("*.kohakutr")
+    saved_file = saved_file.rename(folder / "of_another_name.kohakutr")
+    engine = Terrarium(session_dir=folder)
+    service = LocalTerrariumService(engine)
+    seen = []
+
+    async def read():
+        rows = open_sessions.build_open_session_rows(
+            service, folder, await live_facts(service)
+        )
+        seen.append([(row["saved_name"], row["status"]) for row in rows])
+
+    try:
+        await read()
+        coming = asyncio.create_task(engine.adopt_session(saved_file))
+        while not coming.done():
+            await read()
+        await coming
+        await read()
+        assert {len(rows) for rows in seen} == {1}
+        assert seen[0] == [("of_another_name", "paused")]
+        assert seen[-1] == [("of_another_name", "running")]
+    finally:
+        close_session_index()
+        await engine.shutdown()
+
+
 class TestOpenSessions:
     def test_saved_rows_require_explicit_open_marker_and_nonterminal_status(
         self, tmp_path

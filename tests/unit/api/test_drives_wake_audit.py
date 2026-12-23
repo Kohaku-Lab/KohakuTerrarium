@@ -9,7 +9,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from kohakuterrarium.api.app import drive_error_handler
+from kohakuterrarium.api.errors import drive_error_handler
 from kohakuterrarium.api.auth.dependencies import get_optional_user
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import get_service
