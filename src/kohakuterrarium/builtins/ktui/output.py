@@ -12,9 +12,12 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
+    delivered_line,
     duration,
+    inbound_line,
     one_line,
     parse_detail,
+    trigger_line,
 )
 from kohakuterrarium.builtins.ktui.replay import (
     RESUME_TURNS,
@@ -24,11 +27,6 @@ from kohakuterrarium.builtins.ktui.replay import (
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_state import Job
-from kohakuterrarium.core.jobs.label import (
-    canonical_tool_name,
-    delivery_labels,
-    delivery_summary,
-)
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -243,17 +241,14 @@ class KtuiOutput(BaseOutputModule):
                 delivered = md.get("jobs") or [{"job_id": job_id}]
                 for entry in delivered:
                     view.end_job(str(entry.get("job_id", "")), "ok")
-                names = [canonical_tool_name(label) for label in delivery_labels(md)]
-                noun = "result" if len(names) <= 1 else f"{len(names)} results"
-                view.render(
-                    "notice",
-                    f"↙ background {noun} delivered · {delivery_summary(names)}",
-                    "accent",
-                    None,
-                )
+                view.render("notice", delivered_line(md), "accent", None)
             case "token_usage":
                 self._usage(md)
+            case "event_queue":
+                view.wait_for(md.get("waiting") or [])
             case "session_info":
+                if "waiting" in md:
+                    view.wait_for(md["waiting"] or [])
                 view.usage.model = (
                     md.get("llm_name") or md.get("model") or view.usage.model
                 )
@@ -281,8 +276,10 @@ class KtuiOutput(BaseOutputModule):
                     "accent",
                     None,
                 )
+            case "wire_inbound":
+                view.render("notice", inbound_line(md), "attention", None)
             case "trigger_fired":
-                self._trigger(name, md)
+                view.render("notice", trigger_line(md, name), "attention", None)
             case "drive_turn":
                 label = f"⟳ drive turn · {md.get('drive_kind') or 'drive'} {md.get('drive_id', '')}"
                 view.render(
@@ -344,13 +341,6 @@ class KtuiOutput(BaseOutputModule):
         usage.cached += int(md.get("cached_tokens", 0) or 0)
         if prompt:
             usage.last_prompt = prompt
-
-    def _trigger(self, name: str, md: dict) -> None:
-        channel = md.get("channel", "")
-        sender = md.get("sender", "")
-        content = one_line(content_display_text(md.get("content", "")), 100)
-        source = f"#{channel} · {sender}" if channel else (name or "trigger")
-        self.view.render("notice", f"⚡ {source}: {content}", "attention", None)
 
     def _progress(self, event: OutputEvent, payload: dict) -> None:
         key = str(event.update_target or event.id or payload.get("label", "progress"))

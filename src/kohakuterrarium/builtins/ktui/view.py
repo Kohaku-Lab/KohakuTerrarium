@@ -29,6 +29,7 @@ from kohakuterrarium.builtins.ktui.format import (
     one_line,
     result_summary,
     tokens,
+    waiting_line,
 )
 from kohakuterrarium.builtins.ktui.frame.live_row import LiveRow
 from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
@@ -51,6 +52,8 @@ from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace, tool_body
 # finished tool calls kept for the Work page: those that ran in the background or this long
 KEEP_FINISHED = 40
 WORTH_LISTING = 1.0
+# rows of the live region that say what waits for the creature
+WAITING_ROWS = 6
 UNREAD_KINDS = {
     "user_message",
     "assistant_end",
@@ -119,6 +122,11 @@ class CreatureView(SubagentCells, NoticeCells):
         self._compacting: Node | None = None
         self._progress: dict[str, Node] = {}
         self._queued: dict[str, tuple[str, Node | None]] = {}
+        # events from elsewhere that wait for the creature (id, line, tone) and their rows
+        self._waiting: list[tuple[str, str, str]] = []
+        self._waiting_rows: list[Node] = []
+        # cells that finished while a reply was being written: they follow it
+        self._after_reply: list[Any] = []
         self._runs = ToolRuns(self.doc, batch_size)
         self._held = ""
         self._sub_batch: dict[str, Node] = {}
@@ -181,6 +189,7 @@ class CreatureView(SubagentCells, NoticeCells):
         self.doc.set_printing(self._inline())
         for pending_id, (text, _) in list(self._queued.items()):
             self._queue_add(pending_id, text)
+        self._waiting_draw()
         if self.processing:
             self._status_on()
 
@@ -236,6 +245,7 @@ class CreatureView(SubagentCells, NoticeCells):
         self._closed.clear()
         self._sub_batch.clear()
         self._held = ""
+        self._after_reply.clear()
         self._runs = ToolRuns(self.doc, self.batch_size)
         self.messages.clear()
         self.artifacts.clear()
@@ -253,6 +263,7 @@ class CreatureView(SubagentCells, NoticeCells):
             if node is not None:
                 node.remove()
             self._queued[pending_id] = (text, None)
+        self._waiting_clear()
 
     # -- messages -------------------------------------------------------
 
@@ -340,6 +351,17 @@ class CreatureView(SubagentCells, NoticeCells):
         self._assistant = self._reply = None
         if end_run:
             self._runs.end()
+        after, self._after_reply = self._after_reply, []
+        for spec in after:
+            self._seal(spec)
+
+    def _seal_late(self, spec: Any) -> None:
+        """Adds the cell of background work that ended, never inside a running reply."""
+        if self._assistant is not None:
+            self._after_reply.append(spec)
+            return
+        self._assistant_end()
+        self._seal(spec)
 
     # -- turn status ----------------------------------------------------
 
@@ -391,8 +413,42 @@ class CreatureView(SubagentCells, NoticeCells):
         return pending_id
 
     @property
-    def queued_count(self) -> int:
+    def cancellable(self) -> int:
+        """Queued messages of one's own, which can still be taken back."""
         return len(self._queued)
+
+    @property
+    def queued_count(self) -> int:
+        """Messages and events that wait for the creature."""
+        return len(self._queued) + sum(
+            1 for wid, _, _ in self._waiting if wid not in self._queued
+        )
+
+    def wait_for(self, waiting: list[dict]) -> None:
+        """Shows what waits in the creature's queue beside the messages sent from here."""
+        self._waiting = [
+            (str(item.get("id", "")), *waiting_line(item)) for item in waiting
+        ]
+        self._waiting_draw()
+
+    def _waiting_draw(self) -> None:
+        self._waiting_clear()
+        if not self.focused:
+            return
+        rows = [
+            (line, tone) for wid, line, tone in self._waiting if wid not in self._queued
+        ]
+        more = len(rows) - WAITING_ROWS
+        if more > 0:
+            rows = [*rows[:WAITING_ROWS], (f"  … {more} more waiting", "faint")]
+        self._waiting_rows = [
+            self.app.live.add(Text(line, tone=tone)) for line, tone in rows
+        ]
+
+    def _waiting_clear(self) -> None:
+        for row in self._waiting_rows:
+            row.remove()
+        self._waiting_rows = []
 
     # -- tools and sub-agents ---------------------------------------------
 
@@ -435,11 +491,10 @@ class CreatureView(SubagentCells, NoticeCells):
             self._runs.done(job_id)
         if cell is None:
             # backgrounded: the call's cell was never opened
-            self._assistant_end()
             spec = Cell(
                 role="tool", title=name, status=status, tone="tool", detail=summary
             )
-            self._seal(spec)
+            self._seal_late(spec)
             return
 
         body = None if error else tool_body(name, args, output)
