@@ -47,7 +47,7 @@
         <span v-else-if="mod.dirty || docDirty" class="text-iolite dark:text-iolite-light"> ● {{ t("studio.frame.unsaved") }} </span>
         <span v-else-if="mod.saved">✓ {{ t("studio.frame.saved") }}</span>
         <div class="flex-1" />
-        <span v-if="mod.path" class="font-mono">{{ mod.path }}</span>
+        <span v-if="mod.path" class="font-mono truncate" :title="mod.path">{{ mod.path }}</span>
         <span class="ml-2">Ctrl/Cmd-S</span>
       </template>
     </EditorFrame>

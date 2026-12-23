@@ -3,7 +3,7 @@
     <button class="h-8 px-2 rounded-lg inline-flex items-center gap-1.5 text-[13px] text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('studio.frame.back')" data-test="module-back" @click="$emit('back')"><span class="i-carbon-arrow-left" />{{ t("studioApp.nav.overview") }}</button>
     <span class="text-warm-400">/</span>
     <span :class="[meta.icon, meta.accent]" class="shrink-0" />
-    <h1 class="text-[14px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ name }}</h1>
+    <h1 class="text-[14px] font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name">{{ name }}</h1>
     <span class="text-[11px] text-warm-500 shrink-0 max-lg:hidden">{{ t(`studioApp.kind.${kind}.noun`) }}</span>
     <span v-if="dirty" class="flex items-center gap-1 text-[11px] text-iolite dark:text-iolite-light shrink-0" :title="t('studio.frame.unsaved')">
       <span class="w-1.5 h-1.5 rounded-full bg-iolite-mark" />
