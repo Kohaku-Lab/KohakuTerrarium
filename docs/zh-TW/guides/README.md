@@ -53,7 +53,8 @@ tags:
 
 ## 發佈與部署
 
-- [聊天小工具](chat-widgets.md)：畫布（`canvas`）上的網頁、文件、程式碼與圖片，以及套件的小工具渲染器。
+- [畫布](canvas.md)：查看、比較與保存生物做出來的網頁、文件、程式碼與圖片。
+- [聊天小工具](chat-widgets.md)：行內 UI、生物怎麼使用 `canvas`，以及套件的小工具渲染器。
 - [UI 擴充](ui-extensions.md)：在網頁介面加入自己的分頁、面板與渲染器。
 - [套件](packages.md)：透過 `kt install` 安裝、`kohaku.yaml` manifest、`@pkg/` 參照、發佈自己的套件。
 - [Serving](serving.md)：`kt serve` 提供的 HTTP API + WebSocket + 網頁 dashboard、`kt app` 提供桌面版。

@@ -15,12 +15,12 @@ tags:
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
-| 看打開中工作階段的 token 與估計費用 | 工作階段的設定 → **費用** | Settings（`alt+5`）→ **Cost** | |
-| 看已儲存工作階段每一輪的 token | 歷史 → 那個工作階段 → **Cost** | | |
+| 看打開中工作階段的 token 與估計費用 | 工作階段的設定 → **費用** | 全螢幕（`ctrl+t`）的 Settings（`alt+5`） → **Cost** | |
+| 看已儲存工作階段每一輪的 token | **歷史** → **檢視** → **Cost** | | |
 | 看 Codex 或 Grok 訂閱還剩多少 | 設定 → **帳戶** | | |
 | 換便宜一點的模型 | [模型與金鑰](models-and-keys.md) | `/model` | `kt model default <name>` |
 | 工作階段摘要由誰撰寫 | 設定 → **生物執行** → **工作階段摘要** | | |
-| 讓生物在上限停下來 | **工具與外掛** → `budget` | Settings → **Plugins** → `budget` | `plugins:` 底下的 [`budget`](../reference/builtin-plugins.md#budget) |
+| 讓生物在上限停下來 | 工作階段的設定 → **工具與外掛** → **外掛** → `budget` | `/plugin` → `budget` | `plugins:` 底下的 [`budget`](../reference/builtin-plugins.md#budget) |
 
 ## 估計費用怎麼算
 

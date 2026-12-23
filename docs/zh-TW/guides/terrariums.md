@@ -27,7 +27,7 @@ tags:
 | 啟動 | **新工作階段** → **由設定** | | `kt run <recipe>`、`kt-ui <recipe>` |
 | 在執行中的工作階段加入生物或頻道 | 關係圖 → **新增** | Graph 頁（`alt+2`），或 `/spawn` | `kt run` 的 `--add`、`--channel` |
 | 改變誰聽得到誰 | 關係圖 | Graph 頁 | 配方裡的 `channels` 與 `output_wiring` |
-| 設定團隊能長多大 | 設定 → **生物執行**；單隻生物則在關係圖裡它的詳細資料 | Settings（`alt+5`）→ **Spawned creatures** | `kt config spawn` |
+| 設定團隊能長多大 | 設定 → **生物執行**；單隻生物則在關係圖裡它的詳細資料 | `ctrl+k` → **Spawned creatures** | `kt config spawn` |
 
 ## 設定結構
 

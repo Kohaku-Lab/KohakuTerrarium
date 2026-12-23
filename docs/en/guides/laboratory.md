@@ -25,6 +25,8 @@ how-to. For the design rationale see
 | Give it its own keys | Settings → **Providers** → **Manage on** | | `kt login` on that machine, with its `KT_CONFIG_DIR` |
 | Disconnect or block it | Settings → **Sites** → the machine's menu | | |
 
+**Sites**, **Run on** and **Manage on** appear on a server that runs with `--mode lab-host`.
+
 ## When to use it
 
 Use lab-host mode when:

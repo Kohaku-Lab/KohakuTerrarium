@@ -20,10 +20,10 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Go on with an old session | **History** → the session → **Resume** | `/resume`, or the launcher (`kt-ui`) | `kt resume`, `kt resume --last` |
-| Search what was said | **History** → the session → **Find** | | `kt search <session> <words>` |
+| Search what was said | **History** → **View** → **Find** | | `kt search <session> <words>` |
 | Copy it into a new one | | `/fork` | |
-| Write the conversation to a file | **History** → the session → **Export** | `/export` | |
-| Delete it | **History** → the session → **Delete** | The launcher | |
+| Write the conversation to a file | **History** → **View** → **Export** | `/export` | |
+| Delete it | **History** → the session's menu (`···`) → **Delete** | The launcher | |
 | Keep sessions in another folder | | | `KT_SESSION_DIR`, or `--session <file>` for one run |
 | Do not save this one | | | `--no-session` |
 | Choose who writes the one-line summaries | Settings → **Creature runtime** → **Session summaries** | | |

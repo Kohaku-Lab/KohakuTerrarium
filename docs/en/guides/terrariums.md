@@ -27,7 +27,7 @@ We treat terrarium as a **proposed architecture** for horizontal multi-agent: th
 | Start one | **New session** → **From a config** | | `kt run <recipe>`, `kt-ui <recipe>` |
 | Add a creature or a channel to a running session | The graph → **Add** | The Graph page (`alt+2`), or `/spawn` | `--add`, `--channel` of `kt run` |
 | Change who hears whom | The graph | The Graph page | `channels` and `output_wiring` in the recipe |
-| Set how far a team may grow | Settings → **Creature runtime**; for one creature, its details in the graph | Settings (`alt+5`) → **Spawned creatures** | `kt config spawn` |
+| Set how far a team may grow | Settings → **Creature runtime**; for one creature, its details in the graph | `ctrl+k` → **Spawned creatures** | `kt config spawn` |
 
 ## Config anatomy
 
