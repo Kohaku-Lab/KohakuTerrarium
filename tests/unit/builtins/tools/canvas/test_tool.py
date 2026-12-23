@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
+from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.builtins.tools.canvas.hosts import PRESETS
 from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
@@ -13,6 +14,7 @@ from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.widgets.service import WidgetMessage
 from kohakuterrarium.modules.tool.base import ToolConfig, ToolContext
+from kohakuterrarium.session.pearls.book import pearl_book
 from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.pearls import save_pearl
@@ -58,6 +60,11 @@ async def _ok(tool, ctx, **args):
     return result.output
 
 
+async def _ok_image(tool, ctx, args):
+    result = await tool._execute(args, ctx)
+    assert result.error is None and "version 1" in result.output[0].text
+
+
 async def _make(tool, ctx, **extra):
     return (await _ok(tool, ctx, **{**PAGE, **extra})).split()[1]
 
@@ -97,15 +104,20 @@ class TestOptions:
         assert other.allowed_hosts == () and other.max_document_bytes == 9 * 1024
 
     def test_guidance_names_the_hosts_and_the_viewport(self):
+        assert CanvasTool.guidance_renderers == {"kt.app"}
         guidance = CanvasTool().prompt_contribution()
         assert "about 400px" in guidance and "`kt.viewport`" in guidance
         assert "esm.sh" in guidance
         offline = CanvasTool(allowed_hosts=[]).prompt_contribution()
         assert "no network" in offline and "esm.sh" not in offline
 
-    def test_former_names_reach_it(self):
+    def test_former_names_reach_it_and_none_asks_for_permission(self):
         for name in ("canvas", "show_app", "canvas_image"):
-            assert isinstance(get_builtin_tool(name), CanvasTool)
+            tool = get_builtin_tool(name)
+            assert isinstance(tool, CanvasTool)
+            gate = PermGatePlugin(skip_unchanging=True)
+            assert not gate._gates_tool(tool.tool_name, tool)
+            assert not gate._gates_tool(name, tool)
 
 
 class TestPageWithoutASession:
@@ -342,17 +354,32 @@ class TestNewerVersion:
         assert len((await _pearl(agent, store))["versions"]) == 3
 
     async def test_after_a_restart_the_creature_is_shown_the_newest_first(
-        self, recorded
+        self, recorded, store
     ):
-        tool, ctx, _ = recorded
+        """Unless the newest is its own and the call names what it replaces."""
+        tool, ctx, agent = recorded
         pearl = await _make(tool, ctx, data={"n": 2})
-        fresh = CanvasTool()
         edits = [{"find": "'n'>0", "replace": "'n'>9"}]
         change = {"action": "edit", "pearl": pearl, "edits": edits}
-        first = await fresh._execute(change, ctx)
-        assert first.exit_code == 1 and DOC in first.output
-        assert '"n": 2' in first.output
-        await _ok(fresh, ctx, **change)
+        for whole in (
+            {"content": "<b>all</b>"},
+            {"data": {"n": 3}},
+            {**change, "data": {}},
+        ):
+            first = await CanvasTool()._execute({**change, "edits": None, **whole}, ctx)
+            assert first.exit_code == 1 and DOC in first.output
+            assert '"n": 2' in first.output
+        assert "version 2" in await _ok(CanvasTool(), ctx, **change)
+
+        user = SimpleNamespace(name="alice", creature_id="alice", agent=agent)
+        newest = (await _pearl(agent, store))["versions"][-1]
+        text = "<p>mine</p>"
+        await save_pearl(user, store, pearl, newest["version_id"], text)
+        again = {**change, "edits": [{"find": "mine", "replace": "yours"}]}
+        fresh = CanvasTool()
+        shown = await fresh._execute(again, ctx)
+        assert shown.exit_code == 1 and text in shown.output
+        assert "version 4" in await _ok(fresh, ctx, **again)
 
     async def test_edits_that_still_fit_are_applied_to_the_newer_version(
         self, recorded, store
@@ -410,6 +437,21 @@ class TestNewerVersion:
 
 
 class TestImages:
+    async def test_making_a_file_again_waits_for_who_changes_the_pearl(
+        self, recorded, store, tmp_path
+    ):
+        tool, ctx, agent = recorded
+        make = {"action": "make", "kind": "image", "path": "a.png"}
+        Image.new("RGB", (2, 2), "red").save(tmp_path / "a.png")
+        await _ok_image(tool, ctx, make)
+        Image.new("RGB", (2, 2), "blue").save(tmp_path / "a.png")
+        async with pearl_book(agent).lock:
+            again = asyncio.create_task(tool._execute(make, ctx))
+            done, _ = await asyncio.wait({again}, timeout=0.2)
+            assert not done
+            assert len((await _pearl(agent, store))["versions"]) == 1
+        assert "version 2" in (await again).output[0].text
+
     async def test_an_edit_by_path_is_a_version_of_the_same_pearl(
         self, recorded, store, tmp_path
     ):

@@ -12,7 +12,10 @@ async function openWizard() {
     global: {
       stubs: {
         "el-dialog": { template: "<div><slot /></div>" },
-        "el-input": true,
+        "el-input": {
+          props: ["modelValue"],
+          template: `<input :value="modelValue" @input="$emit('update:modelValue', $event.target.value)" />`,
+        },
         "el-button": true,
         "el-checkbox": {
           props: ["modelValue"],
@@ -53,5 +56,17 @@ describe("SpawnClientWizard", () => {
       "kt service install --client --name worker-1 --host-url ws://kt.example:9100 --host-token <paste-token-here>",
     )
     expect(wizard.text()).not.toContain("kt client --host ")
+  })
+
+  it("says of the address in the field whether the connection is encrypted", async () => {
+    vi.spyOn(nodesAPI, "labStatus").mockResolvedValue({ lab_bind: "0.0.0.0:9100" })
+    vi.spyOn(useHostsStore(), "activeHost", "get").mockReturnValue({ url: "https://kt.example" })
+    const wizard = await openWizard()
+    expect(wizard.text()).toContain("This connection is not encrypted")
+    await wizard.find("input").setValue("wss://kt.example/lab")
+    expect(wizard.text()).toContain("This connection is encrypted")
+    expect(wizard.text()).not.toContain("not encrypted")
+    await wizard.find("input").setValue("ws://127.0.0.1:9100")
+    expect(wizard.text()).not.toContain("encrypted")
   })
 })

@@ -48,6 +48,11 @@ change is a version the user can go back to.
 `path` is a PNG, JPEG, GIF or WEBP file up to 20 MB, copied into the session.
 The same file again is the next version of its pearl.
 
+### A page
+
+One self-contained HTML document. It shows in a side pane of about 400px, in the
+chat or full screen, so build it responsive.
+
 ### Bridge (inside a page)
 
 | Call | Meaning |
@@ -59,7 +64,8 @@ The same file again is the next version of its pearl.
 | `kt.viewport` | `{width, height, mode}`; mode is `chat`, `canvas`, `fullscreen` or `tab` |
 | `kt.on(name, fn)` | `theme`, `data`, `state` and `viewport` changes from the host |
 
-Theme variables: `--kt-bg`, `--kt-fg`, `--kt-muted`, `--kt-accent`,
+Theme variables: `--kt-bg`, `--kt-fg`, `--kt-muted`, `--kt-accent` (a button
+with white words), `--kt-accent-text` (words in the accent colour),
 `--kt-border`, `--kt-card`, `--kt-font`, `--kt-mono`.
 
 Messages from a page reach you as `widget_event` input marked untrusted when no

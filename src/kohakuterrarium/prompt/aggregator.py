@@ -9,6 +9,7 @@ Framework-hint overrides may replace canonical blocks; an empty override omits
 that block entirely.
 """
 
+from collections.abc import Container
 from typing import Any
 
 from kohakuterrarium.builtin_skills import get_all_subagent_docs, get_all_tool_docs
@@ -223,6 +224,7 @@ def aggregate_system_prompt(
     runtime_plugins: PluginManager | None = None,
     plugin_context: RuntimePluginContext | None = None,
     visibility: ToolVisibility | None = None,
+    renderers: Container[str] | None = None,
     background_jobs: bool = True,
 ) -> str:
     """Build a complete system prompt in stable component order.
@@ -278,7 +280,7 @@ def aggregate_system_prompt(
     # Tool guidance follows inventory and obeys the same inclusion gate.
     if registry and include_tools:
         guidance = build_tool_guidance_section(
-            registry, visible_tool_names(registry, visibility)
+            registry, visible_tool_names(registry, visibility), renderers
         )
         if guidance:
             parts.append(guidance)

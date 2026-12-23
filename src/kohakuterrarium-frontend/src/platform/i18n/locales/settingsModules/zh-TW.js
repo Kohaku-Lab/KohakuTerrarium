@@ -68,7 +68,7 @@ export default {
   "settings.moduleInfo.plugin.compact.auto":
     "權杖用量較高時啟動背景壓縮；關閉後，生物仍在輪次邊界檢查壓縮，子代理不再自動觸發。",
   "settings.moduleInfo.plugin.goal": "提供選用的 /goal 指令和基於驅動的目標提示。",
-  "settings.moduleInfo.plugin.ui.apps": "允許生物顯示互動式 HTML 應用。",
+  "settings.moduleInfo.plugin.ui.apps": "讓生物把頁面、文件、程式碼和圖片放到聊天旁邊的畫布上。",
   "settings.moduleInfo.plugin.ui.declarative": "在回覆中顯示表格、圖表、示意圖和控制項。",
   "settings.moduleInfo.plugin.ui.view": "允許生物提議檢視變更，由使用者決定是否套用。",
   "settings.moduleInfo.plugin.repeat_guard": "攔截使用相同參數反覆以相同方式失敗的工具呼叫。",

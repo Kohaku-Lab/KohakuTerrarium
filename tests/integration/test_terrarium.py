@@ -1276,6 +1276,7 @@ class TestTerrariumIntegration:
             pwd=str(tmp_path),
             agents=["alice", "bob", "carol"],
         )
+        store.meta["name"] = "Harbour"
         await service.engine.attach_session(gid, store)
 
         # --- AUTO-SPLIT: remove the bridge creature -------------------
@@ -1395,6 +1396,15 @@ class TestTerrariumIntegration:
         assert store_alice is not store_carol
         assert store_alice.meta["parent_session_ids"] == [gid]
         assert store_carol.meta["parent_session_ids"] == [gid]
+        # The part that keeps the id keeps the name; the other says who is in it.
+        parts = {alice_info.graph_id: "alice", carol_info.graph_id: "carol"}
+        for part, own in ((alice_info, store_alice), (carol_info, store_carol)):
+            called = "Harbour" if part.graph_id == gid else f"Harbour · {part.name}"
+            assert own.meta["name"] == called
+        rows = (await service.runtime_graph_snapshot())["graphs"]
+        away = next(key for key in parts if key != gid)
+        shown = {row["graph_id"]: row["name"] for row in rows}
+        assert shown[away] == f"Harbour · {parts[away]}"
         # Each half keeps the cap; a channel of the removed bob has no owner.
         assert owners(store_alice) == {}
         assert owners(store_carol) == {"notes": "carol", "bobs": None}
@@ -1433,6 +1443,7 @@ class TestTerrariumIntegration:
             store_carol.session_id,
         }
         assert "merged_at" in merged_store.meta
+        assert merged_store.meta["name"] == "Harbour"
         assert owners(merged_store) == {"notes": "carol", "bobs": None}
         for name in ("alice", "carol"):
             assert [

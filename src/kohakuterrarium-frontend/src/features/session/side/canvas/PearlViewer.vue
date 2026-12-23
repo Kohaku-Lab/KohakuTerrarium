@@ -8,7 +8,7 @@
         <img :src="side.url" :alt="pearl.title" class="max-w-full rounded shadow-sm object-contain" :class="shown.other ? '' : 'max-h-full'" data-test="pearl-image" />
       </figure>
     </div>
-    <DiffView v-else-if="shown.other" class="flex-1 min-h-0" :original="diff.original" :modified="diff.modified" :language="diff.language" wrap />
+    <DiffView v-else-if="shown.other" class="flex-1 min-h-0" :original="diff.original" :modified="diff.modified" :language="diff.language" wrap :overview="false" />
     <div v-else-if="source || pearl.kind === 'code'" class="flex-1 min-h-0"><CodeFileView :text="textOf(shown.detail)" :language="pearlLanguage(pearl)" :wrap="pearl.kind === 'doc'" :picking="pointing" @pick="$emit('pointed', linesPlace(textOf(shown.detail), $event))" /></div>
     <div v-else-if="pearl.kind === 'doc'" class="flex-1 min-h-0 overflow-auto" data-test="pearl-doc">
       <div class="pearl-doc max-w-3xl mx-auto px-5 py-4 text-sm text-warm-800 dark:text-warm-200"><MarkdownRenderer :content="shown.detail.text" :can-pin="false" /></div>
