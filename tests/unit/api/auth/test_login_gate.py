@@ -123,6 +123,8 @@ FOR_USERS = {
     "/api/catalog/manifest/sync": "files",
     "/api/catalog/modules/": "files",
     "/api/catalog/workspace/": "files",
+    "/api/registry/x/copy": "files",
+    "/api/catalog/packages/x/copy": "files",
     "/api/studio/creatures": "files",
     "/api/studio/creatures/": "files",
     "/api/studio/modules/": "files",

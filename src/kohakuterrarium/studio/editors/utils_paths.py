@@ -4,6 +4,7 @@ Validates user-supplied names and resolves relative paths without allowing
 workspace escape. Workspace I/O boundaries rely on these checks.
 """
 
+from collections.abc import Callable
 from pathlib import Path
 
 from kohakuterrarium.utils.file.path import real_path
@@ -42,6 +43,14 @@ def sanitize_name(name: str) -> str:
     if name.lower() in _WINDOWS_RESERVED:
         raise ValueError(f"name is a reserved OS name: {name!r}")
     return name
+
+
+def free_name(name: str, taken: Callable[[str], bool]) -> str:
+    """``name``, or with the first number that makes it one nothing has yet."""
+    free, number = name, 2
+    while taken(free):
+        free, number = f"{name}-{number}", number + 1
+    return free
 
 
 def ensure_in_root(root: Path, rel: str) -> Path:

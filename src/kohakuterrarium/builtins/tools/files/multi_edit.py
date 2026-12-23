@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.tools.files.edit import (
     update_edit_read_state,
 )
 from kohakuterrarium.builtins.tools.files.missing import file_not_found
+from kohakuterrarium.builtins.tools.files.packaged import package_note
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -260,6 +261,8 @@ class MultiEditTool(BaseTool):
                 skipped,
                 file_changed=file_changed,
             )
+            if file_changed:
+                output += package_note(file_path)
 
             metadata = (
                 {

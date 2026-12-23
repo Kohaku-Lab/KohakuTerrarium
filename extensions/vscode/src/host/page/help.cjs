@@ -33,9 +33,17 @@ class Help {
     return findCommand({ chosen: this.settings().get('command') || '' })
   }
 
-  /** Whether opening a page may start KT: there is none, and the user asks for no other one. */
+  /**
+   * Whether opening a page may start KT: there is none, and the user asks for no other one.
+   * After the one of the desktop app only a press does, as the app may be starting again.
+   */
   mayStart(error) {
-    return error.code === 'KT_NOT_RUNNING' && !this.finder.given() && this.settings().get('startAutomatically') !== false
+    return (
+      error.code === 'KT_NOT_RUNNING' &&
+      !this.finder.given() &&
+      !this.finder.wasApp() &&
+      this.settings().get('startAutomatically') !== false
+    )
   }
 
   /** Start KT, once for all pages; false when it is not installed. */
@@ -76,19 +84,26 @@ class Help {
     const there = place
       ? [t('This window works on {0}, so KohakuTerrarium has to run there. One on your own computer does not reach its files.', place)]
       : []
+    const app = this.finder.wasApp()
+    const why = app
+      ? [
+          t('The KohakuTerrarium app does not answer.'),
+          t('It was closed or is starting again. You can also use KohakuTerrarium without it.'),
+        ]
+      : []
+    const last = app ? again : address
     if (await this.command())
       return {
-        lines: [t('KohakuTerrarium is not running.'), ...there],
-        buttons: [{ id: 'start', text: t('Start KohakuTerrarium') }, address],
+        lines: app ? why : [t('KohakuTerrarium is not running.'), ...there],
+        buttons: [{ id: 'start', text: t('Start KohakuTerrarium') }, last],
       }
     return {
       lines: [
-        t('KohakuTerrarium is not installed yet.'),
-        ...there,
+        ...(app ? why : [t('KohakuTerrarium is not installed yet.'), ...there]),
         t('The button runs this line in a terminal. It installs for your user only.'),
       ],
       detail: installer().line,
-      buttons: [{ id: 'install', text: t('Install KohakuTerrarium') }, { id: 'guide', text: t('Other Ways') }, address],
+      buttons: [{ id: 'install', text: t('Install KohakuTerrarium') }, { id: 'guide', text: t('Other Ways') }, last],
     }
   }
 

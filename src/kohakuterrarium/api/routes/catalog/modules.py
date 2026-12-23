@@ -5,6 +5,7 @@ import asyncio
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.routes.catalog._deps import (
     get_workspace,
     get_workspace_to_read,
@@ -18,6 +19,9 @@ from kohakuterrarium.studio.editors.workspace.manifest import KNOWN_KINDS, Works
 from kohakuterrarium.utils.deferred import deferred
 
 check_module = deferred("kohakuterrarium.studio.editors.module_check:check_module")
+_open_workspace = deferred(
+    "kohakuterrarium.studio.editors.workspace.fs:LocalWorkspace.open"
+)
 
 router = APIRouter()
 
@@ -122,6 +126,33 @@ async def module_wiring(
     try:
         info = ws.module_wiring(kind, name)  # type: ignore[attr-defined]
         return {**info, "users": ws.module_users(kind, name)}  # type: ignore[attr-defined]
+    except FileNotFoundError:
+        raise HTTPException(
+            404, detail={"code": "not_found", "message": f"{kind}/{name} not found"}
+        )
+    except ValueError as e:
+        raise HTTPException(400, detail={"code": "invalid_name", "message": str(e)})
+
+
+@router.post("/{kind}/{name}/copy", status_code=201)
+async def copy_module(
+    kind: str,
+    name: str,
+    ws: Workspace = Depends(get_workspace_to_read),
+    paths: HostPaths = Depends(get_host_paths),
+) -> dict:
+    """Copy a module of the open workspace into the caller's own project.
+
+    Answers with the copy, under a name that is free there, and the ``root`` it is in.
+    """
+    _check_kind(kind)
+
+    def copy() -> dict:
+        project = _open_workspace(paths.own_project(create=True))
+        return {**project.take_module_copy(ws, kind, name), "root": project.root}
+
+    try:
+        return await asyncio.to_thread(copy)
     except FileNotFoundError:
         raise HTTPException(
             404, detail={"code": "not_found", "message": f"{kind}/{name} not found"}

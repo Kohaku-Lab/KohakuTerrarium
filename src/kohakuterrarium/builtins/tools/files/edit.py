@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.files.missing import file_not_found
+from kohakuterrarium.builtins.tools.files.packaged import package_note
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -325,7 +326,10 @@ class EditTool(BaseTool):
             self._update_read_state(file_path, context)
 
             return ToolResult(
-                output=(f"Edited {file_path}\n" f"  {replaced} replacement(s) made"),
+                output=(
+                    f"Edited {file_path}\n  {replaced} replacement(s) made"
+                    f"{package_note(file_path)}"
+                ),
                 exit_code=0,
                 metadata={
                     "change": await asyncio.to_thread(
@@ -422,7 +426,7 @@ class EditTool(BaseTool):
                 output=(
                     f"Edited {file_path}\n"
                     f"  {len(hunks)} hunk(s) applied\n"
-                    f"  +{added} -{removed} lines"
+                    f"  +{added} -{removed} lines{package_note(file_path)}"
                 ),
                 exit_code=0,
                 metadata={

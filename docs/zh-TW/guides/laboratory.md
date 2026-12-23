@@ -415,18 +415,20 @@ POST /api/sessions/{primary_sid}/resume
 }
 ```
 
-當你省略 `members` 時，route 會從 primary 持久化的
-`cluster_members` meta 自動探索 members；這份資料在
-`stop_session` 時被存下，所以 cluster 拓樸可以撐過完整的重啟。
+省略 `members` 時，route 會從已儲存的 session 讀取成員。團隊執行期間，主機把團隊記在每個
+成員的檔案裡，所以斷電也不會遺失任何一個。`on_node` 也省略時，每個成員在自己的機器上恢復。
+
+機器沒有連線的成員不會拖住其他成員：其他成員一起恢復，回應用 `absent` 列出缺少的生物，
+等它們的機器回來後會自動加入。session 已被你刪除的成員會略過。把 session 帶到
+另一台機器上恢復時，它不帶原來的團隊。
 
 已經在執行的 session，不論在主機還是 worker 上，都不會再 resume 一次：回應就是
 正在執行的那個 session，帶有 `"already_running": true`，`on_node` 是它所在的機器，
 不論請求指定了哪台機器或哪個資料夾。團隊中仍在執行的成員保持原樣，其他成員會加入
 它們。
 
-> Resume 要求每一個指定的 worker 都已連線。如果有一個離線，
-> 你會拿到 `404 not a connected lab node`；重連 worker 後再試，
-> 或指定另一個 worker。
+> 你自己指定的機器必須已連線。如果它不在線，你會拿到 `404 not a connected lab node`；
+> 重新連線後再試，或指定另一台。
 
 線路上實際發生什麼（完整機制見[概念文件](../concepts/laboratory.md)）：
 主機打開每個 member 的鏡像檔案、checkpoint 記憶體裡的寫入、
@@ -460,8 +462,8 @@ POST /api/sessions/{primary_sid}/resume
 
 - 它的生物、生物的 id 和 session 仍然屬於它。其他 worker 報出同樣的
   名字會被忽略，新的生物會拿到別的 id。
-- 橫跨到它的團隊，在它回來後立刻又是一個團隊。如果它的程序重新啟動過，等你恢復
-  在那裡執行的 session 之後，團隊就會恢復。
+- 橫跨到它的團隊，在它回來後立刻又是一個團隊。如果它的程序重新啟動過，
+  或者主機也重新啟動過，主機會在那裡恢復執行中的團隊所缺少的成員。
 - 期間記錄的內容會補送到主機的鏡像。
 - `group_status` 仍然列出它的生物：依最後已知的狀態，並附上它離線的時間。其他群組工具
   不會做需要它的變更，並會說明原因；下一點除外。

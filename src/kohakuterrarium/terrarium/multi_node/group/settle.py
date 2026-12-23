@@ -12,7 +12,11 @@ from typing import TYPE_CHECKING, Any, TypeVar
 from kohakuterrarium.terrarium.graph.topology import find_components
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_graph
 from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts, is_there
-from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, Bridge
+from kohakuterrarium.terrarium.multi_node.record import (
+    HOST_NODE,
+    Bridge,
+    teams_changed,
+)
 from kohakuterrarium.terrarium.multi_node.replication import (
     forget_graphs,
     record_cluster_link,
@@ -249,6 +253,7 @@ def _cut_links(service: "MultiNodeTerrariumService", settled: Settled) -> None:
                 service._cluster_links.discard(link)
                 service._cluster_link_refs.pop(link, None)
                 service._record.links.pop(link, None)
+    teams_changed(service)
 
 
 def _link(service: "MultiNodeTerrariumService", one: Part, other: Part) -> None:
@@ -261,6 +266,7 @@ def _link(service: "MultiNodeTerrariumService", one: Part, other: Part) -> None:
         record_cluster_link(service, link)
     else:
         record.links[link] = 1
+        teams_changed(service)
 
 
 async def _hear(

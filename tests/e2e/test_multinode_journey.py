@@ -39,6 +39,7 @@ import os
 import re
 import traceback
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -55,6 +56,7 @@ from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.search import search as memory_search
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
+from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptEntry
 
 pytestmark = pytest.mark.timeout(900)
@@ -3480,27 +3482,39 @@ async def _drive_spawned_team(host, w1, cfg, tmp_path, bugs: _BugLog):
         )
         far, quiet = (named(w3, name).graph_id for name in ("far", "quiet"))
 
-    async with RealLabWorker("w3", host.lab_ws_url, tmp_path / "w3") as w3:
-        await joined(w3)
-        await get_service().list_creatures()
-        waits = {("w3", far), ("w3", quiet)}
-        bugs.check("33 the team waits", record.awaited == waits, str(record.awaited))
-        rr = await host.http.delete(f"/api/sessions/{quiet}", timeout=60)
-        bugs.check("33 delete one of them", rr.status_code == 200, rr.text[:300])
-        waits = {("w3", far)}
-        bugs.check("33 it waits no more", record.awaited == waits, str(record.awaited))
+    adopt, deleted = Terrarium.adopt_session, []
 
-        await resume(far, "w3")
-        [back] = w3.engine.list_creatures()
-        bugs.check(
-            "33 the child is below the lead again",
-            back.parent_creature_id == chief.creature_id
-            and frozenset({("w1", sid), ("w3", far)}) in get_service()._cluster_links
-            and not record.awaited,
-            f"{get_service()._cluster_links} {record.awaited}",
-        )
-        await _use_tool(chief, "send_channel", channel="news", message="last word")
-        bugs.check(
-            "33 the channel passes after the restart",
-            await _was_read(back, "last word"),
-        )
+    async def delete_one_meanwhile(*args, **kwargs):
+        if not deleted:
+            deleted.append(None)
+            rr = await host.http.delete(f"/api/sessions/{quiet}", timeout=60)
+            bugs.check("33 delete one of them", rr.status_code == 200, rr.text[:300])
+        return await adopt(*args, **kwargs)
+
+    meanwhile = patch.object(Terrarium, "adopt_session", delete_one_meanwhile)
+    worker = RealLabWorker("w3", host.lab_ws_url, tmp_path / "w3")
+    with meanwhile:
+        async with worker as w3:
+            await joined(w3)
+            # The team comes back by itself, without the one deleted meanwhile.
+            await host._wait_for(
+                lambda: deleted
+                and not record.awaited
+                and [one.graph_id for one in w3.engine.list_creatures()] == [far],
+                "the child that is left is back",
+            )
+            await resume(far, "w3")
+            [back] = w3.engine.list_creatures()
+            links = get_service()._cluster_links
+            bugs.check(
+                "33 the child is below the lead again",
+                back.parent_creature_id == chief.creature_id
+                and frozenset({("w1", sid), ("w3", far)}) in links
+                and not record.awaited,
+                f"{links} {record.awaited}",
+            )
+            await _use_tool(chief, "send_channel", channel="news", message="last word")
+            bugs.check(
+                "33 the channel passes after the restart",
+                await _was_read(back, "last word"),
+            )

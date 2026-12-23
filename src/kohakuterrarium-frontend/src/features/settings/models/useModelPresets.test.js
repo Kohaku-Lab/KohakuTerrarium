@@ -75,6 +75,42 @@ describe("useModelPresets", () => {
     expect(ElMessage.error).toHaveBeenCalledWith("offline")
   })
 
+  it.each([[[0, 1]], [[1, 0]]])(
+    "shows a new model as saved when the list is read again meanwhile, answers in the order %s",
+    async (order) => {
+      const answers = []
+      configAPI.getModels.mockImplementation(() => new Promise((done) => answers.push(done)))
+      settingsAPI.saveProfile.mockResolvedValue({})
+      const models = useModelPresets()
+      models.startBlank()
+      const saving = models.save(user)
+      await flushPromises()
+      void models.load()
+      for (const i of order) {
+        answers[i]([user])
+        await flushPromises()
+      }
+      await saving
+      expect(models.mode.value).toBe("edit")
+      expect(models.editing.value).toEqual(user)
+    },
+  )
+
+  it("opens a model that another reading of the list brings", async () => {
+    const answers = []
+    configAPI.getModels.mockImplementation(() => new Promise((done) => answers.push(done)))
+    const models = useModelPresets()
+    const opening = models.openExisting(user)
+    void models.load()
+    for (const answer of answers) {
+      answer([user])
+      await flushPromises()
+    }
+    await opening
+    expect(ElMessage.error).not.toHaveBeenCalled()
+    expect(models.mode.value).toBe("edit")
+  })
+
   it("sets the default with the provider-qualified id and refreshes the open preset", async () => {
     const refreshed = { ...builtin, is_default: true }
     configAPI.getModels.mockResolvedValueOnce([builtin]).mockResolvedValueOnce([refreshed])

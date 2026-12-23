@@ -21,7 +21,7 @@ tags:
 
 由 VS Code 啟動的 KT，在 VS Code 關掉之後會繼續執行，你的生物也是。用 `kt serve stop` 結束它。
 
-安裝版的[桌面應用程式](desktop-app.md)不讓其他程式連到它的伺服器，擴充功能也連不上。擴充功能會用 `kt serve start` 另外啟動一個 KT；兩邊用的是同一份工作階段與設定。
+[桌面應用程式](desktop-app.md)開著、又沒有其他 KT 在執行時，這裡顯示的就是應用程式的 KT，工作階段也是同一份。結束應用程式時它也會結束，這時可以按 **在這裡啟動一個**。應用程式只是重新啟動時，這裡會等它，然後自己繼續。先由 VS Code 啟動了 KT、後來才打開應用程式的話，這裡仍然用原來那個。一個工作階段同時只在其中一邊開著，另一邊會說明是誰開著它。
 
 在你沒有信任的資料夾裡，VS Code 會停用這個擴充功能。
 
@@ -57,7 +57,7 @@ tags:
 | `kohakuterrarium.startAutomatically` | 打開畫面時，沒有 KT 在執行就啟動。預設開啟 |
 | `kohakuterrarium.command` | `kt` 的完整路徑，例如虛擬環境裡的那一個。留空就用 `PATH` 上的，或一行安裝放的那一個 |
 
-擴充功能會在連接埠 8001 到 8050，以及 `kt serve start` 記下的網址尋找 KT。要用別的 KT，執行命令 **設定 KohakuTerrarium 的網址**；用 **自動尋找 KohakuTerrarium** 改回來。設了[主機權杖或帳戶](authentication.md)時，頁面會要你登入一次，並存在 VS Code 的秘密儲存區。
+擴充功能會在連接埠 8001 到 8050，`kt serve start` 記下的網址，以及桌面應用程式裡尋找 KT。要用別的 KT，執行命令 **設定 KohakuTerrarium 的網址**；用 **自動尋找 KohakuTerrarium** 改回來。設了[主機權杖或帳戶](authentication.md)時，頁面會要你登入一次，並存在 VS Code 的秘密儲存區。
 
 ## 版本
 

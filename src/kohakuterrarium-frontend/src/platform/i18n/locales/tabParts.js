@@ -1,6 +1,8 @@
 // Tabs: their badges, the header of a watched agent, and tabs that have nothing to show.
 export default {
   en: {
+    "studioApp.nav.new": "New",
+    "studioApp.ws.failed": "Could not open {path}: {message}",
     "shell.tab.waiting": "Waiting for you",
     "shell.tab.finished": "Finished",
     "shell.tab.unavailable": "This tab cannot be shown here.",
@@ -23,6 +25,8 @@ export default {
     "studio.workspace.kind": "Workspace",
   },
   "zh-TW": {
+    "studioApp.nav.new": "新增",
+    "studioApp.ws.failed": "無法開啟 {path}：{message}",
     "shell.tab.waiting": "等待你的回應",
     "shell.tab.finished": "已完成",
     "shell.tab.unavailable": "無法在這裡顯示這個分頁。",
@@ -44,6 +48,8 @@ export default {
     "studio.workspace.kind": "工作區",
   },
   "zh-CN": {
+    "studioApp.nav.new": "新建",
+    "studioApp.ws.failed": "无法打开 {path}：{message}",
     "shell.tab.waiting": "等待你的回应",
     "shell.tab.finished": "已完成",
     "shell.tab.unavailable": "无法在这里显示这个标签页。",
@@ -65,6 +71,7 @@ export default {
     "studio.workspace.kind": "工作区",
   },
   ja: {
+    "studioApp.ws.failed": "{path} を開けませんでした: {message}",
     "shell.tab.waiting": "あなたの返答を待っています",
     "shell.tab.finished": "完了",
     "shell.tab.unavailable": "このタブはここでは表示できません。",
@@ -87,6 +94,7 @@ export default {
     "studio.workspace.kind": "ワークスペース",
   },
   ko: {
+    "studioApp.ws.failed": "{path}을(를) 열지 못했습니다: {message}",
     "shell.tab.waiting": "응답을 기다리는 중",
     "shell.tab.finished": "완료됨",
     "shell.tab.unavailable": "이 탭은 여기에 표시할 수 없습니다.",
@@ -109,6 +117,7 @@ export default {
     "studio.workspace.kind": "작업 공간",
   },
   de: {
+    "studioApp.ws.failed": "{path} ließ sich nicht öffnen: {message}",
     "shell.tab.waiting": "Wartet auf dich",
     "shell.tab.finished": "Fertig",
     "shell.tab.unavailable": "Dieser Tab lässt sich hier nicht anzeigen.",

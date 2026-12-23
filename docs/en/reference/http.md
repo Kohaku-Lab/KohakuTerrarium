@@ -351,9 +351,13 @@ may show them, so they stay), `pearls`, `node` (the machines with a copy) and
 
 ### `POST /api/sessions/{session_name}/resume`
 
-Resume a saved session.
+Resume a saved session, with those of its team whose machine is connected.
 
-- Response: `{"instance_id", "type": "agent"|"terrarium", "session_name"}`.
+- Body: `on_node` is the machine you choose. Without it a member of a team resumes on
+  its own machine, any other session on the host.
+- Response: `{"instance_id", "type": "agent"|"terrarium", "session_name"}`. `absent`
+  lists the creatures of the team whose machine is away, as rows of the session with
+  `away_since`; they join when it is back.
 - Status codes: `200`, `400` (ambiguous prefix), `404`, `500`.
 
 ### `GET /api/sessions/{session_name}/history`

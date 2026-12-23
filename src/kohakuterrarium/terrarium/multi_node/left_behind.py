@@ -238,9 +238,9 @@ def _is_outdated(service: "MultiNodeTerrariumService", note: RemovedCreature) ->
     now = record.processes.get(note.machine) if note.machine in record.listed else None
     if not now or not note.process or now == note.process:
         return False
-    # A whole session that ended with the process is still to be marked as stopped.
+    # One that ended with the process is still to be marked, or may come back.
     listed = _answered(service).get(note.machine, ())
-    return not note.is_session_stop or any(note.is_it(o, note.machine) for o in listed)
+    return any(note.is_it(one, note.machine) for one in listed)
 
 
 def _answered(service: "MultiNodeTerrariumService") -> dict[str, tuple]:

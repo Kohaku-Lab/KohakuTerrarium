@@ -112,6 +112,8 @@ export const moduleAPI = {
   loadDoc: (kind, name) => run(http.get(`/modules/${kind}/${encodeURIComponent(name)}/doc`)),
   saveDoc: (kind, name, content) =>
     run(http.put(`/modules/${kind}/${encodeURIComponent(name)}/doc`, { content })),
+  /** Copy it into the caller's own project: the copy, and the `root` it is in. */
+  copy: (kind, name) => run(http.post(`/modules/${kind}/${encodeURIComponent(name)}/copy`)),
   del: (kind, name) =>
     run(http.delete(`/modules/${kind}/${encodeURIComponent(name)}?confirm=true`)),
   /** `{ref, name, entry, users}`: how a creature loads it and which creatures do. */

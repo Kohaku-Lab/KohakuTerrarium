@@ -29,8 +29,8 @@ class BlockedMachines:
         return {block.name for block in self._blocks}
 
     def keep_on(self, line: ShelfLine) -> None:
-        """Keep the blocks on ``line``, and go on with those of the process before."""
-        new, self._blocks = self._blocks, []
+        """Keep the blocks on ``line``, and go on with those that are there."""
+        new, self._blocks = [one for one in self._blocks if one.number is None], []
         self._line = line
         for one in line.everything():
             name = str(one.message.get("name") or "")

@@ -67,16 +67,29 @@ def test_a_gem_shows_how_to_add_a_provider(tmp_path, browser):
         models.key = "key-of-the-test"
         models.models = ["small-model"]
         gem = server.post("/api/gems", {"name": "Ruby", "creature": str(creature)})
+        ruby = f"/api/gems/{gem['id']}"
         wait_until_sync(
-            lambda: server.get(f"/api/gems/{gem['id']}")["state"] != "working",
+            lambda: server.get(f"{ruby}/diary")["entries"]
+            and server.get(ruby)["state"] != "working",
             what="the first wake to end",
             timeout=60,
         )
 
         page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
         page.on("pageerror", lambda error: errors.append(str(error)))
+        reports = []
+        page.on(
+            "websocket",
+            lambda socket: "/ws/page" in socket.url
+            and socket.on("framesent", reports.append),
+        )
         page.goto(f"{server.url}/?open=gems")
         page.locator("[data-test=gem-talk]").click(timeout=SHOWN)
+        # A Gem can only point in a page that has said where the user is.
+        wait_until_sync(
+            lambda: page.title() and reports,
+            what="the page to say where the user is",
+        )
         page.locator("textarea:visible").last.fill("how do I add my own provider?")
         page.get_by_role("button", name="Send message", exact=True).click()
 

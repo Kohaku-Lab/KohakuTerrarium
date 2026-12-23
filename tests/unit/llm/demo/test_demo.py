@@ -15,6 +15,13 @@ from kohakuterrarium.llm.profiles.resolve import (
     profile_to_identifier,
     set_default_model,
 )
+from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.studio.identity.llm.backends import save_backend_record
+from kohakuterrarium.studio.identity.llm.default import (
+    choose_compact_model,
+    resolve_and_set_default,
+)
+from kohakuterrarium.studio.identity.llm.profiles import save_profile_record
 from kohakuterrarium.studio.setup.texts import LANGUAGES
 
 pytestmark = pytest.mark.real_llm_provider
@@ -100,3 +107,21 @@ def test_the_demo_is_found_by_name_only():
     with pytest.raises(ValueError, match="demo"):
         set_default_model(selector)
     assert not is_demo(get_default_model())
+
+
+@pytest.mark.parametrize("name", ["mine", "demo-large", "demo-en"])
+def test_a_provider_that_a_user_named_demo_is_theirs(name):
+    save_backend_record("demo", "openai", "http://127.0.0.1:9/v1")
+    save_profile_record(name=name, model="their-model", provider="demo")
+    save_api_key("demo", "k-1234")
+    assert resolve_and_set_default(f"demo/{name}") == (f"demo/{name}", None)
+    assert choose_compact_model(f"demo/{name}") == (f"demo/{name}", None)
+    provider = create_llm_from_profile_name(get_default_model())
+    assert not isinstance(provider, DemoProvider)
+    # The script stays what it is, and no setting takes it.
+    if name != "demo-en":
+        assert isinstance(create_llm_from_profile_name("demo/demo-en"), DemoProvider)
+    for choose in (resolve_and_set_default, choose_compact_model):
+        identifier, error = choose("demo/demo-ja")
+        assert not identifier and error
+    assert get_default_model() == f"demo/{name}"

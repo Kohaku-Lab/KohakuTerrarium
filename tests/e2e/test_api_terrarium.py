@@ -875,7 +875,7 @@ class TestApiTerrariumJourney:
         #    so stopping it clears the whole active list.
         resp = client.delete(f"/api/sessions/active/{survivor}")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "stopped"}
+        assert not resp.json()["waiting"]
         assert client.get("/api/sessions/active").json() == []
 
         # 10. Saved-session lifecycle for a recipe terrarium — the flow

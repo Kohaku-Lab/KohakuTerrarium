@@ -52,5 +52,8 @@ export const editorServer = () => bridge()?.server ?? ""
 /** Whether that KT runs on the computer whose files VS Code shows. */
 export const editorHere = () => bridge()?.here !== false
 
+/** "runs" or "gone" when that KT is the one of the desktop app, else "". */
+export const editorApp = () => bridge()?.app ?? ""
+
 /** The folder open in VS Code, or "". */
 export const editorFolder = () => bridge()?.folder ?? ""

@@ -15,7 +15,7 @@ cluster-link and cross-subscription caches.
 """
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.channels.channels import channel_between
@@ -26,7 +26,11 @@ from kohakuterrarium.terrarium.events import (
 from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
-from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.record import (
+    Link,
+    record_of,
+    teams_changed,
+)
 from kohakuterrarium.terrarium.multi_node.subscribing import SubscribesOthers
 from kohakuterrarium.utils.logging import get_logger
 
@@ -79,6 +83,7 @@ def record_cluster_link(
     sync = getattr(service, "team_sync", None)
     if sync is not None:
         sync.wake(min(graph_id for _node, graph_id in link))
+    teams_changed(service)
 
 
 def drop_cluster_link(
@@ -96,6 +101,7 @@ def drop_cluster_link(
     if current <= 1:
         refs.pop(link, None)
         service._cluster_links.discard(link)
+        teams_changed(service)
         return
     refs[link] = current - 1
 
@@ -155,18 +161,43 @@ async def unsubscribe(
         logger.debug("cross-node broadcast unsubscribe failed", exc_info=True)
 
 
+def _heard_by(
+    links: Iterable[Link], graph_ids: Collection[str]
+) -> set[tuple[str, str, str]]:
+    """What these graphs may hear by their links: machine, other machine and graph."""
+    return {
+        (node, *other)
+        for link in links
+        for node, graph_id in link
+        if graph_id in graph_ids
+        for other in link - {(node, graph_id)}
+    }
+
+
 def forget_graphs(service: Any, graph_ids: Iterable[str]) -> None:
-    """Drop every link and subscription record of graphs that are gone."""
+    """Drop every link and subscription record of graphs that are gone.
+
+    What their machine heard for them alone counts as heard no more, so that it is
+    subscribed to again when one of them is resumed.
+    """
     gone = set(graph_ids)
     links = getattr(service, "_cluster_links", None) or set()
     refs = getattr(service, "_cluster_link_refs", None) or {}
+    record = record_of(service)
+    known = {*links, *refs, *record.links}
+    others = {graph_id for link in known for _node, graph_id in link} - gone
+    unheard = _heard_by(known, gone) - _heard_by(
+        [link for link in known if not any(gid in gone for _node, gid in link)], others
+    )
     for link in [k for k in {*links, *refs} if any(gid in gone for _node, gid in k)]:
         links.discard(link)
         refs.pop(link, None)
-    record_of(service).forget(gone)
+    record.forget(gone)
     subs = getattr(service, "_cross_subs", None) or {}
-    for key in [k for k in subs if k[2] in gone]:
-        subs.pop(key)
+    for held in (subs, record.subscriptions):
+        for key in [k for k in held if k[2] in gone or k[:3] in unheard]:
+            held.pop(key)
+    teams_changed(service)
 
 
 async def _graph_aliases(remote: Any, graph_id: str) -> dict[str, set[str]]:

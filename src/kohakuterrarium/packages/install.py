@@ -254,6 +254,30 @@ def changes_on_update(name: str) -> str:
     return "lost" if info.get("spec") or info.get("ref") else "stop"
 
 
+def note_on_change(path: str | Path) -> str:
+    """One line for the agent that changed ``path``, a file of an installed package.
+
+    Empty for every other file, also for one of a linked package: that is the folder
+    somebody works in.
+    """
+    try:
+        inside = Path(path).resolve().relative_to(_packages_dir().resolve())
+    except (OSError, ValueError):
+        return ""
+    if len(inside.parts) < 2:
+        return ""
+    name = inside.parts[0]
+    after = {
+        "lost": ", and an update of the package overwrites the change",
+        "stop": ", and the package cannot be updated while it has changes",
+    }
+    return (
+        f"This file belongs to the installed package {name}: everybody on this KT uses "
+        f"it{after.get(changes_on_update(name), '')}. A copy in the user's project "
+        "(@/creatures, @/modules) can be changed without that."
+    )
+
+
 def installs_again(name: str) -> str:
     """What installs the package as it is now, its version included; empty for a linked
     or copied one. An address is given without what may sign in with it."""
