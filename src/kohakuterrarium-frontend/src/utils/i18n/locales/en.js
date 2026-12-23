@@ -1750,6 +1750,7 @@ export default {
   "shell.stats.uiVersion": "UI version",
   "shell.stats.loading": "Loading…",
   "chat.tool.savedArtifacts": "Saved files",
+  "chat.skillInstructions": "Skill instructions",
   "shell.stats.liveThroughput": "Live throughput",
   "shell.stats.liveThroughputCaveat": "last 5 min · per minute",
   "shell.stats.llmCalls": "LLM calls",

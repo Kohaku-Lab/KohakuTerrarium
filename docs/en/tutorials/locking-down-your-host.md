@@ -449,6 +449,7 @@ export KT_AUTH_LOOPBACK_BYPASS=0          # 0 = always require token
 | `Authorization: Bearer <api_token>` | L4 (user API token, CLI / mobile) |
 | `X-Admin-Token: <admin_token>` | L3 (admin op) |
 | WS `Sec-WebSocket-Protocol: kt-token.<host_token>` | L1 over WebSocket |
+| WS `?kt_ticket=<ticket>` | every layer, for one socket of a page on another address (single use, 30 s) |
 | WS `?token=<host_token>` (fallback) | L1 over WebSocket (logs-visible) |
 
 ### Probe what's enabled (no auth required)

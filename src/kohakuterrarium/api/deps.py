@@ -24,6 +24,7 @@ from kohakuterrarium.api.auth.dependencies import (
 from kohakuterrarium.api.auth.engine_pool import EnginePool, _user_session_dir
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.studio.hooks import register_group_hooks
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.path import env_fs_path_text
 from kohakuterrarium.utils.logging import get_logger
@@ -112,6 +113,18 @@ def get_service(
         _service = LocalTerrariumService(engine)
         _service.set_runtime_graph_meta_lookup(partial(get_session_meta, _service))
     return _service
+
+
+def get_command_authority(
+    conn_info: HTTPConnection,
+    user: User | None = Depends(get_optional_user),
+) -> CommandAuthority:
+    """Return the rights that user commands of a connection run with."""
+    if not get_auth_config(conn_info).multi_user_enabled:
+        return CommandAuthority("user:local", True)
+    if user is None:
+        return CommandAuthority("user:anonymous", False)
+    return CommandAuthority(f"user:{user.id}", user.role == "admin")
 
 
 def get_service_factory(

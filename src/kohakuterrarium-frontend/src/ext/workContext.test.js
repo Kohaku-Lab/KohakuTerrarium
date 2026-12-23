@@ -141,7 +141,13 @@ it("never relabels an old binding as work from the newly selected host", async (
   const oldSocket = sockets.at(-1)
   send(oldSocket, { type: "processing_start" })
   expect(wrapper.vm.work).toBeNull()
+  const ticket = { status: 200, ok: true, json: async () => ({ ticket: "t" }) }
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ticket),
+  )
   chat.initForInstance(instance)
+  await vi.advanceTimersByTimeAsync(0)
   expect(sockets.at(-1)).not.toBe(oldSocket)
   expect(oldSocket.readyState).toBe(Socket.CLOSED)
   expect(wrapper.vm.work).toMatchObject({ status: "idle", started: 0 })

@@ -3,11 +3,18 @@
 import builtins
 import io
 import os
+import sqlite3
 from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.llm.profiles.api_keys import PROVIDER_KEY_MAP, get_api_key
+from kohakuterrarium.cli import run as run_module
+from kohakuterrarium.llm.profiles.api_keys import (
+    KT_DIR,
+    PROVIDER_KEY_MAP,
+    get_api_key,
+)
+from kohakuterrarium.utils.logging import DEFAULT_LOG_DIR
 from tests.helpers import real_config_guard
 
 
@@ -129,3 +136,44 @@ def test_operator_provider_keys_are_not_visible_to_tests():
     assert inherited == []
     for provider in PROVIDER_KEY_MAP:
         assert get_api_key(provider) == ""
+
+
+@pytest.fixture
+def operator_home(tmp_path, monkeypatch):
+    """A folder the guard treats as the operator's real configuration."""
+    root = tmp_path / "operator" / ".kohakuterrarium"
+    (root / "run").mkdir(parents=True)
+    (root / "run" / "web.pid").write_text("4711", encoding="utf-8")
+    monkeypatch.setattr(real_config_guard, "PROTECTED", (root,))
+    return root
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda run: (run / "web.pid").write_text("7", encoding="utf-8"),
+        lambda run: (run / "web.pid").unlink(),
+        lambda run: (run / "web.pid").replace(run.parents[1] / "moved"),
+        lambda run: (run / "new").mkdir(),
+        lambda run: os.close(os.open(run / "web.json", os.O_CREAT | os.O_WRONLY)),
+        lambda run: sqlite3.connect(run / "x.db"),
+    ],
+    ids=["write", "delete", "move", "mkdir", "os-open", "sqlite"],
+)
+def test_a_write_into_the_real_home_is_refused_before_it_happens(operator_home, change):
+    run = operator_home / "run"
+    with pytest.raises(PermissionError, match="real home"):
+        change(run)
+    assert [path.name for path in run.iterdir()] == ["web.pid"]
+    assert (run / "web.pid").read_text(encoding="utf-8") == "4711"
+
+
+def test_the_real_folders_are_the_protected_ones():
+    home = real_config_guard.REAL_HOME
+    assert home / ".kohakuterrarium" in real_config_guard.PROTECTED
+    assert home / ".codex" in real_config_guard.PROTECTED
+
+
+def test_paths_computed_at_import_stay_out_of_the_real_home():
+    for path in (KT_DIR, run_module._SESSION_DIR, DEFAULT_LOG_DIR):
+        assert not path.is_relative_to(real_config_guard.REAL_CONFIG_DIR), path
