@@ -38,7 +38,7 @@
       <LabCap :title="t('lab.recent')" :count="saved.length ? recent.total.value : null">
         <button type="button" :class="LINK" data-test="lab-all" @click="recent.openHistory()">{{ t("lab.history.openAll") }}</button>
       </LabCap>
-      <p v-if="!saved.length" class="m-0 px-4 pb-4 text-[13px] text-warm-500">{{ recent.loading.value ? t("sessions.loading") : t("sessions.noSaved") }}</p>
+      <p v-if="!saved.length && !recent.rows.value.length" class="m-0 px-4 pb-4 text-[13px] text-warm-500">{{ recent.loading.value ? t("sessions.loading") : t("sessions.noSaved") }}</p>
       <div v-for="r in saved" :key="r.key" class="kt-v2-line min-h-14 flex items-center border-b" :data-test="`lab-saved-${r.key}`">
         <button type="button" class="flex-1 min-w-0 min-h-14 pl-4 pr-2 py-2 text-left active:bg-warm-200/60 dark:active:bg-warm-800" @click="recent.view(r)">
           <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-saved-headline">{{ recentHeadline(r) }}</span>

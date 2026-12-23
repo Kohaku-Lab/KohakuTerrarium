@@ -160,6 +160,29 @@ describe("HistoryPage: a session that runs", () => {
   })
 })
 
+describe("HistoryPage: a session the open list does not know yet", () => {
+  it("reads the open list again, so that Open replaces Resume", async () => {
+    const conversations = useConversationsStore()
+    const fetchAll = vi.spyOn(conversations, "fetchAll").mockImplementation(async () => {
+      conversations.rows = [liveRow()]
+    })
+    const w = mountPage()
+    await flushPromises()
+    expect(fetchAll).not.toHaveBeenCalled()
+
+    api.list.mockResolvedValue({
+      sessions: [{ name: "saved", lifecycle: { live: true } }],
+      total: 1,
+    })
+    await w.find("[data-test='history-refresh']").trigger("click")
+    await flushPromises()
+    expect(row(w, "saved").find('[data-test="history-resume"]').text()).toBe("common.open")
+    await w.find("[data-test='history-refresh']").trigger("click")
+    await flushPromises()
+    expect(fetchAll).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe("HistoryPage: resume", () => {
   it("resumes where the session last ran and opens it named by the server", async () => {
     const tabs = useTabsStore()

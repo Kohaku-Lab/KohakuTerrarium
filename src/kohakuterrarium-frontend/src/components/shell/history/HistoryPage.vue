@@ -223,6 +223,8 @@ async function fetchSessions(refresh = false) {
     if (mine !== generation) return
     sessions.value = data?.sessions || []
     total.value = data?.total || 0
+    // A session that came back with its machine can be running before the open list knows.
+    if (rows.value.some((row) => row.status === "running" && !row.live)) conversations.fetchAll()
   } catch (err) {
     if (mine === generation) error.value = err?.response?.data?.detail || err?.message || String(err)
   } finally {

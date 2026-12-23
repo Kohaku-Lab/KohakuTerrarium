@@ -2671,6 +2671,14 @@ const _chatStoreOptions = {
   }),
 
   getters: {
+    /** Whether the cluster store knows the session's machine as away or silent. */
+    machineMissing: (state) => {
+      const home = state.sessionInfo?.homeNode || "_host"
+      const cluster = useClusterStore()
+      if (home === "_host" || !cluster.isCluster) return false
+      const id = state._instanceGraphId || state._instanceId
+      return Boolean(cluster.awayOf(id, home) || cluster.isSilent(home))
+    },
     currentMessages: (state) => {
       if (!state.activeTab) return []
       return state.messagesByTab[state.activeTab] || []
@@ -3564,7 +3572,7 @@ const _chatStoreOptions = {
         this._reconnectTimer = setTimeout(again, delay)
         this._machineWatchStop = markRaw(
           watch(
-            () => this._machineIsMissing(),
+            () => this.machineMissing,
             (missing) => missing || again(),
           ),
         )
@@ -3584,15 +3592,6 @@ const _chatStoreOptions = {
       this._machineWatchStop = null
     },
 
-    /** Whether the cluster store knows the session's machine as away or silent. */
-    _machineIsMissing() {
-      const home = this.sessionInfo?.homeNode || "_host"
-      const cluster = useClusterStore()
-      if (home === "_host" || !cluster.isCluster) return false
-      const id = this._instanceGraphId || this._instanceId
-      return Boolean(cluster.awayOf(id, home) || cluster.isSilent(home))
-    },
-
     /**
      * Surface a one-shot toast when the WS drops for a worker-hosted
      * session, unless the page already shows its machine as missing.
@@ -3603,7 +3602,7 @@ const _chatStoreOptions = {
       const home = this.sessionInfo?.homeNode || "_host"
       if (home === "_host") return
       const cluster = useClusterStore()
-      if (!cluster.isCluster || this._machineLeftTold || this._machineIsMissing()) return
+      if (!cluster.isCluster || this._machineLeftTold || this.machineMissing) return
       this._machineLeftTold = true
       cluster.markSiteOffline(home)
       const locale = useLocaleStore()
