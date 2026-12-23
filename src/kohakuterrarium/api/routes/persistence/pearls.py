@@ -40,6 +40,7 @@ _SESSION_FIELDS = (
     "title",
     "summary",
     "preview",
+    "agents",
     "config_path",
     "terrarium_name",
     "node_id",
@@ -100,6 +101,8 @@ def _matching(shelf: "Shelf", search: str, kind: str | None) -> list[dict[str, A
                 pearl["creature"],
                 pearl["session"],
                 row.get("title"),
+                row.get("summary"),
+                row.get("preview"),
                 row.get("terrarium_name"),
                 project.get("name"),
             )

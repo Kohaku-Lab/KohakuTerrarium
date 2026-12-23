@@ -396,6 +396,11 @@ class TestLists:
         with TestClient(_app()) as client:
             assert seen(client, _bearer(ANN)) == ["ann"]
             assert client.get("/api/pearls").status_code == 401
+            # A session without a title is known by what was asked in it.
+            asked = {"search": "doc marker", "kind": "doc"}
+            found = client.get("/api/pearls", params=asked, headers=_bearer(ANN)).json()
+            assert found["total"] == 1
+            assert found["sessions"]["pearl-ann"]["agents"] == ["alice"]
 
     def test_no_row_count_or_snippet_of_another_user(self, host):
         lists = (

@@ -114,6 +114,7 @@
 import { computed, onMounted, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import { useLibraryPlaceStore } from "@/features/canvas/library/libraryPlace"
 import PearlLibrary from "@/features/canvas/library/PearlLibrary.vue"
 import CatalogCard from "@/features/catalog/CatalogCard.vue"
 import InstallConfirmModal from "@/features/catalog/InstallConfirmModal.vue"
@@ -152,7 +153,7 @@ const modulesEl = ref(null)
 const moduleCount = ref(null)
 const pearlsEl = ref(null)
 const pearlCount = ref(null)
-const query = ref("")
+const query = ref((activeTab.value === "pearls" && useLibraryPlaceStore().returnTo()?.query) || "")
 const activeTag = ref(null)
 const sourcesOpen = ref(false)
 const installOpen = ref(false)
