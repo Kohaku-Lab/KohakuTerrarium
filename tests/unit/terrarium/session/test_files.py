@@ -29,7 +29,7 @@ def _leave(path, *, age=3600.0):
 
 
 def _present(directory):
-    return set(directory.iterdir())
+    return {item for item in directory.iterdir() if item.is_file()}
 
 
 def test_only_unfinished_copies_are_removed(tmp_path):
