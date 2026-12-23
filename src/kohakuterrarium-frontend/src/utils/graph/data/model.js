@@ -22,6 +22,8 @@
  * predicting splits. See `isDirectChannel` for how one is recognised.
  */
 
+import { countTeams } from "@/utils/graph/data/spawn"
+
 export const HOST_SITE = "_host"
 
 /**
@@ -70,9 +72,8 @@ function normalizeCreature(raw, sessionId, sessionHost, hasRoot) {
     // The chat store aliases this creature as the "root" tab only when the session has a root.
     root: !!raw.is_root && hasRoot,
     parentId: raw.parent_creature_id || null,
-    // Generations it may still spawn; null is unlimited, undefined an older server.
-    generations: raw.generations_left,
-    spawn: raw.spawn || null,
+    // How many may live below it (`utils/graph/data/spawn.js`); null for a server that does not say.
+    spawn: raw.spawn && "limit" in raw.spawn ? raw.spawn : null,
     recipeRootId: raw.recipe_root_id || null,
     model: raw.llm_name || raw.model || "",
     llmName: raw.llm_name || "",
@@ -257,6 +258,7 @@ export function buildGraphModel(snapshot) {
     sessions.push(session)
   }
 
+  countTeams(creatures)
   const creatureById = new Map(creatures.map((c) => [c.id, c]))
   for (const child of creatures) {
     if (!child.parentId || !creatureById.has(child.parentId)) continue

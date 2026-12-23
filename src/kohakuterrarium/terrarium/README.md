@@ -106,14 +106,14 @@ performs on a runtime. Three implementations:
 ## The group tool surface
 
 Registered on every creature: `send_channel`, `group_send`, `group_status`,
-`group_add_node`, `group_remove_node`, `group_start_node`, `group_stop_node`,
-`group_pause_node`, `group_resume_node`, `group_kill_node`, `group_channel`,
+`group_add_node`, `group_remove_node`, `group_control_node`, `group_channel`,
 `group_wire`. A creature that may not spawn has no `group_add_node`.
 
 What a call may do is decided in `tools/permission.py`: a creature acts on
 itself and on everything below it (`graph/ownership.py`), a privileged one on
 the whole graph except other privileged creatures. How far a team may grow is
-in `spawn/budget.py`: generations per creature and a total per line.
+in `spawn/budget.py`: how many creatures may live below one, by its generation.
+`spawn/settings.py` holds the numbers of the whole KT.
 
 ## Key entry points
 

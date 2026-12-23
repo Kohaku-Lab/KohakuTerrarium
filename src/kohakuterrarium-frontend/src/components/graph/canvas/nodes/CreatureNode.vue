@@ -7,6 +7,7 @@
     <div v-if="lod === 'far'" class="h-full flex items-center gap-2 px-3 min-w-0">
       <span class="w-3.5 h-3.5 rounded-full shrink-0" :class="status.dot" />
       <span class="text-2xl font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
+      <span v-if="c.full" class="i-carbon-warning-alt text-2xl text-amber shrink-0 ml-auto" :title="t('graph.team.fullHint', { used: c.below })" />
     </div>
     <div v-else class="h-full flex flex-col justify-center gap-1 pl-3 pr-4 min-w-0">
       <div class="flex items-center gap-1.5 min-w-0">
@@ -23,6 +24,7 @@
         <span class="shrink-0 whitespace-nowrap" :class="status.text">{{ statusLabel }}</span>
         <span class="text-warm-300 dark:text-warm-600">·</span>
         <span class="font-mono text-warm-500 truncate">{{ c.guest ? t("guests.mark") : c.model || c.configName || "—" }}</span>
+        <FullBadge :creature="c" class="ml-auto" />
       </div>
       <div v-if="lod === 'near'" class="flex items-center gap-1 min-w-0 text-[10px] font-mono">
         <span v-if="c.subagents.length" class="px-1 rounded bg-taaffeite/12 text-taaffeite" :title="c.subagents.join(', ')">◇ {{ t("graph.node.subagentCount", { count: c.subagents.length }) }}</span>
@@ -39,6 +41,7 @@ import { Handle, Position, useVueFlow } from "@vue-flow/core"
 import GuestMark from "@/components/common/GuestMark.vue"
 import SiteChip from "@/components/cluster/SiteChip.vue"
 import { lodForZoom, statusStyle } from "@/components/graph/graphTheme"
+import FullBadge from "@/components/graph/team/FullBadge.vue"
 import GraphSlots from "@/ext/GraphSlots.vue"
 import { useI18n } from "@/utils/i18n"
 

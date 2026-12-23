@@ -203,7 +203,9 @@ class TerrariumService(
         self, creature_id: str, *, subtree: bool = False
     ) -> None: ...
 
-    async def set_spawn_budget(self, creature_id: str, **limits: int | str) -> None: ...
+    async def set_spawn_budget(
+        self, creature_id: str, **limits: int | float | str
+    ) -> None: ...
 
     async def start_creature(self, creature_id: str) -> None: ...
 
@@ -669,7 +671,9 @@ class LocalTerrariumService(
     async def remove_creature(self, creature_id: str, *, subtree: bool = False) -> None:
         await self._engine.remove_creature(creature_id, subtree=subtree)
 
-    async def set_spawn_budget(self, creature_id: str, **limits: int | str) -> None:
+    async def set_spawn_budget(
+        self, creature_id: str, **limits: int | float | str
+    ) -> None:
         await self._engine.set_spawn_budget(creature_id, **limits)
 
     async def start_creature(self, creature_id: str) -> None:

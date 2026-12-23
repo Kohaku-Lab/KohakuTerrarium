@@ -181,6 +181,7 @@ dev = [
     "pytest-asyncio>=1.3.0",
     "pytest-timeout>=2.3.0",
     "pytest-xdist>=3.8.0",
+    "psutil>=5.9",
     "keyring>=25.0.0",
     "markdown-it-py>=3.0.0",
     # Starlette 1.2+ uses HTTPX2 for TestClient and deprecates the HTTPX fallback.

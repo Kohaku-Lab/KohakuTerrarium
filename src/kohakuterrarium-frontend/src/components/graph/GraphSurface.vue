@@ -33,7 +33,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from "vue"
+import { computed, onMounted, onUnmounted, provide, ref, watch } from "vue"
 
 import "@/components/graph/graph.css"
 import BusView from "@/components/graph/views/bus/BusView.vue"
@@ -71,6 +71,7 @@ const { isCompact } = useDensity()
 const live = useGraphLiveStore()
 const view = useGraphViewStore(props.storeKey)
 const actions = useGraphActions(view)
+provide("ktGraphSpawnBudget", actions.setSpawnBudget)
 
 const flowId = `kt-graph-${props.storeKey}`
 const toolbarEl = ref(null)

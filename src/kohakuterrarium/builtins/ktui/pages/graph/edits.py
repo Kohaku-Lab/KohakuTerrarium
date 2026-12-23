@@ -11,7 +11,8 @@ from kohakutui.ui import Confirm, Picker, Prompt
 
 import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.format import one_line
-from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND
+from kohakuterrarium.builtins.ktui.pages.graph import growth
+from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Team
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.studio.sessions.module_defaults import ask_first
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -36,6 +37,11 @@ class Change:
 
     text: str
     reverse: Callable[[], Awaitable[Any]]
+
+
+OPEN, CLOSED = "open", "closed"
+# the answers to removing a creature that created others
+NOT, ONLY, SUBTREE = "not", "only", "subtree"
 
 
 class Refused(Exception):
@@ -116,6 +122,45 @@ class GraphEdit:
             raise Refused(f"#{name} has messages: x on its name removes it")
         await self.shell.engine.remove_channel(graph_id, name)
 
+    async def edit_channel(self, name: str) -> None:
+        """What it is for, and whether every creature may add members to it."""
+        engine, graph = self.shell.engine, self._graph
+        info = graph.channels[name]
+        before = {
+            "description": (info.description or "").strip(),
+            "closed": CLOSED if info.closed else OPEN,
+        }
+        fields = [
+            {
+                "name": "description",
+                "label": "For",
+                "value": before["description"],
+                "hint": "what the channel is for; creatures read it",
+            },
+            {
+                "name": "closed",
+                "label": "Members",
+                "value": before["closed"],
+                "control": "select",
+                "options": [OPEN, CLOSED],
+                "hint": "closed: only its creator's team and privileged creatures "
+                "add members",
+            },
+        ]
+        values = await self.shell.forms.ask(f"Channel #{name}", fields)
+        changed = [k for k in before if values and values[k].strip() != before[k]]
+        if not changed:
+            return
+
+        async def put(to: dict[str, str]) -> None:
+            new: dict[str, Any] = {k: to[k].strip() for k in changed}
+            if "closed" in new:
+                new["closed"] = new["closed"] == CLOSED
+            await engine.update_channel(graph.graph_id, name, **new)
+
+        await put(values)
+        self._made(f"#{name} is changed", lambda: put(before))
+
     async def remove_channel(self, name: str, members: str) -> None:
         """``members``: who is on it, for the question."""
         shell, graph_id = self.shell, self._graph.graph_id
@@ -193,12 +238,58 @@ class GraphEdit:
         name = self.shell.entries[cid].view.name
         self.shell.app.notify(f"{name} runs again", "success")
 
-    async def remove_creature(self, cid: str) -> None:
+    async def limit_creature(self, cid: str, team: Team) -> None:
+        """How far its team may grow."""
+        shell, entry = self.shell, self.shell.entries[cid]
+        now = growth.growth(entry.creature)
+        fields = growth.fields(now, len(team.below(cid)))
+        values = await shell.forms.ask(f"What {entry.view.name} may spawn", fields)
+        limits = growth.changed(fields, values) if values else {}
+        if limits:
+            await shell.engine.set_spawn_budget(cid, **limits)
+            shell.app.notify(f"{entry.view.name}: limits changed", "success")
+
+    async def remove_creature(self, cid: str, team: Team) -> None:
+        """One that created others: they stay, or they go with it."""
         shell = self.shell
         if len(shell.entries) < 2:
             raise Refused("the last creature stays (/exit leaves)")
         name = shell.entries[cid].view.name
         question = f"Remove {name}? Its session stays saved. This cannot be undone."
-        if await shell.panel(Confirm(question=question)):
-            await shell.engine.remove_creature(cid)
-            shell.app.notify(f"removed {name}", "success")
+        below = team.below(cid)
+        if not below:
+            if await shell.panel(Confirm(question=question)):
+                await shell.engine.remove_creature(cid)
+                shell.app.notify(f"removed {name}", "success")
+            return
+        choices = _removals(name, team, cid, len(below) + 1 < len(shell.entries))
+        answer = await shell.panel(Picker(items=choices, title=question))
+        if answer not in (ONLY, SUBTREE):
+            return
+        await shell.engine.remove_creature(cid, subtree=answer == SUBTREE)
+        more = f" and {len(below)} below it" if answer == SUBTREE else ""
+        shell.app.notify(f"removed {name}{more}", "success")
+
+
+def _removals(name: str, team: Team, cid: str, all_may_go: bool) -> list[dict]:
+    """The answers for a creature that created others, the declining one first."""
+    children, below = team.children(cid), team.below(cid)
+    heir = team.names.get(team.parents.get(cid, ""))
+    kept = f"remove it, keep what it created ({len(children)})"
+    items = [
+        {"label": f"do not remove {name}", "value": NOT},
+        {
+            "label": f"{kept}; {heir} takes it over" if heir else kept,
+            "detail": ", ".join(team.names[c] for c in children),
+            "value": ONLY,
+        },
+    ]
+    if all_may_go:
+        items.append(
+            {
+                "label": f"remove everything below it too ({len(below)})",
+                "detail": ", ".join(team.names[c] for c in below),
+                "value": SUBTREE,
+            }
+        )
+    return items

@@ -17,7 +17,7 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 | name | string | no | Runtime name; defaults to the config's |
 | task | string | no | First message, sent once it runs and is on its channels |
 | channels | array | no | Existing channels it listens and sends on |
-| generations | integer | no | Generations it may spawn itself; 0 for none, never more than your own allow |
+| spawn_limit | integer | no | Creatures it may have below it; 0 for none. Lowers what it would get, never raises it |
 | llm | string | no | Model selector; defaults to the config's model, else yours |
 | pwd | string | no | Working directory; defaults to yours |
 
@@ -28,15 +28,18 @@ Adds a creature to your graph as your child: it and what it spawns are your team
   `group_wire` and dispatch with `group_send`.
 - It takes your approval, sandbox and other plugin policies, and is never
   privileged.
-- Refused when no generation is left, when your line holds its maximum of
-  creatures, or when the group is full. Removing a finished member makes room.
-- The result says how many creatures your line holds and how many
-  generations the new one may still grow.
+- Refused when as many creatures live below you, or below one above you, as may,
+  or when the group is full. Remove a finished member to make room, or ask your
+  creator or the user for more and say how many you need.
+- The result says how many creatures live below you (`team_size`) and how many
+  may live below the new one (`spawn_limit`).
 
 ## Reference
 
-`spawn:` in a creature's config sets the limits: `generations` (default 2) is
-what each child of a privileged creature starts with, `total` (default 20) is
-how many creatures may live below the topmost creature of a line. Both take a
-number or `unlimited`. Each further generation gets one less. A child's own
-config and the `generations` argument can only lower what it is given.
+A limit counts every living creature below one: children and theirs. A privileged
+creature has none. The creatures it spawns may have 16 each, theirs 8, then 4,
+2, 1 and 0: `first` (16) times `ratio` (0.5) once for each further generation.
+`spawn:` in the config of the topmost creature sets `first`, a number or
+`unlimited`, and `ratio`, from 0 to 1, for its whole line; the user sets them for
+every line in Settings. `limit` there is the number for one creature. The config
+of a spawned creature and `spawn_limit` only lower it; the user can raise it.

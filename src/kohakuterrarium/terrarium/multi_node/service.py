@@ -427,7 +427,9 @@ class MultiNodeTerrariumService(
             else:
                 self._creature_name_cache.pop(key, None)
 
-    async def set_spawn_budget(self, creature_id: str, **limits: int | str) -> None:
+    async def set_spawn_budget(
+        self, creature_id: str, **limits: int | float | str
+    ) -> None:
         await self._route_per_creature(
             creature_id, lambda svc: svc.set_spawn_budget(creature_id, **limits)
         )

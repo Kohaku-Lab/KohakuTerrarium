@@ -61,6 +61,7 @@ from kohakuterrarium.terrarium.session.precopy import (
     topology_change,
 )
 from kohakuterrarium.terrarium.spawn.budget import set_budget
+from kohakuterrarium.terrarium.spawn.settings import watch as watch_spawn_settings
 from kohakuterrarium.terrarium.tools.group import sync_group_tools
 from kohakuterrarium.terrarium.graph.ownership import children_of, descendants
 from kohakuterrarium.terrarium.graph.topology import (
@@ -167,6 +168,7 @@ class Terrarium:
         # lazily on the first ``async with`` / ``__aenter__`` so a sync
         # construction in tests doesn't require an event loop.
         self._runtime_prompt = RuntimeGraphPrompt(self)
+        watch_spawn_settings(self)
 
     @classmethod
     async def from_recipe(
@@ -369,7 +371,7 @@ class Terrarium:
         start: bool = True,
         is_privileged: bool | None = None,
         parent_creature_id: str | None = None,
-        generations: int | None = None,
+        spawn_limit: int | None = None,
         io: str | None = None,
         strict: bool = True,
         session: bool | str | Path | SessionStore | None = None,
@@ -378,14 +380,15 @@ class Terrarium:
         plugins: list[Any] | None = None,
         fallback_llm: str | None = None,
         _identity_reserved: bool = False,
+        _generation: int | None = None,
         _admit: Callable[[], None] | None = None,
     ) -> Creature:
         """Build and insert one creature into the engine.
 
         ``is_privileged=None`` makes a creature privileged unless another one
-        spawns it (``parent_creature_id``); ``generations`` caps the generations
-        a spawned one may grow below itself. ``fallback_llm`` selects the model
-        when neither ``llm`` nor the config does. ``io`` is described at
+        spawns it (``parent_creature_id``); ``spawn_limit`` lowers how many
+        creatures may live below a spawned one. ``fallback_llm`` selects the
+        model when neither ``llm`` nor the config does. ``io`` is described at
         :func:`build_creature`.
         """
         limits = self.limits_for_new(parent_creature_id)
@@ -404,7 +407,8 @@ class Terrarium:
                 start=start,
                 is_privileged=is_privileged,
                 parent_creature_id=parent_creature_id,
-                generations=generations,
+                spawn_limit=spawn_limit,
+                generation=_generation,
                 io=io,
                 strict=strict,
                 session=session,
@@ -418,19 +422,28 @@ class Terrarium:
             )
 
     async def set_spawn_budget(
-        self, creature: CreatureRef, **limits: int | str
+        self, creature: CreatureRef, **limits: int | float | str
     ) -> None:
-        """Change how far a creature's team may grow.
+        """Change how many creatures may live below a creature.
 
-        ``generations`` and ``total`` are counts or ``"unlimited"``, see
-        :class:`~kohakuterrarium.core.config.types.SpawnConfig`. Lowering
-        ``generations`` also lowers the creatures below it as far as needed.
+        Takes the fields of :class:`~kohakuterrarium.core.config.types.SpawnConfig`:
+        ``limit`` for this creature, ``first`` and ``ratio`` for its whole line.
+        ``"default"`` clears one.
         """
         c = self._creature(creature)
-        for changed in set_budget(self, c, limits):
-            sync_group_tools(changed)
-        self._emit_parent_link(c, "budget")
+        self._spawn_limits_changed(set_budget(self, c, limits))
         await _checkpoint.checkpoint(self, c.graph_id)
+
+    def spawn_settings_changed(self) -> None:
+        """Give every creature the spawn tool its limit allows now."""
+        self._spawn_limits_changed(list(self._creatures.values()))
+
+    def _spawn_limits_changed(self, creatures: list[Creature]) -> None:
+        for creature in creatures:
+            sync_group_tools(creature)
+        for graph_id in {c.graph_id: None for c in creatures}:
+            first = next(c for c in creatures if c.graph_id == graph_id)
+            self._emit_parent_link(first, "budget")
 
     def _emit_parent_link(self, creature: Creature, change: str) -> None:
         self._emit(
