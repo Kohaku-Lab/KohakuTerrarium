@@ -525,7 +525,6 @@ export default {
   "app.errorAtLine": "{line} 行目: {message}",
   "app.errorTold": "クリーチャーにも伝わります。",
   "app.dismiss": "閉じる",
-  "app.sent": "アプリが送信: {name}",
   "app.openLinkTitle": "アプリのリンクを開きますか？",
   "app.open": "開く",
   "app.cancel": "キャンセル",

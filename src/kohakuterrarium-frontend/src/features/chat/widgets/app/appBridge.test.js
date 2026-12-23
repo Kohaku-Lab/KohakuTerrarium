@@ -14,7 +14,7 @@ function setup({
   Object.defineProperty(frame, "contentWindow", { value: frameWin })
   document.body.appendChild(frame)
   let clock = 1_000_000
-  const hooks = { onSent: vi.fn(), onError: vi.fn(), onResize: vi.fn(), openLink: vi.fn() }
+  const hooks = { onError: vi.fn(), onResize: vi.fn(), openLink: vi.fn() }
   const realHost = host === null ? null : host || { send: vi.fn(), setState: vi.fn() }
   const bridge = createAppBridge({
     getFrame: () => frame,
@@ -93,7 +93,6 @@ describe("kt.app host bridge", () => {
     t.bridge.noteInteraction()
     t.send("kt/send", { name: "done", data: { x: 1 } })
     expect(t.host.send).toHaveBeenCalledWith("done", { x: 1 }, "app")
-    expect(t.hooks.onSent).toHaveBeenCalledWith("done")
     expect(t.lastReply().result).toEqual({ ok: true })
 
     t.tick(INTERACTION_WINDOW_MS + 1)
