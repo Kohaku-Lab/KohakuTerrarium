@@ -172,6 +172,16 @@ class AgentCompactMixin:
         manager = getattr(self, "compact_manager", None)
         return int(getattr(manager, "_compact_count", 0) or 0)
 
+    def keep_conversation_to(self, tokens: int | None) -> None:
+        """Compact at ``tokens`` already, and tell every display when that is new.
+
+        An agent that does not compact its conversation itself is left alone.
+        """
+        manager = self.compact_manager
+        if manager is not None and manager.config.at_most != tokens:
+            manager.config.at_most = tokens
+            self._publish_session_info()
+
     def _wire_overflow_rescue(self) -> None:
         """Point the active provider's overflow hook at the compact manager.
 
