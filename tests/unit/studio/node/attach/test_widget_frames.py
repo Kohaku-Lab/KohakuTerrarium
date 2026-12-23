@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.attach.widget_frames`."""
+"""Unit tests for :mod:`kohakuterrarium.studio.node.attach.widget_frames`."""
 
 import asyncio
 from collections import deque
@@ -11,8 +11,8 @@ from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.widgets.service import WidgetRecord
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session.pearls.record import new_version
-from kohakuterrarium.studio.attach._event_stream import StreamOutput
-from kohakuterrarium.studio.attach.widget_frames import (
+from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
+from kohakuterrarium.studio.node.attach.widget_frames import (
     WIDGET_CLIENT_FRAMES,
     apply_client_hello,
     handle_widget_frame,

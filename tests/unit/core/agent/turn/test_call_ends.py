@@ -19,7 +19,7 @@ from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.attach._event_stream import StreamOutput
+from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 LIMIT = 4

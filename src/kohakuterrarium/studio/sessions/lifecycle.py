@@ -21,7 +21,7 @@ from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions import summary as _summary
 from kohakuterrarium.studio.identity.module_defaults import load_defaults
 from kohakuterrarium.studio.sessions.module_defaults import initialize_modules
-from kohakuterrarium.studio.sessions.find import (
+from kohakuterrarium.studio.node.find import (
     find_creature,  # noqa: F401 — re-export for external callers
 )
 from kohakuterrarium.studio.sessions.handles import Session, SessionListing

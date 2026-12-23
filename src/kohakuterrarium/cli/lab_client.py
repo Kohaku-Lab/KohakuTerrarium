@@ -23,12 +23,11 @@ from kohakuterrarium.laboratory.adapters import (
     StudioDeployAdapter,
     StudioIdentityAdapter,
     StudioSettingsAdapter,
-    TerrariumAttachAdapter,
     TerrariumBroadcastAdapter,
     TerrariumEventsAdapter,
     TerrariumFilesAdapter,
+    TerrariumNodeAdapter,
     TerrariumOutputWireAdapter,
-    TerrariumPtyAdapter,
     TerrariumRuntimeAdapter,
     TerrariumSessionAdapter,
 )
@@ -220,8 +219,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
     )
     TerrariumEventsAdapter(engine, client)
     # Preserve the host-local attach event shape across the Lab boundary.
-    TerrariumAttachAdapter(engine, client)
-    TerrariumPtyAdapter(engine, client)
+    node_adapter = TerrariumNodeAdapter(engine, client)
     # The engine reference lets channel persistence find the cross-node
     # forwarder without importing Laboratory code into Terrarium channels.
     TerrariumBroadcastAdapter(engine, client)
@@ -288,6 +286,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
             clear_codex_resolver()
         except Exception:  # pragma: no cover - defensive
             pass
+        await node_adapter.adetach()
         await client.stop()
         await engine.shutdown()
         watchdog.stop()

@@ -232,19 +232,13 @@ class TestHostPaths:
         assert [c["path"] for c in pruned["children"]] == [str(host.outside / "code")]
 
     async def test_a_watcher_leaves_refused_changes_out(self, host):
-        sent = []
-
-        class _Socket:
-            async def send_json(self, data):
-                sent.append(data)
-
-        socket = _AllowedChanges(_Socket(), HostPaths(ANN))
+        show = _AllowedChanges(HostPaths(ANN))
         hidden = {"abs_path": str(host.ben / "a")}
         shown = {"abs_path": str(host.outside / "code" / "a")}
-        await socket.send_json({"type": "ready"})
-        await socket.send_json({"type": "change", "changes": [hidden]})
-        await socket.send_json({"type": "change", "changes": [hidden, shown]})
-        assert sent == [{"type": "ready"}, {"type": "change", "changes": [shown]}]
+        assert await show({"type": "ready"}) == {"type": "ready"}
+        assert await show({"type": "change", "changes": [hidden]}) is None
+        seen = await show({"type": "change", "changes": [hidden, shown]})
+        assert seen == {"type": "change", "changes": [shown]}
 
 
 def _app(mode="required", **auth) -> FastAPI:

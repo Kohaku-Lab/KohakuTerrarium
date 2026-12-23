@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.attach._event_stream`."""
+"""Unit tests for :mod:`kohakuterrarium.studio.node.attach.event_stream`."""
 
 import asyncio
 from types import SimpleNamespace
@@ -9,8 +9,8 @@ from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.attach import _event_stream as es_mod
-from kohakuterrarium.studio.attach._event_stream import (
+from kohakuterrarium.studio.node.attach import event_stream as es_mod
+from kohakuterrarium.studio.node.attach.event_stream import (
     StreamOutput,
     _parse_detail,
     get_event_log,
@@ -620,7 +620,7 @@ class TestStreamOutputBranchTagging:
 
 def test_event_log_ring_buffer_bounds_replay_history():
     """The in-memory replay log must not grow past _EVENT_LOG_MAX frames."""
-    import kohakuterrarium.studio.attach._event_stream as mod
+    import kohakuterrarium.studio.node.attach.event_stream as mod
 
     key = "ringtest:creature"
     log = mod.get_event_log(key)

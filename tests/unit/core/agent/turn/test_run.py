@@ -14,7 +14,7 @@ from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResul
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.parsing import SubAgentCallEvent
-from kohakuterrarium.studio.attach._event_stream import StreamOutput
+from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 

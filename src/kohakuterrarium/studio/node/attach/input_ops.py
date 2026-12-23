@@ -9,7 +9,7 @@ from kohakuterrarium.llm.message import (
     content_parts_to_dicts,
     normalize_content_parts,
 )
-from kohakuterrarium.studio.sessions.find import find_addressed
+from kohakuterrarium.studio.node.find import find_addressed
 from kohakuterrarium.terrarium.creature.typed_input import typed_text
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
 from kohakuterrarium.utils.logging import get_logger

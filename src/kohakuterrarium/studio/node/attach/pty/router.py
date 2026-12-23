@@ -40,7 +40,7 @@ async def pty_session(websocket: WebSocket, cwd: str) -> None:
     POSIX systems use the native PTY implementation.
     """
     if sys.platform == "win32":
-        from kohakuterrarium.studio.attach.pty import windows as pty_windows
+        from kohakuterrarium.studio.node.attach.pty import windows as pty_windows
 
         if pty_windows.has_conpty():
             await pty_windows.conpty_session(websocket, cwd)
@@ -48,6 +48,6 @@ async def pty_session(websocket: WebSocket, cwd: str) -> None:
             await pty_windows.pipe_session(websocket, cwd)
         return
 
-    from kohakuterrarium.studio.attach.pty import posix as pty_posix
+    from kohakuterrarium.studio.node.attach.pty import posix as pty_posix
 
     await pty_posix.pty_session(websocket, cwd)

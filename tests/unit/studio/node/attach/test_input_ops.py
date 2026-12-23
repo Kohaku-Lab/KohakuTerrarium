@@ -3,7 +3,7 @@
 import asyncio
 
 from kohakuterrarium import Agent
-from kohakuterrarium.studio.attach.input_ops import _process_input
+from kohakuterrarium.studio.node.attach.input_ops import _process_input
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 

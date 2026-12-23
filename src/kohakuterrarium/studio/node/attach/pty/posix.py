@@ -12,7 +12,7 @@ import struct
 
 from fastapi import WebSocket, WebSocketDisconnect
 
-from kohakuterrarium.studio.attach.pty.router import _find_shell
+from kohakuterrarium.studio.node.attach.pty.router import _find_shell
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

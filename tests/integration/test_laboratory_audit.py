@@ -19,7 +19,6 @@ from kohakuterrarium.laboratory._internal.client import (
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
 from kohakuterrarium.laboratory.streams import RemoteStream, StreamDemux
-from kohakuterrarium.laboratory.ws_proxy import WSFrameSink, WSProxyAdapter
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -253,73 +252,6 @@ class TestOrphanedResponseDoesNotCorruptClient:
         finally:
             await client.stop()
             await host.stop()
-
-
-# ──────────────────────────────────────────────────────────────────
-# BUG #4 — WSProxyAdapter.detach() schedules teardown tasks but
-# never awaits them.  When detach returns control, sinks may still
-# be flushing, ``on_close`` may still be running, and any caller
-# that relies on "detach = fully torn down" is racing.
-# ──────────────────────────────────────────────────────────────────
-
-
-class _FakeLabNode:
-    """In-memory LabRegistrar + LabNotifier.
-
-    Captures extension registrations and ``notify`` calls so the test
-    can observe what the proxy did.
-    """
-
-    def __init__(self) -> None:
-        self.extensions: dict = {}
-        self.notifies: list = []
-
-    def register_app_extension(self, namespace, handler):
-        self.extensions[namespace] = handler
-
-    def unregister_app_extension(self, namespace):
-        return self.extensions.pop(namespace, None) is not None
-
-    async def notify(self, *, to_node, namespace, type, body):
-        self.notifies.append((to_node, namespace, type, body))
-
-
-class _SimpleProxy(WSProxyAdapter):
-    NAMESPACE = "test.proxy"
-
-    def __init__(self, lab_node):
-        super().__init__(lab_node)
-        self.on_close_finished = asyncio.Event()
-
-    async def on_start(self, body, sink):
-        return None
-
-    async def on_close(self, stream_id):
-        # Simulate a teardown that takes a tick.
-        await asyncio.sleep(0.05)
-        self.on_close_finished.set()
-
-
-class TestWSProxyAdapterDetach:
-    async def test_detach_completes_teardown_before_returning(self):
-        node = _FakeLabNode()
-        proxy = _SimpleProxy(node)
-
-        # Pretend a stream is active.
-        sink = WSFrameSink(node, consumer="ctrl", stream_id="s1")
-        sink.start()
-        proxy._sinks["s1"] = sink
-
-        await proxy.adetach()
-        # After adetach() returns, the contract should be that all
-        # teardown is complete: on_close has finished and the sink
-        # has been closed.  The sync ``detach()`` retains a softer
-        # contract (schedules teardowns) for callers outside any
-        # event loop; in-loop callers must use ``adetach``.
-        assert proxy.on_close_finished.is_set(), (
-            "adetach() returned before on_close finished; teardown is "
-            "fire-and-forget"
-        )
 
 
 # ──────────────────────────────────────────────────────────────────

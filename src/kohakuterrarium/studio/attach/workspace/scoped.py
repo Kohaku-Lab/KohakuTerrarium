@@ -17,7 +17,7 @@ from kohakuterrarium.errors import KTError, WorkspaceFileError
 from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.attach.workspace.files import detect_language
-from kohakuterrarium.studio.sessions.find import find_addressed
+from kohakuterrarium.studio.node.find import find_addressed
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium import TerrariumService

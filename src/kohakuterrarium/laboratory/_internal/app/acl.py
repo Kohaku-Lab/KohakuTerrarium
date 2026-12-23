@@ -14,7 +14,7 @@ from kohakuterrarium.laboratory._internal.envelope import Envelope, EnvelopeKind
 
 # These control-plane namespaces carry authority derived by the host.
 HOST_ONLY_APP_NAMESPACES: frozenset[str] = frozenset(
-    {"studio.settings", "terrarium.runtime"}
+    {"studio.settings", "terrarium.node", "terrarium.runtime"}
 )
 
 
