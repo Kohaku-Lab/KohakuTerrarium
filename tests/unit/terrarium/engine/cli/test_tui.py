@@ -14,6 +14,7 @@ class _Mounted(Exception):
 
 async def test_resumed_history_shows_the_selected_branch(tmp_path, monkeypatch):
     shown: list[dict] = []
+    monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
     notices: list[tuple] = []
 
     async def run_app(self):

@@ -1,8 +1,8 @@
 """Keeps the worker of one folder running from a login on.
 
-``kt lab-client --at-login on`` copies this file into the folder, next to
-``start.json``, and the system runs the copy at every login. It imports nothing of
-KohakuTerrarium, so it stays the same when that is updated.
+A copy of this file lies in the folder next to ``start.json``; the system runs the
+copy at every login. It imports nothing of KohakuTerrarium, so it stays the same when
+that is updated.
 """
 
 import json

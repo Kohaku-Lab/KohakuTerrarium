@@ -1,3 +1,10 @@
+---
+title: Upgrade a cluster before stopping sessions
+summary: The host and every worker have to run the same release before a session on another machine is stopped.
+tags:
+  - reference
+  - drive
+---
 
 ## Cluster upgrade requirement: recoverable session stop
 

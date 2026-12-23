@@ -1,44 +1,8 @@
-// Words for what the server names itself: slash commands, drive kinds and the starters
+// Words for what the server names itself: drive kinds and the starters
 // of the Studio. English has none here, because the server's own words are English.
 export default {
   en: {},
   "zh-TW": {
-    "chat.slash.command.branch.description":
-      "列出或切換某一輪的目前分支（regen / edit 產生的備選）",
-    "chat.slash.command.btw.description":
-      "就目前上下文提出旁支問題；--continue/--open/--stop JOB_ID",
-    "chat.slash.command.channels.description": "列出目前聚焦的生物參與的頻道",
-    "chat.slash.command.clear.description": "清除對話上下文（聊天記錄仍保留在工作階段中）",
-    "chat.slash.command.compact.description": "立即壓縮對話上下文",
-    "chat.slash.command.drives.description": "檢視並管理驅動記錄（list/show/create/pause/…）",
-    "chat.slash.command.edit.description": "編輯先前的使用者訊息並從該處重新執行",
-    "chat.slash.command.env.description":
-      "列出處理程序環境變數（憑證類變數會遮蔽）。可選子字串過濾：/env [<filter>]",
-    "chat.slash.command.exit.description": "結束工作階段",
-    "chat.slash.command.fork.description": "將目前工作階段分支到新檔案",
-    "chat.slash.command.goal.description": "管理持久化目標驅動（set/show/list/pause/…）",
-    "chat.slash.command.help.description": "顯示可用命令",
-    "chat.slash.command.jobs.description": "列出目前聚焦的生物正在執行的作業",
-    "chat.slash.command.model.description": "列出模型或切換：/model [name]",
-    "chat.slash.command.module.description":
-      "在執行時列出、檢視、啟用／停用或編輯模組選項（外掛 + 工具 + 提供者原生工具）。/module enable|disable|set|edit|reset <name> …",
-    "chat.slash.command.persistent.description": "持久模式：持續工作到任務完成（on/off/status）",
-    "chat.slash.command.plugin.description": "列出外掛或切換啟用／停用",
-    "chat.slash.command.regen.description": "使用目前設定重新產生上一則助理回覆",
-    "chat.slash.command.repair-images.description": "檢查遺失的歷史圖片並確認替換",
-    "chat.slash.command.memory.description": "顯示生物的記憶；加上名稱只看一則筆記",
-    "chat.slash.command.settings.description": "開啟互動式設定面板（金鑰、提供者、模型、MCP）",
-    "chat.slash.command.skill.description": "列出／啟用／停用／檢視流程性技能",
-    "chat.slash.command.spawn.description": "從配方衍生新的生物（僅限特權焦點）",
-    "chat.slash.command.start.description": "啟動已停止的生物",
-    "chat.slash.command.status.description": "顯示生物／工作階段狀態",
-    "chat.slash.command.stop.description": "停止目前聚焦（或指定名稱）的生物",
-    "chat.slash.command.system_prompt.description": "顯示生物目前生效的系統提示（唯讀）。",
-    "chat.slash.command.tool_options.description":
-      "檢視或覆寫本工作階段的提供者原生工具選項（例如 /tool_options <tool> <option>=<value>）",
-    "chat.slash.command.triggers.description": "列出作用中的觸發器（唯讀）。",
-    "chat.slash.command.unsent.description": "列出未傳送的訊息，或用 send／drop 傳送或捨棄",
-    "chat.slash.command.workspace.description": "顯示或切換生物的工作目錄：/workspace [<path>]",
     "settings.drive.registration.generic.description": "不透明規格的驅動，需手動提交終態提議。",
     "settings.drive.registration.goal.description": "持久目標推進策略。",
     "studio.starters.creatures.blank.label": "只聊天",
@@ -87,42 +51,6 @@ export default {
       "輪詢一個檔案，檔案被修改時喚醒生物；在選項裡設定 path。",
   },
   "zh-CN": {
-    "chat.slash.command.branch.description":
-      "列出或切换某一轮的当前分支（regen / edit 产生的备选）",
-    "chat.slash.command.btw.description":
-      "就当前上下文提出旁支问题；--continue/--open/--stop JOB_ID",
-    "chat.slash.command.channels.description": "列出当前聚焦的生物参与的频道",
-    "chat.slash.command.clear.description": "清除对话上下文（聊天记录仍保留在会话中）",
-    "chat.slash.command.compact.description": "立即压缩对话上下文",
-    "chat.slash.command.drives.description": "查看并管理驱动记录（list/show/create/pause/…）",
-    "chat.slash.command.edit.description": "编辑之前的用户消息并从该处重新运行",
-    "chat.slash.command.env.description":
-      "列出进程环境变量（凭据类变量会被隐去）。可选子串过滤：/env [<filter>]",
-    "chat.slash.command.exit.description": "退出会话",
-    "chat.slash.command.fork.description": "将当前会话分支到新文件",
-    "chat.slash.command.goal.description": "管理持久化目标驱动（set/show/list/pause/…）",
-    "chat.slash.command.help.description": "显示可用命令",
-    "chat.slash.command.jobs.description": "列出当前聚焦的生物正在运行的作业",
-    "chat.slash.command.model.description": "列出模型或切换：/model [name]",
-    "chat.slash.command.module.description":
-      "在运行时列出、查看、启用/停用或编辑模块选项（插件 + 工具 + 提供者原生工具）。/module enable|disable|set|edit|reset <name> …",
-    "chat.slash.command.persistent.description": "持久模式：持续工作到任务完成（on/off/status）",
-    "chat.slash.command.plugin.description": "列出插件或切换启用/停用",
-    "chat.slash.command.regen.description": "使用当前设置重新生成上一条助手回复",
-    "chat.slash.command.repair-images.description": "检查缺失的历史图片并确认替换",
-    "chat.slash.command.memory.description": "显示生物的记忆；加上名称只看一条笔记",
-    "chat.slash.command.settings.description": "打开交互式设置面板（密钥、提供者、模型、MCP）",
-    "chat.slash.command.skill.description": "列出 / 启用 / 停用 / 查看流程性技能",
-    "chat.slash.command.spawn.description": "从配方派生新的生物（仅限特权焦点）",
-    "chat.slash.command.start.description": "启动已停止的生物",
-    "chat.slash.command.status.description": "显示生物/会话状态",
-    "chat.slash.command.stop.description": "停止当前聚焦（或指定名称）的生物",
-    "chat.slash.command.system_prompt.description": "显示生物当前生效的系统提示（只读）。",
-    "chat.slash.command.tool_options.description":
-      "查看或覆盖本会话的提供者原生工具选项（例如 /tool_options <tool> <option>=<value>）",
-    "chat.slash.command.triggers.description": "列出生效中的触发器（只读）。",
-    "chat.slash.command.unsent.description": "列出未发送的消息，或用 send／drop 发送或丢弃",
-    "chat.slash.command.workspace.description": "显示或切换生物的工作目录：/workspace [<path>]",
     "settings.drive.registration.generic.description": "不透明规格的驱动，需手动提交终态提议。",
     "settings.drive.registration.goal.description": "持久目标推进策略。",
     "studio.starters.creatures.blank.label": "只聊天",
@@ -170,51 +98,6 @@ export default {
       "轮询一个文件，文件被修改时唤醒生物；在选项里设置 path。",
   },
   ja: {
-    "chat.slash.command.branch.description":
-      "ターンの使用中のブランチを一覧・切り替え（regen / edit で生まれた別案）",
-    "chat.slash.command.btw.description":
-      "今のコンテキストについて別の会話で質問（--continue/--open/--stop JOB_ID）",
-    "chat.slash.command.channels.description":
-      "フォーカス中のクリーチャーが参加するチャンネルを一覧",
-    "chat.slash.command.clear.description":
-      "会話のコンテキストを消去（履歴はセッションに残ります）",
-    "chat.slash.command.compact.description": "会話のコンテキストを今すぐ圧縮",
-    "chat.slash.command.drives.description":
-      "ドライブの記録を表示・管理（list/show/create/pause/…）",
-    "chat.slash.command.edit.description": "前のユーザーメッセージを編集し、そこから再実行",
-    "chat.slash.command.env.description":
-      "プロセスの環境変数を一覧（認証情報は伏せます）。絞り込み：/env [<filter>]",
-    "chat.slash.command.exit.description": "セッションを終了",
-    "chat.slash.command.fork.description": "今のセッションを新しいファイルに分岐",
-    "chat.slash.command.goal.description": "持続する目標ドライブを管理（set/show/list/pause/…）",
-    "chat.slash.command.help.description": "使えるコマンドを表示",
-    "chat.slash.command.jobs.description": "フォーカス中のクリーチャーの実行中ジョブを一覧",
-    "chat.slash.command.model.description": "モデルを一覧・切り替え：/model [name]",
-    "chat.slash.command.module.description":
-      "モジュールの設定を実行中に一覧・確認・有効化／無効化・編集（プラグイン、ツール、プロバイダー標準ツール）。/module enable|disable|set|edit|reset <name> …",
-    "chat.slash.command.persistent.description":
-      "継続モード：タスクが終わるまで作業を続ける（on/off/status）",
-    "chat.slash.command.plugin.description": "プラグインを一覧、または有効／無効を切り替え",
-    "chat.slash.command.regen.description": "今の設定で直前の回答を再生成",
-    "chat.slash.command.repair-images.description": "履歴で欠けている画像を確認し、差し替えを確定",
-    "chat.slash.command.memory.description":
-      "クリーチャーのメモリを表示。名前を付けるとそのノートだけ",
-    "chat.slash.command.settings.description":
-      "対話式の設定を開く（キー、プロバイダー、モデル、MCP）",
-    "chat.slash.command.skill.description": "手順スキルを一覧・有効化・無効化・表示",
-    "chat.slash.command.spawn.description":
-      "レシピから新しいクリーチャーを作成（特権ノードにフォーカス中のみ）",
-    "chat.slash.command.start.description": "停止中のクリーチャーを開始",
-    "chat.slash.command.status.description": "クリーチャー／セッションの状態を表示",
-    "chat.slash.command.stop.description": "フォーカス中（または指定した）クリーチャーを停止",
-    "chat.slash.command.system_prompt.description":
-      "クリーチャーの現在のシステムプロンプトを表示（読み取り専用）。",
-    "chat.slash.command.tool_options.description":
-      "このセッションのプロバイダー標準ツールの設定を確認・上書き（例：/tool_options <tool> <option>=<value>）",
-    "chat.slash.command.triggers.description": "有効なトリガーを一覧（読み取り専用）。",
-    "chat.slash.command.unsent.description": "未送信メッセージを一覧。send / drop で送信または破棄",
-    "chat.slash.command.workspace.description":
-      "クリーチャーの作業ディレクトリを表示・切り替え：/workspace [<path>]",
     "settings.drive.registration.generic.description":
       "自由形式のドライブ。終了の提案は手動で行います。",
     "settings.drive.registration.goal.description": "長く続く目標を追い続ける方針。",
@@ -271,55 +154,6 @@ export default {
       "ファイルを監視し、変更されるとクリーチャーを起こします。オプションで path を指定します。",
   },
   de: {
-    "chat.slash.command.branch.description":
-      "Zweige einer Runde anzeigen oder wechseln (Alternativen aus regen / edit)",
-    "chat.slash.command.btw.description":
-      "Nebenfrage zum aktuellen Kontext stellen; --continue/--open/--stop JOB_ID",
-    "chat.slash.command.channels.description": "Kanäle der ausgewählten Kreatur auflisten",
-    "chat.slash.command.clear.description":
-      "Gesprächskontext leeren (der Verlauf bleibt in der Sitzung)",
-    "chat.slash.command.compact.description": "Gesprächskontext jetzt verdichten",
-    "chat.slash.command.drives.description":
-      "Drives ansehen und verwalten (list/show/create/pause/…)",
-    "chat.slash.command.edit.description":
-      "Eine frühere Nachricht bearbeiten und ab dort neu ausführen",
-    "chat.slash.command.env.description":
-      "Umgebungsvariablen des Prozesses auflisten (Zugangsdaten verdeckt). Filter: /env [<filter>]",
-    "chat.slash.command.exit.description": "Sitzung beenden",
-    "chat.slash.command.fork.description": "Aktuelle Sitzung in eine neue Datei abzweigen",
-    "chat.slash.command.goal.description":
-      "Dauerhafte Ziel-Drives verwalten (set/show/list/pause/…)",
-    "chat.slash.command.help.description": "Verfügbare Befehle anzeigen",
-    "chat.slash.command.jobs.description": "Laufende Aufgaben der ausgewählten Kreatur auflisten",
-    "chat.slash.command.model.description": "Modelle auflisten oder wechseln: /model [name]",
-    "chat.slash.command.module.description":
-      "Moduloptionen zur Laufzeit auflisten, ansehen, ein-/ausschalten oder bearbeiten (Plugins, Werkzeuge, Anbieter-Werkzeuge). /module enable|disable|set|edit|reset <name> …",
-    "chat.slash.command.persistent.description":
-      "Dauermodus: arbeitet weiter, bis die Aufgabe erledigt ist (on/off/status)",
-    "chat.slash.command.plugin.description": "Plugins auflisten oder ein-/ausschalten",
-    "chat.slash.command.regen.description":
-      "Letzte Antwort mit den aktuellen Einstellungen neu erzeugen",
-    "chat.slash.command.repair-images.description":
-      "Fehlende Bilder im Verlauf prüfen und den Ersatz bestätigen",
-    "chat.slash.command.memory.description":
-      "Gedächtnis der Kreatur anzeigen; mit einem Namen nur diese Notiz",
-    "chat.slash.command.settings.description":
-      "Interaktive Einstellungen öffnen (Schlüssel, Anbieter, Modelle, MCP)",
-    "chat.slash.command.skill.description": "Skills auflisten, ein-/ausschalten oder ansehen",
-    "chat.slash.command.spawn.description":
-      "Neue Kreatur aus einem Rezept erzeugen (nur bei privilegierter Auswahl)",
-    "chat.slash.command.start.description": "Eine gestoppte Kreatur starten",
-    "chat.slash.command.status.description": "Status von Kreatur und Sitzung anzeigen",
-    "chat.slash.command.stop.description": "Die ausgewählte (oder genannte) Kreatur stoppen",
-    "chat.slash.command.system_prompt.description":
-      "Den geltenden System-Prompt der Kreatur anzeigen (nur lesen).",
-    "chat.slash.command.tool_options.description":
-      "Optionen der Anbieter-Werkzeuge für diese Sitzung ansehen oder überschreiben (z. B. /tool_options <tool> <option>=<value>)",
-    "chat.slash.command.triggers.description": "Aktive Trigger auflisten (nur lesen).",
-    "chat.slash.command.unsent.description":
-      "Nicht gesendete Nachrichten auflisten; mit send / drop senden oder verwerfen",
-    "chat.slash.command.workspace.description":
-      "Arbeitsordner der Kreatur anzeigen oder wechseln: /workspace [<path>]",
     "settings.drive.registration.generic.description":
       "Drive mit freiem Inhalt; das Ende wird von Hand vorgeschlagen.",
     "settings.drive.registration.goal.description": "Verfolgt ein dauerhaftes Ziel.",
@@ -376,46 +210,6 @@ export default {
       "Prüft eine Datei und weckt die Kreatur, wenn sie sich ändert; lege path in den Optionen fest.",
   },
   ko: {
-    "chat.slash.command.branch.description":
-      "턴의 현재 브랜치를 나열하거나 전환(regen / edit로 생긴 대안)",
-    "chat.slash.command.btw.description":
-      "현재 컨텍스트로 곁가지 질문하기, --continue/--open/--stop JOB_ID",
-    "chat.slash.command.channels.description": "포커스된 크리처가 참여하는 채널 나열",
-    "chat.slash.command.clear.description": "대화 컨텍스트 지우기(기록은 세션에 남습니다)",
-    "chat.slash.command.compact.description": "대화 컨텍스트를 지금 압축",
-    "chat.slash.command.drives.description": "드라이브 기록 보기 및 관리(list/show/create/pause/…)",
-    "chat.slash.command.edit.description": "이전 사용자 메시지를 편집하고 그 지점부터 다시 실행",
-    "chat.slash.command.env.description":
-      "프로세스 환경 변수 나열(자격 증명은 가림). 필터: /env [<filter>]",
-    "chat.slash.command.exit.description": "세션 종료",
-    "chat.slash.command.fork.description": "현재 세션을 새 파일로 분기",
-    "chat.slash.command.goal.description": "지속되는 목표 드라이브 관리(set/show/list/pause/…)",
-    "chat.slash.command.help.description": "사용할 수 있는 명령 표시",
-    "chat.slash.command.jobs.description": "포커스된 크리처의 실행 중인 작업 나열",
-    "chat.slash.command.model.description": "모델 나열 또는 전환: /model [name]",
-    "chat.slash.command.module.description":
-      "실행 중 모듈 옵션 나열, 확인, 켜기/끄기, 편집(플러그인 + 도구 + 제공자 기본 도구). /module enable|disable|set|edit|reset <name> …",
-    "chat.slash.command.persistent.description":
-      "지속 모드: 작업이 끝날 때까지 계속 진행(on/off/status)",
-    "chat.slash.command.plugin.description": "플러그인 나열 또는 켜기/끄기",
-    "chat.slash.command.regen.description": "현재 설정으로 마지막 답변 다시 생성",
-    "chat.slash.command.repair-images.description": "기록에서 누락된 이미지를 확인하고 교체 승인",
-    "chat.slash.command.memory.description": "크리처의 메모리 표시. 이름을 붙이면 노트 하나만 표시",
-    "chat.slash.command.settings.description": "대화형 설정 열기(키, 제공자, 모델, MCP)",
-    "chat.slash.command.skill.description": "절차 스킬 나열, 켜기, 끄기, 보기",
-    "chat.slash.command.spawn.description": "레시피로 새 크리처 생성(특권 노드에 포커스했을 때만)",
-    "chat.slash.command.start.description": "중지된 크리처 시작",
-    "chat.slash.command.status.description": "크리처/세션 상태 표시",
-    "chat.slash.command.stop.description": "포커스된(또는 지정한) 크리처 중지",
-    "chat.slash.command.system_prompt.description":
-      "크리처의 현재 시스템 프롬프트 표시(읽기 전용).",
-    "chat.slash.command.tool_options.description":
-      "이 세션의 제공자 기본 도구 옵션 확인 또는 재정의(예: /tool_options <tool> <option>=<value>)",
-    "chat.slash.command.triggers.description": "활성 트리거 나열(읽기 전용).",
-    "chat.slash.command.unsent.description":
-      "보내지 않은 메시지 나열, send / drop으로 보내거나 버리기",
-    "chat.slash.command.workspace.description":
-      "크리처의 작업 디렉터리 표시 또는 전환: /workspace [<path>]",
     "settings.drive.registration.generic.description":
       "자유 형식 드라이브. 종료 제안은 수동으로 제출합니다.",
     "settings.drive.registration.goal.description": "오래 지속되는 목표를 추진하는 정책.",

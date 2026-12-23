@@ -6,9 +6,8 @@ import { messages } from "@/platform/i18n/locales"
 import {
   conflictCodeText,
   translate,
+  translateDescription,
   translateDriveRegistrationDescription,
-  translateSkillDescription,
-  translateSlashCommandDescription,
   translateStarterText,
 } from "./i18n"
 
@@ -127,135 +126,21 @@ describe("i18n helpers", () => {
     ).toBe("Custom server description.")
   })
 
-  it("translates built-in slash command descriptions and falls back to the server text", () => {
-    expect(
-      translateSlashCommandDescription(
-        "zh-CN",
-        "btw",
-        "builtin",
-        null,
-        "Ask a context-aware side question",
-      ),
-    ).toBe("就当前上下文提出旁支问题；--continue/--open/--stop JOB_ID")
-    expect(
-      translateSlashCommandDescription("zh-TW", "goal", "plugin", "goal", "Manage goals"),
-    ).toBe("管理持久化目標驅動（set/show/list/pause/…）")
-    expect(
-      translateSlashCommandDescription(
-        "en",
-        "btw",
-        "builtin",
-        null,
-        "Ask a context-aware side question",
-      ),
-    ).toBe("Ask a context-aware side question")
-    expect(
-      translateSlashCommandDescription(
-        "ja",
-        "btw",
-        "builtin",
-        null,
-        "Ask a context-aware side question",
-      ),
-    ).toBe("今のコンテキストについて別の会話で質問（--continue/--open/--stop JOB_ID）")
-    expect(
-      translateSlashCommandDescription("zh-CN", "no-such-command", "builtin", null, "Server text"),
-    ).toBe("Server text")
-    expect(translateSlashCommandDescription("zh-CN", "", "builtin", null, "")).toBe("")
-  })
-
-  it("never translates third-party commands that share a built-in command name", () => {
-    const fallback = "Third-party side question"
-    expect(translateSlashCommandDescription("zh-CN", "btw", "package", "demo-pack", fallback)).toBe(
-      fallback,
-    )
-    expect(translateSlashCommandDescription("zh-CN", "btw", "constructor", null, fallback)).toBe(
-      fallback,
-    )
-    expect(translateSlashCommandDescription("zh-CN", "btw", "runtime", null, fallback)).toBe(
-      fallback,
-    )
-    expect(
-      translateSlashCommandDescription("zh-CN", "btw", "plugin", "demo-plugin", fallback),
-    ).toBe(fallback)
-    expect(
-      translateSlashCommandDescription("zh-TW", "goal", "plugin", "demo-plugin", fallback),
-    ).toBe(fallback)
-    expect(translateSlashCommandDescription("zh-CN", "btw", "plugin", null, fallback)).toBe(
-      fallback,
-    )
-  })
-
-  it("ships a zh-CN and zh-TW description for every built-in slash command", () => {
-    // Mirrors _BUILTIN_COMMAND_NAMES in
-    // tests/unit/terrarium/service/test_command_inventory.py; /goal is the
-    // command contributed by the built-in goal plugin.
-    const builtinNames = [
-      "branch",
-      "btw",
-      "channels",
-      "clear",
-      "compact",
-      "drives",
-      "edit",
-      "env",
-      "exit",
-      "fork",
-      "help",
-      "jobs",
-      "memory",
-      "model",
-      "module",
-      "plugin",
-      "regen",
-      "repair-images",
-      "settings",
-      "skill",
-      "spawn",
-      "start",
-      "status",
-      "stop",
-      "system_prompt",
-      "tool_options",
-      "triggers",
-      "unsent",
-      "workspace",
-    ]
-    for (const locale of ["zh-CN", "zh-TW"]) {
-      for (const name of builtinNames) {
-        const fallback = `server:${name}`
-        const translated = translateSlashCommandDescription(locale, name, "builtin", null, fallback)
-        expect(translated, `${locale}/${name}`).not.toBe(fallback)
-        expect(translated.trim(), `${locale}/${name}`).toBeTruthy()
-      }
-      expect(
-        translateSlashCommandDescription(locale, "goal", "plugin", "goal", "server:goal"),
-        `${locale}/goal`,
-      ).not.toBe("server:goal")
-    }
-  })
-
-  it("picks skill descriptions from description_i18n and falls back to description", () => {
+  it("picks the description of a command or skill from description_i18n and falls back to description", () => {
     const descriptionI18n = { "zh-CN": "审查改动", "zh-TW": "審查改動" }
-    expect(translateSkillDescription("zh-CN", descriptionI18n, "Review the change")).toBe(
-      "审查改动",
-    )
-    expect(translateSkillDescription("zh-TW", descriptionI18n, "Review the change")).toBe(
-      "審查改動",
-    )
-    expect(translateSkillDescription("en", descriptionI18n, "Review the change")).toBe(
+    expect(translateDescription("zh-CN", descriptionI18n, "Review the change")).toBe("审查改动")
+    expect(translateDescription("zh-TW", descriptionI18n, "Review the change")).toBe("審查改動")
+    expect(translateDescription("en", descriptionI18n, "Review the change")).toBe(
       "Review the change",
     )
-    expect(translateSkillDescription("ja", descriptionI18n, "Review the change")).toBe(
+    expect(translateDescription("ja", descriptionI18n, "Review the change")).toBe(
       "Review the change",
     )
-    expect(translateSkillDescription("zh-CN", undefined, "Review the change")).toBe(
+    expect(translateDescription("zh-CN", undefined, "Review the change")).toBe("Review the change")
+    expect(translateDescription("zh-CN", "not-a-map", "Review the change")).toBe(
       "Review the change",
     )
-    expect(translateSkillDescription("zh-CN", "not-a-map", "Review the change")).toBe(
-      "Review the change",
-    )
-    expect(translateSkillDescription("zh-CN", { "zh-CN": "   " }, "Review the change")).toBe(
+    expect(translateDescription("zh-CN", { "zh-CN": "   " }, "Review the change")).toBe(
       "Review the change",
     )
   })

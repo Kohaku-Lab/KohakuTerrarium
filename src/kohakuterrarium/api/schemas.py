@@ -4,6 +4,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, model_validator
 
+from kohakuterrarium.utils.language import DEFAULT
+
 
 class TerrariumCreate(BaseModel):
     """Request body for creating a terrarium."""
@@ -229,6 +231,7 @@ class SlashCommand(BaseModel):
 
     command: str  # Command name excludes the leading slash.
     args: str = ""  # Unparsed argument text follows the command name.
+    language: str = DEFAULT  # The answer is in this language.
 
 
 class FileWrite(BaseModel):

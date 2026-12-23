@@ -4,6 +4,7 @@ import asyncio
 
 import pytest
 
+from kohakuterrarium.builtins.command_words import ENGLISH
 from kohakuterrarium.builtins.user_commands.unsent import UnsentCommand, unsent_note
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.user_command.base import UserCommandContext
@@ -53,13 +54,15 @@ def _hold(creature, *texts):
 
 
 async def test_the_note_counts_and_shows_the_first(creature):
-    assert unsent_note(creature.agent) == ""
+    assert unsent_note(ENGLISH, creature.agent) == ""
     _hold(creature, "one\ntwo")
     how = "  (/unsent send sends, /unsent drop discards)"
-    assert unsent_note(creature.agent) == f"1 message was not sent: one two{how}"
+    assert (
+        unsent_note(ENGLISH, creature.agent) == f"1 message was not sent: one two{how}"
+    )
     _hold(creature, "x" * 200, "second")
-    assert unsent_note(creature.agent, "a") == (
-        f"2 messages to a were not sent: {'x' * 69}…, …{how}"
+    assert unsent_note(ENGLISH, creature.agent, "a") == (
+        f"a: 2 messages were not sent: {'x' * 69}…, …{how}"
     )
 
 
@@ -90,7 +93,7 @@ async def test_what_cannot_be_sent_stays_unsent(creature, monkeypatch):
     monkeypatch.setattr(creature.engine_here, "wake", broken)
     assert await _command(creature, "send") == "Sent 2 messages"
     assert await _on_disk(creature) == ["p1", "p2"] and _said(creature) == []
-    assert "2 messages were not sent: one" in unsent_note(creature.agent)
+    assert "2 messages were not sent: one" in unsent_note(ENGLISH, creature.agent)
 
 
 async def test_a_wrong_word_or_number_changes_nothing(creature):

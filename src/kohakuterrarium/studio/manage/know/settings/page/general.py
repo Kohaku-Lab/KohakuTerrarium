@@ -1,0 +1,163 @@
+"""Settings of the page itself, and of using KT from other devices."""
+
+from kohakuterrarium.llm.profiles import secret_store
+from kohakuterrarium.studio.manage.know.settings.entry import (
+    NOT_KNOWN,
+    Here,
+    counted,
+    on_off,
+    setting,
+)
+
+WAYS = {
+    "home": "home network",
+    "cloudflare_quick": "Cloudflare, temporary address",
+    "cloudflare_fixed": "Cloudflare, fixed address",
+    "ngrok": "ngrok",
+}
+
+
+def _look(here: Here) -> str:
+    language = here.prefs.get("kt-locale") or "not chosen (English)"
+    return f"theme {here.prefs.get('theme')}, language {language}"
+
+
+def _display(here: Here) -> str:
+    prefs = here.prefs
+    size = prefs.get("kt-reading-size")
+    zoom = f"zoom {float(prefs.get('kt-desktop-zoom') or 1):.0%} on a computer"
+    zoom += f", {float(prefs.get('kt-mobile-zoom') or 1):.0%} on a phone"
+    return zoom + (f", text size {size}" if size else "")
+
+
+def _attention(here: Here) -> str:
+    def chosen(name: str) -> bool:
+        return bool(here.prefs.get(f"kt.attention.{name}"))
+
+    def when(name: str, waiting: str, done: str) -> str:
+        cases = {"when a creature waits": waiting, "when a turn is done": done}
+        on = [case for case, key in cases.items() if chosen(key)]
+        return " and ".join(on) if chosen(name) and on else "off"
+
+    badges = ("dynamicTitle", "completionBadge", "inputRequiredBadge", "faviconBadge")
+    shown = sum(chosen(name) for name in badges)
+    system = when("systemNotifications", "notifyWaiting", "notifyCompletion")
+    sound = when("attentionSound", "soundWaiting", "soundCompletion")
+    return (
+        f"notifications {system}; sound {sound}; {shown} of {len(badges)} badges on, "
+        f"window asks for attention {on_off(chosen('desktopAttention'))}"
+    )
+
+
+def _desktop(here: Here) -> str:
+    place = "system keychain" if secret_store.active() else "key file"
+    return f"API keys are in the {place}; the rest shows only on the page of the app"
+
+
+def _outside(here: Here) -> str:
+    remote = here.server.get("remote")
+    if remote is None:
+        return NOT_KNOWN
+    if remote["state"] != "open":
+        return f"{remote['state']}: only this computer reaches KT this way"
+    way = WAYS.get(remote["way"], remote["way"])
+    return f"open over {way}, address {remote['address']}"
+
+
+def _devices(here: Here) -> str:
+    remote = here.server.get("remote")
+    if remote is None:
+        return NOT_KNOWN
+    return counted(remote["devices"]) or "none paired"
+
+
+def _public(here: Here) -> str:
+    remote = here.server.get("remote")
+    if remote is None:
+        return NOT_KNOWN
+    return "let in" if remote["public"] else "refused without a login"
+
+
+ENTRIES = (
+    setting(
+        "appearance",
+        "look",
+        "Light or dark theme, and the language of the page. Each browser keeps its own; "
+        "this is the last choice.",
+        _look,
+        "settings",
+        host=False,
+        words=("dark", "light", "translation"),
+    ),
+    setting(
+        "appearance",
+        "display",
+        "Zoom, reading size and layout of the page, in each browser its own.",
+        _display,
+        "settings",
+        host=False,
+        words=("font", "bigger", "smaller", "compact"),
+    ),
+    setting(
+        "notifications",
+        "notifications",
+        "What tells you that a creature is done or needs you: badges, notifications of "
+        "the system, sounds.",
+        _attention,
+        "settings",
+        host=False,
+        words=("sound", "alert", "badge", "ring"),
+        cards=("badges", "sound", "window-attention"),
+    ),
+    setting(
+        "desktop",
+        "tray",
+        "The desktop app: tray, start at login, a key that brings it to the front, "
+        "updates of its window, `kt` in the terminal, where API keys are kept.",
+        _desktop,
+        "desktop-app",
+        host=False,
+        words=("autostart", "hotkey", "shortcut", "keychain", "awake"),
+        cards=("startup", "shortcuts", "app-updates", "backend", "integration"),
+    ),
+    setting(
+        "remote",
+        "ways",
+        "Use this KT in the browser of a phone or another computer; the creatures stay "
+        "here. Opens an address, a QR code pairs.",
+        _outside,
+        "use-from-outside",
+        matters_in=("laboratory", "concepts/laboratory"),
+        words=(
+            "second computer",
+            "phone",
+            "mobile",
+            "tablet",
+            "remote",
+            "tunnel",
+            "cloudflare",
+            "ngrok",
+        ),
+        cards=("pairing",),
+    ),
+    setting(
+        "remote",
+        "devices",
+        "The phones and computers that were paired; each can be removed.",
+        _devices,
+        "use-from-outside",
+        words=("phone", "paired"),
+        cards=("this-device",),
+    ),
+    setting(
+        "remote",
+        "public-requests",
+        "Whether requests from the internet, or a KT page of another address, get in.",
+        _public,
+        "use-from-outside",
+        words=("security",),
+        cards=("other-pages",),
+    ),
+)
+
+__all__ = ["ENTRIES"]

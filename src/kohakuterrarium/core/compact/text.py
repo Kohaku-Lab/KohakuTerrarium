@@ -8,7 +8,6 @@ do not depend on it from elsewhere.
 from itertools import islice, takewhile
 from typing import Any
 
-from kohakuterrarium.core.compact.excerpt import excerpt
 from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.slips import (
@@ -104,6 +103,17 @@ def summary_prompt(max_tokens: int) -> str:
     )
 
 
+def _shortened(text: str) -> str:
+    """The beginning and the end of a tool result that is long."""
+    if len(text) <= TOOL_RESULT_CHARS:
+        return text
+    end = TOOL_RESULT_CHARS // 3
+    return (
+        f"{text[: TOOL_RESULT_CHARS - end]}\n[...]\n{text[-end:]}\n"
+        f"... ({len(text)} chars total)"
+    )
+
+
 def format_messages_for_summary(messages: list) -> str:
     """Format messages into text for the summarization prompt.
 
@@ -120,7 +130,7 @@ def format_messages_for_summary(messages: list) -> str:
             content = extract_message_text(msg)
 
         if role == "tool":
-            content = excerpt(content, TOOL_RESULT_CHARS)
+            content = _shortened(content)
 
         if content:
             parts.append(f"[{role}]: {content}")

@@ -25,6 +25,7 @@ vi.mock("monaco-editor", async () => {
       defineTheme: vi.fn(),
       setModelLanguage: vi.fn(),
     },
+    languages: {},
     KeyMod: { CtrlCmd: 1 },
     KeyCode: { KeyS: 2 },
   }

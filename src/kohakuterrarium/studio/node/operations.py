@@ -4,6 +4,7 @@ from types import ModuleType
 
 from kohakuterrarium.studio.gems import ops as gems
 from kohakuterrarium.studio.node import (
+    at_login,
     audit,
     computer,
     memory,
@@ -40,6 +41,7 @@ from kohakuterrarium.studio.setup.tutorial import ops as tutorial
 from kohakuterrarium.terrarium.multi_node.group import node as group_parts
 
 _MODULES: tuple[ModuleType, ...] = (
+    at_login,
     audit,
     computer,
     chat,

@@ -173,6 +173,7 @@ class TestRunEngineWithRichCli:
     async def test_what_was_not_sent_is_said_and_can_be_dropped(
         self, tmp_path, monkeypatch
     ) -> None:
+        monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
         said: list[str] = []
 
         async def _drop(self) -> None:
@@ -203,7 +204,7 @@ class TestRunEngineWithRichCli:
             await run_engine_with_rich_cli(engine, alice.creature_id)
             assert [line.partition("  (")[0] for line in said] == [
                 "1 message was not sent: for alice",
-                "1 message to bob was not sent: for bob",
+                "bob: 1 message was not sent: for bob",
                 "Dropped: for alice",
             ]
             assert alice.agent.waiting_events == []

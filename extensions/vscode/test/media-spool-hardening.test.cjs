@@ -5,6 +5,7 @@ const path = require('node:path')
 const test = require('node:test')
 
 const { MediaSpool, MediaSpoolError } = require('../src/host/mediaSpool.cjs')
+const { tempFolder } = require('./tempFolder.cjs')
 
 const REF = '/api/sessions/graph_1/artifacts/generated_videos/clip.mp4'
 
@@ -34,7 +35,7 @@ function response({ body, contentType = 'video/mp4' }) {
 }
 
 async function makeSpool(overrides = {}) {
-  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-spool-harden-'))
+  const base = tempFolder('kt-spool-harden-')
   const spool = new MediaSpool({
     base: 'http://127.0.0.1:8000',
     token: 'host-secret-token',

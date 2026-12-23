@@ -118,6 +118,11 @@ for i in itertools.count():
 """
 
 
+@pytest.fixture(autouse=True)
+def _english(monkeypatch):
+    monkeypatch.setenv("LC_ALL", "C.UTF-8")
+
+
 def _printer(folder: Path) -> str:
     """The bracket call that runs :data:`PRINTER`."""
     path = folder / "printer.py"
@@ -510,6 +515,9 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         await _until(lambda: "found a task I missed" in screen(), "the reviewer")
         await next_step("3/5  Channels", "Next lesson")
 
+        # what a lesson sends goes to the guide, whoever is on screen
+        reviewer = next(c for c in engine.list_creatures() if c.name == "reviewer")
+        shell.focus(reviewer.creature_id)
         await next_step("4/5  Background", "Start a check")
         await _until(lambda: "running in background" in screen(), "the job")
         await next_step("4/5  Background", "Ask something else")

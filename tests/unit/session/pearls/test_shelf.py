@@ -2,6 +2,7 @@
 
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.pearls.shelf import EXCERPT, pearls_of_file
+from kohakuterrarium.session.readonly.reader import SessionReader
 from kohakuterrarium.session.store import SessionStore
 
 
@@ -20,7 +21,9 @@ def _files(folder):
     }
 
 
-def test_the_newest_version_of_every_creature_is_read_and_nothing_written(tmp_path):
+def test_the_newest_version_of_every_creature_is_read_and_nothing_written(
+    tmp_path, monkeypatch
+):
     path = tmp_path / "s.kohakutr"
     store = SessionStore(path)
     store.init_meta("s", "agent", "", str(tmp_path), ["alice", "bob"])
@@ -31,8 +34,13 @@ def test_the_newest_version_of_every_creature_is_read_and_nothing_written(tmp_pa
     _keep(store, "bob", "p3", "code", "gone.py", "pearls/code/4.txt", b"x")
     (tmp_path / "s.artifacts/pearls/code/4.txt").unlink()
 
-    live = pearls_of_file(path)
+    # While it runs the session answers itself; its file is not opened again.
+    with monkeypatch.context() as patched:
+        patched.setattr(SessionStore, "open_readonly", None)
+        live = pearls_of_file(path)
     store.close()
+    with SessionReader(path):
+        assert pearls_of_file(path) == live
     before = _files(tmp_path)
     rows = pearls_of_file(path)
     assert live == rows

@@ -464,9 +464,7 @@ What auth does **not** defend against:
 
 The framework does NOT terminate TLS itself in 1.5.0.  Operators put
 a reverse proxy (Caddy / nginx / Traefik) in front for HTTPS.  See
-[Reverse-proxy deployment](deployment-reverse-proxy.md).  The
-frontend nags with a banner *"connection is not encrypted"* when
-``auth`` is on but the host URL is plain ``http://`` and non-loopback.
+[Reverse-proxy deployment](deployment-reverse-proxy.md).
 
 ## See also
 

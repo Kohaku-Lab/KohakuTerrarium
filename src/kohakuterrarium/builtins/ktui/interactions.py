@@ -17,8 +17,10 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Cell, Node, Text
 
+from kohakuterrarium.builtins.ktui.keys.words import word
 from kohakuterrarium.builtins.ktui.pending import LATER, SHOW_ALL, Pending, clip_rows
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
+from kohakuterrarium.studio.setup.texts import system_language
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -185,10 +187,13 @@ class Interactions:
         self._notice = self.app.live.add(spec, index=0)
 
     def _hint(self, pending: Pending, opened: bool) -> str:
-        if opened:
-            return f"answer below{pending.deadline()}"
-        following = " · alt+j the next one" if self.count > 1 else ""
-        return f"F2 to answer{following}{pending.deadline()}"
+        lang = system_language()
+        said = [word("answer below" if opened else "F2 to answer", lang)]
+        if self.count > 1 and not opened:
+            said.append(word("alt+j the next one", lang))
+        if until := pending.deadline():
+            said.append(word("answer by {time}", lang).format(time=until))
+        return " · ".join(said)
 
     def _room(self, opened: bool) -> tuple[int, int]:
         """The cells and rows the notice's body may take: what the live region surely shows

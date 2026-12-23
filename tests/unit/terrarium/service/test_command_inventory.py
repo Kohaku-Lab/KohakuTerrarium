@@ -66,6 +66,7 @@ def test_inventory_is_serializable_and_describes_commands_aliases_and_skills():
                 "description": "Run the command",
                 "source": "plugin",
                 "origin": "demo",
+                "description_i18n": {},
             }
         ],
         "skills": [
@@ -80,6 +81,17 @@ def test_inventory_is_serializable_and_describes_commands_aliases_and_skills():
         ],
     }
     json.dumps(inventory)
+
+
+def test_a_built_in_command_is_described_in_the_languages_of_the_page():
+    ours, theirs = GoalCommand(), _FakeCommand(description="Goals of another package")
+    agent = _FakeAgent(commands={"goal": ours, "goals": theirs})
+
+    goal, goals = build_command_inventory(agent).to_dict()["commands"]
+
+    assert goal["description_i18n"]["zh-TW"].startswith("管理持久化目標驅動")
+    assert set(goal["description_i18n"]) == {"zh-TW", "zh-CN", "ja", "de", "ko"}
+    assert goals["description_i18n"] == {}
 
 
 def test_skill_description_i18n_survives_into_inventory():

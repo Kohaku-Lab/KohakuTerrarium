@@ -11,12 +11,12 @@
         <SectionShell v-if="section.id === 'providers'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
           <template #aside><NodeScope v-model="providerNode" /></template>
           <div class="flex flex-col gap-4">
-            <section v-if="oauthBackends.length" class="card p-4 provider-section" data-provider-section="oauth">
+            <section v-if="oauthBackends.length" data-place="subscriptions" class="card p-4 provider-section" data-provider-section="oauth">
               <h3 class="provider-section-title">{{ t("settings.providers.oauthTitle") }}</h3>
               <p class="provider-section-hint">{{ t("settings.providers.oauthHint") }}</p>
               <OAuthProviderRow v-for="backend in oauthBackends" :key="backend.name" :backend="backend" :node="providerNode" @login="runCodexLogin" />
             </section>
-            <section class="card p-4 provider-section" data-provider-section="keys">
+            <section class="card p-4 provider-section" data-place="keys" data-provider-section="keys">
               <h3 class="provider-section-title">{{ t("settings.providers.keysTitle") }}</h3>
               <div class="provider-section-hint flex items-start justify-between gap-3">
                 <p class="min-w-0 break-words">{{ t("settings.keys.storageHint") }}</p>
@@ -29,12 +29,12 @@
                 <QwenEndpoint v-if="backend.built_in && backend.name === 'qwen' && providerNode === '_host'" :backend="backend" @saved="loadBackends" />
               </template>
             </section>
-            <section v-if="packageBackends.length" class="card p-4 provider-section" data-provider-section="package">
+            <section v-if="packageBackends.length" data-place="package-providers" class="card p-4 provider-section" data-provider-section="package">
               <h3 class="provider-section-title">{{ t("settings.providers.packageTitle") }}</h3>
               <p class="provider-section-hint">{{ t("settings.providers.packageHint") }}</p>
               <PackageProviderRow v-for="backend in packageBackends" :key="backend.name" :backend="backend" />
             </section>
-            <section class="card p-4 provider-section" data-provider-section="custom">
+            <section class="card p-4 provider-section" data-place="own-providers" data-provider-section="custom">
               <div class="flex items-center justify-between gap-3">
                 <h3 class="provider-section-title">{{ t("settings.providers.customTitle") }}</h3>
                 <el-button size="small" @click="toggleBackendForm">{{ showBackendForm ? t("common.cancel") : t("settings.providers.addCustom") }}</el-button>
@@ -60,15 +60,15 @@
         </SectionShell>
 
         <SectionShell v-if="section.id === 'modules'" :title="sectionTitle(section)" :hint="sectionHint(section)">
-          <ModuleSettings />
+          <ModuleSettings data-place="modules" />
         </SectionShell>
 
         <!-- ════════════════════════ Models ════════════════════════ -->
-        <ModelsSection v-if="section.id === 'models'" :title="sectionTitle(section)" :hint="sectionHint(section)" :backends="backends" @configure="configureDiscovery" />
+        <ModelsSection v-if="section.id === 'models'" data-place="models" :title="sectionTitle(section)" :hint="sectionHint(section)" :backends="backends" @configure="configureDiscovery" />
 
         <!-- ════════════════════════ MCP Servers ════════════════════════ -->
         <SectionShell v-if="section.id === 'mcp'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <div class="flex flex-col gap-3">
+          <div class="flex flex-col gap-3" data-place="mcp">
             <div v-for="server in mcpServers" :key="server.name" class="card p-4">
               <div class="flex items-center gap-2 mb-2">
                 <span class="font-medium text-warm-700 dark:text-warm-300">{{ server.name }}</span>
@@ -134,31 +134,31 @@
           <div class="flex flex-col gap-4">
             <!-- KohakuTerrarium account (L4) — only when logged into a
                multi-user host. Provider usage follows below. -->
-            <AccountSection v-if="auth.currentUser" />
-            <AccountUsagePanel :node="providerNode" :active="true" />
+            <AccountSection v-if="auth.currentUser" data-place="account" />
+            <AccountUsagePanel data-place="usage" :node="providerNode" :active="true" />
           </div>
         </SectionShell>
 
         <!-- ════════════════════════ Sites (lab cluster) ════════════════════════ -->
         <SectionShell v-if="section.id === 'sites'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <SitesPane />
+          <SitesPane data-place="machines" />
         </SectionShell>
 
         <!-- ════════════════════════ Agent runtime: sessions + drives ════════════════════════ -->
         <SectionShell v-if="section.id === 'runtime'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
           <div class="flex flex-col gap-4">
             <div class="kt-v2-card p-5 max-md:p-3">
-              <SessionSummaryPanel />
-              <SettingsRow class="mt-4" :title="t('settings.imageContext.title')">
+              <SessionSummaryPanel data-place="session-summary" />
+              <SettingsRow class="mt-4" data-place="image-context" :title="t('settings.imageContext.title')">
                 <el-input-number v-model="imageContext.count" :min="1" :max="Number.MAX_SAFE_INTEGER" :precision="0" :disabled="imageContext.busy" data-test="image-context-count" />
                 <el-button type="primary" :disabled="imageContext.busy || !imageContext.ready || !Number.isSafeInteger(imageContext.count) || imageContext.count < 1" data-test="image-context-save" @click="updateImageContext({ write: true })">{{ t("common.save") }}</el-button>
               </SettingsRow>
             </div>
-            <div class="kt-v2-card p-5 max-md:p-3">
+            <div class="kt-v2-card p-5 max-md:p-3" data-place="spawn">
               <SpawnSettingsPanel />
             </div>
-            <div class="kt-v2-card p-5 max-md:p-3 empty:hidden"><NodeSettingsPanel /></div>
-            <div class="kt-v2-card p-5 max-md:p-3">
+            <div class="kt-v2-card p-5 max-md:p-3 empty:hidden" data-place="node"><NodeSettingsPanel /></div>
+            <div class="kt-v2-card p-5 max-md:p-3" data-place="drives">
               <DriveSettingsPanel @open-drives="onOpenDrives" />
             </div>
           </div>
@@ -169,10 +169,10 @@
 
         <!-- ════════════════════════ Storage: config files ════════════════════════ -->
         <SectionShell v-if="section.id === 'storage'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <AdvancedPanel />
+          <AdvancedPanel data-place="config-files" />
         </SectionShell>
 
-        <AuditSection v-if="section.id === 'audit'" :title="sectionTitle(section)" :hint="sectionHint(section)" />
+        <AuditSection v-if="section.id === 'audit'" data-place="audit" :title="sectionTitle(section)" :hint="sectionHint(section)" />
 
         <!-- ════════════════════════ Appearance ════════════════════════ -->
         <AppearanceSection v-if="section.id === 'appearance'" />
@@ -627,6 +627,17 @@ function onOpenDrives() {
   ElMessage.info(t("settings.drive.openPanel"))
 }
 </script>
+
+<style>
+.settings-page [data-place] {
+  scroll-margin-top: 1rem;
+}
+.settings-page [data-place].kt-place-shown {
+  border-radius: 0.75rem;
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 6px;
+}
+</style>
 
 <style scoped>
 .provider-section-title {

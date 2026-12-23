@@ -58,6 +58,7 @@ import {
 import { hostHeaders } from "@/platform/api/hostHeaders"
 import { PAGE_NOT_ALLOWED } from "@/platform/hosts/probe"
 import { withBranchPaths } from "@/platform/api/historyPagePaths"
+import { useLocaleStore } from "@/platform/i18n/locale"
 import { noteSaved } from "@/platform/pageVersion/unsavedWork"
 import { sayWhyRequestsFail } from "@/platform/api/readableErrors"
 import { readRefusal } from "@/platform/api/refusals"
@@ -594,6 +595,7 @@ export const terrariumAPI = {
       {
         command,
         args,
+        language: useLocaleStore().locale,
       },
     )
     return data
@@ -1798,6 +1800,15 @@ export const labAPI = {
   },
   async listBlocked() {
     const { data } = await api.get("/lab/clients/blocklist")
+    return data
+  },
+  /** Which workers join again when their user logs in: `{workers: {name: {supported, on, gone}}}`. */
+  async startsAtLogin() {
+    const { data } = await api.get("/lab/clients/at-login")
+    return data
+  },
+  async setStartAtLogin(nodeId, on) {
+    const { data } = await api.put(`/lab/clients/${encodeURIComponent(nodeId)}/at-login`, { on })
     return data
   },
   async rotatePairingToken() {

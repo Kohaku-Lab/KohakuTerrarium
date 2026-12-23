@@ -1,5 +1,5 @@
 <template>
-  <SettingsGroup :title="t('software.updates.title')" data-test="software-update-settings">
+  <SettingsGroup data-place="updates" :title="t('software.updates.title')" data-test="software-update-settings">
     <SettingsRow :title="t('software.mode.title')" :hint="t('software.mode.hint')">
       <el-select :model-value="update.form.updateMode" size="small" class="!w-56" :disabled="!update.managed.value" data-test="update-mode" @change="(value) => update.edit({ updateMode: value })">
         <el-option v-for="mode in UPDATE_MODES" :key="mode" :value="mode" :label="t(`software.mode.${mode}`)" />

@@ -20,9 +20,12 @@ it("leads to the library where nothing is installed, not where the filter finds 
   await some.find("input").setValue("zzz")
   expect(some.find("[data-test=add-library]").exists()).toBe(false)
 
+  expect(some.text()).toContain("No configs found.")
+
   configs.rows = []
   const none = mount(ConfigPicker)
   await flushPromises()
+  expect(none.text()).toContain("Nothing here yet.")
   await none.find("[data-test=add-library]").trigger("click")
   expect(useTabsStore().byId.catalog).toBeTruthy()
   expect(none.emitted("left")).toHaveLength(1)
