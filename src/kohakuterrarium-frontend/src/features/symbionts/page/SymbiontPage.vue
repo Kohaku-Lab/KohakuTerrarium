@@ -6,7 +6,7 @@
         <h1 v-if="!isCompact" class="m-0 truncate text-base leading-[22px] font-semibold text-warm-800 dark:text-warm-100">{{ name }}</h1>
         <p class="m-0 kt-text-body text-warm-600 dark:text-warm-400" data-test="symbiont-state">{{ stateText }}</p>
       </div>
-      <button v-if="symbiont" type="button" class="shrink-0 h-9 px-3 rounded-lg kt-text-body text-coral-shadow dark:text-coral-light hover:bg-coral/10" data-test="symbiont-end" @click="end">{{ t(symbiont.left ? "symbionts.forget" : "guests.remove") }}</button>
+      <button v-if="symbiont" type="button" class="shrink-0 h-9 px-3 rounded-lg kt-text-body text-coral-shadow dark:text-coral-light hover:bg-coral/10 disabled:opacity-40" :disabled="ending" data-test="symbiont-end" @click="end">{{ t(symbiont.left ? "symbionts.forget" : "guests.remove") }}</button>
     </header>
     <div class="flex-1 min-h-0 flex">
       <div class="flex-1 min-w-0 flex flex-col">
@@ -40,7 +40,6 @@
 </template>
 
 <script setup>
-import { ElMessageBox } from "element-plus"
 import { computed, nextTick, ref, watch } from "vue"
 
 import GuestMark from "@/components/common/GuestMark.vue"
@@ -49,11 +48,11 @@ import { symbiontsAPI } from "@/features/symbionts/api"
 import { presenceText } from "@/features/symbionts/model/presence"
 import TimelineRow from "@/features/symbionts/page/TimelineRow.vue"
 import WorkList from "@/features/symbionts/page/WorkList.vue"
+import { useForget } from "@/features/symbionts/store/useForget"
 import { useSymbiont } from "@/features/symbionts/store/useSymbiont"
 import { useConversationsStore } from "@/stores/conversations"
 import { useLocaleStore } from "@/stores/locale"
 import { useTabsStore } from "@/stores/tabs"
-import { apiErrorDetail } from "@/utils/apiErrors"
 import { useI18n } from "@/utils/i18n"
 
 /** An outside agent that manages KT: what was said and done, in one timeline, and a line to write to it. */
@@ -66,6 +65,7 @@ const locale = useLocaleStore()
 const tabs = useTabsStore()
 const conversations = useConversationsStore()
 const { symbiont, entries, more, work, loaded, error, older, act } = useSymbiont(props.id)
+const forget = useForget()
 
 const name = computed(() => symbiont.value?.name || "")
 const stateText = computed(() => (symbiont.value ? `${t("symbionts.manages")} · ${presenceText(symbiont.value, t)}` : ""))
@@ -117,20 +117,16 @@ function openSession(session) {
   tabs.openTab({ kind: "session-viewer", id: `session:${session}`, name: session })
 }
 
+const ending = ref(false)
+/** End its stay; of one that has left, delete the record. */
 async function end() {
-  const { left } = symbiont.value
-  const title = t(left ? "symbionts.forget" : "guests.remove")
-  try {
-    await ElMessageBox.confirm(t(left ? "symbionts.forgetHint" : "symbionts.endHint", { name: name.value }), title, { confirmButtonText: title, cancelButtonText: t("common.cancel") })
-  } catch {
-    return
+  const one = symbiont.value
+  if (one.left) {
+    forget(one, () => tabs.openTab({ kind: "symbiont", id: `symbiont:${one.id}`, name: one.name }))
+    return emit("gone")
   }
-  if (!left) return act(symbiontsAPI.end(props.id))
-  try {
-    await symbiontsAPI.forget(props.id)
-    emit("gone")
-  } catch (err) {
-    error.value = apiErrorDetail(err)
-  }
+  ending.value = true
+  await act(symbiontsAPI.end(props.id))
+  ending.value = false
 }
 </script>
