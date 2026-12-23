@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useChatStore } from "./chat.js"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { workForScope } from "@/features/attention/store/attention"
 
@@ -146,6 +147,28 @@ describe("chat of a session whose machine leaves", () => {
       expect(opens).toBe(7)
     },
   )
+
+  it("is back at once when the process of this computer's creatures is", async () => {
+    const node = useNodeProcessStore()
+    const says = (state) => {
+      node.status = { separate: true, state }
+      return nextTick()
+    }
+    chat.sessionInfo = { ...chat.sessionInfo, homeNode: "_host" }
+    connect()
+    await says("restarting")
+    for (let i = 0; i < 5; i++) {
+      refuse()
+      untilNext()
+    }
+    refuse()
+    const before = sockets.length
+    await says("stopped")
+    await says("starting")
+    expect(sockets).toHaveLength(before)
+    await says("ready")
+    expect(sockets).toHaveLength(before + 1)
+  })
 
   it("does not blame the machine for another end of the connection", () => {
     connect()

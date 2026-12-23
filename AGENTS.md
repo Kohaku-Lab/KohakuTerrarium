@@ -425,9 +425,12 @@ result = await (pipeline | fallback).retry(3, backoff=2.0)(task)
 
 `>>` sequence · `&` parallel (first failure cancels siblings) · `|` fallback
 (double failure chains the original as `__cause__`) · `* N` retry ·
-`.retry(n, backoff=)` · `.iterate(x)`. `factory(...)` builds a fresh
-creature per call; `agent(...)` is persistent. Pass `engine=` to share one
-engine; closing a runnable then removes only its creature.
+`.retry(n, backoff=)` · `.iterate(x)` · `.each(limit=)` for every item of a list ·
+`.until(done, limit=)` · `first(a, b)` · `.within(seconds)` · `.returns(Model)` for
+a typed answer · `.trace(x)` / `.stream(x)` for the record of every step.
+`factory(...)` builds a fresh creature per call; `agent(...)` is persistent;
+`step(creature)` uses one that already lives in a terrarium. Pass `engine=` to
+share one engine; closing a runnable then removes only its creature.
 
 ### 2.6 Validation and testing
 

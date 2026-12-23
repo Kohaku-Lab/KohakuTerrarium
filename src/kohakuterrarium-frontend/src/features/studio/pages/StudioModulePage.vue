@@ -25,7 +25,7 @@
         </div>
         <template v-else>
           <SkillDocEditor v-if="activeTab === 'doc'" :kind="kindParam" :name="nameParam" @dirty-change="onDocDirtyChange" @saving-change="onDocSavingChange" @saved="onDocSaved" @close="onTabClose('doc')" />
-          <ModuleMain v-else :kind="kindParam" :name="nameParam" :mode="mod.mode" :form="mod.form" :execute-body="mod.executeBody" :raw-source="mod.rawSource" :warnings="mod.warnings" :round-trip-error="mod.roundTripError" :doc-refresh-key="docRefreshKey" @mode-change="onModeChange" @raw-change="onRawChange" @patch-form="onPatchForm" @execute-body-change="onExecuteBodyChange" @retry-simple="onRetrySimple" @save="onSave" @open-doc="openDocTab" />
+          <ModuleMain v-else :kind="kindParam" :name="nameParam" :mode="mod.mode" :form="mod.form" :execute-body="mod.executeBody" :raw-source="mod.rawSource" :warnings="mod.warnings" :refusal="mod.refusal" :switching="mod.switching" :doc-refresh-key="docRefreshKey" @mode-change="onModeChange" @raw-change="onRawChange" @patch-form="onPatchForm" @execute-body-change="onExecuteBodyChange" @save="onSave" @open-doc="openDocTab" />
         </template>
       </template>
 
@@ -249,11 +249,6 @@ function onPatchForm(path, value) {
 
 function onExecuteBodyChange(next) {
   mod.setExecuteBody(next)
-}
-
-function onRetrySimple() {
-  mod.clearRoundTripError()
-  mod.setMode("simple")
 }
 
 async function onSave() {

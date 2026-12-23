@@ -51,6 +51,7 @@ import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { useInnerPage } from "@/features/settings/layout/innerPage"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import { setupAPI } from "@/features/setup/setupApi"
 
 /**
@@ -97,4 +98,5 @@ async function removePractice() {
 }
 
 loadSetup()
+useServerChanged(["settings"], loadSetup)
 </script>

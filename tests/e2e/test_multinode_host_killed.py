@@ -46,7 +46,8 @@ def test_messages_arrive_once_over_a_killed_host(tmp_path):
     )
     laptop = Kt(tmp_path / "laptop", ["Noted."] * 40)
     door = f"127.0.0.1:{free_port()}"
-    options = ("--mode", "lab-host", "--lab-bind", door, "--lab-token", TOKEN)
+    # ``--dev``: a server without the page, which nobody opens here.
+    options = ("--dev", "--mode", "lab-host", "--lab-bind", door, "--lab-token", TOKEN)
 
     def join(kt: Kt, name: str):
         address = ("--host", f"ws://{door}", "--token", TOKEN)

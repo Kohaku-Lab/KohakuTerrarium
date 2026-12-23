@@ -126,7 +126,7 @@ def self_uninstall_cli(args: argparse.Namespace) -> int:
             return 1
     if _server_from(targets):
         print("Stopping the background KT server running from this install...")
-        if serve_stop_cli(argparse.Namespace(timeout=15)) != 0:
+        if serve_stop_cli(argparse.Namespace(timeout=30)) != 0:
             print(
                 "Nothing was removed. Run this command again once the server is gone."
             )

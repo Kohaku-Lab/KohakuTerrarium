@@ -66,6 +66,8 @@ class ToolContext:
     agent: Any = None
     file_read_state: Any = None
     path_guard: Any = None
+    # What the conversation of the caller named: core.known_files.record.KnownFiles.
+    known_files: Any = None
     # The call has no time limit: it moves to the background instead.
     open_ended: bool = False
     runtime_services: dict[str, Any] = field(default_factory=dict)

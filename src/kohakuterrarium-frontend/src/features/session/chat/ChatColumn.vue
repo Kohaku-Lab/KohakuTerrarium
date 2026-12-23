@@ -1,5 +1,5 @@
 <template>
-  <div ref="columnEl" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver }" :style="reserveRight ? { paddingRight: '23.5rem' } : null" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop="onDrop">
+  <div ref="columnEl" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver }" :style="reserveRight ? { paddingRight: '23.5rem' } : null" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop.capture="onDropFile" @drop="onDrop">
     <SideConversationHost :side="composer.sideConversation" />
     <ConversationStrip v-if="strip" :narrow="narrow" />
     <div v-if="empty" class="flex-1 min-h-0 flex flex-col items-center pb-6 px-4" :class="$slots.above ? 'justify-center' : 'justify-end'">
@@ -53,9 +53,12 @@ import ChatEmptyHero from "@/features/session/chat/ChatEmptyHero.vue"
 import ConversationStrip from "@/features/session/chat/ConversationStrip.vue"
 import TurnNotices from "@/features/session/chat/TurnNotices.vue"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
+import { addReference } from "@/features/canvas/pointing/fileReference"
+import { useNamedFiles } from "@/features/session/chat/mention/useNamedFiles"
 import { commandPages } from "@/features/session/chat/slash/commandPages"
 import { useComposerSend } from "@/features/session/chat/useComposerSend"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
+import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model/files/reference/fileDrag"
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
 import { SenderFiles, fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { creatureOfTab } from "@/features/session/model/sessionModel"
@@ -115,7 +118,7 @@ watch(
 const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact })
 const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions })
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
-const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, onSent: () => viewport.followAfterSend() })
+const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), onSent: () => viewport.followAfterSend() })
 room.useViewport(viewport)
 if (!props.second) useFirstMessage({ chat, tabKey, composer })
 
@@ -261,10 +264,24 @@ const {
   handlers: { onDragEnter, onDragLeave, onDragOver, onDrop },
 } = useFileDropHint((dropped) => composer.composerEl.value?.addFiles?.(dropped, undefined, "drop"))
 
+// A file of the workspace is pointed at, also when it lands on the composer.
+function onDropFile(event) {
+  if (!carriesFile(event) || movePending.value) return
+  event.preventDefault()
+  pointAt(droppedFile(event))
+}
+function pointAt(file) {
+  if (!file?.path || !tabKey.value) return
+  addReference(composer.attachments, composer.named.label(file.path, file.machine))
+  nextTick(() => composer.composerEl.value?.focus())
+}
+
 useDesktopFileDrop(columnEl, {
   enabled: () => !!tabKey.value && !movePending.value,
   onHover: (value) => (dragOver.value = value),
   onPaths: (paths) => {
+    const file = handedOverAs(paths)
+    if (file) return pointAt(file)
     const box = composer.composerEl.value?.textarea
     const { text, caret } = insertDroppedPaths(composer.inputText.value, paths, box?.selectionStart, box?.selectionEnd)
     composer.inputText.value = text
@@ -279,22 +296,9 @@ useDesktopFileDrop(columnEl, {
 function onGlobalKeydown(e) {
   if (!e.defaultPrevented && e.key === "Escape" && ctx.focused.value && ctx.secondFocused.value === props.second && viewport.processing.value) chat.interrupt(tabKey.value)
 }
-/** Add text under the draft and leave the caret after it. */
-function insertInDraft(text) {
-  const draft = composer.inputText.value
-  composer.inputText.value = draft && !draft.endsWith("\n") ? `${draft}\n${text}` : draft + text
-  composer.onInputChanged()
-  nextTick(() => {
-    const box = composer.composerEl.value?.textarea
-    composer.composerEl.value?.resize?.()
-    box?.focus()
-    box?.setSelectionRange(box.value.length, box.value.length)
-    if (box) box.scrollTop = box.scrollHeight
-  })
-}
 
 // The shown column's actions serve the pages and sheets that lie over it.
-const columnActions = { composer, compact: () => composer.compact(), clear: () => composer.clear(), insert: insertInDraft, focus: () => composer.composerEl.value?.focus() }
+const columnActions = { composer, compact: () => composer.compact(), clear: () => composer.clear(), focus: () => composer.composerEl.value?.focus(), sendBeside: composer.sendBeside }
 const listen = () => {
   window.addEventListener("keydown", onGlobalKeydown)
   column.actions.value = columnActions

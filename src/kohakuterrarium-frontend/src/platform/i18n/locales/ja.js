@@ -1188,11 +1188,11 @@ export default {
     "フォーム駆動のエディターです。ほとんどのツールで安全に使えます。",
   "studio.module.mode.raw": "Raw",
   "studio.module.mode.rawHint": "Python ソース全体を直接編集します。",
-  "studio.module.raw.title": "Raw mode",
   "studio.module.raw.auto": "auto-raw",
-  "studio.module.raw.roundtripFailed":
-    "ラウンドトリップに失敗しました — Raw モードに切り替えました",
-  "studio.module.raw.retry": "Simple を再試行",
+  "studio.module.refused.body": "{part} の {line} 行目が正しい Python ではありません: {reason}",
+  "studio.module.refused.source": "{line} 行目が正しい Python ではありません: {reason}",
+  "studio.module.refused.toForm": "このソースはフォームで表示できません: {reason}",
+  "studio.module.refused.toSource": "フォームの内容をソースに書き込めません: {reason}",
   "studio.module.warnings": ({ n }) => `警告 ${n} 件`,
 
   "studio.module.simpleNotAvailable": ({ kind }) =>

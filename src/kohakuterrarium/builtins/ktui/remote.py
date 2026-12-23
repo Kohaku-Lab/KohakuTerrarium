@@ -29,6 +29,7 @@ from kohakuterrarium.builtins.ktui.remote_frames import FrameDispatch
 from kohakuterrarium.builtins.ktui.remote_proxies import (
     RemoteCreature,
     RemoteEngine,
+    in_turn,
 )
 from kohakuterrarium.builtins.ktui.servers import server_token
 from kohakuterrarium.builtins.ktui.splits import Moved
@@ -77,10 +78,12 @@ class RemoteSession(FrameDispatch):
         # a drop asked for (new members): no "connection lost" for it
         self._rejoining = False
         self._rejoin_wanted = False
-        # set by the launcher: told about connection changes and errors; redraws after a
-        # reconnect
+        # set by the launcher: told about connection changes and errors; draws the
+        # conversations before the first frame of a connection
         self.on_state: Callable[[str, str], None] = lambda level, text: None
-        self.on_reconnect: Callable[[], Any] | None = None
+        self.on_connect: Callable[[], Any] | None = None
+        # told the id of a message that the server did not take
+        self.on_refused: Callable[[str], Any] = lambda pending_id: None
 
     # -- REST -----------------------------------------------------------
 
@@ -210,9 +213,12 @@ class RemoteSession(FrameDispatch):
                 was_away = absence_of(creature) is not None
                 creature.update(info)
                 away = absence_of(creature) is not None
-                if away and not was_away:
+                if away:
                     creature.agent.processing = False
-                elif was_away and not away:
+                elif not self.connected:
+                    # while it is, the frames say so
+                    creature.agent.processing = in_turn(info)
+                if was_away and not away:
                     self.spawn(self._read(creature))
                 changed = changed or away != was_away
             else:
@@ -386,21 +392,18 @@ class RemoteSession(FrameDispatch):
                                 {"type": "client_hello", "renderers": {"kt.ui": 1}}
                             )
                         )
-                        if not first:
-                            if not self._rejoining:
-                                self.on_state(
-                                    "success", "reconnected · history redrawn"
+                        if not first and not self._rejoining:
+                            self.on_state("success", "reconnected")
+                        self._rejoining = False
+                        if self.on_connect is not None:
+                            try:
+                                await self.on_connect()
+                            except Exception as exc:  # the link stays up regardless
+                                logger.warning(
+                                    "remote redraw failed",
+                                    error=str(exc),
+                                    exc_info=True,
                                 )
-                            self._rejoining = False
-                            if self.on_reconnect is not None:
-                                try:
-                                    await self.on_reconnect()
-                                except Exception as exc:  # the link stays up regardless
-                                    logger.warning(
-                                        "remote redraw failed",
-                                        error=str(exc),
-                                        exc_info=True,
-                                    )
                         first = False
                         await self._serve(ws)
                 except (

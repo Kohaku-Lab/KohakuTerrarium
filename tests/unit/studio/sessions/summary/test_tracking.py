@@ -119,7 +119,7 @@ async def test_without_a_separate_provider_the_session_model_is_never_shared(
 
 def test_creature_agent_and_summary_llm_resolution(tmp_path, scripted):
     store = SessionStore(str(tmp_path / "s.kohakutr"))
-    agent = SimpleNamespace(llm="active", _build_compact_llm=lambda cfg: "isolated")
+    agent = SimpleNamespace(llm="active", _build_own_llm=lambda: "isolated")
     graph = SimpleNamespace(creature_ids=["c1", "c2"])
     creatures = {
         "c1": SimpleNamespace(name="other", agent=None),
@@ -135,13 +135,11 @@ def test_creature_agent_and_summary_llm_resolution(tmp_path, scripted):
         assert tracking.creature_agent(engine, store, "missing") is None
         assert tracking.creature_agent(engine, object(), "main") is None
         assert tracking.summary_llm(agent, SummarySettings()) == "isolated"
-        fallback = SimpleNamespace(
-            llm="active", _build_compact_llm=lambda cfg: "active"
-        )
+        fallback = SimpleNamespace(llm="active", _build_own_llm=lambda: "active")
         assert tracking.summary_llm(fallback, SummarySettings()) is None
         with real_llm_providers():
             demo = DemoProvider("en")
-        scripted_one = SimpleNamespace(llm="x", _build_compact_llm=lambda cfg: demo)
+        scripted_one = SimpleNamespace(llm="x", _build_own_llm=lambda: demo)
         assert tracking.summary_llm(scripted_one, SummarySettings()) is None
         bare = SimpleNamespace(llm="active")
         assert tracking.summary_llm(bare, SummarySettings()) is None

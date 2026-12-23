@@ -123,29 +123,13 @@ class TestLogsWs:
         assert ws.sent[0]["type"] == "error"
         assert ws.closed is True
 
-    async def test_tail_runs(self, monkeypatch, tmp_path):
-        log_path = tmp_path / "log.txt"
-        log_path.write_text("hi\n")
-
-        monkeypatch.setattr(logs_mod, "current_log_path", lambda: log_path)
-
-        async def fake_tail(path, ws):
-            await ws.send_json({"type": "line", "text": "tailed"})
-
-        monkeypatch.setattr(logs_mod, "_tail_file", fake_tail)
-        ws = _FakeWebSocket()
-        await logs_mod.tail_logs(ws)
-        types = [s["type"] for s in ws.sent]
-        assert "meta" in types
-        assert "line" in types
-
     async def test_swallows_disconnect(self, monkeypatch, tmp_path):
         monkeypatch.setattr(logs_mod, "current_log_path", lambda: tmp_path / "x")
 
-        async def boom(path, ws):
+        async def boom(files, send):
             raise WebSocketDisconnect()
 
-        monkeypatch.setattr(logs_mod, "_tail_file", boom)
+        monkeypatch.setattr(logs_mod, "follow_logs", boom)
         ws = _FakeWebSocket()
         # Should not raise.
         await logs_mod.tail_logs(ws)

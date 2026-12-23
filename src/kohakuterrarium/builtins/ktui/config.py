@@ -42,6 +42,8 @@ class KtuiConfig:
     # attention, as the web's notification settings: the terminal title follows the
     # session; a notification and a bell while the window is away (waiting / finished)
     attention: dict = field(default_factory=lambda: dict(ATTENTION))
+    # when each value was set that ktui took over from the user's other screens
+    taken: dict = field(default_factory=dict)
 
     @staticmethod
     def default_path() -> Path:
@@ -76,6 +78,8 @@ class KtuiConfig:
             self.links = "auto"
         given = self.attention if isinstance(self.attention, dict) else {}
         self.attention = {k: bool(given.get(k, v)) for k, v in ATTENTION.items()}
+        if not isinstance(self.taken, dict):
+            self.taken = {}
         if not isinstance(self.panes, dict):
             self.panes = {}
         self.panes = {

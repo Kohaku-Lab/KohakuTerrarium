@@ -79,9 +79,11 @@ def test_an_account_is_told_what_it_may_see(folder):
     app.state.auth_config = config
     with TestClient(app) as client:
         facts = server_facts(client.app, admin, None)
-        assert facts["runs_host"] is True and facts["accounts"]["count"] == 2
+        assert facts["runs_host"] and facts["changes_host"]
+        assert facts["accounts"]["count"] == 2
         assert server_facts(client.app, user, None) == {
             "runs_host": False,
+            "changes_host": False,
             "accounts": {"on": True, "name": "bob"},
             "machines": {"takes": False, "connected": [], "away": []},
         }

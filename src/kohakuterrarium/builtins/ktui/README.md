@@ -11,6 +11,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `shell.py` | `KtuiShell`: the app, composer (its border names the conversation, the model and the context), active-items row; input, queue, `@name`, focus |
 | `commands.py` | Slash commands: ktui's own and the focused creature's, and running one |
 | `board.py` | `Board`: the list behind ctrl+b, `/agents` and inline the active-items row (creatures, sub-agents, jobs, approvals) and the live sub-agent trace |
+| `everywhere.py` | `Everywhere`: takes what the user had set for all screens (a Gem's or an outside agent's `kt_set`), and reads the Settings page again when a setting changed |
 | `settings.py` | `Settings`: what is set now (display, models, approvals, spawn limits, keys, providers, MCP) and setting it; inline, `/config`, `/model` and `/theme` as lists |
 | `trace.py` | `Traces`: every sub-agent's task, tool calls and result, recorded focused or not; the trace view |
 | `runs.py` | `ToolRuns`: consecutive tool calls grouped into batch cells; tool output in scroll boxes |
@@ -50,7 +51,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `shell_extras.py` | `!` commands and `Attention` (terminal title, notification and bell while the window is away) |
 | `tool_bodies.py` | File edits as diffs, images in tool results |
 | `splits.py` | `Splits`: one notice for creatures that go on in a session of their own; `@name` leads there from an attached session |
-| `remote.py` | `RemoteSession`: a session in a KT server over REST and the chat socket; frames into `KtuiOutput`; reconnect and redraw |
+| `remote.py` | `RemoteSession`: a session in a KT server over REST and the chat socket; frames into `KtuiOutput`; reconnect |
 | `remote_drives.py` | Drives of a session in a server through its drive routes, shaped like the local drive service; `drive_service` picks one |
 | `remote_frames.py` | `FrameDispatch`: the chat socket's frames as output calls |
 | `remote_parts.py` | Smaller stand-ins: history events, triggers, widget and `<ui>` state, a channel, modules |
@@ -84,6 +85,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `pending.py` | `Pending`: one waiting approval or question, its notice text and the dialog that answers it (declining first) |
 | `view_state.py` | The plain state beside a creature's document: jobs, messages |
 | `spent.py` | Tokens and money of a conversation and its sub-agents, and the words for them |
+| `drawn.py` | What a transcript shows, set against the recorded history: after a lost connection or a change of members only what is new is drawn, all of it when another branch is shown |
 | `replay.py` | Session resume through the view (live branch only) |
 | `input.py` | `KtuiInput`: placeholder input so nothing else reads the terminal |
 | `config.py` | `KtuiConfig`: renderer, theme, verbosity, links and the panel sizes remembered in `ktui.json` |
@@ -243,7 +245,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `shift+enter` | new line (alt+enter, or \ then enter) |
 | `ctrl+x` | cancel the last queued message; one that was not sent goes back into the input |
 | `/` | commands (in an empty input) |
-| `@` | name a file (it is attached) or a creature |
+| `@` | name a file (the creature is told where it is) or a creature |
 | `!` | run a shell command in the creature's folder |
 | `ctrl+r` | search what was sent before |
 | `ctrl+g` | write the message in $EDITOR |

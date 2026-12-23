@@ -38,6 +38,7 @@ import os
 import sys
 import zipfile
 from copy import deepcopy
+from importlib import import_module
 from pathlib import Path
 
 import pytest
@@ -51,7 +52,6 @@ from examples.packages.live2d_pet.kt_live2d.api import (
     ControllerRequest,
     bind,
     events,
-    remove_binding,
     update_controller,
 )
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -59,7 +59,7 @@ from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium import Terrarium
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.load import load_agent_config
-from kohakuterrarium.errors import PackageError, PackageNotInstalledError
+from kohakuterrarium.errors import KTError, PackageError, PackageNotInstalledError
 from kohakuterrarium.launcher import paths as launcher_paths
 from kohakuterrarium.packages import manifest as manifest_mod
 from kohakuterrarium.llm.profiles.backends import (
@@ -69,6 +69,7 @@ from kohakuterrarium.llm.profiles.backends import (
 )
 from kohakuterrarium.modules.plugin import PluginContext
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium.api.ext.package_node import PackageNode
 from examples.packages.live2d_pet.kt_live2d.actions import ACTION_SETS
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.skills.hints import inject_skill_path_hint
@@ -648,7 +649,12 @@ class TestPackagesIntegration:
             )
             graph_section = graph_prompt[graph_prompt.index("<!-- runtime-graph -->") :]
             service = LocalTerrariumService(engine)
-            assert (await companions(service))["companions"] == []
+            pet_source = Path(__file__).parents[2] / "examples/packages/live2d_pet"
+            studio_packages.install_package_op(
+                str(pet_source), editable=True, deps="never"
+            )
+            node = PackageNode("live2d-pet-demo", service, lambda: [])
+            assert (await companions(node))["companions"] == []
             request = Binding(
                 lease="test-ui",
                 enabled=True,
@@ -667,7 +673,7 @@ class TestPackagesIntegration:
             original_provider = creature.agent.llm
             skill_args = {"name": "live2d-expression"}
             assert (await skill_tool.execute(skill_args, context)).error
-            assert (await bind(request, service))["enabled"]
+            assert (await bind(request, node, service))["enabled"]
             assert (
                 graph_section
                 in creature.agent.controller.conversation.get_system_message().content
@@ -685,22 +691,24 @@ class TestPackagesIntegration:
             assert creature.agent.llm is original_provider
             tool = creature.agent.registry.get_tool("l2d")
             assert tool is not None
-            assert (await companions(service))["companions"] == []
+            assert (await companions(node))["companions"] == []
             await tool.execute(
                 {"operation": "perform", "action": "listen", "seconds": 2}
             )
-            delivered = await events("test-ui", service)
+            delivered = await events("test-ui", node)
             assert delivered["command"]["action"] == "listen"
-            with pytest.raises(HTTPException):
-                await events("another-ui", service)
-            with pytest.raises(HTTPException):
+            with pytest.raises((HTTPException, KTError)):
+                await events("another-ui", node)
+            with pytest.raises((HTTPException, KTError)):
                 await bind(
-                    request.model_copy(update={"sessionId": "wrong-session"}), service
+                    request.model_copy(update={"sessionId": "wrong-session"}),
+                    node,
+                    service,
                 )
             assert creature.agent.registry.get_tool("l2d") is tool
-            await bind(Binding(lease="another-ui", enabled=False), service)
+            await bind(Binding(lease="another-ui", enabled=False), node, service)
             assert creature.agent.registry.get_tool("l2d") is tool
-            await bind(Binding(lease="test-ui", enabled=False), service)
+            await bind(Binding(lease="test-ui", enabled=False), node, service)
             assert (
                 graph_section
                 in creature.agent.controller.conversation.get_system_message().content
@@ -715,17 +723,13 @@ class TestPackagesIntegration:
             assert (
                 await tool.execute({"operation": "perform", "action": "listen"})
             ).error
-            await bind(request, service)
-            remove_binding(engine)
+            await bind(request, node, service)
+            import_module("kt_live2d.bindings").remove_binding(engine)
             assert creature.agent.registry.get_tool("l2d") is None
             assert (await skill_tool.execute(skill_args, context)).error
-            with pytest.raises(HTTPException, match="Companion"):
-                await bind(request.model_copy(update={"mode": "agent"}), service)
+            with pytest.raises((HTTPException, KTError), match="Companion"):
+                await bind(request.model_copy(update={"mode": "agent"}), node, service)
             assert creature.agent.registry.get_tool("l2d") is None
-            pet_source = Path(__file__).parents[2] / "examples/packages/live2d_pet"
-            studio_packages.install_package_op(
-                str(pet_source), editable=True, deps="never"
-            )
             companion_llm = ScriptedLLM(
                 [
                     ScriptEntry(
@@ -745,7 +749,7 @@ class TestPackagesIntegration:
                 session=False,
             )
             configured_tool = companion.agent.registry.get_tool("l2d")
-            assert (await companions(service))["companions"] == [
+            assert (await companions(node))["companions"] == [
                 {
                     "sessionId": companion.graph_id,
                     "creatureId": companion.creature_id,
@@ -756,7 +760,7 @@ class TestPackagesIntegration:
             assert (await configured_tool.execute({"operation": "actions"})).error
             owner = (
                 await update_controller(
-                    ControllerRequest(client="page-one", operation="claim"), service
+                    ControllerRequest(client="page-one", operation="claim"), node
                 )
             )["controller"]
             dedicated = request.model_copy(
@@ -768,15 +772,15 @@ class TestPackagesIntegration:
                     "creatureId": companion.creature_id,
                 }
             )
-            assert (await bind(dedicated, service))["mode"] == "agent"
+            assert (await bind(dedicated, node, service))["mode"] == "agent"
             assert companion.agent.registry.get_tool("l2d") is configured_tool
             assert companion_llm.call_count == 0
             result = await companion.run("greet visually", timeout=10)
             assert result.ok
-            assert (await events("companion-ui", service))["command"]["action"] == "nod"
-            with pytest.raises(HTTPException):
+            assert (await events("companion-ui", node))["command"]["action"] == "nod"
+            with pytest.raises((HTTPException, KTError)):
                 await update_controller(
-                    ControllerRequest(client="page-two", operation="claim"), service
+                    ControllerRequest(client="page-two", operation="claim"), node
                 )
             # Its tool runs in the background, so it speaks once more after that.
             await until(lambda: companion_llm.call_count == 2)
@@ -786,21 +790,23 @@ class TestPackagesIntegration:
                     ControllerRequest(
                         client="page-two", operation="takeover", token=owner["token"]
                     ),
-                    service,
+                    node,
                 )
             )["controller"]
             assert (await configured_tool.execute({"operation": "actions"})).error
-            with pytest.raises(HTTPException, match="Controller changed"):
-                await bind(dedicated, service)
+            with pytest.raises((HTTPException, KTError), match="Controller changed"):
+                await bind(dedicated, node, service)
             dedicated = dedicated.model_copy(
                 update={"controller": replacement["token"]}
             )
-            await bind(dedicated, service)
+            await bind(dedicated, node, service)
             assert companion_llm.call_count == calls
             catalog = deepcopy(ACTION_SETS["dragon"])
             catalog["label"] = "My companion"
             catalog["actions"]["acknowledge"] = catalog["actions"].pop("nod")
-            await bind(dedicated.model_copy(update={"actionSet": catalog}), service)
+            await bind(
+                dedicated.model_copy(update={"actionSet": catalog}), node, service
+            )
             inventory = json.loads(
                 (await configured_tool.execute({"operation": "actions"})).output
             )
@@ -808,39 +814,40 @@ class TestPackagesIntegration:
                 "acknowledge" in inventory["actions"]
                 and "nod" not in inventory["actions"]
             )
-            with pytest.raises(HTTPException):
+            with pytest.raises((HTTPException, KTError)):
                 await bind(
                     dedicated.model_copy(update={"actionSet": {"model": "other"}}),
+                    node,
                     service,
                 )
             assert configured_tool.catalog["label"] == "My companion"
             companion_skill = companion.agent.skills.get("live2d-expression")
-            remove_binding(engine)
+            import_module("kt_live2d.bindings").remove_binding(engine)
             assert companion.agent.registry.get_tool("l2d") is configured_tool
             assert not companion_skill.enabled
             assert (await configured_tool.execute({"operation": "actions"})).error
             companion_skill.enabled = True
-            await bind(dedicated, service)
-            remove_binding(engine)
+            await bind(dedicated, node, service)
+            import_module("kt_live2d.bindings").remove_binding(engine)
             assert companion_skill.enabled
             assert companion.agent.llm is companion_llm
             await engine.remove_creature(companion)
-            assert (await companions(service))["companions"] == []
+            assert (await companions(node))["companions"] == []
             await update_controller(
                 ControllerRequest(
                     client="page-two", operation="release", token=replacement["token"]
                 ),
-                service,
+                node,
             )
-            assert studio_packages.uninstall_package_op("live2d-pet-demo")
             other_skill = Skill(
                 "live2d-expression", "User skill", "Keep user instructions"
             )
             creature.agent.skills.add(other_skill)
-            with pytest.raises(HTTPException, match="already owns"):
-                await bind(request, service)
+            with pytest.raises((HTTPException, KTError), match="already owns"):
+                await bind(request, node, service)
             assert creature.agent.skills.get("live2d-expression") is other_skill
             assert creature.agent.registry.get_tool("l2d") is None
+            assert studio_packages.uninstall_package_op("live2d-pet-demo")
             # A bad ref out of the same entry point is a typed error.
             with pytest.raises(PackageNotInstalledError):
                 await engine.add_creature("@ghostpkg/creatures/x", start=False)

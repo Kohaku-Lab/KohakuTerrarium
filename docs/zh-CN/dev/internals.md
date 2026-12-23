@@ -147,7 +147,7 @@ Resume (`session/resume/resume.py`)：加载 `meta`、每个代理的 conversati
 
 ### 2.2 上下文压缩
 
-`core/compact/manager.py:CompactManager` 每轮结束后都会运行。`should_compact(prompt_tokens)` 会检查 prompt token 是否超过 `max_context` 的 80%（可通过 `compact.threshold` 和 `compact.max_tokens` 调整）。触发后，它会先发出一个 `compact_start` activity event，再启动后台 task 运行 summarizer LLM。默认使用主 LLM，也可以单独配置 `compact_model`。summary 会在 **轮与轮之间** 以原子方式插入对话。live zone，也就是最近 `keep_recent_turns` 轮，永远不会被总结。
+`core/compact/manager.py:CompactManager` 每轮结束后都会运行。`should_compact(prompt_tokens)` 会检查 prompt token 是否超过 `max_context` 的 80%（可通过 `compact.threshold` 和 `compact.max_tokens` 调整）。触发后，它会先发出一个 `compact_start` activity event，再启动后台 task 运行 summarizer LLM。由 `core/compact/writing.py` 执行：先用为压缩选定的模型，没有选或它失败时用生物自己的模型。summary 会在 **轮与轮之间** 以原子方式插入对话。live zone，也就是最近 `keep_recent_turns` 轮，永远不会被总结。
 
 这样可以保证 controller 不会在一轮执行到一半时，突然发现前面的消息消失。完整原因见 [impl-notes/non-blocking-compaction.md](../concepts/impl-notes/non-blocking-compaction.md)。
 
@@ -217,7 +217,9 @@ Channel 都保存在 `ChannelRegistry` 中，要么挂在 `environment.shared_ch
 - `__or__`（`|`）→ `Fallback`。
 - `__mul__`（`*`）→ `Retry`。
 
-普通 callable 会自动包装成 `Pure`。`agent()` 会创建持久化的 `AgentRunnable`（多次调用共享对话）；`factory()` 会创建 `AgentFactory`，每次调用都会新建一个 agent。`iterate(async_iter)` 会遍历异步数据源，并对每个元素等待整条 pipeline 执行完毕。
+普通 callable 会自动包装成 `Pure`。`agent()` 会创建持久化的 `AgentRunnable`（多次调用共享对话）；`factory()` 会创建 `AgentFactory`，每次调用都会新建一个 agent；`step()` 借用运行中引擎里的生物。三者每问一次就运行一个 `Creature.run_stream` 的轮次。`iterate(x)` 一次又一次运行整条 pipeline，每次的输出就是下一次的输入。
+
+一个 context variable 记着值是不是调用者交进来的：只有这时生物才会把它当成斜杠命令。另一个放着正在记录的运行，每个函数和生物步骤会自己登记进去。
 
 相关文档见 [concepts/python-native/composition-algebra.md](../concepts/python-native/composition-algebra.md)。
 

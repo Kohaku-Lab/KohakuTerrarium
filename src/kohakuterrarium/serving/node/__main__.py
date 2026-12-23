@@ -77,7 +77,7 @@ def main() -> int:
     run_state.BOOT_ID = order.boot_id
     run_state.SERVER_KEY = order.server_key
     configure_utf8_stdio(log=True)
-    enable_file_logging()
+    enable_file_logging(order.log_name)
     set_level(order.log_level)
     if os.environ.get("KT_LOG_STDERR"):
         enable_stderr_logging(order.log_level)

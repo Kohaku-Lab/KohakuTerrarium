@@ -126,6 +126,7 @@ export function logRows(lines = []) {
       row = {
         key: `log:${l.seq ?? i}`,
         kind: l.level || "info",
+        source: l.source || "",
         ts: l.ts || "",
         module: l.module || "",
         preview: l.text || "",
@@ -189,16 +190,22 @@ export function lineDiff(before, after) {
 }
 
 /** Rows whose kind matches `kind` (when set) and whose text contains `query`, case-insensitive. */
-export function filterRows(rows, { query = "", kind = "" } = {}) {
+export function filterRows(rows, { query = "", kind = "", source = "" } = {}) {
   const q = query.trim().toLowerCase()
-  if (!q && !kind) return rows
+  if (!q && !kind && !source) return rows
   return rows.filter((r) => {
     if (kind && r.kind !== kind) return false
+    if (source && r.source !== source) return false
     if (!q) return true
     return `${r.kind} ${r.tab || ""} ${r.module || ""} ${r.name || ""} ${r.preview}`
       .toLowerCase()
       .includes(q)
   })
+}
+
+/** Who wrote the log lines in `rows`: the server, and its node process when it has one. */
+export function rowSources(rows) {
+  return ["server", "creatures"].filter((source) => rows.some((r) => r.source === source))
 }
 
 /** Distinct kinds present in `rows`, sorted. */

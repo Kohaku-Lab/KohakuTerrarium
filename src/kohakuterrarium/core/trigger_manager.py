@@ -38,14 +38,17 @@ class TriggerManager:
         process_event: Callable[..., Coroutine[Any, Any, None]],
         *,
         post_event: Callable[[Any], Any] | None = None,
+        running_turn: Callable[[], asyncio.Future | None] = lambda: None,
     ) -> None:
         """``post_event`` queues an event at once and returns the future of its
-        turn; without it every firing waits for ``process_event``."""
+        turn; without it every firing waits for ``process_event``.
+        ``running_turn`` gives the end of the turn that runs now, if one does."""
         self._triggers: dict[str, BaseTrigger] = {}
         self._tasks: dict[str, asyncio.Task] = {}
         self._created_at: dict[str, datetime] = {}
         self._process_event = process_event
         self._post_event = post_event
+        self._running_turn = running_turn
         # Observers receive each firing without participating in delivery.
         self.on_trigger_fired: Callable[[str, Any], None] | None = None
         # Pausing blocks loops before they consume another source event.
@@ -220,6 +223,10 @@ class TriggerManager:
             created_at=self._created_at.get(trigger_id, datetime.now()),
         )
 
+    def sources(self) -> "list[BaseTrigger]":
+        """The registered triggers themselves, also paused ones."""
+        return [*self._triggers.values()]
+
     def list(self) -> list[TriggerInfo]:
         """List all active triggers."""
         return [
@@ -335,8 +342,10 @@ class TriggerManager:
                     if unpaced >= MAX_UNPACED_FIRINGS:
                         unpaced = 0
                         await (turn_end or asyncio.sleep(UNPACED_DELAY_S))
-                    elif turn_end and getattr(trigger, "waits_for_turn", False):
-                        await turn_end
+                    elif getattr(trigger, "waits_for_turn", False):
+                        # Others wait for the end of a joined turn as well.
+                        if end := turn_end or self._running_turn():
+                            await asyncio.wait({end})
             except asyncio.CancelledError:
                 break
             except Exception as e:

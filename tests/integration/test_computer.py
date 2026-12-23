@@ -15,7 +15,7 @@ from kohakuterrarium.computer.desks import delete_desks_of, desks_of
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.protocol import READY, Words
 from kohakuterrarium.computer.settings import save_settings
-from kohakuterrarium.computer.steps import run
+from kohakuterrarium.computer.steps import beside, run
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
@@ -281,6 +281,93 @@ class TestComputerIntegration:
             assert pictures == 1 and place.desktop is before
         finally:
             await later.shutdown()
+
+    async def test_a_creature_works_beside_the_user(self, tmp_path, monkeypatch):
+        """the desktop is the user's too → a look names their windows → their Krita is
+        asked for and shown → a list waits while they work in it and tells how long →
+        the panel names the window → a waiting call is stopped and does nothing."""
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "home"))
+        monkeypatch.setattr(run, "SETTLE_STILL_MS", 1.0)
+        monkeypatch.setattr(beside, "ASK_EVERY_S", 0.01)
+        place = FakePlace("desk.shared", with_user=True)
+        monkeypatch.setitem(known._PLACES, place.id, place)
+        patch_factories(monkeypatch.setattr, LLMSeam(Painter).build)
+        operations.load()
+        save_settings({"places": [place.id]})
+        folder = tmp_path / "creature"
+        folder.mkdir()
+        (folder / "config.yaml").write_text(CONFIG)
+        (folder / "system.md").write_text("You paint.\n")
+        engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+        creature = await engine.add_creature(str(folder), pwd=str(tmp_path))
+        agent, told = creature.agent, asyncio.Queue()
+        notify = agent.output_router.notify_activity
+
+        def watch(kind, detail, metadata=None, **kwargs):
+            if kind in ("tool_waiting", "tool_window"):
+                told.put_nowait((kind, metadata))
+            return notify(kind, detail, metadata=metadata, **kwargs)
+
+        monkeypatch.setattr(agent.output_router, "notify_activity", watch)
+
+        async def turn(name, **values) -> str:
+            agent.llm.queue = [[(name, values)]]
+            result = await asyncio.wait_for(agent.run("go on"), LIMIT_S)
+            assert result.ok, result.error
+            return agent.llm.results()[-1][0]
+
+        async def heard() -> tuple[str, dict]:
+            return await asyncio.wait_for(told.get(), LIMIT_S)
+
+        await turn("computer_look")
+        desktop = place.desktop
+        desktop.others = ["Heart - Krita", "Mail"]
+        text = await turn("computer_look")
+        assert "The user has these open too" in text and "- Mail" in text
+        text = await turn("computer_look", window="krita")
+        on_screen, _, beside_it = text.partition("The user has these open too")
+        assert "- Heart - Krita [0, 0, 400, 300], the user's own" in on_screen
+        assert "- Mail" in beside_it and "Krita" not in beside_it
+
+        click = [{"do": "click", "x": 50, "y": 50}]
+        desktop.user_in = "Heart - Krita"
+        working = asyncio.create_task(turn("computer_do", steps=click))
+        kind, waits = await heard()
+        assert (kind, waits["waiting_for"]) == ("tool_waiting", "user")
+        assert waits["waiting_for_window"] == "Heart - Krita"
+        assert desktop.steps == [] and not working.done()
+        desktop.user_in = ""
+        text = await working
+        assert text.startswith("1 step done")
+        assert "as the user was working in Heart - Krita" in text
+        assert desktop.kinds() == ["click"]
+        assert (await heard())[1]["waiting_for"] == ""
+        kind, works = await heard()
+        assert (kind, works["works_in"]) == ("tool_window", "Heart - Krita")
+        assert works["works_in_users"] is True
+
+        stream = await LocalTerrariumService(engine).node_stream(
+            "attach.screen",
+            {"creature_id": creature.creature_id},
+            creature=creature.creature_id,
+        )
+        async with asyncio.timeout(LIMIT_S):
+            async for frame in stream:
+                if frame["type"] == "state":
+                    assert frame["window"] == {"title": "Heart - Krita", "users": True}
+                    break
+        await stream.aclose()
+
+        desktop.user_in = "Heart - Krita"
+        working = asyncio.create_task(turn("computer_do", steps=click))
+        job = (await heard())[1]["job_id"]
+        assert agent._interrupt_direct_job(job)
+        await working
+        assert (await heard())[1]["waiting_for"] == ""
+        desktop.user_in = ""
+        assert desktop.kinds() == ["click"]
+        await engine.shutdown()
+        assert place.running == set()
 
     async def test_a_creature_uses_a_phone(self, tmp_path, monkeypatch):
         """a phone is set up and chosen → look → open an app, tap, write → the

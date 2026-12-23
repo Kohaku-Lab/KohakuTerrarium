@@ -141,6 +141,29 @@ class TestCanvasImagePromotes:
         finally:
             store.close()
 
+    async def test_an_image_keeps_its_name_until_it_gets_another(self, tmp_path):
+        store = SessionStore(tmp_path / "run.kohakutr")
+        try:
+            agent = RecordedAgent(store)
+            ctx, tool = _ctx(tmp_path, agent=agent), CanvasTool()
+
+            async def name_after(color, **args):
+                Image.new("RGB", (2, 2), color).save(tmp_path / "out.png")
+                result = await tool._execute({**args, "path": "out.png"}, ctx)
+                assert result.error is None
+                await agent.recorder.drain()
+                (pearl,) = list_pearls(store, "alice")
+                return pearl["pearl_id"], pearl["versions"][-1]["title"]
+
+            pearl, name = await name_after("red", **IMAGE, title="Poster")
+            assert name == "Poster"
+            edit = {"action": "edit", "pearl": pearl}
+            assert await name_after("blue", **edit) == (pearl, "Poster")
+            assert await name_after("green", **IMAGE) == (pearl, "Poster")
+            assert await name_after("black", **edit, title="Night") == (pearl, "Night")
+        finally:
+            store.close()
+
     async def test_rejects_unsupported_decoded_format(self, tmp_path):
         path = tmp_path / "disguised.png"
         Image.new("RGB", (2, 2), "red").save(path, "TIFF")

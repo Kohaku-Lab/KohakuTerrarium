@@ -103,11 +103,13 @@ class NoticeCells:
             label = f"compacting context · round {round_num} · you can keep chatting"
             self._compacting = self.app.live.add(Status(label=label, tone="attention"))
 
-    def _compact_end(self, round_num: int, summary: str, skipped: str) -> None:
+    def _compact_end(
+        self, round_num: int, summary: str, skipped: str, by: str = ""
+    ) -> None:
         if self._compacting is not None:
             self._compacting.remove()
             self._compacting = None
-        done = f"context compacted · round {round_num}"
+        done = " · ".join(filter(None, (f"context compacted · round {round_num}", by)))
         if summary and not skipped:
             self._markdown_notice(done, summary, collapsed=True, late=True)
             return

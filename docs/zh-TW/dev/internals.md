@@ -148,7 +148,7 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個代理的 conversati
 
 ### 2.2 上下文壓縮
 
-`core/compact/manager.py:CompactManager` 在每回合結束後執行。`should_compact(prompt_tokens)` 判斷 prompt tokens 有沒有超過 `max_context` 的 80% (可由 `compact.threshold` 與 `compact.max_tokens` 設定)。觸發時它會發一個 `compact_start` activity 事件、開一個背景 task 跑 summariser LLM (主 LLM，或設了 `compact_model` 時用那個)，然後在回合**之間**原子地把摘要塞進對話。活動區（最後 `keep_recent_turns` 個回合）永遠不會被摘要掉。
+`core/compact/manager.py:CompactManager` 在每回合結束後執行。`should_compact(prompt_tokens)` 判斷 prompt tokens 有沒有超過 `max_context` 的 80% (可由 `compact.threshold` 與 `compact.max_tokens` 設定)。觸發時它會發一個 `compact_start` activity 事件、開一個背景 task 跑 summariser LLM (`core/compact/writing.py`：先用為壓縮選定的模型，沒有選或它失敗時用生物自己的模型)，然後在回合**之間**原子地把摘要塞進對話。活動區（最後 `keep_recent_turns` 個回合）永遠不會被摘要掉。
 
 原子替換的設計讓控制器永遠不會在回合中間看到訊息突然消失。完整推理請看 [impl-notes/non-blocking-compaction.md](../concepts/impl-notes/non-blocking-compaction.md)。
 
@@ -218,7 +218,9 @@ HTTP route 走 `api/deps.py:get_service()` 與 Studio 的 route / session 模組
 - `__or__` (`|`) → `Fallback`。
 - `__mul__` (`*`) → `Retry`。
 
-純 callable 會自動包成 `Pure`。`agent()` 建一個持久的 `AgentRunnable` (跨呼叫共用對話)；`factory()` 建一個 `AgentFactory`，每次呼叫都產生新的代理。`iterate(async_iter)` 會走訪一個 async 來源，每個元素都 await 整條管線。
+純 callable 會自動包成 `Pure`。`agent()` 建一個持久的 `AgentRunnable` (跨呼叫共用對話)；`factory()` 建一個 `AgentFactory`，每次呼叫都產生新的代理；`step()` 借用運行中引擎裡的生物。三者每問一次就跑一個 `Creature.run_stream` 的輪次。`iterate(x)` 一次又一次跑整條管線，每次的輸出就是下一次的輸入。
+
+一個 context variable 記著值是不是呼叫者交進來的：只有這時生物才會把它當成斜線指令。另一個放著正在記錄的執行，每個函式和生物步驟會自己登記進去。
 
 細節參考 [concepts/python-native/composition-algebra.md](../concepts/python-native/composition-algebra.md)。
 

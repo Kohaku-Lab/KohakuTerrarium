@@ -28,7 +28,7 @@ from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_auth_config
 from kohakuterrarium.api.auth.scopes import user_data_dir
 from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.deps import get_service, live_services
 from kohakuterrarium.api.ext import (
     UICallContext,
     caller_is_admin,
@@ -142,6 +142,7 @@ async def _resolve(
             ref.owner,
             ref.session_id,
             ref.creature_id,
+            partial(live_services, request.app.state),
         )
     except Exception as e:
         _raise(e)
@@ -261,6 +262,7 @@ class OwnerSocketSession:
                 str(message.get("owner") or ""),
                 str(message.get("session_id") or ""),
                 str(message.get("creature_id") or ""),
+                partial(live_services, self.websocket.app.state),
             )
             self.subscriptions[sub_id] = await resolved.follow(
                 deliver,

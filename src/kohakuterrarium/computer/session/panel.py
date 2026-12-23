@@ -8,6 +8,7 @@ and ``{"type": "input", "step": {…}}``.
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from dataclasses import asdict
 from typing import Any
 
 from kohakuterrarium.computer.errors import (
@@ -153,6 +154,7 @@ class Panel:
             "type": "state",
             "place": self._session.place.id,
             "running": self._session.running,
+            "window": asdict(at_work) if (at_work := self._session.at_work) else None,
             # the screen may be turned while the creature does not look
             "size": list((self._viewer or self._session).size or ()),
             **self._session.control.state(),

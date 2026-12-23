@@ -721,11 +721,12 @@ export default {
   "studio.module.mode.simpleHint": "Formularbasierter Editor. Sicher für die meisten Werkzeuge.",
   "studio.module.mode.raw": "Rohtext",
   "studio.module.mode.rawHint": "Den vollständigen Python-Quelltext direkt bearbeiten.",
-  "studio.module.raw.title": "Rohmodus",
   "studio.module.raw.auto": "Rohmodus",
-  "studio.module.raw.roundtripFailed":
-    "Das Formular passt nicht zum Quelltext – in den Rohmodus gewechselt",
-  "studio.module.raw.retry": "Formular erneut versuchen",
+  "studio.module.refused.body": "{part}, Zeile {line} ist kein gültiges Python: {reason}",
+  "studio.module.refused.source": "Zeile {line} ist kein gültiges Python: {reason}",
+  "studio.module.refused.toForm": "Das Formular kann diesen Quelltext nicht anzeigen: {reason}",
+  "studio.module.refused.toSource":
+    "Das Formular lässt sich nicht in den Quelltext schreiben: {reason}",
   "studio.module.warnings": ({ n }) => `${n} Warnung${n === 1 ? "" : "en"}`,
 
   "studio.module.simpleNotAvailable": ({ kind }) =>

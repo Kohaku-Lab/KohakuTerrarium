@@ -3,6 +3,7 @@ Smart Router — classify input, route to specialist agents.
 
 Demonstrates:
   - ``>> dict`` routing: classifier produces key, dict maps to specialists
+  - ``.returns(Literal[...])``: the classifier can only answer with a key
   - ``factory()`` ephemeral specialists: each handles one request
   - ``|`` fallback: if classifier fails, use a generalist
   - Combining routing with retry and fallback for resilience
@@ -19,9 +20,13 @@ Usage:
 
 import asyncio
 import sys
+from typing import Literal
 
 from kohakuterrarium.compose import Pure, factory
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.types import ToolConfigItem
+
+Category = Literal["code", "writing", "research", "general"]
 
 
 def make_classifier_config():
@@ -31,13 +36,11 @@ def make_classifier_config():
     config.tools = []
     config.subagents = []
     config.system_prompt = (
-        "You are a task classifier. Given a user request, output EXACTLY "
-        "one word indicating the category:\n\n"
+        "You are a task classifier. Given a user request, name its category:\n\n"
         "- code: programming, debugging, code review\n"
         "- writing: blog posts, documentation, creative writing\n"
         "- research: factual questions, analysis, investigation\n"
-        "- general: anything else\n\n"
-        "Output ONLY the category word, nothing else."
+        "- general: anything else"
     )
     return config
 
@@ -48,12 +51,12 @@ def make_specialist_config(role: str, description: str):
     config.name = f"specialist-{role}"
     config.tools = (
         [
-            {"name": "read", "type": "builtin"},
-            {"name": "write", "type": "builtin"},
-            {"name": "edit", "type": "builtin"},
-            {"name": "bash", "type": "builtin"},
-            {"name": "glob", "type": "builtin"},
-            {"name": "grep", "type": "builtin"},
+            ToolConfigItem(name="read"),
+            ToolConfigItem(name="write"),
+            ToolConfigItem(name="edit"),
+            ToolConfigItem(name="bash"),
+            ToolConfigItem(name="glob"),
+            ToolConfigItem(name="grep"),
         ]
         if role == "code"
         else []
@@ -65,7 +68,7 @@ def make_specialist_config(role: str, description: str):
 
 def build_router():
     """Construct a classifier that routes original requests to specialists."""
-    classifier = factory(make_classifier_config(), io="headless")
+    classifier = factory(make_classifier_config(), io="headless").returns(Category)
 
     specialists = {
         "code": factory(
@@ -86,9 +89,8 @@ def build_router():
     # the key and forwards the paired value to the selected specialist.
 
     async def classify_and_pair(request: str) -> tuple[str, str]:
-        """Return the normalized routing key with the unchanged request."""
-        category = await classifier(request)
-        return (category.strip().lower(), request)
+        """Return the routing key with the unchanged request."""
+        return (await classifier(request), request)
 
     router = Pure(classify_and_pair) >> specialists
 

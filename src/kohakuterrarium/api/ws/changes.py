@@ -38,6 +38,9 @@ from kohakuterrarium.api.routes.sessions_v2.active import (
     active_session_rows,
 )
 from kohakuterrarium.api.routes.sessions_v2.drives import drive_principal, drive_rows
+from kohakuterrarium.packages.walk import packages_fingerprint
+from kohakuterrarium.studio.identity.changed import settings_stamp
+from kohakuterrarium.studio.identity.ui_prefs import load_prefs, set_everywhere
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.file.look import Look, one_look
 from kohakuterrarium.utils.logging import get_logger
@@ -120,6 +123,20 @@ async def _remote_access(caller: Caller, _: str) -> Any:
     return caller.websocket.app.state.remote_access.version
 
 
+async def _prefs(caller: Caller, _: str) -> Any:
+    """What was set for every browser of the user; not what one of them chose."""
+    prefs = await run_in_io_executor(load_prefs, caller.user_id)
+    return set_everywhere(prefs)
+
+
+async def _settings(caller: Caller, _: str) -> Any:
+    return await run_in_io_executor(settings_stamp)
+
+
+async def _packages(caller: Caller, _: str) -> Any:
+    return await run_in_io_executor(packages_fingerprint)
+
+
 @dataclass(frozen=True)
 class Kind:
     """How to read one kind of list, every how many beats, and whether it names a session."""
@@ -139,6 +156,9 @@ KINDS: dict[str, Kind] = {
     "projects": Kind(_projects, beats=7),
     "remote_access": Kind(_remote_access),
     "node": Kind(_node),
+    "prefs": Kind(_prefs),
+    "settings": Kind(_settings),
+    "packages": Kind(_packages),
 }
 
 

@@ -38,6 +38,7 @@ async def read(service: Any) -> dict[str, Any]:
                 "id": place.id,
                 "chosen": place.id in settings.places,
                 "walled": place.features.walled,
+                "installs": place.features.installs,
                 "shared": place.features.shared,
                 "licensed": isinstance(place, Licensed),
                 **asdict(state),
@@ -120,6 +121,11 @@ def _known(place: str) -> Place:
     return found
 
 
+def is_setting_up() -> bool:
+    """Whether a place is being set up now."""
+    return bool(_going_on)
+
+
 def _go_on(work: Awaitable[None]) -> None:
     async def run() -> None:
         try:
@@ -132,4 +138,13 @@ def _go_on(work: Awaitable[None]) -> None:
     task.add_done_callback(_going_on.discard)
 
 
-__all__ = ["clear", "delete_desk", "desks", "licences", "read", "save", "set_up"]
+__all__ = [
+    "clear",
+    "delete_desk",
+    "desks",
+    "is_setting_up",
+    "licences",
+    "read",
+    "save",
+    "set_up",
+]

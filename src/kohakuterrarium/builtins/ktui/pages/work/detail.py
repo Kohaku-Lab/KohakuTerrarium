@@ -9,12 +9,14 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Cell, Code, Markdown, Node, Stack, Text
 
 from kohakuterrarium.builtins.ktui.format import clock
+from kohakuterrarium.builtins.ktui.spent import used
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, media_cell
 from kohakuterrarium.builtins.ktui.trace import Trace, step_props
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.pending import Pending
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
+    from kohakuterrarium.builtins.ktui.view import CreatureView
 
 
 class Detail:
@@ -86,15 +88,15 @@ class TraceDetail(Detail):
 
     follows = True
 
-    def __init__(self, shell: "KtuiShell", trace: Trace, creature: str, traces: Any):
+    def __init__(self, shell: "KtuiShell", trace: Trace, view: "CreatureView"):
         super().__init__(shell)
-        self.trace, self.creature = trace, creature
+        self.trace, self.view = trace, view
         task = Markdown(source=trace.task or "(no task text)")
         self.doc.add(Cell(role="user", title="task", tone="agent", children=[task]))
         self._calls = self.doc.add(Stack())
         self._drawn: list[tuple[Node, dict]] = []
         self._result: Node | None = None
-        self._stop = traces.listen(self._changed)
+        self._stop = view.traces.listen(self._changed)
         self._changed(trace)
 
     def _changed(self, trace: Trace) -> None:
@@ -114,10 +116,12 @@ class TraceDetail(Detail):
         plural = "" if len(trace.steps) == 1 else "s"
         state = "running" if trace.running else FINAL.get(trace.status, trace.status)
         where = "background" if trace.background else "foreground"
+        spent = used(self.view.usage.children.get(trace.job_id, {}))
         return (
-            f"{state} {clock(trace.took())} · {self.creature} · sub-agent"
+            f"{state} {clock(trace.took())} · {self.view.name} · sub-agent"
             + (f" · {where}" if trace.running else "")
             + f" · {len(trace.steps)} call{plural}"
+            + (f" · {spent}" if spent else "")
         )
 
     def close(self) -> None:

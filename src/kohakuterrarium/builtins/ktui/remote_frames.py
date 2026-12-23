@@ -16,12 +16,20 @@ if TYPE_CHECKING:
 FRAME_KEYS = {"type", "activity_type", "name", "detail", "id", "source", "ts"}
 
 
+def _waits_for_turn(frame: dict) -> bool:
+    """Whether a turn takes this input; a command runs at once."""
+    content = frame.get("content", "")
+    command = isinstance(content, str) and content.startswith("/")
+    return bool(frame.get("pending_id")) and not command
+
+
 class FrameDispatch:
     session_id: str
     creatures: dict[str, Any]
     channel_history: dict[str, list[dict]]
     _seen_messages: set[str]
     on_state: Any
+    on_refused: Any
     spawn: Any
     refresh_creatures: Any
 
@@ -64,7 +72,10 @@ class FrameDispatch:
         if kind == "input_waits":
             self.input_waits(frame.get("machine", ""))
             return
-        if kind == "error" and not frame.get("source"):
+        refused = str(frame.get("event_id") or "") if kind == "error" else ""
+        if refused:
+            self.on_refused(refused)
+        if kind == "error" and (refused or not frame.get("source")):
             self.on_state("error", str(frame.get("content", "")))
             # it may be about a creature that is no longer here
             self.spawn(self.refresh_creatures())
@@ -89,6 +100,8 @@ class FrameDispatch:
                 agent.output_router.inline_ui.saved[key] = dict(
                     frame.get("state") or {}
                 )
+            case "text" if frame.get("restated"):
+                await out.catch_up(str(frame.get("content", "")))
             case "text":
                 await out.write_stream(str(frame.get("content", "")))
             case "processing_start":
@@ -110,6 +123,8 @@ class FrameDispatch:
                     meta["detail"] = frame["detail"]
                 url = await self.inline_media(str(frame.get("url", "")))
                 out.on_assistant_image(url, **meta)
+            case "user_input" if agent.processing and _waits_for_turn(frame):
+                out.hold(str(frame["pending_id"]), frame.get("content", ""))
             case "user_input":
                 payload = {
                     k: frame[k] for k in ("pending_id", "turn_index") if k in frame

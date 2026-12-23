@@ -36,7 +36,7 @@
 
     <ViewingLine v-if="composer.viewing && !guest" :viewing="composer.viewing" />
     <p v-if="movePending" class="text-xs text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
-    <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact && !guest" :managed-submit="true" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value" :aria-controls="slashMenuId" :aria-activedescendant="slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedFilesText" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @update:attachments="composer.onAttachmentsChanged" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="composer.onInputChanged" @keydown="onKeydown" @focus="slash.reopen()">
+    <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact && !guest" :managed-submit="true" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value || pick.open.value" :aria-controls="pick.open.value ? mentionsId : slashMenuId" :aria-activedescendant="pick.open.value ? `${mentionsId}-${pick.selected.value}` : slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedFilesText" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @update:attachments="composer.onAttachmentsChanged" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @focus="slash.reopen()" @blur="pick.close" @keyup="pick.look" @click="pick.look">
       <template #toolbar>
         <GuestPresence v-if="guest" class="px-2 text-xs text-warm-500" :session-id="chat._instanceGraphId || chat._instanceId" :guest-id="guest.creature_id" />
         <PhoneModelChip v-else-if="isCompact" />
@@ -45,7 +45,7 @@
         <span class="flex-1" />
         <ComposerContextMeter v-if="!guest" :tab-key="tabKey" />
       </template>
-      <template #suggestions><SlashCommandMenu :id="slashMenuId" :open="slash.open.value" :loading="slash.loading.value" :error="slash.error.value" :entries="slash.entries.value" :selected-index="slash.selectedIndex.value" @choose="composer.pick($event)" @select-index="slash.selectedIndex.value = $event" /></template>
+      <template #suggestions><SlashCommandMenu :id="slashMenuId" :open="slash.open.value" :loading="slash.loading.value" :error="slash.error.value" :entries="slash.entries.value" :selected-index="slash.selectedIndex.value" @choose="composer.pick($event)" @select-index="slash.selectedIndex.value = $event" /><MentionList v-if="pick.open.value" :options="pick.options.value" :word="pick.word.value" :selected="pick.selected.value" :list-id="mentionsId" @choose="pick.choose" @select="pick.selected.value = $event" /></template>
       <template #attachment-icon="{ attachment }"><span class="shrink-0" :class="attachmentIcon(attachment)" /></template>
       <template #attachment-name="{ attachment }"><PointedName :attachment="attachment" :tab="tabKey || ''" /></template>
       <template #remove-icon><span class="i-carbon-close" /></template>
@@ -65,6 +65,7 @@
 import { computed, nextTick, ref, useId } from "vue"
 
 import PointedName from "@/features/canvas/pointing/PointedName.vue"
+import { addReference } from "@/features/canvas/pointing/fileReference"
 import SlashCommandMenu from "@/features/chat/composer/slash/SlashCommandMenu.vue"
 import GuestPresence from "@/features/guests/GuestPresence.vue"
 import WaitingEventRow from "@/features/chat/message/row/WaitingEventRow.vue"
@@ -73,6 +74,8 @@ import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
 import ComposerContextMeter from "@/features/session/chat/ComposerContextMeter.vue"
 import ComposerModelPicker from "@/features/session/chat/ComposerModelPicker.vue"
 import { attachmentIcon } from "@/features/session/chat/composerAttachments"
+import MentionList from "@/features/session/chat/mention/MentionList.vue"
+import { useMentionPick } from "@/features/session/chat/mention/useMentionPick"
 import ViewingLine from "@/features/session/chat/ViewingLine.vue"
 import { useV2T } from "@/features/session/model/v2Strings"
 import AttachSheet from "@/features/session/touch/pick/AttachSheet.vue"
@@ -93,7 +96,7 @@ import { waitingCount, waitingRows } from "@/features/chat/store/inbound/waiting
  * clear live in the session menu. State and actions come from the
  * column's `useComposerSend` (the `composer` prop). Emits `show-pending`
  * with the newest unanswered question's message id, and `pick-file` to choose
- * a file of the project whose path goes into the message.
+ * a file of the project to point at. An `@` lists files by name.
  */
 const props = defineProps({
   movePending: { type: Boolean, default: false },
@@ -112,6 +115,17 @@ const { slash, inputText, attachments, composerEl } = props.composer
 const setComposerEl = (el) => (composerEl.value = el)
 const attaching = ref(false)
 const slashMenuId = `v2-slash-menu-${useId()}`
+const mentionsId = `v2-mentions-${useId()}`
+const { named } = props.composer
+const pick = useMentionPick({
+  box: () => composerEl.value?.textarea,
+  write: (text) => {
+    inputText.value = text
+    props.composer.onInputChanged()
+  },
+  files: named,
+  attach: (file) => addReference(attachments, named.label(file.path)),
+})
 const queueExpanded = ref(false)
 const editingId = ref(null)
 const editText = ref("")
@@ -193,8 +207,13 @@ async function cancelQueued(qm) {
   })
 }
 
+function onInput() {
+  props.composer.onInputChanged()
+  pick.look()
+}
+
 function onKeydown(e) {
-  if (props.movePending) return
+  if (props.movePending || pick.onKey(e)) return
   const handled = handleSlashKeydown(e, {
     open: slash.open.value,
     entries: slash.entries.value,

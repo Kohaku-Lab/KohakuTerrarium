@@ -42,7 +42,7 @@
   --color-border: #e5dfd7;
   --color-text: #2e2a26;
   --color-text-muted: #6c655d;
-  --color-text-faint: #8f8880;
+  --color-text-faint: #6d665f;
 
   /* Light shell frame: sidebar, tab strip, active tab. Dark mode uses its own dark: classes.
      The active tab is the page tone, so it flows into the page under it. */
@@ -52,15 +52,21 @@
 }
 
 /*
- * Light-mode muted greys at readable contrast (warm-400 / warm-500 are too pale on stone
- * surfaces). Same specificity as the utilities and loaded after them, so hover, group and
- * dark variants still win.
+ * Light-mode muted greys at readable contrast (the stones are too pale on stone surfaces).
+ * Same specificity as the utilities and loaded after them, so hover, group and dark
+ * variants still win.
  */
 :where(html:not(.dark)) .text-warm-400 {
-  color: #77706a;
+  color: var(--kg-faint);
 }
-:where(html:not(.dark)) .text-warm-500 {
-  color: #655e57;
+:where(html:not(.dark)) .text-warm-600 {
+  color: var(--kg-muted);
+}
+/* The rail is the darkest light stone, so its quiet words are one step darker. */
+html:not(.dark) .kt-rail-pane {
+  --kg-muted: #5a534c;
+  --kg-faint: #5f5851;
+  --kt-color-warm-500: var(--kg-muted);
 }
 /* Light-mode page tone: the warm-50 page surfaces take the stone page colour under white cards. */
 :where(html:not(.dark)) .bg-warm-50 {
@@ -171,7 +177,7 @@ html.dark :where(input, textarea, select) {
 /* Reset browser default button styling */
 button {
   background: transparent;
-  border: 0;
+  border: 0 solid;
   color: inherit;
   font: inherit;
   cursor: pointer;
@@ -784,6 +790,19 @@ html.dark .el-switch.is-checked .el-switch__core {
 }
 .el-tag.el-tag--danger:not(.el-tag--dark) {
   --el-tag-text-color: var(--kg-ink-coral);
+}
+/* An outlined tag has its words on the page, where the mark colour is too pale in light. */
+html:not(.dark) .el-tag--plain.el-tag--success {
+  --el-tag-text-color: var(--kg-ink-sage);
+}
+html:not(.dark) .el-tag--plain.el-tag--warning {
+  --el-tag-text-color: var(--kg-ink-amber);
+}
+html:not(.dark) .el-tag--plain.el-tag--danger {
+  --el-tag-text-color: var(--kg-ink-coral);
+}
+html:not(.dark) .el-tag--plain.el-tag--info {
+  --el-tag-text-color: var(--kg-muted);
 }
 .el-message--warning {
   --el-message-text-color: var(--kg-ink-amber);

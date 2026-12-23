@@ -13,10 +13,17 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from kohakuterrarium.api import deps
+from kohakuterrarium.api import deps, first_list
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.at_work import sessions_at_work
 from kohakuterrarium.api.node import make_node
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.db import (
+    _reset_migration_state_for_tests,
+    connection,
+    ensure_migrated,
+)
+from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
@@ -24,6 +31,7 @@ from kohakuterrarium.laboratory.node.parts import NodeParts
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.utils.logging import LOG_NAME
 from tests.helpers.lab_sockets import join
 from tests.helpers.waiting import wait_until
 
@@ -35,6 +43,47 @@ system_prompt: You help.
 input: {{type: none}}
 output: {{type: none}}
 """
+
+PACKAGE = """name: {name}
+version: 1.0.0
+ui: {{api: "{name}_page:router"{more}}}
+"""
+NODE_CODE = """import os
+
+def look(engine):
+    return {"pid": os.getpid(), "names": [c.name for c in engine.list_creatures()]}
+"""
+PAGE = """from fastapi import APIRouter, Depends
+from kohakuterrarium.api.ext import package_node
+
+router = APIRouter()
+
+@router.get("/look")
+async def look(node=Depends(package_node)):
+    return await node.call("look")
+"""
+OLD_PAGE = """from fastapi import APIRouter, Depends
+from kohakuterrarium.api.ext import current_engine
+
+router = APIRouter()
+
+@router.get("/look")
+async def look(engine=Depends(current_engine)):
+    return len(engine.list_creatures())
+
+@router.get("/unused")
+async def unused():
+    return "nobody uses it"
+"""
+
+
+def _install(root, name, page, more="", **modules):
+    folder = root / "packages" / name
+    (folder / "ui").mkdir(parents=True)
+    text = PACKAGE.format(name=name, more=more)
+    (folder / "kohaku.yaml").write_text(text, encoding="utf-8")
+    for module, source in {f"{name}_page": page, **modules}.items():
+        (folder / f"{module}.py").write_text(source, encoding="utf-8")
 
 
 @pytest.fixture
@@ -54,6 +103,9 @@ def world(tmp_path, monkeypatch):
     def replies(*script_entries):
         script.write_text(json.dumps({"script": script_entries}), encoding="utf-8")
 
+    more = ", node: look_node"
+    _install(tmp_path / "config", "look", PAGE, more, look_node=NODE_CODE)
+    _install(tmp_path / "config", "old", OLD_PAGE)
     replies("fine")
     deps.set_service(None)
     yield replies
@@ -83,7 +135,8 @@ def _keepers(client):
 
 
 class TestNodeProcessIntegration:
-    def test_a_server_whose_creatures_run_beside_it(self, world, tmp_path):
+    def test_a_server_whose_creatures_run_beside_it(self, world, tmp_path, monkeypatch):
+        monkeypatch.setattr(first_list, "WAITS_SECONDS", 60)
         with TestClient(create_app()) as client:
 
             def get(url):
@@ -99,6 +152,10 @@ class TestNodeProcessIntegration:
             def turn_of(name):
                 return row_of(name).get("turn") or {}
 
+            # The page gets its list first, then the process starts for whoever comes.
+            time.sleep(0.5)
+            assert get("/api/node")["state"] == "asleep"
+            assert get("/api/sessions/open") == []
             _until(lambda: get("/api/node")["state"] == "ready")
             assert get("/api/node")["separate"] is True
             keeper = deps._node.keeper
@@ -133,6 +190,14 @@ class TestNodeProcessIntegration:
             # The list of saved sessions does not take it for one that was cut off.
             (saved_row,) = get("/api/sessions")["sessions"]
             assert saved_row["stop_reason"] is None
+
+            # A package finds the creatures there; one made for a single process says so.
+            seen = get("/api/ext/look/look")
+            assert seen == {"pid": first_pid, "names": ["Walk"]}
+            for path in ("look", "unused"):
+                answer = client.get(f"/api/ext/old/{path}")
+                assert answer.status_code == 501
+                assert "ui.node" in answer.json()["detail"]["message"]
 
             # A Gem lives there too.
             made = client.post("/api/gems", json={"name": "Ruby"})
@@ -197,6 +262,25 @@ class TestNodeProcessIntegration:
             _until(lambda: turn_of(sid).get("cut_off"))
             time.sleep(1)
             assert turn_of(sid)["cut_off"] and get("/api/node")["crashes"] == 1
+            # One log shows the server and what the processes wrote, the ended ones too.
+            with client.websocket_connect("/ws/logs") as ws:
+                frames = []
+                while sum("node process starts" in one["text"] for one in frames) < 3:
+                    frame = ws.receive_json()
+                    if frame["type"] == "line":
+                        frames.append(frame)
+            pids = {
+                int(LOG_NAME.fullmatch(path.name)["pid"]) for path in keeper.log_paths
+            }
+            assert {first_pid, keeper.status.pid} < pids and len(pids) == 3
+            ended = [
+                i for i, one in enumerate(frames) if "process ended" in one["text"]
+            ]
+            starts = [i for i, one in enumerate(frames) if "starts" in one["text"]]
+            assert frames[ended[-1]]["source"] == "server"
+            assert (
+                ended[-1] < starts[-1] and frames[starts[-1]]["source"] == "creatures"
+            )
             # It goes on when the user says so, and not before.
             assert client.post(f"{creature}/go-on").json() == {"going": True}
             _until(lambda: "back again" in json.dumps(get(f"{creature}/history")))
@@ -239,6 +323,8 @@ class TestNodeProcessIntegration:
         file = tmp_path / "sessions" / f"{saved}.kohakutr"
         assert live_sessions().remove(file)
         deps.set_service(None)
+        # Without a page it starts after a moment.
+        monkeypatch.setattr(first_list, "WAITS_SECONDS", 0.1)
         with TestClient(create_app()) as client:
             _until(lambda: client.get("/api/node").json()["state"] == "ready")
             opened = client.post(f"/api/sessions/{saved}/resume", json={})
@@ -267,6 +353,83 @@ class TestNodeProcessIntegration:
             gone = client.delete(f"/api/sessions/{saved}")
             assert gone.status_code == 200, gone.text
             assert not file.exists() and not client.get("/api/sessions/active").json()
+
+    def test_an_accounts_process_ends_while_nobody_needs_it(
+        self, world, tmp_path, monkeypatch
+    ):
+        monkeypatch.setenv("KT_AUTH_DB", str(tmp_path / "auth.db"))
+        settings = {"process": "separate", "idle_minutes": 0.03}
+        (tmp_path / "config" / "node.json").write_text(json.dumps(settings), "utf-8")
+        timed = tmp_path / "timed"
+        timed.mkdir()
+        text = CREATURE.format(name="timed")
+        text += "triggers:\n  - {type: timer, options: {interval: 9999, prompt: hm}}\n"
+        (timed / "config.yaml").write_text(text, encoding="utf-8")
+        _reset_migration_state_for_tests()
+        ensure_migrated()
+        with connection() as conn:
+            for name in ("ann", "ben"):
+                create_user(conn, name, "secret", role="admin", bcrypt_rounds=4)
+        app = create_app()
+        app.state.auth_config = AuthConfig(multi_user="required", bcrypt_rounds=4)
+
+        def node_of(client):
+            return app.state.scopes.peek(client.get("/api/auth/me").json()["id"])
+
+        def begin(client, name, folder):
+            login = {"username": name, "password": "secret"}
+            assert client.post("/api/auth/login", json=login).status_code == 200
+            made = client.post(
+                "/api/sessions/active/creature",
+                json={"config_path": str(folder), "pwd": str(tmp_path)},
+            )
+            assert made.status_code == 200, made.text
+            sid = made.json()["session_id"]
+            return sid, made.json()["creatures"][0]["creature_id"]
+
+        with TestClient(app) as ann:
+            ben = TestClient(app)
+            # Both ask the server that runs in the loop of the first.
+            ben.portal = ann.portal
+            sid, cid = begin(ann, "ann", tmp_path / "alice")
+            begin(ben, "ben", timed)
+            hers, his = node_of(ann), node_of(ben)
+            chat = f"/ws/sessions/{sid}/creatures/{cid}/chat"
+            with ann.websocket_connect(chat) as ws:
+                ws.send_json({"type": "input", "content": "hello"})
+                _read_until(ws, "idle")
+                # A page that is open and says nothing keeps it.
+                time.sleep(5)
+                pid = hers.keeper.status.pid
+                assert hers.keeper.status.state == "ready"
+            _until(lambda: hers.keeper.status.state == "asleep")
+            _until(lambda: not psutil.pid_exists(pid))
+            # It is no work, and nobody else wakes it.
+            assert not ann.portal.call(sessions_at_work, app.state)
+            assert hers.keeper.status.state == "asleep"
+            # A creature that is to wake up by itself keeps the other one.
+            assert his.keeper.status.state == "ready"
+
+            # The next page finds everything, and the creature goes on.
+            rows = ann.get("/api/sessions/active").json()
+            assert [row["session_id"] for row in rows] == [sid]
+            world("welcome back")
+            with ann.websocket_connect(chat) as ws:
+                ws.send_json({"type": "input", "content": "again"})
+                _read_until(ws, "idle")
+            history = ann.get(f"/api/sessions/{sid}/creatures/{cid}/history").text
+            assert "hello" in history and "welcome back" in history
+            assert hers.keeper.status.pid not in (None, pid)
+            assert his.keeper.status.state == "ready"
+
+            # With a Gem it stays, whether the Gem works or not.
+            assert ann.post("/api/gems", json={"name": "Ruby"}).status_code == 200
+            gem = hers.keeper.status.pid
+            time.sleep(6)
+            assert hers.keeper.status.pid == gem
+            assert hers.keeper.status.state == "ready"
+            ben.close()
+        _reset_migration_state_for_tests()
 
     async def test_its_creatures_work_with_other_machines(self, world, tmp_path):
         body = f"@@config_path={tmp_path / 'bob'}\n@@machine=w1\n@@task=find the logs\n"

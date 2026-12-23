@@ -903,6 +903,12 @@ const fileCalls = (node) => {
       return data
     },
 
+    /** The files below `root` whose name or path holds `query`: `{children: [{path, name}]}`. */
+    async findFiles(root, query) {
+      const { data } = await api.get("/files/find", { params: on({ root, query }) })
+      return data
+    },
+
     async readFile(path) {
       const { data } = await api.get("/files/read", { params: on({ path }) })
       return data
@@ -1589,6 +1595,15 @@ export const settingsAPI = {
   },
   async setDefaultModel(name) {
     const { data } = await api.post("/settings/default-model", { name })
+    return data
+  },
+  async getCompactModel() {
+    const { data } = await api.get("/settings/compact-model")
+    return data
+  },
+  /** An empty name means the creature's own model. */
+  async setCompactModel(name) {
+    const { data } = await api.post("/settings/compact-model", { name })
     return data
   },
   // Raw config files (Settings → Advanced)

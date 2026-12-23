@@ -133,6 +133,11 @@ class RemoteWorkspace:
         return self.agent.pwd or path
 
 
+def in_turn(info: dict) -> bool:
+    """Whether a creature of the server's list is in a turn."""
+    return (info.get("turn") or {}).get("state") in ("running", "waiting")
+
+
 class RemoteAgent:
     def __init__(self, session: "RemoteSession", info: dict):
         self.session = session
@@ -144,7 +149,7 @@ class RemoteAgent:
         self.access: dict[str, Any] = _access(info)
         self.pwd = str(info.get("pwd", "") or "")
         self._running = bool(info.get("running", True))
-        self.processing = bool(info.get("is_processing", False))
+        self.processing = in_turn(info)
         self.output_router = RemoteRouter(self)
         self.workspace = RemoteWorkspace(self)
         self.executor = SimpleNamespace(_working_dir=self.pwd)

@@ -26,7 +26,7 @@ from kohakuterrarium.builtins.tui.widgets.ui_event_modals import (
     BusConfirmModal,
     BusSelectionModal,
 )
-from kohakuterrarium.core.compact.shown import shown_summary, skipped_words
+from kohakuterrarium.core.compact.shown import signed_summary, skipped_words
 from kohakuterrarium.core.jobs.label import delivery_labels, delivery_summary
 from kohakuterrarium.core.session import get_session
 from kohakuterrarium.modules.output.base import BaseOutputModule
@@ -691,7 +691,7 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
             if activity_type == "compact_skipped":
                 summary = f"(skipped: {skipped_words(metadata.get('reason', ''))})"
             else:
-                summary = shown_summary(metadata)
+                summary = signed_summary(metadata)
             self._tui.update_compact_summary(round_num, summary, target=t)
             self._tui.update_running("compact", "", remove=True)
 

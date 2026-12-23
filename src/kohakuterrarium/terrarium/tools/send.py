@@ -36,7 +36,7 @@ from kohakuterrarium.terrarium.tools.common import (
     resolve_target_or_error,
 )
 from kohakuterrarium.terrarium.tools.context import GroupContext
-from kohakuterrarium.terrarium.tools.deliver import deliver_direct
+from kohakuterrarium.terrarium.tools.deliver import deliver_direct, explained
 from kohakuterrarium.terrarium.tools.permission import (
     join_refusal,
     message_refusal,
@@ -98,7 +98,8 @@ class GroupSendTool(BaseTool):
                 return ok({"delivered": True, "to": to_id})
             link = link_of(gctx)
             if link is not None:
-                sent = await link.send(gctx.caller, to_id, message)
+                said = explained(gctx.caller, message, machine=link.machine)
+                sent = await link.send(gctx.caller, to_id, said)
                 if sent.refusal:
                     return err(_with_outside(gctx, sent.refusal))
                 return ok(sent.to_dict())
@@ -110,7 +111,8 @@ class GroupSendTool(BaseTool):
         refusal = message_refusal(gctx, target)
         if refusal:
             return err(refusal)
-        deliver_direct(gctx.caller, target, message, "group_send")
+        said = explained(gctx.caller, message, to=target)
+        deliver_direct(gctx.caller, target, said, "group_send")
         # Generate a tracking id for the model's reference; the
         # underlying TriggerEvent doesn't carry one of its own.
         message_id = f"direct_{uuid.uuid4().hex[:12]}"

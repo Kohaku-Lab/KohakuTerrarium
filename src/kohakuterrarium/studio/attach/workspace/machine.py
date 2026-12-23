@@ -66,6 +66,9 @@ class NodeFiles:
     async def tree(self, root: str, depth: int) -> dict[str, Any]:
         return await self._call("tree", root=root, depth=depth)
 
+    async def find(self, root: str, query: str) -> dict[str, Any]:
+        return await self._call("find", root=root, query=query)
+
     async def read(self, path: str) -> dict[str, Any]:
         return await self._call("read", path=path)
 

@@ -48,6 +48,8 @@ async def read_metrics(service: TerrariumService) -> dict[str, Any]:
     gauges = await run_in_io_executor(_session_gauges, service)
     connections = await service.node_call_each("creatures.mcp_connections", timeout=1.0)
     gauges["mcp_servers_connected"] = sum(connections.values())
+    jobs = await service.node_call_each("creatures.running_jobs", timeout=1.0)
+    gauges["jobs_running"] = sum(jobs.values())
     snapshot["gauges"] = gauges
     return snapshot
 

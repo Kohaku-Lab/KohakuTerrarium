@@ -28,11 +28,9 @@ DEFAULT_SUBAGENT_TAGS: set[str] = {"agent"}
 
 @dataclass
 class ParserConfig:
-    """Configure recognized actions, text buffering, and tool-call syntax."""
+    """Configure recognized actions and tool-call syntax."""
 
     emit_block_events: bool = False
-    buffer_text: bool = True
-    text_buffer_size: int = 1
 
     # Registries populate these sets before parsing begins.
     known_tools: set[str] = field(default_factory=set)

@@ -1,9 +1,10 @@
-"""The five operations of a manager behind one call."""
+"""The operations of a manager behind one call."""
 
 from typing import Any
 
 from kohakuterrarium.builtins.plugins.gems.specs import TOOL_SPECS
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.studio.manage.adjust import adjust
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.change import change
 from kohakuterrarium.studio.manage.look import look
@@ -80,6 +81,8 @@ class Manage:
                 return await send(service, reach, caller, book, targets, args)
             case "kt_change":
                 return await change(service, reach, caller, book, targets, args)
+            case "kt_set":
+                return await adjust(service, reach, args)
             case "kt_work":
                 return book.work(args)
         return Outcome(f"There is no operation {name!r}", failed=True)

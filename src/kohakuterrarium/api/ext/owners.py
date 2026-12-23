@@ -11,13 +11,13 @@ import asyncio
 import inspect
 import threading
 from collections.abc import Awaitable, Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from functools import partial
 from typing import Any
 
 from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.ext.package_node import PackageNode
 from kohakuterrarium.api.ext.policy import slot_enabled
-from kohakuterrarium.api.ext.refs import import_package_ref
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.errors import InvalidRequestError, KTError
 from kohakuterrarium.modules.ui_owner import (
@@ -32,6 +32,7 @@ from kohakuterrarium.modules.ui_owner import (
     owner_state,
     parse_owner,
 )
+from kohakuterrarium.packages.slots.refs import import_package_ref
 from kohakuterrarium.packages.slots.ui import (
     UISlot,
     get_package_ui,
@@ -109,7 +110,7 @@ HANDLERS = PackageHandlers()
 def _sent_context(context: UICallContext) -> dict[str, Any]:
     """``context`` for the node of a creature, which has folders of its own."""
     sent = asdict(context)
-    del sent["account_dir"]
+    del sent["account_dir"], sent["node"]
     return sent
 
 
@@ -120,21 +121,25 @@ class PackageOwner:
     owner: str
     instance: Any
     key: tuple
+    node: PackageNode
     creature_id: str = ""
 
+    def _with_node(self, context: UICallContext) -> UICallContext:
+        return replace(context, node=self.node)
+
     async def state(self, context: UICallContext) -> Any:
-        return await owner_state(self.instance, context)
+        return await owner_state(self.instance, self._with_node(context))
 
     async def call(
         self, action: str, args: dict[str, Any], context: UICallContext
     ) -> Any:
-        return await owner_call(self.instance, action, args, context)
+        return await owner_call(self.instance, action, args, self._with_node(context))
 
     async def follow(
         self, deliver: Deliver, lost: Callable[[Exception], None], context: Any
     ) -> Leave:
         """Pass every push to ``deliver``; the owner may refuse the caller."""
-        await owner_state(self.instance, context)
+        await owner_state(self.instance, self._with_node(context))
         token = BUS.subscribe(
             self.key, deliver, user_id=context.user_id, multi_user=context.multi_user
         )
@@ -233,8 +238,12 @@ async def resolve_owner(
     owner: str,
     session_id: str = "",
     creature_id: str = "",
+    everyone: Callable[[], list[Any]] = list,
 ) -> PackageOwner | CreatureOwner:
-    """Find the owner a request means, or say why it cannot be used."""
+    """Find the owner a request means, or say why it cannot be used.
+
+    ``everyone`` gives the services of all accounts that run now.
+    """
     kind, name = parse_owner(owner)
     if kind == "package":
         slot = get_package_ui(name)
@@ -248,7 +257,7 @@ async def resolve_owner(
             raise OwnerHasNoUIError(f"{owner} exposes no UI interface")
         key = ("package", name)
         bind_publisher(instance, partial(BUS.publish, key))
-        return PackageOwner(owner, instance, key)
+        return PackageOwner(owner, instance, key, PackageNode(name, service, everyone))
     if not session_id or not creature_id:
         raise InvalidRequestError(f"{owner} needs session_id and creature_id")
     _check_contributor_enabled(kind, name)

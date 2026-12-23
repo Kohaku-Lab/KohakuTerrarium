@@ -18,14 +18,17 @@ from kohakuterrarium.computer.places.protocol import (
     CAN_SET_UP,
     NOT_HERE,
     SETTING_UP,
+    AtWork,
     Desk,
     Place,
     Region,
     Screen,
+    SharedScreen,
     Window,
     Words,
 )
 from kohakuterrarium.computer.session.control import USER, Control
+from kohakuterrarium.computer.steps.beside import NOBODY, Tell
 from kohakuterrarium.computer.steps.check import checked_region, checked_steps
 from kohakuterrarium.computer.steps.kinds import STOP
 from kohakuterrarium.computer.steps.run import StepReport, StepRun, StepStopped
@@ -41,8 +44,7 @@ STARTS_AGAIN = (
     "that were open"
 )
 
-# Hears that a call waits for the user to give the screen back, and that it goes on.
-OnWait = Callable[[bool], None]
+USER_HOLDS = "you have the control of the screen"
 
 
 @dataclass
@@ -55,6 +57,8 @@ class Look:
     windows: list[Window] = field(default_factory=list)
     words: list[Words] | None = None
     note: str = ""
+    # titles of what the user has open beside it, on a desktop they share
+    others: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -98,11 +102,12 @@ class ComputerSession:
         region: Any = None,
         window: str = "",
         words: bool = False,
-        on_wait: OnWait | None = None,
+        tell: Tell = NOBODY,
     ) -> Look:
         """The screen, a region of it, or the window whose title holds ``window``."""
-        async with self._turn(on_wait) as screen:
+        async with self._turn(tell) as screen:
             if window:
+                await self._show(screen, window)
                 part: Region | None = await _window_region(screen, window)
             else:
                 part = checked_region(region, screen.size)
@@ -116,18 +121,20 @@ class ComputerSession:
         *,
         on_new_window: str = STOP,
         words: bool = False,
-        on_wait: OnWait | None = None,
+        tell: Tell = NOBODY,
     ) -> Done:
         """Do a list of steps and look at the screen afterwards."""
         asked_in = self.round
-        async with self._turn(on_wait) as screen:
+        async with self._turn(tell) as screen:
             if self._stopped_round == asked_in:
                 raise ComputerError(
                     "nothing was done: an earlier list of the same answer stopped "
                     "before its end; look at what it says first"
                 )
             checked = checked_steps(steps, screen.size, self.place.features.steps)
-            run = StepRun(screen, on_new_window=on_new_window, gate=self._gate)
+            run = StepRun(
+                screen, on_new_window=on_new_window, gate=self._gate, tell=tell
+            )
             try:
                 report = await run.go(checked, self._still_the_same(screen))
             except BaseException:
@@ -136,6 +143,11 @@ class ComputerSession:
             if report.stopped:
                 self._stopped_round = asked_in
             return Done(report, await self._look(screen, None, words))
+
+    @property
+    def at_work(self) -> AtWork | None:
+        """The window worked in last, on a desktop the user works at too."""
+        return getattr(self._screen, "at_work", None)
 
     async def viewer(self) -> Screen:
         """A second connection to the desk, for the user's panel; starts it if needed."""
@@ -170,10 +182,12 @@ class ComputerSession:
             raise StepStopped(TAKEN_OVER)
 
     @asynccontextmanager
-    async def _turn(self, on_wait: OnWait | None):
+    async def _turn(self, tell: Tell):
         """The screen for one call, once the calls before it and the user are done."""
         async with self._lock:
-            await self.control.free(on_wait)
+            await self.control.free(
+                lambda waits: tell.waits(USER_HOLDS if waits else "", "")
+            )
             with self._held():
                 screen = await self._opened()
                 try:
@@ -235,6 +249,11 @@ class ComputerSession:
         if state.status == NOT_HERE:
             raise PlaceUnavailableError(f"{self.place.id}: {state.detail}")
 
+    async def _show(self, screen: Screen, title: str) -> None:
+        """Lay the window on top; the creature then knows the whole of the new screen."""
+        if isinstance(screen, SharedScreen) and await screen.show(title):
+            self._shown = await screen.picture()
+
     async def _look(self, screen: Screen, region: Region | None, words: bool) -> Look:
         picture = await screen.picture(region)
         if region is None:
@@ -245,6 +264,7 @@ class ComputerSession:
             region,
             await screen.windows(),
             await screen.words(region) if words else None,
+            others=(await screen.others() if isinstance(screen, SharedScreen) else []),
         )
 
     def _still_the_same(self, screen: Screen) -> Callable[[dict[str, Any]], Any]:
