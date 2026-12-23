@@ -129,6 +129,7 @@ import SiteChip from "@/components/cluster/SiteChip.vue"
 import { useDensity } from "@/composables/useDensity"
 import { useSlashCommandCompletion } from "@/composables/useSlashCommandCompletion"
 import { _parseSlashCommand, useChatStore } from "@/stores/chat"
+import { runsAsCommand } from "@/stores/chatCommandResults"
 import { useConversationsStore } from "@/stores/conversations"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/utils/projectMove"
 import { useChatTabDrag } from "@/composables/useChatTabDrag"
@@ -898,6 +899,11 @@ function renameClipboardBlob(file, kind) {
 async function send() {
   if (submitInFlight.value || props.readOnly || movePending.value || (!inputText.value.trim() && attachments.value.length === 0)) return
   submitInFlight.value = true
+  let holding = true
+  const release = () => {
+    if (holding) submitInFlight.value = false
+    holding = false
+  }
   try {
     const sendTab = viewActiveTab.value
     if (!sendTab) {
@@ -960,7 +966,7 @@ async function send() {
       return
     }
     const parsedCommand = _parseSlashCommand(parts)
-    const inlineCommand = parsedCommand?.command === "goal" && (!slashTarget || (slashTarget.type === "command" && slashTarget.name.toLowerCase() === "goal"))
+    const inlineCommand = !isBtw && runsAsCommand(parsedCommand, slashTarget)
     if (!parsedCommand && slashTarget) clearOwnedSlashTarget()
     const resultContext = inlineCommand ? chat.registerCommandResultContext(sendTab) : null
     if (contextChanged()) {
@@ -1008,7 +1014,11 @@ async function send() {
         scrollScheduler.resume()
         scheduleScrollToBottom(true)
       }
-      if (canUseHttp) outcome = await outcomePromise
+      if (canUseHttp) {
+        // The next message need not wait for a command that runs a turn.
+        release()
+        outcome = await outcomePromise
+      }
       if (outcome?.handled === "command") {
         if (commandContextChanged()) {
           chat.releaseCommandResultContext(commandTarget.tabKey, commandTarget.resultContext)
@@ -1053,7 +1063,7 @@ async function send() {
       }
     }
   } finally {
-    submitInFlight.value = false
+    release()
   }
 }
 
@@ -1073,7 +1083,8 @@ async function triggerCompact() {
 
 async function surfaceCommandResult(response, target = null) {
   if (!response) return
-  if (target?.inline) {
+  const asks = response.data?.type === "confirm" && !response.error
+  if (target?.inline && !asks) {
     chat.addCommandResult(target.tabKey, target.commandText, response, target.resultContext)
     if (viewActiveTab.value === target.tabKey) scheduleScrollToBottom(true)
     return
@@ -1101,12 +1112,13 @@ async function surfaceCommandResult(response, target = null) {
         cancelButtonText: t("common.cancel"),
       })
     } catch {
+      if (target?.inline) chat.releaseCommandResultContext(target.tabKey, target.resultContext)
       return
     }
     const sid = target?.sessionId || chat._instanceGraphId || chat._instanceId
     const tab = target?.creatureId || viewActiveTab.value || "root"
     const confirmed = await terrariumAPI.executeCreatureCommand(sid, tab, payload.action, payload.action_args || "")
-    await surfaceCommandResult(confirmed, { sessionId: sid, creatureId: tab })
+    await surfaceCommandResult(confirmed, { ...target, sessionId: sid, creatureId: tab })
     return
   }
   if (response.output) {

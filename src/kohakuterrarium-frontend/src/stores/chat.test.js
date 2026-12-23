@@ -642,34 +642,75 @@ describe("chat store — slash commands", () => {
     commandSpy.mockRestore()
   })
 
-  it("sends hidden UI commands as ordinary chat instead of executing them", async () => {
+  it("runs every command of the inventory, and leaves other slash lines to the chat", async () => {
     const chat = useChatStore()
     chat._instanceGraphId = "graph_1"
     chat.activeTab = "kohaku"
     chat.tabs = ["kohaku"]
     chat.messagesByTab = { kohaku: [] }
-    chat.commandInventoryByTab.kohaku = {
-      commands: [{ name: "model", aliases: [] }],
-      skills: [],
-    }
-    chat._commandInventoryFetchedAtByTab.kohaku = Date.now()
-    const target = await chat.prepareSlashSend(
-      { key: "kohaku", creature: "kohaku", type: "creature" },
-      "/model",
-    )
-    chat.markSlashTarget("kohaku", target)
+    const tab = { key: "kohaku", creature: "kohaku", type: "creature" }
     const wsSend = vi.fn()
     chat._ws = { readyState: WebSocket.OPEN, send: wsSend }
     const importActual = await vi.importActual("@/utils/api")
-    const commandSpy = vi.spyOn(importActual.terrariumAPI, "executeCreatureCommand")
+    const commandSpy = vi
+      .spyOn(importActual.terrariumAPI, "executeCreatureCommand")
+      .mockResolvedValue({ output: "ok" })
+    const type = async (text) => {
+      // A command empties the cached inventory.
+      chat.commandInventoryByTab.kohaku = {
+        commands: [{ name: "model", aliases: ["LLM"] }],
+        skills: [
+          { name: "tidy", enabled: true },
+          { name: "old", enabled: false },
+        ],
+      }
+      chat._commandInventoryFetchedAtByTab.kohaku = Date.now()
+      const target = await chat.prepareSlashSend(tab, text)
+      chat.markSlashTarget("kohaku", target)
+      return await chat.send([{ type: "text", text }])
+    }
 
-    await chat.send([{ type: "text", text: "/model" }])
+    for (const line of ["/model", "/llm openai/x", "/Model a b"])
+      expect(await type(line)).toMatchObject({ handled: "command" })
+    expect(commandSpy.mock.calls.map((call) => call.slice(2))).toEqual([
+      ["model", ""],
+      ["llm", "openai/x"],
+      ["model", "a b"],
+    ])
+    expect(wsSend).not.toHaveBeenCalled()
+    expect(chat.processingByTab.kohaku).toBeFalsy()
 
-    expect(target).toBeNull()
-    expect(commandSpy).not.toHaveBeenCalled()
-    expect(wsSend).toHaveBeenCalledOnce()
-    expect(chat.messagesByTab.kohaku[0].content).toBe("/model")
+    const messages = ["/tidy now", "/old", "/tmp/a.txt is empty"]
+    for (const line of messages) expect(await type(line)).toBeUndefined()
+    expect(commandSpy).toHaveBeenCalledTimes(3)
+    expect(wsSend.mock.calls.map(([frame]) => JSON.parse(frame).content[0].text)).toEqual(messages)
     commandSpy.mockRestore()
+  })
+
+  it("shows the answer to a line the server took as a command, and gives the composer back", async () => {
+    const chat = useChatStore()
+    chat._instanceGraphId = "graph_1"
+    chat.activeTab = "kohaku"
+    chat.tabs = ["kohaku"]
+    chat.messagesByTab = { kohaku: [] }
+    chat._ws = { readyState: WebSocket.OPEN, send: vi.fn() }
+    const answer = (activity_type, command, detail) =>
+      chat._onMessage({ type: "activity", source: "kohaku", activity_type, command, detail })
+
+    await chat.send([{ type: "text", text: "/old" }])
+    answer("command_error", "/old", "Skill 'old' is disabled.")
+    expect(chat.messagesByTab.kohaku).toMatchObject([
+      { role: "command_result", command: "/old", error: "Skill 'old' is disabled." },
+    ])
+
+    // While a turn runs the line waits above the composer; it leaves that place too.
+    await chat.send([{ type: "text", text: "/later" }])
+    expect(chat.queuedMessagesByTab.kohaku).toHaveLength(1)
+    answer("command_result", "/later", "done")
+    expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
+    expect(chat.messagesByTab.kohaku[1]).toMatchObject({ command: "/later", content: "done" })
+    chat._onMessage({ type: "idle", source: "kohaku" })
+    expect(chat.processingByTab.kohaku).toBe(false)
   })
 
   it("keeps inline command results across canonical history rebuilds", () => {

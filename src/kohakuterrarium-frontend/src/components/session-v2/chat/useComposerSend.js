@@ -16,6 +16,7 @@ import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useSideConversation } from "@/composables/useSideConversation"
 import { useSlashCommandCompletion } from "@/composables/useSlashCommandCompletion"
 import { _parseSlashCommand } from "@/stores/chat"
+import { runsAsCommand } from "@/stores/chatCommandResults"
 import { useConversationsStore } from "@/stores/conversations"
 import { terrariumAPI } from "@/utils/api"
 import { buildMessageParts, formatBytes } from "@/utils/chatAttachments"
@@ -125,7 +126,8 @@ export function useComposerSend({
 
   async function surfaceCommandResult(response, target = null) {
     if (!response) return
-    if (target?.inline) {
+    const asks = response.data?.type === "confirm" && !response.error
+    if (target?.inline && !asks) {
       chat.addCommandResult(target.tabKey, target.commandText, response, target.resultContext)
       return
     }
@@ -150,6 +152,7 @@ export function useComposerSend({
           cancelButtonText: t("common.cancel"),
         })
       } catch {
+        if (target?.inline) chat.releaseCommandResultContext(target.tabKey, target.resultContext)
         return
       }
       const sid = target?.sessionId || sessionTarget()
@@ -160,7 +163,7 @@ export function useComposerSend({
         payload.action,
         payload.action_args || "",
       )
-      await surfaceCommandResult(confirmed, { sessionId: sid, creatureId: tab })
+      await surfaceCommandResult(confirmed, { ...target, sessionId: sid, creatureId: tab })
       return
     }
     if (response.output) ElMessage({ message: response.output, type: "info" })
@@ -174,6 +177,11 @@ export function useComposerSend({
     )
       return
     submitInFlight.value = true
+    let holding = true
+    const release = () => {
+      if (holding) submitInFlight.value = false
+      holding = false
+    }
     try {
       const sendTab = tabKey.value
       if (!sendTab) {
@@ -239,10 +247,7 @@ export function useComposerSend({
       if (!sameComposer()) return clearOwnedSlashTarget()
 
       const parsed = _parseSlashCommand(parts)
-      const inline =
-        parsed?.command === "goal" &&
-        (!slashTarget ||
-          (slashTarget.type === "command" && slashTarget.name.toLowerCase() === "goal"))
+      const inline = !isBtw && runsAsCommand(parsed, slashTarget)
       if (!parsed && slashTarget) clearOwnedSlashTarget()
       const resultContext = inline ? chat.registerCommandResultContext(sendTab) : null
       const target = {
@@ -278,7 +283,11 @@ export function useComposerSend({
           nextTick(() => composerEl.value?.resetHeight?.())
         }
         if (!isBtw) onSent?.()
-        if (viaHttp) outcome = await pending
+        if (viaHttp) {
+          // The next message need not wait for a command that runs a turn.
+          release()
+          outcome = await pending
+        }
         if (outcome?.handled === "command") {
           if (!sameSession()) chat.releaseCommandResultContext(target.tabKey, target.resultContext)
           else await surfaceCommandResult(outcome.result, target)
@@ -322,7 +331,7 @@ export function useComposerSend({
         else ElMessage.error(v2t("composer.commandFailed", { error: errorText(err) }))
       }
     } finally {
-      submitInFlight.value = false
+      release()
     }
   }
 
