@@ -11,24 +11,28 @@ GAP = "   "
 
 def key_line(state: KeyState, width: int) -> tuple[str, str]:
     """The line's left and right text for ``width`` cells: whole entries, as many as
-    fit. The right end (at most half, as the footer draws it) starts with the way back.
+    fit; those that stay (what enter and esc do) go last. The right end starts with the
+    way back. It takes a third of the width, and up to half (as the footer draws it) for
+    the way back alone or where the left end leaves room.
     """
-    left: list[str] = []
-    right: list[str] = []
+    left: list[tuple[str, bool]] = []
+    right: list[tuple[str, bool]] = []
     for key in KEYS:
         here = key.hint is not None and key.page in ("", state.page)
         word = key.hint(state) if here else ""
         if word:
-            (right if key.right else left).append(f"{key.show} {say(word)}")
-    end = _fit(right, width // 2)
-    return _fit(left, width - (cell_len(end) + len(GAP) if end else 0)), end
+            entry = (f"{key.show} {say(word)}", key.stays)
+            (right if key.right else left).append(entry)
+    way_back = [entry for entry in right if entry[1]]
+    end = _fit(right, width // 3) or _fit(way_back, width // 2)
+    start = _fit(left, width - (cell_len(end) + len(GAP) if end else 0))
+    rest = width - (cell_len(start) + len(GAP) if start else 0)
+    return start, _fit(right, min(rest, width // 2))
 
 
-def _fit(entries: list[str], room: int) -> str:
-    line = ""
-    for entry in entries:
-        longer = f"{line}{GAP}{entry}" if line else entry
-        if cell_len(longer) > room:
-            break
-        line = longer
+def _fit(entries: list[tuple[str, bool]], room: int) -> str:
+    kept = list(entries)
+    while cell_len(line := GAP.join(text for text, _ in kept)) > room:
+        ends = [at for at, (_, stays) in enumerate(kept) if not stays]
+        kept.pop(ends[-1] if ends else -1)
     return line

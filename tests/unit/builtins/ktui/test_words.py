@@ -120,6 +120,21 @@ def test_the_way_back_stays_on_a_narrow_terminal(lang):
             assert cell_len(left) + cell_len(right) < 60
 
 
+@pytest.mark.parametrize("lang", ("en", *LANGUAGES))
+def test_what_enter_and_esc_do_stays_on_the_line_while_an_answer_is_due(lang):
+    prefer(lang)
+    can = frozenset({"read", "enter:open", "change", "model", "stop", "remove"})
+    for page in PAGES:
+        for more in ({}, *SITUATIONS):
+            state = KeyState(page=page, can=can, **{**more, "waiting": 1})
+            wide, narrow = (key_line(state, width) for width in (400, 80))
+            for whole, line in zip(wide, narrow):
+                kept = [
+                    e for e in whole.split("   ") if e.startswith(("enter ", "esc "))
+                ]
+                assert all(entry in line.split("   ") for entry in kept), (page, more)
+
+
 def test_a_first_press_says_in_the_language_what_the_second_does():
     prefer("de")
     arm = Arm()
