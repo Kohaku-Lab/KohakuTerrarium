@@ -13,7 +13,7 @@ export default {
     "computer.place.android.hint":
       "Each creature gets a phone of its own in Google's emulator, without a window, apart from your phone and your files. The project folder is not on it.",
     "computer.place.windows.background.hint":
-      "Creatures open programs of this Windows in windows behind yours. Your mouse, your keyboard and the window you are in stay yours. Clicks, typing and single keys work there. Shortcuts with Ctrl or Alt, the mouse wheel and menus mostly do not.",
+      "Creatures open programs of this Windows in windows behind yours. Your mouse, your keyboard and the window you are in stay yours. Clicks, typing and single keys work there. Shortcuts with Ctrl or Alt, the mouse wheel and menus mostly do not. A creature uses a window of yours when you ask for it, and waits while you work in it. A program with unsaved work stays open when the session stops.",
     "computer.unwalled": "Programs there can reach your files, as in a terminal.",
     "computer.shared": "One creature at a time can use it; the others are told who has it.",
     "computer.setUp": "Set up",
@@ -80,7 +80,7 @@ export default {
     "computer.place.android.hint":
       "每隻生物在 Google 的模擬器裡有自己的手機，不會開視窗，與你的手機和檔案分開。手機上沒有專案資料夾。",
     "computer.place.windows.background.hint":
-      "生物在你的視窗後面打開這台 Windows 的程式。你的滑鼠、鍵盤和正在用的視窗都不會被動到。那裡可以點擊、打字、按單一按鍵；Ctrl 或 Alt 快速鍵、滑鼠滾輪和選單大多不能用。",
+      "生物在你的視窗後面打開這台 Windows 的程式。你的滑鼠、鍵盤和正在用的視窗都不會被動到。那裡可以點擊、打字、按單一按鍵；Ctrl 或 Alt 快速鍵、滑鼠滾輪和選單大多不能用。你開口時，生物才會用你的視窗；你在那裡操作時它會等。工作階段停止時，有內容沒存檔的程式會留著。",
     "computer.unwalled": "那裡的程式碰得到你的檔案，就像終端機一樣。",
     "computer.shared": "同一時間只有一隻生物能用，其他生物會知道現在是誰在用。",
     "computer.setUp": "安裝",
@@ -145,7 +145,7 @@ export default {
     "computer.place.android.hint":
       "每只生物在 Google 的模拟器里有自己的手机，不会开窗口，与你的手机和文件分开。手机上没有项目文件夹。",
     "computer.place.windows.background.hint":
-      "生物在你的窗口后面打开这台 Windows 的程序。你的鼠标、键盘和正在用的窗口都不会被动到。那里可以点击、打字、按单个按键；Ctrl 或 Alt 快捷键、鼠标滚轮和菜单大多不能用。",
+      "生物在你的窗口后面打开这台 Windows 的程序。你的鼠标、键盘和正在用的窗口都不会被动到。那里可以点击、打字、按单个按键；Ctrl 或 Alt 快捷键、鼠标滚轮和菜单大多不能用。你开口时，生物才会用你的窗口；你在那里操作时它会等。会话停止时，有内容没保存的程序会留着。",
     "computer.unwalled": "那里的程序碰得到你的文件，就像终端一样。",
     "computer.shared": "同一时间只有一只生物能用，其他生物会知道现在是谁在用。",
     "computer.setUp": "安装",
@@ -211,7 +211,7 @@ export default {
     "computer.place.android.hint":
       "クリーチャーごとに、Google のエミュレーターの中に専用のスマートフォンを用意します。ウィンドウは開かず、あなたの端末やファイルとは分かれています。プロジェクトフォルダーは入りません。",
     "computer.place.windows.background.hint":
-      "クリーチャーがこの Windows のプログラムを、あなたのウィンドウの後ろで開きます。あなたのマウス、キーボード、使用中のウィンドウには触れません。クリック、文字入力、単独のキーは使えますが、Ctrl や Alt のショートカット、マウスホイール、メニューはほとんど使えません。",
+      "クリーチャーがこの Windows のプログラムを、あなたのウィンドウの後ろで開きます。あなたのマウス、キーボード、使用中のウィンドウには触れません。クリック、文字入力、単独のキーは使えますが、Ctrl や Alt のショートカット、マウスホイール、メニューはほとんど使えません。あなたのウィンドウは頼まれたときに使い、あなたが操作している間は待ちます。セッションが止まっても、未保存の内容があるプログラムは開いたままです。",
     "computer.unwalled":
       "そこのプログラムは、ターミナルと同じようにあなたのファイルにアクセスできます。",
     "computer.shared":
@@ -283,7 +283,7 @@ export default {
     "computer.place.android.hint":
       "크리처마다 Google 에뮬레이터 안에 자기 휴대전화를 둡니다. 창은 열리지 않으며 내 휴대전화나 파일과 분리됩니다. 프로젝트 폴더는 들어 있지 않습니다.",
     "computer.place.windows.background.hint":
-      "크리처가 이 Windows의 프로그램을 내 창 뒤에서 엽니다. 내 마우스, 키보드, 사용 중인 창은 건드리지 않습니다. 클릭, 입력, 단일 키는 되지만 Ctrl이나 Alt 단축키, 마우스 휠, 메뉴는 대부분 되지 않습니다.",
+      "크리처가 이 Windows의 프로그램을 내 창 뒤에서 엽니다. 내 마우스, 키보드, 사용 중인 창은 건드리지 않습니다. 클릭, 입력, 단일 키는 되지만 Ctrl이나 Alt 단축키, 마우스 휠, 메뉴는 대부분 되지 않습니다. 내 창은 부탁할 때 사용하고, 내가 그 창에서 작업하는 동안에는 기다립니다. 세션이 멈춰도 저장하지 않은 내용이 있는 프로그램은 열려 있습니다.",
     "computer.unwalled": "그곳의 프로그램은 터미널처럼 내 파일에 접근할 수 있습니다.",
     "computer.shared":
       "한 번에 한 크리처만 쓸 수 있습니다. 다른 크리처는 누가 쓰고 있는지 알게 됩니다.",
@@ -353,7 +353,7 @@ export default {
     "computer.place.android.hint":
       "Jede Kreatur bekommt ein eigenes Telefon in Googles Emulator, ohne Fenster, getrennt von deinem Telefon und deinen Dateien. Der Projektordner ist nicht darauf.",
     "computer.place.windows.background.hint":
-      "Kreaturen öffnen Programme dieses Windows in Fenstern hinter deinen. Deine Maus, deine Tastatur und dein aktives Fenster bleiben unberührt. Klicken, Tippen und einzelne Tasten gehen dort. Tastenkürzel mit Strg oder Alt, das Mausrad und Menüs gehen meistens nicht.",
+      "Kreaturen öffnen Programme dieses Windows in Fenstern hinter deinen. Deine Maus, deine Tastatur und dein aktives Fenster bleiben unberührt. Klicken, Tippen und einzelne Tasten gehen dort. Tastenkürzel mit Strg oder Alt, das Mausrad und Menüs gehen meistens nicht. Ein Fenster von dir benutzt eine Kreatur, wenn du sie darum bittest, und sie wartet, solange du darin arbeitest. Ein Programm mit ungespeicherter Arbeit bleibt offen, wenn die Sitzung endet.",
     "computer.unwalled": "Programme dort erreichen deine Dateien, wie in einem Terminal.",
     "computer.shared":
       "Nur eine Kreatur auf einmal kann ihn benutzen; die anderen erfahren, wer ihn hat.",

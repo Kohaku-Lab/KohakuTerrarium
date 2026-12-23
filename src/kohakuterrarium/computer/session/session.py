@@ -186,7 +186,7 @@ class ComputerSession:
         """The screen for one call, once the calls before it and the user are done."""
         async with self._lock:
             await self.control.free(
-                lambda waits: tell.waits(USER_HOLDS if waits else "")
+                lambda waits: tell.waits(USER_HOLDS if waits else "", "")
             )
             with self._held():
                 screen = await self._opened()

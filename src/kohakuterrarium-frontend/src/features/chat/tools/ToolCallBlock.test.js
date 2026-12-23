@@ -632,6 +632,7 @@ it("takes the waits of a history read, unless the stream has said something newe
     id: "bash_9",
     name: "bash",
     about: "npm run dev",
+    window: "",
   })
   expect(["over", "newer", "elsewhere"].map(waitOf)).toEqual([undefined, undefined, "gone_1"])
 })
@@ -650,4 +651,52 @@ it("does not claim that a call runs while its machine is away", async () => {
   expect(wrapper.text()).toContain("away")
   expect(wrapper.text()).toContain("desk is away. How this went shows once it is back.")
   expect(wrapper.findAll("button").some((b) => b.text().includes("bg"))).toBe(false)
+})
+
+it("shows in which window of the user's desktop a call works, with a stop beside it", async () => {
+  const chat = useChatStore()
+  chat.messagesByTab = { root: [] }
+  chat._instanceGraphId = "g1"
+  const send = (activity_type, extra) =>
+    chat._handleActivity("root", {
+      activity_type,
+      name: "computer_do[a1b2c3]",
+      job_id: "do_1",
+      ...extra,
+    })
+  send("tool_start", { args: {} })
+  const [tc] = chat.messagesByTab.root.flatMap((m) => m.parts).filter((p) => p.type === "tool")
+  const wrapper = mountBlock(tc)
+  const line = () => wrapper.find("[data-testid='work-window']")
+  expect(line().exists()).toBe(false)
+
+  const waits = { waiting_for: "user", waiting_for_tool: "you", waiting_for_about: "x" }
+  send("tool_waiting", waits)
+  await flushPromises()
+  const waiting = wrapper.get("[data-testid='tool-waiting']")
+  expect(waiting.text()).toContain("waits until you give the screen back")
+  send("tool_waiting", { ...waits, waiting_for_window: "Notes" })
+  await flushPromises()
+  expect(waiting.text()).toContain("waits while you work in Notes")
+  expect(line().exists()).toBe(false)
+  const stop = vi.spyOn(terrariumAPI, "stopCreatureTask").mockResolvedValue({})
+  await wrapper.get("[data-testid='tool-waiting-stop']").trigger("click")
+  await vi.waitFor(() => expect(stop).toHaveBeenCalledWith("g1", "root", "do_1"))
+  stop.mockClear()
+  chat.runningJobs.do_1.cancelling = false
+  send("tool_waiting", { waiting_for: "" })
+  send("tool_window", { works_in: "Notes", works_in_users: false })
+  await flushPromises()
+  expect(line().text()).toContain("Works in Notes")
+  expect(wrapper.find("[data-testid='work-window-yours']").exists()).toBe(false)
+  send("tool_window", { works_in: "Heart - Krita", works_in_users: true })
+  await flushPromises()
+  expect(line().text()).toContain("Works in Heart - Krita")
+  expect(wrapper.get("[data-testid='work-window-yours']").text()).toBe("your window")
+
+  await wrapper.get("[data-testid='work-window-stop']").trigger("click")
+  await vi.waitFor(() => expect(stop).toHaveBeenCalledWith("g1", "root", "do_1"))
+  send("tool_done", { result: "ok" })
+  await flushPromises()
+  expect(line().exists()).toBe(false)
 })

@@ -45,7 +45,7 @@ def said():
 
 @pytest.fixture
 def tell(said):
-    return Tell(said.append, said.append)
+    return Tell(lambda about, window: said.append((about, window)), said.append)
 
 
 async def test_a_window_of_the_user_is_there_when_it_is_asked_for(
@@ -73,11 +73,11 @@ async def test_a_step_waits_until_the_user_has_stopped_and_is_done_once(
     call = asyncio.create_task(session.do([CLICK, CLICK], tell=tell))
     await asyncio.sleep(0.05)
     assert not call.done() and desktop.steps == []
-    assert said == ["you are working in Heart - Krita"]
+    assert said == [("you are working in Heart - Krita", "Heart - Krita")]
     desktop.user_in = ""
     report = (await call).report
     assert report.stopped == "" and desktop.kinds() == ["click", "click"]
-    assert said[1:] == ["", AtWork("Heart - Krita", users=True)]
+    assert said[1:] == [("", ""), AtWork("Heart - Krita", users=True)]
     assert report.notes == ["waited 0 s, as the user was working in Heart - Krita"]
 
 
@@ -93,7 +93,10 @@ async def test_a_call_that_is_stopped_while_it_waits_does_nothing(
         await call
     desktop.user_in = ""
     await asyncio.sleep(0.03)
-    assert desktop.steps == [] and said == ["you are working in Notes", ""]
+    assert desktop.steps == [] and said == [
+        ("you are working in Notes", "Notes"),
+        ("", ""),
+    ]
 
 
 async def test_on_a_desktop_of_its_own_nothing_is_told_of_a_user():

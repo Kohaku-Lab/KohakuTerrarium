@@ -109,11 +109,16 @@ class ComputerTool(BaseTool):
         except (ArgumentError, ComputerError) as exc:
             return ToolResult(error=f"{self.tool_name}: {exc}")
 
-    def _tell_waiting(self, context: ToolContext | None, about: str) -> None:
+    def _tell_waiting(
+        self, context: ToolContext | None, about: str, window: str
+    ) -> None:
         """Say in the chat what this call waits for; nothing means that it goes on."""
-        who = "user" if about else "", "you" if about else ""
-        waiting = {"waiting_for": who[0], "waiting_for_tool": who[1]}
-        waiting["waiting_for_about"] = about
+        waiting = {
+            "waiting_for": "user" if about else "",
+            "waiting_for_tool": "you" if about else "",
+            "waiting_for_about": about,
+            "waiting_for_window": window,
+        }
         self._notify(context, "tool_waiting", about or "goes on", waiting)
 
     def _tell_window(self, context: ToolContext | None, window: AtWork) -> None:

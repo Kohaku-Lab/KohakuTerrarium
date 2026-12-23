@@ -17,11 +17,12 @@ ASK_EVERY_S = 0.3
 class Tell:
     """Who hears what a call does while it runs.
 
-    ``waits`` gets what the call waits for, and an empty text when it goes on.
+    ``waits`` gets what the call waits for, with the title of the window when the user
+    works in one, and an empty text when it goes on.
     ``works_in`` gets the window it works in, each time that is another one.
     """
 
-    waits: Callable[[str], None] = lambda about: None
+    waits: Callable[[str, str], None] = lambda about, window: None
     works_in: Callable[[AtWork], None] = lambda window: None
 
 
@@ -57,7 +58,7 @@ class Doer:
     ) -> dict[str, Any] | None:
         """Do ``step`` once the user has stopped; the turn's clock stands still."""
         started = time.monotonic()
-        self._tell.waits(f"you are working in {title}")
+        self._tell.waits(f"you are working in {title}", title)
         try:
             while True:
                 with waiting_for_person():
@@ -70,4 +71,4 @@ class Doer:
         finally:
             passed = time.monotonic() - started
             self.waited[title] = self.waited.get(title, 0.0) + passed
-            self._tell.waits("")
+            self._tell.waits("", "")
