@@ -60,6 +60,7 @@ tools:
   - name: my_tool          # new tool, appended
     type: custom
     module: ./tools/my_tool.py
+    class: MyTool
 ```
 
 Rules (one unified model across all fields):
