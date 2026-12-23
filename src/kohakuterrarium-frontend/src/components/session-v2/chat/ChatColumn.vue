@@ -29,10 +29,11 @@
 </template>
 
 <script setup>
-import { computed, h, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, useSlots, watch } from "vue"
+import { computed, h, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, provide, ref, useSlots, watch } from "vue"
 
 import SideConversationHost from "@/components/subagents/SideConversationHost.vue"
 import ChatMessage from "@/components/chat/ChatMessage.vue"
+import { SENDER_SCOPE_KEY } from "@/components/chat/shared/senderScope"
 import { toolArgsProgressLabel } from "@/components/chat/toolArgsProgress"
 import ChatComposerBar from "@/components/session-v2/chat/ChatComposerBar.vue"
 import ChatEmptyHero from "@/components/session-v2/chat/ChatEmptyHero.vue"
@@ -173,6 +174,8 @@ async function loadHistoryDetail(key) {
     detailPending.value = null
   }
 }
+
+provide(SENDER_SCOPE_KEY, SenderFiles)
 
 const withSenderFiles = (message, row) => (message.sender ? h(SenderFiles, { sender: message.sender }, { default: () => row }) : row)
 
