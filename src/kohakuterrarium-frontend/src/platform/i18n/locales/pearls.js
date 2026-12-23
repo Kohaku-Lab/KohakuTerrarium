@@ -57,8 +57,7 @@ export default {
     "pearl.change.restoredOld": "Restored an earlier version",
     "pearl.library.by": "made by {name}",
     "pearl.library.opening": "Opening its session…",
-    "pearl.library.unread": ({ n }) =>
-      `Reading ${n} more ${n === 1 ? "session" : "sessions"}…`,
+    "pearl.library.unread": ({ n }) => `Reading ${n} more ${n === 1 ? "session" : "sessions"}…`,
     "pearl.library.more": "Show {n} more",
     "pearl.library.noMatch": "No pearls match.",
   },
