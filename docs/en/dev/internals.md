@@ -258,7 +258,7 @@ events to the output module (for scrollback), reattach sub-agent
 conversations. Non-resumable state (open files, LLM connections, TUI,
 asyncio tasks) is rebuilt from config.
 
-`session/memory/index.py` + `session/memory/embedding.py` provide FTS5 and vector
+`session/search/index.py` + `session/search/embedding.py` provide FTS5 and vector
 search over the event log. Embedding providers: `model2vec`,
 `sentence-transformer`, `api`. Vectors are stored alongside event blocks
 for hybrid search.

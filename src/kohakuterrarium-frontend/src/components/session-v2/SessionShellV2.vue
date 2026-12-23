@@ -39,7 +39,7 @@ const props = defineProps({
   // Whether this shell takes keyboard shortcuts (false for a session shown in an unfocused split group).
   focused: { type: Boolean, default: true },
 })
-defineEmits(["stop"])
+const emit = defineEmits(["stop"])
 
 // Chat and Workspace both host a chat column, so Chat stays cached only while Workspace is not shown.
 const ALWAYS_KEPT = ["StatusTab", "DebugTab", "SettingsTab"]
@@ -54,6 +54,7 @@ const ctx = provideSessionV2(
     focused: toRef(props, "focused"),
     refresh: () => props.refresh?.(),
     phone: isCompact,
+    stop: () => emit("stop"),
   }),
 )
 provideSessionCanvas(ctx, { phone: isCompact })

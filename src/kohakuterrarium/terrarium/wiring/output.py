@@ -35,7 +35,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent
-    from kohakuterrarium.terrarium.creature.handle import CreatureHandle
+    from kohakuterrarium.terrarium.creature.host import Creature
 
 logger = get_logger(__name__)
 
@@ -50,7 +50,7 @@ class TerrariumOutputWiringResolver:
 
     def __init__(
         self,
-        creatures: dict[str, "CreatureHandle"],
+        creatures: dict[str, "Creature"],
         root_agent: "Agent | None" = None,
         *,
         engine: Any | None = None,

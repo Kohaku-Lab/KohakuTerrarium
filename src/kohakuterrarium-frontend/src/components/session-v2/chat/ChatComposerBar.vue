@@ -39,7 +39,7 @@
         <span class="flex-1" />
         <ComposerContextMeter :tab-key="tabKey" />
       </template>
-      <template #suggestions><SlashCommandMenu :id="slashMenuId" :open="slash.open.value" :loading="slash.loading.value" :error="slash.error.value" :entries="slash.entries.value" :selected-index="slash.selectedIndex.value" @choose="slash.choose" @select-index="slash.selectedIndex.value = $event" /></template>
+      <template #suggestions><SlashCommandMenu :id="slashMenuId" :open="slash.open.value" :loading="slash.loading.value" :error="slash.error.value" :entries="slash.entries.value" :selected-index="slash.selectedIndex.value" @choose="composer.pick($event)" @select-index="slash.selectedIndex.value = $event" /></template>
       <template #attachment-icon="{ attachment }"><span :class="attachment.kind === 'image' ? 'i-carbon-image text-iolite dark:text-iolite-light' : 'i-carbon-document text-aquamarine'" /></template>
       <template #remove-icon><span class="i-carbon-close" /></template>
       <template #file-icon><span class="i-carbon-add" /></template>
@@ -185,7 +185,7 @@ function onKeydown(e) {
     entries: slash.entries.value,
     selectedIndex: slash.selectedIndex.value,
     move: slash.move,
-    choose: slash.choose,
+    choose: props.composer.pick,
     dismiss: slash.dismiss,
   })
   if (handled) return

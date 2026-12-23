@@ -12,7 +12,7 @@ import pytest
 
 from kohakuterrarium.session.readonly import candidate as candidate_mod
 from kohakuterrarium.session.readonly import metadata as readonly_mod
-from kohakuterrarium.session.memory.index import SessionMemory
+from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.readonly.candidate import (
     MetadataRead,
     MetadataReadError,
@@ -475,7 +475,7 @@ class TestOccupancy:
     def test_live_store_and_memory_read_enrolled(self, tmp_path):
         path = tmp_path / "live.kohakutr"
         store = SessionStore(path)
-        memory = SessionMemory(str(path))
+        memory = HistoryIndex(str(path))
         try:
             store.init_meta("sess", "agent", "/p", "/w", ["alice"])
             store.meta["raw"] = b"\x00\xff payload"

@@ -621,7 +621,7 @@ function resultWithError(output, data) {
 function toolResultPayload(result, data = {}) {
   // Backend flattens whitelisted metadata fields onto the top level
   // of the WS frame (see ``_STREAM_METADATA_KEYS`` in
-  // studio/attach/_event_stream.py) — including ``canvas_preview``.
+  // studio/node/attach/event_stream.py) — including ``canvas_preview``.
   // History events do the same shape: canvas_preview lives at the
   // top level of the persisted ``tool_result`` event row. The FE's
   // ``resultMeta`` is the unified bag we expose to renderers, so
@@ -2606,7 +2606,7 @@ const _chatStoreOptions = {
      * ``processing_end``. Two consumers:
      *
      * 1. WS frame routing — text / tool_* / subagent_* frames carry a
-     *    ``branch_id`` (backend-tagged in studio/attach/_event_stream.py).
+     *    ``branch_id`` (backend-tagged in studio/node/attach/event_stream.py).
      *    Frames whose ``branch_id`` doesn't match the user's currently-
      *    viewed branch for the streaming turn are dropped from the live
      *    mutation path — they would otherwise corrupt the sibling

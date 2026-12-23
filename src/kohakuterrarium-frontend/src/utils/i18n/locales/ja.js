@@ -129,25 +129,25 @@ export default {
     "このセッションにはベクトルインデックスがありません。意味検索・ハイブリッド検索を有効にするにはインデックスを構築してください。",
   "sessionViewer.find.buildEmbeddings": "埋め込みを構築",
 
-  "memoryBuild.titleBuild": ({ name }) => `埋め込みを構築 — ${name}`,
-  "memoryBuild.titleRebuild": ({ name }) => `埋め込みを再構築 — ${name}`,
-  "memoryBuild.embedderLabel": "エンベッダー",
-  "memoryBuild.embedderAuto": "自動 (model2vec を使用)",
-  "memoryBuild.embedderModel2vec": "model2vec (内蔵・高速)",
-  "memoryBuild.embedderSentenceTransformer": "sentence-transformer (高品質、約 80 MB)",
-  "memoryBuild.modelPlaceholder": "モデル (任意)",
-  "memoryBuild.dimensionsPlaceholder": "次元数 (任意)",
-  "memoryBuild.rebuildWarning":
+  "indexBuild.titleBuild": ({ name }) => `埋め込みを構築 — ${name}`,
+  "indexBuild.titleRebuild": ({ name }) => `埋め込みを再構築 — ${name}`,
+  "indexBuild.embedderLabel": "エンベッダー",
+  "indexBuild.embedderAuto": "自動 (model2vec を使用)",
+  "indexBuild.embedderModel2vec": "model2vec (内蔵・高速)",
+  "indexBuild.embedderSentenceTransformer": "sentence-transformer (高品質、約 80 MB)",
+  "indexBuild.modelPlaceholder": "モデル (任意)",
+  "indexBuild.dimensionsPlaceholder": "次元数 (任意)",
+  "indexBuild.rebuildWarning":
     "再構築は既存のベクトルインデックスをクリアし、全イベントを再インデックスします。",
-  "memoryBuild.build": "構築",
-  "memoryBuild.rebuild": "再構築",
-  "memoryBuild.cancelRunning": "構築をキャンセル",
-  "memoryBuild.events": "イベント",
-  "memoryBuild.workingOn": "処理中:",
-  "memoryBuild.successMsg": ({ blocks }) =>
+  "indexBuild.build": "構築",
+  "indexBuild.rebuild": "再構築",
+  "indexBuild.cancelRunning": "構築をキャンセル",
+  "indexBuild.events": "イベント",
+  "indexBuild.workingOn": "処理中:",
+  "indexBuild.successMsg": ({ blocks }) =>
     `インデックス構築完了 — ${blocks} 個のベクトルブロックを書き込みました。`,
-  "memoryBuild.cancelled": "構築をキャンセルしました。",
-  "memoryBuild.disconnected": "構築完了前に接続が切れました。",
+  "indexBuild.cancelled": "構築をキャンセルしました。",
+  "indexBuild.disconnected": "構築完了前に接続が切れました。",
 
   "registry.infoTitle": ({ name }) => `パッケージ: ${name}`,
   "registry.infoKind": "種類",
@@ -615,17 +615,16 @@ export default {
   "state.openDrivesPanel": "フルパネルを開く",
   "state.drivesScope.mine": "このクリーチャー",
   "state.drivesScope.graph": "グラフ全体",
-  "state.tab.memory": "メモリ",
+  "state.tab.history": "履歴",
   "state.tab.compact": "圧縮",
   "state.loading": "読み込み中...",
   "state.scratchpadEmpty": "スクラッチパッドは空です",
   "state.scratchpadUnavailable": "スクラッチパッドは root とクリーチャーのタブでのみ利用できます。",
-  "state.searchMemory": "セッションメモリを検索...",
+  "state.searchHistory": "このセッションを検索...",
   "state.searching": "検索中...",
-  "state.noMemoryResults": '"{query}" の結果はありません',
-  "state.memoryPrompt": "検索語を入力して Enter を押してください。",
-  "state.memoryHint":
-    "メモリ検索はインデックス済みのセッションで利用できます。実行中のセッションは、まだイベントがインデックス化されていない場合があります。",
+  "state.noHistoryResults": '"{query}" の結果はありません',
+  "state.historyPrompt": "検索語を入力して Enter を押してください。",
+  "state.historyHint": "セッションの発言と操作のすべてを検索します。",
   "state.noSessionId": "利用可能なセッション ID がありません",
   "state.noCompactions": "このセッションにはまだ圧縮履歴がありません。",
   "state.roundMessages": ({ round, count }) => `${round} ラウンド | ${count} 件のメッセージ`,
@@ -699,7 +698,7 @@ export default {
   "layout.panelDesc.jobs": "モデル、コンテキスト使用量、実行中のジョブ。",
   "layout.panelDesc.settings": "インスタンスごとの設定。",
   "layout.panelDesc.creatureState":
-    "フォーカス中のクリーチャーのドライブ、スクラッチパッド、メモリ検索、圧縮。",
+    "フォーカス中のクリーチャーのドライブ、スクラッチパッド、履歴検索、圧縮。",
   "layout.panelDesc.creatures": "複数クリーチャーセッションのグラフメンバーとチャンネル。",
   "layout.panelDesc.graph": "セッションのクリーチャー、チャンネル、出力配線をライブグラフで表示。",
   "layout.panel.graph": "グラフ",
@@ -1143,21 +1142,21 @@ export default {
   "studio.newModule.manifestSyncAlready": ({ name }) =>
     `${name} はすでに kohaku.yaml に記載されています`,
 
-  // ─── Memory / embedding ─────────────────────────────────────
-  "studio.memory.provider": "プロバイダー",
-  "studio.memory.providerHint":
+  // ─── History search / embedding ─────────────────────────────────────
+  "studio.historySearch.provider": "プロバイダー",
+  "studio.historySearch.providerHint":
     "（継承）のままにすると実行時の既定値を使います。`auto` は利用可能な最も軽量なバックエンドを選びます。",
-  "studio.memory.providerInherit": "（既定値を継承）",
-  "studio.memory.model": "モデル",
-  "studio.memory.modelHintPreset":
+  "studio.historySearch.providerInherit": "（既定値を継承）",
+  "studio.historySearch.model": "モデル",
+  "studio.historySearch.modelHintPreset":
     "@preset 形式の省略名、または完全な HuggingFace パスを指定します。",
-  "studio.memory.modelHintApi":
+  "studio.historySearch.modelHintApi":
     "リモート埋め込みエンドポイントの識別子（例: text-embedding-3-small）。",
-  "studio.memory.modelPlaceholder": "@multilingual-best",
-  "studio.memory.device": "デバイス",
-  "studio.memory.dimensions": "次元数",
-  "studio.memory.dimensionsHint": "Matryoshka 切り詰め。対応しているモデルでのみ有効です。",
-  "studio.memory.dimensionsPlaceholder": "auto",
+  "studio.historySearch.modelPlaceholder": "@multilingual-best",
+  "studio.historySearch.device": "デバイス",
+  "studio.historySearch.dimensions": "次元数",
+  "studio.historySearch.dimensionsHint": "Matryoshka 切り詰め。対応しているモデルでのみ有効です。",
+  "studio.historySearch.dimensionsPlaceholder": "auto",
 
   // ─── MCP servers ────────────────────────────────────────────
   "studio.mcp.name": "名前",
@@ -1280,7 +1279,7 @@ export default {
   "studio.schema.optional": "任意",
   "studio.schema.noOptions": "（このモジュールに設定可能なオプションはありません）",
 
-  "studio.creature.advanced.memory": "メモリ / 埋め込み",
+  "studio.creature.advanced.historySearch": "履歴検索 / 埋め込み",
   "studio.creature.advanced.mcp": "MCP サーバー",
   "studio.creature.advanced.compact": "圧縮",
 
@@ -1520,7 +1519,7 @@ export default {
   "cluster.wizard.title": "ラボのクライアントを起動",
   "cluster.wizard.description":
     "下のコマンドをワーカーのマシンで実行してください。この画面がリモートで何かを実行することはありません。コマンドはワーカー側のターミナルに貼り付けます。",
-  "cluster.wizard.hostUrl": "ホストの URL（wss://…）",
+  "cluster.wizard.hostUrl": "ホストの URL（ws://…）",
   "cluster.wizard.token": "ペアリングトークン",
   "cluster.wizard.tokenPlaceholder": "更新したばかりのトークンを貼り付け",
   "cluster.wizard.tokenHint":

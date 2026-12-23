@@ -46,9 +46,6 @@ class _FakeAgent(AgentClearWayMixin, AgentMessagesMixin):
         self._consumer_hold: asyncio.Event | None = None
         self._rerun_calls: list = []
 
-    def _flush_trigger_backlog_stash(self) -> None:
-        return None
-
     async def _await_staged_rerun(self, fut) -> None:
         # Stands in for the event consumer.
         for env in self._event_inbox.drain_all():

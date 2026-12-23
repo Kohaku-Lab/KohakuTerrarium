@@ -80,9 +80,10 @@ kt lab-client \
 
 旗标：
 
-- `--host`：`ws://` 表示明文、`wss://` 表示 TLS。如果你用
-  Cloudflare 或 nginx 代理，这就是公共 endpoint；Lab 协议可
-  以原样穿越支持 WebSocket 的代理。
+- `--host`：直接连主机时用 `ws://<主机>:<lab 端口>`；该端口
+  本身没有 TLS。如果前面有加上 TLS 的 Cloudflare 或 nginx
+  代理，就填公共的 `wss://` endpoint；Lab 协议可以原样穿越
+  支持 WebSocket 的代理。
 - `--token`：必须与主机的 `--lab-token` 匹配。
 - `--name`：主机用来识别这个工作节点的 node id。在已连接的
   工作节点中必须唯一。
@@ -94,6 +95,11 @@ kt lab-client \
 
 工作节点连上后，主机会记录一条 CONTROL `register_creature`
 trace，dashboard 的 site 选择器会出现一个新条目。
+
+第一次连接就被拒绝的工作节点会带着原因停止。连上过的工作节点
+在每次断线后都会一直重试，主机拒绝它时也一样：token 改变后它
+会记录拒绝原因，等自己的 token 再次被接受就立刻重新加入。要换
+token，请重启它。
 
 ## 每工作节点的 provider 凭据
 
@@ -114,8 +120,8 @@ key 时按这个顺序：
 3. 主机的 identity 存储（通过 Lab APP 的 `studio.identity` 命
    名空间），仅在 (1) 和 (2) 都 miss 时。
 
-主机只在为该工作节点启动生物、应用 recipe 或切换模型期间借出登录信
-息，而且只借出该模型使用的那一个。如果生物的配置放在工作节点上，主机
+主机只在为该工作节点启动生物、应用 recipe、resume session 或切换模型
+期间借出登录信息，而且只借出该模型使用的那一个。如果生物的配置放在工作节点上，主机
 无法得知是哪一个，此时最多借出两个。
 
 Codex 登录以 access token 的形式借出，不含 refresh token；过期后工作
@@ -365,7 +371,7 @@ POST /api/sessions/{primary_sid}/resume
 
 > Resume 要求每个被指名的工作节点都已连接。如果某个掉线了，
 > 你会得到 `404 not a connected lab node`；重新连接工作节点
-> 后重试即可。
+> 后重试，或指定另一个工作节点。
 
 实际在 wire 上发生的事（完整机制见
 [概念文档](../concepts/laboratory.md)）：主机打开每个成员的
@@ -373,6 +379,29 @@ POST /api/sessions/{primary_sid}/resume
 点的 `config://resume/` scope，然后调用工作节点的
 `terrarium.session.resume` 适配器；工作节点重建引擎图并重新
 attach session store。之后的事件像往常一样流回主机镜像。
+
+## 工作节点离线时
+
+断线的工作节点会继续运行它的生物，并自己重新加入。在那之前，主机
+记得它在运行什么：
+
+- 它的生物、生物的 id 和 session 仍然属于它。其他工作节点报出同样
+  的名字会被忽略，新的生物会拿到别的 id。
+- 跨到它的团队，在它回来后立刻又是一个团队。
+- 期间记录的内容会补送到主机的镜像。
+- 发给它的生物的频道消息和接线输出会在发送方的机器上等待，等它回来后
+  按顺序送达，每条只送一次。一小时后放弃，并告诉频道消息的发送者。发
+  送方的进程结束时，还在等待的消息会丢失。
+
+你不必等它：把它的 session 在另一个已连接的工作节点上 resume 即可。
+从那时起，这个 session 就属于那个工作节点。原来的工作节点回来后会停
+下自己的那一份；如果那一份在主机镜像的末尾之后还做了事，就会完整地
+存成另一个独立的 session，以工作节点命名（`alpha (worker-1)`），可以
+像其他 session 一样打开和 resume。两份不会合并。
+
+主机重启后就不再记得这些。但保存的 session 仍然写着它属于哪个工作节
+点，所以有两份同时在运行时，另一份会停下，并且一定会存成独立的
+session。
 
 ## 常见工作流
 
@@ -384,7 +413,7 @@ kt serve start --mode lab-host --foreground \
                --lab-bind 0.0.0.0:8100 --lab-token T
 
 # 远端更强的机器运行真正的 Agent。
-ssh gpu-box "kt lab-client --host wss://laptop.tailnet:8100 \
+ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
                            --token T --name gpu-box \
                            --home-dir ~/.kohakuterrarium-gpu"
 
@@ -413,7 +442,7 @@ ssh gpu-box "kt lab-client --host wss://laptop.tailnet:8100 \
 
 ### 分布式调试
 
-每个工作节点有自己的文件系统、终端（`TerrariumPtyAdapter`）
+每个工作节点有自己的文件系统、终端
 和进程组。`worker-test` 上的生物可以跑 `pytest` 而不碰开发
 机。主机的 PTY 面板透明地代理 stdin/stdout/stderr。
 

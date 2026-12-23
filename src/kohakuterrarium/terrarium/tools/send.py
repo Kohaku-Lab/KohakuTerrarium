@@ -24,6 +24,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
+from kohakuterrarium.terrarium.channels.channels import nodes_not_reached
 from kohakuterrarium.terrarium.graph.ownership import descendants
 from kohakuterrarium.terrarium.tools.common import (
     err,
@@ -231,10 +232,18 @@ class SendChannelTool(BaseTool):
             reply_to=reply_to,
         )
         await ch.send(msg)
-        return ok(
-            {
-                "channel": channel_name,
-                "message_id": msg.message_id,
-                "caller_graph_id": gctx.graph.graph_id,
-            }
-        )
+        result = {
+            "channel": channel_name,
+            "message_id": msg.message_id,
+            "caller_graph_id": gctx.graph.graph_id,
+        }
+        missed = await nodes_not_reached(msg)
+        if held := missed.get("held"):
+            result["held_for"] = held
+            result["note"] = (
+                "These machines are away. The message is delivered when they are "
+                "back; you are told if it is given up."
+            )
+        if lost := missed.get("lost"):
+            result["not_delivered_to"] = lost
+        return ok(result)

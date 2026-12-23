@@ -15,6 +15,7 @@ from kohakuterrarium.terrarium.events import (
     ConnectionResult,
     DisconnectionResult,
 )
+from kohakuterrarium.terrarium.multi_node.record import HostRecord
 from kohakuterrarium.terrarium.multi_node.service import (
     HOST_NODE,
     CrossNodeNotSupportedError,
@@ -272,6 +273,9 @@ def _make_service(remote_specs=None) -> MultiNodeTerrariumService:
     svc._creature_name_cache = {}
     svc._unanswered = {}
     svc._disputed = set()
+    svc._record = HostRecord()
+    svc._retiring = {}
+    svc._cluster_link_refs = {}
     svc._cross_subs = {}
     svc._cluster_links = set()
     svc._runtime_graph_meta_lookup = None
@@ -582,21 +586,6 @@ class TestDisconnect:
         await svc.list_creatures()
         out = await svc.disconnect("a", "b", channel="ch")
         assert out.channels == ["ch"]
-
-
-# ── cross-sub bookkeeping ─────────────────────────────────────
-
-
-class TestCrossSubBookkeeping:
-    def test_record_drop(self):
-        svc = _make_service()
-        svc._record_cross_sub("a", "b", "g", "ch")
-        svc._record_cross_sub("a", "b", "g", "ch")
-        assert svc._cross_subs[("a", "b", "g", "ch")] == 2
-        svc._drop_cross_sub("a", "b", "g", "ch")
-        assert svc._cross_subs[("a", "b", "g", "ch")] == 1
-        svc._drop_cross_sub("a", "b", "g", "ch")
-        assert ("a", "b", "g", "ch") not in svc._cross_subs
 
 
 # ── per-creature routes (smoke) ───────────────────────────────

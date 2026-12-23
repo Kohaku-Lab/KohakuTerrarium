@@ -49,9 +49,9 @@ from tests.e2e._lab_harness import (
     install_scripted_llm,
 )
 from kohakuterrarium.api.deps import get_service_legacy as get_service
-from kohakuterrarium.session.memory.embedding import BaseEmbedder
+from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
-from kohakuterrarium.studio.sessions.memory import search as memory_search
+from kohakuterrarium.studio.sessions.search import search as memory_search
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.testing.llm import ScriptEntry
@@ -1708,7 +1708,7 @@ async def _drive_journey(
     # === 22. user opens search pane =============================
     r = await asyncio.wait_for(
         host.http.get(
-            f"/api/sessions/{graph_a}/memory/search",
+            f"/api/sessions/{graph_a}/search",
             params={"q": "greet"},
         ),
         timeout=OP_TIMEOUT,
@@ -1722,7 +1722,7 @@ async def _drive_journey(
     async with bugs.step("22a memory search hit body for worker text"):
         rr = await asyncio.wait_for(
             host.http.get(
-                f"/api/sessions/{graph_a}/memory/search",
+                f"/api/sessions/{graph_a}/search",
                 params={"q": "greet", "k": 20, "mode": "fts"},
             ),
             timeout=OP_TIMEOUT,
@@ -1761,7 +1761,7 @@ async def _drive_journey(
         vector_query = "vectoronlyquerywithoutlexicalmatches"
         lexical = await asyncio.wait_for(
             host.http.get(
-                f"/api/sessions/{graph_a}/memory/search",
+                f"/api/sessions/{graph_a}/search",
                 params={"q": vector_query, "k": 20, "mode": "fts"},
             ),
             timeout=OP_TIMEOUT,
@@ -1777,7 +1777,7 @@ async def _drive_journey(
             )
         semantic = await asyncio.wait_for(
             host.http.get(
-                f"/api/sessions/{graph_a}/memory/search",
+                f"/api/sessions/{graph_a}/search",
                 params={"q": vector_query, "k": 20, "mode": "semantic"},
             ),
             timeout=OP_TIMEOUT,

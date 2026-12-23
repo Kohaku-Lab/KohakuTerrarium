@@ -94,8 +94,8 @@ from kohakuterrarium.session.resume.build import build_conversation
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.readonly.reader import SessionReader
 from kohakuterrarium.skills.registry import Skill
-from kohakuterrarium.studio.attach._event_stream import StreamOutput
-from kohakuterrarium.studio.attach.input_ops import _process_input
+from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
+from kohakuterrarium.studio.node.attach.input_ops import _process_input
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.plugin.base import (

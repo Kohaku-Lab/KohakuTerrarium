@@ -21,10 +21,6 @@ def _state_file() -> Path:
     return config_dir() / "skill_state.json"
 
 
-# Retain the legacy display constant; live persistence uses ``_state_file``.
-_STATE_FILE = Path.home() / ".kohakuterrarium" / "skill_state.json"
-
-
 def load_state() -> dict[str, bool]:
     """Return the persisted ``{skill_name: enabled}`` map (empty when missing)."""
     path = _state_file()

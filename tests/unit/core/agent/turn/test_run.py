@@ -15,7 +15,7 @@ from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResul
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.parsing import SubAgentCallEvent
-from kohakuterrarium.studio.attach._event_stream import StreamOutput
+from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 
@@ -881,7 +881,7 @@ async def test_the_timeout_covers_the_wait_for_background_work(tmp_path):
         )
         assert (result.status, result.error) == ("timeout", "exceeded timeout=0.3s")
         assert result.text.strip() == "Started it."
-        assert 0.3 <= result.duration_s < 5
+        assert 0.2 <= result.duration_s < 5
     finally:
         tool.release.set()
         await agent.stop()

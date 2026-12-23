@@ -120,8 +120,8 @@ from kohakuterrarium.parsing import (
     ToolCallEvent,
 )
 from kohakuterrarium.skills.registry import Skill
-from kohakuterrarium.studio.attach._event_stream import StreamOutput
-from kohakuterrarium.studio.attach.widget_frames import handle_widget_msg
+from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
+from kohakuterrarium.studio.node.attach.widget_frames import handle_widget_msg
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
@@ -732,7 +732,7 @@ class TestModulesIntegration:
             assert ctx.compact_manager is agent.compact_manager
             # No session store attached in this harness → None, not a crash.
             assert ctx.session_store is None
-            assert ctx.session_memory is None
+            assert ctx.history_index is None
             # get_state / set_state degrade to no-op without a store.
             ctx.set_state("k", "v")
             assert ctx.get_state("k") is None

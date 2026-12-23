@@ -907,118 +907,60 @@ def _build_creature_from_config(
     plugins: list[Any] | None,
     fallback_llm: str | None = None,
 ) -> Creature:
-    _io_override = NoneInput() if io in ("none", "headless") else None
-    _out_override = NoneOutput() if io == "headless" else None
-    if isinstance(config, (str, Path)):
-        agent_config = _with_terrarium_plugin_defaults(load_agent_config(config))
-        llm = _effective_llm(llm, fallback_llm, agent_config)
-        agent = Agent(
-            agent_config,
-            input_module=_io_override,
-            output_module=_out_override,
-            session=(
-                environment.get_session(creature_id or Path(config).stem)
-                if environment is not None
-                else None
-            ),
-            environment=environment,
-            llm=llm,
-            pwd=pwd,
-            strict=strict,
-            tools=tools,
-            plugins=plugins,
+    """Load the config, whatever its shape, and build the one agent for it."""
+    member = config if isinstance(config, CreatureConfig) else None
+    source_ref = None
+    if member is not None:
+        agent_config = build_agent_config(member.config_data, member.base_dir)
+        # A recipe member keeps its session under its own name.
+        session_key = member.name
+        source_ref = str(member.config_data.get("base_config") or "") or None
+    elif isinstance(config, AgentConfig):
+        agent_config = config
+        session_key = creature_id or config.name
+    elif isinstance(config, (str, Path)):
+        agent_config = load_agent_config(config)
+        session_key = creature_id or Path(config).stem
+        source_ref = str(config)
+    else:
+        raise TypeError(
+            f"build_creature: unsupported config type {type(config).__name__!r}"
         )
-        cid = creature_id or _safe_creature_id(agent.config.name)
-        return Creature(
-            creature_id=cid,
-            name=agent.config.name,
-            agent=agent,
-            graph_id=graph_id,
-            config=agent.config,
-            **_build_provenance(
-                agent,
-                source_ref=str(config),
-                injected_runtime=_runtime_injection_labels(llm, tools, plugins),
-            ),
-        )
-
-    if isinstance(config, AgentConfig):
-        config = _with_terrarium_plugin_defaults(config)
-        llm = _effective_llm(llm, fallback_llm, config)
-        session = (
-            environment.get_session(creature_id or config.name) if environment else None
-        )
-        agent = Agent(
-            config,
-            input_module=_io_override,
-            output_module=_out_override,
-            session=session,
-            environment=environment,
-            llm=llm,
-            pwd=pwd,
-            strict=strict,
-            tools=tools,
-            plugins=plugins,
-        )
-        cid = creature_id or _safe_creature_id(config.name)
-        return Creature(
-            creature_id=cid,
-            name=config.name,
-            agent=agent,
-            graph_id=graph_id,
-            config=config,
-            **_build_provenance(
-                agent,
-                source_ref=None,
-                injected_runtime=_runtime_injection_labels(llm, tools, plugins),
-            ),
-        )
-
-    if isinstance(config, CreatureConfig):
-        agent_config = _with_terrarium_plugin_defaults(
-            build_agent_config(config.config_data, config.base_dir)
-        )
-        llm = _effective_llm(llm, fallback_llm, agent_config)
-        # One terminal cannot serve a whole team.
-        if agent_config.input.type in TERMINAL_INPUT_TYPES:
-            _io_override = NoneInput()
-        agent = Agent(
-            agent_config,
-            input_module=_io_override,
-            output_module=_out_override,
-            session=environment.get_session(config.name) if environment else None,
-            environment=environment,
-            llm=llm,
-            pwd=pwd,
-            strict=strict,
-            tools=tools,
-            plugins=plugins,
-        )
-        # An input that fails to load falls back to the terminal.
-        if reads_terminal(agent.input):
-            replace_input(agent)
-        cid = creature_id or _safe_creature_id(config.name)
-        return Creature(
-            creature_id=cid,
-            name=config.name,
-            agent=agent,
-            graph_id=graph_id,
-            config=config,
-            **_build_provenance(
-                agent,
-                source_ref=(
-                    str(config.config_data.get("base_config"))
-                    if config.config_data.get("base_config")
-                    else None
-                ),
-                injected_runtime=_runtime_injection_labels(llm, tools, plugins),
-            ),
-            listen_channels=list(config.listen_channels),
-            send_channels=list(config.send_channels),
-        )
-
-    raise TypeError(
-        f"build_creature: unsupported config type {type(config).__name__!r}"
+    agent_config = _with_terrarium_plugin_defaults(agent_config)
+    llm = _effective_llm(llm, fallback_llm, agent_config)
+    # One terminal cannot serve a whole team.
+    no_input = io in ("none", "headless") or (
+        member is not None and agent_config.input.type in TERMINAL_INPUT_TYPES
+    )
+    agent = Agent(
+        agent_config,
+        input_module=NoneInput() if no_input else None,
+        output_module=NoneOutput() if io == "headless" else None,
+        session=environment.get_session(session_key) if environment else None,
+        environment=environment,
+        llm=llm,
+        pwd=pwd,
+        strict=strict,
+        tools=tools,
+        plugins=plugins,
+    )
+    # An input that fails to load falls back to the terminal.
+    if member is not None and reads_terminal(agent.input):
+        replace_input(agent)
+    shown = member or agent_config
+    return Creature(
+        creature_id=creature_id or _safe_creature_id(shown.name),
+        name=shown.name,
+        agent=agent,
+        graph_id=graph_id,
+        config=shown,
+        listen_channels=list(member.listen_channels) if member else [],
+        send_channels=list(member.send_channels) if member else [],
+        **_build_provenance(
+            agent,
+            source_ref=source_ref,
+            injected_runtime=_runtime_injection_labels(llm, tools, plugins),
+        ),
     )
 
 

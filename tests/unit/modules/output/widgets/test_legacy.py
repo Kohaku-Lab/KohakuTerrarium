@@ -18,8 +18,8 @@ from kohakuterrarium.modules.output.widgets.legacy import (
     render_widget_as_legacy,
 )
 from kohakuterrarium.modules.tool.base import ToolContext
-from kohakuterrarium.studio.attach._event_stream import StreamOutput
-from kohakuterrarium.studio.attach.widget_frames import handle_widget_msg
+from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
+from kohakuterrarium.studio.node.attach.widget_frames import handle_widget_msg
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.utils.work_clock import WorkClock, counting
 

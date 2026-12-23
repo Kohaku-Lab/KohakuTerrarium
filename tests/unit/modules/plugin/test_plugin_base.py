@@ -56,7 +56,7 @@ class TestPluginContextNoAgent:
         ctx = PluginContext(agent_name="a")
         assert ctx.host_agent is None
         assert ctx.session_store is None
-        assert ctx.session_memory is None
+        assert ctx.history_index is None and ctx.session_memory is None
         assert ctx.registry is None
         assert ctx.scratchpad is None
         assert ctx.compact_manager is None
@@ -111,7 +111,7 @@ class TestPluginContextWithAgent:
         store = _FakeStore()
         agent = _FakeAgent(
             session_store=store,
-            session_memory="mem",
+            history_index="mem",
             registry="reg",
             scratchpad="pad",
             compact_manager="cm",
@@ -121,7 +121,7 @@ class TestPluginContextWithAgent:
         ctx = PluginContext(agent_name="a", _host_agent=agent)
         assert ctx.host_agent is agent
         assert ctx.session_store is store
-        assert ctx.session_memory == "mem"
+        assert ctx.history_index == ctx.session_memory == "mem"
         assert ctx.registry == "reg"
         assert ctx.scratchpad == "pad"
         assert ctx.compact_manager == "cm"

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Callable, TypeVar
 from kohakuterrarium.builtins.tool_manifest import TOOL_MODULES
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import is_mobile_profile
+from kohakuterrarium.utils.tool_names import current_tool_name
 
 if TYPE_CHECKING:
     from kohakuterrarium.modules.tool.base import BaseTool, ToolConfig
@@ -40,15 +41,6 @@ def _is_hidden_under_mobile_profile(name: str) -> bool:
     is the only runtime cost.
     """
     return is_mobile_profile() and name in _MOBILE_HIDDEN_TOOLS
-
-
-# Names of merged tools that configs and saved sessions may still say.
-_TOOL_ALIASES: dict[str, str] = {"group_spawn_child": "group_add_node"}
-
-
-def canonical_tool_name(name: str) -> str:
-    """The name a built-in tool goes by now."""
-    return _TOOL_ALIASES.get(name, name)
 
 
 # Global registry of built-in tool classes, populated by @register_builtin
@@ -122,12 +114,13 @@ def _load_default_tool(name: str) -> None:
 
 
 def _lookup_tool(name: str) -> type["BaseTool"] | None:
-    name = canonical_tool_name(name)
     tool_cls = _BUILTIN_TOOLS.get(name)
     if tool_cls is None:
         _load_default_tool(name)
         _run_deferred_loaders()
         tool_cls = _BUILTIN_TOOLS.get(name)
+    if tool_cls is None and (current := current_tool_name(name)) != name:
+        return _lookup_tool(current)
     return tool_cls
 
 

@@ -14,8 +14,10 @@ from kohakuterrarium.llm.recovery.status import (
 )
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.router import OutputRouter
-from kohakuterrarium.studio.attach._event_stream import StreamOutput
-from kohakuterrarium.studio.attach.io import _session_info_frame
+from kohakuterrarium.studio.node.attach.event_stream import (
+    StreamOutput,
+    session_info_frame,
+)
 from tests.unit.llm.openai.test_ws import Ev, MESSAGES, completed
 from tests.unit.llm.responses.test_ws_recovery import provider  # noqa: F401
 
@@ -72,11 +74,11 @@ async def test_attach_snapshot_and_end_clear_recovery_without_history():
     await agent.output_router.emit(
         OutputEvent(type="model_recovery", surface="status", payload=payload)
     )
-    snapshot = _session_info_frame(creature)["model_recovery"]
+    snapshot = session_info_frame(creature)["model_recovery"]
     assert snapshot == {**payload, "turn_index": 4, "branch_id": 2}
     assert not log
     await agent.output_router.on_processing_end()
-    assert _session_info_frame(creature)["model_recovery"]["phase"] is None
+    assert session_info_frame(creature)["model_recovery"]["phase"] is None
 
 
 async def test_child_tasks_do_not_inherit_controller_recovery_observer():

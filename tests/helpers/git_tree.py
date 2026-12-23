@@ -16,6 +16,9 @@ class Tree:
         self.git("config", "user.name", "t")
         self.git("config", "core.autocrlf", "false")
         self.git("config", "commit.gpgsign", "false")
+        # A commit starts no upkeep that goes on beside the test.
+        self.git("config", "maintenance.auto", "false")
+        self.git("config", "gc.auto", "0")
 
     def git(self, *args: str, check: bool = True) -> str:
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}

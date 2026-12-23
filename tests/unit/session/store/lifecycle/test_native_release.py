@@ -4,9 +4,9 @@ import threading
 
 import pytest
 
-import kohakuterrarium.session.memory.index as memory_module
+import kohakuterrarium.session.search.index as memory_module
 import kohakuterrarium.session.store.lifecycle.handle as handle_module
-from kohakuterrarium.session.memory.index import SessionMemory
+from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.occupancy.gate import try_fast
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.lock import (
@@ -64,7 +64,7 @@ def test_store_daemon_timeout_does_not_enable_new(tmp_path, partial):
 
 def test_returned_memory_handle_tracking_failure_retains_uncertainty(tmp_path):
     path = tmp_path / "tracking.kohakutr"
-    memory = SessionMemory(str(path))
+    memory = HistoryIndex(str(path))
     opened = []
 
     class RejectAppend(list):

@@ -216,8 +216,6 @@ class AgentStartupMixin:
                 )
             if hasattr(self, "subagent_manager") and self.subagent_manager is not None:
                 self.subagent_manager._parent_plugins = self.plugins
-            if hasattr(self, "controller"):
-                self._apply_plugin_hooks()
             track_plugin_selection(self)
             return
         plugin_cfgs = getattr(self.config, "plugins", []) or []
@@ -245,8 +243,6 @@ class AgentStartupMixin:
         # at result collection — give it a reference to our plugins.
         if hasattr(self, "subagent_manager") and self.subagent_manager is not None:
             self.subagent_manager._parent_plugins = self.plugins
-        if hasattr(self, "controller"):
-            self._apply_plugin_hooks()
 
     async def _load_plugins(self) -> None:
         """Load plugins, register pluggable commands, fire on_agent_start."""
@@ -265,20 +261,3 @@ class AgentStartupMixin:
         # plugins can lazy-build their command handlers.
         register_plugin_and_package_commands(self)
         await self.plugins.notify("on_agent_start")
-
-    def _apply_plugin_hooks(self) -> None:
-        """No-op stub kept for backward compat.
-
-        Plugin hooks fire at the call site — the executor invokes
-        ``pre_tool_execute`` / ``post_tool_execute`` per tool call (see
-        ``core/jobs/executor.py``) and the dispatch layer fires
-        ``pre_subagent_run`` (see ``core/agent/turn/pre_dispatch.py``).
-        We must NOT mutate ``tool.execute`` here: tool instances are
-        shared between the parent's registry and every sub-agent's
-        ``parent_registry`` reference, so a per-agent rebind would leak
-        the wrapping plugin chain across agents — sub-agent budget
-        plugins would then block the parent's tool calls. Keeping this
-        method empty means each agent's plugins fire only when that
-        agent dispatches the tool itself.
-        """
-        return None

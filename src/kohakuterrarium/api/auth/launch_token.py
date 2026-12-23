@@ -5,8 +5,9 @@ The desktop shell starts the server with ``KT_DESKTOP_LAUNCH_TOKEN`` set and ope
 the same URL without it and receives an ``HttpOnly; SameSite=Strict`` cookie; every
 other HTTP request and WebSocket handshake must carry that cookie. Requests whose
 ``Host`` or ``Origin`` is not loopback are refused, which closes DNS-rebinding and
-cross-site access to the loopback port. With no token configured the middleware is
-not installed.
+cross-site access to the loopback port. A request that the entrance for paired devices
+let in passes: it was checked there. With no token configured the middleware is not
+installed.
 """
 
 import os
@@ -16,6 +17,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from kohakuterrarium.api.auth.entrance_mark import device_of
 from kohakuterrarium.utils.desktop_launch import COOKIE_NAME, LAUNCH_ENV, QUERY_PARAM
 
 _LOOPBACK_NAMES = frozenset({"127.0.0.1", "localhost", "[::1]", "::1"})
@@ -83,6 +85,9 @@ class LaunchTokenMiddleware:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] not in ("http", "websocket"):
+            await self._app(scope, receive, send)
+            return
+        if device_of(scope) is not None:
             await self._app(scope, receive, send)
             return
         if not self._origin_allowed(scope):

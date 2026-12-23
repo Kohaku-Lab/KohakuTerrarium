@@ -6,11 +6,13 @@ import pytest
 import yaml
 
 import kohakuterrarium.bootstrap.agent_init as agent_init
+from kohakuterrarium.builtins.inputs.cli import CLIInput
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.builtins.outputs.stdout import StdoutOutput
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.load import AgentConfig, build_agent_config
+from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.llm.profiles.backend_registry import package_backend
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.session.store import SessionStore
@@ -268,6 +270,105 @@ class TestBuildCreatureIOModes:
             build_creature(self._write_cfg(tmp_path), io="quiet")
 
 
+# ── build_creature: what the input shapes share and where they differ ──
+
+
+_SHAPES = ("path", "agent_config", "member")
+
+
+def _source(shape, folder, declared):
+    """The same creature as a config folder, a loaded config, or a recipe member."""
+    folder.mkdir(exist_ok=True)
+    data = {
+        "name": "Declared",
+        "input": {"type": declared},
+        "output": {"type": "none"},
+    }
+    (folder / "config.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
+    if shape == "path":
+        return str(folder)
+    if shape == "agent_config":
+        return build_agent_config(data, folder)
+    return CreatureConfig(
+        name="member",
+        config_data=data,
+        base_dir=folder,
+        listen_channels=["in"],
+        send_channels=["out"],
+    )
+
+
+class TestBuildCreatureShapes:
+    @pytest.mark.parametrize(
+        ("shape", "own_key", "given_key"),
+        [
+            ("path", "folder", "given"),
+            ("agent_config", "Declared", "given"),
+            ("member", "member", "member"),
+        ],
+    )
+    def test_session_key(self, tmp_path, shape, own_key, given_key):
+        source = _source(shape, tmp_path / "folder", "none")
+        for creature_id, key in ((None, own_key), ("given", given_key)):
+            environment = Environment()
+            creature = build_creature(
+                source,
+                creature_id=creature_id,
+                llm=ScriptedLLM(["x"]),
+                environment=environment,
+            )
+            assert list(environment._sessions) == [key]
+            assert creature.agent.session is environment.get_session(key)
+
+    @pytest.mark.parametrize(
+        ("shape", "io", "reads_the_terminal"),
+        [
+            ("path", None, True),
+            ("path", "config", True),
+            ("path", "none", False),
+            ("agent_config", None, True),
+            ("agent_config", "config", True),
+            ("agent_config", "headless", False),
+            ("member", None, False),
+            ("member", "config", False),
+        ],
+    )
+    def test_terminal_input(self, tmp_path, shape, io, reads_the_terminal):
+        creature = build_creature(
+            _source(shape, tmp_path / "folder", "cli"), llm=ScriptedLLM(["x"]), io=io
+        )
+        kind = CLIInput if reads_the_terminal else NoneInput
+        assert type(creature.agent.input) is kind
+
+    def test_identity_and_wiring(self, tmp_path):
+        built = {
+            shape: build_creature(
+                _source(shape, tmp_path / "folder", "none"),
+                llm=ScriptedLLM(["x"]),
+                graph_id="g",
+            )
+            for shape in _SHAPES
+        }
+        names = {shape: creature.name for shape, creature in built.items()}
+        assert names == {
+            "path": "Declared",
+            "agent_config": "Declared",
+            "member": "member",
+        }
+        refs = {shape: creature.source_ref for shape, creature in built.items()}
+        assert refs == {
+            "path": str(tmp_path / "folder"),
+            "agent_config": None,
+            "member": None,
+        }
+        assert built["member"].listen_channels == ["in"]
+        assert built["member"].send_channels == ["out"]
+        for creature in built.values():
+            assert creature.graph_id == "g"
+            assert creature.injected_runtime == ("llm_provider",)
+            assert "goal" in creature.agent.config.default_plugins
+
+
 # ── start / stop ───────────────────────────────────────────────
 
 
@@ -461,8 +562,8 @@ class TestStatus:
     def test_get_status_names_the_tools_that_are_turned_off(self):
         c = _creature()
         assert c.get_status()["disabled_tools"] == []
-        c.agent.disabled_tools = frozenset({"search_memory", "bash"})
-        assert c.get_status()["disabled_tools"] == ["bash", "search_memory"]
+        c.agent.disabled_tools = frozenset({"search_history", "bash"})
+        assert c.get_status()["disabled_tools"] == ["bash", "search_history"]
 
     def test_get_status_reads_session_id_without_scanning_events(
         self, tmp_path, monkeypatch

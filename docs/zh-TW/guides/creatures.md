@@ -66,7 +66,7 @@ tools:
 規則：所有欄位都遵循同一套統一模型：
 
 - **純量**：子層覆蓋父層。
-- **字典**（`controller`、`input`、`output`、`memory`、`compact`……）：淺層合併。
+- **字典**（`controller`、`input`、`output`、`history`、`compact`……）：淺層合併。
 - **以識別鍵為準的列表**（`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`）：依 `name` 做 union。若名稱衝突，**子層勝出**，並原地取代基底項目。沒有 `name` 的項目則直接串接。
 - **提示詞檔案**：`system_prompt_file` 會沿著繼承鏈串接；行內 `system_prompt` 最後附加。
 - `base_config` 可解析 `@pkg/...`、`creatures/<name>`（往上尋找專案根目錄），或相對路徑。

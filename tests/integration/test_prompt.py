@@ -43,7 +43,7 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
-from kohakuterrarium.studio.attach._event_stream import StreamOutput
+from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.prompt.presentation import CLOSING as PRESENTING_CLOSING
 from kohakuterrarium.prompt.presentation import HEADING as PRESENTING
 from kohakuterrarium.prompt.aggregator import (

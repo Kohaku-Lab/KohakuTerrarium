@@ -90,24 +90,3 @@ class TestWsPty:
                         ws.receive_json()
         finally:
             await t.shutdown()
-
-    async def test_resolve_creature_home_no_resolver(self):
-        svc = object()  # no _resolve_home attr
-        out = await pty_mod._resolve_creature_home(svc, "cid")
-        assert out == "_host"
-
-    async def test_resolve_creature_home_calls_resolver(self):
-        class _Svc:
-            async def _resolve_home(self, cid):
-                return "worker-1"
-
-        out = await pty_mod._resolve_creature_home(_Svc(), "cid")
-        assert out == "worker-1"
-
-    async def test_resolve_creature_home_swallows_error(self):
-        class _Svc:
-            async def _resolve_home(self, cid):
-                raise RuntimeError("bad")
-
-        out = await pty_mod._resolve_creature_home(_Svc(), "cid")
-        assert out is None

@@ -2,43 +2,43 @@
   <el-dialog v-model="visible" :title="modalTitle" width="480px" :close-on-click-modal="!running" :close-on-press-escape="!running" :show-close="!running" @close="onClose">
     <div class="space-y-3 text-[13px]">
       <div>
-        <div class="font-medium mb-1">{{ t("memoryBuild.embedderLabel") }}</div>
+        <div class="font-medium mb-1">{{ t("indexBuild.embedderLabel") }}</div>
         <el-radio-group v-model="form.embedder" :disabled="running" class="flex flex-col gap-1">
-          <el-radio value="auto">{{ t("memoryBuild.embedderAuto") }}</el-radio>
-          <el-radio value="model2vec">{{ t("memoryBuild.embedderModel2vec") }}</el-radio>
-          <el-radio value="sentence-transformer">{{ t("memoryBuild.embedderSentenceTransformer") }}</el-radio>
+          <el-radio value="auto">{{ t("indexBuild.embedderAuto") }}</el-radio>
+          <el-radio value="model2vec">{{ t("indexBuild.embedderModel2vec") }}</el-radio>
+          <el-radio value="sentence-transformer">{{ t("indexBuild.embedderSentenceTransformer") }}</el-radio>
         </el-radio-group>
       </div>
 
       <div class="flex gap-2">
-        <el-input v-model="form.model" :placeholder="t('memoryBuild.modelPlaceholder')" size="small" :disabled="running" />
-        <el-input-number v-model="form.dimensions" :placeholder="t('memoryBuild.dimensionsPlaceholder')" size="small" :disabled="running" :min="1" :controls="false" />
+        <el-input v-model="form.model" :placeholder="t('indexBuild.modelPlaceholder')" size="small" :disabled="running" />
+        <el-input-number v-model="form.dimensions" :placeholder="t('indexBuild.dimensionsPlaceholder')" size="small" :disabled="running" :min="1" :controls="false" />
       </div>
 
       <div v-if="rebuild" class="rounded border border-amber/40 bg-amber/10 dark:bg-amber/15 p-2 text-[12px]">
-        {{ t("memoryBuild.rebuildWarning") }}
+        {{ t("indexBuild.rebuildWarning") }}
       </div>
 
       <div v-if="running || terminal" class="space-y-2 pt-2 border-t border-warm-200 dark:border-warm-700">
         <div class="flex items-center justify-between text-[12px] text-secondary">
           <span class="font-mono">{{ progress.phase || "—" }}</span>
-          <span class="font-mono">{{ progress.blocks_indexed || 0 }} / {{ progress.blocks_total || 0 }} {{ t("memoryBuild.events") }}</span>
+          <span class="font-mono">{{ progress.blocks_indexed || 0 }} / {{ progress.blocks_total || 0 }} {{ t("indexBuild.events") }}</span>
         </div>
         <el-progress :percentage="Math.min(100, Math.max(0, progress.percent || 0))" :status="progressStatus" />
-        <p v-if="progress.agent" class="text-[11px] text-warm-400 font-mono">{{ t("memoryBuild.workingOn") }} {{ progress.agent }}</p>
+        <p v-if="progress.agent" class="text-[11px] text-warm-400 font-mono">{{ t("indexBuild.workingOn") }} {{ progress.agent }}</p>
       </div>
 
       <p v-if="error" class="text-[12px] text-coral">{{ error }}</p>
       <p v-if="terminal === 'ok'" class="text-[12px] text-iolite">
-        {{ t("memoryBuild.successMsg", { blocks: indexedBlocks }) }}
+        {{ t("indexBuild.successMsg", { blocks: indexedBlocks }) }}
       </p>
-      <p v-if="terminal === 'cancelled'" class="text-[12px] text-warm-500">{{ t("memoryBuild.cancelled") }}</p>
+      <p v-if="terminal === 'cancelled'" class="text-[12px] text-warm-500">{{ t("indexBuild.cancelled") }}</p>
     </div>
 
     <template #footer>
       <el-button v-if="!running && !terminal" @click="visible = false">{{ t("common.cancel") }}</el-button>
-      <el-button v-if="!running && !terminal" type="primary" @click="start">{{ rebuild ? t("memoryBuild.rebuild") : t("memoryBuild.build") }}</el-button>
-      <el-button v-if="running" type="danger" plain @click="cancel">{{ t("memoryBuild.cancelRunning") }}</el-button>
+      <el-button v-if="!running && !terminal" type="primary" @click="start">{{ rebuild ? t("indexBuild.rebuild") : t("indexBuild.build") }}</el-button>
+      <el-button v-if="running" type="danger" plain @click="cancel">{{ t("indexBuild.cancelRunning") }}</el-button>
       <el-button v-if="terminal" type="primary" @click="visible = false">{{ t("common.close") }}</el-button>
     </template>
   </el-dialog>
@@ -84,7 +84,7 @@ const error = ref("")
 const indexedBlocks = ref(0)
 let ws = null
 
-const modalTitle = computed(() => (props.rebuild ? t("memoryBuild.titleRebuild", { name: props.sessionName }) : t("memoryBuild.titleBuild", { name: props.sessionName })))
+const modalTitle = computed(() => (props.rebuild ? t("indexBuild.titleRebuild", { name: props.sessionName }) : t("indexBuild.titleBuild", { name: props.sessionName })))
 
 const progressStatus = computed(() => {
   if (terminal.value === "ok") return "success"
@@ -112,8 +112,9 @@ watch(visible, (v) => {
 async function start() {
   resetState()
   running.value = true
+  let build
   try {
-    await sessionAPI.buildMemory(props.sessionName, {
+    build = await sessionAPI.buildIndex(props.sessionName, {
       embedder: form.embedder,
       model: form.model || null,
       dimensions: form.dimensions || null,
@@ -125,7 +126,7 @@ async function start() {
     error.value = e?.response?.data?.detail || e.message || "build request failed"
     return
   }
-  ws = sessionAPI.openMemoryBuildStream(props.sessionName, {
+  ws = sessionAPI.openIndexBuildStream(build.websocket, {
     embedder: form.embedder,
     model: form.model || null,
     dimensions: form.dimensions || null,
@@ -157,7 +158,7 @@ async function start() {
       if (running.value) {
         running.value = false
         terminal.value = "failed"
-        if (!error.value) error.value = t("memoryBuild.disconnected")
+        if (!error.value) error.value = t("indexBuild.disconnected")
       }
     },
     onError: () => {

@@ -34,7 +34,7 @@ class TestElideStaleToolResults:
 
         assert ELISION_MARKER in first.content
         assert first.content.startswith("[tool result] round1")
-        assert "search_memory" in first.content
+        assert "search_history" in first.content
         assert first.metadata["tool_results_elided"] is True
         assert second.content.endswith(BIG)
         # A genuine user message is never elided, whatever its size.

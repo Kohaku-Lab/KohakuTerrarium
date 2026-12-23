@@ -6,6 +6,8 @@ on (``BasePlugin.prompt_renderers``), rebuilds the system prompt at once when
 idle, or at the next LLM request while a turn is running.
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from kohakuterrarium.core.tools.gate import (
@@ -16,10 +18,32 @@ from kohakuterrarium.core.tools.gate import (
 from kohakuterrarium.modules.plugin.base import ToolVisibility
 
 
+@contextmanager
+def one_prompt_refresh(agent: Any) -> Iterator[None]:
+    """Rebuild ``agent``'s system prompt once for every change made in the block.
+
+    The rebuild happens when the outermost block ends, or at a model request
+    before that. A host without prompt refreshing runs the block as it is.
+    """
+    apply = getattr(agent, "apply_pending_prompt_refresh", None)
+    if not callable(apply):
+        yield
+        return
+    agent._prompt_refresh_holds += 1
+    try:
+        yield
+    finally:
+        agent._prompt_refresh_holds -= 1
+        if not agent._prompt_refresh_holds:
+            apply()
+
+
 class AgentToolGateMixin:
     """Renderer-driven prompt refresh for ``Agent``."""
 
     registry: Any
+    # Open ``one_prompt_refresh`` blocks.
+    _prompt_refresh_holds: int = 0
 
     def _visible_catalog(self) -> ToolVisibility | None:
         """The model-visible tool catalog for the current plugins and renderers."""
@@ -69,9 +93,9 @@ class AgentToolGateMixin:
             self.apply_pending_prompt_refresh()
 
     def apply_pending_prompt_refresh(self) -> bool:
-        """Rebuild the system prompt if a renderer change left it stale."""
+        """Rebuild the system prompt if a change left it stale."""
         if not getattr(self, "_prompt_refresh_pending", False):
             return False
         self._prompt_refresh_pending = False
-        self.refresh_system_prompt()
+        self._rebuild_system_prompt()
         return True

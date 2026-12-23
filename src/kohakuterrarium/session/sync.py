@@ -15,8 +15,15 @@ from typing import Any
 from weakref import WeakKeyDictionary
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
-from kohakuterrarium.laboratory.protocols import LabNotifier, LabRegistrar, LabSender
+from kohakuterrarium.laboratory._internal.client import LinkLostError
+from kohakuterrarium.laboratory.protocols import (
+    LabLink,
+    LabNotifier,
+    LabRegistrar,
+    LabSender,
+)
 from kohakuterrarium.session.path_list import PathList
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.logging import get_logger
@@ -44,7 +51,9 @@ class SessionEventTee:
     ``attach`` and ``detach`` are idempotent. Store callbacks enqueue work
     synchronously, while an asynchronous pump sends ordered notifications.
     Transient notification failures retain and retry the current event, and
-    events the queue has no room for are read from the store later.
+    events the queue has no room for are read from the store later. After a lost
+    connection the mirror is asked what it has, and gets the rest of the store
+    before anything newer.
 
     ``held`` is how many events of each namespace the mirror already has; the
     rest is sent first. None means it has everything recorded so far.
@@ -78,6 +87,13 @@ class SessionEventTee:
         self._meta: dict[str, Any] = {}
         # Per namespace, the sequence after the last event the mirror got.
         self._held = store.event_ends() if held is None else dict(held)
+        self._held_at_start = dict(self._held)
+        # The connection everything was sent over since the mirror was last asked.
+        self._link: int | None = (
+            lab_node.link if isinstance(lab_node, LabLink) else None
+        )
+        # The metadata sent since the mirror last answered.
+        self._unconfirmed: dict[str, Any] = {}
         # Whether the store holds events the mirror lacks from the start.
         self._behind = held is not None
         # Per namespace, where reading from the store ended, and what it lacked.
@@ -85,6 +101,7 @@ class SessionEventTee:
         self._late: set[str] = set()
         # The event ends and metadata of the store when it was finished.
         self._final: tuple[dict[str, int], dict[str, Any]] | None = None
+        self._last_meta: dict[str, Any] | None = None
 
     @property
     def held(self) -> dict[str, int]:
@@ -124,6 +141,10 @@ class SessionEventTee:
         if changed:
             body = {"session_id": self._session_id, "meta": changed}
             self._enqueue(("meta", body), "meta")
+
+    def recheck(self) -> None:
+        """Have the mirror asked what it holds, once there is a new connection."""
+        self._enqueue(("missed", {}), "missed")
 
     def _changed_meta(self, meta: Mapping[str, Any]) -> dict[str, Any]:
         """What of ``meta`` differs from the metadata last sent; counts as sent."""
@@ -210,24 +231,95 @@ class SessionEventTee:
             wire_type, body = await self._queue.get()
             if body is self._last_queued:
                 self._last_queued = None
-            if wire_type == "end":
-                return await self._send_end()
-            if wire_type == "missed":
+            while True:
                 try:
-                    await self._send_missed()
-                except Exception:
-                    logger.exception(
-                        "session-sync: the mirror of %r misses earlier events",
+                    await self._send_item(wire_type, body)
+                    break
+                except LinkLostError:
+                    await self._continue_over_new_link()
+            if wire_type == "end":
+                return
+
+    async def _send_item(self, wire_type: str, body: dict[str, Any]) -> None:
+        """Send one item of the queue; raises ``LinkLostError`` to be called again."""
+        if self._link is not None and self._node.link != self._link:
+            raise LinkLostError("what was sent before may not have arrived")
+        if wire_type == "end":
+            await self._send_end()
+        elif wire_type == "missed":
+            try:
+                await self._send_missed()
+            except LinkLostError:
+                raise
+            except Exception:
+                logger.exception(
+                    "session-sync: the mirror of %r misses earlier events",
+                    self._session_id,
+                )
+        elif wire_type == "event":
+            if self._was_read(body["key"]):
+                return
+            await self._send(wire_type, body)
+            agent, seq = _split_key(body["key"])
+            self._held[agent] = max(self._held.get(agent, 0), seq + 1)
+        else:
+            self._unconfirmed |= body["meta"]
+            await self._send(wire_type, body)
+            await self._confirm_meta()
+
+    async def _confirm_meta(self) -> None:
+        """Note that the metadata arrived, when the mirror answers after it."""
+        if self._link is None:
+            return
+        try:
+            await mirror_ends(self._node, self._session_id, target_node=self._target)
+        except Exception as exc:
+            logger.debug("session-sync: metadata not confirmed: %s", exc)
+        else:
+            self._unconfirmed = {}
+
+    async def _continue_over_new_link(self) -> None:
+        """Wait for a connection, then send what the last one did not bring over."""
+        told = False
+        while True:
+            self._link = await self._node.linked()
+            try:
+                await self._find_held()
+                if self._unconfirmed:
+                    body = {"session_id": self._session_id, "meta": self._unconfirmed}
+                    await self._send("meta", body)
+                    await self._confirm_meta()
+                await self._send_missed()
+                return
+            except LinkLostError:
+                continue
+            except Exception as exc:
+                if self._store._closed and not Path(self._store.path).exists():
+                    raise
+                if not told:
+                    logger.warning(
+                        "session-sync: the mirror of %r waits: %s",
                         self._session_id,
+                        exc,
                     )
-            elif wire_type == "event":
-                if self._was_read(body["key"]):
-                    continue
-                await self._send(wire_type, body)
-                agent, seq = _split_key(body["key"])
-                self._held[agent] = max(self._held.get(agent, 0), seq + 1)
-            else:
-                await self._send(wire_type, body)
+                told = True
+                await asyncio.sleep(1.0)
+
+    async def _find_held(self) -> None:
+        """Take from the mirror's answer what it holds, not from what was sent."""
+        ends = await mirror_ends(self._node, self._session_id, target_node=self._target)
+        if ends is None:
+            held = dict(self._held_at_start)
+        elif await self._read(lambda store: _continues(store, ends)):
+            held = {name: count for name, (count, *_last) in ends.items()}
+        else:
+            logger.warning(
+                "session-sync: the mirror of %r holds other events; it gets new ones only",
+                self._session_id,
+            )
+            return
+        self._held = held
+        self._read_to = dict(held)
 
     async def _send_end(self) -> None:
         """Send what is left of a session that records no more."""
@@ -238,13 +330,24 @@ class SessionEventTee:
             ends, meta = self._final
             if any(self._held.get(name, 0) < end for name, end in ends.items()):
                 await self._send_missed()
-        # A graph without members has no manifest; the mirror keeps the last.
-        last = {
-            key: value
-            for key, value in self._changed_meta(meta).items()
-            if value is not None
-        }
-        await self._send_last_meta(last | self._retirement(meta))
+        if self._last_meta is None:
+            # A graph without members has no manifest; the mirror keeps the last.
+            self._last_meta = {
+                key: value
+                for key, value in self._changed_meta(meta).items()
+                if value is not None
+            } | self._retirement(meta)
+        await self._send_last_meta(self._last_meta)
+        if self._link is None:
+            return
+        try:
+            await mirror_ends(self._node, self._session_id, target_node=self._target)
+        except Exception as exc:
+            if self._node.link != self._link:
+                raise LinkLostError("the end may not have arrived") from exc
+            raise
+        if self._node.link != self._link:
+            raise LinkLostError("the end may not have arrived")
 
     async def send_rest(self) -> None:
         """Send the mirror what it lacks of a session that no longer runs.
@@ -336,7 +439,19 @@ class SessionEventTee:
         return await asyncio.to_thread(from_file)
 
     async def _send(self, wire_type: str, body: dict[str, Any]) -> None:
-        """Deliver one item, retrying with bounded backoff until the link is up."""
+        """Deliver one item, retrying with bounded backoff until the link is up.
+
+        A node that numbers its connections raises ``LinkLostError`` instead.
+        """
+        if self._link is not None:
+            await self._node.notify_over(
+                self._link,
+                to_node=self._target,
+                namespace=NAMESPACE,
+                type=wire_type,
+                body=body,
+            )
+            return
         failures = 0
         while True:
             try:
@@ -429,6 +544,24 @@ async def complete_mirror(
         await mirror_ends(node, session_id)
     finally:
         await asyncio.to_thread(store.close, update_status=False)
+
+
+async def announce_copy(
+    node: LabNotifier,
+    path: str | Path,
+    *,
+    session_id: str,
+    changes: Mapping[str, Any],
+) -> None:
+    """Start a mirror ``session_id`` of the session file at ``path``.
+
+    It gets the metadata of the file with ``changes``; :func:`complete_mirror`
+    sends the events.
+    """
+    meta = await asyncio.to_thread(read_session_meta, path)
+    meta.pop(SUCCESSOR_KEY, None)
+    body = {"session_id": session_id, "meta": _json_safe(meta | dict(changes))}
+    await node.notify(to_node="_host", namespace=NAMESPACE, type="meta", body=body)
 
 
 def _last_event(store: SessionStore, name: str, end: int) -> list[Any]:
@@ -526,6 +659,8 @@ class SessionMirrorWriter:
 
     def owner_of(self, session_id: str) -> str:
         """The worker a session belongs to, empty when no worker has it."""
+        if not _is_file_name(session_id):
+            return ""
         if session_id in self._handed_to:
             return self._handed_to[session_id][0]
         if session_id not in self._stores and not self._path_of(session_id).exists():
@@ -823,6 +958,7 @@ __all__ = [
     "NAMESPACE",
     "SessionEventTee",
     "SessionMirrorWriter",
+    "announce_copy",
     "complete_mirror",
     "mirror_ends",
     "withdraw_session",

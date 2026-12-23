@@ -9,7 +9,7 @@ from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
-from kohakuterrarium.studio.sessions.find import find_addressed, find_creature
+from kohakuterrarium.studio.node.find import find_addressed, find_creature
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.naming import record_key, rename_creature
 from kohakuterrarium.terrarium.drive.models import ActorRef
