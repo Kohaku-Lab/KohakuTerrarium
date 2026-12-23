@@ -60,9 +60,9 @@ class StreamParser:
     """Convert streamed bracket, XML, or custom blocks into parse events.
 
     Plain text leaves with the chunk it came in; only what can still become a marker
-    or a call is held. A block of a name that nothing answers to is plain text, and
-    what is written inside it is not a call. Call :meth:`flush` after the final chunk
-    so incomplete markers become text.
+    or a call is held. A name that nothing answers to is plain text. Only where its tag
+    stands first in a line it opens a block, and what is written inside that is not a
+    call. Call :meth:`flush` after the final chunk so incomplete markers become text.
     """
 
     def __init__(self, config: ParserConfig | None = None):
@@ -74,6 +74,10 @@ class StreamParser:
         """Restore the parser to its initial stream state."""
         # plain text that no event carries yet
         self.text_buffer = ""
+        # nothing but blanks stands before the next character in its line, or before
+        # the marker being read
+        self._line_begins = True
+        self._first_in_line = True
         self._leave_block()
 
     def _leave_block(self) -> None:
@@ -95,6 +99,10 @@ class StreamParser:
 
         for char in chunk:
             events.extend(self._process_char(char))
+            if char == "\n":
+                self._line_begins = True
+            elif not char.isspace():
+                self._line_begins = False
 
         return events + self._take_text()
 
@@ -153,9 +161,13 @@ class StreamParser:
             self._become_plain()
 
     def _become_plain(self) -> None:
-        self._plain = True
+        """Nothing answers to the name: a block of text, or within a line no block."""
         self.text_buffer += self._held
-        self._held = ""
+        if self._first_in_line:
+            self._plain = True
+            self._held = ""
+        else:
+            self._leave_block()
 
     def _not_opening(self, char: str) -> list[ParseEvent]:
         """What was held is text; ``char`` may begin the next marker."""
@@ -195,6 +207,7 @@ class StreamParser:
         """Take plain text or begin a possible opening tag."""
         if char == self._fmt.start_char:
             self._held = char
+            self._first_in_line = self._line_begins
             self.state = ParserState.MAYBE_OPEN
         else:
             self.text_buffer += char
@@ -226,9 +239,9 @@ class StreamParser:
             return self._open_block(char)
         if char == " " and self._fmt.arg_style == "inline":
             self._hold(char)
+            self.state = ParserState.IN_OPEN_ATTRS
             if not self._plain and not self._answers(self.name_buffer):
                 self._become_plain()
-            self.state = ParserState.IN_OPEN_ATTRS
             return []
         if _in_name(char):
             self._hold_name(char)
@@ -259,11 +272,13 @@ class StreamParser:
     def _open_block(self, char: str) -> list[ParseEvent]:
         """The opening tag is complete with ``char``."""
         self._hold(char)
+        if not self._plain and not self._answers(self.name_buffer):
+            self._become_plain()
+            if not self._plain:
+                return []
         self.current_name, self.name_buffer = self.name_buffer, ""
         self.inline_args = parse_attributes(self.attrs_buffer)
         self.state = ParserState.IN_BLOCK
-        if not self._plain and not self._answers(self.current_name):
-            self._become_plain()
         self._opening, self._held = self._held, ""
         if self._plain:
             return []
