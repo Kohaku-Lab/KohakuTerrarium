@@ -18,7 +18,7 @@ tags:
 - 用户输入文字 → `TriggerEvent(type="user_input", content=...)`
 - 计时器触发 → `TriggerEvent(type="timer",...)`
 - 工具执行完成 → `TriggerEvent(type="tool_complete", job_id=..., content=...)`
-- 子 Agent 返回 → `TriggerEvent(type="sub-agent_output",...)`
+- 子代理返回 → `TriggerEvent(type="sub-agent_output",...)`
 - 频道消息 → `TriggerEvent(type="channel_message",...)`
 - 上下文注入 → `TriggerEvent(type="context_update",...)`
 - 错误 → `TriggerEvent(type="error", stackable=False,...)`
@@ -80,7 +80,7 @@ tags:
 
 - **输入 (Input)** 会把事件推进队列；除此之外它本身没有变。
 - **触发器 (Trigger)** 各自拥有一个背景 task，当条件成立时就把事件推进队列。
-- **工具与子 Agent** 透过 executor / sub-agent manager 执行。它们完成后会变成新的事件，回圈就这样闭合。
+- **工具与子代理** 透过 executor / sub-agent manager 执行。它们完成后会变成新的事件，回圈就这样闭合。
 - **输出 (Output)** 消费控制器产生的文字与工具活动串流，并把它送往一个或多个 sink（stdout、TTS、Discord，或任何你配置的目的地）。
 
 ## 在这个层级，概念文件有涵盖与没涵盖什么
