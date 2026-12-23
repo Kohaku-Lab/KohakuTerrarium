@@ -4,9 +4,9 @@ import logging
 from functools import partial
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import load_auth_config
@@ -32,6 +32,7 @@ from kohakuterrarium.api.auth.socket_ticket import (
 )
 from kohakuterrarium.api.caller_limits import CallerLimitsMiddleware
 from kohakuterrarium.api.compression import JsonCompressionMiddleware
+from kohakuterrarium.api.errors import add_error_handlers
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
 from kohakuterrarium.api.ext import routes as ext_ui_routes
 from kohakuterrarium.api.ext.dispatcher import ExtensionDispatcher
@@ -43,31 +44,8 @@ from kohakuterrarium.api.remote_access.pages.gate import PageGateMiddleware
 from kohakuterrarium.api.remote_access.routes import router as remote_access_router
 from kohakuterrarium.api.static_assets import HashedAssets
 from kohakuterrarium.api.symbionts.keeper import SymbiontKeeper
-from kohakuterrarium.errors import (
-    ConflictError,
-    KTError,
-    NotFoundError,
-    WorkspaceFileError,
-    WorkspaceMoveError,
-)
-from kohakuterrarium.terrarium.drive.errors import (
-    DriveBackpressureError,
-    DriveError,
-    DrivePermissionError,
-    DriveRegistrationDisabledError,
-    DriveRegistrationIncompatibleError,
-    DriveRegistrationNotFoundError,
-    DriveStorageError,
-    DriveTransitionError,
-)
-from kohakuterrarium.laboratory._internal.client import (
-    RequestEndedError,
-    RequestTimeoutError,
-)
-from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.laboratory.host_token import load_or_make_host_token
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
-from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.media_types import media_type
 
@@ -193,6 +171,9 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     subagents as sessions_creatures_subagents,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    undo as sessions_creatures_undo,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
     waiting as sessions_creatures_waiting,
 )
 from kohakuterrarium.api.studio import build_studio_router
@@ -210,101 +191,6 @@ from kohakuterrarium.api.ws import pty as ws_pty
 from kohakuterrarium.api.ws import runtime_graph as ws_runtime_graph
 from kohakuterrarium.api.ws import screen as ws_screen
 from kohakuterrarium.api.ws import trace as ws_trace
-
-_FILE_ERROR_STATUS = {
-    "outside": 403,
-    "denied": 403,
-    "missing": 404,
-    "not_running": 404,
-    "away": 503,
-    "exists": 409,
-    "remote": 409,
-    "too_large": 413,
-    "binary": 415,
-    "failed": 500,
-    "no_space": 507,
-}
-
-
-def kt_error_status(exc: KTError) -> int:
-    """Map framework errors to HTTP while keeping Studio transport-agnostic.
-
-    Not-found checks must precede value checks because some configuration errors
-    inherit from both families.
-    """
-    if isinstance(exc, (NotFoundError, FileNotFoundError)):
-        return 404
-    if isinstance(exc, NodeLostError):
-        return 502
-    if isinstance(exc, NodeStoppedError):
-        return 503
-    if isinstance(exc, WorkspaceFileError):
-        return _FILE_ERROR_STATUS.get(exc.code, 400)
-    if isinstance(exc, ConflictError):
-        return 409
-    if isinstance(exc, ValueError):
-        return 400
-    return 500
-
-
-async def kt_error_handler(request: Request, exc: KTError) -> JSONResponse:
-    """Return a :class:`KTError` using the API's stable ``detail`` body shape."""
-    _ = request
-    content = (
-        exc.payload()
-        if isinstance(exc, (WorkspaceFileError, WorkspaceMoveError))
-        else {"detail": str(exc)}
-    )
-    return JSONResponse(status_code=kt_error_status(exc), content=content)
-
-
-def drive_error_status(exc: DriveError) -> int:
-    """Map Drive-specific failure semantics onto HTTP statuses.
-
-    Invalid registration state and transitions are unprocessable, permission
-    failures are forbidden, backpressure requests a retry, and all remaining
-    cases retain the generic framework mapping.
-    """
-    if isinstance(exc, DrivePermissionError):
-        return 403
-    if isinstance(
-        exc,
-        (
-            DriveTransitionError,
-            DriveRegistrationNotFoundError,
-            DriveRegistrationDisabledError,
-            DriveRegistrationIncompatibleError,
-        ),
-    ):
-        return 422
-    if isinstance(exc, DriveBackpressureError):
-        return 429
-    if isinstance(exc, DriveStorageError):
-        return 503
-    return kt_error_status(exc)
-
-
-async def drive_error_handler(request: Request, exc: DriveError) -> JSONResponse:
-    """Drive-specific ``KTError`` → HTTP status (403/422/429 beyond the generic
-    table), same ``{"detail": ...}`` body shape as :func:`kt_error_handler`."""
-    _ = request
-    return JSONResponse(
-        status_code=drive_error_status(exc), content={"detail": str(exc)}
-    )
-
-
-async def lab_transport_error_handler(
-    request: Request, exc: TimeoutError
-) -> JSONResponse:
-    """Map Laboratory transport failures onto gateway statuses: a
-    request known to get no result is 502, a deadline expiry 504 —
-    neither is an internal server error."""
-    _ = request
-    status = 502 if isinstance(exc, RequestEndedError) else 504
-    return JSONResponse(
-        status_code=status,
-        content={"detail": str(exc) or type(exc).__name__},
-    )
 
 
 class PollingAccessLogFilter(logging.Filter):
@@ -364,15 +250,7 @@ def create_app(
         version="1.5.0",
         lifespan=lifespan,
     )
-    # Typed-error adapter: studio raises ``kohakuterrarium.errors``
-    # types; this single handler maps them onto HTTP status codes.
-    app.add_exception_handler(KTError, kt_error_handler)
-    # Drive errors need 403/422/429 beyond the generic table; Starlette picks
-    # the most specific handler by MRO, so this wins for every ``DriveError``.
-    app.add_exception_handler(DriveError, drive_error_handler)
-    # RequestEndedError subclasses RequestTimeoutError, so this one
-    # registration covers both (Starlette dispatches by MRO).
-    app.add_exception_handler(RequestTimeoutError, lab_transport_error_handler)
+    add_error_handlers(app)
 
     # ``lab_mode`` says whether workers may connect; the door opens at the start.
     app.state.lab_door = None
@@ -614,10 +492,7 @@ def create_app(
         ext_owner_routes.router, prefix="/api/extensions/owner", tags=["extensions"]
     )
     app.include_router(ext_owner_routes.ws_router, tags=["ws"])
-    app.mount(
-        "/api/ext",
-        ExtensionDispatcher(app, configure_subapp=_configure_extension_app),
-    )
+    app.mount("/api/ext", ExtensionDispatcher(app))
 
     # WebSocket routes
     app.include_router(ws_changes.router, tags=["ws"])
@@ -638,13 +513,6 @@ def create_app(
         _mount_spa(app, static_dir)
 
     return app
-
-
-def _configure_extension_app(sub: FastAPI) -> None:
-    """Give a package API sub-app the host's typed-error handlers."""
-    sub.add_exception_handler(KTError, kt_error_handler)
-    sub.add_exception_handler(DriveError, drive_error_handler)
-    sub.add_exception_handler(RequestTimeoutError, lab_transport_error_handler)
 
 
 def _mount_phase0_stubs(app: FastAPI) -> None:
@@ -775,6 +643,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_state.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_creatures_undo.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_creatures_subagents.router, prefix="/api/sessions", tags=["sessions"]

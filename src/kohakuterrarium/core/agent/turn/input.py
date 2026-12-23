@@ -6,6 +6,9 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# How long a stopped input may take to end a read by itself.
+INPUT_READ_GRACE_SECONDS = 0.5
+
 
 async def drive_input(agent, *, startup: bool = False) -> None:
     """Poll configured input and hand each line to the agent at once.
@@ -111,10 +114,52 @@ async def drive_input(agent, *, startup: bool = False) -> None:
         await asyncio.gather(*tasks, return_exceptions=True)
 
 
+class _Read:
+    """One ``get_input()`` call that is being waited for, and who waits."""
+
+    def __init__(self) -> None:
+        self.task = asyncio.current_task()
+        self.over = asyncio.Event()
+        self.ended_by_stop = False
+
+
+async def _next_event(agent):
+    """The next event of the input, or None when the agent stopped before one came."""
+    read = agent._input_read = _Read()
+    try:
+        return await agent.input.get_input()
+    except asyncio.CancelledError:
+        if not read.ended_by_stop:
+            raise
+        if hasattr(read.task, "uncancel"):
+            read.task.uncancel()
+        return None
+    finally:
+        agent._input_read = None
+        read.over.set()
+
+
+async def stop_input(agent, caller: asyncio.Task | None) -> None:
+    """Stop the configured input and end a read that still waits for a message.
+
+    ``caller`` stops the agent; a read that does so itself goes on.
+    """
+    try:
+        await agent.input.stop()
+    finally:
+        read = getattr(agent, "_input_read", None)
+        if read is not None and read.task is not caller:
+            try:
+                await asyncio.wait_for(read.over.wait(), INPUT_READ_GRACE_SECONDS)
+            except asyncio.TimeoutError:
+                read.ended_by_stop = True
+                read.task.cancel()
+
+
 async def _read_inputs(agent, dispatch) -> None:
     """Read events until shutdown and dispatch each accepted input."""
     while agent._running:
-        event = await agent.input.get_input()
+        event = await _next_event(agent)
         if event is None:
             if getattr(agent.input, "exit_requested", False):
                 logger.info("Exit requested")

@@ -2,12 +2,13 @@
  * What a new session is made of and the start of it, for the dialog and the
  * phone's sheet: a creature or a recipe (`mode`, `configPath`), its name, the
  * machine and the working directory, which starts as the one last used on that
- * machine. `initial` may give `{ mode, config, pwd, name }`.
+ * machine; what was last started there is chosen already. `initial` may give
+ * `{ mode, config, pwd, name }`.
  */
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
-import { rememberConfig } from "@/features/shell/newSession/lastConfig"
+import { lastConfig, rememberConfig } from "@/features/shell/newSession/lastConfig"
 import { lastWorkdir, rememberWorkdir } from "@/features/shell/newSession/lastWorkdir"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { configAPI, projectsAPI } from "@/platform/api/api"
@@ -28,7 +29,7 @@ export function useNewSession(initial = {}) {
   const nodeProjects = computed(() => {
     return projects.value.filter((p) => !p.hidden && (p.node || "_host") === onNode.value)
   })
-  const configPath = ref(initial.config || "")
+  const configPath = ref(initial.config || lastOf())
   const starting = ref(false)
   const error = ref("")
   let pwdRequest = 0
@@ -37,10 +38,16 @@ export function useNewSession(initial = {}) {
     () => !starting.value && !!onNode.value && !!pwd.value.trim() && !!configPath.value.trim(),
   )
 
+  /** The creature or recipe last started on this machine, when `mode` is its kind. */
+  function lastOf() {
+    const last = lastConfig(onNode.value)
+    return last?.kind === mode.value ? last.configPath : ""
+  }
+
   function setMode(next) {
     if (next === mode.value) return
     mode.value = next
-    configPath.value = ""
+    configPath.value = lastOf()
     error.value = ""
     if (!name.value.trim()) namePlaceholder.value = randomNameFor(next)
   }
@@ -72,11 +79,11 @@ export function useNewSession(initial = {}) {
     }
   }
 
-  // Paths are machine-specific: a new machine clears the chosen config and re-reads its directory.
+  // Paths are machine-specific: a new machine has its own last config and directory.
   watch(
     onNode,
     () => {
-      configPath.value = ""
+      configPath.value = lastOf()
       error.value = ""
       refreshPwd()
     },

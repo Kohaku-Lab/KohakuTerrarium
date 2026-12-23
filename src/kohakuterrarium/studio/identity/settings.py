@@ -1,6 +1,5 @@
 """Generic config settings — show/path/edit for the global config files."""
 
-import os
 from pathlib import Path
 
 from kohakuterrarium.llm.profiles.api_keys import _keys_path
@@ -8,6 +7,7 @@ from kohakuterrarium.llm.profiles.backends import _profiles_path
 from kohakuterrarium.studio.identity.mcp.servers import mcp_config_path
 from kohakuterrarium.studio.identity.ui_prefs import ui_prefs_path
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.editor import edit_file
 
 
 def config_paths() -> dict[str, Path]:
@@ -45,7 +45,7 @@ def show_path(name: str | None) -> int:
 
 
 def edit_config(name: str | None) -> int:
-    """Open a named config file in ``$EDITOR``, defaulting to LLM profiles."""
+    """Open a named config file in the user's editor, defaulting to LLM profiles."""
     paths = config_paths()
     key = name or "llm_profiles"
     path = paths.get(key)
@@ -53,11 +53,6 @@ def edit_config(name: str | None) -> int:
         print(f"Unknown config target: {key}")
         print(f"Available: {', '.join(paths.keys())}")
         return 1
-    editor = os.environ.get("EDITOR")
-    if not editor:
-        print("$EDITOR is not set.")
-        print(path)
-        return 1
     path.parent.mkdir(parents=True, exist_ok=True)
     path.touch(exist_ok=True)
-    return os.system(f'{editor} "{path}"')
+    return edit_file(path)

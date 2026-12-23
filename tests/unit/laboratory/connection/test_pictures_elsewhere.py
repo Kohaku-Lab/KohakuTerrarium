@@ -13,7 +13,7 @@ import pytest
 from fastapi import FastAPI
 from PIL import Image
 
-from kohakuterrarium.api.app import kt_error_handler
+from kohakuterrarium.api.errors import kt_error_handler
 from kohakuterrarium.api.deps import (
     get_service,
     get_service_factory,

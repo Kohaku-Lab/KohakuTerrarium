@@ -107,6 +107,18 @@ function _triggerMessage(data, id, timestamp) {
   }
 }
 
+/** The row of what a page of the canvas sent to the creature. */
+function _pageMessage(data, id, timestamp) {
+  return {
+    id,
+    role: "trigger",
+    fromPage: true,
+    content: data.page || "",
+    triggerContent: data.content || "",
+    timestamp,
+  }
+}
+
 /** Transcript marker for a turn that a Drive delivery started. */
 function _driveTurnMessage(data, id, timestamp) {
   const kind = data.drive_kind || "drive"
@@ -353,6 +365,7 @@ function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
     if (reason === "replied") {
       message.repliedActionId = close.action_id || ""
       message.repliedValues = close.values || null
+      message.repliedBy = close.by || ""
     }
     if (reason === "replied" && recorded) message.replied = true
     else message.superseded = true
@@ -638,6 +651,7 @@ const LOGGED_ACTIVITIES = new Set([
   "background_result",
   "wire_inbound",
   "trigger_fired",
+  "page_message",
   "drive_turn",
   "context_cleared",
   "processing_error",
@@ -681,6 +695,11 @@ function resultWithError(output, data) {
   return Array.isArray(output) ? [{ type: "text", text: line }, ...output] : `${line}\n${output}`
 }
 
+/** What a sub-agent's call changed in a file, with the sub-agent's name. */
+function _madeBy(data) {
+  return data.change ? { change: { ...data.change, by: data.subagent || "" } } : {}
+}
+
 function toolResultPayload(result, data = {}) {
   // Backend flattens whitelisted metadata fields onto the top level
   // of the WS frame (see ``_STREAM_METADATA_KEYS`` in
@@ -695,6 +714,7 @@ function toolResultPayload(result, data = {}) {
   if (data.canvas_preview && (!resultMeta || !resultMeta.canvas_preview)) {
     resultMeta = { ...(resultMeta || {}), canvas_preview: data.canvas_preview }
   }
+  if (data.change) resultMeta = { ...(resultMeta || {}), change: data.change }
   if (data.tool_metadata) {
     resultMeta = { ...(resultMeta || {}), ...data.tool_metadata }
   }
@@ -1359,6 +1379,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     return null
   }
 
+  const _ended = new WeakSet()
+
   function addSubagentTool(name, args, saName, saJobId) {
     const sa = findSubagent(saName, saJobId)
     if (sa) {
@@ -1383,8 +1405,10 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   function updateSubagentTool(name, result, opts, saName, saJobId) {
     const sa = findSubagent(saName, saJobId)
     if (sa?.children?.length) {
-      const tc = [...sa.children].reverse().find((p) => p.name === name)
+      // Calls of one name end in the order they started.
+      const tc = sa.children.find((p) => p.name === name && !_ended.has(p))
       if (tc) {
+        _ended.add(tc)
         const payload = toolResultPayload(result || "", opts || {})
         tc.result = payload.result
         tc.resultParts = payload.resultParts
@@ -1809,7 +1833,11 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
           updateTool(
             evt.name,
             evt.result || evt.output || evt.detail,
-            { tools_used: evt.tools_used, canvas_preview: evt.canvas_preview },
+            {
+              tools_used: evt.tools_used,
+              canvas_preview: evt.canvas_preview,
+              change: evt.change,
+            },
             evt.job_id,
           ),
           evt,
@@ -1836,10 +1864,19 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         if (subAct === "tool_start") {
           keyOwningRow(addSubagentTool(toolName, { info: evt.detail || "" }, saName, saJobId), evt)
         } else if (subAct === "tool_done") {
-          keyOwningRow(updateSubagentTool(toolName, evt.detail || "", null, saName, saJobId), evt)
+          keyOwningRow(
+            updateSubagentTool(toolName, evt.detail || "", _madeBy(evt), saName, saJobId),
+            evt,
+          )
         } else if (subAct === "tool_error") {
           keyOwningRow(
-            updateSubagentTool(toolName, evt.detail || "", { error: true }, saName, saJobId),
+            updateSubagentTool(
+              toolName,
+              evt.detail || "",
+              { ..._madeBy(evt), error: true },
+              saName,
+              saJobId,
+            ),
             evt,
           )
         }
@@ -1849,6 +1886,9 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     } else if (t === "activity:drive_turn") {
       cur = null
       pushKeyed(_driveTurnMessage(evt, stableId("drv_"), ""), evt)
+    } else if (t === "activity:page_message") {
+      cur = null
+      pushKeyed(_pageMessage(evt, stableId("h_"), ""), evt)
     } else if (t === "activity:wire_inbound") {
       // Persisted output-wiring delivery — shows up on history reload
       // so the user sees the same "Inbound from X" accordion they had
@@ -1898,6 +1938,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
           // Forward it so updateTool's resultMeta picks it up — that's
           // what the canvas store later reads (Feat 1).
           canvas_preview: evt.canvas_preview,
+          change: evt.change,
           tool_metadata: evt.tool_metadata,
         },
         evt.call_id || evt.job_id,
@@ -1958,10 +1999,19 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       if (evt.activity === "tool_start") {
         keyOwningRow(addSubagentTool(toolName, { info: evt.detail || "" }, saName, saJobId), evt)
       } else if (evt.activity === "tool_done") {
-        keyOwningRow(updateSubagentTool(toolName, evt.detail || "", null, saName, saJobId), evt)
+        keyOwningRow(
+          updateSubagentTool(toolName, evt.detail || "", _madeBy(evt), saName, saJobId),
+          evt,
+        )
       } else if (evt.activity === "tool_error") {
         keyOwningRow(
-          updateSubagentTool(toolName, evt.detail || "", { error: true }, saName, saJobId),
+          updateSubagentTool(
+            toolName,
+            evt.detail || "",
+            { ..._madeBy(evt), error: true },
+            saName,
+            saJobId,
+          ),
           evt,
         )
       }
@@ -2607,6 +2657,11 @@ const _chatStoreOptions = {
     // Events the backend holds for the next round of a tab's creature; see
     // ``features/chat/store/inbound/waitingEvents.js``. Never part of the transcript.
     waitingByTab: {},
+    // Tabs whose creature is on a machine that is away, with that machine; see ``away.js``.
+    awayByTab: {},
+    // The machine of each creature that is there, and the machines the open socket reaches.
+    _machineByTab: {},
+    _machinesOnSocket: null,
     /** @type {number} Monotonic token to ignore stale history/WS callbacks after instance switches */
     _instanceGeneration: 0,
     /** @type {Record<string, {active: boolean, expectedBranchByTurn?: Record<string, number>}>} Tabs needing canonical replay after regen/edit streaming finishes */
@@ -2943,6 +2998,7 @@ const _chatStoreOptions = {
           this.openTab(initialTab)
         }
         this._adoptCreatureUsage(instance)
+        this._noteAway(instance)
         // Same instance, WS already up. Nothing to do — the live WS
         // is already streaming any new events into ``messagesByTab``,
         // so re-fetching ``/history`` here would be wasted work and
@@ -2974,6 +3030,9 @@ const _chatStoreOptions = {
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
       this.queuedMessagesByTab = {}
       this.waitingByTab = {}
+      this.awayByTab = {}
+      this._machineByTab = {}
+      this._machinesOnSocket = null
       this.processingByTab = {}
       this.modelRecoveryByTab = {}
       this.toolArgsProgressByTab = {}
@@ -3094,6 +3153,7 @@ const _chatStoreOptions = {
         }
       }
       if (!this.activeTab) this.activeTab = this.tabs[0] || null
+      this._noteAway(instance)
     },
 
     openTab(tabKey) {
@@ -3374,7 +3434,8 @@ const _chatStoreOptions = {
         }
       }
       const connected = this._ws?.readyState === WebSocket.OPEN
-      if (!tab.startsWith("ch:") && !connected && !this.machineMissing) {
+      const away = !!this.awayByTab[tab] || this._isOffSocket(tab)
+      if (!tab.startsWith("ch:") && !connected && !away && !this.machineMissing) {
         throw Error("Chat is not connected")
       }
 
@@ -3406,7 +3467,7 @@ const _chatStoreOptions = {
       if (viewing) payload.viewing = viewing
       // The server answers a command that has no route of its own from here.
       if (slashCommand) payload.language = useLocaleStore().locale
-      if (!connected) return this._sendWithoutChat(tab, msg, payload)
+      if (!connected || away) return this._sendWithoutChat(tab, msg, payload)
 
       if (this.processingByTab[tab]) {
         // Don't put in main chat — hold in this tab's queue, shown
@@ -3569,6 +3630,7 @@ const _chatStoreOptions = {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
         this.wsStatus = "open"
         openedAt = Date.now()
+        this._noteSocketOpen(reconnect)
         this._sendClientHello()
         if (!this._helloWatchStop) {
           this._helloWatchStop = markRaw(watchHelloRenderers(() => this._sendClientHello()))
@@ -3710,7 +3772,7 @@ const _chatStoreOptions = {
      * remove.
      */
     _reconcileRunningJobs(tab, pendingJobs, fetchedAt = null, liveJobIds = null) {
-      if (this.awayMachine) return
+      if (this.machineAwayAt(tab)) return
       const liveIds = Array.isArray(liveJobIds) ? new Set(liveJobIds) : null
       const pendingIds = new Set(
         Object.keys(pendingJobs).filter((id) => !liveIds || liveIds.has(id)),
@@ -3760,7 +3822,7 @@ const _chatStoreOptions = {
     /** Take in that the creature of `tab` works on `jobs` (`{id: {name, type,
      *  startedAt}}`), for a tab nothing was heard of since the chat opened. */
     noteWork(tab, jobs) {
-      if (tab in this.processingByTab || this.awayMachine) return
+      if (tab in this.processingByTab || this.machineAwayAt(tab)) return
       this.processingByTab[tab] = true
       this._reconcileRunningJobs(tab, jobs)
     },
@@ -4795,7 +4857,7 @@ const _chatStoreOptions = {
       }
 
       // A notice stands between two rounds: the text after it is a new reply.
-      if (["wire_inbound", "background_result", "trigger_fired"].includes(at)) {
+      if (["wire_inbound", "background_result", "trigger_fired", "page_message"].includes(at)) {
         this._closeStreamingAssistant(source)
       }
 
@@ -4926,6 +4988,11 @@ const _chatStoreOptions = {
 
       if (at === "drive_turn") {
         msgs.push(_driveTurnMessage(data, "drv_" + Date.now(), new Date().toISOString()))
+        return
+      }
+
+      if (at === "page_message") {
+        msgs.push(_pageMessage(data, "page_" + Date.now(), new Date().toISOString()))
         return
       }
 
@@ -5073,21 +5140,13 @@ const _chatStoreOptions = {
               result: "",
             })
             if (!sa.tools_used.includes(toolName)) sa.tools_used.push(toolName)
-          } else if (subAct === "tool_done" && toolName) {
-            const child = [...sa.children]
-              .reverse()
-              .find((c) => c.name === toolName && c.status === "running")
+          } else if (["tool_done", "tool_error"].includes(subAct) && toolName) {
+            // Calls of one name end in the order they started.
+            const child = sa.children.find((c) => c.name === toolName && c.status === "running")
             if (child) {
-              child.status = "done"
+              child.status = subAct === "tool_done" ? "done" : "error"
               child.result = data.detail || ""
-            }
-          } else if (subAct === "tool_error" && toolName) {
-            const child = [...sa.children]
-              .reverse()
-              .find((c) => c.name === toolName && c.status === "running")
-            if (child) {
-              child.status = "error"
-              child.result = data.detail || ""
+              if (data.change) child.resultMeta = { ...child.resultMeta, ..._madeBy(data) }
             }
           }
         }
@@ -7911,7 +7970,7 @@ const _chatStoreOptions = {
 
     _publishWorkSnapshot(tab, processing = this.processingByTab[tab]) {
       // Whether a creature works is not known while its machine is away.
-      if (this.awayMachine) processing = this.processingByTab[tab] = false
+      if (this.machineAwayAt(tab)) processing = this.processingByTab[tab] = false
       this.attentionByTab[tab] = {
         ...(this.attentionByTab[tab] || createAttentionState()),
         processing: processing === true,

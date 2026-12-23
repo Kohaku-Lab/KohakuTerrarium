@@ -130,8 +130,9 @@ A view that belongs to a package is a [UI extension](../guides/ui-extensions.md)
 
 The canvas detector observes tool-result replacements as well as transcript
 growth, so a background completion can update an older message while the
-controller is idle. Tool jobs retain their `canvas_preview` metadata in live
-events and persisted history. For earlier records missing that metadata,
+controller is idle. Jobs that made a picture retain their
+`canvas_preview` metadata in live events and persisted history; a job that changed
+a file has the lines in `change` (`utils/file/change.py`). For earlier records missing that metadata,
 successful `canvas` image results supply the image and path directly.
 
 Canvas dismissal records are browser-local and scoped by attach target. Tool

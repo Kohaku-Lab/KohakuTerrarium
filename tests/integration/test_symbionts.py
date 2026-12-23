@@ -145,6 +145,10 @@ class TestSymbionts:
                     await kt_link("send", question, "Blue")
                     said = await kt_link("wait", "--for", "30")
                 assert "has finished its turn" in said
+            # The conversation keeps who answered in the user's place.
+            events = life.engine._session_stores[mine.graph_id].get_events("Mine")
+            closed = [e for e in events if e["type"] == "widget_close"]
+            assert [e.get("by") for e in closed] == ["Ruby", "Ruby", "Ruby"]
 
             # It changes the graph and keeps a list.
             change = {"action": "add_creature", "at": here}

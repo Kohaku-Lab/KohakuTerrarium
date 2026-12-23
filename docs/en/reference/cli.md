@@ -370,7 +370,7 @@ kt update [target] [--all]
 ### `kt edit`
 
 Open a creature or terrarium config in `$EDITOR` (falls back to
-`$VISUAL`, then `nano`).
+`$VISUAL`, then `nano`; Notepad on Windows).
 
 ```
 kt edit <target>
@@ -416,8 +416,8 @@ kt config path [name]
 
 ### `kt config edit`
 
-Open a config file in `$EDITOR`. Defaults to `llm_profiles` when no name
-is given.
+Open a config file in the editor of `kt edit`. Defaults to `llm_profiles`
+when no name is given.
 
 ```
 kt config edit [name]

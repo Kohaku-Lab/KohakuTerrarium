@@ -30,6 +30,7 @@ _ANSWER_EVENTS = _JOB_EVENTS | {
     "activity:background_result",
     "activity:drive_turn",
     "activity:wire_inbound",
+    "activity:page_message",
     "trigger_fired",
     "pearl_version",
     "widget",

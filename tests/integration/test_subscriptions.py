@@ -1,0 +1,423 @@
+"""Subscriptions in place of a key: ChatGPT and Grok, until the login ends.
+
+Driven through the HTTP and WebSocket API as the page does it. Only the servers
+of OpenAI and xAI are stand-ins, on loopback ports; the login files, the SDK and
+the providers are the real ones.
+"""
+
+import base64
+import json
+import re
+import time
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.llm.codex import rate_limits
+from kohakuterrarium.llm.grok.auth import XAI_HOST
+from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.utils.config_dir import config_dir
+from tests.helpers.fake_chatgpt import PIXEL, FakeChatGPT, calls, fake_chatgpt, says
+from tests.helpers.fake_codex_issuer import query_of, visit
+from tests.helpers.fake_grok import FILES, VIDEO, FakeGrok, fake_grok
+
+pytestmark = [pytest.mark.timeout(60), pytest.mark.real_llm_provider]
+
+SETTINGS = "/api/settings"
+CREATURE = """\
+name: painter
+system_prompt: "You draw what is asked."
+retry_policy: {base_delay: 0, jitter: 0}
+input: {type: none}
+output: {type: stdout}
+"""
+CHATGPT = CREATURE + """\
+llm: codex/gpt-6.1-sol
+tools:
+  - name: image_gen
+  - name: web_search
+    backend: codex
+"""
+GROK = CREATURE + """\
+llm: grok-subscription/grok-4.7-subscription
+"""
+USAGE = {
+    "plan_type": "pro",
+    "rate_limit": {
+        "primary_window": {
+            "used_percent": 40,
+            "limit_window_seconds": 18000,
+            "reset_at": 1900000000,
+        }
+    },
+    "credits": {"has_credits": True, "unlimited": False, "balance": 12},
+    "additional_rate_limits": [
+        {
+            "metered_feature": "codex-review",
+            "rate_limit": {"primary_window": {"used_percent": 5}},
+        }
+    ],
+}
+CREDIT = {
+    "id": "credit-1",
+    "reset_type": "primary",
+    "status": "available",
+    "granted_at": "2026-12-01T00:00:00Z",
+}
+
+
+@pytest.fixture
+def chatgpt(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeChatGPT]:
+    rate_limits.clear_cache()
+    with fake_chatgpt(monkeypatch) as fake:
+        yield fake
+    rate_limits.clear_cache()
+
+
+@pytest.fixture
+def grok(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[FakeGrok]:
+    with fake_grok(monkeypatch, tmp_path) as fake:
+        fake.picture = PIXEL
+        yield fake
+
+
+@pytest.fixture
+def client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[TestClient]:
+    folder = tmp_path / "sessions"
+    folder.mkdir()
+    monkeypatch.setenv("KT_SESSION_DIR", str(folder))
+    set_service(LocalTerrariumService(Terrarium(session_dir=str(folder))))
+    with TestClient(create_app()) as test_client:
+        yield test_client
+    set_service(None)
+
+
+def _sign_in(client: TestClient, way: str) -> list[dict]:
+    """Sign in as the page does; a page of the browser is visited at once."""
+    seen = []
+    with client.stream(
+        "POST", f"{SETTINGS}/codex-login-stream", params={"way": way}
+    ) as answer:
+        for line in answer.iter_lines():
+            seen.append(json.loads(line))
+            if url := seen[-1].get("url"):
+                asked = query_of(url)
+                back = f"{asked['redirect_uri']}?code=the-code&state={asked['state']}"
+                assert visit(back)[0] == 200
+    assert seen[-1]["event"] == "completed", seen
+    return seen
+
+
+def _open_chat(client: TestClient, tmp_path: Path, config: str = CHATGPT):
+    folder = tmp_path / "painter"
+    folder.mkdir()
+    (folder / "config.yaml").write_text(config, encoding="utf-8")
+    started = client.post(
+        "/api/sessions/active/agents", json={"config_path": str(folder)}
+    )
+    assert started.status_code == 200, started.text
+    ids = started.json()
+    where = f"sessions/{ids['session_id']}/creatures/{ids['agent_id']}"
+    return where, client.websocket_connect(f"/ws/{where}/chat")
+
+
+def _turn(ws, message: str) -> str:
+    """The text of one turn, with what comes after its work in the background."""
+    ws.send_json({"type": "input", "content": message})
+    text = ""
+    while True:
+        frame = ws.receive_json()
+        match frame.get("type"):
+            case "text":
+                text += frame["content"]
+            case "processing_end" if not frame.get("awaiting_background"):
+                return text
+
+
+def _saved_login() -> dict:
+    return json.loads((config_dir() / "codex-auth.json").read_text(encoding="utf-8"))
+
+
+def _renews_to(chatgpt: FakeChatGPT, access: str) -> None:
+    """The current login ends now; its refresh token gives ``access``."""
+    chatgpt.good = {access}
+    renewed = {"access_token": access, "refresh_token": f"r-{access}"}
+    chatgpt.issuer.token = (200, {**renewed, "expires_in": 3600})
+
+
+def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
+    client: TestClient, chatgpt: FakeChatGPT, tmp_path: Path
+) -> None:
+    assert client.get(f"{SETTINGS}/codex-status").json() == {"authenticated": False}
+    usage = client.get(f"{SETTINGS}/codex-usage").json()
+    assert usage["status"] == "not_logged_in"
+    refused = client.post(f"{SETTINGS}/codex-reset-consume", json={})
+    assert refused.status_code == 401
+
+    # The code first, then the page of the browser: both end in the same login.
+    shown, *_, done = _sign_in(client, "code")
+    assert (shown["event"], shown["user_code"]) == ("device_code", "ABCD-1234")
+    assert done["event"] == "completed"
+    assert _sign_in(client, "browser")[-1]["event"] == "completed"
+    assert client.get(f"{SETTINGS}/codex-status").json() == {
+        "authenticated": True,
+        "expired": False,
+    }
+
+    # What the plan has left, as the server says it now.
+    chatgpt.usage = USAGE
+    chatgpt.credits = {"available_count": 1, "credits": [CREDIT, "not a credit"]}
+    usage = client.get(f"{SETTINGS}/codex-usage").json()
+    plan, review = usage["snapshots"]
+    assert (usage["status"], usage["source"]) == ("ok", "live")
+    assert (plan["plan_type"], plan["credits"]["balance"]) == ("pro", "12")
+    assert plan["primary"] == {
+        "used_percent": 40.0,
+        "window_minutes": 300,
+        "resets_at": 1900000000,
+    }
+    assert (review["limit_id"], review["primary"]["used_percent"]) == (
+        "codex_review",
+        5.0,
+    )
+    credits = usage["reset_credits"]
+    assert credits["available_count"] == 1
+    assert [credit["id"] for credit in credits["credits"]] == ["credit-1"]
+    for code, outcome in (
+        ("reset", "reset"),
+        ("nothing_to_reset", "nothingToReset"),
+        ("already_redeemed", "alreadyRedeemed"),
+    ):
+        chatgpt.outcome = code
+        spent = client.post(
+            f"{SETTINGS}/codex-reset-consume",
+            json={"idempotency_key": "once", "credit_id": "credit-1"},
+        )
+        assert spent.json() == {"outcome": outcome, "idempotency_key": "once"}
+        assert chatgpt.requests.pop() == (
+            "consume",
+            {"redeem_request_id": "once", "credit_id": "credit-1"},
+        )
+
+    where, chat = _open_chat(client, tmp_path)
+    with chat as ws:
+        chatgpt.turns = [says("Good morning.")]
+        assert _turn(ws, "hello") == "Good morning."
+        assert chatgpt.asked[-1][0] == "socket"
+
+        # The server ends the login early: the turn goes on with a renewed one.
+        _renews_to(chatgpt, "second")
+        chatgpt.turns = [
+            calls("image_gen", prompt="a red fish"),
+            says("Here is the fish."),
+        ]
+        assert _turn(ws, "draw a fish") == "Here is the fish."
+        assert (_saved_login()["access_token"], _saved_login()["refresh_token"]) == (
+            "second",
+            "r-second",
+        )
+        drawn = client.get(f"/api/{where}/history").text
+        assert "generated_images" in drawn
+
+        # Drawing over the picture that is in the chat, again with an ended login.
+        # The socket closes in the middle of it: the turn goes on over HTTP.
+        chatgpt.sockets = False
+        _renews_to(chatgpt, "third")
+        chatgpt.turns = [
+            calls("image_gen", prompt="now blue", num_last_images_to_include=1),
+            says("Now it is blue."),
+        ]
+        assert _turn(ws, "make it blue") == "Now it is blue."
+        (made, first), (edited, second) = chatgpt.requests
+        assert (made, first["prompt"]) == ("generations", "a red fish")
+        assert (edited, second["prompt"]) == ("edits", "now blue")
+        assert "data:image/png;base64," in json.dumps(second)
+
+        # A search whose login ends after the model asked for it.
+        def asks_for_a_search():
+            _renews_to(chatgpt, "fourth")
+            return calls("web_search", query="axolotl gills")
+
+        chatgpt.headers = {
+            "x-codex-primary-used-percent": "61.5",
+            "x-codex-primary-window-minutes": "300",
+            "x-codex-review-primary-used-percent": "7",
+            "x-codex-credits-has-credits": "true",
+            "x-codex-credits-unlimited": "false",
+            "x-codex-promo-message": "Twice the limits this week",
+        }
+        found = says("Axolotls keep their gills.")
+        found[0]["content"][0]["annotations"] = [
+            {
+                "type": "url_citation",
+                "url": "https://example.org/axolotl?utm_source=openai",
+                "title": "Axolotl",
+                "start_index": 0,
+                "end_index": 8,
+            }
+        ]
+        looked = {
+            "type": "web_search_call",
+            "action": {
+                "type": "search",
+                "query": "axolotl gills",
+                "sources": [
+                    {"type": "url", "url": "https://example.org/axolotl"},
+                    {"type": "url", "url": "https://example.com/gills"},
+                ],
+            },
+        }
+        chatgpt.turns = [
+            asks_for_a_search,
+            [looked, *found],
+            says("They keep them for life."),
+        ]
+        assert _turn(ws, "do they keep gills?") == "They keep them for life."
+        asked, search, answered = chatgpt.asked[-3:]
+        assert {way for way, _ in (asked, search, answered)} == {"http"}
+        assert search[1]["tool_choice"] == {"type": "web_search"}
+        result = json.dumps(answered[1]["input"])
+        assert "1. [Axolotl](https://example.org/axolotl" in result
+        assert "2. [example.com](https://example.com/gills)" in result
+        assert "3. [" not in result
+
+    # The usage page is down: what the last answers said is shown in its place.
+    chatgpt.usage = None
+    usage = client.get(f"{SETTINGS}/codex-usage").json()
+    assert (usage["status"], usage["source"]) == ("ok", "cache")
+    assert usage["promo_message"] == "Twice the limits this week"
+    assert [s["primary"]["used_percent"] for s in usage["snapshots"]] == [61.5, 7.0]
+
+    # Nothing renews the login any more: the chat says what to do.
+    chatgpt.good = set()
+    chatgpt.issuer.token = (400, {"error": "invalid_grant"})
+    login = config_dir() / "codex-auth.json"
+    login.write_text(json.dumps({**_saved_login(), "expires_at": 1}), encoding="utf-8")
+    assert client.get(f"{SETTINGS}/codex-status").json()["expired"] is True
+    assert client.get(f"{SETTINGS}/codex-usage").status_code == 401
+
+
+def test_the_login_of_the_codex_command_is_used_and_stays_its_own(
+    client: TestClient, chatgpt: FakeChatGPT, tmp_path: Path
+) -> None:
+    path = login_consent.login_path(login_consent.CODEX_CLI)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    theirs = {
+        "OPENAI_API_KEY": None,
+        "tokens": {
+            "access_token": "access",
+            "refresh_token": "theirs",
+            "id_token": "identity",
+            "account_id": "account-1",
+        },
+        "last_refresh": "2026-01-01T00:00:00.000000Z",
+        "kept_by_the_command": {"a": 1},
+    }
+    path.write_text(json.dumps(theirs), encoding="utf-8")
+    assert client.get(f"{SETTINGS}/codex-status").json() == {"authenticated": False}
+
+    login_consent.choose("codex")
+    assert client.get(f"{SETTINGS}/codex-status").json() == {
+        "authenticated": True,
+        "expired": True,
+    }
+    _renews_to(chatgpt, "renewed")
+    _, chat = _open_chat(client, tmp_path)
+    with chat as ws:
+        chatgpt.turns = [says("Hello from their login.")]
+        assert _turn(ws, "hello") == "Hello from their login."
+    assert chatgpt.issuer.requests[-1][1]["refresh_token"] == "theirs"
+
+    # The command finds a login that works, and everything else it had written.
+    now = json.loads(path.read_text(encoding="utf-8"))
+    assert now["tokens"] == {
+        **theirs["tokens"],
+        "access_token": "renewed",
+        "refresh_token": "r-renewed",
+    }
+    assert now["kept_by_the_command"] == {"a": 1}
+    assert now["last_refresh"][:4] == time.strftime("%Y", time.gmtime())
+    assert not (config_dir() / "codex-auth.json").exists()
+
+
+def test_grok_with_the_login_of_its_command_until_that_cannot_renew_it(
+    client: TestClient, grok: FakeGrok, tmp_path: Path
+) -> None:
+    def usage() -> dict:
+        return client.get(f"{SETTINGS}/grok-usage").json()
+
+    grok.signs_in("first")
+    grok.good = {"first"}
+    assert client.get(f"{SETTINGS}/grok-status").json()["authenticated"] is False
+    assert usage()["status"] == "not_logged_in"
+
+    login_consent.choose("grok-subscription")
+    status = client.get(f"{SETTINGS}/grok-status").json()
+    assert (status["authenticated"], status["source"]) == (True, "grok-cli")
+    assert "first" not in json.dumps(status)
+    assert usage()["window"]["used_percent"] == 12.5
+    assert grok.versions == {"1.2.3"}
+
+    # The server ends the login early: the command is asked for the next one.
+    grok.ends_login("second")
+    grok.used = 30.0
+    assert usage()["window"]["used_percent"] == 30.0
+
+    where, chat = _open_chat(client, tmp_path, GROK)
+    with chat as ws:
+        grok.turns = ["Good morning."]
+        assert _turn(ws, "hello") == "Good morning."
+        grok.ends_login("third")
+        grok.turns = [("grok_image_gen", {"prompt": "a red fish"}), "Here it is."]
+        assert _turn(ws, "draw a fish") == "Here it is."
+
+        # The picture that KT keeps is what the next request draws over.
+        history = client.get(f"/api/{where}/history").text
+        picture = re.search(r"/api/sessions/[^\"\\]+?\.png", history).group()
+        assert client.get(picture).content == base64.b64decode(PIXEL)
+        grok.ends_login("fourth")
+        grok.turns = [
+            (
+                "grok_image_gen",
+                {"prompt": "now blue", "action": "edit", "image_url": picture},
+            ),
+            "Blue now.",
+        ]
+        assert _turn(ws, "make it blue") == "Blue now."
+        edit = next(r for r in reversed(grok.requests) if r[1] == "/v1/images/edits")
+        assert edit[2] == "fourth"
+        assert edit[3]["image"]["url"] == f"data:image/png;base64,{PIXEL}"
+
+        # A video takes a while, then KT fetches and keeps it; it is paid by now, so
+        # a server that fails for a moment is asked again.
+        done = {"url": f"https://{FILES}/video.mp4", "duration": 5}
+        grok.video = [{"status": "pending"}, 503, {"status": "done", "video": done}]
+        grok.failed_downloads = 1
+        film = {"prompt": "it swims", "input_image": picture, "duration": 5}
+        grok.turns = [("video_gen", film), "It swims."]
+        assert _turn(ws, "let it swim") == "It swims."
+        history = client.get(f"/api/{where}/history").text
+        video = re.search(r"/api/sessions/[^\"\\]+?\.mp4", history).group()
+        assert client.get(video).content == VIDEO
+        assert (FILES, "/video.mp4", "") in [r[:3] for r in grok.requests]
+
+        # What xAI refuses to film is said to the creature.
+        grok.video = [{"status": "failed", "error": {"code": "moderated"}}]
+        grok.turns = [("video_gen", {"prompt": "no"}), "It was refused."]
+        assert _turn(ws, "and this") == "It was refused."
+        assert "code=moderated" in json.dumps(grok.chats[-1]["messages"][-1])
+
+        # The command has no newer login: the one of OpenCode takes over.
+        grok.good = {"open"}
+        login = {"xai": {"access": "open", "expires": (time.time() + 86400) * 1000}}
+        login_consent.login_path(login_consent.OPENCODE).write_text(json.dumps(login))
+        login_consent.choose("grok-subscription")
+        assert usage()["status"] == "auth_expired"
+        grok.turns = ["Still here."]
+        assert _turn(ws, "are you there?") == "Still here."
+        assert grok.requests[-1][:3] == (XAI_HOST, "/v1/chat/completions", "open")

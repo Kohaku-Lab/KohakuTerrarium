@@ -18,6 +18,7 @@ from kohakuterrarium.studio.node.attach import (
 )
 from kohakuterrarium.studio.node.creature import runtime
 from kohakuterrarium.studio.node.files import actions as file_actions
+from kohakuterrarium.studio.node.files import undo
 from kohakuterrarium.studio.node.sessions import (
     deleting,
     editing,
@@ -41,6 +42,7 @@ _MODULES: tuple[ModuleType, ...] = (
     events,
     file_watch,
     file_actions,
+    undo,
     memory,
     owners,
     process,

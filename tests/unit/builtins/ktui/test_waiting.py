@@ -44,6 +44,23 @@ TAKEN = [
     ("trigger_fired", {"channel": "team", "sender": "carol", "content": "news"}),
 ]
 
+# What a page of the canvas sent, and the line that tells of it.
+SENT = {"page": "Trip costs · numbers", "content": "people: 2, hotel: 90"}
+LINE = "Trip costs · numbers: people: 2, hotel: 90"
+
+
+def test_what_a_page_sends_is_a_line_between_the_replies(app):
+    view = CreatureView(app, "bob", "bob")
+    output = KtuiOutput(SimpleNamespace(refresh=lambda: None), view)
+    view.render("text", "first reply")
+    view.render("assistant_end")
+    output.on_activity_with_metadata("page_message", SENT["page"], SENT)
+    view.render("text", "second reply")
+    view.render("assistant_end")
+    seen = _until(app.history, lambda s: "second reply" in s)
+    order = ["first reply", LINE, "second reply"]
+    assert _order(seen, *order) == order
+
 
 def test_waiting_events_stand_in_the_live_region_and_not_in_the_reply(app):
     view = CreatureView(app, "bob", "bob")
@@ -205,12 +222,17 @@ def test_a_resumed_history_shows_taken_events_at_the_same_place(app):
             "content": "[team] carol: news",
             "notice": {"activity": "trigger_fired", **TAKEN[1][1]},
         },
+        {
+            "type": "inbound_message",
+            "content": "<widget_event>...</widget_event>",
+            "notice": {"activity": "page_message", **SENT},
+        },
         {"type": "background_result", "job_id": "b", "label": "bash[1]"},
         {"type": "text_chunk", "content": "round two"},
     ]
     replay(view, [{**row, "event_id": i} for i, row in enumerate(rows, 1)])
     seen = _until(app.history, lambda s: "resume complete" in s)
-    words = ("round one", "2 messages · alice ×1, carol ×1", "news", "delivered")
+    words = ("round one", "2 messages · alice ×1, carol ×1", "news", LINE, "delivered")
     assert _order(seen, "round two", *words) == [*words, "round two"]
 
 

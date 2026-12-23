@@ -17,6 +17,7 @@ from kohakuterrarium.studio.gems.talk.reasons import (
     LETTER,
     NEWS,
     OUTSIDE,
+    TALKED,
     TOO_LONG,
     WROTE,
 )
@@ -103,6 +104,8 @@ class LivingGem:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         self.watcher.stop()
+        if self.gem.state.open_wake is None:
+            self._note_talk()
         self.save()
 
     async def _live(self) -> None:
@@ -146,6 +149,7 @@ class LivingGem:
             return min(times)
         self._busy_since = None
         self._take_back_letters()
+        self._note_talk()
         if state.rest_until is not None and not self._asked:
             if now < state.rest_until:
                 return min(*times, state.rest_until)
@@ -268,7 +272,6 @@ class LivingGem:
     async def _wake(self, now: float, reasons: list[str], since: float | None) -> None:
         state, told, kept = self.gem.state, self.folder.news.last_seq, []
         news = self._news(state.news_seen)
-        self.desk.did = []
         self.desk.wrote = {e["path"] for e in news if _is_letter(e)}
         replaced = ""
         try:
@@ -303,7 +306,7 @@ class LivingGem:
             state.news_seen = max(state.news_seen, told)
             state.news_handed = [n for n in state.news_handed if n > state.news_seen]
         state.open_wake, state.last_end = None, self._clock.now()
-        self._note(now, reasons, report, self.desk.did, replaced)
+        self._note(now, reasons, report, self.desk.take_did(), replaced)
         self.folder.work.forget_finished(now - self.gem.settings.keep_done_days * DAY_S)
         self.save()
 
@@ -318,9 +321,8 @@ class LivingGem:
         error = str(broken) if broken else cause
         self._failed(error, cut["reasons"])
         self.save()
-        self._note(
-            cut["at"], cut["reasons"], TurnReport("failed", error), self.desk.did
-        )
+        report = TurnReport("failed", error)
+        self._note(cut["at"], cut["reasons"], report, self.desk.take_did())
 
     def _failed(self, error: str, reasons: list[str]) -> None:
         """Count a failed wake; the next one tells its news again, after the pause."""
@@ -330,6 +332,12 @@ class LivingGem:
         state.news_handed = []
         state.unfinished, state.error = reasons, error
         state.open_wake, state.last_end = None, self._clock.now()
+
+    def _note_talk(self) -> None:
+        """One entry of the diary for what it did in turns that were no wake."""
+        did = self.desk.take_did()
+        if did:
+            self._note(did[0]["at"], [TALKED], TurnReport(), did)
 
     def _note(
         self,

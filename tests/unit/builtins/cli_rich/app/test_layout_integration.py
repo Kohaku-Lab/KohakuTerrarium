@@ -40,7 +40,7 @@ class _FakeAgent:
     def llm_identifier(self):
         return self.llm.model
 
-    async def inject_input(self, text, source="cli"):
+    async def inject_input(self, text, source="cli", pending_id=None):
         self.injected.append(text)
 
     def interrupt(self, *, send_now=False):
@@ -179,7 +179,7 @@ class TestPerCreatureTurnLifecycle:
         started = asyncio.Event()
         release = asyncio.Event()
 
-        async def wait_for_release(text, source="cli"):
+        async def wait_for_release(text, source="cli", pending_id=None):
             bob.injected.append(text)
             started.set()
             await release.wait()
@@ -205,7 +205,7 @@ class TestPerCreatureTurnLifecycle:
         started = asyncio.Event()
         release = asyncio.Event()
 
-        async def wait_for_release(text, source="cli"):
+        async def wait_for_release(text, source="cli", pending_id=None):
             alice.injected.append(text)
             started.set()
             await release.wait()
@@ -234,12 +234,12 @@ class TestPerCreatureTurnLifecycle:
         bob_started = asyncio.Event()
         release = asyncio.Event()
 
-        async def wait_alice(text, source="cli"):
+        async def wait_alice(text, source="cli", pending_id=None):
             alice.injected.append(text)
             alice_started.set()
             await release.wait()
 
-        async def wait_bob(text, source="cli"):
+        async def wait_bob(text, source="cli", pending_id=None):
             bob.injected.append(text)
             bob_started.set()
             await release.wait()
@@ -271,7 +271,7 @@ class TestPerCreatureTurnLifecycle:
         follow_up_seen = asyncio.Event()
         release = asyncio.Event()
 
-        async def inject_alice(text, source="cli"):
+        async def inject_alice(text, source="cli", pending_id=None):
             alice.injected.append(text)
             if text == "first task":
                 first_started.set()

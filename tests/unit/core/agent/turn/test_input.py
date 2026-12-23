@@ -7,11 +7,15 @@ import pytest
 
 from kohakuterrarium.builtins.tui.input import TUIInput
 from kohakuterrarium.builtins.user_commands.exit import ExitCommand
+from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.agent.turn.input import drive_input
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.modules.input.base import BaseInputModule
 from kohakuterrarium.modules.user_command.base import (
     UserCommandContext,
     UserCommandResult,
 )
+from kohakuterrarium.testing.llm import ScriptedLLM
 
 
 class Command:
@@ -239,3 +243,36 @@ async def test_startup_barrier_keeps_normal_input_queued_but_admits_btw():
     finally:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
+
+
+class _Webhook(BaseInputModule):
+    """Waits for a message that never comes and, unless ``deaf``, hears a stop."""
+
+    def __init__(self, deaf):
+        super().__init__()
+        self.deaf = deaf
+        self.waits = asyncio.Event()
+        self.closed = asyncio.Event()
+
+    async def _on_stop(self):
+        self.closed.set()
+
+    async def get_input(self):
+        self.waits.set()
+        await (asyncio.Event() if self.deaf else self.closed).wait()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("deaf", [True, False])
+async def test_a_stop_ends_an_agent_whose_input_waits_for_a_message(deaf):
+    module = _Webhook(deaf)
+    agent = Agent(
+        AgentConfig(name="hook", system_prompt="S"),
+        llm=ScriptedLLM(["unused"]),
+        input_module=module,
+    )
+    running = asyncio.create_task(agent.run_forever())
+    await asyncio.wait_for(module.waits.wait(), 10)
+    await agent.stop()
+    # It ends as after any other last message, not as a cancelled task.
+    assert await asyncio.wait_for(running, 3) is None

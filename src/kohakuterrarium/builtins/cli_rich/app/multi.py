@@ -57,6 +57,7 @@ from kohakuterrarium.builtins.cli_rich.output import RichCLIOutput
 from kohakuterrarium.builtins.cli_rich.roster import RosterWidget
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.terrarium.creature.kept_inputs import inject_typed
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
@@ -278,7 +279,7 @@ class AppMultiCreatureMixin:
         except Exception:
             return
         try:
-            await c.agent.inject_input(text, source="cli")
+            await inject_typed(c, text, "cli")
         except Exception as e:  # pragma: no cover - defensive
             logger.exception("inject_to_creature failed", error=str(e))
 
@@ -291,7 +292,7 @@ class AppMultiCreatureMixin:
             return
         for c in self.engine.list_creatures():
             try:
-                await c.agent.inject_input(text, source="cli")
+                await inject_typed(c, text, "cli")
             except Exception as e:  # pragma: no cover - defensive
                 logger.exception(
                     "broadcast inject failed",

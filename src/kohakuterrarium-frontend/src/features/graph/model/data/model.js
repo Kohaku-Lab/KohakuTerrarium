@@ -22,6 +22,7 @@
  * predicting splits. See `isDirectChannel` for how one is recognised.
  */
 
+import { absenceOf } from "@/features/cluster/away/absent"
 import { countTeams } from "@/features/graph/model/data/spawn"
 
 export const HOST_SITE = "_host"
@@ -48,8 +49,9 @@ const BACKEND_STATUS = {
   error: "error",
 }
 
-/** Map backend creature fields onto busy | idle | paused | stopped | error. */
+/** Map backend creature fields onto busy | idle | paused | stopped | error, or away while its machine cannot be asked. */
 export function creatureStatus(raw) {
+  if (absenceOf(raw)) return "away"
   if (raw.killed) return "stopped"
   if (raw.paused) return "paused"
   if (raw.status && BACKEND_STATUS[raw.status]) return BACKEND_STATUS[raw.status]
@@ -65,6 +67,8 @@ function normalizeCreature(raw, sessionId, sessionHost, hasRoot) {
     sessionId,
     hostId: raw.home_node || sessionHost,
     status: creatureStatus(raw),
+    ...absenceOf(raw),
+    running: raw.running !== false,
     killed: !!raw.killed,
     privileged: !!(raw.is_privileged || raw.is_root),
     // An agent outside KT: `{last_seen, waiting}`, else null.
@@ -325,7 +329,8 @@ export function descendantsOf(model, creatureId) {
 /**
  * Predict a session's connected components after removing creatures or
  * one channel. Mirrors the engine rule: creatures are connected when they
- * share a channel or an output wire. Returns arrays of creature names,
+ * share a channel or an output wire, or one created the other; what a removed
+ * one created goes to its creator. Returns arrays of creature names,
  * largest first. An agent outside KT connects nobody and is left out.
  */
 export function predictComponents(
@@ -346,6 +351,12 @@ export function predictComponents(
     return x
   }
   const union = (a, b) => parent.set(find(a), find(b))
+  const creatorOf = new Map(model.creatures.map((c) => [c.id, c.parentId]))
+  for (const c of members) {
+    let creator = c.parentId
+    while (removeCreatures.includes(creator)) creator = creatorOf.get(creator)
+    if (ids.has(creator)) union(c.id, creator)
+  }
   const byChannel = new Map()
   for (const e of model.edges) {
     if (e.sessionId !== sessionId) continue

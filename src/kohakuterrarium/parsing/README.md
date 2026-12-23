@@ -11,7 +11,8 @@ Plain text is emitted with the chunk it came in. Only a tail that can still beco
 the marker of a registered name is held, and the block of such a name until it closes.
 Everything else is text exactly as written. A tag of an unregistered name opens a
 block of text only where it stands first in its line: calls written inside such a
-block, an example for instance, are not run. Within a line it is a word like any other.
+block, an example for instance, are not run. Within a line it is a word like any other,
+and so is everywhere the tag of an HTML element that has no end tag (`<br>`, `<img>`).
 
 ## Files
 

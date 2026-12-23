@@ -40,6 +40,9 @@ export function computeRenderGroups(parts, options = {}) {
   return groups
 }
 
+/** The tool of a call without the id a running one carries: `bash` for `bash[ff6427]`. */
+export const toolName = (name) => String(name || "").replace(/\[[0-9a-f]{6}\]$/i, "")
+
 /** Aggregate status and name counts for a tool-batch header. */
 export function summarizeBatch(tools) {
   const counts = { done: 0, running: 0, error: 0, interrupted: 0, other: 0 }
@@ -48,7 +51,7 @@ export function summarizeBatch(tools) {
     const status = tool.status || "done"
     if (counts[status] !== undefined) counts[status] += 1
     else counts.other += 1
-    const name = tool.name || "tool"
+    const name = toolName(tool.name) || "tool"
     names.set(name, (names.get(name) || 0) + 1)
   }
   const nameList = Array.from(names.entries()).sort((a, b) => b[1] - a[1])

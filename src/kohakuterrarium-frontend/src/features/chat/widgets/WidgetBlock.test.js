@@ -1,4 +1,5 @@
 import { mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, nextTick, ref } from "vue"
 
@@ -260,5 +261,59 @@ describe("WidgetBlock", () => {
     } finally {
       unregisterWidgetRenderer("t.quiet")
     }
+  })
+})
+
+describe("an answered tool approval", () => {
+  const OPTIONS = ["allow_once", "allow_session", "deny", "never_ask"].map((id) => ({
+    id,
+    label: id,
+  }))
+  const spec = {
+    tool: "bash",
+    detail: "npm test",
+    args: [{ name: "command", value: "npm test" }],
+    options: OPTIONS,
+    default: "deny",
+  }
+  const confirm = (resolution, over = {}) =>
+    widget({ renderer: "kt.confirm", spec: { ...spec, ...over }, resolution })
+  const line = (w) => w.find('[data-test="widget-folded"]')
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it("folds to one line when it is answered, and opens and folds again", async () => {
+    const w = mount(WidgetBlock, {
+      props: { widget: confirm({}), host: host() },
+      attachTo: document.body,
+    })
+    expect(line(w).exists()).toBe(false)
+    expect(w.findAll(".ui-event-body button")).toHaveLength(4)
+    await w.setProps({ widget: confirm({ replied: true, repliedActionId: "deny" }) })
+    expect(line(w).text()).toContain("bash")
+    expect(line(w).text()).toContain("npm test")
+    expect(line(w).text()).toContain("→ Deny")
+    expect(w.find(".ui-event-body").isVisible()).toBe(false)
+    await line(w).trigger("click")
+    expect(w.find(".ui-event-body").isVisible()).toBe(true)
+    await w.find(".ui-event-minimize").trigger("click")
+    expect(line(w).exists()).toBe(true)
+    w.unmount()
+  })
+
+  it.each([
+    [{ replied: true, repliedActionId: "allow_once", repliedBy: "Ruby" }, "→ Allow once · Ruby"],
+    [{ timedOut: true }, "timed out"],
+  ])("tells how it ended: %o", (resolution, words) => {
+    const w = mount(WidgetBlock, { props: { widget: confirm(resolution), host: host() } })
+    expect(line(w).text()).toContain(words)
+  })
+
+  it("leaves another answered question open", () => {
+    const over = { options: [{ id: "a", label: "Postgres" }], default: "" }
+    const w = mount(WidgetBlock, {
+      props: { widget: confirm({ replied: true, repliedActionId: "a" }, over), host: host() },
+    })
+    expect(line(w).exists()).toBe(false)
+    expect(w.find(".ui-event-body").isVisible()).toBe(true)
   })
 })

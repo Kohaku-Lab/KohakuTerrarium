@@ -38,6 +38,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
+import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { ACTION, FOOT, NOTE } from "@/features/session/touch/files/look"
@@ -63,6 +64,7 @@ const STATES = { busy: "touch.session.busy", stopped: "touch.session.stopped", p
 
 const ctx = useSessionV2()
 const { t } = useI18n()
+const { absentLine } = useMachineTexts()
 const live = useGraphLiveStore()
 const { asks } = useSessionWaits(ctx)
 
@@ -85,7 +87,8 @@ const picked = computed(() => {
   const creature = graph.value.columns.find((column) => column.id === selected.value)?.creature
   if (creature) {
     const state = waiters.value.includes(creature.name) ? "touch.ask.waits" : STATES[creature.status] || "touch.session.idle"
-    return { kind: "creature", name: creature.name, line: [t(state), creature.model].filter(Boolean).join(" · ") }
+    const line = creature.status === "away" ? absentLine(creature) : [t(state), creature.model].filter(Boolean).join(" · ")
+    return { kind: "creature", name: creature.name, line }
   }
   const channel = channels.value.find((row) => row.id === selected.value)?.channel
   return channel ? { kind: "channel", name: channel.name, line: channel.description || t("touch.graph.heard", { n: channel.listeners.length }) } : null

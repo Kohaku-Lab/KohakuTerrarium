@@ -1,6 +1,8 @@
 """Creatures and channels removed, or creatures stopped, while their machine is away."""
 
 import json
+import time
+from contextlib import asynccontextmanager
 from dataclasses import replace
 
 import httpx
@@ -183,6 +185,10 @@ async def control(creature, action, *, ident="a"):
     return await GroupControlNodeTool()._execute(args, context=context_of(creature))
 
 
+async def use_control(creature, action):
+    return await use(creature, GroupControlNodeTool(), creature_id="a", action=action)
+
+
 @pytest.mark.parametrize(
     ("actions", "done"),
     [
@@ -235,6 +241,24 @@ async def test_a_creature_is_held_back_when_its_machine_is_back(actions, done):
         await service.list_creatures()
         await service.group.kin.settled()
         assert a.is_running and not a.paused
+
+
+@pytest.mark.parametrize(
+    ("hold", "back"), [("stop", "start"), ("kill", "start"), ("pause", "resume")]
+)
+async def test_what_only_waits_is_taken_back(hold, back):
+    async with two_workers() as (service, engines, _w1, _w2):
+        a, b, _c = await _team(service, engines)
+        await service.leave()
+        assert (await control(b, hold)).error is None
+        taken = json.loads(await use_control(b, back))
+        assert taken["taken_back"] == hold and "had not done it" in taken["note"]
+        again = await control(b, back)
+        assert "Nothing was changed" in again.error
+        await service.come_back()
+        await service.list_creatures()
+        await service.group.kin.settled()
+        assert a.is_running and not a.paused and not a.killed
 
 
 async def test_one_made_privileged_meanwhile_is_not_stopped():
@@ -321,19 +345,14 @@ async def test_the_session_page_stops_and_removes_on_a_machine_that_is_away(
         gone = await _child(one.engine, "gone", first, graph=first.graph_id)
         await one.service.list_creatures()
         await one.leave()
-        app = FastAPI()
-        app.dependency_overrides[get_service] = lambda: one.service
-        app.include_router(ctl.router, prefix="/sessions")
-        app.include_router(active.router, prefix="/active")
-        transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
+        async with _page(one.service) as http:
             at = f"/sessions/{first.graph_id}/creatures/kid"
+            started = await http.post(f"{at}/start")
+            assert "machine 'w1' is not connected" in started.text
             for _twice in range(2):
                 stopped = await http.post(f"{at}/stop")
                 assert stopped.status_code == 200, stopped.text
                 assert stopped.json()["waiting"] == [{"name": "kid", "machine": "w1"}]
-            started = await http.post(f"{at}/start")
-            assert "machine 'w1' is not connected" in started.text
             removed = await http.delete(
                 f"/active/{first.graph_id}/creatures/{gone.creature_id}"
             )
@@ -380,6 +399,90 @@ async def test_the_session_page_removes_what_is_below_on_a_machine_that_is_away(
         await wait_until(lambda: direct.creature_id not in one.engine, timeout=10)
         notes = one.service._record.removed_creatures
         await wait_until(lambda: not notes, timeout=10)
+
+
+@asynccontextmanager
+async def _page(service):
+    app = FastAPI()
+    app.dependency_overrides[get_service] = lambda: service
+    app.include_router(ctl.router, prefix="/sessions")
+    app.include_router(active.router, prefix="/active")
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
+        yield http
+
+
+async def test_the_page_shows_and_changes_creatures_whose_machine_is_away(
+    tmp_path, monkeypatch
+):
+    async with (
+        host_and_worker(tmp_path, monkeypatch) as one,
+        _page(one.service) as http,
+    ):
+        lead = await one.service.add_creature(
+            AgentConfig(name="lead"), is_privileged=True
+        )
+        far = await _child(one.engine, "far", lead)
+        alone = await _saved(one, "alone")
+        await one.service.list_creatures()
+        await one.service.group.kin.settled()
+        before = time.time()
+        await one.leave()
+
+        async def shown(session_id):
+            session = await http.get(f"/active/{session_id}")
+            listed = await http.get(f"/active/{session_id}/creatures")
+            assert session.json()["creatures"] == listed.json()
+            graphs = (await one.service.runtime_graph_snapshot())["graphs"]
+            (graph,) = [
+                g
+                for g in graphs
+                if session_id in {m["graph_id"] for m in g.get("members", [g])}
+            ]
+            rows = {row["name"]: row for row in graph["creatures"]}
+            assert rows.keys() == {row["name"] for row in listed.json()}
+            for row in listed.json():
+                for key in ("away_since", "held"):
+                    assert row.get(key) == rows[row["name"]].get(key)
+            return session.json()["session_id"], rows
+
+        # The team goes on under the part that is there, by either id.
+        for session_id in (lead.graph_id, far.graph_id):
+            found, rows = await shown(session_id)
+            assert found == lead.graph_id
+            assert "away_since" not in rows["lead"]
+            assert rows["far"]["home_node"] == "w1" and rows["far"]["held"] == ""
+            assert rows["far"]["parent_creature_id"] == lead.creature_id
+            assert before - 1 <= rows["far"]["away_since"] <= time.time()
+        (listing,) = (await http.get("/active")).json()
+        assert listing["creatures"] == 2
+        graphs = (await one.service.runtime_graph_snapshot())["graphs"]
+        (graph,) = [g for g in graphs if g["graph_id"] == alone.graph_id]
+        assert graph["away_since"] and graph["creatures"][0]["name"] == "alone"
+
+        at = f"/sessions/{lead.graph_id}/creatures/far"
+        assert (await http.post(f"{at}/start")).status_code == 404
+        assert (await http.post(f"{at}/stop")).json()["waiting"]
+        assert (await shown(lead.graph_id))[1]["far"]["held"] == "stop"
+        (away,) = one.service._record.absent_workers()
+        assert away["creatures"] == {far.creature_id: "stop", alone.creature_id: ""}
+        assert (await http.post(f"{at}/start")).status_code == 200
+        assert (await shown(lead.graph_id))[1]["far"]["held"] == ""
+
+        for ident in (far, alone):
+            gone = await http.delete(
+                f"/active/{ident.graph_id}/creatures/{ident.creature_id}"
+            )
+            assert gone.json()["waiting"], gone.text
+        assert (await shown(lead.graph_id))[1].keys() == {"lead"}
+        assert (await http.get(f"/active/{alone.graph_id}")).status_code == 404
+        (away,) = one.service._record.absent_workers()
+        assert away["sessions"] == []
+        assert away["removed"] == sorted({far.graph_id, alone.graph_id})
+        assert away["creatures"] == {}
+
+        await one.come_back()
+        await wait_until(lambda: not one.engine.list_creatures(), timeout=10)
 
 
 async def test_a_machine_that_only_does_not_answer_removes_it_later(monkeypatch):

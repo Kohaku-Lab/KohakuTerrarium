@@ -25,6 +25,12 @@ logger = get_logger(__name__)
 _make_job_label = make_job_label
 
 
+def _kept_change(result_metadata: Any) -> dict[str, Any]:
+    """The lines a tool changed in a file, also when it failed in part."""
+    change = isinstance(result_metadata, dict) and result_metadata.get("change")
+    return {"change": change} if change else {}
+
+
 class AgentRuntimeToolsMixin:
     def _should_notify_controller_on_background_complete(self, job_id: str) -> bool:
         meta = self._direct_job_meta.get(job_id)
@@ -202,7 +208,8 @@ class AgentRuntimeToolsMixin:
     def _on_bg_complete(self, event: TriggerEvent) -> None:
         """Handle background tool/sub-agent completion."""
         job_id = getattr(event, "job_id", "")
-        if not self._running:
+        cleared = job_id in getattr(self, "_cleared_job_ids", set())
+        if not self._running and not cleared:
             return
         self._end_call(job_id, event)
         is_subagent = job_id.startswith("agent_")
@@ -252,6 +259,7 @@ class AgentRuntimeToolsMixin:
                     "cancelled": cancelled,
                     "final_state": final_state,
                     "result": content if is_subagent else structured_result,
+                    **_kept_change(context.get("result_metadata")),
                     "tools_used": tools_used,
                     "turns": sa_meta.get("turns", 0),
                     "duration": sa_meta.get("duration", 0),
@@ -291,6 +299,7 @@ class AgentRuntimeToolsMixin:
                 "output": event.content,
                 "output_preview": content[:5000],
                 "exit_code": exit_code,
+                **_kept_change(result_metadata),
             }
             if isinstance(result_metadata, dict):
                 canvas_preview = result_metadata.get("canvas_preview")
@@ -322,7 +331,7 @@ class AgentRuntimeToolsMixin:
             if event.context is None:
                 event.context = {}
             event.context["spawned_in_turn"] = spawn_turn
-        if job_id in getattr(self, "_cleared_job_ids", set()):
+        if cleared:
             # A clear flow discarded this job's turn: its output must not
             # re-enter the conversation that is being rerun.
             self._clear_direct_job_tracking(job_id)

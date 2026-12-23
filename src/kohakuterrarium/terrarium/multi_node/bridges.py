@@ -8,6 +8,7 @@ the record joins the team when all its members run.
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.terrarium.multi_node.group.returned import settle_told
 from kohakuterrarium.terrarium.multi_node.left_behind import carry_out
 from kohakuterrarium.terrarium.multi_node.names import is_here
 from kohakuterrarium.terrarium.multi_node.record import (
@@ -63,6 +64,9 @@ async def learn_bridges(
     if channels:
         await hear_again(service)
         await service.list_creatures()
+    own = {one.graph_id for one in record.creatures.get(node_id, ())}
+    linked = {graph for link in channels for _node, graph in link}
+    await settle_told(service, own | linked)
 
 
 async def hear_again(service: "MultiNodeTerrariumService") -> None:
@@ -73,7 +77,6 @@ async def hear_again(service: "MultiNodeTerrariumService") -> None:
     were removed meanwhile go first.
     """
     await carry_out(service)
-    await _end_subscriptions(service)
     record = record_of(service)
     waiting = record.unheard
     adapter = await local_broadcast_adapter(service) if waiting else None
@@ -106,7 +109,7 @@ async def hear_again(service: "MultiNodeTerrariumService") -> None:
             waiting.discard(bridge)
 
 
-async def _end_subscriptions(service: "MultiNodeTerrariumService") -> None:
+async def end_subscriptions(service: "MultiNodeTerrariumService") -> None:
     """End what machines that were away still hear of graphs of another team now."""
     record = record_of(service)
     for key, target_graph in list(record.unended.items()):
@@ -117,4 +120,4 @@ async def _end_subscriptions(service: "MultiNodeTerrariumService") -> None:
             await unsubscribe(service, key, target_graph)
 
 
-__all__ = ["Bridge", "hear_again", "learn_bridges"]
+__all__ = ["Bridge", "end_subscriptions", "hear_again", "learn_bridges"]

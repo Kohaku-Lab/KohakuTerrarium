@@ -52,7 +52,7 @@ async def gather_parts(
     for graph_id, answer in answers:
         if isinstance(answer, BaseException):
             logger.debug("no part", graph_id=graph_id, error=str(answer))
-            known = _last_known(service, asked[graph_id], graph_id)
+            known = last_known(service, asked[graph_id], graph_id)
             parts.append({**known, "silent": True})
         elif answer is not None:
             parts.append(answer)
@@ -60,7 +60,7 @@ async def gather_parts(
         node = None if graph_id in asked else away.get(graph_id)
         if node is not None:
             since = record.left.get(node, 0.0)
-            known = _last_known(service, node, graph_id)
+            known = last_known(service, node, graph_id)
             parts.append({**known, "away_since": since})
     return parts
 
@@ -76,9 +76,10 @@ def is_there(part: dict[str, Any]) -> bool:
     return "away_since" not in part and not part.get("silent")
 
 
-def _last_known(
+def last_known(
     service: "MultiNodeTerrariumService", node: str, graph_id: str
 ) -> dict[str, Any]:
+    """The part of a machine as it listed its creatures last."""
     known = service._record.creatures.get(node, ())
     part = part_from_infos(graph_id, [c for c in known if c.graph_id == graph_id])
     held = service._record.removed_creatures.held_back(graph_id)
@@ -91,4 +92,4 @@ def _last_known(
     return {**part, "machine": node}
 
 
-__all__ = ["gather_parts", "is_there", "part_of"]
+__all__ = ["gather_parts", "is_there", "last_known", "part_of"]

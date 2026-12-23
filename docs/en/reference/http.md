@@ -129,7 +129,7 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 | `DELETE /api/sessions/active/{session_id}` | Stop the session. It stays saved and can be resumed. |
 | `POST /api/sessions/active/{session_id}/end` | End the conversation: stop it and take it off the list of open ones. |
 | `POST /api/sessions/open/{conversation_id}/end` | The same for a conversation that may not be running; it is not resumed for that. |
-| `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session. |
+| `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session, on every machine. One whose machine is away has `away_since` (seconds since the epoch, 0 when not known) and `held`: what the machine does to it once it is back (`stop`, `kill`, `pause` or empty). |
 | `POST /api/sessions/active/{session_id}/creatures` | Add a creature. Body: [`CreatureAdd`](#creatureadd). |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | Rename a creature: `{name}`. |
 | `POST /api/sessions/active/{session_id}/recipes` | Apply a recipe to the running session: `{config_path}`. |
@@ -920,6 +920,24 @@ Response: `{"path", "root", "reason", "status", "kind", "added", "removed",
 `no_newline` (the file ends without one) or `cut` (over 2000 characters). At most
 5000 lines are sent; `truncated` says more were left out. `status` is `null` for
 a file without changes. `reason` can also be `too_large`.
+
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/undo`
+
+Take back lines that file tools of the creature changed, or make them again. Works while the creature runs, on
+its machine; the creature learns of it with its next input.
+
+Body: `{"changes": [...], "again": false, "texts": {}}`. `changes` are the `change` fields of tool results, oldest
+first; each may have `only`, the numbers of the places meant (a new file is place `0`; to make it again,
+`made` needs its `text`). `texts` maps paths to unsaved texts of open files.
+
+Response: `{"done": ["<change id>:<number>"], "refused": [{"key", "path", "reason"}], "texts": {path: text}}`.
+`texts` holds the unsaved texts after the undo. A `reason` is `changed` (the lines are different by now),
+`unclear` (they stand there more than once), `unsaved`, `missing`, `exists`, `denied` or `lost` (the change
+was not kept).
+
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/undone`
+
+Response: `{"undone": ["<change id>:<number>"]}`, the places that are taken back now.
 
 ---
 

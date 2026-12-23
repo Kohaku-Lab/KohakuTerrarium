@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.studio.gems.host.host import GemHost
+from kohakuterrarium.studio.gems.talk.reasons import TALKED
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import lifecycle
@@ -112,6 +113,10 @@ def _last_user(messages: list[dict]) -> str:
     return " ".join(part.get("text", "") for part in content)
 
 
+def _of_talk(entry: dict) -> bool:
+    return entry["reasons"] == [TALKED]
+
+
 class Life:
     """A server's engine with its Gems, and the clock they live by."""
 
@@ -173,8 +178,13 @@ class Life:
         await self.clock.advance(seconds, self.settled)
 
     def wakes(self, since: float = 0) -> list[dict]:
-        entries = self.ruby.folder.diary.page(500)
-        return [e for e in entries[::-1] if e["started"] >= since]
+        """The entries of its diary that are of a wake, oldest first."""
+        entries = self.ruby.folder.diary.page(500)[::-1]
+        return [e for e in entries if e["started"] >= since and not _of_talk(e)]
+
+    def talks(self) -> list[dict]:
+        """The entries of its diary for what it did in a conversation."""
+        return [e for e in self.ruby.folder.diary.page(500)[::-1] if _of_talk(e)]
 
     async def creature(self, name: str, title: str = "") -> Any:
         """A session of the user with one creature of that config."""

@@ -24,10 +24,21 @@ export function useMachineTexts() {
     return machine.since ? t("machine.sinceShort", { time: time(machine) }) : t("machine.awayShort")
   }
 
+  /** Of a creature that cannot be asked: "away since 14:02 · stops once it is back". */
+  function absentLine({ awaySince = null, held = "", silent = false }) {
+    const line = silent ? t("machine.status.silent") : awayShort({ since: awaySince })
+    const later = {
+      stop: "machine.stopsThen",
+      kill: "machine.stopsThen",
+      pause: "machine.pausesThen",
+    }
+    return later[held] ? `${line} · ${t(later[held])}` : line
+  }
+
   /** What becomes of the old machine's copy once another one has the session. */
   function onReturn(machine) {
     return t("machine.takeover.onReturn", { machine: machine.nodeId })
   }
 
-  return { awaySentence, awayShort, onReturn }
+  return { awaySentence, awayShort, absentLine, onReturn }
 }
