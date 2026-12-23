@@ -11,7 +11,6 @@ from kohakuterrarium.errors import (
     NotFoundError,
 )
 from kohakuterrarium.studio._runtime import as_engine
-from kohakuterrarium.studio.gems.host import letters
 from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.record.folder import (
     GemFolder,
@@ -20,8 +19,9 @@ from kohakuterrarium.studio.gems.record.folder import (
 )
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import GemSettings
-from kohakuterrarium.studio.gems.rhythm.clock import Clock
+from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.studio.manage.watch.clock import Clock
 from kohakuterrarium.utils.file.lock import FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 
@@ -59,7 +59,7 @@ class GemHost:
 
     async def stop(self) -> None:
         """End every life in this process; another one may go on with them."""
-        letters.unregister(self.engine)
+        letters.unregister(self.engine, self)
         async with self._lock:
             living, self._living = list(self._living.values()), {}
             for gem in living:
@@ -158,6 +158,10 @@ class GemHost:
         for living in self._living.values():
             if living.gem is not gem and living.name.casefold() == name.casefold():
                 raise ConflictError(f"There is a Gem called {name!r} already")
+        if name.casefold() != gem.name.casefold() and name.casefold() in {
+            taken.casefold() for taken in letters.names(self.engine)
+        }:
+            raise ConflictError(f"Somebody called {name!r} looks after KT already")
         if about.get("creature") and self._reach.refuses(about["creature"]):
             raise InvalidRequestError(f"{about['creature']!r} cannot be used")
         settings = GemSettings.from_dict(gem.settings.to_dict())

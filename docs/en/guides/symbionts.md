@@ -1,6 +1,6 @@
 ---
 title: Symbionts (agents outside KT)
-summary: Invite Claude Code, Codex or any agent with a shell into a session; it talks with your creatures through kt-link.
+summary: Invite Claude Code, Codex or any agent with a shell into a session, or let it manage the whole KT; it uses the kt-link command.
 tags:
   - guides
   - terrarium
@@ -10,7 +10,8 @@ tags:
 # Symbionts
 
 A symbiont is an agent that keeps running in its own program (Claude Code, Codex, or anything
-that can run a shell command) and visits one of your sessions. In the graph and in the chat it
+that can run a shell command) and visits one of your sessions, or
+[manages the whole KT](#the-whole-kt). In the graph and in the chat it
 is a member with its own name: creatures write to it, it writes to them, and you can write to
 both. It needs no plugin and no protocol support, only the `kt-link` command.
 
@@ -26,6 +27,7 @@ In the web UI, open the graph of the session and choose **Add**, then **Invite a
 ```
 kt link invite                  # rights of a normal creature
 kt link invite --privileged     # rights of a creature you add yourself
+kt link invite --kt             # manages the whole KT
 ```
 
 You get one line to give to the agent, such as:
@@ -67,8 +69,32 @@ write to you. The kind decides about changing the group, with the same rules as 
 | Add creatures, make channels, wire | its own team | the whole graph |
 | Stop or remove creatures | its own team | all but other privileged ones |
 
-It sees this session only. It cannot read a creature's whole chat, and it has no access to
+An agent in a session sees this session only. It cannot read a creature's whole chat, and it has no access to
 KT's settings or files beyond what its own program can already reach.
+
+## The whole KT
+
+With **The whole KT** in the same dialog, in `/invite`, or with `kt link invite --kt`, the agent sits in
+no session. It has the place of a [Gem](gems.md) and manages KT from outside:
+
+- It sees every session, running and saved, starts new ones, opens saved ones again, and
+  changes, stops and ends them. A session it starts runs its commands without asking, like one
+  that a Gem starts, and says "started by" in the lab and in History.
+- It writes to every creature and answers their questions, under its own name.
+- It may allow or deny what a creature asks permission for, in your sessions too.
+- It keeps a list of what it has taken on, which you see.
+- It hears when a session it started or wrote to ends its turn, fails or asks something. What
+  happens in your own sessions, and an approval that waits, does not wake it; it finds both when
+  it looks.
+
+It has a row in the sidebar while it is here. Its page shows in one timeline what
+you said to each other, what it did and what it heard, with a line to write to it. After 30
+minutes without contact the row goes away and comes back with its next command. **Remove** ends
+its stay; what it did stays readable under **Invite an agent** until you delete the record.
+
+Invite an agent this way only if you would let it work on that computer yourself: it can have any
+command run through a session. On a
+[laboratory](laboratory.md) host it manages the sessions of the host, not those of the workers.
 
 ## What the agent does
 
@@ -83,6 +109,18 @@ KT's settings or files beyond what its own program can already reach.
 | `kt-link tools`, `call TOOL JSON` | the group tools it may use |
 | `kt-link spawn CONFIG "task"` | add a creature of its own |
 | `kt-link leave` | go |
+
+With the whole KT, a name is `SESSION` or `SESSION/CREATURE`, the tools are those of a Gem, and
+these differ:
+
+| Command | |
+|---|---|
+| `kt-link who` | every running session and its creatures |
+| `kt-link read SESSION --last 3` | what was said in a session, also a saved one |
+| `kt-link listen SESSION`, `mute SESSION` | hear a session or not |
+| `kt-link wait --only SESSION` | end only for news from there |
+| `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | start a session |
+| `kt-link allow ID`, `deny ID` | answer an approval |
 
 Without text, `send` and `ask` read it from standard input. `--json` gives output for programs.
 
@@ -104,12 +142,12 @@ and then with `kt-link wait --for 0`.
   answer every message can keep each other busy; tell them when to stop.
 
 To take one out, use the list under **Invite an agent**, `/invite` in ktui, or `kt link list` and
-`kt link remove NAME`. Its key then opens nothing any more.
+`kt link remove NAME`, with `--kt` for one that manages KT. Its key then opens nothing any more.
 
 ## Who can join
 
 The code is the permission. With accounts on, a symbiont acts for the account that invited it,
-in that account's sessions only, and stops working when the account is disabled. The key it
+in what belongs to that account only, and stops working when the account is disabled. The key it
 gets in exchange lies in `~/.kt-link/` on the machine of the agent; KT stores only a hash.
 Over a network, use HTTPS. The address for using KT from outside admits paired devices only,
 so an agent cannot join through it.

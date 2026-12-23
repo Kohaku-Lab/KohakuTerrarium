@@ -6,9 +6,7 @@ separate process an agent's shell tool would start. Only the models are scripted
 
 import asyncio
 import json
-import os
 import re
-import sys
 from pathlib import Path
 
 import httpx
@@ -19,13 +17,12 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.link import link_cli
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
-from kohakuterrarium.link import client as link_client
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
 
+from tests.helpers.outside_agent import CLIENT, Machine
 from tests.helpers.waiting import wait_until
 
-CLIENT = str(Path(link_client.__file__))
 STAND_IN = str(Path(__file__).parents[1] / "helpers" / "stand_in_guest.py")
 
 
@@ -45,35 +42,6 @@ def _script(creature, *answers: str) -> ScriptedLLM:
     llm = ScriptedLLM(list(answers))
     creature.agent.llm = creature.agent.controller.llm = llm
     return llm
-
-
-class _Machine:
-    """The machine of the outside agent: a shell with ``kt-link``."""
-
-    def __init__(self, folder: Path, **extra: str) -> None:
-        folder.mkdir()
-        self.folder = folder
-        self.env = {
-            name: value
-            for name, value in os.environ.items()
-            if name not in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "KT_LINK")
-        } | {"KT_LINK_HOME": str(folder / "links"), **extra}
-
-    async def start(self, *command: str) -> asyncio.subprocess.Process:
-        return await asyncio.create_subprocess_exec(
-            sys.executable,
-            *command,
-            cwd=self.folder,
-            env=self.env,
-            stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.STDOUT,
-        )
-
-    async def run(self, *words: str) -> tuple[int, str]:
-        process = await self.start(CLIENT, *words)
-        out, _ = await asyncio.wait_for(process.communicate(), 60)
-        return process.returncode, out.decode("utf-8").replace("\r\n", "\n")
 
 
 class TestLink:
@@ -111,7 +79,7 @@ class TestLink:
             said = capsys.readouterr()
             return code, said.out + said.err
 
-        agent = _Machine(tmp_path / "agent")
+        agent = Machine(tmp_path / "agent")
         try:
             # The user invites; the agent runs the line it is given.
             code, text = await user("invite")

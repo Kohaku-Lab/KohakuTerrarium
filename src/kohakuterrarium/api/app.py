@@ -42,6 +42,7 @@ from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.pages.gate import PageGateMiddleware
 from kohakuterrarium.api.remote_access.routes import router as remote_access_router
 from kohakuterrarium.api.static_assets import HashedAssets
+from kohakuterrarium.api.symbionts.keeper import SymbiontKeeper
 from kohakuterrarium.errors import (
     ConflictError,
     KTError,
@@ -78,6 +79,7 @@ from kohakuterrarium.api.routes import app_shims as app_shims_route
 from kohakuterrarium.api.routes import app_update as app_update_route
 from kohakuterrarium.api.routes import gem_chat as gem_chat_route
 from kohakuterrarium.api.routes import gems as gems_route
+from kohakuterrarium.api.routes import symbionts as symbionts_route
 from kohakuterrarium.api.routes import health as health_route
 from kohakuterrarium.api.routes import jobs as jobs_route
 from kohakuterrarium.api.routes import lab_clients as lab_clients_route
@@ -400,6 +402,7 @@ def create_app(
     )
 
     app.state.gem_keeper = GemKeeper(app)
+    app.state.symbiont_keeper = SymbiontKeeper(app)
 
     # L4 — login gate (no-op unless accounts are ``required``). Both gates sit inside
     # CORS, which answers preflights and lets pages of other origins read a refusal.
@@ -547,6 +550,9 @@ def create_app(
 
     app.include_router(gems_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(gem_chat_route.router, prefix="/api/gems", tags=["gems"])
+    app.include_router(
+        symbionts_route.router, prefix="/api/symbionts", tags=["symbionts"]
+    )
 
     # The non-empty Studio prefix permits composite routers to expose empty-path
     # index routes under FastAPI's prefix/path validation rules.

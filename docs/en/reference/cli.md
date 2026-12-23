@@ -270,12 +270,12 @@ kt open <path>...
 ### `kt link`
 
 Invite an agent that runs outside KT (Claude Code, Codex, ...) into a session of the running
-server. See [Symbionts](../guides/symbionts.md).
+server, or to manage the whole KT. See [Symbionts](../guides/symbionts.md).
 
 ```
-kt link invite [--privileged] [--at URL] [--session NAME] [--url URL]
-kt link list [--session NAME] [--url URL]
-kt link remove NAME [--session NAME] [--url URL]
+kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL]
+kt link list [--session NAME | --kt] [--url URL]
+kt link remove NAME [--session NAME | --kt] [--url URL]
 ```
 
 - `invite`: print the line to give to the agent. The code works once, for 10 minutes.
@@ -284,6 +284,7 @@ kt link remove NAME [--session NAME] [--url URL]
 - `--privileged`: the agent may change the whole graph, like a creature you add.
 - `--at`: the address the agent reaches this server at, when it is on another machine.
 - `--session`: id or name of the session; not needed when only one is open.
+- `--kt`: the whole KT instead of a session: the agent manages it, as a Gem does.
 - `--url`: the KT server to ask; default: the one `kt serve` started here.
 
 The agent itself uses `kt-link` (`kt link` followed by `join`, `who`, `send`, `ask`, `wait`,

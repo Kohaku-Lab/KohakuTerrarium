@@ -13,7 +13,7 @@
       </nav>
 
       <div class="flex flex-col min-h-0">
-        <div v-if="form.kind === 'guest'" class="flex-1 min-h-0 overflow-y-auto px-5 py-4"><InvitePanel :session-id="ctx.sessionId.value" @changed="ctx.refresh()" /></div>
+        <div v-if="form.kind === 'guest'" class="flex-1 min-h-0 overflow-y-auto px-5 py-4"><InvitePanel :session-id="ctx.sessionId.value" @changed="ctx.refresh()" @opened="close" /></div>
         <fieldset v-else class="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-4 border-none m-0 min-w-0" :disabled="busy || !!resume">
           <template v-if="form.kind === 'creature' || form.kind === 'inline'">
             <label class="flex flex-col gap-1">

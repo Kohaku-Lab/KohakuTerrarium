@@ -51,6 +51,15 @@ def _worker_of(meta: dict[str, Any]) -> str:
 SCHEMA_VERSION = 6
 
 
+def starter_name(meta: dict[str, Any]) -> str:
+    """Who started the session of ``meta`` for the user; empty when the user did.
+
+    The session a Gem itself lives in is marked without a name.
+    """
+    mark = meta.get("started_by")
+    return str(mark.get("name") or "") if isinstance(mark, dict) else ""
+
+
 @dataclass
 class SessionIndexEntry:
     """One row of the session-listing sidecar."""
@@ -94,6 +103,8 @@ class SessionIndexEntry:
     pwd_change_error: dict | None = None
     # A row without it reads like a session without owners, so no rebuild is due.
     owners: list[str] = field(default_factory=list)
+    # The name of the Gem or Symbiont that started it; an older row has none.
+    started_by: str = ""
 
     _search_rowid: int = 0
 
@@ -178,6 +189,7 @@ class SessionIndexEntry:
             pwd_change_pending=bool(meta.get(PENDING_KEY)),
             pwd_change_error=meta.get(FAILURE_KEY),
             owners=owners_of(meta),
+            started_by=starter_name(meta),
         )
 
     @classmethod
@@ -226,6 +238,7 @@ class SessionIndexEntry:
             "pwd_change_pending",
             "pwd_change_error",
             "owners",
+            "started_by",
             "_search_rowid",
         ):
             if f in d:

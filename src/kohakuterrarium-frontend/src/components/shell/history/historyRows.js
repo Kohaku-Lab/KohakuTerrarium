@@ -55,7 +55,7 @@ export function sessionStatus(session) {
  * latest prompt; both read as plain text, and `summaryText` is the summary as it
  * was written. Plus the config, member count, working directory, the
  * project it belongs to (as the server says), its machine, status, origin,
- * turn count and the latest exchange.
+ * who started it for the user, turn count and the latest exchange.
  */
 export function historyRow(session) {
   const recipe = savedSessionLabel(session)
@@ -90,6 +90,7 @@ export function historyRow(session) {
     status: sessionStatus(session),
     // The machine whose own part this is, when the session went on on another one.
     keptFrom: session?.kept_from || "",
+    startedBy: session?.started_by || "",
     forkedFrom: session?.parent_session_id || "",
     forks: session?.forked_children?.length || 0,
     migratedFrom: session?.migrated_from_version || 0,

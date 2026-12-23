@@ -1,5 +1,6 @@
-"""Agents outside KT in the session (``/invite``, ``i`` on the Graph page): invite one, see who
-was invited, take one out. They reach a session through the KT server it runs in."""
+"""Agents outside KT (``/invite``, ``i`` on the Graph page): invite one into the session or to
+manage the whole KT, see who was invited, take one out. They come in through the KT server.
+"""
 
 import asyncio
 import time
@@ -41,6 +42,12 @@ KINDS = (
         "group": "invite an agent",
     },
 )
+WHOLE_KT = {
+    "label": "The whole KT",
+    "detail": "manages KT from outside: starts sessions, talks with every creature",
+    "value": "invite:whole-kt",
+    "group": "invite an agent",
+}
 
 
 def guest_of(creature: Any) -> dict[str, Any] | None:
@@ -61,7 +68,7 @@ class Guests:
         self.shell = shell
 
     async def open(self) -> None:
-        """The two kinds of invitation, then who was invited."""
+        """The kinds of invitation, then who was invited."""
         shell = self.shell
         if not getattr(shell.engine, "keeps_running", False):
             close = [{"id": "close", "label": "Close"}]
@@ -70,40 +77,47 @@ class Guests:
             return
         try:
             listed = await shell.engine.guests()
-            items = [*KINDS, *_guests(listed), *_invitations(listed)]
+            kinds = [*KINDS, WHOLE_KT] if listed.get("manageable") else KINDS
+            items = [*kinds, *_guests(listed), *_invitations(listed)]
             title = "Agents outside KT (Claude Code, Codex, …)"
             answer = await shell.panel(Picker(items=items, title=title, max_visible=10))
             verb, _, what = str(answer or "").partition(":")
             if verb == "invite":
-                await self._invite(what == "privileged")
+                await self._invite(what)
             elif verb:
-                name = next(i["label"] for i in items if i["value"] == answer)
-                await self._take_out(verb, what, name)
+                rows = [*listed["guests"], *listed["invitations"]]
+                row = next(r for r in rows if r["guest_id"] == what)
+                await self._take_out(row)
         except RemoteError as exc:
             logger.warning("guests not changed", error=str(exc))
             shell.app.notify(one_line(exc.detail, 120), "error")
 
-    async def _take_out(self, verb: str, guest_id: str, name: str) -> None:
-        shell, name = self.shell, name.removeprefix(f"{MARK} ")
-        question = (
-            f"Remove {name} from the session?"
-            if verb == "guest"
-            else "Take back this invitation?"
-        )
+    async def _take_out(self, row: dict[str, Any]) -> None:
+        shell, name, manages = self.shell, row.get("name"), row.get("whole_kt")
+        question = "Take back this invitation?"
+        if name:
+            place = "KT" if manages else "the session"
+            question = f"Remove {name} from {place}?"
         if not await shell.panel(Confirm(question=question)):
             return
-        await shell.engine.remove_guest(guest_id)
+        engine = shell.engine
+        await (engine.remove_manager if manages else engine.remove_guest)(
+            row["guest_id"]
+        )
         shell.sync_creatures()
-        done = f"removed {name}" if verb == "guest" else "the invitation is taken back"
+        done = f"removed {name}" if name else "the invitation is taken back"
         shell.app.notify(done, "success")
 
     # -- the invitation ---------------------------------------------------
 
-    async def _invite(self, privileged: bool) -> None:
+    async def _invite(self, kind: str) -> None:
         """Shows the line to give away until it is used, or the card is closed."""
-        shell = self.shell
-        made = await shell.engine.invite_guest(privileged)
-        lines = join_lines(made["code"], shell.engine.session.base_url)
+        shell, engine = self.shell, self.shell.engine
+        if kind == "whole-kt":
+            made = await engine.invite_manager()
+        else:
+            made = await engine.invite_guest(kind == "privileged")
+        lines = join_lines(made["code"], engine.session.base_url)
         used = asyncio.create_task(self._used(made["guest_id"]))
         with_kt = True
         try:
@@ -165,6 +179,8 @@ def _invitations(listed: dict[str, Any]) -> list[dict]:
 
 
 def _kind(guest: dict[str, Any]) -> str:
+    if guest.get("whole_kt"):
+        return "manages KT"
     return "privileged" if guest["privileged"] else "normal"
 
 

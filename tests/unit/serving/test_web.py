@@ -61,15 +61,22 @@ async def test_api_lifespan_records_ready_boundary(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "outside, gems, stops",
-    [(False, False, True), (True, False, False), (False, True, False)],
+    "outside, who, managed, stops",
+    [
+        (False, "gem_keeper", False, True),
+        (True, "gem_keeper", False, False),
+        (False, "gem_keeper", True, False),
+        (False, "symbiont_keeper", True, False),
+    ],
 )
-def test_an_unused_server_stays_while_other_devices_or_a_gem_may_need_it(
-    monkeypatch, outside, gems, stops
+def test_an_unused_server_stays_while_other_devices_or_a_manager_may_need_it(
+    monkeypatch, outside, who, managed, stops
 ):
-    """Devices arrive at a port of their own, and a sleeping Gem wants to wake again."""
-    keeper = SimpleNamespace(has_gems=lambda: gems)
-    state = SimpleNamespace(remote_access=_Switch(outside), gem_keeper=keeper)
+    """Devices arrive at a port of their own, and who manages KT goes on in it."""
+    nobody = SimpleNamespace(has_any=lambda: False)
+    keepers = {"gem_keeper": nobody, "symbiont_keeper": nobody}
+    keepers[who] = SimpleNamespace(has_any=lambda: managed)
+    state = SimpleNamespace(remote_access=_Switch(outside), **keepers)
     app = SimpleNamespace(state=state)
     server = SimpleNamespace(should_exit=False)
     looks = []

@@ -1,0 +1,217 @@
+"""Integration: an agent outside KT manages the whole KT through ``kt-link``.
+
+The server, the engine, the sessions and the client are the real ones; the client runs
+as the separate process an agent's shell tool would start. The models are scripted.
+"""
+
+import asyncio
+import json
+import re
+
+import httpx
+import pytest
+import uvicorn
+
+from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.cli.commands import build_parser
+from kohakuterrarium.cli.link import link_cli
+from kohakuterrarium.core.events import create_user_input_event
+from kohakuterrarium.studio.manage.unattended import started_by
+from kohakuterrarium.studio.persistence.session_index import close_session_index
+
+from tests.helpers.gem_life import MONDAY, new_life
+from tests.helpers.outside_agent import CLIENT, Machine
+from tests.helpers.waiting import wait_until
+
+pytestmark = pytest.mark.timeout(240)
+
+
+class _Server:
+    """A KT server over the engine of a ``Life``; it can be started again."""
+
+    def __init__(self, life) -> None:
+        self.life = life
+        self.port = 0
+
+    async def start(self) -> None:
+        await self.life.begin()
+        set_service(self.life.service)
+        config = uvicorn.Config(
+            create_app(), host="127.0.0.1", port=self.port, log_level="error"
+        )
+        self._server = uvicorn.Server(config)
+        self._serving = asyncio.create_task(self._server.serve())
+        await wait_until(lambda: self._server.started)
+        self.port = self._server.servers[0].sockets[0].getsockname()[1]
+        self.url = f"http://127.0.0.1:{self.port}"
+
+    async def stop(self) -> None:
+        self._server.should_exit = True
+        # The app shuts the engine down that it was given.
+        await self._serving
+        await self.life.host.stop()
+        set_service(None)
+
+
+class TestSymbionts:
+    async def test_an_outside_agent_manages_kt(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+        life, _minds = new_life(tmp_path, monkeypatch, MONDAY)
+        helper = str(tmp_path / "helper")
+        server = _Server(life)
+        await server.start()
+
+        async def user(*words: str) -> str:
+            """What the user types: ``kt link ... --kt``."""
+            args = ["link", *words, "--kt", "--url", server.url]
+            await asyncio.to_thread(link_cli, build_parser().parse_args(args))
+            said = capsys.readouterr()
+            return said.out + said.err
+
+        async def page(method: str, path: str = "", **body):
+            """What the page of the user asks the server."""
+            url = f"{server.url}/api/symbionts{path}"
+            async with httpx.AsyncClient(timeout=30) as http:
+                answer = await http.request(method, url, json=body or None)
+            assert answer.status_code == 200, answer.text
+            return answer.json()
+
+        agent = Machine(tmp_path / "agent")
+
+        async def kt_link(*words: str) -> str:
+            code, said = await agent.run(*words)
+            assert code == 0, said
+            return said
+
+        try:
+            # The user invites it, with no session open.
+            text = await user("invite")
+            [line] = re.findall(r"^  kt-link (join .*)$", text, re.MULTILINE)
+            said = await kt_link(*line.split(), "--name", "Ruby")
+            assert said.startswith("You are Ruby and manage the whole KT.")
+            assert "Ruby  seen 0m ago" in await user("list")
+            assert "No session is running." in await kt_link("who")
+            (row,) = (await page("GET"))["symbionts"]
+            assert row["here"] and not row["left"]
+
+            # It starts a session, which nobody is asked about, and hears its end.
+            said = await kt_link("spawn", helper, "do the work", "--name", "Work")
+            work = said.split()[0]
+            assert '"Work" started with Work' in said
+            said = await kt_link("wait", "--for", "30")
+            assert f"{work}/Work -> you: has finished its turn" in said
+            assert "Work finished: 42." in said
+            [worker] = life.engine.list_creatures()
+            mark = started_by(life.engine._session_stores[worker.graph_id])
+            assert (mark["kind"], mark["id"]) == ("symbiont", row["id"])
+            assert not worker.agent.plugins.is_enabled("permgate")
+            async with httpx.AsyncClient(timeout=30) as http:
+                (shown,) = (await http.get(f"{server.url}/api/sessions/open")).json()
+            assert shown["started_by"] == "Ruby"
+            assert "do the work" in await kt_link("read", work, "--last", "1")
+
+            # An answer it asked for comes once, not again as news.
+            assert await kt_link("ask", work, "how much?") == "Work finished: 42.\n"
+            assert await kt_link("wait", "--for", "4") == "No new messages.\n"
+
+            # A session of the user: silent, until it writes there itself.
+            mine = await life.creature("helper", "Mine")
+            here = life.file_of(mine)
+            await mine.agent.run("hello")
+            assert await kt_link("wait", "--for", "4") == "No new messages.\n"
+            assert f'{here} "Mine"' in await kt_link("who")
+
+            # The user is asked there. That wakes it not, and it may answer.
+            for answer in ("allow", "deny"):
+                await kt_link("send", f"{here}/Mine", "ask first")
+                await wait_until(
+                    lambda: (mine.turn_status() or {}).get("state") == "waiting"
+                )
+                assert await kt_link("wait", "--for", "4") == "No new messages.\n"
+                waiting = await kt_link("call", "kt_look", '{"at": "waiting"}')
+                assert f"{here}/Mine waits for approval of ask_user" in waiting
+                assert "Blue or red?" in waiting
+                code, said = await agent.run("send", _approval(mine), "yes")
+                assert code == 1 and "for the user to give" not in said
+                said = await kt_link(answer, here)
+                assert f"ask_user of {here}/Mine is" in said
+                said = await kt_link("wait", "--json", "--for", "30")
+                news = json.loads(said.splitlines()[-1])
+                if answer == "allow":
+                    assert news["text"].endswith("Blue or red?")
+                    question = re.findall(r"asks (\S+):", news["text"])[0]
+                    await kt_link("send", question, "Blue")
+                    said = await kt_link("wait", "--for", "30")
+                assert "has finished its turn" in said
+
+            # It changes the graph and keeps a list.
+            change = {"action": "add_creature", "at": here}
+            change["args"] = {"with": helper, "name": "second"}
+            await kt_link("call", "kt_change", json.dumps(change))
+            assert "second idle" in await kt_link("who")
+            said = await kt_link("read", "--last", "1")
+            assert f"Ruby -> {here}: second has joined {here}." in said
+            await kt_link("call", "kt_work", json.dumps({"what": "x", "session": here}))
+            (item,) = await page("GET", f"/{row['id']}/work")
+            assert (item["id"], item["session"]) == ("g1", here)
+
+            # The user writes to it, and a creature by its name; it answers the user.
+            waiting = asyncio.create_task(kt_link("wait"))
+            await _is_waiting(page)
+            await page("POST", f"/{row['id']}/messages", text="how is it going?")
+            assert "user -> you: how is it going?" in await waiting
+            waiting = asyncio.create_task(kt_link("wait", "--only", work))
+            worker.agent.post_event(create_user_input_event("call the gem"))
+            assert f"{work}/Work -> you: please help me" in await waiting
+            await kt_link("send", "user", "it goes well")
+            assert (await page("GET"))["symbionts"][0]["unread"] == 1
+            entries = (await page("GET", f"/{row['id']}/timeline"))["entries"]
+            told = next(e for e in entries if e["kind"] == "told")
+            assert told["text"] == "it goes well"
+            did = {e["do"] for e in entries if e["kind"] == "did"}
+            wanted = {"started", "asked", "wrote", "allowed", "denied", "answered"}
+            assert wanted | {"add_creature", "noted"} <= did
+            shown = await page("POST", f"/{row['id']}/read", seq=told["seq"])
+            assert shown["unread"] == 0
+
+            # KT restarts while it waits: it goes on waiting, and nothing is lost.
+            await kt_link("wait", "--for", "3")
+            waiting = asyncio.create_task(kt_link("wait"))
+            await _is_waiting(page)
+            await server.stop()
+            await server.start()
+            await _is_waiting(page)
+            await page("POST", f"/{row['id']}/messages", text="still there?")
+            said = await waiting
+            assert said.count("->") == 1 and "still there?" in said
+            assert "how is it going?" in await kt_link("read", "--last", "50")
+
+            # The user ends it: the key opens nothing, the record stays until deleted.
+            stand_in = await agent.start(CLIENT, "wait")
+            await _is_waiting(page)
+            assert (await user("remove", "Ruby")).endswith("Ruby is out.\n")
+            out, _ = await asyncio.wait_for(stand_in.communicate(), 60)
+            assert stand_in.returncode == 1
+            assert b"Ask the user for a new invitation" in out
+            assert (await user("list")).endswith("Nobody was invited.\n")
+            (row,) = (await page("GET"))["symbionts"]
+            assert row["left"] and not row["here"]
+            assert (await page("GET", f"/{row['id']}/timeline"))["entries"]
+            await page("DELETE", f"/{row['id']}/record")
+            assert (await page("GET"))["symbionts"] == []
+        finally:
+            await server.stop()
+            close_session_index()
+
+
+def _approval(creature) -> str:
+    return creature.turn_status()["ask"]["id"]
+
+
+async def _is_waiting(page) -> None:
+    for _ in range(300):
+        if any(one["waiting"] for one in (await page("GET"))["symbionts"]):
+            return
+        await asyncio.sleep(0.1)
+    raise AssertionError("it does not wait")

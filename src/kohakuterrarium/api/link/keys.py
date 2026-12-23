@@ -48,6 +48,11 @@ class Link:
     def is_invitation(self) -> bool:
         return self.expires_at is not None
 
+    @property
+    def whole_kt(self) -> bool:
+        """Whether it leads to all of KT and not into one session."""
+        return not self.graph_id
+
 
 def _plain(code: str) -> str:
     return "".join(ch for ch in code.lower() if ch in _CODE_LETTERS)
@@ -73,12 +78,15 @@ class LinkKeys:
     def invite(
         self,
         *,
-        graph_id: str,
-        session_name: str,
+        graph_id: str = "",
+        session_name: str = "",
         privileged: bool,
         user_id: int | None = None,
     ) -> tuple[str, Link]:
-        """Create an invitation; returns its one-time code, shown only now."""
+        """Create an invitation; returns its one-time code, shown only now.
+
+        Without a graph it is one to the whole KT.
+        """
         letters = "".join(secrets.choice(_CODE_LETTERS) for _ in range(16))
         link = Link(
             guest_id=f"guest_{uuid.uuid4().hex[:12]}",
@@ -154,6 +162,16 @@ class LinkKeys:
     def forget(self, guest_id: str) -> None:
         with self._open() as conn:
             conn.execute("DELETE FROM links WHERE guest_id = ?", (guest_id,))
+
+    def of_whole_kt(self, user_id: int | None = None) -> list[Link]:
+        """Who manages the whole KT of ``user_id``, and the invitations still open."""
+        with self._open() as conn:
+            rows = conn.execute(
+                "SELECT * FROM links WHERE graph_id = '' AND user_id IS ? "
+                "AND (expires_at IS NULL OR expires_at > ?) ORDER BY rowid",
+                (user_id, time.time()),
+            ).fetchall()
+        return [_link(row) for row in rows]
 
     def of_session(
         self, graph_id: str, session_name: str, user_id: int | None = None

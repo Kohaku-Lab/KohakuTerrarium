@@ -646,6 +646,23 @@ job 不存在時回傳 404。
 
 ---
 
+## 共生者
+
+在 KT 外面管理呼叫者帳號的整個 KT 的代理，見[共生者](../guides/symbionts.md#整個-kt)。帳號和 laboratory host 的規則和 Gem 相同。
+
+| 方法與路徑 | 用途 |
+|---|---|
+| `GET /api/symbionts` | `symbionts`：`id`、`name`、`here`、`waiting`、`last_seen`、`left`、`unread`、`open_work`，已離開的也在內；`invitations`：`guest_id`、`expires_at`。 |
+| `POST /api/symbionts/invitations` | 一次性的 `code`，只在這個回應裡給，另有 `guest_id` 和 `expires_at`。 |
+| `DELETE /api/symbionts/{id}` | 請它離開，或收回邀請；紀錄保留。 |
+| `DELETE /api/symbionts/{id}/record` | 刪除已離開的那一位的紀錄。 |
+| `GET /api/symbionts/{id}/timeline` | `entries`（新的在前）和 `more`。查詢參數：`limit`、`before`（一個 `seq`）。 |
+| `GET /api/symbionts/{id}/work` | 它的清單。 |
+| `POST /api/symbionts/{id}/messages` | 使用者寫給它的話：`text`。 |
+| `POST /api/symbionts/{id}/read` | 使用者已看過到 `seq` 為止的內容。 |
+
+---
+
 ## Drive 記錄
 
 [Drive 執行期](../concepts/multi-agent/drive.md)的記錄。一個 *session*

@@ -114,7 +114,7 @@ function paneItems(view, t) {
       icon: "i-carbon-flow-stream",
       disabled,
     },
-    { id: "invite", label: t("guests.title"), icon: "i-carbon-partnership", disabled },
+    { id: "invite", label: t("guests.title"), icon: "i-carbon-partnership" },
     divider("d1"),
     { id: "fit", label: t("graph.toolbar.fit"), icon: "i-carbon-fit-to-screen" },
     { id: "relayout", label: t("graph.toolbar.relayout"), icon: "i-carbon-renew" },
