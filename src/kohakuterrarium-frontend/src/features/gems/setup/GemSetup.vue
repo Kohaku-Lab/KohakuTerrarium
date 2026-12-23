@@ -42,7 +42,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { useDensity } from "@/composables/useDensity"
+import { useDensity } from "@/platform/device/useDensity"
 import { gemsAPI } from "@/features/gems/api"
 import GemFace from "@/features/gems/face/GemFace.vue"
 import { canSend, emptyDraft } from "@/features/gems/model/draft"
@@ -53,9 +53,9 @@ import { useChoices } from "@/features/gems/setup/useChoices"
 import { reachText } from "@/features/gems/setup/words"
 import { useGemsStore } from "@/features/gems/store/gems"
 import TellPart from "@/features/gems/tell/TellPart.vue"
-import { useTabsStore } from "@/stores/tabs"
-import { apiErrorDetail } from "@/utils/apiErrors"
-import { useI18n } from "@/utils/i18n"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** A new Gem in four small steps, each filled in already: it can start from any of them. */
 // `made` brings the Gem, and whether the user wants to connect a chat app now.

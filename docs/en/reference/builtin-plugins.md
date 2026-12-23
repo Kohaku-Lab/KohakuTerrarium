@@ -26,7 +26,7 @@ of the sandbox plugin, see
 | [`persistent`](#persistent) | 50 | `contribute_tools`, `contribute_user_commands`, `get_prompt_content`, `get_tool_visibility`, `on_event`, `on_turn_end`, `on_interrupt`, `on_compact_end` | `/persistent`: a mode that keeps the agent on its task, waking itself, until the task is done. |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`, `on_load` | Trigger eager context compaction after high-token LLM calls. |
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`, `on_load` | Interactive user approval for tool calls. |
-| [`ui.apps`](#uiapps) | 50 | `contribute_tools`, `presentation_contribution` | Adds `show_app`: model-written HTML apps in the web UI. |
+| [`ui.apps`](#uiapps) | 50 | `contribute_tools`, `presentation_contribution` | Adds `canvas`: pages, documents, code and images beside the chat. |
 | [`ui.declarative`](#uideclarative) | 50 | `presentation_contribution`, `pre_llm_call` | Inline UI: `<ui>` components in replies (renderer `kt.ui`). |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | Adds `adjust_view`: the agent proposes view changes the user applies (renderer `kt.view`). Off by default. |
 | [`browser`](#browser) | 0 | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content`, `on_disable` | An interactive Chromium driven by six `browser_*` tools. |
@@ -487,7 +487,7 @@ New installs turn it on for sessions a person watches; see
 |---|---|---|---|
 | `gated_tools` | list[str] | `[]` | Tools that require approval. Empty list = every tool; `"*"` also matches every tool. |
 | `allowlist` | list[str] | `[]` | Tools that never require approval, even when listed in `gated_tools`. |
-| `skip_unchanging` | bool | `false` | Do not ask about tools that change nothing (`changes_nothing` on the tool class): reading, searching, notes and messages. A tool named in `gated_tools` is asked about all the same. |
+| `skip_unchanging` | bool | `false` | Do not ask about tools that change nothing (`changes_nothing` on the tool class): reading, searching, notes, messages and what it shows you (`canvas`, `show_card`). A tool named in `gated_tools` is asked about all the same. |
 | `timeout_s` | float | null | Seconds to wait for the user; null = wait forever. No answer in time denies the call. |
 | `surface` | `modal` / `chat` | `modal` | Where the approval prompt appears. |
 
@@ -546,20 +546,21 @@ plugins:
 
 ## `ui.apps`
 
-Contributes the `show_app` tool: the agent shows one HTML document as an
-interactive app in the web UI canvas or chat. It is the full-page option for
-when inline UI is not enough. The tool, its guidance and its part of
+Contributes the `canvas` tool: the agent makes pages (interactive HTML),
+documents, code and images on the web UI canvas, each change a version. A page
+is the full-page option for when inline UI is not enough. The tool, its guidance and its part of
 `## Presenting your answer` are visible to the model only while an attached
-client renders `kt.app`. Implementation: `src/kohakuterrarium/builtins/plugins/apps/plugin.py`
-and `src/kohakuterrarium/builtins/tools/app/show.py`.
+client renders `kt.app`; a `canvas` entry under `tools:` keeps the tool in every
+client and takes over the options it does not set. Implementation: `src/kohakuterrarium/builtins/plugins/apps/plugin.py`
+and `src/kohakuterrarium/builtins/tools/canvas/tool.py`.
 
 ### Options
 
 | Option | Type | Default | Purpose |
 |---|---|---|---|
-| `allowed_hosts` | str / list[str] | `common` | Hosts the app may load scripts, styles, fonts and images from: preset names (`common`, `fonts`, `tailwind`) and bare host names. `[]` = no network. `connect-src` is always `'none'`. |
-| `default_surface` | `canvas` / `chat` | `canvas` | Where a new app opens. |
-| `max_document_kb` | int | 256 | Largest app document. |
+| `allowed_hosts` | str / list[str] | `common` | Hosts a page may load scripts, styles, fonts and images from: preset names (`common`, `fonts`, `tailwind`) and bare host names. `[]` = no network. `connect-src` is always `'none'`. |
+| `default_surface` | `canvas` / `chat` | `canvas` | Where a new page opens. |
+| `max_document_kb` | int | 256 | Largest page, document or code. |
 
 ### Example
 
@@ -594,8 +595,8 @@ Implementation: `src/kohakuterrarium/builtins/plugins/ui_declarative/` and
 - A block that fails to convert or validate is drawn as an error box; the
   next model request carries one note naming the block and its errors, with
   the props (and an example) of each component the errors name.
-- The VS Code view cannot run app frames inside its chat, so a `show_app`
-  app or an inline `html` block opens in its own editor tab, behind a fixed
+- The VS Code view cannot run app frames inside its chat, so a `canvas`
+  page or an inline `html` block opens in its own editor tab, behind a fixed
   policy with no network connections. The app's bridge is relayed through
   the extension, and each `kt.send` asks the user first ("Send" or "Always
   for this app"), because every script in that tab is the model's.

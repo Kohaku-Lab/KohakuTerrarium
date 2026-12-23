@@ -103,14 +103,14 @@ npm run dev --prefix src/kohakuterrarium-frontend
 
 三種 surface 暴露的都是同一個 FastAPI app：
 
-- REST endpoints：`/api/agents`、`/api/terrariums`、`/api/creatures`、`/api/channels`、`/api/configs`、`/api/sessions`
+- REST endpoints：`/api/sessions`、`/api/catalog`、`/api/projects`、`/api/files`、`/api/settings`
 - WebSocket endpoints：用於串流聊天、觀察頻道、tail log
 
 完整端點列表請看：[參考 / HTTP API](../reference/http.md)。
 
 ## 伺服器停止回應時
 
-伺服器裡的所有工作階段共用一個事件迴圈，所以一段不讓出控制權的程式碼會卡住所有工作階段。伺服器行程（`kt web`、`kt serve`、`kt app`、lab worker）會監看自己的事件迴圈。迴圈超過 500 毫秒沒有回應時，會向 `~/.kohakuterrarium/logs/kt.log` 和伺服器的 stderr（`kt serve logs`）寫一筆警告：
+伺服器裡的所有工作階段共用一個事件迴圈，所以一段不讓出控制權的程式碼會卡住所有工作階段。伺服器行程（`kt web`、`kt serve`、`kt app`、lab worker）會監看自己的事件迴圈。迴圈超過 500 毫秒沒有回應時，會向該行程在 `~/.kohakuterrarium/logs/` 裡自己的記錄檔和伺服器的 stderr（`kt serve logs`）寫一筆警告：
 
 ```
 Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, stalled_ms=530, gc_pause_ms=0, busy_threads=kt-io_2: kohakuterrarium/session/history/replay.py:312:dedupe_adjacent_duplicate_events, stalls_not_logged=0]
@@ -126,6 +126,18 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 記錄只包含檔名、行號、函式名稱、執行緒名稱和時長，不包含訊息、參數或金鑰。回報伺服器卡死的問題時，請附上這些記錄。
 
 `KT_LOOP_STALL_MS` 設定門檻（`0` 表示關閉），`KT_LOOP_STALL_LOG_SECONDS` 設定兩筆記錄之間的最短間隔。監看約使用一個 CPU 核心的 0.2%。
+
+## 讓生物在自己的程序裡執行
+
+設定 [`node.process: separate`](../reference/configuration.md#節點程序-nodejson) 後，伺服器只負責頁面，每個帳號的生物在旁邊的一個程序裡執行：
+
+- **它很忙。** 生物卡住程序超過 3 秒時顯示為忙碌。列表顯示最後知道的內容，訊息在那一步做完後才讀。
+- **它結束了。** KT 會重新啟動它並開啟它的工作階段。被中斷的回合會標出來，只有按下**繼續**（或傳送訊息）才會接著做。
+- **同一個工作階段在工作時它連續結束三次。** 那個工作階段保持關閉，直到你開啟它；其他的會回來。
+- **十分鐘內結束三次，而找不到這樣的工作階段。** 它會停下來，直到你在頁面上按**重新啟動**，或重新啟動 KT。已保存的工作階段仍在列表裡。
+- **你重新啟動它**：設定 → 生物執行 → 重新啟動生物。頁面不受影響，正在工作的生物會自己接著做，和伺服器重新啟動之後一樣。
+
+程序結束時的結束碼寫在 `~/.kohakuterrarium/logs/kt.log`。
 
 ## 疑難排解
 

@@ -38,29 +38,16 @@ class _FakeWebSocket:
 
 class TestTraceWs:
     async def test_delegates_to_studio_helper(self, monkeypatch):
-        from types import SimpleNamespace
-
         called = []
-        sentinel_store = object()
 
-        async def fake_run(ws, name, agent, stores=None):
-            called.append((name, agent, stores))
+        async def fake_run(ws, service, name, agent):
+            called.append((service, name, agent))
 
         monkeypatch.setattr(trace_mod, "run_trace_attach", fake_run)
-        svc = SimpleNamespace()
-        # The shell must hand the SERVICE's instance-scoped store
-        # registry MAPPING to the attach helper -- the live-session URL
-        # carries the graph id, which only the mapping KEY can resolve
-        # (P0 regression: an iterable of stores lost the key and every
-        # live session read as "not_live").
-        monkeypatch.setattr(
-            trace_mod,
-            "stores_for",
-            lambda service: {"graph-1": sentinel_store},
-        )
+        svc = object()
         ws = _FakeWebSocket()
         await trace_mod.session_events_stream(ws, "sess-1", agent="alice", service=svc)
-        assert called == [("sess-1", "alice", {"graph-1": sentinel_store})]
+        assert called == [(svc, "sess-1", "alice")]
 
 
 # ── observer WS ───────────────────────────────────────────────
@@ -130,7 +117,7 @@ class TestObserverWs:
 
 class TestLogsWs:
     async def test_no_log_file(self, monkeypatch):
-        monkeypatch.setattr(logs_mod, "_find_current_process_log", lambda: None)
+        monkeypatch.setattr(logs_mod, "current_log_path", lambda: None)
         ws = _FakeWebSocket()
         await logs_mod.tail_logs(ws)
         assert ws.sent[0]["type"] == "error"
@@ -140,7 +127,7 @@ class TestLogsWs:
         log_path = tmp_path / "log.txt"
         log_path.write_text("hi\n")
 
-        monkeypatch.setattr(logs_mod, "_find_current_process_log", lambda: log_path)
+        monkeypatch.setattr(logs_mod, "current_log_path", lambda: log_path)
 
         async def fake_tail(path, ws):
             await ws.send_json({"type": "line", "text": "tailed"})
@@ -153,9 +140,7 @@ class TestLogsWs:
         assert "line" in types
 
     async def test_swallows_disconnect(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(
-            logs_mod, "_find_current_process_log", lambda: tmp_path / "x"
-        )
+        monkeypatch.setattr(logs_mod, "current_log_path", lambda: tmp_path / "x")
 
         async def boom(path, ws):
             raise WebSocketDisconnect()

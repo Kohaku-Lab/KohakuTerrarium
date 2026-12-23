@@ -50,7 +50,7 @@ def _tool(name, renderers=()):
 def _registry():
     reg = Registry()
     reg.register_tool(_tool("read"))
-    reg.register_tool(_tool("show_app", {"kt.app"}))
+    reg.register_tool(_tool("canvas", {"kt.app"}))
     reg.register_tool(_tool("show_chart", {"kt.ui"}))
     reg.register_subagent("explore", SimpleNamespace(description="x"))
     return reg
@@ -95,7 +95,7 @@ class TestToolAvailable:
         assert tool_available(_tool("read"), {}) is True
 
     def test_requirement_must_be_attached(self):
-        tool = _tool("show_app", {"kt.app"})
+        tool = _tool("canvas", {"kt.app"})
         assert tool_available(tool, {}) is False
         assert tool_available(tool, {"kt.ui": 1}) is False
         assert tool_available(tool, {"kt.app": 1}) is True
@@ -123,8 +123,8 @@ class TestVisibleCatalog:
         plugin = ToolVisibility(hidden_tools=frozenset({"read"}))
         got = visible_catalog(_registry(), _Plugins(plugin), _Router({"kt.app": 1}))
         assert got.hidden_tools == frozenset({"read"})
-        assert got.allowed_tools == frozenset({"read", "show_app"})
-        assert visible_tool_names(_registry(), got) == ["show_app"]
+        assert got.allowed_tools == frozenset({"read", "canvas"})
+        assert visible_tool_names(_registry(), got) == ["canvas"]
         merged = merge_visibility(
             ToolVisibility(hidden_tools=frozenset({"a"})),
             ToolVisibility(hidden_tools=frozenset({"b"})),
@@ -140,7 +140,7 @@ class TestVisibleCatalog:
 
     def test_plugin_and_renderer_restrictions_intersect(self):
         plugin = ToolVisibility(
-            allowed_tools=frozenset({"read", "show_app"}),
+            allowed_tools=frozenset({"read", "canvas"}),
             allowed_subagents=frozenset(),
         )
         got = visible_catalog(_registry(), _Plugins(plugin), _Router({}))
@@ -168,7 +168,7 @@ class TestTurnedOffTools:
         reg = _registry()
         reg.set_tool_enabled("read", False)
         got = enabled_visibility(reg)
-        assert got.allowed_tools == frozenset({"show_app", "show_chart"})
+        assert got.allowed_tools == frozenset({"canvas", "show_chart"})
         assert got.allowed_subagents is None
 
     def test_unregistered_off_name_restricts_nothing(self):
@@ -180,7 +180,7 @@ class TestTurnedOffTools:
         reg = _registry()
         reg.register_tool(_tool("grep"))
         reg.set_tool_enabled("grep", False)
-        plugin = ToolVisibility(allowed_tools=frozenset({"read", "grep", "show_app"}))
+        plugin = ToolVisibility(allowed_tools=frozenset({"read", "grep", "canvas"}))
         got = visible_catalog(reg, _Plugins(plugin), _Router({}))
         assert got.allowed_tools == frozenset({"read"})
 
@@ -188,7 +188,7 @@ class TestTurnedOffTools:
         reg = _registry()
         reg.set_tool_enabled("read", False)
         got = visible_catalog(reg, None, _Router({"kt.app": 1, "kt.ui": 1}))
-        assert visible_tool_names(reg, got) == ["show_app", "show_chart"]
+        assert visible_tool_names(reg, got) == ["canvas", "show_chart"]
 
     def test_refusal_message_names_the_tool_and_the_command(self):
         assert tool_turned_off_message("bash") == (

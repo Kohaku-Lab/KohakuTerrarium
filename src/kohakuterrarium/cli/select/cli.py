@@ -108,7 +108,7 @@ def _render(state: NavState, width: int, height: int) -> str:
 
     panel = Panel(
         Group(*body, Text(""), filter_line, hint),
-        title=Text("Select an agent", style="bold magenta"),
+        title=Text("Select a creature or terrarium", style="bold magenta"),
         border_style="magenta",
         padding=(0, 1),
         expand=True,

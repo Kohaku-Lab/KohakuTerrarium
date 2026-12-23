@@ -143,10 +143,12 @@ async def send_to_channel(
     channel: str,
     content: str | list[dict],
     sender: str = "human",
+    *,
+    reply_to: str | None = None,
 ) -> SentToChannel:
     """Send a message to a session channel; the answer names the machines without it."""
     return await service.send_channel_message(
-        session_id, channel, content, sender=sender
+        session_id, channel, content, sender=sender, reply_to=reply_to
     )
 
 

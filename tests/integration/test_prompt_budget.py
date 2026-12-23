@@ -22,7 +22,7 @@ from kohakuterrarium.builtins.plugins.browser.plugin import (
 from kohakuterrarium.builtins.plugins.ui_declarative.reference import (
     inline_ui_section,
 )
-from kohakuterrarium.builtins.tools.app.show import ShowAppTool
+from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.registry import Registry
@@ -205,9 +205,9 @@ class TestPromptBudget:
         # ── plugin-contributed widget tools: guidance and schema caps ──
         # These tools appear only while a client renders them; when they do,
         # the default host preset is the longest guidance they can carry.
-        app_tool = ShowAppTool()
+        app_tool = CanvasTool(always_offered=False)
         assert len(app_tool.prompt_contribution()) <= MAX_WIDGET_GUIDANCE_CHARS
-        assert len(json.dumps(_BUILTIN_SCHEMAS["show_app"])) <= MAX_SCHEMA_CHARS
+        assert len(json.dumps(_BUILTIN_SCHEMAS["canvas"])) <= MAX_SCHEMA_CHARS
         assert len(app_tool.description) <= 160
 
         # ── the browser plugin's tools and prompt block, when it is on ──

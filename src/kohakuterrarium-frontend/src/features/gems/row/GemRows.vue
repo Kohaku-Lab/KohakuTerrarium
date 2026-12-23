@@ -18,10 +18,10 @@ import { computed, onBeforeUnmount } from "vue"
 import GemFace from "@/features/gems/face/GemFace.vue"
 import { whenNext } from "@/features/gems/model/times"
 import { useGemsStore } from "@/features/gems/store/gems"
-import { useLocaleStore } from "@/stores/locale"
-import { useTabsStore } from "@/stores/tabs"
-import { useI18n } from "@/utils/i18n"
-import "@/utils/i18n/gemsTexts"
+import { useLocaleStore } from "@/platform/i18n/locale"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/gemsTexts"
 
 /** The line of each Gem: what it does now or when it wakes next. Without one, the way to set one up. */
 const props = defineProps({ touch: { type: Boolean, default: false } })

@@ -56,6 +56,8 @@ from kohakuterrarium.terrarium.multi_node.channels import (
     list_channels as _cluster_list_channels,
 )
 from kohakuterrarium.terrarium.multi_node.cluster import fold_clusters, leading_name
+from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
+from kohakuterrarium.terrarium.multi_node.own.service import OwnNodeService
 from kohakuterrarium.terrarium.multi_node.replication import (
     cross_node_connect,
     cross_node_disconnect,
@@ -129,6 +131,7 @@ async def _send_to_channel(worker: TerrariumService, message: Message) -> Any:
         body["content"],
         sender=body["sender"],
         message_id=body["message_id"],
+        reply_to=body.get("reply_to"),
     )
 
 
@@ -155,8 +158,10 @@ class MultiNodeTerrariumService(
         engine: Terrarium | None = None,
     ) -> None:
         self._host = host
-        # The node of this computer; None for a service that only routes.
+        # The node of this computer when its engine runs in this process.
         self.local = LocalTerrariumService(engine) if engine is not None else None
+        # What it runs, when its engine has a process of its own.
+        self.directory: OwnDirectory | None = None
         self._demux = StreamDemux(host)
         # Writes the copies of the workers' sessions, when somebody keeps them.
         self.mirror: SessionMirrorWriter | None = None
@@ -214,8 +219,17 @@ class MultiNodeTerrariumService(
     def engine(self) -> Terrarium:
         """The engine of this computer; it does not know the creatures of workers."""
         if self.local is None:
-            raise RuntimeError("this service has no engine of its own")
+            raise RuntimeError("the engine of this service is not in this process")
         return self.local.engine
+
+    def use_node_process(self, directory: OwnDirectory) -> None:
+        """Have the creatures of this computer run in the node process behind the host."""
+        if self.local is not None:
+            raise RuntimeError("this service has an engine in this process")
+        self.directory = directory
+        self._remotes[HOST_NODE] = OwnNodeService(
+            self._host, directory, demux=self._demux
+        )
 
     def set_runtime_graph_meta_lookup(self, lookup) -> None:
         """Inject the studio-tier ``session_id -> meta dict`` lookup.
@@ -497,7 +511,7 @@ class MultiNodeTerrariumService(
     async def rename_channel(self, graph_id: str, old: str, new: str) -> str:
         mixed = len(self._cluster_members_for(graph_id)) > 1
         if not mixed and self.is_here(graph_id=graph_id):
-            return await self.local.rename_channel(graph_id, old, new)
+            return await self.service_for(HOST_NODE).rename_channel(graph_id, old, new)
         raise ChannelRenameError(
             "mixed_node_unsupported" if mixed else "remote_node_unsupported",
             (
@@ -536,7 +550,7 @@ class MultiNodeTerrariumService(
         )
 
     def is_here(self, *, creature_id: str = "", graph_id: str = "") -> bool:
-        """Whether the engine of this computer has the creature or the graph."""
+        """Whether this computer runs the creature or the graph."""
         return is_here(self, creature_id=creature_id, graph_id=graph_id)
 
     def home_of(self, creature_id: str) -> str | None:
@@ -559,6 +573,7 @@ class MultiNodeTerrariumService(
         content: str | list[dict[str, Any]],
         *,
         sender: str = "human",
+        reply_to: str | None = None,
     ) -> SentToChannel:
         """Send to a channel; for a worker that is silent or away the message waits."""
         node_id = self._record.holder(graph_id)
@@ -567,7 +582,7 @@ class MultiNodeTerrariumService(
             remote = self.service_for(node_id)
             if node_id == HOST_NODE or not remote.knows_message_ids:
                 return await remote.send_channel_message(
-                    graph_id, name, content, sender=sender
+                    graph_id, name, content, sender=sender, reply_to=reply_to
                 )
         message_id = generate_message_id()
         body = {
@@ -576,6 +591,7 @@ class MultiNodeTerrariumService(
             "content": content,
             "sender": sender,
             "message_id": message_id,
+            "reply_to": reply_to,
         }
         message = Message("channel", (graph_id, name), body, node_id, rights_here())
         if await self.messages.put(message) is Delivery.HELD:

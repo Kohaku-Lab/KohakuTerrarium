@@ -1,14 +1,13 @@
 """Render a ``group_status`` snapshot as the text report the model reads."""
 
-import json
 from collections import Counter
 from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.core.output_wiring import ROOT_TARGET
+from kohakuterrarium.terrarium.tools.messages_text import message_line
 
 NONE = "(none)"
-CONTINUATION = "  "
 
 
 def render_group_status(snapshot: dict[str, Any]) -> str:
@@ -29,11 +28,14 @@ def render_group_status(snapshot: dict[str, Any]) -> str:
         sections.append(elsewhere)
     if snapshot.get("waiting"):
         sections.append(_waiting(snapshot["waiting"]))
-    sections.append(_members(snapshot["creatures"], me["creature_id"], labels))
-    sections.append(_channels(snapshot["channels"], labels))
+    channels = snapshot["channels"]
+    sections.append(
+        _members(snapshot["creatures"], me["creature_id"], labels, channels)
+    )
+    sections.append(_channels(channels, labels))
     if snapshot["output_edges"]:
         sections.append(_wiring(snapshot["output_edges"], labels))
-    histories = [c for c in snapshot["channels"] if "history" in c]
+    histories = [c for c in channels if "history" in c]
     if histories:
         sections.append(_messages(histories))
     if snapshot.get("outside"):
@@ -119,7 +121,12 @@ def _label(creature: dict[str, Any]) -> str:
     return name if name == cid else f"{name} [{cid}]"
 
 
-def _members(creatures: list[dict[str, Any]], me: str, labels: dict[str, str]) -> str:
+def _members(
+    creatures: list[dict[str, Any]],
+    me: str,
+    labels: dict[str, str],
+    channels: list[dict[str, Any]],
+) -> str:
     lines = [f"## Members ({len(creatures)})"]
     for c in creatures:
         you = " (you)" if c["creature_id"] == me else ""
@@ -141,6 +148,8 @@ def _members(creatures: list[dict[str, Any]], me: str, labels: dict[str, str]) -
         lines.append(f"- {labels[c['creature_id']]}{you}: {', '.join(facts)}")
         listens = ", ".join(c["listen_channels"]) or NONE
         sends = ", ".join(c["send_channels"]) or NONE
+        if c.get("is_privileged") and channels:
+            sends = "every channel"
         lines.append(f"    listens: {listens} | sends: {sends}")
     return "\n".join(lines)
 
@@ -187,22 +196,8 @@ def _messages(channels: list[dict[str, Any]]) -> str:
         lines.append(f"### {ch['name']} (last {len(history)} of {total})")
         if not history:
             lines.append(NONE)
-        answered = {m["reply_to"] for m in history if m.get("reply_to")}
-        for msg in history:
-            head = str(msg["sender"])
-            if msg["message_id"] in answered:
-                head += f" #{msg['message_id']}"
-            if msg.get("reply_to"):
-                head += f", reply to #{msg['reply_to']}"
-            lines.append(f"[{head}] {_body(msg['content'])}")
+        lines += [message_line(msg) for msg in history]
     return "\n".join(lines)
-
-
-def _body(content: Any) -> str:
-    """Message content as text; later lines are indented under the first."""
-    if not isinstance(content, str):
-        content = json.dumps(content, ensure_ascii=False, default=str)
-    return content.replace("\n", "\n" + CONTINUATION)
 
 
 def _spawnable(entries: list[dict[str, Any]]) -> str:

@@ -15,7 +15,7 @@
 
 services:
   host:
-    image: ghcr.io/kohaku-blueleaf/kohakuterrarium-host:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium-host:${KT_VERSION:-latest}
     container_name: kt-host
     restart: unless-stopped
     ports:

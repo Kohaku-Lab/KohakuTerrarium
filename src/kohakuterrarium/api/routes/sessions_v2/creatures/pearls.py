@@ -1,9 +1,11 @@
-"""List, read and restore the pearls a creature made."""
+"""List, read, make, change and restore the pearls of a creature."""
 
 import asyncio
 import json
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel
 
 from kohakuterrarium.api.content_headers import untrusted_content_headers
 from kohakuterrarium.api.deps import get_service
@@ -23,6 +25,23 @@ SESSION_READ_SECONDS = 3.0
 
 _BASE = "/{session_id}/creatures/{creature_id}/pearls"
 _VERSION = _BASE + "/{pearl_id}/versions/{version_id}"
+
+
+class NewPearl(BaseModel):
+    """Text to keep as a pearl, or ``artifact``, a picture of the session."""
+
+    kind: Literal["page", "doc", "code", "image"]
+    title: str = ""
+    content: str | None = None
+    artifact: str | None = None
+
+
+class OwnVersion(BaseModel):
+    """The user's change; ``based_on`` is the version id it started from."""
+
+    based_on: str
+    content: str | None = None
+    title: str | None = None
 
 
 def _branch_view(raw: str | None) -> dict | None:
@@ -150,4 +169,35 @@ async def restore_pearl(
         "restore_pearl",
         pearl_id=pearl_id,
         version_id=version_id,
+    )
+
+
+@router.post(_BASE)
+async def make_pearl(
+    session_id: str,
+    creature_id: str,
+    body: NewPearl,
+    service: TerrariumService = Depends(get_service),
+):
+    """Keep text or a picture as a pearl; returns the pearls and its ``pearl_id``."""
+    fields = body.model_dump()
+    return await _call(service, session_id, creature_id, "make_pearl", **fields)
+
+
+@router.post(_BASE + "/{pearl_id}/versions")
+async def save_pearl(
+    session_id: str,
+    creature_id: str,
+    pearl_id: str,
+    body: OwnVersion,
+    service: TerrariumService = Depends(get_service),
+):
+    """Append the user's own version; ``409`` when a newer one exists than theirs."""
+    return await _call(
+        service,
+        session_id,
+        creature_id,
+        "save_pearl",
+        pearl_id=pearl_id,
+        **body.model_dump(),
     )

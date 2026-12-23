@@ -1,6 +1,6 @@
 /** Agents outside KT that manage the whole KT (Symbionts): invite, see, write to, end. */
 
-import api from "@/utils/api"
+import api from "@/platform/api/api"
 
 const one = (id, path = "") => `/symbionts/${encodeURIComponent(id)}${path}`
 

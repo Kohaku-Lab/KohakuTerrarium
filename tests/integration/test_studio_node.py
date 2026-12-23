@@ -133,6 +133,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert await ask("sessions.bridges") == []
     await ask("sessions.path", name=sid)
     await ask("sessions.conversation_id", name=sid)
+    assert await ask("creatures.go_on", creature_id=alice) is False
+    await ask("sessions.note_team", name=sid, members=[])
     await ask("creatures.require_input", creature_id=alice)
     await ask("creatures.mcp_connections")
     await ask("creatures.reload_credentials")
@@ -342,6 +344,15 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert index_hooks.registry().keys().isdisjoint({sid, team["session_id"]})
 
 
+def _own(name: str) -> bool:
+    """Whether only the host asks this, of its own process (test_node_process.py)."""
+    return name.startswith(("gems.", "node.", "symbionts.", "tutorial.")) or name in {
+        "sessions.bring_one_back",
+        "sessions.brought_back",
+        "sessions.resume",
+    }
+
+
 class TestStudioNodeIntegration:
     async def test_a_session_answers_the_same_here_and_over_a_link(
         self, tmp_path, monkeypatch
@@ -357,7 +368,7 @@ class TestStudioNodeIntegration:
                 scripts[way] = _Script(node.service, root)
                 await _live_a_session(scripts[way], engine)
         here, linked = scripts["local"], scripts["cluster"]
-        assert here.asked == set(operation_names())
+        assert here.asked == {name for name in operation_names() if not _own(name)}
         assert [
             (name, mine, theirs)
             for (name, mine), (_, theirs) in zip(

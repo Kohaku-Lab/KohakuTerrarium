@@ -1,0 +1,131 @@
+<template>
+  <div class="h-full min-h-0 flex flex-col" data-test="pearl-viewer">
+    <div v-if="error" class="flex-1 flex items-center justify-center px-6 text-center text-xs text-coral" role="alert" data-test="pearl-error">{{ t("pearl.loadFailed", { error }) }}</div>
+    <div v-else-if="!shown" class="flex-1 flex items-center justify-center text-xs text-warm-400">{{ t("pearl.loading") }}</div>
+    <div v-else-if="pearl.kind === 'image'" class="flex-1 min-h-0 overflow-auto p-4 bg-warm-100 dark:bg-warm-950" :class="shown.other ? 'grid gap-4 content-start grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]' : 'flex'">
+      <figure v-for="side in imageSides" :key="side.number" class="min-w-0" :class="shown.other ? '' : 'm-auto max-w-full max-h-full flex'">
+        <figcaption v-if="shown.other" class="pb-1 text-xs text-warm-500">{{ t("pearl.version", { n: side.number }) }}</figcaption>
+        <img :src="side.url" :alt="pearl.title" class="max-w-full rounded shadow-sm object-contain" :class="shown.other ? '' : 'max-h-full'" data-test="pearl-image" />
+      </figure>
+    </div>
+    <DiffView v-else-if="shown.other" class="flex-1 min-h-0" :original="diff.original" :modified="diff.modified" :language="diff.language" wrap />
+    <div v-else-if="source || pearl.kind === 'code'" class="flex-1 min-h-0"><CodeFileView :text="textOf(shown.detail)" :language="pearlLanguage(pearl)" :wrap="pearl.kind === 'doc'" /></div>
+    <div v-else-if="pearl.kind === 'doc'" class="flex-1 min-h-0 overflow-auto" data-test="pearl-doc">
+      <div class="pearl-doc max-w-3xl mx-auto px-5 py-4 text-sm text-warm-800 dark:text-warm-200"><MarkdownRenderer :content="shown.detail.text" :can-pin="false" /></div>
+    </div>
+    <AppFrame v-else :key="live ? 'live' : shown.version.version_id" ref="frame" class="flex-1 min-h-0" :widget="widget" :host="live ? host : null" :html="shown.detail.html" :allowed-hosts="shown.detail.allowed_hosts" bridge :bar="false" fill />
+  </div>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue"
+
+import { MarkdownRenderer } from "@kohakuterrarium/chat-ui"
+import { pearlLanguage } from "@/features/canvas/cards/pearlText"
+import AppFrame from "@/features/chat/widgets/app/AppFrame.vue"
+import { findWidgetMessage, makeWidgetHost } from "@/features/chat/widgets/widgetHost.js"
+import { provideConversationFiles } from "@/features/session/model/files/conversationFiles"
+import { useSessionV2 } from "@/features/session/model/sessionContext"
+import CodeFileView from "@/features/session/side/file/CodeFileView.vue"
+import DiffView from "@/features/session/workspace/DiffView.vue"
+import { useI18n } from "@/platform/i18n/i18n"
+import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
+
+/**
+ * One version of a pearl at full size. The latest page is connected to its
+ * creature; an earlier one runs on its own, so using it changes nothing.
+ * `compare` shows the version beside the latest one.
+ */
+const props = defineProps({
+  pearl: { type: Object, required: true },
+  version: { type: Object, required: true },
+  // The chat tab of the creature that made it.
+  tab: { type: String, default: "" },
+  source: { type: Boolean, default: false },
+  compare: { type: Boolean, default: false },
+})
+
+const ctx = useSessionV2()
+const { t } = useI18n()
+const frame = ref(null)
+const error = ref("")
+// The links and pictures of a document lead to the files its creature sees.
+provideConversationFiles(ctx, () => props.tab, { inSide: true })
+const textOf = (detail) => detail.text ?? detail.html
+// {version, detail, other}: what is on screen, kept until its successor is loaded.
+const shown = shallowRef(null)
+let request = 0
+
+const live = computed(() => shown.value.version.version_id === props.pearl.latest.version_id)
+const host = makeWidgetHost({ store: ctx.chat, tab: () => props.tab, eventId: props.pearl.pearl_id })
+const widget = computed(() => {
+  const message = live.value ? findWidgetMessage(ctx.chat, props.pearl.pearl_id, props.tab)?.message : null
+  const { title, data, allowed_hosts, state } = shown.value.detail
+  return {
+    id: props.pearl.pearl_id,
+    title,
+    surface: "canvas",
+    spec: { data, allowed_hosts },
+    state: message?.state || state || {},
+    awaiting: message?.awaiting === true && !message.closed,
+  }
+})
+
+function load(version) {
+  const { scope, pearl_id, kind } = props.pearl
+  return kind === "image" ? pearlsAPI.image(scope, pearl_id, version.version_id).then((url) => ({ url })) : pearlsAPI.version(scope, pearl_id, version.version_id)
+}
+
+function release(value) {
+  for (const detail of [value?.detail, value?.other]) if (detail?.url?.startsWith("blob:")) URL.revokeObjectURL(detail.url)
+}
+
+watch(
+  () => [props.version.version_id, props.compare ? props.pearl.latest.version_id : ""],
+  async ([, against]) => {
+    const mine = ++request
+    const { version } = props
+    try {
+      const [detail, other] = await Promise.all([load(version), against ? load(props.pearl.latest) : null])
+      const next = { version, detail, other }
+      if (mine !== request) return release(next)
+      release(shown.value)
+      shown.value = next
+      error.value = ""
+    } catch (err) {
+      if (mine === request) error.value = err?.response?.data?.detail || err?.message || String(err)
+    }
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => {
+  request++
+  release(shown.value)
+})
+
+const imageSides = computed(() => {
+  const { version, detail, other } = shown.value
+  const sides = [{ number: version.number, url: detail.url }]
+  if (other) sides.push({ number: props.pearl.latest.number, url: other.url })
+  return sides
+})
+// Two versions of one page can differ in their data alone.
+const diff = computed(() => {
+  const { detail, other } = shown.value
+  if (textOf(detail) !== textOf(other)) return { original: textOf(detail), modified: textOf(other), language: pearlLanguage(props.pearl) }
+  const text = (data) => JSON.stringify(data ?? null, null, 2)
+  return { original: text(detail.data), modified: text(other.data), language: "json" }
+})
+
+defineExpose({
+  reload: () => frame.value?.reload(),
+  openInTab: () => (frame.value ? frame.value.openInTab() : globalThis.open?.(shown.value?.detail.url, "_blank", "noopener")),
+  fullscreen: () => frame.value?.enterFullscreen(),
+})
+</script>
+
+<style scoped>
+.pearl-doc :deep(.md-content > :first-child) {
+  margin-top: 0;
+}
+</style>

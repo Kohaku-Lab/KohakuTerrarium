@@ -120,6 +120,7 @@ class TestRunLoginBlocking:
         assert "https://auth.example/device" in out
         assert "ABCD-1234  (valid for 15 minutes)" in out
         assert "browser" not in out
+        assert "another person gave you this code, cancel" in out
 
     def test_a_failure_is_said_and_is_no_success(self, monkeypatch, capsys):
         async def login(**_):

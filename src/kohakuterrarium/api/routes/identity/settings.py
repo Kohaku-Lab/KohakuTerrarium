@@ -123,8 +123,7 @@ async def drive_settings_apply(
     if node in _LOCAL_NODES:
         if has_accounts(conn_info.app.state):
             if result.get("result") == APPLIED_LIVE:
-                keep = getattr(service, "engine", None)
-                evicted = conn_info.app.state.scopes.evict_others(keep)
+                evicted = conn_info.app.state.scopes.evict_others(service)
                 applied_engine: str | None = "request"
             else:
                 # No running engine changed, so retaining pooled engines avoids

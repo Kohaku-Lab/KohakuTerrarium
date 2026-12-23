@@ -1,6 +1,7 @@
 """Who is asked before a creature changes something, and who is not."""
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -9,6 +10,7 @@ from kohakuterrarium.builtins.tool_catalog import (
     get_builtin_tool,
     list_builtin_tools,
 )
+from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.studio.identity.module_defaults import (
     defaults_path,
     load_defaults,
@@ -88,6 +90,20 @@ def test_other_defaults_stay_out_of_the_gate_and_of_nobody():
     patch_defaults("plugin", "budget", {}, enabled=True)
     assert set(approvals.gate_defaults()["plugin"]) == {"permgate"}
     assert load_defaults()["plugin"] == {"budget": {"options": {}, "enabled": True}}
+
+
+@pytest.mark.parametrize("name", ["canvas", "canvas_image", "show_app", "show_card"])
+async def test_showing_something_is_never_asked_about(name):
+    approvals.decide()
+    gate = PermGatePlugin(**_gate(watched=True)["options"])
+    agent = SimpleNamespace(output_router=None)
+    asked = []
+    context = PluginContext(agent_name="a", _host_agent=agent)
+    context.emit_and_wait = lambda event, **_: asked.append(event)
+    gate._context = context
+    for tool in (get_builtin_tool(name), None):
+        assert await gate.pre_tool_execute({}, tool_name=name, tool=tool) is None
+    assert asked == []
 
 
 def test_tools_that_run_or_change_something_are_asked_about():

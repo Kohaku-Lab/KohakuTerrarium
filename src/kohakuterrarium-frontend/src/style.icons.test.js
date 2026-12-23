@@ -51,8 +51,8 @@ describe("icon names", () => {
 
   it.each([
     "node_modules/library/index.js",
-    "src/composables/useAttentionEffects.js",
-    "src/stores/chat.js",
+    "src/features/attention/store/useAttentionEffects.js",
+    "src/features/chat/store/chat.js",
   ])("does not read class names from %s", (file) =>
     expect(isScanned({ path: join(ROOT, file) })).toBe(false),
   )

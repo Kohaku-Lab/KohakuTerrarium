@@ -7,7 +7,7 @@ vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
 
 import GemRows from "@/features/gems/row/GemRows.vue"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
-import { useTabsStore } from "@/stores/tabs"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 async function rows(list, props = {}) {
   gems.list.mockImplementation(async () => list)

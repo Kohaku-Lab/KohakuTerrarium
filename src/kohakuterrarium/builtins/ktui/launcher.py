@@ -30,6 +30,7 @@ from kohakuterrarium.studio.persistence.deletion import (
     describe_deletion,
 )
 from kohakuterrarium.studio.sessions.summary.edit import reindex, set_title
+from kohakuterrarium.utils.counted import counted
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -45,7 +46,7 @@ def _running_items(url: str, sessions: list[dict]) -> list[dict]:
         # the listing gives a count; a full session record gives the creatures
         creatures = s.get("creatures") or []
         if isinstance(creatures, int):
-            names = f"{creatures} creature{'s' if creatures != 1 else ''}"
+            names = counted(creatures, "creature")
         else:
             names = ", ".join(
                 str(c.get("name", "")) for c in creatures if isinstance(c, dict)

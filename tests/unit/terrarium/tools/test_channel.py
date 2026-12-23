@@ -1,11 +1,19 @@
 """``group_channel`` on a live engine: whose channel it is and who joins it."""
 
 import asyncio
+import re
 
 import pytest
 
+from kohakuterrarium.core.channel import ChannelMessage
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
-from tests.unit.terrarium.tools.team import call, family, graph_of
+from kohakuterrarium.terrarium.tools.messages_text import message_line
+from tests.unit.terrarium.tools.team import call, context_of, family, graph_of
 
 
 @pytest.fixture
@@ -187,3 +195,114 @@ async def test_an_engine_failure_is_the_tools_error(engine, monkeypatch):
     assert error == "add_channel failed: nope"
     _, error = await _channel(engine, "root", "delete", "shared")
     assert error == "remove_channel failed: nope"
+
+
+async def _read(engine, caller, channel="shared", **args):
+    """The text and the error of reading a channel."""
+    result = await GroupChannelTool()._execute(
+        {"action": "read", "channel": channel, **args},
+        context=context_of(engine, caller),
+    )
+    return result.output, result.error
+
+
+def _heard(engine, name):
+    """What a creature is given of the messages sent on ``shared`` since last time."""
+    creature = engine.get_creature(name)
+    triggers = creature.agent.trigger_manager._triggers
+    events = triggers[f"channel_{record_key(creature)}_shared"].drain_ready()
+    return [event.prompt_override for event in events]
+
+
+async def _say(engine, count, *, start=0):
+    room = engine._environments[graph_of(engine, "root").graph_id].shared_channels
+    for i in range(start, start + count):
+        await room.get("shared").send(
+            ChannelMessage("human", f"no {i}", message_id=f"msg_{i:06d}abcdef")
+        )
+
+
+@pytest.mark.parametrize("recorded", [True, False])
+async def test_a_member_reads_what_was_said_before_it_came(engine, tmp_path, recorded):
+    if recorded:
+        store = SessionStore(tmp_path / "team.kohakutr")
+        await engine.attach_session(graph_of(engine, "root").graph_id, store)
+    await _say(engine, 30)
+    _, error = await _read(engine, "lead")
+    assert error == (
+        "You are not on channel `shared`. Join it with action `wire` first."
+    )
+    # The first message, and only that one, says that there is more.
+    await _channel(engine, "lead", "wire", "shared", direction="listen")
+    await _say(engine, 2, start=30)
+    first, second = _heard(engine, "lead")
+    assert "no 30\n(Earlier messages in the channel: 30; read them with" in first
+    assert second.endswith("no 31")
+
+    text, _ = await _read(engine, "lead")
+    head, day, *lines = text.splitlines()
+    assert head == "Channel `shared`, messages: 20. Older ones: before=000012."
+    assert day.startswith("## 20")
+    assert re.fullmatch(r"\[human #000012 \d\d:\d\d\] no 12", lines[0])
+    assert [line.rpartition(" ")[2] for line in lines] == [
+        str(i) for i in range(12, 32)
+    ]
+    text, _ = await _read(engine, "lead", before="#000012", limit=50)
+    assert text.startswith("Channel `shared`, messages: 12. Newer ones: around=000011.")
+    text, _ = await _read(engine, "lead", around="msg_000005abcdef", limit=4)
+    assert [line.rpartition(" ")[2] for line in text.splitlines()[2:]] == [*"3456"]
+    assert "Older ones: before=000003. Newer ones: around=000006." in text
+    _, error = await _read(engine, "lead", around="nothere")
+    assert error == "no message 'nothere' in channel 'shared'"
+    _, error = await _read(engine, "lead", channel="nowhere")
+    assert "channel 'nowhere' not in your graph" in error
+
+
+@pytest.mark.parametrize("how", ["by the user", "connected"])
+async def test_who_joins_in_another_way_is_told_too(engine, how):
+    await _say(engine, 3)
+    if how == "by the user":
+        graph_id = graph_of(engine, "root").graph_id
+        service = LocalTerrariumService(engine)
+        await service.wire_creature(graph_id, "lead", "shared", "listen")
+    else:
+        await engine.connect("root", "lead", channel="shared")
+    await _say(engine, 1, start=3)
+    assert "Earlier messages in the channel: 3;" in _heard(engine, "lead")[0]
+
+
+async def test_who_comes_from_another_graph_is_told_too():
+    async with Terrarium() as engine:
+        for name in ("root", "first", "late"):
+            await engine.add_creature(
+                AgentConfig(name=name), creature_id=name, start=False
+            )
+        await engine.connect("root", "first", channel="shared")
+        await _say(engine, 3)
+        assert graph_of(engine, "late") is not graph_of(engine, "root")
+        await engine.connect("root", "late", channel="shared")
+        await _say(engine, 1, start=3)
+        assert "Earlier messages in the channel: 3;" in _heard(engine, "late")[0]
+
+
+async def test_nothing_is_said_of_earlier_messages_where_there_are_none(engine):
+    await _channel(engine, "lead", "wire", "shared", direction="listen")
+    await _say(engine, 1)
+    assert _heard(engine, "lead")[0].endswith("no 0")
+    # Wired again it is no new member.
+    await _channel(engine, "lead", "wire", "shared", direction="listen")
+    await _say(engine, 1, start=1)
+    assert _heard(engine, "lead")[0].endswith("no 1")
+
+
+def test_pictures_and_answers_are_told_in_a_line():
+    picture = {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}
+    message = {
+        "sender": "bob",
+        "message_id": "msg_0a1b2c3d4e5f",
+        "reply_to": "msg_ffffff000000",
+        "content": [{"type": "text", "text": "see\nthis"}, picture],
+    }
+    assert message_line(message) == (
+        "[bob #0a1b2c, reply to #ffffff] see\n  this [image]"
+    )

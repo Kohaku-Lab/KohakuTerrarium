@@ -449,7 +449,7 @@ src/kohakuterrarium/
 │   ├── tools/                # ~30 general tool classes, families as sub-packages:
 │   │                         # files/ (read, write, edit, multi_edit, glob, grep, tree),
 │   │                         # bash/, notebook/ (read, edit), web/ (fetch, search),
-│   │                         # media/ (image_gen, video_gen, canvas_*), app/ (show_app);
+│   │                         # media/ (image_gen, video_gen), canvas/ (pages, docs, code, images);
 │   │                         # singles: python, info, ask_user, scratchpad_tool,
 │   │                         # send_message, stop_task, search_history, skill, show_card, …
 │   │                         #: group_* terrarium tools live in terrarium/tools/
@@ -687,8 +687,8 @@ src/kohakuterrarium/
 6. **Plugin system** (`modules/plugin/`): Pre/post hooks around tool execution, LLM calls, sub-agent runs, plus fire-and-forget callbacks. `PluginBlockError` in a `pre_tool_execute` becomes the tool result. All plugins run linearly by priority.
 7. **MCP integration** (`mcp/`): Stdio + HTTP transport. Tools indirected through four meta-tools instead of mirrored, which keeps the agent's prompt small.
 8. **Compose algebra** (`compose/`): `>>` sequence, `&` parallel, `|` fallback, `*` retry. User-facing only; framework does not depend on it.
-9. **Package system** (`packages/` + `kt install` / `kt uninstall`): Sharing creature / terrarium / plugin bundles.  Marketplace integration (`packages/marketplace/marketplace.py` + `kt marketplace …` + `/api/catalog/marketplace/*`) resolves `@<name>` install specs against [TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket) (default source; user-configurable list at `~/.kohakuterrarium/marketplace-sources.json`).  Cache at `~/.kohakuterrarium/marketplace/cache.json` (1h TTL, ETag-revalidated, `KT_MARKETPLACE_CACHE_TTL` overridable, `KT_MARKETPLACE_SOURCES` env override).  Frontend Settings → Extensions tab is now a two-pane Catalog view (Browse + Installed) backed by `stores/marketplace.js` + `utils/marketplaceApi.js`.
-10. **Desktop packaging** (`packaging/desktop/`, a Tauri 2 shell): Windows / macOS installers that bundle a real interpreter, the launcher and one release tree and run the Python backend as a sidecar behind a per-launch token (`api/auth/launch_token.py`). The page talks to either shell (pywebview or Tauri) only through `utils/hostBridge.js`. `__briefcase__.py` + Briefcase remain for Android; see `packaging/desktop/README.md`.
+9. **Package system** (`packages/` + `kt install` / `kt uninstall`): Sharing creature / terrarium / plugin bundles.  Marketplace integration (`packages/marketplace/marketplace.py` + `kt marketplace …` + `/api/catalog/marketplace/*`) resolves `@<name>` install specs against [TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket) (default source; user-configurable list at `~/.kohakuterrarium/marketplace-sources.json`).  Cache at `~/.kohakuterrarium/marketplace/cache.json` (1h TTL, ETag-revalidated, `KT_MARKETPLACE_CACHE_TTL` overridable, `KT_MARKETPLACE_SOURCES` env override).  Frontend Settings → Extensions tab is now a two-pane Catalog view (Browse + Installed) backed by `features/catalog/store/marketplace.js` + `features/catalog/store/marketplaceApi.js`.
+10. **Desktop packaging** (`packaging/desktop/`, a Tauri 2 shell): Windows / macOS installers that bundle a real interpreter, the launcher and one release tree and run the Python backend as a sidecar behind a per-launch token (`api/auth/launch_token.py`). The page talks to either shell (pywebview or Tauri) only through `platform/desktop/hostBridge.js`. `__briefcase__.py` + Briefcase remain for Android; see `packaging/desktop/README.md`.
 11. **Auth** (`api/auth/`): four optional layers stacked at the API server: L1 host selection (frontend), L2 host token (middleware), L3 admin token (FastAPI Depends on config-mutating routes), L4 user accounts (sqlite + one `HostNode` per account, `api/auth/scopes.py`). Defaults to OFF; see `plans/1.5.0-roadmap/03-frontend-backend-connection/` + `docs/{en,zh-CN,zh-TW}/guides/authentication.md`.
 
 ## Auth invariant (CRITICAL)
@@ -755,7 +755,7 @@ is worse than a missing one — it teaches the model something false.
 1. **Base prompt from system.md** — always. Personality and domain judgment only.
 1b. **`## Presenting your answer`** — only when a plugin returns a part from
    `BasePlugin.presentation_contribution()` (inline UI while a client draws
-   `kt.ui`, full-page apps while `show_app` is visible). Framework opening
+   `kt.ui`, pages, documents and images while `canvas` is visible). Framework opening
    and closing lines around the parts; `prompt_renderers` refreshes it.
 2. **`## Available Functions`** — only when `tool_format != "native"` or
    `tool_doc_mode == "full"`. Native providers already carry the inventory.

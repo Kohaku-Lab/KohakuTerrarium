@@ -2,9 +2,12 @@
 
 import asyncio
 
-from kohakuterrarium import Agent
+from kohakuterrarium import Agent, Terrarium
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.node.attach.input_ops import _process_input
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.waiting import wait_until
 
 
 class HandoffLLM(ScriptedLLM):
@@ -78,3 +81,40 @@ async def test_wake_starts_a_stopped_agent_before_its_input_runs(tmp_path):
         assert agent.conversation_history[-1]["content"] == "awake"
     finally:
         await agent.stop()
+
+
+async def test_an_input_sent_twice_counts_once_for_its_creature(tmp_path):
+    async with Terrarium(pwd=str(tmp_path)) as engine:
+        service = LocalTerrariumService(engine)
+        creatures = [
+            await engine.add_creature(
+                AgentConfig(name=name, system_prompt="offline"),
+                llm=ScriptedLLM(["ok"] * 3),
+            )
+            for name in ("alice", "bob")
+        ]
+
+        async def type_(creature, text, sent_as):
+            await service.node_call(
+                "attach.input",
+                {
+                    "session_id": creature.graph_id,
+                    "creature_id": creature.creature_id,
+                    "called": creature.name,
+                    "authority": {"principal": "", "is_operator": True},
+                    "frame": {"type": "input", "content": text, "confirm": sent_as},
+                },
+            )
+
+        def heard(creature):
+            said = creature.agent.conversation_history
+            return [one["content"] for one in said if one["role"] == "user"]
+
+        # The ids are the client's own: two creatures may get the same one.
+        for creature in creatures:
+            await type_(creature, "one", "1")
+            await type_(creature, "one", "1")
+            await type_(creature, "two", "2")
+        for creature in creatures:
+            await wait_until(lambda: "two" in str(heard(creature)[-1:]), timeout=5)
+            assert str(heard(creature)).count("one") == 1

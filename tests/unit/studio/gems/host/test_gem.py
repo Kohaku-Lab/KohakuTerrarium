@@ -4,6 +4,8 @@ import asyncio
 
 import pytest
 
+from kohakuterrarium.core.tools.gate import visible_tool_names
+from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
@@ -19,6 +21,19 @@ from kohakuterrarium.utils.limits import Limits
 
 from tests.helpers.gem_life import HOUR, call
 from tests.helpers.waiting import wait_until
+
+
+async def test_the_gem_of_kt_makes_a_page_while_nobody_looks(life):
+    await life.host.create({"name": "Ruby", "settings": {"timezone": "UTC"}})
+    await life.settled()
+    agent = life.ruby.session.creature.agent
+    assert "canvas" in visible_tool_names(agent.registry, agent._visible_catalog())
+    page = {"action": "make", "kind": "page", "title": "Week", "content": "<p>3 done"}
+    job = await agent.executor.submit("canvas", page, is_direct=True)
+    result = await agent.executor.wait_for(job)
+    assert result.error is None and "nobody is looking" in result.output
+    (pearl,) = list_pearls(agent.session_store, agent.config.name)
+    assert (pearl["kind"], pearl["title"]) == ("page", "Week")
 
 
 async def _hang(life, ruby):

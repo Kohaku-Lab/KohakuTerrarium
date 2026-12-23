@@ -279,7 +279,9 @@ class ModelPicker:
                 line.append("]", style=chip_style)
 
         if not entry.get("available", True):
-            line.append("  (unavailable)", style="dim yellow")
+            gone = entry.get("provider_missing")
+            why = "provider gone" if gone else "unavailable"
+            line.append(f"  ({why})", style="dim yellow")
         return line
 
     def current_selector(self) -> str:

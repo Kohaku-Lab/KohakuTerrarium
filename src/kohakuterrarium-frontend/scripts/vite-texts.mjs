@@ -23,15 +23,15 @@
 import { existsSync, readdirSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
-import { LANGUAGES } from "../src/utils/i18n/languages.js"
+import { LANGUAGES } from "../src/platform/i18n/languages.js"
 
 const posix = (id) => id.replaceAll("\\", "/")
 const source = (path) => posix(fileURLToPath(new URL(`../src/${path}`, import.meta.url)))
 
-const LOCALES = source("utils/i18n/locales")
+const LOCALES = source("platform/i18n/locales")
 const TOPICS = {
   app: LOCALES,
-  session: source("components/session-v2/model/strings"),
+  session: source("features/session/model/strings"),
   settings: `${LOCALES}/settings`,
   gems: `${LOCALES}/gems`,
 }

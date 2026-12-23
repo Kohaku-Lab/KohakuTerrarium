@@ -2,8 +2,8 @@ import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 
 // The webview is one file: every language ships in it.
-import '@/utils/i18n/locales/all'
-import { useI18n } from '@/utils/i18n'
+import '@/platform/i18n/locales/all'
+import { useI18n } from '@/platform/i18n/i18n'
 import { installChatLabels } from '@kohakuterrarium/chat-ui'
 
 import { installHostTheme } from './hostTheme.mjs'

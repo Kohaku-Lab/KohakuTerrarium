@@ -1,0 +1,1969 @@
+/**
+ * API client for KohakuTerrarium backend.
+ *
+ * The ``baseURL`` is resolved dynamically per request:
+ *
+ *   - **same-origin mode** (default, ``kt serve`` / web build): the
+ *     hosts store has no active host; we send relative ``/api/...``
+ *     so the request hits whatever served the page.
+ *   - **remote mode** (bundled-app build / user-added host): the
+ *     hosts store has an active host; we send absolute
+ *     ``http(s)://host:port/api/...``.
+ *
+ * Auth headers are injected per request from the active host record, or in
+ * same-origin mode from the tokens saved for the page's own server.
+ * "Higher level has priority" — when both L2 and L4 are configured,
+ * L4 takes the ``Authorization`` slot and L2 moves to its dedicated
+ * ``X-KT-Host-Token`` header:
+ *
+ *   | Layer | Header                          | When sent                |
+ *   |-------|---------------------------------|--------------------------|
+ *   | L2    | ``X-KT-Host-Token: <token>``    | active.token set         |
+ *   | L3    | ``X-Admin-Token: <token>``      | active.adminToken set    |
+ *   | L4    | ``Authorization: Bearer <tok>`` | active.userToken set     |
+ *
+ * The interceptor never falls back from L4 to L2 in the Authorization
+ * slot — when L4 is present, that slot is L4's.  L2 always lives in
+ * its dedicated header.  This keeps the mental model clean and
+ * matches the backend's preferred wire shape (see
+ * ``api/auth/middleware.py``'s ``_bearer_from_http_headers`` docstring).
+ *
+ * A response interceptor converts 401 + ``X-Auth-Required`` headers
+ * into UI prompts: ``host`` asks for the server's token, ``user`` opens
+ * the LoginPane, ``admin`` opens the admin-token modal, then the original
+ * request is retried.
+ *
+ * Resolution happens in an axios request interceptor so the SAME
+ * ``api`` instance works for every consumer — no plumbing through
+ * route components.  Components that need to react to host changes
+ * subscribe to ``useHostsStore()`` directly.
+ *
+ * The hosts/auth stores are imported LAZILY inside the interceptor.
+ * This avoids a circular import during module load (platform/api/api.js is
+ * imported very early; the store needs Pinia which needs the Vue
+ * app), and also keeps SSR / test bootstraps happy.
+ */
+
+import axios from "axios"
+
+import { useAuthStore } from "@/platform/hosts/auth"
+import { useHostsStore } from "@/platform/hosts/hosts"
+import {
+  GROK_USAGE_TIMEOUT_MS,
+  LLM_CALL_TIMEOUT_MS,
+  SLOW_READ_TIMEOUT_MS,
+  mcpProbeTimeout,
+  nodeProxiedTimeout,
+} from "@/platform/api/apiDeadlines"
+import { hostHeaders } from "@/platform/api/hostHeaders"
+import { PAGE_NOT_ALLOWED } from "@/platform/hosts/probe"
+import { withBranchPaths } from "@/platform/api/historyPagePaths"
+import { noteSaved } from "@/platform/pageVersion/unsavedWork"
+import { readRefusal } from "@/platform/api/refusals"
+import { clearResumeProgress, setResumeProgress } from "@/platform/api/resumeProgress"
+import { invalidateProviderModels } from "@/platform/api/providerModels"
+import { openSocket } from "@/platform/ws/wsUrl"
+
+function encodeTarget(target) {
+  return encodeURIComponent(target)
+}
+
+const HISTORY_PAGE_LIMIT_DEFAULT = 400
+const HISTORY_PAGE_LIMIT_MAX = 400
+
+// Build query params for a bounded history page. ``before`` and
+// ``after`` are opaque string cursors and are mutually exclusive. The
+// limit must be a positive number; it is clamped to the backend page
+// bound when too large. The server rejects unbounded full-log reads.
+function buildHistoryPageParams({ limit, before, after, history_id, stream } = {}) {
+  const raw = limit ?? HISTORY_PAGE_LIMIT_DEFAULT
+  if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 1) {
+    throw new Error("history page limit must be a positive number")
+  }
+  const clamped = Math.min(Math.floor(raw), HISTORY_PAGE_LIMIT_MAX)
+  const params = { paged: true, limit: clamped, shared_paths: true }
+  if (history_id != null) params.history_id = history_id
+  if (stream != null) params.stream = stream
+  if (before != null && after != null) {
+    throw new Error("history page before/after cursors are mutually exclusive")
+  }
+  if (before != null) params.before = before
+  if (after != null) params.after = after
+  return params
+}
+
+/** How often a running operation is read again. */
+export const OPERATION_POLL_MS = 1000
+export const RESUME_POLL_MS = OPERATION_POLL_MS
+// Consecutive failed reads a running operation survives before it is reported lost.
+const OPERATION_POLL_RETRIES = 5
+
+/**
+ * Send a request the server may answer with 202 and read it until it ends.
+ * The server keeps the operation running, so no request here has a deadline
+ * that long work could miss. Resolves to the final response.
+ */
+async function followOperation(config, onStatus) {
+  let response = await api.request({
+    ...config,
+    params: { ...config.params, wait: false },
+    timeout: 0,
+  })
+  let failures = 0
+  while (response.status === 202) {
+    const status = response.data
+    onStatus?.(status)
+    await new Promise((resolve) => setTimeout(resolve, OPERATION_POLL_MS))
+    try {
+      response = await api.request({
+        ...config,
+        params: { ...config.params, operation: status.operation },
+      })
+      failures = 0
+    } catch (err) {
+      // An answer from the server is the operation's own outcome.
+      if (err?.response || ++failures > OPERATION_POLL_RETRIES) throw err
+    }
+  }
+  return response
+}
+
+/** Requests whose work may outlast one response: same shape as ``api.post`` / ``api.delete``. */
+export const detached = {
+  post: (url, data, config = {}) => followOperation({ ...config, method: "post", url, data }),
+  delete: (url, config = {}) => followOperation({ ...config, method: "delete", url }),
+}
+
+/**
+ * A history-search request at ``paths[0]``, or at its former path ``paths[1]``
+ * when the server is too old to know the first: it then answers 404, 405, or
+ * with the page itself.
+ */
+async function historySearchRequest(sessionName, paths, config = {}) {
+  const send = (path) => api.request({ ...config, url: `/sessions/${sessionName}${path}` })
+  try {
+    const { data } = await send(paths[0])
+    if (typeof data !== "string") return data
+  } catch (err) {
+    const { status, data } = err?.response || {}
+    if (status !== 405 && !(status === 404 && data?.detail === "Not Found")) throw err
+  }
+  return (await send(paths[1])).data
+}
+
+/** Start a resume and follow it, showing its progress on the resuming row. */
+async function followResume(sessionName, body, onProgress) {
+  try {
+    const response = await followOperation(
+      { method: "post", url: `/sessions/${sessionName}/resume`, data: body },
+      (status) => {
+        setResumeProgress(sessionName, status)
+        onProgress?.(status)
+      },
+    )
+    return response.data
+  } finally {
+    clearResumeProgress(sessionName)
+  }
+}
+
+// ``baseURL`` stays empty so the interceptor controls every URL.
+const api = axios.create({
+  baseURL: "",
+  timeout: 30000,
+})
+
+/** The path a request was asked for, which a retry starts from again. */
+const PATH_KEY = "__kt_path"
+const LOGIN_HEADERS = ["X-KT-Host-Token", "X-KT-Page-Key", "X-Admin-Token", "Authorization"]
+
+api.interceptors.request.use((config) => {
+  // useHostsStore() is safe at request time because requests only
+  // fire after Vue + Pinia are mounted.  If pinia hasn't been
+  // initialised yet (some test harnesses) the call throws — we
+  // catch and fall through to same-origin mode.
+  let hosts = null
+  try {
+    hosts = useHostsStore()
+  } catch (_err) {
+    hosts = null
+  }
+  // For same-origin we want ``/api/<path>``; for remote we want
+  // ``<host>/api/<path>``.  Absolute URLs (rare — only the few
+  // helpers that build their own) pass through unchanged.
+  const path = config[PATH_KEY] ?? (config.url || "")
+  const isAbsolute = /^https?:\/\//.test(path)
+  if (isAbsolute) {
+    return config
+  }
+  const apiPath = path.startsWith("/") ? `/api${path}` : `/api/${path}`
+  config.headers = config.headers || {}
+  config[PATH_KEY] = path
+  config.url = `${hosts?.activeHost?.url || ""}${apiPath}`
+  for (const [name, value] of Object.entries(hostHeaders(hosts?.loginHost)))
+    if (!config.headers[name]) config.headers[name] = value
+  return config
+})
+
+/** Was this 401 triggered by the L2 host gate, an L3 admin gate or an L4
+ *  user gate?  Returns ``"host"`` / ``"admin"`` / ``"user"`` / ``null``. */
+function _authRequiredKind(error) {
+  const resp = error?.response
+  if (!resp || resp.status !== 401) return null
+  const hdr = resp.headers?.["x-auth-required"] || resp.headers?.["X-Auth-Required"]
+  return ["host", "admin", "user"].includes(hdr) ? hdr : null
+}
+
+/** Mark a retried request so a second 401 doesn't infinite-loop. */
+const RETRY_FLAG = "__kt_auth_retry"
+
+api.interceptors.response.use(noteSaved, async (error) => {
+  const kind = _authRequiredKind(error)
+  if (!kind) {
+    if (error.response?.data?.detail?.error === PAGE_NOT_ALLOWED) useAuthStore().notePageRefused()
+    readRefusal(error)
+    return Promise.reject(error)
+  }
+  const config = error.config || {}
+  if (config[RETRY_FLAG]) return Promise.reject(error)
+  let auth
+  try {
+    auth = useAuthStore()
+  } catch (_err) {
+    return Promise.reject(error)
+  }
+  config[RETRY_FLAG] = true
+  const sent = config.headers?.["X-KT-Host-Token"] || ""
+  // The retry goes out with the logins saved by then.
+  for (const name of LOGIN_HEADERS) delete config.headers?.[name]
+  if (kind === "host") {
+    try {
+      await auth.requestHostToken(sent)
+    } catch (_err) {
+      return Promise.reject(error)
+    }
+    return api.request(config)
+  }
+  if (kind === "admin") {
+    try {
+      await auth.requestAdminToken()
+    } catch (_err) {
+      return Promise.reject(error)
+    }
+    return api.request(config)
+  }
+  // kind === "user"
+  try {
+    await auth.requestLogin()
+  } catch (_err) {
+    return Promise.reject(error)
+  }
+  return api.request(config)
+})
+
+/**
+ * @typedef {{ name: string, path: string, description: string }} ConfigItem
+ * @typedef {{ id: string, type: string, config_name: string, config_path: string, pwd: string, status: string, has_root: boolean, creatures: object[], channels: object[], created_at: string }} InstanceInfo
+ * @typedef {{ id: string, role: string, content: string, timestamp: string, sender?: string, tool_calls?: object[] }} ChatMessage
+ */
+
+/** Config discovery */
+export const configAPI = {
+  /** @returns {Promise<ConfigItem[]>} */
+  async listCreatures(opts = {}) {
+    const params = opts.onNode ? { on_node: opts.onNode } : {}
+    const { data } = await api.get("/configs/creatures", { params })
+    return data
+  },
+
+  /** @returns {Promise<ConfigItem[]>} */
+  async listTerrariums() {
+    const { data } = await api.get("/configs/terrariums")
+    return data
+  },
+
+  /**
+   * Fetch server runtime info. When ``opts.onNode`` is a connected worker
+   * (i.e. not ``"_host"``), the request includes ``?on_node=<node>`` so the
+   * backend returns that worker's default working directory instead of the
+   * host's cwd (B5). Standalone mode keeps the original behavior.
+   *
+   * @param {{ onNode?: string }} [opts]
+   * @returns {Promise<{cwd: string, platform: string}>}
+   */
+  async getServerInfo(opts = {}) {
+    const params = {}
+    if (opts.onNode && opts.onNode !== "_host") params.on_node = opts.onNode
+    const { data } = await api.get("/configs/server-info", { params })
+    return data
+  },
+
+  /** Full diagnostic snapshot for the About panel. */
+  async getDiagnostics() {
+    const { data } = await api.get("/configs/server-info/diagnostics")
+    return data
+  },
+
+  /** @returns {Promise<{name: string, model: string, provider: string, available: boolean, variation_groups?: Record<string, Record<string, object>>, selected_variations?: Record<string, string>}[]>} */
+  async getModels() {
+    const { data } = await api.get("/configs/models")
+    return data
+  },
+
+  /** @returns {Promise<{name: string, description: string}[]>} */
+  async getCommands() {
+    const { data } = await api.get("/configs/commands")
+    return data
+  },
+}
+
+/** Runtime graph snapshot for the graph editor. */
+export const runtimeGraphAPI = {
+  async snapshot() {
+    const { data } = await api.get("/runtime/graph")
+    return data
+  },
+}
+
+/** Terrarium lifecycle */
+export const terrariumAPI = {
+  /** @returns {Promise<{terrarium_id: string}>} */
+  async create(configPath, pwd, name = null, opts = {}) {
+    const body = { config_path: configPath, watched: true }
+    if (pwd) body.pwd = pwd
+    if (name) body.name = name
+    // Lab cluster site — backend defaults to "_host" if absent, so
+    // standalone mode is unaffected.
+    if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
+    const { data } = await detached.post("/sessions/active/terrariums", body)
+    return data
+  },
+
+  async rename(id, name) {
+    const { data } = await api.post(`/sessions/active/terrariums/${encodeTarget(id)}/rename`, {
+      name,
+    })
+    return data
+  },
+
+  /** @returns {Promise<object[]>} */
+  async list() {
+    const { data } = await api.get("/sessions/active/terrariums")
+    return data
+  },
+
+  /** @returns {Promise<object>} */
+  async get(id) {
+    const { data } = await api.get(`/sessions/active/terrariums/${id}`)
+    return data
+  },
+
+  async stop(id) {
+    await detached.delete(`/sessions/active/terrariums/${id}`)
+  },
+
+  /** @returns {Promise<object[]>} */
+  async listChannels(id) {
+    const { data } = await api.get(`/sessions/topology/${id}/channels`)
+    return data
+  },
+
+  async addChannel(id, name, channelType = "queue", description = "") {
+    const { data } = await api.post(`/sessions/topology/${encodeTarget(id)}/channels`, {
+      name,
+      channel_type: channelType,
+      description,
+    })
+    return data
+  },
+
+  async renameChannel(id, channel, name) {
+    const { data } = await api.post(
+      `/sessions/topology/${encodeTarget(id)}/channels/${encodeURIComponent(channel)}/rename`,
+      { name },
+    )
+    return data
+  },
+
+  /** Change a channel's `description`, or whether it is `closed`. */
+  async updateChannel(id, name, changes) {
+    const { data } = await api.patch(
+      `/sessions/topology/${encodeTarget(id)}/channels/${encodeURIComponent(name)}`,
+      changes,
+    )
+    return data
+  },
+
+  /** Remove a channel; every member is unwired and the graph may split. */
+  async removeChannel(id, name) {
+    const { data } = await api.delete(
+      `/sessions/topology/${encodeTarget(id)}/channels/${encodeURIComponent(name)}`,
+    )
+    return data
+  },
+
+  /** Merge graph ``b`` into graph ``a`` so both creature sets share
+   * one engine graph. Returns ``{session_id, merged}`` where
+   * ``session_id`` is the surviving graph id.
+   *
+   * ``channel`` (optional): when set, the backend's underlying
+   * ``service.connect`` reuses that channel name instead of creating
+   * a fresh auto-named ``{a}_to_{b}`` bridge.  Pass this when the
+   * user dragged FROM an existing channel — otherwise the merge would
+   * spawn a parallel channel alongside the user's, which is the
+   * wrong UX. */
+  async mergeGraphs(aSessionId, bSessionId, channel = null) {
+    const url =
+      `/sessions/topology/${encodeTarget(aSessionId)}/merge/${encodeTarget(bSessionId)}` +
+      (channel ? `?channel=${encodeURIComponent(channel)}` : "")
+    const { data } = await api.post(url)
+    return data
+  },
+
+  async sendToChannel(id, channelName, content, sender = "human") {
+    const { data } = await api.post(
+      `/sessions/topology/${encodeTarget(id)}/channels/${encodeURIComponent(channelName)}/send`,
+      {
+        content,
+        sender,
+      },
+    )
+    return data
+  },
+
+  async connect(id, sender, receiver, channel = null, channelType = "queue") {
+    const body = { sender, receiver, channel_type: channelType }
+    if (channel) body.channel = channel
+    const { data } = await api.post(`/sessions/topology/${encodeTarget(id)}/connect`, body)
+    return data
+  },
+
+  async disconnect(id, sender, receiver, channel = null) {
+    const body = { sender, receiver }
+    if (channel) body.channel = channel
+    const { data } = await api.post(`/sessions/topology/${encodeTarget(id)}/disconnect`, body)
+    return data
+  },
+
+  async wireCreature(id, creatureId, channelName, direction) {
+    const { data } = await api.post(
+      `/sessions/topology/${encodeTarget(id)}/creatures/${encodeTarget(creatureId)}/wire`,
+      {
+        channel: channelName,
+        direction,
+      },
+    )
+    return data
+  },
+
+  async unwireCreature(id, creatureId, channelName, direction) {
+    const { data } = await api.delete(
+      `/sessions/topology/${encodeTarget(id)}/creatures/${encodeTarget(creatureId)}/wire`,
+      {
+        data: {
+          channel: channelName,
+          direction,
+        },
+      },
+    )
+    return data
+  },
+
+  /**
+   * Get history for a creature/root in a terrarium.
+   * Always requests a bounded page; the server rejects unbounded reads.
+   */
+  async getHistory(id, target) {
+    return this.getHistoryPage(id, target)
+  },
+
+  async getHistoryDetail(id, target, { stream, ref, history_id }) {
+    const { data } = await api.get(
+      `/sessions/${id}/creatures/${encodeTarget(target)}/history/detail`,
+      { params: { stream, ref, history_id } },
+    )
+    return data
+  },
+
+  /** Read one bounded live history page. */
+  async getHistoryPage(id, target, options = {}) {
+    const params = buildHistoryPageParams(options)
+    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/history`, {
+      params,
+    })
+    return withBranchPaths(data)
+  },
+
+  /** `sendNow`: the turn makes way for a waiting message, so the creature returns to it. */
+  async interruptCreature(id, name, { sendNow = false } = {}) {
+    const url = `/sessions/${id}/creatures/${encodeTarget(name)}/interrupt`
+    const { data } = await (sendNow ? api.post(url, { send_now: true }) : api.post(url))
+    return data
+  },
+
+  /** Have a creature go on with the turn that a crash cut off. */
+  async goOn(id, name) {
+    const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/go-on`)
+    return data
+  },
+
+  /** Start a stopped creature in place (it stays in its graph). */
+  async startCreature(id, name) {
+    const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/start`)
+    return data
+  },
+
+  /** Stop a running creature without removing it from its graph. */
+  async stopCreature(id, name) {
+    const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/stop`)
+    return data
+  },
+
+  async listCreatureJobs(id, name) {
+    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/jobs`)
+    return data
+  },
+
+  async promoteCreatureTask(id, name, jobId) {
+    const { data } = await api.post(
+      `/sessions/${id}/creatures/${encodeTarget(name)}/promote/${jobId}`,
+    )
+    return data
+  },
+
+  async stopCreatureTask(id, name, jobId) {
+    const { data } = await api.post(
+      `/sessions/${id}/creatures/${encodeTarget(name)}/tasks/${jobId}/stop`,
+    )
+    return data
+  },
+
+  async switchCreatureModel(id, name, model) {
+    const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/model`, {
+      model,
+    })
+    return data
+  },
+
+  /**
+   * Read a creature sub-agent's inner conversation. Identify by live
+   * ``job_id``, live-interactive ``name``, or persisted ``name`` + ``run``.
+   * @returns {Promise<{name, run, job_id, live, interactive, messages, meta}>}
+   */
+  async getSubagentConversation(id, creature, { jobId, name, run } = {}) {
+    const params = {}
+    if (jobId) params.job_id = jobId
+    if (name) params.name = name
+    if (run != null) params.run = run
+    const { data } = await api.get(
+      `/sessions/${id}/creatures/${encodeTarget(creature)}/subagents/conversation`,
+      { params },
+    )
+    return data
+  },
+
+  /** Send a message to a LIVE sub-agent. ``jobId`` targets the exact live
+   *  run (disambiguates repeated runs of the same name); 409 when the run
+   *  is not live. */
+  async sendSubagentMessage(id, creature, name, content, jobId = "") {
+    const body = { content }
+    if (jobId) body.job_id = jobId
+    const { data } = await api.post(
+      `/sessions/${id}/creatures/${encodeTarget(creature)}/subagents/${encodeTarget(name)}/send`,
+      body,
+    )
+    return data
+  },
+
+  /** Fetch live commands and skills for a terrarium creature */
+  async getCreatureCommandInventory(id, name) {
+    const { data } = await api.get(
+      `/sessions/${id}/creatures/${encodeTarget(name)}/command-inventory`,
+    )
+    return data
+  },
+
+  /** Execute a slash command on a terrarium creature */
+  async executeCreatureCommand(id, name, command, args = "") {
+    const { data } = await detached.post(
+      `/sessions/${id}/creatures/${encodeTarget(name)}/command`,
+      {
+        command,
+        args,
+      },
+    )
+    return data
+  },
+
+  /** Give a creature an input without its chat; `waiting` is set while its machine is away. */
+  async sendInput(id, name, input) {
+    const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/input`, input)
+    return data
+  },
+
+  /** The inputs that wait until the creature's machine is back. */
+  async waitingInput(id, name) {
+    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/input`)
+    return data
+  },
+
+  /** The inputs that wait for a machine, for every creature of a session. */
+  async waitingInputs(id) {
+    const { data } = await api.get(`/sessions/${id}/input`)
+    return data
+  },
+
+  /** Take back an input that waits; `withdrawn` is false when it is on its way. */
+  async withdrawInput(id, name, eventId) {
+    const { data } = await api.delete(
+      `/sessions/${id}/creatures/${encodeTarget(name)}/input/${encodeTarget(eventId)}`,
+    )
+    return data
+  },
+
+  /** Files that differ from the last commit where the creature works; `root` picks another repository. */
+  async getChanges(sid, cid, { root = "" } = {}) {
+    const { data } = await api.get(
+      `/sessions/${encodeTarget(sid)}/creatures/${encodeTarget(cid)}/changes`,
+      { params: root ? { root } : {} },
+    )
+    return data
+  },
+
+  /** One changed file's hunks; `path` is relative to the repository `root`. */
+  async getDiff(sid, cid, { path, oldPath = "", root = "", context = 3 }) {
+    const params = { path, context }
+    if (oldPath) params.old_path = oldPath
+    if (root) params.root = root
+    const { data } = await api.get(
+      `/sessions/${encodeTarget(sid)}/creatures/${encodeTarget(cid)}/diff`,
+      { params },
+    )
+    return data
+  },
+
+  async getEnv(id, target) {
+    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/env`)
+    return data
+  },
+
+  async getWorkingDir(id, target) {
+    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/working-dir`)
+    return data
+  },
+
+  async setWorkingDir(id, target, path) {
+    const { data } = await api.put(
+      `/sessions/${id}/creatures/${encodeTarget(target)}/working-dir`,
+      { path },
+    )
+    return data
+  },
+
+  async listPlugins(id, target) {
+    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/plugins`)
+    return data
+  },
+
+  async togglePlugin(id, target, pluginName) {
+    const { data } = await api.post(
+      `/sessions/${id}/creatures/${encodeTarget(target)}/plugins/${encodeURIComponent(pluginName)}/toggle`,
+    )
+    return data
+  },
+
+  async listTriggers(id, target) {
+    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/triggers`)
+    return data
+  },
+
+  async getSystemPrompt(id, target) {
+    const { data } = await api.get(
+      `/sessions/${id}/creatures/${encodeTarget(target)}/system-prompt`,
+    )
+    return data
+  },
+}
+
+/** Standalone agent lifecycle */
+export const agentAPI = {
+  /** @returns {Promise<{agent_id: string}>} */
+  async create(configPath, pwd, name = null, opts = {}) {
+    const body = { config_path: configPath, watched: true }
+    if (pwd) body.pwd = pwd
+    if (name) body.name = name
+    if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
+    const { data } = await detached.post("/sessions/active/agents", body)
+    return data
+  },
+
+  async rename(creatureId, name) {
+    const { data } = await api.post(`/sessions/active/agents/${encodeTarget(creatureId)}/rename`, {
+      name,
+    })
+    return data
+  },
+
+  /** Rename a creature inside a multi-creature session. */
+  async renameWithin(sessionId, creatureId, name) {
+    const { data } = await api.post(
+      `/sessions/active/${encodeTarget(sessionId)}/creatures/${encodeTarget(creatureId)}/rename`,
+      { name },
+    )
+    return data
+  },
+
+  /** @returns {Promise<object[]>} */
+  async list() {
+    const { data } = await api.get("/sessions/active/agents")
+    return data
+  },
+
+  /** @returns {Promise<object>} */
+  async get(id) {
+    const { data } = await api.get(`/sessions/active/agents/${id}`)
+    return data
+  },
+
+  async stop(id) {
+    await detached.delete(`/sessions/active/agents/${id}`)
+  },
+
+  /** Regenerate the last assistant response.
+   *
+   * ``sessionId`` is the terrarium's session id (or ``"_"`` for a
+   * standalone agent). ``creatureId`` is the target creature/agent
+   * name. Old call sites that pass only an agent id can still call
+   * ``regenerate(agentId)`` — the second arg defaults to the first.
+   */
+  async regenerate(
+    sessionId,
+    creatureId,
+    { turnIndex, branchView, requestId, locator, onBusy } = {},
+  ) {
+    const sid = sessionId || "_"
+    const cid = creatureId || sessionId
+    const body = {}
+    if (turnIndex != null) body.turn_index = turnIndex
+    if (branchView && Object.keys(branchView).length) body.branch_view = branchView
+    if (requestId) body.request_id = requestId
+    if (onBusy) body.on_busy = onBusy
+    if (locator) {
+      body.target = {
+        event_id: locator.eventId,
+        turn_index: locator.turnIndex,
+        branch_id: locator.branchId,
+      }
+    }
+    // This POST blocks through the whole rerun turn — no client timeout.
+    const { data } = await api.post(
+      `/sessions/${encodeTarget(sid)}/creatures/${encodeTarget(cid)}/regenerate`,
+      body,
+      { timeout: 0 },
+    )
+    return data
+  },
+
+  /** Edit a user message at a given index and re-run */
+  async editMessage(sessionId, creatureId, msgIdx, content, target = {}) {
+    const body = { content }
+    if (target.turnIndex != null) body.turn_index = target.turnIndex
+    if (target.userPosition != null) body.user_position = target.userPosition
+    if (target.branchView && Object.keys(target.branchView).length) {
+      body.branch_view = target.branchView
+    }
+    if (target.requestId) body.request_id = target.requestId
+    if (target.onBusy) body.on_busy = target.onBusy
+    if (target.locator) {
+      body.target = {
+        event_id: target.locator.eventId,
+        turn_index: target.locator.turnIndex,
+        branch_id: target.locator.branchId,
+      }
+    }
+    const sid = sessionId || "_"
+    const cid = creatureId || sessionId
+    // This POST blocks through the whole rerun turn — no client timeout.
+    const { data } = await api.post(
+      `/sessions/${encodeTarget(sid)}/creatures/${encodeTarget(cid)}/messages/${msgIdx}/edit`,
+      body,
+      { timeout: 0 },
+    )
+    return data
+  },
+
+  /** Rewind conversation to a point (drop messages onward) */
+  async rewindTo(sessionId, creatureId, msgIdx) {
+    const sid = sessionId || "_"
+    const cid = creatureId || sessionId
+    const { data } = await api.post(
+      `/sessions/${encodeTarget(sid)}/creatures/${encodeTarget(cid)}/messages/${msgIdx}/rewind`,
+    )
+    return data
+  },
+}
+
+/**
+ * Per-creature configurable modules — unified runtime config surface
+ * across plugins, provider-native tools, and any future module type.
+ *
+ * Backend: /api/sessions/{sid}/creatures/{cid}/modules{/{type}/{name}/...}
+ *
+ * For standalone agents, ``sid="_"`` and ``creatureId`` is the agent id.
+ * For terrarium-attached creatures, ``sid`` is the terrarium id and
+ * ``creatureId`` is the per-target id.
+ */
+export const moduleDefaultsAPI = {
+  async list() {
+    const { data } = await api.get("/settings/module-defaults")
+    return data.modules || []
+  },
+  async patch(type, name, body) {
+    const { data } = await api.put(
+      `/settings/module-defaults/${encodeURIComponent(type)}/${encodeURIComponent(name)}`,
+      body,
+    )
+    return data
+  },
+}
+
+export const moduleAPI = {
+  /** List every configurable module (any type) on this creature. */
+  async list(sessionId, creatureId) {
+    const { data } = await api.get(
+      `/sessions/${encodeTarget(sessionId)}/creatures/${encodeTarget(creatureId)}/modules`,
+    )
+    return data?.modules || []
+  },
+
+  /** Read schema + current values for one module. */
+  async getOptions(sessionId, creatureId, moduleType, name) {
+    const { data } = await api.get(
+      `/sessions/${encodeTarget(sessionId)}/creatures/${encodeTarget(creatureId)}/modules/${encodeURIComponent(moduleType)}/${encodeURIComponent(name)}/options`,
+    )
+    return data
+  },
+
+  /** Apply runtime option overrides to one module. */
+  async setOptions(sessionId, creatureId, moduleType, name, values) {
+    const { data } = await api.put(
+      `/sessions/${encodeTarget(sessionId)}/creatures/${encodeTarget(creatureId)}/modules/${encodeURIComponent(moduleType)}/${encodeURIComponent(name)}/options`,
+      { values: values || {} },
+    )
+    return data
+  },
+
+  /** Toggle a plugin, tool or native tool on or off; tool responses carry a `warning` string. */
+  async toggle(sessionId, creatureId, moduleType, name) {
+    const { data } = await api.post(
+      `/sessions/${encodeTarget(sessionId)}/creatures/${encodeTarget(creatureId)}/modules/${encodeURIComponent(moduleType)}/${encodeURIComponent(name)}/toggle`,
+    )
+    return data
+  },
+}
+
+/** Direct runtime output wiring between creatures. */
+export const wiringAPI = {
+  async listOutputs(sessionId, creatureId) {
+    const { data } = await api.get(
+      `/sessions/wiring/${encodeTarget(sessionId)}/creatures/${encodeTarget(creatureId)}/outputs`,
+    )
+    return data
+  },
+
+  async addOutput(sessionId, creatureId, target) {
+    const { data } = await api.post(
+      `/sessions/wiring/${encodeTarget(sessionId)}/creatures/${encodeTarget(creatureId)}/outputs`,
+      target,
+    )
+    return data
+  },
+
+  async removeOutput(sessionId, creatureId, edgeId) {
+    const { data } = await api.delete(
+      `/sessions/wiring/${encodeTarget(sessionId)}/creatures/${encodeTarget(creatureId)}/outputs/${encodeURIComponent(edgeId)}`,
+    )
+    return data
+  },
+}
+
+/** File operations */
+const fileCalls = (node) => {
+  const on = (params = {}) => (node ? { ...params, node } : params)
+  const post = async (what, body) => (await api.post(`/files/${what}`, body, { params: on() })).data
+  return {
+    async getTree(root, depth = 1) {
+      const { data } = await api.get("/files/tree", { params: on({ root, depth }) })
+      return data
+    },
+
+    async readFile(path) {
+      const { data } = await api.get("/files/read", { params: on({ path }) })
+      return data
+    },
+
+    async readBlob(path) {
+      const { data } = await api.get("/files/raw", {
+        params: on({ path }),
+        responseType: "blob",
+        timeout: 0,
+      })
+      return data
+    },
+
+    /** Free bytes of the disk that holds `path` or would hold it. */
+    async freeSpace(path) {
+      const { data } = await api.get("/files/space", { params: on({ path }) })
+      return data.free
+    },
+
+    writeFile: (path, content) => post("write", { path, content }),
+
+    /** Save a file's bytes; 409 when `path` exists and `replace` is not set. */
+    async upload(path, body, { replace = false } = {}) {
+      const { data } = await api.post("/files/upload", body, {
+        params: on(replace ? { path, replace } : { path }),
+        headers: { "Content-Type": "application/octet-stream" },
+        timeout: 0,
+      })
+      return data
+    },
+
+    makeFolder: (path) => post("mkdir", { path }),
+
+    rename: (path, to) => post("rename", { old_path: path, new_path: to }),
+
+    /** Delete a file, or a folder with all it holds. */
+    async remove(path) {
+      const { data } = await api.post("/files/delete", { path }, { params: on(), timeout: 0 })
+      return data
+    },
+  }
+}
+
+export const filesAPI = {
+  ...fileCalls(""),
+
+  /** The same calls for the files of a connected machine. */
+  at: (node) => fileCalls(node),
+
+  async browseDirectories(path = null, { signal } = {}) {
+    const params = {}
+    if (path) params.path = path
+    const { data } = await api.get("/files/browse", { params, signal })
+    return data
+  },
+
+  /** Save a file attached to a message of `scope.creature`; answers its `path`. */
+  async saveAttachment({ session, creature }, file) {
+    const { data } = await api.post("/files/upload", file, {
+      params: { path: file.name, session, creature },
+      headers: { "Content-Type": "application/octet-stream" },
+      timeout: 0,
+    })
+    return data
+  },
+}
+
+/** Sessions API — covers both **active runtime sessions** (``listActive``
+ *  / ``getActive`` / ``stopActive``) and saved-session lookups (``list`` /
+ *  ``resume`` / ``getHistory`` / …). Active sessions all share one shape
+ *  regardless of how the session was created (creature config or
+ *  terrarium recipe); ``listActive`` is the canonical source for the
+ *  dashboard, while the legacy ``agentAPI`` / ``terrariumAPI`` exports
+ *  are kept for the per-creature URL methods.
+ */
+export const sessionAPI = {
+  async getSubagentConversation(session, { parent, jobId, name, run } = {}) {
+    const params = { parent }
+    if (jobId) params.job_id = jobId
+    if (name) params.name = name
+    if (run != null) params.run = run
+    const { data } = await api.get(`/sessions/${encodeTarget(session)}/subagents/conversation`, {
+      params,
+    })
+    return data
+  },
+
+  async listSubagents(session, { parent, jobId, name } = {}) {
+    const params = {}
+    if (parent) params.parent = parent
+    if (jobId) params.job_id = jobId
+    if (name) params.name = name
+    const { data } = await api.get(`/sessions/${encodeTarget(session)}/subagents`, {
+      params,
+    })
+    return data
+  },
+
+  /** Conversations that are still open, whether live or dormant. */
+  async listOpen() {
+    const { data } = await api.get("/sessions/open")
+    return data
+  },
+
+  /**
+   * Active sessions — list every running session. `onSilent` receives the
+   * machines whose sessions are listed as last known, since they do not answer.
+   */
+  async listActive({ onSilent } = {}) {
+    const { data, headers } = await api.get("/sessions/active")
+    const silent = headers?.["x-kt-unanswered-nodes"] || ""
+    onSilent?.(silent.split(",").filter(Boolean).map(decodeURIComponent))
+    return data
+  },
+
+  /** Active session lookup — accepts either a ``session_id`` or a
+   *  ``creature_id``; the backend resolver maps either to the same
+   *  session so deep links from before a graph grew past one member
+   *  keep working. */
+  async getActive(id) {
+    const { data } = await api.get(`/sessions/active/${encodeTarget(id)}`)
+    return data
+  },
+
+  async stopActive(id) {
+    await detached.delete(`/sessions/active/${encodeTarget(id)}`)
+  },
+
+  /** Add a creature from a config path into a running session. */
+  async addCreature(id, { name, configPath, listenChannels = [], sendChannels = [] }) {
+    const { data } = await detached.post(`/sessions/active/${encodeTarget(id)}/creatures`, {
+      name,
+      config_path: configPath,
+      listen_channels: listenChannels,
+      send_channels: sendChannels,
+      watched: true,
+    })
+    return data
+  },
+
+  /**
+   * Remove one creature from a running session; the graph may split. The
+   * creatures it spawned go to its own creator, with `subtree` they go too.
+   */
+  async removeCreature(id, creatureId, { subtree = false } = {}) {
+    const { data } = await detached.delete(
+      `/sessions/active/${encodeTarget(id)}/creatures/${encodeTarget(creatureId)}`,
+      subtree ? { params: { subtree: true } } : undefined,
+    )
+    return data
+  },
+
+  /** Change how many creatures may live below one: `limit` for it, `first` and `ratio` for its line. */
+  async setSpawnBudget(id, creatureId, limits) {
+    const { data } = await api.put(
+      `/sessions/active/${encodeTarget(id)}/creatures/${encodeTarget(creatureId)}/spawn`,
+      limits,
+    )
+    return data
+  },
+
+  async moveToProject(sessionName, projectId) {
+    const { data } = await api.put(`/sessions/${encodeTarget(sessionName)}/project`, {
+      project_id: projectId,
+    })
+    return data
+  },
+
+  async endConversation(conversationId) {
+    const { data } = await detached.post(`/sessions/open/${encodeTarget(conversationId)}/end`)
+    return data
+  },
+
+  // ── saved-session lookups ────────────────────────────────────────
+
+  async list({
+    limit = 20,
+    offset = 0,
+    search = "",
+    refresh = false,
+    configType = "",
+    sort = "last_active",
+    order = "",
+    project = "",
+  } = {}) {
+    const params = { limit, offset }
+    if (search) params.search = search
+    if (refresh) params.refresh = true
+    if (configType) params.config_type = configType
+    if (sort !== "last_active" || order) params.sort = sort
+    if (order) params.order = order
+    if (project) params.project = project
+    const { data } = await api.get("/sessions", {
+      params,
+      ...(refresh ? { timeout: SLOW_READ_TIMEOUT_MS } : {}),
+    })
+    return data
+  },
+
+  /** Inspect saved workspaces without creating a runtime. */
+  async preflightResume(sessionName, opts = {}) {
+    const body = {}
+    if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
+    if (opts.members) body.members = opts.members
+    if (opts.pwd) body.pwd = opts.pwd
+    if (opts.workspaceOverrides) {
+      body.workspace_overrides = opts.workspaceOverrides
+    }
+    if (opts.memberWorkspaceOverrides) {
+      body.member_workspace_overrides = opts.memberWorkspaceOverrides
+    }
+    if (opts.memberPwdOverrides) {
+      body.member_pwd_overrides = opts.memberPwdOverrides
+    }
+    const { data } = await api.post(`/sessions/${sessionName}/resume/preflight`, body)
+    return data
+  },
+
+  /** @returns {Promise<{instance_id: string, type: string, session_name: string}>} */
+  async resume(sessionName, opts = {}) {
+    const body = {}
+    if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
+    if (opts.members) body.members = opts.members
+    if (opts.pwd) body.pwd = opts.pwd
+    if (opts.workspaceOverrides) {
+      body.workspace_overrides = opts.workspaceOverrides
+    }
+    if (opts.memberWorkspaceOverrides) {
+      body.member_workspace_overrides = opts.memberWorkspaceOverrides
+    }
+    if (opts.memberPwdOverrides) {
+      body.member_pwd_overrides = opts.memberPwdOverrides
+    }
+    if (opts.imageRepairConfirmation) body.image_repair_confirmation = opts.imageRepairConfirmation
+    if (Object.keys(opts.memberImageRepairConfirmations || {}).length) {
+      body.member_image_repair_confirmations = opts.memberImageRepairConfirmations
+    }
+    return followResume(sessionName, body, opts.onProgress)
+  },
+
+  /**
+   * Search what a session has said and done.
+   * @param {string} sessionName
+   * @param {{q: string, mode?: string, k?: number, agent?: string,
+   *          types?: string[]}} opts  ``types``: only these types of event
+   */
+  async searchHistory(sessionName, { q, mode = "auto", k = 10, agent = null, types = [] } = {}) {
+    const params = new URLSearchParams({ q, mode, k })
+    if (agent) params.set("agent", agent)
+    for (const type of types) params.append("type", type)
+    return historySearchRequest(sessionName, ["/search", "/memory/search"], {
+      params,
+      timeout: SLOW_READ_TIMEOUT_MS,
+    })
+  },
+
+  /**
+   * Get the vector-index status for a saved session.
+   * @param {string} sessionName
+   * @returns {Promise<{indexed: boolean, embedder: string|null, model: string|null,
+   *                    dimensions: number|null, fts_blocks: number, vec_blocks: number,
+   *                    agents: string[]}>}
+   */
+  async getIndexStatus(sessionName) {
+    return historySearchRequest(sessionName, ["/search/status", "/memory/status"])
+  },
+
+  /**
+   * Acknowledge a build request and return the WS URL for progress.
+   * The actual work runs on the WS stream returned by ``openIndexBuildStream``.
+   * @param {string} sessionName
+   * @param {{embedder?: string, model?: string|null, dimensions?: number|null, force?: boolean}} body
+   */
+  async buildIndex(sessionName, body = {}) {
+    const payload = {
+      embedder: body.embedder || "auto",
+      model: body.model || null,
+      dimensions: body.dimensions || null,
+      force: !!body.force,
+    }
+    return historySearchRequest(sessionName, ["/search/build", "/memory/build"], {
+      method: "post",
+      data: payload,
+    })
+  },
+
+  /**
+   * Open the WS that streams index-build progress. Caller is
+   * responsible for closing the socket; the server closes after the
+   * terminal ``{status: ok|failed|cancelled}`` frame.
+   * @param {string} path  the ``websocket`` of the answer to ``buildIndex``
+   * @param {{embedder?: string, model?: string|null, dimensions?: number|null,
+   *          force?: boolean, onFrame: (frame: object) => void,
+   *          onClose?: () => void, onError?: (e: Event) => void}} opts
+   * @returns {WebSocket}
+   */
+  openIndexBuildStream(path, opts) {
+    const params = new URLSearchParams()
+    if (opts.embedder) params.set("embedder", opts.embedder)
+    if (opts.model) params.set("model", opts.model)
+    if (opts.dimensions) params.set("dimensions", String(opts.dimensions))
+    if (opts.force) params.set("force", "true")
+    const ws = openSocket(`${path}?${params.toString()}`)
+    ws.onmessage = (e) => {
+      try {
+        opts.onFrame(JSON.parse(e.data))
+      } catch (err) {
+        opts.onError?.(err)
+      }
+    }
+    ws.onerror = (e) => opts.onError?.(e)
+    ws.onclose = () => opts.onClose?.()
+    return ws
+  },
+
+  async getHistoryIndex(sessionName) {
+    const { data } = await api.get(`/sessions/${sessionName}/history`)
+    return data
+  },
+
+  async getHistory(sessionName, target) {
+    return this.getHistoryPage(sessionName, target)
+  },
+
+  async getHistoryDetail(sessionName, target, { stream, ref, history_id }) {
+    const { data } = await api.get(
+      `/sessions/${sessionName}/history/${encodeTarget(target)}/detail`,
+      { params: { stream, ref, history_id } },
+    )
+    return data
+  },
+
+  /** Read one bounded saved history page. */
+  async getHistoryPage(sessionName, target, options = {}) {
+    const params = buildHistoryPageParams(options)
+    const { data } = await api.get(`/sessions/${sessionName}/history/${encodeTarget(target)}`, {
+      params,
+    })
+    return withBranchPaths(data)
+  },
+
+  /** Delete a session; `artifacts` includes its pictures, videos and other files. */
+  async delete(sessionName, { artifacts = false } = {}) {
+    const { data } = await detached.delete(`/sessions/${sessionName}`, { params: { artifacts } })
+    return data
+  },
+
+  /** What deleting a session concerns: its other files, its pearls, its machine. */
+  async describeDeletion(sessionName) {
+    const { data } = await api.get(`/sessions/${sessionName}/deletion`)
+    return data
+  },
+
+  /** The last `limit` quoted exchanges plus title / summary / stop reason. */
+  async getExchanges(sessionName, limit = 3) {
+    const { data } = await api.get(`/sessions/${sessionName}/exchanges`, { params: { limit } })
+    return data
+  },
+
+  /** Name a session; empty clears the name. */
+  async setTitle(sessionName, title) {
+    const { data } = await api.put(`/sessions/${sessionName}/title`, { title })
+    return data
+  },
+
+  /** Hand-write the one-line summary; empty hands it back to automatic writing. */
+  async setSummaryText(sessionName, text) {
+    const { data } = await api.put(`/sessions/${sessionName}/summary/text`, { text })
+    return data
+  },
+
+  async refreshSummary(sessionName) {
+    const { data } = await api.post(`/sessions/${sessionName}/summary/refresh`, undefined, {
+      timeout: LLM_CALL_TIMEOUT_MS,
+    })
+    return data
+  },
+
+  /** Sessions the server brought back (or failed to) after a restart. */
+  async getRestoreState() {
+    const { data } = await api.get("/sessions/restore-state")
+    return data
+  },
+
+  async retryRestore(path) {
+    const { data } = await detached.post("/sessions/restore-state/retry", { path })
+    return data
+  },
+
+  async dismissRestore(path) {
+    const { data } = await api.post("/sessions/restore-state/dismiss", { path })
+    return data
+  },
+
+  // ── V1 Viewer / Trace Viewer endpoints ──────────────────────────
+
+  /**
+   * Fork lineage + attached-agent DAG for the session-tree pane.
+   * @returns {Promise<{session_name: string, session_id: string, nodes: object[], edges: object[]}>}
+   */
+  async getTree(sessionName) {
+    const { data } = await api.get(`/sessions/${sessionName}/tree`)
+    return data
+  },
+
+  /**
+   * Overview-tab stats. ``agent`` narrows to one creature (default: all).
+   */
+  async getSummary(sessionName, agent = null) {
+    const params = {}
+    if (agent) params.agent = agent
+    const { data } = await api.get(`/sessions/${sessionName}/summary`, {
+      params,
+      timeout: SLOW_READ_TIMEOUT_MS,
+    })
+    return data
+  },
+
+  /**
+   * Paginated turn-rollup rows. Drives trace timeline + collapsed turn list.
+   *
+   * Pass ``aggregate: true`` to get per-turn rows summed across every
+   * agent in the session, with a ``breakdown`` array of per-agent
+   * contributions. ``agent`` is ignored in that mode.
+   *
+   * @param {string} sessionName
+   * @param {{agent?: string, fromTurn?: number, toTurn?: number, limit?: number, offset?: number, aggregate?: boolean}} opts
+   */
+  async getTurns(
+    sessionName,
+    {
+      agent = null,
+      fromTurn = null,
+      toTurn = null,
+      limit = 200,
+      offset = 0,
+      aggregate = false,
+    } = {},
+  ) {
+    const params = { limit, offset }
+    if (agent) params.agent = agent
+    if (fromTurn != null) params.from_turn = fromTurn
+    if (toTurn != null) params.to_turn = toTurn
+    if (aggregate) params.aggregate = true
+    const { data } = await api.get(`/sessions/${sessionName}/turns`, {
+      params,
+      timeout: SLOW_READ_TIMEOUT_MS,
+    })
+    return data
+  },
+
+  /**
+   * Structured diff between two saved sessions.
+   */
+  async getDiff(sessionName, otherName, agent = null) {
+    const params = { other: otherName }
+    if (agent) params.agent = agent
+    const { data } = await api.get(`/sessions/${sessionName}/diff`, {
+      params,
+      timeout: SLOW_READ_TIMEOUT_MS,
+    })
+    return data
+  },
+
+  /**
+   * Export URL for a session in ``md`` / ``html`` / ``jsonl`` form.
+   * Returns a string the browser can navigate to so the standard
+   * download flow takes over (the backend sets Content-Disposition).
+   */
+  exportUrl(sessionName, format = "md", agent = null) {
+    const params = new URLSearchParams({ format })
+    if (agent) params.set("agent", agent)
+    return `/api/sessions/${encodeURIComponent(sessionName)}/export?${params.toString()}`
+  },
+
+  /**
+   * Compact per-event timing spans for the trace-tab lane overview.
+   * @param {string} sessionName
+   * @param {{agent?: string, limit?: number}} opts
+   */
+  async getTimeline(sessionName, { agent = null, limit = 20000 } = {}) {
+    const params = { limit }
+    if (agent) params.agent = agent
+    const { data } = await api.get(`/sessions/${sessionName}/timeline`, {
+      params,
+      timeout: SLOW_READ_TIMEOUT_MS,
+    })
+    return data
+  },
+
+  /**
+   * Filtered events for one agent, cursor-paginated by ``event_id``.
+   * @param {string} sessionName
+   * @param {{agent?: string, turnIndex?: number, types?: string|string[], fromTs?: number, toTs?: number, limit?: number, cursor?: number}} opts
+   */
+  async getEvents(
+    sessionName,
+    {
+      agent = null,
+      turnIndex = null,
+      types = null,
+      fromTs = null,
+      toTs = null,
+      limit = 200,
+      cursor = null,
+    } = {},
+  ) {
+    const params = { limit }
+    if (agent) params.agent = agent
+    if (turnIndex != null) params.turn_index = turnIndex
+    if (types) params.types = Array.isArray(types) ? types.join(",") : types
+    if (fromTs != null) params.from_ts = fromTs
+    if (toTs != null) params.to_ts = toTs
+    if (cursor != null) params.cursor = cursor
+    const { data } = await api.get(`/sessions/${sessionName}/events`, {
+      params,
+      timeout: SLOW_READ_TIMEOUT_MS,
+    })
+    return data
+  },
+}
+
+/** Settings - API keys, custom models.
+ *
+ * Identity ops (keys, codex) accept an optional ``node`` argument that
+ * routes the call to a specific worker's local credential store (see
+ * src/kohakuterrarium/api/routes/identity/node_routing.py). Omit or
+ * pass "_host" to hit the host's own store (the default standalone
+ * behaviour). */
+// A node-routed request also outlasts the host's wait on that worker.
+const _nodeQuery = (node) =>
+  node && node !== "_host" ? { params: { node }, timeout: nodeProxiedTimeout() } : undefined
+/** The process that runs the creatures of this account: `{separate, state, …}`. */
+export const ownNodeAPI = {
+  async get() {
+    const { data } = await api.get("/node")
+    return data
+  },
+  async start() {
+    const { data } = await api.post("/node/start")
+    return data
+  },
+  async restart() {
+    const { data } = await api.post("/node/restart")
+    return data
+  },
+}
+
+export const settingsAPI = {
+  /** Session one-line summary settings: `{source, every_n_turns, model, sources, source_override}`. */
+  async getSessionSummary() {
+    const { data } = await api.get("/settings/session-summary")
+    return data
+  },
+  async saveSessionSummary(values) {
+    const { data } = await api.put("/settings/session-summary", values)
+    return data
+  },
+  /** Spawn limits of the whole KT: `{first, ratio}`; `first` may be "unlimited". */
+  async getSpawn() {
+    const { data } = await api.get("/settings/spawn")
+    return data
+  },
+  async saveSpawn(values) {
+    const { data } = await api.put("/settings/spawn", values)
+    return data
+  },
+  /** Where creatures run: `{process, can_separate, from_environment}`. */
+  async getNode() {
+    const { data } = await api.get("/settings/node")
+    return data
+  },
+  async saveNode(values) {
+    const { data } = await api.put("/settings/node", values)
+    return data
+  },
+  async getKeys(node = "_host") {
+    const { data } = await api.get("/settings/keys", _nodeQuery(node))
+    return data
+  },
+  async saveKey(provider, key, node = "_host") {
+    const cfg = _nodeQuery(node) || {}
+    const { data } = await api.post("/settings/keys", { provider, key }, cfg)
+    invalidateProviderModels(provider)
+    return data
+  },
+  async removeKey(provider, node = "_host") {
+    const { data } = await api.delete(`/settings/keys/${provider}`, _nodeQuery(node))
+    invalidateProviderModels(provider)
+    return data
+  },
+  async getBackends() {
+    const { data } = await api.get("/settings/backends")
+    return data
+  },
+  async discoverModels(name, { refresh = false, revalidate = false } = {}) {
+    const url = `/settings/backends/${encodeURIComponent(name)}/models`
+    const { data } = await api.post(url, undefined, {
+      timeout: LLM_CALL_TIMEOUT_MS,
+      ...(refresh || revalidate
+        ? {
+            params: {
+              ...(refresh ? { refresh: true } : {}),
+              ...(revalidate ? { revalidate: true } : {}),
+            },
+          }
+        : {}),
+    })
+    return data
+  },
+  /** Cache scope for discovered catalogs: the host these calls reach. */
+  discoveryScope() {
+    try {
+      return useHostsStore().activeHostId || ""
+    } catch (_err) {
+      return ""
+    }
+  },
+  async getBackendTypes() {
+    const { data } = await api.get("/settings/backend-types")
+    return data
+  },
+  async saveBackend(backend) {
+    const { data } = await api.post("/settings/backends", backend)
+    invalidateProviderModels(backend?.name)
+    return data
+  },
+  /** Delete a user's provider, with `presets` its presets too; the answer says what lost its model. */
+  async deleteBackend(name, { presets = false } = {}) {
+    const { data } = await api.delete(`/settings/backends/${encodeURIComponent(name)}`, {
+      params: { presets },
+    })
+    invalidateProviderModels(name)
+    return data
+  },
+  async getNativeTools() {
+    const { data } = await api.get("/settings/native-tools")
+    return data
+  },
+  async getProfiles() {
+    const { data } = await api.get("/settings/profiles")
+    return data
+  },
+  async saveProfile(profile) {
+    const { data } = await api.post("/settings/profiles", profile)
+    invalidateProviderModels(profile.provider)
+    return data
+  },
+  async deleteProfile(name, provider) {
+    if (!provider) {
+      throw new Error("deleteProfile: provider is required (Phase 3 dropped the bare-name route)")
+    }
+    const target = `/settings/profiles/${encodeURIComponent(provider)}/${encodeURIComponent(name)}`
+    const { data } = await api.delete(target)
+    invalidateProviderModels(provider)
+    return data
+  },
+  async getDefaultModel() {
+    const { data } = await api.get("/settings/default-model")
+    return data
+  },
+  async setDefaultModel(name) {
+    const { data } = await api.post("/settings/default-model", { name })
+    return data
+  },
+  // Raw config files (Settings → Advanced)
+  async listConfigFiles() {
+    const { data } = await api.get("/settings/config-files")
+    return data
+  },
+  async readConfigFile(name) {
+    const { data } = await api.get(`/settings/config-files/${encodeURIComponent(name)}/content`)
+    return data
+  },
+  async writeConfigFile(name, content, sha256Expected = null) {
+    const body = { content }
+    if (sha256Expected) body.sha256_expected = sha256Expected
+    const { data } = await api.put(
+      `/settings/config-files/${encodeURIComponent(name)}/content`,
+      body,
+    )
+    return data
+  },
+  // MCP server management
+  async listMCP() {
+    const { data } = await api.get("/settings/mcp")
+    return data
+  },
+  async addMCP(server) {
+    const { data } = await api.post("/settings/mcp", server)
+    return data
+  },
+  async removeMCP(name) {
+    const { data } = await api.delete(`/settings/mcp/${name}`)
+    return data
+  },
+  /**
+   * Partial in-place edit of an existing MCP server.
+   * Send only the fields you want to change.
+   * @param {string} name
+   * @param {object} patch
+   */
+  async patchMCP(name, patch) {
+    const { data } = await api.patch(`/settings/mcp/${name}`, patch)
+    return data
+  },
+  /**
+   * Probe an MCP server: connect, list_tools, disconnect.
+   * ``probeTimeout`` is the server row's ``probe_timeout`` in seconds.
+   * @returns {Promise<{ok: boolean, error: string|null, tool_count: number|null, elapsed_ms: number|null}>}
+   */
+  async testMCP(name, probeTimeout = null) {
+    const { data } = await api.post(`/settings/mcp/${name}/test`, undefined, {
+      timeout: mcpProbeTimeout(probeTimeout),
+    })
+    return data
+  },
+  /**
+   * List installed creatures / terrariums that reference this server.
+   * @returns {Promise<{name: string, kind: 'creature'|'terrarium', path: string}[]>}
+   */
+  async mcpUsage(name) {
+    const { data } = await api.get(`/settings/mcp/${name}/usage`)
+    return data
+  },
+  async getCodexUsage(node = "_host") {
+    const { data } = await api.get("/settings/codex-usage", _nodeQuery(node))
+    return data
+  },
+  /**
+   * Redeem a Codex rate-limit reset credit. ``idempotency_key`` must be
+   * stable across retries of the same redeem so a double-submit can't
+   * double-spend; ``credit_id`` targets a specific credit when known.
+   * @returns {Promise<{outcome: 'reset'|'nothingToReset'|'noCredit'|'alreadyRedeemed', idempotency_key: string}>}
+   */
+  async codexResetConsume({ idempotencyKey, creditId } = {}, node = "_host") {
+    const body = { idempotency_key: idempotencyKey || null, credit_id: creditId || null }
+    const { data } = await api.post("/settings/codex-reset-consume", body, _nodeQuery(node))
+    return data
+  },
+  async getCodexStatus(node = "_host") {
+    const { data } = await api.get("/settings/codex-status", _nodeQuery(node))
+    return data
+  },
+  async getGrokStatus(node = "_host") {
+    const { data } = await api.get("/settings/grok-status", _nodeQuery(node))
+    return data
+  },
+  /**
+   * Node-local Grok subscription usage. The body is the normalized
+   * contract only — never an upstream error or credential.
+   */
+  async getGrokUsage(node = "_host") {
+    const { data } = await api.get("/settings/grok-usage", {
+      ..._nodeQuery(node),
+      timeout: GROK_USAGE_TIMEOUT_MS,
+    })
+    return data
+  },
+  async getUIPrefs() {
+    const { data } = await api.get("/settings/ui-prefs")
+    return data
+  },
+  async updateUIPrefs(values) {
+    const { data } = await api.post("/settings/ui-prefs", { values })
+    return data
+  },
+}
+
+// These requests last through a package's whole dependency install — no client timeout.
+const DEPENDENCY_INSTALL = { timeout: 0 }
+
+/** Registry browser */
+export const registryAPI = {
+  async listLocal() {
+    const { data } = await api.get("/registry")
+    return data
+  },
+  async listRemote() {
+    const { data } = await api.get("/registry/remote")
+    return data
+  },
+  async install(url, name) {
+    const { data } = await api.post("/registry/install", { url, name }, DEPENDENCY_INSTALL)
+    return data
+  },
+  async uninstall(name) {
+    const { data } = await api.post(
+      "/registry/uninstall",
+      { name },
+      { timeout: SLOW_READ_TIMEOUT_MS },
+    )
+    return data
+  },
+  /** Update a single git-backed installed package. */
+  async update(name) {
+    const { data } = await api.post(
+      `/registry/${encodeURIComponent(name)}/update`,
+      undefined,
+      DEPENDENCY_INSTALL,
+    )
+    return data
+  },
+  /** Aggregated list of plugin / tool / trigger / etc. extensions
+   *  contributed by installed packages.
+   *  @returns {Promise<{name, kind, package, package_version, description, module, editable}[]>}
+   */
+  // (also exposed as extensionsAPI.list — kept here for the
+  // packages-tab cross-reference; UI components use extensionsAPI.)
+  async listExtensions() {
+    const { data } = await api.get("/registry/extensions")
+    return data
+  },
+  /** Update every git-backed installed package. */
+  async updateAll() {
+    const { data } = await api.post("/registry/update-all", undefined, DEPENDENCY_INSTALL)
+    return data
+  },
+  /** List files inside an installed package. */
+  async listFiles(name) {
+    const { data } = await api.get(`/registry/${encodeURIComponent(name)}/files`)
+    return data
+  },
+  /** Read one file from an installed package as UTF-8 text. */
+  async readFile(name, path) {
+    const { data } = await api.get(
+      `/registry/${encodeURIComponent(name)}/files/${path
+        .split("/")
+        .map(encodeURIComponent)
+        .join("/")}`,
+    )
+    return data
+  },
+  /** Write one file inside an installed package. */
+  async writeFile(name, path, content, sha256Expected = null) {
+    const body = { content }
+    if (sha256Expected) body.sha256_expected = sha256Expected
+    const { data } = await api.put(
+      `/registry/${encodeURIComponent(name)}/files/${path
+        .split("/")
+        .map(encodeURIComponent)
+        .join("/")}`,
+      body,
+    )
+    return data
+  },
+}
+
+/** Installed-package browser — one row per kt package (not per
+ *  creature/terrarium).  Used by the Catalog tab's "Installed packages"
+ *  accordion to show each package's full manifest contributions
+ *  (creatures, terrariums, tools, plugins, llm_presets, io, triggers,
+ *  skills, commands, user_commands, prompts).
+ *
+ *  Backend: ``/api/studio/packages`` (wraps ``packages.walk.list_packages``).
+ */
+export const packagesAPI = {
+  async list() {
+    const { data } = await api.get("/studio/packages")
+    return data
+  },
+  async summary(name) {
+    const { data } = await api.get(`/studio/packages/${encodeURIComponent(name)}`)
+    return data
+  },
+}
+
+/** Lab cluster control — Sites tab verbs (lab-host mode only). */
+export const labAPI = {
+  async status() {
+    const { data } = await api.get("/lab/status")
+    return data
+  },
+  async disconnectClient(nodeId) {
+    const { data } = await api.post(`/lab/clients/${encodeURIComponent(nodeId)}/disconnect`)
+    return data
+  },
+  async blockClient(nodeId, reason = "") {
+    const { data } = await api.post(`/lab/clients/${encodeURIComponent(nodeId)}/block`, { reason })
+    return data
+  },
+  async unblockClient(nodeId) {
+    const { data } = await api.delete(`/lab/clients/blocklist/${encodeURIComponent(nodeId)}`)
+    return data
+  },
+  async listBlocked() {
+    const { data } = await api.get("/lab/clients/blocklist")
+    return data
+  },
+  async rotatePairingToken() {
+    const { data } = await api.post("/lab/pairing-tokens/rotate")
+    return data
+  },
+}
+
+/** Extensions catalog — flattened view of plugins / tools / triggers /
+ *  io / llm-presets / skills / commands / prompts contributed by
+ *  installed packages.
+ */
+export const extensionsAPI = {
+  async list() {
+    const { data } = await api.get("/registry/extensions")
+    return data
+  },
+  async get(kind, name) {
+    const { data } = await api.get(
+      `/registry/extensions/${encodeURIComponent(kind)}/${encodeURIComponent(name)}`,
+    )
+    return data
+  },
+}
+
+/** Process-wide stats surface (Stats tab). */
+export const statsAPI = {
+  /** @returns {Promise<{count, session_bytes, artifacts_bytes, total_bytes, oldest_at, newest_at, session_dir}>} */
+  async diskUsage() {
+    const { data } = await api.get("/sessions/disk-usage")
+    return data
+  },
+
+  /** Aggregations over the cached session index — cheap, no rebuild. */
+  async sessionStats() {
+    const { data } = await api.get("/sessions/stats")
+    return data
+  },
+
+  /**
+   * Process-wide metrics snapshot — counters, sliding histograms, rate
+   * buckets, gauges. Polled every 5 s by the Stats tab + the Dashboard
+   * mini-strip. See ``api/routes/metrics.py`` for the shape contract.
+   */
+  async metrics() {
+    const { data } = await api.get("/metrics/snapshot")
+    return data
+  },
+}
+
+/** Attach — informational policy hints consumed by Inspector Overview. */
+export const attachAPI = {
+  /** @returns {Promise<{policies: string[]}>} */
+  async getCreaturePolicies(creatureId) {
+    const { data } = await api.get(`/attach/policies/${encodeURIComponent(creatureId)}`)
+    return data
+  },
+
+  /** @returns {Promise<{policies: string[]}>} */
+  async getSessionPolicies(sessionId) {
+    const { data } = await api.get(`/attach/session_policies/${encodeURIComponent(sessionId)}`)
+    return data
+  },
+}
+
+/**
+ * Projects: working folders (plus the node for remote workers) that group
+ * saved sessions. `id` is the server's; `project=none` on the session list
+ * selects sessions in no project.
+ */
+export const projectsAPI = {
+  /** GET /api/projects → `{projects, unassigned}`, in the server's order. */
+  async list({ includeHidden = false } = {}) {
+    const { data } = await api.get("/projects", { params: { include_hidden: includeHidden } })
+    return data
+  },
+
+  /** POST /api/projects: adopt a folder; a missing local path is a 400. */
+  async add({ path, node = null, name = null }) {
+    const body = { path }
+    if (node) body.node = node
+    if (name) body.name = name
+    const { data } = await api.post("/projects", body)
+    return data
+  },
+
+  /** PUT /api/projects/order: replace the visible order of one node and pin group. */
+  async reorder({ order, node = null, pinned = false, includeHidden = false }) {
+    const { data } = await api.put("/projects/order", {
+      order,
+      node,
+      pinned,
+      include_hidden: includeHidden,
+    })
+    return data
+  },
+
+  async getSessionOrder(id) {
+    const { data } = await api.get(`/projects/${encodeURIComponent(id)}/session-order`)
+    return data
+  },
+
+  async setSessionOrder(id, order) {
+    const { data } = await api.put(`/projects/${encodeURIComponent(id)}/session-order`, { order })
+    return data
+  },
+
+  /** PATCH /api/projects/{id} with any of `name` (null resets), `pinned`, `hidden`. */
+  async update(id, patch) {
+    const { data } = await api.patch(`/projects/${encodeURIComponent(id)}`, patch)
+    return data
+  },
+
+  /** DELETE /api/projects/{id}: drop what was saved about the folder. */
+  async forget(id) {
+    const { data } = await api.delete(`/projects/${encodeURIComponent(id)}`)
+    return data
+  },
+}
+
+// Worker requests the host makes in turn for one node status: snapshot, creatures, drive.
+const NODE_STATUS_CALLS = 3
+
+/**
+ * Cluster (lab-host) nodes API.
+ *
+ * The lab-host mode exposes a list of connected sites (host + workers).
+ * In standalone mode every endpoint returns 404 — callers must catch.
+ * See ``api/routes/nodes.py`` for the backend.
+ *
+ * Wire field is ``node_id`` (immutable contract).  Frontend code uses
+ * ``siteId`` to avoid confusion with graph-node terminology — see
+ * planned-frontend-modification.md §0.
+ */
+export const nodesAPI = {
+  /**
+   * GET /api/lab/status
+   * @returns {Promise<{mode: string, lab_bind: string|null, clients: Array<object>}>}
+   */
+  async labStatus() {
+    const { data } = await api.get("/lab/status")
+    return data
+  },
+
+  /**
+   * GET /api/nodes
+   * @returns {Promise<{nodes: Array<{node_id: string, is_host: boolean, status: string, creatures: number|null}>}>}
+   */
+  async list() {
+    const { data } = await api.get("/nodes", { timeout: nodeProxiedTimeout() })
+    return data
+  },
+
+  /**
+   * GET /api/nodes/:node_id/status
+   * @param {string} nodeId
+   * @returns {Promise<{node_id: string, is_host: boolean, ok: boolean, creatures: number, status_snapshot: object}>}
+   */
+  async status(nodeId) {
+    const { data } = await api.get(`/nodes/${encodeURIComponent(nodeId)}/status`, {
+      timeout: nodeProxiedTimeout(NODE_STATUS_CALLS),
+    })
+    return data
+  },
+
+  /**
+   * POST /api/nodes/:node_id/deploy/creature
+   * @param {string} nodeId
+   * @param {string} workspacePath  Local absolute path to a creature directory.
+   * @returns {Promise<{target_path: string, node_id: string}>}
+   */
+  async deployCreature(nodeId, workspacePath) {
+    const { data } = await api.post(
+      `/nodes/${encodeURIComponent(nodeId)}/deploy/creature`,
+      { workspace_path: workspacePath },
+      { timeout: nodeProxiedTimeout() },
+    )
+    return data
+  },
+}
+
+export default api

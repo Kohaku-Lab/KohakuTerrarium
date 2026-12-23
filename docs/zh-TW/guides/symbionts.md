@@ -98,7 +98,7 @@ Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒�
 | `kt-link wait` | 有人寫給它時結束，並印出訊息 |
 | `kt-link read --last 20`、`--after 14:30` | 讀說過的話，不在時的也讀得到 |
 | `kt-link listen '#name'`、`mute '#name'` | 聽或不聽某個頻道 |
-| `kt-link tools`、`call TOOL JSON` | 它能用的群組工具 |
+| `kt-link tools`、`call TOOL NAME=VALUE` | 它能用的群組工具 |
 | `kt-link spawn CONFIG "task"` | 加入一隻自己的生物 |
 | `kt-link leave` | 離開 |
 

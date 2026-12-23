@@ -3,6 +3,7 @@
     <AuthGate>
       <MacroShell />
       <DeviceRequest />
+      <NodeStoppedBar />
     </AuthGate>
     <CommandPalette />
     <ShortcutHelp />
@@ -26,55 +27,56 @@
 <script setup>
 import { onBeforeUnmount, ref, watch } from "vue"
 
-import AuthGate from "@/components/auth/AuthGate.vue"
-import AddressClosedBar from "@/components/chrome/AddressClosedBar.vue"
-import CommandPalette from "@/components/chrome/CommandPalette.vue"
-import DesktopBackendBanner from "@/components/chrome/DesktopBackendBanner.vue"
-import ShortcutHelp from "@/components/chrome/ShortcutHelp.vue"
-import UpdateBar from "@/components/chrome/update/UpdateBar.vue"
-import UpdateProgress from "@/components/chrome/update/UpdateProgress.vue"
-import ToastCenter from "@/components/chrome/ToastCenter.vue"
-import DeepLinkInstallDialog from "@/components/shell/DeepLinkInstallDialog.vue"
-import DesktopOpenHost from "@/components/shell/DesktopOpenHost.vue"
-import MacroShell from "@/components/shell/MacroShell.vue"
-import ResumeImagesDialog from "@/components/shell/modals/ResumeImagesDialog.vue"
-import WorkspaceResumeDialog from "@/components/shell/modals/WorkspaceResumeDialog.vue"
-import OverlayLayer from "@/ext/OverlayLayer.vue"
-import { useDesktopPublisher } from "@/ext/desktopContext"
-import { useWorkContext } from "@/ext/workContext"
-import { useBuiltinCommands } from "@/composables/useBuiltinCommands"
-import { useConnectIntent } from "@/composables/useConnectIntent"
-import { useDensity } from "@/composables/useDensity"
-import { useDesktopCommands } from "@/composables/useDesktopCommands"
-import { useDesktopMenu } from "@/composables/useDesktopMenu"
-import { useKeepAwake } from "@/composables/useKeepAwake"
-import { useSoftKeyboard } from "@/composables/useSoftKeyboard"
-import { useWindowChrome } from "@/composables/useWindowChrome"
-import { useDesktopTrayItems } from "@/composables/useDesktopTrayItems"
-import { useDesktopTrayMenu } from "@/composables/useDesktopTrayMenu"
-import { useDesktopPopout } from "@/composables/useDesktopPopout"
-import { useDesktopSummon } from "@/composables/useDesktopSummon"
-import { useDocumentAttention } from "@/composables/useDocumentAttention"
-import { useAttentionEffects } from "@/composables/useAttentionEffects"
-import { useKeyboardShortcuts } from "@/composables/useKeyboardShortcuts"
-import { provideCodePin } from "@/public/chat/codePin"
-import { useAccess } from "@/composables/useAccess"
-import { useAuthStore } from "@/stores/auth"
-import { useCanvasStore } from "@/stores/canvas"
-import { useInstancesStore } from "@/stores/instances"
-import { useLocaleStore } from "@/stores/locale"
-import { useThemeStore } from "@/stores/theme"
-import { useTabsStore } from "@/stores/tabs"
-import { installDeepLinks } from "@/utils/deepLink"
-import { installExternalLinkGuard } from "@/utils/externalLinks"
-import { hasDesktopHost } from "@/utils/hostBridge"
-import { lazyView } from "@/utils/lazyView"
+import AuthGate from "@/features/accounts/auth/AuthGate.vue"
+import AddressClosedBar from "@/features/shell/macro/AddressClosedBar.vue"
+import CommandPalette from "@/features/shell/palette/CommandPalette.vue"
+import DesktopBackendBanner from "@/features/shell/desktop/DesktopBackendBanner.vue"
+import NodeStoppedBar from "@/features/shell/macro/NodeStoppedBar.vue"
+import ShortcutHelp from "@/features/shell/commands/ShortcutHelp.vue"
+import UpdateBar from "@/features/shell/update/UpdateBar.vue"
+import UpdateProgress from "@/features/shell/update/UpdateProgress.vue"
+import ToastCenter from "@/features/attention/ToastCenter.vue"
+import DeepLinkInstallDialog from "@/features/shell/macro/DeepLinkInstallDialog.vue"
+import DesktopOpenHost from "@/features/shell/macro/DesktopOpenHost.vue"
+import MacroShell from "@/features/shell/macro/MacroShell.vue"
+import ResumeImagesDialog from "@/features/shell/resume/ResumeImagesDialog.vue"
+import WorkspaceResumeDialog from "@/features/shell/resume/WorkspaceResumeDialog.vue"
+import OverlayLayer from "@/ext/overlay/OverlayLayer.vue"
+import { useDesktopPublisher } from "@/ext/host/desktopContext"
+import { useWorkContext } from "@/ext/host/workContext"
+import { useBuiltinCommands } from "@/features/shell/commands/useBuiltinCommands"
+import { useConnectIntent } from "@/features/accounts/hosts/useConnectIntent"
+import { useDensity } from "@/platform/device/useDensity"
+import { useDesktopCommands } from "@/features/shell/desktop/useDesktopCommands"
+import { useDesktopMenu } from "@/features/shell/desktop/useDesktopMenu"
+import { useKeepAwake } from "@/features/shell/desktop/useKeepAwake"
+import { useSoftKeyboard } from "@/platform/device/useSoftKeyboard"
+import { useWindowChrome } from "@/platform/desktop/useWindowChrome"
+import { useDesktopTrayItems } from "@/features/shell/desktop/useDesktopTrayItems"
+import { useDesktopTrayMenu } from "@/features/shell/desktop/useDesktopTrayMenu"
+import { useDesktopPopout } from "@/features/shell/popout/useDesktopPopout"
+import { useDesktopSummon } from "@/features/shell/desktop/useDesktopSummon"
+import { useDocumentAttention } from "@/features/attention/store/useDocumentAttention"
+import { useAttentionEffects } from "@/features/attention/store/useAttentionEffects"
+import { useKeyboardShortcuts } from "@/features/shell/commands/useKeyboardShortcuts"
+import { provideCodePin } from "@/features/chat/markdown/codePin"
+import { useAccess } from "@/platform/hosts/useAccess"
+import { useAuthStore } from "@/platform/hosts/auth"
+import { useCanvasStore } from "@/features/canvas/store/canvas"
+import { useInstancesStore } from "@/features/shell/store/instances"
+import { useLocaleStore } from "@/platform/i18n/locale"
+import { useThemeStore } from "@/platform/theme/theme"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { installDeepLinks } from "@/features/shell/desktop/deepLink"
+import { installExternalLinkGuard } from "@/platform/links/openLinks"
+import { hasDesktopHost } from "@/platform/desktop/hostBridge"
+import { lazyView } from "@/platform/pageVersion/lazyView"
 
-const DeviceRequest = lazyView(() => import("@/components/settings/remote/DeviceRequest.vue"), { prefetch: false, quiet: true })
-const HostsSheet = lazyView(() => import("@/components/hosts/HostsSheet.vue"))
-const AdminTokenModal = lazyView(() => import("@/components/auth/AdminTokenModal.vue"))
-const DesktopFirstRun = lazyView(() => import("@/components/chrome/DesktopFirstRun.vue"), { prefetch: false })
-const LoginPromptModal = lazyView(() => import("@/components/auth/LoginPromptModal.vue"))
+const DeviceRequest = lazyView(() => import("@/features/settings/remote/DeviceRequest.vue"), { prefetch: false, quiet: true })
+const HostsSheet = lazyView(() => import("@/features/accounts/hosts/HostsSheet.vue"))
+const AdminTokenModal = lazyView(() => import("@/features/accounts/auth/AdminTokenModal.vue"))
+const DesktopFirstRun = lazyView(() => import("@/features/shell/desktop/DesktopFirstRun.vue"), { prefetch: false })
+const LoginPromptModal = lazyView(() => import("@/features/accounts/auth/LoginPromptModal.vue"))
 
 useDesktopPublisher(
   () => useWorkContext({ local: true, retainLast: true, includeSpeech: true }),

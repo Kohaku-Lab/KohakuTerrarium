@@ -15,7 +15,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
-from kohakuterrarium.core.channel import ChannelMessage
+from kohakuterrarium.core.channel import ChannelMessage, short_id
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.tools import group as tg
@@ -276,14 +276,16 @@ class TestGroupStatusBehaviour:
             root = t.get_creature("root")
             env = t._environments[root.graph_id]
             ch = env.shared_channels.get("chat")
-            await ch.send(ChannelMessage(sender="root", content="你好，世界"))
+            said = ChannelMessage(sender="root", content="你好，世界")
+            await ch.send(said)
             tool = status_mod.GroupStatusTool()
             result = await tool._execute(
                 {"include_history": True, "history_limit": 5},
                 context=_ctx_for(t, root),
             )
             # The model reads the raw text, so it must not be \u-escaped.
-            assert "### chat (last 1 of 1)\n[root] 你好，世界" in result.output
+            line = f"[root #{short_id(said.message_id)}] 你好，世界"
+            assert f"### chat (last 1 of 1)\n{line}" in result.output
             assert "\\u" not in result.output
         finally:
             await t.shutdown()
@@ -972,7 +974,6 @@ class TestSendChannelBehaviour:
         t = await (
             TestTerrariumBuilder().with_creature("root").with_channel("chat").build()
         )
-        t.get_creature("root").is_privileged = True
         try:
             root = t.get_creature("root")
             tool = send_mod.SendChannelTool()
@@ -982,5 +983,18 @@ class TestSendChannelBehaviour:
             )
             assert result.error
             assert "not wired as sender" in result.error
+            chat = t._environments[root.graph_id].shared_channels.get("chat")
+            assert not chat.history
+
+            # A privileged one needs no wire, and the send gives it none.
+            root.is_privileged = True
+            result = await tool._execute(
+                {"channel": "chat", "message": "m"},
+                context=_ctx_for(t, root),
+            )
+            assert result.error is None
+            assert [m.content for m in chat.history] == ["m"]
+            graph = t.get_graph(root.graph_id)
+            assert not graph.send_edges["root"] and not graph.listen_edges["root"]
         finally:
             await t.shutdown()

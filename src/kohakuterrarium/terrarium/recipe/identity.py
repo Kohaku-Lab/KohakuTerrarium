@@ -9,9 +9,9 @@ from collections.abc import (
     Mapping,
     Sequence,
 )
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import asynccontextmanager, contextmanager, nullcontext
 from contextvars import ContextVar
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ContextManager
 
 from kohakuterrarium.terrarium.creature.ids import next_free
 
@@ -46,6 +46,10 @@ class RecipeIdentityReservations:
             yield
         finally:
             _told_taken.reset(token)
+
+    def apart_from(self, runtime_ids: Sequence[str]) -> ContextManager[None]:
+        """:meth:`avoiding`, but without ids what an outer block said goes on."""
+        return self.avoiding(list(runtime_ids)) if runtime_ids else nullcontext()
 
     @asynccontextmanager
     async def reserve_saved(

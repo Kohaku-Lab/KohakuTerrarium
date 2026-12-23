@@ -1,6 +1,6 @@
 ---
 title: 聊天小工具
-summary: 回答里的行内 UI、即时应用、画布显示什么，以及包的小工具渲染器。
+summary: 回答里的行内 UI、画布，以及包的小工具渲染器。
 tags:
   - guides
   - frontend
@@ -17,16 +17,16 @@ tags:
 | 插件 | 生物怎么用 | 渲染器 | 生物写的内容 |
 |---|---|---|---|
 | `ui.declarative` | 直接写在每条回答里 | `kt.ui` | 和 Markdown 混在一起的 `<ui>` 组件标签 |
-| `ui.apps` | `show_app` 工具 | `kt.app` | 一份 HTML 文档，在 sandbox 框架里运行 |
+| `ui.apps` | `canvas` 工具 | `kt.app` | 网页（在 sandbox 框架里运行的 HTML）、文档、代码与图片 |
 
 平常用的是行内组件：表格、图表、示意图、数字与小型计算工具，直接写进回答里。行内 UI 不够用时，例如大型互动、模拟、
-游戏或复杂的展示，才用整页的 `show_app`。
+游戏或复杂的展示，才用 `canvas` 做整页。
 
 这份指南包含：
 
 1. [呈现你的回答](#呈现你的回答)
 2. [行内 UI](#行内-ui)
-3. [即时应用（`show_app`）](#即时应用show_app)
+3. [画布（`canvas`）](#画布canvas)
 4. [画布显示什么](#画布显示什么)
 5. [给包作者](#给包作者)
 
@@ -38,7 +38,7 @@ tags:
 
 - 客户端报告 `kt.ui` 时，`ui.declarative` 会加入行内组件的部分：什么时候用哪个组件、标记的写法、常用组件的属性，以及
   一个示例。其他组件用 `info("ui:<name>")` 查。
-- `show_app` 可以使用时（客户端报告 `kt.app`），`ui.apps` 会加入整页的部分。
+- `canvas` 可以使用时（客户端报告 `kt.app`），`ui.apps` 会加入整页的部分。
 
 这一段跟着连着的客户端改变：浏览器连上或离开时会更新，没有任何部分适用时就不存在。插件通过
 `BasePlugin.presentation_contribution` 加入自己的部分（见[插件](plugins.md)）。
@@ -157,9 +157,10 @@ fmt pct range join keys values str num`。限制：每个表达式 2 KB、10 000
 
 Rich CLI（`kt run --mode cli`）与 TUI 把每个完成的块打印成文字：数字、表格、列表、图表的系列，按钮则是 `[label]`。
 
-块还在产生时，终端会显示「building UI」，而不是原始标签。终端不提供 `show_app`。
+块还在产生时，终端会显示「building UI」，而不是原始标签。终端画不出网页，所以 `ui.apps` 在那里
+不提供 `canvas`；把 `canvas` 写进 `tools:`，它在每个客户端都有。
 
-## 即时应用（`show_app`）
+## 画布（`canvas`）
 
 在生物上打开这个插件：
 
@@ -173,11 +174,12 @@ plugins:
 ```
 
 这个工具、它的技术说明，以及它在[呈现你的回答](#呈现你的回答)里的部分，只有在连着能画 `kt.app` 的客户端时，模型才看得到
-（网页界面连上时会说明自己有哪些渲染器）。没有界面或在终端里的生物看不到 `show_app`。
+（网页界面连上时会说明自己有哪些渲染器）。把 `canvas` 写进 `tools:` 时，它在每个
+客户端都有，插件的选项仍然有效。没有人在看时做出来的东西，包括网页，会留在会话里等人打开。
 
-### 应用能做什么
+### 网页能做什么
 
-应用是一份 HTML 文档，里面的 `window.kt` 提供：
+网页是一份 HTML 文档，里面的 `window.kt` 提供：
 
 | 调用 | 意义 |
 |---|---|
@@ -203,26 +205,42 @@ plugins:
   Google Fonts、Tailwind Play CDN）、`fonts`、`tailwind`。列表可以混合默认组合与主机名称：`[common, cdn.example.org]`。
   这些主机几乎提供任何公开包，所以列表放宽的是能运行哪些代码，而不是数据能送到哪里。
 
-### 修改应用
+### 修改珍珠
 
-`show_app(update=<id>, html=...)` 取代整份文档；`show_app(update=<id>, patch=[{find, replace}])` 修改它，每个 `find`
-必须刚好符合一处。上下文压缩之后，对话里较旧的文档会缩短，这时要先调用 `show_app(read=<id>)` 才能修改。有会话存储时，
-文档会存成会话的 artifact（`apps/docs/<sha256>.html`），所以恢复之后 `read` 与 `patch` 仍然有效。
+`canvas(action="edit", pearl=<id>, edits=[{find, replace}])` 修改文字，每个 `find` 必须刚好符合一处；`content` 或
+`path` 取代全部内容。每次修改都是一个版本。`version` 写明从哪个版本改起，不写就是生物最后看到的那个。已经有更新的版本时
+（生物或用户做的），落在没有被动过的地方的 `edits` 会套用到最新版本，并告诉生物这段时间改了什么。其他修改不会改动任何
+内容：调用返回较新的版本，让生物在它上面重做，谁写的字都不会丢。
+
+`canvas(action="read", pearl=<id>, version=<n>)` 返回一个版本，默认是最新的；不写 `pearl` 时列出会话里所有的珍珠。会话里
+的其他生物可以读珍珠，只有做它的生物能改。上下文压缩之后，旧调用里的内容会缩短，用 `read` 取回。
+
+### 旧名
+
+`show_app` 与 `canvas_image` 是 `canvas` 的旧名。配置、权限列表、保存的会话，以及带着旧参数（`html`、`update`、`patch`、
+`read`、`path`）的调用都仍然有效。配置里写了三个名字中的任何一个，就在每个客户端都有这一个工具。
 
 ## 画布显示什么
 
 画布只有这些内容：
 
-- 产生的图片（提供者的图片输出与 `canvas_image`）；
-- 显示在画布上的小工具，例如 `show_app`；
-- 用户钉上去的内容：在代码块或聊天小工具上选「在画布中打开」。
+- **珍珠（Pearl）**：生物做出来的东西，每个版本都保存在会话里；
+- 用户用「在画布中打开」放上去的聊天小工具。
 
-`show_app` 的页面与 `canvas_image` 的图片是**珍珠（Pearl）**：生物做出来的东西，每个版本都保存在会话里。每个版本在
-聊天里都有一张卡片。画布的标题栏列出所有版本；较早的版本可以和最新的比较，或还原，还原会加入一个新版本。画布只有在第一颗
+| 种类 | 怎么来的 |
+|---|---|
+| `page` | `canvas`：在 sandbox 框架里运行的 HTML |
+| `doc` | `canvas`：Markdown |
+| `code` | `canvas`：代码或其他纯文字 |
+| `image` | `canvas` 加上文件的 `path`，或图片生成；从某颗珍珠里的图片生成的新图片，是那颗珍珠的下一个版本 |
+
+每个版本在聊天里都有一张卡片，消息自己已经显示的图片除外。画布的标题栏列出所有版本；较早的版本可以和最新的比较，或还原，还原会加入一个新版本。画布只有在第一颗
 珍珠出现、而且侧边空着时才会自己打开；刷新之后，原本打开的内容会再次打开。
 
-代码块留在聊天里，`write`、`edit`、`multi_edit` 的修改显示在工具块里。钉上去的 HTML 块会当作应用运行，没有桥接，
-也没有允许的主机。助手文字里的 `##canvas##` / `##artifact##` 标记也会显示；它们已不建议使用。
+文档的显示方式和聊天里的 Markdown 一样，也可以看源代码；代码有行号，颜色按标题写的语言（`rate.py`）。
+
+代码块留在聊天里，直到用户选「在画布中打开」：它会成为那个生物的一颗珍珠，HTML 块是页面，Markdown 块是文档。
+`write`、`edit`、`multi_edit` 的修改显示在工具块里。助手文字里的 `##canvas##` / `##artifact##` 标记也会显示；它们已不建议使用。
 
 ## 给包作者
 
@@ -240,7 +258,7 @@ plugins:
 - **前端。** 用 `kind: widget` 贡献与 `kt.registerWidgetRenderer(id, component, {version, surfaces})` 注册渲染器（见
   [UI 扩展](ui-extensions.md)）。组件会得到 `widget`（`id`、`spec`、`state`、`surface`……）与 `host`（`send`、
   `setState`、`openInCanvas`、`theme`）。
-- **渲染器的钩子。** 在应用本身注册的渲染器（`src/ext/widgets.js` 的 `registerWidgetRenderer`，共享聊天包也有导出）
+- **渲染器的钩子。** 在应用本身注册的渲染器（`src/ext/kinds/widgets.js` 的 `registerWidgetRenderer`，共享聊天包也有导出）
   还可以提供其他函数。下面前三个以 `{widget, store, tab}` 调用。`store` 是带来这个小工具的连接所属的聊天 store；它的
   `submitWidgetMessage(tab, widget.id, name, data)` 回复生物，`ownsInput(ids)` 说明那些输入 id 里有没有这个 store 送出的。
   - `onOpen`：每个小工具一次，在它的 open 帧从实时连接到达时运行，不论聊天里是否已经有它的一行。

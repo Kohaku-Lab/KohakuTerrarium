@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.core.channel import ChannelMessage
+from kohakuterrarium.core.channel import ChannelMessage, short_id
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.core.config.types import ToolConfigItem
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
@@ -120,12 +120,15 @@ class TestExternalIntegration:
             env = engine._environments[ext.graph_id]
             ops = env.shared_channels.get("ops")
             await _until(lambda: "ext_ops" in ops._subscribers)
-            await ops.send(ChannelMessage(sender="alice", content="status?"))
+            asked = ChannelMessage(sender="alice", content="status?")
+            await ops.send(asked)
             await _until(lambda: len(agent.received) == 1)
             [item] = agent.received[0]
             assert item.kind == "channel_message" and item.sender == "alice"
             assert item.text == (
-                "status?" if full else "[Channel 'ops' from alice]: status?"
+                "status?"
+                if full
+                else f"[Channel 'ops' from alice, id {short_id(asked.message_id)}]: status?"
             )
             if full:
                 await _until(lambda: agent.results)

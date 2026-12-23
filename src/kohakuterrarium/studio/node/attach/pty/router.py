@@ -4,7 +4,7 @@ import os
 import shutil
 import sys
 
-from fastapi import WebSocket
+from starlette.websockets import WebSocket
 
 
 def _find_shell() -> str:

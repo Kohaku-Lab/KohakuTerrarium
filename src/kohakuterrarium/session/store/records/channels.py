@@ -4,6 +4,7 @@ import threading
 import time
 from typing import Any
 
+from kohakuterrarium.core.channel import is_message
 from kohakuterrarium.session.store.events.flush import insert_fts_rows
 from kohakuterrarium.session.store.events.counters import restore_suffix_counters
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
@@ -20,6 +21,20 @@ def _fts_row(channel: str, key: str, data: Any) -> tuple[str, dict] | None:
         "sender": data.get("sender", ""),
         "type": "channel",
     }
+
+
+def message_window(
+    count: int, limit: int, position: int | None = None, *, around: bool = False
+) -> range:
+    """The places of ``limit`` of ``count`` messages: the last, or those at one.
+
+    They end before ``position``, or lie on both sides of it with ``around``.
+    """
+    if position is None:
+        position = count
+    start = position - limit // 2 if around else position - limit
+    start = max(0, start)
+    return range(start, min(count, start + limit) if around else position)
 
 
 class ChannelRecordsMixin:
@@ -121,6 +136,35 @@ class ChannelRecordsMixin:
             return messages
 
         return view(channel, len(records))
+
+    def find_channel_message(
+        self, channel: str, message_id: str
+    ) -> tuple[str, dict] | None:
+        """``(key, message)`` of a whole or short message id; the newest one counts."""
+        keys = self.get_channel_message_keys(channel)[::-1]
+        for key, row in read_values(self.channels, keys, what="channel message"):
+            if isinstance(row, dict) and is_message(row.get("message_id"), message_id):
+                return key, row
+        return None
+
+    def read_channel_messages(
+        self, channel: str, limit: int, *, before: str = "", around: str = ""
+    ) -> tuple[list[dict], bool, bool]:
+        """Some messages, and whether there are older and newer ones.
+
+        They are the last ones, those before a message id, or those around one;
+        ids may be short. Raises ``KeyError`` when the channel lacks that message.
+        """
+        keys, position = self.get_channel_message_keys(channel), None
+        if wanted := before or around:
+            found = self.find_channel_message(channel, wanted)
+            if found is None:
+                raise KeyError(wanted)
+            position = keys.index(found[0])
+        places = message_window(len(keys), limit, position, around=bool(around))
+        shown = keys[places.start : places.stop]
+        rows = read_values(self.channels, shown, what="channel message")
+        return [row for _, row in rows], places.start > 0, places.stop < len(keys)
 
     def get_channel_messages(self, channel: str) -> list[dict]:
         """Read channel history through rename records and name reuse boundaries."""

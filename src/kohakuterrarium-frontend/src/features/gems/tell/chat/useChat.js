@@ -3,8 +3,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
 import { gemsAPI } from "@/features/gems/api"
-import { useLocaleStore } from "@/stores/locale"
-import { apiErrorDetail } from "@/utils/apiErrors"
+import { useLocaleStore } from "@/platform/i18n/locale"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
 
 // Somebody writes in the chat app now and looks here for the place.
 const SOON_MS = 2000

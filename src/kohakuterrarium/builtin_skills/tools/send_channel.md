@@ -15,13 +15,15 @@ Publishes onto a named group channel.
 | --- | --- | --- | --- |
 | channel | string | yes | Channel you are allowed to send on |
 | message | string | yes | Body to send |
-| reply_to | string | no | Id of the message this answers |
+| reply_to | string | no | Id of the message this answers, as shown in its tag; the start of that message goes along |
 | metadata | object | no | Extra data sent along with the message |
 
 ## Behavior
 
 - Broadcast: every listener receives it, and it is not echoed back to you.
-- The channels you may send on are listed in your group section.
+- The channels you may send on are listed in your group section. A privileged
+  creature sends on every channel of the group, also one that only creatures
+  on another machine use.
 - `held_for` in the result names machines that are away. The message
   waits until they are back, so do not send it again; you are told if
   nobody listens there by then.

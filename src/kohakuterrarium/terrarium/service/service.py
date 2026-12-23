@@ -252,9 +252,10 @@ class TerrariumService(
         """Return the message log for a channel.
 
         Each entry is a plain dict suitable for HTTP serialization:
-        ``{message_id, sender, sender_id, content, ts, timestamp}``.  It holds
-        the latest messages of this run; with ``recorded`` all that the session
-        has.  Returns ``[]`` when the channel exists but has never received a message.
+        ``{message_id, sender, sender_id, content, reply_to, quote, ts,
+        timestamp}``.  It holds the latest messages of this run; with
+        ``recorded`` all that the session has.  Returns
+        ``[]`` when the channel exists but has never received a message.
         Raises ``KeyError`` when the graph or channel is unknown.  In
         multi-node mode the call routes to the graph's home worker so the
         history reflects the channel object that actually lives there.
@@ -268,8 +269,11 @@ class TerrariumService(
         content: str | list[dict[str, Any]],
         *,
         sender: str = "human",
+        reply_to: str | None = None,
     ) -> SentToChannel:
         """Send a message into a channel; the answer names the machines without it.
+
+        ``reply_to`` is the id of the message it answers.
 
         Routes to the graph's home node so lab-host mode can deliver to
         a worker-hosted channel.  Raises ``KeyError`` when the graph is
@@ -761,6 +765,7 @@ class LocalTerrariumService(
         *,
         sender: str = "human",
         message_id: str = "",
+        reply_to: str | None = None,
     ) -> SentToChannel:
         # Local-mode imports kept module-level (ChannelMessage); avoid
         # in-function imports per CLAUDE.md.
@@ -771,7 +776,7 @@ class LocalTerrariumService(
         if ch is None:
             available = env.shared_channels.list_channels()
             raise ValueError(f"Channel {name!r} not found. Available: {available}")
-        msg = _ChannelMessage(sender=sender, content=content)
+        msg = _ChannelMessage(sender=sender, content=content, reply_to=reply_to)
         if message_id:
             msg.message_id = message_id
         return await send_and_confirm(ch, msg)

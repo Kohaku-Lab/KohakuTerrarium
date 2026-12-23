@@ -2,15 +2,12 @@
 trace.
 """
 
-import asyncio
-import os
 from types import SimpleNamespace
 
 
 from kohakuterrarium.studio.attach import (
     log as log_mod,
     policies as policies_mod,
-    trace as trace_mod,
 )
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
@@ -149,77 +146,3 @@ class TestLogHelpers:
         out = log_mod._parse_line("not a log line")
         assert out["level"] == "unknown"
         assert out["text"] == "not a log line"
-
-    def test_find_current_process_log_no_dir(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(log_mod, "_default_log_dir", lambda: tmp_path / "ghost")
-        assert log_mod._find_current_process_log() is None
-
-    def test_find_current_process_log_no_matches(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(log_mod, "_default_log_dir", lambda: tmp_path)
-        # Create a log file with a different pid pattern.
-        (tmp_path / "20260101_000000_pid99999_x.log").write_text("x")
-        assert log_mod._find_current_process_log() is None
-
-    def test_find_current_process_log_picks_newest(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(log_mod, "_default_log_dir", lambda: tmp_path)
-        pid = os.getpid()
-        old = tmp_path / f"20260101_000000_pid{pid}_x.log"
-        old.write_text("old")
-        os.utime(old, (1000, 1000))
-        new = tmp_path / f"20260101_120000_pid{pid}_y.log"
-        new.write_text("new")
-        out = log_mod._find_current_process_log()
-        assert out == new
-
-
-# ── attach.trace helpers ────────────────────────────────────
-
-
-class TestTraceHelpers:
-    def test_agent_from_key(self):
-        assert trace_mod._agent_from_key("alice:e0") == "alice"
-        assert (
-            trace_mod._agent_from_key("alice:attached:bob:e3") == "alice:attached:bob"
-        )
-        assert trace_mod._agent_from_key("noseparator") == ""
-
-    def test_find_live_store_none_matches(self):
-        # Empty registry → None.
-        out = trace_mod._find_live_store("session-x", stores=[])
-        assert out is None
-
-    def test_find_live_store_skips_none(self):
-        out = trace_mod._find_live_store("session-x", stores=[None])
-        assert out is None
-
-    def test_find_live_store_matches_by_path(self):
-        store = SimpleNamespace(_path="/some/path/sess-1.kohakutr")
-        out = trace_mod._find_live_store("sess-1", stores=[store])
-        assert out is store
-
-    def test_find_live_store_matches_kt_suffix(self):
-        store = SimpleNamespace(_path="/p/sess-2.kt")
-        out = trace_mod._find_live_store("sess-2", stores=[store])
-        assert out is store
-
-    def test_find_live_store_versioned(self):
-        store = SimpleNamespace(_path="/p/sess-3.kohakutr.v2")
-        out = trace_mod._find_live_store("sess-3", stores=[store])
-        assert out is store
-
-    def test_find_live_store_no_path(self):
-        store = SimpleNamespace()  # no _path attr
-        out = trace_mod._find_live_store("sess-x", stores=[store])
-        assert out is None
-
-    def test_enqueue_or_drop_normal(self):
-        q = asyncio.Queue()
-        trace_mod._enqueue_or_drop(q, {"x": 1})
-        assert q.qsize() == 1
-
-    def test_enqueue_or_drop_full(self):
-        q = asyncio.Queue(maxsize=1)
-        q.put_nowait({"first": True})
-        # Should silently drop, not raise.
-        trace_mod._enqueue_or_drop(q, {"second": True})
-        assert q.qsize() == 1

@@ -10,6 +10,7 @@ import pytest
 from kohakuterrarium.core.config.types import AgentConfig, SpawnConfig
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.laboratory import bundle
+from kohakuterrarium.laboratory.adapters.terrarium import files
 from kohakuterrarium.laboratory.adapters.terrarium.group import NAMESPACE
 from kohakuterrarium.laboratory.node.host import HostNode
 from kohakuterrarium.modules.tool.base import ToolContext
@@ -198,6 +199,21 @@ async def test_all_machines_count_for_one_limit(scout):
         gone = json.loads(next(one.output for one in results if not one.error))
         await use(lead, GroupRemoveNodeTool(), creature_id=gone["creature_id"])
         await use(lead, ADD, config_path=scout, name="d")
+
+
+async def test_a_folder_that_does_not_arrive_is_told_with_its_reason(
+    scout, monkeypatch
+):
+    def full(_src, _dst):
+        raise OSError("disk full")
+
+    async with lead_on_w1() as (service, _engines, lead):
+        with monkeypatch.context() as broken:
+            broken.setattr(files, "replace_enrolled", full)
+            why = await refusal(lead, ADD, config_path=scout, machine="w2")
+        assert "machine 'w2'" in why and "disk full" in why
+        assert not service.group.spawns._places
+        await use(lead, ADD, config_path=scout, machine="w2")
 
 
 async def test_a_child_that_is_still_starting_elsewhere_counts(scout, monkeypatch):
@@ -443,6 +459,29 @@ async def test_a_child_out_of_reach_goes_to_the_creator_above_later(scout, ended
         await service.come_back()
         await settled(service)
         assert alone.parent_creature_id is None and not service._cluster_links
+
+
+@pytest.mark.parametrize("by", ["user", "lead"])
+async def test_a_child_out_of_reach_follows_when_its_heir_goes_too(scout, by):
+    """All that remains of the team runs on one machine meanwhile."""
+    async with two_workers() as (service, engines, _w1, _w2):
+        info = await service.add_creature(
+            AgentConfig(name="lead"), on_node="w2", is_privileged=True
+        )
+        lead = engines["w2"].get_creature(info.creature_id)
+        above = await child_of(engines, lead, "w2", scout, name="above")
+        middle = await child_of(engines, above, "w2", scout, name="middle")
+        last = await child_of(engines, middle, "w1", scout, name="last")
+        await service.leave()
+        for one in (middle, above):
+            if by == "user":
+                await service.remove_creature(one.creature_id)
+            else:
+                await use(lead, GroupRemoveNodeTool(), creature_id=one.name)
+        await service.come_back()
+        await settled(service)
+        assert last.parent_creature_id == lead.creature_id
+        assert "Creatures below you: 1." in (await run(lead, GroupStatusTool())).output
 
 
 async def test_a_creator_elsewhere_is_saved_and_comes_back_on_resume(tmp_path):

@@ -65,6 +65,8 @@ async def session_channel_observer(
                     "sender_id": payload.get("sender_id"),
                     "content": payload.get("content", ""),
                     "message_id": payload.get("message_id", ""),
+                    "reply_to": payload.get("reply_to"),
+                    "quote": payload.get("quote"),
                     "timestamp": payload.get("timestamp", str(event.ts)),
                 }
             )

@@ -3,6 +3,7 @@
 from contextlib import closing
 
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.channels import message_window
 
 
 def test_history_chain_reuse_and_cycle(tmp_path):
@@ -55,3 +56,27 @@ def test_history_chain_reuse_and_cycle(tmp_path):
             "C:m000000",
         ]
         assert store.get_channel_message_keys("B") == ["B:m000001"]
+
+
+def test_a_message_is_found_by_its_id_through_a_rename(tmp_path):
+    with closing(SessionStore(tmp_path / "find.kohakutr")) as store:
+        first = store.save_channel_message("A", {"message_id": "m1", "content": "a"})
+        store.save_channel_message("other", {"message_id": "m9", "content": "x"})
+        store.meta["channel_renames"] = [{"old": "A", "new": "B", "upto": 1, "ts": 1}]
+        for i in range(2, 40):
+            store.save_channel_message("B", {"message_id": f"m{i + 8}", "content": ""})
+        key, row = store.find_channel_message("B", "m1")
+        assert (key, row["content"]) == (first, "a")
+        assert store.find_channel_message("B", "m9") is None
+        assert store.find_channel_message("A", "m1") is None
+
+
+def test_the_places_of_a_window():
+    assert [*message_window(10, 3)] == [7, 8, 9]
+    assert [*message_window(2, 3)] == [0, 1]
+    assert [*message_window(10, 3, 2)] == [0, 1]
+    assert [*message_window(10, 3, 0)] == []
+    assert [*message_window(10, 4, 5, around=True)] == [3, 4, 5, 6]
+    assert [*message_window(10, 4, 9, around=True)] == [7, 8, 9]
+    assert [*message_window(10, 1, 5, around=True)] == [5]
+    assert [*message_window(0, 3)] == []

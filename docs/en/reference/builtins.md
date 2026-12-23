@@ -219,6 +219,20 @@ the generated file into the session artifacts dir.
   deployment) receives the requests at `{base_url}/images/generations` and
   `/images/edits` with that key; it must serve those Codex Images endpoints.
 
+### Canvas
+
+**`canvas`**: Make, change and read pearls: pages (HTML that runs), Markdown
+documents, code and images on the canvas beside the chat, with versions kept in
+the session. `show_app` and `canvas_image` are its former names and still work
+in configs and calls. The `ui.apps` plugin offers it while the web UI is
+attached; under `tools:` it is there in every client. When a newer version exists,
+edits elsewhere in the text are applied to it; a conflict changes nothing and
+returns that version. See [Chat widgets](../guides/chat-widgets.md#the-canvas-canvas).
+
+- Args: `action` (make, edit, read); `kind`, `title`, `content` or `path`;
+  `pearl`, `version`, `edits`; for a page `data`, `surface`, `wait_for`,
+  `timeout_s`.
+
 ### Interactive and memory
 
 **`ask_user`**: Ask the user a free-text question and wait for the answer, in
@@ -319,7 +333,8 @@ whole graph, except on other privileged nodes. The full rules are in
 They reach members on other machines too; one that is away is not changed.
 
 - **`send_channel`**: Broadcast a message to a channel the caller is
-  wired to send on.
+  wired to send on. A privileged creature sends on every channel of its group,
+  also one that only creatures on another machine use.
   Args: `channel` (required), `message` (required), `reply_to`, `metadata`.
 - **`group_send`**: Message one creature directly, bypassing channels: the
   caller's creator, its own team or a privileged node, also on another
@@ -347,7 +362,7 @@ They reach members on other machines too; one that is away is not changed.
   hangs and shows it as killed.
   Args: `creature_id` (required), `action` (required: `pause`, `resume`,
   `stop`, `start` or `kill`).
-- **`group_channel`**: Create, change or delete channels, join or leave them.
+- **`group_channel`**: Create, change or delete channels, join or leave them, read their earlier messages.
   Args: `action` (required: `create`, `update`, `delete`, `wire` or `unwire`),
   `channel` (required), `description`, `closed`, `creature_id`,
   `creature_ids`, `direction` (`send`, `listen` or `both`).

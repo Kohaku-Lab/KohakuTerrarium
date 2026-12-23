@@ -24,7 +24,9 @@ FRONTEND_TRANSPORTS = (
     / "src"
     / "kohakuterrarium-frontend"
     / "src"
-    / "utils"
+    / "features"
+    / "settings"
+    / "modules"
     / "mcpTransports.js"
 )
 

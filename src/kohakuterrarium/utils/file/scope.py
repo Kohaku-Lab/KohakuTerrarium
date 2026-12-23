@@ -72,6 +72,15 @@ class FolderScope:
         private: Iterable[str | Path] = (),
         everywhere: bool = False,
     ) -> None:
+        named, own, readable, private = map(tuple, (named, own, readable, private))
+        #: The arguments as plain data, from which another process makes the same scope.
+        self.given = {
+            "named": [str(path) for path in named],
+            "own": [str(path) for path in own],
+            "readable": [str(path) for path in readable],
+            "private": [str(path) for path in private],
+            "everywhere": everywhere,
+        }
         self._outside: Refusal = "" if everywhere else "outside"
         closed = _resolved(private)
         self._private = _marks(closed)

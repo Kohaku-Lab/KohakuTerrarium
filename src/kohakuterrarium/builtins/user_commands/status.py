@@ -15,7 +15,7 @@ from kohakuterrarium.modules.user_command.base import (
 class StatusCommand(BaseUserCommand):
     name = "status"
     aliases = ["info"]
-    description = "Show agent/session status"
+    description = "Show the status of the creature and its session"
     layer = CommandLayer.AGENT
 
     async def _execute(
