@@ -82,14 +82,33 @@ def show_creature_as(engine: "Terrarium", creature: "Creature", name: str) -> No
         logger.warning("creature name persist failed", error=str(exc))
 
 
+def _graph_of(service: "TerrariumService", creature_id: str) -> str:
+    """The graph of a creature on any machine; empty where there is only this one."""
+    names = getattr(service, "names", None)
+    return next((place[0] for place in names.get(creature_id)), "") if names else ""
+
+
+def _teammates(service: "TerrariumService", graph_id: str) -> set[str]:
+    """The graphs on other machines that make a team with this one."""
+    if not graph_id or getattr(service, "names", None) is None:
+        return set()
+    return record_of(service).team_of(service, graph_id) - {graph_id}
+
+
+def of_team(
+    service: "TerrariumService", *, graph_id: str = "", creature_id: str = ""
+) -> dict[str, bool]:
+    """What a rename tells a machine about a team that goes on on other ones."""
+    graph_id = graph_id or _graph_of(service, creature_id)
+    return {"in_team": True} if _teammates(service, graph_id) else {}
+
+
 def free_in_team(service: "TerrariumService", creature_id: str, name: str) -> str:
     """``name``, numbered when a teammate on another machine is called that already."""
-    names = getattr(service, "names", None)
-    own = next((place[0] for place in names.get(creature_id)), "") if names else ""
-    if not own:
+    teammates = _teammates(service, _graph_of(service, creature_id))
+    if not teammates:
         return name
-    record = record_of(service)
-    teammates = record.team_of(service, own) - {own}
+    names, record = service.names, record_of(service)
 
     def is_taken(called: str) -> bool:
         places = {*names.get(called), *record.names.get(called, ())}
@@ -117,7 +136,8 @@ async def rename_remote_creature(
     if not isinstance(home_lookup, dict) or creature_id not in home_lookup:
         raise KeyError(f"creature {creature_id!r} not found")
     name = free_in_team(service, creature_id, name)
-    args = {"creature_id": creature_id, "name": name}
+    team = of_team(service, creature_id=creature_id)
+    args = {"creature_id": creature_id, "name": name, **team}
     try:
         status = await service.node_call(
             "sessions.rename_creature", args, creature=creature_id
@@ -127,7 +147,7 @@ async def rename_remote_creature(
     # The host finds creatures by name too.
     known = await service.list_creatures()
     session_id = status["graph_id"]
-    alone = sum(info.graph_id == session_id for info in known) == 1
+    alone = not team and sum(info.graph_id == session_id for info in known) == 1
     if (meta := meta_registry.get(session_id)) is not None:
         if meta.get("creature_id") == creature_id:
             meta["creature_name"] = name
@@ -146,6 +166,7 @@ async def rename_remote_session(
     node = meta["on_node"]
     if node in service.connected_nodes():
         args = {"session_id": session_id, "name": name}
+        args |= of_team(service, graph_id=session_id)
         try:
             await service.node_call("sessions.rename", args, node=node)
         except NodeOperationError:

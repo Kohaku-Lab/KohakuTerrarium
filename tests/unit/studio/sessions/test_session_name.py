@@ -204,3 +204,31 @@ async def test_teammates_on_different_machines_keep_different_names(scripted):
         # A machine that is away keeps its names.
         await service.leave()
         assert await rename(b.creature_id, "e") == b.name == "e_2"
+
+
+async def test_the_name_of_a_team_and_those_of_its_creatures_are_apart(scripted):
+    """Also when it has one creature on each machine."""
+    async with two_workers() as (service, engines, *_workers):
+        ids, sessions = {}, {}
+        for name, place in (("a", {"on_node": "w1"}), ("c", {})):
+            started = await lifecycle.start_creature(
+                service, config=AgentConfig(name=name), **place
+            )
+            ids[name] = started.creatures[0]["creature_id"]
+            sessions[name] = started.session_id
+
+        def called(name):
+            engine = engines["w1"] if name == "a" else service.engine
+            return engine.get_creature(ids[name]).name
+
+        await service.connect(ids["a"], ids["c"], channel="news")
+        for name in ids:
+            await lifecycle.rename_session(service, sessions[name], "Research")
+            assert called(name) == name
+            await lifecycle.rename_creature(service, ids[name], f"{name}2")
+            assert called(name) == f"{name}2"
+            assert lifecycle.get_session(service, sessions[name]).name == "Research"
+        await service.disconnect(ids["a"], ids["c"], channel="news")
+        for name in ids:
+            await lifecycle.rename_session(service, sessions[name], f"{name}3")
+            assert called(name) == f"{name}3"

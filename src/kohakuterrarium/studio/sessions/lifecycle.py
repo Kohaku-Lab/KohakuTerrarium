@@ -39,6 +39,7 @@ from kohakuterrarium.studio.sessions.module_defaults import (
 )
 from kohakuterrarium.studio.sessions.naming import (  # noqa: F401 — re-exports
     free_in_team,
+    of_team,
     persist_session_name,
     rename_remote_creature,
     rename_remote_session,
@@ -491,7 +492,11 @@ async def rename_session(
         raise ValueError("name must not be empty")
     if is_session_here(service, session_id):
         renamed = await ask_here(
-            service, "sessions.rename", session_id=session_id, name=name
+            service,
+            "sessions.rename",
+            session_id=session_id,
+            name=name,
+            **of_team(service, graph_id=session_id),
         )
         return Session(**renamed)
     await rename_remote_session(service, session_id, name)
@@ -508,7 +513,11 @@ async def rename_creature(
     if is_creature_here(service, creature_id):
         name = free_in_team(service, creature_id, (name or "").strip())
         return await ask_here(
-            service, "sessions.rename_creature", creature_id=creature_id, name=name
+            service,
+            "sessions.rename_creature",
+            creature_id=creature_id,
+            name=name,
+            **of_team(service, creature_id=creature_id),
         )
     return await rename_remote_creature(service, creature_id, name)
 
