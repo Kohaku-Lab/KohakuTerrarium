@@ -49,6 +49,7 @@ from kohakuterrarium.terrarium.creature.host import (
     Creature,
     _safe_creature_id,
 )
+from kohakuterrarium.terrarium.creature.pearls import delete_hidden_pearls
 from kohakuterrarium.terrarium.graph.attendance import forget_attendance
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
 from kohakuterrarium.terrarium.resume.lost_manifest import rebuild_lost_manifest
@@ -456,6 +457,7 @@ async def _resume_agent_into_engine(
                 "Workspace resume checkpoint did not persist a valid graph manifest"
             )
         _finish_conversation_resume(store)
+        await delete_hidden_pearls([creature], store)
 
         logger.info(
             "Agent session resumed into engine",
@@ -673,6 +675,8 @@ async def _resume_terrarium_body(
                     "Workspace resume checkpoint did not persist a valid graph manifest"
                 )
         _finish_conversation_resume(store)
+        members = [c for c in engine.list_creatures() if c.graph_id == sid]
+        await delete_hidden_pearls(members, store)
     except BaseException as exc:
         if workspace_publish_started and original_workspace is not None:
             _restore_legacy_workspace(store, original_workspace, exc)

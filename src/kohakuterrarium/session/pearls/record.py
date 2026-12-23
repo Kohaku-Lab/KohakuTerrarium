@@ -37,6 +37,11 @@ def new_pearl_id() -> str:
     return f"p_{secrets.token_hex(6)}"
 
 
+def new_version_id() -> str:
+    """The id of a new record."""
+    return f"v_{secrets.token_hex(8)}"
+
+
 def new_version(
     pearl_id: str,
     kind: Kind,
@@ -54,7 +59,7 @@ def new_version(
     """The record of one version; ``artifact`` is relative to the session's artifacts."""
     version = {
         "pearl_id": pearl_id,
-        "version_id": f"v_{secrets.token_hex(8)}",
+        "version_id": new_version_id(),
         "kind": kind,
         "title": title,
         "artifact": artifact,
@@ -77,11 +82,16 @@ def own_file(artifact: str) -> bool:
 
 
 def deletion_of(
-    pearl_id: str, kind: Kind, title: str, artifacts: Iterable[str]
+    pearl_id: str,
+    kind: Kind,
+    title: str,
+    artifacts: Iterable[str],
+    version_id: str = "",
 ) -> dict[str, Any]:
     """The record of the user deleting a pearl: a version without content.
 
-    ``artifacts`` are the contents that its versions had on any branch.
+    ``artifacts`` are the contents that its versions had on any branch. Every copy of
+    a session records one deletion under one ``version_id``.
     """
     record = new_version(
         pearl_id,
@@ -92,6 +102,7 @@ def deletion_of(
         made_by="user",
         change={"kind": DELETED},
     )
+    record["version_id"] = version_id or record["version_id"]
     return {**record, "artifacts": sorted(artifacts)}
 
 

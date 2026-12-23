@@ -6,6 +6,7 @@ from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.history.branch_paths import _coerce_branch_view
+from kohakuterrarium.session.machines import HIDDEN_PEARLS
 from kohakuterrarium.session.pearls.fold import fold_pearls, read_pearls
 from kohakuterrarium.session.pearls.record import own_file
 from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
@@ -27,6 +28,37 @@ _LISTED = (
 
 def _events(store: Any, agent: str, branch_view: dict | None, *, every: bool) -> list:
     """The events pearls are read from: on one branch, or on ``every`` branch.
+
+    A deletion that the session has yet to record counts as its last event.
+    """
+    events = _recorded(store, agent, branch_view, every=every)
+    return events + _not_in(events, store, agent)
+
+
+def hidden_pearls(store: Any) -> list[dict[str, Any]]:
+    """The deletions this file knows and does not record, each with its ``creature``."""
+    rows = store.meta.get(HIDDEN_PEARLS) or []
+    return [
+        row
+        for name in dict.fromkeys(row["creature"] for row in rows)
+        for row in _not_in(_recorded(store, name, None, every=True), store, name)
+    ]
+
+
+def _not_in(events: list, store: Any, agent: str) -> list[dict[str, Any]]:
+    rows = [
+        row for row in store.meta.get(HIDDEN_PEARLS) or [] if row["creature"] == agent
+    ]
+    if not rows:
+        return []
+    recorded = {event.get("version_id") for event in events}
+    return [row for row in rows if row["version_id"] not in recorded]
+
+
+def _recorded(
+    store: Any, agent: str, branch_view: dict | None, *, every: bool
+) -> list[dict[str, Any]]:
+    """What the session records of pearls.
 
     An app keeps one state for all branches, so state events always count.
     """
