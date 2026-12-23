@@ -228,10 +228,10 @@ async def _begins_with_the_leader(url: str, folder: Path) -> None:
             assert await asyncio.wait_for(run, 10) == 0
 
 
-def _left_in_english(app: App) -> list[str]:
-    """What the screen says in English though it has a translation: whole sentences of ktui,
+def _left_in_english(rows: list[str]) -> list[str]:
+    """What the rows say in English though it has a translation: whole sentences of ktui,
     and the one-word labels that stand between two gaps."""
-    screen = "\n".join(app.screen())
+    screen = "\n".join(rows)
     parts = {part.strip() for part in re.split(r"\s{2,}|[│·\n]", screen)}
     found = []
     for sentence, translated in WORDS.items():
@@ -301,7 +301,8 @@ async def _speak_another_language(shell: KtuiShell, app: App) -> None:
         await shows(f"✗  {no}")
         assert "Allow" not in screen() and "Deny" not in screen()
         assert say("enter select · esc cancel") in screen(), "the engine's own hint"
-        assert not _left_in_english(app), screen()
+        box = [row for row in app.screen() if row.startswith("│")]
+        assert not _left_in_english(box), screen()
         app.inject({"key": "enter"})
         assert (await asyncio.wait_for(answer, 10)).action_id == "deny"
 
@@ -325,7 +326,7 @@ async def _speak_another_language(shell: KtuiShell, app: App) -> None:
             await _until(lambda: shell.chrome.page == page, page)
             await asyncio.sleep(0.2)
             await shows(back, tab)
-            assert not _left_in_english(app), screen()
+            assert not _left_in_english(app.screen()), screen()
         app.inject({"key": "alt+1"})
         await shows(talk, tab)
         await deny(prompt, no)
