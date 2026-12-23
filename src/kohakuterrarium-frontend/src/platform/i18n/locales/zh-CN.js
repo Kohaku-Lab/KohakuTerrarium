@@ -388,6 +388,7 @@ export default {
   "settings.desktop.summonClear": "清除",
   "settings.desktop.summonUnavailable": "无法使用该快捷键，可能已被其他应用占用。",
   "settings.desktop.trayTitle": "在托盘中继续运行",
+  "settings.desktop.trayGem": "这里住着一只 Gem，所以就算关掉这个开关，KT 也会留在托盘。",
   "settings.desktop.trayHint":
     "关闭窗口时只隐藏而不退出，生物会继续工作。托盘图标会显示等待你处理的内容；请从托盘菜单退出。",
   "settings.desktop.updateTitle": "应用更新",

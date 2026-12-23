@@ -268,6 +268,8 @@ export default {
   "settings.desktop.summonUnavailable":
     "このショートカットは使用できません。他のアプリが使用している可能性があります。",
   "settings.desktop.trayTitle": "トレイで実行を続ける",
+  "settings.desktop.trayGem":
+    "ここには Gem が住んでいるので、これをオフにしても KT はトレイに残ります。",
   "settings.desktop.trayHint":
     "ウィンドウを閉じても終了せず非表示になるので、クリーチャーは動き続けます。トレイアイコンに待機中の項目が表示されます。終了はトレイのメニューから行います。",
   "settings.desktop.updateTitle": "アプリの更新",

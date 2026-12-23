@@ -357,6 +357,7 @@ export default {
   "settings.desktop.summonClear": "清除",
   "settings.desktop.summonUnavailable": "無法使用該快速鍵，可能已被其他應用程式佔用。",
   "settings.desktop.trayTitle": "在系統匣中持續執行",
+  "settings.desktop.trayGem": "這裡住著一隻 Gem，所以就算關掉這個開關，KT 也會留在系統匣。",
   "settings.desktop.trayHint":
     "關閉視窗時只會隱藏而不結束，生物會繼續工作。系統匣圖示會顯示等待你處理的項目；請從系統匣選單結束。",
   "settings.desktop.updateTitle": "應用程式更新",

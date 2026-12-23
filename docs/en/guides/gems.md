@@ -91,6 +91,10 @@ result also rings as a notification of the app on every device that allows them;
 click opens the Gem. Quiet hours hold results back until they are over. Both are in the
 last step of the setup and in the settings of the Gem, and so are the chat apps.
 
+In the installed desktop app, closing the window leaves KT in the tray as long as a Gem
+lives there. The setup also offers to start KT with the computer; later that is
+**Start at login** in [Settings → Desktop](desktop-app.md#tray-and-attention).
+
 ## In Discord
 
 A Gem can be reached from Discord, through a bot that is yours. Discord
