@@ -1,6 +1,6 @@
 ---
 title: Gem
-summary: 照看你整个 KohakuTerrarium 的 Creature。它自己醒来、开启并检查会话、记着自己的清单，并把结果告诉你。
+summary: 照看你整个 KohakuTerrarium 的生物。它自己醒来、开启并检查会话、记着自己的清单，并把结果告诉你。
 tags:
   - guides
   - gems
@@ -8,7 +8,7 @@ tags:
 
 # Gem
 
-Gem 是照看你整个 KohakuTerrarium 的 Creature，而不是只在一个会话里。它自己醒来，看看发生了
+Gem 是照看你整个 KohakuTerrarium 的生物，而不是只在一个会话里。它自己醒来，看看发生了
 什么，把较大的工作交给新的会话，检查结果，并告诉你值得知道的事。没有事做时它什么也不做：
 一整周只有两三条消息是正常的。
 
@@ -35,7 +35,7 @@ Gem 住在 KT server 里（`kt serve`、`kt web` 或桌面应用）。server 停
 
 - 它开启的、或选择关注的会话结束回合、失败或提问；
 - 清单上某一项到时间，或它自己选的时间到了；
-- 有 Creature 写消息给它。每个 Creature 都能在 `group_status` 看到 Gem，用 `group_send` 写给它；
+- 有生物写消息给它。每只生物都能在 `group_status` 看到 Gem，用 `group_send` 写给它；
 - 你叫醒它。
 
 你自己开的会话不会叫醒它。醒来失败时（例如连不上模型），会在 5、30、120 分钟后再试，之后
@@ -46,11 +46,11 @@ Gem 住在 KT server 里（`kt serve`、`kt web` 或桌面应用）。server 停
 ## 它能做什么
 
 Gem 有五个针对整个 KT 的工具：`kt_look`（什么在运行、什么已保存、谁在等回答）、`kt_start`
-（开启或继续会话）、`kt_send`（写给 Creature、频道或你）、`kt_change`（中断、停止、结束、改名、
-加入 Creature、频道与接线）、`kt_work`（它的清单与下一次时间）。此外还有它所用的 Creature 本来的工具。
+（开启或继续会话）、`kt_send`（写给生物、频道或你）、`kt_change`（中断、停止、结束、改名、
+加入生物、频道与接线）、`kt_work`（它的清单与下一次时间）。此外还有它所用的生物本来的工具。
 
 Gem 的任何事都不会等你。它自己的会话与它开启的会话都关闭工具批准；你在其中一个开启
-`permgate` 插件的话，就保持开启。30 分钟没有回答的问题会关闭，由 Creature 自己决定。你自己的
+`permgate` 插件的话，就保持开启。30 分钟没有回答的问题会关闭，由生物自己决定。你自己的
 会话里的批准仍由你决定：Gem 看不到，也不会回答。
 
 它自己想到的修改放在分支 `gem/<name>`。这是提示词里的指示，不是强制的限制。
@@ -136,7 +136,7 @@ kt gem connect Ruby --app telegram
 | `timezone` | 这台电脑的 | IANA 名称。 |
 | `steady_minutes` | 60 | `steady` 两次醒来的间隔。 |
 | `own_ideas` | `branch` | `in_place`：自己想到的修改可以直接进项目。 |
-| `worker` | 通用 Creature | 开启会话而没有指定 Creature 时使用。 |
+| `worker` | 通用生物 | 开启会话而没有指定生物时使用。 |
 | `quiet_from`、`quiet_to` | `22:00`、`08:00` | 这段时间结果不响铃。 |
 | `unanswered_minutes` | 30 | 未回答的问题多久后关闭；0 表示一直开着。 |
 | `collect_seconds` | 10 | 收集一个会话的消息多久才醒来。 |

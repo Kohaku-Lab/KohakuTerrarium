@@ -86,7 +86,7 @@ user-facing UI (web / CLI / TUI / desktop)
 ```
 
 Studio 仍然只调用一个 `TerrariumService` Protocol。在 Protocol
-背后，`MultiNodeTerrariumService` 把每个生物粒度的操作 fan-out
+背后，`MultiNodeTerrariumService` 把每只生物粒度的操作 fan-out
 并路由到正确的节点。Studio 永远不会 import Lab。
 
 这台电脑和其他节点一样也是一个节点，id 是 `_host`：生物在它上面运行，
@@ -191,7 +191,7 @@ traceback 留在出错节点的日志里；对方节点没有连接或中途离�
 
 ## 透明化目标 1：Studio 只看到一套系统
 
-Studio 永远不知道某个生物是跑在进程内、还是远端机器上。
+Studio 永远不知道某只生物是跑在进程内、还是远端机器上。
 `TerrariumService` Protocol（`src/kohakuterrarium/terrarium/service/service.py`）
 有 `add_creature`、`list_creatures`、`chat`、`connect` 这些方法。
 有三个实现：
@@ -202,7 +202,7 @@ Studio 永远不知道某个生物是跑在进程内、还是远端机器上。
   对应一个实例。
 - `MultiNodeTerrariumService`：持有一个 `LocalTerrariumService`
   加上每个工作节点一个 `RemoteTerrariumService`，按
-  `creature_id → home_node` 注册表路由每个生物粒度的操作、对全
+  `creature_id → home_node` 注册表路由每只生物粒度的操作、对全
   局操作做 fan-out。
 
 在 lab-host 模式下 Studio 持有那个组合实例。每个原本调用
@@ -213,11 +213,11 @@ Studio 永远不知道某个生物是跑在进程内、还是远端机器上。
 
 通道和图拓扑也是单命名空间。一个 worker-1 上的生物调用
 `send_channel("ch1", "hello")` 应该投递给每一个 listener
-（包括 worker-2 上的 listener），就像两个生物住在同一个进程里一
+（包括 worker-2 上的 listener），就像两只生物住在同一个进程里一
 样。Lab 通过两个机制实现这一点：
 
 - **跨节点 connect**（`terrarium/multi_node/replication.py`）。
-  当用户调用 `service.connect(creatureA, creatureB)`、两个生物
+  当用户调用 `service.connect(creatureA, creatureB)`、两只生物
   住在不同的工作节点上时，主机会：
   1. 在两个工作节点的图上都添加该通道对象。
   2. 在发送端工作节点上接好发送端的 send-side。
@@ -341,7 +341,7 @@ Studio 的读 API（history、viewer、search、fork）都从镜像读，
 
 ### 为什么不分片 session
 
-每个生物 / 图都只有一个文件。我们考虑过事件级 fan-out 到多个
+每只生物 / 图都只有一个文件。我们考虑过事件级 fan-out 到多个
 镜像，但拒绝了，原因是：
 
 - KohakuVault 的 SQLite append 已经很快（每事件约 50 µs）。
@@ -388,7 +388,7 @@ Resume 跑的还是它一直跑的那段 `engine.adopt_session(path)`，
 
 ### 单生物 resume（CF-6 基线）
 
-一个工作节点上的一个生物：
+一个工作节点上的一只生物：
 
 ```
 host: read mirror bytes
@@ -482,7 +482,7 @@ Resume 时，`_resume_terrarium_into_engine` 先重建 recipe 描述
 | 主机上由 recipe 生成的多生物图 | ✅ 使用标准的 `_resume_terrarium_into_engine` |
 | N=2 工作节点、每个 1 生物、跨节点桥接的集群 | ✅ 已测试（journey 32g / CF-6） |
 | 3+ 工作节点的集群 | ⚠ 未测试（机制相同，只是成员更多） |
-| 每个工作节点带多个生物的集群 | ⚠ 未测试但应该可以工作：每个工作节点的 resume 各自独立地重建自己的图 |
+| 每个工作节点带多只生物的集群 | ⚠ 未测试但应该可以工作：每个工作节点的 resume 各自独立地重建自己的图 |
 | recipe 文件内的每生物 `on_node` | ❌ 不支持：recipe schema 没有 node 字段。请通过逐个 `add_creature(on_node=…)` + `service.connect` 手动组合 |
 | 目标工作节点离线时 resume | ❌ 返回 404 并带上缺失的工作节点名，重连它或指定另一个工作节点 |
 
@@ -520,7 +520,7 @@ login**，会在 *那个工作节点上* 跑 OAuth 流程，所以浏览器在
 
 每个 worker 在它自己的 `KT_CONFIG_DIR` 下拥有自己的 `drive-settings.yaml`。
 一个 worker 在启动时从*它本地的* Studio 设置解析器构建它的 `Terrarium`；
-host 的设置只适用于 host 上的 creature。
+host 的设置只适用于 host 上的生物。
 一次设置读/写携带一个 **目标节点**：
 
 ```text
@@ -552,7 +552,7 @@ host 从不直接编辑 worker 的文件，也从不假装 host 安装的注册�
   `package://<name>`、`recipe://<id>`、`config://`。>512 KB
   payload 流式读写；幂等原子 commit（被采纳的 SessionStore 持
   开的目标文件不会被重写，见 `_op_write_commit`）。
-- **`studio.deploy`**：`push_creature_bundle`：遍历一个生物
+- **`studio.deploy`**：`push_creature_bundle`：遍历一只生物
   文件夹，计算每文件 SHA，通过 `terrarium.files` 推送，原子
   rename 到 `recipe://<name>/...`。重复推送通过哈希检查保持
   幂等，所以已经有该 recipe 的工作节点不会再下载一次。
@@ -575,7 +575,7 @@ host 从不直接编辑 worker 的文件，也从不假装 host 安装的注册�
   列表、active session 列表、运行时图快照都会把同一集群的成员
   合并到主 sid 之下（字典序最小的成员 sid = 主 sid）。前端永
   远不会看到一个集群对应 N 个独立的 session。
-- **运行**（聊天 WebSocket、通道、记忆、组工具）。每个生物的
+- **运行**（聊天 WebSocket、通道、记忆、组工具）。每只生物的
   定位都通过 `_home` 注册表解析，因此即使调用者按名字寻址，
   `chat` 与 `inject_input` 也能找到正确的工作节点。
 

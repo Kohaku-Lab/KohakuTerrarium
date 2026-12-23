@@ -1,6 +1,6 @@
 ---
 title: 浏览器
-summary: 用内置的 browser 插件给 Creature 一个真正的 Chromium：安装、启用、六个浏览器工具、网络策略、sandbox 与 permgate、密钥、限制。
+summary: 用内置的 browser 插件给生物一个真正的 Chromium：安装、启用、六个浏览器工具、网络策略、sandbox 与 permgate、密钥、限制。
 tags:
   - guides
   - browser
@@ -10,11 +10,11 @@ tags:
 
 # 浏览器
 
-给想让 Creature 操作真实浏览器的读者：登录测试站点、填写表单、走完一整条操作流程，或者检查它刚做好的网页界面。
+给想让生物操作真实浏览器的读者：登录测试站点、填写表单、走完一整条操作流程，或者检查它刚做好的网页界面。
 
-内置的 `browser` 插件为 Creature 提供一个常驻的 Chromium，以及六个用来驱动它的 `browser_*` 工具。浏览器在多次调用之间保持状态（cookie、登录、已打开的标签页）；模型以文本形式读取页面，页面元素带有 ref，模型就按 ref 操作；页面发出的每一个请求都要经过一个过滤代理，避免触及你的内网。
+内置的 `browser` 插件为生物提供一个常驻的 Chromium，以及六个用来驱动它的 `browser_*` 工具。浏览器在多次调用之间保持状态（cookie、登录、已打开的标签页）；模型以文本形式读取页面，页面元素带有 ref，模型就按 ref 操作；页面发出的每一个请求都要经过一个过滤代理，避免触及你的内网。
 
-它和 `web_fetch` 不同：`web_fetch` 只渲染一个页面并返回文本，没有会话，也不能交互。只需要读内容时用 `web_fetch`；Creature 需要在网站上"做事"时，用 browser 插件。
+它和 `web_fetch` 不同：`web_fetch` 只渲染一个页面并返回文本，没有会话，也不能交互。只需要读内容时用 `web_fetch`；生物需要在网站上"做事"时，用 browser 插件。
 
 概念先读：[插件](../concepts/modules/plugin.md) 与 [工具](../concepts/modules/tool.md)。浏览器由插件持有，工具也由插件提供，框架核心里没有任何与它相关的代码。
 
@@ -27,11 +27,11 @@ pip install "kohakuterrarium[browser-use]"
 playwright install chromium
 ```
 
-第一行安装 Playwright，第二行下载 Playwright 所驱动的 Chromium。没有下载这份 Chromium 时，插件会依次退而使用已安装的 Google Chrome、Microsoft Edge（见下文「启动顺序」）；没有主机资源的 Creature 例外，它只会运行自带的 Chromium。`kohakuterrarium[full]` 包含 `browser-use`；较早的 `browser` extra 是 `web_fetch` 背后的 Crawl4AI 渲染器，不会安装 Playwright。
+第一行安装 Playwright，第二行下载 Playwright 所驱动的 Chromium。没有下载这份 Chromium 时，插件会依次退而使用已安装的 Google Chrome、Microsoft Edge（见下文「启动顺序」）；没有主机资源的生物例外，它只会运行自带的 Chromium。`kohakuterrarium[full]` 包含 `browser-use`；较早的 `browser` extra 是 `web_fetch` 背后的 Crawl4AI 渲染器，不会安装 Playwright。
 
-## 在 Creature 上启用
+## 在生物上启用
 
-插件已登记在内置目录中，**默认关闭**：插件打开之前，Creature 拿不到任何浏览器工具。
+插件已登记在内置目录中，**默认关闭**：插件打开之前，生物拿不到任何浏览器工具。
 
 ### 在配置中
 
@@ -42,13 +42,13 @@ plugins:
       headless: false           # 显示窗口
 ```
 
-不写 `options` 时全部使用默认值：浏览器可以访问公网站点、本机上的服务器和局域网。浏览器在第一次调用浏览器工具时才启动，而不是在 Creature 启动时。
+不写 `options` 时全部使用默认值：浏览器可以访问公网站点、本机上的服务器和局域网。浏览器在第一次调用浏览器工具时才启动，而不是在生物启动时。
 
 ### 运行时
 
-每个 Creature 都能发现这个插件，所以可以在运行中的会话里打开它：在聊天里输入 `/plugin enable browser`，或者使用网页 UI 的 Plugins 标签页，那里也能编辑它的 options。修改后的 options 从下一次浏览器调用开始生效：当前浏览器关闭，等旧浏览器关闭完成后，再用新 options 启动一个新的（同一个 profile 上绝不会同时跑两个浏览器，见下文“浏览器保留什么，何时重来”）。插件停用期间修改的 options 会被保留，等重新启用后才生效；在此之间不会启动任何浏览器。
+每只生物都能发现这个插件，所以可以在运行中的会话里打开它：在聊天里输入 `/plugin enable browser`，或者使用网页 UI 的 Plugins 标签页，那里也能编辑它的 options。修改后的 options 从下一次浏览器调用开始生效：当前浏览器关闭，等旧浏览器关闭完成后，再用新 options 启动一个新的（同一个 profile 上绝不会同时跑两个浏览器，见下文“浏览器保留什么，何时重来”）。插件停用期间修改的 options 会被保留，等重新启用后才生效；在此之间不会启动任何浏览器。
 
-停用插件会立即开始关闭浏览器，工具也会从 Creature 上消失；重新启用后，下一次调用会在旧浏览器关闭之后启动一个全新的浏览器（标签页、cookie、登录都不会保留）。
+停用插件会立即开始关闭浏览器，工具也会从生物上消失；重新启用后，下一次调用会在旧浏览器关闭之后启动一个全新的浏览器（标签页、cookie、登录都不会保留）。
 
 ### 在 Python 中
 
@@ -125,7 +125,7 @@ ref 只对模型最后一次看到的页面有效。每次批量操作前，会�
 
 - **标签页** 有稳定的 id（`t1`、`t2`……）。点击打开的新标签页会成为活动标签页，动作结果会说明这一点，并显示它的文字。如果 Chromium 已经通知要开新窗口，动作会最多等 10 秒让它打开再返回。同时最多打开 20 个标签页：`browser_tabs` 会拒绝再开新的，并提示先关闭一个；页面超出上限打开的标签页（或 `profile_dir` 在启动时恢复的标签页）会被关闭并报告。
 - **对话框。** `alert` 和 `beforeunload` 会自动接受并在结果中报告。`confirm` 或 `prompt` 对话框会让调用返回 "dialog pending"；在用 `dialog` 动作回答之前，其他所有浏览器调用都会报错，提示有对话框在等待。
-- **下载** 保存在 Creature 工作目录（以下载开始时为准）下的 `browser-downloads/` 中，结果会给出保存路径。启用 sandbox 时，路径被其文件写入规则拒绝的下载会在写入任何内容之前被取消，并报告为被拒绝，附上原因。两秒后仍在进行的下载会被报告为进行中。在整个会话期间（包括浏览器重启）最多开始 50 个下载、最多保留 1 GB 的下载文件。超出数量的下载会被取消；会让保留总量超过 1 GB 的下载会先完整下载、再被删除。两者都报告为失败；5 分钟后仍未保存完的下载也会被取消并报告为失败。
+- **下载** 保存在生物工作目录（以下载开始时为准）下的 `browser-downloads/` 中，结果会给出保存路径。启用 sandbox 时，路径被其文件写入规则拒绝的下载会在写入任何内容之前被取消，并报告为被拒绝，附上原因。两秒后仍在进行的下载会被报告为进行中。在整个会话期间（包括浏览器重启）最多开始 50 个下载、最多保留 1 GB 的下载文件。超出数量的下载会被取消；会让保留总量超过 1 GB 的下载会先完整下载、再被删除。两者都报告为失败；5 分钟后仍未保存完的下载也会被取消并报告为失败。
 - **上传** 的路径来自本次调用的 `files` 参数（相对于工作目录），所以 sandbox 会像检查其他文件读取一样检查它们。藏在样式化按钮后面的文件输入框本身没有 ref；把 `upload` 指向那个可见按钮，会话会通过文件选择框完成上传。
 
 ### 浏览器保留什么，何时重来
@@ -134,13 +134,13 @@ ref 只对模型最后一次看到的页面有效。每次批量操作前，会�
 
 设置了 `profile_dir` 时，只有当本进程中曾在这个 profile 上运行的每个浏览器都已确认退出（它启动时的那些进程都已结束，或它自己的关闭流程已完成），才会启动新浏览器；Playwright 的驱动进程正常退出（它会先结束自己启动的浏览器）也算已确认。启动到一半失败或超时的浏览器同样适用：失败的启动会关闭它已启动的部分，关不掉就强制结束。被强制结束的浏览器通常很快就会退出。如果 5 秒内无法确认它已退出，这次调用会失败，并给出指明该 profile 的错误，而不是在上面再启动第二个浏览器（同一个 profile 上的两个 Chromium 进程会损坏它）；之后的调用会再试一次。这适用于会话内的重启、修改 options，以及停用后再启用插件。它只了解本进程启动的浏览器。一次性 profile 不需要等待。
 
-Creature 停止、插件被卸载或停用时，浏览器永久关闭。之后的调用会直接失败，绝不会在背后悄悄再启动一个。
+生物停止、插件被卸载或停用时，浏览器永久关闭。之后的调用会直接失败，绝不会在背后悄悄再启动一个。
 
-Creature 的子代理共用它的浏览器。Creature 与子代理的调用在浏览器上排队，一次执行一个。
+生物的子代理共用它的浏览器。生物与子代理的调用在浏览器上排队，一次执行一个。
 
 ## Options
 
-所有 option 及其默认值。未知的 option 名会在构建 Creature 时被拒绝。
+所有 option 及其默认值。未知的 option 名会在构建生物时被拒绝。
 
 | Option | 类型 | 默认 | 用途 |
 |---|---|---|---|
@@ -162,7 +162,7 @@ Creature 的子代理共用它的浏览器。Creature 与子代理的调用在�
 
 ### 启动顺序
 
-设置了 `executable_path` 时只尝试那一个浏览器；设置了 `channel` 时只尝试那个 channel。两者都没设时，插件依次尝试 Playwright 自带的 Chromium、已安装的 Google Chrome、Microsoft Edge。没有主机资源的 Creature（见下文「多用户主机」）只尝试自带的 Chromium。页面始终使用固定视口，设备缩放比例为 1。
+设置了 `executable_path` 时只尝试那一个浏览器；设置了 `channel` 时只尝试那个 channel。两者都没设时，插件依次尝试 Playwright 自带的 Chromium、已安装的 Google Chrome、Microsoft Edge。没有主机资源的生物（见下文「多用户主机」）只尝试自带的 Chromium。页面始终使用固定视口，设备缩放比例为 1。
 
 ## 网络策略
 
@@ -257,7 +257,7 @@ origin 由协议、主机和可选的端口组成，例如 `https://staging.exam
 
 值至少要有四个字符。在所有文本结果中，它（包括原文以及 URL 编码、JSON 编码后的写法）都显示为 `[secret:staging_pw]`。密码框也会被遮蔽：在快照里，密码框的值显示为 `(redacted)`（如果是这个密钥填进去的，则显示 `[secret:staging_pw]`）；同一个值出现在结果的其他地方（标题、URL）时显示为 `[redacted]`。`autocomplete` 指明为密码的输入框也一样（切换为显示明文的密码框通常保留这个属性）。Chromium 的无障碍树以明文携带密码值，所以当某个页面上查找密码框的检查失败时，所有文本框的值都显示为 `(withheld)`，结果也会说明这一点。
 
-没有主机资源的 Creature（见下文「多用户主机」）不能使用 `secrets`：它们指向的是服务器上的环境变量。
+没有主机资源的生物（见下文「多用户主机」）不能使用 `secrets`：它们指向的是服务器上的环境变量。
 
 仍然可能看到密钥的地方：
 
@@ -271,11 +271,11 @@ origin 由协议、主机和可选的端口组成，例如 `https://staging.exam
 
 快照也会丢掉人看不到的文字：标记为 `aria-hidden` 的元素，以及透明、极小、与背景同色、远在屏幕之外或被裁掉的非交互文字。结果会说明丢掉了多少块。可交互元素一律保留，因为真实控件上给读屏软件用的标签是正当的。`browser_eval` 读取的是原始页面，所以脚本仍能看到隐藏文字；它的输出同样会被包装。
 
-这是**纵深防御，而非保证**。把内容标记为不可信能降低提示注入的成功率，但挡不住它；页面仍然可能说服模型。请限制浏览型 Creature 能访问和能做的事：`allow_hosts` 收紧，用 `permgate` 给修改类工具把关，不要给它用不上的密钥或工具。
+这是**纵深防御，而非保证**。把内容标记为不可信能降低提示注入的成功率，但挡不住它；页面仍然可能说服模型。请限制浏览型生物能访问和能做的事：`allow_hosts` 收紧，用 `permgate` 给修改类工具把关，不要给它用不上的密钥或工具。
 
 ## 多用户主机
 
-在启用了用户账户的服务器上，只有管理员的引擎可以使用主机资源。对其他所有用户（以及匿名槽位），浏览器只能以 headless 方式、用一次性 profile、自带的 Chromium 访问公网地址（不论 `allow_loopback` 与 `allow_private` 怎么写），且不能使用密钥。如果 Creature 的 options 要求更多（`headless: false`、`profile_dir`、`executable_path`、`channel` 或 `secrets`），每次浏览器调用都会在启动任何浏览器之前报错，并列出被拒绝的 options。这样的 Creature 绝不会退而使用已安装的 Chrome 或 Edge：没有自带的 Chromium 时，报错会提示运行 `playwright install chromium`；限制生效前已启动的浏览器会在下一次调用时被关闭。单用户主机、`kt run` 和 CLI 不受此限制。
+在启用了用户账户的服务器上，只有管理员的引擎可以使用主机资源。对其他所有用户（以及匿名槽位），浏览器只能以 headless 方式、用一次性 profile、自带的 Chromium 访问公网地址（不论 `allow_loopback` 与 `allow_private` 怎么写），且不能使用密钥。如果生物的 options 要求更多（`headless: false`、`profile_dir`、`executable_path`、`channel` 或 `secrets`），每次浏览器调用都会在启动任何浏览器之前报错，并列出被拒绝的 options。这样的生物绝不会退而使用已安装的 Chrome 或 Edge：没有自带的 Chromium 时，报错会提示运行 `playwright install chromium`；限制生效前已启动的浏览器会在下一次调用时被关闭。单用户主机、`kt run` 和 CLI 不受此限制。
 
 ## 在你自己的工具或代码里使用浏览器
 
@@ -288,14 +288,14 @@ origin 由协议、主机和可选的端口组成，例如 `https://staging.exam
 
 **感知框架**的入口接收工具的 `ToolContext`，并应用与 `browser_*` 工具相同的检查：
 
-- **在插件检查之下读取。** `kohakuterrarium.builtins.plugins.browser.reading` 中的 `await read_page_for(context, url, options)` 在自己的浏览器里读取，无论这个 Creature 是否启用了浏览器插件。当 sandbox 要求 OS 级隔离，或 `options` 要求了没有主机资源的 Creature 不能使用的东西（见上文「多用户主机」）时，它在启动任何东西之前就拒绝；这样的 Creature 只用自带的 Chromium。每个连接都按 sandbox 的网络规则判断，且不写入任何下载。它使用工具调用开始时拥有的 sandbox 服务：sandbox 的 options 变更会在读取期间生效，而调用开始后通过插件管理器启用或停用的 sandbox 不会影响它（`browser_*` 工具会立即跟随这类变化）。读取页面的框架工具应该用这个调用。
+- **在插件检查之下读取。** `kohakuterrarium.builtins.plugins.browser.reading` 中的 `await read_page_for(context, url, options)` 在自己的浏览器里读取，无论这只生物是否启用了浏览器插件。当 sandbox 要求 OS 级隔离，或 `options` 要求了没有主机资源的生物不能使用的东西（见上文「多用户主机」）时，它在启动任何东西之前就拒绝；这样的生物只用自带的 Chromium。每个连接都按 sandbox 的网络规则判断，且不写入任何下载。它使用工具调用开始时拥有的 sandbox 服务：sandbox 的 options 变更会在读取期间生效，而调用开始后通过插件管理器启用或停用的 sandbox 不会影响它（`browser_*` 工具会立即跟随这类变化）。读取页面的框架工具应该用这个调用。
 - **Agent 共享的浏览器。** 在工具里调用 `await browser.agent_session(context)`。它返回 `browser_*` 工具所用的那个会话，先经过插件自己的检查（sandbox、多用户限制）；插件未加载时返回 `None`；检查拒绝时抛出异常。你的调用和工具的调用一起排队，并共用它们的浏览器状态（见下文）。
 
 `read_page`（会话上的或一次性的）是把页面当作数据读取的调用。它返回一个 `PageRead`：最终的 `url`（跟随重定向之后）、HTTP `status`、`title`、`html`（页面脚本运行后的 DOM）和 `text`（body 渲染后的文字，也就是人看到的排版），每项都在 `max_chars`（默认 1 000 000）处截断。配置的密钥以及页面密码框的值会从每一项中脱敏。不做隐藏文字过滤，所以请把这些字段当作不可信的页面内容。
 
-读取走的是和 `browser_navigate` 相同的 URL 检查、代理和网络策略，出错时抛出异常而不是返回错误文本：URL 被拒绝或重定向被拦截时抛 `NavigationBlockedError`，加载超过 `nav_timeout_s` 时抛 `BrowserTimeoutError`，加载失败或 URL 只触发下载时抛 `NavigationError`；读取期间因 sandbox 现在拒绝而被代理切断的连接也抛 `NavigationBlockedError`。它在一个 Creature 永远看不到的临时标签页里运行：不在标签页列表里，不改变当前标签页及其 ref，无论走哪条路径结束都会被关闭。它打开的对话框会被关闭（dismiss），它开始的下载会被取消，它打开的窗口会被关闭；在此期间 Creature 的某个标签页打开的窗口照常成为标签页。
+读取走的是和 `browser_navigate` 相同的 URL 检查、代理和网络策略，出错时抛出异常而不是返回错误文本：URL 被拒绝或重定向被拦截时抛 `NavigationBlockedError`，加载超过 `nav_timeout_s` 时抛 `BrowserTimeoutError`，加载失败或 URL 只触发下载时抛 `NavigationError`；读取期间因 sandbox 现在拒绝而被代理切断的连接也抛 `NavigationBlockedError`。它在一只生物永远看不到的临时标签页里运行：不在标签页列表里，不改变当前标签页及其 ref，无论走哪条路径结束都会被关闭。它打开的对话框会被关闭（dismiss），它开始的下载会被取消，它打开的窗口会被关闭；在此期间生物的某个标签页打开的窗口照常成为标签页。
 
-在 Agent 共享的会话上，读取与 Creature 的浏览**并不隔离**。临时标签页和 Creature 的标签页用同一个浏览器 profile：cookie、登录、同源存储、缓存和 service worker 都是共用的，所以读取会带上 Creature 的 cookie，而被访问的网站所做的事（设置 cookie、注册 service worker、修改它服务器上的数据）之后也会留给 Creature 的标签页。被拦截的请求按端点归属于读取，尽力而为：代理只看到连接去哪里，分辨不出是哪个页面发出的。读取期间被拦截、且主机和端口与读取的 URL、某个重定向跳转或最终落地页面相同的请求，会抛给调用方，不会报告给 Creature，即使它其实是 Creature 的某个标签页发出的；读取期间代理拦截的其他请求会出现在 Creature 的下一个结果里。需要一个与 Creature 什么都不共用的读取时，请用 `read_page_for`、一次性的 `read_page`，或你自己的会话。
+在 Agent 共享的会话上，读取与生物的浏览**并不隔离**。临时标签页和生物的标签页用同一个浏览器 profile：cookie、登录、同源存储、缓存和 service worker 都是共用的，所以读取会带上生物的 cookie，而被访问的网站所做的事（设置 cookie、注册 service worker、修改它服务器上的数据）之后也会留给生物的标签页。被拦截的请求按端点归属于读取，尽力而为：代理只看到连接去哪里，分辨不出是哪个页面发出的。读取期间被拦截、且主机和端口与读取的 URL、某个重定向跳转或最终落地页面相同的请求，会抛给调用方，不会报告给生物，即使它其实是生物的某个标签页发出的；读取期间代理拦截的其他请求会出现在生物的下一个结果里。需要一个与生物什么都不共用的读取时，请用 `read_page_for`、一次性的 `read_page`，或你自己的会话。
 
 框架工具这样读取：
 
@@ -310,7 +310,7 @@ async def summarize_page(url: str, context) -> str:
     return page.text
 ```
 
-底层调用接收 `external_check(host, port)`：返回 `None` 表示允许连接，返回一个原因则拒绝；代理打开的每个连接都会询问它。sandbox 的 `network_policy` 运行时服务正好是这个形状，所以传入它的 `check` 会加上 sandbox 的网络规则，但也只有这些：这样启动的底层读取在 sandbox 要求 OS 级隔离时照样运行，对没有主机资源的 Creature 也照样采用主机相关的 options（可见窗口、系统 Chrome、loopback）。所有名称和签名见 [Python 参考](../reference/python.md#browser)。
+底层调用接收 `external_check(host, port)`：返回 `None` 表示允许连接，返回一个原因则拒绝；代理打开的每个连接都会询问它。sandbox 的 `network_policy` 运行时服务正好是这个形状，所以传入它的 `check` 会加上 sandbox 的网络规则，但也只有这些：这样启动的底层读取在 sandbox 要求 OS 级隔离时照样运行，对没有主机资源的生物也照样采用主机相关的 options（可见窗口、系统 Chrome、loopback）。所有名称和签名见 [Python 参考](../reference/python.md#browser)。
 
 ## 限制与已知缺口
 
@@ -321,17 +321,17 @@ async def summarize_page(url: str, context) -> str:
 - 每个动作之后，会话会等待页面安静下来（150 毫秒内没有 DOM 变化，最多等 2 秒）。它看不到尚未触发的定时器：页面稍后才更新时，加一个 `wait`，等你期待的文字出现。
 - **只有原生工具调用才能把截图送到模型。** 在文本工具格式（`bracket`、`xml`）下，工具结果以文本形式传回，所以模型只拿到截图的文字行（截了什么、存在哪里），看不到图片。需要截图时请使用 `tool_format: native`，或者用 `path` 把截图存下来。
 - 密钥一步设置，只有 `input` 和 `change` 事件，没有按键事件，所以需要按键事件的输入框无法接收密钥。密钥只会输入到 `input` 和 `textarea`，不会输入到富文本编辑器。
-- 每个 Creature 一个浏览器；它上面的调用一次执行一个。
+- 每只生物一个浏览器；它上面的调用一次执行一个。
 - 只支持经由 Playwright 驱动的 Chromium。
 - 下载上限约束的是会话保留的文件。超过上限的文件会先被完整下载再删除，所以它们不约束下载进行中的磁盘占用和流量；Chromium 自己的临时下载文件、profile 和缓存也不在上限之内。
-- 网络隔离靠的是过滤代理、DNS 固定（每个连接都连到经过检查的那个地址）和 Chromium 的启动参数。Chromium 以运行 Creature 的用户身份作为普通进程运行，没有操作系统级的进程、文件系统或网络隔离。
-- 浏览器是为受信任的本地用户的 Agent 设计的。「多用户主机」中的限制缩小了非管理员的 Creature 能要求的范围，但它们不是沙箱。多租户服务，或你不信任的 Creature，需要在浏览器外加一层更强的边界：每个租户一个独立的操作系统用户、容器或虚拟机，并有各自的存储配额和出站网络控制。
+- 网络隔离靠的是过滤代理、DNS 固定（每个连接都连到经过检查的那个地址）和 Chromium 的启动参数。Chromium 以运行生物的用户身份作为普通进程运行，没有操作系统级的进程、文件系统或网络隔离。
+- 浏览器是为受信任的本地用户的 Agent 设计的。「多用户主机」中的限制缩小了非管理员的生物能要求的范围，但它们不是沙箱。多租户服务，或你不信任的生物，需要在浏览器外加一层更强的边界：每个租户一个独立的操作系统用户、容器或虚拟机，并有各自的存储配额和出站网络控制。
 - 不支持：连接到你自己正在运行的 Chrome 或其默认 profile；隐身、反机器人规避或破解验证码（遇到验证码或两步验证提示，应交给用户处理）；控制桌面或其他应用程序。
 - 尚未实现：专门的浏览子代理、提示注入分类器、提供商原生的 computer-use 工具，以及对既往浏览流程的记忆。
 
 ## 示例
 
-[`examples/agent-apps/web_tester`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/agent-apps/web_tester) 是一个检查本机上运行的网页应用的小型 Creature。它启用浏览器，并把 `allow_hosts` 限定为 `localhost` 和 `127.0.0.1`；使用原生工具调用，让截图能送到模型；它的 prompt 要求只报告页面上确实显示出来的结果。
+[`examples/agent-apps/web_tester`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/agent-apps/web_tester) 是一个检查本机上运行的网页应用的小型生物。它启用浏览器，并把 `allow_hosts` 限定为 `localhost` 和 `127.0.0.1`；使用原生工具调用，让截图能送到模型；它的 prompt 要求只报告页面上确实显示出来的结果。
 
 ```bash
 kt run examples/agent-apps/web_tester --llm <你的预设>
@@ -346,7 +346,7 @@ kt run examples/agent-apps/web_tester --llm <你的预设>
 - **每次调用都是 "dialog pending"。** 有一个 `confirm` 或 `prompt` 对话框开着。在 `browser_act` 里用 `dialog` 动作回答它（`accept` 为 true 或 false，prompt 用 `text`）。
 - **"ref eN is no longer on the page" / "now points at a different element"。** 页面在模型上次看过之后变了。重新快照，用新的 ref。
 - **"the browser tools need the browser plugin"。** 有某个 `browser_*` 工具被写在 `tools:` 下，却没有启用插件。改为启用 `browser` 插件，它会带上全部六个工具。
-- **"the browser session is closed"。** Creature 已停止，或插件被停用。重新启用插件，下一次调用会启动一个全新的浏览器。
+- **"the browser session is closed"。** 生物已停止，或插件被停用。重新启用插件，下一次调用会启动一个全新的浏览器。
 - **"the browser profile … is in use by a browser that could not be confirmed to have exited"。** 使用该 `profile_dir` 的浏览器被强制结束了，或启动到一半失败了，但它的进程还没有退出。稍后再试；如果一直失败，请结束仍在使用该 profile 目录的 Chromium 进程。在列出自身进程之前就卡住的启动会被强制结束，但永远无法确认已退出：这时该 profile 会一直被拒绝，直到运行它的进程重启。
 
 ## 延伸阅读
@@ -354,4 +354,4 @@ kt run examples/agent-apps/web_tester --llm <你的预设>
 - [参考 / 内建插件](../reference/builtin-plugins.md#browser)：option 表。
 - [参考 / 内建组件](../reference/builtins.md#browser)：六个工具。
 - [插件](plugins.md)：插件如何挂接到 agent，包括 `sandbox` 与 `permgate`。
-- [配置](configuration.md)：`plugins:` 在 Creature 配置中的位置。
+- [配置](configuration.md)：`plugins:` 在生物配置中的位置。

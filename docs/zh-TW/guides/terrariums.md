@@ -11,7 +11,7 @@ tags:
 
 給想把多隻生物組起來合作的讀者。
 
-**生態瓶** 是托管行程內所有執行中生物的執行期引擎。一隻獨立 agent 就是引擎裡的 1-creature 圖；多生物團隊則是用頻道連起來的連通圖。引擎負責生命週期、共用頻道、熱插拔、輸出接線、以及在圖變化時跟著走的拓樸 + session 記帳。它本身不執行 LLM、也沒有推理迴圈；LLM 與推理都活在它內部的生物裡。引擎**真正決定**的是結構：哪些生物共享一個連通分量、哪個頻道觸發器在哪隻 agent 上點火、每個回合結束的輸出送往何處、哪個 session store 撐住哪個圖。生物本身不知道自己在生態瓶裡：它們只知道自己 listen 哪些頻道名字、能送到哪些頻道名字，而引擎讓那些名字變成真的。
+**生態瓶** 是托管行程內所有執行中生物的執行期引擎。一隻獨立 agent 就是引擎裡只有一隻生物的圖；多生物團隊則是用頻道連起來的連通圖。引擎負責生命週期、共用頻道、熱插拔、輸出接線、以及在圖變化時跟著走的拓樸 + session 記帳。它本身不執行 LLM、也沒有推理迴圈；LLM 與推理都活在它內部的生物裡。引擎**真正決定**的是結構：哪些生物共享一個連通分量、哪個頻道觸發器在哪隻 agent 上點火、每個回合結束的輸出送往何處、哪個 session store 撐住哪個圖。生物本身不知道自己在生態瓶裡：它們只知道自己 listen 哪些頻道名字、能送到哪些頻道名字，而引擎讓那些名字變成真的。
 
 `terrarium.yaml` 設定檔則成為一份 **recipe**：「加這些生物、宣告這些頻道、接這些邊」的序列，套用到引擎上。它不再是一種獨立的實體。
 
@@ -189,7 +189,7 @@ async with Terrarium() as engine:
 
 跨圖的 `connect()` 會合併兩個圖：environment 取聯集，掛著的 session store 合併成一份（`parent_session_ids` 記下血脈），新的 listener 會被注入 `ChannelTrigger`。`disconnect()` 可能把圖拆回兩邊、並把 parent session 複製到兩側。參考 [`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
 
-頻道接線、群組訊息和 output wiring 等路由操作只會在呼叫者目前的邏輯圖內解析目標。請優先使用精確的執行期 Creature ID；顯示名稱或設定名稱只有在圖內唯一時才會被接受，歧義、過期或屬於其他圖的目標都會被拒絕。這些操作不會隱式合併彼此斷開的圖；請先用精確端點呼叫 `connect()`。
+頻道接線、群組訊息和 output wiring 等路由操作只會在呼叫者目前的邏輯圖內解析目標。請優先使用精確的執行期生物 ID；顯示名稱或設定名稱只有在圖內唯一時才會被接受，歧義、過期或屬於其他圖的目標都會被拒絕。這些操作不會隱式合併彼此斷開的圖；請先用精確端點呼叫 `connect()`。
 
 同樣的 mutation 也開放給圖中的生物透過群組工具呼叫：`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。生物用它們演化自己的團隊，特權節點則演化整張圖。團隊能長多大有上限，見[特權節點](../concepts/multi-agent/privileged-node.md#團隊可以長多大)。
 

@@ -1,6 +1,6 @@
 ---
 title: 编写配置文件
-summary: Creature 设置的结构、继承、提示词链，以及日常编写会用到的重要字段。
+summary: 生物设置的结构、继承、提示词链，以及日常编写会用到的重要字段。
 tags:
  - guides
  - config
@@ -9,11 +9,11 @@ tags:
 
 # 设置
 
-给想要微调一只现成的Creature、或接一只新的Creature，而不想把参考文件每个字段都读过的人。
+给想要微调一只现成的生物、或接一只新的生物，而不想把参考文件每个字段都读过的人。
 
-Creature 设置用 YAML (也支持 JSON/TOML)。每个顶层 key 对映到 `AgentConfig` 的一个字段；`controller`、`input`、`output` 这类子区块是自己的 dataclass、有自己的字段。这份指南以任务为导向，完整的字段清单请看 [配置参考](../reference/configuration.md)。
+生物设置用 YAML (也支持 JSON/TOML)。每个顶层 key 对映到 `AgentConfig` 的一个字段；`controller`、`input`、`output` 这类子区块是自己的 dataclass、有自己的字段。这份指南以任务为导向，完整的字段清单请看 [配置参考](../reference/configuration.md)。
 
-相关概念：[Creatures 指南](creatures.md)、[组合一个 agent](../concepts/foundations/composing-an-agent.md)。
+相关概念：[生物指南](creatures.md)、[组合一个 agent](../concepts/foundations/composing-an-agent.md)。
 
 任何地方都能用环境变量插值：`${VAR}` 或 `${VAR:default}`。
 
@@ -61,7 +61,7 @@ controller:
   temperature: 0.3
 ```
 
-## 怎么继承 OOTB Creature？
+## 怎么继承 OOTB 生物？
 
 ```yaml
 name: my-swe
@@ -105,7 +105,7 @@ tools:
 
 `web_search` 默认仍使用无需 Key 的 DuckDuckGo。若要明确使用 Codex
 订阅托管搜索，先执行 `kt login codex`，再设置 `backend: codex`，或通过
-`/module set web_search backend codex` 切换；此后端独立于当前 Creature
+`/module set web_search backend codex` 切换；此后端独立于当前生物
 的主模型。若要使用 DeepSeek，先执行 `kt config key set deepseek`，再选择
 `backend: deepseek_api` 直连 Search，无需指定模型。旧 `backend: deepseek`
 保留 Responses 搜索，默认模型为 `deepseek-v4-pro`；保存的 Flash 选项仍可读取，
@@ -124,11 +124,11 @@ tools:
 ```
 
 可用 `/module set web_search backend deepseek_api` 和
-`/module set web_fetch backend deepseek` 切换运行中的 Creature。
+`/module set web_fetch backend deepseek` 切换运行中的生物。
 网页版与桌面 GUI 的入口一致：
 
 - **会话设置 → 工具与插件**：编辑所选代理的当前配置，修改自动保存、对后续调用生效，并随会话保存和恢复。
-- **全局设置 → 工具与插件**：设置新建 Studio 会话的默认值，包括 Terrarium 成员和实验室工作节点上的新会话。Creature 显式指定的选项和插件开关优先。
+- **全局设置 → 工具与插件**：设置新建 Studio 会话的默认值，包括生态瓶成员和实验室工作节点上的新会话。生物显式指定的选项和插件开关优先。
 
 全局默认值不影响已有、恢复或分叉的会话。会话修改只更新所选代理和指定字段，其他设置行为不变。
 默认值只配置已有组件，不会添加工具或安装插件。全局目录包含可配置的内置工具和已发现的插件；会话设置还包含该代理已加载的可配置自定义工具。
@@ -199,7 +199,7 @@ subagents:
     can_modify: true
 ```
 
-内置：`explore`、`critic`、`fork`、`memory_read`、`memory_write`、`summarize`。`worker`、`coordinator`、`plan`、`research`、`response` 这些旧条目会产生警告并被跳过；这类工作请用自定义子代理或图中的 Creature。
+内置：`explore`、`critic`、`fork`、`memory_read`、`memory_write`、`summarize`。`worker`、`coordinator`、`plan`、`research`、`response` 这些旧条目会产生警告并被跳过；这类工作请用自定义子代理或图中的生物。
 
 即使没有 `subagents:` 列表，也会自动加入 `fork`。它用父代理上下文的快照处理范围明确的侧边任务；`explore` 与 `critic` 仍从新的上下文开始。名为 `fork` 的明确条目会覆盖隐含的 preset。要停用上下文 fork 并拒绝 `/btw` 侧边提问：
 
@@ -228,7 +228,7 @@ subagents:
 
 运行时插件包、预算与压缩的完整说明见 [子代理指南](sub-agents.md)。
 
-如果你还在父 Creature 上设置了 `max_iterations`，子代理可以共享这份旧式 turn 预算，也可以拿到一份独立切片：
+如果你还在父生物上设置了 `max_iterations`，子代理可以共享这份旧式 turn 预算，也可以拿到一份独立切片：
 
 ```yaml
 max_iterations: 30
@@ -324,7 +324,7 @@ plugins:
 
 ## 怎么注册 MCP server？
 
-每只 Creature：
+每只生物：
 
 ```yaml
 mcp_servers:
@@ -350,7 +350,7 @@ tool_format: xml            # <name arg="value"></name>
 tool_format: native         # provider 原生的 function calling
 ```
 
-每种格式的具体样子看 [Creature指南的工具格式一节](creatures.md)；要做完全自定义的分隔符看 [配置参考](../reference/configuration.md)。
+每种格式的具体样子看 [生物指南的工具格式一节](creatures.md)；要做完全自定义的分隔符看 [配置参考](../reference/configuration.md)。
 
 ## 怎么选 dynamic 或 static skill mode？
 
@@ -360,7 +360,7 @@ tool_doc_mode: standard   # 默认：`info` 框架指令会在需要时才载完
 tool_doc_mode: full    # 完整工具文件直接塞进 system prompt
 ```
 
-## 怎么让Creature 没有用户输入也能持续工作？
+## 怎么让生物没有用户输入也能持续工作？
 
 ```yaml
 input:
@@ -387,7 +387,7 @@ termination:
 
 ## 怎么接一条确定性的 pipeline 边？
 
-当 creature 跑在 terrarium 里时，`output_wiring` 会把每回合结束变成一个 `creature_output` 事件，直接落到另一只 creature 的 queue，完全绕过 channel：
+当生物跑在生态瓶里时，`output_wiring` 会把每回合结束变成一个 `creature_output` 事件，直接落到另一只生物的 queue，完全绕过 channel：
 
 ```yaml
 output_wiring:
@@ -397,9 +397,9 @@ output_wiring:
   - { to: root, with_content: false }        # metadata-only ping
 ```
 
-在 terrarium 外，`output_wiring` 是无操作。完整的条目形状见 [reference/configuration 的 Output wiring 一节](../reference/configuration.md#输出接线)，terrarium 那一侧的视角见 [Terrarium 指南的 output wiring 一节](terrariums.md#输出接线)。
+在生态瓶外，`output_wiring` 是无操作。完整的条目形状见 [reference/configuration 的 Output wiring 一节](../reference/configuration.md#输出接线)，生态瓶那一侧的视角见 [生态瓶指南的 output wiring 一节](terrariums.md#输出接线)。
 
-## 怎么让多只Creature共用状态 (不通过Terrarium)？
+## 怎么让多只生物共用状态 (不通过生态瓶)？
 
 给它们一样的 `session_key`：
 
@@ -411,7 +411,7 @@ name: reviewer
 session_key: shared-workspace
 ```
 
-这两只Creature现在共用同一份记忆与同一组频道。当多只Creature跑在同一个程序、又不想搭Terrarium时很方便。
+这两只生物现在共用同一份记忆与同一组频道。当多只生物跑在同一个程序、又不想搭生态瓶时很方便。
 
 ## 怎么设置历史搜索与 embedding？
 
@@ -424,7 +424,7 @@ history:
 
 详情看 [历史搜索指南](history-search.md)。
 
-## 怎么把Creature固定在特定工作目录？
+## 怎么把生物固定在特定工作目录？
 
 ```bash
 cd /path/to/project
@@ -443,5 +443,5 @@ kt run /path/to/creature
 ## 延伸阅读
 
 - [配置参考](../reference/configuration.md)：每个字段、型别、默认值。
-- [Creatures 指南](creatures.md)：目录结构与解剖。
+- [生物指南](creatures.md)：目录结构与解剖。
 - [插件指南](plugins.md)、[自定义模块指南](custom-modules.md)、[MCP 指南](mcp.md)、[历史搜索指南](history-search.md)：特定介面怎么接。

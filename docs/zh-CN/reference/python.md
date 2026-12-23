@@ -1,6 +1,6 @@
 ---
 title: Python API
-summary: kohakuterrarium 的公开 Python 接口：errors、Agent、轮次结果、Terrarium 引擎、Creature、会话、packages、browser、compose、validate 与 testing。
+summary: kohakuterrarium 的公开 Python 接口：errors、Agent、轮次结果、Terrarium 引擎、生物、会话、packages、browser、compose、validate 与 testing。
 tags:
   - reference
   - python
@@ -54,7 +54,7 @@ kt.packages       # package install / resolve facade (subpackage)
 
 - `KTError`：所有 KohakuTerrarium 错误的基类。
 - 配置：
-  - `ConfigError(KTError, ValueError)`：Agent / terrarium 配置内容非法。
+  - `ConfigError(KTError, ValueError)`：Agent / 生态瓶配置内容非法。
   - `ConfigNotFoundError(ConfigError, FileNotFoundError)`：配置路径或 `@pkg` 引用不存在。
 - 包：
   - `PackageError(KTError)`：包系统错误的基类。
@@ -83,7 +83,7 @@ kt.packages       # package install / resolve facade (subpackage)
   `NotFoundError(KTError, KeyError)`、
   `InvalidRequestError(KTError, ValueError)`、`ConflictError(KTError)`。
 
-**默认严格。**编程式构造函数（`Agent.build`、
+**默认严格。** 编程式构造函数（`Agent.build`、
 `Agent.from_path`、`Terrarium.add_creature`、`Terrarium.apply_recipe`）
 接受 `strict: bool = True`：解析不出的 LLM、未知工具、损坏的插件，以及无法加载的
 触发器或子代理条目会直接抛错，而不是静默降级。交互式前端传 `strict=False`。`Agent.run` /
@@ -266,7 +266,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
   `llm` 是选择器字符串覆盖）。`io` 与 `add_creature` 相同；默认不启动
   已保存配置里的输入。
 - `await Terrarium.with_creature(config, *, pwd=None, io=None) -> tuple[Terrarium, Creature]`：
-  一次调用得到引擎 + 一个生物。
+  一次调用得到引擎 + 一只生物。
 - `async with Terrarium() as engine: ...`：`__aexit__` 调用 `shutdown()`。
 
 生物 CRUD：
@@ -312,7 +312,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
   `ch.history` 可以观察流量。
 - `engine.get_graph(graph_id) -> GraphTopology` / `engine.list_graphs() -> list[GraphTopology]`
 - `await engine.assign_root(creature, *, report_channel="report_to_root") -> RootAssignment`：
-  把一个生物提升为其所在图的特权节点，并接好汇报频道。
+  把一只生物提升为其所在图的特权节点，并接好汇报频道。
 
 配方与恢复：
 
@@ -320,7 +320,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
   `io` 取 `"config"`（每只生物声明的输入都会运行，读终端的除外）、
   `"none"` 或 `"headless"`，含义同 `add_creature`。
   `session` 遵循 `add_creature` 的约定，但为整张图创建一个
-  terrarium 类型的存储。
+  生态瓶类型的存储。
 - `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`：
   把已保存的会话恢复进当前运行中的引擎；返回 `graph_id`。保存的 id 只要没被
   运行中的生物或图占用就会保留，见[恢复后的 id](../guides/sessions.md#恢复后的-id)。
@@ -348,7 +348,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
 ### 引擎事件
 
 模块：`kohakuterrarium.terrarium.events`（从包根重导出）。
-引擎总线只承载**结构**事件；单个生物的内容（文本、工具活动）
+引擎总线只承载**结构**事件；单只生物的内容（文本、工具活动）
 走带类型的轮次接口。
 
 - `EventKind`（`str` 枚举）：`CHANNEL_MESSAGE`、`TOPOLOGY_CHANGED`、
@@ -438,7 +438,7 @@ async with kt.Terrarium(session_dir="runs/") as engine:
   `None` 则拼接所有 Agent 的事件。
 - `reader.conversation(agent=None) -> list[dict]`：最终对话快照
   （OpenAI 消息 dict）。
-- `reader.channel_messages(channel) -> list[dict]`：某个 terrarium
+- `reader.channel_messages(channel) -> list[dict]`：某个生态瓶
   频道的历史。
 - `reader.turns(agent=None) -> list[TurnView]`：从事件日志重组出的
   活动分支轮次。`TurnView`：`index`、`user_text`、
@@ -563,8 +563,8 @@ for pkg in packages.list_packages():
 - `await read_page_for(context, url, options=None, *, max_chars=1_000_000, driver=None) -> PageRead`
   （模块 `kohakuterrarium.builtins.plugins.browser.reading`，不在门面中）：给框架工具用的读取。
   它接收工具的 `ToolContext`，无论插件是否加载，都应用浏览器插件对自身调用所做的检查：
-  sandbox 要求 OS 级隔离，或 `options` 要求该 Creature 不能使用的主机资源时，在启动任何东西之前
-  抛出 `BrowserUnavailableError`；这样的 Creature 只用自带的 Chromium；每个连接都按 sandbox 的
+  sandbox 要求 OS 级隔离，或 `options` 要求该生物不能使用的主机资源时，在启动任何东西之前
+  抛出 `BrowserUnavailableError`；这样的生物只用自带的 Chromium；每个连接都按 sandbox 的
   网络规则判断；不写入任何下载。所用的 sandbox 是调用开始时上下文 runtime services 中的那个：
   它的 options 变更在读取期间生效，之后才加入或移除的服务不生效。
 - `PageRead`：冻结的 dataclass。`url`（跟随重定向后的最终 URL）、
@@ -659,7 +659,7 @@ async with await agent("@kt-biome/creatures/swe", llm="fast") as swe:
 
 - `validate.config(path) -> AgentConfig`：验证 Agent 配置文件夹 /
   `@pkg` 引用能以完全严格模式解析。
-- `validate.terrarium_config(path) -> TerrariumConfig`：验证 terrarium
+- `validate.terrarium_config(path) -> TerrariumConfig`：验证生态瓶
   配方能解析。
 - `validate.llm(selector=None) -> str`：验证选择器能解析且提供商能构造
   （凭据检查，不走网络）；返回规范的

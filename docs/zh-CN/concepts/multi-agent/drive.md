@@ -12,23 +12,23 @@ tags:
 ## 它是什么
 
 一个 **Drive** 是一份持久、可寻址、可指派的运行时承诺，它可以为某只
-Creature 产生普通事件。「持续调查这个事故，直到解决或被卡住」「盯着这次
+生物产生普通事件。「持续调查这个事故，直到解决或被卡住」「盯着这次
 迁移，进程重启后继续」「跨多个回合完成这个研究目标」。Drive 存下这份
-承诺，决定它*何时*可以被推进，向持有它的 Creature 投递一个唤醒事件，能
+承诺，决定它*何时*可以被推进，向持有它的生物投递一个唤醒事件，能
 挺过重启，并在图在它脚下变化时自我校正。
 
 Drive 是一种 **选用的、由 Terrarium 管理的运行时资源**，与
 [session](../modules/session-and-environment.md) 或
 [频道](../modules/channel.md) 同属一族。引擎拥有这套设施；每个图像拥有它
-的 session store 一样拥有自己的 Drive 记录。一只 Creature 在零个 Drive
+的 session store 一样拥有自己的 Drive 记录。一只生物在零个 Drive
 下也能正常运行，一个不带 Drive 配置构建的 Terrarium 根本没有任何 Drive
 机制。
 
 Drive 刻意 **不是**：
 
-- Creature 的第七个组件（Controller / Input / Trigger / Tool / Output /
+- 生物的第七个组件（Controller / Input / Trigger / Tool / Output /
   子 Agent / 插件才是全部）；
-- 由 Creature 或 session 拥有的目标循环；
+- 由生物或 session 拥有的目标循环；
 - 一个 LLM、规划器、评估器或动机官能；
 - trigger、tool、插件、session 或频道的替代品；
 - 保证某个外部副作用*恰好执行一次*的承诺。
@@ -41,13 +41,13 @@ Drive 刻意 **不是**：
 重试、以及管理性检视。缺的那块是 **运行时协调，而非推理**，它和 Terrarium
 已经拥有的资源形状相同：
 
-| 资源 | Terrarium 在机制上拥有 | Creature / 应用提供含义 |
+| 资源 | Terrarium 在机制上拥有 | 生物 / 应用提供含义 |
 |---|---|---|
 | Session | 持久历史、附着、合并/分裂谱系 | 记住的内容意味着什么 |
 | 频道 | 身份、接线、广播投递 | 消息意味着什么、是否行动 |
 | **Drive** | 身份、指派、就绪、持久投递、恢复 | 这份承诺意味着什么、如何追求 |
 
-Drive 还需要 Creature 本地模块拿不到的生命周期知识：Creature 的
+Drive 还需要生物本地模块拿不到的生命周期知识：生物的
 启动/停止/移除、图成员关系、图合并/分裂、session 附着、远程归属、引擎
 关停。Terrarium 已经拥有这些事实，而且能在*从不调用 LLM* 的前提下协调
 它们。
@@ -61,7 +61,7 @@ Drive 还需要 Creature 本地模块拿不到的生命周期知识：Creature �
   事务性 outbox；物理投递、重试、确认与死信状态；陈旧 revision 与陈旧
   epoch 的抑制；在启动/停止/移除/重新指派/resume/拓扑变化时的校正；
   actor 身份、能力检查与审计；本地/远程/多节点的一致性。
-- **Creature 拥有含义。** 解释 Drive 的 `kind`、`title` 与 `spec`；
+- **生物拥有含义。** 解释 Drive 的 `kind`、`title` 与 `spec`；
   规划与工具选择；执行副作用；评估进度与收集证据；决定何时*提议*
   等待、卡住、完成或失败；在被打断的尝试之后的恢复推理。
 
@@ -73,7 +73,7 @@ Terrarium 只可以回答 **确定性** 的问题：Drive 是否存在、这个 
 提议吗？这个投递是陈旧、重复、超预算还是在等退避？
 
 Terrarium **绝不能** 回答语义问题：目标真的达成了吗？这个计划好吗？
-Creature 接下来该做什么？进度有意义吗？可以由 Creature、人类、外部服务
+生物接下来该做什么？进度有意义吗？可以由生物、人类、外部服务
 或确定性的注册验证器来*提议*这些结论；Terrarium 只应用有效的状态转换。
 `COMPLETED` 意味着一个被授权的提议通过了配置的策略——而不是引擎对世界做了
 推理。
@@ -119,15 +119,15 @@ Drive 可以重新开始：它是同一个 Drive，spec、受派者、进度、�
 一个带 `metadata.parent_drive_id` 的后继 Drive，或由某个注册项显式允许重开。
 
 每条记录都写着是谁、在什么时候给了它目前的状态（`status_change`），审计记录
-保留先前的每一次变更。`drive_status` 告诉 Creature 的就是用户看到的那一行，例如
+保留先前的每一次变更。`drive_status` 告诉生物的就是用户看到的那一行，例如
 「Paused by the user, 2026-12-23 10:32 UTC」。
 
-受派的 Creature、团队里在它上面的 Creature、特权 Creature 与用户，都可以让
+受派的生物、团队里在它上面的生物、特权生物与用户，都可以让
 waiting、blocked、paused 或 cancelled 的 Drive 继续，不论是谁停下的。没有所有权
 也没有特权的受派者，此外只能做 `active -> waiting` 与
-`active`/`waiting -> blocked`；在它上面的 Creature 则和 owner 一样控制状态。由
+`active`/`waiting -> blocked`；在它上面的生物则和 owner 一样控制状态。由
 受派者自己恢复的 Drive 仍看就绪；由其他人恢复或唤醒的会立刻得到一个回合。Drive 停下时若它的
-回合还在 Creature 的队列里等待，那个回合会取消；已经开始的则继续做完。
+回合还在生物的队列里等待，那个回合会取消；已经开始的则继续做完。
 
 waiting 的 Drive 只携带
 确定性的唤醒条件——一个时间戳、一个依赖谓词、一个具名外部信号、一个注册
@@ -136,10 +136,10 @@ waiting 的 Drive 只携带
 ## 投递：至少一次，逻辑去重
 
 一个 Drive 通过变成一个普通的 `TriggerEvent`（`drive_ready` /
-`drive_resume` / `drive_recovery`）来成为工作，经由公共的 Creature 入口
+`drive_resume` / `drive_recovery`）来成为工作，经由公共的生物入口
 投递——和任何 trigger 走同一条准入、串行化、插件、controller、tool 与
 output 路径。分发器不调用任何私有 agent 方法，也不启动第二个推理循环；
-Creature 仍是单回合串行器。
+生物仍是单回合串行器。
 
 诚实陈述的投递保证：
 
@@ -148,7 +148,7 @@ Creature 仍是单回合串行器。
 
 **没有恰好一次保证，框架也从不宣称有。** 恰好一次的副作用无法跨越一次
 模型回合、一次工具调用和一个可以各自独立失败的外部系统来承诺。引擎把
-*物理分发* 和 *逻辑确认* 分开：当 Creature 接受事件时投递变为
+*物理分发* 和 *逻辑确认* 分开：当生物接受事件时投递变为
 `admitted`，当那个回合落定时变为 `acknowledged`。`acknowledged` 意味着
 「回合落定了」——**不** 意味着「Drive 完成了」，**也不** 意味着「外部
 副作用恰好发生了一次」。在准入前，分发器会拒绝或作废任何 Drive 已消失或
@@ -166,10 +166,10 @@ Creature 仍是单回合串行器。
 
 ### 恢复对不确定性诚实
 
-如果 Creature 在准入与确认之间停止（或进程崩溃），先前那次尝试是
-**不确定的**：它的副作用可能跑了也可能没跑。在 Creature 重启并通过下文
+如果生物在准入与确认之间停止（或进程崩溃），先前那次尝试是
+**不确定的**：它的副作用可能跑了也可能没跑。在生物重启并通过下文
 的恢复屏障之后，管理器会通过 `drive_resume` 或 `drive_recovery` 事件
-重新引入仍然当前的 Drive，Creature 看到的投影会说：
+重新引入仍然当前的 Drive，生物看到的投影会说：
 
 > 先前的一次尝试可能已经执行了副作用。在重复动作之前检视当前状态并
 > 校正。在支持之处用 delivery ID 作为幂等键。
@@ -180,7 +180,7 @@ Creature 仍是单回合串行器。
 ## 恢复屏障
 
 Drive 绝不能对着一个半恢复的运行时被投递。某些构建路径会在 session
-store 附着之前就启动 Creature；Drive 要求一个显式的次序：
+store 附着之前就启动生物；Drive 要求一个显式的次序：
 
 ```text
 构建 creature
@@ -241,7 +241,7 @@ store 附着之前就启动 Creature；Drive 要求一个显式的次序：
 | 引擎 / 图设置 | Drive 行为 |
 |---|---|
 | 附着了 session store / autosession | **持久**；进程重启后可 resume。 |
-| 无 session 且无单独 Drive store | **仅内存**；能挺过 Creature 停止，挺不过引擎关停。 |
+| 无 session 且无单独 Drive store | **仅内存**；能挺过生物停止，挺不过引擎关停。 |
 | 显式 `drive_store=` | **持久**，独立于对话 session（用于服务/守护型应用）。 |
 
 当附着了 session 时，Drive 仓库活在一个 **与 session 配对的专用 sidecar
@@ -260,7 +260,7 @@ session 意味着也要复制那个 sidecar。机制细节见
 
 ## 因此你能构建什么
 
-- **持久的事故追求。** 一只 Creature 跨重启保持一个 `blocked`/`active`
+- **持久的事故追求。** 一只生物跨重启保持一个 `blocked`/`active`
   的 Drive；恢复事件告诉它在行动前重新检视。
 - **调度/等待型工作。** 一个 `waiting` 的 Drive 在某个时间戳或某个依赖
   Drive 到达终态时重新武装。
@@ -270,7 +270,7 @@ session 意味着也要复制那个 sidecar。机制细节见
 
 ## 别被框住
 
-一只 Creature 在没有 Drive 时也完全有效，而且大多数 Creature 永远不需要
+一只生物在没有 Drive 时也完全有效，而且大多数生物永远不需要
 它。只有当承诺确实比单个回合更持久 *而且* 需要引擎的协调（身份、指派、
 resume、恢复）时，才伸手去拿 Drive。一次性任务是一个回合；周期性检查是
 一个 trigger；一个持久、可指派、可恢复的目标才是一个 Drive。

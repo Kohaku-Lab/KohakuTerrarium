@@ -118,21 +118,21 @@ kt model default <preset-name>
 ## 5. Run a creature
 
 ```bash
-kt run @kt-biome/creatures/swe --mode cli
+kt-ui @kt-biome/creatures/swe
 ```
 
-You land in an interactive prompt with the SWE agent. Type a request; it uses shell, file, and editing tools in the current working directory. Ctrl+C interrupts a running turn; when idle, press Ctrl+C twice (or Ctrl+D / `/exit`) to exit cleanly and print a resume hint.
+You land in the [terminal interface](ktui.md) with the SWE creature. Type a request; it uses shell, file, and editing tools in the current working directory. Press Esc twice to stop a running turn. When nothing runs, press Ctrl+C twice or type `/exit` to leave; ktui then prints the command that resumes the session. `F1` lists the keys.
 
-Modes:
+Without a terminal, for a script or CI, give the creature one task. The reply goes to stdout:
 
-- `cli`: Rich inline (default on TTY)
-- `tui`: Full-screen Textual app
-- `plain`: Bare stdout/stdin, for piping or CI
+```bash
+kt run @kt-biome/creatures/swe --task "summarize the README"
+```
 
 Override the model for one run:
 
 ```bash
-kt run @kt-biome/creatures/swe --llm anthropic/claude-opus-4.7
+kt-ui @kt-biome/creatures/swe --llm anthropic/claude-opus-5.6
 ```
 
 ## 6. Resume

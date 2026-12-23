@@ -35,7 +35,7 @@ tags:
 
 圖頻道是廣播：每個訂閱它的監聽者都會收到任何 sender 寫入的每一則
 訊息。在圖層級**沒有**queue / broadcast 的選擇：所有
-[terrarium](../multi-agent/terrarium.md) 頻道都是廣播。
+[生態瓶](../multi-agent/terrarium.md) 頻道都是廣播。
 
 頻道存在於 `ChannelRegistry` 裡。生物的私有工作階段有一份 registry；
 圖的共用 environment 有另一份。生物可以監聽任一邊的頻道。
@@ -65,7 +65,7 @@ dashboard 在不參與監聽的前提下觀察流量的方式。
 
 ## 因此你可以做什麼
 
-- **生態瓶接線。** terrarium 設定裡每一條 listen/send 設定，最終
+- **生態瓶接線。** 生態瓶設定裡每一條 listen/send 設定，最終
   都會解析成頻道操作。
 - **群聊模式。** `send_message` 工具（任一生物皆可用）+
   其他生物上的 `ChannelTrigger` = N 方群聊。不需要新的 primitive。
@@ -88,8 +88,8 @@ dashboard 在不參與監聽的前提下觀察流量的方式。
 - **輸出接線**：確定性的 pipeline 邊（「runner 的輸出永遠送給
   analyzer」）。以宣告式設定，並在回合結束時自動觸發。
 
-同一個 terrarium 可以自由混用兩者。見
-[terrarium](../multi-agent/terrarium.md) 與
+同一個生態瓶可以自由混用兩者。見
+[生態瓶](../multi-agent/terrarium.md) 與
 [guides/terrariums](../../guides/terrariums.md#輸出接線)。
 
 ## 不要被它框住
@@ -107,5 +107,5 @@ dashboard 在不參與監聽的前提下觀察流量的方式。
 
 - [工具](tool.md)：傳送端那一半。
 - [觸發器](trigger.md)：接收端那一半。
-- [多代理 / terrarium](../multi-agent/terrarium.md)：頻道在那裡真正亮起來成為接線。
+- [多代理 / 生態瓶](../multi-agent/terrarium.md)：頻道在那裡真正亮起來成為接線。
 - [模式](../patterns.md)：群聊、死信、observer。
