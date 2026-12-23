@@ -1,7 +1,7 @@
 /**
- * How a recent saved session reads in the lab: what it was about (its
- * summary) first; a name only where the user gave one. Takes a `historyRow`
- * and is pure.
+ * How a recent saved session reads in the lab and on a phone: what it was about
+ * (its summary) first; a name only where the user gave one. Without a summary the
+ * name leads, and `row.asked` stands below it. Takes a `historyRow` and is pure.
  */
 
 /** The row's headline: the summary, else the session's label. */

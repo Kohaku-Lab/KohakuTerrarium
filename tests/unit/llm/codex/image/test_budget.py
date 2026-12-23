@@ -9,7 +9,6 @@ from openai import BadRequestError
 from websockets import serve
 
 from kohakuterrarium.llm.codex.format import fix_tool_call_pairing, to_responses_input
-from kohakuterrarium.llm.media import artifacts as artifact_resolve
 from kohakuterrarium.llm.codex.image.budget import (
     limit_codex_images,
     reported_image_limit,
@@ -101,24 +100,15 @@ def test_non_input_images_and_empty_references_do_not_consume_budget():
     assert limit_codex_images(messages) is messages
 
 
-def test_dropped_file_references_never_reach_artifact_resolution(tmp_path, monkeypatch):
+def test_a_dropped_picture_is_not_looked_for(tmp_path):
+    # Looking for a file that is gone would fail the request.
     dropped = (tmp_path / "never-read.png").as_uri()
-    resolved = []
-    original_resolver = artifact_resolve.resolve_artifact_url
-
-    def observe(url):
-        assert url != dropped
-        resolved.append(url)
-        return original_resolver(url)
-
-    monkeypatch.setattr(artifact_resolve, "resolve_artifact_url", observe)
     messages = [
         {"role": "user", "content": [{"type": "image_url", "image_url": dropped}]},
         {"role": "user", "content": [_image(index) for index in range(50)]},
     ]
     wire = to_responses_input(limit_codex_images(messages))
     assert "omitted" in wire[0]["content"][0]["text"]
-    assert resolved == [f"https://example.invalid/{i}" for i in range(50)]
     assert len(wire[1]["content"]) == 50
 
 

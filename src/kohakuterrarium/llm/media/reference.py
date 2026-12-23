@@ -10,17 +10,24 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
 
-from kohakuterrarium.errors import MediaReferenceError, NotFoundError
+from kohakuterrarium.errors import (
+    ArtifactDeletedError,
+    MediaReferenceError,
+    NotFoundError,
+)
 from kohakuterrarium.session.store.records.artifacts import (
     artifacts_folder,
     carried_name,
     resolve_artifact_file,
+    was_deleted,
 )
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 _ARTIFACT_URL_RE = re.compile(r"^/api/sessions/(?P<sid>[^/]+)/artifacts/(?P<path>.+)$")
+# What the model reads where a picture was that the user deleted.
+DELETED_PICTURE = "[The user deleted this picture.]"
 _ARTIFACT_MIME_BY_EXT = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
@@ -99,6 +106,7 @@ def session_media_path(url: str, *, session_path: Path) -> Path | None:
 
     A file that came along from another machine goes before one of this disk, and
     the session's own copy stands in for an artifact of a session that is gone.
+    Raises :class:`ArtifactDeletedError` for one the user deleted from the session.
     """
     own = artifacts_folder(session_path)
     file_path = file_reference_path(url)
@@ -109,6 +117,8 @@ def session_media_path(url: str, *, session_path: Path) -> Path | None:
     if reference is None:
         return None
     namespace, filename = reference
+    if was_deleted(own, filename):
+        raise ArtifactDeletedError("the user deleted this file")
     try:
         return resolve_artifact_file(
             session_path.parent / f"{namespace}.artifacts", filename
@@ -146,6 +156,8 @@ def resolve_media_url(url: str, path_resolver: Callable[[str], Path | None]) -> 
         if path is None:
             return url
         data = path.read_bytes()
+    except ArtifactDeletedError:
+        return url
     except Exception as exc:
         logger.warning(
             "Media reference resolve failed — sending as-is",
@@ -159,10 +171,24 @@ def resolve_media_url(url: str, path_resolver: Callable[[str], Path | None]) -> 
     )
 
 
+def is_deleted_media(url: str, path_resolver: Callable[[str], Path | None]) -> bool:
+    """Whether the user deleted the file of a local media URL."""
+    try:
+        path_resolver(url)
+    except ArtifactDeletedError:
+        return True
+    except (OSError, ValueError, NotFoundError):
+        return False
+    return False
+
+
 def prepare_image_urls(
-    messages: list[dict[str, Any]], resolver: Callable[[str], str]
+    messages: list[dict[str, Any]], path_resolver: Callable[[str], Path | None]
 ) -> list[dict[str, Any]]:
-    """Prepare effective image blocks without modifying historical references."""
+    """Prepare effective image blocks without modifying historical references.
+
+    Words take the place of a picture the user deleted.
+    """
     any_changed = False
     out = []
     for msg in messages:
@@ -180,10 +206,18 @@ def prepare_image_urls(
             ):
                 image = part["image_url"]
                 url = image.get("url") if isinstance(image, dict) else image
-                resolved = resolver(url) if isinstance(url, str) else url
+                resolved = (
+                    resolve_media_url(url, path_resolver)
+                    if isinstance(url, str)
+                    else url
+                )
                 if isinstance(resolved, str) and resolved.startswith(
                     ("file://", "/api/sessions/")
                 ):
+                    if is_deleted_media(url, path_resolver):
+                        new_content.append({"type": "text", "text": DELETED_PICTURE})
+                        msg_changed = True
+                        continue
                     raise MediaReferenceError(
                         f"Required local media is unavailable: {url}. "
                         "Restore the file or supply the image again. For missing "
@@ -213,4 +247,4 @@ def resolve_session_image_urls(
 ) -> list[dict]:
     """Prepare request images using an explicit session's filesystem location."""
     paths = partial(session_media_path, session_path=Path(session_path))
-    return prepare_image_urls(messages, partial(resolve_media_url, path_resolver=paths))
+    return prepare_image_urls(messages, paths)

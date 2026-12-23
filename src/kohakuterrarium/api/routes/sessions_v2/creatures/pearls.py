@@ -1,4 +1,4 @@
-"""List, read, make, change and restore the pearls of a creature."""
+"""List, read, make, change, restore and delete the pearls of a creature."""
 
 import asyncio
 import json
@@ -232,4 +232,21 @@ async def save_pearl(
         "save_pearl",
         pearl_id=pearl_id,
         **body.model_dump(),
+    )
+
+
+@router.delete(_BASE + "/{pearl_id}")
+async def delete_pearl(
+    session_id: str,
+    creature_id: str,
+    pearl_id: str,
+    service: TerrariumService = Depends(get_service),
+):
+    """Delete a pearl with every version; returns the pearls left.
+
+    What the chat says of making it stays, and the creature reads of the deletion
+    with its next message.
+    """
+    return await _call(
+        service, session_id, creature_id, "delete_pearl", pearl_id=pearl_id
     )

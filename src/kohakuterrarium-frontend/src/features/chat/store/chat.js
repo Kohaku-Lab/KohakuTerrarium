@@ -41,7 +41,7 @@ import {
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelRow } from "@/features/chat/store/channelRow"
-import { cardSurface, pictureCards } from "@/features/chat/store/pictureCards"
+import { cardSurface, isPearlDeletion, pictureCards } from "@/features/chat/store/pictureCards"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -1695,7 +1695,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       if (target) _applyWidgetRow(target, t, evt)
       else if (t === "widget_close") earlyCloses.set(evt.widget_id, evt)
     } else if (t === "pearl_version") {
-      if (!evt.version_id) continue
+      if (!evt.version_id || isPearlDeletion(evt)) continue
       const message = _pearlMessage(evt)
       pictures.add(evt)
       cur = null
@@ -4412,7 +4412,9 @@ const _chatStoreOptions = {
       }
     },
 
+    /** Send a frame of a widget; false when it cannot reach its creature. */
     _sendWidgetFrame(frame) {
+      if (frame.target && this.machineAwayAt(frame.target)) return false
       if (!this._ws || this._ws.readyState !== WebSocket.OPEN) return false
       try {
         this._ws.send(JSON.stringify({ ...frame, ts: Date.now() / 1000 }))
@@ -4454,6 +4456,7 @@ const _chatStoreOptions = {
      */
     submitUIReply(tab, eventId, actionId, values) {
       if (!this._ws || this._ws.readyState !== WebSocket.OPEN) return false
+      if (this.machineAwayAt(tab)) return false
       const list = this.messagesByTab[tab] || []
       const target = list.find((m) => m.role === "ui_event" && m.eventId === eventId)
       if (target?.viaWidget) {
@@ -6702,10 +6705,11 @@ const _chatStoreOptions = {
       this.pearlRevisionByTab[tab] = (this.pearlRevisionByTab[tab] || 0) + 1
     },
 
-    /** A creature made a version: add its card to the branch on view. */
+    /** A creature made a version: add its card to the branch on view. A deletion has none. */
     _handlePearlVersion(source, data) {
       if (!source || !data.version_id) return
       this._touchPearls(source)
+      if (isPearlDeletion(data)) return
       if (!this._frameMatchesViewedBranch(source, data)) return
       const message = _pearlMessage(data)
       if (!(this.messagesByTab[source] || []).some((row) => row.id === message.id))

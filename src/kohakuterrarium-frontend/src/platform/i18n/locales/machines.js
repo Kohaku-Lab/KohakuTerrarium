@@ -5,6 +5,7 @@ export default {
     "lab.history.status.awayHint": "The machine this session ran on is not connected",
     "machine.messageWaits": "Not on {machines} yet: the message arrives there once it is back.",
     "machine.messageLost": "Not delivered to {machines}: nobody there hears this channel any more.",
+    "machine.rerunThen": "{machine} is away. This can be saved and rerun once it is back.",
     "machine.composer": "Message… {machine} gets it once it is back",
     "machine.waitsFor": "waits for {machine} since {time}",
     "machine.waitsForHint":
@@ -22,6 +23,7 @@ export default {
     "machine.wait": "Wait until it is back, or resume the session on another machine.",
     "machine.waitOnly": "Wait until it is back. No other machine is connected now.",
     "machine.readSaved": "Read what was saved",
+    "machine.readConversation": "Read the conversation",
     "machine.silent": "{machine} does not answer right now.",
     "machine.silentHint":
       "You see what it said last. Wait: if it stays silent it soon counts as away, and the session can be resumed on another machine.",
@@ -54,6 +56,7 @@ export default {
     "lab.history.status.awayHint": "執行此工作階段的機器沒有連線",
     "machine.messageWaits": "{machines} 還沒收到，等它回來就會送達。",
     "machine.messageLost": "沒有送到 {machines}：那裡已經沒有生物在聽這個頻道。",
+    "machine.rerunThen": "{machine} 不在線上，它回來後才能儲存並重新執行。",
     "machine.composer": "輸入訊息… {machine} 回來後會收到",
     "machine.waitsFor": "{time} 起等待 {machine}",
     "machine.waitsForHint": "{machine} 回來後就會送達。伺服器會一直保留，重新啟動也不會遺失。",
@@ -70,6 +73,7 @@ export default {
     "machine.wait": "可以等它回來，或在另一台機器上繼續這個工作階段。",
     "machine.waitOnly": "請等它回來，目前沒有其他機器連線。",
     "machine.readSaved": "閱讀已儲存的內容",
+    "machine.readConversation": "閱讀對話",
     "machine.silent": "{machine} 目前沒有回應。",
     "machine.silentHint":
       "你看到的是它最後回報的內容。可以先等等；如果一直沒有回應，它很快會被視為不在線，屆時就能在另一台機器上繼續。",
@@ -102,6 +106,7 @@ export default {
     "lab.history.status.awayHint": "运行此会话的机器没有连接",
     "machine.messageWaits": "{machines} 还没收到，等它回来就会送达。",
     "machine.messageLost": "没有送到 {machines}：那里已经没有生物在听这个频道。",
+    "machine.rerunThen": "{machine} 不在线，它回来后才能保存并重新运行。",
     "machine.composer": "输入消息… {machine} 回来后会收到",
     "machine.waitsFor": "{time} 起等待 {machine}",
     "machine.waitsForHint": "{machine} 回来后就会送达。服务器会一直保留，重新启动也不会丢失。",
@@ -118,6 +123,7 @@ export default {
     "machine.wait": "可以等它回来，或在另一台机器上继续这个会话。",
     "machine.waitOnly": "请等它回来，目前没有其他机器连接。",
     "machine.readSaved": "阅读已保存的内容",
+    "machine.readConversation": "阅读对话",
     "machine.silent": "{machine} 目前没有回应。",
     "machine.silentHint":
       "你看到的是它最后报告的内容。可以先等等；如果一直没有回应，它很快会被视为不在线，到时就能在另一台机器上继续。",
@@ -151,6 +157,7 @@ export default {
     "machine.messageWaits": "{machines} にはまだ届いていません。戻ったときに届きます。",
     "machine.messageLost":
       "{machines} には届きませんでした。このチャンネルを聞いているクリーチャーがもういません。",
+    "machine.rerunThen": "{machine} は離れています。戻ると保存して再実行できます。",
     "machine.composer": "メッセージを入力… {machine} が戻ると届きます",
     "machine.waitsFor": "{time} から {machine} を待っています",
     "machine.waitsForHint":
@@ -169,6 +176,7 @@ export default {
     "machine.wait": "戻るまで待つか、別のマシンでこのセッションを再開できます。",
     "machine.waitOnly": "戻るまでお待ちください。いま接続中の別のマシンはありません。",
     "machine.readSaved": "保存された内容を読む",
+    "machine.readConversation": "会話を読む",
     "machine.silent": "{machine} はいま応答していません。",
     "machine.silentHint":
       "表示しているのは最後に届いた内容です。しばらくお待ちください。応答がないままならまもなく未接続として扱われ、別のマシンで再開できます。",
@@ -203,6 +211,8 @@ export default {
     "machine.messageWaits": "{machines}에는 아직 전달되지 않았습니다. 다시 연결되면 전달됩니다.",
     "machine.messageLost":
       "{machines}에 전달되지 않았습니다. 그곳에는 이 채널을 듣는 크리처가 더 이상 없습니다.",
+    "machine.rerunThen":
+      "{machine}이(가) 자리를 비웠습니다. 돌아오면 저장하고 다시 실행할 수 있습니다.",
     "machine.composer": "메시지 입력… {machine}이(가) 돌아오면 전달됩니다",
     "machine.waitsFor": "{time}부터 {machine} 대기 중",
     "machine.waitsForHint":
@@ -221,6 +231,7 @@ export default {
     "machine.wait": "돌아올 때까지 기다리거나 다른 기기에서 이 세션을 이어갈 수 있습니다.",
     "machine.waitOnly": "돌아올 때까지 기다려 주세요. 지금 연결된 다른 기기가 없습니다.",
     "machine.readSaved": "저장된 내용 읽기",
+    "machine.readConversation": "대화 읽기",
     "machine.silent": "{machine}이(가) 지금 응답하지 않습니다.",
     "machine.silentHint":
       "마지막으로 받은 내용입니다. 잠시 기다려 주세요. 계속 응답이 없으면 곧 연결이 끊긴 것으로 처리되며, 그때 다른 기기에서 이어갈 수 있습니다.",
@@ -255,6 +266,8 @@ export default {
       "Noch nicht auf {machines}: Die Nachricht kommt dort an, sobald die Maschine zurück ist.",
     "machine.messageLost":
       "Nicht bei {machines} angekommen: Dort hört niemand mehr auf diesen Kanal.",
+    "machine.rerunThen":
+      "{machine} ist nicht da. Speichern und erneut ausführen geht, sobald sie wieder da ist.",
     "machine.composer": "Nachricht … {machine} erhält sie nach der Rückkehr",
     "machine.waitsFor": "wartet seit {time} auf {machine}",
     "machine.waitsForHint":
@@ -274,6 +287,7 @@ export default {
       "Warte, bis sie zurück ist, oder setze die Sitzung auf einer anderen Maschine fort.",
     "machine.waitOnly": "Warte, bis sie zurück ist. Zurzeit ist keine andere Maschine verbunden.",
     "machine.readSaved": "Gespeichertes lesen",
+    "machine.readConversation": "Das Gespräch lesen",
     "machine.silent": "{machine} antwortet gerade nicht.",
     "machine.silentHint":
       "Du siehst, was sie zuletzt gemeldet hat. Warte: Schweigt sie weiter, gilt sie bald als nicht verbunden, und die Sitzung lässt sich auf einer anderen Maschine fortsetzen.",

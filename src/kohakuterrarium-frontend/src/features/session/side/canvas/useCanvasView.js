@@ -138,6 +138,13 @@ export function useCanvasView() {
           label: t("pearl.saveToFolder"),
         },
       { id: "copy", icon: "i-carbon-copy", label: t("pearl.copy") },
+      !!entry.pearl &&
+        canvas.isLive.value && {
+          id: "delete",
+          icon: "i-carbon-trash-can",
+          label: t("common.delete"),
+          red: true,
+        },
     ].filter(Boolean)
   })
   const lists = computed(() => ({
@@ -184,6 +191,7 @@ export function useCanvasView() {
       return copied ? ElMessage.success(t("pearl.copied")) : ElMessage.error(t("pearl.copyFailed"))
     }
     if (id === "saveToFolder") return saveToFolder()
+    if (id === "delete") return remove(active.value.pearl)
     try {
       await download()
     } catch (error) {
@@ -235,6 +243,17 @@ export function useCanvasView() {
     } catch (error) {
       const text = error?.response?.data?.detail || error?.message || String(error)
       ElMessage.error(t("pearl.saveFailed", { error: text }))
+    }
+  }
+
+  /** Delete `pearl` after asking; a place in it that the user pointed at goes too. */
+  async function remove(pearl) {
+    const { deletePearl } = await import("@/features/canvas/deletion/deletePearl")
+    const done = await deletePearl(t, pearl, { remove: () => canvas.pearls.remove(pearl) })
+    if (!done) return
+    for (const column of [ctx.column, ctx.secondColumn]) {
+      const kept = column?.attachments.value.filter((one) => one.pearlKey !== pearl.key)
+      if (kept) column.attachments.value = kept
     }
   }
 

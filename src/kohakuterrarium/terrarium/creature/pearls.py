@@ -1,4 +1,4 @@
-"""List, read, make, change and restore the pearls of a running creature."""
+"""List, read, make, change, restore and delete the pearls of a running creature."""
 
 import asyncio
 import hashlib
@@ -18,20 +18,23 @@ from kohakuterrarium.errors import (
     NotFoundError,
 )
 from kohakuterrarium.session.pearls.book import PearlBook, pearl_book
+from kohakuterrarium.session.pearls.deletion import delete_files, deletion_in
 from kohakuterrarium.session.pearls.failed import tell_failure
 from kohakuterrarium.session.pearls.read import (
     find_version,
-    list_pearls,
+    listed_pearls,
     pearl_with_content,
     version_content,
+    version_detail,
 )
 from kohakuterrarium.session.pearls.record import (
     image_pearl_id,
     new_pearl_id,
     new_version,
+    publish_version,
 )
 from kohakuterrarium.session.pearls.texts import TEXT_TYPES, keep_text
-from kohakuterrarium.session.pearls.told import tell_change
+from kohakuterrarium.session.pearls.told import tell_change, tell_deletion
 from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
 from kohakuterrarium.terrarium.creature.naming import record_key
 
@@ -41,13 +44,14 @@ async def creature_pearls(
 ) -> dict[str, Any]:
     """The pearls the given (or the creature's selected) branch shows.
 
-    ``recorded`` is false when the creature has no session to keep them in.
+    ``recorded`` is false when the creature has no session to keep them in, and
+    ``deleted`` holds the artifacts of each one the user deleted, by its id.
     """
     if store is None:
-        return {"recorded": False, "pearls": []}
+        return {"recorded": False, "pearls": [], "deleted": {}}
     view = branch_view or selected_branch_view(creature.agent)
-    pearls = await store.run(list_pearls, store, record_key(creature), view)
-    return {"recorded": True, "pearls": pearls}
+    pearls, deleted = await store.run(listed_pearls, store, record_key(creature), view)
+    return {"recorded": True, "pearls": pearls, "deleted": deleted}
 
 
 async def pearl_version(
@@ -57,21 +61,7 @@ async def pearl_version(
 
     def read() -> dict[str, Any]:
         pearl, version = find_version(store, record_key(creature), pearl_id, version_id)
-        detail = {
-            "pearl_id": pearl_id,
-            "version_id": version["version_id"],
-            "kind": pearl["kind"],
-            "title": version["title"],
-            "media_type": version["media_type"],
-        }
-        if pearl["kind"] == "page":
-            detail["html"] = version_content(store, version).decode("utf-8")
-            detail["data"] = version.get("data")
-            detail["allowed_hosts"] = version.get("allowed_hosts") or []
-            detail["state"] = pearl["state"]
-        elif pearl["kind"] != "image":
-            detail["text"] = version_content(store, version).decode("utf-8")
-        return detail
+        return version_detail(pearl, version, version_content(store, version))
 
     return await store.run(read)
 
@@ -179,6 +169,24 @@ async def save_pearl(
         saved = _by_user(pearl_id, version, artifact, change, page)
         kept = await book.add(saved, raw)
         await tell_change(creature.agent, book, newest, kept)
+    return await creature_pearls(creature, store)
+
+
+async def delete_pearl(creature: Any, store: Any, pearl_id: str) -> dict[str, Any]:
+    """Delete a pearl for the user, with every version; returns the pearls left.
+
+    The creature reads of it with its next message.
+    """
+    book, agent = _own_book(creature), creature.agent
+    async with book.lock:
+        found = await store.run(deletion_in, store, record_key(creature), pearl_id)
+        await publish_version(agent, found.record)
+        book.forget(pearl_id)
+        page = agent.output_router.widgets.handle(pearl_id)
+        if page is not None:
+            await page.close()
+        tell_deletion(agent, found.record)
+        await store.run(delete_files, store, found.files)
     return await creature_pearls(creature, store)
 
 

@@ -260,6 +260,7 @@ export default {
     "touch.session.waitsBelow": "Waiting for you: answer below",
     "touch.lab.pick": "Pick a session on the left, or start one.",
     "touch.session.gone": "This session is not running any more.",
+    "touch.session.deleted": "This session was deleted.",
     "touch.session.loading": "Loading…",
   },
   "zh-TW": {
@@ -513,6 +514,7 @@ export default {
     "touch.session.waitsBelow": "等你決定：請在下方回答",
     "touch.lab.pick": "從左邊選一個工作階段，或開始新的。",
     "touch.session.gone": "這個工作階段已經不在執行了。",
+    "touch.session.deleted": "這個工作階段已刪除。",
     "touch.session.loading": "載入中…",
   },
   "zh-CN": {
@@ -766,6 +768,7 @@ export default {
     "touch.session.waitsBelow": "等你决定：请在下方回答",
     "touch.lab.pick": "从左边选一个会话，或开始新的。",
     "touch.session.gone": "这个会话已经不在运行了。",
+    "touch.session.deleted": "这个会话已删除。",
     "touch.session.loading": "加载中…",
   },
   ja: {
@@ -1026,6 +1029,7 @@ export default {
     "touch.session.waitsBelow": "判断待ち：下で答えてください",
     "touch.lab.pick": "左からセッションを選ぶか、新しく始めます。",
     "touch.session.gone": "このセッションはもう動いていません。",
+    "touch.session.deleted": "このセッションは削除されました。",
     "touch.session.loading": "読み込み中…",
   },
   ko: {
@@ -1283,6 +1287,7 @@ export default {
     "touch.session.waitsBelow": "결정 대기: 아래에서 답하세요",
     "touch.lab.pick": "왼쪽에서 세션을 고르거나 새로 시작하세요.",
     "touch.session.gone": "이 세션은 더 이상 실행 중이 아닙니다.",
+    "touch.session.deleted": "이 세션은 삭제되었습니다.",
     "touch.session.loading": "불러오는 중…",
   },
   de: {
@@ -1548,6 +1553,7 @@ export default {
     "touch.session.waitsBelow": "Wartet auf dich: unten antworten",
     "touch.lab.pick": "Links eine Sitzung wählen oder eine neue starten.",
     "touch.session.gone": "Diese Sitzung läuft nicht mehr.",
+    "touch.session.deleted": "Diese Sitzung wurde gelöscht.",
     "touch.session.loading": "Wird geladen…",
   },
 }

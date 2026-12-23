@@ -12,7 +12,7 @@
         </label>
         <p class="m-0 pl-5.5 text-xs text-secondary">{{ t("sessionDelete.filesStay") }}</p>
       </div>
-      <p v-if="about.pearls" class="m-0 text-xs text-secondary" data-test="delete-pearls">{{ t("sessionDelete.pearls") }}</p>
+      <p v-if="about.pearls" class="m-0 text-xs text-secondary" data-test="delete-pearls">{{ t("sessionDelete.pearls", { n: about.pearls }) }}</p>
       <p v-if="about.node" class="m-0 text-xs text-secondary" data-test="delete-machine">{{ t(about.node_away ? "sessionDelete.machineAway" : "sessionDelete.machine", { machine: about.node }) }}</p>
     </template>
   </div>
