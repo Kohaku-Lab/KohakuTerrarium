@@ -8,10 +8,11 @@
           <span class="flex items-center gap-1.5 min-w-0">
             <span class="truncate text-sm font-medium text-warm-800 dark:text-warm-100">{{ row.name }}</span>
             <span v-if="row.privileged" class="i-carbon-security text-iolite shrink-0" />
+            <GuestMark v-if="row.guest" />
             <span v-if="row.status !== 'running'" class="shrink-0 px-1.5 rounded bg-warm-100 dark:bg-warm-800 text-[10px] text-warm-500">{{ t(`status.state.${row.status}`) }}</span>
           </span>
           <span class="flex items-center gap-2 min-w-0 text-xs text-warm-500">
-            <span class="truncate font-mono">{{ row.model || "—" }}</span>
+            <span class="truncate font-mono">{{ row.guest ? it("guests.mark") : row.model || "—" }}</span>
             <span class="shrink-0 font-mono">{{ formatTokens(row.tokens) }}</span>
           </span>
         </span>
@@ -36,6 +37,7 @@
               <span class="w-3.5 shrink-0 flex justify-center text-sm"><CreatureMark :state="row.state" /></span>
               <span class="font-medium text-warm-800 dark:text-warm-100 truncate">{{ row.name }}</span>
               <span v-if="row.privileged" class="i-carbon-security text-iolite shrink-0" />
+              <GuestMark v-if="row.guest" />
               <SiteChip :node-id="row.homeNode" />
             </div>
           </td>
@@ -43,7 +45,8 @@
             <span class="px-1.5 py-0.5 rounded" :class="STATE_TONE[row.state]">{{ t(`status.state.${row.state}`) }}</span>
           </td>
           <td class="px-2 py-2">
-            <el-select v-if="models.length" :model-value="row.model" size="small" filterable class="w-full" :placeholder="t('status.selectModel')" @change="(m) => switchModel(row, m)">
+            <span v-if="row.guest" class="text-warm-500">{{ it("guests.mark") }}</span>
+            <el-select v-else-if="models.length" :model-value="row.model" size="small" filterable class="w-full" :placeholder="t('status.selectModel')" @change="(m) => switchModel(row, m)">
               <el-option v-for="m in models" :key="m" :label="m" :value="m" />
             </el-select>
             <span v-else class="font-mono text-warm-500 truncate">{{ row.model || "—" }}</span>
@@ -55,7 +58,8 @@
           </td>
           <td class="px-4 py-2">
             <div class="flex items-center justify-end gap-1.5">
-              <button v-if="row.status === 'running'" class="kt-v2-b px-2 py-0.5 rounded border border-coral/30 text-coral hover:bg-coral/10 disabled:opacity-50" :disabled="!!busy[row.name]" @click="lifecycle(row, 'stop')">{{ t("status.stop") }}</button>
+              <template v-if="row.guest" />
+              <button v-else-if="row.status === 'running'" class="kt-v2-b px-2 py-0.5 rounded border border-coral/30 text-coral hover:bg-coral/10 disabled:opacity-50" :disabled="!!busy[row.name]" @click="lifecycle(row, 'stop')">{{ t("status.stop") }}</button>
               <button v-else class="kt-v2-b px-2 py-0.5 rounded border border-aquamarine/40 text-aquamarine-shadow dark:text-aquamarine-light hover:bg-aquamarine/10 disabled:opacity-50" :disabled="!!busy[row.name]" @click="lifecycle(row, 'start')">{{ t("status.start") }}</button>
               <button class="px-2 py-0.5 rounded border kt-v2-edge text-warm-700 dark:text-warm-200 hover:text-iolite hover:border-iolite/40" @click="openChat(row.key)">{{ t("status.openChat") }}</button>
             </div>
@@ -71,12 +75,14 @@ import { computed, onActivated, reactive, ref } from "vue"
 
 import SiteChip from "@/components/cluster/SiteChip.vue"
 import CreatureMark from "@/components/common/CreatureMark.vue"
+import GuestMark from "@/components/common/GuestMark.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { agentRows, formatTokens, STATE_TONE } from "@/components/session-v2/model/status/statusModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import StatusSection from "@/components/session-v2/status/StatusSection.vue"
 import { useDensity } from "@/composables/useDensity"
 import { configAPI, terrariumAPI } from "@/utils/api"
+import { useI18n } from "@/utils/i18n"
 
 /**
  * Every creature of the session: status, model (switchable), tokens,
@@ -85,6 +91,7 @@ import { configAPI, terrariumAPI } from "@/utils/api"
  */
 const ctx = useSessionV2()
 const t = useV2T()
+const { t: it } = useI18n()
 const { isCompact } = useDensity()
 const chat = ctx.chat
 

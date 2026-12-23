@@ -103,6 +103,11 @@ locale.init()
 watch(isCompact, (compact) => theme.setMobileMode(compact), { immediate: true })
 
 const auth = useAuthStore()
+watch(
+  () => auth.ready,
+  (ready) => ready && auth.openInvitation(),
+  { immediate: true },
+)
 
 useAccess()
 

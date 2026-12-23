@@ -45,7 +45,7 @@ import asyncio
 from kohakuterrarium import Agent, TextChunk, TurnEnded
 
 async def main():
-    agent = await Agent.build("@kt-biome/creatures/general")
+    agent = await Agent.build("@kt-biome/creatures/general", io="headless")
     await agent.start()
     try:
         # 緩衝式：一個 TurnResult，帶 status / text / usage。
@@ -152,7 +152,8 @@ agent.add_subagent(subagent_cfg)
 
 `io=` 決定設定裡的 I/O 啟動多少：`"config"` (依宣告)、
 `"none"` (停用輸入)、`"headless"` (停用輸入且靜音預設輸出；
-批次任務的預設，N 個並行 agent 才不會在你的 console 上交錯輸出)。
+批次任務的預設，N 個並行 agent 才不會在你的 console 上交錯輸出)。自己印出
+`result.text` 的腳本請用 `"headless"`。
 在 recipe 裡，`"config"` 不啟動讀終端機的輸入。
 
 ## 引擎：`Terrarium`
@@ -346,6 +347,8 @@ await agent.stop()
 - **同一個 agent 同時跑兩個 `run()`。** 輪次在 agent 的
   processing lock 上序列化；第二個 `run` 會等第一個。要平行就用
   多隻生物 (批次模式)。
+- **答案出現兩次。** 設定裡的 stdout 輸出印了一次，你的
+  `print(result.text)` 又印了一次。傳 `io="headless"`。
 - **N 個並行 agent 把 console 弄得很吵。** 傳 `io="headless"`
   靜音設定裡的預設 stdout 輸出；文字改從
   `run` / `run_stream` / session store 拿。

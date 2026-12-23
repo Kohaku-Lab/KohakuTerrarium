@@ -49,12 +49,15 @@ studio/
 │   ├── yaml/                  creature, manifest
 │   └── creatures_crud.py  modules_crud.py  templates.py  validators.py  ...
 ├── setup/                     setup and tutorial for every screen (see setup/README.md)
+├── manage/                    operations on the whole KT for a manager: look, start, send, change/
+├── gems/                      creatures that look after the whole KT (see gems/README.md)
 ├── attach/                    the caller's side of live views: io, io_cluster, bridge, log,
 │   │                          observer, trace, policies
 │   └── workspace/             files, roots, scoped
 └── node/                      what runs where the creature lives (see below)
     ├── operations.py          the list of modules that offer operations
     ├── owners.py  find.py     plugin / tool / trigger pages; resolving an addressed creature
+    ├── audit.py               what a node leaves open, from `audit/` (one function per finding)
     └── attach/                chat, terminal, file_watch, input_ops, event_stream, pty/
 ```
 

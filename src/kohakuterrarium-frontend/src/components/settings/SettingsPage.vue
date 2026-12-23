@@ -175,6 +175,8 @@
           <AdvancedPanel />
         </SectionShell>
 
+        <AuditSection v-if="section.id === 'audit'" :title="sectionTitle(section)" :hint="sectionHint(section)" />
+
         <!-- ════════════════════════ Appearance ════════════════════════ -->
         <AppearanceSection v-if="section.id === 'appearance'" />
         <NotificationsSection v-if="section.id === 'notifications'" />
@@ -195,6 +197,7 @@ import AccountSection from "@/components/account/AccountSection.vue"
 import AccountUsagePanel from "@/components/settings/account/AccountUsagePanel.vue"
 import AdvancedPanel from "@/components/settings/AdvancedPanel.vue"
 import ModuleSettings from "@/components/settings/modules/ModuleSettings.vue"
+import AuditSection from "@/components/settings/audit/AuditSection.vue"
 import BackendForm from "@/components/settings/BackendForm.vue"
 import CodexLoginModal from "@/components/settings/CodexLoginModal.vue"
 import DesktopAppSettings from "@/components/settings/DesktopAppSettings.vue"

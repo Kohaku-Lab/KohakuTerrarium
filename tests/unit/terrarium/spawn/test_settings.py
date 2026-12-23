@@ -45,3 +45,17 @@ def test_a_bad_value_stores_nothing_and_tells_nobody():
     with pytest.raises(ConfigError, match="spawn.ratio"):
         save_settings({"ratio": 2})
     assert told == [SpawnSettings(2, 0.5)] == [load_settings()]
+
+
+@pytest.mark.parametrize(
+    ("first", "ratio", "words"),
+    [
+        (16, 0.5, "16, 8, 4, 2, 1, 0"),
+        (10, 0.1, "10, 1, 0"),
+        (3, 1, "3 for each"),
+        (0, 0.5, "0"),
+        ("unlimited", 0.5, "no limit"),
+    ],
+)
+def test_the_limits_in_words(first, ratio, words):
+    assert SpawnSettings(first, ratio).in_words == words

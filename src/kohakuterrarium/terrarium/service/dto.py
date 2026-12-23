@@ -16,6 +16,7 @@ from kohakuterrarium.external.access import (
     creature_capabilities,
     normalize_capabilities,
 )
+from kohakuterrarium.external.types import is_guest
 
 
 class _BranchExecutionResult(TypedDict, total=False):
@@ -87,6 +88,36 @@ class CreatureLike(Protocol):
 
 
 @dataclass(frozen=True)
+class SentToChannel:
+    """A channel message, and the other machines that do not have it yet.
+
+    It waits for those in ``held_for``; those in ``not_delivered_to`` will not get it.
+    """
+
+    message_id: str
+    held_for: tuple[str, ...] = ()
+    not_delivered_to: tuple[str, ...] = ()
+
+    @classmethod
+    def from_dict(cls, body: dict[str, Any]) -> "SentToChannel":
+        """The message as a worker describes it; an older one gives the id alone."""
+        return cls(
+            str(body.get("message_id", "")),
+            tuple(body.get("held_for") or ()),
+            tuple(body.get("not_delivered_to") or ()),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        """The message id, and the machines when there are any."""
+        found: dict[str, Any] = {"message_id": self.message_id}
+        if self.held_for:
+            found["held_for"] = list(self.held_for)
+        if self.not_delivered_to:
+            found["not_delivered_to"] = list(self.not_delivered_to)
+        return found
+
+
+@dataclass(frozen=True)
 class CreatureInfo:
     """Identity + topology snapshot of a single creature.
 
@@ -122,6 +153,8 @@ class CreatureInfo:
     capabilities: dict[str, bool] = field(
         default_factory=lambda: normalize_capabilities(None), compare=False
     )
+    # Contact with the outside agent when the creature is a guest's seat.
+    guest: dict[str, Any] | None = field(default=None, compare=False)
 
 
 def _channel_message_to_dict(m: Any) -> dict[str, Any]:
@@ -185,6 +218,7 @@ def creature_to_info(creature: CreatureLike) -> CreatureInfo:
         token_usage=tokens["token_usage"],
         context_tokens=tokens["context_tokens"],
         capabilities=creature_capabilities(agent),
+        guest=agent.presence() if is_guest(agent) else None,
     )
 
 

@@ -28,7 +28,11 @@ _SEVERITY = {
 
 @dataclass
 class BudgetAxis:
-    """Mutable usage counter for one budget dimension."""
+    """Mutable usage counter for one budget dimension.
+
+    Without a ``hard`` limit nothing is blocked, and the soft alarm comes back each
+    time another ``soft`` worth is used.
+    """
 
     name: str
     used: float = 0
@@ -39,8 +43,12 @@ class BudgetAxis:
 
     def consume(self, n: float = 1) -> None:
         """Increment usage and record one-shot severity transitions."""
+        before = self.used
         self.used += n
         if self.hard <= 0:
+            if self.soft > 0 and self.used // self.soft > before // self.soft:
+                self.pending_transitions.append(AlarmState.SOFT)
+                self.last_alarm = AlarmState.SOFT
             return
 
         new = AlarmState.OK

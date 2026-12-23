@@ -40,7 +40,9 @@ CLI 入口位于 `cli/run.py:run_agent_cli()`。它会先检查配置路径，�
 `type, content, context, timestamp, job_id?, prompt_override?, stackable`。
 类型包括 `user_input`、`idle`、`timer`、`context_update`、`tool_complete`、`subagent_output`、`channel_message`、`monitor`、`error`、`startup`、`shutdown`。
 
-事件队列位于 `core/controller/controller.py:push_event` / `_collect_events`（252-299 行）。同一个 tick 中收集到的 stackable event，会合并为这一轮中的同一条 user message；非 stackable event 会直接打断当前 batch；超出当前 batch 的事件会先放入 `_pending_events`，下一轮再处理。
+每个产生事件的地方都调用 `agent.post_event(event)`，它在返回之前就把事件放进 agent 的 `EventInbox`（`core/event_inbox.py`）。每个 agent 有一个消费者（`core/agent/turn/event_loop.py`），以最前面的事件开启回合；`core/agent/turn/mid_turn.py` 在每个轮次边界把等待中的事件并入运行中的回合。stackable event 合并成同一条 user message；非 stackable event 与被等待的 `run()` 有自己的回合，只会挡住同一个发送者后来的事件。
+
+事件在客户端的显示内容放在 `event.notice`（`EventNotice`），回合取走事件时才发出。在那之前它属于 `agent.waiting_events`，每次变动都以 `event_queue` activity 发布。每条不是用户发来的消息，在会话记录里只有一行 `inbound_message`：模型读到的完整文字，加上显示内容；`session/history/inbound.py:as_shown` 把它转成客户端要画的那一行。等待列表不写入记录，所以重放的顺序与当时看到的一致。
 
 每一轮的流程位于 `agent_handlers.py:_run_controller_loop`：
 
@@ -125,10 +127,10 @@ Session 都保存在单个 `.kohakutr` 文件中，底层是 KohakuVault（SQLit
 
 - 每次 tool 调用、文本 chunk、trigger 触发、token usage 发出时（event log）
 - 每轮结束时（conversation snapshot）
-- scratchpad 写入时
+- 记忆改变时
 - channel 发送时
 
-恢复逻辑位于 `session/resume/resume.py`：先加载 `meta`，再加载每个 agent 的 conversation snapshot，恢复 scratchpad/state，恢复 trigger，将 event 重放给 output module（用于 scrollback），再把 sub-agent 对话挂回去。无法恢复的状态，例如打开的文件、LLM 连接、TUI、asyncio task，都会按配置重新创建。
+恢复逻辑位于 `session/resume/resume.py`：先加载 `meta`，再加载每个 agent 的 conversation snapshot，恢复记忆/state，恢复 trigger，将 event 重放给 output module（用于 scrollback），再把 sub-agent 对话挂回去。无法恢复的状态，例如打开的文件、LLM 连接、TUI、asyncio task，都会按配置重新创建。
 
 `session/search/index.py` 和 `session/search/embedding.py` 提供基于 event log 的 FTS5 和向量搜索。embedding provider 支持 `model2vec`、`sentence-transformer`、`api`。向量会和 event block 一起存储，用于混合搜索。
 
@@ -173,7 +175,7 @@ Session 都保存在单个 `.kohakutr` 文件中，底层是 KohakuVault（SQLit
 `core/channel.py` 定义了两个基础类型：
 
 - `SubAgentChannel`：队列型，一个消息只会发送给一个 consumer，FIFO。支持 `send` / `receive` / `try_receive`。
-- `AgentChannel`：广播型。每个订阅者都会通过 `ChannelSubscription` 拿到自己的队列。后订阅的消费者收不到历史消息。
+- `AgentChannel`：广播型。每个订阅者都会通过 `ChannelSubscription` 拿到自己的队列。后订阅的消费者收不到历史消息。Creature 在接上监听的那一刻就订阅，即使之后才启动；启动后会读到这段时间的消息。
 
 Channel 都保存在 `ChannelRegistry` 中，要么挂在 `environment.shared_channels` 下（整个 terrarium 共用），要么挂在 `session.channels` 下（单个 creature 私有）。自动创建的 channel 包括每个 creature 一个广播频道，以及 `report_to_root`。`ChannelTrigger` 会把某个 channel 绑定到 agent 的事件流上，将收到的消息转换为 `channel_message` event。
 

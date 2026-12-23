@@ -61,15 +61,29 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 
 | Route | What it does |
 |---|---|
-| `GET /api/setup` | What the setup screen shows. A caller who may not set up gets `{audience: "guest", reason, needed, texts}` with `reason` `not_ready`, `admin_first`, `admin_token` or `sign_in`, and nothing about the host. Answers without a login. |
+| `GET /api/setup` | What the setup screen shows; `fresh` until a first session has answered or setup was put off, `logins` lists the logins of other applications that KT reads, `practice` is the practice folder. A caller who may not set up gets `{audience: "guest", reason, needed, texts}` with `reason` `not_ready`, `admin_first`, `admin_token` or `sign_in`, and nothing about the host. Answers without a login. |
 | `POST /api/setup/detect` | Look for logins, keys and model servers on the host, then the same view. |
 | `POST /api/setup/connect` | Check one choice and save it once it answered. Body: `{kind, provider?, key?, base_url?, model?, same_computer?}`. Naming a login of another application allows KT to read it. Streams JSON lines: `attempt`, `ping`, `notice`, `check`, `sign_in`, `note`, and at the end `models`, `problem` or `done`. Closing the connection cancels. |
 | `POST /api/setup/code` | Hand over the code a sign-in page showed: `{attempt, code}`. |
 | `POST /api/setup/approvals` | Whether creatures ask before they change something: `{choice}` is `ask` or `free`. `free` also holds for running creatures. |
-| `POST /api/setup/start` | Prepare the first creature: `{choice}` is `ready` or `own`. Returns `{creature, folder, message}`. |
+| `POST /api/setup/start` | Prepare the first creature: `{choice}` is `ready` or `own`; without it, the creature that setup connected. Returns `{creature, folder, message}`. |
+| `GET /api/setup/tutorial` | The practice session and the current lesson: `{available, session_id, creature_id, demo, lesson, after, texts}`. |
+| `POST /api/setup/tutorial` | One step of the tutorial: `{action, demo?, lesson?}`. `start` opens a practice session, `act` carries out the step of the lesson, `done` marks `lesson`, `next` goes on, `leave` ends it, `remove` deletes the practice folder. Returns the same view; after `act`, `todo` is `{session_id, send, open, card}`: the message to send to the creature, or what to show, with `card` as `{title, lines}`. |
 | `POST /api/setup/answered` | The first question was answered. |
 | `POST /api/setup/dismiss`, `POST /api/setup/reopen` | Stop or start offering setup. |
 | `POST /api/setup/withdraw` | Stop using the login of another application: `{source}`. |
+
+## What is open
+
+The list of **Settings → Check**; with accounts it takes the admin role or the admin
+token. Nothing is refused because of a finding.
+
+| Route | |
+|---|---|
+| `GET /api/audit` | `{findings, silent}`. A finding is `{id, level, values, items, fix, title, meaning, node}`: `level` is `others` (other people can use it) or `owner`; `items` name where it holds; `node` is the connected machine, empty for the host. `silent` names machines that gave no answer. |
+| `POST /api/audit/ask` | New sessions of `{node?}` ask before creatures change something. |
+| `POST /api/audit/forget` | A session asks about a tool again that it always allows: `{node?, creature, tool}`. |
+| `PUT /api/auth/admin/registration` | Who may make an account, kept in `config.toml`; takes the admin role: `{mode}` is `open`, `invite_only` or `admin_only`. |
 
 ## Terrariums
 
@@ -117,7 +131,9 @@ Inject a message into a channel.
 
 - Body: `ChannelSend` (`content` as `str` or `list[ContentPartPayload]`,
   `sender` default `"human"`).
-- Response: `{"message_id": str, "status": "sent"}`.
+- Response: `{"message_id": str, "held_for"?: [str], "not_delivered_to"?: [str], "status": "sent"}`.
+  `held_for` names the machines the message waits for, `not_delivered_to` those
+  it did not reach; each is left out when there are none.
 - Side effects: message written to history; listeners fire their
   `on_send` callbacks.
 
@@ -569,6 +585,20 @@ exists (a provider-native tool must use `native_tool`).
 Read `{"type", "name", "schema", "options"}`, or apply
 `{"values": {...}}`. A tool without runtime options has an empty `schema`.
 
+#### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
+
+The notes in a creature's memory, newest first: `{"notes": [{"name", "text",
+"where", "by", "at", "change_id", "secret", "after_web"}]}`. `by` is
+`creature`, `user`, or `earlier` for a note of an older session; `secret` is
+`masked` when a key was replaced and `maybe` when the text may hold a password; `after_web` says it was written after
+content from the web was read.
+
+`PUT` takes `{"name", "text", "base"}` and returns the notes; `text: null`
+deletes the note. With `base`, the `change_id` you edited (`""` for a new
+note), a note that changed since is left as it is and comes back in `conflict`;
+without it the text is saved in any case. A name that cannot be used is a 400.
+`GET` / `PATCH .../scratchpad` keep working as `{key: value}`.
+
 #### Who made what, and spawn limits
 
 Creatures carry `parent_creature_id` and `spawn`; channels carry `creator` and
@@ -673,6 +703,28 @@ has sessions comes back as a found project.
 
 All project routes follow the request's user under multi-user auth (no admin
 token needed).
+
+---
+
+## Gems
+
+The [Gems](../guides/gems.md) of the caller's account. With accounts on, a caller who is not
+logged in gets 401; a laboratory host answers 409.
+
+| Method + path | Purpose |
+|---|---|
+| `GET /api/gems` | All Gems of the account: state, next wake, open entries, new results. |
+| `POST /api/gems` | Set one up: `name`, `purpose`, `looks_after`, `creature`, `model`, `color`, `settings`. It wakes at once. |
+| `GET /api/gems/options` | Rhythms, accepted time forms and the default settings. |
+| `GET \| PATCH \| DELETE /api/gems/{gem_id}` | Read with all settings, change what is given, or remove. Sessions stay. |
+| `POST /api/gems/{gem_id}/open` | Load its session; returns `session_id` and `creature_id` to talk to. |
+| `POST /api/gems/{gem_id}/wake` | Wake it now. |
+| `POST /api/gems/{gem_id}/rest` | Rest until the next morning, until `until`, or stop resting with `end: true`. |
+| `GET /api/gems/{gem_id}/diary` | Its wakes, newest first. Query: `limit`, `before`. |
+| `GET \| POST /api/gems/{gem_id}/work` | Its list, or a new entry: `what`, `state`, `note`, `wake`. |
+| `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | Change or remove an entry; an empty `wake` ends its times. |
+| `GET /api/gems/{gem_id}/results` | What it told the user, newest first. |
+| `POST /api/gems/{gem_id}/results/{result_id}/opened` | Mark a result as read. |
 
 ---
 
@@ -809,6 +861,9 @@ complete.
 
 - Query params: `path` (required), `replace` (default `false`).
 - Response: `{"success": true, "size"}`.
+- With `session` and `creature` the file is an attachment of a message, of any size:
+  `path` is its name, it is saved in `attachments/` of that creature's working
+  directory under a name not taken yet, and the response carries the full `path`.
 - Errors: `path` exists and `replace` is not set → `409`; over 512 MB → `413`.
 
 ### `POST /api/files/rename`

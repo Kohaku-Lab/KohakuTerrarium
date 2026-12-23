@@ -11,6 +11,7 @@ from typing import Any
 from kohakuterrarium.browser.policy import ExternalCheck, HostPattern, NetworkPolicy
 from kohakuterrarium.browser.secrets import parse_secrets
 from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.utils.host_api import is_own_server
 
 VIEWPORT_WIDTH = (320, 7680)
 VIEWPORT_HEIGHT = (200, 4320)
@@ -32,8 +33,9 @@ class BrowserOptions:
     profile_dir: str | None = None
     allow_hosts: tuple[str, ...] = ()
     block_hosts: tuple[str, ...] = ()
-    allow_loopback: bool = False
-    allow_private: bool = False
+    allow_loopback: bool = True
+    allow_private: bool = True
+    allow_host_api: bool = False
     secrets: Mapping[str, Mapping[str, Any]] = field(
         default_factory=lambda: MappingProxyType({}), hash=False
     )
@@ -57,16 +59,27 @@ class BrowserOptions:
         return cls(**values)
 
     def network_policy(
-        self, external_check: ExternalCheck | None = None
+        self,
+        external_check: ExternalCheck | None = None,
+        *,
+        public_only: bool = False,
     ) -> NetworkPolicy:
-        """The :class:`NetworkPolicy` these options describe."""
+        """The :class:`NetworkPolicy` these options describe.
+
+        ``public_only`` closes this machine and the private network whatever
+        the options say.
+        """
         return NetworkPolicy(
             allow_hosts=self.allow_hosts,
             block_hosts=self.block_hosts,
-            allow_loopback=self.allow_loopback,
-            allow_private=self.allow_private,
+            allow_loopback=self.allow_loopback and not public_only,
+            allow_private=self.allow_private and not public_only,
             external_check=external_check,
+            own_server=None if self._reaches_own(public_only) else is_own_server,
         )
+
+    def _reaches_own(self, public_only: bool) -> bool:
+        return self.allow_host_api and not public_only
 
 
 def _fail(key: str, message: str) -> ConfigError:
@@ -161,6 +174,7 @@ _PARSERS = {
     "block_hosts": _hosts,
     "allow_loopback": _bool,
     "allow_private": _bool,
+    "allow_host_api": _bool,
     "secrets": _secrets,
     "nav_timeout_s": _seconds(TIMEOUT_RANGE),
     "action_timeout_s": _seconds(TIMEOUT_RANGE),

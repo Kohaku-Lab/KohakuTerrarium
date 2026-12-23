@@ -80,14 +80,20 @@ def snapshot(engine: "Terrarium", graph_id: str) -> None:
         "channels": [
             {"name": ch.name, "description": ch.description}
             | ({"direct": True} if ch.direct else {})
-            | ({"creator": ch.creator} if ch.creator is not None else {})
+            | ({"creator": ch.creator} if ch.creator in g.resident_ids else {})
             | ({"closed": ch.closed} if ch.closed != ch.direct else {})
             for ch in g.channels.values()
         ],
         "listen_edges": {
-            cid: sorted(chs) for cid, chs in g.listen_edges.items() if chs
+            cid: sorted(chs)
+            for cid, chs in g.listen_edges.items()
+            if chs and cid not in g.guests
         },
-        "send_edges": {cid: sorted(chs) for cid, chs in g.send_edges.items() if chs},
+        "send_edges": {
+            cid: sorted(chs)
+            for cid, chs in g.send_edges.items()
+            if chs and cid not in g.guests
+        },
     }
     # Entries an incomplete replay could not re-attach (creature on
     # another graph after a split, transient channel failure) are NOT

@@ -1,0 +1,72 @@
+"""One wake of a Gem as a turn of its creature, and what came of it."""
+
+from dataclasses import dataclass
+from typing import Any
+
+from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
+from kohakuterrarium.studio.manage.look import cut, live_exchanges
+
+SAID_CHARS = 2000
+
+
+@dataclass
+class TurnReport:
+    """How a wake went; ``outcome`` is done, failed or interrupted."""
+
+    outcome: str = "done"
+    error: str = ""
+    said: str = ""
+    calls: int = 0
+    tokens_in: int = 0
+    tokens_cached: int = 0
+    tokens_out: int = 0
+
+
+async def run_turn(creature: Any, store: Any, text: str, title: str) -> TurnReport:
+    """Give ``text`` to the creature as an event of a timer and wait for its turn."""
+    report = TurnReport()
+
+    def count(_key: str, event: dict[str, Any]) -> None:
+        match event.get("type"):
+            case "tool_call":
+                report.calls += 1
+            case "turn_token_usage":
+                report.tokens_in += event.get("prompt_tokens") or 0
+                report.tokens_cached += event.get("cached_tokens") or 0
+                report.tokens_out += event.get("completion_tokens") or 0
+            case "processing_error":
+                words = (
+                    event.get("error") or event.get("detail") or event.get("content")
+                )
+                report.error = cut(words or "the turn failed", 500)
+
+    agent = creature.agent
+    event = TriggerEvent(
+        type=EventType.TIMER,
+        content=text,
+        context={"trigger": "gem"},
+    )
+    event.notice = EventNotice(
+        "trigger_fired",
+        title,
+        {"trigger_id": "gem", "event_type": event.type, "content": text},
+    )
+    store.subscribe(count)
+    try:
+        await agent.inject_event(event)
+    finally:
+        store.unsubscribe(count)
+    state = (creature.turn_status() or {}).get("state")
+    if state == "failed":
+        report.outcome = "failed"
+        report.error = report.error or "the turn failed"
+    else:
+        report.outcome = "interrupted" if state == "interrupted" else "done"
+        report.error = ""
+    last = live_exchanges(creature, 1)
+    if last and report.outcome == "done":
+        report.said = last[-1]["reply"][:SAID_CHARS]
+    return report
+
+
+__all__ = ["TurnReport", "run_turn"]

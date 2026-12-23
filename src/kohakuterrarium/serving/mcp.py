@@ -22,6 +22,7 @@ from kohakuterrarium.mcp_server.management import (
     serve_management,
     stop_requested,
 )
+from kohakuterrarium.utils import host_api
 from kohakuterrarium.utils.file.lock import FileLockBusy
 from kohakuterrarium.utils.interpreter import python_command
 
@@ -208,6 +209,7 @@ async def serve(store: EndpointStore, run_id: str) -> None:
                 f"Local port {record.port} is unavailable; no alternate port was selected"
             ) from exc
         sock.listen()
+        host_api.announce(record.port, host_api.MCP)
         config = store.active_tools(run_id)
         app = create_app(
             config,
@@ -252,6 +254,7 @@ async def serve(store: EndpointStore, run_id: str) -> None:
         if serving is not None:
             await asyncio.gather(serving, return_exceptions=True)
         sock.close()
+        host_api.withdraw(record.port)
         snapshot.update(
             local_ready=False,
             public_ready=False,

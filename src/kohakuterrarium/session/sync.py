@@ -23,6 +23,7 @@ from kohakuterrarium.laboratory.protocols import (
     LabSender,
 )
 from kohakuterrarium.session.path_list import PathList
+from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, stop_reason
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
@@ -102,6 +103,8 @@ class SessionEventTee:
         # The event ends and metadata of the store when it was finished.
         self._final: tuple[dict[str, int], dict[str, Any]] | None = None
         self._last_meta: dict[str, Any] | None = None
+        # What the metadata said of the session's run before it ran here.
+        self.lifecycle_before: dict[str, Any] = {}
 
     @property
     def held(self) -> dict[str, int]:
@@ -352,12 +355,21 @@ class SessionEventTee:
     async def send_rest(self) -> None:
         """Send the mirror what it lacks of a session that no longer runs.
 
-        Of the metadata only a retirement is sent: the controller may have
-        changed its copy since.
+        Of the metadata only a retirement and why it stopped are sent: the
+        controller may have changed its copy since.
         """
         await self._send_missed()
         meta = await self._read(lambda store: store.load_meta())
-        await self._send_last_meta(self._retirement(meta))
+        lifecycle = read_lifecycle(meta)
+        ended = {}
+        if reason := stop_reason(lifecycle):
+            ended = {LIFECYCLE_KEY: lifecycle | {"live": False, "stop_reason": reason}}
+        await self._send_last_meta(self._retirement(meta) | ended)
+
+    async def undo(self) -> None:
+        """Give a mirror that is no longer fed its ``lifecycle_before`` back."""
+        await self._send_last_meta({LIFECYCLE_KEY: self.lifecycle_before})
+        await mirror_ends(self._node, self._session_id, target_node=self._target)
 
     async def _send_last_meta(self, meta: dict[str, Any]) -> None:
         if meta:
@@ -663,7 +675,7 @@ class SessionMirrorWriter:
             return ""
         if session_id in self._handed_to:
             return self._handed_to[session_id][0]
-        if session_id not in self._stores and not self._path_of(session_id).exists():
+        if session_id not in self._stores and not self.path_of(session_id).exists():
             return ""
         return str(self.store_for(session_id).meta.get("on_node") or "")
 
@@ -711,7 +723,7 @@ class SessionMirrorWriter:
                 )
         self._saved_paths.add(session_id, path)
 
-    def _path_of(self, session_id: str) -> Path:
+    def path_of(self, session_id: str) -> Path:
         """The file ``session_id`` is mirrored into."""
         path = self._saved_paths.get(session_id)
         if path is None or not path.exists():
@@ -740,7 +752,7 @@ class SessionMirrorWriter:
                     "session-sync: failed to close evicted mirror store %r",
                     oldest_id,
                 )
-        store = SessionStore(str(self._path_of(session_id)))
+        store = SessionStore(str(self.path_of(session_id)))
         self._stores[session_id] = store
         return store
 
@@ -756,7 +768,7 @@ class SessionMirrorWriter:
             return None
         meta = {key: value for key, value in meta.items() if key != "on_node"}
         # The end of a session whose copy was deleted does not bring it back.
-        if body.get("last") and not self._path_of(session_id).exists():
+        if body.get("last") and not self.path_of(session_id).exists():
             return None
         try:
             if (marker := meta.pop(SUCCESSOR_KEY, None)) is not None:
@@ -795,7 +807,7 @@ class SessionMirrorWriter:
             )
             return {}
         targets = [
-            {"path": str(self._path_of(sid).resolve()), "conversation_id": identity}
+            {"path": str(self.path_of(sid).resolve()), "conversation_id": identity}
             for sid, identity in named
         ]
         return {
@@ -812,7 +824,7 @@ class SessionMirrorWriter:
         return (
             bool(sender)
             and _is_file_name(session_id)
-            and self._path_of(session_id).exists()
+            and self.path_of(session_id).exists()
             and self.owner_of(session_id) == sender
         )
 

@@ -48,6 +48,14 @@ class TestLLMBackend:
         assert backend.name == "my-backend"
         assert backend.to_dict() == data
 
+    def test_parallel_is_written_only_when_said(self):
+        assert "parallel" not in LLMBackend("b", "openai").to_dict()
+        for said in (True, False):
+            saved = LLMBackend("b", "openai", parallel=said).to_dict()
+            assert LLMBackend.from_dict("b", saved).parallel is said
+        for other in ({}, {"parallel": None}, {"parallel": "no"}):
+            assert LLMBackend.from_dict("b", other).parallel is None
+
     def test_from_dict_legacy_provider_key_maps_to_backend_type(self):
         # old shape used 'provider' instead of 'backend_type'
         backend = LLMBackend.from_dict("b", {"provider": "codex"})

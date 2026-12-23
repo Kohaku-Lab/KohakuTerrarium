@@ -3,6 +3,13 @@
 import json
 from typing import Any
 
+from kohakuterrarium.core.jobs.label import (
+    canonical_tool_name,
+    delivery_labels,
+    delivery_summary,
+)
+from kohakuterrarium.llm.message import content_display_text
+
 # The argument that best identifies a call, per tool; other tools show their first string.
 _KEY_ARGS: dict[str, tuple[str, ...]] = {
     "bash": ("command",),
@@ -69,6 +76,43 @@ def clock(seconds: float) -> str:
 def tokens(n: int) -> str:
     n = int(n or 0)
     return f"{n / 1000:.1f}k" if n >= 1000 else str(n)
+
+
+def waiting_line(item: dict) -> tuple[str, str]:
+    """The row (text, tone) of an event that waits for the creature's next round."""
+    said = one_line(item.get("preview", ""), 70)
+    sender = str(item.get("from", "") or "")
+    match item.get("kind"):
+        case "user":
+            return f"  queued · {said}", "faint"
+        case "channel":
+            source = f"#{item.get('channel', '')} · {sender}"
+        case "job":
+            return f"  waiting · result of {said}", "faint"
+        case kind:
+            source = sender or str(kind or "event")
+    return f"  waiting · {source}: {said}", "faint"
+
+
+def inbound_line(data: dict) -> str:
+    """The line of a message or output another creature sent to this one."""
+    said = one_line(data.get("content_preview", ""), 100)
+    return f"← {data.get('from', '')}: {said}"
+
+
+def trigger_line(data: dict, name: str = "") -> str:
+    """The line of a fired trigger or a channel message the creature took."""
+    said = one_line(content_display_text(data.get("content", "")), 100)
+    channel = data.get("channel", "")
+    source = f"#{channel} · {data.get('sender', '')}" if channel else name
+    return f"⚡ {source or 'trigger'}: {said}"
+
+
+def delivered_line(data: dict) -> str:
+    """The line of background results handed to the creature."""
+    names = [canonical_tool_name(label) for label in delivery_labels(data)]
+    noun = "result" if len(names) <= 1 else f"{len(names)} results"
+    return f"↙ background {noun} delivered · {delivery_summary(names)}"
 
 
 def parse_detail(detail: str) -> tuple[str, str]:

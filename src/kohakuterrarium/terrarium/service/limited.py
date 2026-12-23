@@ -70,6 +70,11 @@ def addressed(
     return _PREFIX + type_, {**body, _CALLER: authority().to_body(node)}
 
 
+def unlimited_type(type_: str) -> str:
+    """The type of a request, whoever sends it."""
+    return type_.removeprefix(_PREFIX)
+
+
 def require_limits_known(node: str, type_: str, answer: Any) -> None:
     """Raise when ``node`` is too old to start a creature with limits."""
     error = answer.get("error") if isinstance(answer, Mapping) else None
@@ -97,7 +102,12 @@ def received(type_: str, body: Mapping[str, Any]) -> Iterator[str]:
     recipe = [Path(body["recipe_path"]).parent] if body.get("recipe_path") else []
     limits = Limits(lambda: folders.scope(readable=recipe))
     with acting_as(lambda: caller, limits):
-        yield type_.removeprefix(_PREFIX)
+        yield unlimited_type(type_)
+
+
+def without_caller(body: Mapping[str, Any]) -> dict[str, Any]:
+    """The body of a request as its sender wrote it."""
+    return {key: value for key, value in body.items() if key != _CALLER}
 
 
 __all__ = [
@@ -107,4 +117,6 @@ __all__ = [
     "require_limits_known",
     "rights_here",
     "typing_as",
+    "unlimited_type",
+    "without_caller",
 ]

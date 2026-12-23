@@ -150,6 +150,8 @@ class RemoteAgent:
         # read from the server with the creature list: its env, prompt
         self.remote_env: dict[str, str] | None = None
         self.system_prompt = ""
+        # its memory as last read, the newest note first
+        self.remote_notes: list[dict[str, Any]] = []
         self._processing_task = _Running(self)
         # the turn the server is on (from its frames), for <ui> block state
         self._turn_index: int | None = None
@@ -263,10 +265,11 @@ class RemoteAgent:
     async def load_state(self) -> None:
         """The server's view of this creature: env, triggers, system prompt."""
         session = self.session
-        env, triggers, prompt = await asyncio.gather(
+        env, triggers, prompt, _ = await asyncio.gather(
             session.get(self._path("env")),
             session.get(self._path("triggers")),
             session.get(self._path("system-prompt")),
+            self.load_memory(),
             return_exceptions=True,
         )
         if isinstance(env, dict):
@@ -275,6 +278,22 @@ class RemoteAgent:
             self.trigger_manager.load(triggers)
         if isinstance(prompt, dict):
             self.system_prompt = str(prompt.get("text") or "")
+
+    async def load_memory(self) -> None:
+        try:
+            body = await self.session.get(self._path("memory"))
+        except RemoteError as exc:
+            logger.debug("memory not read", creature=self.config.name, error=str(exc))
+            return
+        self.remote_notes = list((body or {}).get("notes") or [])
+
+    async def change_note(self, name: str, text: str | None, base: str) -> dict | None:
+        """Save or delete a note; returns the newer one that stopped it."""
+        body = await self.session.put(
+            self._path("memory"), {"name": name, "text": text, "base": base}
+        )
+        self.remote_notes = list((body or {}).get("notes") or [])
+        return (body or {}).get("conflict")
 
     # -- commands -------------------------------------------------------
 

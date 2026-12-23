@@ -5,6 +5,7 @@ intended for other sinks. Timed-out turns are interrupted rather than abandoned.
 """
 
 import asyncio
+import math
 import time
 from collections.abc import AsyncIterator, Callable
 from typing import Any
@@ -83,6 +84,7 @@ class AgentTurnMixin:
                 raise TurnTimeoutError(
                     f"turn exceeded timeout={timeout}s "
                     f"(captured {len(result.text)} chars before interrupt)"
+                    + (f"; {result.error}" if result.error else "")
                 )
             if result.status == "error":
                 raise TurnError(result.error or "turn failed")
@@ -165,6 +167,7 @@ class AgentTurnMixin:
                 raise TurnTimeoutError(
                     f"drive turn exceeded timeout={timeout}s "
                     f"(captured {len(result.text)} chars before interrupt)"
+                    + (f"; {result.error}" if result.error else "")
                 )
             if result.status == "error":
                 raise TurnError(result.error or "drive turn failed")
@@ -177,6 +180,7 @@ class AgentTurnMixin:
         timeout: float | None = None,
         idle_timeout: float | None = None,
         on_wait: Callable[[list[str]], None] | None = None,
+        wait_notice_every: float | None = None,
         source: str = "programmatic",
         raise_on_error: bool = True,
     ) -> TurnResult:
@@ -193,6 +197,8 @@ class AgentTurnMixin:
                 the result is a ``timeout`` and the jobs are left running.
             on_wait: Called with a description of each job when only
                 background jobs are left running, and when they change.
+            wait_notice_every: Seconds after which ``on_wait`` is called again
+                for jobs that did not change.
             source, raise_on_error: As for :meth:`run`.
         """
         started = time.monotonic()
@@ -207,7 +213,12 @@ class AgentTurnMixin:
                 )
                 if result.ok:
                     failure = await self._wait_until_settled(
-                        follow_up, clock, timeout, idle_timeout, on_wait
+                        follow_up,
+                        clock,
+                        timeout,
+                        idle_timeout,
+                        on_wait,
+                        wait_notice_every,
                     )
                     result = follow_up.fold_into(result, failure)
         finally:
@@ -227,6 +238,7 @@ class AgentTurnMixin:
         timeout: float | None,
         idle_timeout: float | None,
         on_wait: Callable[[list[str]], None] | None,
+        wait_notice_every: float | None,
     ) -> str | None:
         """Wait out awaited background jobs and their turns; return what expired.
 
@@ -236,6 +248,7 @@ class AgentTurnMixin:
         seen_turns = 0
         idle_since: float | None = None
         announced: set[str] = set()
+        notice_at = math.inf
         with clock.on_change(self._settle_wake.set):
             while self._running:
                 self._settle_wake.clear()
@@ -248,8 +261,12 @@ class AgentTurnMixin:
                 elif idle_since is None or follow_up.turns != seen_turns:
                     idle_since = time.monotonic()
                 seen_turns = follow_up.turns
-                if idle_since is not None and announced != self._awaited_background:
+                if idle_since is not None and (
+                    announced != self._awaited_background
+                    or time.monotonic() >= notice_at
+                ):
                     announced = set(self._awaited_background)
+                    notice_at = time.monotonic() + (wait_notice_every or math.inf)
                     if on_wait is not None:
                         on_wait(self._describe_jobs(announced))
                 work_left = None
@@ -267,7 +284,14 @@ class AgentTurnMixin:
                             "background work still running after "
                             f"{idle_timeout:g}s idle: {jobs}"
                         )
-                limits = [left for left in (work_left, idle_left) if left is not None]
+                notice_left = None
+                if idle_since is not None and notice_at < math.inf:
+                    notice_left = max(notice_at - time.monotonic(), 0.0)
+                limits = [
+                    left
+                    for left in (work_left, idle_left, notice_left)
+                    if left is not None
+                ]
                 try:
                     await asyncio.wait_for(
                         self._settle_wake.wait(), min(limits, default=None)
@@ -318,7 +342,6 @@ class AgentTurnMixin:
             future.set_result(TurnOutcome(status="rejected", was_primary=False))
         else:
             self._event_inbox.put(env)
-            self._flush_trigger_backlog_stash()
         return env
 
     async def _withdraw_awaiting(self, env: EventEnvelope) -> None:
@@ -359,6 +382,7 @@ class AgentTurnMixin:
         status = "ok"
         outcome: TurnOutcome | None = None
         env = None
+        unanswered = ""
         try:
             env = self._enqueue_awaiting(event, capture)
             clock = WorkClock()
@@ -376,6 +400,7 @@ class AgentTurnMixin:
                         outcome = env.future.result()
                     else:
                         status = "timeout"
+                        unanswered = self.output_router.widgets.unanswered()
                         await self._withdraw_awaiting(env)
                         if env.future.done():
                             outcome = env.future.result()
@@ -390,6 +415,9 @@ class AgentTurnMixin:
             status = "error"
             if capture.error is None:
                 capture.error = str(exc)
+
+        if status == "timeout" and unanswered and capture.error is None:
+            capture.error = f"the time ran out: {unanswered}"
 
         # Preserve the consumer's terminal status unless this caller timed out
         # or failed independently. Cancellation must not become an empty success.

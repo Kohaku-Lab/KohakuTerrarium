@@ -33,7 +33,9 @@ KohakuTerrarium 把這些層折疊起來：你可以直接 `import kohakuterrari
 ```python
 from kohakuterrarium import Terrarium
 
-engine, creature = await Terrarium.with_creature("@kt-biome/creatures/swe")
+engine, creature = await Terrarium.with_creature(
+    "@kt-biome/creatures/swe", io="headless"
+)
 try:
     async for chunk in creature.chat("What does this do?"):
         print(chunk, end="")

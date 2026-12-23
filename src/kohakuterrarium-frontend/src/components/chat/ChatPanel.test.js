@@ -92,7 +92,7 @@ describe("ChatPanel transcript attachment drops", () => {
     expect(wrapper.text()).toContain("notes.txt")
   })
 
-  it("preserves attachment validation for transcript drops", async () => {
+  it("takes a dropped file of any size", async () => {
     const wrapper = mountPanel()
     const error = vi.spyOn(ElMessage, "error").mockImplementation(() => {})
     const bubble = wrapper.findComponent({ name: "ChatTranscriptSection" }).element.parentElement
@@ -103,8 +103,8 @@ describe("ChatPanel transcript attachment drops", () => {
     )
     await flushPromises()
 
-    expect(wrapper.findAll(".kt-chat-composer__chip")).toHaveLength(0)
-    expect(error).toHaveBeenCalledOnce()
+    expect(wrapper.findAll(".kt-chat-composer__chip")).toHaveLength(1)
+    expect(error).not.toHaveBeenCalled()
   })
 
   it("does not double-add a file dropped directly on the composer", async () => {

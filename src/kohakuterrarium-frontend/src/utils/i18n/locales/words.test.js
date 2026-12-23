@@ -52,14 +52,38 @@ it("has every text the code asks for", () => {
   expect(missing).toEqual([])
 })
 
+/** The sources that files outside Settings bring along, up to the parts that load its texts. */
+function withoutSettingsTexts() {
+  const inSettings = (path) => path.startsWith("/src/components/settings/")
+  const queue = Object.keys(SOURCES).filter((path) => !inSettings(path))
+  const seen = new Set(queue)
+  for (const path of queue)
+    for (const [, target] of SOURCES[path].matchAll(
+      /^\s*(?:import|export|\}).* from "([^"]+)"/gm,
+    )) {
+      const base = target.startsWith("@/")
+        ? target.replace("@", "/src")
+        : new URL(target, `file://${path}`).pathname
+      const file = [base, `${base}.js`, `${base}/index.js`].find((name) => name in SOURCES)
+      if (!file || seen.has(file) || SOURCES[file].includes("i18n/settingsTexts")) continue
+      seen.add(file)
+      queue.push(file)
+    }
+  return seen
+}
+
 it("shows the texts of Settings only in parts that load them", () => {
-  const LOADS = /^\/src\/(?:components\/settings\/|utils\/i18n\/|stores\/remoteAccess\.js)/
   const keys = Object.keys(settingsEnglish)
-  expect(keys.length).toBeGreaterThan(50)
-  const elsewhere = Object.entries(SOURCES).flatMap(([path, text]) =>
-    LOADS.test(path)
-      ? []
-      : keys.filter((key) => text.includes(`"${key}"`)).map((key) => `${path}: ${key}`),
-  )
+  expect(keys.length).toBeGreaterThan(100)
+  const early = withoutSettingsTexts()
+  expect(early).toContain("/src/components/settings/audit/AuditCount.vue")
+  expect(early).not.toContain("/src/components/settings/SettingsPage.vue")
+  // Answers to what somebody did in Settings.
+  early.delete("/src/stores/remoteAccess.js")
+  const elsewhere = [...early]
+    .filter((path) => !path.startsWith("/src/utils/i18n/"))
+    .flatMap((path) =>
+      keys.filter((key) => SOURCES[path].includes(`"${key}"`)).map((key) => `${path}: ${key}`),
+    )
   expect(elsewhere).toEqual([])
 })

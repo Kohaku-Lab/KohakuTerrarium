@@ -19,17 +19,22 @@ def _reset_hooks():
         group_hooks._name_apply,
         group_hooks._spawnable,
         group_hooks._workspace_resolver,
+        group_hooks._outside_names,
+        group_hooks._outside_deliver,
     )
     group_hooks._store_attach = None
     group_hooks._name_apply = None
     group_hooks._spawnable = None
     group_hooks._workspace_resolver = None
+    group_hooks._outside_names = group_hooks._outside_deliver = None
     yield
     (
         group_hooks._store_attach,
         group_hooks._name_apply,
         group_hooks._spawnable,
         group_hooks._workspace_resolver,
+        group_hooks._outside_names,
+        group_hooks._outside_deliver,
     ) = saved
 
 
@@ -195,3 +200,32 @@ class TestRegisterSetters:
         assert group_hooks._name_apply is b
         assert group_hooks._spawnable is c
         assert group_hooks._workspace_resolver is d
+
+
+# ── outside_names / write_outside ───────────────────────────
+
+
+class TestOutside:
+    def test_nobody_when_unregistered(self):
+        assert group_hooks.outside_names(object()) == []
+        assert group_hooks.write_outside(object(), None, "Ruby", "hi") is False
+
+    def test_dispatches(self):
+        engine, got = object(), []
+
+        def deliver(*args):
+            got.append(args)
+            return args[2] == "Ruby"
+
+        group_hooks.register_outside(lambda _engine: ["Ruby"], deliver)
+        assert group_hooks.outside_names(engine) == ["Ruby"]
+        assert group_hooks.write_outside(engine, "me", "Ruby", "hi")
+        assert not group_hooks.write_outside(engine, "me", "Opal", "hi")
+        assert got[0] == (engine, "me", "Ruby", "hi")
+
+    def test_a_broken_list_names_nobody(self):
+        def broken(_engine):
+            raise RuntimeError("no list")
+
+        group_hooks.register_outside(broken, lambda *_: False)
+        assert group_hooks.outside_names(object()) == []

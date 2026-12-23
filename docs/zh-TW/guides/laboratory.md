@@ -102,6 +102,26 @@ trace，dashboard 的 site 選單會出現新項目。
 會記錄拒絕原因，等自己的 token 再次被接受就立刻重新加入。要換
 token，請重新啟動它。
 
+主機和 worker 可以執行不同版本的 KohakuTerrarium。只看 laboratory
+版本，它是一個單獨的編號：worker 的可以和主機相同或更低。更高的會被
+拒絕，並顯示 "the host is older than this machine: update
+KohakuTerrarium on the host"。所以更新時先更新主機。`GET
+/api/lab/status` 會給出主機和每個已連線 worker 的 `lab_version` 與
+`kt_version`。
+
+## 機器之間的加密
+
+主機的埠本身沒有加密。兩台電腦之間用 `ws://` 時，中間網路上的其他人
+可以讀到傳輸的內容：token、對話，以及主機借出的模型登入資訊。這樣的
+連線照常可用；主機和 worker 會在日誌裡寫一條警告，設定頁會把這台機器
+列在開放的項目中，`GET /api/lab/status` 裡它的那一列是
+`private: false`。
+
+在同一台電腦上、在 VPN 裡或透過 SSH 通道時沒有影響。其他情況請依
+[反向代理部署](deployment-reverse-proxy.md) 在主機前面加上 TLS，並讓
+worker 使用 `wss://` 位址。對 KohakuTerrarium 來說 VPN 和其他網路沒有
+區別，所以警告仍會出現。
+
 ## 每個 worker 的 provider 憑證
 
 `Settings → Providers` 有一個 **Manage on:** 下拉，用來挑選
@@ -122,8 +142,8 @@ OpenAI key：
    namespace），只有在 (1) 和 (2) 都 miss 的情況下。
 
 主機只在為該 worker 啟動生物、套用 recipe、resume session 或切換模型
-期間借出登入資訊，而且只借出該模型使用的那一個。如果生物的設定放在 worker 上，主機
-無從得知是哪一個，此時最多借出兩個。
+期間借出登入資訊，而且只借出該模型使用的那一個；recipe 則是其中生物所指定的模型用到的那些。
+如果生物的設定放在 worker 上，主機無從得知是哪一個，此時最多借出兩個。
 
 Codex 登入以 access token 的形式借出，不含 refresh token；過期後
 worker 會向主機要新的。worker 重新啟動後，需要再次啟動生物或選擇模型
@@ -392,11 +412,19 @@ POST /api/sessions/{primary_sid}/resume
 - 期間記錄的內容會補送到主機的鏡像。
 - 傳給它的生物的頻道訊息和接線輸出會在傳送方的機器上等待，等它回來後
   依序送達，每則只送一次。一小時後放棄，並告訴頻道訊息的傳送者。傳送
-  方的程序結束時，還在等待的訊息會遺失。
+  方的程序結束時，還在等待的訊息會遺失。你自己傳送時，會有一則提示列出
+  沒有確認收到的機器。
+- 已儲存的 session 列表把在那裡執行的標為 `機器不在線`。worker 回來後會
+  恢復為執行中；如果它的程序是被強制結束的，則顯示為中斷。
+
+worker 也可能卡住，或者網路沒有斷開卻沒有任何回應。大約一個半心跳
+（7.5 秒）沒有動靜之後，讀取它的生物會以 "machine 'worker-1' does not
+answer" 結束。worker 傳來的任何內容都算動靜，所以慢速線路上的大量回應會
+繼續等待。
 
 你不必等它：把它的 session 在另一個已連線的 worker 上 resume 即可。
 從那時起，這個 session 就屬於那個 worker。原來的 worker 回來後會停下
-自己的那一份；如果那一份在主機鏡像的結尾之後還做了事，就會完整地存成
+自己的那一份，並寫進自己的記錄檔；如果那一份在主機鏡像的結尾之後還做了事，就會完整地存成
 另一個獨立的 session，以 worker 命名（`alpha (worker-1)`），可以像其他
 session 一樣打開和 resume。兩份不會合併。
 

@@ -11,7 +11,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `shell.py` | `KtuiShell`: the app, composer (its border names the conversation, the model and the context), active-items row; input, queue, `@name`, focus |
 | `commands.py` | Slash commands: ktui's own and the focused creature's, and running one |
 | `board.py` | `Board`: the list behind ctrl+b, `/agents` and inline the active-items row (creatures, sub-agents, jobs, approvals) and the live sub-agent trace |
-| `settings.py` | `Settings`: what is set now (display, models, keys, providers, MCP) and setting it; inline, `/config`, `/model` and `/theme` as lists |
+| `settings.py` | `Settings`: what is set now (display, models, approvals, spawn limits, keys, providers, MCP) and setting it; inline, `/config`, `/model` and `/theme` as lists |
 | `trace.py` | `Traces`: every sub-agent's task, tool calls and result, recorded focused or not; the trace view |
 | `runs.py` | `ToolRuns`: consecutive tool calls grouped into batch cells; tool output in scroll boxes |
 | `models/picker.py` | `ModelPicker`: the presets at once, then each provider's own list as it arrives; saves a listed model and gives its selector |
@@ -33,7 +33,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `frame/look.py` | Where the theme's layers are used; violet behind something means it has the keys |
 | `frame/widths.py` | Which widths have room for what; the only place that knows the limits |
 | `pages/graph/` | The Graph page (`graph`): who is on which channel (`team`) as a matrix (`picture`) and in words (`facts`), its changes and their undo (`edits`), how far a creature's team may grow (`growth`) |
-| `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`) |
+| `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`, `memory`) |
 | `pages/debug/` | The Debug page (`debug`): logs (and an attached local server's log), events, prompt and trace as lists of records (`records`), the one the list is on in full beside it |
 | `pages/settings/` | The Settings page (`settings`): its sections (`sections`, `facts`), their rows (`rows`), plugins and tools with their options (`modules`, `options`; local or in a server) |
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
@@ -116,7 +116,8 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   the chat, the tabs, the columns and the input (a click on the input or esc gives it the keys back).
 - **Work** (alt+3): a list of what waits for an answer, what runs, the goals, what is finished
   (sub-agents, and calls that ran in the background or a second and longer), pictures and sounds of
-  the conversations, then the creatures (with their scratchpads) and the session's totals. It opens on the first that needs you, else the first that runs;
+  the conversations. The creatures' notes stand between the goals and what is finished: enter or e
+  on a note edits it, enter also deletes it. It opens on the first that needs you, else the first that runs;
   ↑↓ move and the entry is shown beside the list: a question with everything it says, a call's
   command and output, a sub-agent's trace, a goal's progress. Output follows its newest line
   until you scroll up. A command whose output is not readable while it runs (in a sandbox, for
@@ -132,8 +133,8 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   read, once a second while they are shown; a session in a server reads them when the page opens
   or `w` changes the creature.
 - **Settings** (alt+5, `/config`): every setting with its current value on the left, in three
-  groups: this session (model, plugins, tools, folder, triggers), your KT (default model, API
-  keys, providers, your models, MCP servers, look), read only (environment, cost, packages).
+  groups: this session (model, plugins, tools, folder, triggers), your KT (default model, asking
+  before changes, spawned creatures, API keys, providers, your models, MCP servers, look), read only (environment, cost, packages).
   enter or tab goes to the rows of a section: space switches a plugin or tool, ←→ change a
   choice, enter opens a module's options as typed fields, uses a model, or asks for a key.
   Everything applies at once. An option takes only what its type allows; the others are one JSON
@@ -271,7 +272,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `s` | stop the call or the sub-agent |
 | `b` | let the call run in the background |
 | `p` | pause or resume the goal |
-| `e` | edit the goal |
+| `e` | edit the goal or the note |
 | `o` | open the creature's conversation |
 | `n` | a new goal |
 | `↑ ↓` | the entry above, below; it is shown beside the list |

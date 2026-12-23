@@ -40,6 +40,7 @@ import {
   releaseLocalCommandResultContext,
   runsAsCommand,
 } from "@/stores/chatCommandResults"
+import { noteDelivery } from "@/stores/channelDelivery"
 import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
 import { useInstancesStore } from "@/stores/instances"
@@ -59,6 +60,8 @@ import { ensureBuiltinWidgetRenderers } from "@/components/chat/widgets/builtin"
 import { legacyKindOf, widgetFromMessage } from "@/components/chat/widgets/widgetModel"
 import { helloRenderers, watchHelloRenderers } from "@/ext/widgets"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/utils/uiPrefs"
+import { asShown } from "@/utils/inboundMessage"
+import { syncQueuedMessages } from "@/utils/waitingEvents"
 import { openSocket } from "@/utils/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
@@ -1420,7 +1423,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     return compact
   }
 
-  for (const evt of events) {
+  for (const logged of events) {
+    const evt = asShown(logged)
     const t = evt.type
     const jobId = evt.job_id || evt.call_id || ""
     if (jobId && (t === "tool_call" || t === "subagent_call")) {
@@ -2424,6 +2428,8 @@ const _chatStoreOptions = {
     messagesByTab: {},
     /** @type {Record<string, Record<string, object>>} Per-tab inline ``<ui>`` block state by ``turn:branch:block`` */
     inlineUiStateByTab: {},
+    /** @type {number} Grows whenever a creature's memory may say something else. */
+    memoryRevision: 0,
     /** @type {string | null} */
     activeTab: null,
     /** @type {string | null} The conversation beside the active one, see chatSecondTab.js. */
@@ -2568,6 +2574,9 @@ const _chatStoreOptions = {
      * @type {Object<string, Array<{id: string, content: string, timestamp: string}>>}
      */
     queuedMessagesByTab: {},
+    // Events the backend holds for the next round of a tab's creature; see
+    // ``utils/waitingEvents.js``. Never part of the transcript.
+    waitingByTab: {},
     /** @type {number} Monotonic token to ignore stale history/WS callbacks after instance switches */
     _instanceGeneration: 0,
     /** @type {Record<string, {active: boolean, expectedBranchByTurn?: Record<string, number>}>} Tabs needing canonical replay after regen/edit streaming finishes */
@@ -2803,7 +2812,7 @@ const _chatStoreOptions = {
     },
     /** Active creature target for per-creature endpoints. Returns the
      *  active tab name when the user is on a creature tab (not a
-     *  channel tab). Used by side panels (scratchpad, env, …) to
+     *  channel tab). Used by side panels (memory, env, …) to
      *  route to the correct creature within the session. */
     terrariumTarget: (state) => {
       const tab = state.activeTab
@@ -2914,6 +2923,7 @@ const _chatStoreOptions = {
       this._attentionStreamTextByTab = {}
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
       this.queuedMessagesByTab = {}
+      this.waitingByTab = {}
       this.processingByTab = {}
       this.modelRecoveryByTab = {}
       this.toolArgsProgressByTab = {}
@@ -3313,7 +3323,14 @@ const _chatStoreOptions = {
       const contentParts = typeof text === "string" ? [{ type: "text", text }] : text
       if (tab.startsWith("ch:")) {
         // The channel's own broadcast shows the message; no local row is added.
-        await terrariumAPI.sendToChannel(this._instanceGraphId, tab.slice(3), contentParts, "human")
+        noteDelivery(
+          await terrariumAPI.sendToChannel(
+            this._instanceGraphId,
+            tab.slice(3),
+            contentParts,
+            "human",
+          ),
+        )
         return
       }
       const normalized = normalizeMessageContent(contentParts)
@@ -3393,7 +3410,8 @@ const _chatStoreOptions = {
       const generation = this._instanceGeneration
       const held = markRaw([])
       this._heldFramesByTab[tab] = held
-      if (page?.loadFailed) this.historyPageByTab[tab] = { ...page, loadFailed: false }
+      if (page?.loadFailed)
+        this.historyPageByTab[tab] = { ...page, loadFailed: false, loadError: "" }
       try {
         for (let attempt = 0; attempt < 3; attempt += 1) {
           const mutation = this._historyMutationSeqByTab[tab] || 0
@@ -3406,7 +3424,11 @@ const _chatStoreOptions = {
       } catch (err) {
         console.error("Visible tab history load failed:", err)
         if (generation === this._instanceGeneration)
-          this.historyPageByTab[tab] = { ...this.historyPageByTab[tab], loadFailed: true }
+          this.historyPageByTab[tab] = {
+            ...this.historyPageByTab[tab],
+            loadFailed: true,
+            loadError: apiErrorDetail(err),
+          }
         return false
       } finally {
         if (this._heldFramesByTab[tab] === held) {
@@ -3875,6 +3897,10 @@ const _chatStoreOptions = {
         // Accumulate the turn's raw stream text before any branch-view
         // gating drops frames from the displayed message list. Bounded by
         // the accumulator ceiling — no full-response second copy is kept.
+        // Another turn or branch may leave other notes in memory.
+        if (data.type === "processing_start" || data.type === "processing_end") {
+          this.memoryRevision += 1
+        }
         if (data.type === "processing_start") {
           this._attentionStreamTextByTab[source] = ""
         } else if (data.type === "text" && typeof data.content === "string") {
@@ -4390,6 +4416,19 @@ const _chatStoreOptions = {
       queue.splice(idx, 1)
     },
 
+    /** Take over the backend's list of events that wait for ``source``. */
+    _applyWaiting(source, waiting) {
+      if (!source) return
+      const list = Array.isArray(waiting) ? waiting : []
+      this.waitingByTab[source] = list
+      const queue = this.queuedMessagesByTab[source] || []
+      const rows = this.messagesByTab[source] || []
+      const synced = syncQueuedMessages(queue, list, (id) => rows.some((row) => row.eventId === id))
+      if (synced.length !== queue.length || synced.some((row, i) => row !== queue[i])) {
+        this.queuedMessagesByTab[source] = synced
+      }
+    },
+
     _trackRunningJob(source, data) {
       if (data.replay || data.history) return null
       const at = data.activity_type
@@ -4408,6 +4447,15 @@ const _chatStoreOptions = {
         this._ensureJobTimer()
         this._historyMutationSeqByTab[source] = (this._historyMutationSeqByTab[source] || 0) + 1
         return key
+      }
+      if (at === "tool_waiting") {
+        const job = this.runningJobs[data.job_id]
+        if (job?.tab === source) {
+          job.waitingFor = data.waiting_for
+            ? { name: data.waiting_for_tool || "", about: data.waiting_for_about || "" }
+            : null
+        }
+        return data.job_id || ""
       }
       if (
         ["tool_done", "tool_error", "subagent_done", "subagent_error", "task_promoted"].includes(at)
@@ -4458,6 +4506,11 @@ const _chatStoreOptions = {
         this.tokenUsage[source] = { ...this.tokenUsage[source], lastPrompt: data.context_tokens }
       }
 
+      if (at === "note_changed") {
+        this.memoryRevision += 1
+        return
+      }
+
       if (at === "assistant_reasoning") {
         const tab = source || data.agent_name || this.activeTab
         if (onScreen || !this._frameMatchesViewedBranch(tab, data)) return
@@ -4474,7 +4527,13 @@ const _chatStoreOptions = {
         return
       }
 
+      if (at === "event_queue") {
+        this._applyWaiting(source, data.waiting)
+        return
+      }
+
       if (at === "session_info") {
+        if (Array.isArray(data.waiting)) this._applyWaiting(source, data.waiting)
         if (Object.prototype.hasOwnProperty.call(data, "model_recovery")) {
           if (data.model_recovery) {
             this._updateModelRecovery(source, { ...data.model_recovery, type: "model_recovery" })
@@ -4613,6 +4672,11 @@ const _chatStoreOptions = {
       // fetch must not be reverted to "running" by the stale replay).
       if (runningKey === null) {
         this._historyMutationSeqByTab[source] = (this._historyMutationSeqByTab[source] || 0) + 1
+      }
+
+      // A notice stands between two rounds: the text after it is a new reply.
+      if (["wire_inbound", "background_result", "trigger_fired"].includes(at)) {
+        this._closeStreamingAssistant(source)
       }
 
       if (at === "wire_inbound") {
@@ -4879,7 +4943,7 @@ const _chatStoreOptions = {
         const saName = data.subagent || ""
         const saJobId = data.job_id || ""
         this._recordSubagentUsage(source, saJobId, data)
-        const sa = this._findSubagentPart(source, msgs, saName, saJobId)
+        const sa = this._findSubagentPart(source, msgs, saName, saJobId, !!saJobId)
         if (sa) {
           if (data.total_tokens) sa.total_tokens = data.total_tokens
           if (data.prompt_tokens) sa.prompt_tokens = data.prompt_tokens
@@ -6052,6 +6116,7 @@ const _chatStoreOptions = {
      *     right value.
      */
     async _resyncHistory(tab = this.activeTab, options = {}) {
+      this.memoryRevision += 1
       const hostId = this._instanceHostId
       const hostCurrent = () =>
         hostId === this._instanceHostId && hostId === useHostsStore().activeHostId
@@ -6536,9 +6601,9 @@ const _chatStoreOptions = {
     /**
      * Find a sub-agent part. Indexed job_id match first, then name,
      * then any running sub-agent (scans below double as the index
-     * seeding fallback).
+     * seeding fallback). With ``exact`` only the job id counts.
      */
-    _findSubagentPart(tab, msgs, saName, saJobId) {
+    _findSubagentPart(tab, msgs, saName, saJobId, exact = false) {
       // 1. Match by job_id (most reliable - connects sub-agent tool events to parent)
       if (saJobId) {
         const hit = _tabIndexes(this, tab).tools.get(saJobId)
@@ -6552,6 +6617,7 @@ const _chatStoreOptions = {
           }
         }
       }
+      if (exact) return null
       // 2. Match by name (exact or partial - handles "researcher" matching "agent_researcher[abc]")
       if (saName) {
         for (let i = msgs.length - 1; i >= 0; i--) {
@@ -7109,6 +7175,7 @@ const _chatStoreOptions = {
       this._attentionStreamTextByTab = {}
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
       this.queuedMessagesByTab = {}
+      this.waitingByTab = {}
       this.processingByTab = {}
       this.eventsByTab = {}
       this.modelRecoveryByTab = {}

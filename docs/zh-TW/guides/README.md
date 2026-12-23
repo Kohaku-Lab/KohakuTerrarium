@@ -26,6 +26,7 @@ tags:
 - [程式化使用](programmatic-usage.md)：在你自己的 Python 程式碼裡驅動 `Terrarium`、`Creature`、`Studio` 與底層 `Agent`。
 - [Programmatic Drive](programmatic-drive.md)：持久承諾執行期——啟用它、建立/管理 Drive、提議完成、sidecar 持久化、resume。
 - [Goal](goal.md)：`/goal` 作為 Drive 之上的選用組合——註冊項與外掛開關、命令集、完成語義。
+- [Gem](gems.md)：照看你整個 KT、會自己醒來的生物。
 
 ## 存續
 
@@ -37,6 +38,7 @@ tags:
 - [外掛](plugins.md)：lifecycle hook 與 prompt 貢獻的用法、組合、時機。
 - [子代理](sub-agents.md)：內建與內聯專家、執行期預算外掛和自動壓縮。
 - [外部生物](external-creatures.md)：把外部 agent harness 當作生物執行；介面、host 服務、後端綁定。
+- [共生者](symbionts.md)：用 `kt-link` 邀請 Claude Code、Codex 或其他 KT 外面的代理進入工作階段。
 - [自訂模組](custom-modules.md)：自訂輸入、觸發器、工具、輸出、子代理的寫法與註冊。
 - [MCP](mcp.md)：連接 Model Context Protocol 伺服器，把它們的工具暴露給生物。
 - [MCP 伺服器](mcp-server.md)：向外部 MCP 用戶端提供 KT 工具與本機任務委派。

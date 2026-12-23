@@ -2,6 +2,7 @@
 
 import pytest
 
+from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium import Terrarium
@@ -84,3 +85,24 @@ async def test_a_failed_resume_leaves_no_graph_and_the_id_free(saved, monkeypatc
                 await resume_mod.resume_into_engine(engine, saved, graph_id="wanted")
         assert not engine._topology.graphs and not engine._environments
         assert await _adopt(engine, saved, graph_id="wanted") == "wanted"
+
+
+@pytest.mark.parametrize(
+    "io, reads, prints",
+    [(None, False, 1), ("headless", False, 0), ("config", True, 1)],
+)
+async def test_resume_takes_the_io_of_add_creature(
+    saved, request, capsys, io, reads, prints
+):
+    # A recipe member never reads the terminal, as when the recipe is applied.
+    reads = reads and "recipe" not in request.node.callspec.id
+    options = {} if io is None else {"io": io}
+    engine = await Terrarium.resume(saved, llm=ScriptedLLM(["resumed"]), **options)
+    async with engine:
+        [creature] = engine.list_creatures()
+        assert isinstance(creature.agent.input, NoneInput) is not reads
+        assert (await creature.run("after", timeout=5)).ok
+    assert capsys.readouterr().out.count("resumed") == prints
+
+    with pytest.raises(ValueError, match="io= must be"):
+        await Terrarium.resume(saved, io="loud")

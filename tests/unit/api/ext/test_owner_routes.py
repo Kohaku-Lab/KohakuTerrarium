@@ -258,7 +258,7 @@ def test_runtime_owners_of_a_disabled_package_are_unavailable(ui_package, l4_use
     ui_package("alpha")  # declares plugin "counter" and owns a panel for it
     engine_a = app.state.engine_pool.get_or_create(user_a)
     alice = client_a.portal.call(engine_a.add_creature, _creature("alice"))
-    # Multi-user hosts start with package UI disabled.
+    ui_extensions.set_enabled("alpha", False)
     for path, body in (("state", {}), ("call", {"action": "add"})):
         resp = client_a.post(
             f"/api/extensions/owner/{path}", json={**_ref(alice), **body}
@@ -324,7 +324,6 @@ def test_context_reports_mode_and_admin(ui_package, reset_service):
     app = create_app()
     app.state.auth_config = AuthConfig(multi_user="optional")
     with TestClient(app) as client:
-        ui_extensions.set_enabled("who", True)
         state = client.post("/api/extensions/owner/state", json=ref).json()["state"]
         assert state == {"multi_user": True, "is_admin": False, "user": None}
         result = client.post("/api/extensions/owner/call", json={**ref, "action": "x"})

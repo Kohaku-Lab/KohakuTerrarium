@@ -18,6 +18,7 @@ from kohakuterrarium.utils.file.guard import (
     _SAMPLING_ALLOWED_BYTES,
     check_read_before_write,
     is_binary_file,
+    noting_outside_paths,
 )
 
 # ── FileReadState ─────────────────────────────────────────────────────
@@ -195,27 +196,26 @@ class TestPathBoundaryGuard:
 
         assert guard.check(str(attachment)) is not None
 
-    def test_warn_mode_first_blocked_then_allowed_on_retry(self, tmp_path):
+    def test_warn_mode_allows_and_notes_each_path_once(self, tmp_path):
         guard = PathBoundaryGuard(tmp_path, mode="warn")
-        outside = tmp_path.parent / "y.txt"
-        # First attempt — warning text returned.
-        first = guard.check(str(outside))
-        assert first is not None
-        assert "Warning" in first
-        # Second attempt to the SAME path — allowed.
-        assert guard.check(str(outside)) is None
+        out_a, out_b = (str(tmp_path.parent / name) for name in ("a.txt", "b.txt"))
+        with noting_outside_paths() as notes:
+            assert guard.check(str(tmp_path / "inside.txt")) is None
+            assert guard.check(out_a) is None
+            assert guard.check(out_a) is None
+            assert guard.check(out_b) is None
+        assert [out_a in notes[0], out_b in notes[1]] == [True, True]
+        with noting_outside_paths() as later:
+            assert guard.check(out_a) is None
+        assert (len(notes), later) == (2, [])
 
-    def test_warn_mode_separately_per_path(self, tmp_path):
+    def test_a_path_checked_outside_a_tool_call_is_noted_later(self, tmp_path):
         guard = PathBoundaryGuard(tmp_path, mode="warn")
-        out_a = tmp_path.parent / "a.txt"
-        out_b = tmp_path.parent / "b.txt"
-        # First attempts for two different paths — both warned.
-        first_a = guard.check(str(out_a))
-        first_b = guard.check(str(out_b))
-        assert first_a is not None
-        assert first_b is not None
-        # Retry of A allowed, B still warned/allowed independently.
-        assert guard.check(str(out_a)) is None
+        outside = str(tmp_path.parent / "a.txt")
+        assert guard.check(outside) is None
+        with noting_outside_paths() as notes:
+            guard.check(outside)
+        assert len(notes) == 1
 
     def test_filesystem_root_cwd_allows_children(self):
         # Regression: cwd at a filesystem root ("E:\\" or "/") previously
@@ -224,7 +224,9 @@ class TestPathBoundaryGuard:
         root = Path(Path.cwd().anchor)
         guard = PathBoundaryGuard(root, mode="warn")
         child = root / "kt-path-guard-regression-child"
-        assert guard.check(str(child)) is None
+        with noting_outside_paths() as notes:
+            assert guard.check(str(child)) is None
+        assert notes == []
 
     def test_sibling_prefix_not_treated_as_child(self, tmp_path):
         # A sibling whose name shares a prefix ("ws2") must not be judged
@@ -235,9 +237,9 @@ class TestPathBoundaryGuard:
         sibling_dir = tmp_path / "ws2"
         sibling_dir.mkdir()
         sibling = sibling_dir / "file.txt"
-        err = guard.check(str(sibling))
-        assert err is not None
-        assert "Warning" in err
+        with noting_outside_paths() as notes:
+            assert guard.check(str(sibling)) is None
+        assert str(sibling) in notes[0]
 
 
 # ── is_binary_file ──────────────────────────────────────────────────

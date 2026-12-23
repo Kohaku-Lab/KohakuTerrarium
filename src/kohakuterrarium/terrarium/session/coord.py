@@ -196,6 +196,7 @@ def merge_session_stores(
             new_identity=False,
         )
         _join_owners(new_store, old_stores)
+        _join_starters(new_store, old_stores)
     except Exception:
         logger.warning("merge: meta write failed", exc_info=True)
     logger.info(
@@ -209,6 +210,16 @@ def merge_session_stores(
 def _join_owners(store: SessionStore, sources: list[SessionStore]) -> None:
     """Give a merged session every owner of the sessions in it."""
     add_owners(store, [name for source in sources for name in owners_of(source.meta)])
+
+
+def _join_starters(store: SessionStore, sources: list[SessionStore]) -> None:
+    """A merged session was started by a manager only if every part of it was."""
+    marks = [source.meta.get("started_by") or {} for source in sources]
+    if all(marks) and len({(mark["kind"], mark["id"]) for mark in marks}) == 1:
+        seen = [creature for mark in marks for creature in mark.get("seen") or []]
+        store.meta["started_by"] = {**marks[0], "seen": list(dict.fromkeys(seen))}
+    else:
+        _delete_meta(store, "started_by")
 
 
 def split_session_store(
@@ -480,6 +491,7 @@ def apply_merge(
                 kept.meta["parent_session_ids"] = parents
                 kept.meta["merged_at"] = time.time()
                 _join_owners(kept, old_stores)
+                _join_starters(kept, old_stores)
             except Exception:
                 logger.warning("merge: meta write failed", exc_info=True)
             kept_owned = keep_gid in owned_source_gids
@@ -652,6 +664,7 @@ def _merge_into_existing_store(
     destination.meta["parent_session_ids"] = sorted(parent_ids)
     destination.meta["merged_at"] = time.time()
     _join_owners(destination, sources)
+    _join_starters(destination, [destination, *sources])
     destination.flush()
 
 
@@ -684,7 +697,7 @@ def _refresh_graph_meta(
     g = engine._topology.graphs.get(graph_id)
     if g is None:
         return
-    creatures = list(g.creature_ids)
+    creatures = g.resident_ids
     agents: list[str] = []
     for cid in creatures:
         c = engine._creatures.get(cid)

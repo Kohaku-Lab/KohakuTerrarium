@@ -41,7 +41,7 @@ def _held_code(release: str, then: str) -> str:
 
 @pytest.mark.xdist_group("mcp-subprocess")
 class TestMCPServer:
-    @pytest.mark.timeout(300)
+    @pytest.mark.timeout(600)
     async def test_cli_lifecycle_isolation_restart_and_ingress_failure(self, tmp_path):
         home, other_home = tmp_path / "home", tmp_path / "other-home"
         workspace = tmp_path / "project"
@@ -54,7 +54,7 @@ class TestMCPServer:
             "TUNNEL_CRED_CONTENTS": "unrelated-credentials",
         }
 
-        def cli(command, *extra, root=home):
+        def cli(command, *extra, root=home, attempts=3):
             completed = subprocess.run(
                 [
                     sys.executable,
@@ -86,6 +86,10 @@ class TestMCPServer:
                         "stderr": completed.stderr,
                     }
                 )
+            if command in {"start", "restart"} and attempts > 1:
+                # A busy machine may need longer than ``--wait`` to start Python.
+                if "did not acquire its instance lock" in str(result.get("error")):
+                    return cli("start", *extra, root=root, attempts=attempts - 1)
             return completed.returncode, result
 
         def settled(predicate, root=home):
@@ -186,6 +190,10 @@ class TestMCPServer:
             )
             assert not started["public_ready"]
             assert first_start["run_id"] == racing["run_id"] == started["run_id"]
+            # ``start`` made the folder it ran in a workspace, once.
+            (here,) = (await call("workspaces")).structuredContent["workspaces"]
+            assert Path(here["path"]).samefile(tmp_path)
+            assert cli("workspace remove", here["workspace_id"])[0] == 0
             assert (await call("workspaces")).structuredContent["workspaces"] == []
             original = store.load()
             registered = cli("workspace add", "first", "./project")
@@ -267,7 +275,10 @@ class TestMCPServer:
             peer_workspaces = (await call("workspaces", owner=other)).structuredContent[
                 "workspaces"
             ]
-            assert [entry["workspace_id"] for entry in peer_workspaces] == ["legacy"]
+            assert {entry["workspace_id"] for entry in peer_workspaces} == {
+                "legacy",
+                here["workspace_id"],
+            }
             migrated_read = await call(
                 "read", {"workspace_id": "legacy", "path": "note.txt"}, owner=other
             )

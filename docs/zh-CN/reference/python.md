@@ -85,8 +85,8 @@ kt.packages       # package install / resolve facade (subpackage)
 
 **默认严格。**编程式构造函数（`Agent.build`、
 `Agent.from_path`、`Terrarium.add_creature`、`Terrarium.apply_recipe`）
-接受 `strict: bool = True`：解析不出的 LLM、未知工具或损坏的插件会直接
-抛错，而不是静默降级。交互式前端传 `strict=False`。`Agent.run` /
+接受 `strict: bool = True`：解析不出的 LLM、未知工具、损坏的插件，以及无法加载的
+触发器或子代理条目会直接抛错，而不是静默降级。交互式前端传 `strict=False`。`Agent.run` /
 `Creature.run` 失败时抛 `TurnError` / `TurnTimeoutError`，除非传了
 `raise_on_error=False`。
 
@@ -261,10 +261,11 @@ async for ev in agent.run_stream("Refactor utils.py"):
   `<session_dir>/<graph_id>.kohakutr` 存储（合并 / 拆分产生的子图也落在这里）。
 - `await Terrarium.from_recipe(recipe, *, pwd=None) -> Terrarium`：
   应用了配方的引擎（`TerrariumConfig` 或 YAML 路径 / `@pkg` 引用）。
-- `await Terrarium.resume(store, *, pwd=None, llm=None) -> Terrarium`：
+- `await Terrarium.resume(store, *, pwd=None, llm=None, io="none") -> Terrarium`：
   新引擎 + 接管一个已保存的会话（`SessionStore` 或路径；
-  `llm` 是选择器字符串覆盖）。
-- `await Terrarium.with_creature(config, *, pwd=None) -> tuple[Terrarium, Creature]`：
+  `llm` 是选择器字符串覆盖）。`io` 与 `add_creature` 相同；默认不启动
+  已保存配置里的输入。
+- `await Terrarium.with_creature(config, *, pwd=None, io=None) -> tuple[Terrarium, Creature]`：
   一次调用得到引擎 + 一个生物。
 - `async with Terrarium() as engine: ...`：`__aexit__` 调用 `shutdown()`。
 
@@ -465,7 +466,7 @@ with kt.SessionReader("runs/student-42.kohakutr") as r:
 - `engine.add_creature(..., session="runs/x.kohakutr")`：单生物存储
   （路径 | `True` | `False` | `SessionStore` | `None`）。
 - `engine.apply_recipe(..., session=...)`：配方图共用一个存储。
-- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None)`：
+- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none")`：
   从已保存的会话起一个新引擎。
 - `await engine.adopt_session(store_or_path, *, pwd=None, llm=None) -> str`：
   把会话恢复进运行中的引擎。
@@ -614,12 +615,13 @@ print(page.status, page.title, len(page.html))
 
 Agent 包装器：
 
-- `await agent(config, *, engine=None, pwd=None, llm=None) -> AgentRunnable`：
+- `await agent(config, *, engine=None, pwd=None, llm=None, io="none") -> AgentRunnable`：
   持久 Agent（对话跨调用累积）；异步上下文管理器。`config` 是
   `AgentConfig`、路径或 `@pkg/...` 引用；`llm` 遵循标准选择器语法。
+  `io` 与 `Agent.build` 相同，默认为 `"none"`：管线中的一环不读键盘。
   `engine=None` 时会创建一个私有 `Terrarium` 并随 runnable 一起销毁；
   传入共享引擎可以摊薄启动成本（此时关闭只移除该生物）。
-- `factory(config, *, engine=None, pwd=None, llm=None) -> AgentFactory`：
+- `factory(config, *, engine=None, pwd=None, llm=None, io="none") -> AgentFactory`：
   临时型：每次调用新建一个 Agent，用完即毁。
 
 运算符（都返回 `BaseRunnable`）：

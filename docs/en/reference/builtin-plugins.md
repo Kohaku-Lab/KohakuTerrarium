@@ -30,6 +30,7 @@ of the sandbox plugin, see
 | [`ui.declarative`](#uideclarative) | 50 | `presentation_contribution`, `pre_llm_call` | Inline UI: `<ui>` components in replies (renderer `kt.ui`). |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | Adds `adjust_view`: the agent proposes view changes the user applies (renderer `kt.view`). Off by default. |
 | [`browser`](#browser) | 0 | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content`, `on_disable` | An interactive Chromium driven by six `browser_*` tools. |
+| `gems` | 40 | `contribute_tools`, `get_prompt_content`, `get_tool_visibility` | The tools (`kt_*`) and the prompt text of a [Gem](../guides/gems.md). The KT server switches it on for a Gem; in any other creature it adds nothing. |
 
 Lower priority runs earlier on `pre_*` hooks. The order above is the
 default registration order.
@@ -101,11 +102,26 @@ presets: `src/kohakuterrarium/modules/sandbox/profile.py`.
   is set, only listed hosts pass the check; otherwise all hosts pass.
   When `network=deny`, all network tool calls raise `PluginBlockError`.
   The plugin keeps a built-in table by tool name (`web_fetch`: its
-  `url` argument; `web_search`: `duckduckgo.com`), and a tool's
+  `url` argument; `web_search`: `duckduckgo.com` unless it names its
+  own hosts), and a tool's
   `url_arguments`, `network_hosts` and `network_access` declarations
   add to it (see [Custom modules](../guides/custom-modules.md#network-use)).
   A tool with one of those names is gated even when it declares
   nothing; each host or argument is checked once per call.
+- **Hosts the built-in tools need on an allowlist**, besides the page itself:
+
+  | Tool | Host |
+  |---|---|
+  | `web_fetch`, `backend: auto` | none; `r.jina.ai` is used only when it is listed |
+  | `web_fetch`, `backend: deepseek` | `api.deepseek.com` |
+  | `web_search` | `duckduckgo.com`; with `backend: codex` `chatgpt.com`, with a DeepSeek backend `api.deepseek.com` |
+  | `image_gen` | `chatgpt.com`, or the host of the Codex backend's own `base_url` |
+  | `grok_image_gen`, `video_gen` | `api.x.ai` (results are downloaded from xAI's own hosts) |
+
+  `web_fetch` judges every redirect as well, and its browser (`crawl4ai`)
+  runs behind a filtering proxy, so scripts and embedded files follow the
+  policy too. DuckDuckGo search asks further engines only when their hosts
+  are listed.
 - **Network policy service**: while enabled, the plugin also publishes a
   `network_policy` service via `runtime_services()`, for components that
   open connections outside the tool hooks (such as a filtering proxy).
@@ -265,7 +281,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/budget/plugin.py`.
 
 | Option | Type | Default | Purpose |
 |---|---|---|---|
-| `turn_budget` | `[soft, hard]` ints or null | null | Cap on LLM turns. Soft = warn; hard = block. |
+| `turn_budget` | `[soft, hard]` ints or null | null | Cap on LLM turns. Soft = warn; hard = block. With hard `0` nothing is blocked and the warning repeats every `soft` turns; the same holds for the other axes. |
 | `tool_call_budget` | `[soft, hard]` ints or null | null | Cap on total tool calls. |
 | `walltime_budget` | `[soft, hard]` seconds or null | null | Cap on the seconds spent in model calls; tools and waits for approval do not count. |
 | `subagent_turn_budget` | `[soft, hard]` ints or null | null | Per-sub-agent run turn cap. |
@@ -514,7 +530,9 @@ The web UI and TUI render the approval as an inline prompt on the
 output stream; CLI surfaces it via the same output bus and replies
 through the input loop. Headless deployments without a user surface
 should disable permgate or set `timeout_s`, so an unanswered call is
-denied instead of waiting forever.
+denied instead of waiting forever. The model is then told that nobody was here to
+answer. A turn that ends at its own `timeout` while it waits for an answer names
+the open question in `TurnResult.error` and `TurnTimeoutError`.
 
 ### Example
 
@@ -677,8 +695,9 @@ the runtime is `src/kohakuterrarium/browser/`.
 | `profile_dir` | str | null | Persistent profile directory; null = throwaway profile per launch. |
 | `allow_hosts` | list[str] | `[]` | If not empty, the only hosts pages may reach. Patterns: `host`, `*.host`, `host:port`, `[v6]:port`. |
 | `block_hosts` | list[str] | `[]` | Hosts pages may never reach; checked first. An IP address here also blocks names that resolve to it. |
-| `allow_loopback` | bool | false | Allow loopback addresses (local dev servers). |
-| `allow_private` | bool | false | Allow private, carrier-grade NAT and IPv6 unique-local addresses. |
+| `allow_loopback` | bool | true | Allow loopback addresses (local dev servers). |
+| `allow_private` | bool | true | Allow private, carrier-grade NAT and IPv6 unique-local addresses. |
+| `allow_host_api` | bool | false | Allow the KohakuTerrarium servers on this machine (API, multi-node, MCP). |
 | `secrets` | dict | `{}` | Secret names, each to `{env: VAR_NAME, origins: [...]}` (a non-empty list of `scheme://host[:port]`), for `type` actions; typed only into those origins, values redacted from results. |
 | `nav_timeout_s` | float | 30 | Navigation timeout in seconds. |
 | `action_timeout_s` | float | 5 | Per-action timeout in seconds; one `browser_act` batch gets 60 s, or three times (this + 10 s) when longer. |
@@ -698,8 +717,10 @@ Unknown option names are rejected.
   started.
 - **Network.** All traffic goes through a filtering proxy owned by the
   session, which judges every hop, subresource, popup and WebSocket. Loopback
-  and private addresses are refused unless allowed; link-local addresses
-  (cloud metadata included) are always refused.
+  and private addresses are open unless turned off; the ports of
+  KohakuTerrarium's own servers on this machine are refused unless
+  `allow_host_api`; link-local addresses (cloud metadata included) are always
+  refused.
 - **sandbox.** The proxy consults the sandbox's `network_policy` service as
   the host publishes it at that moment, for every new connection, and judges
   open connections again every 2 seconds while any is open (and at once on
@@ -721,7 +742,6 @@ Unknown option names are rejected.
 plugins:
   - name: browser
     options:
-      allow_loopback: true
       allow_hosts: ["localhost", "127.0.0.1"]
   - name: permgate
     options:

@@ -26,6 +26,7 @@ tags:
 - [程序化使用指南](programmatic-usage.md)：在你自己的 Python 代码里驱动 `Terrarium`、`Creature`、`Studio` 与底层 `Agent`。
 - [Programmatic Drive](programmatic-drive.md)：持久承诺运行时——启用它、创建/管理 Drive、提议完成、sidecar 持久化、resume。
 - [Goal](goal.md)：`/goal` 作为 Drive 之上的选用组合——注册项与插件开关、命令集、完成语义。
+- [Gem](gems.md)：照看你整个 KT、会自己醒来的 Creature。
 
 ## 存续
 
@@ -37,6 +38,7 @@ tags:
 - [插件指南](plugins.md)：lifecycle hook 与 prompt 贡献的用法、组合方式与使用时机。
 - [子代理指南](sub-agents.md)：内置与内联专家、运行时预算插件和自动压缩。
 - [外部 Creature](external-creatures.md)：把外部 agent harness 作为 Creature 运行；接口、host 服务、后端绑定。
+- [共生者](symbionts.md)：用 `kt-link` 邀请 Claude Code、Codex 或其他 KT 外面的 Agent 进入会话。
 - [自定义模块指南](custom-modules.md)：自定义输入、触发器、工具、输出、子代理的写法与注册。
 - [MCP 指南](mcp.md)：连接 Model Context Protocol 服务器，把它们的工具暴露给 Creature。
 - [MCP 服务器](mcp-server.md)：向外部 MCP 客户端提供 KT 工具和本地任务委派。

@@ -40,6 +40,7 @@ async def main() -> None:
             "@kt-biome/creatures/general",
             tools=[check_stock, reserve],
             session=session_file,
+            io="headless",  # The script prints the answer itself.
         )
         result = await clerk.run(
             "A customer wants two ferns and some moss. Check stock and "

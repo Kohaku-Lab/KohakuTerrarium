@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import hashlib
+import os
 import re
 import tempfile
 from contextlib import aclosing
@@ -87,7 +88,16 @@ from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+# A larger attached file is named with its path, not read into the message.
+ATTACHMENT_READ_BYTES = 10 * 1024 * 1024
 _FILE_PLACEHOLDER_RE = re.compile(r"\[\[file:(?P<ref>[^\]]+)\]\]")
+
+
+def _file_size(path: str) -> int:
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
 
 
 def _file_part_from_item(item: Any) -> FilePart | None:
@@ -705,6 +715,17 @@ class Controller:
         if not path:
             return [TextPart(text="[File reference missing path/content]")]
 
+        label = part.name or Path(path).name
+        size = await asyncio.to_thread(_file_size, path)
+        if size > ATTACHMENT_READ_BYTES:
+            megabytes = size / (1024 * 1024)
+            return [
+                TextPart(
+                    text=f"Attached file: {label}\nPath: {path}\n"
+                    f"Size: {megabytes:.0f} MB, not shown here; read the parts you need."
+                )
+            ]
+
         tool = self.registry.get_tool("read") if self.registry else None
         if tool is None:
             from kohakuterrarium.builtins.tools.files.read import ReadTool
@@ -723,7 +744,7 @@ class Controller:
         if result.error:
             return [
                 TextPart(
-                    text=f"[File read failed: {part.name or path}: {result.error}]"
+                    text=f"[File read failed: {label}: {result.error}]\nPath: {path}"
                 )
             ]
         resolved = (
@@ -732,7 +753,6 @@ class Controller:
             else result.output
         )
         if temp_path:
-            label = part.name or Path(temp_path).name
             return [
                 TextPart(text=f"Attached file: {label}\nPath: {temp_path}"),
                 *resolved,

@@ -1,0 +1,54 @@
+"""Recognize keys and passwords in text that is about to be stored."""
+
+import re
+
+MASKED = "masked"
+MAYBE = "maybe"
+
+_KEEP = 4
+_CERTAIN = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)"
+    r"|\bsk-[A-Za-z0-9_-]{20,}"
+    r"|\bxai-[A-Za-z0-9]{40,}"
+    r"|\bgh[pousr]_[A-Za-z0-9]{30,}"
+    r"|\bgithub_pat_[A-Za-z0-9_]{40,}"
+    r"|\bglpat-[A-Za-z0-9_-]{20,}"
+    r"|\bhf_[A-Za-z0-9]{30,}"
+    r"|\bAKIA[0-9A-Z]{16}\b"
+    r"|\bAIza[0-9A-Za-z_-]{35}"
+    r"|\bxox[abprs]-[A-Za-z0-9-]{20,}",
+    re.DOTALL,
+)
+_POSSIBLE = re.compile(
+    r"\b(?:password|passwd|secret|token|api[ _-]?key|access[ _-]?key)\b"
+    r"[\"']?\s*(?:=|:|\bis\b)\s*[\"']?[^\s\"']{6,}"
+    r"|(?:密碼|密码|金鑰|密钥|口令)\s*(?:是|為|为|=|:|：)\s*\S{4,}",
+    re.IGNORECASE,
+)
+
+
+def _mask(match: re.Match[str]) -> str:
+    text = match.group()
+    if text.startswith("-----BEGIN"):
+        return f"{text.splitlines()[0]} [masked]"
+    return f"{text[:_KEEP]}...[masked]"
+
+
+def mask_secrets(text: str) -> tuple[str, str]:
+    """Return ``text`` with every certain key masked, and what was found.
+
+    The second value is ``"masked"`` when a key was replaced, ``"maybe"`` when
+    something only looks like a password and stays as it is, else ``""``.
+    """
+    masked = _CERTAIN.sub(_mask, text)
+    if masked != text:
+        return masked, MASKED
+    return text, find_secret(text)
+
+
+def find_secret(text: str) -> str:
+    """``"maybe"`` when ``text`` seems to hold a key or password, else ``""``."""
+    return MAYBE if _CERTAIN.search(text) or _POSSIBLE.search(text) else ""
+
+
+__all__ = ["MASKED", "MAYBE", "find_secret", "mask_secrets"]

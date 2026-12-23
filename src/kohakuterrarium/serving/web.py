@@ -32,8 +32,9 @@ from kohakuterrarium.utils.logging import (
     set_level,
 )
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
-from kohakuterrarium.modules.sandbox.host_api import announce as announce_host_api
-from kohakuterrarium.modules.sandbox.host_api import withdraw as withdraw_host_api
+from kohakuterrarium.utils.host_api import announce as announce_host_api
+from kohakuterrarium.utils.host_api import is_loopback
+from kohakuterrarium.utils.host_api import withdraw as withdraw_host_api
 
 logger = get_logger(__name__)
 
@@ -242,7 +243,7 @@ class _ListeningServer(uvicorn.Server):
 def _address_lines(host: str, port: int, protected: bool) -> list[str]:
     """Return the URL of a server bound to ``host``, then notes on who can reach it."""
     lines = [_probe_url(host, port)]
-    if host in ("127.0.0.1", "localhost", "::1"):
+    if is_loopback(host):
         return lines
     if host in ("", "0.0.0.0", "::"):
         address = _lan_address()
@@ -259,10 +260,7 @@ def _address_lines(host: str, port: int, protected: bool) -> list[str]:
 
 def server_address_lines(app, host: str, port: int) -> list[str]:
     """Return the URL of ``app`` bound to ``host``, then notes on who can reach it."""
-    auth = app.state.auth_config
-    return _address_lines(
-        host, port, auth.host_token_enabled or auth.multi_user == "required"
-    )
+    return _address_lines(host, port, app.state.auth_config.guards_every_request)
 
 
 def worker_join_lines(app) -> list[str]:
@@ -346,6 +344,7 @@ def run_web_server(
         lab_bind=lab_bind,
         lab_token=lab_token,
     )
+    app.state.bound_host = host
     mark_startup("web_app_created", surface="web")
 
     # The requested port names this server even if the bound port drifts.
@@ -438,9 +437,9 @@ def _probe_url(host: str, port: int) -> str:
 def _exit_when_idle(
     server: "uvicorn.Server", activity: _Activity, url: str, idle: float
 ) -> None:
-    """Asks ``server`` to stop once, for ``idle`` seconds, it has run no session and nobody
-    has used it (no request, no open socket). A listing it cannot read (refused, needs a
-    token it lacks) counts as busy: then it does not stop by itself."""
+    """Asks ``server`` to stop once, for ``idle`` seconds, it has run no session, no Gem
+    lives in it and nobody has used it (no request, no open socket). A listing it cannot
+    read (refused, needs a token it lacks) counts as busy: then it does not stop."""
     token = os.environ.get("KT_HOST_TOKEN")
     headers = {PROBE_HEADER: "1", **({"X-KT-Host-Token": token} if token else {})}
     quiet_since = time.monotonic()
@@ -466,8 +465,12 @@ def _exit_when_idle(
             sessions = True
         now = time.monotonic()
         # Paired devices arrive at a port of their own, which ``activity`` does not see.
-        outside = activity.app.state.remote_access.is_open
-        if sessions or activity.open or outside:
+        state = activity.app.state
+        outside = state.remote_access.is_open
+        # Set once the app has started, which may be after the first look.
+        keeper = getattr(state, "gem_keeper", None)
+        gems = keeper is not None and keeper.has_gems()
+        if sessions or activity.open or outside or gems:
             quiet_since = now
             continue
         quiet = now - max(quiet_since, activity.last)

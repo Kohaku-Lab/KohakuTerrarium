@@ -11,12 +11,14 @@ import asyncio
 
 from kohakuterrarium import EventFilter, EventKind, Terrarium
 
+AGENT = "@kt-biome/creatures/general"
+
 
 async def main() -> None:
     """Connect and disconnect two creatures while observing topology events."""
     async with Terrarium() as engine:
-        alice = await engine.add_creature("@kt-biome/creatures/general")
-        bob = await engine.add_creature("@kt-biome/creatures/general")
+        alice = await engine.add_creature(AGENT, name="alice", io="headless")
+        bob = await engine.add_creature(AGENT, name="bob", io="headless")
         print(
             f"[start] alice graph={alice.graph_id[:14]} "
             f"bob graph={bob.graph_id[:14]}"

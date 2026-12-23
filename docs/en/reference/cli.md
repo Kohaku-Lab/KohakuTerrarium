@@ -68,7 +68,7 @@ Flags:
 | `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). |
 | `--task-foreground` | flag | (none) | With `--task`: run every tool and sub-agent call in the foreground; the model is not offered background execution. Same as `background_jobs: false` in the creature config. |
 | `--task-timeout` | seconds | (none) | Give up on the task after this long, background jobs and their follow-up turns included. A question nobody can answer counts too. |
-| `--task-background-wait` | seconds | `3600` | Give up when only background jobs have been running for this long. `0` exits after the first turn, `inf` sets no limit. |
+| `--task-background-wait` | seconds | (none) | Give up when only background jobs have been running for this long. `0` exits after the first turn. |
 
 Behaviour:
 
@@ -90,8 +90,8 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   A background job that is still running keeps the process alive: its
   result starts a further turn, and the process exits when no such job is
   left. While only background jobs are running, their names are printed to
-  stderr; a job that never ends by itself, such as a development server,
-  keeps the process until `--task-background-wait` expires.
+  stderr, again every hour; a job that never ends by itself, such as a development server,
+  keeps the process until you stop it or a given `--task-background-wait` expires.
 - The last reply that says anything is the only thing written to stdout.
   Logs, errors and the session hint go to stderr. The creature's configured input and default
   output are not mounted.
@@ -209,6 +209,7 @@ kt setup --source env --provider openai
 kt setup --source server --url http://127.0.0.1:11434/v1 --model qwen3:8b
 kt setup --source codex-cli
 kt setup --approvals free
+kt setup --tutorial
 kt setup --check [--json]
 ```
 
@@ -225,10 +226,14 @@ kt setup --check [--json]
   plain creature of yours.
 - `--approvals`: `ask` or `free`: whether creatures ask before they change something;
   see [Asking before changes](../guides/configuration.md#asking-before-changes).
+- `--tutorial`: five short lessons in a practice folder (`practice` in the config
+  folder): a creature, a question before a change, a channel, background work, and a
+  session that is closed and resumed. Without a model it is a demo whose answers were
+  written beforehand; tools, files and questions are real.
 - `--check`: only say whether a model is connected. Exit code `0` when it is.
 - `--if-needed`: do nothing when KT was set up or used before.
 - `--json`: print the result as JSON.
-- `--forget NAME`: stop using the login of another program.
+- `--forget NAME`: stop using the login of another program, until you choose it again.
 - `--lang`: `en`, `zh-TW` or `zh-CN`. Default: the language of the system.
 
 Before anything is saved, KT sends one short request to the model. When no answer
@@ -239,7 +244,9 @@ comes back, nothing is changed. Exit codes: `0` connected, `1` failed or left,
 
 Check the setup: config folder, installed packages, terminal commands, desktop
 window support, and the default model. Exit code `0` only when every check
-passed.
+passed. After the checks it lists what is open: the same list as **Settings →
+Check**, read from the servers that run on this computer, or from the computer
+itself when none runs. The list never changes the exit code.
 
 ```
 kt doctor [target] [--llm NAME] [--ping]
@@ -258,9 +265,31 @@ been started once on this machine.
 kt open <path>...
 ```
 
+### `kt link`
+
+Invite an agent that runs outside KT (Claude Code, Codex, ...) into a session of the running
+server. See [Symbionts](../guides/symbionts.md).
+
+```
+kt link invite [--privileged] [--at URL] [--session NAME] [--url URL]
+kt link list [--session NAME] [--url URL]
+kt link remove NAME [--session NAME] [--url URL]
+```
+
+- `invite`: print the line to give to the agent. The code works once, for 10 minutes.
+- `list`: who was invited, and when each was last seen.
+- `remove`: take an agent out; its key stops working.
+- `--privileged`: the agent may change the whole graph, like a creature you add.
+- `--at`: the address the agent reaches this server at, when it is on another machine.
+- `--session`: id or name of the session; not needed when only one is open.
+- `--url`: the KT server to ask; default: the one `kt serve` started here.
+
+The agent itself uses `kt-link` (`kt link` followed by `join`, `who`, `send`, `ask`, `wait`,
+`read`, ... is the same program); `kt-link --help` lists its commands.
+
 ### `kt shims`
 
-Put `kt`, `kt-ui`, `kt-cli` and `kt-tui` on PATH for installs that did not.
+Put `kt`, `kt-ui`, `kt-cli`, `kt-tui` and `kt-link` on PATH for installs that did not.
 
 ```
 kt shims {install | status | uninstall}
@@ -513,6 +542,16 @@ Manage the global MCP server catalog
 - `edit <name>`: interactive edit.
 - `delete <name>`: remove entry.
 
+### `kt config spawn`
+
+Show or set how many creatures may live below one that another creature made,
+for the whole KT ([Spawn limits](configuration.md#spawn-limits)). A running KT
+follows a change from its next spawn on.
+
+```
+kt config spawn {show | set first <number|unlimited|default> | set ratio <0-1|default>}
+```
+
 ### `kt config drive`
 
 Manage the [Drive runtime settings](configuration.md#drive-settings-drive-settingsyaml)
@@ -658,6 +697,33 @@ codes are meaningful for scripting (see [Exit codes](#exit-codes)).
 Terminal `propose`/`approve`, `unassign`, and owner transfer are exposed
 through the HTTP API and the interactive `/drives` command rather than
 this top-level automation CLI.
+
+---
+
+## Gems: `kt gem`
+
+A [Gem](../guides/gems.md) is a creature that looks after your whole KT and
+wakes by itself. Gems live in the KT server: every command talks to the running
+one and starts one in the background when there is none.
+
+```
+kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | remove}
+```
+
+- `--json`: print what the server answers. `<gem>` is a name or an id.
+
+| Subcommand | Form | Notes |
+|---|---|---|
+| `list` | `list` | All Gems and when each wakes next. The default. |
+| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | Set one up; it wakes at once. `--folder` can be given several times. |
+| `show` | `show <gem>` | Its state and every setting. |
+| `open` | `open <gem>` | Talk to it in the terminal UI. |
+| `wake` | `wake <gem>` | Wake it now, also out of a rest. |
+| `rest` | `rest <gem> [--end]` | Rest until the next morning; `--end` ends the rest. |
+| `diary` | `diary <gem> [-n N]` | What it did, newest first (default 10 entries). |
+| `work` | `work <gem> [words ...] [--wake WHEN]` | Its open list; with words, a new entry. |
+| `set` | `set <gem> <key=value ...>` | Change settings, see [the guide](../guides/gems.md#settings). |
+| `remove` | `remove <gem>` | Remove it with its list and diary. Its sessions stay. |
 
 ---
 
@@ -964,7 +1030,7 @@ Offer KT's tools to other programs as an authenticated MCP server. See
 | Command | Notes |
 |---|---|
 | `kt mcp-serve setup [flags]` | Questions and answers, or the flags below with `--non-interactive`. |
-| `kt mcp-serve start [--wait 30]` | `--wait`: seconds to wait until the public address answers. |
+| `kt mcp-serve start [--wait 30]` | `--wait`: seconds to wait until the public address answers. Registers the current folder as a workspace. |
 | `kt mcp-serve restart [--wait 30]` | Applies changed settings. |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |

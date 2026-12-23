@@ -31,15 +31,6 @@ vi.mock("@/composables/useVisibilityInterval", () => ({
   createVisibilityInterval: () => ({ start: () => {}, stop: () => {}, isRunning: () => false }),
 }))
 vi.mock("@/utils/wsUrl", () => ({ openSocket: (p) => new WebSocket(`ws://test${p}`) }))
-vi.mock("@/stores/scratchpad", () => ({
-  useScratchpadStore: () => ({
-    getFor: () => ({}),
-    loading: {},
-    error: {},
-    fetch: vi.fn(),
-    patch: vi.fn(),
-  }),
-}))
 
 import StatePanel from "./StatePanel.vue"
 import DriveDetail from "@/components/drives/DriveDetail.vue"

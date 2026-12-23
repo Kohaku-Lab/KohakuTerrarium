@@ -1,0 +1,116 @@
+"""Slips of a running agent: kept until the next model request, then placed."""
+
+from typing import Any
+
+from kohakuterrarium.core.agent.turn.startup_output import output_turn
+from kohakuterrarium.core.conversation.locator import is_user_turn_message
+from kohakuterrarium.core.conversation.slips import placed_slips, put_slip
+from kohakuterrarium.core.notes.slips import (
+    NOTES_SOURCE,
+    block_slip,
+    note_slips,
+    slip_changes,
+)
+from kohakuterrarium.core.notes.store import notes_of
+from kohakuterrarium.core.slips.model import SLIP_EVENT, Pair, Slip
+
+
+class AgentSlipsMixin:
+    """Add slips from code and plugins, and put them beside the newest message."""
+
+    def _init_slips_state(self) -> None:
+        self._waiting_slips: list[Slip] = []
+
+    def add_slip(
+        self,
+        text: str,
+        *,
+        source: str,
+        key: str | None = None,
+        in_summary: bool = False,
+        meta: dict[str, Any] | None = None,
+    ) -> str:
+        """Give the model ``text`` with its next request; return the slip's id.
+
+        It stands before a user message that is not answered yet, else behind the
+        newest tool results. It starts no turn: without a request it waits for the
+        next message. A waiting slip of the same ``source`` and ``key`` is
+        replaced, and one written on a branch that is left is dropped.
+        """
+        slip = Slip(
+            text=text.strip("\n"),
+            source=source,
+            key=key,
+            in_summary=in_summary,
+            meta=dict(meta or {}),
+            pair=self._slip_pair(),
+        )
+        self._waiting_slips = [
+            other
+            for other in self._waiting_slips
+            if key is None or (other.source, other.key) != (source, key)
+        ]
+        self._waiting_slips.append(slip)
+        return slip.id
+
+    def withdraw_slip(self, slip_id: str) -> bool:
+        """Take back a slip that still waits; false once it is placed or dropped."""
+        kept = [slip for slip in self._waiting_slips if slip.id != slip_id]
+        found = len(kept) < len(self._waiting_slips)
+        self._waiting_slips = kept
+        return found
+
+    def repeat_notes(self) -> None:
+        """Give the notes again with the next message; the context lost them."""
+        if block := block_slip(self):
+            self.add_slip(
+                block.text, source=block.source, key=block.key, meta=block.meta
+            )
+
+    def _slip_pair(self) -> Pair | None:
+        turn, branch, _ = output_turn(self, SLIP_EVENT)
+        return (turn, branch) if turn and branch else None
+
+    def before_model_request(self) -> None:
+        """Bring the system prompt up to date and place what waits for the model."""
+        self.apply_pending_prompt_refresh()
+        self.place_slips()
+
+    def place_slips(self) -> list[Slip]:
+        """Put the waiting slips and those of the notes beside the newest message."""
+        messages = self.controller.conversation.get_messages()
+        if not messages:
+            return []
+        live = {tuple(pair) for pair in self._parent_branch_path}
+        live.add((self._turn_index, self._branch_id))
+        waiting = [s for s in self._waiting_slips if s.pair is None or s.pair in live]
+        self._waiting_slips = []
+        # The notes need to know a waiting block of theirs before they add changes.
+        placed = [*waiting, *note_slips(self, waiting)]
+        for slip in placed:
+            put_slip(messages[-1].role, messages[-1].metadata, slip)
+            self._record_slip(slip)
+        return placed
+
+    def _carry_slips(self, message: Any) -> None:
+        """Record the slips of a message again for the branch it now opens."""
+        for slip in placed_slips(message.metadata):
+            self._record_slip(slip)
+
+    def _carry_opening_slips(self, messages: list[Any]) -> int:
+        """Carry the slips of the message that opened the turn; return its index.
+
+        Messages of others may follow it in the same turn.
+        """
+        opening = len(messages) - 1
+        while opening > 0 and not is_user_turn_message(messages[opening]):
+            opening -= 1
+        self._carry_slips(messages[opening])
+        return opening
+
+    def _record_slip(self, slip: Slip) -> None:
+        output = getattr(self, "_session_output", None)
+        if output is not None:
+            output.record_slip(slip, *output_turn(self, SLIP_EVENT))
+        if slip.source == NOTES_SOURCE:
+            notes_of(self).mark_seen(slip_changes(self, slip), self._slip_pair())

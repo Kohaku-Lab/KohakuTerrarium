@@ -27,6 +27,7 @@ import { elapsedLabel } from "@/components/session-v2/model/widgets/widgetData"
 import JobMark from "@/components/session-v2/touch/work/JobMark.vue"
 import { durationLabel, jobLine, jobList } from "@/components/session-v2/touch/work/jobs"
 import { useI18n } from "@/utils/i18n"
+import { waitingText } from "@/utils/jobWaiting"
 
 /** What runs in the session and what finished, sub-agents included; a row opens the job. */
 const ctx = useSessionV2()
@@ -42,6 +43,7 @@ const nameOf = (job) => (job.tab ? creatureNameFor(job.tab, chat._rootSourceName
 
 function noteOf(job) {
   if (job.cancelling) return t("touch.jobs.stopping")
+  if (job.waitingFor) return waitingText(job, t)
   return job.state === "error" || job.state === "stopped" ? t(`touch.jobs.${job.state}`) : ""
 }
 

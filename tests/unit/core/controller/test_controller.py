@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.core.controller import controller as controller_module
 from kohakuterrarium.core.controller.controller import (
     Controller,
     ControllerConfig,
@@ -930,6 +931,27 @@ class TestResolveFilePart:
         joined = " ".join(getattr(p, "text", "") for p in out)
         assert "File read failed" in joined or "missing" in joined.lower()
 
+    async def test_a_large_file_is_named_and_not_read(self, tmp_path, monkeypatch):
+        big = tmp_path / "big.log"
+        big.write_text("LINE\n" * 10)
+        env = TestAgentBuilder().with_llm_script(["x"]).build()
+        part = FilePart(name="big.log", path=str(big))
+        monkeypatch.setattr(controller_module, "ATTACHMENT_READ_BYTES", 49)
+        (named,) = await env.controller._resolve_file_part(part)
+        assert named.text.startswith(f"Attached file: big.log\nPath: {big}\nSize: ")
+        assert "LINE" not in named.text
+        monkeypatch.setattr(controller_module, "ATTACHMENT_READ_BYTES", 60)
+        (read,) = await env.controller._resolve_file_part(part)
+        assert "LINE" in read.text
+
+    async def test_a_file_that_cannot_be_shown_keeps_its_path(self, tmp_path):
+        data = tmp_path / "data.bin"
+        data.write_bytes(b"\0\1\2")
+        env = TestAgentBuilder().with_llm_script(["x"]).build()
+        part = FilePart(name="data.bin", path=str(data))
+        (out,) = await env.controller._resolve_file_part(part)
+        assert "File read failed: data.bin" in out.text and str(data) in out.text
+
     async def test_inline_base64_allows_exact_live_session_copy(self, tmp_path):
         import base64
         from pathlib import Path
@@ -954,7 +976,6 @@ class TestResolveFilePart:
         path = joined.split("Path: ", 1)[1].split()[0]
         assert Path(path).is_file()
         assert guard.session_allowed_paths == frozenset({str(Path(path).resolve())})
-        assert guard._warned_paths == set()
         assert env.executor._build_tool_context().path_guard is guard
 
         written = await WriteTool().execute(
@@ -977,13 +998,18 @@ class TestResolveFilePart:
         )
 
         unrelated = tmp_path / "outside.txt"
-        unrelated.write_text("must stay guarded")
+        unrelated.write_text("from elsewhere")
+        named = await env.controller._resolve_file_part(
+            FilePart(name="outside.txt", path=str(unrelated))
+        )
+        assert "from elsewhere" in " ".join(getattr(p, "text", "") for p in named)
+        guard.mode = "block"
         blocked = await env.controller._resolve_file_part(
             FilePart(name="outside.txt", path=str(unrelated))
         )
         blocked_text = " ".join(getattr(p, "text", "") for p in blocked)
         assert "outside the working directory" in blocked_text
-        assert str(unrelated.resolve()) in guard._warned_paths
+        assert "from elsewhere" not in blocked_text
 
         env.controller.cleanup_inline_files()
         assert not Path(path).exists()

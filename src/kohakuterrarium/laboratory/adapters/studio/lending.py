@@ -13,6 +13,7 @@ from typing import Any, Protocol
 from kohakuterrarium.laboratory._internal.app.rights import OpenRequest
 from kohakuterrarium.laboratory.profile_record import profile_record
 from kohakuterrarium.session.readonly.models import config_models
+from kohakuterrarium.terrarium.service.limited import unlimited_type
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -48,11 +49,16 @@ def _creature_selectors(body: dict[str, Any]) -> list[str] | None:
     return [*config_models(config.get("value") or {}), body.get("llm") or ""]
 
 
+def _recipe_selectors(body: dict[str, Any]) -> list[str] | None:
+    models = body.get("models")
+    return None if models is None else [*models, body.get("llm") or ""]
+
+
 # Requests that make a worker build a model, and the selectors each names; None
 # when only the worker can read them. A node operation goes by its own name.
 LOGIN_REQUESTS: dict[tuple[str, str], Callable[[dict[str, Any]], list[str] | None]] = {
     ("terrarium.runtime", "add_creature"): _creature_selectors,
-    ("terrarium.runtime", "apply_recipe"): lambda body: [body.get("llm") or ""],
+    ("terrarium.runtime", "apply_recipe"): _recipe_selectors,
     ("terrarium.runtime", "switch_model"): lambda body: [body.get("model") or ""],
     ("terrarium.session", "resume"): lambda body: list(body.get("models") or ()),
 }
@@ -62,7 +68,7 @@ def _kind(request: OpenRequest) -> tuple[str, str]:
     """What a request asks for, as :data:`LOGIN_REQUESTS` names it."""
     if request.namespace == "terrarium.node" and isinstance(request.body, dict):
         return request.namespace, str(request.body.get("name") or "")
-    return request.namespace, request.type
+    return request.namespace, unlimited_type(request.type)
 
 
 def _logins_of(selector: str) -> set[str] | None:

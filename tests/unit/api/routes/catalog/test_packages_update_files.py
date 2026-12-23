@@ -114,6 +114,12 @@ class TestFiles:
         # Verify on disk.
         assert "updated" in (pkg / "README.md").read_text(encoding="utf-8")
 
+    def test_a_large_file_is_written_and_read(self, client, tmp_path):
+        _seed_package(tmp_path)
+        url, text = "/api/registry/alpha/files/big.md", "x" * 1_200_000
+        assert client.put(url, json={"content": text}).status_code == 200
+        assert client.get(url).json()["content"] == text
+
     def test_write_file_concurrent_conflict(self, client, tmp_path):
         _seed_package(tmp_path)
         # Wrong sha → 409

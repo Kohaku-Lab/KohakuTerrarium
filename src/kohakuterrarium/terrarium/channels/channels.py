@@ -35,6 +35,7 @@ from kohakuterrarium.terrarium.graph.identity_engine import (
     resolve_and_guard_connect,
 )
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
+from kohakuterrarium.terrarium.service.dto import SentToChannel
 from kohakuterrarium.terrarium.session.merge_keys import KeyChanges
 from kohakuterrarium.terrarium.session.precopy import topology_change
 from kohakuterrarium.utils.logging import get_logger
@@ -66,18 +67,17 @@ def register_drive_service(env: "Environment", service: Any) -> None:
     env.register(DRIVE_SERVICE_KEY, service)
 
 
-async def nodes_not_reached(message: Any) -> dict[str, list[str]]:
-    """The other machines with listeners that do not have a sent channel message yet.
-
-    Those it waits for are under ``held``, those that will not get it under ``lost``.
-    """
+async def send_and_confirm(channel: Any, message: Any) -> SentToChannel:
+    """Send a message, and wait until each machine with listeners has it or is away."""
+    await channel.send(message)
     forwarding = getattr(message, "_forwarding", None)
     outcomes = {} if forwarding is None else await asyncio.shield(forwarding)
-    missed: dict[str, list[str]] = {}
-    for node, outcome in outcomes.items():
-        if outcome.value != "arrived":
-            missed.setdefault(outcome.value, []).append(node)
-    return missed
+    fared = {node: outcome.value for node, outcome in outcomes.items()}
+    return SentToChannel(
+        message.message_id,
+        held_for=tuple(node for node, how in fared.items() if how == "held"),
+        not_delivered_to=tuple(node for node, how in fared.items() if how == "lost"),
+    )
 
 
 def register_channel_in_environment(
@@ -235,24 +235,15 @@ def inject_channel_trigger(
     ignore_sender: str | None = None,
     ignore_sender_id: str | None = None,
 ) -> str:
-    """Add a :class:`ChannelTrigger` to ``agent.trigger_manager`` and
-    actually start it so the receiver wakes up on each channel send.
+    """Make ``agent`` listen on a channel, and return the trigger's id.
 
-    Idempotent — re-injecting an existing trigger tears the old one
-    down first so we don't leak run-loop tasks or end up with two
-    triggers fighting over the same subscription.
+    The subscription exists when this returns, so a message sent right after
+    it is received. A running agent reads it at once, one that is not started
+    yet when it starts. Injecting again replaces the trigger; what the old one
+    had not read yet goes on the agent's queue first.
 
-    Important: the trigger MUST be started + driven by the manager's
-    run loop, otherwise it sits in ``_triggers`` looking installed
-    but ``wait_for_trigger`` never gets called and the creature never
-    receives a single message. The original implementation only did
-    the dict assignment, which is the root cause of every "I wired
-    listen but the creature still hears nothing" report.
-
-    ``ignore_sender_id`` is the stable creature_id form of the
-    self-filter — robust against display-name collisions (two creatures
-    spawned from the same config sharing one name). Falls back to the
-    name-based ``ignore_sender`` filter when not provided.
+    ``ignore_sender_id`` is the creature id whose own messages are skipped; it
+    tells creatures of one name apart, which ``ignore_sender`` cannot.
     """
     prompt = prompt or "[Channel '{channel}' from {sender}]: {content}"
     if ignore_sender_id is None:
@@ -275,6 +266,7 @@ def inject_channel_trigger(
     _teardown_existing_trigger(agent, trigger_id)
     agent.trigger_manager._triggers[trigger_id] = trigger
     agent.trigger_manager._created_at[trigger_id] = datetime.now()
+    trigger.subscribe()
     _spawn_trigger_runner(agent, trigger_id, trigger)
     logger.debug(
         "Injected channel trigger",
@@ -321,11 +313,9 @@ def remove_channel_trigger(
     subscriber_id: str,
     channel_name: str,
 ) -> bool:
-    """Remove a previously-injected trigger.  Returns True if removed.
+    """End the listening set up by :func:`inject_channel_trigger`.
 
-    Cancels the trigger's run-loop task and schedules its
-    ``stop()`` (which unsubscribes from the channel) so we don't leak
-    background tasks each time the user toggles a wire.
+    Messages sent before still reach the creature. Returns whether it listened.
     """
     trigger_id = f"channel_{subscriber_id}_{channel_name}"
     if trigger_id not in agent.trigger_manager._triggers:
@@ -342,9 +332,9 @@ def remove_channel_trigger(
 
 
 def _teardown_existing_trigger(agent: Any, trigger_id: str) -> None:
-    """Stop + remove a trigger if present. Safe to call when there is
-    no event loop running (pre-start wiring) and against minimal test
-    fakes that don't expose ``_tasks``/``stop()``.
+    """Remove a trigger if present and queue what it had not read yet.
+
+    Works without a running event loop, for wiring made before the start.
     """
     manager = getattr(agent, "trigger_manager", None)
     if manager is None:
@@ -352,9 +342,14 @@ def _teardown_existing_trigger(agent: Any, trigger_id: str) -> None:
     triggers = getattr(manager, "_triggers", None)
     if triggers is None:
         return
-    existing = triggers.pop(trigger_id, None)
+    existing = triggers.get(trigger_id)
     if existing is None:
         return
+    release = getattr(existing, "release", None)
+    unread = release() if callable(release) else []
+    if unread:
+        manager.post_unread(trigger_id, unread)
+    triggers.pop(trigger_id, None)
     tasks = getattr(manager, "_tasks", None)
     if isinstance(tasks, dict):
         task = tasks.pop(trigger_id, None)
@@ -366,17 +361,14 @@ def _teardown_existing_trigger(agent: Any, trigger_id: str) -> None:
             asyncio.get_running_loop()
             asyncio.create_task(stop())
         except RuntimeError:
-            # No loop — pre-start path; subscriptions weren't created yet.
             pass
 
 
 def _spawn_trigger_runner(agent: Any, trigger_id: str, trigger: Any) -> None:
     """Start the trigger and attach its run-loop task to the manager.
 
-    No-op when called outside an asyncio loop or against a manager
-    fake that doesn't implement ``_run_loop`` / ``_tasks`` — the
-    real agent's ``start_all`` picks the trigger up later, and tests
-    that don't care about runtime delivery don't need this branch.
+    Does nothing for an agent that is not running or outside an event loop:
+    ``start_all`` starts the trigger with the agent.
     """
     manager = getattr(agent, "trigger_manager", None)
     if manager is None:
@@ -390,15 +382,21 @@ def _spawn_trigger_runner(agent: Any, trigger_id: str, trigger: Any) -> None:
     except RuntimeError:
         return
 
+    if not getattr(agent, "_running", True):
+        return
+
+    def _registered_id() -> str | None:
+        return next(
+            (key for key, value in manager._triggers.items() if value is trigger), None
+        )
+
     async def _run() -> None:
+        if _registered_id() is None:
+            return
         start = getattr(trigger, "start", None)
         if callable(start):
             await start()
-        # Don't double-spawn if a previous run loop is still pending
-        # (e.g. teardown raced with a fresh inject).
-        current_id = next(
-            (key for key, value in manager._triggers.items() if value is trigger), None
-        )
+        current_id = _registered_id()
         if current_id is None:
             return
         if current_id in manager._tasks and not manager._tasks[current_id].done():
@@ -503,17 +501,7 @@ def _connect(
     register_channel_in_environment(
         env.shared_channels, info, engine=engine, graph_id=gid
     )
-    # MERGE case: ``_merge_environment_into`` already injected the
-    # listen trigger for *every* listen edge in the kept graph,
-    # including the new one ``_topo.connect`` just added. Re-injecting
-    # here causes a teardown / re-create race — the first inject's
-    # outer ``_run`` task hasn't been scheduled yet, so
-    # ``_teardown_existing_trigger`` finds nothing in ``_tasks`` and
-    # silently leaves the orphan trigger task to subscribe + then get
-    # torn down by a stray ``stop()`` after the second inject's task
-    # has already bailed (because the first task is still ``done() ==
-    # False``). Net effect: the channel ends up with zero subscribers
-    # and the worker never receives sends. Skip the redundant inject.
+    # A merge has already made every listener of the kept graph listen.
     if delta.kind == "merge":
         trigger_id = f"channel_{record_key(receiver_creature)}_{channel_name}"
     else:

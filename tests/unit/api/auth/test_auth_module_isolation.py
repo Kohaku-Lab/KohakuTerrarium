@@ -48,6 +48,11 @@ _ALLOWED_OUTSIDE_API: dict[str, str] = {
         "rationale as cli/admin/admin.py.  Split out only to keep "
         "admin.py under the 600-line file-size budget."
     ),
+    "cli/open_things.py": (
+        "``kt doctor`` reads the host and admin token from the auth config to "
+        "ask the server running on this computer what it leaves open; same "
+        "boundary rationale as cli/admin/qr.py."
+    ),
 }
 
 

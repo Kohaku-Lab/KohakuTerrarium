@@ -28,6 +28,7 @@ from kohakuterrarium.cli.entry.start import main as start_cli
 from kohakuterrarium.cli.entry.tui import main as tui_door
 from kohakuterrarium.cli.entry.ui import main as ui_door
 from kohakuterrarium.cli.drive import add_drive_subparser, drive_cli
+from kohakuterrarium.cli.gem import add_gem_subparser, gem_cli
 from kohakuterrarium.cli.extension.extension import (
     extension_info_cli,
     extension_list_cli,
@@ -36,6 +37,7 @@ from kohakuterrarium.cli.extension.extension import (
 from kohakuterrarium.cli.identity.mcp import list_for_agent_cli as mcp_list_cli
 from kohakuterrarium.cli.identity.mcp import logout_cli
 from kohakuterrarium.cli.lab_client import add_lab_client_subparser, lab_client_cli
+from kohakuterrarium.cli.link import add_link_subparser, link_cli
 from kohakuterrarium.cli.marketplace import marketplace_cli
 from kohakuterrarium.cli.mcp.serve import add_mcp_serve_subparser, mcp_serve_cli
 from kohakuterrarium.cli.history import add_history_subparsers, dispatch_history
@@ -194,8 +196,7 @@ def _build_parser() -> argparse.ArgumentParser:
         metavar="SECONDS",
         help=(
             "Give up when only background jobs have been running for this "
-            f"long (default: {TASK_BACKGROUND_WAIT:g}; 0 = exit after the first "
-            "turn, inf = no limit)."
+            "long (default: no limit; 0 = exit after the first turn)."
         ),
     )
     run_parser.add_argument(
@@ -237,6 +238,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     add_shims_subparser(subparsers)
     add_open_subparser(subparsers)
+    add_link_subparser(subparsers)
     add_mcp_serve_subparser(subparsers)
 
     list_parser = subparsers.add_parser("list", help="List available agents")
@@ -497,6 +499,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
     add_drive_subparser(subparsers)
 
+    add_gem_subparser(subparsers)
+
     add_config_subparser(subparsers)
 
     add_serve_subparser(subparsers)
@@ -667,6 +671,7 @@ COMMANDS: dict[str, callable] = {
     "ui": lambda args: ui_door(args.argv),
     "cli": lambda args: cli_door(args.argv),
     "tui": lambda args: tui_door(args.argv),
+    "link": link_cli,
     "shims": shims_cli,
     "open": open_dispatch,
     "resume": _dispatch_resume,
@@ -689,6 +694,7 @@ COMMANDS: dict[str, callable] = {
     "app": _dispatch_app,
     "model": lambda args: model_cli(args),
     "drive": drive_cli,
+    "gem": gem_cli,
     "config": lambda args: config_cli(args),
     "serve": lambda args: serve_cli(args),
     "__run-server": lambda args: serve_cli(

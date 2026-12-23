@@ -14,6 +14,7 @@ import asyncio
 import math
 import os
 import sys
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -55,8 +56,10 @@ if TYPE_CHECKING:
 TASK_FAILED = 1
 TASK_TIMED_OUT = 124
 TASK_INTERRUPTED = 130
-# Seconds ``kt run --task`` waits while only background jobs are running.
-TASK_BACKGROUND_WAIT = 3600.0
+# Seconds ``kt run --task`` waits while only background jobs are running, and
+# how often it says so.
+TASK_BACKGROUND_WAIT = math.inf
+TASK_WAIT_NOTICE = 3600.0
 
 _SESSION_DIR = Path.home() / ".kohakuterrarium" / "sessions"
 _IMPORT_SESSION_DIR = _SESSION_DIR
@@ -208,11 +211,13 @@ async def _run_task(
     ``0`` ends the run with the first turn, ``inf`` sets no limit.
     """
     unlimited = math.isinf(background_wait)
+    started = time.monotonic()
 
     def tell_wait(jobs: list[str]) -> None:
         limit = "" if unlimited else f" for up to {background_wait:g} s"
+        hours = int((time.monotonic() - started) // 3600)
         print(
-            f"Waiting{limit} for background work (--task-background-wait): "
+            f"{f'After {hours} h: waiting' if hours else 'Waiting'}{limit} for background work (--task-background-wait): "
             + ", ".join(jobs),
             file=sys.stderr,
         )
@@ -227,6 +232,7 @@ async def _run_task(
             timeout=timeout,
             idle_timeout=None if unlimited else background_wait,
             on_wait=tell_wait,
+            wait_notice_every=TASK_WAIT_NOTICE,
             source="task",
             raise_on_error=False,
         )

@@ -52,6 +52,12 @@ activity does not translate into a burst of LLM calls.
 Non-stackable events (errors, priority signals) break the batch. They
 are processed in their own turn.
 
+An event enters the queue in the moment it is produced, also while a turn
+runs. The running turn takes what waits at each round boundary: after its
+tools return and before the next LLM call. Until then clients list the event
+as waiting, and it shows in the conversation at the place where the turn took
+it, never inside a reply that is still being written.
+
 ## One turn, step by step
 
 ```

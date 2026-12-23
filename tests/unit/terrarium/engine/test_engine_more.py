@@ -158,10 +158,12 @@ class TestConstructionClassmethods:
             prepared_workspace=None,
             missing_images="warn",
             image_repair_confirmation=None,
+            io="config",
         ):
             captured["store"] = store
             captured["pwd"] = pwd
             captured["llm"] = llm
+            captured["io"] = io
             captured["prepared_workspace"] = prepared_workspace
             captured["missing_images"] = missing_images
             captured["image_repair_confirmation"] = image_repair_confirmation
@@ -179,6 +181,7 @@ class TestConstructionClassmethods:
                 "store": Path("s.kohakutr"),
                 "pwd": "/wd",
                 "llm": "gpt",
+                "io": "none",
                 "prepared_workspace": None,
                 "missing_images": "warn",
                 "image_repair_confirmation": None,

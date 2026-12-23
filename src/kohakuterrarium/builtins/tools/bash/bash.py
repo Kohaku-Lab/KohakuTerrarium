@@ -261,6 +261,7 @@ class ShellTool(BaseTool):
     # Commands are opaque, so concurrent invocations cannot be proven independent.
     is_concurrency_safe = False
     supports_background = True
+    moves_to_background = True
 
     def __init__(self, config: ToolConfig | None = None):
         super().__init__(config)
@@ -286,9 +287,10 @@ class ShellTool(BaseTool):
         return (
             "Use `read` not cat/head/tail, `glob` not find/ls, `grep` not "
             "grep/rg, `write` and `multi_edit` not sed/awk/heredocs. "
-            "Even background bash blocks other bash and edits across files until "
-            "exit by default. Set `allow_concurrent=true` only for independent "
-            "commands like `git log`."
+            "Until it exits, a bash call holds back other bash and edits, in the "
+            "background too; after 60 s they are refused. Set "
+            "`allow_concurrent=true` for servers and independent commands like "
+            "`git log`."
         )
 
     def get_parameters_schema(self) -> dict:
@@ -309,8 +311,8 @@ class ShellTool(BaseTool):
                 "timeout": {
                     "type": "number",
                     "description": (
-                        "Maximum total call time in seconds, including lock waiting "
-                        "(0 = no timeout)."
+                        "End the command after it ran this many seconds (0 = never). "
+                        "Unset, it moves to the background after 60 s."
                     ),
                 },
                 "allow_concurrent": {
@@ -330,7 +332,8 @@ class ShellTool(BaseTool):
         command = args.get("command", "")
         if not command:
             return ToolResult(error="No command provided")
-        timeout, timeout_error = resolve_timeout_arg(args, self.config.timeout)
+        default = 0 if getattr(context, "open_ended", False) else self.config.timeout
+        timeout, timeout_error = resolve_timeout_arg(args, default)
         if timeout_error is not None:
             return ToolResult(error=timeout_error)
 

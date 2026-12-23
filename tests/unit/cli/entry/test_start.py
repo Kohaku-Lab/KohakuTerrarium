@@ -80,11 +80,14 @@ def test_a_package_that_must_be_fetched_is_left_to_the_launcher(home, monkeypatc
     assert Path(os.getcwd()) == home and not state.load().begun
 
 
-def test_what_ktui_asks_for_runs_next(monkeypatch):
+def test_what_ktui_asks_for_runs_next(monkeypatch, tmp_path):
     ran: list[tuple] = []
+    folders: list[Path] = []
+    here = Path.cwd()
 
     def run(creature, *_args, **options):
         ran.append((creature, options["io_mode"], ktui_support.take_next_draft()))
+        folders.append(Path.cwd())
         ktui_support.request_session("saved")
         return 0
 
@@ -96,7 +99,7 @@ def test_what_ktui_asks_for_runs_next(monkeypatch):
     monkeypatch.setattr(follow, "resume_cli", resume)
 
     def begin():
-        ktui_support.request_creature("@pkg/creatures/a", "what I typed")
+        ktui_support.request_creature("@pkg/creatures/a", "what I typed", str(tmp_path))
         return 0
 
     assert follow.run_and_follow(begin, llm="p/m") == 3
@@ -104,6 +107,7 @@ def test_what_ktui_asks_for_runs_next(monkeypatch):
         ("@pkg/creatures/a", "ktui", "what I typed"),
         ("saved", "ktui", "p/m"),
     ]
+    assert folders == [tmp_path] and Path.cwd() == here
 
 
 def test_kt_ui_starts_the_first_creature_or_the_launcher(monkeypatch):

@@ -518,3 +518,38 @@ describe("ToolCallBlock — sub-agent transcript renderer (UXI-05)", () => {
     getConv.mockRestore()
   })
 })
+
+it("shows which job a call waits for, until it goes on or is a tab's own business", async () => {
+  const chat = useChatStore()
+  chat.messagesByTab = { root: [] }
+  const send = (activity_type, extra) =>
+    chat._handleActivity("root", { activity_type, name: "edit", job_id: "edit_1", ...extra })
+  send("tool_start", { args: { path: "a.py" } })
+  const [tc] = chat.messagesByTab.root.flatMap((m) => m.parts).filter((p) => p.type === "tool")
+  const wrapper = mountBlock(tc)
+  const waiting = () => wrapper.find("[data-testid='tool-waiting']")
+  expect(waiting().exists()).toBe(false)
+
+  const held = {
+    waiting_for: "bash_9",
+    waiting_for_tool: "bash",
+    waiting_for_about: "npm run dev",
+  }
+  chat._handleActivity("other", { activity_type: "tool_waiting", job_id: "edit_1", ...held })
+  chat._handleActivity("root", { activity_type: "tool_waiting", job_id: "gone_1", ...held })
+  await flushPromises()
+  expect(waiting().exists()).toBe(false)
+
+  send("tool_waiting", held)
+  await flushPromises()
+  expect(waiting().text()).toBe("waiting for bash · npm run dev")
+  expect(chat.messagesByTab.root.flatMap((m) => m.parts)).toHaveLength(1)
+
+  send("tool_waiting", { waiting_for: "" })
+  await flushPromises()
+  expect(waiting().exists()).toBe(false)
+  send("tool_waiting", held)
+  send("tool_done", { result: "ok" })
+  await flushPromises()
+  expect(waiting().exists()).toBe(false)
+})

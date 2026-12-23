@@ -240,6 +240,11 @@ def _parse_tool_config(data: dict[str, Any]) -> ToolConfigItem:
     )
 
 
+def _memory_settings(data: Any) -> dict[str, Any]:
+    """The ``memory:`` block; ``memory: false`` switches it off."""
+    return {"enabled": data} if isinstance(data, bool) else dict(data or {})
+
+
 def _parse_output_config_item(data: dict[str, Any]) -> OutputConfigItem:
     """Parse a single output configuration item."""
     reserved = {"type", "module", "class"}
@@ -529,7 +534,7 @@ def _construct_agent_config(
         session_key=config_data.get("session_key"),
         mcp_servers=list(config_data.get("mcp_servers") or []),
         plugins=list(config_data.get("plugins") or []),
-        memory=dict(config_data.get("memory") or {}),
+        memory=_memory_settings(config_data.get("memory")),
         history=dict(config_data.get("history") or {}),
         output_wiring=parse_wiring_list(config_data.get("output_wiring")),
         skills=list(config_data.get("skills") or []),

@@ -5,7 +5,7 @@
   <strong>一台“造 Agent 的机器”，让你不必每造一个新 Agent，就把机器本身重造一遍。</strong>
 </p>
 <p align="center">
-  <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/python-3.12%2B-blue" alt="Python 3.12+">
   <img src="https://img.shields.io/badge/license-KohakuTerrarium--1.0-green" alt="License">
   <img src="https://img.shields.io/badge/version-2.0.0-orange" alt="Version">
 </p>
@@ -41,7 +41,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 ```python
 from kohakuterrarium import Agent
 
-agent = await Agent.build("@kt-biome/creatures/swe")
+agent = await Agent.build("@kt-biome/creatures/swe", io="headless")
 await agent.start()
 result = await agent.run("Explain what this codebase does.")  # -> TurnResult
 print(result.text, result.usage)
@@ -111,7 +111,7 @@ KohakuTerrarium 把这套底层收拢到一处。于是下一种 Agent 形态的
 > 已安装桌面应用（Windows 安装包或 macOS `.dmg`）？终端命令 `kt`、`kt-cli` 和 `kt-tui`
 > 随应用一起提供，但默认关闭，需要手动打开一个开关——见下文[桌面应用](#桌面应用)。
 
-一行命令，只装给当前用户，不需要管理员权限，也不需要先装 Python（下载约 200 MB，占用约 800 MB 磁盘空间）：
+一行命令，只装给当前用户，不需要管理员权限，也不需要先装 Python（下载约 150 MB，占用约 600 MB 磁盘空间）：
 
 ```bash
 # Linux / macOS
@@ -127,7 +127,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 
 目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 芯片的 macOS、Windows x64。其他平台请用 pip。
 
-要把 KohakuTerrarium 当 Python 库用，或者已经有自己管理的环境？用 pip 安装（推荐 Python 3.12 或更新；CI 验证 3.12+，3.10 和 3.11 仅尽力支持）：
+要把 KohakuTerrarium 当 Python 库用，或者已经有自己管理的环境？用 pip 安装（只有 Python 3.12 以上经过测试）：
 
 ```bash
 pip install kohakuterrarium
@@ -346,6 +346,7 @@ async def main():
         "@kt-biome/creatures/general",
         llm="default",            # profile name, preset, or a provider instance
         tools=[count_words],      # plain functions become agent tools
+        io="headless",            # 由脚本自己打印答案
     )
     await agent.start()
     result = await agent.run("How many words in the README?", timeout=300)
@@ -600,7 +601,7 @@ Copyright 2024-2026 Shih-Ying Yeh (KohakuBlueLeaf) and contributors.
 ### 安装与设置
 
 **需要什么 Python 版本？**
-用一行命令安装时不需要，安装程序自带 Python。用 `pip install kohakuterrarium` 安装时需要 3.10 或更高，**推荐 3.12+**（CI 验证的就是这些版本）。
+用一行命令安装时不需要，安装程序自带 Python。用 `pip install kohakuterrarium` 安装时，只有 Python 3.12 以上经过测试。
 
 **支持哪些 LLM 提供商？**
 Codex OAuth、OpenAI/OpenRouter 风格的提供商、Anthropic 原生、Google Gemini、Kimi Code、GLM Coding Plan、本地 OpenAI 兼容服务器（Ollama、vLLM），以及其他 OpenAI 兼容的云提供商。用 `kt login`、`kt config llm add` 或提供商 API key 配置。`kt doctor` 可以验证配置。

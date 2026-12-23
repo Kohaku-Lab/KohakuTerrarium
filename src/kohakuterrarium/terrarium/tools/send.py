@@ -16,15 +16,17 @@ rejection message.
 import uuid
 from typing import Any
 
+import kohakuterrarium.terrarium.tools.hooks as group_hooks
 from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.core.channel import ChannelMessage
+from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
     ToolContext,
     ToolResult,
 )
-from kohakuterrarium.terrarium.channels.channels import nodes_not_reached
+from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.graph.ownership import descendants
 from kohakuterrarium.terrarium.tools.common import (
     err,
@@ -90,6 +92,11 @@ class GroupSendTool(BaseTool):
             return err("'to' and 'message' are required")
         target, target_error = resolve_target_or_error(gctx, to_id)
         if target_error is not None:
+            if group_hooks.write_outside(gctx.engine, gctx.caller, to_id, message):
+                return ok({"delivered": True, "to": to_id})
+            outside = ", ".join(group_hooks.outside_names(gctx.engine))
+            if outside:
+                return err(f"{target_error.error}. Outside the group: {outside}")
             return target_error
         if target.creature_id == gctx.caller.creature_id:
             return err("group_send cannot target the caller itself")
@@ -98,6 +105,7 @@ class GroupSendTool(BaseTool):
         if not (
             gctx.caller.is_privileged
             or target.is_privileged
+            or is_guest(target)
             or _same_line(gctx, target)
         ):
             return err(
@@ -231,19 +239,15 @@ class SendChannelTool(BaseTool):
             metadata=metadata if isinstance(metadata, dict) else {},
             reply_to=reply_to,
         )
-        await ch.send(msg)
+        sent = await send_and_confirm(ch, msg)
         result = {
             "channel": channel_name,
-            "message_id": msg.message_id,
             "caller_graph_id": gctx.graph.graph_id,
+            **sent.to_dict(),
         }
-        missed = await nodes_not_reached(msg)
-        if held := missed.get("held"):
-            result["held_for"] = held
+        if sent.held_for:
             result["note"] = (
                 "These machines are away. The message is delivered when they are "
                 "back; you are told if it is given up."
             )
-        if lost := missed.get("lost"):
-            result["not_delivered_to"] = lost
         return ok(result)

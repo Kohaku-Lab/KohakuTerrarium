@@ -39,6 +39,7 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.laboratory.config import DEFAULT_REQUEST_TIMEOUT_SECONDS
 from kohakuterrarium.laboratory.protocols import LabSender
+from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
     RequestEndedError,
     RequestTimeoutError,
@@ -59,13 +60,14 @@ from kohakuterrarium.terrarium.events import (
     EventFilter,
 )
 from kohakuterrarium.terrarium.service.history_remote import RemoteHistoryServiceMixin
+from kohakuterrarium.terrarium.service.guests import RemoteGuestServiceMixin
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.service.node.calls import RemoteNodeCallsMixin
 from kohakuterrarium.terrarium.service.node.link import CreatureNotHostedHere
 from kohakuterrarium.terrarium.service.pearls import RemotePearlServiceMixin
 from kohakuterrarium.terrarium.recipe.remote import RemoteRecipeServiceMixin
 from kohakuterrarium.terrarium.service.service import CreatureInfo
-from kohakuterrarium.terrarium.service.dto import BranchMutationResult
+from kohakuterrarium.terrarium.service.dto import BranchMutationResult, SentToChannel
 from kohakuterrarium.terrarium.service.subagent import RemoteSubagentServiceMixin
 from kohakuterrarium.terrarium.graph.topology import (
     ChannelInfo,
@@ -93,6 +95,19 @@ logger = get_logger(__name__)
 # the worker — they need a far larger ceiling than the 30s
 # control-plane default.
 TURN_REQUEST_TIMEOUT = 3600.0
+
+# Requests that change nothing, so they need not outlast a machine that is silent.
+_READS = frozenset("""
+    attach_policies channel_history channel_history_detail channel_history_page
+    chat_branches chat_history chat_history_detail chat_history_page
+    command_inventory creature_status get_creature_info get_env get_graph
+    get_module_options get_native_tool_options get_scratchpad get_system_prompt
+    get_working_dir job_output list_channels list_creatures list_graphs list_jobs
+    list_modules list_output_wiring list_pearls list_plugins list_triggers
+    native_tool_inventory read_pearl_content read_pearl_version
+    runtime_graph_snapshot session_attach_policies status_snapshot workspace_changes
+    workspace_diff
+    """.split())
 
 
 class RemoteEngineError(RuntimeError):
@@ -181,6 +196,7 @@ class RemoteTerrariumService(
     RemoteNodeCallsMixin,
     RemoteHistoryServiceMixin,
     RemotePearlServiceMixin,
+    RemoteGuestServiceMixin,
     RemoteSubagentServiceMixin,
     RemoteRecipeServiceMixin,
     RemoteDriveServiceMixin,
@@ -902,7 +918,7 @@ class RemoteTerrariumService(
         content: str | list[dict[str, Any]],
         *,
         sender: str = "human",
-    ) -> str:
+    ) -> SentToChannel:
         body = _maybe_raise(
             await self._req(
                 "send_channel_message",
@@ -914,7 +930,7 @@ class RemoteTerrariumService(
                 },
             )
         )
-        return str(body.get("message_id", ""))
+        return SentToChannel.from_dict(body)
 
     async def connect(
         self,
@@ -1040,13 +1056,16 @@ class RemoteTerrariumService(
         *,
         timeout: float | None = None,
     ) -> Any:
-        return await self._sender.request(
+        request = self._sender.request(
             to_node=self._target_node,
             namespace="terrarium.runtime",
             type=type_,
             body=body,
             timeout=timeout if timeout is not None else self._timeout,
         )
+        if type_ not in _READS:
+            return await request
+        return await while_heard(self._sender, self._target_node, request)
 
     async def _making_req(self, type_: str, body: dict[str, Any]) -> dict[str, Any]:
         """A request that makes creatures: the limits of its caller go along."""

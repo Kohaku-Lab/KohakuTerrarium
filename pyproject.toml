@@ -112,6 +112,8 @@ kt-ui = "kohakuterrarium.cli.entry.ui:main"
 # not installed).
 kt-cli = "kohakuterrarium.cli.entry.cli:main"
 kt-tui = "kohakuterrarium.cli.entry.tui:main"
+# What an agent outside KT (Claude Code, Codex, ...) uses inside a session.
+kt-link = "kohakuterrarium.link.client:main"
 # The previous front ends (== `kt run <creature> --mode cli|tui`), kept for one release.
 legacy-cli = "kohakuterrarium.cli.entry.cli:legacy_main"
 legacy-tui = "kohakuterrarium.cli.entry.tui:legacy_main"
@@ -201,10 +203,12 @@ exclude = ["kohakuterrarium-frontend*"]
 [tool.setuptools.package-data]
 "kohakuterrarium.builtin_skills" = ["**/*.md"]
 "kohakuterrarium.builtins.subagents" = ["*.md"]
+"kohakuterrarium.studio.gems" = ["creature/*"]
 "kohakuterrarium.api.remote_access.pairing" = ["page.html"]
 "kohakuterrarium.studio.editors" = ["templates_data/*.j2"]
 "kohakuterrarium.cli" = ["scaffold/ui_extension/*.tmpl"]
 "kohakuterrarium.studio.editors.starters" = ["data/*/*.yaml"]
+"kohakuterrarium.studio.setup.tutorial" = ["creatures/*/*"]
 "kohakuterrarium.api.auth.migrations" = ["*.sql"]
 "kohakuterrarium.packaging.systemd" = ["*.template"]
 "kohakuterrarium" = ["web_dist/**/*", "app_icons/*", "bundled_packages/**/*"]

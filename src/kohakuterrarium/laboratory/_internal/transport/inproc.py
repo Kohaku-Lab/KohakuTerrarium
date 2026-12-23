@@ -6,6 +6,7 @@ an address in the process-wide server registry.
 """
 
 import asyncio
+import time
 from collections.abc import AsyncIterator
 from typing import ClassVar
 
@@ -38,10 +39,19 @@ class InProcConnection:
         self._name = name
         # Pairing is deferred until both endpoints exist.
         self._peer: "InProcConnection | None" = None
+        self._heard_at = 0.0
 
     @property
     def is_alive(self) -> bool:
         return not self._closed and not self._peer_closed
+
+    @property
+    def heard_at(self) -> float:
+        return self._heard_at
+
+    @property
+    def is_private(self) -> bool:
+        return True
 
     async def send_frame(self, data: bytes) -> None:
         if self._closed:
@@ -59,6 +69,7 @@ class InProcConnection:
         if frame is None:
             self._peer_closed = True
             raise ConnectionClosed(f"{self._name}: peer closed")
+        self._heard_at = time.monotonic()
         return frame
 
     async def close(self) -> None:

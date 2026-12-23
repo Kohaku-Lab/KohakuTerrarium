@@ -27,9 +27,8 @@ Normal dispatch returns to the controller; `/btw` answers only the user.
 - Only `read`, `glob`, `grep`, `tree`. No writes, shell, web, graph coordination,
   or recursive delegation.
 - Inherited model, isolated provider required. Never reuse the parent provider.
-- Soft/hard budgets: 8/12 model calls, 24/40 tool calls. Stop expanding at soft;
-  hard blocks tools but allows text reporting. Absolute cap: 14 calls.
-- Timeout: 600 seconds. No automatic compaction or shared parent iteration pool.
+- Reminded to finish every 12 model calls and every 40 tool calls; nothing stops it.
+- No automatic compaction or shared parent iteration pool.
 - Report partial findings rather than inventing completion.
 
 ## Reference

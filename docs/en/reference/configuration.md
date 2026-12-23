@@ -69,16 +69,17 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `mcp_servers` | list | `[]` | no | Per-agent MCP servers. See [MCP servers](#mcp-servers-in-agent-config). |
 | `plugins` | list | `[]` | no | Plugins. See [Plugins](#plugins). |
 | `no_inherit` | list[str] | `[]` | no | Keys that replace (not merge) base values. E.g. `[tools, subagents]`. |
+| `memory` | bool \| dict | `true` | no | `false` leaves out the [`memory`](builtins.md#interactive-and-memory) tool; `{enabled: false}` says the same. |
 | `history` | dict | `{}` | no | Search of the session history: `history.embedding.{provider,model}`. See [History search](#history-search). |
 | `spawn` | dict | `{}` | no | How many creatures may live below others: `first`, `ratio`, `limit`. See [Spawn limits](#spawn-limits). |
 | `output_wiring` | list | `[]` | no | Per-creature automatic round-output routing. See [Output wiring](#output-wiring). |
 | `skills` | list[str] | `[]` | no | Package-skill opt-in list. Package skills default disabled unless named here; `"*"` enables all discovered package skills. |
 | `skill_index_budget_bytes` | int | `4096` | no | Byte budget for the auto-invoke procedural-skill index in the system prompt. |
 | `framework_hint_overrides` | dict[str,str] | `{}` | no | Creature-level override map for built-in framework-hint prose blocks. |
-| `disable_provider_tools` | list[str] | `[]` | no | Opt out of provider-native tools auto-injected by the active backend. |
+| `disable_provider_tools` | list[str] | `[]` | no | Leave out tools a creature gets by itself: the provider-native ones of the active backend and the MCP meta-tools. |
 | `max_iterations` | int \| null | `null` | no | Shared iteration budget for the parent controller and inheriting sub-agents. |
 | `sanitize_orphan_tool_calls` | bool | `true` | no | Drop orphan tool-call/tool-result fragments before sending history to the provider. |
-| `pwd_guard` | str | `"warn"` | no | File access outside the working directory: `warn` (the first attempt on a path is refused with a warning, a retry proceeds), `block` (always refused), or `off` (no check). The working directory is a default, not a sandbox; use the `sandbox` plugin for real capability limits. |
+| `pwd_guard` | str | `"warn"` | no | File access outside the working directory: `warn` (allowed; the result says so the first time a path is used), `block` (always refused), or `off` (no check). The working directory is a default, not a sandbox; use the `sandbox` plugin for real capability limits. |
 
 ### Controller block
 
@@ -438,7 +439,7 @@ List of tool entries. Each entry is a dict or a shorthand string
 | `module` | str | (none) | For `custom` (e.g. `./custom/tools/my_tool.py`) or `package`. |
 | `class` | str | (none) | Class to instantiate for `custom`/`package`. YAML key is `class`; stored on the `class_name` dataclass attribute. |
 | `doc` | str | (none) | Override for the skill documentation file. |
-| `options` | dict | `{}` | Tool-specific options. For builtins, top-level keys such as `timeout`, `max_output`, `working_dir`, `env`, and `notify_controller_on_background_complete` are mapped into `ToolConfig`; remaining keys stay in `config.extra`. |
+| `options` | dict | `{}` | Tool-specific options. For builtins, top-level keys such as `timeout`, `background_after`, `max_output`, `working_dir`, `env`, and `notify_controller_on_background_complete` are mapped into `ToolConfig`; `background_after` (default 60 seconds, 0 = off) is when `bash` or `python` without a `timeout` moves to the background; remaining keys stay in `config.extra`. |
 
 Tool types:
 
@@ -489,7 +490,8 @@ subagents:
 ```
 
 YAML-only inline config: use `type: custom` without `module`/`config`; unknown
-entry fields are forwarded into `SubAgentConfig.from_dict`:
+entry fields are forwarded into `SubAgentConfig.from_dict`. An entry with its own
+prompt, module or tools but no `type: custom` is a `ConfigError` in strict mode:
 
 ```yaml
 subagents:
@@ -617,8 +619,8 @@ Notes:
 - Unknown / stopped targets are logged and skipped; they never raise
   into the source creature's turn-finalisation.
 - The source's `_finalize_processing` runs to completion immediately;
-  each target's `_process_event` runs in its own `asyncio.Task` so a
-  slow receiver doesn't block the source.
+  the event is queued at each target at once, so a slow receiver doesn't
+  block the source.
 
 ### Termination
 
@@ -773,7 +775,8 @@ spawns are generation 1. At 0 a creature has no `group_add_node`.
 - `limit`: the number for this creature alone, in place of the rule. A
   privileged creature has no limit and ignores it.
 
-The values of the whole KT are in Settings, under Agent runtime, stored in
+The values of the whole KT are in Settings (web: Agent runtime; `kt ui`: Spawned
+creatures) and in [`kt config spawn`](cli.md#kt-config-spawn), stored in
 `~/.kohakuterrarium/spawn.json`:
 
 ```json
@@ -1122,6 +1125,13 @@ Anthropic cache markers to Chat Completions; `opencode-go` enables Go session
 routing. These settings do not change credentials or select a native client.
 In Settings, choose **Auto-detect** on a backend or **Inherit** on a preset to
 remove the explicit choice.
+
+Two optional marks say how plugins may use a model beside a creature
+([plugin hooks](plugin-hooks.md)): `background: true` on a preset makes it the
+small model for that work at its provider, and `background: false` rules it out.
+`parallel: false` on a backend says that its server should not get a request
+beside the creature's own; without it, that holds for servers on this machine
+or a private network.
 
 Built-in provider names (`codex`, `openai`, `openrouter`, `anthropic`,
 `gemini`, `mimo`, `kimi-code`, `glm-coding`) cannot be deleted; their

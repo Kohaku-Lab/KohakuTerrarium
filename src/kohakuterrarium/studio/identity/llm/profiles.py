@@ -49,6 +49,7 @@ def list_profiles_payload() -> list[dict[str, Any]]:
             "api_key_env": p.api_key_env or "",
             "max_context": p.max_context,
             "context_window": p.context_window,
+            "background": presets[key].background if key in presets else None,
             "max_output": p.max_output,
             "temperature": p.temperature,
             "reasoning_effort": p.reasoning_effort or "",
@@ -108,12 +109,14 @@ def save_profile_record(
     create_only: bool = False,
     api_dialect: str | None | _Unset = _Unset.VALUE,
     catalog_model_id: str | None = None,
+    background: bool | None = None,
 ) -> LLMPreset:
     """Validate and persist a preset, raising ``ValueError`` for bad input.
 
     An omitted ``context_window`` keeps the one the stored or built-in preset has;
     so do its context aliases and a legacy ``context`` group it was folded from.
     An omitted ``api_dialect`` preserves the override; ``None`` clears it.
+    An omitted ``background`` keeps what is saved.
     A create-only catalog save conflicts if another client saved a matching alias.
     """
     if not name or not model or not provider:
@@ -144,6 +147,7 @@ def save_profile_record(
         provider_native_tools=provider_native_tools,
         context_aliases=dict(context_aliases or {}),
         api_dialect=None if api_dialect is _Unset.VALUE else api_dialect,
+        background=background,
     )
     preset.inherit_context_fold(stored)
     if stored is not None and preset.retry_policy is None:

@@ -105,7 +105,7 @@ async def orchestrate(request: str) -> None:
 
     # The planner is ephemeral and its output is parsed by a pure transform.
     print("\n[1/3] Planning...")
-    planner = factory(make_specialist_config("planner"))
+    planner = factory(make_specialist_config("planner"), io="headless")
     plan = await (planner >> parse_plan)(request)
 
     print(f"\nPlan: {len(plan)} sub-tasks")
@@ -137,7 +137,8 @@ async def orchestrate(request: str) -> None:
                     make_specialist_config(
                         t.get("specialist", "writer"),
                         build_context(t),
-                    )
+                    ),
+                    io="headless",
                 )(t["description"])
                 for t in wave
             )

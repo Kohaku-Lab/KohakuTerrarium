@@ -3,7 +3,8 @@
 The desktop shell starts the server with ``KT_DESKTOP_LAUNCH_TOKEN`` set and opens
 ``/?kt_launch=<token>``. The first request that presents the token is redirected to
 the same URL without it and receives an ``HttpOnly; SameSite=Strict`` cookie; every
-other HTTP request and WebSocket handshake must carry that cookie. Requests whose
+other HTTP request and WebSocket handshake must carry that cookie, except those of
+``kt-link``, which bring an invitation or a key of their own. Requests whose
 ``Host`` or ``Origin`` is not loopback are refused, which closes DNS-rebinding and
 cross-site access to the loopback port. A request that the entrance for paired devices
 let in passes: it was checked there. With no token configured the middleware is not
@@ -18,10 +19,11 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api.auth.entrance_mark import device_of
+from kohakuterrarium.api.auth.link_paths import LINK_PATHS
 from kohakuterrarium.utils.desktop_launch import COOKIE_NAME, LAUNCH_ENV, QUERY_PARAM
 
 _LOOPBACK_NAMES = frozenset({"127.0.0.1", "localhost", "[::1]", "::1"})
-_UNGATED_PATHS = frozenset({"/healthz", "/readyz"})
+_UNGATED_PATHS = frozenset({"/healthz", "/readyz", *LINK_PATHS})
 
 
 class LaunchGate:

@@ -98,7 +98,7 @@ async def test_queued_withdrawal_does_not_interrupt_another_turn(
         if claimed:
             agent._consumer_resume.set()
             await asyncio.wait_for(llm.entered.wait(), 10)
-            assert agent._event_inbox.empty()
+            assert len(agent._event_inbox) == 1
         if withdraw == "cancel":
             second.cancel()
             with pytest.raises(asyncio.CancelledError):
@@ -369,7 +369,7 @@ async def test_timeout_leaves_out_a_question_somebody_can_answer(tmp_path, atten
         await agent.stop()
 
 
-async def test_stop_settles_claimed_tail(tmp_path):
+async def test_stop_settles_the_request_behind_the_running_one(tmp_path):
     llm = _GatedLLM()
     agent = await _build(tmp_path, llm)
     agent._consumer_resume.clear()
@@ -381,7 +381,7 @@ async def test_stop_settles_claimed_tail(tmp_path):
         await asyncio.sleep(0)
         agent._consumer_resume.set()
         await asyncio.wait_for(llm.entered.wait(), 10)
-        assert agent._event_inbox.empty()
+        assert len(agent._event_inbox) == 1
         await agent.stop()
         results = await asyncio.wait_for(asyncio.gather(*tasks), 1)
         assert results[1].status == "rejected"
@@ -528,7 +528,7 @@ async def test_human_interrupt_during_timeout_cleanup_is_preserved(tmp_path):
         await agent.stop()
 
 
-async def test_interrupt_keeps_claimed_request_before_new_arrival(tmp_path):
+async def test_interrupt_keeps_the_waiting_request_before_new_arrival(tmp_path):
     llm = _GatedLLM()
     agent = await _build(tmp_path, llm)
     agent._consumer_resume.clear()
@@ -540,7 +540,7 @@ async def test_interrupt_keeps_claimed_request_before_new_arrival(tmp_path):
         await asyncio.sleep(0)
         agent._consumer_resume.set()
         await asyncio.wait_for(llm.entered.wait(), 10)
-        assert agent._event_inbox.empty()
+        assert len(agent._event_inbox) == 1
         tasks.append(asyncio.create_task(agent.run("THIRD")))
         await asyncio.sleep(0)
         agent.interrupt()
@@ -580,10 +580,8 @@ async def test_completed_request_cannot_interrupt_next_owner(tmp_path):
         await agent.stop()
 
 
-@pytest.mark.parametrize("action", ["resume", "cancel_consumer"])
-async def test_claimed_request_waits_for_resume_and_settles_on_consumer_exit(
-    tmp_path, action
-):
+@pytest.mark.parametrize("action", ["resume", "stop"])
+async def test_queued_request_waits_for_resume_and_settles_on_stop(tmp_path, action):
     llm = _GatedLLM()
     agent = await _build(tmp_path, llm)
     agent._consumer_resume.clear()
@@ -595,7 +593,7 @@ async def test_claimed_request_waits_for_resume_and_settles_on_consumer_exit(
         await asyncio.sleep(0)
         agent._consumer_resume.set()
         await asyncio.wait_for(llm.entered.wait(), 10)
-        assert agent._event_inbox.empty()
+        assert len(agent._event_inbox) == 1
         agent.pause()
         llm.release.set()
         assert (await tasks[0]).status == "ok"
@@ -607,8 +605,7 @@ async def test_claimed_request_waits_for_resume_and_settles_on_consumer_exit(
             agent.resume()
             assert (await tasks[1]).text == "reply"
         else:
-            agent._consumer_task.cancel()
-            await asyncio.gather(agent._consumer_task, return_exceptions=True)
+            await agent.stop()
             assert (
                 await asyncio.wait_for(asyncio.shield(tasks[1]), 1)
             ).status == "rejected"
@@ -815,6 +812,30 @@ async def test_the_jobs_waited_for_are_announced_once_per_change(tmp_path):
     finally:
         job_a.release.set()
         job_b.release.set()
+        await asyncio.gather(settled, return_exceptions=True)
+        await agent.stop()
+
+
+async def test_an_unchanged_wait_is_announced_again_at_the_interval(tmp_path):
+    agent = await _build(tmp_path, ScriptedLLM([BACKGROUND_CALL, "done"]))
+    tool = _BlockingTool()
+    agent.add_tool(tool)
+    told = []
+    settled = asyncio.create_task(
+        agent.run_until_settled("GO", on_wait=told.append, wait_notice_every=0.02)
+    )
+
+    async def three_times():
+        while len(told) < 3:
+            await asyncio.sleep(0.01)
+
+    try:
+        await asyncio.wait_for(three_times(), 10)
+        assert told[0] and told[0] == told[1] == told[2]
+        tool.release.set()
+        assert (await asyncio.wait_for(settled, 10)).ok
+    finally:
+        tool.release.set()
         await asyncio.gather(settled, return_exceptions=True)
         await agent.stop()
 

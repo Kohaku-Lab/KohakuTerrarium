@@ -8,10 +8,13 @@ for isolation so they never touch the developer's real
 
 import asyncio
 import json
+import logging
 import threading
+from dataclasses import replace
 from typing import Any
 
 import pytest
+from packaging.version import Version
 
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.marketplace.types import (
@@ -513,22 +516,52 @@ class TestFrameworkConstraint:
             marketplace.DEFAULT_SOURCE_URL: _yaml_response(_sample_yaml()),
         }
 
-    def test_skips_incompatible_versions_un_pinned(self, monkeypatch):
-        # SAMPLE_REGISTRY's kt-biome declares >=1.5.0,<2.0.0.  Pretend
-        # the running framework is 2.5.0 → resolve must raise.
-        from packaging.version import Version
-
+    def test_the_newest_version_is_taken_when_none_names_this_framework(
+        self, monkeypatch, caplog
+    ):
         self._setup_default()
         monkeypatch.setattr(
             marketplace, "_current_framework_version", lambda: Version("2.5.0")
         )
-        with pytest.raises(IncompatibleFrameworkError) as exc:
+        monkeypatch.setattr(logging.getLogger("kohakuterrarium"), "propagate", True)
+        entry, version = asyncio.run(marketplace.resolve("@kt-biome"))
+        assert version.tag == "v1.2.0" and not marketplace.fits(entry, version)
+        assert "taking the newest" in caplog.text
+        note = marketplace.untried_note(entry.name, version.tag, entry.framework)
+        for part in ("kt-biome", "v1.2.0", "2.5.0", ">=1.5.0,<2.0.0"):
+            assert part in note
+        assert marketplace.untried_note("x", "v1", ">=2.0") == ""
+
+    def test_an_older_version_that_names_this_framework_is_preferred(self, monkeypatch):
+        def version(tag, framework, yanked=False):
+            return marketplace.MarketplaceVersion(
+                tag=tag, released="2026-01-01", framework=framework, yanked=yanked
+            )
+
+        entry = replace(
+            asyncio.run(_resolve_kt_biome())[0],
+            versions=(
+                version("v3", "<2.5", yanked=True),
+                version("v2", ">=9"),
+                version("v1", ">=2"),
+            ),
+        )
+
+        async def listed():
+            return [entry]
+
+        monkeypatch.setattr(marketplace, "fetch_marketplace", listed)
+        monkeypatch.setattr(
+            marketplace, "_current_framework_version", lambda: Version("2.4.0")
+        )
+        assert asyncio.run(marketplace.resolve("@kt-biome"))[1].tag == "v1"
+        monkeypatch.setattr(
+            marketplace, "_current_framework_version", lambda: Version("1.0.0")
+        )
+        assert asyncio.run(marketplace.resolve("@kt-biome"))[1].tag == "v2"
+        entry = replace(entry, versions=entry.versions[:1])
+        with pytest.raises(IncompatibleFrameworkError, match="yanked"):
             asyncio.run(marketplace.resolve("@kt-biome"))
-        # Error must mention the running framework + the constraint
-        # so the user knows exactly what to upgrade / downgrade.
-        msg = str(exc.value)
-        assert "2.5.0" in msg
-        assert ">=1.5.0,<2.0.0" in msg
 
     def test_explicit_version_pin_allows_incompatible(self, monkeypatch, caplog):
         # Explicit @x@v1.2.0 must still install even if the constraint
@@ -536,10 +569,6 @@ class TestFrameworkConstraint:
         # implementation logs a warning so the user is told it
         # happened (pinned here so a future refactor that silently
         # drops the warning can't slip past CI).
-        import logging
-
-        from packaging.version import Version
-
         self._setup_default()
         monkeypatch.setattr(
             marketplace, "_current_framework_version", lambda: Version("2.5.0")
@@ -572,8 +601,6 @@ class TestFrameworkConstraint:
     def test_malformed_constraint_is_permissive(self, monkeypatch):
         # A malformed constraint string in a marketplace entry must
         # not lock out every install — log + allow.
-        from packaging.version import Version
-
         monkeypatch.setattr(
             marketplace, "_current_framework_version", lambda: Version("1.5.0")
         )

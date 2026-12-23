@@ -106,11 +106,10 @@ class Board:
                 if job.kind != "tool":
                     continue
                 icon = "⏵" if job.background else "⚙"
-                where = "background" if job.background else "foreground"
                 items.append(
                     {
                         "label": f"{icon} {job.name}  {one_line(job.detail, 50)}",
-                        "detail": f"{entry.view.name} · {where} · {duration(time.monotonic() - job.started)}",
+                        "detail": f"{entry.view.name} · {job.where} · {duration(time.monotonic() - job.started)}",
                         "value": f"job:{cid}:{job.job_id}",
                         "group": "jobs",
                     }

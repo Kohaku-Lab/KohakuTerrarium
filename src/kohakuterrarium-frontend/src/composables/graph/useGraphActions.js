@@ -4,6 +4,7 @@
  * call refreshes the live snapshot and reports failures as toasts.
  */
 
+import { noteDelivery } from "@/stores/channelDelivery"
 import { useGraphLiveStore } from "@/stores/graph/live"
 import { useNotificationsStore } from "@/stores/notifications"
 import { useTabsStore } from "@/stores/tabs"
@@ -220,9 +221,11 @@ export function useGraphActions(view) {
   }
 
   function postToChannel(channel, content) {
-    return run(t("graph.toast.sendFailed"), () =>
-      terrariumAPI.sendToChannel(channel.sessionId, channel.name, content),
-    )
+    return run(t("graph.toast.sendFailed"), async () => {
+      const sent = await terrariumAPI.sendToChannel(channel.sessionId, channel.name, content)
+      noteDelivery(sent)
+      return sent
+    })
   }
 
   function openChatTab(sessionId, innerTab = null) {

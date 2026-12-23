@@ -26,6 +26,7 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`、`on_load` | 互動式使用者批准工具呼叫。 |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出檢視修改，由使用者套用（渲染器 `kt.view`）。預設關閉。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六個 `browser_*` 工具驅動的互動式 Chromium。 |
+| `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gem](../guides/gems.md) 的工具（`kt_*`）與提示詞。由 KT server 為 Gem 開啟；在其他生物裡不增加任何東西。 |
 
 `pre_*` hook 在低 priority 先跑。上面列的順序是預設註冊順序。
 
@@ -81,11 +82,25 @@ plugins:
 - **網路閘門**：當 `network=allow` 且設定了 `network_allowlist` 時，
   只有清單上的主機能過；否則在網路允許時全過。當 `network=deny` 時，
   所有網路工具呼叫都會拋 `PluginBlockError`。外掛內建一張以工具名稱
-  為鍵的表（`web_fetch`：其 `url` 參數；`web_search`：`duckduckgo.com`），
+  為鍵的表（`web_fetch`：其 `url` 參數；`web_search`：`duckduckgo.com`，
+  除非工具自己宣告主機），
   工具宣告的 `url_arguments`、`network_hosts`、`network_access` 會加到
   這張表上（見 [自訂模組](../guides/custom-modules.md#宣告網路使用)）。
   使用這些名稱的工具即使什麼都沒宣告也會受管制；每個主機或參數在一次
   呼叫中只檢查一次。
+- **內建工具需要列入允許清單的主機**（網頁本身之外）：
+
+  | 工具 | 主機 |
+  |---|---|
+  | `web_fetch`，`backend: auto` | 無；只有列出 `r.jina.ai` 時才會使用它 |
+  | `web_fetch`，`backend: deepseek` | `api.deepseek.com` |
+  | `web_search` | `duckduckgo.com`；`backend: codex` 為 `chatgpt.com`，DeepSeek 後端為 `api.deepseek.com` |
+  | `image_gen` | `chatgpt.com`，或 Codex 後端自己的 `base_url` 主機 |
+  | `grok_image_gen`、`video_gen` | `api.x.ai`（結果從 xAI 自己的主機下載） |
+
+  `web_fetch` 也會檢查每一次重新導向；它的瀏覽器（`crawl4ai`）在過濾代理之後
+  執行，因此指令碼與嵌入檔案同樣遵守政策。DuckDuckGo 搜尋只有在其他搜尋引擎的
+  主機也列出時才會詢問它們。
 - **網路政策服務**：啟用時外掛也透過 `runtime_services()` 發布
   `network_policy` 服務，供在工具 hook 之外建立連線的元件（例如過濾
   代理）使用。`check(host, port)` 回傳 `None` 表示允許，否則回傳簡短
@@ -171,7 +186,7 @@ plugins:
 
 | Option | 類型 | 預設 | 用途 |
 |--------|------|------|------|
-| `turn_budget` | `[soft, hard]` ints 或 null | null | LLM 回合數上限。soft = 警告；hard = 阻擋。 |
+| `turn_budget` | `[soft, hard]` ints 或 null | null | LLM 回合數上限。soft = 警告；hard = 阻擋。hard 為 `0` 時不阻擋，每 `soft` 個回合再警告一次；其他軸也一樣。 |
 | `tool_call_budget` | `[soft, hard]` ints 或 null | null | 總工具呼叫數上限。 |
 | `walltime_budget` | `[soft, hard]` 秒 或 null | null | 模型呼叫所花秒數的上限；不含工具與等待審批的時間。 |
 | `subagent_turn_budget` | `[soft, hard]` ints 或 null | null | 單一子 agent 執行的回合數上限。 |
@@ -382,7 +397,9 @@ creature 不受影響。
 
 網頁 UI 與 TUI 把批准渲染成輸出流上的內聯 prompt；CLI 也透過同一個
 output bus 出場，並經由 input loop 回覆。沒有使用者介面的無頭部署應該
-關掉 permgate 或設 `timeout_s`，讓沒人回應的呼叫被拒絕，而不是一直等。
+關掉 permgate 或設 `timeout_s`，讓沒人回應的呼叫被拒絕，而不是一直等。模型會被告知當時沒有人能回答。
+一輪在等待回答時因自己的 `timeout` 結束，`TurnResult.error` 與 `TurnTimeoutError`
+會寫出那個沒人回答的問題。
 
 ### 範例
 
@@ -453,8 +470,9 @@ plugins:
 | `profile_dir` | str | null | 持久化設定檔目錄；null = 每次啟動用完即丟的設定檔。 |
 | `allow_hosts` | list[str] | `[]` | 非空時，頁面只能連到這些主機。樣式：`host`、`*.host`、`host:port`、`[v6]:port`。 |
 | `block_hosts` | list[str] | `[]` | 頁面永遠不能連到的主機；最先檢查。這裡的 IP 位址也會擋下解析到它的主機名稱。 |
-| `allow_loopback` | bool | false | 允許 loopback 位址（本機開發伺服器）。 |
-| `allow_private` | bool | false | 允許私有、電信級 NAT 與 IPv6 unique-local 位址。 |
+| `allow_loopback` | bool | true | 允許 loopback 位址（本機開發伺服器）。 |
+| `allow_private` | bool | true | 允許私有、電信級 NAT 與 IPv6 unique-local 位址。 |
+| `allow_host_api` | bool | false | 允許本機上的 KohakuTerrarium 伺服器（API、多節點、MCP）。 |
 | `secrets` | dict | `{}` | 密鑰名稱，各自對應 `{env: VAR_NAME, origins: [...]}`（非空的 `scheme://host[:port]` 清單），供 `type` 動作使用；只會輸入到這些來源，值會從結果中遮蔽。 |
 | `nav_timeout_s` | float | 30 | 導覽逾時秒數。 |
 | `action_timeout_s` | float | 5 | 每個動作的逾時秒數；一批 `browser_act` 最多 60 秒，若（此值 + 10 秒）的三倍更長則取後者。 |
@@ -471,8 +489,9 @@ plugins:
   option、停用）還在關閉時，絕不會啟動新的瀏覽器。不再回應的瀏覽器會連同它啟動的
   所有行程一起被強制結束。
 - **網路。** 所有流量都經過工作階段擁有的過濾代理，每一跳、每個子資源、彈出視窗與
-  WebSocket 都會被判斷。loopback 與私有位址除非放行否則拒絕；link-local 位址（含
-  雲端 metadata）一律拒絕。
+  WebSocket 都會被判斷。loopback 與私有位址預設放行，可用 option 關閉；本機上
+  KohakuTerrarium 自己的伺服器埠預設拒絕（`allow_host_api` 可放行）；link-local 位址
+  （含雲端 metadata）一律拒絕。
 - **sandbox。** 代理依宿主此刻發布的 sandbox `network_policy` 服務判定每條新連線；
   只要還有連線開著，每 2 秒重新判定已開的連線（每次瀏覽器呼叫時也立刻判定），
   關掉 sandbox 現在拒絕的連線。下載在寫入任何東西之前先用它的 `write_policy` 檢查。
@@ -489,7 +508,6 @@ plugins:
 plugins:
   - name: browser
     options:
-      allow_loopback: true
       allow_hosts: ["localhost", "127.0.0.1"]
   - name: permgate
     options:

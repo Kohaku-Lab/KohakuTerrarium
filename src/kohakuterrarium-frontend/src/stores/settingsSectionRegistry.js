@@ -100,12 +100,13 @@ export function visibleSettingsGroups() {
     }))
 }
 
-/** Register the built-in groups, and the sections that SettingsPage draws itself. Idempotent. */
-export function registerInlineSettingsSections(sections) {
+/** Register the built-in groups and `sections`; SettingsPage draws those without a component. Idempotent. */
+export function registerBuiltinSections(sections) {
   for (const group of BUILTIN_GROUPS) {
     if (!settingsGroups.has(group.id)) registerSettingsGroup(group)
   }
   for (const section of sections) {
-    if (!settingsSections.has(section.id)) registerSettingsSection({ ...section, inline: true })
+    if (!settingsSections.has(section.id))
+      registerSettingsSection({ ...section, inline: !section.component })
   }
 }

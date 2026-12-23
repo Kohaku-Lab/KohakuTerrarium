@@ -626,7 +626,9 @@ class TestBrowserIntegration:
             assert "port closed by the sandbox" in str(caught.value)
             assert listener.total_hits() == 0
 
-            strict = browser.BrowserSession(browser.BrowserOptions())
+            strict = browser.BrowserSession(
+                browser.BrowserOptions(allow_loopback=False)
+            )
             with pytest.raises(browser.NavigationBlockedError, match="loopback"):
                 await strict.read_page(site.url("/rendered"))
             assert strict.state == "new"

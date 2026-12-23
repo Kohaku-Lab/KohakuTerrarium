@@ -24,14 +24,15 @@ async for event in flow.connect(ConnectRequest("key", key=typed), "zh-TW").event
 | `providers.py` | names, key pages, known key shapes |
 | `memory.py` | a local model that fits this computer |
 | `texts/` | every sentence in English, Traditional and Simplified Chinese |
+| `tutorial/` | the practice folder, its two creatures and the five lessons |
 
 ## What holds
 
 - Detection opens no login file, reads no variable value and sends nothing
   outside this computer. It asks local model servers for their list, and a
   program with a status command whether it is signed in.
-- The login of another application is read after consent. The consent is stored
-  once the login has worked (`llm/profiles/login_consent.py`).
+- The login of another application is read when the user chooses it
+  (`llm/profiles/login_consent.py`).
 - A model counts as connected after it has answered one short request. The
   request is announced before it is sent and is not repeated.
 - The check runs with the configuration that would be saved, held only in
@@ -42,6 +43,19 @@ async for event in flow.connect(ConnectRequest("key", key=typed), "zh-TW").event
 - A key in the environment works without setup, but setup still offers itself
   until something was chosen. A saved session means setup never opens by itself.
 - Who may set up is decided by the API layer, not here.
+
+## The tutorial
+
+`Tutorial(service)` leads one practice session. A screen draws `view()`; for the
+button of a lesson it calls `act()`, sends the returned message as the user would,
+or shows what is named in `open`. Whether a lesson happened is read from the
+session: its messages and who spoke in the channel. `setup.json` keeps only the
+lesson and what is done, so closing any screen loses nothing.
+
+Without a model the two creatures use the selector `demo/demo-<language>`
+(`llm/demo/`). It plays a script for the last message; everything around it is
+real. It is in no model list, cannot be the default, and its answer does not count
+as the first answer.
 
 ## Events of an attempt
 

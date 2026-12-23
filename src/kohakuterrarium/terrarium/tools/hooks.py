@@ -11,6 +11,7 @@ When no hook is registered, calls degrade gracefully:
 - :func:`apply_creature_name` falls back to ``creature.name = name``.
 - :func:`list_spawnable` returns an empty list (the model's
   ``group_status`` simply omits the catalog).
+- :func:`outside_names` is empty and :func:`write_outside` reaches nobody.
 - :func:`resolve_workspace` returns ``None`` (workspace-scoped lookups
   fall back to package-only).
 
@@ -33,12 +34,18 @@ NameApplyHook = Callable[[Any, str], None]
 SpawnableHook = Callable[[Any], list[dict]]
 # (engine, creature) -> Any (workspace handle or None)
 WorkspaceResolverHook = Callable[..., Any]
+# (engine) -> names of those who can be written to from every graph
+OutsideNamesHook = Callable[[Any], list[str]]
+# (engine, sender, name, message) -> whether somebody of that name got it
+OutsideDeliverHook = Callable[[Any, Any, str, Any], bool]
 
 
 _store_attach: StoreAttachHook | None = None
 _name_apply: NameApplyHook | None = None
 _spawnable: SpawnableHook | None = None
 _workspace_resolver: WorkspaceResolverHook | None = None
+_outside_names: OutsideNamesHook | None = None
+_outside_deliver: OutsideDeliverHook | None = None
 
 
 def register_store_attach(hook: StoreAttachHook) -> None:
@@ -59,6 +66,12 @@ def register_spawnable(hook: SpawnableHook) -> None:
 def register_workspace_resolver(hook: WorkspaceResolverHook) -> None:
     global _workspace_resolver
     _workspace_resolver = hook
+
+
+def register_outside(names: OutsideNamesHook, deliver: OutsideDeliverHook) -> None:
+    """Who can be written to from outside its graph, and how."""
+    global _outside_names, _outside_deliver
+    _outside_names, _outside_deliver = names, deliver
 
 
 async def attach_session_store(
@@ -113,3 +126,21 @@ def resolve_workspace(engine: Any, creature: Any) -> Any | None:
         return _workspace_resolver(engine, creature)
     except Exception:
         return None
+
+
+def outside_names(engine: Any) -> list[str]:
+    """Names :func:`write_outside` knows; the user's own managers of the whole KT."""
+    if _outside_names is None:
+        return []
+    try:
+        return _outside_names(engine)
+    except Exception:
+        logger.warning("Names outside the group are unknown", exc_info=True)
+        return []
+
+
+def write_outside(engine: Any, sender: Any, name: str, message: Any) -> bool:
+    """Send ``message`` to somebody outside the graph; whether ``name`` is known."""
+    if _outside_deliver is None:
+        return False
+    return _outside_deliver(engine, sender, name, message)
