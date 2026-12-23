@@ -152,7 +152,10 @@ async def test_the_server_log_does_not_show_tickets(ann, caplog, ws):
     listener = socket.socket()
     listener.bind(("127.0.0.1", 0))
     port = listener.getsockname()[1]
-    config = uvicorn.Config(app, log_config=None, ws=ws, lifespan="off")
+    # The level of an earlier server in this process stays, so this one names its own.
+    config = uvicorn.Config(
+        app, log_config=None, log_level="info", ws=ws, lifespan="off"
+    )
     server = uvicorn.Server(config)
     serving = asyncio.create_task(server.serve([listener]))
     good = tickets.issue(ME, None, admin_token=True)

@@ -41,7 +41,11 @@ class _Agent:
         self.calls = []
 
     async def run(self, content, **kwargs):
-        self.calls.append((content, kwargs))
+        self.calls.append(("run", content, kwargs))
+        return self.result
+
+    async def run_until_settled(self, content, **kwargs):
+        self.calls.append(("run_until_settled", content, kwargs))
         return self.result
 
 
@@ -92,11 +96,57 @@ class TestRunTask:
         assert "Session saved" in out.err
         assert session.exists()
 
-    async def test_the_task_is_sent_as_one_turn_with_the_timeout(self, capsys):
+    @pytest.mark.parametrize(
+        ("background_wait", "idle_timeout", "limit"),
+        [(600.0, 600.0, " for up to 600 s"), (float("inf"), None, "")],
+    )
+    async def test_the_task_runs_until_its_background_work_is_done(
+        self, capsys, background_wait, idle_timeout, limit
+    ):
         agent = _Agent(TurnResult(status="ok", text="done"))
-        assert await run._run_task(agent, "do it", 30.0) == 0
+        assert await run._run_task(agent, "do it", 30.0, background_wait) == 0
+        ((name, content, options),) = agent.calls
+        on_wait = options.pop("on_wait")
+        assert (name, content) == ("run_until_settled", "do it")
+        assert options == {
+            "timeout": 30.0,
+            "idle_timeout": idle_timeout,
+            "source": "task",
+            "raise_on_error": False,
+        }
+        assert capsys.readouterr().out == "done\n"
+        on_wait(["bash[ab12cd] (npm run dev)", "explore[99]"])
+        out = capsys.readouterr()
+        assert out.out == ""
+        assert out.err == (
+            f"Waiting{limit} for background work (--task-background-wait): "
+            "bash[ab12cd] (npm run dev), explore[99]\n"
+        )
+
+    def test_the_wait_has_a_limit_unless_it_is_lifted(self, capsys):
+        parser = cli_main._build_parser()
+
+        def wait(*options):
+            args = parser.parse_args(["run", "x", "--task", "t", *options])
+            return args.task_background_wait
+
+        assert wait() == run.TASK_BACKGROUND_WAIT == 3600
+        assert wait("--task-background-wait", "0") == 0
+        assert wait("--task-background-wait", "inf") == float("inf")
+        for bad in ("-1", "nan", "soon"):
+            with pytest.raises(SystemExit):
+                wait(f"--task-background-wait={bad}")
+        assert "not 0 or more seconds" in capsys.readouterr().err
+
+    async def test_a_background_wait_of_zero_ends_with_the_first_turn(self, capsys):
+        agent = _Agent(TurnResult(status="ok", text="done"))
+        assert await run._run_task(agent, "do it", 30.0, 0) == 0
         assert agent.calls == [
-            ("do it", {"timeout": 30.0, "source": "task", "raise_on_error": False})
+            (
+                "run",
+                "do it",
+                {"timeout": 30.0, "source": "task", "raise_on_error": False},
+            )
         ]
         assert capsys.readouterr().out == "done\n"
 
@@ -112,7 +162,7 @@ class TestRunTask:
     async def test_a_failed_turn_exits_non_zero_and_keeps_what_was_said(
         self, capsys, result, code, message
     ):
-        assert await run._run_task(_Agent(result), "do it", None) == code
+        assert await run._run_task(_Agent(result), "do it", None, 60) == code
         out = capsys.readouterr()
         assert out.out == ("partial\n" if result.text else "")
         assert out.err == f"Error: {message}\n"
@@ -226,6 +276,10 @@ class TestTaskArguments:
         assert cli_main._dispatch_run(args) == 0
         assert (seen["task"], seen["task_timeout"]) == ("go", 90.0)
         assert seen["session"] is None
+        assert seen["task_background_wait"] == 3600
+        args = self._parse("--task", "go", "--task-background-wait", "45")
+        assert cli_main._dispatch_run(args) == 0
+        assert seen["task_background_wait"] == 45.0
         assert seen["task_foreground"] is False
         args = self._parse("--task", "go", "--task-foreground")
         assert cli_main._dispatch_run(args) == 0

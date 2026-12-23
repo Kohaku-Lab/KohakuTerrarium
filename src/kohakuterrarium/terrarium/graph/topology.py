@@ -27,6 +27,10 @@ class ChannelInfo:
     description: str = ""
     # The per-creature channel a recipe creates, named after its creature.
     direct: bool = False
+    # The creature the channel belongs to; None leaves it to privileged ones.
+    creator: str | None = None
+    # Only the creator's line and privileged creatures add members to it.
+    closed: bool = False
 
 
 def direct_channel_description(creature_name: str) -> str:
@@ -61,7 +65,7 @@ class GraphTopology:
     parent_links: dict[str, str] = field(default_factory=dict)
     # creature_id -> membership key; members sharing a key connect like a channel.
     member_groups: dict[str, str] = field(default_factory=dict)
-    # Population cap for runtime spawning; 0 means unbounded.
+    # Population cap for spawning, kept across merges and splits; 0 means none.
     max_creatures: int = 0
 
     def __post_init__(self) -> None:
@@ -187,15 +191,21 @@ def remove_creature(
     May split the graph if removing the creature breaks connectivity
     (``split=False`` keeps the remaining members together — for undoing an
     add, which must restore the graph exactly). May leave the graph empty
-    (the empty graph is dropped).
+    (the empty graph is dropped). Its children and channels go to its parent.
     """
     g = state.graph_of(creature_id)
     g.creature_ids.discard(creature_id)
     g.listen_edges.pop(creature_id, None)
     g.send_edges.pop(creature_id, None)
-    g.parent_links.pop(creature_id, None)
+    heir = g.parent_links.pop(creature_id, None)
     for child in [c for c, p in g.parent_links.items() if p == creature_id]:
-        del g.parent_links[child]
+        if heir is None:
+            del g.parent_links[child]
+        else:
+            g.parent_links[child] = heir
+    for name, info in g.channels.items():
+        if info.creator == creature_id:
+            g.channels[name] = replace(info, creator=heir)
     g.member_groups.pop(creature_id, None)
     state.creature_to_graph.pop(creature_id, None)
 
@@ -258,18 +268,51 @@ def add_channel(
     *,
     description: str = "",
     direct: bool = False,
+    creator: str | None = None,
+    closed: bool | None = None,
 ) -> ChannelInfo:
     """Declare a channel inside a graph.  Channel names are
     graph-unique; declaring a channel that already exists is an error.
+
+    ``closed=None`` closes a direct channel and leaves any other open.
     """
     g = state.graphs.get(graph_id)
     if g is None:
         raise KeyError(f"graph {graph_id!r} does not exist")
     if name in g.channels:
         raise ValueError(f"channel {name!r} already declared in graph {graph_id!r}")
-    info = ChannelInfo(name=name, description=description, direct=direct)
+    info = ChannelInfo(
+        name=name,
+        description=description,
+        direct=direct,
+        creator=creator,
+        closed=direct if closed is None else closed,
+    )
     g.channels[name] = info
     return info
+
+
+def update_channel(
+    state: TopologyState,
+    graph_id: str,
+    name: str,
+    *,
+    description: str | None = None,
+    closed: bool | None = None,
+) -> ChannelInfo:
+    """Change a channel's description or whether it is closed; None keeps one."""
+    g = state.graphs.get(graph_id)
+    if g is None:
+        raise KeyError(f"graph {graph_id!r} does not exist")
+    if name not in g.channels:
+        raise KeyError(f"channel {name!r} not in graph {graph_id!r}")
+    info = g.channels[name]
+    g.channels[name] = replace(
+        info,
+        description=info.description if description is None else description,
+        closed=info.closed if closed is None else closed,
+    )
+    return g.channels[name]
 
 
 def rename_channel(
@@ -527,6 +570,7 @@ def _merge_graphs(state: TopologyState, a: str, b: str) -> TopologyDelta:
         ga.send_edges.setdefault(cid, set()).update(sends)
     ga.parent_links.update(gb.parent_links)
     ga.member_groups.update(gb.member_groups)
+    ga.max_creatures = max(ga.max_creatures, gb.max_creatures)
     for cid in gb.creature_ids:
         state.creature_to_graph[cid] = a
     del state.graphs[b]
@@ -573,8 +617,7 @@ def _normalize_components(
     g.send_edges = {cid: set(old_send.get(cid, ())) for cid in keep}
     g.parent_links = {c: p for c, p in old_links.items() if c in keep}
     g.member_groups = {c: k for c, k in old_groups.items() if c in keep}
-    used = _channels_used_by(keep, old_listen, old_send)
-    g.channels = {n: info for n, info in old_channels.items() if n in used}
+    g.channels = _component_channels(keep, old_channels, old_listen, old_send)
 
     # spawn new graphs for the other components
     for comp in components[1:]:
@@ -582,16 +625,15 @@ def _normalize_components(
         new_id = reserved.pop(0) if reserved else new_graph_id()
         comp_listen = {cid: set(old_listen.get(cid, ())) for cid in comp}
         comp_send = {cid: set(old_send.get(cid, ())) for cid in comp}
-        comp_used = _channels_used_by(comp, comp_listen, comp_send)
-        comp_channels = {n: info for n, info in old_channels.items() if n in comp_used}
         new_g = GraphTopology(
             graph_id=new_id,
             creature_ids=comp,
-            channels=comp_channels,
+            channels=_component_channels(comp, old_channels, comp_listen, comp_send),
             listen_edges=comp_listen,
             send_edges=comp_send,
             parent_links={c: p for c, p in old_links.items() if c in comp},
             member_groups={c: k for c, k in old_groups.items() if c in comp},
+            max_creatures=g.max_creatures,
         )
         state.graphs[new_id] = new_g
         for cid in comp:
@@ -610,13 +652,23 @@ def _normalize_components(
     )
 
 
-def _channels_used_by(
+def _component_channels(
     creatures: OrderedSet[str],
+    channels: dict[str, ChannelInfo],
     listen: dict[str, set[str]],
     send: dict[str, set[str]],
-) -> set[str]:
+) -> dict[str, ChannelInfo]:
+    """The channels ``creatures`` use, without a creator that is not among them."""
     used: set[str] = set()
     for cid in creatures:
         used.update(listen.get(cid, ()))
         used.update(send.get(cid, ()))
-    return used
+    return {
+        name: (
+            info
+            if info.creator is None or info.creator in creatures
+            else replace(info, creator=None)
+        )
+        for name, info in channels.items()
+        if name in used
+    }

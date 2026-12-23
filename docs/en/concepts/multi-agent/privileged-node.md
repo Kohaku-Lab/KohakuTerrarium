@@ -1,6 +1,6 @@
 ---
 title: Privileged node
-summary: A creature in a graph with group tools registered. The `root:` recipe keyword promotes one node to this state.
+summary: A creature that may change its whole graph. Every other creature changes only the team below it.
 tags:
   - concepts
   - multi-agent
@@ -12,29 +12,31 @@ tags:
 
 ## What it is
 
-A **privileged node** is a creature inside a [graph](../glossary.md#graph)
-that has been granted the [group tools](../glossary.md#group-tools)
-needed to mutate the graph it belongs to: spawn or remove other
-creatures, draw or delete channels, start or stop members, query
-graph status. Structurally it is just another creature: same config,
-same modules, same lifecycle. What makes it "privileged" is the
-runtime flag (`creature.is_privileged = True`) and the corresponding
-tool registration the engine performs at promotion time.
+Every creature in a [graph](../glossary.md#graph) holds the
+[group tools](../glossary.md#group-tools) and leads the part of the graph
+below it: the creatures it spawned, and the ones they spawned. A
+**privileged node** leads the whole graph. It may change every creature and
+channel in it, whoever made them, except another privileged node: only the
+user removes, stops, pauses or kills one of those.
 
-`root:` in a terrarium recipe is one specific way to mark a node as
-privileged. Recipes can also mark members privileged inline; engine
-APIs accept a `privileged=True` flag at creature-add time. Tool-
-spawned worker creatures (via `group_add_node`) are *not* privileged
-by default, so workers can't fork peers without explicit elevation.
+Structurally it is just another creature: same config, same modules, same
+lifecycle. The difference is one runtime flag, `creature.is_privileged`.
+
+- A creature the **user** adds is privileged: from the web, the CLI, the API,
+  or `Terrarium.add_creature(...)` in a program.
+- A creature **another creature** spawns is not, and has a limited
+  [spawn budget](#how-far-a-team-may-grow).
+- A **recipe** says it itself: the `root:` node and members marked
+  `privileged: true` are privileged, every other member is an ordinary
+  creature with the default budget.
 
 ## Why it exists
 
 Two needs share the same answer:
 
 1. **A graph that can edit itself.** Multi-agent work often discovers
-   the team shape mid-task. Some node has to be allowed to call
-   `group_add_node`, `group_channel`, etc. The flag identifies which
-   ones.
+   the team shape mid-task. Every creature shapes its own part; the flag
+   identifies the ones that may reshape the whole.
 2. **A user-facing surface.** When a human is interacting with a
    graph, they need a single counterparty to talk to. That node
    typically wants the same authority (see what's happening, spawn
@@ -48,21 +50,54 @@ into, root listening on every other channel in the graph). The
 underlying mechanism is the privilege flag plus the wiring; "root" is
 just the convention.
 
-## Teams below a privileged node
+## Who may do what
 
-Every creature can run a team of its own without being privileged. It holds
-`group_spawn_child`, `group_remove_node`, `group_start_node`,
-`group_stop_node` and `group_channel`, limited to its team: the creatures it
-spawned, or that they spawned.
+"Own team" is the creature itself and everything below it.
 
-- It stops, starts and removes only its team. A member that still has
-  children is removed after them.
-- It wires itself and its team, on a channel it is on or one nobody outside
-  its team uses, and deletes only a channel nobody outside its team uses.
-- `group_send` runs between a creature and the one that spawned it, and from
-  a creature down to its team.
+| Tool | Ordinary creature | Privileged node |
+|---|---|---|
+| `group_status` | sees the whole group; reads the messages of channels it is on | same, all messages |
+| `group_add_node` | while a generation is left | always, within the total |
+| `group_remove_node`, `group_start_node`, `group_stop_node`, `group_pause_node`, `group_resume_node`, `group_kill_node` | the creatures below it | every creature that is not privileged |
+| `group_channel` | see below | every channel |
+| `group_wire` | from its own team, to its own team, its creator or a privileged node | any |
+| `group_send` | to its creator, its own team or a privileged node | any |
 
-A privileged node keeps authority over the whole graph.
+Nobody uses these tools on itself, and only a privileged node or the user may
+make a change that cuts the graph in two.
+
+**Channels.** A channel is open unless it is closed. Everybody joins an open
+one with their own team; into a closed one, only the side of its creator and
+privileged nodes add members. A creature changes, closes or deletes a channel
+its team made, or one that only its team uses. It may take outsiders off a
+channel its team made, or delete it under them; they get a message about it.
+It never puts an outsider on a channel. The inbox channel each creature of a
+recipe has belongs to that creature and is closed.
+
+**Removal.** The children and the channels of a removed creature go to the
+creature that spawned it. `subtree: true` removes everything below it too.
+Without a creator above, they belong to no creature: privileged nodes and the
+user manage them.
+
+## How far a team may grow
+
+Two limits hold for every spawn, set by `spawn:` in the creature's
+[config](../../reference/configuration.md#spawn-limits):
+
+- **`generations`** (default 2). A child of a privileged node starts with this
+  many generations below it, its child has one less, and so on. At 0 a
+  creature has no `group_add_node`.
+- **`total`** (default 20). As many creatures may live at the same time below
+  the topmost creature of a line. Removing one makes room.
+
+Both take a number or `unlimited`. A child's own config, and the
+`generations` argument of `group_add_node`, only make it stricter. The user
+changes the limits of a running creature in the web UI or with
+`Terrarium.set_spawn_budget(...)`. A recipe's `max_creatures` caps the whole
+graph in addition.
+
+Creator, generations, channel owner, closed state and `max_creatures` are
+saved with the session and survive resume, merge and split.
 
 ## How we define it
 
@@ -83,9 +118,9 @@ terrarium:
 
 The recipe loader builds the node, marks it privileged, opens (or
 reuses) a `report_to_root` channel, makes every other creature wired
-to send on it, makes the node listen on every other channel in the
-graph, and force-registers the group tools. It is also mounted as the
-user-facing surface (TUI / CLI / web tab).
+to send on it, and makes the node listen on every other channel in the
+graph. It is also mounted as the user-facing surface (TUI / CLI / web
+tab). To the group tools it is a privileged node like any other.
 
 ### 2. Inline `privileged: true` on a recipe member
 
@@ -102,47 +137,45 @@ Used when you want a privileged member that isn't the user-facing
 surface; for example, a privileged "supervisor" sitting alongside
 several workers, with a separate user-facing root.
 
-### 3. Imperative promotion
+### 3. Adding a creature yourself
 
 ```python
 async with Terrarium() as engine:
-    sup = await engine.add_creature(
-        "@kt-biome/creatures/general",
-        is_privileged=True,
-    )
-    # sup carries group tools immediately
+    sup = await engine.add_creature("@kt-biome/creatures/general")
+    assert sup.is_privileged
 
-# or, for the full root-style wiring (report_to_root + listen-all):
-from kohakuterrarium.terrarium.root import assign_root_to
-assign_root_to(engine, sup)
+    # An ordinary member, as in a recipe:
+    worker = await engine.add_creature(
+        "@kt-biome/creatures/swe", graph=sup.graph_id, is_privileged=False
+    )
+
+    # Root-style wiring (report_to_root + listen on every channel):
+    await engine.assign_root(sup)
 ```
 
-`engine.add_creature(..., is_privileged=True)` is the minimal
-promotion: the flag is set and `force_register_privileged_tools` runs.
-`assign_root_to(engine, creature)` is the full root-style helper:
-privilege plus the `report_to_root` channel plus listen-all wiring.
+`is_privileged` left out means privileged, unless `parent_creature_id` names
+the creature that spawned the new one.
 
 ## How we implement it
 
 - **Privilege flag:** `Creature.is_privileged`, a runtime property of
   the creature handle, not the underlying agent config.
-- **Tool registration:** `terrarium/tools/group.py` exposes
-  `force_register_basic_tools` (always) and
-  `force_register_privileged_tools` (only on privileged nodes). The
-  privileged surface is `group_add_node`, `group_remove_node`,
-  `group_start_node`, `group_stop_node`, `group_channel`, `group_wire`,
-  `group_status`.
+- **Rules:** every group tool asks `terrarium/tools/permission.py`; who is
+  below whom comes from `terrarium/graph/ownership.py`, the spawn limits from
+  `terrarium/spawn/budget.py`.
+- **Tool registration:** `terrarium/tools/group.py:sync_group_tools` gives
+  every creature the group tools and takes `group_add_node` away when no
+  generation is left.
 - **Recipe `root:`:** the recipe loader calls `assign_root_to` after
   the node is built. `terrarium/root.py:assign_root_to` ensures the
   `report_to_root` channel exists, wires every other creature in the
   graph to send on it, makes the privileged node listen on every
-  pre-existing channel, marks it privileged, and registers the
-  privileged tool surface.
+  pre-existing channel, and marks it privileged.
 - **Topology refresh:** the runtime-prompt subscriber listens for
   `TOPOLOGY_CHANGED` events and regenerates the "graph awareness"
-  block on every creature affected by the change, so a privileged
-  node's prompt always reflects the current creatures, channels, and
-  wiring.
+  block on every creature affected by the change: its channels and
+  wires, whose team it leads, and how far that team may grow.
+  `group_status` lists the members.
 
 ## What you can therefore do
 
@@ -150,14 +183,13 @@ privilege plus the `report_to_root` channel plus listen-all wiring.
   the SWE fix the auth bug, then have the reviewer approve it." The
   node sends messages through channels and watches `report_to_root`
   for completion.
-- **Dynamic team construction.** A privileged node calls
+- **Dynamic team construction.** A creature calls
   `group_add_node` to spawn specialists, `group_channel` to declare
   channels, `group_wire` to add output-wiring edges, and
   `group_remove_node` / `group_stop_node` to wind members down.
-- **Cross-graph rewiring.** `group_channel` with a target outside the
-  caller's graph routes through `Terrarium.connect`, which merges the
-  two graphs (and their session stores) so the caller can take
-  ownership of a previously-independent creature.
+- **Teams of teams.** A lead spawns a specialist, the specialist its own
+  helpers and a closed channel for them. The lead can still stop, rewire or
+  remove any of them; a sibling team cannot.
 - **Multiple privileged nodes per graph.** Nothing requires there to
   be exactly one. A graph can carry a user-facing root plus a
   privileged supervisor, or several supervisors splitting the team.
@@ -168,9 +200,8 @@ privilege plus the `report_to_root` channel plus listen-all wiring.
 ## Don't be bounded
 
 Graphs without any privileged node are perfectly valid: think
-headless pipelines, cron-driven coordination, batch jobs. Privilege
-is a convenience for runtime authoring; if your team shape is fixed
-by the recipe, you may never need it.
+headless pipelines, cron-driven coordination, batch jobs. Their members
+still grow and manage teams of their own.
 
 ## See also
 
@@ -181,4 +212,4 @@ by the recipe, you may never need it.
 - [Multi-agent overview](README.md): where privileged nodes fit in
   the model.
 - [group_* tools in reference/builtins.md](../../reference/builtins.md):
-  the privileged toolset.
+  the arguments of each tool.

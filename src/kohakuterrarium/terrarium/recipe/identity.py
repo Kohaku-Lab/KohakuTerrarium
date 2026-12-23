@@ -32,6 +32,10 @@ class RecipeIdentityReservations:
         self._lock = asyncio.Lock()
         self._reserved: set[str] = set()
 
+    def holds(self, runtime_id: str) -> bool:
+        """Whether a creature that is being built has this ID."""
+        return runtime_id in self._reserved
+
     @contextmanager
     def avoiding(self, runtime_ids: object) -> Iterator[None]:
         """Give out none of the IDs a controller says are taken, in this block."""

@@ -26,6 +26,25 @@ WORK_ENTER = (("read", "read"), ("answer", "answer"), ("menu", "actions"))
 # groups of what works in full screen only
 ON_PAGES = (FULL_SCREEN, GRAPH, WORK, DEBUG, SETTINGS)
 
+# what ↑↓, ←→ and enter do on each kind of control of an inline block; elsewhere ↑↓ move on
+BLOCK = {
+    "slider": {"←→": "change"},
+    "number": {"←→": "change"},
+    "rating": {"←→": "change"},
+    "select": {"←→": "choose"},
+    "radio": {"←→": "choose"},
+    "toggle": {"enter": "on / off"},
+    "checkbox": {"enter": "on / off"},
+    "text": {"enter": "next"},
+    "button": {"enter": "press"},
+    "buttons": {"←→": "choose", "enter": "press"},
+    "quiz": {"←→": "choose", "enter": "answer"},
+    "quiz_row": {"↑↓": "choose", "enter": "answer"},
+    "tabs": {"←→": "switch"},
+    "table": {"←→": "column", "enter": "sort"},
+    "tree": {"↑↓": "pick", "←→": "open, close"},
+}
+
 Hint = Callable[[KeyState], str]
 
 # bound only while the palette is open: they would take these keys from the input box
@@ -68,7 +87,27 @@ def _drafting(s: KeyState) -> bool:
     return s.typing and s.draft and not s.picking
 
 
+def _free(s: KeyState) -> bool:
+    """Nothing is open that names its own keys."""
+    return s.typing or s.paging or s.inside
+
+
+def _in_block(key: str, s: KeyState, word: str = "") -> str:
+    return BLOCK[s.block].get(key, word) if s.inside else ""
+
+
+def _pick(s: KeyState) -> str:
+    return _in_block("↑↓", s, "move") or ("pick" if s.picking or s.paging else "")
+
+
+def _change(s: KeyState) -> str:
+    changes = s.form or (s.paging and "change" in s.can)
+    return _in_block("←→", s) or ("change" if changes else "")
+
+
 def _enter(s: KeyState) -> str:
+    if s.inside:
+        return _in_block("enter", s)
     if s.picking:
         return "open" if s.covered else "run"
     if s.paging and s.page == "work":
@@ -90,6 +129,8 @@ def _enter(s: KeyState) -> str:
 def _tab(s: KeyState) -> str:
     if s.picking:
         return "" if s.covered else "fill in"
+    if s.inside:
+        return "next"
     return "next field" if s.form else ""
 
 
@@ -110,6 +151,8 @@ def _step_back(s: KeyState) -> str:
         return "close"
     if s.writing:
         return "cancel"
+    if s.inside:
+        return "leave"
     if s.opened:
         return "back"
     if s.editing:
@@ -129,16 +172,21 @@ KEYS = (
         "open what waits above the input",
         WAITING,
         (("f2", "answer"),),
-        _when("answer", lambda s: s.waiting > 0 and (s.typing or s.paging)),
+        _when("answer", lambda s: s.waiting > 0 and _free(s)),
     ),
     Key(
         "alt+j",
         "show the next one waiting",
         WAITING,
         (("alt+j", "next_approval"),),
-        _when("next one", lambda s: s.waiting > 1 and (s.typing or s.paging)),
+        _when("next one", lambda s: s.waiting > 1 and _free(s)),
     ),
-    Key("tab", "next area, control or field", EVERYWHERE, hint=_tab),
+    Key(
+        "tab",
+        "next area, control or field; from the input: into the newest block",
+        EVERYWHERE,
+        hint=_tab,
+    ),
     Key(
         "s",
         "the creature sends to the channel, or no longer",
@@ -219,7 +267,7 @@ KEYS = (
         "↑↓",
         "pick; in the input: what was sent before",
         EVERYWHERE,
-        hint=_when("pick", lambda s: s.picking or s.paging),
+        hint=_pick,
     ),
     Key(
         "←→",
@@ -233,10 +281,7 @@ KEYS = (
         "←→",
         "change a choice",
         EVERYWHERE,
-        hint=_when(
-            "change",
-            lambda s: s.form or (s.paging and "change" in s.can),
-        ),
+        hint=_change,
     ),
     Key("enter", "send; while a turn runs: queue", WRITING, hint=_enter),
     Key(
@@ -437,7 +482,7 @@ KEYS = (
         "go to anything: a creature, channel, command, model, setting",
         EVERYWHERE,
         (("ctrl+k", "palette"),),
-        _when("go to…", lambda s: _empty(s) or s.paging),
+        _when("go to…", lambda s: _empty(s) or s.paging or s.inside),
         right=True,
     ),
     Key(
@@ -450,7 +495,7 @@ KEYS = (
         "these keys (? in an empty input, /keys)",
         EVERYWHERE,
         (("f1", "help"),),
-        _when("keys", lambda s: s.paging or _empty(s)),
+        _when("keys", lambda s: s.paging or _empty(s) or s.inside),
         right=True,
     ),
     Key(
@@ -460,7 +505,11 @@ KEYS = (
         tuple((f"alt+{n}", f"page_{n}") for n in range(1, 6)),
         _when("pages", lambda s: s.paging),
     ),
-    Key("ctrl+↑", "pick a message, then its keys are on the last row", FULL_SCREEN),
+    Key(
+        "ctrl+↑",
+        "pick a message, then its keys are on the last row; enter uses its block",
+        FULL_SCREEN,
+    ),
     Key("ctrl+f", "find in the conversation", FULL_SCREEN),
     Key(
         "pgup pgdn",

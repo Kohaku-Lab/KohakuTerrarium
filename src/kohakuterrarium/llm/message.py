@@ -464,10 +464,25 @@ def coalesce_user_contents(contents: list[Any]) -> Any:
     A single entry passes through verbatim so the common case stays
     cheap.
     """
+    return join_user_contents(contents)[0]
+
+
+def join_user_contents(contents: list[Any]) -> tuple[Any, list[int]]:
+    """Return the body of ``coalesce_user_contents`` and where each entry starts.
+
+    A start is a character offset in a text body and a part index in a parts list.
+    """
     if len(contents) == 1:
-        return contents[0]
+        return contents[0], [0]
+    starts: list[int] = []
     if all(isinstance(c, str) for c in contents):
-        return "\n\n".join(c for c in contents if c)
+        body = ""
+        for c in contents:
+            if c and body:
+                body += "\n\n"
+            starts.append(len(body))
+            body += c
+        return body, starts
     # Mixed-modal — flatten into one content-parts list with text
     # separators between entries so a downstream provider sees them
     # as one logical user turn. Entries arrive as dicts (web POST) or
@@ -478,8 +493,9 @@ def coalesce_user_contents(contents: list[Any]) -> Any:
     for idx, c in enumerate(contents):
         if idx > 0:
             parts.append({"type": "text", "text": "\n\n"})
+        starts.append(len(parts))
         if isinstance(c, str):
             parts.append({"type": "text", "text": c})
         elif isinstance(c, list):
             parts.extend(p for p in content_parts_to_dicts(c) if isinstance(p, dict))
-    return parts
+    return parts, starts

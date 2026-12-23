@@ -13,21 +13,18 @@ the channel — we surface the available outgoing channels in the
 rejection message.
 """
 
-import asyncio
 import uuid
 from typing import Any
 
 from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.core.channel import ChannelMessage
-from kohakuterrarium.core.events import create_creature_output_event
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
     ToolContext,
     ToolResult,
 )
-from kohakuterrarium.terrarium.tools.context import team_ids
-from kohakuterrarium.terrarium.wiring.output import notify_inbound_delivery
+from kohakuterrarium.terrarium.graph.ownership import descendants
 from kohakuterrarium.terrarium.tools.common import (
     err,
     missing_channel_error,
@@ -35,36 +32,16 @@ from kohakuterrarium.terrarium.tools.common import (
     resolve_or_error,
     resolve_target_or_error,
 )
-from kohakuterrarium.utils.logging import get_logger
-
-_logger = get_logger(__name__)
-
-
-def _log_send_error(task: asyncio.Task, source: str, target: str) -> None:
-    """Done-callback for ``group_send`` delivery tasks.
-
-    Retrieve and log receiver-side exceptions so detached task failures are not
-    reported only by asyncio.
-    """
-    if task.cancelled():
-        return
-    exc = task.exception()
-    if exc is None:
-        return
-    _logger.warning(
-        "group_send delivery failed inside receiver",
-        source=source,
-        target=target,
-        error=str(exc),
-    )
+from kohakuterrarium.terrarium.tools.deliver import deliver_direct
+from kohakuterrarium.terrarium.tools.permission import join_refusal
 
 
 def _same_line(gctx: Any, target: Any) -> bool:
     """Whether the target is the caller's parent or on the caller's team."""
-    links = getattr(gctx.graph, "parent_links", None) or {}
-    if links.get(gctx.caller.creature_id) == target.creature_id:
-        return True
-    return target.creature_id in team_ids(gctx)
+    caller_id = gctx.caller.creature_id
+    return gctx.graph.parent_links.get(
+        caller_id
+    ) == target.creature_id or target.creature_id in descendants(gctx.graph, caller_id)
 
 
 @register_builtin("group_send")
@@ -103,7 +80,7 @@ class GroupSendTool(BaseTool):
         self, args: dict[str, Any], context: ToolContext | None = None
     ) -> ToolResult:
         # Registered on every engine creature; the gate is per call.
-        gctx, err_result = resolve_or_error(context, require_privileged=False)
+        gctx, err_result = resolve_or_error(context)
         if err_result is not None:
             return err_result
         to_id = (args.get("to") or "").strip()
@@ -127,36 +104,7 @@ class GroupSendTool(BaseTool):
                 "creatures, to the creature that spawned them and to creatures "
                 f"they spawned; {target.name!r} is none of these"
             )
-        prompt = f"[direct from {gctx.caller.name}] {message}"
-        event = create_creature_output_event(
-            source=gctx.caller.name,
-            target=target.name,
-            content=message,
-            with_content=True,
-            source_event_type="group_send",
-            turn_index=0,
-            prompt_override=prompt,
-        )
-        # Runs before the delivery task so the receiver's chat tab shows
-        # the inbound banner ahead of any turn output it provokes.
-        notify_inbound_delivery(
-            target.agent,
-            source=gctx.caller.name,
-            to=target.name,
-            content=message,
-            with_content=True,
-            source_event_type="group_send",
-            turn_index=0,
-        )
-        task = asyncio.create_task(
-            target.agent._process_event(event),
-            name=f"group_send_{gctx.caller.name}_to_{target.name}",
-        )
-        task.add_done_callback(
-            lambda t, src=gctx.caller.name, tgt=target.name: _log_send_error(
-                t, src, tgt
-            )
-        )
+        deliver_direct(gctx.caller, target, message, "group_send")
         # Generate a tracking id for the model's reference; the
         # underlying TriggerEvent doesn't carry one of its own.
         message_id = f"direct_{uuid.uuid4().hex[:12]}"
@@ -208,7 +156,7 @@ class SendChannelTool(BaseTool):
         # ``send_channel`` is registered on every engine creature; the
         # send-edge requirement (below) gates calls per-channel rather
         # than at resolver time.
-        gctx, err_result = resolve_or_error(context, require_privileged=False)
+        gctx, err_result = resolve_or_error(context)
         if err_result is not None:
             return err_result
         channel_name = (args.get("channel") or "").strip()
@@ -256,22 +204,15 @@ class SendChannelTool(BaseTool):
         except (AttributeError, KeyError, TypeError):
             return err("could not verify caller channel permissions; send denied")
         if channel_name not in sends:
-            # Privileged callers can self-wire; non-privileged need a
-            # privileged creature to wire them.
-            if gctx.caller.is_privileged:
-                return err(
-                    f"you are not wired as sender on {channel_name!r}; "
-                    f"your outgoing channels: {sorted(sends)}. "
-                    f"Self-wire via group_channel(action='wire', "
-                    f"direction='send', channel={channel_name!r}, "
-                    f"creature_id={gctx.caller.creature_id!r})."
-                )
+            closed = join_refusal(gctx, (gctx.caller,), channel_name)
             return err(
                 f"you are not wired as sender on {channel_name!r}; "
                 f"your outgoing channels: {sorted(sends)}. "
-                f"Ask the privileged creature to wire you via "
-                f"group_channel(action='wire', direction='send', "
-                f"channel={channel_name!r}, creature_id={gctx.caller.creature_id!r})."
+                + (
+                    closed
+                    or "Join it with group_channel(action='wire', "
+                    f"channel={channel_name!r}, direction='send')."
+                )
             )
         env = gctx.engine._environments.get(graph.graph_id)
         registry = getattr(env, "shared_channels", None) if env is not None else None

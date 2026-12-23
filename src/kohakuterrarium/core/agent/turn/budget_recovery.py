@@ -4,6 +4,10 @@ import json
 from typing import Any
 
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.conversation.model_notes import (
+    MODEL_NOTES_KEY,
+    notes_after_drop,
+)
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.recovery.errors import drop_last_tool_round
 from kohakuterrarium.utils.logging import get_logger
@@ -24,9 +28,16 @@ def apply_emergency_drop(
 ) -> None:
     """Give a conversation the messages a provider kept after dropping a tool round."""
     try:
-        serialized = [_message_to_conversation_json(msg) for msg in messages]
         _, retained = drop_last_tool_round(conversation.snapshot_messages())
         identities = [msg.pop("metadata", {}) for msg in retained]
+        if any(MODEL_NOTES_KEY in metadata for metadata in identities):
+            # The request has the notes in its text; the conversation does not.
+            messages = retained
+            identities = [
+                _notes_after_deserializer(msg, metadata)
+                for msg, metadata in zip(retained, identities)
+            ]
+        serialized = [_message_to_conversation_json(msg) for msg in messages]
         if retained == messages:
             for msg, metadata in zip(serialized, identities):
                 msg["metadata"] = metadata
@@ -70,10 +81,18 @@ def apply_context_repair(conversation: Conversation, repair: ContextRepair) -> i
         changed, repaired = repair.apply(snapshot)
         if not changed:
             return 0
+        sent = {id(msg.get("metadata")): msg["content"] for msg in snapshot}
         messages = []
         for msg in repaired:
             msg = dict(msg)
             metadata = msg.pop("metadata", {}) or {}
+            notes = metadata.get(MODEL_NOTES_KEY)
+            if notes and isinstance(msg["content"], list):
+                kept = [
+                    part in msg["content"] and _kept_by_deserializer(part)
+                    for part in sent[id(metadata)]
+                ]
+                metadata = {**metadata, MODEL_NOTES_KEY: notes_after_drop(notes, kept)}
             serialized = _message_to_conversation_json(msg)
             serialized["metadata"] = metadata
             messages.append(serialized)
@@ -97,6 +116,22 @@ def apply_context_repair(conversation: Conversation, repair: ContextRepair) -> i
             exc_info=True,
         )
         return 0
+
+
+def _kept_by_deserializer(part: Any) -> bool:
+    """Whether ``Conversation.from_json`` keeps this serialized content part."""
+    return isinstance(part, dict) and part.get("type") in ("text", "image_url")
+
+
+def _notes_after_deserializer(
+    msg: dict[str, Any], metadata: dict[str, Any]
+) -> dict[str, Any]:
+    notes = metadata.get(MODEL_NOTES_KEY)
+    content = msg.get("content")
+    if not notes or not isinstance(content, list):
+        return metadata
+    kept = [_kept_by_deserializer(part) for part in content]
+    return {**metadata, MODEL_NOTES_KEY: notes_after_drop(notes, kept)}
 
 
 def _message_to_conversation_json(msg: dict[str, Any]) -> dict[str, Any]:

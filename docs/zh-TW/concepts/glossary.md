@@ -141,25 +141,23 @@ terrarium 配方裡的 `root:` 關鍵字，用來指明哪一個節點是圖中�
 
 ## Privileged node / 特權節點
 
-被授予[群組工具](#group-tools--群組工具)、可以變更所屬圖的生物：生成
-或移除其他生物、繪製或刪除頻道、啟動或停止成員。被
-[`root:`](#root--root-關鍵字)指定的節點預設就是特權；配方可以在其他成
-員上 inline 標記為特權（`privileged: true`）；引擎也接受在
-add_creature 時傳入 `is_privileged=True`。透過工具生成的工人生物（經
-由 `group_add_node`）**不是**特權：工人沒被顯式提權前不能再分叉同
-儕。特權是執行期生物 handle 的屬性，與底層 agent 設定無關：同一份
-設定可以在某個 terrarium 裡以特權身份執行、在另一個裡以非特權身份執
-行。完整說明：[特權節點](multi-agent/privileged-node.md)。
+可以用[群組工具](#group-tools--群組工具)變更整張[圖](#graph--圖)的生物：每一隻
+本身不是特權的生物，以及每一條頻道。一般生物只能變更自己底下的團隊，也就是它生成的
+生物與它們再生成的生物。使用者加入的生物是特權；由另一隻生物生成的不是，並且有
+生成額度；配方中 [`root:`](#root--root-關鍵字) 節點與標記 `privileged: true` 的成員
+是特權。特權是執行期生物 handle 的屬性，與底層 agent 設定無關：同一份設定可以在
+某個 terrarium 裡以特權身份執行、在另一個裡以非特權身份執行。完整說明：
+[特權節點](multi-agent/privileged-node.md)。
 
 ## Group tools / 群組工具
 
-一組內建工具（`group_add_node`、`group_remove_node`、`group_start_node`、
-`group_stop_node`、`group_channel`、`group_wire`、`group_status`、
-`group_send`），用於從內部變更或檢查一個[圖](#graph--圖)。僅註冊在
-[特權節點](#privileged-node--特權節點)上。它們合在一起就是執行期的
-「圖編輯器」，讓 LLM 驅動的特權節點在執行中演化團隊；每一次變更都
-會發出 `EngineEvent`，讓 observer 與執行期提示詞保持同步。完整說明：
-[builtins 參考](../reference/builtins.md)。
+從內部檢查或變更一個[圖](#graph--圖)的內建工具：`group_status`、`group_send`、
+`group_add_node`、`group_remove_node`、`group_start_node`、`group_stop_node`、
+`group_pause_node`、`group_resume_node`、`group_kill_node`、`group_channel`、
+`group_wire`。每隻生物都有，用在自己的團隊上；
+[特權節點](#privileged-node--特權節點)則用在整張圖上。沒有剩餘代數的生物沒有
+`group_add_node`。每一次變更都會發出 `EngineEvent`，讓 observer 與執行期提示詞保持
+同步。完整說明：[builtins 參考](../reference/builtins.md)。
 
 ## Hot-plug / 熱插拔
 
@@ -167,8 +165,8 @@ add_creature 時傳入 `is_privileged=True`。透過工具生成的工人生物�
 接線邊，**不需要重啟**。引擎處理記帳：新成員的觸發器注入與持久化綁定；
 被移除的成員的觸發器拆除以及任何
 [自動分裂](#auto-split--auto-merge--自動分裂--自動合併)。可以透過命令
-式 API（`Terrarium.add_creature`、`connect`、`disconnect`）或由特權節
-點呼叫的[群組工具](#group-tools--群組工具)使用。
+式 API（`Terrarium.add_creature`、`connect`、`disconnect`）或由生物
+呼叫的[群組工具](#group-tools--群組工具)使用。
 
 ## Auto-split / Auto-merge / 自動分裂 / 自動合併
 

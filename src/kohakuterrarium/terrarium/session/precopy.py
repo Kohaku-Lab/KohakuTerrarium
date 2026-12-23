@@ -199,12 +199,12 @@ async def topology_change(
     membership pass straight through.
     """
     graph_ids = list(graph_ids)
-    if _plan(engine, graph_ids, change) is None:
+    if plan_change(engine, graph_ids, change) is None:
         yield
         return
     async with engine._topology_lock:
         prepared = PreparedCopies()
-        delta = _plan(engine, graph_ids, change)
+        delta = plan_change(engine, graph_ids, change)
         try:
             if delta is not None:
                 if delta.kind == "merge":
@@ -237,7 +237,7 @@ async def drain_retired(engine: "Terrarium") -> None:
         await finish_owned(asyncio.to_thread(engine._retired_stores.pop(0)))
 
 
-def _plan(
+def plan_change(
     engine: "Terrarium",
     graph_ids: list[str],
     change: Callable[[TopologyState], TopologyDelta],

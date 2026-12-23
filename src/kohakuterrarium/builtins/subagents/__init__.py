@@ -11,7 +11,6 @@ _SUBAGENT_EXPORTS = {
     "FORK_CONFIG": "kohakuterrarium.builtins.subagents.fork",
     "MEMORY_READ_CONFIG": "kohakuterrarium.builtins.subagents.memory_read",
     "MEMORY_WRITE_CONFIG": "kohakuterrarium.builtins.subagents.memory_write",
-    "RESPONSE_CONFIG": "kohakuterrarium.builtins.subagents.response",
     "SUMMARIZE_CONFIG": "kohakuterrarium.builtins.subagents.summarize",
 }
 

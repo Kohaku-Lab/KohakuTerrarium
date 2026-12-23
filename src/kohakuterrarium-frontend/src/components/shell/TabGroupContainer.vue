@@ -9,7 +9,7 @@
   <div class="flex-1 flex flex-col overflow-hidden">
     <SplitTreeNode v-if="tabs.tabTree" :node="tabs.tabTree" :path="[]" :on-set-ratio="setRatio">
       <template #leaf="{ id }">
-        <TabGroup :group-id="id" />
+        <TabGroup :key="id" :group-id="id" />
       </template>
     </SplitTreeNode>
   </div>

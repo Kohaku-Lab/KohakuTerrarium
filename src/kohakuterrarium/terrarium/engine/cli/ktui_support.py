@@ -6,24 +6,26 @@ for the features ktui uses rather than a version, so any source checkout that ha
 """
 
 import importlib
+from inspect import signature
 from operator import attrgetter
 from pathlib import Path
 from types import ModuleType
 
-# what ktui needs that came with kohakutui 0.3.0
-REQUIRED = ("Matrix", "Frame", "Heatmap", "App.open_url")
+# what ktui uses of kohakutui: names, and parameters of ``App``
+REQUIRED = ("Matrix", "Frame", "Heatmap", "App.open_url", "App(report_keys)")
 INSTALL = (
-    'ktui needs kohakutui 0.3.0 or newer: pip install -U "kohakuterrarium[ktui]", or '
+    'ktui needs a newer kohakutui: pip install -U "kohakuterrarium[ktui]", or '
     "KohakuTUI from source: pip install -e <path to KohakuTUI>."
 )
 
 
 def _has(module: ModuleType, name: str) -> bool:
+    name, _, parameter = name.rstrip(")").partition("(")
     try:
-        attrgetter(name)(module)
-    except AttributeError:
+        found = attrgetter(name)(module)
+        return not parameter or parameter in signature(found).parameters
+    except (AttributeError, TypeError):
         return False
-    return True
 
 
 def ktui_unavailable() -> str | None:

@@ -126,7 +126,7 @@ presets: `src/kohakuterrarium/modules/sandbox/profile.py`.
   tool server, against the directory the plugin was loaded with. In audit
   mode it logs and allows; each call follows the plugin's current options.
 - **Spawned creatures**: a creature spawned by a sandboxed creature
-  (`group_add_node`, `group_spawn_child`) runs the same sandbox. It starts
+  (`group_add_node`) runs the same sandbox. It starts
   from the spawner's options, `locked` and `fs_write_allow` included, and
   the sandbox is switched on for it even when its own config leaves it off.
   What the child's config sets can only tighten an axis: the stricter of
@@ -499,8 +499,7 @@ Sub-agents follow the parent's gate: the question goes out on the parent's
 output and names the sub-agent. With no output router on the parent the call is
 denied. See [the parent's policies](../guides/sub-agents.md#the-parents-policies).
 
-A creature spawned by a creature with permgate (`group_add_node`,
-`group_spawn_child`) runs permgate too, and so do the ones it spawns. It starts
+A creature spawned by a creature with permgate (`group_add_node`) runs permgate too, and so do the ones it spawns. It starts
 from the spawner's options at that moment, even when its own config leaves
 permgate off. What its own config sets can only make it stricter: a tool passes
 unasked only where both let it pass, and the shorter `timeout_s` counts. "Always

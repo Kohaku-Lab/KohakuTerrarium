@@ -158,14 +158,15 @@ For programmatic snapshots, see [`Agent.capture_context()`](../reference/python.
 
 ## Service presets
 
-`response`, `summarize`, `memory_read`, and `memory_write` remain available with
-their existing service-specific behavior. They are not automatically added to
+`summarize`, `memory_read`, and `memory_write` remain available with their
+existing service-specific behavior. They are not automatically added to
 kt-biome's general creature. Their existing budget defaults are 40/60 model
 calls and 75/100 tool calls, with the `auto-compact` plugin pack selected.
 
 ## Migration from older configurations
 
-`worker`, `plan`, `research`, and `coordinator` are no longer builtin sub-agents.
+`worker`, `plan`, `research`, `coordinator`, and `response` are no longer builtin
+sub-agents.
 Unknown or removed builtin entries produce a warning naming the entry and are
 skipped, including in strict startup. Valid entries still register and the
 creature remains runnable. Updating KT before kt-biome therefore does not brick

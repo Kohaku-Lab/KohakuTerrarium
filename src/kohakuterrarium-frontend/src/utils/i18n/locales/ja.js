@@ -812,7 +812,7 @@ export default {
   "graph.confirm.splits": "セッションは {n} 個に分かれます:",
   "graph.confirm.removeCreature": "{name} を取り除きますか？",
   "graph.confirm.removeCreatureBody":
-    "{name} は停止してセッションから外れます。チャンネルと配線も一緒に外れます。",
+    "{name} は停止してセッションから外れます。接続も一緒に外れますが、チャンネルは残ります。",
   "graph.confirm.interruptsTurn": "今のターンは中断されます。",
   "graph.confirm.privileged":
     "これは特権ノードです。管理されているクリーチャーは管理者を失います。",
@@ -1664,7 +1664,6 @@ export default {
   "shell.rail.collapse": "サイドバーを畳む",
   "shell.rail.expand": "サイドバーを開く",
   "shell.rail.openInWindow": "新しいウィンドウで開く",
-  "popout.returnToMain": "メインウィンドウに戻す",
 
   "shell.quick.studio": "Studio",
   "shell.quick.settings": "設定",

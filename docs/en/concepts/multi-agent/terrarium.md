@@ -222,7 +222,7 @@ management concerns above the engine, use [`Studio`](../studio.md).
   automatically, with no dependency on the LLM remembering `send_message`.
 - **Hot-plug specialists.** Add a new creature mid-session without
   restart; the existing channels pick it up. Available imperatively
-  on `Terrarium`, or to a privileged node inside the graph through
+  on `Terrarium`, or to a creature inside the graph through
   the [group tools](../glossary.md#group-tools) (`group_add_node`,
   `group_channel`, `group_wire`, …).
 - **Non-destructive monitoring.** Subscribe to the engine event
