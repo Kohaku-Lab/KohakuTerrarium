@@ -77,6 +77,8 @@ export function useRoomMembers(ctx, channel) {
     const room = channel()
     const mode = modeOf(members.value.find((member) => member.name === name) || {})
     if (!mode || !(await setMode(name, "", { room }))) return
+    // One whom only this channel kept in the session is in another one now.
+    if (!creatures.value.some((creature) => creature.name === name)) return
     notes.push({
       level: "ok",
       title: t("room.left", { name, channel: room }),

@@ -56,7 +56,7 @@ const props = defineProps({ payload: { type: Object, required: true } })
 defineEmits(["back"])
 
 const LABEL = "block px-4 pt-4 pb-1.5 text-xs font-semibold tracking-[0.05em] text-warm-600 dark:text-warm-400"
-const FIELD = "kt-v2-canvas kt-v2-edge block font-sans w-[calc(100%-2rem)] mx-4 min-h-11 px-3 py-2.5 border rounded-xl text-base text-warm-800 dark:text-warm-100 placeholder-warm-500 focus:outline-none focus:border-iolite"
+const FIELD = "kt-v2-canvas kt-v2-edge block font-sans w-[calc(100%-2rem)] mx-4 min-h-11 px-3 py-2.5 border rounded-xl text-base text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite"
 const ROW = "kt-v2-line w-full min-h-[52px] flex items-center gap-3 px-4 py-2 border-x-0 border-b-0 border-t text-left text-[15.5px] text-warm-800 dark:text-warm-100"
 const NOBODY = ""
 

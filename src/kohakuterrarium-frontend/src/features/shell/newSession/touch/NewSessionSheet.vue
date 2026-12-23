@@ -4,7 +4,7 @@
   <AttachSheet v-else-if="page === 'attach'" :depth="2" @close="close" @back="page = ''" @files="attachFiles" />
   <AppSheet v-else :title="t('lab.new.title')" test-id="new-session-sheet" @close="close">
     <div class="px-3 pt-3">
-      <ChatComposer ref="composerEl" v-model="text" v-model:attachments="attachments" compact-mode host-attach managed-submit :send-on-enter="false" :show-context-actions="false" :disabled="starting" :placeholder="t('touch.new.what')" :labels="labels" :attachment-transform="namePastedFile" @attach="open('attach')" @submit="start" @error="(e) => ElMessage.error(attachmentErrorText(e, t))">
+      <ChatComposer ref="composerEl" v-model="text" v-model:attachments="attachments" compact-mode host-attach managed-submit :send-on-enter="!byFinger" :show-context-actions="false" :disabled="starting" :placeholder="t('touch.new.what')" :labels="labels" :attachment-transform="namePastedFile" @attach="open('attach')" @submit="start" @error="(e) => ElMessage.error(attachmentErrorText(e, t))">
         <template #toolbar><span class="flex-1" /></template>
         <template #attachment-icon="{ attachment }"><span :class="attachment.kind === 'image' ? 'i-carbon-image text-iolite dark:text-iolite-light' : 'i-carbon-document text-aquamarine'" /></template>
         <template #remove-icon><span class="i-carbon-close" /></template>
@@ -49,6 +49,7 @@ import WhoSheet from "@/features/shell/newSession/touch/WhoSheet.vue"
 import { folderChips, whoChips } from "@/features/shell/newSession/touch/choices"
 import { useNewSession } from "@/features/shell/newSession/useNewSession"
 import { configAPI, sessionAPI } from "@/platform/api/api"
+import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 import { ChatComposer } from "@kohakuterrarium/chat-ui"
@@ -70,6 +71,7 @@ const DRAFT_KEY = "kt.newSession.draft"
 const ROW = "w-full min-h-[52px] flex items-center gap-3 px-4 text-left text-[15.5px] text-warm-800 dark:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800 disabled:opacity-50"
 
 const { t } = useI18n()
+const { byFinger } = useDensity()
 const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd })
 const { mode: kind, name, namePlaceholder, onNode, pwd, nodeProjects, configPath, starting, error, canSubmit, choose, setPwd } = session
 

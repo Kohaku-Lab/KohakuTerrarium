@@ -29,7 +29,7 @@
         </main>
         <form v-if="symbiont && !symbiont.left" class="kt-v2-chrome kt-v2-edge shrink-0 border-t px-4 sm:px-6 py-2.5" @submit.prevent="send">
           <div class="max-w-3xl mx-auto flex items-end gap-2">
-            <textarea v-model="text" rows="1" class="kt-v2-card kt-v2-edge flex-1 min-w-0 min-h-10 max-h-40 px-3 py-2 !rounded-xl border resize-none outline-none focus:!border-iolite font-sans text-[14px] max-sm:text-base leading-[21px] text-warm-800 dark:text-warm-100 placeholder-warm-500 [field-sizing:content]" :placeholder="t(symbiont.waiting ? 'symbionts.write' : 'guests.placeholder', { name })" :aria-label="t('symbionts.write', { name })" data-test="symbiont-text" @keydown.enter.exact="enter" />
+            <textarea v-model="text" rows="1" class="kt-v2-card kt-v2-edge flex-1 min-w-0 min-h-10 max-h-40 px-3 py-2 !rounded-xl border resize-none outline-none focus:!border-iolite font-sans text-[14px] max-sm:text-base leading-[21px] text-warm-800 dark:text-warm-100 placeholder:text-warm-500 [field-sizing:content]" :placeholder="t(symbiont.waiting ? 'symbionts.write' : 'guests.placeholder', { name })" :aria-label="t('symbionts.write', { name })" data-test="symbiont-text" @keydown.enter.exact="enter" />
             <button type="submit" class="w-10 h-10 max-sm:w-11 max-sm:h-11 shrink-0 rounded-xl bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-40 flex items-center justify-center" :disabled="!text.trim() || sending" :aria-label="t('symbionts.write', { name })" data-test="symbiont-send"><span class="i-carbon-arrow-up" /></button>
           </div>
         </form>
@@ -60,7 +60,7 @@ const props = defineProps({ id: { type: String, required: true } })
 const emit = defineEmits(["gone"])
 
 const { t } = useI18n()
-const { isCompact } = useDensity()
+const { isCompact, byFinger } = useDensity()
 const tabs = useTabsStore()
 const conversations = useConversationsStore()
 const { symbiont, entries, more, work, loaded, error, older, act } = useSymbiont(props.id)
@@ -104,7 +104,7 @@ async function send() {
   sending.value = false
 }
 function enter(event) {
-  if (event.isComposing || isCompact.value) return
+  if (event.isComposing || byFinger.value) return
   event.preventDefault()
   send()
 }

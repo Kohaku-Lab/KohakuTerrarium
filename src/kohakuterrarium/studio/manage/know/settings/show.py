@@ -27,8 +27,11 @@ _HEAD = (
 )
 _SET_NOW = (
     "## In this KT now\n\nThe user sets these. Tell what of them answers the question, "
-    "with its link and the name the page has for it, in the user's language."
+    "with its link and the name the page has for it, in the user's language. A place "
+    "that has no link here is told in words."
 )
+# Words that fit more settings than this say nothing about which one is meant.
+FEW = 4
 _OTHERS = "The other settings of this KT belong to whoever runs it."
 
 
@@ -59,9 +62,13 @@ async def show(here: Here, name: str = "", search: str = "") -> str:
     return "\n".join(lines)
 
 
-async def set_now(here: Here, page: str) -> str:
-    """How the things of a page of the guide are set in this KT; empty without any."""
-    entries = [e for e in visible(here) if page in (e.guide, *e.matters_in)]
+async def set_now(here: Here, page: str, search: str = "") -> str:
+    """How the things of a page of the guide, and those that fit ``search``, are set."""
+    there = visible(here)
+    entries = [e for e in there if page in (e.guide, *e.matters_in)]
+    fitting = _fitting(there, search)
+    if len(fitting) <= FEW:
+        entries += [e for e in fitting if e not in entries]
     if not entries:
         return ""
     values = await asyncio.gather(*(entry.value(here) for entry in entries))
@@ -103,7 +110,7 @@ def where(language: str, page: str) -> str:
 
 
 def _fitting(entries: Iterable[Entry], search: str) -> list[Entry]:
-    wanted = {word.rstrip("s") for word in search.lower().split()}
+    wanted = guide.subjects(search)
     scored = []
     for entry in entries:
         said = " ".join((entry.id, entry.page, entry.about, *entry.words)).lower()

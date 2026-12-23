@@ -960,7 +960,9 @@ async def test_membership_changes_during_attach_and_disconnect():
             )
             await asyncio.sleep(0)
             assert len(router._secondary_outputs) == before[0]["bob"] + 1
-            engine._creatures["alice"] = SimpleNamespace(creature_id="alice")
+            engine._creatures["alice"] = SimpleNamespace(
+                creature_id="alice", name="alice"
+            )
             engine._emit(EngineEvent(kind=EventKind.TOPOLOGY_CHANGED))
             await asyncio.sleep(0)
             assert len(router._secondary_outputs) == before[0]["bob"]

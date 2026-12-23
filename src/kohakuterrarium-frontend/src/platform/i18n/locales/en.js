@@ -609,6 +609,8 @@ export default {
   "chat.file.noData": "This file has no data to show.",
   "app.loading": "Loading app…",
   "app.scriptError": "The app hit an error: {error}",
+  "app.errorAtLine": "line {line}: {message}",
+  "app.errorTold": "The creature reads this too.",
   "app.dismiss": "Dismiss",
   "app.sent": "App sent: {name}",
   "app.openLinkTitle": "Open link from the app?",

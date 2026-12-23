@@ -814,26 +814,26 @@ kt lab-client --host <ws-url> --token <token> --name <worker> [flags]
 | `--heartbeat-interval` | 秒 | `5.0` | 心跳间隔。 |
 | `--log-level` | 同 `kt run` | | |
 
-`kt lab-client` 也能从 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME` 取得 host、token 与名称；`kt client` 则必须用旗标给。
+host、token 与名称也能来自 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME`，或配置目录里的 `client.yaml`。
 
 ### `kt service`
 
-安装与管理 systemd unit（Linux）。见 [systemd 部署](../guides/deployment-systemd.md)。
+在 Linux 上安装与管理 systemd unit，见 [systemd 部署](../guides/deployment-systemd.md)。在 Windows 和 macOS 上，`--client` 管理[登录时启动](../guides/laboratory.md#登录时启动工作节点)的 worker。
 
 ```
 kt service {install | uninstall | status | edit} {--host | --client | --all} [flags]
 ```
 
-必须指定一种角色：`--host`（lab host）、`--client`（worker）或 `--all`（两者在同一个服务）。`--name`（默认 `worker-1`）指定 `--client` 的 worker。`install` 另外接受：
+必须指定一种角色：`--host`（lab host）、`--client`（worker）或 `--all`（两者在同一个服务）。`--name` 指定 `--client` 的 worker：不给时是 `worker-1`，在 Windows 和 macOS 上 `status` 与 `edit` 则是全部。`install` 另外接受：
 
 | 旗标 | 默认 | 说明 |
 |---|---|---|
-| `--home-dir` | `/var/lib/kohakuterrarium…` | 配置目录。对 `--client`：各 worker 目录的上层目录。 |
+| `--home-dir` | `/var/lib/kohakuterrarium…`；Windows、macOS：`~/.kohakuterrarium` | 配置目录。对 `--client`：各 worker 目录的上层目录。 |
 | `--host-url` |（无）| `--client`：lab host 的 WebSocket URL。 |
 | `--host-token` | `--host` 会自动生成 | 共享 token。 |
 | `--http-host`、`--http-port` | `0.0.0.0`、`8001` | `--host`：HTTP 地址。 |
 | `--lab-bind` | `0.0.0.0:8100` | `--host`、`--all`：worker 连接的地址。 |
-| `--no-install` |（无）| 把文件写到当前目录，而不安装。 |
+| `--no-install` |（无）| 把文件写到当前目录，而不安装；Windows、macOS：只说会做什么。 |
 
 ---
 
@@ -881,7 +881,7 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-移除安装器放置的指令、它们在 PATH 中的条目与运行环境。
+移除安装器放置的指令、它们在 PATH 中的条目、worker 的登录启动项与运行环境。
 
 ```
 kt self-uninstall [--purge] [-y|--yes]

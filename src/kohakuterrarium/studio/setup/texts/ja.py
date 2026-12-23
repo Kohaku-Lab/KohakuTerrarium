@@ -11,6 +11,7 @@ TEXTS: dict[str, str] = {
     "source.opencode.title": "OpenCode の xAI ログイン",
     "source.opencode.detail": "{path} にログインファイルが見つかりました。選ぶと KT が読み取ります。",
     "source.server.title": "このコンピューターの {name}",
+    "source.server.unnamed": "ポート {port} のローカルサーバー",
     "source.server.detail": "{name} が動いています（モデル {count} 個）。データはこのコンピューターから出ません。",
     "source.server.empty": "{name} は動いていますが、まだモデルがありません。",
     "source.codex.title": "ChatGPT でログイン",

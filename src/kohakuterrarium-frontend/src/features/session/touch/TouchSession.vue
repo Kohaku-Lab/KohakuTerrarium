@@ -18,6 +18,7 @@
       </template>
     </TouchHeader>
     <MachineNotice v-if="machine && !room.keyboard.value" strip :machine="machine" :session-name="sessionName" />
+    <SplitNotice v-show="!room.keyboard.value" />
     <div class="flex-1 min-h-0 relative overflow-hidden">
       <ChatTab class="absolute inset-0">
         <template #above="{ atEnd, find }">
@@ -44,6 +45,7 @@ import { channelMembers, rosterPending } from "@/features/session/model/sessionM
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
+import SplitNotice from "@/features/session/SplitNotice.vue"
 import StripBar from "@/features/session/touch/StripBar.vue"
 import TouchLayers from "@/features/session/touch/TouchLayers.vue"
 import ApprovalDock from "@/features/session/touch/ask/ApprovalDock.vue"

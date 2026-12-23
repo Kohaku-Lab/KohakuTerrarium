@@ -93,7 +93,7 @@ const statusColor = computed(
       completed: "text-sage-ink",
       stopped: "text-amber-shadow dark:text-amber",
       failed: "text-coral-shadow dark:text-coral",
-    })[turnState.value] || "text-warm-500 dark:text-warm-400",
+    })[turnState.value] || "text-warm-500",
 )
 
 function runMenuChoice(id) {

@@ -11,6 +11,7 @@ TEXTS: dict[str, str] = {
     "source.opencode.title": "OpenCode의 xAI 로그인",
     "source.opencode.detail": "{path}에서 로그인 파일을 찾았습니다. 선택하면 KT가 읽습니다.",
     "source.server.title": "이 컴퓨터의 {name}",
+    "source.server.unnamed": "포트 {port}번의 로컬 서버",
     "source.server.detail": "{name} 실행 중, 모델 {count}개. 데이터가 이 컴퓨터 밖으로 나가지 않습니다.",
     "source.server.empty": "{name} 실행 중이지만 아직 모델이 없습니다.",
     "source.codex.title": "ChatGPT로 로그인",

@@ -1,15 +1,15 @@
 <template>
   <div class="h-full min-h-0 flex flex-col overflow-hidden">
-    <div class="px-3 py-3 flex-1 min-h-0 overflow-hidden">
+    <div class="flex-1 min-h-0 overflow-hidden" :class="isCompact ? '' : 'px-3 py-3'">
       <div class="h-full min-h-0 flex flex-col gap-3 lg:gap-4">
-        <div class="flex items-center gap-3 shrink-0">
+        <div v-if="!isCompact" class="flex items-center gap-3 shrink-0">
           <div class="min-w-0">
             <div class="font-medium text-warm-800 dark:text-warm-200 truncate">{{ sessionName }}</div>
             <div class="text-secondary text-xs">{{ t("sessionViewer.conv.title") }}</div>
           </div>
         </div>
 
-        <div class="shrink-0 card p-2.5 lg:p-3">
+        <div v-if="!isCompact" class="shrink-0 card p-2.5 lg:p-3">
           <div class="text-xs uppercase tracking-wider text-warm-400 mb-2 px-1">{{ t("sessionViewer.conv.targets") }}</div>
           <div class="flex gap-2 overflow-x-auto lg:grid lg:grid-cols-1 lg:gap-1 lg:overflow-visible">
             <button v-for="tab in chat.tabs" :key="tab" class="text-left px-3 py-2 rounded-lg border transition-colors whitespace-nowrap lg:w-full" :class="chat.activeTab === tab ? 'border-iolite bg-iolite/10 dark:bg-iolite/15' : 'border-warm-200 dark:border-warm-700 hover:border-iolite hover:bg-warm-50 dark:hover:bg-warm-800'" @click="selectTab(tab)">
@@ -53,9 +53,12 @@ import ChatPanel from "@/features/chat/panel/ChatPanel.vue"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { sessionAPI } from "@/platform/api/api"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()
+const { isCompact } = useDensity()
 const detail = useSessionDetailStore()
 
 const sessionName = computed(() => detail.name)
@@ -169,16 +172,22 @@ async function loadSession() {
   }
 }
 
-async function selectTab(tab) {
+function selectTab(tab) {
   chat.activeTab = tab
-  if (!chat.messagesByTab[tab]?.length) {
+}
+
+// The tabs of the conversation itself choose a target too.
+watch(
+  () => chat.activeTab,
+  async (tab) => {
+    if (loading.value || !tab || chat.messagesByTab[tab]?.length) return
     try {
       await loadTarget(tab)
     } catch (err) {
-      error.value = err?.response?.data?.detail || err?.message || String(err)
+      error.value = apiErrorDetail(err)
     }
-  }
-}
+  },
+)
 
 function tabLabel(tab) {
   if (tab === "root") return t("common.rootAgent")

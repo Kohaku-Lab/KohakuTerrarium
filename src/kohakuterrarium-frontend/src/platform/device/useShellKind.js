@@ -82,6 +82,8 @@ export function useShellKind() {
     compact,
     /** The same, had the user chosen nothing. */
     automaticCompact: computed(() => automatic.value.kind === "touch"),
+    /** Whether the touch shell is used with a finger, whose keyboard is on the screen; a narrow window has a real one. */
+    byFinger: computed(() => compact.value && coarse.value),
     width: computed(() => viewport.value.width),
     override,
     setOverride,

@@ -12,9 +12,9 @@
 </template>
 
 <script setup>
-import { ref, watch } from "vue"
+import { onBeforeUnmount, ref, watch } from "vue"
 
-import { cachedMermaid, pageTheme, renderMermaid } from "@/features/chat/markdown/mermaidRender.js"
+import { cachedMermaid, pageTheme, renderMermaid, watchPageTheme } from "@/features/chat/markdown/mermaidRender.js"
 import { useSharedT } from "@/platform/i18n/sharedT"
 
 const props = defineProps({
@@ -41,4 +41,5 @@ async function draw(source) {
 }
 
 watch(() => props.source, draw, { immediate: true })
+onBeforeUnmount(watchPageTheme(globalThis.document, () => draw(props.source)))
 </script>

@@ -261,6 +261,14 @@ async def test_a_page_of_the_guide_ends_with_what_is_set_now(tmp_path):
     assert "([words](/?open=guide/settings) opens this page" in await know(
         here.service, here.reach, "guide", "settings", ""
     )
+    # What the question itself names comes too, also when another page fits it better.
+    asked = await know(here.service, here.reach, "guide", "", "second computer")
+    assert "[look]" not in asked and "on which creatures of this KT run too" in asked
+    assert "the creatures stay here" in asked
+    asked = await know(here.service, here.reach, "guide", "", "change the language")
+    assert "[look](/?open=settings/appearance/look)" in asked
+    asked = await know(here.service, here.reach, "guide", "", "make a creature")
+    assert asked.count(" Now: ") < 8, "a word that fits everything adds nothing"
     cost = await know(here.service, here.reach, "guide", "cost", "")
     assert "Now: default none" in cost.partition("## In this KT now")[2]
     for name in ("concepts", "concepts/foundations/what-is-an-agent"):

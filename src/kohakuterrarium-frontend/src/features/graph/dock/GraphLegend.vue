@@ -16,7 +16,7 @@
         <span v-else-if="key === 'busListen'" class="w-2.5 h-2.5 rounded-full border-2 border-solid border-aquamarine justify-self-center" :data-legend="key" />
         <span v-else-if="key === 'busSend'" class="w-2.5 h-2.5 rounded-full bg-aquamarine justify-self-center" :data-legend="key" />
         <span v-else-if="key === 'sendPort'" class="w-3 h-3 rounded-full border-2 border-solid border-aquamarine justify-self-center" :data-legend="key" />
-        <span v-else-if="key === 'wirePort'" class="w-2.5 h-2.5 border-2 border-solid border-sapphire rotate-45 justify-self-center" :data-legend="key" />
+        <span v-else-if="key === 'wirePort'" class="w-2.5 h-2.5 border-2 border-solid border-[var(--kg-mark-sapphire)] rotate-45 justify-self-center" :data-legend="key" />
         <span>{{ t(`graph.legend.${key}`) }}</span>
       </template>
     </div>

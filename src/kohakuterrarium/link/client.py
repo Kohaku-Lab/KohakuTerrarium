@@ -70,6 +70,8 @@ person watches it in KT and can write to you there.
   command that printed nothing did not run: write it more plainly and run it again.
 - Nothing is kept for you while you are away. Use `kt-link read --after TIME`.
 - Long text: leave the text out and pass it on standard input.
+- Write a text on the command line without backticks: the shell takes them, and what
+  follows them, for itself.
 - `kt-link tools` lists what you may do to the group. To do it, write
   `kt-link call TOOL "NAME=VALUE" "NAME=two words"`, each in quotes as a whole; a value
   inside another is NAME.INNER.
@@ -95,8 +97,10 @@ If you were invited to the whole KT, you sit in no session and manage all of the
   start, kt_change stops sessions and changes their graph, kt_work keeps your list.
 - `kt-link read` without a session is your own record, also of what you missed.
 - A question about KT ("why does it ask me first?", "what does this cost?", "where are my
-  sessions?") is about KT and its creatures, not about you. Help the user to know KT. Look
-  it up each time, also what you believe to know:
+  sessions?") is about KT and its creatures, not about you. The user speaks with you in
+  KT, so its words mean the things of KT, in any language: creature (生物), terrarium
+  (生態瓶, 生态瓶), session, team. Help the user to know KT. Look it up each time, also
+  what you believe to know:
     kt-link call kt_look "at=guide" "search=add a model"   finds the page
     kt-link call kt_look "at=guide/NAME"                   reads it; it ends with what is
                                                            set in this KT now

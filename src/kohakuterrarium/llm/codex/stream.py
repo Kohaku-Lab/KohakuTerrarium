@@ -19,6 +19,7 @@ from kohakuterrarium.llm.openai.sanitize import strip_surrogates
 from kohakuterrarium.llm.openai.ws import record_ws_assistant_echo
 from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
 from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
+from kohakuterrarium.llm.responses.progress import ResponsesCallProgress
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
 from kohakuterrarium.llm.responses.usage import responses_usage
 from kohakuterrarium.llm.responses.ws import ResponsesWSSession
@@ -45,6 +46,7 @@ async def stream_codex_ws_turn(
     calls = []
     text = []
     image_parts = []
+    progress = ResponsesCallProgress()
 
     def reset_attempt() -> None:
         calls.clear()
@@ -71,6 +73,7 @@ async def stream_codex_ws_turn(
         ) as stream:
             async for event in stream:
                 ending = event
+                await progress.consume(event)
                 piece = provider._process_stream_event(event, calls, image_parts)
                 if piece is not None:
                     text.append(piece)

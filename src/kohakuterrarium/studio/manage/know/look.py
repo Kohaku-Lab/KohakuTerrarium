@@ -38,7 +38,9 @@ async def know(service: Any, reach: Reach, place: str, name: str, search: str) -
         if page not in guide.PARTS:
             page = (await asyncio.to_thread(guide.find, language, page)).name
             text += f"\n\n({guide.link_to(page)} opens this page for the user.)"
-    return "\n\n".join(part for part in (text, await set_now(here, page)) if part)
+    return "\n\n".join(
+        part for part in (text, await set_now(here, page, search)) if part
+    )
 
 
 __all__ = ["PLACES", "know", "place_of"]

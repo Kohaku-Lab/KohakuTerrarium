@@ -333,7 +333,7 @@ async def _fetch_catalog(client, kind, base_url):
     if base_url == "https://api.openai.com/v1":
         # /models includes dedicated media, embedding and legacy completion APIs.
         rows = [row for row in rows if not _NON_CHAT_OPENAI.search(_model_id(row))]
-    rows = [row for row in rows if _text_model(row)]
+    rows = [row for row in rows if is_chat_model(row)]
     return [
         DiscoveredModel(
             id=_model_id(row),
@@ -363,15 +363,31 @@ _NON_CHAT_OPENAI = re.compile(
 
 
 _NON_CHAT_DEDICATED = re.compile(
-    r"(?:^|[-_/:.])(?:(?:chat)?gpt-image|dall-e|grok-imagine|imagen|veo|tts|asr|whisper|transcribe|embeddings?|rerank(?:er)?|moderation|realtime|sora)(?:[-_/:.]|$)"
+    r"(?:^|[-_/:.])(?:(?:chat)?gpt-image|dall-e|grok-imagine|imagen|veo|tts|asr|whisper|transcribe|embed\w*|rerank\w*|moderation|realtime|sora)(?:[-_/:.]|$)"
 )
 
 
-def _text_model(row):
-    """Prefer declared modalities. Some compatible APIs only return an ID."""
+_CHAT_CAPABILITIES = {"text", "chat", "completion"}
+_OTHER_CAPABILITY = re.compile(r"embed|rerank|audio|image|video|moderation")
+
+
+def is_chat_model(row: dict[str, Any]) -> bool:
+    """Whether a row of an OpenAI-style model list can chat.
+
+    What the row declares counts first; many servers send only an id.
+    """
     outputs = _strings(row.get("output_modalities"))
     if outputs:
         return "text" in outputs
+    capabilities = _strings(row.get("capabilities"))
+    if _CHAT_CAPABILITIES.intersection(capabilities):
+        return True
+    if capabilities and all(map(_OTHER_CAPABILITY.match, capabilities)):
+        return False
+    # llama.cpp also puts "text" here for models that only embed.
+    made = _strings(_object(row.get("architecture")).get("output_modalities"))
+    if made and "text" not in made:
+        return False
     return not _NON_CHAT_DEDICATED.search(_model_id(row).lower())
 
 
