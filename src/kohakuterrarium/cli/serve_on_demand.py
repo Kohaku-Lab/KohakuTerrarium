@@ -20,10 +20,9 @@ from kohakuterrarium.cli.serve import (
     explain_mismatch,
     log_path,
     loopback_url,
+    start_lock,
 )
 from kohakuterrarium.llm.scripted_server import require_scripted_server
-from kohakuterrarium.utils.config_dir import server_run_dir
-from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.process_identity import Match, is_running
 
 # a server started on demand (``kt-ui --daemon``, ``kt-ui attach``) stops this long after its
@@ -59,18 +58,7 @@ def ensure_server(idle_exit: float = ON_DEMAND_IDLE_EXIT) -> dict:
     version it runs (to tell a server older than this install). Raises RuntimeError when it
     could not start. Two callers at once start one server (a lock in the run directory).
     """
-    server_run_dir().mkdir(parents=True, exist_ok=True)
-    lock = FileLock(server_run_dir() / "start.lock")
-    deadline = time.time() + 90
-    while True:
-        try:
-            lock.acquire()
-            break
-        except FileLockBusy:
-            if time.time() > deadline:
-                raise RuntimeError("another start of the KT server did not finish")
-            time.sleep(0.2)
-    try:
+    with start_lock():
         runtime = _current_runtime()
         if runtime["alive"]:
             found = _running(runtime["state"])
@@ -106,8 +94,6 @@ def ensure_server(idle_exit: float = ON_DEMAND_IDLE_EXIT) -> dict:
                 break
             time.sleep(0.5)
         raise RuntimeError(f"the KT server is not answering (log: {log_path()})")
-    finally:
-        lock.release()
 
 
 __all__ = ["ON_DEMAND_IDLE_EXIT", "ensure_server"]
