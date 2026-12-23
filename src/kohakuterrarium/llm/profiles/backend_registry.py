@@ -56,6 +56,7 @@ class PackageBackendDescriptor:
     creature_class: str = ""
     exclusive_models: bool = False
     locked_creature: bool = False
+    subscription: bool | None = None
 
     @classmethod
     def from_manifest(
@@ -89,6 +90,9 @@ class PackageBackendDescriptor:
                 f"expected one of {CREDENTIAL_MODES}"
             )
         flags = _selection_flags(entry, where, creature_class)
+        subscription = entry.get("subscription")
+        if subscription is not None and not isinstance(subscription, bool):
+            raise ConfigError(f"{where} subscription must be true or false")
         native = entry.get("provider_native_tools") or []
         if not isinstance(native, list):
             raise ConfigError(f"{where} provider_native_tools must be a list")
@@ -103,6 +107,7 @@ class PackageBackendDescriptor:
             model_discovery=entry.get("model_discovery") is True,
             provider_native_tools=tuple(str(t) for t in native if t),
             creature_class=creature_class,
+            subscription=subscription,
             **flags,
         )
 
@@ -120,6 +125,13 @@ class PackageBackendDescriptor:
     def manages_own_credentials(self) -> bool:
         """True when KT must not ask for or require an API key."""
         return self.credentials != "api_key"
+
+    @property
+    def by_subscription(self) -> bool:
+        """Whether a subscription pays: a sign-in of its own is taken for one."""
+        if self.subscription is None:
+            return self.credentials == "external"
+        return self.subscription
 
     def to_backend(self) -> LLMBackend:
         """The provider record this backend contributes to ``load_backends``."""

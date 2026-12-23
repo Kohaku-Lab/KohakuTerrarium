@@ -7,6 +7,7 @@ import pytest
 
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.jobs.serial_lock import LockedCall
+from kohakuterrarium.llm.cost import no_cost
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.output.output import SessionOutput
@@ -82,6 +83,8 @@ class TestSessionInfoFrame:
             "completion": 300,
             "cached": 100,
             "total": 1500,
+            **no_cost(),
+            "unpriced_tokens": 1500,
         }
         assert frame["context_tokens"] == 650
         assert frame["max_context"] == 8000

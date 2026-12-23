@@ -10,6 +10,7 @@ from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.core.asyncio_compat import request_cancellation
 from kohakuterrarium.core.tools.output import render_content_text
+from kohakuterrarium.llm.cost import add_cost, cost_fields
 from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.parsing import (
     CommandResultEvent,
@@ -77,7 +78,7 @@ class AgentRuntimeToolsMixin:
     def _emit_token_usage(self, controller: Controller) -> None:
         """Emit and accumulate usage from the last LLM turn.
 
-        The frame carries the per-call usage plus the agent's running
+        The frame carries the per-call usage and cost plus the agent's running
         ``totals`` and ``context_tokens``. The accumulated usage supports one
         turn-level event; provider cache counts are emitted separately.
         """
@@ -85,13 +86,14 @@ class AgentRuntimeToolsMixin:
         if not usage:
             return
         ledger = ledger_for(self)
-        ledger.add(usage)
+        cost = ledger.add(usage, getattr(self, "llm", None))
         self.output_router.notify_activity(
             "token_usage",
             f"tokens: {usage.get('prompt_tokens', 0)} in, "
             f"{usage.get('completion_tokens', 0)} out",
             metadata={
                 **usage,
+                **cost,
                 "totals": ledger.totals(),
                 "context_tokens": ledger.context_tokens,
             },
@@ -109,6 +111,7 @@ class AgentRuntimeToolsMixin:
                 accum["reasoning_tokens"] = accum.get("reasoning_tokens", 0) + int(
                     usage["reasoning_tokens"]
                 )
+            add_cost(accum, cost)
 
         cache_write = int(usage.get("cache_creation_input_tokens", 0) or 0)
         cache_read = int(
@@ -256,6 +259,7 @@ class AgentRuntimeToolsMixin:
                     "prompt_tokens": sa_meta.get("prompt_tokens", 0),
                     "completion_tokens": sa_meta.get("completion_tokens", 0),
                     "cached_tokens": sa_meta.get("cached_tokens", 0),
+                    **cost_fields(sa_meta),
                 },
             )
         elif is_subagent:
@@ -276,6 +280,7 @@ class AgentRuntimeToolsMixin:
                     "prompt_tokens": sa_meta.get("prompt_tokens", 0),
                     "completion_tokens": sa_meta.get("completion_tokens", 0),
                     "cached_tokens": sa_meta.get("cached_tokens", 0),
+                    **cost_fields(sa_meta),
                 },
             )
         else:

@@ -245,7 +245,7 @@ class TokenAccountant(BasePlugin):
 
 ## 範例：外掛自己的模型與檔案
 
-`examples/plugins/turn_journal.py` 為每個回合寫一行，每個專案一個檔案。它讀 `context.conversation()`，問 `context.background_model()`，用 `context.record_usage("journal", usage)` 回報 token，並寫在 `context.data_dir()` 底下。見[外掛可以向生物要什麼](../reference/plugin-hooks.md#外掛可以向生物要什麼)。
+`examples/plugins/turn_journal.py` 為每個回合寫一行，每個專案一個檔案。它讀 `context.conversation()`，問 `context.background_model()`，用 `context.record_usage("journal", usage, llm)` 回報 token，並寫在 `context.data_dir()` 底下。見[外掛可以向生物要什麼](../reference/plugin-hooks.md#外掛可以向生物要什麼)。
 
 ## 範例：seamless memory（在外掛裡用 agent）
 

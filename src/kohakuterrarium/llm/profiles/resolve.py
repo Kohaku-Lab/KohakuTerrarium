@@ -113,6 +113,8 @@ def save_backend(backend: LLMBackend, *, preserve_api_dialect: bool = False) -> 
         backend = replace(backend, api_dialect=previous.api_dialect)
     if backend.parallel is None and previous:
         backend = replace(backend, parallel=previous.parallel)
+    if backend.subscription is None and previous:
+        backend = replace(backend, subscription=previous.subscription)
     presets = load_presets(include_remote=False)
     backends[backend.name] = backend
     _save_yaml(

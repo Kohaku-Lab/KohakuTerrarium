@@ -10,6 +10,7 @@ import pytest
 from kohakuterrarium.core.agent.turn.startup_output import StartupOutput
 from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.llm.cost import no_cost
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.output.output import (
@@ -1107,7 +1108,14 @@ class TestActivityHandlers:
                 {
                     "prompt_tokens": 5,
                     "completion_tokens": 3,
-                    "totals": {"prompt": 905, "completion": 103, "cached": 9},
+                    "cost_usd": 0.1,
+                    "totals": {
+                        "prompt": 905,
+                        "completion": 103,
+                        "cached": 9,
+                        **no_cost(),
+                        "cost_usd": 1.5,
+                    },
                     "context_tokens": 5,
                 },
             )
@@ -1117,7 +1125,11 @@ class TestActivityHandlers:
                 "total_output_tokens": 103,
                 "total_cached_tokens": 9,
                 "last_prompt_tokens": 5,
+                **no_cost(),
+                "cost_usd": 1.5,
             }
+            [event] = store.get_events("alice")
+            assert event["cost_usd"] == 0.1
         finally:
             store.close()
 
@@ -1130,11 +1142,13 @@ class TestActivityHandlers:
                 {
                     "prompt_tokens": 5,
                     "completion_tokens": 3,
-                    "totals": {"prompt": 905, "completion": 103, "cached": 9},
+                    "cost_usd": 0.1,
+                    "totals": {"prompt": 905, "completion": 103, "cost_usd": 1.5},
                 },
             )
             assert out._total_input_tokens == 5
             assert out._total_output_tokens == 3
+            assert out._total_cost["cost_usd"] == 0.1
         finally:
             store.close()
 
