@@ -60,6 +60,18 @@ release, so they never need a deploy.
 system; without a script or with an unknown system both commands show and the app leads to
 the list of files, and a phone gets its own part. The switch above it is plain radio buttons.
 
+## The graph
+
+A wide stage is one row from left to right: the leader, its team, a new creature or a second
+jar at the right end. Channels stand between the creatures, a little above or below the row
+when a wire is there already. A narrow stage is a zigzag from the top left. The places are in
+`src/client/home/story.js` and `shelf.js`. A sentence stands above its speaker.
+
+## The line above the docs
+
+`notices` in `docs.config.js` says which version the docs describe and links to the docs of the
+release in `src/data/release.json`. Take it out when the version it announces is released.
+
 ## Pace
 
 `src/graph/beats.js` sets every length: a sentence stays as long as it takes to read (five
@@ -68,8 +80,8 @@ seconds along an edge, and one thing happens at a time. The story, the replays o
 the creature that writes a creature and the timeline all take their lengths from it, and
 `npm test` checks the first two. Each has a button that pauses it; it also rests while the
 pointer or the keyboard is on it, and a chosen scene stays until the visitor goes on. On a
-wide stage a sentence stands where it covers nothing (`src/graph/bubble.js`), on a narrow one
-in its own place at the top.
+wide stage a sentence stands above its speaker and covers no name (`src/graph/bubble.js`), on a
+narrow one in its own place at the top.
 
 A scene of the story takes 8 to 16 seconds and the whole story about 65; a replay on the shelf
 takes 25 to 50. To make one shorter, leave out a step or shorten a sentence; the pace stays.
