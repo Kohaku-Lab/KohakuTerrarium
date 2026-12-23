@@ -4,6 +4,7 @@ const path = require('node:path')
 const test = require('node:test')
 const { execFileSync } = require('node:child_process')
 const yauzl = require('yauzl')
+const { tempFolder } = require('./tempFolder.cjs')
 
 const ROOT = path.resolve(__dirname, '..')
 
@@ -124,28 +125,19 @@ test('manifest defines a workspace sidebar extension and deterministic package s
 })
 
 test('packaged VSIX carries the repository license', async () => {
-  const archive = path.join(ROOT, 'kohakuterrarium-vscode-license-test.vsix')
-  const dist = path.join(ROOT, 'dist')
-  const distBackup = path.join(ROOT, `dist.license-test-${process.pid}`)
-  const hadDist = fs.existsSync(dist)
-  fs.rmSync(distBackup, { recursive: true, force: true })
-  if (hadDist) fs.renameSync(dist, distBackup)
-  try {
-    execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build.cjs')], {
-      cwd: ROOT,
-      stdio: 'pipe',
-    })
-    execFileSync(
-      process.execPath,
-      [path.join(ROOT, 'node_modules', '@vscode', 'vsce', 'vsce'), 'package', '--no-dependencies', '--out', archive],
-      { cwd: ROOT, stdio: 'pipe' },
-    )
-    assert.equal(normalizeNewlines(await readZipEntry(archive, 'extension/LICENSE.txt')), normalizeNewlines(read('LICENSE')))
-  } finally {
-    fs.rmSync(archive, { force: true })
-    fs.rmSync(dist, { recursive: true, force: true })
-    if (hadDist) fs.renameSync(distBackup, dist)
+  const folder = tempFolder('kt-license-')
+  for (const name of ['package.json', '.vscodeignore', 'README.md', 'LICENSE', 'media']) {
+    fs.cpSync(path.join(ROOT, name), path.join(folder, name), { recursive: true })
   }
+  fs.mkdirSync(path.join(folder, 'dist'))
+  fs.writeFileSync(path.join(folder, 'dist', 'extension.cjs'), '')
+  const archive = path.join(folder, 'extension.vsix')
+  execFileSync(
+    process.execPath,
+    [path.join(ROOT, 'node_modules', '@vscode', 'vsce', 'vsce'), 'package', '--no-dependencies', '--out', archive],
+    { cwd: folder, stdio: 'pipe' },
+  )
+  assert.equal(normalizeNewlines(await readZipEntry(archive, 'extension/LICENSE.txt')), normalizeNewlines(read('LICENSE')))
 })
 
 test('fixed protocol accepts only shell messages and rejects host capabilities from the webview', () => {
