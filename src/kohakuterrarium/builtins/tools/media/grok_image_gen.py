@@ -3,6 +3,7 @@
 from typing import Any
 
 from kohakuterrarium.builtins.tools.registry import register_builtin
+from kohakuterrarium.llm.grok.auth import XAI_HOST
 from kohakuterrarium.llm.grok.image_gen import (
     DEFAULT_GROK_IMAGE_MODEL,
     GROK_IMAGE_MODEL_SUGGESTIONS,
@@ -14,6 +15,8 @@ from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
 @register_builtin("grok_image_gen")
 class GrokImageGenTool(BaseTool):
     """Use a selectable xAI image model without treating it as a chat model."""
+
+    network_hosts = (XAI_HOST,)
 
     def __init__(self, config=None, *, client: GrokImageClient | None = None):
         super().__init__(config=config)

@@ -24,6 +24,7 @@ from kohakuterrarium.session.history.replay import (
 )
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
+from kohakuterrarium.session.run_state import LIFECYCLE_KEY
 from kohakuterrarium.session.store.events.counters import (
     EXACT_EVENT_ID_KEY,
     MAX_EVENT_ID_KEY,
@@ -41,8 +42,11 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Its forks, what a resume made of it, and which manager of the whole KT started it.
-_PARENT_ONLY_META = frozenset({"forked_children", "resume_successor", "started_by"})
+# Its forks, what a resume made of it, which manager of the whole KT started it, and
+# whether it runs.
+_PARENT_ONLY_META = frozenset(
+    {"forked_children", "resume_successor", "started_by", LIFECYCLE_KEY}
+)
 
 
 # Fork stability pairs each call event with its corresponding result event.

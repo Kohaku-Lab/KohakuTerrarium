@@ -150,6 +150,7 @@ const STATUS_CHIP = {
   running: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
   crashed: "bg-coral/10 text-coral",
   shutdown: "bg-amber/10 text-amber-shadow dark:text-amber-light",
+  away: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
 }
 const SORTS = [
   { value: "last_active", label: "lab.history.recent" },
