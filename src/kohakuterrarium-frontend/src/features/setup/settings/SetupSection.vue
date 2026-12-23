@@ -2,7 +2,7 @@
   <div class="flex flex-col gap-6" data-test="setup-section">
     <p v-if="!view" class="m-0 text-sm" :class="setup.failed ? 'text-[var(--kg-ink-coral)]' : 'text-warm-500'">{{ t(setup.failed ? "setup.unreachable" : "common.loading") }}</p>
     <template v-else-if="view.audience === 'guest' || connecting">
-      <button v-if="view.audience !== 'guest'" type="button" class="kt-tap-around self-start flex items-center gap-1 bg-transparent border-none text-sm text-iolite" data-test="setup-section-back" @click="connecting = false"><span class="i-carbon-chevron-left" />{{ t("common.back") }}</button>
+      <button v-if="view.audience !== 'guest'" type="button" class="kt-tap-around self-start flex items-center gap-1 bg-transparent border-none text-sm text-iolite" data-test="setup-section-back" @click="leave"><span class="i-carbon-chevron-left" />{{ t("common.back") }}</button>
       <SetupScreen again class="!mx-0" />
     </template>
     <template v-else>
@@ -45,7 +45,7 @@ import { ElMessageBox } from "element-plus"
 import KButton from "@/design/ActionButton.vue"
 import SetupScreen from "@/features/setup/screen/SetupScreen.vue"
 import { errorOf, openTutorial } from "@/features/setup/sessions"
-import { connecting, loadSetup, setup } from "@/features/setup/state"
+import { connecting, loadSetup, ownFolder, setup } from "@/features/setup/state"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -61,7 +61,8 @@ const error = ref("")
 const view = computed(() => setup.view)
 const creatureName = computed(() => view.value.defaults.creature_text.text)
 
-onBeforeUnmount(() => (connecting.value = false))
+const leave = () => (connecting.value = ownFolder.value = false)
+onBeforeUnmount(leave)
 
 async function run(work) {
   if (busy.value) return

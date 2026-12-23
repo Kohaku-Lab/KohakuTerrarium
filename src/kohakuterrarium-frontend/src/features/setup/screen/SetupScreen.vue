@@ -29,11 +29,12 @@
       <ChoiceList v-if="stage === 'approvals'" :question="view.approvals" :busy="busy" test-id="setup-approvals" @pick="answer" />
       <ChoiceList v-else-if="stage === 'start'" :question="beginning" :busy="busy" test-id="setup-start" @pick="start" />
       <div v-else class="flex flex-wrap items-center gap-3" data-test="setup-done">
-        <button type="button" :class="PRIMARY" :disabled="!!busy" data-test="setup-begin" @click="start('')"><span v-if="busy" class="i-carbon-circle-dash animate-spin" />{{ t("setup.begin") }}</button>
+        <button type="button" :class="PRIMARY" :disabled="!!busy" data-test="setup-begin" @click="start('')"><span v-if="busy" class="i-carbon-circle-dash animate-spin" />{{ t(ownFolder ? "setup.chooseFolder" : "setup.begin") }}</button>
         <button v-if="view.fresh" type="button" :class="LINK" :disabled="!!busy" data-test="setup-close" @click="later">{{ t("common.close") }}</button>
       </div>
     </template>
 
+    <FolderChoice v-model="choosing" @pick="inFolder" />
     <p v-if="error" :class="ERROR" role="alert" data-test="setup-failed">{{ error }}</p>
   </div>
   <p v-else-if="error" :class="ERROR" role="alert">{{ error }}</p>
@@ -49,6 +50,8 @@ import GuestCard from "@/features/setup/screen/GuestCard.vue"
 import LessonsCard from "@/features/setup/screen/LessonsCard.vue"
 import SourceList from "@/features/setup/screen/SourceList.vue"
 import { useSetupFlow } from "@/features/setup/screen/useSetupFlow"
+import { ownFolder } from "@/features/setup/state"
+import FolderChoice from "@/features/shell/newSession/FolderChoice.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -61,6 +64,6 @@ const props = defineProps({ again: { type: Boolean, default: false } })
 const TITLE = "m-0 text-lg font-semibold text-warm-800 dark:text-warm-100"
 
 const { t } = useI18n()
-const { view, guest, stage, connected, busy, error, searching, remote, attempt, beginning, open, search, pick, act, attemptOver, byCode, sendCode, answer, start, tutorial, later } = useSetupFlow({ again: props.again })
+const { view, guest, stage, connected, busy, error, searching, remote, attempt, beginning, open, search, pick, act, attemptOver, byCode, sendCode, answer, start, choosing, inFolder, tutorial, later } = useSetupFlow({ again: props.again })
 const lessons = computed(() => ({ view: view.value, busy: busy.value }))
 </script>

@@ -114,7 +114,7 @@ tags:
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/tasks/{job_id}/stop` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/triggers` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/working-dir` |  |  |
-| `PUT /api/sessions/{session_id}/creatures/{creature_id}/working-dir` |  | `{path*}` |
+| `PUT /api/sessions/{session_id}/creatures/{creature_id}/working-dir` |  | `{path*, with_unused}` |
 
 ## Drive
 

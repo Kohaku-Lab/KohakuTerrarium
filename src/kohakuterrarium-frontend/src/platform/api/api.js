@@ -656,10 +656,10 @@ export const terrariumAPI = {
     return data
   },
 
-  async setWorkingDir(id, target, path) {
+  async setWorkingDir(id, target, path, { withUnused = false } = {}) {
     const { data } = await api.put(
       `/sessions/${id}/creatures/${encodeTarget(target)}/working-dir`,
-      { path },
+      { path, with_unused: withUnused },
     )
     return data
   },

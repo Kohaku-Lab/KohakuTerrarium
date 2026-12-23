@@ -1,8 +1,9 @@
 """The first run in ktui, and ``/setup``.
 
 A creature without a model gets a waiting question above the input: the ways to
-connect one, what was found on this computer first. It never takes the keys by
-itself. Messages sent meanwhile wait in the session file and go out once a model answers.
+connect one, what was found on this computer first. It opens by itself only at the
+very first start, and not over something the user began to type. Messages sent
+meanwhile wait in the session file and go out once a model answers.
 """
 
 import asyncio
@@ -94,7 +95,9 @@ class Setup:
         try:
             while self.missing():
                 items = await self._items()
-                choice = await self._offer(items)
+                first = await asyncio.to_thread(self._flow.first_start)
+                free = not (self._shell.dialogs or self._shell.composing.has_draft)
+                choice = await self._offer(items, opened=first and free)
                 if choice == LATER or (choice and await self._follow(items, choice)):
                     break
         finally:
@@ -121,7 +124,9 @@ class Setup:
             if choice in (None, LATER) or await self._follow(items, str(choice)):
                 return
 
-    async def _offer(self, items: list[dict[str, Any]]) -> str | None:
+    async def _offer(
+        self, items: list[dict[str, Any]], *, opened: bool = False
+    ) -> str | None:
         """The chosen id; None once a model was set up another way."""
         self._question = f"ktui:{uuid4().hex[:8]}"
         why = self.missing()
@@ -130,7 +135,11 @@ class Setup:
         about = self._text("view.intro")
         asking = asyncio.create_task(
             self._shell.interactions.ask(
-                title, items, about=about, question_id=self._question
+                title,
+                items,
+                about=about,
+                question_id=self._question,
+                opened=opened,
             )
         )
         try:
@@ -209,7 +218,7 @@ class Setup:
         shell = self._shell
         entries = [e for e in shell.entries.values() if missing_model(e.agent)]
         for entry in entries or [shell.focused]:
-            await shell.settings.use_model(entry, model)
+            await shell.settings.use_model(entry, model, quiet=True)
 
     async def _pick(self, question: dict[str, Any]) -> str:
         """The id of the picked option, each explained in full, or an empty string."""
