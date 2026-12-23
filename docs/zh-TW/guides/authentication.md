@@ -110,6 +110,13 @@ kt admin rotate-host-token
   不會洩漏到代理日誌中）**或** ``?token=<token>`` 查詢字串
   （便於 curl 使用的回退方案）。
 
+**網頁在另一個位址時的 WebSocket。** 瀏覽器開 WebSocket 時不能帶登入標頭，cookie
+也不會送到另一個位址。所以網頁先用一般的、已登入的請求
+``POST /api/auth/socket-ticket``（內容是 ``{"path": "/ws/..."}``）拿一張票，再用
+``?kt_ticket=<ticket>`` 開啟 WebSocket。一張票只能用一次、只能用在那個路徑、30 秒內
+有效，權限和拿票的請求相同：host token、使用者帳號和 admin token。伺服器的日誌裡
+看不到它。
+
 **Loopback 旁路。** 預設情況下，來自 ``127.0.0.1`` / ``::1`` 的請求
 跳過 L2（``loopback_bypass = true``）。這讓桌面應用程式使用順暢：
 你的應用程式不需要知道權杖就能與自己捆綁的主機通訊。在反向代理後

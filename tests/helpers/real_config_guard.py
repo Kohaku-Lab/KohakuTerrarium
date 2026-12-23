@@ -1,11 +1,20 @@
-"""Snapshots for the suite-level real-config pollution guard; no file is opened."""
+"""Keeps tests out of the operator's real configuration and login folders.
+
+:func:`refuse_writes` stops a write of this process before it happens. The
+snapshots find what a child process or a native library wrote; they open no file.
+"""
 
 import ctypes
 import os
 from pathlib import Path
 
-REAL_CONFIG_DIR = (
-    Path(os.environ.get("KT_TEST_REAL_HOME", Path.home())) / ".kohakuterrarium"
+REAL_HOME = Path(os.environ.get("KT_TEST_REAL_HOME", Path.home()))
+REAL_CONFIG_DIR = REAL_HOME / ".kohakuterrarium"
+PROTECTED: tuple[Path, ...] = (
+    REAL_CONFIG_DIR,
+    REAL_HOME / ".codex",
+    REAL_HOME / ".grok",
+    REAL_HOME / ".local" / "share" / "opencode",
 )
 SIDECAR_SUFFIXES: tuple[str, ...] = ("-wal", "-shm", "-journal", ".migrate-lock")
 RUNTIME_STATE_SUBDIRS: tuple[str, ...] = (
@@ -16,6 +25,44 @@ RUNTIME_STATE_SUBDIRS: tuple[str, ...] = (
 
 # A file's size and modification time; None for a session, which KT may write.
 Stamp = tuple[int, int] | None
+
+
+_WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
+# How many leading arguments of an audited event are paths that change.
+_CHANGING_EVENTS = {
+    "os.mkdir": 1,
+    "os.rename": 2,
+    "os.remove": 1,
+    "os.rmdir": 1,
+    "os.link": 2,
+    "os.symlink": 2,
+    "os.truncate": 1,
+    "sqlite3.connect": 1,
+}
+
+
+def refuse_writes(event: str, args: tuple) -> None:
+    """Audit hook: raise before anything under :data:`PROTECTED` changes."""
+    if event == "open":
+        path, _, flags = args
+        paths = (path,) if (flags or 0) & _WRITE_FLAGS else ()
+    else:
+        paths = args[: _CHANGING_EVENTS.get(event, 0)]
+    for path in paths:
+        if isinstance(path, (str, bytes, os.PathLike)) and _protected(path):
+            raise PermissionError(
+                f"a test tried to change {os.fsdecode(path)!r} in the operator's "
+                "real home; let the code follow KT_CONFIG_DIR or HOME"
+            )
+
+
+def _protected(path: str | bytes | os.PathLike) -> bool:
+    text = os.path.normcase(os.path.abspath(os.fsdecode(path)))
+    for root in PROTECTED:
+        folder = os.path.normcase(str(root))
+        if text == folder or text.startswith(folder + os.sep):
+            return True
+    return False
 
 
 def is_runtime_state(path: Path) -> bool:

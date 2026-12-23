@@ -1275,6 +1275,7 @@ export default {
   "shell.stats.system": "系統",
   "shell.stats.loading": "載入中…",
   "chat.tool.savedArtifacts": "已儲存產物",
+  "chat.skillInstructions": "技能說明",
   "shell.stats.liveThroughput": "即時吞吐",
   "shell.stats.liveThroughputCaveat": "近 5 分鐘 · 每分鐘",
   "shell.stats.llmCalls": "LLM 呼叫",

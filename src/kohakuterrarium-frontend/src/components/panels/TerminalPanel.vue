@@ -36,7 +36,7 @@ import SiteChip from "@/components/cluster/SiteChip.vue"
 import { useChatStore } from "@/stores/chat"
 import { useInstancesStore } from "@/stores/instances"
 import { useThemeStore } from "@/stores/theme"
-import { wsUrl } from "@/utils/wsUrl"
+import { openSocket } from "@/utils/wsUrl"
 
 const props = defineProps({
   instance: { type: Object, default: null },
@@ -126,7 +126,7 @@ let unmounted = false
 
 function connect() {
   if (!terminalPath.value || ws || unmounted) return
-  ws = new WebSocket(wsUrl(terminalPath.value))
+  ws = openSocket(terminalPath.value)
 
   ws.onopen = () => {
     connected.value = true

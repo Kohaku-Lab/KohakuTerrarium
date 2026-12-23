@@ -583,6 +583,7 @@ export default {
   "chat.cachedInputTokens": "캐시된 입력 토큰",
   "chat.cumulativeOutputTokens": "누적 출력 토큰",
   "chat.contextTitle": "컨텍스트: {current} / {limit}",
+  "chat.skillInstructions": "스킬 지침",
 
   "activity.jobs": ({ count }) => `${count}개 작업`,
   "activity.context": "컨텍스트",

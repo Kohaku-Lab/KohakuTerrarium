@@ -20,6 +20,14 @@ class SettingsCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        if not context.in_terminal:
+            return UserCommandResult(
+                output=(
+                    "The settings overlay needs a terminal. "
+                    "Here, open the Settings page of the app."
+                )
+            )
+
         # The Rich CLI intercepts this command, so execution indicates a frontend
         # without an overlay and must return an actionable fallback.
         return UserCommandResult(
