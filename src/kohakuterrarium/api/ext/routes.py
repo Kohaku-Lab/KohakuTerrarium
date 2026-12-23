@@ -5,10 +5,8 @@ from pydantic import BaseModel, Field
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth.asset_token import mint_asset_token
-from kohakuterrarium.api.auth.dependencies import get_auth_config
 from kohakuterrarium.api.ext import require_admin, require_user
 from kohakuterrarium.api.ext.policy import (
-    default_enabled,
     desktop_pet,
     dev_overrides,
     slot_enabled,
@@ -27,14 +25,13 @@ class AssetTokenRequest(BaseModel):
     package: str = Field(min_length=1)
 
 
-def _listing(auth_config) -> dict:
+def _listing() -> dict:
     dev = dev_overrides()
     choices = ui_extensions.load_choices()
     packages = []
     for slot in list_package_ui():
         record = slot.to_dict()
-        record["enabled"] = slot_enabled(slot, auth_config)
-        record["enabled_by_default"] = default_enabled(auth_config)
+        record["enabled"] = slot_enabled(slot)
         record["choice"] = choices.get(slot.package)
         record["dev_url"] = dev.get(slot.package, "")
         record["desktop_pet"] = slot.package not in dev and desktop_pet(slot)
@@ -43,16 +40,15 @@ def _listing(auth_config) -> dict:
 
 
 @router.get("")
-async def list_ui_extensions(request: Request, _user=Depends(require_user)) -> dict:
+async def list_ui_extensions(_user=Depends(require_user)) -> dict:
     """Every installed package's UI contributions and whether each is live."""
-    return await run_in_io_executor(_listing, get_auth_config(request))
+    return await run_in_io_executor(_listing)
 
 
 @router.put("/{package}")
 async def set_ui_extension_enabled(
     package: str,
     req: EnableRequest,
-    request: Request,
     _admin: None = Depends(require_admin),
 ) -> dict:
     """Enable or disable a package's UI; ``enabled: null`` restores the default."""
@@ -62,7 +58,7 @@ async def set_ui_extension_enabled(
             detail={"error": "not_found", "message": f"no UI in package {package}"},
         )
     await run_in_io_executor(ui_extensions.set_enabled, package, req.enabled)
-    return await run_in_io_executor(_listing, get_auth_config(request))
+    return await run_in_io_executor(_listing)
 
 
 @router.post("/asset-token")
@@ -77,7 +73,7 @@ async def create_asset_token(
             detail={"error": "unavailable", "message": "asset tokens not configured"},
         )
     slot = get_package_ui(req.package)
-    if slot is None or not slot_enabled(slot, get_auth_config(request)):
+    if slot is None or not slot_enabled(slot):
         raise HTTPException(
             status_code=404,
             detail={"error": "not_found", "message": f"no enabled UI in {req.package}"},

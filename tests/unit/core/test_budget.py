@@ -35,6 +35,13 @@ class TestBudgetAxisAlarms:
         a.consume(1)
         assert a.pending_transitions == [AlarmState.SOFT]
 
+    def test_without_a_hard_limit_the_soft_alarm_repeats(self):
+        a = BudgetAxis(name="x", soft=5)
+        for _ in range(16):
+            a.consume()
+        assert a.pending_transitions == [AlarmState.SOFT] * 3
+        assert a.last_alarm is AlarmState.SOFT
+
     def test_hard_alarm_supersedes_soft(self):
         a = BudgetAxis(name="x", soft=5, hard=10)
         a.consume(5)

@@ -5,6 +5,7 @@
         <CreatureMark :state="row?.state || 'stopped'" />
         <span class="truncate text-[15px] font-semibold text-warm-800 dark:text-warm-100">{{ name }}</span>
         <span v-if="row?.privileged" class="i-carbon-security text-iolite shrink-0" />
+        <GuestMark v-if="row?.guest" />
       </span>
     </template>
     <div v-if="!row" class="px-4 py-8 text-center text-sm text-warm-400">{{ t("status.none.agents") }}</div>
@@ -15,7 +16,8 @@
           <span class="text-warm-500">{{ t("phone.status") }}</span>
           <span class="px-2 py-0.5 rounded text-xs" :class="STATE_TONE[row?.state || 'stopped']" data-test="phone-agent-state">{{ t(`status.state.${row?.state || "stopped"}`) }}</span>
         </div>
-        <button type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-12 flex items-center justify-between gap-3 py-2.5 border-b text-left" data-test="phone-agent-model" @click="ctx.openSheet('model', { agent: name })">
+        <div v-if="row.guest" class="kt-v2-line flex items-center justify-between gap-3 py-2.5 border-b text-warm-500">{{ it("guests.markHint") }}</div>
+        <button v-else type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-12 flex items-center justify-between gap-3 py-2.5 border-b text-left" data-test="phone-agent-model" @click="ctx.openSheet('model', { agent: name })">
           <span class="text-warm-500 shrink-0">{{ t("phone.model") }}</span>
           <span class="flex items-center gap-1 min-w-0 font-mono text-xs text-iolite dark:text-iolite-light"
             ><span class="truncate">{{ row.model || t("phone.noModel") }}</span
@@ -37,7 +39,8 @@
     </template>
     <template v-if="row" #footer>
       <div class="flex gap-3">
-        <button v-if="row.status === 'running'" type="button" class="kt-v2-b flex-1 h-11 rounded-xl border border-coral/40 text-coral text-[15px] disabled:opacity-40" :disabled="busy" data-test="phone-agent-stop" @click="lifecycle('stop')">{{ t("status.stop") }}</button>
+        <template v-if="row.guest" />
+        <button v-else-if="row.status === 'running'" type="button" class="kt-v2-b flex-1 h-11 rounded-xl border border-coral/40 text-coral text-[15px] disabled:opacity-40" :disabled="busy" data-test="phone-agent-stop" @click="lifecycle('stop')">{{ t("status.stop") }}</button>
         <button v-else type="button" class="kt-v2-b flex-1 h-11 rounded-xl border border-aquamarine/50 text-aquamarine-shadow dark:text-aquamarine-light text-[15px] disabled:opacity-40" :disabled="busy" data-test="phone-agent-start" @click="lifecycle('start')">{{ t("status.start") }}</button>
         <button type="button" class="flex-1 h-11 rounded-xl bg-iolite text-white text-[15px]" data-test="phone-agent-chat" @click="openChat">{{ t("status.openChat") }}</button>
       </div>
@@ -50,16 +53,19 @@ import { computed, ref } from "vue"
 
 import AppSheet from "@/components/common/sheet/AppSheet.vue"
 import CreatureMark from "@/components/common/CreatureMark.vue"
+import GuestMark from "@/components/common/GuestMark.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { agentRows, formatTokens, STATE_TONE } from "@/components/session-v2/model/status/statusModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { terrariumAPI } from "@/utils/api"
+import { useI18n } from "@/utils/i18n"
 
 /** One agent on a phone: status, model (opens the model sheet), tokens and job; start or stop it, or open its chat. */
 const props = defineProps({ name: { type: String, required: true } })
 
 const ctx = useSessionV2()
 const t = useV2T()
+const { t: it } = useI18n()
 const chat = ctx.chat
 const busy = ref(false)
 const error = ref("")

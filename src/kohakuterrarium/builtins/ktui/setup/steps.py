@@ -20,7 +20,7 @@ from kohakuterrarium.utils.config_dir import config_path
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
-_HIDDEN = ("demo",)
+DEMO = {"type": "demo"}
 
 
 class Steps:
@@ -32,7 +32,7 @@ class Steps:
         self._lang = lang
 
     async def connect(self, source: dict[str, Any]) -> dict[str, Any] | None:
-        """The ``done`` event, or None to go back to the list."""
+        """The ``done`` event or ``DEMO``; None goes back to the list."""
         request = await self._request(source)
         while request is not None:
             attempt = self._flow.connect(request, self._lang)
@@ -45,6 +45,8 @@ class Steps:
                     request = changed(request, "choose_model", model) if model else None
                 case "problem":
                     request = await self._after_problem(request, event["problem"])
+                    if request is DEMO:
+                        return DEMO
                 case _:
                     return None
         return None
@@ -64,11 +66,11 @@ class Steps:
 
     async def _after_problem(
         self, request: ConnectRequest, problem: dict[str, Any]
-    ) -> ConnectRequest | None:
+    ) -> ConnectRequest | dict[str, Any] | None:
         said = [problem["cause"]["text"]]
         if problem["detail"]:
             said.append(text("cli.details", self._lang, text=problem["detail"]))
-        actions = {a["id"]: a for a in problem["actions"] if a["id"] not in _HIDDEN}
+        actions = {action["id"]: action for action in problem["actions"]}
         while True:
             card = Card(
                 title=problem["title"]["text"],
@@ -81,6 +83,8 @@ class Steps:
             name = str(await self._shell.panel(card) or "")
             if name in ("retry", "new_code"):
                 return request
+            if name == "demo":
+                return DEMO
             if name in PAGES:
                 said.append(actions[name]["url"])
                 if has_browser():
@@ -131,4 +135,4 @@ class Steps:
         return str(await self._shell.panel(Picker(items=items, title=title)) or "")
 
 
-__all__ = ["Steps"]
+__all__ = ["DEMO", "Steps"]

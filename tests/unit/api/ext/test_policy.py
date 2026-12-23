@@ -6,9 +6,7 @@ from pathlib import Path
 
 import yaml
 
-from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.ext.policy import (
-    default_enabled,
     desktop_pet,
     dev_overrides,
     slot_enabled,
@@ -51,12 +49,10 @@ def test_only_reviewed_pet_ui_receives_the_desktop_default(tmp_path):
 
 def test_activation_still_requires_a_valid_enabled_package(tmp_path, monkeypatch):
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-    config = AuthConfig()
     slot = _slot()
-    assert default_enabled(config)
-    assert slot_enabled(slot, config)
+    assert slot_enabled(slot)
     ui_extensions.set_enabled(slot.package, False)
-    assert not slot_enabled(slot, config)
-    assert not slot_enabled(replace(slot, error="invalid"), config)
+    assert not slot_enabled(slot)
+    assert not slot_enabled(replace(slot, error="invalid"))
     monkeypatch.setenv("KT_UI_DEV", "virtual-pet=http://127.0.0.1:1234, bad, =ignored")
     assert dev_overrides() == {"virtual-pet": "http://127.0.0.1:1234"}

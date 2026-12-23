@@ -121,6 +121,18 @@ async def creature_part(
     return await asyncio.to_thread(read_it)
 
 
+async def _sent(port: NodePort) -> AsyncIterator[bytes]:
+    """The bytes a caller sends in ``data`` frames until ``end``.
+
+    Each frame is answered with ``taken`` once its bytes were used.
+    """
+    port.ready()
+    while "data" in (frame := await port.receive()):
+        data = base64.b64decode(frame["data"], validate=True)
+        yield data
+        await port.send({"taken": len(data)})
+
+
 @node_stream("files.upload")
 async def upload(
     service: LocalTerrariumService,
@@ -132,23 +144,33 @@ async def upload(
 ) -> None:
     """Save the bytes of the ``data`` frames as ``path`` once ``end`` arrives.
 
-    Each ``data`` frame is answered with ``taken`` when it is on disk; the last answer
-    carries ``size``. A caller that leaves before ``end`` leaves no file behind.
+    The last answer carries ``size``. A caller that leaves before ``end`` leaves no
+    file behind.
     """
     await access.check(path, "write", private_closed=private_closed)
+    await port.send(await files.upload_file(path, _sent(port), replace=replace))
 
-    async def chunks() -> AsyncIterator[bytes]:
-        port.ready()
-        while "data" in (frame := await port.receive()):
-            data = base64.b64decode(frame["data"], validate=True)
-            yield data
-            await port.send({"taken": len(data)})
 
-    saved = await files.upload_file(path, chunks(), replace=replace)
-    await port.send(saved)
+@node_stream("files.creature_attachment")
+async def creature_attachment(
+    service: LocalTerrariumService,
+    port: NodePort,
+    *,
+    creature_id: str,
+    name: str,
+    private_closed: bool,
+) -> None:
+    """:func:`upload` of a file attached to a message for ``creature_id``.
+
+    The last answer also carries the ``path`` it got.
+    """
+    creature = service.engine.get_creature(creature_id)
+    check = access.checker(private_closed, "write")
+    await port.send(await scoped.attach(creature, name, _sent(port), check))
 
 
 __all__ = [
+    "creature_attachment",
     "creature_part",
     "creature_text",
     "delete",

@@ -678,6 +678,64 @@ class TestOwnership:
         assert graph.channels["work"].creator == "mid"
 
 
+class TestGuests:
+    """A guest visits: it holds nobody together and never decides where a graph goes."""
+
+    @staticmethod
+    def _state(*members, guest="g"):
+        state = TopologyState()
+        gid = add_creature(state, members[0])
+        for member in members[1:]:
+            add_creature(state, member, graph_id=gid)
+            link_parent(state, member, members[0])
+        add_channel(state, gid, "plans")
+        add_creature(state, guest, graph_id=gid, guest=True)
+        set_listen(state, guest, "plans", listening=True)
+        return state, gid
+
+    def test_a_guest_is_a_member_but_no_resident(self):
+        state, gid = self._state("a", "b")
+        graph = state.graphs[gid]
+        assert set(graph.creature_ids) == {"a", "b", "g"}
+        assert graph.resident_ids == ["a", "b"]
+        # It holds no channel with anybody and still does not come loose.
+        assert find_components(graph) == [{"a", "b", "g"}]
+
+    def test_a_channel_shared_with_a_guest_connects_nobody(self):
+        state, gid = self._state("a", "b")
+        for member in ("a", "b"):
+            set_listen(state, member, "plans", listening=True)
+        set_send(state, "g", "plans", sending=True)
+        remove_creature(state, "a")
+        assert state.creature_to_graph["b"] == state.creature_to_graph["g"]
+        delta = remove_creature(state, "b")
+        assert delta.kind != "split"
+
+    def test_it_stays_with_the_larger_part_of_a_split(self):
+        state, gid = self._state("a", "b", "c")
+        link_parent(state, "c", "b")
+        add_creature(state, "d", graph_id=gid)
+        set_listen(state, "d", "plans", listening=True)
+        set_send(state, "a", "plans", sending=True)
+        delta = remove_channel(state, gid, "plans")
+        assert delta.kind == "split"
+        assert state.creature_to_graph["g"] == state.creature_to_graph["a"]
+        kept = state.graphs[state.creature_to_graph["a"]]
+        assert kept.guests == {"g"}
+        assert state.graphs[state.creature_to_graph["d"]].guests == set()
+
+    def test_a_merge_keeps_it_a_guest(self):
+        state, _ = self._state("a", "b")
+        add_creature(state, "z")
+        connect(state, "z", "a", channel="bridge")
+        assert state.graph_of("z").guests == {"g"}
+
+    def test_removing_it_forgets_it(self):
+        state, gid = self._state("a")
+        remove_creature(state, "g")
+        assert state.graphs[gid].guests == set()
+
+
 # ── TopologyDelta dataclass ──────────────────────────────────────
 
 

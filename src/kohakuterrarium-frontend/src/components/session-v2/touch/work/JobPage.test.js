@@ -67,6 +67,13 @@ describe("JobPage", () => {
     expect(has(wrapper, "job-stop")).toBe(false)
   })
 
+  it("says what a call waits for instead of calling it at work", () => {
+    const chat = chatWith()
+    chat.runningJobs.bash_1.waitingFor = { name: "python", about: "" }
+    const { wrapper } = mountInSession(JobPage, { props: { payload: { id: "bash_1" } }, chat })
+    expect(wrapper.text()).toContain("waiting for python")
+  })
+
   it("says why a job could not be stopped, and lets one try again", async () => {
     terrariumAPI.stopCreatureTask.mockRejectedValueOnce({
       response: { data: { detail: "already completed" } },

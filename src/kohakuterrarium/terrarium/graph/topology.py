@@ -65,6 +65,8 @@ class GraphTopology:
     parent_links: dict[str, str] = field(default_factory=dict)
     # creature_id -> membership key; members sharing a key connect like a channel.
     member_groups: dict[str, str] = field(default_factory=dict)
+    # Members that visit: they hold no creatures together and are never saved.
+    guests: set[str] = field(default_factory=set)
     # Population cap for spawning, kept across merges and splits; 0 means none.
     max_creatures: int = 0
 
@@ -77,6 +79,11 @@ class GraphTopology:
 
     def has_channel(self, name: str) -> bool:
         return name in self.channels
+
+    @property
+    def resident_ids(self) -> list[str]:
+        """The members that belong to the graph, without its guests."""
+        return [cid for cid in self.creature_ids if cid not in self.guests]
 
 
 @dataclass
@@ -160,11 +167,12 @@ def add_creature(
     creature_id: str,
     *,
     graph_id: str | None = None,
+    guest: bool = False,
 ) -> str:
     """Add a creature.  Returns the graph_id it ended up in.
 
     ``graph_id=None`` creates a new singleton graph.  Otherwise the
-    creature joins the named existing graph.
+    creature joins the named existing graph, with ``guest`` as a visitor.
     """
     if creature_id in state.creature_to_graph:
         raise ValueError(f"creature {creature_id!r} already exists")
@@ -177,6 +185,8 @@ def add_creature(
 
     g = state.graphs[graph_id]
     g.creature_ids.add(creature_id)
+    if guest:
+        g.guests.add(creature_id)
     g.listen_edges.setdefault(creature_id, set())
     g.send_edges.setdefault(creature_id, set())
     state.creature_to_graph[creature_id] = graph_id
@@ -207,6 +217,7 @@ def remove_creature(
         if info.creator == creature_id:
             g.channels[name] = replace(info, creator=heir)
     g.member_groups.pop(creature_id, None)
+    g.guests.discard(creature_id)
     state.creature_to_graph.pop(creature_id, None)
 
     if not g.creature_ids:
@@ -477,6 +488,8 @@ def find_components(g: GraphTopology) -> list[OrderedSet[str]]:
     Two creatures are connected when they share at least one channel
     (either side listening or sending), one is the other's parent, or
     both are in one membership group.
+    A guest's channels connect nobody; the guest, with any creature that only
+    it holds in the graph, stays in the largest component.
     Uses BFS over a bipartite adjacency.
     """
     if not g.creature_ids:
@@ -499,11 +512,15 @@ def find_components(g: GraphTopology) -> list[OrderedSet[str]]:
             c2ch[cid].add(group)
             ch2c.setdefault(group, set()).add(cid)
     for cid, listens in g.listen_edges.items():
+        if cid in g.guests:
+            continue
         for ch in listens:
             if ch in ch2c:
                 c2ch[cid].add(ch)
                 ch2c[ch].add(cid)
     for cid, sends in g.send_edges.items():
+        if cid in g.guests:
+            continue
         for ch in sends:
             if ch in ch2c:
                 c2ch[cid].add(ch)
@@ -527,7 +544,22 @@ def find_components(g: GraphTopology) -> list[OrderedSet[str]]:
                     if nxt not in visited:
                         q.append(nxt)
         components.append(OrderedSet(c for c in g.creature_ids if c in comp))
-    return components
+    return _keep_guests(g, components) if g.guests else components
+
+
+def _keep_guests(
+    g: GraphTopology, components: list[OrderedSet[str]]
+) -> list[OrderedSet[str]]:
+    """Join every component that holds a guest to the one with most residents."""
+    main = max(components, key=lambda comp: len(set(comp) - g.guests))
+    joined = {
+        c for comp in components if comp is main or g.guests & set(comp) for c in comp
+    }
+    return [
+        OrderedSet(c for c in g.creature_ids if c in joined) if comp is main else comp
+        for comp in components
+        if comp is main or not g.guests & set(comp)
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -571,6 +603,7 @@ def _merge_graphs(state: TopologyState, a: str, b: str) -> TopologyDelta:
     ga.parent_links.update(gb.parent_links)
     ga.member_groups.update(gb.member_groups)
     ga.max_creatures = max(ga.max_creatures, gb.max_creatures)
+    ga.guests |= gb.guests
     for cid in gb.creature_ids:
         state.creature_to_graph[cid] = a
     del state.graphs[b]
@@ -604,6 +637,7 @@ def _normalize_components(
     old_send = {cid: set(edges) for cid, edges in g.send_edges.items()}
     old_links = dict(g.parent_links)
     old_groups = dict(g.member_groups)
+    old_guests = set(g.guests)
     original_id = g.graph_id
 
     # biggest component keeps the original graph_id
@@ -617,6 +651,7 @@ def _normalize_components(
     g.send_edges = {cid: set(old_send.get(cid, ())) for cid in keep}
     g.parent_links = {c: p for c, p in old_links.items() if c in keep}
     g.member_groups = {c: k for c, k in old_groups.items() if c in keep}
+    g.guests = old_guests & set(keep)
     g.channels = _component_channels(keep, old_channels, old_listen, old_send)
 
     # spawn new graphs for the other components
@@ -634,6 +669,7 @@ def _normalize_components(
             parent_links={c: p for c, p in old_links.items() if c in comp},
             member_groups={c: k for c, k in old_groups.items() if c in comp},
             max_creatures=g.max_creatures,
+            guests=old_guests & set(comp),
         )
         state.graphs[new_id] = new_g
         for cid in comp:

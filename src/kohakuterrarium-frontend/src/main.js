@@ -11,10 +11,12 @@ import { registerHud } from "@/ext/hud"
 import { overlayKeyFromSearch, startOverlayWindows } from "@/ext/overlayWindows"
 import { installSharedModules } from "@/ext/shared"
 import { initializeAttentionPrefs } from "@/stores/attentionPrefs"
+import { useAuthStore } from "@/stores/auth"
 import { registerBuiltinPanels } from "@/stores/layoutPanels"
 import { installChatLabels } from "@/public/chat/chatLabels"
 import { loadPreferredLocale, useLocaleStore } from "@/stores/locale"
 import { useI18n } from "@/utils/i18n"
+import { takeInvitation } from "@/utils/invitation"
 import { tabKindRegistry } from "@/stores/tabKindRegistry"
 import { useThemeStore } from "@/stores/theme"
 import { registerViewWidgetRenderer } from "@/components/chat/widgets/view/register"
@@ -53,6 +55,8 @@ import "uno.css"
 import "./style.css"
 import "./print.css"
 import "./components/session-v2/surfaces.css"
+
+const invitation = takeInvitation()
 
 const router = createRouter({
   history: createWebHistory(),
@@ -113,6 +117,7 @@ async function bootstrap() {
   )
 
   app.use(pinia)
+  useAuthStore().invitation = invitation
   installElementLocale(app)
   installChatLabels(app, (key) => useI18n().t(key))
   app.use(router)

@@ -286,6 +286,44 @@ async def test_a_limited_account_works_in_its_folders_there(files, folders):
     assert list(folders.other.iterdir()) == []
 
 
+async def test_an_attachment_is_saved_where_the_creature_runs(files, folders):
+    graph = files.linked.engine.get_creature("alice").graph_id
+    at = {"session": graph, "creature": "alice"}
+    folder = folders.work / "attachments"
+
+    async def attach(name, content, **where):
+        # As the composer asks: it does not name a machine.
+        return await files.client.post(
+            "/files/upload",
+            params={"path": name, **at, **where},
+            content=content,
+        )
+
+    big = os.urandom(12_345)
+    for name, saved in (("log.txt", "log.txt"), ("../log.txt", "log-2.txt")):
+        answer = await attach(name, big)
+        assert answer.status_code == 200, answer.text
+        assert answer.json()["size"] == len(big)
+        assert Path(answer.json()["path"]) == folder / saved
+        assert (folder / saved).read_bytes() == big
+    assert (await attach("x", b"x", creature="bob")).json()["code"] == "not_running"
+    assert len(list(folder.iterdir())) == 2
+
+
+@pytest.mark.parametrize("files", ["worker"], indirect=True)
+async def test_an_attachment_keeps_to_the_folders_of_the_account(files, folders):
+    graph = files.linked.engine.get_creature("alice").graph_id
+    at = {"path": "a.txt", "session": graph, "creature": "alice"}
+    for open_folder, status in ((folders.other, 403), (folders.work, 200)):
+        authority = CommandAuthority(
+            "user:1", False, {WORKER: OpenFolders((str(open_folder),))}
+        )
+        with acting_as(lambda: authority, Limits(OpenFolders().scope)):
+            answer = await files.client.post("/files/upload", params=at, content=b"a")
+        assert answer.status_code == status, answer.text
+        assert (folders.work / "attachments" / "a.txt").exists() == (status == 200)
+
+
 @pytest.mark.parametrize("files", ["worker"], indirect=True)
 async def test_a_machine_that_is_too_old_says_what_to_do(files, folders, monkeypatch):
     for known in (registry._operations, registry._streams):

@@ -227,10 +227,29 @@ async def upload_file(
     request: Request,
     path: str,
     replace: bool = False,
+    session: str | None = None,
+    creature: str | None = None,
+    service: Callable[[], TerrariumService] = Depends(get_service_factory),
+    paths: HostPaths = Depends(get_host_paths),
     files: _FilesHere | NodeFiles = Depends(get_files),
 ):
-    """Save the request body, the bytes of one file, as ``path``."""
-    return await files.upload(path, request.stream(), replace=replace)
+    """Save the request body, the bytes of one file, as ``path``.
+
+    With ``session`` and ``creature`` the file is an attachment of a message:
+    ``path`` is its name, and the answer says where it was saved, on the machine
+    that runs the creature.
+    """
+    if not _is_scoped(session, creature):
+        return await files.upload(path, request.stream(), replace=replace)
+    return await scoped_files.save_attachment(
+        service(),
+        session,
+        creature,
+        path,
+        request.stream(),
+        check=lambda target: paths.check(target, "write"),
+        private_closed=not paths.everything,
+    )
 
 
 @router.post("/rename")

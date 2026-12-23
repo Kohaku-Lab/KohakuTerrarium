@@ -4,7 +4,7 @@
   <AttachSheet v-else-if="page === 'attach'" :depth="2" @close="close" @back="page = ''" @files="attachFiles" />
   <AppSheet v-else :title="t('lab.new.title')" test-id="new-session-sheet" @close="close">
     <div class="px-3 pt-3">
-      <ChatComposer ref="composerEl" v-model="text" v-model:attachments="attachments" compact-mode host-attach managed-submit :send-on-enter="false" :show-context-actions="false" :disabled="starting" :placeholder="t('touch.new.what')" :labels="labels" :max-attachment-bytes="MAX_ATTACHMENT_BYTES" :max-image-bytes="MAX_IMAGE_BYTES" :attachment-transform="namePastedFile" @attach="open('attach')" @submit="start" @error="(e) => ElMessage.error(attachmentErrorText(e, t))">
+      <ChatComposer ref="composerEl" v-model="text" v-model:attachments="attachments" compact-mode host-attach managed-submit :send-on-enter="false" :show-context-actions="false" :disabled="starting" :placeholder="t('touch.new.what')" :labels="labels" :attachment-transform="namePastedFile" @attach="open('attach')" @submit="start" @error="(e) => ElMessage.error(attachmentErrorText(e, t))">
         <template #toolbar><span class="flex-1" /></template>
         <template #attachment-icon="{ attachment }"><span :class="attachment.kind === 'image' ? 'i-carbon-image text-iolite dark:text-iolite-light' : 'i-carbon-document text-aquamarine'" /></template>
         <template #remove-icon><span class="i-carbon-close" /></template>
@@ -50,7 +50,6 @@ import { folderChips, whoChips } from "@/components/shell/newSession/touch/choic
 import { useNewSession } from "@/components/shell/newSession/useNewSession"
 import { useClusterStore } from "@/stores/cluster"
 import { configAPI, sessionAPI } from "@/utils/api"
-import { MAX_ATTACHMENT_BYTES, MAX_IMAGE_BYTES } from "@/utils/chatAttachments"
 import { useI18n } from "@/utils/i18n"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 import { ChatComposer } from "@kohakuterrarium/chat-ui"

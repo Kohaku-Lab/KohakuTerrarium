@@ -1,0 +1,7 @@
+name: reviewer
+version: "1.0"
+system_prompt_file: system.md
+tools:
+  - { name: glob, type: builtin }
+  - { name: read, type: builtin }
+  - { name: grep, type: builtin }

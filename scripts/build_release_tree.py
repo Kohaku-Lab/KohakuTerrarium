@@ -251,6 +251,11 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def _without_caches(entry: tarfile.TarInfo) -> tarfile.TarInfo | None:
+    """Leave out compiled caches; Python writes them when a module is first used."""
+    return None if entry.name.endswith(("/__pycache__", ".pyc")) else entry
+
+
 def _pack_tarball(root: Path, tarball: Path, *, use_zstd: bool) -> None:
     """Pack ``root``'s **contents** (not ``root`` itself) into a tarball.
 
@@ -270,11 +275,11 @@ def _pack_tarball(root: Path, tarball: Path, *, use_zstd: bool) -> None:
             with cctx.stream_writer(dst) as compressor:
                 with tarfile.open(fileobj=compressor, mode="w|") as tar:
                     for child in children:
-                        tar.add(str(child), arcname=child.name)
+                        tar.add(str(child), arcname=child.name, filter=_without_caches)
     else:
         with tarfile.open(str(tarball), mode="w:gz", compresslevel=9) as tar:
             for child in children:
-                tar.add(str(child), arcname=child.name)
+                tar.add(str(child), arcname=child.name, filter=_without_caches)
 
 
 def main() -> int:

@@ -103,6 +103,15 @@ def discard_raw_output_file(metadata: dict[str, Any]) -> None:
         )
 
 
+def with_note(output: Any, note: str) -> Any:
+    """Tool output of text or content parts with ``note`` in front of it."""
+    if isinstance(output, str):
+        return f"{note}\n\n{output}" if output else note
+    if isinstance(output, list):
+        return [TextPart(text=note), *output]
+    return output
+
+
 def normalize_tool_result(
     tool: Any,
     result: Any,

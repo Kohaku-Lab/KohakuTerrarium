@@ -67,10 +67,6 @@ def _known_files() -> dict[str, Path]:
     }
 
 
-# Bound editor payloads to avoid loading or replacing unexpectedly large files.
-_MAX_BYTES = 1_048_576
-
-
 class ConfigFileInfo(BaseModel):
     """Describe one whitelisted configuration file for editor discovery."""
 
@@ -147,8 +143,6 @@ def _read_sync(name: str) -> ConfigFileContent:
             sha256=hashlib.sha256(b"").hexdigest(),
             kind=_kind_for(path),
         )
-    if path.stat().st_size > _MAX_BYTES:
-        raise HTTPException(413, "file too large to load in editor (>1 MiB)")
     blob = path.read_bytes()
     try:
         text = blob.decode("utf-8")
@@ -247,8 +241,6 @@ def _write_sync(name: str, body: ConfigFileWrite) -> dict:
         raise HTTPException(404, f"Unknown config file: {name}")
     path = files[name]
     new_bytes = body.content.encode("utf-8")
-    if len(new_bytes) > _MAX_BYTES:
-        raise HTTPException(413, "file too large to write via editor (>1 MiB)")
     if name == "drive-settings":
         return _write_drive_settings(path, body, new_bytes)
     with profile_transaction() if name == "llm_profiles" else nullcontext():

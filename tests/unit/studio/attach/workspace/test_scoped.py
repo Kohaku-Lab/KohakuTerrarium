@@ -251,3 +251,41 @@ async def test_a_name_taken_over_reads_the_folder_of_its_new_owner(tmp_path):
         assert got["content"] == owner
         raw = await read_raw(engine, sam.graph_id, shown, "who.txt")
         assert raw[0] == owner.encode()
+
+
+async def chunks(*parts):
+    for part in parts:
+        yield part
+
+
+@pytest.mark.asyncio
+class TestAttachments:
+    async def test_a_file_lands_in_the_attachments_folder_and_replaces_nothing(
+        self, world
+    ):
+        async def save(name):
+            return await scoped.save_attachment(
+                world.engine, "g1", "alice", name, chunks(b"ab", b"cd")
+            )
+
+        folder = world.root / "attachments"
+        first, second = await save("log.txt"), await save("log.txt")
+        assert Path(first["path"]) == folder / "log.txt"
+        assert Path(second["path"]) == folder / "log-2.txt"
+        assert (folder / "log-2.txt").read_bytes() == b"abcd" and first["size"] == 4
+        for name in ("../../x.txt", "C:\\a\\x.txt", "..", "", "a:b.txt", "."):
+            saved = Path((await save(name))["path"])
+            assert saved.parent == folder and saved.read_bytes() == b"abcd", name
+
+    async def test_a_refused_or_missing_creature_keeps_nothing(self, world):
+        def check(path):
+            raise PermissionError(str(path))
+
+        with pytest.raises(PermissionError):
+            await scoped.save_attachment(
+                world.engine, "g1", "alice", "x", chunks(b"a"), check=check
+            )
+        assert not (world.root / "attachments").exists()
+        for cid in ("nowhere", "nobody"):
+            with pytest.raises(WorkspaceFileError):
+                await scoped.save_attachment(world.engine, "g1", cid, "x", chunks(b"a"))

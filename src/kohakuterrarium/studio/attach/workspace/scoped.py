@@ -1,12 +1,13 @@
-"""Read files on behalf of one creature: its working directory and its session's artifacts.
+"""Files of one creature: its working directory and its session's artifacts.
 
 Paths come from chat text and inline UI blocks, so they are untrusted. A path
-that names anything outside those two places is refused.
+that names anything outside those two places is refused. Files attached to a
+message are saved in ``attachments`` inside the working directory.
 """
 
 import asyncio
 import re
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any
@@ -16,8 +17,14 @@ from kohakuterrarium.errors import KTError, WorkspaceFileError
 from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
-from kohakuterrarium.studio.attach.workspace.files import detect_language
-from kohakuterrarium.studio.attach.workspace.machine import readable_refusals
+from kohakuterrarium.studio.attach.workspace.files import (
+    detect_language,
+    upload_file,
+)
+from kohakuterrarium.studio.attach.workspace.machine import (
+    readable_refusals,
+    send_upload,
+)
 from kohakuterrarium.studio.attach.workspace.source import (
     FileSource,
     file_here,
@@ -29,21 +36,23 @@ from kohakuterrarium.studio.node.find import find_addressed
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium import TerrariumService
 
+# Raises when the caller may not use a resolved path of the working directory.
+PathCheck = Callable[[Path], None]
+
 MAX_TEXT_BYTES = 2 * 1024 * 1024
 # What a client may load to show it.
 MAX_SHOWN_BYTES = 32 * 1024 * 1024
+ATTACHMENTS_FOLDER = "attachments"
 
 _NOT_RUNNING = (
     "not_running",
-    "Start this session to read files from its folder.",
+    "Start this session to use the files of its folder.",
 )
 
 _ARTIFACT_URL_RE = re.compile(r"/api/sessions/[^/?#]+/artifacts/([^?#]+)")
 _SCHEME_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+:")
+_UNSAFE_NAME_RE = re.compile(r'[<>:"|?*\x00-\x1f]')
 _ACTIVE_TYPES = frozenset({"text/html", "application/xhtml+xml"})
-
-# Raises when the caller may not read a resolved path of the working directory.
-PathCheck = Callable[[Path], None]
 
 
 def resolve_in_root(root: Path, raw: str) -> Path:
@@ -102,6 +111,29 @@ def _locate(engine: Any, session_id: str, creature_id: str):
         raise WorkspaceFileError(*_NOT_RUNNING) from None
 
 
+def _working_dir(agent: Any) -> Path:
+    root = str(getattr(getattr(agent, "executor", None), "_working_dir", "") or "")
+    if not root:
+        raise WorkspaceFileError("missing", "This creature has no working directory.")
+    return Path(root)
+
+
+def _new_attachment(creature: Any, name: str, check: PathCheck | None) -> Path:
+    """A path in the attachments folder of ``creature`` that is not taken yet."""
+    plain = _UNSAFE_NAME_RE.sub("_", Path(name.replace("\\", "/")).name).strip(" .")
+    stem, suffix = Path(plain or "attachment").stem[:100], Path(plain).suffix[:20]
+    root = _working_dir(creature.agent)
+    number = 1
+    while True:
+        tail = f"{stem}{suffix}" if number == 1 else f"{stem}-{number}{suffix}"
+        path = resolve_in_root(root, f"{ATTACHMENTS_FOLDER}/{tail}")
+        if check is not None:
+            check(path)
+        if not path.exists():
+            return path
+        number += 1
+
+
 def _resolve(creature: Any, raw: str, check: PathCheck | None) -> Path:
     """The regular file ``raw`` names for ``creature``."""
     agent = creature.agent
@@ -120,10 +152,7 @@ def _resolve(creature: Any, raw: str, check: PathCheck | None) -> Path:
             raise WorkspaceFileError(
                 "missing", "The artifact is not part of this session."
             ) from None
-    root = str(getattr(getattr(agent, "executor", None), "_working_dir", "") or "")
-    if not root:
-        raise WorkspaceFileError("missing", "This creature has no working directory.")
-    path = resolve_in_root(Path(root), raw)
+    path = resolve_in_root(_working_dir(agent), raw)
     if check is not None:
         check(path)
     if path.is_dir():
@@ -235,3 +264,38 @@ async def open_file(
             )
 
     return await file_in_parts(ask)
+
+
+async def save_attachment(
+    service: "TerrariumService",
+    session_id: str,
+    creature_id: str,
+    name: str,
+    chunks: AsyncIterator[bytes],
+    *,
+    check: PathCheck | None = None,
+    private_closed: bool = True,
+) -> dict[str, Any]:
+    """Save a file attached to a message in the creature's working directory.
+
+    The answer carries the ``path`` on the machine that runs the creature; ``check``
+    and ``private_closed`` as in :func:`read_file`.
+    """
+    engine = host_engine_or_none(service)
+    if engine is not None:
+        creature = _locate(engine, session_id, creature_id)
+        return await attach(creature, name, chunks, check)
+    owner = await _elsewhere(service, session_id, creature_id)
+    args = {"creature_id": owner, "name": name, "private_closed": private_closed}
+    return await send_upload(
+        service, "files.creature_attachment", args, chunks, creature=owner
+    )
+
+
+async def attach(
+    creature: Any, name: str, chunks: AsyncIterator[bytes], check: PathCheck | None
+) -> dict[str, Any]:
+    """:func:`save_attachment` for a creature of this machine."""
+    path = await asyncio.to_thread(_new_attachment, creature, name, check)
+    saved = await upload_file(str(path), chunks)
+    return {**saved, "path": str(path)}

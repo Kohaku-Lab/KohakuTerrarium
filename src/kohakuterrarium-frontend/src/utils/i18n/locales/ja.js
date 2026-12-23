@@ -1843,7 +1843,7 @@ export default {
   "admin.users.createdOk": "ユーザーを作成しました。",
   "admin.users.you": "自分",
   "admin.users.none": "ユーザーはいません。",
-  "admin.invitations.subtitle": "一度だけ使える登録用トークン。",
+  "admin.invitations.subtitle": "リンク一つでアカウントを一つ作れます。",
   "admin.invitations.create": "招待を作成",
   "admin.invitations.id": "ID",
   "admin.invitations.role": "役割",
@@ -1853,10 +1853,14 @@ export default {
   "admin.invitations.created": "作成",
   "admin.invitations.createdOk": "招待を作成しました。",
   "admin.invitations.noExpiry": "期限なし",
-  "admin.invitations.newTitle": "招待を作成しました — 今すぐトークンをコピーしてください",
+  "admin.invitations.newTitle": "招待を作成しました：今すぐリンクをコピーしてください",
   "admin.invitations.linkHint":
-    "このトークンを招待する人に渡してください。登録のときに招待欄へ貼り付けます。表示されるのは一度だけです。",
-  "admin.invitations.copyToken": "トークンをコピー",
+    "このリンクを招待する相手に送ってください。開くと、名前とパスワードを決める画面が出ます。表示は一度だけです。",
+  "admin.invitations.onlyHere":
+    "いま開いているアドレスは、このコンピューターでしか使えません。KT のネットワークアドレスで開き直すと、ほかの人も使えるリンクになります。",
+  "admin.invitations.closed":
+    "このサーバーでは管理者だけがアカウントを作れるため、招待リンクは使えません。使うには、サーバー設定の registration を invite_only にしてください。",
+  "admin.invitations.copyLink": "リンクをコピー",
   "admin.invitations.revoke": "無効にする",
   "admin.invitations.revokeConfirm": "この招待を無効にしますか？ 以後、登録には使えません。",
   "admin.invitations.revoked": "招待を無効にしました。",

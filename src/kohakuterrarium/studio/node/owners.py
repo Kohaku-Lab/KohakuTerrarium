@@ -24,6 +24,11 @@ from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 BUS = OwnerEventBus()
 
 
+def _caller(service: LocalTerrariumService, context: dict[str, Any]) -> UICallContext:
+    """The caller a request describes, with where its data is on this machine."""
+    return UICallContext(**{**context, "account_dir": service.engine.data_dir})
+
+
 def _find(service: LocalTerrariumService, context: UICallContext) -> tuple[Any, tuple]:
     """The live owner a caller means, bound to :data:`BUS`, and its key there."""
     kind, name = parse_owner(context.owner)
@@ -39,7 +44,7 @@ def _find(service: LocalTerrariumService, context: UICallContext) -> tuple[Any, 
 @node_op("owners.state")
 async def read_state(service: LocalTerrariumService, *, context: dict[str, Any]) -> Any:
     """The ``ui_state()`` of an owner."""
-    caller = UICallContext(**context)
+    caller = _caller(service, context)
     instance, _ = _find(service, caller)
     return jsonable_encoder(await owner_state(instance, caller))
 
@@ -53,7 +58,7 @@ async def call(
     args: dict[str, Any],
 ) -> Any:
     """Run the ``ui_call(action, args)`` of an owner."""
-    caller = UICallContext(**context)
+    caller = _caller(service, context)
     instance, _ = _find(service, caller)
     return jsonable_encoder(await owner_call(instance, action, args, caller))
 
@@ -63,7 +68,7 @@ async def follow(
     service: LocalTerrariumService, port: NodePort, *, context: dict[str, Any]
 ) -> None:
     """Send the pushes of an owner as ``{"event", "data"}`` until the caller leaves."""
-    caller = UICallContext(**context)
+    caller = _caller(service, context)
     instance, key = _find(service, caller)
     # Reading the state once lets the owner refuse this subscriber.
     await owner_state(instance, caller)

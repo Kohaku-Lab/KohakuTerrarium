@@ -49,9 +49,9 @@ async def check(
     await asyncio.to_thread(_check, path, access, private_closed)
 
 
-def checker(private_closed: bool) -> Callable[[Path], None]:
-    """:func:`check` for reading, to be called on a worker thread."""
-    return lambda path: _check(path, "read", private_closed)
+def checker(private_closed: bool, access: Access = "read") -> Callable[[Path], None]:
+    """:func:`check` for ``access``, to be called on a worker thread."""
+    return lambda path: _check(path, access, private_closed)
 
 
 def prune(node: dict[str, Any], judge: Judge) -> dict[str, Any]:

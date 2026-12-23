@@ -64,7 +64,6 @@ class FileWrite(BaseModel):
     sha256_expected: str | None = None  # Rejects writes against stale content.
 
 
-_MAX_FILE_BYTES = 1_048_576  # Bounds editor memory use and request size.
 _TEXT_SUFFIXES = {
     ".yaml",
     ".yml",
@@ -192,8 +191,6 @@ def _read_file_sync(name: str, rel_path: str) -> FileContent:
     target = _resolve_pkg_file(name, rel_path)
     if not target.is_file():
         raise HTTPException(404, f"File not found: {rel_path}")
-    if target.stat().st_size > _MAX_FILE_BYTES:
-        raise HTTPException(413, "file too large to load in editor (>1 MiB)")
     blob = target.read_bytes()
     sha = hashlib.sha256(blob).hexdigest()
     if target.suffix.lower() in _TEXT_SUFFIXES:
@@ -212,8 +209,6 @@ def _write_file_sync(name: str, rel_path: str, body: FileWrite) -> dict:
     if target.is_dir():
         raise HTTPException(400, "target is a directory")
     new_bytes = body.content.encode("utf-8")
-    if len(new_bytes) > _MAX_FILE_BYTES:
-        raise HTTPException(413, "file too large to write via editor (>1 MiB)")
     if body.sha256_expected is not None and target.exists():
         actual = hashlib.sha256(target.read_bytes()).hexdigest()
         if actual != body.sha256_expected:

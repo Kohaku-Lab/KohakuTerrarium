@@ -54,7 +54,7 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 | `startup_trigger` | dict | `null` | 否 | 啟動時觸發一次的觸發器。`{prompt: "..."}`。 |
 | `termination` | dict | `null` | 否 | 終止條件。見 [終止](#終止)。 |
 | `sanitize_orphan_tool_calls` | bool | `true` | 否 | 送出歷史給 provider 前，移除孤立的 tool-call / tool-result 片段。 |
-| `pwd_guard` | str | `"warn"` | 否 | 工作目錄之外的檔案存取：`warn` (對某路徑的第一次嘗試會被拒絕並給出警告，重試則放行)、`block` (一律拒絕) 或 `off` (不檢查)。工作目錄只是預設位置，不是沙箱；需要真正的能力限制請用 `sandbox` 外掛。 |
+| `pwd_guard` | str | `"warn"` | 否 | 工作目錄之外的檔案存取：`warn` (放行；第一次用到某個路徑時，結果會註明)、`block` (一律拒絕) 或 `off` (不檢查)。工作目錄只是預設位置，不是沙箱；需要真正的能力限制請用 `sandbox` 外掛。 |
 | `tool_format` | str \| dict | `"bracket"` | 否 | `bracket`、`xml`、`native`，或自訂 dict 格式。`native` 需要設定的 LLM provider 支援結構化的 tool calling。 |
 | `mcp_servers` | list | `[]` | 否 | 每隻代理的 MCP server。見 [MCP server](#生物-config-裡的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | 外掛。見 [外掛](#外掛)。 |
@@ -197,7 +197,7 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 | `module` | str |（無）| 給 `custom` (例如 `./custom/tools/my_tool.py`) 或 `package` 用。 |
 | `class` | str |（無）| `custom`/`package` 要 instantiate 的類別。YAML key 是 `class`；存到 dataclass 屬性 `class_name`。 |
 | `doc` | str |（無）| 覆寫 skill 文件檔。 |
-| `options` | dict | `{}` | 工具專屬選項。 |
+| `options` | dict | `{}` | 工具專屬選項。`bash`、`python` 的 `background_after`（預設 60 秒，0 = 關閉）是沒給 `timeout` 的指令轉到背景的時間。 |
 
 工具類型：
 
@@ -720,6 +720,8 @@ presets:
 舊值 `codex-oauth` 為了向後相容仍會被接受，讀取時會正規化為 `codex`。
 
 `backend_type: openai` 的後端可用 `api_dialect` 指定閘道實際接受的請求格式。模型預設中的同名欄位優先於後端；兩者皆省略時，沿用原有的 URL 偵測。`generic` 明確停用廠商專屬處理；`gemini` 省略工作階段快取鍵、還原工具呼叫的思考簽章，並將工具傳回的圖片移到使用者訊息；`anthropic` 加上提示快取標記；`opencode-go` 使用 Go 工作階段路由。這些選項不會更換客戶端或憑證。同一閘道服務多種模型時，可只在 Gemini 預設中設定 `api_dialect: gemini`，其他預設繼續繼承後端設定。
+
+兩個選填的標記說明外掛可以怎麼在生物旁邊使用模型（[外掛 hook](plugin-hooks.md)）：preset 上的 `background: true` 讓它成為該供應商做這類工作的小模型，`background: false` 則排除它。backend 上的 `parallel: false` 表示它的伺服器不該同時收到另一個請求；沒寫時，本機或私人網路上的伺服器視為如此。
 
 內建 provider 名稱 (`codex`、`openai`、`openrouter`、`anthropic`、`gemini`、`mimo`、`kimi-code`、`glm-coding`) 不能刪除；它們的 base URL 與 `api_key_env` 由內建預設值寫死。每隻代理仍然可以用 `controller.base_url` / `controller.api_key_env` 覆寫。
 

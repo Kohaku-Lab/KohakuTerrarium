@@ -28,6 +28,7 @@ from kohakuterrarium.core.jobs.label import (
     canonical_tool_name,
     delivery_labels,
     delivery_summary,
+    make_job_label,
 )
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
@@ -239,6 +240,11 @@ class KtuiOutput(BaseOutputModule):
                     job.background = True
                 view.traces.promoted(job_id)
                 view.render("promote", job_id, job.name if job else (name or job_id))
+            case "tool_waiting":
+                job = view.jobs.get(job_id)
+                if job is not None:
+                    job.waiting_for = _waited_for(md)
+                    view.render("tool_waits", job_id, job.waiting_for)
             case "background_result":
                 delivered = md.get("jobs") or [{"job_id": job_id}]
                 for entry in delivered:
@@ -376,6 +382,15 @@ def _card_body(payload: dict) -> str:
     for link in links:
         body += f"\n\n[{link.get('label', link['url'])}]({link['url']})"
     return body
+
+
+def _waited_for(md: dict) -> str:
+    """``bash[ff6427] npm run build``: the job another one waits for."""
+    job_id = str(md.get("waiting_for") or "")
+    if not job_id:
+        return ""
+    label = make_job_label(job_id)[1]
+    return one_line(f"{label} {md.get('waiting_for_about') or ''}".strip(), 70)
 
 
 def _took(job: Job | None) -> float:

@@ -52,7 +52,11 @@ export function removalChoices(model, actions, t, creature) {
 }
 
 export function creatureDeleteRequest(view, actions, t, creature) {
-  const lines = [t("graph.confirm.removeCreatureBody", { name: creature.name })]
+  const lines = [
+    t(creature.guest ? "guests.confirmBody" : "graph.confirm.removeCreatureBody", {
+      name: creature.name,
+    }),
+  ]
   if (creature.status === "busy") lines.push(t("graph.confirm.interruptsTurn"))
   if (creature.privileged) lines.push(t("graph.confirm.privileged"))
   const request = {

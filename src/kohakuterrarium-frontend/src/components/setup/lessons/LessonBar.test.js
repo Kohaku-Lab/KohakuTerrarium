@@ -1,0 +1,200 @@
+import { flushPromises, mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { reactive } from "vue"
+
+import { lessonView, ownerView, said } from "../testing"
+
+const api = vi.hoisted(() => ({
+  tutorial: vi.fn(),
+  tutorialStep: vi.fn(),
+  answered: vi.fn(async () => {}),
+  view: vi.fn(async () => null),
+}))
+const poll = vi.hoisted(() => ({ tick: null }))
+const left = vi.hoisted(() => vi.fn())
+const sessions = vi.hoisted(() => ({ first: vi.fn(async () => {}), show: vi.fn(async () => {}) }))
+const held = vi.hoisted(() => ({ chat: null }))
+vi.mock("@/utils/setupApi", () => ({ setupAPI: api }))
+vi.mock("@/composables/useVisibilityInterval", () => ({
+  useVisibilityInterval: (callback) => (poll.tick = callback),
+}))
+vi.mock("@/components/shell/newSession/firstMessage", () => ({ leaveFirstMessage: left }))
+vi.mock("@/stores/chat", () => ({ useChatStore: () => held.chat }))
+vi.mock("../sessions", () => ({
+  openFirstSession: sessions.first,
+  showPractice: sessions.show,
+  errorOf: (error) => error.message,
+}))
+
+import FirstAnswer from "./FirstAnswer.vue"
+import LessonBar from "./LessonBar.vue"
+import { follow, followed, setup } from "../state"
+
+const at = (bar, name) => bar.find(`[data-test="${name}"]`)
+const todo = (extra) => ({ session_id: "s1", send: "", open: "", card: null, ...extra })
+
+async function open(view) {
+  api.tutorial.mockResolvedValue(view)
+  const bar = mount(LessonBar, { props: { instance: { id: "s1" } } })
+  await flushPromises()
+  return bar
+}
+async function click(bar, name) {
+  await at(bar, name).trigger("click")
+  await flushPromises()
+}
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  vi.clearAllMocks()
+  held.chat = reactive({ processing: false, anyProcessing: false, messagesByTab: {} })
+  setup.view = ownerView()
+  follow("s1")
+})
+
+describe("LessonBar", () => {
+  it("sends the message of the step, shows the card of a creature, and goes on", async () => {
+    const bar = await open(lessonView())
+    api.tutorialStep.mockResolvedValueOnce({
+      ...lessonView({}, { step: "creature" }),
+      todo: todo({ send: "What is here?" }),
+    })
+    await click(bar, "lesson-act")
+    expect(left).toHaveBeenCalledWith("s1", { text: "What is here?" })
+    held.chat.processing = true
+    await flushPromises()
+    api.tutorial.mockResolvedValue(lessonView({}, { step: "creature" }))
+    held.chat.processing = false
+    await flushPromises()
+
+    const card = { title: "guide", lines: ["Model: x"] }
+    api.tutorialStep
+      .mockResolvedValueOnce({ ...lessonView(), todo: todo({ open: "creature", card }) })
+      .mockResolvedValueOnce(lessonView({}, { done: true }))
+    await click(bar, "lesson-act")
+    expect(api.tutorialStep).toHaveBeenLastCalledWith("done", { lesson: "creature" })
+    expect(at(bar, "lesson-card").text()).toContain("Model: x")
+    expect(at(bar, "lesson-act").exists()).toBe(false)
+
+    api.tutorialStep.mockResolvedValueOnce(lessonView({}, { id: "approval", number: 2 }))
+    await click(bar, "lesson-next")
+    expect(at(bar, "lesson-title").text()).toContain("2/5")
+    expect(at(bar, "lesson-card").exists()).toBe(false)
+  })
+
+  it("holds the button until the guide has finished with the step", async () => {
+    const bar = await open(lessonView({}, { step: "start" }))
+    api.tutorialStep.mockResolvedValueOnce({
+      ...lessonView({}, { step: "start" }),
+      todo: todo({ send: "Run the check" }),
+    })
+    await click(bar, "lesson-act")
+    const waits = () => at(bar, "lesson-act").element.disabled
+    expect(waits()).toBe(true)
+    held.chat.processing = true
+    await flushPromises()
+    expect(waits()).toBe(true)
+    api.tutorial.mockResolvedValue(lessonView({}, { action: said("Ask something else") }))
+    held.chat.processing = false
+    await flushPromises()
+    expect(waits()).toBe(false)
+    expect(at(bar, "lesson-act").text()).toBe("Ask something else")
+  })
+
+  it("frees the button when the message started no turn", async () => {
+    vi.useFakeTimers()
+    try {
+      const bar = await open(lessonView())
+      api.tutorialStep.mockResolvedValueOnce({ ...lessonView(), todo: todo({ send: "x" }) })
+      await click(bar, "lesson-act")
+      vi.advanceTimersByTime(10_000)
+      await flushPromises()
+      expect(at(bar, "lesson-act").element.disabled).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("moves to the session that came back", async () => {
+    const bar = await open(lessonView({}, { id: "session", step: "session", last: true }))
+    api.tutorialStep.mockResolvedValueOnce({ ...lessonView(), todo: todo({ session_id: "s2" }) })
+    await click(bar, "lesson-act")
+    expect(sessions.show).toHaveBeenCalledWith("s2", "s1")
+  })
+
+  it("lets the user go on without doing the step, but not press it while the guide works", async () => {
+    held.chat.processing = true
+    const bar = await open(lessonView())
+    expect(at(bar, "lesson-act").element.disabled).toBe(true)
+    expect(at(bar, "lesson-next").element.disabled).toBe(false)
+  })
+
+  it("does not fall back to an answer that is older than the last step", async () => {
+    const bar = await open(lessonView())
+    let late
+    api.tutorial.mockReturnValueOnce(new Promise((resolve) => (late = resolve)))
+    poll.tick()
+    api.tutorialStep.mockResolvedValueOnce(lessonView({}, { id: "approval", number: 2 }))
+    await click(bar, "lesson-next")
+    late(lessonView())
+    await flushPromises()
+    expect(at(bar, "lesson-title").text()).toContain("2/5")
+  })
+
+  it("says after the last lesson where to go, depending on whether a model is there", async () => {
+    const bar = await open(lessonView({ lesson: null }))
+    await click(bar, "lesson-after-own_folder")
+    expect(sessions.first).not.toHaveBeenCalled()
+    setup.view = ownerView({ connected: true })
+    const real = await open(lessonView({ lesson: null, demo: false }))
+    await click(real, "lesson-after-own_folder")
+    expect(sessions.first).toHaveBeenCalledWith("")
+    await click(real, "lesson-close")
+    expect(followed.value).toBe(null)
+  })
+
+  it("shows what went wrong and stays usable", async () => {
+    const bar = await open(lessonView())
+    api.tutorialStep.mockRejectedValueOnce(new Error("The practice session is not running"))
+    await click(bar, "lesson-act")
+    expect(at(bar, "lesson-error").text()).toContain("not running")
+    api.tutorialStep.mockResolvedValueOnce(lessonView())
+    await click(bar, "lesson-leave")
+    expect(api.tutorialStep).toHaveBeenLastCalledWith("leave", undefined)
+    expect(followed.value).toBe(null)
+  })
+
+  it("carries the demo mark while the demo plays, and none with a model", async () => {
+    expect(at(await open(lessonView()), "lesson-demo").text()).toBe("written beforehand")
+    const real = lessonView({ demo: false, demo_text: null })
+    expect(at(await open(real), "lesson-demo").exists()).toBe(false)
+  })
+})
+
+describe("FirstAnswer", () => {
+  it("ends the first run with the first text of a creature, not with a call or a running turn", async () => {
+    follow("s1", "first")
+    held.chat.messagesByTab = { root: [{ role: "user", content: "hi" }] }
+    mount(FirstAnswer)
+    held.chat.anyProcessing = true
+    held.chat.messagesByTab.root.push({ role: "assistant", parts: [{ type: "tool", name: "x" }] })
+    await flushPromises()
+    held.chat.anyProcessing = false
+    await flushPromises()
+    expect(api.answered).not.toHaveBeenCalled()
+    held.chat.messagesByTab.root[1].parts.push({ type: "text", content: "Hello" })
+    await flushPromises()
+    expect(api.answered).toHaveBeenCalledTimes(1)
+    expect(followed.value).toBe(null)
+  })
+
+  it("asks again the next time when the host was away", async () => {
+    follow("s1", "first")
+    api.answered.mockRejectedValueOnce(new Error("offline"))
+    held.chat.messagesByTab = { root: [{ role: "assistant", content: said("x").text }] }
+    mount(FirstAnswer)
+    await flushPromises()
+    expect(followed.value).toEqual({ id: "s1", kind: "first" })
+  })
+})

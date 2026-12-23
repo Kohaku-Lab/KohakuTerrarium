@@ -3,7 +3,8 @@
  * validation, and the ordered steps that apply it. A creature comes from a
  * config (catalog entry, local path or @pkg ref) or an inline YAML
  * document, then gets wired; a terrarium recipe merges into the session; a
- * channel gets members. Steps name the creature being added as NEW so the
+ * channel gets members. The kind "guest" has no form and no steps: an outside
+ * agent is invited and joins by itself. Steps name the creature being added as NEW so the
  * runner can substitute its id once the server returns it.
  */
 
@@ -12,6 +13,7 @@ export const ADD_KINDS = [
   { id: "inline", icon: "i-carbon-code" },
   { id: "terrarium", icon: "i-carbon-network-3" },
   { id: "channel", icon: "i-carbon-flow-stream" },
+  { id: "guest", icon: "i-carbon-partnership" },
 ]
 
 export const NEW = "$new"

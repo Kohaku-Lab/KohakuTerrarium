@@ -1,6 +1,7 @@
 """Agent session surface: store attachment, session info, prompt and state views."""
 
 import asyncio
+from pathlib import Path
 from typing import Any, Callable
 
 from kohakuterrarium.core.agent.history.compact import (
@@ -21,15 +22,24 @@ from kohakuterrarium.core.conversation.context_snapshot import (
     ContextSnapshot,
     capture_agent_context,
 )
+from kohakuterrarium.core.conversation.continuation import live_branch_path
 from kohakuterrarium.core.conversation.pinned import (
     sync_with_store as sync_pinned_with_store,
 )
 from kohakuterrarium.core.token_ledger import context_window, model_context_window
+from kohakuterrarium.modules.plugin.creature import CreatureInfo
 from kohakuterrarium.session.attach.agent import attach_to_session as _attach_to_session
 from kohakuterrarium.session.attach.agent import (
     detach_from_session as _detach_from_session,
 )
+from kohakuterrarium.session.history.conversation_log import (
+    ConversationRecord,
+    read_conversation,
+)
 from kohakuterrarium.session.output.output import SessionOutput
+from kohakuterrarium.session.readonly.live import read_beside
+from kohakuterrarium.terrarium.creature.host_resources import engine_of
+from kohakuterrarium.terrarium.creature.info import creature_info
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -230,6 +240,28 @@ class AgentSessionMixin:
         task = loop.create_task(plugins.notify("on_session_attach"))
         self._session_attach_notice = task
         self._announced_store = store
+
+    async def conversation_records(self) -> list[ConversationRecord]:
+        """What the saved session holds of this agent's current branch, oldest first."""
+        store = self.session_store
+        if store is None:
+            return []
+        if self._session_output is not None:
+            await self._session_output.drain()
+        view = live_branch_path(self)
+        return await read_beside(store, read_conversation, self.config.name, view)
+
+    def creature_info(self) -> CreatureInfo:
+        """Who this agent is in its engine, and where it works (blocking)."""
+        executor = getattr(self, "executor", None)
+        return creature_info(
+            self, Path(getattr(executor, "_working_dir", None) or Path.cwd())
+        )
+
+    @property
+    def account_dir(self) -> str | None:
+        """The data folder of the account the engine runs for, or None."""
+        return getattr(engine_of(self), "data_dir", None)
 
     def save_scratchpad(self) -> None:
         """Persist the scratchpad now instead of waiting for the next turn end."""

@@ -73,8 +73,9 @@ class JobDetail(Detail):
         if job.ended is not None:
             state = FINAL.get(job.status, job.status)
             return f"{state} {clock(job.took())} · {self.creature} · {job.name}"
-        where = "background" if job.background else "foreground"
-        return f"running {clock(job.took())} · {self.creature} · {job.name} · {where}"
+        return (
+            f"running {clock(job.took())} · {self.creature} · {job.name} · {job.where}"
+        )
 
     async def _follow(self) -> None:
         while True:

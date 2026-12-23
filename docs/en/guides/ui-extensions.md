@@ -850,8 +850,10 @@ class PackageUI(UIOwnerMixin):                     # referenced by ui.handler
 - `context` is passed to `ui_state` and `ui_call` when the method accepts
   it. It is a `UICallContext` (exported from `kohakuterrarium.api.ext`):
   `user_id`, `role`, `owner`, `creature_id`, `multi_user` (whether the host
-  runs multi-user mode) and `is_admin` (admin token and, under multi-user
-  mode, the admin role — the same rule as `require_admin`). On a WS
+  runs multi-user mode) and `is_admin` (the admin role under multi-user
+  mode, else the admin token — the same rule as `require_admin`). Its `data_dir`
+  is the caller's folder for the owner's files, created when missing; a plugin
+  has the same one at `PluginContext.data_dir()`. On a WS
   subscribe, `ui_state(context)` runs once so the owner can refuse.
 - **Errors**: raise `OwnerArgumentError` for a bad action or arguments
   (400 `bad_request`) and `OwnerForbiddenError` when the caller may not do
@@ -959,7 +961,7 @@ subscriptions are removed.
 ## Loading, assets and security
 
 - `GET /api/extensions/ui` lists every UI package with its contributions,
-  `enabled`, `choice`, `enabled_by_default`, `error` and `dev_url`.
+  `enabled`, `choice`, `error` and `dev_url`.
 - Contributions are registered as soon as the listing arrives, so
   launchers appear at once; the entry, styles and bundles load when a
   contribution first renders.
@@ -979,8 +981,8 @@ subscriptions are removed.
   trust as the package's Python code.
 - **Enable/disable**: Catalog → Installed shows "contributes UI" and a
   switch (`PUT /api/extensions/ui/<pkg>` `{"enabled": true|false|null}`,
-  admin-gated). On single-user hosts packages are enabled by default; under
-  multi-user mode they stay off until an admin enables them.
+  admin-gated). An installed package is enabled until it is switched off,
+  with and without user accounts.
 - Switching to another host (or user) drops that host's extensions and
   loads the new host's set.
 - The raw `ui.api` router is a **fallback** for what the owner RPC cannot

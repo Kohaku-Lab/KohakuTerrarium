@@ -74,6 +74,7 @@ from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
+from kohakuterrarium.utils import host_api
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
@@ -91,6 +92,7 @@ from kohakuterrarium.api.routes import lab_clients as lab_clients_route
 from kohakuterrarium.api.routes import lab_status as lab_status_route
 from kohakuterrarium.api.routes import metrics as metrics_route
 from kohakuterrarium.api.routes import nodes as nodes_route
+from kohakuterrarium.api.link.routes import router as link_router
 from kohakuterrarium.api.routes import setup as setup_route
 from kohakuterrarium.api.routes.attach import files as catalog_attach_files
 from kohakuterrarium.api.routes.attach import policies as attach_policies
@@ -115,6 +117,7 @@ from kohakuterrarium.api.routes.catalog import (
 from kohakuterrarium.api.routes.catalog import validate as catalog_validate
 from kohakuterrarium.api.routes.catalog import workspace as catalog_workspace
 from kohakuterrarium.api.routes.identity import api_keys as identity_api_keys
+from kohakuterrarium.api.routes.identity import audit as identity_audit
 from kohakuterrarium.api.routes.identity import codex as identity_codex
 from kohakuterrarium.api.routes.identity import grok as identity_grok
 from kohakuterrarium.api.routes.identity import config_files as identity_config_files
@@ -153,6 +156,7 @@ from kohakuterrarium.api.routes import runtime_graph as runtime_graph_route
 from kohakuterrarium.api.routes.sessions_v2 import (
     active as sessions_active,
     drives as sessions_drives,
+    guests as sessions_guests,
     search as sessions_search,
     topology as sessions_topology,
     wiring as sessions_wiring,
@@ -271,6 +275,7 @@ async def lifespan(app: FastAPI):
             WebSocketTransport(),
         )
         await host_engine.start()
+        host_api.announce(bind_port, host_api.LAB)
         # The host's Terrarium stores only cross-node channel and output-wire
         # coordination state. Creatures and Drive runtimes remain worker-local.
         coordination_engine = Terrarium(
@@ -420,6 +425,7 @@ async def lifespan(app: FastAPI):
                 logger.exception("engine.shutdown failed")
         if host_engine is not None:
             try:
+                host_api.withdraw(_parse_bind(app.state.lab_bind)[1])
                 await host_engine.stop()
             except Exception:  # pragma: no cover - defensive
                 logger.exception("host_engine.stop failed")
@@ -709,6 +715,7 @@ def create_app(
     )
 
     app.include_router(setup_route.router, prefix="/api/setup", tags=["setup"])
+    app.include_router(link_router, prefix="/api/link", tags=["link"])
 
     # Session-facing and concern-specific prefixes mount the same router objects,
     # preserving the frontend contract without a forwarding shim.
@@ -945,6 +952,7 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     # Identity configuration remains under ``/api/settings`` to match the
     # frontend settings contract.
     app.include_router(identity_llm.router, prefix="/api/settings", tags=["identity"])
+    app.include_router(identity_audit.router, prefix="/api/audit", tags=["identity"])
     app.include_router(
         identity_module_defaults.router, prefix="/api/settings", tags=["identity"]
     )
@@ -1008,6 +1016,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_command.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_guests.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_drives.router, prefix="/api/sessions", tags=["sessions"]

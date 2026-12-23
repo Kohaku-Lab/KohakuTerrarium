@@ -416,6 +416,13 @@ class CreatureView(SubagentCells, NoticeCells):
         )
         self._cells[job_id] = self._runs.parent(job_id).add(spec)
 
+    def _tool_waits(self, job_id: str, waiting_for: str) -> None:
+        """The call waits for another job, or goes on when ``waiting_for`` is empty."""
+        cell = self._cells.get(job_id)
+        if cell is not None:
+            note = f"waiting for {waiting_for}" if waiting_for else ""
+            cell.update(summary=note)
+
     def _tool_end(
         self,
         job_id: str,
