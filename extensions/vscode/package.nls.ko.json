@@ -1,0 +1,10 @@
+{
+  "description": "코드 옆에서 KohakuTerrarium의 크리처와 함께 작업합니다. 채팅, 그래프, 캔버스, 되돌릴 수 있는 변경.",
+  "ask": "KohakuTerrarium: 여기에 대해 묻기",
+  "fix": "KohakuTerrarium: 여기를 고치기",
+  "explain": "KohakuTerrarium: 여기를 설명하기",
+  "openTab": "편집기 탭에서 열기",
+  "reload": "다시 불러오기",
+  "configure": "KohakuTerrarium 주소 설정",
+  "useAutomaticDiscovery": "KohakuTerrarium 자동으로 찾기"
+}

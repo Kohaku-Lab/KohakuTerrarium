@@ -76,7 +76,7 @@ import { dateText } from "@/platform/time/dateText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
-import { usePlatformOrigin } from "@/platform/links/platformOrigin.js"
+import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import AssistantText from "@/features/chat/message/row/AssistantText.vue"
 import ConversationMessage from "@/features/chat/message/row/ConversationMessage.js"
 import "@/features/chat/message/row/chat-transcript-section.css"
@@ -98,17 +98,13 @@ const props = defineProps({
 const emit = defineEmits(["back", "metadata"])
 
 const { t } = useI18n()
-// The shared platform-origin seam (installed by the host) owns the origin the
-// panel's Markdown links resolve against; the Dashboard keeps the browser
-// origin, the VS Code webview installs an explicit value.
-const platformOrigin = usePlatformOrigin()
-const markdownOrigin = computed(() => (platformOrigin !== undefined ? platformOrigin : typeof window !== "undefined" ? window.location.origin : null))
+const markdownOrigin = pageOrigin()
 
 function renderText(content, breaks = false, options = null) {
   if (options?.assistant) {
-    return h(AssistantText, { content, breaks, origin: markdownOrigin.value, streaming: options.streaming === true, sayBlocked: t("chat.inlineUi.sendMainChatOnly") })
+    return h(AssistantText, { content, breaks, origin: markdownOrigin, streaming: options.streaming === true, sayBlocked: t("chat.inlineUi.sendMainChatOnly") })
   }
-  return h(MarkdownRenderer, { content, breaks, origin: markdownOrigin.value })
+  return h(MarkdownRenderer, { content, breaks, origin: markdownOrigin })
 }
 
 const loading = ref(false)

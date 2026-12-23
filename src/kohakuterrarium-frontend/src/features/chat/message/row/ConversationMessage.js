@@ -56,10 +56,7 @@ export default defineComponent({
     const t = useSharedT()
     const compactExpanded = ref(false)
     const expandedReasoning = reactive(new Set())
-    // Per-message tool/batch disclosure. The Dashboard injects its own
-    // ``renderContentPart`` and keeps its ``expandedTools`` map; this state is
-    // the default for any host that renders the shared leaves directly (the
-    // VS Code webview), so the two hosts share one production tool surface.
+    // Which tools of the message are open, where the caller keeps no such list itself.
     const expandedTools = reactive({})
     const compactContentId = `kt-compact-summary-${++compactSummaryId}`
     const assistantParts = computed(() => {

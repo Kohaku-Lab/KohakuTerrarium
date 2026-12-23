@@ -32,7 +32,7 @@ import { useAuthStore } from "@/platform/hosts/auth"
 import { settingsSections } from "@/features/settings/store/settingsSectionRegistry"
 import { tabKinds } from "@/features/shell/tabs/store/tabKindRegistry"
 import api, { settingsAPI } from "@/platform/api/api"
-import { flushPromises } from "@vue/test-utils"
+import { flushPromises, mount } from "@vue/test-utils"
 import {
   hideOverlay,
   isOverlayVisible,
@@ -236,6 +236,25 @@ describe("ui extension loader", () => {
     await ensurePackageLoaded("alpha")
     expect(imported).toEqual(["http://localhost:5174/ui/index.js"])
     expect(document.querySelector('link[data-kt-ext="alpha"]')).toBeNull()
+  })
+
+  it("runs nothing of a package inside VS Code: its pages are lines, its other parts are left out", async () => {
+    window.ktEditor = {}
+    try {
+      listing([pkg("alpha")])
+      await reloadUiExtensions()
+      expect(tabKinds.has("ext:alpha/t")).toBe(true)
+      expect(settingsSections.has("ext:alpha/s")).toBe(true)
+      expect(toolRenderers.get("send")).toBeUndefined()
+
+      const page = mount(tabKinds.get("ext:alpha/t").component, { props: { tab: {} } })
+      await vi.waitFor(() => expect(page.find("[data-test=ext-elsewhere]").exists()).toBe(true))
+      expect(imported).toEqual([])
+      expect(api.post).not.toHaveBeenCalled()
+      page.unmount()
+    } finally {
+      delete window.ktEditor
+    }
   })
 
   it("loads built-in contributions from the app bundle without asset tokens", async () => {

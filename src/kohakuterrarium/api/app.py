@@ -177,6 +177,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     waiting as sessions_creatures_waiting,
 )
+from kohakuterrarium.api.routes.unknown import answer_unknown_routes
 from kohakuterrarium.api.studio import build_studio_router
 from kohakuterrarium.api.typed_rights import rights_now
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
@@ -512,6 +513,7 @@ def create_app(
     # Static file serving for built web frontend (SPA)
     if static_dir and static_dir.is_dir():
         _mount_spa(app, static_dir)
+    answer_unknown_routes(app)
 
     return app
 
@@ -758,7 +760,7 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
             return None
         return candidate
 
-    @app.get("/{full_path:path}")
+    @app.get("/{full_path:page}")
     async def spa_fallback(full_path: str):
         # Common case: ``GET /`` → index.html, no filesystem walk.
         if not full_path:

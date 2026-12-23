@@ -14,14 +14,27 @@ import {
   openExternalViaHost,
   openSandboxFile,
 } from "@/platform/desktop/hostBridge.js"
+import { inEditor, tellEditor } from "@/platform/desktop/vscode/editor"
+import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { downloadUrl, openImageLightbox } from "./imageLightbox.js"
 
 const SANDBOX_SCHEME = /^sandbox:/i
 const SANDBOX_DATA_DIR = "/mnt/data/"
 
+/** Whether an app shows this page, a native shell or VS Code: such a page has no new tab. */
+const embedded = () => hasDesktopHost() || inEditor()
+
 function currentOrigin() {
   if (typeof window === "undefined" || !window.location) return null
   return window.location.origin
+}
+
+/** `address` as a path when it names a file or an endpoint of the page's own server. */
+function atPage(address) {
+  const own = pageOrigin()
+  return isPublicBackendResourceUrl(address, own)
+    ? String(address).trim().replace(own, "")
+    : address
 }
 
 export function isExternalUrl(href, origin = currentOrigin()) {
@@ -38,11 +51,15 @@ export function applyExternalLinkRule(md) {
 }
 
 /**
- * Open `url` outside the app. A native shell opens the system browser itself;
+ * Open `url` outside the app. A native shell or VS Code opens the system browser itself;
  * `window.open` is only safe in a real browser, where it makes a new tab.
  */
 export function openExternal(url) {
   if (typeof window === "undefined") return
+  if (inEditor()) {
+    tellEditor("browse", { url: String(url) })
+    return
+  }
   if (hasDesktopHost()) {
     void openExternalViaHost(url)
     return
@@ -57,7 +74,7 @@ export function openExternal(url) {
  */
 export function openBackendResource(url) {
   if (typeof window === "undefined") return
-  if (!hasDesktopHost()) {
+  if (!embedded()) {
     window.open(url, "_blank", "noopener,noreferrer")
     return
   }
@@ -121,8 +138,8 @@ export function installExternalLinkGuard(root = typeof document === "undefined" 
     const anchor = event.target?.closest?.("a[href]")
     if (!anchor || anchor.hasAttribute("data-kt-opens-itself")) return
     const target = anchor.getAttribute("target")
-    const leftToPlatform = target && target !== "_self" && !hasDesktopHost()
-    const href = anchor.getAttribute("href")
+    const leftToPlatform = target && target !== "_self" && !embedded()
+    const href = atPage(anchor.getAttribute("href"))
     if (SANDBOX_SCHEME.test(href)) {
       event.preventDefault()
       void openSandboxLink(href)
@@ -141,8 +158,9 @@ export function installExternalLinkGuard(root = typeof document === "undefined" 
   }
 
   const nativeOpen = window.open
-  window.open = function open(url, ...rest) {
-    if (hasDesktopHost() && url) {
+  window.open = function open(address, ...rest) {
+    const url = address && atPage(address)
+    if (embedded() && url) {
       if (isExternalUrl(String(url))) {
         openExternal(new URL(String(url), window.location.href).href)
         return null
@@ -152,7 +170,7 @@ export function installExternalLinkGuard(root = typeof document === "undefined" 
         return null
       }
     }
-    return nativeOpen.call(window, url, ...rest)
+    return nativeOpen.call(window, address, ...rest)
   }
 
   root.addEventListener("click", onClick, true)

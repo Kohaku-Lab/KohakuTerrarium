@@ -61,26 +61,16 @@ const NAVIGABLE_SCHEME = /^https?:$/i
 const OS_SCHEME = /^(?:mailto|tel):/i
 
 /**
- * Host-neutral resolver for a model-authored link target (a card Markdown link
- * or a UI-event link action). It is the single place both hosts turn a target
- * into a renderable href, so the Dashboard and the VS Code webview agree on the
- * safety rules:
+ * The address of a link a model wrote (a card's link, a link in Markdown):
  *
  * - `javascript:`/`data:`/`file:`/unknown schemes are never rendered (XSS).
  * - `#anchor` and `mailto:`/`tel:` stay in-page / OS-handled, unchanged.
  * - an absolute http(s) target is rendered as-is (external unless same-origin).
  * - a protocol-relative `//host/path` needs an origin to pick a scheme.
- * - a relative path resolves against the host's explicit `origin`.
+ * - a relative path resolves against `origin`.
  *
- * `origin` is the platform origin the host installed (browser origin, an
- * explicit backend origin, or `null`). When it is unknown (`null`) a relative
- * path cannot be resolved *locally*: the result is
- * ``{ href: null, unavailable: true }``. That is only the genuine no-origin
- * case — a host that owns a backend URL installs a platform link opener (see
- * ``platformLink.js``) and the shared leaves route the reference there instead.
- *
- * Never returns the host token or a credentialed service URL: it only ever
- * echoes a target the model already wrote and the explicit public origin.
+ * `origin` is the address of KT's server. Without it a relative path has no
+ * address: ``{ href: null, unavailable: true }``.
  */
 export function resolvePlatformLink(value, origin = null) {
   if (typeof value !== "string") return { href: null }
@@ -117,23 +107,6 @@ export function resolvePlatformLink(value, origin = null) {
   // A relative path with no origin cannot be resolved to the host's backend.
   if (!origin) return { href: null, unavailable: true }
   return { href: url.href, external: url.origin !== origin }
-}
-
-/**
- * Whether a target must be handed to the host's platform opener rather than the
- * page itself. Mirrors the existing browser external-link rule: an absolute
- * http(s) URL and a relative reference are opened by the platform; an in-page
- * `#hash` and the OS-owned `mailto:`/`tel:` schemes keep their default handling,
- * and an unsafe scheme is never opened. Only consulted when an opener is
- * installed, so the browser host is completely unaffected.
- */
-export function shouldOpenThroughHost(value) {
-  if (typeof value !== "string") return false
-  const raw = value.trim()
-  if (!raw || raw.startsWith("#")) return false
-  if (OS_SCHEME.test(raw)) return false
-  if (HAS_SCHEME.test(raw)) return NAVIGABLE_SCHEME.test(raw.split(":", 1)[0] + ":")
-  return true
 }
 
 /**
