@@ -52,6 +52,8 @@ class FakeDesktop:
 
 
 class FakeScreen:
+    note = ""
+
     def __init__(self, desktop: FakeDesktop) -> None:
         self.desktop = desktop
         self.closed = False
