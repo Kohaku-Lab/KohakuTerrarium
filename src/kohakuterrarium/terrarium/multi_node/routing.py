@@ -308,6 +308,26 @@ async def resolve_home(
     return service._home.get(creature_id)
 
 
+def unheard_home(
+    service: "MultiNodeTerrariumService", name: str, session_id: str | None
+) -> tuple[str, bool] | None:
+    """The machine that ran a creature last when it cannot say so itself now.
+
+    ``name`` is an id or a name, looked up in the session's team or everywhere. The
+    machine comes with whether it is still connected.
+    """
+    record = service._record
+    team = record.team_of(service, session_id) if session_id else None
+    for graph, node, _creature in service._creature_name_cache.get(name, ()):
+        if node in service._unanswered and (team is None or graph in team):
+            return node, True
+    for graph, node, creature in record.names.get(name, ()):
+        away = record.away.get(creature) == (node, graph)
+        if away and (team is None or graph in team):
+            return node, False
+    return None
+
+
 async def resolve_graph_home(
     service: "MultiNodeTerrariumService", graph_id: str
 ) -> str:

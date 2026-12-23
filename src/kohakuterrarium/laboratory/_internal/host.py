@@ -86,6 +86,9 @@ _log = get_logger(__name__)
 
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1", "[::1]")
 
+# Heartbeats a node may be late before reads do not wait for it any more.
+_SILENT_AFTER_HEARTBEATS = 1.5
+
 # How many open requests to other clients are remembered for each client.
 MAX_FORWARDED_REQUESTS = 1024
 
@@ -379,6 +382,19 @@ class HostEngine:
             self._pending_requests.pop(request_id, None)
             self._pending_request_targets.pop(request_id, None)
             self._pending_asks.pop(request_id, None)
+
+    def patience_with(self, node_id: str) -> float:
+        """Seconds until a node counts as silent when nothing more comes from it.
+
+        That is one and a half heartbeats after it was heard last.
+        """
+        limit = self._config.heartbeat_interval_seconds * _SILENT_AFTER_HEARTBEATS
+        client = self._clients.get(node_id)
+        info = self._membership.info(node_id)
+        if client is None or info is None:
+            return limit
+        heard = max(info.last_heartbeat, client.connection.heard_at)
+        return heard + limit - time.monotonic()
 
     async def _accept_loop(self) -> None:
         assert self._server is not None

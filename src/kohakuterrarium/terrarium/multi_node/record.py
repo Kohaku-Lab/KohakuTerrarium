@@ -43,6 +43,8 @@ class HostRecord:
     left: dict[str, float] = field(default_factory=dict)
     # What the absent workers' creatures are called: name -> (graph, worker, creature).
     names: dict[str, set[tuple[str, str, str]]] = field(default_factory=dict)
+    # Connected workers that said what they run since they joined.
+    listed: set[str] = field(default_factory=set)
     resumed: dict[str, Resumed] = field(default_factory=dict)
     links: dict[Link, int] = field(default_factory=dict)
     subscriptions: dict[Subscription, int] = field(default_factory=dict)
@@ -52,6 +54,7 @@ class HostRecord:
     def leave(self, service: "MultiNodeTerrariumService", node_id: str) -> None:
         """Keep what the service knows of a worker that goes away."""
         self.left[node_id] = time.time()
+        self.listed.discard(node_id)
         for name, entries in service._creature_name_cache.items():
             here = {entry for entry in entries if entry[1] == node_id}
             before = {e for e in self.names.pop(name, ()) if e[1] != node_id}
@@ -77,6 +80,7 @@ class HostRecord:
         Joins their teams again, and returns the worker of each graph that is back.
         """
         back = {}
+        self.listed |= set(reports)
         for node in reports:
             self.left.pop(node, None)
         for one, (node, graph) in list(self.away.items()):
