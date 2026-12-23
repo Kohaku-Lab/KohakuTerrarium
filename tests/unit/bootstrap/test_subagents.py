@@ -89,13 +89,16 @@ class TestCreateSubAgentConfigBuiltin:
 
     def test_output_to_on_a_builtin_warns_once_and_loads(self, caplog):
         item = SubAgentConfigItem(
-            name="explore", type="builtin", options={"output_to": "external"}
+            name="explore",
+            type="builtin",
+            options={"output_to": "external", "return_as_context": True},
         )
         cfg = create_subagent_config(item, loader=None)
         assert cfg == create_subagent_config(
             SubAgentConfigItem(name="explore", type="builtin"), loader=None
         )
         assert caplog.text.count("'explore' sets output_to") == 1
+        assert caplog.text.count("'explore' sets return_as_context") == 1
 
     def test_known_builtin_loads(self):
         # ``explore`` is a real builtin sub-agent — it MUST resolve.
@@ -244,11 +247,14 @@ class TestCreateSubAgentConfigInline:
 
     def test_inline_output_to_warns_once(self, caplog):
         item = SubAgentConfigItem(
-            name="voice", type="custom", options={"output_to": "external"}
+            name="voice",
+            type="custom",
+            options={"output_to": "external", "return_as_context": True},
         )
         cfg = create_subagent_config(item, loader=None)
         assert cfg == SubAgentConfig(name="voice", description="voice sub-agent")
         assert caplog.text.count("'voice' sets output_to") == 1
+        assert caplog.text.count("'voice' sets return_as_context") == 1
 
     def test_inline_model_selector_threads_through(self):
         # A per-sub-agent ``model`` (config-loading folds a top-level key

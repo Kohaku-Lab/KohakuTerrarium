@@ -43,7 +43,7 @@ from kohakuterrarium.core.compact.text import (
 )
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.elide import estimate_messages_tokens
-from kohakuterrarium.core.conversation.model_notes import WORKING_NOTE
+from kohakuterrarium.core.conversation.slips import WORKING_SLIP
 from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.llm.message import create_message
 from kohakuterrarium.session.store import SessionStore
@@ -832,7 +832,7 @@ class TestSummarize:
 
     async def test_summary_never_quotes_a_note_meant_for_the_model(self):
         llm = _LLM(
-            chunks=["### Goal\n", WORKING_NOTE[:40], WORKING_NOTE[40:], "\n\nTASK B"]
+            chunks=["### Goal\n", WORKING_SLIP[:40], WORKING_SLIP[40:], "\n\nTASK B"]
         )
         out = await _build_mgr(llm=llm)._summarize("anything")
         assert out == "### Goal\n\n\nTASK B"

@@ -14,7 +14,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.conversation.model_notes import without_model_notes
+from kohakuterrarium.core.conversation.slips import without_slips
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.lock import (
@@ -262,7 +262,7 @@ def session_history_payload(
         events = store.get_events(target)
     return {
         "target": target,
-        "messages": without_model_notes(store.load_conversation(target) or []),
+        "messages": without_slips(store.load_conversation(target) or []),
         "events": events,
     }
 
