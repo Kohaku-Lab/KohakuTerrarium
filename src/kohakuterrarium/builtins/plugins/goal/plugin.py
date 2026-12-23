@@ -7,6 +7,8 @@ trusted user-command context.
 
 from typing import Any
 
+from kohakuterrarium.builtins.command_words import Say
+from kohakuterrarium.builtins.command_words.drive import last_change
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -35,11 +37,7 @@ from kohakuterrarium.terrarium.drive.goal import (
 )
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
-from kohakuterrarium.terrarium.drive.status_change import (
-    change_text,
-    change_time,
-    change_to_dict,
-)
+from kohakuterrarium.terrarium.drive.status_change import change_to_dict
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
 # Current objectives arrive through Drive events, so the static prompt only
@@ -115,9 +113,11 @@ _TRANSITION_TITLES = {
 }
 _SET_FLAG_KEYS = frozenset({"autonomy", "policy", "criteria"})
 _USAGE = (
-    "usage: /goal set [autonomy=manual|continue_when_ready] [policy=...] "
+    "/goal set [autonomy=manual|continue_when_ready] [policy=...] "
     "[criteria=a;b] <objective> | show [id] | list | pause [id] | "
-    "resume [id] | cancel [id] | complete [id] | assign <id> <creature>\n"
+    "resume [id] | cancel [id] | complete [id] | assign <id> <creature>"
+)
+_USAGE_NOTE = (
     "list shows live goals in the graph; show <id> can display terminal "
     "history; actions without an id select an eligible live goal on the "
     "focused creature; resume wakes a manual goal for its next turn, and "
@@ -143,11 +143,12 @@ class GoalCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         tokens = (args or "").strip().split(None, 1)
         sub = tokens[0].lower() if tokens else "show"
         rest = tokens[1] if len(tokens) > 1 else ""
         if sub not in _SUBCOMMANDS:
-            return UserCommandResult(error=_USAGE)
+            return UserCommandResult(error=f"{say.usage(_USAGE)}\n{say(_USAGE_NOTE)}")
         try:
             resolved = _resolve(context)
         except _GoalUnavailable as exc:
@@ -157,7 +158,7 @@ class GoalCommand(BaseUserCommand):
         except _GoalUnavailable as exc:
             return UserCommandResult(error=str(exc))
         except DriveError as exc:
-            return UserCommandResult(error=_error_text(exc))
+            return UserCommandResult(error=_error_text(say, exc))
 
     async def _dispatch(
         self, sub: str, rest: str, ctx: "_Resolved"
@@ -179,7 +180,7 @@ class GoalCommand(BaseUserCommand):
     async def _set(self, rest: str, ctx: "_Resolved") -> UserCommandResult:
         opts, objective = _parse_set(rest)
         if not objective:
-            return UserCommandResult(error="usage: /goal set <objective>")
+            return UserCommandResult(error=ctx.say.usage("/goal set <objective>"))
         try:
             spec = build_goal_spec(
                 objective,
@@ -188,7 +189,7 @@ class GoalCommand(BaseUserCommand):
                 autonomy=opts.get("autonomy", DEFAULT_AUTONOMY),
             )
         except GoalSpecError as exc:
-            return UserCommandResult(error=f"invalid goal: {exc}")
+            return UserCommandResult(error=ctx.say("invalid goal: {error}", error=exc))
         graph_id = await _graph_of(ctx, ctx.creature_id)
         others = [v for v in await _list_goals(ctx) if v.record.status in _LIVE]
         request = CreateDriveRequest(
@@ -216,8 +217,8 @@ class GoalCommand(BaseUserCommand):
             expected_revision=view.record.revision,
             is_privileged=False,
         )
-        result = _panel("Goal created", view)
-        return _with_notes(result, _set_notes(spec, others))
+        result = _panel(ctx.say, "Goal created", view)
+        return _with_notes(ctx.say, result, _set_notes(ctx.say, spec, others))
 
     async def _list(self, ctx: "_Resolved") -> UserCommandResult:
         views = [
@@ -226,34 +227,37 @@ class GoalCommand(BaseUserCommand):
             if view.record.status in _LIVE
         ]
         if not views:
-            return UserCommandResult(output="No live goals in this graph.")
+            return UserCommandResult(output=ctx.say("No live goals in this graph."))
         items = [
             {
-                "label": f"{v.record.title} [status: {v.record.status.value}]",
+                "label": f"{v.record.title} [{ctx.say('status')}: {v.record.status.value}]",
                 "description": (
-                    f"id={v.record.drive_id} owner={v.record.owner.format()} "
-                    f"assignee={_assignee_of(v)}"
+                    f"id={v.record.drive_id} "
+                    f"{ctx.say('owner')}={v.record.owner.format()} "
+                    f"{ctx.say('assignee')}={_assignee_of(v)}"
                 ),
             }
             for v in views
         ]
         return UserCommandResult(
-            output=_list_text(views),
-            data=ui_list("Goals", items),
+            output=_list_text(ctx.say, views),
+            data=ui_list(ctx.say("Goals"), items),
         )
 
     async def _show(self, drive_id: str, ctx: "_Resolved") -> UserCommandResult:
         view = await _select(ctx, drive_id)
         if view is None:
-            return UserCommandResult(output="No active goal for this creature.")
-        return _panel("Goal", view)
+            return UserCommandResult(
+                output=ctx.say("No active goal for this creature.")
+            )
+        return _panel(ctx.say, "Goal", view)
 
     async def _transition(
         self, sub: str, drive_id: str, ctx: "_Resolved"
     ) -> UserCommandResult:
         view = await _select_eligible(ctx, drive_id, sub)
         if view is None:
-            return _no_eligible_goal(sub)
+            return _no_eligible_goal(ctx.say, sub)
         # The authenticated owner can manage lifecycle without operator elevation;
         # an operator user also manages goals created by their creatures.
         elevated = ctx.is_operator and view.record.owner != ctx.principal
@@ -267,12 +271,12 @@ class GoalCommand(BaseUserCommand):
                 actor=ctx.principal,
                 is_privileged=elevated,
             )
-        return _panel(_TRANSITION_TITLES[sub], updated)
+        return _panel(ctx.say, _TRANSITION_TITLES[sub], updated)
 
     async def _complete(self, drive_id: str, ctx: "_Resolved") -> UserCommandResult:
         view = await _select_eligible(ctx, drive_id, "complete")
         if view is None:
-            return _no_eligible_goal("complete")
+            return _no_eligible_goal(ctx.say, "complete")
         # Completion is proposed with owner evidence; the registration applies
         # the drive's configured completion policy. An operator user may also
         # complete goals created by their creatures.
@@ -287,28 +291,34 @@ class GoalCommand(BaseUserCommand):
                 is_privileged=elevated,
             )
         except DriveTransitionError as exc:
-            return UserCommandResult(error=f"completion rejected: {exc}")
+            return UserCommandResult(
+                error=ctx.say("completion rejected: {error}", error=exc)
+            )
         if isinstance(result, dict) and result.get("pending"):
             approved = await ctx.service.approve_drive_proposal(
                 str(result.get("proposal_id")),
                 actor=ctx.principal,
                 operator=ctx.is_operator,
             )
-            return _panel("Goal completed", approved)
-        return _panel("Goal completed", result)
+            return _panel(ctx.say, "Goal completed", approved)
+        return _panel(ctx.say, "Goal completed", result)
 
     async def _assign(self, rest: str, ctx: "_Resolved") -> UserCommandResult:
         parts = rest.split()
         if len(parts) < 2:
-            return UserCommandResult(error="usage: /goal assign <id> <creature>")
+            return UserCommandResult(
+                error=ctx.say.usage("/goal assign <id> <creature>")
+            )
         drive_id, target_creature = parts[0], parts[1]
         target_graph = await _graph_of(ctx, target_creature)
         current = await ctx.service.get_drive(
             drive_id, actor=ctx.principal, is_privileged=False
         )
         if current is None:
-            return UserCommandResult(error=f"no such goal: {drive_id}")
-        _require_goal(current, drive_id)
+            return UserCommandResult(
+                error=ctx.say("no such goal: {name}", name=drive_id)
+            )
+        _require_goal(ctx.say, current, drive_id)
         # Reassignment crosses graph membership and requires operator authority.
         view = await ctx.service.assign_drive(
             drive_id,
@@ -318,51 +328,58 @@ class GoalCommand(BaseUserCommand):
             actor=ctx.principal,
             operator=ctx.is_operator,
         )
-        return _panel(f"Goal assigned to {target_creature}", view)
+        return _panel(ctx.say, "Goal assigned to {name}", view, name=target_creature)
 
 
 class _Resolved:
     """Hold the trusted service, actor, creature, and operator authority."""
 
-    __slots__ = ("service", "creature_id", "principal", "is_operator")
+    __slots__ = ("service", "creature_id", "principal", "is_operator", "say")
 
     def __init__(
-        self, service: Any, creature_id: str, principal: ActorRef, is_operator: bool
+        self,
+        service: Any,
+        creature_id: str,
+        principal: ActorRef,
+        is_operator: bool,
+        say: Say,
     ) -> None:
         self.service = service
         self.creature_id = creature_id
         self.principal = principal
         self.is_operator = is_operator
+        self.say = say
 
 
 def _resolve(context: UserCommandContext) -> _Resolved:
+    say = Say.to(context)
     extra = context.extra or {}
     service = extra.get("service") or extra.get("drive_service")
     if service is None and extra.get("engine") is not None:
         service = LocalTerrariumService(extra["engine"])
     if service is None:
         raise _GoalUnavailable(
-            "/goal needs a running terrarium; none is available in this context"
+            say("/goal needs a running terrarium; none is available in this context")
         )
     creature_id = extra.get("creature_id") or ""
     if not creature_id:
-        raise _GoalUnavailable("/goal has no focused creature to act on")
-    principal = _principal(extra.get("principal"))
+        raise _GoalUnavailable(say("/goal has no focused creature to act on"))
+    principal = _principal(say, extra.get("principal"))
     # Missing authority must never become an implicit operator grant.
     is_operator = bool(extra.get("is_operator", False))
-    return _Resolved(service, creature_id, principal, is_operator)
+    return _Resolved(service, creature_id, principal, is_operator, say)
 
 
-def _principal(raw: Any) -> ActorRef:
+def _principal(say: Say, raw: Any) -> ActorRef:
     if isinstance(raw, ActorRef):
         if raw.kind != "user":
             # Goal commands act only as the authenticated human owner.
-            raise _GoalUnavailable("/goal principal must be a user actor")
+            raise _GoalUnavailable(say("/goal principal must be a user actor"))
         return raw
     if isinstance(raw, str) and raw:
         actor = ActorRef.parse(raw)
         if actor.kind != "user":
-            raise _GoalUnavailable("/goal principal must be a user actor")
+            raise _GoalUnavailable(say("/goal principal must be a user actor"))
         return actor
     return ActorRef("user", "local")
 
@@ -370,7 +387,7 @@ def _principal(raw: Any) -> ActorRef:
 async def _graph_of(ctx: _Resolved, creature_id: str) -> str:
     info = await ctx.service.get_creature_info(creature_id)
     if info is None:
-        raise _GoalUnavailable(f"unknown creature: {creature_id}")
+        raise _GoalUnavailable(ctx.say("unknown creature: {name}", name=creature_id))
     return info.graph_id
 
 
@@ -413,35 +430,48 @@ def _assignee_of(view: Any) -> str:
     return getattr(view, "assignee_creature_id", None) or "-"
 
 
-def _set_notes(spec: dict[str, Any], others: list[Any]) -> list[str]:
+def _set_notes(say: Say, spec: dict[str, Any], others: list[Any]) -> list[str]:
     notes: list[str] = []
     if spec.get("autonomy") == "manual":
-        notes.append("autonomy=manual: one turn now; /goal resume wakes the next")
+        notes.append(say("autonomy=manual: one turn now; /goal resume wakes the next"))
     if others:
         listed = ", ".join(
             f"{v.record.drive_id} [{v.record.status.value}]" for v in others[:5]
         )
-        more = f" (+{len(others) - 5} more)" if len(others) > 5 else ""
+        more = " " + say("(+{n} more)", n=len(others) - 5) if len(others) > 5 else ""
         notes.append(
-            f"{len(others)} other live goal(s) stay assigned here: {listed}{more}; "
-            "pause or cancel them with /goal pause|cancel <id>"
+            say.many(
+                len(others),
+                "{n} other live goal stays assigned here: {goals}; "
+                "pause or cancel it with /goal pause|cancel <id>",
+                "{n} other live goals stay assigned here: {goals}; "
+                "pause or cancel them with /goal pause|cancel <id>",
+                goals=listed + more,
+            )
         )
     return notes
 
 
-def _with_notes(result: UserCommandResult, notes: list[str]) -> UserCommandResult:
+def _with_notes(
+    say: Say, result: UserCommandResult, notes: list[str]
+) -> UserCommandResult:
     if not notes:
         return result
-    text = "\n".join([result.output or "", *(f"note: {n}" for n in notes)])
+    text = "\n".join(
+        [result.output or "", *(say("note: {text}", text=n) for n in notes)]
+    )
     return UserCommandResult(output=text, data=result.data)
 
 
-def _require_goal(view: Any, drive_id: str) -> Any:
+def _require_goal(say: Say, view: Any, drive_id: str) -> Any:
     """Reject explicitly addressed drives that are not Goal-kind."""
     if view is not None and getattr(view.record, "kind", None) != "goal":
         raise _GoalUnavailable(
-            f"drive {drive_id} is not a goal (kind="
-            f"{getattr(view.record, 'kind', None)!r}); use /drives for it"
+            say(
+                "drive {name} is not a goal (kind={kind!r}); use /drives for it",
+                name=drive_id,
+                kind=getattr(view.record, "kind", None),
+            )
         )
     return view
 
@@ -452,7 +482,7 @@ async def _select(ctx: _Resolved, drive_id: str) -> Any | None:
         view = await ctx.service.get_drive(
             drive_id, actor=ctx.principal, is_privileged=False
         )
-        return _require_goal(view, drive_id)
+        return _require_goal(ctx.say, view, drive_id)
     return await _select_latest(ctx, _LIVE)
 
 
@@ -466,8 +496,14 @@ async def _select_eligible(ctx: _Resolved, drive_id: str, action: str) -> Any | 
         if view.record.status not in eligible:
             allowed = ", ".join(sorted(status.value for status in eligible))
             raise _GoalUnavailable(
-                f"cannot {action} goal {drive_id}: status is "
-                f"{view.record.status.value}; eligible statuses: {allowed}"
+                ctx.say(
+                    "cannot {action} goal {name}: status is {status}; "
+                    "eligible statuses: {allowed}",
+                    action=action,
+                    name=drive_id,
+                    status=view.record.status.value,
+                    allowed=allowed,
+                )
             )
         return view
     return await _select_latest(ctx, _ELIGIBLE_STATUSES[action])
@@ -485,10 +521,14 @@ async def _select_latest(
     return matches[-1]
 
 
-def _no_eligible_goal(action: str) -> UserCommandResult:
+def _no_eligible_goal(say: Say, action: str) -> UserCommandResult:
     allowed = ", ".join(sorted(status.value for status in _ELIGIBLE_STATUSES[action]))
     return UserCommandResult(
-        error=f"no goal eligible to {action} (statuses: {allowed}; give an id)"
+        error=say(
+            "no goal eligible to {action} (statuses: {allowed}; give an id)",
+            action=action,
+            allowed=allowed,
+        )
     )
 
 
@@ -513,39 +553,40 @@ def _split_criteria(raw: str | None) -> list[str]:
     return [p.strip() for p in parts if p.strip()]
 
 
-def _panel(title: str, view: Any) -> UserCommandResult:
+def _panel(say: Say, title: str, view: Any, **values: str) -> UserCommandResult:
+    title = say(title, **values)
     record = view.record
     spec = record.spec if isinstance(record.spec, dict) else {}
-    change = change_to_dict(record)
-    changed = f"{change_text(change)}, {change_time(change)}" if change else "-"
+    changed = last_change(say, change_to_dict(record))
     fields = [
         {"key": "id", "value": record.drive_id},
-        {"key": "objective", "value": str(spec.get("objective", record.title))},
-        {"key": "status", "value": record.status.value},
-        {"key": "last change", "value": changed},
-        {"key": "revision", "value": str(record.revision)},
-        {"key": "owner", "value": record.owner.format()},
-        {"key": "assignee", "value": view.assignee_creature_id or "-"},
-        {"key": "autonomy", "value": str(spec.get("autonomy", "-"))},
-        {"key": "completion", "value": str(spec.get("completion_policy", "-"))},
+        {"key": say("objective"), "value": str(spec.get("objective", record.title))},
+        {"key": say("status"), "value": record.status.value},
+        {"key": say("last change"), "value": changed},
+        {"key": say("revision"), "value": str(record.revision)},
+        {"key": say("owner"), "value": record.owner.format()},
+        {"key": say("assignee"), "value": view.assignee_creature_id or "-"},
+        {"key": say("autonomy"), "value": str(spec.get("autonomy", "-"))},
+        {"key": say("completion"), "value": str(spec.get("completion_policy", "-"))},
     ]
     text = (
-        f"{title}: {record.drive_id} [status: {record.status.value}] — {record.title}"
+        f"{title}: {record.drive_id} [{say('status')}: {record.status.value}] — "
+        f"{record.title}"
     )
     return UserCommandResult(output=text, data=ui_info_panel(title, fields))
 
 
-def _list_text(views: list[Any]) -> str:
-    lines = ["Goals:"]
+def _list_text(say: Say, views: list[Any]) -> str:
+    lines = [f"{say('Goals')}:"]
     for v in views:
         lines.append(
-            f"  {v.record.drive_id}  [status: {v.record.status.value}]  "
+            f"  {v.record.drive_id}  [{say('status')}: {v.record.status.value}]  "
             f"{v.record.title}  → {_assignee_of(v)}"
         )
     return "\n".join(lines)
 
 
-def _error_text(exc: DriveError) -> str:
+def _error_text(say: Say, exc: DriveError) -> str:
     if isinstance(
         exc,
         (
@@ -554,22 +595,23 @@ def _error_text(exc: DriveError) -> str:
             DriveRegistrationNotFoundError,
         ),
     ):
-        return (
+        return say(
             "the Goal drive registration is not enabled on this terrarium; "
             "enable it in Drive settings"
         )
     if isinstance(exc, DriveBackpressureError):
-        return (
-            f"at the goal limit: {exc}; pause or cancel a live goal "
-            "(/goal list, then /goal pause|cancel <id>) before setting another"
+        return say(
+            "at the goal limit: {error}; pause or cancel a live goal "
+            "(/goal list, then /goal pause|cancel <id>) before setting another",
+            error=exc,
         )
     if isinstance(exc, (DriveConflictError, DriveIdempotencyConflictError)):
-        return f"conflict: {exc}; refresh and retry"
+        return say("conflict: {error}; refresh and retry", error=exc)
     if isinstance(exc, DrivePermissionError):
-        return f"permission denied: {exc}"
+        return say("permission denied: {error}", error=exc)
     if isinstance(exc, DriveNotFoundError):
-        return f"no such goal: {exc}"
-    return f"goal error: {exc}"
+        return say("no such goal: {name}", name=exc)
+    return say("goal error: {error}", error=exc)
 
 
 __all__ = ["GoalCommand", "GoalPlugin"]

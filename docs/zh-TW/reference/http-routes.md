@@ -75,7 +75,7 @@ tags:
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/branches` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/changes` | List the files that differ from the last commit where the creature works. | `?root` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/chat` | Non-streaming HTTP chat fallback — collects the streaming chunks. | `{message, content}` |
-| `POST /api/sessions/{session_id}/creatures/{creature_id}/command` | Execute a user command against a creature. | `?wait, operation` `{command*, args}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/command` | Execute a user command against a creature. | `?wait, operation` `{command*, args, language}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/command-inventory` | Return live commands and skills for one creature. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/diff` | Return one changed file's hunks; `path` is relative to the repository. | `?path*, old_path, root, context` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/env` | The environment of the creature's machine; not for limited accounts. |  |

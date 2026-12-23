@@ -42,7 +42,7 @@ test('Host goal sends fixed authenticated HTTP command and aborts a stalled body
     url: '/api/sessions/graph-a/creatures/id-alpha/command',
     method: 'POST',
     token: 'host-secret',
-    body: { command: 'goal', args: 'list' },
+    body: { command: 'goal', args: 'list', language: 'en' },
   })
   assert.equal(posts[0].data.output, 'live goal result')
   hold = true

@@ -1,5 +1,6 @@
 """Request an immediate terminal exit or return web confirmation data."""
 
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -20,9 +21,10 @@ class ExitCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         if not context.in_terminal:
             return UserCommandResult(
-                output=(
+                output=say(
                     "There is no terminal to leave here. The session runs on the "
                     "server and goes on when you close this page; stop it from the "
                     "session list."
@@ -36,9 +38,9 @@ class ExitCommand(BaseUserCommand):
 
         # Frontends without an exit flag need a confirmation payload.
         return UserCommandResult(
-            output="Exiting session.",
+            output=say("Exiting session."),
             data=ui_confirm(
-                "Are you sure you want to exit this session?",
+                say("Are you sure you want to exit this session?"),
                 action="exit",
                 action_args="--force",
             ),

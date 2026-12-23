@@ -684,8 +684,9 @@ class TestModulesAndCommands:
 
     async def test_execute_command(self):
         svc = _make_service({"execute_command": {"ok": True}})
-        out = await svc.execute_command("cid", "status")
+        out = await svc.execute_command("cid", "status", language="ko")
         assert out == {"ok": True}
+        assert svc._sender.calls[-1][2]["language"] == "ko"
 
 
 # ── Wiring ──────────────────────────────────────────────────────

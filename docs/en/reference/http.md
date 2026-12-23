@@ -174,7 +174,7 @@ streams; these routes do not.
 | `GET {creature}/input`, `GET /api/sessions/{session_id}/input` | The messages that wait for a machine, of one creature or of the session. |
 | `DELETE {creature}/input/{event_id}` | Withdraw one. `withdrawn` is false when it is on its way. |
 | `POST {creature}/command` | Run a [slash command](builtins.md#user-commands). Body: [`SlashCommand`](#slashcommand). |
-| `GET {creature}/command-inventory` | The commands and skills this creature has. |
+| `GET {creature}/command-inventory` | The commands and skills this creature has, their descriptions also in other languages (`description_i18n`). |
 | `POST {creature}/interrupt` | Stop the current turn; the creature stays. With `{"send_now": true}` the turn makes way for a message of the user, and the model is told which requests were cut off. Returns `{"status": "interrupted"}`. |
 | `POST {creature}/start`, `POST {creature}/stop` | Start or stop the creature itself. |
 
@@ -1184,8 +1184,9 @@ another one.
 
 From the client:
 
-- `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?}`:
-  a message or a slash command. `event_id` is your own id for it.
+- `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?, "language"?}`:
+  a message or a slash command. `event_id` is your own id for it. A slash command
+  answers in `language`, as [`SlashCommand`](#slashcommand) does.
 - `{"type": "input_edit", "event_id", "content"}` and
   `{"type": "input_cancel", "event_id"}`: change or withdraw a message that
   waits. The answer (`input_edit_ack`, `input_cancel_ack`) has the `status`
@@ -1380,6 +1381,10 @@ At least one of `message` or `content` must be provided.
 |---|---|---|---|
 | `command` | str | yes | |
 | `args` | str | no | `""` |
+| `language` | str | no | `"en"` |
+
+Built-in commands answer in `language`: `en`, `zh-TW`, `zh-CN`, `ja`, `de` or `ko`.
+Another value means English.
 
 ### `ModelSwitch`
 
