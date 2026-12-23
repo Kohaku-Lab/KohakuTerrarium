@@ -2,8 +2,9 @@
 
 The Codex CLI, the Grok CLI and OpenCode keep their own login files. KT reads
 one only after the user chose that login or one of its models;
-``login_consents.json`` in the config directory holds these choices. Until then the loaders act as if the file did not exist, and
-:func:`found` only says that it does.
+``login_consents.json`` in the config directory holds these choices. Until then
+the loaders act as if the file did not exist, and :func:`found` only says that
+it does. The Codex CLI's login is also renewed in its file (``codex/cli_login.py``).
 """
 
 import json

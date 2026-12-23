@@ -339,12 +339,14 @@ class TestBootstrapIntegration:
         assert agent.llm is scripted_llm.built[-1]
 
         # bootstrap.tools -> registry built. Config declared no tools, so
-        # the entries are ``skill`` (auto-registered by _init_controller
-        # because skill discovery always produces a registry) and the
+        # the entries are ``memory``, which every creature has, ``skill``
+        # (auto-registered by _init_controller because skill discovery
+        # always produces a registry) and the
         # default-on ``ui.apps`` plugin's ``show_app``, which the model does
         # not see while no client draws ``kt.app``, and the default-on
         # ``persistent`` plugin's ``wake_later``, hidden while the mode is off.
         assert sorted(agent.registry.list_tools()) == [
+            "memory",
             "show_app",
             "skill",
             "wake_later",
@@ -888,6 +890,7 @@ class TestBootstrapIntegration:
         # declared ``read``; ``skill`` is the auto-registered extra.
         assert isinstance(agent.llm, ScriptedLLM)
         assert set(agent.registry.list_tools()) == {
+            "memory",
             "read",
             "skill",
             "show_app",

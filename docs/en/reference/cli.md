@@ -215,8 +215,9 @@ kt setup --check [--json]
 
 - `--source`: `key`, `env`, `server`, `codex`, `openrouter`, a login of another
   program (`codex-cli`, `grok-cli`, `opencode`) or a program of its own
-  (`claude-code`, `agy`). Naming a login allows KT to read it; naming a program
-  installs its package.
+  (`claude-code`, `agy`). Naming a login allows KT to read it, and with
+  `codex-cli` also to write a renewed login back to the CLI's file; naming a
+  program installs its package.
 - `--provider`: the company of the key.
 - `--key-env NAME`: the variable that holds the key. `key` copies it into KT;
   `env` uses the variable each time and copies nothing.

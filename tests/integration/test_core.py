@@ -2747,7 +2747,9 @@ class TestCoreIntegration:
                     window_after_switch = manager.config.max_tokens = 5_000
                     await fit.run("after the switch", timeout=5)
                     assert sent_tokens() <= window_after_switch
-                    assert fit_llm.last_messages[-1]["content"] == "after the switch"
+                    # The reminder to write into the memory may stand before it.
+                    asked = fit_llm.last_messages[-1]["content"]
+                    assert asked.endswith("after the switch")
 
     async def test_interrupt_mid_turn(self, make_creature, tmp_path, monkeypatch):
         """A turn dispatches a blocking DIRECT tool; ``interrupt()`` is

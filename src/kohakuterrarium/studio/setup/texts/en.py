@@ -5,7 +5,8 @@ TEXTS: dict[str, str] = {
     "source.env.title": "{provider} key from your environment",
     "source.env.detail": "The variable {variable} is set. KT uses it without copying it.",
     "source.codex-cli.title": "ChatGPT login of the Codex CLI",
-    "source.codex-cli.detail": "Login information found at {path}. KT reads it when you choose it.",
+    "source.codex-cli.detail": "Login information found at {path}. KT reads it "
+    "when you choose it, and keeps it fresh in the same place.",
     "source.grok-cli.title": "Grok login of the Grok CLI",
     "source.grok-cli.detail": "Login information found at {path}. KT reads it when you choose it.",
     "source.opencode.title": "xAI login of OpenCode",

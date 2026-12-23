@@ -74,12 +74,14 @@ describe("AuditSection", () => {
 
   it("names the machines without encryption and opens the guide for them", async () => {
     const page = await show([
-      finding("lab.unencrypted", { level: "others", items: [{ label: "far" }], fix: "tls_guide" }),
+      finding("lab.unencrypted", { level: "others", items: [{ label: "far" }], fix: "lab_guide" }),
     ])
     expect(row(page, "lab.unencrypted").text()).toContain("far")
     expect(row(page, "lab.unencrypted").text()).not.toContain("host title")
     await row(page, "lab.unencrypted").get("button").trigger("click")
-    expect(openExternal.mock.calls[0][0]).toMatch(/docs\/en\/guides\/laboratory\.md$/)
+    expect(openExternal.mock.calls[0][0]).toMatch(
+      /docs\/en\/guides\/laboratory\.md#encryption-between-the-machines$/,
+    )
   })
 
   it("says when nothing is open to others, and only once it knows", async () => {
