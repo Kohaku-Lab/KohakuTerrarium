@@ -26,8 +26,8 @@ _HEAD = (
     "person sets it: page, ktui, command. The address behind each opens it in the page."
 )
 _SET_NOW = (
-    "## In this KT now\n\nTell the user what of this matters, with its link; write the "
-    "words between [ ] in the user's language."
+    "## In this KT now\n\nThe user sets these. Tell what of them answers the question, "
+    "with its link and the name the page has for it, in the user's language."
 )
 _OTHERS = "The other settings of this KT belong to whoever runs it."
 
@@ -90,15 +90,15 @@ async def _one(here: Here, name: str) -> str:
         parts.append("\n".join(lines))
     language = guide.language_of_user(here.reach.user_id)
     for page in dict.fromkeys(entry.guide for entry in fitting):
-        parts.append(await asyncio.to_thread(_where, language, page))
+        parts.append(await asyncio.to_thread(where, language, page))
     return "\n\n".join(parts)
 
 
-def _where(language: str, page: str) -> str:
-    try:
-        table = guide.where_to_set(language, page)
-    except NotFoundError:
-        return f"Guide: {page}"
+def where(language: str, page: str) -> str:
+    """The table of a page that says where its things are set, or the page alone."""
+    table = guide.where_to_set(language, page)
+    if not table:
+        return f"Guide: guide/{page}"
     return f"Where a person sets it (from guide/{page}):\n{table}"
 
 
@@ -114,4 +114,4 @@ def _fitting(entries: Iterable[Entry], search: str) -> list[Entry]:
     return [entry for score, entry in scored if score == best]
 
 
-__all__ = ["ENTRIES", "set_now", "show", "visible"]
+__all__ = ["ENTRIES", "set_now", "show", "visible", "where"]

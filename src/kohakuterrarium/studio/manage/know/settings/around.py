@@ -19,6 +19,8 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
     counted,
     is_set,
 )
+from kohakuterrarium.studio.persistence.session_index import get_session_index_default
+from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.symbionts.record import (
     SymbiontFolder,
     saved_symbionts,
@@ -99,7 +101,9 @@ def _outside_agents(here: Here) -> str:
 
 def _sessions(here: Here) -> str:
     folder = here.reach.session_dir
-    return f"{sum(1 for _ in folder.glob('*.kohakutr*'))} files in {folder}"
+    index = get_session_index_default(folder)
+    reconcile_guarded(folder, index, full_rescan=False)
+    return f"{index.list(limit=1).total} there, in {folder}"
 
 
 def _logins(here: Here) -> str:

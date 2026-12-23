@@ -1,6 +1,6 @@
 /**
  * Places of the app that a link names: `/?open=settings/models`,
- * `/?open=settings/setup/approvals`, `/?open=library/installed`.
+ * `/?open=settings/setup/approvals`, `/?open=library/installed`, `/?open=guide/cost`.
  *
  * A click on such a link in the app goes there without loading the page again; opened in
  * a new window the app starts there. The managers of a KT write these links
@@ -11,9 +11,12 @@ import { useGemsStore } from "@/features/gems/store/gems"
 import { openSettingsPage, openSettingsSection } from "@/features/settings/store/settingsNav"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useLocaleStore } from "@/platform/i18n/locale"
+import { guideUrl } from "@/platform/links/guide"
+import { openExternal } from "@/platform/links/openLinks"
 
 const PARAM = "open"
-const PLAIN = /^[a-z0-9-]{1,64}$/
+const PLAIN = /^[a-z0-9][a-z0-9.-]{0,63}$/
 const LIBRARY = ["browse", "installed", "modules", "pearls"]
 
 /** The place a link of this page names, as its parts; null for every other link. */
@@ -32,7 +35,7 @@ export function placeOf(href, base = window.location.href) {
 /** Go to a place; false when there is none like it. */
 export function openPlace([place, ...rest]) {
   if (!Object.hasOwn(PLACES, place)) return false
-  setAppMode(place === "studio" ? "studio" : "terrarium")
+  if (place !== "guide") setAppMode(place === "studio" ? "studio" : "terrarium")
   PLACES[place](useTabsStore(), ...rest)
   return true
 }
@@ -51,6 +54,8 @@ const PLACES = {
   },
   admin: (tabs) => tabs.openTab({ kind: "admin", id: "admin" }),
   studio: () => {},
+  guide: (_tabs, ...page) =>
+    openExternal(guideUrl(page.join("/") || "README", useLocaleStore().locale)),
 }
 
 /** The place in the page's own address, which then no longer shows it; null without one. */

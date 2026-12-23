@@ -103,8 +103,9 @@ If you were invited to the whole KT, you sit in no session and manage all of the
     kt-link call kt_look "at=settings"                     all settings with their value
   Answer in a few sentences: what it does, how it is set now, and where they change it,
   with its link as kt_look gives it, `[words](/?open=...)`. It opens in the KT page;
-  elsewhere the words have to do. The first time you do something for the user, add in one
-  sentence how they do it themselves. No lectures, and no tips nobody asked for.
+  elsewhere the words have to do. When you have changed something for the user for the
+  first time, add in one sentence how they do it themselves. No lectures, and no tips
+  nobody asked for.
 
 For everybody:
 

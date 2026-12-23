@@ -10,6 +10,7 @@ import kohakuterrarium
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.identity.ui_prefs import load_prefs
 from kohakuterrarium.studio.setup.texts import system_language
+from kohakuterrarium.utils.page_links import page_address
 
 ENGLISH = "en"
 PARTS = {
@@ -128,6 +129,11 @@ def read(language: str, name: str) -> str:
     )
 
 
+def link_to(name: str) -> str:
+    """A link that opens a page for the user."""
+    return f"[words]({page_address(f'guide/{name}')})"
+
+
 def find(language: str, name: str) -> Page:
     """The page of a name, a path or a link between pages."""
     known = pages(language)
@@ -169,7 +175,7 @@ def search(language: str, words: str) -> tuple[str, str]:
     found = sorted(best.values(), key=lambda one: -one[0])[:FOUND]
     if not found:
         return "No page has these words. at='guide' lists all of them.", ""
-    lines = ["Read one with at='guide/NAME'."]
+    lines = [f"Read one with at='guide/NAME'; {link_to('NAME')} opens it for the user."]
     for _, section in found:
         page = section.page
         name = page.name + (f"#{section.heading}" if section.heading else "")
@@ -347,6 +353,7 @@ __all__ = [
     "docs_root",
     "find",
     "language_of_user",
+    "link_to",
     "pages",
     "read",
     "search",

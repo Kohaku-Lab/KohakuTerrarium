@@ -6,6 +6,10 @@ import { activeSection } from "@/features/settings/store/settingsNav"
 import { useAppMode } from "@/features/shell/rail/useAppMode"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
+const opened = vi.hoisted(() => vi.fn())
+vi.mock("@/platform/links/openLinks", () => ({ openExternal: opened }))
+
+import { useLocaleStore } from "@/platform/i18n/locale"
 import { installPlaceLinks, openPlace, placeOf, takePlace } from "./places.js"
 
 const BASE = "http://127.0.0.1:8001/?tabs=a"
@@ -83,6 +87,19 @@ describe("openPlace", () => {
     expect(appMode.value).toBe("studio")
     openPlace(["history"])
     expect(appMode.value).toBe("terrarium")
+  })
+
+  it("opens a page of the guide in the language of the app, where there is one", () => {
+    useLocaleStore().locale = "zh-TW"
+    openPlace(["guide", "cost"])
+    openPlace(["guide", "concepts", "studio"])
+    openPlace(["guide", "reference", "module-layout-2.2"])
+    expect(opened.mock.calls.map(([url]) => url.split("/docs/")[1])).toEqual([
+      "zh-TW/guides/cost.md",
+      "zh-TW/concepts/studio.md",
+      "en/reference/module-layout-2.2.md",
+    ])
+    expect(useTabsStore().tabs).toEqual([])
   })
 
   it("does nothing for a place it does not know", () => {

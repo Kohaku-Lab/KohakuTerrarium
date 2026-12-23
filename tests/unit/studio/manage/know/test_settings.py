@@ -246,6 +246,7 @@ async def test_a_user_of_an_account_sees_only_their_own(tmp_path):
 
 async def test_a_page_of_the_guide_ends_with_what_is_set_now(tmp_path):
     here = _here(tmp_path)
+    save_prefs({"kt-locale": "en"})
     log_files.save_settings({"keep_days": 9})
     for name, search in (
         ("settings", ""),
@@ -255,6 +256,11 @@ async def test_a_page_of_the_guide_ends_with_what_is_set_now(tmp_path):
         text = await know(here.service, here.reach, "guide", name, search)
         _, _, now = text.partition("## In this KT now")
         assert "Now: deleted after 9 days. [logs](/?open=settings/software/logs)" in now
+    found = await know(here.service, here.reach, "guide", "", "log files")
+    assert "(from guide/settings):\n| To do | Web page" in found
+    assert "([words](/?open=guide/settings) opens this page" in await know(
+        here.service, here.reach, "guide", "settings", ""
+    )
     cost = await know(here.service, here.reach, "guide", "cost", "")
     assert "Now: default none" in cost.partition("## In this KT now")[2]
     for name in ("concepts", "concepts/foundations/what-is-an-agent"):
