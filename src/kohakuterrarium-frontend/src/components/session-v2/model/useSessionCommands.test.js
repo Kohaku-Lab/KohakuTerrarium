@@ -8,6 +8,7 @@ import { phoneChat, PHONE_INSTANCE } from "@/components/session-v2/phone/phoneHo
 import { createSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useSessionCommands } from "@/components/session-v2/model/useSessionCommands"
 import { clearDockPanels, registerDockPanel } from "@/ext/dockPanels"
+import { useAccessStore } from "@/stores/access"
 import { usePaletteStore } from "@/stores/palette"
 
 const mounted = []
@@ -88,6 +89,18 @@ describe("session commands", () => {
     expect(ctx.side.value.kind).toBe("terminal")
     run("Open the server logs")
     expect([ctx.tab.value, ctx.debugView.value]).toEqual(["debug", "logs"])
+  })
+
+  it("leaves out what a limited account cannot use", async () => {
+    shell()
+    const everything = labels()
+    useAccessStore().limited = true
+    await nextTick()
+    const left = labels()
+    expect(everything.filter((label) => !left.includes(label))).toEqual([
+      "Open Terminal",
+      "Open the server logs",
+    ])
   })
 
   it("belongs to the session that takes the keyboard, and goes with it", async () => {

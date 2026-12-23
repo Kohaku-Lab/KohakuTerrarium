@@ -25,7 +25,7 @@
 
       <div class="flex flex-wrap gap-2">
         <KButton size="sm" icon="i-carbon-copy" @click="copyDiagnostics">{{ t("about.copy") }}</KButton>
-        <KButton size="sm" icon="i-carbon-document" @click="logsOpen = true">{{ t("about.viewLogs") }}</KButton>
+        <KButton v-if="access.isOpen('logs')" size="sm" icon="i-carbon-document" @click="logsOpen = true">{{ t("about.viewLogs") }}</KButton>
         <KButton size="sm" variant="ghost" icon="i-carbon-renew" @click="$emit('reload')">{{ t("common.refresh") }}</KButton>
       </div>
     </template>
@@ -42,6 +42,7 @@ import SettingsGroup from "@/components/settings/ui/SettingsGroup.vue"
 import SettingsRow from "@/components/settings/ui/SettingsRow.vue"
 import KButton from "@/components/common/ActionButton.vue"
 import { copyText } from "@/public/chat/clipboard"
+import { useAccessStore } from "@/stores/access"
 import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({
@@ -52,6 +53,7 @@ const props = defineProps({
 defineEmits(["reload"])
 
 const { t } = useI18n()
+const access = useAccessStore()
 const logsOpen = ref(false)
 
 function formatUptime(seconds) {

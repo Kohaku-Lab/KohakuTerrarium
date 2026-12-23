@@ -4,8 +4,13 @@ from typing import Any, TypeVar
 
 from kohakuterrarium.modules.tool.base import Tool, ToolInfo
 from kohakuterrarium.modules.tool.origin import BUILTIN_ORIGIN, ToolOrigin
+from kohakuterrarium.utils.limits import current_limits, runs_code
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.tool_names import RENAMED_TOOLS, current_tool_name
+from kohakuterrarium.utils.tool_names import (
+    IMPLIED_ARGUMENTS,
+    RENAMED_TOOLS,
+    current_tool_name,
+)
 
 logger = get_logger(__name__)
 
@@ -17,10 +22,13 @@ class Registry:
 
     Each tool carries a :class:`ToolOrigin`. Turned-off tool names are kept
     by name, so a tool that is unregistered and registered again stays off.
+    Built under limits, it takes no tool that runs code and names it in ``left_out``.
     Every lookup also accepts the former name of a renamed tool.
     """
 
     def __init__(self):
+        self._limited = current_limits() is not None
+        self.left_out: set[str] = set()
         self._tools: dict[str, Tool] = {}
         self._tool_infos: dict[str, ToolInfo] = {}
         self._tool_origins: dict[str, ToolOrigin] = {}
@@ -30,6 +38,10 @@ class Registry:
     def register_tool(self, tool: Tool, origin: ToolOrigin | None = None) -> None:
         """Register a tool instance; ``origin`` defaults to ``builtin``."""
         tool_name = tool.tool_name
+        if self._limited and runs_code(tool):
+            self.left_out.add(tool_name)
+            logger.info("Tool left out: it runs code", tool_name=tool_name)
+            return
         self._tools[tool_name] = tool
         self._tool_infos[tool_name] = ToolInfo.from_tool(tool)
         self._tool_origins[tool_name] = origin or BUILTIN_ORIGIN
@@ -40,6 +52,15 @@ class Registry:
         if tool_name in self._tools:
             return tool_name
         return current_tool_name(tool_name)
+
+    def current_call(
+        self, tool_name: str, args: dict[str, Any]
+    ) -> tuple[str, dict[str, Any]]:
+        """A call as one of the registered tool, with what a former name implied."""
+        name = self.current_name(tool_name)
+        if name == tool_name:
+            return name, args
+        return name, {**args, **IMPLIED_ARGUMENTS.get(tool_name, {})}
 
     def callable_names(self) -> set[str]:
         """Every name a call may use: the registered ones and their former names."""

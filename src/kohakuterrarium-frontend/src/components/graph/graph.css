@@ -68,6 +68,35 @@ html.dark .kt-graph-surface .vue-flow__controls-button:hover {
   bottom: 152px;
 }
 
+/* The bar lies above the canvas so that its menus do; in a narrow one only the
+   shown view keeps its name. */
+.kt-graph-toolbar {
+  position: relative;
+  z-index: 30;
+  container-type: inline-size;
+}
+@container (max-width: 1080px) {
+  .kt-graph-toolbar-roomy {
+    display: none;
+  }
+}
+.kt-graph-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  text-align: left;
+  color: var(--kt-graph-text);
+}
+.kt-graph-menu-row:hover {
+  background: var(--kt-color-warm-100);
+}
+html.dark .kt-graph-menu-row:hover {
+  background: var(--kt-color-warm-800);
+}
+
 /* Dock controls */
 .kt-graph-action {
   display: inline-flex;

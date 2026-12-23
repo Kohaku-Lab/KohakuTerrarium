@@ -393,6 +393,7 @@ def include_settled_tool_results(
         if event.get("type") in {
             "user_message",
             "user_input_injected",
+            "inbound_message",
             "compact_complete",
             "compact_replace",
         }:
@@ -473,6 +474,7 @@ def include_settled_tool_results(
                 "tool_result",
                 "user_message",
                 "user_input_injected",
+                "inbound_message",
                 "compact_complete",
                 "compact_replace",
             }:
@@ -510,6 +512,7 @@ def include_settled_tool_results(
                 "assistant_round_start",
                 "user_message",
                 "user_input_injected",
+                "inbound_message",
                 "compact_complete",
                 "compact_replace",
             }

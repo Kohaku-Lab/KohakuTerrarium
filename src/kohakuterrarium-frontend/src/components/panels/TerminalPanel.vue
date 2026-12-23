@@ -33,6 +33,7 @@ import { WebglAddon } from "@xterm/addon-webgl"
 import "@xterm/xterm/css/xterm.css"
 
 import SiteChip from "@/components/cluster/SiteChip.vue"
+import { useAccessStore } from "@/stores/access"
 import { useChatStore } from "@/stores/chat"
 import { useInstancesStore } from "@/stores/instances"
 import { useThemeStore } from "@/stores/theme"
@@ -43,6 +44,7 @@ const props = defineProps({
   instance: { type: Object, default: null },
 })
 
+const access = useAccessStore()
 const chat = useChatStore()
 const instances = useInstancesStore()
 const themeStore = useThemeStore()
@@ -86,7 +88,7 @@ const resolvedTarget = computed(() => {
 const terminalPath = computed(() => {
   const sid = sessionId.value
   const target = resolvedTarget.value
-  if (!sid || !target) return null
+  if (!sid || !target || !access.isOpen("terminal")) return null
   return `/ws/sessions/${encodeURIComponent(sid)}/creatures/${encodeURIComponent(target)}/pty`
 })
 

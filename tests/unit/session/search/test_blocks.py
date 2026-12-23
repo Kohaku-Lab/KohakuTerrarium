@@ -247,6 +247,25 @@ class TestExtractBlocks:
         blocks = extract_blocks("alice", events)
         assert blocks == []
 
+    def test_a_message_of_another_creature_is_found_and_a_channel_message_once(self):
+        text = "[direct from lead] find the needle"
+        direct = {
+            "type": "inbound_message",
+            "event_type": "creature_output",
+            "content": text,
+        }
+        announced = {"type": "trigger_fired", "channel": "ch1", "content": "hay"}
+        taken_in = {
+            "type": "inbound_message",
+            "event_type": "channel_message",
+            "content": "hay",
+        }
+        blocks = extract_blocks("alice", [direct, announced, taken_in])
+        assert [(b.block_type, b.content) for b in blocks] == [
+            ("channel", text),
+            ("channel", "[trigger:ch1] hay"),
+        ]
+
     def test_trigger_fired_creates_round(self):
         events = [
             {
