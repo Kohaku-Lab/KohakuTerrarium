@@ -18,7 +18,7 @@
     <UpdateProgress />
     <DeepLinkInstallDialog />
     <ToastCenter />
-    <PointLayer v-if="step" />
+    <PagePointer />
     <HostsSheet v-if="hostPickerOpen" @close="hostPickerOpen = false" />
     <WorkspaceResumeDialog />
     <ResumeImagesDialog />
@@ -63,15 +63,12 @@ import { useDesktopPopout } from "@/features/shell/popout/useDesktopPopout"
 import { useDesktopSummon } from "@/features/shell/desktop/useDesktopSummon"
 import { useDocumentAttention } from "@/features/attention/store/useDocumentAttention"
 import { useWaitingNotices } from "@/features/shell/waiting/notices"
-import { useOpenPage } from "@/features/pointing/openPage"
-import { step } from "@/features/pointing/pointing"
 import { useFollowSettings } from "@/features/settings/store/followSettings"
 import { useAttentionEffects } from "@/features/attention/store/useAttentionEffects"
 import { useKeyboardShortcuts } from "@/features/shell/commands/useKeyboardShortcuts"
 import { provideCodePin } from "@/features/chat/markdown/codePin"
 import { useAccess } from "@/platform/hosts/useAccess"
 import { useAuthStore } from "@/platform/hosts/auth"
-import { useCanvasStore } from "@/features/canvas/store/canvas"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useThemeStore } from "@/platform/theme/theme"
@@ -81,10 +78,10 @@ import { installDeepLinks } from "@/features/shell/desktop/deepLink"
 import { installExternalLinkGuard } from "@/platform/links/openLinks"
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
 import { inEditor } from "@/platform/desktop/vscode/editor"
-import { lazyView } from "@/platform/pageVersion/lazyView"
+import { lazyView, loadPart } from "@/platform/pageVersion/lazyView"
 
 const DeviceRequest = lazyView(() => import("@/features/settings/remote/DeviceRequest.vue"), { prefetch: false, early: true, quiet: true })
-const PointLayer = lazyView(() => import("@/features/pointing/PointLayer.vue"), { quiet: true })
+const PagePointer = lazyView(() => import("@/features/pointing/PagePointer.vue"), { prefetch: false, early: true, quiet: true })
 const HostsSheet = lazyView(() => import("@/features/accounts/hosts/HostsSheet.vue"))
 const AdminTokenModal = lazyView(() => import("@/features/accounts/auth/AdminTokenModal.vue"))
 const DesktopFirstRun = lazyView(() => import("@/features/shell/desktop/DesktopFirstRun.vue"), { prefetch: false })
@@ -149,9 +146,11 @@ useDocumentAttention()
 useAttentionEffects()
 useWaitingNotices()
 useFollowSettings()
-useOpenPage()
 useBuiltinCommands()
-provideCodePin((block) => useCanvasStore().pinBlock(block))
+provideCodePin(async (block) => {
+  const { useCanvasStore } = await loadPart(() => import("@/features/canvas/store/canvas"))
+  useCanvasStore().pinBlock(block)
+})
 
 // Host picker state — accessed by ``HostChip`` via a global
 // event so we don't have to thread a prop through every shell

@@ -20,7 +20,7 @@
     <!-- Tab strip — full width so it underlines all tabs across the
          page edge to edge. -->
     <div class="px-4 shrink-0 border-b border-warm-200 dark:border-warm-700">
-      <div class="flex gap-0 overflow-x-auto" :class="touch ? 'scrollbar-none' : ''">
+      <div class="flex gap-0 overflow-x-auto" :class="touch ? 'scrollbar-none' : ''" @wheel="wheelAlong">
         <button v-for="tab in tabs" :key="tab.id" class="px-4 py-2 text-sm whitespace-nowrap border-b-2 transition-colors flex items-center gap-2" :class="[touch ? 'min-h-11' : '', detail.activeTab === tab.id ? 'border-iolite text-iolite' : 'border-transparent text-warm-500 hover:text-warm-700 dark:hover:text-warm-300']" @click="detail.setTab(tab.id)">
           <div :class="tab.icon" class="text-base shrink-0" />
           <span>{{ tab.label }}</span>
@@ -50,6 +50,7 @@
 <script setup>
 import { computed, onUnmounted, provide, ref, watch } from "vue"
 
+import { wheelAlong } from "@/design/dom/wheelAlong"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useSessionMachine } from "@/features/cluster/away/useSessionMachine"
 import { historyRow } from "@/features/history/list/historyRows"

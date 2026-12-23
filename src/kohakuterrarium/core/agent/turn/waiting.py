@@ -118,6 +118,12 @@ class AgentWaitingMixin:
         """What is not sent, and the queued events that wait for a turn."""
         return [*map(describe_unsent, self._unsent.values()), *self._queued_events()]
 
+    @property
+    def unrecorded_contents(self) -> list[Any]:
+        """What the events hold that wait or belong to the running turn."""
+        running = getattr(self, "_active_event_run", None) or ()
+        return [env.event.content for env in (*self._event_inbox.envelopes(), *running)]
+
     def _queued_events(self) -> list[dict[str, Any]]:
         """Queued events no turn has taken yet; empty while nothing holds them."""
         workspace = getattr(self, "workspace", None)

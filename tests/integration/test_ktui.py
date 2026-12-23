@@ -34,9 +34,12 @@ from kohakuterrarium.builtins.ktui.servers import running_sessions
 from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.builtins.ktui.everywhere import LOOKS_EVERY
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
+from kohakuterrarium.builtins.ktui import interactions
 from kohakuterrarium.builtins.ktui import shell as ktui_shell
 from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
+from kohakuterrarium.builtins.ktui.pages.work import output as output_page
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
+from kohakuterrarium.builtins.ktui.view import WORTH_LISTING
 from kohakuterrarium.builtins.ktui.words import WORDS, say
 from kohakuterrarium.builtins.tools.bash.bash import BashTool
 from kohakuterrarium.core.agent import Agent
@@ -296,7 +299,7 @@ async def _speak_another_language(shell: KtuiShell, app: App) -> None:
         router = shell.focused.agent.output_router
         answer = asyncio.create_task(router.emit_and_wait(event, timeout_s=60))
         await shows(prompt, "F2 ")
-        await asyncio.sleep(0.5)
+        await asyncio.sleep(interactions.SETTLE_SECONDS + 0.05)
         app.inject({"key": "f2"})
         await shows(f"✗  {no}")
         assert "Allow" not in screen() and "Deny" not in screen()
@@ -656,12 +659,9 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             await _type(app, "own server")
             await _until(lambda: "Address of the server" in screen(), "the address")
             app.inject({"key": "esc"})
-            await _until(lambda: "F2 to answer" in screen(), "the offer again")
+            await _until(lambda: "My own server or" in screen(), "the open list")
             assert "queued · who are you" in screen()
-
             await asyncio.sleep(0.6)
-            app.inject({"key": "f2"})
-            await _until(lambda: "My own server or" in screen(), "the sources")
             await _type(app, "own server")
             await _until(lambda: "Address of the server" in screen(), "the address")
             await _type(app, "http://127.0.0.1:9/v1")
@@ -695,10 +695,12 @@ async def _lessons(monkeypatch, tmp_path) -> None:
     def screen() -> str:
         return "\n".join(app.screen())
 
-    async def next_step(title: str, action: str) -> None:
+    async def next_step(title: str, action: str, *, opened: bool = False) -> None:
+        """Answer a lesson; ``opened`` after a choice of the user, else it waits for F2."""
         await _until(lambda: title in screen(), title)
         await asyncio.sleep(0.6)
-        app.inject({"key": "f2"})
+        if not opened:
+            app.inject({"key": "f2"})
         await _until(lambda: action in screen(), action)
         app.inject({"key": "enter"})
 
@@ -712,14 +714,14 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         )
         shell.attach(guide)
         running = asyncio.create_task(shell.run())
-        await next_step("1/5  Creatures", "Ask what is in the folder")
+        await next_step("1/5  Creatures", "Ask what is in the folder", opened=True)
         await _until(lambda: "There are three files" in screen(), "the answer")
         await next_step("1/5  Creatures", "See what guide has")
         await _until(lambda: "practice_check" in screen(), "the card")
         app.inject({"key": "enter"})
-        await next_step("1/5  Creatures", "Next lesson")
+        await next_step("1/5  Creatures", "Next lesson", opened=True)
 
-        await next_step("2/5  Tools", "Ask it to write a file")
+        await next_step("2/5  Tools", "Ask it to write a file", opened=True)
         await _until(lambda: "[ ] Reply to Robin" in screen(), "what it would write")
         assert not (practice_folder() / "list.md").exists()
         await asyncio.sleep(0.6)
@@ -730,21 +732,21 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         assert (practice_folder() / "list.md").is_file()
         await next_step("2/5  Tools", "Next lesson")
 
-        await next_step("3/5  Channels", "Add reviewer and ask it")
+        await next_step("3/5  Channels", "Add reviewer and ask it", opened=True)
         await _until(lambda: "found a task I missed" in screen(), "the reviewer")
         await next_step("3/5  Channels", "Next lesson")
 
         # what a lesson sends goes to the guide, whoever is on screen
         reviewer = next(c for c in engine.list_creatures() if c.name == "reviewer")
         shell.focus(reviewer.creature_id)
-        await next_step("4/5  Background", "Start a check")
+        await next_step("4/5  Background", "Start a check", opened=True)
         await _until(lambda: "running in background" in screen(), "the job")
         await next_step("4/5  Background", "Ask something else")
         await _until(lambda: "Reply to Robin first" in screen(), "the answer meanwhile")
         assert guide.agent.executor.get_running_jobs()
         await next_step("4/5  Background", "Next lesson")
 
-        await next_step("5/5  Sessions", "Stop it and come back")
+        await next_step("5/5  Sessions", "Stop it and come back", opened=True)
         await asyncio.wait_for(running, 10)
         assert Path(shell.next_session).is_file()
     assert not setup_state.load().first_answer, "a demo is no answer"
@@ -762,6 +764,18 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         await next_step("5/5  Sessions", "Finish")
         await _until(lambda: "Use KT from your phone" in screen(), "what comes next")
         assert setup_state.load().lesson == ""
+
+        # on to a model, and to the question how to begin, without the lessons just had
+        with fake_model_server() as server:
+            app.inject({"key": "enter"})
+            await _until(lambda: "My own server or" in screen(), "the sources")
+            await _type(app, "own server")
+            await _until(lambda: "Address of the server" in screen(), "the address")
+            await _type(app, server.base_url)
+            await _until(lambda: "Do creatures ask before" in screen(), "the question")
+            app.inject({"key": "enter"})
+            await _until(lambda: "How do you want to begin" in screen(), "the ways")
+        assert "Design my own" in screen() and "five short lessons" not in screen()
         shell.exit()
         await asyncio.wait_for(running, 10)
 
@@ -1507,6 +1521,8 @@ class TestKtuiWorkflow:
         """
         saved = tmp_path / "ktui.json"
         monkeypatch.setattr(KtuiConfig, "default_path", staticmethod(lambda: saved))
+        monkeypatch.setattr(output_page, "EVERY", 0.1)
+        monkeypatch.setattr(interactions, "SETTLE_SECONDS", 0.1)
         root = _creature(monkeypatch, tmp_path, ["root here"], "root")
         helper = _creature(
             monkeypatch,
@@ -1903,8 +1919,13 @@ class TestKtuiWorkflow:
             await _until(lambda: "› # review" in "\n".join(app.screen()), "chat again")
             assert "say something on #review" in "\n".join(app.screen())
             # the creature picked in the rail: its chat; the composer talks to it again
+            # (tall: the notices of the steps before leave room for the chat)
+            app.inject({"resize": (100, 60)})
+            await _until(lambda: shell.size == (100, 60), "60 rows")
             click("helper")
             await _until(lambda: "helper reply" in "\n".join(app.screen()), "back")
+            app.inject({"resize": (100, 30)})
+            await _until(lambda: shell.size == (100, 30), "30 rows")
             # the rail divider dragged: the width is remembered
             divider = app.screen()[1].index("│")
             app.inject({"drag": (divider, 4, divider + 6)})
@@ -1923,7 +1944,10 @@ class TestKtuiWorkflow:
                 lambda: "output appears when it ends" in "\n".join(app.screen()),
                 "the sentence",
             )
-            await asyncio.sleep(1.1)
+            # a call this long stays in the list once it ended
+            quiet = next(iter(shell.focused.view.jobs.values()))
+            await _until(lambda: quiet.took() >= WORTH_LISTING, "a call worth listing")
+            assert "output appears when it ends" in "\n".join(app.screen())
             gate.gate.set()
             await _until(lambda: "gate opened" in "\n".join(app.screen()), "its output")
             assert "output appears" not in "\n".join(app.screen())

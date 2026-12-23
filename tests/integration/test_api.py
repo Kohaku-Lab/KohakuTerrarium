@@ -1315,6 +1315,18 @@ class TestApiIntegration:
             assert "has cart.py open and has marked line 2" in read[-2]
             assert "total = 0" in read[-2] and "cart.py" not in read[-1]
             assert "cart.py" not in str(sent_frames)
+            # A picture is a file of the session for everyone who sees the message.
+            shot = "data:image/png;base64,c2hvdA=="
+            picture = {"type": "image_url", "image_url": {"url": shot}}
+            sender.send_json({"type": "input", "content": [picture]})
+            while sender.receive_json().get("type") != "idle":
+                pass
+            assert shot in str(live.agent.llm.last_messages)
+            events = client.get(f"{base}/history").json()["events"]
+            asked = [e for e in events if e["type"] == "user_message"][-1]
+            address = asked["content"][0]["image_url"]["url"]
+            assert client.get(address).content == b"shot"
+            assert "c2hvdA" not in str(events)
 
         original_events = client.get(f"{base}/history").json()["events"]
         with client.websocket_connect(ws_url) as ws:
@@ -1333,12 +1345,16 @@ class TestApiIntegration:
                 edit_frames.append(frame)
                 if frame.get("type") == "processing_end":
                     break
-            assert any(
-                frame.get("type") == "user_input"
-                and frame.get("request_id") == "m1b-edit"
-                and frame.get("content") == parts
+            [shown] = [
+                frame["content"]
                 for frame in edit_frames
-            ), edit_frames
+                if frame.get("type") == "user_input"
+                and frame.get("request_id") == "m1b-edit"
+            ]
+            address = shown[0]["image_url"]["url"]
+            assert client.get(address).content == b"a"
+            kept = {**parts[0]["image_url"], "url": address}
+            assert shown == [{**parts[0], "image_url": kept}, *parts[1:]]
         after_edit = client.get(f"{base}/history").json()["events"]
         assert after_edit[: len(original_events)] == original_events
         edited_root = next(
@@ -1347,7 +1363,7 @@ class TestApiIntegration:
             if event.get("type") == "user_message"
             and event.get("request_id") == "m1b-edit"
         )
-        assert edited_root["content"] == parts
+        assert edited_root["content"] == shown
         prepared = next(
             message["content"]
             for message in reversed(scripted_llm.call_log[-1])
@@ -1386,7 +1402,7 @@ class TestApiIntegration:
                 if event.get("type") == "user_message"
                 and event.get("request_id") == "m1b-rerun"
             )["content"]
-            == parts
+            == shown
         )
 
         transport_requests = []

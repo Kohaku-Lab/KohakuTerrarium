@@ -196,6 +196,9 @@ class BaseLLMProvider:
     # An empty name deliberately prevents provider-native tool compatibility.
     provider_name: str = ""
 
+    # The ``provider/name[@variations]`` it was built from; empty without one.
+    _llm_identifier: str = ""
+
     # A fork uses its origin's SDK client; closing the fork leaves it open.
     _borrowed_client: bool = False
 

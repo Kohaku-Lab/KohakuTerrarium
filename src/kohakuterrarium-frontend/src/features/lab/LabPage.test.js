@@ -52,7 +52,7 @@ import { useRailWidth } from "@/features/shell/rail/useRailWidth"
 import { GraphSurface } from "@/features/graph/lazyGraphSurface"
 import { TILE } from "@/features/lab/model/labSessions"
 import { _resetWaitingForTests } from "@/features/shell/waiting/useWaiting"
-import { loadFirstTouchScreen } from "@/features/shell/touch/lazyParts"
+import { loadFirstScreen } from "@/features/shell/macro/lazyParts"
 import { _resetDensityForTests, useDensity } from "@/platform/device/useDensity"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useClusterStore } from "@/features/cluster/store/cluster"
@@ -61,7 +61,7 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { loadView } from "@/platform/pageVersion/lazyView"
 
 beforeAll(async () => {
-  await loadView(GraphSurface)
+  await Promise.all([loadView(GraphSurface), loadFirstScreen()])
   globalThis.ResizeObserver = class {
     constructor(cb) {
       this.cb = cb
@@ -525,7 +525,7 @@ describe("LabPage on a phone", () => {
   beforeEach(async () => {
     _resetWaitingForTests()
     useDensity().setOverride("compact")
-    await loadFirstTouchScreen()
+    await loadFirstScreen()
   }, 60_000)
 
   it("lists running and recent sessions as rows with one New session bar", async () => {

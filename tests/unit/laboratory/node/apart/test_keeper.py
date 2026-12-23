@@ -44,7 +44,7 @@ class _World:
         self.started: list[NodeOrder] = []
         self.current = None
         self.at_work: set[str] = set()
-        self.fails = False
+        self.fails = self.no_order = False
         # Set while a process takes as long to end as a test wants.
         self.slow: asyncio.Event | None = None
         self.log: list[str] = []
@@ -55,7 +55,9 @@ class _World:
         self.seen = []
         self.keeper.on_change.append(lambda status: self.seen.append(status.state))
 
-    def _order(self, why, left_out):
+    async def _order(self, why, left_out):
+        if self.no_order:
+            raise RuntimeError("no place to connect to")
         return NodeOrder("folder", why=why, left_out=left_out)
 
     def _start(self, order):
@@ -283,13 +285,14 @@ async def test_a_silent_process_is_busy_and_not_gone(monkeypatch):
     await world.keeper.stop()
 
 
-async def test_a_process_that_cannot_be_started_holds_nobody_up(monkeypatch):
+@pytest.mark.parametrize("trouble", ["fails", "no_order"])
+async def test_a_process_that_cannot_be_started_holds_nobody_up(monkeypatch, trouble):
     world = _World(monkeypatch)
-    world.fails = True
+    setattr(world, trouble, True)
     world.keeper.start()
     with pytest.raises(NodeStoppedError):
         await asyncio.wait_for(world.keeper.ready(), 5)
-    world.fails = False
+    setattr(world, trouble, False)
     world.keeper.start()
     await asyncio.wait_for(world.keeper.ready(), 5)
     await world.keeper.stop()

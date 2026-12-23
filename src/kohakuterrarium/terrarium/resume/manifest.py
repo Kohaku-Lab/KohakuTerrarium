@@ -243,7 +243,11 @@ async def _resume_reserved_manifest(
         for creature in created:
             item = saved[creature.creature_id]
             await inject_saved_state_async(
-                creature.agent, store, item.name, read.pop(item.name, None)
+                creature.agent,
+                store,
+                item.name,
+                read.pop(item.name, None),
+                keep_model=llm is not None,
             )
             apply_creature_name(creature, item.name)
             creature.created_name = saved_first_name(item)
