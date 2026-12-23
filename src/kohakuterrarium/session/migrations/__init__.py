@@ -4,14 +4,25 @@ Bare files retain their detected version, while migrated versions use ``.vN``
 suffixes so source files remain available.
 """
 
+import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from kohakuterrarium.session.migrations import v1_to_v2, v2_to_v3
+from kohakuterrarium.errors import SessionLockedError
+from kohakuterrarium.session.attach.service import attached_outputs
+from kohakuterrarium.session.migrations import v1_to_v2
+from kohakuterrarium.session.migrations.v4.migrate import migrate_v2, migrate_v3
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
+from kohakuterrarium.session.occupancy.registry import live_store_for
+from kohakuterrarium.session.store.lifecycle.lock import (
+    acquire_writer_lock,
+    release_writer_lock,
+    unique_lock_authorities,
+)
 from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,
     archive_family,
@@ -28,7 +39,8 @@ MAX_SUPPORTED_VERSION: int = FORMAT_VERSION
 # Migrators build a fresh destination and must never modify their source.
 MIGRATORS: dict[tuple[int, int], Callable[[str, str], None]] = {
     (1, 2): v1_to_v2.migrate,
-    (2, 3): v2_to_v3.migrate,
+    (2, 4): migrate_v2,
+    (3, 4): migrate_v3,
 }
 
 _VERSION_SUFFIX_RE = re.compile(r"\.v(\d+)$")
@@ -115,6 +127,7 @@ def migrate(source_path: str | Path, target_version: int) -> Path:
 
     Each step writes a separate versioned file and reuses an existing destination.
     Failed steps remove only their partial output and preserve valid earlier files.
+    Raise :class:`SessionLockedError` while anything is writing to the source.
     """
     src = Path(source_path)
     if not src.exists():
@@ -125,7 +138,25 @@ def migrate(source_path: str | Path, target_version: int) -> Path:
     if current_version >= target_version:
         return src
 
-    chain = _chain(current_version, target_version)
+    with _held_still(src):
+        return _run_chain(src, _chain(current_version, target_version))
+
+
+@contextmanager
+def _held_still(source: Path) -> Iterator[None]:
+    """Be the only writer of ``source``, so that no later row misses the copy."""
+    live = live_store_for(source)
+    if live is not None and attached_outputs(live):
+        raise SessionLockedError(
+            f"Session is running in this process: {source}", holder_pid=os.getpid()
+        )
+    with ExitStack() as locks:
+        for path in unique_lock_authorities([source, source.resolve()], ".lock"):
+            locks.callback(release_writer_lock, acquire_writer_lock(path))
+        yield
+
+
+def _run_chain(src: Path, chain: list[tuple[int, int]]) -> Path:
     current_path = src
     for src_v, dst_v in chain:
         migrator = MIGRATORS[(src_v, dst_v)]
@@ -186,7 +217,8 @@ def ensure_latest_version(base_path: str | Path) -> Path:
     """Pick the newest readable version for ``base_path``, migrating if needed.
 
     Select the newest readable candidate and migrate it to the framework's
-    maximum supported version when necessary.
+    maximum supported version when necessary. A session that is open for writing
+    keeps its format until the next time it is opened.
     """
     require_writable_format(base_path)
     candidates = discover_versions(base_path)
@@ -214,7 +246,15 @@ def ensure_latest_version(base_path: str | Path) -> Path:
         source_version=best_version,
         target_version=MAX_SUPPORTED_VERSION,
     )
-    return migrate(best_path, MAX_SUPPORTED_VERSION)
+    try:
+        return migrate(best_path, MAX_SUPPORTED_VERSION)
+    except SessionLockedError as exc:
+        logger.info(
+            "Session keeps its format while it is open",
+            source=str(best_path),
+            holder=exc.holder_pid,
+        )
+        return best_path
 
 
 def migration_marker() -> str:

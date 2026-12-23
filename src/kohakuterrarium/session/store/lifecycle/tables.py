@@ -8,6 +8,7 @@ from kohakuvault import KVault, TextVault
 
 from kohakuterrarium.session.store.events.path_codec import coded_events, writes_nodes
 from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
+from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
 
 # Open order; each table is assigned as soon as it opens so a failed open
@@ -21,6 +22,7 @@ TABLE_NAMES: tuple[str, ...] = (
     "subagents",
     "jobs",
     "conversation",
+    "messages",
     "turn_rollup",
 )
 
@@ -51,6 +53,9 @@ def open_store_tables(
         store.events,
         store.event_paths,
         encodes=_never if read_only else partial(writes_nodes, store.meta),
+    )
+    store.conversation = ConversationTable(
+        store.conversation, store.messages, store.meta
     )
     if read_only:
         store.fts = None

@@ -27,6 +27,7 @@ TABLE_ATTRS: tuple[str, ...] = (
     "subagents",
     "jobs",
     "conversation",
+    "messages",
     "turn_rollup",
 )
 

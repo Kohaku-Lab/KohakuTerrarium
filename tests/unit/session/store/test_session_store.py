@@ -516,6 +516,7 @@ class TestConversation:
         import json
 
         s = _store(tmp_path)
+        s.meta["format_version"] = 3
         try:
             s.conversation["a"] = json.dumps(
                 {"messages": [{"role": "user", "content": "x"}]}
@@ -1132,6 +1133,7 @@ class TestLoadConversationShapes:
         import json
 
         s = _store(tmp_path)
+        s.meta["format_version"] = 3
         try:
             s.conversation["alice"] = json.dumps(
                 [{"role": "user", "content": "legacy"}]
@@ -1146,6 +1148,7 @@ class TestLoadConversationShapes:
         import json
 
         s = _store(tmp_path)
+        s.meta["format_version"] = 3
         try:
             s.conversation["bob"] = json.dumps(
                 {"messages": [{"role": "user", "content": "wrapped"}]}
@@ -1160,6 +1163,7 @@ class TestLoadConversationShapes:
         import json
 
         s = _store(tmp_path)
+        s.meta["format_version"] = 3
         try:
             # A JSON int -- neither a list nor a {messages:...} dict.
             s.conversation["carol"] = json.dumps(42)

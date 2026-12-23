@@ -226,11 +226,11 @@ class TestEnsureLatestVersion:
             migrated.append((Path(s), Path(d)))
 
         monkeypatch.setitem(MIGRATORS, (1, 2), _migrator)
-        monkeypatch.setitem(MIGRATORS, (2, 3), _migrator)
+        monkeypatch.setitem(MIGRATORS, (2, 4), _migrator)
         out = ensure_latest_version(src)
         # Each step ran once and the newest path is returned.
-        assert out == tmp_path / "a.kohakutr.v3"
-        assert [d.name for _, d in migrated] == ["a.kohakutr.v2", "a.kohakutr.v3"]
+        assert out == tmp_path / "a.kohakutr.v4"
+        assert [d.name for _, d in migrated] == ["a.kohakutr.v2", "a.kohakutr.v4"]
         assert out.exists()
 
 

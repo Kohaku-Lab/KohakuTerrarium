@@ -77,10 +77,13 @@ async def restore_row(
         logger.warning("session restore failed", path=str(target), error=str(exc))
         registry.update(path, failed=str(exc))
         return {"path": path, "status": "failed", "error": str(exc)}
-    if path_key(target) != path_key(path):
+    engine = host_engine_or_none(service)
+    store = engine and engine._session_stores.get(session.session_id)
+    # Resuming may have converted the file, which gave it another name.
+    if path_key(store.path if store else target) != path_key(path):
         registry.remove(path)
     applied = await apply_run_classes(
-        host_engine_or_none(service),
+        engine,
         session.session_id,
         classes,
         nudge=True,

@@ -12,9 +12,9 @@ from kohakuvault import KVault
 
 from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
 from kohakuterrarium.session.store.records.snapshot import (
-    checkpointed_agents,
     clear_checkpoints,
     is_checkpoint_key,
+    saved_agents,
 )
 from kohakuterrarium.session.errors import ForkNotStableError
 from kohakuterrarium.session.history.replay import (
@@ -31,6 +31,7 @@ from kohakuterrarium.session.store.events.counters import (
 )
 from kohakuterrarium.session.store.events.digest_store import is_digest_key
 from kohakuterrarium.session.store.joined.names import JOINED_KEY
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.protocol import SessionStoreLike
 from kohakuterrarium.session.vault.io import (
     copy_rows,
@@ -42,10 +43,16 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Its forks, what a resume made of it, which manager of the whole KT started it, and
-# whether it runs.
+# Its format, its forks, what a resume made of it, which manager of the whole KT
+# started it, and whether it runs.
 _PARENT_ONLY_META = frozenset(
-    {"forked_children", "resume_successor", "started_by", LIFECYCLE_KEY}
+    {
+        "format_version",
+        "forked_children",
+        "resume_successor",
+        "started_by",
+        LIFECYCLE_KEY,
+    }
 )
 
 
@@ -408,6 +415,7 @@ def perform_fork(
 
     dest = type(source)(str(target))
     try:
+        dest.meta["format_version"] = FORMAT_VERSION
         # Child identity and lineage replace parent-local metadata after copying;
         # some records belong only to the parent.
         write_rows(
@@ -488,7 +496,7 @@ def perform_fork(
             and not k.endswith(":branch_view")
         ]
         _copy_table(source.state, dest.state, keys=state_keys)
-        for agent in checkpointed_agents(_iter_keys(source.state)):
+        for agent in saved_agents(source):
             clear_checkpoints(dest, agent)
         _copy_table(source.channels, dest.channels)
         _copy_table(source.subagents, dest.subagents)

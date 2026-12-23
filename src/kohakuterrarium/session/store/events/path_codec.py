@@ -6,6 +6,7 @@ from hashlib import blake2b
 from typing import Any
 from collections.abc import Callable
 
+from kohakuterrarium.session.store.lifecycle.marker import format_marker
 from kohakuterrarium.session.vault.io import key_text, read_prefix
 from kohakuterrarium.session.vault.coded import CodedTable
 
@@ -222,12 +223,8 @@ def writes_nodes(meta: Any) -> bool | None:
 
     None while the file carries no format marker yet.
     """
-    version = meta.get("format_version")
-    if version is None:
-        return None
-    if isinstance(version, str) and version.isdigit():
-        version = int(version)
-    return type(version) is int and version >= NODE_FORMAT_VERSION
+    version = format_marker(meta)
+    return None if version is None else version >= NODE_FORMAT_VERSION
 
 
 def coded_events(events: Any, paths: Any, *, encodes: Callable[[], bool | None]) -> Any:

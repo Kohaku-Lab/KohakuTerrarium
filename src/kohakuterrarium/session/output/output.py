@@ -545,10 +545,14 @@ class SessionOutput(
             else:
                 self._store.save_conversation(self._event_key_prefix, messages)
             try:
-                marks = {f"{self._event_key_prefix}:snapshot_event_id": last_event_id}
-                if branch_tag is not None:
-                    marks[f"{self._event_key_prefix}:snapshot_branch"] = branch_tag
-                self._store.state.update(marks)
+                # A store with branch checkpoints writes these marks itself.
+                if not callable(saver):
+                    marks = {
+                        f"{self._event_key_prefix}:snapshot_event_id": last_event_id
+                    }
+                    if branch_tag is not None:
+                        marks[f"{self._event_key_prefix}:snapshot_branch"] = branch_tag
+                    self._store.state.update(marks)
                 snapshot_saved = True
                 if branch_tag is None:
                     # The snapshot was rewritten but the agent's branch state

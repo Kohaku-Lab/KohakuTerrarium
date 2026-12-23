@@ -29,6 +29,7 @@ from kohakuterrarium.session.store.joined.names import (
     has_messages,
     resolve_joined,
 )
+from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import key_text, read_prefix, scan_keys
 from kohakuterrarium.session.vault.read import AbsentTable, open_read_table
@@ -37,7 +38,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-_TABLES = frozenset({"meta", "events", "state", "conversation"})
+_TABLES = frozenset({"meta", "events", "state", "conversation", "messages"})
 _PATHS = "event_paths"
 
 
@@ -89,7 +90,15 @@ class SessionReadView:
                 joined = self._joined_names()
                 if joined:
                     self._handles[table] = joined.events(self._handles[table])
+            if table == "conversation":
+                self._handles[table] = ConversationTable(
+                    *map(self._or_absent, ("conversation", "messages", "meta"))
+                )
         return self._handles[table]
+
+    def _or_absent(self, table: str) -> Any:
+        found = self._table(table)
+        return AbsentTable(table) if found is None else found
 
     def _joined_names(self) -> JoinedNames:
         """The creatures of this file whose history lies under several names."""
@@ -105,7 +114,7 @@ class SessionReadView:
             return JoinedNames({})
         saved = self._table("conversation")
         known = {*(self.get("meta", "agents") or [])}
-        known.update(() if saved is None else map(key_text, scan_keys(saved)))
+        known.update(map(key_text, scan_keys(saved)))
         # Event keys are listed only when the file names a creature it no longer has.
         if self.get("meta", JOINED_KEY) is None and not known - set(live):
             return JoinedNames({})

@@ -34,6 +34,7 @@ class StoreHandleMixin:
     subagents: Any
     jobs: Any
     conversation: Any
+    messages: Any
     turn_rollup: Any
     fts: Any
 

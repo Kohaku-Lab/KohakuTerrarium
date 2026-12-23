@@ -2,6 +2,7 @@
 
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import replace
 from pathlib import Path
 from shutil import copy2
 from typing import Any
@@ -23,6 +24,11 @@ from kohakuterrarium.session.store.records.plugin_state import (
     plugin_state_prefix,
 )
 from kohakuterrarium.session.store.records.resume_point import POINT_KEY
+from kohakuterrarium.session.store.records.snapshot import (
+    SavedConversations,
+    is_records_key,
+    saved_agents,
+)
 from kohakuterrarium.session.vault.io import (
     READ_CHUNK,
     key_text,
@@ -33,6 +39,7 @@ from kohakuterrarium.session.vault.io import (
 )
 from kohakuterrarium.terrarium.session.event_ids import (
     EventIdMap,
+    remap_checkpoint,
     remap_messages,
     remap_state,
 )
@@ -54,6 +61,7 @@ _RULED_TABLES = frozenset(
         "subagents",
         "jobs",
         "conversation",
+        "messages",
     }
 )
 # State that describes one file's own event log or its last close.
@@ -205,6 +213,7 @@ def _state_rows(
         if not key.startswith(PLUGIN_STATE_PREFIX)
         and not is_digest_key(key)
         and key not in _FILE_STATE_KEYS
+        and not is_records_key(key)
         and not key.endswith(f":{_FLUSHED_SUFFIX}")
     }
     return {
@@ -275,13 +284,20 @@ def _copy_conversations(
     names: list[str],
     event_ids: dict[str, EventIdMap],
 ) -> None:
-    present = set(map(key_text, scan_keys(dst.conversation)))
+    """Copy every checkpoint and the latest conversation; ``dst`` keeps its form."""
+    present = set(saved_agents(dst))
     hidden = src.joined.hidden_names()
-    for key in map(key_text, scan_keys(src.conversation)):
-        target = renamed(key, renames)
-        if key not in hidden and (key in names or target not in present):
-            ids = event_ids.get(key) or EventIdMap()
-            dst.conversation[target] = remap_messages(src.conversation[key], ids)
+    for agent in saved_agents(src):
+        target = renamed(agent, renames)
+        if agent in hidden or (agent not in names and target in present):
+            continue
+        ids = event_ids.get(agent) or EventIdMap()
+        saved = SavedConversations.of(src, agent)
+        replace(
+            saved,
+            records=[remap_checkpoint(record, ids) for record in saved.records],
+            latest=remap_messages(saved.latest, ids),
+        ).write(dst, target)
 
 
 def _message_identity(row: Any) -> str:

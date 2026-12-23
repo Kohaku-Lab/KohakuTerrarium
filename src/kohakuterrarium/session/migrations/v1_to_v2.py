@@ -6,12 +6,12 @@ ranges, and migrated events receive turn and branch attribution.
 """
 
 import json
-import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
-from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
+from kohakuterrarium.session.migrations.artifacts import copy_artifacts
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.io import copy_rows, key_text, read_prefix
 from kohakuterrarium.utils.logging import get_logger
@@ -375,24 +375,6 @@ def _copy_meta_fields(source: SessionStore, dest: SessionStore) -> dict[str, Any
     return source_meta
 
 
-def _copy_artifacts(source_path: Path, dest_path: Path) -> None:
-    """Copy the ``<stem>.artifacts/`` directory if present."""
-    source_art = source_path.parent / f"{source_path.stem}.artifacts"
-    if not source_art.exists():
-        return
-    dest_art = artifacts_dir_for(dest_path)
-    for item in source_art.iterdir():
-        target = dest_art / item.name
-        if item.is_dir():
-            if target.exists():
-                continue
-            shutil.copytree(item, target)
-        else:
-            if target.exists():
-                continue
-            shutil.copy2(item, target)
-
-
 def migrate(source_path: str, target_path: str) -> None:
     """Produce a v2 session at ``target_path`` from the v1 ``source_path``.
 
@@ -504,4 +486,4 @@ def migrate(source_path: str, target_path: str) -> None:
     finally:
         source.close(update_status=False)
 
-    _copy_artifacts(src_path, dst_path)
+    copy_artifacts(src_path, dst_path, dst_path.with_name(f".{uuid4().hex}.migrating"))

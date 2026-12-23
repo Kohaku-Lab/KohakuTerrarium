@@ -85,10 +85,10 @@ def _save_history(
             watermark=store.max_event_id(namespace),
             compact_state={"compact_count": count, "last_compact_time": cooldown},
         )
-    elif kind == "empty":
-        store.state[f"{namespace}:branch_snapshots"] = []
-    else:
-        store.state.pop(f"{namespace}:branch_snapshots", None)
+    elif kind == "legacy":
+        # Saved before checkpoints were ever recorded.
+        store.conversation.delete(namespace)
+        store.conversation[namespace] = messages
 
 
 async def _agent():

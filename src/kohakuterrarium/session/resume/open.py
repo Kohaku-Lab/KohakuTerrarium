@@ -48,6 +48,10 @@ def open_store_with_migration(
     store = SessionStore(resolved, writer_lock=writer_lock)
     if writer_lock:
         try:
+            if not latest_readable_version(session_path).samefile(resolved):
+                # Another process converted it before this one had the lock.
+                store.close(update_status=False)
+                return open_store_with_migration(session_path, writer_lock=True)
             reject_retired_writer(store)
         except BaseException:
             store.close(update_status=False)
