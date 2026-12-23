@@ -121,11 +121,16 @@ def _list_via_index(
     limit = max(1, min(limit, MAX_LIST_LIMIT))
     offset = max(0, offset)
     parts = []
-    for session_dir, owner in listed:
+    kept: dict[str, dict[str, str]] = {}
+    for session_dir, owner in reversed(listed):
         index = get_session_index_default(session_dir)
         if refresh or full_rescan:
             _reconcile_guarded(session_dir, index, full_rescan=full_rescan)
-        parts.append((index, owner))
+        parts.insert(0, (index, owner))
+        # A name means the first folder that has it.
+        taken = index.names() if kept else set()
+        kept = {name: by for name, by in kept.items() if name not in taken}
+        kept |= kept_names(session_dir)
     if len(parts) > 1 or parts[0][1] is not None:
         index = JoinedIndex(*parts)
     view, locations = session_scope(index, project, user_id=user_id)
@@ -142,9 +147,6 @@ def _list_via_index(
     )
     result = page.to_dict()
     annotate_rows(view, result.get("sessions", []))
-    kept: dict[str, dict[str, str]] = {}
-    for session_dir, _owner in listed or [(_session_dir(), None)]:
-        kept |= kept_names(session_dir)
     # Only local working directories can be checked from this host. Remote
     # workers report their own ``pwd_exists`` value when resuming.
     for row in result.get("sessions", []):
