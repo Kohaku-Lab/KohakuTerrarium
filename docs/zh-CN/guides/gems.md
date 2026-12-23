@@ -13,10 +13,14 @@ Gem 是照看你整个 KohakuTerrarium 的生物，而不是只在一个会话�
 一整周只有两三条消息是正常的。
 
 ```bash
-kt gem new Ruby --for "整理我的项目" --folder ~/code/project
+kt gem new Ruby --for "整理我的项目"
 kt gem list
 kt gem open Ruby
 ```
+
+Gem 看得到你 KT 里的每个会话和每个项目，以后新增的也是，这台电脑上任何地方的文件它都能读，
+不需要指定文件夹。想让它先看某个地方，可以请它特别留意：`--folder ~/code/project`，或它页面上的
+**特别留意**；其他的它一样看得到。启用账户时，Gem 看得到的是自己账户的会话，以及那个账户能打开的文件。
 
 Gem 住在 KT server 里（`kt serve`、`kt web` 或桌面应用）。server 停了它就停；再次启动时
 它会继续，中间错过的时间合成一次醒来，并告诉它晚了多久。
@@ -54,6 +58,12 @@ Gem 的任何事都不会等你。它自己的会话与它开启的会话都关�
 会话里的批准仍由你决定：Gem 看不到，也不会回答。
 
 它自己想到的修改放在分支 `gem/<name>`。这是提示词里的指示，不是强制的限制。
+
+## 它怎么告诉你
+
+Gem 得到的结果一定写在日记里。KT 开着或留在系统托盘时，允许通知的每台设备也会跳出通知，
+点一下就打开这只 Gem。安静时间内的结果等时间过了才通知。这两项在设置的最后一步和 Gem 的
+设置里，聊天软件也在同一处。
 
 ## 在 Discord 里
 
@@ -126,7 +136,7 @@ kt gem connect Ruby --app telegram
 
 ## 设置
 
-`kt gem set Ruby rhythm=patrol quiet_from=23:00`。除了 `name`、`purpose`、`looks_after`、
+`kt gem set Ruby rhythm=patrol quiet_from=23:00`。除了 `name`、`purpose`、`looks_after`（特别留意的文件夹）、
 `creature`、`model` 之外：
 
 | 设置 | 默认 | 意义 |
@@ -137,7 +147,8 @@ kt gem connect Ruby --app telegram
 | `steady_minutes` | 60 | `steady` 两次醒来的间隔。 |
 | `own_ideas` | `branch` | `in_place`：自己想到的修改可以直接进项目。 |
 | `worker` | 通用生物 | 开启会话而没有指定生物时使用。 |
-| `quiet_from`、`quiet_to` | `22:00`、`08:00` | 这段时间结果不响铃。 |
+| `app_notices` | `on` | `off`：不跳出应用的通知，只用聊天软件。 |
+| `quiet_from`、`quiet_to` | `22:00`、`08:00` | 这段时间结果不响铃。两个时间相同就没有安静时间。 |
 | `unanswered_minutes` | 30 | 未回答的问题多久后关闭；0 表示一直开着。 |
 | `collect_seconds` | 10 | 收集一个会话的消息多久才醒来。 |
 | `calm_wakes_per_hour` | 6 | 同一个会话一小时内叫醒它达到这个次数后，间隔每次加倍， |
@@ -152,7 +163,7 @@ kt gem connect Ruby --app telegram
 ## 存在哪里
 
 一个 Gem 是会话旁边的文件夹 `gems/<id>/`：`gem.json`（描述、设置、状态）、清单、结果与
-日记。它的对话是普通的会话。`kt gem remove` 删除文件夹，所有会话都留着。
+日记。它的对话是普通的会话，在历史里带有 Gem 的标记。`kt gem remove` 删除文件夹，所有会话都留着。
 
 开启账号时，每个账号有自己的 Gem。在 [laboratory](laboratory.md) 的 host 上，它们住在 host，
 照看那里的会话，不照看 worker 的会话。

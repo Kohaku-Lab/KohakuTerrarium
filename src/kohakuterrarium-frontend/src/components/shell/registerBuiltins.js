@@ -8,6 +8,7 @@
  *             "catalog", "settings", "code-editor"
  */
 
+import { GemTab } from "@/features/gems/lazy"
 import { registerTabKind } from "@/stores/tabKindRegistry"
 import { lazyView } from "@/utils/lazyView"
 
@@ -67,6 +68,8 @@ export function registerBuiltinTabKinds() {
   // Admin portal (L4 user/invitation/token management). The launcher is
   // gated on the admin role in the rail; the tab itself re-checks.
   registerTabKind({ kind: "admin", component: AdminTab })
+  // `gem` sets one up, `gem:<id>` is the page of one.
+  registerTabKind({ kind: "gem", component: GemTab })
   // Graph view: `graph` is the all-sessions surface, `graph:<session>`
   // opens scoped to one session. `graph-editor` keeps persisted tabs alive.
   registerTabKind({ kind: "graph", component: GraphTab })

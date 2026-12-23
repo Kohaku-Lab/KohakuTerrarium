@@ -214,6 +214,28 @@ describe("useAttentionEffects", () => {
     wrapper.unmount()
   })
 
+  it("shows what a Gem told in its own words, and opens the Gem on a click", async () => {
+    const shown = { close: vi.fn() }
+    const Notification = vi.fn(function () {
+      return shown
+    })
+    Notification.permission = "granted"
+    vi.stubGlobal("Notification", Notification)
+    prefs.notifyWaiting = prefs.notifyCompletion = false
+    const wrapper = mountEffects()
+    await nextTick()
+    const open = vi.fn()
+    edgeState.listener({ kind: "told", title: "Ruby", body: "The tests pass.", open })
+    expect(Notification).toHaveBeenCalledWith("Ruby", { body: "The tests pass." })
+    shown.onclick()
+    expect(open).toHaveBeenCalled()
+    expect(navigation).not.toHaveBeenCalled()
+    prefs.notificationPreview = false
+    edgeState.listener({ kind: "told", title: "Ruby", body: "Secret", open })
+    expect(Notification).toHaveBeenLastCalledWith("Ruby", { body: "" })
+    wrapper.unmount()
+  })
+
   describe("approval buttons on the system notification", () => {
     const gate = {
       scope: "graph-a",

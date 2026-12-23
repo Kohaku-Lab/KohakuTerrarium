@@ -54,3 +54,12 @@ async def test_the_other_words(desk):
     assert not (await desk("kt_look", at="projects")).failed
     unknown = await desk("kt_look", at="nothing like that")
     assert unknown.failed and "kt_look without arguments" in unknown.text
+
+
+async def test_a_project_is_there_with_its_first_session(desk, tmp_path):
+    assert "newcomer" not in (await desk("kt_look", at="projects")).text
+    (tmp_path / "newcomer").mkdir()
+    folder = str(tmp_path / "newcomer")
+    await desk("kt_start", task="count", title="Count", project=folder)
+    found = (await desk("kt_look", at="projects")).text
+    assert f"newcomer: {folder}, 1 sessions" in found

@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.remote_access.pairing.qr import qr_path
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from tests.helpers.fake_chat import install_fake_chat
 from tests.helpers.gem_life import CREATURE
@@ -84,3 +85,13 @@ def test_from_connecting_to_leaving(client, monkeypatch):
     assert client.delete(where).status_code == 404
     assert client.delete(f"{CHAT}/links/{link['id']}").status_code == 200
     assert client.get(CHAT).json()["links"] == [] and not chat.online
+
+
+def test_the_way_to_the_owner_can_be_scanned(client, monkeypatch):
+    chat = install_fake_chat(monkeypatch)
+    chat.bot("token-2", "Opal", "")
+    body = {"app": "fake", "token": "token-2"}
+    made = client.post(f"{CHAT}/links", json=body).json()["pair"]
+    assert made["url"].endswith(made["code"])
+    assert made["qr"] == qr_path(made["url"])
+    assert client.get(CHAT).json()["links"][0]["pair"] == made

@@ -181,6 +181,12 @@ export function reduceAttentionEdge(state, event, target = {}) {
   return { state: next, edge }
 }
 
+/** Report something of its own words: `{kind: "told", title, body, open}`; `open` shows where it stands. */
+export function tellAttention({ title, body, open }) {
+  const edge = { kind: "told", title, body, open }
+  for (const listener of [...edgeListeners]) listener(edge)
+}
+
 export function subscribeAttentionEdges(listener) {
   edgeListeners.add(listener)
   return () => edgeListeners.delete(listener)

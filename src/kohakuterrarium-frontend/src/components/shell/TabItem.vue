@@ -1,6 +1,7 @@
 <template>
   <div class="group h-8 flex items-center gap-1.5 pl-3 pr-1.5 text-xs border-r border-warm-200 dark:border-warm-700 cursor-pointer select-none shrink-0" :class="active ? 'bg-[var(--kt-shell-tab-active)] dark:bg-warm-950 text-warm-800 dark:text-warm-200 border-b-2 border-b-iolite' : 'text-warm-600 dark:text-warm-500 hover:bg-warm-300/40 dark:hover:bg-warm-800/40'" :data-tab-id="tab.id" :style="tabStyle" @pointerdown="onPointerDown" @click="activate" @mousedown.middle.prevent="onMiddleClick" @contextmenu.prevent="onContextMenu">
-    <span :class="[iconClass, isDashboard ? 'text-iolite' : '']" class="text-sm shrink-0" />
+    <GemIcon v-if="tab.kind === 'gem'" :tab-id="tab.id" class="-mx-0.5 shrink-0" />
+    <span v-else :class="[iconClass, isDashboard ? 'text-iolite' : '']" class="text-sm shrink-0" />
     <InlineName v-if="isSession" class="truncate max-w-32" :value="sessionLabel" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @editing="editingName = $event" />
     <span v-else class="truncate max-w-32">{{ label }}</span>
     <span v-if="tab.kind === 'inspector'">· {{ t("shell.tab.suffix.watch") }}</span>
@@ -26,6 +27,7 @@ import { moveTabToWindow } from "@/composables/useDesktopPopout"
 import { contextMenuAnchor } from "@/composables/useFloatingMenu"
 import { useSplitDrag } from "@/composables/useSplitDrag"
 import { extensionTabMeta } from "@/ext/registry"
+import { GemIcon } from "@/features/gems/lazy"
 import { attentionForScope, subscribeAttention } from "@/stores/attention"
 import { useAttentionPrefs } from "@/stores/attentionPrefs"
 import { useTabsStore } from "@/stores/tabs"
@@ -194,6 +196,7 @@ const iconClass = computed(
       settings: "i-carbon-settings",
       "code-editor": "i-carbon-code",
       graph: "i-carbon-network-3",
+      gem: "i-carbon-gem",
       symbiont: "i-carbon-partnership",
     })[props.tab.kind] ??
     extensionTabMeta(props.tab.kind)?.icon ??

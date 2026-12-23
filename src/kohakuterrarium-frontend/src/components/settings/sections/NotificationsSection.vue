@@ -36,31 +36,21 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+import { computed } from "vue"
 
 import SectionShell from "@/components/session-v2/settings/SectionShell.vue"
 import SettingsGroup from "@/components/settings/ui/SettingsGroup.vue"
 import SettingsRow from "@/components/settings/ui/SettingsRow.vue"
 import KButton from "@/components/common/ActionButton.vue"
-import { requestAttentionAudioUnlock, requestNotificationPermission } from "@/composables/useAttentionEffects"
+import { requestAttentionAudioUnlock } from "@/composables/useAttentionEffects"
+import { useNotificationAccess } from "@/composables/useNotificationAccess"
 import { useAttentionPrefs } from "@/stores/attentionPrefs"
-import { desktopCapabilities, hasDesktopHost, onHostReady } from "@/utils/hostBridge"
 import { useI18n } from "@/utils/i18n"
 
 const { t } = useI18n()
 const attentionPrefs = useAttentionPrefs()
 
-const requestingNotificationPermission = ref(false)
-const desktopSurface = ref(hasDesktopHost())
-const hostNotifications = ref(false)
-const notificationPermission = ref(getNotificationPermission())
-
-function getNotificationPermission() {
-  if (hasDesktopHost()) return "desktop"
-  if (typeof Notification === "undefined") return "unsupported"
-  if (window.isSecureContext === false) return "unsupported"
-  return Notification.permission || "default"
-}
+const { desktop: desktopSurface, hostShows: hostNotifications, permission: notificationPermission, asking: requestingNotificationPermission, available: notificationsAvailable, mode: permissionMode, request: grantNotificationPermission } = useNotificationAccess()
 
 const inAppAttentionSettings = [
   { key: "dynamicTitle", label: "settings.prefs.dynamicTitle", hint: "settings.prefs.dynamicTitleHint" },
@@ -79,14 +69,6 @@ const soundAttentionSettings = [
 ]
 
 const inAppIndicatorsEnabled = computed(() => inAppAttentionSettings.some((item) => attentionPrefs.state[item.key]))
-const notificationsAvailable = computed(() => attentionPrefs.state.systemNotifications && (desktopSurface.value ? hostNotifications.value : notificationPermission.value === "granted"))
-
-// request: ask the browser for permission; switch: permission is settled; none: the desktop host cannot notify.
-const permissionMode = computed(() => {
-  if (desktopSurface.value) return hostNotifications.value ? "switch" : "none"
-  return notificationPermission.value === "granted" ? "switch" : notificationPermission.value === "default" ? "request" : "none"
-})
-
 const permissionHint = computed(() => {
   if (desktopSurface.value && !hostNotifications.value) return t("settings.prefs.notificationPermissionHint.desktop")
   if (!desktopSurface.value && notificationPermission.value !== "granted") return t(`settings.prefs.notificationPermissionHint.${notificationPermission.value}`)
@@ -94,17 +76,6 @@ const permissionHint = computed(() => {
 })
 
 const permissionTone = computed(() => ({ granted: "ok", default: "warn", denied: "error", unsupported: "error" })[notificationPermission.value] || "muted")
-
-async function grantNotificationPermission() {
-  if (desktopSurface.value) return
-  requestingNotificationPermission.value = true
-  try {
-    notificationPermission.value = await requestNotificationPermission()
-    attentionPrefs.set("systemNotifications", notificationPermission.value === "granted")
-  } finally {
-    requestingNotificationPermission.value = false
-  }
-}
 
 function setAttentionPreference(key, value) {
   attentionPrefs.set(key, value)
@@ -114,19 +85,6 @@ function setAttentionPreference(key, value) {
 function setInAppIndicators(value) {
   for (const item of inAppAttentionSettings) attentionPrefs.set(item.key, value)
 }
-
-async function detectDesktopSurface() {
-  if (!hasDesktopHost()) return
-  desktopSurface.value = true
-  notificationPermission.value = "desktop"
-  hostNotifications.value = (await desktopCapabilities())?.notifications === true
-}
-
-let stopHostReady = () => {}
-onMounted(() => {
-  stopHostReady = onHostReady(detectDesktopSurface)
-})
-onBeforeUnmount(() => stopHostReady())
 
 defineExpose({ attentionPrefs, desktopSurface, notificationPermission, setAttentionPreference })
 </script>

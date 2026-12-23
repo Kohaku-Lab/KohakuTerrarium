@@ -1,0 +1,145 @@
+import { flushPromises, mount } from "@vue/test-utils"
+import ElementPlus from "element-plus"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+
+const { gems, config } = vi.hoisted(() => ({ gems: {}, config: {} }))
+vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
+vi.mock("@/utils/api", () => ({
+  default: {},
+  configAPI: {
+    listCreatures: async () => [{ name: "swe", path: "@kt-biome/creatures/swe" }],
+    getModels: async () => [],
+  },
+  settingsAPI: { getDefaultModel: async () => ({ default_model: config.model }) },
+  projectsAPI: { list: async () => ({ projects: [{ path: "/work/site", name: "site" }] }) },
+}))
+
+import GemSetup from "@/features/gems/setup/GemSetup.vue"
+import { useGemsStore } from "@/features/gems/store/gems"
+import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
+import { useTabsStore } from "@/stores/tabs"
+
+let wrapper
+async function open() {
+  wrapper = mount(GemSetup, { global: { plugins: [ElementPlus] } })
+  await flushPromises()
+}
+const part = (name) => wrapper.find(`[data-test="${name}"]`)
+const step = (n) => part(`gem-step-${n}`).trigger("click")
+
+beforeEach(() => {
+  localStorage.clear()
+  setActivePinia(createPinia())
+  Object.assign(gems, fakeGemsAPI())
+  config.model = "claude/claude-opus-5-6"
+  vi.stubGlobal("Notification", { permission: "default", requestPermission: vi.fn() })
+  vi.stubGlobal("isSecureContext", true)
+})
+afterEach(() => {
+  wrapper.unmount()
+  vi.unstubAllGlobals()
+})
+
+it("starts from the first step with what is filled in already", async () => {
+  useGemsStore().gems = [gemRow({ name: "Opal" })]
+  await open()
+  await part("gem-start-now").trigger("click")
+  await flushPromises()
+  const [draft] = gems.create.mock.calls[0]
+  expect(draft).toMatchObject({ name: "Jade", creature: "", looks_after: [] })
+  expect(draft.settings).toMatchObject({ rhythm: "day", own_ideas: "branch", app_notices: true })
+  expect(wrapper.emitted("made")[0][1]).toBe(false)
+})
+
+it("sees everything unless its account is limited, and folders are only an extra", async () => {
+  await open()
+  await step(2)
+  expect(wrapper.text()).toContain("read files anywhere on this machine")
+  expect(part("gem-attention").text()).toContain("nothing in particular")
+  expect(part("gem-place-site").exists()).toBe(false)
+  await part("gem-attention").trigger("click")
+  expect(wrapper.text()).toContain("still sees everything else")
+  expect(part("gem-place-site").element.checked).toBe(false)
+  await part("gem-place-site").trigger("change")
+  await part("gem-attention").trigger("click")
+  expect(part("gem-attention").text()).toContain("site")
+  await part("gem-start-now").trigger("click")
+  await flushPromises()
+  expect(gems.create.mock.calls[0][0].looks_after).toEqual(["/work/site"])
+  wrapper.unmount()
+  gems.options.mockResolvedValue({ rhythms: [], everywhere: false })
+  await open()
+  await step(2)
+  expect(wrapper.text()).toContain("the files your account may open")
+  expect(wrapper.text()).not.toContain("anywhere on this machine")
+})
+
+it("shows the way to an agent from outside, on the first step only", async () => {
+  await open()
+  const openTab = vi.spyOn(useTabsStore(), "openTab")
+  await part("gem-invite-agent").trigger("click")
+  expect(openTab).toHaveBeenCalledWith({ kind: "symbiont", id: "symbiont" })
+  await step(2)
+  expect(part("gem-invite-agent").exists()).toBe(false)
+})
+
+it("names the branch after the Gem", async () => {
+  await open()
+  await part("gem-name").setValue("Red Ruby")
+  await step(2)
+  expect(part("gem-ideas-branch").text()).toContain("gem/red-ruby")
+  await step(1)
+  await part("gem-name").setValue("")
+  await step(2)
+  expect(part("gem-ideas-branch").text()).not.toContain("gem/")
+})
+
+it("says what each rhythm costs, or how often it wakes when the price is not known", async () => {
+  await open()
+  await step(3)
+  expect(part("gem-rhythm-day").text()).toContain("about $4.3 a day")
+  wrapper.unmount()
+  config.model = "local/some-model"
+  await open()
+  await step(3)
+  expect(part("gem-rhythm-day").text()).toContain("about 5 wakes a day")
+  expect(wrapper.text()).not.toContain("$")
+})
+
+it("asks last how it tells: no notifications, no quiet hours, a chat app next", async () => {
+  await open()
+  for (let i = 0; i < 3; i += 1) await part("gem-next").trigger("click")
+  expect(part("gem-device-notices").exists()).toBe(true)
+  await part("gem-app-notices").trigger("click")
+  expect(part("gem-device-notices").exists()).toBe(false)
+  await part("gem-quiet").trigger("click")
+  expect(part("gem-quiet_from").exists()).toBe(false)
+  await part("gem-wants-chat").trigger("click")
+  await part("gem-start").trigger("click")
+  await flushPromises()
+  const [{ settings }] = gems.create.mock.calls[0]
+  expect(settings.app_notices).toBe(false)
+  expect(settings.quiet_from).toBe(settings.quiet_to)
+  expect(wrapper.emitted("made")[0][1]).toBe(true)
+})
+
+it("turns the notifications of this device on in the same place", async () => {
+  Notification.requestPermission.mockResolvedValue("granted")
+  await open()
+  await step(4)
+  await part("gem-device-allow").trigger("click")
+  await flushPromises()
+  expect(part("gem-device-notices").exists()).toBe(false)
+})
+
+it("stays with what was written when the server refuses", async () => {
+  gems.create.mockRejectedValue({ response: { data: { detail: "There is a Ruby already." } } })
+  await open()
+  await part("gem-name").setValue("Ruby")
+  await part("gem-start-now").trigger("click")
+  await flushPromises()
+  expect(wrapper.find('[role="alert"]').text()).toBe("There is a Ruby already.")
+  expect(wrapper.emitted("made")).toBeUndefined()
+  expect(part("gem-name").element.value).toBe("Ruby")
+})

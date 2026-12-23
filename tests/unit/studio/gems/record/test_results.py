@@ -32,6 +32,16 @@ def test_results_nobody_opens_wait_for_the_evening(tmp_path):
     assert results.add("z", now=at(13), settings=SETTINGS)["ring_at"] == at(13)
 
 
+def test_a_result_rings_from_its_time_until_it_is_opened(tmp_path):
+    results = Results(tmp_path / "r.json")
+    results.add("a", now=at(12), settings=SETTINGS)
+    results.add("b", now=at(23), settings=SETTINGS)
+    assert [r["id"] for r in results.ringing(at(23.5))] == ["r1"]
+    assert [r["id"] for r in results.ringing(at(32))] == ["r2", "r1"]
+    results.opened("r2", now=at(33))
+    assert [r["id"] for r in results.ringing(at(33))] == ["r1"]
+
+
 def test_opened_keeps_the_first_time_and_is_stored(tmp_path):
     results = Results(tmp_path / "r.json")
     results.add("x", now=at(10), settings=SETTINGS)
