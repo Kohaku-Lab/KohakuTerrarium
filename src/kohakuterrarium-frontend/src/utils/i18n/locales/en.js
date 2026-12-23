@@ -624,6 +624,7 @@ export default {
   "chat.file.notImage": "This file is not an image that can be shown.",
   "chat.file.remote":
     "The KohakuTerrarium on the creature's machine is too old to show its files here. Update it there.",
+  "chat.file.away": "The machine this file is on is not connected right now.",
   "chat.file.notRunning": "Start this session to read files from its working directory.",
   "chat.file.invalid": "This is not a valid file path.",
   "chat.file.failed": "Could not read the file: {error}",

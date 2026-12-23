@@ -1,12 +1,10 @@
 """Take the pictures and other artifacts of a saved session along to another machine."""
 
 import asyncio
-import re
 import shutil
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from typing import Any
-from urllib.parse import unquote, urlparse
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -21,6 +19,7 @@ from kohakuterrarium.llm.media.reference import (
     artifact_reference,
     file_reference_path,
     session_media_path,
+    written_path,
 )
 from kohakuterrarium.session.artifact_sync.names import INCOMING_FOLDER, folder_files
 from kohakuterrarium.session.resume.images import history_image_urls
@@ -130,7 +129,7 @@ async def _bring(
 ) -> None:
     own = artifacts_folder(path)
     if (file := file_reference_path(url)) is not None:
-        into = own / carried_name(url)
+        into = own / carried_name(written_path(url))
         if source == target or into.exists():
             return
         if not source:
@@ -138,7 +137,7 @@ async def _bring(
             await asyncio.to_thread(_copy, file, into)
             return
         files = NodeFiles(service, source, private_closed=not work.paths.everything)
-        await _save(await files.open(_as_written(url)), into)
+        await _save(await files.open(written_path(url)), into)
         return
     if (reference := artifact_reference(url)) is None:
         return
@@ -158,12 +157,6 @@ async def _bring(
             ),
             into,
         )
-
-
-def _as_written(url: str) -> str:
-    """The path in a ``file://`` reference, as the system it came from writes it."""
-    path = unquote(urlparse(url).path)
-    return path[1:] if re.match(r"/[A-Za-z]:", path) else path
 
 
 def _find(url: str, path: Path) -> Path | None:

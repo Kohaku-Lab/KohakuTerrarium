@@ -14,6 +14,10 @@ from fastapi import APIRouter, Depends, Request
 
 from kohakuterrarium.api.account_folder import get_account_folder
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.conversation_media import (
+    ConversationMedia,
+    get_conversation_media,
+)
 from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.schemas import FileDelete, FileMkdir, FileRename, FileWrite
@@ -173,15 +177,22 @@ async def read_file_raw(
     session: str | None = None,
     creature: str | None = None,
     download: bool = False,
+    conversation: str | None = None,
+    speaker: str = "",
     service: Callable[[], TerrariumService] = Depends(get_service_factory),
     paths: HostPaths = Depends(get_host_paths),
     files: _FilesHere | NodeFiles = Depends(get_files),
+    media: ConversationMedia = Depends(get_conversation_media),
 ):
     """Serve a file's bytes with its media type; how ``file://`` media loads.
 
     ``session`` and ``creature`` confine the read as in :func:`read_file`; then only
-    a ``download`` may be larger than what a page shows.
+    a ``download`` may be larger than what a page shows. ``conversation`` and
+    ``speaker`` name the session and creature that show the file, so that it is read
+    on their machine.
     """
+    if conversation:
+        return file_answer(await media.open(conversation, speaker, path))
     if not _is_scoped(session, creature):
         return file_answer(await files.open(path))
     source = await scoped_files.open_file(

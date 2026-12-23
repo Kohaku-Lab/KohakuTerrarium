@@ -25,10 +25,7 @@ from kohakuterrarium.studio.persistence.artifacts import (
     resolve_artifact_file,
     resolve_artifacts_dir,
 )
-from kohakuterrarium.studio.persistence.viewer.paths import (
-    normalize_session_stem,
-    resolve_session_path,
-)
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
@@ -78,15 +75,6 @@ async def _where_it_runs(
     )
 
 
-def _session_open_to(folders: SessionFolders, session_name: str) -> str | None:
-    """The id of the saved session of exactly this name, if the caller may open it."""
-    for folder, _partial in folders.attempts():
-        path = resolve_session_path(session_name, folder, partial=False)
-        if path is not None:
-            return normalize_session_stem(path)
-    return None
-
-
 @router.get("/{session_name}/artifacts/{filepath:path}")
 async def get_session_artifact(
     session_name: str,
@@ -107,9 +95,9 @@ async def get_session_artifact(
             _resolve_artifact, session_name, decoded, folders
         )
     except NotFoundError:
-        session_id = await asyncio.to_thread(_session_open_to, folders, session_name)
-        source = session_id and await _where_it_runs(
-            request, service(), session_id, decoded
+        saved = await asyncio.to_thread(folders.exact, session_name)
+        source = saved and await _where_it_runs(
+            request, service(), normalize_session_stem(saved), decoded
         )
         if not source:
             raise

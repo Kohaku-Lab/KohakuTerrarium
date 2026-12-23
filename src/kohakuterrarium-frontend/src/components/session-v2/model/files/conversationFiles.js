@@ -9,6 +9,7 @@ import { creatureNameFor } from "@/components/session-v2/model/creatureKeys"
 import { provideFileMedia } from "@/components/session-v2/model/files/workspaceMedia"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { provideFileLinks } from "@/public/chat/fileLinks"
+import { inConversation } from "@/public/chat/mediaRefs"
 
 /** `{session, creature}` for text under tab key or creature name `who`; a channel or an outside sender falls back to the root. */
 export function fileScope(ctx, who) {
@@ -18,6 +19,11 @@ export function fileScope(ctx, who) {
   const isCreature = name && !name.startsWith("ch:") && (known || !creatures.length)
   const fallback = ctx.chat._rootSourceName || creatures[0]?.name || "root"
   return { session: ctx.sessionId.value, creature: isCreature ? name : fallback }
+}
+
+/** The URL of a canvas picture, read as the creature that made it. */
+export function canvasPicture(ctx, artifact) {
+  return inConversation(artifact.content, fileScope(ctx, artifact.tab || ctx.chat.activeTab))
 }
 
 /**

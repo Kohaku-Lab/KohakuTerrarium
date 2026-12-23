@@ -17,6 +17,7 @@ from kohakuterrarium.api.deps import (
     get_service_factory,
     resolve_request_session_dir,
 )
+from kohakuterrarium.api.routes.attach import files as file_routes
 from kohakuterrarium.api.routes.persistence import artifacts
 from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.core.config.types import AgentConfig
@@ -35,6 +36,7 @@ from kohakuterrarium.llm.media.reference import resolve_session_image_urls
 from kohakuterrarium.llm.message import ImagePart, TextPart
 from kohakuterrarium.session.artifact_sync.send import ArtifactTee
 from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
@@ -66,6 +68,7 @@ async def machines(tmp_path, monkeypatch, *names):
         app.add_exception_handler(KTError, kt_error_handler)
         app.include_router(resume.router, prefix="/api/sessions")
         app.include_router(artifacts.router, prefix="/api/sessions")
+        app.include_router(file_routes.router, prefix="/api/files")
         engines, attachers = {}, []
         for node in nodes:
             name = node.client_id
@@ -203,6 +206,55 @@ async def test_pictures_go_along_when_the_session_goes_on_elsewhere(
         await move(kt, session_id, "w1")
         _, sent = seen_by_model(the_creature(kt, "w1"))
         assert sent == [PIXEL, PIXEL + b"disk", PIXEL + b"new"]
+
+
+async def test_a_picture_by_its_path_is_never_taken_from_this_disk(
+    tmp_path, monkeypatch
+):
+    picture = tmp_path / "seen.png"
+    picture.write_bytes(PIXEL)
+    async with machines(tmp_path, monkeypatch, "w1", "w2") as kt:
+        session_id = await session_with(kt, "w1", picture.as_uri())
+        asked = []
+        part = NodeFiles.open
+
+        async def note(self, path):
+            asked.append((self._node, path, self._private_closed))
+            return await part(self, path)
+
+        monkeypatch.setattr(NodeFiles, "open", note)
+
+        async def show(speaker="alpha"):
+            return await kt.http.get(
+                "/api/files/raw",
+                params={
+                    "path": picture.as_posix(),
+                    "conversation": session_id,
+                    "speaker": speaker,
+                },
+            )
+
+        answer = await show()
+        assert (answer.status_code, answer.content) == (200, PIXEL)
+        assert asked == [("w1", picture.as_posix(), False)]
+
+        # The file is on this disk as well, but it is not the one that was seen.
+        kt.service.drop_remote("w1")
+        for speaker in ("alpha", ""):
+            answer = await show(speaker)
+            assert (answer.status_code, answer.json()["code"]) == (503, "away")
+            assert "w1" in answer.json()["detail"]
+        kt.service.add_remote("w1")
+        await kt.service.list_creatures()
+
+        # Elsewhere the copy that came along is shown, whatever has that path there.
+        await move(kt, session_id, "w2")
+        picture.write_bytes(b"something else")
+        kt.service.drop_remote("w1")
+        kt.service.drop_remote("w2")
+        asked.clear()
+        assert (await show()).content == PIXEL
+        assert asked == []
 
 
 async def test_a_picture_that_is_gone_is_reported_as_before(tmp_path, monkeypatch):

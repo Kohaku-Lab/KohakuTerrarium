@@ -641,6 +641,7 @@ export default {
   "chat.file.notImage": "这个文件不是可显示的图片。",
   "chat.file.remote":
     "这个智能体所在机器上的 KohakuTerrarium 版本太旧，无法在这里显示它的文件。请在那台机器上更新。",
+  "chat.file.away": "这个文件所在的机器现在没有连接。",
   "chat.file.notRunning": "请先启动这个会话，才能读取工作目录里的文件。",
   "chat.file.invalid": "这不是有效的文件路径。",
   "chat.file.failed": "无法读取文件：{error}",

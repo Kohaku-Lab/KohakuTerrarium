@@ -63,6 +63,12 @@ def store_media_scope(store: Any):
         yield
 
 
+def written_path(url: str) -> str:
+    """The path in a ``file://`` reference, as the system it came from writes it."""
+    path = unquote(urlparse(url).path)
+    return path[1:] if re.match(r"/[A-Za-z]:", path) else path
+
+
 def artifact_reference(url: str) -> tuple[str, str] | None:
     """Decode an artifact URL into a safe namespace and relative filename."""
     match = _ARTIFACT_URL_RE.match(url)
@@ -97,7 +103,7 @@ def session_media_path(url: str, *, session_path: Path) -> Path | None:
     own = artifacts_folder(session_path)
     file_path = file_reference_path(url)
     if file_path is not None:
-        carried = own / carried_name(url)
+        carried = own / carried_name(written_path(url))
         return carried if carried.is_file() else file_path
     reference = artifact_reference(url)
     if reference is None:

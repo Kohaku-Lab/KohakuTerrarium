@@ -6,19 +6,15 @@ Artifacts live beside the session file under ``<session-stem>.artifacts/``.
 import hashlib
 import re
 from pathlib import Path
-from urllib.parse import unquote
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 
 
-def carried_name(url: str) -> str:
-    """The artifact name of a file that came along from the disk of another machine.
-
-    ``url`` is the ``file://`` reference the history keeps.
-    """
-    last = re.split(r"[\\/]", unquote(url))[-1]
+def carried_name(path: str) -> str:
+    """The artifact name of a file that came along from ``path`` of another machine."""
+    last = re.split(r"[\\/]", path)[-1]
     plain = re.sub(r"[^\w.-]", "_", last)[-80:]
-    return f"carried/{hashlib.sha256(url.encode()).hexdigest()[:32]}/{plain or 'file'}"
+    return f"carried/{hashlib.sha256(path.encode()).hexdigest()[:32]}/{plain or 'file'}"
 
 
 def resolve_artifact_relpath(filename: str) -> Path:

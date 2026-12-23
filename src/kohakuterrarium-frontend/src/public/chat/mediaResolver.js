@@ -8,9 +8,15 @@ import { inject, onBeforeUnmount, provide, ref, watch } from "vue"
 
 // ``export ... from`` does not create a local binding, so the same names must be
 // imported before they can be re-exported AND used by the browser resolver below.
-import { fileReferencePath, mediaSourceUrl, safeArtifactUrl, safeMediaParts } from "./mediaRefs.js"
+import {
+  fileReferencePath,
+  inConversation,
+  mediaSourceUrl,
+  safeArtifactUrl,
+  safeMediaParts,
+} from "./mediaRefs.js"
 
-export { fileReferencePath, mediaSourceUrl, safeArtifactUrl, safeMediaParts }
+export { fileReferencePath, inConversation, mediaSourceUrl, safeArtifactUrl, safeMediaParts }
 
 export const MEDIA_RESOLVER_KEY = "ktMediaResolver"
 
@@ -49,17 +55,21 @@ export function safeImageUrl(value) {
  * inline media, no Host round trip and no per-resource lease. Open/save are the
  * native browser behaviors (``<a download>``), so ``canOpen``/``canSave`` stay
  * false and the shared components fall back to the plain anchor.
+ *
+ * ``scope()`` names the ``{session, creature}`` whose files are shown.
  */
-export function createBrowserMediaResolver() {
+export function createBrowserMediaResolver(scope = () => null) {
+  const shownUrl = (url) => inConversation(url, scope())
   return {
     kind: "browser",
+    shownUrl,
     resolveImage(value) {
-      return safeImageUrl(value)
+      return shownUrl(safeImageUrl(value))
     },
     resolveMedia(value) {
       // ``mediaSourceUrl`` maps session artifacts and local ``file://``
       // references to their same-origin routes; anything else yields "".
-      return mediaSourceUrl(value)
+      return shownUrl(mediaSourceUrl(value))
     },
     release() {},
     canOpen: false,
@@ -73,6 +83,12 @@ export function provideMediaResolver(resolver) {
 
 export function useMediaResolver() {
   return inject(MEDIA_RESOLVER_KEY, null) || createBrowserMediaResolver()
+}
+
+/** ``safeMediaParts`` for media that a component shows by its URL alone. */
+export function useMediaParts() {
+  const { shownUrl } = useMediaResolver()
+  return (parts) => safeMediaParts(parts, shownUrl)
 }
 
 /**

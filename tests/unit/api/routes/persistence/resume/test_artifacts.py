@@ -29,7 +29,7 @@ def saved(tmp_path, monkeypatch):
     )
     store.close()
     folder = tmp_path / "s1.artifacts"
-    return path, [folder / carried_name(one.as_uri()) for one in pictures]
+    return path, [folder / carried_name(one.as_posix()) for one in pictures]
 
 
 async def test_an_operator_takes_every_picture_along(saved):
