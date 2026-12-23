@@ -3,8 +3,6 @@
 import asyncio
 from typing import Any, AsyncIterator
 
-from openai import AsyncOpenAI
-
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.base import ToolSchema
 from kohakuterrarium.llm.grok.auth import GrokToken, GrokTokens
@@ -132,29 +130,20 @@ class GrokSubscriptionProvider(OpenAIProvider):
         fingerprint = token.fingerprint
         if fingerprint == self._active_fingerprint:
             return
-        old_client = self._client
         old_session = self._ws_session
         self._ws_session = None
         self._api_key = token.access_token
         self._base_url_input = token.base_url
         self.base_url = token.base_url
-        headers = _chat_headers(token, self.config.model)
-        self._extra_headers = headers
-        self._client = AsyncOpenAI(
-            api_key=token.access_token,
-            base_url=token.base_url,
-            timeout=self._timeout,
-            max_retries=self._max_retries,
-            default_headers=headers,
-        )
+        self._extra_headers = _chat_headers(token, self.config.model)
+        old_client = self._replace_client()
         self._active_source = token.source
         self._active_fingerprint = fingerprint
-        borrowed, self._borrowed_client = self._borrowed_client, False
         try:
             loop = asyncio.get_running_loop()
             if old_session is not None:
                 loop.create_task(old_session.close())
-            if not borrowed:
+            if old_client is not None:
                 loop.create_task(old_client.close())
         except RuntimeError:
             pass

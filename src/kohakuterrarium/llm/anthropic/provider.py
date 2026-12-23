@@ -4,16 +4,8 @@ Translate internal conversations to Anthropic Messages while preserving blocks.
 """
 
 import asyncio
+import importlib.util
 from typing import Any, AsyncIterator
-
-try:
-    from anthropic import AsyncAnthropic, Omit
-
-    HAS_ANTHROPIC = True
-except ImportError:  # pragma: no cover - optional dependency path
-    AsyncAnthropic = None  # type: ignore[assignment,misc]
-    Omit = None  # type: ignore[assignment,misc]
-    HAS_ANTHROPIC = False
 
 from kohakuterrarium.llm.anthropic.binding import (
     is_binding_refusal,
@@ -54,6 +46,7 @@ from kohakuterrarium.llm.base import (
     OverflowRecoveryState,
     ToolSchema,
 )
+from kohakuterrarium.llm.client_slot import ClientSlot, SdkClientMixin
 from kohakuterrarium.llm.openai.sanitize import log_request_shape, strip_surrogates
 from kohakuterrarium.llm.recovery.errors import (
     RetryPolicy,
@@ -65,14 +58,19 @@ from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.stream.replay import ReplayFilter
 from kohakuterrarium.llm.stream.tool_progress import ToolCallProgress
 from kohakuterrarium.llm.stream.segments import inject_anthropic_segments
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+AsyncAnthropic = deferred("anthropic:AsyncAnthropic")
+Omit = deferred("anthropic:Omit")
+HAS_ANTHROPIC = importlib.util.find_spec("anthropic") is not None
 
 logger = get_logger(__name__)
 
 ANTHROPIC_BASE_URL = "https://api.anthropic.com"
 
 
-class AnthropicProvider(BaseLLMProvider):
+class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
     """Anthropic Messages API provider using ``anthropic.AsyncAnthropic``."""
 
     # The model whose replayed thinking blocks the API has refused.
@@ -137,7 +135,7 @@ class AnthropicProvider(BaseLLMProvider):
         if auth_as_bearer is None and looks_like_bearer_endpoint(self.base_url):
             self.auth_as_bearer = True
 
-        self._client = self._new_client()
+        self._client_slot = ClientSlot(self._new_client)
         logger.debug(
             "AnthropicProvider initialized",
             model=model,
@@ -145,7 +143,7 @@ class AnthropicProvider(BaseLLMProvider):
             auth_as_bearer=self.auth_as_bearer,
         )
 
-    def _new_client(self) -> AsyncAnthropic:
+    def _new_client(self) -> Any:
         """Build an SDK client for the current key and auth shape."""
         default_headers = dict(self._extra_headers)
         if self.auth_as_bearer:
@@ -162,19 +160,14 @@ class AnthropicProvider(BaseLLMProvider):
     def stop_retrying(self) -> None:
         super().stop_retrying()
         self._max_retries = 0
-        self._client = self._client.with_options(max_retries=0)
-
-    def _open_client(self) -> AsyncAnthropic:
-        """The SDK client, rebuilt if a previous ``close`` shut it."""
-        is_closed = getattr(self._client, "is_closed", None)
-        if callable(is_closed) and is_closed():
-            self._client = self._new_client()
-            self._borrowed_client = False
-        return self._client
+        if self._client_slot.made:
+            self._client = self._client.with_options(max_retries=0)
+        else:
+            self._replace_client()
 
     async def close(self) -> None:
         if not self._borrowed_client:
-            await self._client.close()
+            await self._client_slot.close()
 
     def with_model(self, name: str) -> "AnthropicProvider":
         """Return a sibling provider using the same SDK client."""
@@ -206,7 +199,7 @@ class AnthropicProvider(BaseLLMProvider):
         clone._emergency_drop_callbacks = list(self._emergency_drop_callbacks)
         clone.prompt_cache_key = self.prompt_cache_key
         clone.auth_as_bearer = self.auth_as_bearer
-        clone._client = self._client
+        clone._client_slot = self._client_slot
         clone.provider_name = getattr(self, "provider_name", clone.provider_name)
         clone.provider_native_tools = getattr(
             self, "provider_native_tools", clone.provider_native_tools
@@ -232,13 +225,11 @@ class AnthropicProvider(BaseLLMProvider):
         )
         if not new_key or new_key == self._api_key:
             return False
-        old = self._client
         self._api_key = new_key
-        self._client = self._new_client()
-        borrowed, self._borrowed_client = self._borrowed_client, False
+        old = self._replace_client()
         try:
             loop = asyncio.get_running_loop()
-            if not borrowed:
+            if old is not None:
                 loop.create_task(old.close())
         except RuntimeError:
             pass
@@ -334,6 +325,7 @@ class AnthropicProvider(BaseLLMProvider):
             create_kwargs["messages"],
         )
 
+        await self._client_ready()
         stream = await self._open_client().messages.create(**create_kwargs)
         blocks: dict[int, dict[str, Any]] = {}
         stop_reason = ""
@@ -459,6 +451,7 @@ class AnthropicProvider(BaseLLMProvider):
             create_kwargs["model"],
             create_kwargs["messages"],
         )
+        await self._client_ready()
         response = await self._open_client().messages.create(**create_kwargs)
         content_blocks = [
             block_to_dict(block) for block in getattr(response, "content", [])
