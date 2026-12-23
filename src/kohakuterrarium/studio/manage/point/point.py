@@ -7,6 +7,7 @@ from difflib import get_close_matches
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.caller import Outcome, Reach
 from kohakuterrarium.studio.manage.know.settings.entry import Entry, Here
@@ -18,6 +19,7 @@ from kohakuterrarium.studio.manage.point.controls import (
     controls,
 )
 from kohakuterrarium.studio.manage.point.pages import Guide, Page, pages_of
+from kohakuterrarium.studio.setup.readiness import usable_model
 
 STEPS = 20
 TEXT = 300
@@ -46,6 +48,15 @@ _SHOWN = (
     "itself: they open nothing first. Tell them so in one sentence and do "
     "not repeat the steps; when they speak from ktui or a chat app, name them in a few "
     "words. kt_look(at='page') says how far they are."
+)
+_ENOUGH = " After {last}, new creatures start with {model}."
+_GO_ON = (
+    " But it ends at {last}, and KT has no model that works yet. Call kt_point again now, "
+    "with all these steps and then {then}, so that they end with one."
+)
+_OFFER = (
+    " It ends at {last}; new creatures go on starting with {model}. Say so in your "
+    "sentence, and offer to show the rest too: {then}."
 )
 _BEHIND = (
     "It is shown in the page the user has open, which is behind something else now. Tell "
@@ -91,7 +102,21 @@ def _steps(here: Here, given: Any) -> list[dict[str, Any]]:
         raise InvalidRequestError(
             f"'steps' is a list of 1 to {STEPS} objects with control and text"
         )
-    return [_step(here, number, step) for number, step in enumerate(given, 1)]
+    steps: list[dict[str, Any]] = []
+    for number, step in enumerate(given, 1):
+        if isinstance(step, Mapping):
+            step = {**step, "control": _whose(str(step.get("control") or ""), steps)}
+        steps.append(_step(here, number, step))
+    return steps
+
+
+def _whose(name: str, before: list[dict[str, Any]]) -> str:
+    """``key.save`` after a step at ``key.edit:openai`` as ``key.save:openai``."""
+    known = controls().get(f"{name.rstrip(':')}:")
+    if known is None or control_of(name) is not None or not known.behind.endswith(":"):
+        return name
+    opened = [s["control"] for s in before if s["control"].startswith(known.behind)]
+    return known.name + opened[-1].removeprefix(known.behind) if opened else name
 
 
 def _step(here: Here, number: int, given: Any) -> dict[str, Any]:
@@ -112,6 +137,21 @@ def _step(here: Here, number: int, given: Any) -> dict[str, Any]:
         _named(here, number, name)
     step = {"control": str(given["control"]), "text": text, "done": done}
     return {**step, "unless": unless} if unless else step
+
+
+def _missing(here: Here, steps: list[dict[str, Any]]) -> str:
+    """What the last step leaves the user with, when it makes models usable."""
+    last = steps[-1]["control"]
+    provider = last.partition(":")[2]
+    then = [name for name in control_of(last).then if _is_there(here, controls()[name])]
+    if not then:
+        return ""
+    model = get_default_model(with_provider=provider)
+    if provider and model.startswith(f"{provider}/"):
+        return _ENOUGH.format(last=last, model=model)
+    model = usable_model()
+    more = _OFFER if model else _GO_ON
+    return more.format(last=last, model=model, then=", ".join(then))
 
 
 def _named(here: Here, number: int, name: Any) -> Control:
@@ -141,6 +181,7 @@ async def point(service: Any, reach: Reach, args: dict[str, Any]) -> Outcome:
     guide = await pages.show(steps)
     if guide.shown:
         text = _SHOWN if page.visible else _BEHIND
+        text += await asyncio.to_thread(_missing, here, steps)
     else:
         text = _NOT_OPEN.format(link=_link(guide))
     words = [step["text"] for step in steps]
@@ -161,11 +202,17 @@ def has_page(service: Any) -> bool:
 
 def ways_to_show(here: Here, entries: list[Entry]) -> str:
     """What can be framed of the settings ``entries``; empty when nothing can."""
+    known = controls()
+    near = [
+        control
+        for control in known.values()
+        if any(_covers(entry, control.place) for entry in entries)
+    ]
+    after = [known[name] for control in near for name in control.then]
     lines = [
         _line(control)
-        for control in controls().values()
-        if any(_covers(entry, control.place) for entry in entries)
-        and _is_there(here, control)
+        for control in dict.fromkeys([*near, *after])
+        if _is_there(here, control)
     ]
     page = pages_of(as_engine(here.service)).front()
     return "\n".join([_in_language(_SHOW, page), *lines]) if lines else ""
