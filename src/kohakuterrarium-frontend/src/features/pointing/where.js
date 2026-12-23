@@ -1,0 +1,30 @@
+const RING = 6
+const GAP = 12
+const EDGE = 12
+
+const px = (n) => `${Math.round(n)}px`
+
+/**
+ * Where the frame around `rect` and its note stand in a window of this size. `field` puts
+ * the note above: what belongs to a field follows it, and so does the keyboard of a phone.
+ */
+export function around(rect, note, { width, height, field = false }) {
+  const frame = {
+    left: px(rect.left - RING),
+    top: px(rect.top - RING),
+    width: px(rect.width + 2 * RING),
+    height: px(rect.height + 2 * RING),
+  }
+  const [w, h] = [note?.width || 0, note?.height || 0]
+  const below = rect.bottom + RING + GAP
+  const above = rect.top - RING - GAP - h
+  const ways = [
+    { top: below, fits: below + h + EDGE <= height },
+    { top: above, fits: above >= EDGE },
+  ]
+  if (field) ways.reverse()
+  // Beside the control where it fits, else inside at the bottom.
+  const wanted = (ways.find((way) => way.fits) || { top: height - h - EDGE }).top
+  const left = Math.max(EDGE, Math.min(rect.left - RING, width - w - EDGE))
+  return { frame, note: { left: px(left), top: px(Math.max(EDGE, wanted)) } }
+}

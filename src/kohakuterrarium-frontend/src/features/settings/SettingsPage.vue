@@ -20,7 +20,7 @@
               <h3 class="provider-section-title">{{ t("settings.providers.keysTitle") }}</h3>
               <div class="provider-section-hint flex items-start justify-between gap-3">
                 <p class="min-w-0 break-words">{{ t("settings.keys.storageHint") }}</p>
-                <button v-if="foldableKeyCount" type="button" class="provider-fold-toggle" :aria-expanded="showUnconfiguredKeys" :aria-label="foldToggleLabel" :title="foldToggleLabel" data-test="keys-fold-toggle" @click="showUnconfiguredKeys = !showUnconfiguredKeys">
+                <button v-if="foldableKeyCount" type="button" class="provider-fold-toggle" :aria-expanded="showUnconfiguredKeys" :aria-label="foldToggleLabel" :title="foldToggleLabel" data-control="keys.unfold" data-test="keys-fold-toggle" @click="showUnconfiguredKeys = !showUnconfiguredKeys">
                   <span class="w-4 h-4" :class="showUnconfiguredKeys ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" />
                 </button>
               </div>
