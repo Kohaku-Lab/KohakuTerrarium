@@ -69,6 +69,45 @@ async def test_refresh_preserves_replaced_prompt(tmp_path, mode):
         await agent.stop()
 
 
+async def test_a_plugins_own_listing_stays_until_the_listing_is_written_again(tmp_path):
+    @kt.tool
+    def probe() -> str:
+        """Return a test response."""
+        return "ok"
+
+    agent = await kt.Agent.build(
+        AgentConfig(name="probe"), llm=ScriptedLLM(["ok"]), pwd=tmp_path, io="headless"
+    )
+    await agent.start()
+    manager = agent._mcp_manager
+    try:
+        agent._mcp_manager = _FakeManager(
+            server_list=[
+                {"name": name, "status": "connected", "tools": []}
+                for name in ("alpha", "beta")
+            ]
+        )
+        agent._inject_mcp_tools_into_prompt()
+        full_list = agent._managed_prompt_sections["mcp"]
+        agent.set_system_prompt_section("mcp", "## My MCP servers\n- beta")
+        agent.add_tool(probe)
+        assert "- alpha" not in agent.get_system_prompt()
+        assert "## My MCP servers\n- beta" in agent.get_system_prompt()
+
+        agent.set_system_prompt_section("mcp", full_list)
+        agent.registry.set_tool_enabled("mcp_call", False)
+        agent.refresh_system_prompt()
+        assert "- alpha" in agent.get_system_prompt()
+        assert "Use mcp_call(" not in agent.get_system_prompt()
+
+        agent.set_system_prompt_section("mcp", "## My MCP servers\n- beta")
+        agent._inject_mcp_tools_into_prompt()
+        assert "- alpha" in agent.get_system_prompt()
+    finally:
+        agent._mcp_manager = manager
+        await agent.stop()
+
+
 def _agent_with_mcp(
     *, mcp_configs=None, mode="compact", tool_doc_mode="standard", registry=None
 ):

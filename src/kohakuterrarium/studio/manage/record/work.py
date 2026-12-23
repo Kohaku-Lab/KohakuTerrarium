@@ -1,4 +1,4 @@
-"""The list of a Gem: what it has taken on, thought of, and does again and again."""
+"""The list of a manager: what it has taken on, thought of, and does again and again."""
 
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
@@ -9,12 +9,12 @@ from kohakuterrarium.utils.file.atomic import read_json, write_json
 
 OPEN_STATES = ("idea", "open", "waiting")
 STATES = (*OPEN_STATES, "done", "dropped", "stopped_by_user")
-SOURCES = ("gem", "user")
+SOURCES = ("gem", "symbiont", "user")
 
 
 @dataclass
 class WorkItem:
-    """One entry; ``wake`` is a rule of :mod:`..rhythm.times`."""
+    """One entry; ``wake`` is a rule of a Gem's ``rhythm/times.py``."""
 
     id: str
     what: str
@@ -39,7 +39,7 @@ class WorkItem:
 
 
 class WorkList:
-    """The entries of one Gem and their file; every change is saved at once."""
+    """The entries of one manager and their file; every change is saved at once."""
 
     def __init__(self, path: Path) -> None:
         self._path = path

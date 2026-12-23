@@ -72,6 +72,14 @@ with tables:
    scrollback for TTY users.
 6. Load `subagents[parent:name:run]` → reattach sub-agent convos.
 
+### A turn that is answered again
+
+A retry opens a new branch of the turn, and a branch is read by itself. So the
+new one repeats in the log what the conversation keeps: the question, earlier
+answers with their tools, widgets and pearls, and messages that joined the turn.
+The repeated rows carry `carried: true` and no token counts. Token and tool
+counts, the timeline, linked chat apps and unfinished jobs pass over them.
+
 ### Branch paths on disk (format v3)
 
 Every event belongs to a lineage: the `(turn, branch)` pairs it descends from.

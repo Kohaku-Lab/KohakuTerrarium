@@ -125,6 +125,7 @@ def inject_mcp_tools_into_prompt(agent: Any) -> None:
         if "mcp" in getattr(agent, "_managed_prompt_sections", {}):
             agent.set_system_prompt_section("mcp", "")
         return
+    agent._mcp_section = mcp_section
     agent.set_system_prompt_section("mcp", mcp_section)
     logger.info(
         "MCP tools injected into prompt",
@@ -135,16 +136,19 @@ def inject_mcp_tools_into_prompt(agent: Any) -> None:
 
 
 def sync_mcp_prompt_section(agent: Any) -> None:
-    """Refresh the managed MCP section in place before prompt assembly."""
+    """Refresh the MCP section before prompt assembly.
+
+    A section with a text of somebody else, such as a plugin, stays as it is.
+    """
     manager = getattr(agent, "_mcp_manager", None)
     sections = getattr(agent, "_managed_prompt_sections", None)
     if manager is None or not isinstance(sections, dict):
         return
-    if "mcp" not in sections:
+    if "mcp" not in sections or sections["mcp"] != getattr(agent, "_mcp_section", ""):
         return
     _, section, _ = _mcp_prompt_section(agent)
     if section:
-        sections["mcp"] = section
+        sections["mcp"] = agent._mcp_section = section
     else:
         sections.pop("mcp", None)
 

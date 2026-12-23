@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import Any
 
+from kohakuterrarium.core.agent.history.carry import last_answer_start
 from kohakuterrarium.core.agent.history.message_history import replay_with_settled_tools
 from kohakuterrarium.core.agent.history.raw_history import (
     UserMessageSelector,
@@ -194,12 +195,9 @@ def prepare_before_last_answer(
         )
     ]
     questions = [event for event in turn if event.get("type") == "user_message"]
-    # An answer begins with the run it was given in, or behind the question.
-    begins = [e["event_id"] for e in turn if e.get("type") == "processing_start"]
-    begins = begins or [event["event_id"] + 1 for event in questions]
-    if not begins:
+    start = last_answer_start(turn)
+    if start is None:
         raise ConflictError("Cannot find the answer to generate again in the session")
-    start = begins[-1]
     joined = {e["event_id"] for e in turn if e.get("type") in JOINED_EVENTS}
     calls = {_job(e) for e in events if _is(e, "tool_call") and e["event_id"] < start}
     before = [

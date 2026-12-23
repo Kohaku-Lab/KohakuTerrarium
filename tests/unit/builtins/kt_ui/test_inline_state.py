@@ -258,3 +258,16 @@ class TestRestore:
         assert service.get(9, 9, _first_id()) == {"people": 3}
         unbound = InlineUiStates(OutputRouter(Recorder()))
         assert unbound.submit(1, 1, _first_id(), {"people": 3}) == "unknown"
+
+
+def test_a_state_recorded_beside_the_service_is_read_when_told(tmp_path):
+    store = _store(tmp_path)
+    service, _, _ = _service(store)
+    block = _first_id()
+    assert service.get(1, 2, block) is None
+    row = {"ui_turn": 1, "ui_branch": 2, "block": block, "state": {"n": 4}}
+    store.append_event("creature", "inline_ui_state", row)
+    assert service.get(1, 2, block) is None
+    service.look_again()
+    assert service.get(1, 2, block) == {"n": 4}
+    store.close()

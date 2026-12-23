@@ -7,7 +7,7 @@ import pytest
 
 from kohakuterrarium.studio.chat import connections, delivery, record
 from kohakuterrarium.studio.chat.door import ChatDoor
-from kohakuterrarium.studio.gems.rhythm.clock import Clock
+from kohakuterrarium.studio.manage.watch.clock import Clock
 
 from tests.helpers.fake_chat import install_fake_chat, until
 

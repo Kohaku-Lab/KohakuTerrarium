@@ -128,6 +128,11 @@ describe("history rows", () => {
 })
 
 describe("history rows and projects", () => {
+  it("names who started a session for the user", () => {
+    expect(historyRow({ name: "a", started_by: "claude" }).startedBy).toBe("claude")
+    expect(historyRow({ name: "a" }).startedBy).toBe("")
+  })
+
   it("carries the project the server put the session in, and none when it has none", () => {
     const r = historyRow({ name: "s", pwd: "/w/app/sub", project: { id: "p1", name: "App" } })
     expect(r.projectId).toBe("p1")

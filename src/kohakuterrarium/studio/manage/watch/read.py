@@ -1,4 +1,4 @@
-"""Turn the state a session is in into news for a Gem."""
+"""Turn the state a session is in into news for a manager."""
 
 from dataclasses import dataclass, field
 from typing import Any

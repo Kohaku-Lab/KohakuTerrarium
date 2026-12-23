@@ -1,0 +1,159 @@
+import { flushPromises, mount } from "@vue/test-utils"
+import { ElMessageBox } from "element-plus"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { symbiontsAPI } from "@/features/symbionts/api"
+import SymbiontPage from "@/features/symbionts/page/SymbiontPage.vue"
+import { useTabsStore } from "@/stores/tabs"
+
+vi.mock("@/features/symbionts/api", () => ({
+  symbiontsAPI: {
+    list: vi.fn(),
+    timeline: vi.fn(),
+    work: vi.fn(),
+    say: vi.fn(),
+    read: vi.fn(),
+    end: vi.fn(),
+    forget: vi.fn(),
+  },
+}))
+vi.mock("element-plus", async (original) => ({
+  ...(await original()),
+  ElMessageBox: { confirm: vi.fn() },
+}))
+
+const by = (wrapper, id) => wrapper.find(`[data-test="${id}"]`)
+const NOW = Date.now() / 1000
+let row, all, work, wrapper
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  setActivePinia(createPinia())
+  row = {
+    id: "s1",
+    name: "claude",
+    left: null,
+    here: true,
+    waiting: true,
+    last_seen: NOW,
+    unread: 0,
+    open_work: 0,
+  }
+  all = [
+    { seq: 1, at: NOW, kind: "joined" },
+    { seq: 2, at: NOW, kind: "user", text: "Look at the tests" },
+    { seq: 3, at: NOW, kind: "did", do: "started", session: "ab12", title: "Tests" },
+    { seq: 4, at: NOW, kind: "told", text: "They **pass**" },
+  ]
+  work = []
+  symbiontsAPI.list
+    .mockReset()
+    .mockImplementation(async () => ({ symbionts: [{ ...row }], invitations: [] }))
+  symbiontsAPI.timeline
+    .mockReset()
+    .mockImplementation(async (_id, { before = Infinity, limit = 50 } = {}) => {
+      const below = all.filter((entry) => entry.seq < before).reverse()
+      return { entries: below.slice(0, limit), more: below.length > limit }
+    })
+  symbiontsAPI.work.mockReset().mockImplementation(async () => work)
+  symbiontsAPI.say
+    .mockReset()
+    .mockImplementation(async (_id, text) =>
+      all.push({ seq: all.length + 1, at: NOW, kind: "user", text }),
+    )
+  symbiontsAPI.read.mockReset().mockImplementation(async () => (row.unread = 0))
+  symbiontsAPI.end
+    .mockReset()
+    .mockImplementation(async () => Object.assign(row, { left: NOW, here: false, waiting: false }))
+  symbiontsAPI.forget.mockReset().mockResolvedValue()
+  ElMessageBox.confirm.mockReset().mockResolvedValue()
+})
+afterEach(() => {
+  wrapper?.unmount()
+  vi.useRealTimers()
+})
+
+async function open() {
+  wrapper = mount(SymbiontPage, { props: { id: "s1" }, attachTo: document.body })
+  await flushPromises()
+  return wrapper
+}
+
+describe("SymbiontPage", () => {
+  it("shows words and deeds in one line of time and opens a session from it", async () => {
+    await open()
+    const kinds = wrapper.findAll("li[data-test]").map((li) => li.attributes("data-test"))
+    expect(kinds).toEqual(["symbiont-joined", "symbiont-user", "symbiont-did", "symbiont-told"])
+    expect(by(wrapper, "symbiont-told").html()).toContain("<strong>pass</strong>")
+    const tabs = useTabsStore()
+    tabs.openTab = vi.fn()
+    expect(by(wrapper, "symbiont-session").text()).toBe("Tests")
+    await by(wrapper, "symbiont-session").trigger("click")
+    expect(tabs.openTab).toHaveBeenCalledWith({
+      kind: "session-viewer",
+      id: "session:ab12",
+      name: "ab12",
+    })
+  })
+
+  it("says the name of a session of one creature once", async () => {
+    all.push({ seq: 5, at: NOW, kind: "ended", session: "ab12", creature: "Tests", text: "ok" })
+    all.push({ seq: 6, at: NOW, kind: "ended", session: "ab12", creature: "coder", text: "ok" })
+    await open()
+    const [alone, inTeam] = wrapper.findAll('[data-test="symbiont-ended"]')
+    expect(alone.text()).toMatch(/^Tests\s*finished/)
+    expect(alone.findAll('[data-test="symbiont-session"]')).toHaveLength(1)
+    expect(inTeam.text()).toMatch(/^Tests\s*·\s*coder finished/)
+  })
+
+  it("sends what the user writes and keeps the words when that fails", async () => {
+    await open()
+    await by(wrapper, "symbiont-text").setValue(" go on ")
+    await by(wrapper, "symbiont-send").trigger("submit")
+    await flushPromises()
+    expect(symbiontsAPI.say).toHaveBeenCalledWith("s1", "go on")
+    expect(by(wrapper, "symbiont-text").element.value).toBe("")
+    expect(wrapper.findAll('[data-test="symbiont-user"]')).toHaveLength(2)
+    symbiontsAPI.say.mockRejectedValue({ response: { data: { detail: "it is gone" } } })
+    await by(wrapper, "symbiont-text").setValue("again")
+    await by(wrapper, "symbiont-send").trigger("submit")
+    await flushPromises()
+    expect(by(wrapper, "symbiont-text").element.value).toBe("again")
+    expect(wrapper.find('[role="alert"]').text()).toBe("it is gone")
+  })
+
+  it("marks what is on the screen as read", async () => {
+    row.unread = 1
+    await open()
+    expect(symbiontsAPI.read).toHaveBeenCalledWith("s1", 4)
+  })
+
+  it("loads what came before the first page", async () => {
+    all = Array.from({ length: 60 }, (_, i) => ({
+      seq: i + 1,
+      at: NOW,
+      kind: "user",
+      text: `n${i + 1}`,
+    }))
+    await open()
+    expect(wrapper.findAll('[data-test="symbiont-user"]')).toHaveLength(50)
+    await by(wrapper, "symbiont-older").trigger("click")
+    await flushPromises()
+    const words = wrapper.findAll('[data-test="symbiont-user"]').map((one) => one.text())
+    expect(words).toEqual(all.map((entry) => entry.text))
+    expect(by(wrapper, "symbiont-older").exists()).toBe(false)
+  })
+
+  it("ends its stay, after which only the record can be deleted", async () => {
+    await open()
+    await by(wrapper, "symbiont-end").trigger("click")
+    await flushPromises()
+    expect(symbiontsAPI.end).toHaveBeenCalledWith("s1")
+    expect(by(wrapper, "symbiont-text").exists()).toBe(false)
+    await by(wrapper, "symbiont-end").trigger("click")
+    await flushPromises()
+    expect(symbiontsAPI.forget).toHaveBeenCalledWith("s1")
+    expect(wrapper.emitted("gone")).toHaveLength(1)
+  })
+})

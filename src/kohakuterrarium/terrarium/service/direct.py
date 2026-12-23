@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
+from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.modules.output.event import ACTION_TIMEOUT, UIReply
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
@@ -20,6 +21,8 @@ class Question:
     creature: Any
     text: str
     tool: str = ""
+    # What the tool would be called with, for an approval.
+    detail: str = ""
     # Ids and labels to choose from; empty when any words are an answer.
     choices: tuple[dict[str, Any], ...] = field(default=())
 
@@ -28,12 +31,20 @@ class Question:
         return bool(self.tool)
 
 
-def send_direct(creature: Any, message: str, *, sender: str, kind: str) -> None:
+def send_direct(
+    creature: Any,
+    message: str,
+    *,
+    sender: str,
+    kind: str,
+    reply: ReplyCapture | None = None,
+) -> None:
     """Put ``message`` on the queue of ``creature`` as words of ``sender``.
 
-    ``kind`` is stored with the message and names the way it came.
+    ``kind`` is stored with the message and names the way it came; ``reply``
+    collects the written answer.
     """
-    deliver_direct(SimpleNamespace(name=sender), creature, message, kind)
+    deliver_direct(SimpleNamespace(name=sender), creature, message, kind, reply=reply)
 
 
 def question_of(creature: Any) -> Question | None:
@@ -52,6 +63,7 @@ def question_of(creature: Any) -> Question | None:
         creature=creature,
         text=str(spec.get("prompt") or spec.get("title") or ask.get("text") or ""),
         tool=ask.get("tool") or "",
+        detail=str(spec.get("detail") or "") if ask.get("tool") else "",
         choices=tuple(c for c in choices if isinstance(c, dict)),
     )
 
@@ -78,6 +90,12 @@ def answer_question(question: Question, text: str, *, user: str) -> None:
             action, values = chosen, {}
     if not _submit(question, action, values, user):
         raise NotFoundError("The question has been answered or closed already")
+
+
+def answer_approval(question: Question, allow: bool, *, user: str) -> None:
+    """Let the call that waits run this once, or refuse it."""
+    if not _submit(question, "allow_once" if allow else "deny", {}, user):
+        raise NotFoundError("The approval has been given or closed already")
 
 
 async def close_question(question: Question, *, user: str) -> bool:
@@ -122,6 +140,7 @@ def _submit(question: Question, action: str, values: dict, user: str) -> bool:
 
 __all__ = [
     "Question",
+    "answer_approval",
     "answer_question",
     "close_question",
     "find_question",

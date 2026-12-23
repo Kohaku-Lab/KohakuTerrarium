@@ -99,7 +99,8 @@ class AgentConfigIn(_ConfigIn):
         {"tools", "subagents", "triggers", "pwd_guard", "mcp_tool_listing"}
     )
 
-    name: str
+    # Without a name a creature has that of its folder.
+    name: str | None = None
     version: str = "1.0"
     base_config: str | None = None
 

@@ -15,10 +15,15 @@ def add_link_subparser(subparsers: argparse._SubParsersAction) -> None:
     )
     invite.add_argument("--at", metavar="URL", help="address the agent reaches KT at")
     listing = commands.add_parser("list", help="Show who was invited")
-    remove = commands.add_parser("remove", help="Take an agent out of a session")
+    remove = commands.add_parser("remove", help="Take an agent out")
     remove.add_argument("guest", help="its name")
     for command in (invite, listing, remove):
         command.add_argument(
             "--session", default="", help="id or name; not needed when one is open"
+        )
+        command.add_argument(
+            "--kt",
+            action="store_true",
+            help="agents that manage the whole KT, not one session",
         )
         command.add_argument("--url", default="", help="the KT server to ask")

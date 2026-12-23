@@ -1,10 +1,10 @@
-"""``studio/gems/rhythm/clock.py`` and its double ``testing/clock.py``."""
+"""``studio/manage/watch/clock.py`` and its double ``testing/clock.py``."""
 
 import asyncio
 import time
 
-from kohakuterrarium.studio.gems.rhythm import clock as clock_module
-from kohakuterrarium.studio.gems.rhythm.clock import Clock
+from kohakuterrarium.studio.manage.watch import clock as clock_module
+from kohakuterrarium.studio.manage.watch.clock import Clock
 from kohakuterrarium.testing.clock import FakeClock
 
 

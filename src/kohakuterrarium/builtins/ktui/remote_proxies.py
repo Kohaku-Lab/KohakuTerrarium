@@ -506,8 +506,29 @@ class RemoteEngine:
 
     async def guests(self) -> dict[str, Any]:
         """The agents outside KT that were invited (``guests``) and the invitations nobody
-        used yet (``invitations``)."""
-        return await self.session.get(f"/api/sessions/{self.session.session_id}/guests")
+        used yet (``invitations``): into this session, and to manage KT (``whole_kt``).
+        ``manageable`` says whether the server lets anybody manage it from outside."""
+        listed = await self.session.get(
+            f"/api/sessions/{self.session.session_id}/guests"
+        )
+        guests, invitations = [*listed["guests"]], [*listed["invitations"]]
+        try:
+            managing = await self.session.get("/api/symbionts")
+        except RemoteError as exc:
+            # A laboratory host, or a server from before there were any.
+            if exc.status not in (404, 409):
+                raise
+            managing = None
+        for one in (managing or {}).get("symbionts", ()):
+            if not one["left"]:
+                guests.append({**one, "guest_id": one["id"], "whole_kt": True})
+        for one in (managing or {}).get("invitations", ()):
+            invitations.append({**one, "whole_kt": True})
+        return {
+            "guests": guests,
+            "invitations": invitations,
+            "manageable": managing is not None,
+        }
 
     async def invite_guest(self, privileged: bool) -> dict[str, Any]:
         """A one-time ``code``; the server gives it out only here."""
@@ -515,6 +536,13 @@ class RemoteEngine:
             f"/api/sessions/{self.session.session_id}/guests/invitations",
             {"privileged": privileged},
         )
+
+    async def invite_manager(self) -> dict[str, Any]:
+        """As :meth:`invite_guest`, for one that manages the whole KT."""
+        return await self.session.post("/api/symbionts/invitations", {})
+
+    async def remove_manager(self, guest_id: str) -> None:
+        await self.session.delete(f"/api/symbionts/{guest_id}")
 
     async def remove_guest(self, guest_id: str) -> None:
         await self.session.delete(

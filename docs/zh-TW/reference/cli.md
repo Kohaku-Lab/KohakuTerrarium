@@ -226,12 +226,12 @@ kt open <path>...
 
 ### `kt link`
 
-邀請在 KT 外面執行的代理（Claude Code、Codex 等）進入執行中伺服器的一個工作階段。見[共生者](../guides/symbionts.md)。
+邀請在 KT 外面執行的代理（Claude Code、Codex 等）進入執行中伺服器的一個工作階段，或管理整個 KT。見[共生者](../guides/symbionts.md)。
 
 ```
-kt link invite [--privileged] [--at URL] [--session NAME] [--url URL]
-kt link list [--session NAME] [--url URL]
-kt link remove NAME [--session NAME] [--url URL]
+kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL]
+kt link list [--session NAME | --kt] [--url URL]
+kt link remove NAME [--session NAME | --kt] [--url URL]
 ```
 
 - `invite`：印出要交給代理的那一行。代碼只能用一次，10 分鐘內有效。
@@ -240,6 +240,7 @@ kt link remove NAME [--session NAME] [--url URL]
 - `--privileged`：代理可以改動整張圖，和你自己加入的生物相同。
 - `--at`：代理在另一台機器時，它連到這個伺服器的位址。
 - `--session`：工作階段的 id 或名稱；只開著一個時不必寫。
+- `--kt`：不是一個工作階段，而是整個 KT：代理和 Gem 一樣管理它。
 - `--url`：要詢問的 KT 伺服器；預設是這台機器上 `kt serve` 啟動的那個。
 
 代理自己用的是 `kt-link`（`kt link` 後面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一個程式）；

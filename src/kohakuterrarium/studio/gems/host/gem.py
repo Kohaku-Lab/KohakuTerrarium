@@ -10,15 +10,15 @@ from kohakuterrarium.studio.gems.host.turn import TurnReport, run_turn
 from kohakuterrarium.studio.gems.places.places import GemPlaces
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
-from kohakuterrarium.studio.gems.record.work import WorkItem
-from kohakuterrarium.studio.gems.rhythm.clock import Clock
 from kohakuterrarium.studio.gems.rhythm.plan import Cause, due, next_morning, next_wake
 from kohakuterrarium.studio.gems.talk.wake_text import wake_text
-from kohakuterrarium.studio.gems.watch.watcher import Watcher
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.look import creature_state
 from kohakuterrarium.studio.manage.manage import Manage
+from kohakuterrarium.studio.manage.record.work import WorkItem
 from kohakuterrarium.studio.manage.targets import members, session_path
+from kohakuterrarium.studio.manage.watch.clock import Clock
+from kohakuterrarium.studio.manage.watch.watcher import Watcher
 from kohakuterrarium.terrarium.service.direct import send_direct
 from kohakuterrarium.utils.logging import get_logger
 
@@ -196,7 +196,9 @@ class LivingGem:
             return
         letters = [e for e in self._news(state.news_tried) if e["kind"] == "message"]
         for letter in letters:
-            sender = f"{letter['creature']} ({letter['session']})"
+            sender = letter["creature"]
+            if letter["session"]:
+                sender += f" ({letter['session']})"
             send_direct(creature, letter["text"], sender=sender, kind="group_send")
             state.news_handed.append(letter["seq"])
             self._just_handed.append(letter["seq"])

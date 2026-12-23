@@ -467,8 +467,8 @@ def _exit_when_idle(
         # Paired devices arrive at a port of their own, which ``activity`` does not see.
         state = activity.app.state
         outside = state.remote_access.is_open
-        gems = state.gem_keeper.has_gems()
-        if sessions or activity.open or outside or gems:
+        managed = state.gem_keeper.has_any() or state.symbiont_keeper.has_any()
+        if sessions or activity.open or outside or managed:
             quiet_since = now
             continue
         quiet = now - max(quiet_since, activity.last)

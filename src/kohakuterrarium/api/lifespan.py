@@ -93,8 +93,9 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
 
     restore_task = None
     app.state.restore_outcomes = []
-    keeper = app.state.gem_keeper
-    parts.stops_with("gems", keeper.stop)
+    keepers = {"gems": app.state.gem_keeper, "symbionts": app.state.symbiont_keeper}
+    for name, keeper in keepers.items():
+        parts.stops_with(name, keeper.stop)
     if auto_resume_enabled():
         restore_task = asyncio.create_task(restore_on_boot(app))
         parts.ends("restore", restore_task)
@@ -103,7 +104,8 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     if has_accounts:
         parts.ends("accounts", await watch_accounts(account_changes(app)))
     await app.state.remote_access.reopen()
-    keeper.start(after=restore_task)
+    for keeper in keepers.values():
+        keeper.start(after=restore_task)
 
 
 async def _open_door(app: FastAPI, parts: _Parts) -> None:
