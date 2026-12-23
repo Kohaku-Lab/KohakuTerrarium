@@ -932,7 +932,9 @@ async def _drive_journey(
     )
     bugs.check(
         "9 disconnected graph cannot resolve a foreign channel name",
-        foreign_wire.status_code == 400 and "not in session" in foreign_wire.text,
+        foreign_wire.status_code == 400
+        and foreign_wire.json()["detail"]
+        == f"channel 'ch1' not in session {graph_b!r}",
         f"{foreign_wire.status_code} {foreign_wire.text}",
     )
     # Connect exact endpoints before wiring inside the resulting logical graph.

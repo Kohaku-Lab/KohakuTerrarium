@@ -19,6 +19,7 @@ from kohakuterrarium.api.auth.dependencies import (
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.worker_tokens import WorkerTokens
 from kohakuterrarium.api.deps import get_service_factory, has_accounts, node_of
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.utils.logging import get_logger
 
@@ -52,7 +53,7 @@ def workers_service(
     try:
         return node_of(state, WorkerTokens(state).owner(account)).service
     except LookupError as exc:
-        raise HTTPException(404, str(exc)) from exc
+        raise HTTPException(404, error_text(exc)) from exc
 
 
 def workers_host(
@@ -156,7 +157,7 @@ def rotate_pairing_token(
     try:
         token = WorkerTokens(request.app.state).renew(owner)
     except LookupError as exc:
-        raise HTTPException(404, str(exc)) from exc
+        raise HTTPException(404, error_text(exc)) from exc
     return RotateResult(
         token=token,
         note=(

@@ -11,6 +11,7 @@ for a subsequent ``add_creature`` call. Bundle installation is delegated to
 import re
 from typing import Any
 
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.protocols import LabRegistrar
 from kohakuterrarium.laboratory.adapters.file_scopes import (
@@ -65,10 +66,10 @@ class StudioDeployAdapter:
         except ValueError as e:
             return {"error": {"kind": "invalid", "message": str(e)}}
         except KeyError as e:
-            return {"error": {"kind": "not_found", "message": str(e)}}
+            return {"error": {"kind": "not_found", "message": error_text(e)}}
         except Exception as e:  # pragma: no cover - defensive
             logger.exception("studio.deploy handler failed: %s", msg.type)
-            return {"error": {"kind": "deploy", "message": str(e)}}
+            return {"error": {"kind": "deploy", "message": error_text(e)}}
 
     async def _handle(self, msg: AppMessage) -> dict[str, Any]:
         match msg.type:

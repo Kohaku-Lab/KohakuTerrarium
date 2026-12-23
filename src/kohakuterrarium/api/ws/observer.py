@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.logging import get_logger
@@ -72,7 +73,7 @@ async def session_channel_observer(
     except Exception as exc:  # pragma: no cover - defensive
         logger.warning("Observer WS error", error=str(exc), exc_info=True)
         try:
-            await websocket.send_json({"type": "error", "content": str(exc)})
+            await websocket.send_json({"type": "error", "content": error_text(exc)})
         except Exception:
             pass
         try:
