@@ -622,6 +622,8 @@ src/kohakuterrarium/
 │
 ├── compose/                  # Pythonic agent-composition algebra
 │   ├── core.py               # BaseRunnable + Sequence/Product/Fallback/Retry/Router
+│   ├── form.py               # Typed answers of .returns()
+│   ├── record.py             # .trace(): the record of a run
 │   └── agent.py              # AgentRunnable, AgentFactory (engine-backed)
 │   # Operators: a >> b (sequence), a & b (parallel), a | b (fallback), a * N (retry)
 │   # Imported by user code only: nothing inside the framework imports it.

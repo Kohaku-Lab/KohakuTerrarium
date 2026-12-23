@@ -457,10 +457,9 @@ class TestTheEndOfASession:
             await attacher.finish(within=0.3)
 
     @staticmethod
-    async def _add(engine, attacher, name, llm=None):
+    async def _add(engine, attacher, name):
         creature = await engine.add_creature(
             AgentConfig(name=name),
-            llm=llm,
             session=False,
             io="headless",
         )
@@ -611,11 +610,9 @@ class TestTheEndOfASession:
         self, tmp_path, controller
     ):
         async with self._worker(tmp_path, controller) as (engine, attacher):
-            # An LLM given as an object cannot be saved, so no successor is ready.
-            pair = [
-                await self._add(engine, attacher, name, ScriptedLLM(["ok"]))
-                for name in ("one", "two")
-            ]
+            pair = [await self._add(engine, attacher, name) for name in ("one", "two")]
+            # Without its folder the team cannot be saved, so no successor is ready.
+            pair[0].build_pwd = ""
             graphs = {creature.graph_id for creature in pair}
             await engine.connect(*pair, channel="team")
             [gone] = graphs - {pair[0].graph_id}
