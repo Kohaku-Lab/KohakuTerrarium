@@ -7,7 +7,7 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 /**
  * Go to the session of `pearl` (its `session` row from the server), resuming it when
- * it does not run. Returns false when it was not opened, as when the user cancels.
+ * it does not run; while its machine is away the session's tab waits for it. Returns false when it was not opened, as when the user cancels.
  */
 export async function openPearl(pearl, session) {
   const conversations = useConversationsStore()
@@ -18,13 +18,15 @@ export async function openPearl(pearl, session) {
   }
   const id = live
     ? await conversations.openSurface(live, "chat")
-    : await useTabsStore().createSession({
-        kind: "resume",
-        sessionName: session.name,
-        attachMode: "chat",
-        onNode: resumeNode(session),
-      })
+    : await openSaved(session.name, resumeNode(session))
   if (!id) return false
   useWantedPearl().want(id, { pearlId: pearl.pearl_id, creature: pearl.creature })
   return true
+}
+
+/** The id of the tab a saved session was opened in, or null. */
+async function openSaved(sessionName, onNode) {
+  const tabs = useTabsStore()
+  if (await tabs.openWaiting(sessionName, onNode, ["chat"])) return sessionName
+  return tabs.createSession({ kind: "resume", sessionName, attachMode: "chat", onNode })
 }

@@ -2,7 +2,6 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useClusterStore } from "@/features/cluster/store/cluster"
-import { deleteSession } from "@/features/history/list/deletion/deleteSession"
 import { historyRow, knownBy } from "@/features/history/list/historyRows"
 import {
   editSummary,
@@ -203,6 +202,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     resumeRow(row, { attachMode, onNode: resumeOn.value })
 
   async function remove(row) {
+    const { deleteSession } = await import("@/features/history/list/deletion/deleteSession")
     if (await deleteSession(t, row.key, knownBy(row))) await fetchSessions(true)
   }
 

@@ -41,7 +41,7 @@ import {
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelRow } from "@/features/chat/store/channelRow"
-import { cardSurface, pictureCards } from "@/features/chat/store/pictureCards"
+import { cardSurface, isPearlDeletion, pictureCards } from "@/features/chat/store/pictureCards"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -1689,7 +1689,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       if (target) _applyWidgetRow(target, t, evt)
       else if (t === "widget_close") earlyCloses.set(evt.widget_id, evt)
     } else if (t === "pearl_version") {
-      if (!evt.version_id) continue
+      if (!evt.version_id || isPearlDeletion(evt)) continue
       const message = _pearlMessage(evt)
       pictures.add(evt)
       cur = null
@@ -6696,10 +6696,11 @@ const _chatStoreOptions = {
       this.pearlRevisionByTab[tab] = (this.pearlRevisionByTab[tab] || 0) + 1
     },
 
-    /** A creature made a version: add its card to the branch on view. */
+    /** A creature made a version: add its card to the branch on view. A deletion has none. */
     _handlePearlVersion(source, data) {
       if (!source || !data.version_id) return
       this._touchPearls(source)
+      if (isPearlDeletion(data)) return
       if (!this._frameMatchesViewedBranch(source, data)) return
       const message = _pearlMessage(data)
       if (!(this.messagesByTab[source] || []).some((row) => row.id === message.id))

@@ -1,5 +1,6 @@
 <template>
-  <div class="kt-v2 kt-tap" :class="strip ? 'machine-strip kt-v2-line kt-v2-panel shrink-0 border-b px-4 py-2' : 'h-full overflow-y-auto flex flex-col px-5 py-6'" role="status" :data-test="strip ? 'machine-strip' : 'machine-notice'">
+  <SavedPearl v-if="shown" :pearl="shown" @back="shown = null" @conversation="readConversation" />
+  <div v-else class="kt-v2 kt-tap" :class="strip ? 'machine-strip kt-v2-line kt-v2-panel shrink-0 border-b px-4 py-2' : 'h-full overflow-y-auto flex flex-col px-5 py-6'" role="status" :data-test="strip ? 'machine-strip' : 'machine-notice'">
     <div class="flex gap-3" :class="strip ? 'items-start' : 'm-auto w-full max-w-2xl flex-col items-center text-center'">
       <span v-if="!strip" class="w-12 h-12 rounded-full bg-warm-500/10 flex items-center justify-center"><span class="text-xl text-warm-500" :class="icon" /></span>
       <span v-else class="shrink-0 mt-0.5 text-warm-500" :class="icon" />
@@ -29,19 +30,25 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, ref } from "vue"
 
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
 import { useTakeover } from "@/features/cluster/away/useTakeover"
+import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import WaitingMessages from "@/features/cluster/away/WaitingMessages.vue"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 import { resumeLabel } from "@/platform/api/resumeProgress"
+import { lazyView } from "@/platform/pageVersion/lazyView"
+
+const SavedPearl = lazyView(() => import("@/features/session/side/canvas/SavedPearl.vue"), { prefetch: false })
 
 /**
  * An open session whose machine is away or does not answer: which machine it
  * is, and what one can do. A whole page while there is nothing of the session
- * to show, a `strip` over the session otherwise.
+ * to show, a `strip` over the session otherwise. What was saved can be read: the
+ * pearl the user came for, else the conversation.
  */
 const props = defineProps({
   machine: { type: Object, required: true }, // {nodeId, since, silent}
@@ -65,7 +72,16 @@ const hint = computed(() => {
   return t(targets.value.length ? "machine.wait" : "machine.waitOnly")
 })
 
+const shown = ref(null)
+/** Show the pearl that was chosen to be seen here, or the conversation without one. */
 function read() {
+  const wish = useWantedPearl().bySession[props.sessionId]
+  if (wish) shown.value = { session: props.sessionName, creature: wish.creature, pearl_id: wish.pearlId }
+  else readConversation()
+}
+
+function readConversation() {
+  useSessionDetailStore(props.sessionName).setTab("conv")
   useTabsStore().openTab({ kind: "session-viewer", id: `session:${props.sessionName}`, name: props.sessionName, config_name: props.title || props.sessionName })
 }
 </script>

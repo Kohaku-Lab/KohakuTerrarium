@@ -53,7 +53,8 @@ export function sessionStatus(session) {
  * its one-line summary, else the recipe/creature it started from
  * (`labelFrom` says which); `key` is the storage name, never shown; `recipe` is shown as a chip when it is
  * not the label. `line` is the summary when not already the label, else the
- * latest prompt; both read as plain text, and `summaryText` is the summary as it
+ * latest prompt; `asked` is the first prompt of a session without a summary, unless the
+ * label says it. All read as plain text, and `summaryText` is the summary as it
  * was written. Plus the config, the members and their count, working directory, the
  * project it belongs to (as the server says), its machine, status, origin,
  * the Gem that lives in it or who started it for the user, turn count and the
@@ -69,12 +70,14 @@ export function historyRow(session) {
   const preview = extractTextPreview(session?.preview, 200)
   const lastUser = (session?.last_user || "").trim()
   const line = (labelFrom !== "summary" && summary) || plainLine(lastUser || preview)
+  const asked = plainLine(preview || lastUser)
   return {
     key: session.name,
     label,
     labelFrom,
     recipe,
     line: repeats(line, label) ? "" : line,
+    asked: summary || repeats(asked, label) ? "" : asked,
     summary,
     summaryText,
     summaryFrom: session?.summary_source || "",

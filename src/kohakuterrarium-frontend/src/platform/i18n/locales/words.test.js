@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest"
 import { LANGUAGES } from "@/platform/i18n/languages"
 import { loadLocale, messages, sessionMessages } from "@/platform/i18n/locales"
 import english from "virtual:kt-texts/session/en"
+import deletionEnglish from "virtual:kt-texts/deletion/en"
 import gemsEnglish from "virtual:kt-texts/gems/en"
 import settingsEnglish from "virtual:kt-texts/settings/en"
 
@@ -95,4 +96,11 @@ it("shows the texts of Gems only in parts that load them", () => {
   expect(early).toContain("/src/features/gems/lazy.js")
   expect(early).not.toContain("/src/features/gems/page/GemPage.vue")
   expect(usesOf(Object.keys(gemsEnglish), early)).toEqual([])
+})
+
+it("shows the texts of a deletion only in parts that load them", () => {
+  const early = reachedWithout("/src/features/history/list/deletion/", "i18n/deletionTexts")
+  for (const path of Object.keys(SOURCES))
+    if (path.startsWith("/src/features/canvas/deletion/")) early.delete(path)
+  expect(usesOf(Object.keys(deletionEnglish), early)).toEqual([])
 })

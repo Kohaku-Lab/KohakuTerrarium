@@ -57,23 +57,25 @@ describe("MessageRow app on the canvas", () => {
     state: {},
   }
 
-  function mountHost(pearl) {
+  function mountHost(pearl, { deleted = false, cards = [], surface = "canvas" } = {}) {
     setActivePinia(createPinia())
+    useChatStore().messagesByTab.main = cards
     const Host = defineComponent({
       setup() {
         if (pearl !== undefined)
           providePearlHost({
             creatureOf: () => "alice",
-            store: { find: () => pearl },
+            store: { find: () => pearl, isDeleted: () => deleted },
             open: vi.fn(),
           })
-        return () => h(ChatMessage, { message, messageIdx: 0, tabId: "main" })
+        return () =>
+          h(ChatMessage, { message: { ...message, surface }, messageIdx: 0, tabId: "main" })
       },
     })
     return mount(Host, { global: { stubs: { WidgetBlock: true } } })
   }
-  function mountRow(pearl) {
-    const wrapper = mountHost(pearl)
+  function mountRow(pearl, options) {
+    const wrapper = mountHost(pearl, options)
     return [
       wrapper.find("widget-block-stub").exists(),
       wrapper.find("[data-test='pearl-card']").exists(),
@@ -99,6 +101,14 @@ describe("MessageRow app on the canvas", () => {
     }))
     const wrapper = mountHost({ pearl_id: "w1", versions, latest: versions[2] })
     expect(wrapper.find("[data-test='pearl-card'] b").text()).toBe("Plan 2")
+  })
+
+  it("says once that a page was deleted instead of running it", () => {
+    const cards = [{ role: "pearl", pearlId: "w1", versionId: "v1" }]
+    expect(mountRow(null, { deleted: true })).toEqual([false, true])
+    expect(mountRow(null, { deleted: true, cards })).toEqual([false, false])
+    // The card of a page drawn in the conversation is only for its later versions.
+    expect(mountRow(null, { deleted: true, cards, surface: "chat" })).toEqual([false, true])
   })
 
   it("keeps the widget where nothing lists pearls", () => {

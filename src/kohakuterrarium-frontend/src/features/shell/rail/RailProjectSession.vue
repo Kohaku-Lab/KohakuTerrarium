@@ -25,7 +25,6 @@ import { ElMessage } from "element-plus"
 
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import InlineName from "@/design/InlineName.vue"
-import { deleteSession } from "@/features/history/list/deletion/deleteSession"
 import { historyRow, knownBy, resumeNode, whenLabel } from "@/features/history/list/historyRows"
 import { sessionMenuItems } from "@/features/shell/rail/sessionMenu"
 import { contextMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMenu"
@@ -94,6 +93,7 @@ async function openMenu(anchor) {
 
 async function remove() {
   const name = props.session.name
+  const { deleteSession } = await import("@/features/history/list/deletion/deleteSession")
   if (!(await deleteSession(t, name, knownBy(row.value)))) return
   useSessionDeleteStore().completed = { name }
   emit("deleted", name)

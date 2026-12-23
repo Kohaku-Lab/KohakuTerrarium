@@ -237,7 +237,8 @@
 
   <!-- Widgets (renderer looked up in the widget registry) -->
   <template v-else-if="message.role === 'widget'">
-    <WidgetBlock v-if="!canvasPearl" :widget="widgetView" :host="widgetHost" />
+    <PearlCard v-if="deletedPage" :tab="messageTab" :pearl-id="message.eventId" :title="widgetView.title" />
+    <WidgetBlock v-else-if="!canvasPearl && !hasCards" :widget="widgetView" :host="widgetHost" />
     <PearlCard v-else-if="unrecordedVersion" :tab="messageTab" :pearl-id="canvasPearl.pearl_id" :version-id="unrecordedVersion.version_id" />
   </template>
 
@@ -434,6 +435,10 @@ const canvasPearl = computed(() => {
   return pearlHost.store.find(pearlHost.creatureOf(messageTab.value), props.message.eventId)
 })
 const unrecordedVersion = computed(() => canvasPearl.value?.versions.filter((version) => !version.recorded).pop() || null)
+// A page the user deleted has nothing to run: its cards say so, or one in its place.
+const isDeletedPage = computed(() => !!pearlHost && props.message.role === "widget" && pearlHost.store.isDeleted(pearlHost.creatureOf(messageTab.value), props.message.eventId))
+const hasCards = computed(() => isDeletedPage.value && widgetView.value.surface === "canvas" && (chat.messagesByTab?.[messageTab.value] || []).some((one) => one.role === "pearl" && one.pearlId === props.message.eventId))
+const deletedPage = computed(() => isDeletedPage.value && !hasCards.value)
 const widgetHost = makeWidgetHost({
   store: chat,
   tab: () => messageTab.value,
