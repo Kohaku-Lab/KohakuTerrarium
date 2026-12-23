@@ -15,6 +15,7 @@ vi.mock("@/platform/ws/wsUrl", () => ({
 const settings = vi.hoisted(() => ({ openSettingsSection: vi.fn() }))
 vi.mock("@/features/settings/store/settingsNav", () => settings)
 
+import { useChatStore } from "@/features/chat/store/chat"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 
 import ScreenSide from "./ScreenSide.vue"
@@ -194,5 +195,29 @@ describe("ScreenSide", () => {
     await say(state({ running: false, size: [], error: "Docker does not run" }))
     expect(wrapper.find("[role='alert']").text()).toBe("Docker does not run")
     expect(part("[data-action='start']").element.disabled).toBe(false)
+  })
+
+  it("names the window the creature works in, and stops its call there", async () => {
+    open()
+    await say(PLACES, state({ window: null }), FRAME)
+    const line = () => wrapper.find("[data-testid='work-window']")
+    expect(line().exists()).toBe(false)
+    await say(state({ window: { title: "Heart - Krita", users: true } }))
+    expect(line().text()).toContain("Heart - Krita")
+    expect(wrapper.find("[data-testid='work-window-yours']").exists()).toBe(true)
+    expect(wrapper.find("[data-testid='work-window-stop']").exists()).toBe(false)
+
+    const chat = useChatStore()
+    vi.spyOn(chat, "stopTask").mockResolvedValue()
+    const jobs = {
+      do_1: { name: "computer_do", tab: "bob" },
+      bash_1: { name: "bash", tab: "alice" },
+      do_2: { name: "computer_do[a1b2c3]", tab: "alice" },
+    }
+    chat.runningJobs = jobs
+    session.chat.runningJobs = jobs
+    await nextTick()
+    await wrapper.get("[data-testid='work-window-stop']").trigger("click")
+    expect(chat.stopTask).toHaveBeenCalledWith("do_2")
   })
 })

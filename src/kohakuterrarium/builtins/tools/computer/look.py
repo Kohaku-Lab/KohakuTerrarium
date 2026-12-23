@@ -1,6 +1,5 @@
 """``computer_look``: the screen as a picture, and its words on request."""
 
-from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.tools.arguments import bool_arg, text_arg
@@ -10,6 +9,7 @@ from kohakuterrarium.modules.tool.base import ToolResult
 
 if TYPE_CHECKING:
     from kohakuterrarium.computer.session import ComputerSession
+    from kohakuterrarium.computer.steps.beside import Tell
 
 
 @register_builtin("computer_look")
@@ -52,12 +52,12 @@ class ComputerLookTool(ComputerTool):
         session: "ComputerSession",
         args: dict[str, Any],
         sees: bool,
-        on_wait: Callable[[bool], None],
+        tell: "Tell",
     ) -> ToolResult:
         look = await session.look(
             region=args.get("region"),
             window=text_arg(args, "window") or "",
             words=bool_arg(args, "text") or not sees,
-            on_wait=on_wait,
+            tell=tell,
         )
         return await self.answer([], look, sees)

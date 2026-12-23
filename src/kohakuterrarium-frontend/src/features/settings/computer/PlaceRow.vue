@@ -1,6 +1,6 @@
 <template>
   <SettingsRow :title="t(`computer.place.${place.id}`)" :hint="t(`computer.place.${place.id}.hint`)" :status="status" :tone="tone" :data-place="place.id">
-    <el-popconfirm v-if="place.status === 'ready' && place.walled" :title="t('computer.clear.confirm')" width="280" @confirm="$emit('clear')">
+    <el-popconfirm v-if="place.status === 'ready' && place.installs" :title="t(place.walled ? 'computer.clear.confirm' : 'computer.clear.confirm.open')" width="280" @confirm="$emit('clear')">
       <template #reference>
         <KButton size="sm" variant="ghost" :disabled="busy" data-action="clear">{{ t("computer.clear") }}</KButton>
       </template>

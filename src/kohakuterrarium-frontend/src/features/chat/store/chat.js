@@ -4525,9 +4525,9 @@ const _chatStoreOptions = {
     },
 
     /** Note that `job` waits for the job `id`, or for nothing without one. */
-    _setWait(job, id, tool = "", about = "") {
+    _setWait(job, id, tool = "", about = "", window = "") {
       const name = this.runningJobs[id]?.name || tool || id
-      job.waitingFor = id ? { id, name, about } : null
+      job.waitingFor = id ? { id, name, about, window } : null
       job.waitChangedAt = Date.now()
     },
 
@@ -4563,8 +4563,15 @@ const _chatStoreOptions = {
       if (at === "tool_waiting") {
         const job = this.runningJobs[data.job_id]
         if (job?.tab === source) {
-          this._setWait(job, data.waiting_for, data.waiting_for_tool, data.waiting_for_about)
+          const { waiting_for: id, waiting_for_tool: tool, waiting_for_about: about } = data
+          this._setWait(job, id, tool, about, data.waiting_for_window)
         }
+        return data.job_id || ""
+      }
+      if (at === "tool_window") {
+        const job = this.runningJobs[data.job_id]
+        if (job?.tab === source)
+          job.worksIn = { title: data.works_in, users: !!data.works_in_users }
         return data.job_id || ""
       }
       if (

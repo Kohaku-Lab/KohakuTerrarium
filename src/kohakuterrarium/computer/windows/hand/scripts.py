@@ -1,0 +1,48 @@
+"""Run a script of the creature; the programs it opens stay open."""
+
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+OUTPUT_BYTES = 20_000
+ASK_EVERY_S = 0.1
+_UTF8 = "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); "
+_POWERSHELL = ("powershell.exe", "-NoProfile", "-NonInteractive", "-Command")
+
+
+def command_of(language: str, code: str) -> list[str]:
+    if language == "python":
+        return [sys.executable, "-X", "utf8", "-c", code]
+    return [*_POWERSHELL, _UTF8 + code]
+
+
+def run_script(
+    language: str, code: str, timeout: float, folder: Path, stop: threading.Event
+) -> dict[str, Any]:
+    """Run ``code`` in ``folder``: PowerShell, or Python when it says so."""
+    # a file, as a program left open would keep a pipe open
+    with tempfile.TemporaryFile() as out:
+        child = subprocess.Popen(
+            command_of(language, code),
+            stdin=subprocess.DEVNULL,
+            stdout=out,
+            stderr=subprocess.STDOUT,
+            cwd=folder,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        until = time.monotonic() + timeout
+        while child.poll() is None and time.monotonic() < until and not stop.is_set():
+            time.sleep(ASK_EVERY_S)
+        ended = child.poll()
+        if ended is None:
+            child.kill()
+            child.wait()
+        size = out.seek(0, os.SEEK_END)
+        out.seek(max(0, size - OUTPUT_BYTES))
+        text = out.read().decode("utf-8", "replace").strip()
+    return {"exit": ended, "text": text, "cut": size > OUTPUT_BYTES}

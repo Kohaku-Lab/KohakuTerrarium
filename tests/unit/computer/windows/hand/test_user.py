@@ -1,0 +1,79 @@
+"""What the user does at the desktop they share with a creature."""
+
+import pytest
+
+from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
+from kohakuterrarium.computer.windows.hand.user import FrontGuard, UserWatch
+from tests.helpers.fake_windows import USERS, FakeApi
+
+
+@pytest.fixture
+def api():
+    api = FakeApi()
+    api.open(1, "Bank", (0, 0, 900, 700), USERS)
+    api.front_window = 1
+    return api
+
+
+def guard_of(api, *taken) -> FrontGuard:
+    desk = WindowsDesk(api)
+    for window in taken:
+        desk.take_in(window)
+    return FrontGuard(api, desk.belongs)
+
+
+def test_the_front_goes_back_to_the_user_unless_they_took_it(api):
+    guard = guard_of(api)
+    api.open(2, "Paint", (100, 50, 400, 300))
+    api.front_window = 2
+    assert guard.look() and api.front_window == 1
+    # a click of the user on the window is their own wish
+    api.front_window, api.idle = 2, 20
+    assert not guard.look() and api.front_window == 2
+
+
+def test_the_front_that_is_given_back_is_the_users_latest(api):
+    guard = guard_of(api)
+    api.open(5, "Mail", (0, 0, 10, 10), USERS)
+    api.front_window = 5
+    assert not guard.look()
+    api.open(2, "Paint", (100, 50, 400, 300))
+    api.front_window = 2
+    assert guard.look() and api.front_window == 5
+
+
+def test_a_dialog_stays_in_front_only_over_the_window_the_user_has_there(api):
+    api.open(5, "Krita", (0, 0, 900, 700), USERS)
+    guard = guard_of(api, 5)
+    api.open(6, "Scale image", (0, 0, 90, 70), USERS, owner=5)
+    api.front_window = 6
+    assert guard.look() and api.front_window == 1
+    api.front_window, api.idle = 5, 20
+    assert not guard.look()
+    api.front_window, api.idle = 6, 60_000
+    assert not guard.look() and api.front_window == 6
+
+
+def test_typing_and_clicking_is_work_in_a_window_and_moving_is_not(api):
+    now = [0.0]
+    api.open(2, "Notes", (0, 0, 9, 9), USERS)
+    api.open(3, "Find", (0, 0, 9, 9), USERS, owner=1)
+    watch = UserWatch(api, lambda: now[0])
+    assert not watch.works_in(1)
+
+    api.idle, api.pointer_at = 0, (5, 5)
+    watch.look()
+    assert not watch.works_in(1)
+    api.idle = 1
+    watch.look()
+    assert watch.works_in(1) and watch.works_in(3) and not watch.works_in(2)
+    now[0] = 1.9
+    watch.look()
+    assert watch.works_in(1)
+    now[0] = 2.0
+    assert not watch.works_in(1)
+
+    # a drag moves the pointer, with the button down
+    api.pointer_at, api.button = (9, 9), True
+    watch.look()
+    assert watch.works_in(1)

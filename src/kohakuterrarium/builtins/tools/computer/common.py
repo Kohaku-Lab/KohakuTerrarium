@@ -10,7 +10,8 @@ from kohakuterrarium.builtins.tools.arguments import ArgumentError
 from kohakuterrarium.computer.access import ComputerAccess, computer_access
 from kohakuterrarium.computer.errors import ComputerError
 from kohakuterrarium.computer.pictures import enlarged, fitted
-from kohakuterrarium.computer.places.protocol import Region
+from kohakuterrarium.computer.places.protocol import AtWork, Region
+from kohakuterrarium.computer.steps.beside import Tell
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -32,8 +33,8 @@ PLACE_ARG = "place"
 PICTURE_BYTES = 500_000
 ENLARGED_SIDE = 1280
 SHOWN_WORDS = 120
+SHOWN_OTHERS = 30
 MEDIA_POLICY = MediaPolicy(persist=True, pinned=False, inline_fallback=True)
-USER_HOLDS = "you have the control of the screen"
 NO_PLUGIN = (
     "the computer tools need a place to work, which the user chooses in the settings"
 )
@@ -77,7 +78,7 @@ class ComputerTool(BaseTool):
         session: "ComputerSession",
         args: dict[str, Any],
         sees: bool,
-        on_wait: Callable[[bool], None],
+        tell: Tell,
     ) -> ToolResult:
         """Do the call at ``session``."""
         raise NotImplementedError
@@ -100,26 +101,45 @@ class ComputerTool(BaseTool):
         try:
             self._check_names(args)
             session = access.session(str(args.get(PLACE_ARG) or ""))
-            on_wait = partial(self._tell_waiting, context)
-            return await self.work(session, args, access.sees, on_wait)
+            tell = Tell(
+                partial(self._tell_waiting, context),
+                partial(self._tell_window, context),
+            )
+            return await self.work(session, args, access.sees, tell)
         except (ArgumentError, ComputerError) as exc:
             return ToolResult(error=f"{self.tool_name}: {exc}")
 
-    def _tell_waiting(self, context: ToolContext | None, waits: bool) -> None:
-        """Say in the chat that this call waits for the user, or that it goes on."""
+    def _tell_waiting(
+        self, context: ToolContext | None, about: str, window: str
+    ) -> None:
+        """Say in the chat what this call waits for; nothing means that it goes on."""
+        waiting = {
+            "waiting_for": "user" if about else "",
+            "waiting_for_tool": "you" if about else "",
+            "waiting_for_about": about,
+            "waiting_for_window": window,
+        }
+        self._notify(context, "tool_waiting", about or "goes on", waiting)
+
+    def _tell_window(self, context: ToolContext | None, window: AtWork) -> None:
+        """Say in the chat in which window of the user's desktop this call works."""
+        works = {"works_in": window.title, "works_in_users": window.users}
+        self._notify(context, "tool_window", window.title, works)
+
+    def _notify(
+        self,
+        context: ToolContext | None,
+        kind: str,
+        detail: str,
+        metadata: dict[str, Any],
+    ) -> None:
         router = getattr(getattr(context, "agent", None), "output_router", None)
-        if router is None:
-            return
-        router.notify_activity(
-            "tool_waiting",
-            f"[{self.tool_name}] {USER_HOLDS if waits else 'goes on'}",
-            metadata={
-                "job_id": context.job_id,
-                "waiting_for": "user" if waits else "",
-                "waiting_for_tool": "you" if waits else "",
-                "waiting_for_about": USER_HOLDS if waits else "",
-            },
-        )
+        if router is not None:
+            router.notify_activity(
+                kind,
+                f"[{self.tool_name}] {detail}",
+                metadata={"job_id": context.job_id, **metadata},
+            )
 
     def _check_names(self, args: dict[str, Any]) -> None:
         allowed = {*self.arguments, PLACE_ARG, "content"}
@@ -168,11 +188,21 @@ def _in_words(look: "Look") -> list[str]:
         lines.append("Windows, the front one last:")
         lines += [
             f"- {window.title or '(no title)'} [{window.x}, {window.y}, "
-            f"{window.width}, {window.height}]" + (" active" if window.active else "")
+            f"{window.width}, {window.height}]"
+            + (" active" if window.active else "")
+            + (", the user's own" if window.users else "")
             for window in look.windows
         ]
     else:
         lines.append("No window is open.")
+    if look.others:
+        lines.append(
+            "The user has these open too; one is there for you when they ask for it, "
+            "by computer_look with `window`:"
+        )
+        lines += [f"- {title}" for title in look.others[:SHOWN_OTHERS]]
+        if (more := len(look.others) - SHOWN_OTHERS) > 0:
+            lines.append(f"and {more} more")
     if look.words is not None:
         lines.append("Words read, with their middle point:")
         lines += [

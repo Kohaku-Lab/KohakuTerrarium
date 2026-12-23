@@ -7,7 +7,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from kohakuterrarium.computer.android.sdk.fetch import fetch_file, fetch_text, unpack
+from kohakuterrarium.computer.shared.fetch import fetch_file, fetch_text, unpack
 from kohakuterrarium.computer.android.sdk.packages import (
     IMAGES_LIST,
     PROGRAMS_LIST,
