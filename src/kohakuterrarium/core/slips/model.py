@@ -21,6 +21,7 @@ class Slip:
     compaction may use it. ``meta`` is kept with it and never shown to the model.
     ``pair`` is the turn and branch it was written for. ``back`` binds it to a
     message of the user, counted back from the newest one recorded before it.
+    ``lasting`` says whether it still waits after the session was closed.
     """
 
     text: str
@@ -30,6 +31,7 @@ class Slip:
     meta: dict[str, Any] = field(default_factory=dict)
     pair: Pair | None = None
     back: int | None = None
+    lasting: bool = False
     id: str = field(default_factory=_new_id)
 
     def info(self) -> dict[str, Any]:

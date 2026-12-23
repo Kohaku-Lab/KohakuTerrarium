@@ -463,6 +463,11 @@ def set_level(level: int | str) -> None:
         _stderr_handler.setLevel(level)
 
 
+def get_level_name() -> str:
+    """The name of the level of all kohakuterrarium loggers."""
+    return logging.getLevelName(logging.getLogger("kohakuterrarium").level)
+
+
 def disable_colors() -> None:
     """Disable colored output (useful for logging to files)."""
     if _handler:

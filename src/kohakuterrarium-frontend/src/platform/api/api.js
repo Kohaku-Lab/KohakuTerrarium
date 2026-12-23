@@ -503,6 +503,12 @@ export const terrariumAPI = {
     return data
   },
 
+  /** Have a creature go on with the turn that a crash cut off. */
+  async goOn(id, name) {
+    const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/go-on`)
+    return data
+  },
+
   /** Start a stopped creature in place (it stays in its graph). */
   async startCreature(id, name) {
     const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/start`)
@@ -1426,6 +1432,22 @@ export const sessionAPI = {
 // A node-routed request also outlasts the host's wait on that worker.
 const _nodeQuery = (node) =>
   node && node !== "_host" ? { params: { node }, timeout: nodeProxiedTimeout() } : undefined
+/** The process that runs the creatures of this account: `{separate, state, …}`. */
+export const ownNodeAPI = {
+  async get() {
+    const { data } = await api.get("/node")
+    return data
+  },
+  async start() {
+    const { data } = await api.post("/node/start")
+    return data
+  },
+  async restart() {
+    const { data } = await api.post("/node/restart")
+    return data
+  },
+}
+
 export const settingsAPI = {
   /** Session one-line summary settings: `{source, every_n_turns, model, sources, source_override}`. */
   async getSessionSummary() {
@@ -1443,6 +1465,15 @@ export const settingsAPI = {
   },
   async saveSpawn(values) {
     const { data } = await api.put("/settings/spawn", values)
+    return data
+  },
+  /** Where creatures run: `{process, can_separate, from_environment}`. */
+  async getNode() {
+    const { data } = await api.get("/settings/node")
+    return data
+  },
+  async saveNode(values) {
+    const { data } = await api.put("/settings/node", values)
     return data
   },
   async getKeys(node = "_host") {
@@ -1496,8 +1527,11 @@ export const settingsAPI = {
     invalidateProviderModels(backend?.name)
     return data
   },
-  async deleteBackend(name) {
-    const { data } = await api.delete(`/settings/backends/${name}`)
+  /** Delete a user's provider, with `presets` its presets too; the answer says what lost its model. */
+  async deleteBackend(name, { presets = false } = {}) {
+    const { data } = await api.delete(`/settings/backends/${encodeURIComponent(name)}`, {
+      params: { presets },
+    })
     invalidateProviderModels(name)
     return data
   },

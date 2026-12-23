@@ -53,6 +53,7 @@ import { createHistoryPageController } from "@/features/chat/store/history/pageC
 import { carriedEvents } from "@/features/chat/store/carry"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
 import { conflictCodeText, translate } from "@/platform/i18n/i18n"
+import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
 import { ensureBuiltinWidgetRenderers } from "@/features/chat/widgets/builtin"
 import { legacyKindOf, widgetFromMessage } from "@/features/chat/widgets/widgetModel"
@@ -74,6 +75,24 @@ const COMMAND_INVENTORY_TTL_MS = 30_000
 // guard alive forever — after this many incomplete retries the guard is
 // dropped and the view reconciles to whatever the backend has.
 const BRANCH_RESYNC_MAX_RETRIES = 40
+
+/** The row of a trigger that fired; its content may be text or a list of parts. */
+function _triggerMessage(data, id, timestamp) {
+  const channel = data.channel || ""
+  const sender = data.sender || ""
+  const label = channel ? `channel: ${channel}` : data.trigger_id || data.name || ""
+  return {
+    id,
+    role: "trigger",
+    content: sender ? `${label} from ${sender}` : label,
+    triggerContent: extractTextPreview(data.content, Infinity),
+    triggerName: data.trigger_id || "",
+    triggerUiName: data.ui_name || "",
+    channel,
+    sender,
+    timestamp,
+  }
+}
 
 /** Transcript marker for a turn that a Drive delivery started. */
 function _driveTurnMessage(data, id, timestamp) {
@@ -1651,22 +1670,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       const at = evt.activity_type
       if (at === "trigger_fired") {
         cur = null
-        const ch = evt.channel || ""
-        const sender = evt.sender || ""
-        pushKeyed(
-          {
-            id: stableId("h_"),
-            role: "trigger",
-            content: ch ? `channel: ${ch}${sender ? ` from ${sender}` : ""}` : evt.name,
-            triggerContent: evt.content || "",
-            triggerName: evt.trigger_id || "",
-            triggerUiName: evt.ui_name || "",
-            channel: ch,
-            sender,
-            timestamp: "",
-          },
-          evt,
-        )
+        pushKeyed(_triggerMessage(evt, stableId("h_"), ""), evt)
       } else if (at === "drive_turn") {
         cur = null
         pushKeyed(_driveTurnMessage(evt, stableId("drv_"), ""), evt)
@@ -1839,22 +1843,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       )
     } else if (t === "trigger_fired") {
       cur = null
-      const ch = evt.channel || ""
-      const sender = evt.sender || ""
-      pushKeyed(
-        {
-          id: stableId("h_"),
-          role: "trigger",
-          content: ch ? `channel: ${ch}${sender ? ` from ${sender}` : ""}` : "",
-          triggerContent: evt.content || "",
-          triggerName: evt.trigger_id || "",
-          triggerUiName: evt.ui_name || "",
-          channel: ch,
-          sender,
-          timestamp: "",
-        },
-        evt,
-      )
+      pushKeyed(_triggerMessage(evt, stableId("h_"), ""), evt)
     } else if (t === "tool_call") {
       addTool(evt.name, "tool", evt.args || {}, evt.call_id || evt.job_id, _evtStartedTs(evt))
       if (cur) addHistoryKey(cur, evt)
@@ -4897,21 +4886,7 @@ const _chatStoreOptions = {
       }
 
       if (at === "trigger_fired") {
-        const channel = data.channel || ""
-        const sender = data.sender || ""
-        const label = channel ? `channel: ${channel}` : name
-        const from = sender ? ` from ${sender}` : ""
-        msgs.push({
-          id: "trig_" + Date.now(),
-          role: "trigger",
-          content: `${label}${from}`,
-          triggerContent: data.content || "",
-          triggerName: data.trigger_id || "",
-          triggerUiName: data.ui_name || "",
-          channel,
-          sender,
-          timestamp: new Date().toISOString(),
-        })
+        msgs.push(_triggerMessage(data, "trig_" + Date.now(), new Date().toISOString()))
         return
       }
 

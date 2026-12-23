@@ -66,7 +66,7 @@ terrarium:
 这套接线的作用如下：
 
 - `listen` 会为生物挂上 `ChannelTrigger`。消息一旦到达这些 channel，生物就会被唤醒并看到这条消息。
-- `can_send` 列出了该生物的 `send_message` 工具允许写入哪些 channel。未列出的 channel 不能发送。
+- `can_send` 列出了该生物的 `send_message` 工具允许写入哪些 channel。一般生物不能向未列出的 channel 发送；特权生物能在所有 channel 上发送。
 - Channels 只需要在 `channels:` 中定义一次（带可选的一行描述）。所有频道都是广播：每个 listener 都会收到每一次 send。
 
 这里直接把 `system_prompt:` 写在配置中，是为了让教程能在一页内看完。实际长期使用时，更推荐使用 `system_prompt_file:`。

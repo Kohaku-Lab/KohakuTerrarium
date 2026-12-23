@@ -18,6 +18,7 @@
           <KButton v-if="editing" size="sm" variant="ghost" data-action="delete" @click="emit('delete', preset)"><span class="i-carbon-trash-can text-coral" />{{ t("common.delete") }}</KButton>
         </div>
       </header>
+      <p v-if="saved && preset?.provider_missing" class="m-0 kt-text-caption text-amber-shadow dark:text-amber-light" role="status" data-provider-gone>{{ t("deleteProvider.gone", { name: preset.provider }) }}</p>
 
       <SettingsGroup :title="t('settings.models.section.model')">
         <div class="p-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]">

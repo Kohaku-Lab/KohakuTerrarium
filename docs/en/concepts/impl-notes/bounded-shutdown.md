@@ -11,16 +11,13 @@ tags:
 
 ## The problem this solves
 
-Cancellation settlement (PR #583) made ordinary cancellation idempotent:
-an interrupt sends one `Task.cancel()`, and a later `stop()` joins that
-request instead of interrupting cleanup again. That protects tool
-history, but a tool or cleanup coroutine can suppress cancellation or
-wait forever. Then an unbounded `stop()` never returns.
-
-The older behaviour sent a second `cancel()` during shutdown. That
-sometimes broke a stuck cleanup, but it could also lose results and
-interrupt resource release, and it still could not stop uncooperative
-work. Repeated `Task.cancel()` is not a termination guarantee.
+Ordinary cancellation is idempotent: an interrupt sends one
+`Task.cancel()`, and a later `stop()` joins that request instead of
+interrupting cleanup again. That protects tool history, but a tool or
+cleanup coroutine can suppress cancellation or wait forever, and an
+unbounded `stop()` then never returns. A second `cancel()` is no way
+out: it can lose results and interrupt resource release, and it still
+does not stop uncooperative work.
 
 ## Options considered
 
@@ -37,10 +34,8 @@ work. Repeated `Task.cancel()` is not a termination guarantee.
 `await agent.stop(grace=None, force=False)` returns a `ShutdownReport`.
 
 - **No `grace`:** the shutdown waits for cooperative settlement
-  indefinitely. This is the previous behaviour and stays the default.
-  Cleanup stages are awaited inline, so stop yields to the event loop
-  at the same points as before and a live turn cannot progress further
-  before it is cancelled.
+  indefinitely. This is the default. Cleanup stages are awaited inline,
+  so a live turn cannot progress further before it is cancelled.
 - **`grace=<seconds>`:** sets one monotonic deadline shared by every
   stage (plugins, processing task, turn lock, consumer, MCP, tool jobs,
   sub-agents, interrupt finalizers, triggers, input, compaction,

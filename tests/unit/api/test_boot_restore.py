@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import kohakuterrarium.session.run_state as rs
+from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.api import boot_restore
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.scopes import Scopes, _user_session_dir
@@ -17,12 +18,12 @@ from kohakuterrarium.studio.sessions.live import live_sessions
 
 def test_auto_resume_is_on_unless_turned_off(monkeypatch):
     monkeypatch.delenv("KT_AUTO_RESUME", raising=False)
-    assert boot_restore.auto_resume_enabled() is True
+    assert auto_resume_enabled() is True
     for off in ("0", "false", "OFF", " no "):
         monkeypatch.setenv("KT_AUTO_RESUME", off)
-        assert boot_restore.auto_resume_enabled() is False
+        assert auto_resume_enabled() is False
     monkeypatch.setenv("KT_AUTO_RESUME", "1")
-    assert boot_restore.auto_resume_enabled() is True
+    assert auto_resume_enabled() is True
 
 
 def test_resolver_maps_the_shared_dir_and_rejects_others(monkeypatch, tmp_path):

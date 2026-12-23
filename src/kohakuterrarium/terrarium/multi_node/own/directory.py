@@ -1,0 +1,88 @@
+"""What the node process of this computer runs, known here without asking it.
+
+The node sends the graphs that changed before it answers the request that changed
+them, so a caller finds what it just did.
+"""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from functools import partial
+from typing import Any
+
+from kohakuterrarium.terrarium.graph.topology import GraphTopology
+from kohakuterrarium.terrarium.service.dto import CreatureInfo
+from kohakuterrarium.terrarium.service.wire import (
+    unpack_creature_info,
+    unpack_graph_topology,
+)
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+
+@dataclass(frozen=True)
+class KnownGraph:
+    """One graph of the node; ``facts`` is what Studio told of its session."""
+
+    topology: GraphTopology
+    creatures: dict[str, CreatureInfo]
+    facts: Mapping[str, Any]
+
+
+@dataclass
+class OwnDirectory:
+    """The graphs of the node, as it reported them last."""
+
+    graphs: dict[str, KnownGraph] = field(default_factory=dict)
+    # What Studio told of the node itself.
+    about: Mapping[str, Any] = field(default_factory=dict)
+    # Called after a report, with the ids of the graphs that changed or went.
+    on_change: list[Callable[[set[str]], None]] = field(default_factory=list)
+    # Called when the node has told everything it runs, after each of its starts.
+    on_start: list[Callable[[], None]] = field(default_factory=list)
+
+    def take(self, report: Mapping[str, Any]) -> None:
+        """Take in a report; a ``full`` one names every graph there is."""
+        packed: dict[str, Any] = report["graphs"]
+        self.about = report["about"]
+        changed = set(packed)
+        if report.get("full"):
+            changed |= set(self.graphs)
+            self.graphs = {}
+        for graph_id, one in packed.items():
+            if one is None:
+                self.graphs.pop(graph_id, None)
+                continue
+            infos = [unpack_creature_info(info) for info in one["creatures"]]
+            self.graphs[graph_id] = KnownGraph(
+                unpack_graph_topology(one["topology"]),
+                {info.creature_id: info for info in infos},
+                one["facts"],
+            )
+        tells: list[Callable[[], None]] = [partial(t, changed) for t in self.on_change]
+        if report.get("full"):
+            tells += self.on_start
+        for tell in tells:
+            try:
+                tell()
+            except Exception:
+                logger.exception("a change of the sessions was not taken in")
+
+    def creatures(self) -> list[CreatureInfo]:
+        return [
+            one for graph in self.graphs.values() for one in graph.creatures.values()
+        ]
+
+    def creature(self, creature_id: str) -> CreatureInfo | None:
+        for graph in self.graphs.values():
+            if (found := graph.creatures.get(creature_id)) is not None:
+                return found
+        return None
+
+    def facts(self, graph_id: str) -> Mapping[str, Any] | None:
+        """What Studio told of a session; None when the node does not run it."""
+        found = self.graphs.get(graph_id)
+        return None if found is None else found.facts
+
+
+__all__ = ["KnownGraph", "OwnDirectory"]

@@ -96,6 +96,7 @@ import { useRoute, useRouter } from "vue-router"
 import SessionIdentityCard from "@/features/history/viewer/tabs/SessionIdentityCard.vue"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { sessionAPI } from "@/platform/api/api"
+import { dateText } from "@/platform/time/dateText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()
@@ -130,7 +131,7 @@ const statusClass = computed(() => {
 function formatDate(iso) {
   if (!iso) return "—"
   try {
-    return new Date(iso).toLocaleString()
+    return dateText(new Date(iso))
   } catch {
     return iso
   }

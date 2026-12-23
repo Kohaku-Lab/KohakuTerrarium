@@ -30,6 +30,7 @@ from kohakuterrarium.session.pearls.record import (
     new_version,
 )
 from kohakuterrarium.session.pearls.texts import TEXT_TYPES, keep_text
+from kohakuterrarium.session.pearls.told import tell_change
 from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
 from kohakuterrarium.terrarium.creature.naming import record_key
 
@@ -116,7 +117,9 @@ async def restore_pearl(
             await _show_page(creature.agent, store, pearl_id, version, content)
         change = {"kind": "restored", "from": version["version_id"]}
         restored = _by_user(pearl_id, version, version["artifact"], change, page)
-        await book.add(restored, content)
+        kept = await book.add(restored, content)
+        if newest is not None:
+            await tell_change(creature.agent, book, newest, kept)
     return await creature_pearls(creature, store)
 
 
@@ -129,6 +132,8 @@ async def save_pearl(
     title: str | None = None,
 ) -> dict[str, Any]:
     """Append the user's own text or title as the newest version; returns the pearls.
+
+    The creature reads of it with its next message.
 
     ``based_on`` is the version the user started from. When a newer one exists
     nothing is saved and :class:`ConflictError` is raised.
@@ -170,7 +175,8 @@ async def save_pearl(
             }
             await _show_page(creature.agent, store, pearl_id, {**version, **page}, raw)
         saved = _by_user(pearl_id, version, artifact, {"kind": "edited"}, page)
-        await book.add(saved, raw)
+        kept = await book.add(saved, raw)
+        await tell_change(creature.agent, book, newest, kept)
     return await creature_pearls(creature, store)
 
 

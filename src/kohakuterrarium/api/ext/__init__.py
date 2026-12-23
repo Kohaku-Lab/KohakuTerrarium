@@ -33,10 +33,16 @@ from kohakuterrarium.modules.ui_owner import (
     OwnerForbiddenError,
     UICallContext,
 )
+from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.terrarium import LocalTerrariumService, TerrariumService
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 EXT_PACKAGE_SCOPE_KEY = "kt.ext.package"
+# The packages that were told about ``current_service``.
+_warned: set[str] = set()
 
 
 def caller_is_admin(conn: HTTPConnection, user: User | None) -> bool:
@@ -90,13 +96,35 @@ def current_service(
 
 
 def current_engine(
+    conn: HTTPConnection,
     service: TerrariumService = Depends(get_service),
 ) -> Any:
     """The engine of this computer behind :func:`current_service`.
 
-    It does not know the creatures of connected machines; :func:`current_service`
-    reaches those too.
+    It knows neither the creatures of connected machines nor, when the creatures run
+    in a process of their own, those of this computer; :func:`current_service` reaches
+    them all.
     """
+    package = package_name(conn) or "an extension"
+    if directory_of(service) is not None:
+        raise HTTPException(
+            status_code=501,
+            detail={
+                "error": "engine_elsewhere",
+                "message": (
+                    f"The page of {package} uses current_engine, but the creatures "
+                    "run in a process of their own here. It has to use "
+                    "current_service instead."
+                ),
+            },
+        )
+    if package not in _warned:
+        _warned.add(package)
+        logger.warning(
+            "A page uses current_engine; current_service also reaches creatures "
+            "in other processes and on other machines",
+            package=package,
+        )
     return service.engine
 
 

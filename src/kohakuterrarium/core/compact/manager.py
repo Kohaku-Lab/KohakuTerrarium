@@ -26,6 +26,7 @@ from kohakuterrarium.core.compact.text import (
     split_for_summary,
     summary_input,
     summary_prompt,
+    what_follows,
 )
 from kohakuterrarium.core.compact.window import mandatory_tokens, request_tokens
 from kohakuterrarium.core.conversation.slips import without_slip_text
@@ -396,8 +397,9 @@ class CompactManager:
                 return
 
             # What the summary covers is fixed here, while the turn goes on.
+            follows = what_follows(messages[boundary:])
             captured, metadata = await self._capture(compact_messages, live_turn_count)
-            text = await asyncio.to_thread(summary_input, captured)
+            text = await asyncio.to_thread(summary_input, captured) + follows
             source_path = (
                 {tuple(pair) for pair in metadata["compact_source_path"]}
                 if metadata["compact_source_path"]

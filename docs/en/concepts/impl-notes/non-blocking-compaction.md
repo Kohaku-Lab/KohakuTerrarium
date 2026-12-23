@@ -79,6 +79,13 @@ Flow:
   for word, under `### Carried Over`. The list takes at most a quarter of the
   room of a summary, and newer text holds over it. A value that the first
   summary after it leaves out is not covered; notes are for those.
+- **What the summarizer reads.** A tool result of more than 500 characters is
+  shortened (`core/compact/excerpt.py`). In a repetitive text, such as a log,
+  the lines that differ from the rest are shown, in up to 1,000 characters; of
+  any other text the beginning and the end. A changed value in a line that
+  looks like all others is not seen. Behind the messages stands that the
+  conversation goes on, with the beginning of what the same turn says next, so
+  that an answered question is not called open.
 - **Opt-out per creature.** `compact.enabled: false` disables automatic
   triggers while leaving the explicit `/compact` command available.
 

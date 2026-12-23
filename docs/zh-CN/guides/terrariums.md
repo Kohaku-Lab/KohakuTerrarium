@@ -13,11 +13,21 @@ tags:
 
  **生态瓶** 是托管行程内所有运行中生物的运行时引擎。一只独立的 Agent 就是引擎里只有一只生物的图；多生物团队则是用频道连起来的连通图。引擎负责生命周期、共用频道、热插拔、输出接线、以及在图变化时跟著走的拓扑 + session 记账。它本身不执行 LLM、也没有推理回圈，LLM 与推理都活在它内部的生物里。引擎**真正决定**的是结构：哪些生物共享一个连通分量、哪个频道触发器在哪只 agent 上点火、每个回合结束的输出送往何处、哪个 session store 撑住哪个图。生物本身不知道自己在生态瓶里，它们只知道自己 listen 哪些频道名字、能送到哪些频道名字，而引擎让那些名字变成真的。
 
-`terrarium.yaml` 设定档则成为一份 **recipe**：「加这些生物、宣告这些频道、接这些边」的序列，套用到引擎上。它不再是一种独立的实体。
+`terrarium.yaml` 配置文件是一份 **recipe**：「加这些生物、宣告这些频道、接这些边」的序列，套用到引擎上。
 
 相关概念：[生态瓶概念](../concepts/multi-agent/terrarium.md)、[特权节点](../concepts/multi-agent/privileged-node.md)、[动态图](../concepts/multi-agent/dynamic-graph.md)、[频道](../concepts/modules/channel.md)。
 
 我们把生态瓶当作横向多代理协作的 **提案架构**：这些零件凑得起来 (接线 + 频道 + 热插拔 + 观察 + 向 root 回报 lifecycle)，kt-biome 的四个生态瓶把它们完整跑过一轮。还在摸索的是惯用写法；看下面的 [如实定位](#如实定位) 与 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+
+## 在哪里设置
+
+| 要做的事 | 网页、桌面应用 | ktui | 命令行、文件 |
+|---|---|---|---|
+| 把一个团队写成配方 | | | 含有 `terrarium.yaml` 的文件夹 |
+| 启动 | **新会话** → **由配置** | | `kt run <recipe>`、`kt-ui <recipe>` |
+| 在运行中的会话加入生物或频道 | 关系图 → **添加** | Graph 页（`alt+2`），或 `/spawn` | `kt run` 的 `--add`、`--channel` |
+| 改变谁听得到谁 | 关系图 | Graph 页 | 配方里的 `channels` 与 `output_wiring` |
+| 设置团队能长多大 | 设置 → **生物运行**；单只生物则在关系图里它的详细信息 | Settings（`alt+5`）→ **Spawned creatures** | `kt config spawn` |
 
 ## 设置结构
 
@@ -118,7 +128,7 @@ async with Terrarium(
 
 ## 频道怎么接起来
 
-每只生物的每个 `listen:` 项目，执行期会注册一个 `ChannelTrigger`，消息到的时候叫醒控制器。System prompt 会收到一小段拓扑描述，告诉生物自己 listen 哪些频道、可以送到哪些。
+每只生物的每个 `listen:` 项目，执行期会注册一个 `ChannelTrigger`，消息到的时候叫醒控制器。System prompt 会收到一小段拓扑描述，告诉生物自己 listen 哪些频道、可以送到哪些；对特权生物来说，后者是图中的每一条频道。
 
 `send_message` 工具会自动加上去；生物用 `channel` 与 `message` 参数调用它。默认 bracket 格式长这样：
 
@@ -152,6 +162,7 @@ Recipe 里的 `root:` 关键字会把图内的一只生物提升为[特权节点
 
 - 自动 listen 它所在图中的每一条频道。
 - 收 `report_to_root`，其他每只生物都被接线为可送往该频道。
+- 能在图中的每一条频道上发送，和每只特权生物一样，不需要 `can_send`。
 - 在整张图上使用[组工具](../concepts/glossary.md#group-tools--组工具)。其他成员有同样的工具，用在自己的团队上。
 - 自动收到一段产生的「图感知」prompt，列出当前的生物、频道、listen / send 接线、输出接线边；该段会在拓扑变化时刷新。
 - 生态瓶跑 TUI/CLI 时，它就是面向用户的介面。

@@ -51,16 +51,16 @@ plugins:
 
 A plugin that is on only by default yields: if one of its tools has a name a
 configured tool or another plugin already uses, it is turned off with a
-warning instead of failing the build. A user's own toggle in the Plugins tab is
+warning instead of failing the build. A user's own toggle in the settings of the session is
 saved with the session and wins on resume. KohakuTerrarium's own MCP tool
-server, which has no chat client, starts all three off.
+server, which has no chat client, starts them all off.
 
 ## `sandbox`
 
 Hard capability gate. Restricts what tools and subprocesses can do
 without modifying the tools themselves. Implementation:
 `src/kohakuterrarium/builtins/plugins/sandbox/plugin.py`. Profile
-presets: `src/kohakuterrarium/modules/sandbox/profile.py`.
+presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
 
 ### Options
 
@@ -75,7 +75,7 @@ presets: `src/kohakuterrarium/modules/sandbox/profile.py`.
 | `syscall` | enum | `default` / `pure` / `fs` / `shell` / `any` | from profile | Subprocess capability level. |
 | `env` | enum | `default` / `filtered` / `inherit` | from profile | Subprocess environment handling. |
 | `tmp` | enum | `default` / `private` / `shared` | from profile | Temp directory isolation. |
-| `fs_deny` | list[str] | paths | `[]` | Additional path deny-list (env-var expansion supported). |
+| `fs_deny` | list[str] | paths | `[]` | Paths denied in addition to the built-in list (env-var expansion supported). |
 | `network_allowlist` | list[str] | hostnames | `[]` | Allowed hosts when `network=allow`. Empty list = allow all when network is allowed. |
 | `os_enforce` | enum | `auto` / `require` / `off` | `auto` | Kernel write confinement for subprocesses (macOS `sandbox-exec`, Linux Landlock). `auto` = confine where the OS supports it, `require` = refuse to spawn where it does not, `off` = policy checks only. |
 | `host_api` | enum | `deny` / `allow` | `deny` | Reach of the KohakuTerrarium API servers running on this machine with the same config directory (the server hosting the creature included). `deny` = tools, the `network_policy` service and subprocesses cannot connect to the ports those servers listen on, so a creature cannot change its own sandbox or other sessions through the HTTP API. Subprocesses are stopped by the kernel on macOS only; on Linux a shell command can still connect. |
@@ -88,16 +88,19 @@ presets: `src/kohakuterrarium/modules/sandbox/profile.py`.
 | Profile     | fs_read | fs_write   | network | syscall | env      |
 |-------------|---------|------------|---------|---------|----------|
 | `PURE`      | deny    | deny       | deny    | pure    | filtered |
-| `READ_ONLY` | broad   | deny       | default | fs      | default  |
-| `WORKSPACE` | default | workspace  | allow   | fs      | default  |
-| `NETWORK`   | deny    | deny       | allow   | default | default  |
-| `SHELL`     | default | workspace  | allow   | shell   | filtered |
+| `READ_ONLY` | broad   | deny       | deny    | fs      | filtered |
+| `WORKSPACE` | broad   | workspace  | allow   | fs      | filtered |
+| `NETWORK`   | deny    | deny       | allow   | pure    | filtered |
+| `SHELL`     | broad   | workspace  | allow   | shell   | filtered |
 
 ### Behaviour
 
-- **Path scopes**: `default` allows under `cwd`; `workspace` allows
-  under `cwd` and rejects parent traversal; `broad` allows anywhere
-  except `fs_deny`; `deny` blocks all paths.
+- **Path scopes**: `workspace` allows the working directory (for writes
+  also the system temp directories and the user caches); `broad` allows
+  anywhere; `deny` blocks all paths. Under every scope the deny-list wins:
+  a built-in list of credential and shell start-up files, `/etc` and the
+  KohakuTerrarium config directory, plus your `fs_deny`. `default` in an
+  option means the value of the profile.
 - **Network gating**: when `network=allow` and `network_allowlist`
   is set, only listed hosts pass the check; otherwise all hosts pass.
   When `network=deny`, all network tool calls raise `PluginBlockError`.
@@ -173,10 +176,11 @@ presets: `src/kohakuterrarium/modules/sandbox/profile.py`.
 - **Subprocess gating**: the plugin publishes a `subprocess_runner`
   service via `runtime_services()`. Tools that need to spawn
   subprocesses (`bash`, etc.) consume it from
-  `ToolContext.runtime_services`. The runner checks syscall level
-  (`pure` blocks all spawns, `fs` blocks network calls, `shell`
-  allows everything) and the network allowlist before delegating to
-  `asyncio.create_subprocess_exec`.
+  `ToolContext.runtime_services`. Before delegating to
+  `asyncio.create_subprocess_exec` the runner refuses every spawn under
+  `syscall=pure`, every spawn under `syscall=fs` with `fs_write=deny`, and
+  under `network=deny` a command that names a URL or starts a known network
+  program (`curl`, `git`, `pip`, `python` …).
 - **Kernel write confinement** (macOS and Linux): the runner launches each
   command so the kernel confines it and every process it starts, whatever
   they do. A script that calls `shutil.rmtree(os.environ["HOME"])` fails
@@ -216,7 +220,7 @@ presets: `src/kohakuterrarium/modules/sandbox/profile.py`.
     Launchers and control sockets are not refused on Linux: a command can
     still reach `systemd-run --user`, Docker or tmux through their sockets.
   Reads and network are not confined by the kernel, so secrets stay
-  readable. The `env` option is recorded but does not strip variables yet,
+  readable. The `env` option is recorded but does not strip variables,
   so API keys in the server's environment reach every command. The
   confinement targets accidental damage (a misdirected `rmtree`, a stray
   `open`); it is not a boundary against a program that deliberately
@@ -479,7 +483,7 @@ confirmation event on the output bus, waits for the user's reply,
 and either proceeds or aborts based on the answer.
 Implementation: `src/kohakuterrarium/builtins/plugins/permgate/plugin.py`.
 New installs turn it on for sessions a person watches; see
-[Asking before changes](../guides/configuration.md#asking-before-changes).
+[Asking before changes](../guides/asking-before-changes.md).
 
 ### Options
 
@@ -504,7 +508,7 @@ at the end of that value, and the payload's own `truncated` is true. The choices
 ("Always allow"), `deny` and `never_ask` ("Never ask again"). `allow_session`
 stops asking about that tool in this session: for every creature and
 sub-agent of it, after a resume too. `never_ask` ends all questions, in
-[the whole KT](../guides/configuration.md#asking-before-changes). Any other
+[the whole KT](../guides/asking-before-changes.md). Any other
 outcome (deny, cancellation, no answer within `timeout_s`, a bus error)
 raises `PluginBlockError`, so the agent sees the rejection as a tool failure.
 
@@ -623,7 +627,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/view/plugin.py` and
 `src/kohakuterrarium/builtins/tools/view/adjust.py`.
 
 The plugin is **off by default**. Turn it on with an entry in `plugins:` or
-from the Plugins tab.
+in the session's **Settings → Tools & Plugins**.
 
 ### Options
 

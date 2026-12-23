@@ -9,15 +9,9 @@ from fastapi import HTTPException
 
 from kohakuterrarium.api.auth.host_paths import refusal_detail
 from kohakuterrarium.api.work_folders import WorkFolders
-from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.store.workspace_move import read_resume_workspace_meta
-from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest
+from kohakuterrarium.studio.persistence.saved_folders import LEGACY, saved_folders
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.resume.workspace import WorkspaceStatus
-from kohakuterrarium.terrarium.resume.workspace_move import preview_workspace_move
-
-# Stands for the one folder of a session saved without a manifest.
-LEGACY = "legacy"
 
 
 @dataclass(frozen=True)
@@ -27,19 +21,6 @@ class ResumeFolders:
     pwd: str | None = None
     overrides: dict[str, str] | None = None
     closed: list[str] = field(default_factory=list)
-
-
-def saved_folders(path: Path) -> dict[str, str]:
-    """The saved folder of each creature, or of the whole session under ``LEGACY``."""
-    meta = read_resume_workspace_meta(
-        path, preview=preview_workspace_move, reader=read_session_meta
-    )
-    raw = meta.get(MANIFEST_KEY)
-    if raw is None:
-        return {LEGACY: str(meta.get("pwd") or "")}
-    return {
-        item.creature_id: str(item.pwd or "") for item in parse_manifest(raw).creatures
-    }
 
 
 async def limit_resume(
@@ -99,5 +80,4 @@ __all__ = [
     "ResumeFolders",
     "ask_for_legacy_folder",
     "limit_resume",
-    "saved_folders",
 ]

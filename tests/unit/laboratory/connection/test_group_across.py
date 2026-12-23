@@ -134,6 +134,43 @@ async def test_a_message_reaches_a_creature_of_another_machine_once():
         assert "is not running" in stopped.error
 
 
+async def test_a_privileged_creature_sends_on_a_channel_of_another_machine():
+    async with two_workers() as (service, engines, _w1, _w2):
+        a, b = await team_of_two(service, engines)
+        x = await service.add_creature(
+            AgentConfig(name="x"), on_node="w1", graph_id=a.graph_id
+        )
+        x = engines["w1"].get_creature(x.creature_id)
+        await service.add_channel(a.graph_id, "plans")
+        await service.wire_creature(
+            a.graph_id, x.creature_id, "plans", "listen", enabled=True
+        )
+        assert "plans" not in engines["w2"].get_graph(b.graph_id).channels
+        assert f"b [{b.creature_id}]" in (told := await status(b))
+        assert "sends: every channel" in told
+
+        b.is_privileged = False
+        with pytest.raises(AssertionError, match="does not exist"):
+            await send_channel(b, "plans", "not from an ordinary one")
+        b.is_privileged = True
+        await send_channel(b, "plans", "plan from b")
+        await wait_until(lambda: "plan from b" in read_by(x), timeout=10)
+        # Who listens stays as it was.
+        assert "plans" not in a.listen_channels + b.listen_channels
+        assert "plan from b" not in read_by(a) + read_by(b)
+        with pytest.raises(AssertionError, match="plans"):
+            await send_channel(b, "ghost", "to nobody")
+
+        # Declared here, but heard only there.
+        await service.add_channel(a.graph_id, "late")
+        await engines["w2"].add_channel(b.graph_id, "late")
+        await service.wire_creature(
+            a.graph_id, x.creature_id, "late", "listen", enabled=True
+        )
+        await send_channel(b, "late", "late from b")
+        await wait_until(lambda: "late from b" in read_by(x), timeout=10)
+
+
 async def test_a_creature_of_this_computer_manages_its_team_on_a_worker():
     async with two_workers() as (service, engines, _w1, _w2):
         here = await service.add_creature(AgentConfig(name="here"))

@@ -45,10 +45,12 @@ export function groupPresets(presets, query = "", filter = "all") {
     )
       continue
     const provider = providerOf(preset)
-    if (!groups.has(provider)) groups.set(provider, { provider, ready: false, presets: [] })
+    if (!groups.has(provider))
+      groups.set(provider, { provider, ready: false, missing: false, presets: [] })
     const group = groups.get(provider)
     group.presets.push(preset)
     if (preset.available !== false) group.ready = true
+    if (preset.provider_missing) group.missing = true
   }
   return [...groups.values()]
     .map((group) => ({

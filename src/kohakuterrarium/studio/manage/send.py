@@ -7,7 +7,12 @@ from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
-from kohakuterrarium.studio.manage.targets import Targets, session_name, session_path
+from kohakuterrarium.studio.manage.targets import (
+    Targets,
+    running,
+    session_name,
+    session_path,
+)
 from kohakuterrarium.studio.sessions import topology
 from kohakuterrarium.terrarium.service.direct import (
     answer_question,
@@ -15,6 +20,8 @@ from kohakuterrarium.terrarium.service.direct import (
     question_of,
     send_direct,
 )
+
+WOKEN = "You are woken when the session ends its turn, fails or asks something."
 
 
 async def send(
@@ -56,14 +63,16 @@ async def send(
         where = question.creature.graph_id
         book.follow(session_path(service, where), always=False)
         word = session_name(service, where)
-        did = {"do": "answered", "session": word, "text": text}
+        title = running(service).get(where, "")
+        did = {"do": "answered", "session": word, "title": title, "text": text}
         return Outcome(f"{question.creature.name} has your answer.", did=did)
 
     target = await targets.resolve(to)
     if target.session_id == caller.home:
         raise InvalidRequestError("That is your own session. To the user: to='user'")
-    book.follow(session_path(service, target.session_id), always=False)
-    did = {"do": "wrote", "session": target.name, "text": text}
+    hears = book.follow(session_path(service, target.session_id), always=False)
+    title = running(service).get(target.session_id, "")
+    did = {"do": "wrote", "session": target.name, "title": title, "text": text}
     if target.channel:
         await topology.send_to_channel(
             service, target.session_id, target.channel, text, sender=caller.name
@@ -80,11 +89,8 @@ async def send(
             did=did,
         )
     when = "reads it during its current turn" if busy else "has it"
-    return Outcome(
-        f"{creature.name} in {target.name} {when}. You are woken when the "
-        "session ends its turn, fails or asks something.",
-        did=did,
-    )
+    answer = f"{creature.name} in {target.name} {when}."
+    return Outcome(f"{answer} {WOKEN}" if hears else answer, did=did)
 
 
 async def speak(

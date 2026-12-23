@@ -1,9 +1,11 @@
 """Start sessions on the engine of a node."""
 
 import asyncio
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.config.serde import unpack_agent_config
 from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
@@ -260,10 +262,19 @@ async def _undo_start(
 
 
 @node_op("sessions.start_creature")
-async def start_creature_op(service: Any, **request: Any) -> dict[str, Any]:
-    return (await start_creature(service, **request)).to_dict()
+async def start_creature_op(
+    service: Any, *, config: Any = None, **request: Any
+) -> dict[str, Any]:
+    """:func:`start_creature`; ``config`` may be a packed agent config."""
+    if isinstance(config, dict):
+        config = unpack_agent_config(config)
+    return (await start_creature(service, config=config, **request)).to_dict()
 
 
 @node_op("sessions.start_terrarium")
-async def start_terrarium_op(service: Any, **request: Any) -> dict[str, Any]:
-    return (await start_terrarium(service, **request)).to_dict()
+async def start_terrarium_op(
+    service: Any, *, apart: Sequence[str] = (), **request: Any
+) -> dict[str, Any]:
+    """:func:`start_terrarium`; no creature gets an id of ``apart``."""
+    with service.engine._recipe_identities.apart_from(apart):
+        return (await start_terrarium(service, **request)).to_dict()

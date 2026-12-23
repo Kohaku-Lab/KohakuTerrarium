@@ -103,6 +103,15 @@ describe("the phone's model sheet", () => {
     expect(ctx.sheet.value).toBe(null)
   })
 
+  it("tells a preset without its provider from one without a key", async () => {
+    const gone = { provider: "acme", name: "fast", model: "m1", provider_missing: true }
+    __inventory.models.value = [...MODELS, { ...gone, available: false }]
+    const { wrapper } = await open("lead")
+    await $(wrapper, "model-provider-acme").trigger("click")
+    expect($(wrapper, "model-fast").text()).toContain("Provider missing")
+    expect($(wrapper, "model-fast").text()).not.toContain("no key")
+  })
+
   it("offers the models used lately with their variations, then the other creatures'", async () => {
     rememberModels(["openai/mini", "codex/gpt-6@reasoning=low", "gone/model"])
     const { wrapper } = await open("worker")

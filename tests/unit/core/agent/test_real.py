@@ -3822,6 +3822,30 @@ class TestWireTriggerNotifications:
         finally:
             await agent.stop()
 
+    async def test_the_notice_of_a_message_with_parts_is_text(self, make_agent):
+        picture = "data:image/png;base64," + "A" * 5000
+        raw = [
+            {"type": "text", "text": "hello team"},
+            {"type": "image_url", "image_url": {"url": picture}},
+        ]
+        agent = make_agent()
+        await agent.start()
+        try:
+            evt = TriggerEvent(
+                type="channel_message",
+                content=raw,
+                context={"channel": "c1", "sender": "human", "raw_content": raw},
+            )
+            agent.trigger_manager.on_trigger_fired("trigger_c1", evt)
+            shown = evt.notice.metadata["content"]
+            assert shown.startswith("hello team\n")
+            assert "AAAA" not in shown
+            quiet = TriggerEvent(type="timer", content="tick", context={})
+            agent.trigger_manager.on_trigger_fired("trigger_t", quiet)
+            assert quiet.notice.metadata["content"] == ""
+        finally:
+            await agent.stop()
+
     async def test_trigger_fired_metadata_carries_the_trigger_ui_name(
         self, make_agent, monkeypatch
     ):
