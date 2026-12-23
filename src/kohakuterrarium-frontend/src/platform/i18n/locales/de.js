@@ -922,8 +922,10 @@ export default {
   "cluster.wizard.hostUrl": "Host-URL (ws://…)",
   "cluster.wizard.token": "Kopplungs-Token",
   "cluster.wizard.tokenPlaceholder": "Das frisch erneuerte Token einfügen",
-  "cluster.wizard.tokenHint":
-    "Das Token wird über TLS übertragen – füge es nie in einen Chat ein und lege es in keinem Repository ab.",
+  "cluster.wizard.tokenHint": "Füge es nie in einen Chat ein und lege es in keinem Repository ab.",
+  "cluster.wizard.encrypted": "Diese Verbindung ist verschlüsselt.",
+  "cluster.wizard.unencrypted":
+    "Diese Verbindung ist nicht verschlüsselt: Andere im Netz dazwischen können Token, Unterhaltungen und Modell-Anmeldungen mitlesen. Im eigenen Netz oder in einem VPN ist das in Ordnung, sonst nimm eine wss://-Adresse.",
   "cluster.wizard.workerName": "Name des Workers",
   "cluster.wizard.command": "Befehl",
   "cluster.wizard.copy": "Kopieren",
@@ -1049,6 +1051,7 @@ export default {
   "chat.subagent.backToRuns": "Gespeicherte Läufe",
   "chat.subagent.sendFailed": "Die Nachricht konnte nicht gesendet werden.",
   "chat.processing": "KohakUwUing...",
+  "chat.processingAsk": "Wartet auf deine Antwort",
   "chat.bgResultTool": "Ergebnis eines Hintergrund-Werkzeugs eingetroffen: {label}",
   "chat.bgResultSubagent": "Ergebnis eines Hintergrund-Sub-Agenten eingetroffen: {label}",
   "chat.bgResultMany": ({ count }) =>

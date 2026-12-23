@@ -1,14 +1,4 @@
-function hostLanguage() {
-  // The host language is the locale seam every webview inherits. Read it here
-  // so the renderer defaults to ``vscode.env.language`` without the caller
-  // threading it through; tests without the ``vscode`` module fall back to English.
-  try {
-    const vscode = require('vscode')
-    return vscode?.env?.language || 'en'
-  } catch {
-    return 'en'
-  }
-}
+const { hostLanguage } = require('./language.cjs')
 
 function renderWebviewHtml({
   cspSource,

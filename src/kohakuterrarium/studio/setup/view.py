@@ -60,7 +60,9 @@ def build(
             "intro": message("view.intro", lang),
             "host": message("view.host", lang, host=host),
             "found": message("view.found", lang),
-            "other": message("view.other", lang),
+            "other": message(
+                "view.other" if sources and sources.found else "view.ways", lang
+            ),
             "ready_title": message("view.ready.title", lang),
             "ready": message("view.ready.detail", lang, model=model or _name(creature)),
             "first_message": message("view.first_message", lang),

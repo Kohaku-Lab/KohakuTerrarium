@@ -59,6 +59,11 @@ def withdraw(port: int) -> None:
         pass
 
 
+def own_port() -> int | None:
+    """The port this process serves the API on, if it does."""
+    return next((port for port, kind in _announced.items() if kind == API), None)
+
+
 def _alive(pid: int) -> bool:
     """Whether ``pid`` names a running process."""
     if os.name == "nt":

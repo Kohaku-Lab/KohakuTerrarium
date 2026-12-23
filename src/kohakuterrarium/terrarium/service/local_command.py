@@ -8,6 +8,7 @@ from kohakuterrarium.terrarium.creature.ops import (
     normalize_command_args,
 )
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
+from kohakuterrarium.utils.language import DEFAULT
 
 
 class LocalCommandServiceMixin:
@@ -25,6 +26,7 @@ class LocalCommandServiceMixin:
         principal: str = "user:local",
         is_operator: bool = False,
         folders: OpenFolders | None = None,
+        language: str = DEFAULT,
     ) -> dict[str, Any]:
         return await agent_execute_command(
             self._agent(creature_id),
@@ -36,4 +38,5 @@ class LocalCommandServiceMixin:
             principal=principal,
             is_operator=is_operator,
             folders=folders,
+            language=language,
         )

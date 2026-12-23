@@ -75,7 +75,7 @@ export default {
   "settings.moduleInfo.plugin.goal":
     "任意の /goal コマンドと Drive に基づく目標ガイダンスを提供します。",
   "settings.moduleInfo.plugin.ui.apps":
-    "クリーチャーが対話型 HTML アプリを表示できるようにします。",
+    "クリーチャーがページ、文書、コード、画像をチャットの横のキャンバスに置けるようにします。",
   "settings.moduleInfo.plugin.ui.declarative": "返信に表、グラフ、図、操作部品を表示します。",
   "settings.moduleInfo.plugin.ui.view":
     "クリーチャーがビュー変更を提案し、ユーザーが適用できるようにします。",

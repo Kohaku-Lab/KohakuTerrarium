@@ -121,7 +121,7 @@ const click = async (name) => {
 describe("CanvasSide", () => {
   it("explains what a pearl is while there is none", async () => {
     await open([])
-    expect(at("canvas-empty").text()).toContain("A pearl is something a creature made.")
+    expect(at("canvas-empty").text()).toContain("A pearl is something a creature made or you kept.")
     expect(at("canvas-more").exists()).toBe(false)
   })
 

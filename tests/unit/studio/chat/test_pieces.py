@@ -108,3 +108,9 @@ def test_files_apart_from_a_long_text(tmp_path):
     ]
     short = outgoing(app, "Look", files=names)
     assert [(m.text, len(m.files)) for m in short] == [("Look", 1), ("", 1)]
+
+
+def test_a_link_into_the_page_is_its_words():
+    text = "See [Models](/?open=settings/models/models) and [this](https://e.example)."
+    (message,) = outgoing(FakeChatApp("t"), text)
+    assert message.text == "See Models and [this](https://e.example)."

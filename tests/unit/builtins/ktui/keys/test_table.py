@@ -51,6 +51,19 @@ def test_what_is_bound_is_the_table():
     assert app.bound == everywhere == bindings()
 
 
+def test_answering_says_that_nothing_waits_only_while_nothing_is_open():
+    app = _App()
+    app.said = []
+    app.notify = lambda text, level: app.said.append(text)
+    shell = KtuiShell(None, "a", KtuiConfig(), app=app)
+    shell._dialogs.append(None)
+    shell.act("answer")
+    assert app.said == []
+    shell._dialogs.clear()
+    shell.act("answer")
+    assert app.said == ["nothing is waiting for you"]
+
+
 def test_a_letter_is_bound_only_while_its_page_has_the_keys():
     """Bound anywhere else it would be taken from what is typed."""
     app = _App()

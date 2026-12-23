@@ -50,6 +50,7 @@ from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.language import DEFAULT
 
 logger = get_logger(__name__)
 
@@ -474,6 +475,8 @@ class ChatConnection:
         self._own_inputs.add(pending_id)
         self._log.append(shown)
         self._sink.put_nowait(shown)
+        viewing = data.get("viewing")
+        viewing = viewing if isinstance(viewing, dict) else None
         command = None
         if is_typed_command(target.agent, content):
             command = partial(
@@ -484,6 +487,7 @@ class ChatConnection:
                 authority=self._authority,
                 service=self._service,
                 engine=self._engine,
+                language=str(data.get("language") or DEFAULT),
             )
         run = partial(
             _process_input,
@@ -493,12 +497,15 @@ class ChatConnection:
             source,
             pending_id,
             branch_view=data.get("branch_view"),
+            viewing=viewing,
             wake=partial(self._engine.wake, target),
             command=command,
         )
         kept = KeptInput(target, pending_id, sent_as=data.get(CONFIRMS_INPUT) or "")
         if command is None:
             kept.entry = {"content": content, "branch_view": data.get("branch_view")}
+            if viewing is not None:
+                kept.entry["viewing"] = viewing
         run_detached(self._run_input(kept, run))
 
     async def _run_input(

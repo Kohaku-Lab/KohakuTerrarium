@@ -29,7 +29,11 @@ from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.session import Session, get_session
 from kohakuterrarium.core.termination import TerminationChecker, TerminationConfig
-from kohakuterrarium.core.tools.gate import is_subagent_visible, visible_catalog
+from kohakuterrarium.core.tools.gate import (
+    is_subagent_visible,
+    router_renderers,
+    visible_catalog,
+)
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.router.router import OutputRouter
@@ -63,6 +67,7 @@ from kohakuterrarium.skills.settings import resolve_skill_roots
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
 from kohakuterrarium.utils.limits import limits_of, runs_code, under
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.language import system_language
 
 logger = get_logger(__name__)
 
@@ -434,6 +439,7 @@ class AgentInitMixin:
             runtime_plugins=getattr(self, "plugins", None),
             plugin_context=plugin_context,
             visibility=visibility,
+            renderers=router_renderers(getattr(self, "output_router", None)),
         )
 
     def _ensure_skill_tool_registered(self) -> None:
@@ -469,7 +475,11 @@ class AgentInitMixin:
                 if cmd:
                     commands[name] = cmd
             commands.update(getattr(self, "_extra_user_commands", {}) or {})
-        context = UserCommandContext(agent=self, session=getattr(self, "session", None))
+        context = UserCommandContext(
+            agent=self,
+            session=getattr(self, "session", None),
+            language=system_language(),
+        )
         name, args = parse_slash_command(text)
         cmd = commands.get(name)
         if cmd is not None:
@@ -620,6 +630,7 @@ class AgentInitMixin:
             agent=self,
             session=getattr(self, "session", None),
             input_module=self.input,
+            language=system_language(),
         )
         self._user_command_context = context
         if hasattr(self.input, "set_user_commands"):
@@ -709,6 +720,7 @@ class AgentInitMixin:
                 agent=self,
                 session=getattr(self, "session", None),
                 input_module=getattr(self, "input", None),
+                language=system_language(),
             )
             self._user_command_context = context
         input_module = getattr(self, "input", None)

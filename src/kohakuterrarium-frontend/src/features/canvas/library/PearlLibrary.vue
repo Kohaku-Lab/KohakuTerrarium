@@ -211,9 +211,13 @@ defineExpose({ load })
   object-fit: cover;
 }
 .pearl-tile-text {
+  display: -webkit-box;
   align-self: start;
-  width: 100%;
-  padding: 0.75rem 0.875rem;
+  width: calc(100% - 1.75rem);
+  margin: 0.75rem 0.875rem 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
   overflow-wrap: anywhere;
   color: var(--color-text-muted);
   font-size: 0.6875rem;

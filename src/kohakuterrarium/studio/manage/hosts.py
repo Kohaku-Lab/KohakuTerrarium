@@ -1,7 +1,8 @@
 """The managers of an account live beside its engine; a server asks them by operations.
 
 Every operation takes ``account``, which is the :class:`Reach` as plain data: its
-``folders`` are a :attr:`FolderScope.given`, None when every path may be named. The
+``folders`` are a :attr:`FolderScope.given`, None when every path may be named, and its
+``server`` what the server knows of the settings the account sees. The
 answer comes with the number of managers that are there.
 """
 
@@ -41,10 +42,12 @@ class _Place:
         self.lock = asyncio.Lock()
         self._folders: Mapping[str, Any] | None = None
         self._scope: FolderScope | None = None
+        self._server: Mapping[str, Any] = {}
 
     async def reach(self, account: Mapping[str, Any]) -> Reach:
-        """The reach of an account; ``refuses`` follows the folders named last."""
+        """The reach of an account; it follows what was named last."""
         about = dict(account)
+        self._server = about.pop("server", {})
         folders = about.pop("folders")
         if folders != self._folders:
             self._folders = folders
@@ -52,7 +55,12 @@ class _Place:
             if folders is not None:
                 self._scope = await asyncio.to_thread(lambda: FolderScope(**folders))
         session_dir = Path(about.pop("session_dir"))
-        return Reach(session_dir=session_dir, refuses=self._refuses, **about)
+        return Reach(
+            session_dir=session_dir,
+            refuses=self._refuses,
+            server=lambda: self._server,
+            **about,
+        )
 
     def _refuses(self, path: str) -> bool:
         return self._scope is not None and bool(self._scope.refusal(path))

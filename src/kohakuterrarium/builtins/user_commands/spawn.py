@@ -1,5 +1,6 @@
 """Spawn a creature into the focused creature's graph when that one is privileged."""
 
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -22,20 +23,21 @@ class SpawnCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         recipe = (args or "").strip()
         if not recipe:
-            return UserCommandResult(error="usage: /spawn <recipe-path-or-name>")
+            return UserCommandResult(error=say.usage("/spawn <recipe-path-or-name>"))
         engine = (context.extra or {}).get("engine")
         cid = (context.extra or {}).get("creature_id", "")
         if engine is None or not cid:
-            return UserCommandResult(error="no creature context")
+            return UserCommandResult(error=say("no creature context"))
         try:
             focus = engine.get_creature(cid)
         except Exception:
-            return UserCommandResult(error=f"unknown focused creature: {cid}")
+            return UserCommandResult(error=say("unknown creature: {name}", name=cid))
         if not getattr(focus, "is_privileged", False):
             return UserCommandResult(
-                error="/spawn requires a privileged focused creature"
+                error=say("/spawn requires a privileged focused creature")
             )
         try:
             spawned = await engine.add_creature(recipe, graph=focus.graph_id, io="none")
@@ -43,6 +45,6 @@ class SpawnCommand(BaseUserCommand):
                 focus.agent, spawned.agent, "", only=("permgate",)
             )
         except Exception as e:  # pragma: no cover
-            return UserCommandResult(error=f"spawn failed: {e}")
+            return UserCommandResult(error=say("spawn failed: {error}", error=e))
         name = getattr(spawned, "name", recipe)
-        return UserCommandResult(output=f"Spawned {name}")
+        return UserCommandResult(output=say("Spawned {name}", name=name))

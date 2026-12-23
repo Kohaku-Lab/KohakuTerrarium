@@ -67,7 +67,7 @@ export default {
   "settings.moduleInfo.plugin.compact.auto":
     "令牌用量较高时启动后台压缩；关闭后，生物仍在轮次边界检查压缩，子智能体不再自动触发。",
   "settings.moduleInfo.plugin.goal": "提供可选的 /goal 命令和基于驱动的目标提示。",
-  "settings.moduleInfo.plugin.ui.apps": "允许生物展示交互式 HTML 应用。",
+  "settings.moduleInfo.plugin.ui.apps": "让生物把页面、文档、代码和图片放到聊天旁边的画布上。",
   "settings.moduleInfo.plugin.ui.declarative": "在回复中展示表格、图表、示意图和控件。",
   "settings.moduleInfo.plugin.ui.view": "允许生物提议视图更改，由用户决定是否应用。",
   "settings.moduleInfo.plugin.repeat_guard": "拦截使用相同参数反复以相同方式失败的工具调用。",

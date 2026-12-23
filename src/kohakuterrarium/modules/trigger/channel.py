@@ -255,6 +255,7 @@ class ChannelTrigger(BaseTrigger):
                 "sender": msg.sender,
                 "channel": self.channel_name,
                 "message_id": msg.message_id,
+                "sent_at": msg.timestamp.timestamp(),
                 "raw_content": msg.content,
                 "reply_to": msg.reply_to or "",
                 "quote": msg.quote,

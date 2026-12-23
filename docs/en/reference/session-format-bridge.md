@@ -1,3 +1,11 @@
+---
+title: Session format write admission
+summary: What is checked before a saved session is opened for writing, and which session formats this release writes.
+tags:
+  - reference
+  - sessions
+---
+
 # Session format write admission
 
 Before a session archive is opened for writing, its format marker and exact

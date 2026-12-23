@@ -18,6 +18,7 @@ from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.scopes import _user_session_dir
 from kohakuterrarium.api.auth.users import get_user_by_id, list_users
 from kohakuterrarium.api.deps import _session_dir, has_accounts, service_of
+from kohakuterrarium.api.managers.facts import server_facts
 from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
 from kohakuterrarium.utils.logging import get_logger
 
@@ -97,7 +98,7 @@ class Keeper:
         if self._asked.get(name) is not service:
             async with self._lock:
                 await self._move_to(name, service)
-        account = await asyncio.to_thread(self._account, user)
+        account = await asyncio.to_thread(self._account, user, service)
         found = await ask_here(
             service, f"{self.KIND}.{operation}", account=account, **args
         )
@@ -176,12 +177,19 @@ class Keeper:
     def _folder(self, user: User | None) -> Path:
         return Path(_session_dir()) if user is None else _user_session_dir(user.id)
 
-    def _account(self, user: User | None) -> dict[str, Any]:
+    def _account(self, user: User | None, service: Any) -> dict[str, Any]:
         """What the operations have to know of an account."""
         if user is None:
-            return {"session_dir": str(self._folder(None)), "folders": None}
-        paths = self._paths_now(user.id)
+            return {
+                "session_dir": str(self._folder(None)),
+                "folders": None,
+                "server": server_facts(self._app, None, service),
+            }
+        with connection() as conn:
+            now = get_user_by_id(conn, user.id)
+        paths = self._paths_now(now)
         return {
+            "server": server_facts(self._app, now, service),
             "session_dir": str(self._folder(user)),
             "owner": str(user.id),
             "user_id": user.id,
@@ -189,10 +197,8 @@ class Keeper:
             "folders": None if paths.everything else paths.scope.given,
         }
 
-    def _paths_now(self, user_id: int) -> HostPaths:
+    def _paths_now(self, user: User | None) -> HostPaths:
         """What an account may name at present; its administrator can change it."""
-        with connection() as conn:
-            user = get_user_by_id(conn, user_id)
         if user is not None and user.role == "admin":
             return HostPaths(everything=True)
         return user_paths(self._app, user)

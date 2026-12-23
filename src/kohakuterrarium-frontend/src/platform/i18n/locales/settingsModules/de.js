@@ -78,7 +78,8 @@ export default {
     "Bei hoher Token-Nutzung im Hintergrund komprimieren. Ohne Plugin prüft die Kreatur weiterhin an Rundengrenzen; Sub-Agenten starten nicht automatisch.",
   "settings.moduleInfo.plugin.goal":
     "Optionalen /goal-Befehl und Zielhinweise über Drive bereitstellen.",
-  "settings.moduleInfo.plugin.ui.apps": "Der Kreatur erlauben, interaktive HTML-Apps anzuzeigen.",
+  "settings.moduleInfo.plugin.ui.apps":
+    "Der Kreatur erlauben, Seiten, Dokumente, Code und Bilder auf den Canvas neben dem Chat zu legen.",
   "settings.moduleInfo.plugin.ui.declarative":
     "Tabellen, Grafiken, Diagramme und Bedienelemente in Antworten anzeigen.",
   "settings.moduleInfo.plugin.ui.view":

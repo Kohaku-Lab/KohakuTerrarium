@@ -13,14 +13,18 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.llm.profiles.api_keys import stored_key
+from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live import live_sessions
+from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.testing.chat_app import FakeChat
+from kohakuterrarium.utils import log_files
+from kohakuterrarium.utils.config_dir import config_dir
 
 from tests.helpers.fake_chat import install_fake_chat, until
 from tests.helpers.gem_life import DAY, HOUR, MONDAY, Life, Minds, call, new_life
@@ -152,6 +156,8 @@ class TestGemsIntegration:
         await self._sessions(life, minds)
         await self._questions(life, minds)
         await self._others(life, minds)
+        await self._asked_about_kt(life, minds)
+        await self._asked_to_change_kt(life, minds)
         await self._chat_apps(life, minds, install_fake_chat(monkeypatch))
 
         # Rest: nothing until the next morning; then removed, its session stays.
@@ -271,6 +277,70 @@ class TestGemsIntegration:
         assert '"please help me"' in read
         history = creature.agent.controller.conversation.snapshot_messages()
         assert any("[direct from Ruby] Here I am." in str(m) for m in history)
+
+    async def _asked_about_kt(self, life: Life, minds: Minds) -> None:
+        """The user asks about KT: the guide says it, with what is set in this KT."""
+        save_prefs({"kt-locale": "en"})
+        log_files.save_settings({"keep_days": 9})
+        save_api_key("anthropic", "sk-not-for-anyone")
+        minds.gem = [
+            call("kt_look", at="guide", search="how long are log files kept"),
+            call("kt_look", at="guide/settings"),
+            call("kt_look", at="settings"),
+            "Nine days.",
+        ]
+        before = len(minds.read)
+        await life.ruby.session.creature.agent.inject_input("logs?", source="chat")
+        await until(lambda: not minds.gem)
+        await life.settled()
+        _, found, page, settings = minds.read[before:]
+        link = "(/?open=settings/software/logs)"
+        assert "settings#Where to set it" in found
+        for text in (found, page, settings):
+            assert "deleted after 9 days" in text and link in text
+        assert "Now: set for anthropic" in settings
+        assert not any("not-for-anyone" in text for text in minds.read[before:])
+
+    async def _asked_to_change_kt(self, life: Life, minds: Minds) -> None:
+        """The user wants a setting changed: it shows where, and changes nothing."""
+        save_prefs({"kt-locale": "zh-TW"})
+        approvals.choose(True)
+
+        def open_first(found: str) -> str:
+            return call(
+                "kt_look", at="guide/" + re.search(r"^- (.+?): ", found, re.M)[1]
+            )
+
+        def explain(page: str) -> str:
+            link = re.search(r"\[approvals\]\((\S+)\)", page)[1]
+            return f"現在會先問你。到[改東西前先詢問]({link})關掉。"
+
+        minds.gem = [
+            call("kt_look", at="guide", search="ask before change permission"),
+            open_first,
+            explain,
+        ]
+        kept = {p: p.read_bytes() for p in config_dir().glob("*.*") if p.is_file()}
+        read, wakes = len(minds.read), len(life.wakes())
+        await life.ruby.session.creature.agent.run(
+            "為什麼每次改檔案都先問我？可以不要嗎？"
+        )
+        await life.settled()
+        question, found, page = minds.read[read:]
+        assert question == "為什麼每次改檔案都先問我？可以不要嗎？"
+        # The words were English, the page is in the language of the user.
+        assert "- asking-before-changes#Where to set it: " in found
+        assert "| 整個 KT 都先問，或都不問 |" in page
+        assert "Now: creatures ask before they run a command" in page
+        history = life.ruby.session.creature.agent.controller.conversation
+        assert "](/?open=settings/setup/approvals)" in str(
+            history.snapshot_messages()[-1]["content"]
+        )
+        # It told where to change it and changed nothing itself.
+        now = {p: p.read_bytes() for p in kept}
+        assert now == kept and approvals.asks()
+        assert len(life.wakes()) == wakes
+        save_prefs({"kt-locale": None})
 
     async def _chat_apps(self, life: Life, minds: Minds, chat: FakeChat) -> None:
         """The user talks to it from a chat app; a group there is something else."""

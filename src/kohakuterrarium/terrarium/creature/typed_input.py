@@ -8,6 +8,7 @@ from kohakuterrarium.terrarium.creature.ops import (
     agent_execute_command,
     find_user_command,
 )
+from kohakuterrarium.utils.language import DEFAULT
 
 
 def typed_text(content: Any) -> Any:
@@ -43,6 +44,7 @@ async def run_typed_command(
     authority: CommandAuthority,
     service: Any = None,
     engine: Any = None,
+    language: str = DEFAULT,
 ) -> dict[str, Any]:
     """Run a typed command and return the activity frame that answers it."""
     name, args = parse_slash_command(text)
@@ -56,6 +58,7 @@ async def run_typed_command(
         principal=authority.principal,
         is_operator=authority.is_operator,
         folders=authority.open_here,
+        language=language,
     )
     failed = result["error"]
     return {

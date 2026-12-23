@@ -255,7 +255,7 @@ class TestMemory:
         assert (note.text, note.by) == ("one\n  two", USER)
         assert (await run('"my plan"')).output == "one\n  two"
         assert "What should 'x' say" in (await run("set x")).error
-        assert "usage: /memory delete" in (await run("delete")).error
+        assert "Usage: /memory delete" in (await run("delete")).error
         assert "no note 'x'" in (await run("delete x")).error
         assert (await run("set __x__ y")).error
 
@@ -290,7 +290,7 @@ class TestMemory:
         assert (await run("set plan two")).output == "Saved kept note 'plan'"
         assert (await run("plan")).output == "two"
         agent.scratchpad.notes.write("own", "x", CREATURE)
-        assert (await run("clear")).output == "Deleted 1 notes; 1 kept notes stay"
+        assert (await run("clear")).output == "Deleted 1 note; 1 kept note stays"
         agent.scratchpad.notes.write("plan", "other", CREATURE)
         assert "says something else already:\ntwo" in (await run("keep plan")).error
         await run("delete plan")
@@ -314,7 +314,7 @@ class TestMemory:
         team = join_team(agent, agent.scratchpad.notes)
         assert "every creature of the graph has it" in (await run("share plan")).output
         assert (await run("")).output == "## plan (team, you)\none"
-        assert (await run("clear")).output == "Deleted 0 notes; 1 team notes stay"
+        assert (await run("clear")).output == "Deleted 0 notes; 1 team note stays"
         assert (await run("delete plan")).output == "Deleted team note 'plan'"
         assert team.current() == {}
 

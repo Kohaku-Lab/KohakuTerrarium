@@ -175,7 +175,8 @@ async def save_pearl(
                 "surface": newest.surface,
             }
             await _show_page(creature.agent, store, pearl_id, {**version, **page}, raw)
-        saved = _by_user(pearl_id, version, artifact, {"kind": "edited"}, page)
+        change = {"kind": "renamed" if text == newest.text else "edited"}
+        saved = _by_user(pearl_id, version, artifact, change, page)
         kept = await book.add(saved, raw)
         await tell_change(creature.agent, book, newest, kept)
     return await creature_pearls(creature, store)

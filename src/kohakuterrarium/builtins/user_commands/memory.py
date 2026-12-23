@@ -2,6 +2,7 @@
 
 import re
 
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.core.memory.model import KEPT, SESSION, TEAM, TOOL_NAME, USER
 from kohakuterrarium.core.memory.render import author_name
@@ -16,9 +17,21 @@ from kohakuterrarium.terrarium.creature.memory import agent_change_memory, read_
 
 # What a verb that moves a note does to it: the place and what to say.
 _MOVES = {
-    "keep": (KEPT, "is kept: later sessions have it too"),
-    "share": (TEAM, "is a team note: every creature of the graph has it"),
+    "keep": (KEPT, "'{name}' is kept: later sessions have it too"),
+    "share": (TEAM, "'{name}' is a team note: every creature of the graph has it"),
 }
+
+# What is said once a note is saved, and once it is deleted.
+_DONE = {
+    SESSION: ("Saved note '{name}'", "Deleted note '{name}'"),
+    TEAM: ("Saved team note '{name}'", "Deleted team note '{name}'"),
+    KEPT: ("Saved kept note '{name}'", "Deleted kept note '{name}'"),
+}
+# What /memory clear leaves.
+_STAY = (
+    (TEAM, "{n} team note stays", "{n} team notes stay"),
+    (KEPT, "{n} kept note stays", "{n} kept notes stay"),
+)
 
 # A name of several words stands in quotes.
 _ARGS_RE = re.compile(r"\s*(?:\"([^\"]*)\"|(\S+))\s*(.*)", re.DOTALL)
@@ -37,39 +50,42 @@ class MemoryCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         notes = notes_of(context.agent)
         if notes is None:
-            return UserCommandResult(error="no focused creature")
+            return UserCommandResult(error=say("no focused creature"))
         words = args.strip()
         verb, _, rest = words.partition(" ")
         match verb:
             case "set" | "delete" | "keep" | "share" if rest.strip():
                 quoted, plain, text = _ARGS_RE.match(rest).groups()
-                return await _change(context.agent, verb, quoted or plain or "", text)
+                name = quoted or plain or ""
+                return await _change(say, context.agent, verb, name, text)
             case "set" | "delete" | "keep" | "share":
                 usage = "set <name> <text>" if verb == "set" else f"{verb} <name>"
-                return UserCommandResult(error=f"usage: /{self.name} {usage}")
+                return UserCommandResult(error=say.usage(f"/{self.name} {usage}"))
             case "clear" if not rest.strip():
                 names = list(notes.current())
                 for name in names:
                     await agent_change_memory(context.agent, name, None)
                 left = [n["where"] for n in (await read_memory(context.agent))["notes"]]
-                stay = "".join(
-                    f"; {left.count(place)} {place} notes stay"
-                    for place in (TEAM, KEPT)
-                    if place in left
-                )
-                return UserCommandResult(output=f"Deleted {len(names)} notes{stay}")
-        return _show((await read_memory(context.agent))["notes"], words.strip('"'))
+                said = [say.many(len(names), "Deleted {n} note", "Deleted {n} notes")]
+                for place, one, more in _STAY:
+                    if place in left:
+                        said.append(say.many(left.count(place), one, more))
+                return UserCommandResult(output="; ".join(said))
+        return _show(say, (await read_memory(context.agent))["notes"], words.strip('"'))
 
 
-async def _change(agent: object, verb: str, name: str, text: str) -> UserCommandResult:
+async def _change(
+    say: Say, agent: object, verb: str, name: str, text: str
+) -> UserCommandResult:
     if verb == "set" and not text.strip():
-        return UserCommandResult(error=f"What should '{name}' say?")
+        return UserCommandResult(error=say("What should '{name}' say?", name=name))
     notes = (await read_memory(agent))["notes"]
     note = next((note for note in notes if note["name"] == name), None)
     if note is None and verb != "set":
-        return UserCommandResult(error=f"There is no note '{name}'")
+        return UserCommandResult(error=say("There is no note '{name}'", name=name))
     where = note["where"] if note else SESSION
     if verb in _MOVES:
         where, moved = _MOVES[verb]
@@ -82,29 +98,39 @@ async def _change(agent: object, verb: str, name: str, text: str) -> UserCommand
         return UserCommandResult(error=str(exc))
     if newer["conflict"]:
         return UserCommandResult(
-            error=f"Not done: '{name}' says something else already:\n"
-            f"{newer['conflict']['text']}"
+            error=say(
+                "Not done: '{name}' says something else already:\n{text}",
+                name=name,
+                text=newer["conflict"]["text"],
+            )
         )
     if verb in _MOVES:
-        return UserCommandResult(output=f"'{name}' {moved}")
-    kind = "note" if where == SESSION else f"{where} note"
-    done = "Saved" if verb == "set" else "Deleted"
-    return UserCommandResult(output=f"{done} {kind} '{name}'")
+        return UserCommandResult(output=say(moved, name=name))
+    done = _DONE[where][0 if verb == "set" else 1]
+    return UserCommandResult(output=say(done, name=name))
 
 
-def _show(notes: list[dict], name: str) -> UserCommandResult:
+def _author(say: Say, by: str) -> str:
+    if by == USER:
+        return say("you")
+    if by.startswith("subagent:"):
+        return say("sub-agent {name}", name=by.partition(":")[2])
+    return say(author_name(by))
+
+
+def _show(say: Say, notes: list[dict], name: str) -> UserCommandResult:
     if name:
         note = next((note for note in notes if note["name"] == name), None)
         if note is None:
-            return UserCommandResult(error=f"There is no note '{name}'")
+            return UserCommandResult(error=say("There is no note '{name}'", name=name))
         return UserCommandResult(output=note["text"])
     if not notes:
-        return UserCommandResult(output="The memory is empty")
+        return UserCommandResult(output=say("The memory is empty"))
     parts = []
     for note in notes:
-        who = "you" if note["by"] == USER else author_name(note["by"])
+        who = _author(say, note["by"])
         facts = ", ".join(
-            filter(None, ("" if note["where"] == SESSION else note["where"], who))
+            filter(None, ("" if note["where"] == SESSION else say(note["where"]), who))
         )
         head = f"## {note['name']}{f' ({facts})' if facts else ''}"
         parts.append(f"{head}\n{note['text']}")

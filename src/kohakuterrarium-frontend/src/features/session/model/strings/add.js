@@ -28,6 +28,7 @@ export default {
     "add.filter": "Filter configs…",
     "add.loading": "Loading configs…",
     "add.noConfigs": "No configs found.",
+    "add.noneInstalled": "Nothing here yet. The library has ready-made creatures and teams.",
     "add.yaml": "Config (YAML)",
     "add.yamlHint":
       "Any creature config fields: system_prompt, controller, tools, base_config… Relative paths resolve against the session's working folder.",
@@ -108,6 +109,7 @@ export default {
     "add.filter": "篩選設定…",
     "add.loading": "正在載入設定…",
     "add.noConfigs": "找不到設定。",
+    "add.noneInstalled": "這裡還沒有東西，資源庫有現成的生物和團隊。",
     "add.yaml": "設定（YAML）",
     "add.yamlHint":
       "任何生物設定欄位：system_prompt、controller、tools、base_config…相對路徑以工作階段的工作資料夾為準。",
@@ -186,6 +188,7 @@ export default {
     "add.filter": "筛选配置…",
     "add.loading": "正在加载配置…",
     "add.noConfigs": "找不到配置。",
+    "add.noneInstalled": "这里还没有东西，资源库有现成的生物和团队。",
     "add.yaml": "配置（YAML）",
     "add.yamlHint":
       "任意生物配置字段：system_prompt、controller、tools、base_config…相对路径以会话的工作文件夹为准。",
@@ -264,6 +267,7 @@ export default {
     "add.filter": "設定を絞り込み…",
     "add.loading": "設定を読み込み中…",
     "add.noConfigs": "設定が見つかりません。",
+    "add.noneInstalled": "まだ何もありません。ライブラリに既製のクリーチャーとチームがあります。",
     "add.yaml": "設定（YAML）",
     "add.yamlHint":
       "クリーチャー設定のどの項目も使えます：system_prompt、controller、tools、base_config… 相対パスはセッションの作業フォルダーを基準にします。",
@@ -343,6 +347,7 @@ export default {
     "add.filter": "설정 필터…",
     "add.loading": "설정을 불러오는 중…",
     "add.noConfigs": "설정을 찾지 못했습니다.",
+    "add.noneInstalled": "아직 아무것도 없습니다. 라이브러리에 준비된 크리처와 팀이 있습니다.",
     "add.yaml": "설정 (YAML)",
     "add.yamlHint":
       "크리처 설정의 모든 항목을 쓸 수 있습니다: system_prompt, controller, tools, base_config… 상대 경로는 세션의 작업 폴더를 기준으로 합니다.",
@@ -422,6 +427,8 @@ export default {
     "add.filter": "Konfigurationen filtern…",
     "add.loading": "Konfigurationen werden geladen…",
     "add.noConfigs": "Keine Konfigurationen gefunden.",
+    "add.noneInstalled":
+      "Hier ist noch nichts. In der Bibliothek gibt es fertige Kreaturen und Teams.",
     "add.yaml": "Konfiguration (YAML)",
     "add.yamlHint":
       "Alle Felder einer Kreatur-Konfiguration: system_prompt, controller, tools, base_config… Relative Pfade gelten ab dem Arbeitsordner der Sitzung.",
