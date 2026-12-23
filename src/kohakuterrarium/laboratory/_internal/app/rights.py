@@ -42,6 +42,10 @@ class Ask:
 
 Rule = Callable[[Ask], bool]
 
+# Messages between workers that a worker sends again when they may not have arrived.
+# The receiver counts each once, so nobody has to wait for a silent worker.
+SENT_AGAIN = frozenset({("terrarium.broadcast", "inject")})
+
 
 def always(ask: Ask) -> bool:
     """Allow the message at any time."""
@@ -125,6 +129,7 @@ __all__ = [
     "Ask",
     "OpenRequest",
     "Rule",
+    "SENT_AGAIN",
     "WorkerRights",
     "always",
     "told_to_subscribe",
