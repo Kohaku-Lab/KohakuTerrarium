@@ -71,9 +71,14 @@ Flow:
 - **Live zone never shrinks during compaction.** New turns accrete
   onto the live zone while the summary is in flight; the splice
   accounts for that.
-- **Summaries stack.** The next compaction produces a summary that
-  includes the previous summary, so history degrades gracefully rather
-  than getting lost.
+- **Summaries stack.** The next compaction writes one summary from the
+  previous summary and the newer messages, and is told to carry every fact
+  over and how many words it has. A check without a model then compares the
+  two: facts of the previous summary with an exact value (number, code,
+  date, address, path, quoted code) that the new one lacks go behind it word
+  for word, under `### Carried Over`. The list takes at most a quarter of the
+  room of a summary, and newer text holds over it. A value that the first
+  summary after it leaves out is not covered; notes are for those.
 - **Opt-out per creature.** `compact.enabled: false` disables automatic
   triggers while leaving the explicit `/compact` command available.
 
