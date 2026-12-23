@@ -9,6 +9,7 @@ import os
 from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+from weakref import WeakValueDictionary
 
 from kohakuterrarium.errors import SessionNotFoundError
 from kohakuterrarium.session.machines import given_to
@@ -20,13 +21,14 @@ from kohakuterrarium.session.resume.images import MissingImagesPolicy
 from kohakuterrarium.session.resume.target import resolve_resume_path
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions.handles import session_handle
-from kohakuterrarium.studio.node.sessions.here import job_here
+from kohakuterrarium.studio.node.sessions.here import job_here, running_here
 from kohakuterrarium.studio.persistence.running import running_session
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.handles import Session, now_iso as _now_iso
 from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions import summary as _summary
+from kohakuterrarium.studio.sessions.live.registry import path_key
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_run_classes,
@@ -45,6 +47,9 @@ from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.studio._runtime import as_engine
 
 logger = get_logger(__name__)
+
+# A lock per session file that is being resumed.
+_resuming: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
 
 
 async def resume_session(
@@ -104,13 +109,22 @@ async def resume_session(
 async def resume_on_node(
     service: Any, *, progress: Callable[..., None], **request: Any
 ) -> dict[str, Any]:
-    """The part of :func:`resume_session` for the engine, as a job."""
+    """The part of :func:`resume_session` for the engine, as a job.
+
+    A file is resumed once at a time; who comes second gets the session of the first.
+    """
 
     def report(phase: str, done: int | None, total: int | None) -> None:
         progress(phase=phase, done=done, total=total)
 
+    file = Path(request["path"])
+    turn = _resuming.setdefault(path_key(file), asyncio.Lock())
     with progress_sink(report):
-        return await _resume(service, **request)
+        async with turn:
+            running = running_here(service, file)
+            if running is not None and running[0] in meta_for(service):
+                return session_handle(as_engine(service), running[0]).to_dict()
+            return await _resume(service, **request)
 
 
 async def _resume(
