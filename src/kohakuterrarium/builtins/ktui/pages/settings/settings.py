@@ -21,6 +21,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.rows import (
     Row,
     item,
     label_cells,
+    option_name,
     whole,
 )
 from kohakuterrarium.builtins.ktui.pages.settings.sections import (
@@ -36,6 +37,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     with_variation,
 )
 from kohakuterrarium.builtins.ktui.palette.entry import Entry as ListEntry
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
@@ -186,9 +188,11 @@ class SettingsPage:
                 reading = section.read(self.source, entry)
             except Exception as exc:
                 logger.warning("settings not read", section=section_id, error=str(exc))
-                reading = Reading("?", [Row(f"unavailable: {one_line(str(exc), 120)}")])
+                reading = Reading(
+                    "?", [Row(say("unavailable: {why}", why=one_line(str(exc), 120)))]
+                )
             if not reading.rows:
-                reading = replace(reading, rows=[Row("nothing here", faint=True)])
+                reading = replace(reading, rows=[Row(say("nothing here"), faint=True)])
             self._readings[section_id] = reading
         return self._readings[section_id]
 
@@ -231,16 +235,18 @@ class SettingsPage:
         width = columns - self.frame.beside(columns) - MARGIN
         rows, chosen = self._rows(), self.row()
         label = label_cells(rows, width)
-        title = f"{section.title} for {entry.view.name}" if section.whose else ""
+        title, about = say(section.title), say(section.about)
+        if section.whose:
+            title = say("{setting} for {name}", setting=title, name=entry.view.name)
         items = [item(r, label, width, r is chosen) for r in rows]
         at = chosen.key if chosen is not None else None
         height = max(3, self.shell.size[1] - AROUND - AROUND_ROWS)
-        drawn = (title or section.title, section.about, items, at, height)
+        drawn = (title, about, items, at, height)
         if drawn != self._drawn:
             self._drawn = drawn
             with self.shell.app.batch():
-                self._title.update(value=title or section.title)
-                self._about.update(value=section.about)
+                self._title.update(value=title)
+                self._about.update(value=about)
                 self._tree.update(items=items, selected=at, height=height)
         self.frame.facts(whole(chosen, label, width) if chosen is not None else "")
 
@@ -251,9 +257,9 @@ class SettingsPage:
             entries = []
             for s in SECTIONS:
                 if s.group == group:
-                    room = width - cell_len(s.title) - NAME_ROOM
+                    room = width - cell_len(say(s.title)) - NAME_ROOM
                     value = _fit(self.read(s.id).value, room)
-                    entries.append(ListEntry(s.title, kind=value, action=s.id))
+                    entries.append(ListEntry(say(s.title), kind=value, action=s.id))
             out.append((group, entries))
         return out
 
@@ -426,7 +432,8 @@ class SettingsPage:
         item = next(found)
         now, about = item["chosen"][name], item.get("detail") or None
         options = [
-            {"label": o, "value": o, "current": o == now} for o in item["choices"][0][1]
+            {"label": option_name(name, o), "value": o, "current": o == now}
+            for o in item["choices"][0][1]
         ]
         title = f"{item['label']} · {about}" if about else item["label"]
         option = await self.shell.panel(Picker(items=options, title=title))
@@ -441,18 +448,20 @@ class SettingsPage:
             why = "" if path == now else await self._set_folder(entry, path)
             return {"path": why} if why else {}
 
-        field = {"name": "path", "label": "Folder", "value": now}
-        await self.shell.forms.ask(f"Folder for {entry.view.name}", [field], save)
+        field = {"name": "path", "label": say("Folder"), "value": now}
+        await self.shell.forms.ask(
+            say("Folder for {name}", name=entry.view.name), [field], save
+        )
 
     async def _set_folder(self, entry: "Entry", path: str) -> str:
         """Moves the creature there; why not, when it cannot."""
         if not path:
-            return "needs a folder"
+            return say("needs a folder")
         if self.shell.is_busy(entry):
-            return "wait until the creature is idle"
+            return say("wait until the creature is idle")
         ws = getattr(entry.agent, "workspace", None)
         if ws is None:
-            return "this creature has no folder to switch"
+            return say("this creature has no folder to switch")
         # a session in a server: the folder is on that machine
         switch = getattr(ws, "switch", None)
         try:
@@ -462,7 +471,10 @@ class SettingsPage:
                 applied = ws.set(os.path.expanduser(path))
         except Exception as exc:
             return one_line(str(exc), 160)
-        self.shell.app.notify(f"{entry.view.name} works in {applied}", "success")
+        self.shell.app.notify(
+            say("{name} works in {applied}", name=entry.view.name, applied=applied),
+            "success",
+        )
         return ""
 
     async def _find(self) -> None:
@@ -472,14 +484,15 @@ class SettingsPage:
                 "label": row.label,
                 "detail": one_line(row.text, 80) or None,
                 "value": f"{section.id}/{row.key}",
-                "group": section.title,
+                "group": say(section.title),
             }
             for section in SECTIONS
             for row in self.read(section.id).rows
             if not row.head
         ]
-        rows = max(6, self.shell.size[1] // 2 - 2)
-        spec = Picker(items=items, title="Find a setting", max_visible=rows)
+        # two rows stay free for the text of the chosen setting, which may need them
+        rows = max(6, self.shell.size[1] // 2 - 4)
+        spec = Picker(items=items, title=say("Find a setting"), max_visible=rows)
         found = await self.shell.panel(spec)
         if found:
             self.shell.chrome.go(

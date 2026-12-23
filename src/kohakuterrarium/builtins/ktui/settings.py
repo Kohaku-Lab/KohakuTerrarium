@@ -23,7 +23,12 @@ from typing import TYPE_CHECKING, Any
 from kohakutui import THEMES
 from kohakutui.ui import Picker
 
-from kohakuterrarium.builtins.ktui.config import LINKS, RENDERERS, VERBOSITY
+from kohakuterrarium.builtins.ktui.config import (
+    LANGUAGES,
+    LINKS,
+    RENDERERS,
+    VERBOSITY,
+)
 from kohakuterrarium.builtins.ktui.config_edit import (
     mcp_rows,
     model_rows,
@@ -34,7 +39,9 @@ from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.models.picker import ModelPicker
 from kohakuterrarium.builtins.ktui.models.sources import LocalModels, source_for
 from kohakuterrarium.builtins.ktui.pages.graph import growth
+from kohakuterrarium.builtins.ktui.pages.settings.rows import option_name
 from kohakuterrarium.builtins.ktui.sign_in import KEYLESS, signs_in_with_browser
+from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.core.config.types import UNLIMITED
 from kohakuterrarium.llm.profiles.api_keys import (
     PROVIDER_KEY_MAP,
@@ -62,13 +69,25 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+# groups whose heading is not their name
+GROUP_NAMES = {"approvals": "asking", "keys": "API keys"}
+# the display settings with more to choose from than on and off
+OPTIONS = {
+    "renderer": RENDERERS,
+    "theme": tuple(THEMES),
+    "language": LANGUAGES,
+    "verbosity": VERBOSITY,
+    "links": LINKS,
+}
+
 # how the setting reads while no model for compaction is chosen
 OWN = "the creature's own model"
+EACH_FIRST = "how many may be alive below each one a privileged one made"
 
 
 def mask(key: str) -> str:
     if not key:
-        return "(not set)"
+        return say("(not set)")
     return f"{key[:4]}…{key[-4:]}" if len(key) > 8 else "•" * len(key)
 
 
@@ -90,7 +109,7 @@ class Settings:
                 "logs",
                 "keys",
                 "providers",
-                "your models",
+                say("your models"),
                 "mcp",
             )
             for item in _safe(lambda: self.items_of(group), group)
@@ -118,43 +137,54 @@ class Settings:
         config = self.shell.config
         items: list[dict] = [
             _choice(
-                "Layout",
+                say("Layout"),
                 "renderer",
                 RENDERERS,
                 config.renderer,
-                "inline · hybrid (inline, panels full screen) · fullscreen",
+                say("inline · hybrid (inline, panels full screen) · fullscreen"),
             ),
-            _choice("Theme", "theme", list(THEMES), config.theme, ""),
+            _choice(say("Theme"), "theme", list(THEMES), config.theme, ""),
             _choice(
-                "Tool calls",
+                say("Language"),
+                "language",
+                LANGUAGES,
+                config.language,
+                say("auto follows this computer"),
+            ),
+            _choice(
+                say("Tool calls"),
                 "verbosity",
                 VERBOSITY,
                 config.verbosity,
-                "high lists every call open, without batching (new sessions)",
+                say("high lists every call open, without batching (new sessions)"),
             ),
             _choice(
-                "Links",
+                say("Links"),
                 "links",
                 LINKS,
                 config.links,
-                "osc8 clickable · text writes name (url) · applies on next start",
+                say("osc8 clickable · text writes name (url) · applies on next start"),
             ),
         ]
         labels = {
             "title": (
-                "Window title",
-                "the terminal title follows what the session does",
+                say("Window title"),
+                say("the terminal title follows what the session does"),
             ),
             "notify_waiting": (
-                "Notify: waiting",
-                "a notification when an approval waits",
+                say("Notify: waiting"),
+                say("a notification when an approval waits"),
             ),
-            "notify_done": ("Notify: finished", "a notification when a turn ends"),
-            "bell": ("Bell", "a bell with each notification"),
+            "notify_done": (
+                say("Notify: finished"),
+                say("a notification when a turn ends"),
+            ),
+            "bell": (say("Bell"), say("a bell with each notification")),
         }
         for key, (label, hint) in labels.items():
             on = "on" if config.attention.get(key, True) else "off"
-            items.append(_choice(label, f"attention.{key}", ["on", "off"], on, hint))
+            name = f"attention.{key}"
+            items.append(_choice(label, name, ["on", "off"], on, hint))
         return items
 
     def _model_items(self) -> list[dict]:
@@ -165,20 +195,20 @@ class Settings:
             default = compact = ""
         return [
             {
-                "label": "Session model",
+                "label": say("Session model"),
                 "detail": entry.view.usage.model or "?",
                 "value": "model:session",
                 "group": "models",
             },
             {
-                "label": "Default model",
-                "detail": f"{default or '(none)'} · for new sessions",
+                "label": say("Default model"),
+                "detail": f"{default or say('(none)')} · {say('for new sessions')}",
                 "value": "model:default",
                 "group": "models",
             },
             {
-                "label": "Model for compaction",
-                "detail": f"{compact or OWN} · summarizes older messages",
+                "label": say("Model for compaction"),
+                "detail": f"{compact or say(OWN)} · {say('summarizes older messages')}",
                 "value": "model:compaction",
                 "group": "models",
             },
@@ -187,12 +217,16 @@ class Settings:
     def _approvals_item(self) -> dict:
         if approvals.asks():
             label, detail, value = (
-                "Never ask again",
-                "no creature asks any more",
+                say("Never ask again"),
+                say("no creature asks any more"),
                 "free",
             )
         else:
-            label, detail, value = "Ask again", "in sessions started from now on", "ask"
+            label, detail, value = (
+                say("Ask again"),
+                say("in sessions started from now on"),
+                "ask",
+            )
         value = f"approvals:{value}"
         return {"label": label, "detail": detail, "value": value, "group": "approvals"}
 
@@ -206,7 +240,7 @@ class Settings:
                 continue
             if signs_in_with_browser(backend):
                 known = bool(get_status()["authenticated"])
-                detail = "signed in" if known else "not signed in"
+                detail = say("signed in") if known else say("not signed in")
                 value = "login:codex"
             else:
                 env = (backend.api_key_env if backend else "") or PROVIDER_KEY_MAP.get(
@@ -231,11 +265,11 @@ class Settings:
         """``/config``: every setting in one list, opened on ``group``."""
         shell = self.shell
         spec = Picker(
-            items=self.items(),
-            title="Settings · ←→ change · enter apply",
-            placeholder="type to filter settings",
+            items=[_shown(item) for item in self.items()],
+            title=say("Settings · ←→ change · enter apply"),
+            placeholder=say("type to filter settings"),
             sidebar=True,
-            section=group,
+            section=say(GROUP_NAMES.get(group, group)) if group else None,
             max_visible=10,
         )
         answer = await shell.panel(spec)
@@ -245,7 +279,7 @@ class Settings:
         choices = answer.get("choices", {}) if isinstance(answer, dict) else {}
         kind, _, rest = str(value).partition(":")
         if kind == "set":
-            await self.apply(rest, str(choices.get(rest, "")))
+            await self.apply(rest, _option_of(rest, str(choices.get(rest, ""))))
         else:
             await self.act(str(value))
 
@@ -281,10 +315,10 @@ class Settings:
         else:
             SetupFlow().choose_approvals(choice)
         said = {
-            "free": "creatures no longer ask before they change something",
-            "ask": "creatures ask before they change something, in new sessions",
+            "free": say("creatures no longer ask before they change something"),
+            "ask": say("creatures ask before they change something, in new sessions"),
         }
-        self.shell.app.notify(said[choice], "success")
+        self.shell.app.notify(say(said[choice]), "success")
 
     async def set_spawning(self) -> None:
         """How many creatures may live below one, in the KT that runs this session."""
@@ -293,8 +327,8 @@ class Settings:
         path = "/api/settings/spawn"
         told = await remote.get(path) if remote else asdict(load_settings())
         first = None if told["first"] == UNLIMITED else told["first"]
-        fields = growth.line_fields(first, told["ratio"], "one a privileged one made")
-        values = await self.shell.forms.ask("Spawned creatures", fields)
+        fields = growth.line_fields(first, told["ratio"], say(EACH_FIRST))
+        values = await self.shell.forms.ask(say("Spawned creatures"), fields)
         limits = growth.changed(fields, values) if values else {}
         if not limits:
             return
@@ -302,8 +336,10 @@ class Settings:
             told = await remote.put(path, limits)
         else:
             told = asdict(save_settings(limits))
-        said = SpawnSettings(**told).in_words
-        self.shell.app.notify(f"below each, by generation: {said}", "success")
+        said = _by_generation(SpawnSettings(**told))
+        self.shell.app.notify(
+            say("below each, by generation: {limits}", limits=said), "success"
+        )
 
     async def set_logs(self) -> None:
         """How long log files are kept, by the KT that runs this session."""
@@ -314,13 +350,18 @@ class Settings:
             days = (await remote.get(path))["keep_days"]
         else:
             days = log_files.load_settings().keep_days
-        hint = "days after its last line; 0 keeps all"
-        field = {"name": "keep_days", "label": "Days", "value": str(days), "hint": hint}
+        hint = say("days after its last line; 0 keeps all")
+        field = {
+            "name": "keep_days",
+            "label": say("Days"),
+            "value": str(days),
+            "hint": hint,
+        }
 
         async def save(values: dict[str, str]) -> dict[str, str]:
             typed = values["keep_days"].strip()
             if not typed.isdecimal():
-                return {"keep_days": "is a whole number of days, or 0"}
+                return {"keep_days": say("is a whole number of days, or 0")}
             told = {"keep_days": int(typed)}
             if remote:
                 await remote.put(path, told)
@@ -328,10 +369,10 @@ class Settings:
                 log_files.save_settings(told)
             return {}
 
-        values = await self.shell.forms.ask("Log files", [field], save)
+        values = await self.shell.forms.ask(say("Log files"), [field], save)
         if values:
             said = _kept(int(values["keep_days"]))
-            self.shell.app.notify(f"log files: {said}", "success")
+            self.shell.app.notify(say("log files: {kept}", kept=said), "success")
 
     async def apply(self, name: str, option: str) -> None:
         """Sets a display choice (``renderer``, ``theme``, ``verbosity``, ``links``)."""
@@ -341,11 +382,17 @@ class Settings:
                 self.set_renderer(option)
             case "theme":
                 await self.choose_theme(option)
+            case "language" if option in LANGUAGES:
+                self.choose_language(option)
             case "verbosity" if option in VERBOSITY:
                 shell.config.verbosity = option
                 shell.config.save()
                 shell.app.notify(
-                    f"tool calls: {option} · applies to new sessions", "success"
+                    say(
+                        "tool calls: {option} · applies to new sessions",
+                        option=option_name(name, option),
+                    ),
+                    "success",
                 )
             case attention if attention.startswith("attention."):
                 key = attention.removeprefix("attention.")
@@ -356,17 +403,23 @@ class Settings:
             case "links" if option in LINKS:
                 shell.config.links = option
                 shell.config.save()
-                shell.app.notify(f"links: {option} · applies on next start", "success")
+                shell.app.notify(
+                    say(
+                        "links: {option} · applies on next start",
+                        option=option_name(name, option),
+                    ),
+                    "success",
+                )
 
     async def _default_model(self) -> None:
         shell = self.shell
         try:
             current = get_default_model()
         except Exception as exc:
-            shell.app.notify(f"could not list models: {exc}", "error")
+            shell.app.notify(say("could not list models: {why}", why=exc), "error")
             return
         # the same picker as /model: ←/→ choose the variations stored with the default
-        title = f"Default model · now {current or '(none)'}"
+        title = say("Default model · now {model}", model=current or say("(none)"))
         selector = await ModelPicker(shell, LocalModels(), title, current).choose()
         if selector:
             self.use_default(selector)
@@ -375,34 +428,52 @@ class Settings:
         """Asks whether another model writes the summaries, and which."""
         shell, current = self.shell, get_compact_model()
         items = [
-            {"label": "The creature's own model", "value": "own"},
+            {"label": say("The creature's own model"), "value": "own"},
             {
-                "label": "Another model…",
+                "label": say("Another model…"),
                 "value": "other",
-                "detail": current or "tried: DeepSeek V4.1 Flash",
+                "detail": current or say("tried: {model}", model="DeepSeek V4.1 Flash"),
             },
         ]
         items[bool(current)]["current"] = True
-        answer = await shell.panel(Picker(items=items, title="Model for compaction"))
+        answer = await shell.panel(
+            Picker(items=items, title=say("Model for compaction"))
+        )
         if answer == "own":
             self.use_for_compaction("")
         elif answer == "other":
-            title = f"Model for compaction · now {current or OWN}"
+            title = say("Model for compaction · now {model}", model=current or say(OWN))
             selector = await ModelPicker(shell, LocalModels(), title, current).choose()
             if selector:
                 self.use_for_compaction(selector)
 
     def use_default(self, selector: str) -> None:
         """Makes a model, by its id, the one new creatures start with."""
-        self._keep_model("default model", resolve_and_set_default, selector)
+        self._keep_model(
+            (say("default model: {model}"), say("default model not saved: {why}")),
+            resolve_and_set_default,
+            selector,
+        )
 
     def use_for_compaction(self, selector: str) -> None:
         """Makes a model write the summaries of every creature, ``""`` its own."""
-        self._keep_model("model for compaction", choose_compact_model, selector)
+        self._keep_model(
+            (
+                say("model for compaction: {model}"),
+                say("model for compaction not saved: {why}"),
+            ),
+            choose_compact_model,
+            selector,
+        )
 
     def _keep_model(
-        self, what: str, save: Callable[[str], tuple[str, str | None]], selector: str
+        self,
+        said: tuple[str, str],
+        save: Callable[[str], tuple[str, str | None]],
+        selector: str,
     ) -> None:
+        """Stores a model; ``said``: that it is stored, and that it is not."""
+        kept, not_kept = said
         shell = self.shell
         try:
             # validates the selector and stores it with its variations, as `kt model default`
@@ -410,9 +481,9 @@ class Settings:
         except Exception as exc:
             identifier, error = "", str(exc)
         if error:
-            shell.app.notify(f"{what} not saved: {error}", "error")
+            shell.app.notify(say(not_kept, why=error), "error")
             return
-        shell.app.notify(f"{what}: {identifier or OWN}", "success")
+        shell.app.notify(say(kept, model=identifier or say(OWN)), "success")
 
     # -- /model, /theme, /renderer --------------------------------------
 
@@ -420,7 +491,9 @@ class Settings:
         """The presets and each provider's own list: filter, ←/→ variations, enter applies
         through /model."""
         current = model_id(entry.agent)
-        title = f"Model · {entry.view.name} · now {current or '?'}"
+        title = say(
+            "Model · {name} · now {model}", name=entry.view.name, model=current or "?"
+        )
         source = source_for(entry.agent)
         selector = await ModelPicker(self.shell, source, title, current).choose()
         if selector:
@@ -440,51 +513,99 @@ class Settings:
         error = getattr(result, "error", None)
         now = model_id(entry.agent)
         entry.view.usage.model = now or entry.view.usage.model
-        said = f"model not switched: {error}" if error else f"uses {now}"
+        said = (
+            say("{name}: model not switched: {why}")
+            if error
+            else say("{name} uses {model}")
+        )
         if error or not quiet:
-            level = "error" if error else "success"
-            shell.app.notify(f"{entry.view.name} {said}", level)
+            told = say(said, name=entry.view.name, why=error, model=now)
+            shell.app.notify(told, "error" if error else "success")
         shell.refresh()
 
     async def choose_theme(self, name: str) -> None:
         if not name:
             current = self.shell.config.theme
             items = [{"label": t, "value": t, "current": t == current} for t in THEMES]
-            name = await self.shell.panel(Picker(items=items, title="Theme")) or ""
+            name = await self.shell.panel(Picker(items=items, title=say("Theme"))) or ""
         if name not in THEMES:
             if name:
-                self.shell.app.notify(f"unknown theme {name!r}", "error")
+                self.shell.app.notify(
+                    say("unknown theme {name}", name=repr(name)), "error"
+                )
             return
         paint(self.shell.app, name)
         self.shell.config.theme = name
         self.shell.config.save()
-        self.shell.app.notify(f"theme: {name}", "success")
+        self.shell.app.notify(say("theme: {name}", name=name), "success")
+
+    def choose_language(self, language: str) -> None:
+        """Everything said from now on is in ``language``."""
+        config = self.shell.config
+        config.language = language
+        config.save()
+        config.speak()
+        self.shell.reworded()
+        named = option_name("language", language)
+        self.shell.app.notify(say("language: {name}", name=named), "success")
 
     def set_renderer(self, name: str) -> None:
         if name not in RENDERERS:
             self.shell.app.notify(
-                f"renderer: {self.shell.config.renderer} · choose {' | '.join(RENDERERS)}",
+                say(
+                    "renderer: {now} · choose {all}",
+                    now=self.shell.config.renderer,
+                    all=" | ".join(RENDERERS),
+                ),
                 "info",
             )
             return
         self.shell.config.renderer = name
         self.shell.config.save()
         self.shell.set_mode("fullscreen" if name == "fullscreen" else "inline")
-        self.shell.app.notify(f"renderer: {name} (remembered)", "success")
+        self.shell.app.notify(
+            say("renderer: {name} (remembered)", name=option_name("renderer", name)),
+            "success",
+        )
 
 
 def _spawning_item() -> dict:
     return {
-        "label": "By generation",
-        "detail": load_settings().in_words,
+        "label": say("By generation"),
+        "detail": _by_generation(load_settings()),
         "value": "spawning:",
         "group": "spawning",
     }
 
 
+def _by_generation(limits: SpawnSettings) -> str:
+    if isinstance(limits.first, str):
+        return say("no limit")
+    listed = ", ".join(map(str, limits.by_generation))
+    return say("{listed} for each", listed=listed) if limits.ratio == 1 else listed
+
+
+def _shown(item: dict) -> dict:
+    """The item as the picker shows it: its group and its options by name."""
+    item = {**item, "group": say(GROUP_NAMES.get(item["group"], item["group"]))}
+    if "choices" in item:
+        choices = item["choices"]
+        item["choices"] = [
+            [n, [option_name(n, o) for o in opts]] for n, opts in choices
+        ]
+        item["chosen"] = {n: option_name(n, o) for n, o in item["chosen"].items()}
+    return item
+
+
+def _option_of(name: str, shown: str) -> str:
+    """The option of a display setting that is shown as ``shown``."""
+    options = OPTIONS.get(name, ("on", "off"))
+    return next((o for o in options if option_name(name, o) == shown), shown)
+
+
 def _logs_item() -> dict:
     return {
-        "label": "Log files",
+        "label": say("Log files"),
         "detail": _kept(log_files.load_settings().keep_days),
         "value": "logs:",
         "group": "logs",
@@ -494,8 +615,12 @@ def _logs_item() -> dict:
 def _kept(days: int) -> str:
     """What becomes of old log files, in words."""
     if days == log_files.KEEP_ALL:
-        return "all are kept"
-    return f"deleted {days} {'day' if days == 1 else 'days'} after their last line"
+        return say("all are kept")
+    return many(
+        days,
+        "deleted {n} day after their last line",
+        "deleted {n} days after their last line",
+    )
 
 
 def _choice(label: str, name: str, options: Any, current: str, detail: str) -> dict:

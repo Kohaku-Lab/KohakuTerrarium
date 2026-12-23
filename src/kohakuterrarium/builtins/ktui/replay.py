@@ -13,16 +13,14 @@ from kohakuterrarium.builtins.ktui.format import (
     one_line,
     page_line,
     trigger_line,
+    written_by,
 )
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, child_stats
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import RENDERER
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
-from kohakuterrarium.core.compact.shown import (
-    COMPACTION_ENDS,
-    shown_summary,
-    writer_words,
-)
+from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.core.compact.shown import COMPACTION_ENDS, shown_summary
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.history.inbound import as_shown
@@ -65,7 +63,7 @@ def replay(
     view.versions = _versions(events, branch_view)
     state = _Replay(view)
     if dividers:
-        view.render("divider", "resumed session")
+        view.render("divider", say("resumed session"))
     events = [
         e
         for e in events
@@ -94,10 +92,10 @@ def replay(
         state.handle(event)
     if dividers and running:
         # what the creature is writing now stands under it, and grows
-        view.render("divider", "resume complete")
+        view.render("divider", say("resume complete"))
     state.finish(running)
     if dividers and not running:
-        view.render("divider", "resume complete")
+        view.render("divider", say("resume complete"))
 
 
 USER_KINDS = ("user_input", "user_input_injected")
@@ -213,7 +211,11 @@ class _Replay:
                     content_display_text(raw) if isinstance(raw, list) else str(raw)
                 )
                 failed = error or exit_code not in (0, None)
-                message = str(error or output or f"exit {exit_code}") if failed else ""
+                message = (
+                    str(error or output or say("exit {code}", code=exit_code))
+                    if failed
+                    else ""
+                )
                 view.render("tool_start", call_id, name, detail, False)
                 ended = str(data.get("final_state") or "")
                 view.render(
@@ -271,11 +273,11 @@ class _Replay:
                 view.render("notice", delivered_line(data), "accent", None)
             case "processing_error":
                 self.flush_text()
-                label = data.get("error_type") or "Error"
+                label = data.get("error_type") or say("Error")
                 view.render("error", f"{label}: {data.get('error', '')}")
             case "compact_complete":
                 round_num = int(data.get("round", 0) or 0)
-                by = writer_words(data)
+                by = written_by(data)
                 self.compacted.append((round_num, shown_summary(data), "", by))
                 self.count_compaction(data)
                 if not self.text:
@@ -291,5 +293,7 @@ class _Replay:
             view = self.view
             view.render("tool_start", call_id, name, detail, False)
             if not running:
-                view.render("tool_end", call_id, name, "", "no result recorded", 0.0)
+                view.render(
+                    "tool_end", call_id, name, "", say("no result recorded"), 0.0
+                )
         self.calls.clear()

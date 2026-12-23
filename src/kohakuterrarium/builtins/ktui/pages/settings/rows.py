@@ -5,22 +5,34 @@ from dataclasses import dataclass
 from rich.cells import cell_len, set_cell_size
 
 from kohakuterrarium.builtins.ktui.palette.entry import CHOSEN
+from kohakuterrarium.builtins.ktui.words import say
 
 SWITCH = {True: "[✓]", False: "[ ]"}
 CURRENT = " ● "
 PLAIN = "   "
 # cells before a label: KohakuTUI's fold mark, the chosen row's mark, the switch
 MARKS = 8
-LABEL_MAX = 30
+LABEL_MAX = 42
+# each language in its own words
+LANGUAGE_NAMES = {
+    "en": "English",
+    "zh-TW": "繁體中文",
+    "zh-CN": "简体中文",
+    "ja": "日本語",
+    "ko": "한국어",
+    "de": "Deutsch",
+}
 
 
 @dataclass(frozen=True)
 class Choice:
-    """A setting ←/→ steps through."""
+    """A setting ←/→ steps through. ``shown`` is what stands for its value, when another
+    word does."""
 
     name: str
     options: tuple[str, ...]
     value: str
+    shown: str = ""
 
     def step(self, by: int) -> str:
         at = self.options.index(self.value) if self.value in self.options else 0
@@ -50,8 +62,15 @@ class Row:
     @property
     def text(self) -> str:
         """All it says after its label."""
-        shown = f"‹ {self.choice.value} ›" if self.choice else ""
+        shown = f"‹ {self.choice.shown or self.choice.value} ›" if self.choice else ""
         return "  ".join(p for p in (shown, self.detail) if p)
+
+
+def option_name(setting: str, option: str) -> str:
+    """What is shown for an option of a display setting."""
+    if setting == "theme":
+        return option
+    return LANGUAGE_NAMES.get(option) or say(option)
 
 
 def label_cells(rows: list[Row], width: int) -> int:

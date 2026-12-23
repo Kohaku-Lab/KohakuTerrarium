@@ -1,0 +1,73 @@
+"""What ktui says, in the user's language.
+
+A sentence is written in English where it is said, and that sentence is its key here. One
+that ktui does not have is looked up among the words of the built-in slash commands; without
+a translation it stays in English.
+"""
+
+from typing import Any
+
+import kohakutui
+
+from kohakuterrarium.builtins.command_words import translations
+from kohakuterrarium.builtins.ktui.words import (
+    blocks,
+    chat,
+    debug,
+    dialogs,
+    engine,
+    graph,
+    keys,
+    providers,
+    settings,
+    states,
+    work,
+)
+from kohakuterrarium.utils.language import system_language
+
+# the order of the translations of a sentence
+LANGUAGES = ("zh-TW", "zh-CN", "ja", "ko", "de")
+TABLES = (
+    states,
+    keys,
+    chat,
+    dialogs,
+    providers,
+    graph,
+    work,
+    debug,
+    settings,
+    blocks,
+    engine,
+)
+WORDS: dict[str, tuple[str, ...]] = {
+    english: translated
+    for table in TABLES
+    for english, translated in table.WORDS.items()
+}
+
+
+def say(sentence: str, /, **values: Any) -> str:
+    """``sentence`` in the language of the user, filled in with ``values``."""
+    language = system_language()
+    text = sentence
+    if language in LANGUAGES:
+        if sentence in WORDS:
+            text = WORDS[sentence][LANGUAGES.index(language)]
+        else:
+            text = translations(sentence).get(language, sentence)
+    return text.format(**values) if values else text
+
+
+def many(n: int, one: str, more: str, /, **values: Any) -> str:
+    """``one`` or ``more``, whichever fits the number ``{n}``."""
+    return say(one if n == 1 else more, n=n, **values)
+
+
+def tell(app: kohakutui.App) -> None:
+    """Has the terminal engine write its own words in the language of the user."""
+    if hasattr(app, "set_words"):
+        app.set_words({sentence: say(sentence) for sentence in kohakutui.WORDS})
+
+
+__all__ = ["LANGUAGES", "TABLES", "WORDS", "many", "say", "tell"]

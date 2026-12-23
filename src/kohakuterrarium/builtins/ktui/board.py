@@ -22,7 +22,7 @@ from kohakuterrarium.builtins.ktui.trace import (
     trace_body,
     trace_view,
 )
-from kohakuterrarium.utils.counted import counted
+from kohakuterrarium.builtins.ktui.words import many, say
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -42,18 +42,24 @@ class Board:
                 shell.interactions.open_current()
                 return
             case "queued":
-                shell.app.notify("ctrl+x cancels the newest queued message", "info")
+                shell.app.notify(
+                    say("ctrl+x cancels the newest queued message"), "info"
+                )
                 return
         items = self.items(jobs_only)
         if not items:
             self.shell.app.notify(
-                "nothing running" if jobs_only else "nothing active", "info"
+                say("nothing running") if jobs_only else say("nothing active"), "info"
             )
             return
-        title = "Jobs" if jobs_only else "Agents · jobs · approvals"
+        title = say("Jobs") if jobs_only else say("Agents · jobs · approvals")
         choice = await self.shell.panel(
             Picker(
-                items=items, title=title, sidebar=True, max_visible=8, section=section
+                items=items,
+                title=title,
+                sidebar=True,
+                max_visible=8,
+                section=say(section) if section else None,
             )
         )
         if not choice:
@@ -81,17 +87,17 @@ class Board:
             for cid, entry in shell.entries.items():
                 view = entry.view
                 running = shell.is_busy(entry)
-                extra = f" · {view.unread} new" if view.unread else ""
-                icon, state = ("⚙", "running") if running else ("●", "idle")
-                what = view.usage.model or "model ?"
+                extra = say("{n} new", n=view.unread) if view.unread else ""
+                icon, state = ("⚙", say("running")) if running else ("●", say("idle"))
+                what = view.usage.model or say("model ?")
                 if (guest := guest_of(entry.creature)) is not None:
-                    icon, state, what = MARK, presence(guest), "outside KT"
+                    icon, state, what = MARK, presence(guest), say("outside KT")
                 items.append(
                     {
                         "label": f"{icon} {view.name}",
-                        "detail": f"{state} · {what}{extra}",
+                        "detail": " · ".join(p for p in (state, what, extra) if p),
                         "value": f"creature:{cid}",
-                        "group": "creatures",
+                        "group": say("creatures"),
                         "current": cid == shell.focus_id,
                     }
                 )
@@ -105,7 +111,7 @@ class Board:
                         "label": board_label(trace),
                         "detail": board_detail(trace, entry.view.name),
                         "value": f"trace:{cid}:{trace.job_id}",
-                        "group": "sub-agents",
+                        "group": say("sub-agents"),
                     }
                 )
             for job in entry.view.jobs.values():
@@ -117,7 +123,7 @@ class Board:
                         "label": f"{icon} {job.name}  {one_line(job.detail, 50)}",
                         "detail": f"{entry.view.name} · {job.where} · {duration(time.monotonic() - job.started)}",
                         "value": f"job:{cid}:{job.job_id}",
-                        "group": "jobs",
+                        "group": say("jobs"),
                     }
                 )
         if not jobs_only:
@@ -125,9 +131,11 @@ class Board:
                 items.append(
                     {
                         "label": f"! {pending.title}",
-                        "detail": f"{pending.view.name} · waiting for you",
+                        "detail": say(
+                            "{name} · waiting for you", name=pending.view.name
+                        ),
                         "value": f"ask:{pending.id}",
-                        "group": "approvals",
+                        "group": say("approvals"),
                     }
                 )
         return items
@@ -142,20 +150,26 @@ class Board:
         background = sum(1 for j in jobs if j.background and j.kind == "tool")
         if agents:
             segments.append(
-                {"label": f"◆ {counted(agents, 'sub-agent')}", "value": "sub-agents"}
+                {
+                    "label": f"◆ {many(agents, '{n} sub-agent', '{n} sub-agents')}",
+                    "value": "sub-agents",
+                }
             )
         if background:
             segments.append(
                 {
-                    "label": f"⏵ {counted(background, 'background task')}",
+                    "label": "⏵ "
+                    + many(background, "{n} background task", "{n} background tasks"),
                     "value": "jobs",
                 }
             )
         queued = shell.focused.view.queued_count
         if queued:
-            segments.append({"label": f"⋯ {queued} queued", "value": "queued"})
+            segments.append(
+                {"label": say("⋯ {queued} queued", queued=queued), "value": "queued"}
+            )
         if shell.interactions.count:
-            label = f"! {shell.interactions.count} waiting · F2"
+            label = say("! {count} waiting · F2", count=shell.interactions.count)
             segments.append({"label": label, "value": "approvals"})
         return segments
 
@@ -164,16 +178,17 @@ class Board:
         entry = shell.entries.get(cid)
         job = entry.view.jobs.get(job_id) if entry else None
         if entry is None or job is None:
-            shell.app.notify("that job already finished", "info")
+            shell.app.notify(say("that job already finished"), "info")
             return
-        actions = [{"id": "stop", "label": "Stop"}]
+        actions = [{"id": "stop", "label": say("Stop")}]
         holder = job.holder
         if holder:
-            actions.insert(0, {"id": "holder", "label": "Stop what it waits for"})
+            actions.insert(0, {"id": "holder", "label": say("Stop what it waits for")})
         if not job.background:
-            actions.append({"id": "background", "label": "Move to background"})
-        actions.append({"id": "back", "label": "Back"})
-        body = f"`{job.detail}`\n\n{entry.view.name} · running {duration(time.monotonic() - job.started)}"
+            actions.append({"id": "background", "label": say("Move to background")})
+        actions.append({"id": "back", "label": say("Back")})
+        runs = say("running {time}", time=duration(time.monotonic() - job.started))
+        body = f"`{job.detail}`\n\n{entry.view.name} · {runs}"
         if holder:
             body += f"\n\n{job.where}"
         choice = await shell.panel(Card(title=job.name, body=body, actions=actions))
@@ -185,7 +200,7 @@ class Board:
             case "background":
                 if not entry.agent._promote_handle(job_id):
                     shell.app.notify(
-                        "this job cannot move to the background", "warning"
+                        say("this job cannot move to the background"), "warning"
                     )
 
     async def trace(self, cid: str, job_id: str) -> None:
@@ -194,16 +209,16 @@ class Board:
         entry = shell.entries.get(cid)
         trace = entry.view.traces.get(job_id) if entry else None
         if entry is None or trace is None:
-            shell.app.notify("that sub-agent is no longer listed", "info")
+            shell.app.notify(say("that sub-agent is no longer listed"), "info")
             return
         grouped = True
         while True:
             choice = await self._show_trace(entry, trace, grouped)
             match choice:
-                case "stop" if trace.running:
+                case answer if answer == say("stop") and trace.running:
                     entry.agent._cancel_job(job_id, trace.name)
-                    shell.app.notify(f"stopping {trace.name}", "info")
-                case "list calls" | "group calls":
+                    shell.app.notify(say("stopping {name}", name=trace.name), "info")
+                case answer if answer in (say("list calls"), say("group calls")):
                     grouped = not grouped
                 case _:
                     return
@@ -225,7 +240,9 @@ class Board:
             state["body"] = box.add(trace_body(trace, batch if grouped else 0))
             # the stop key goes away once it finished
             if not trace.running:
-                box.update(keys={"e": "list calls" if grouped else "group calls"})
+                box.update(
+                    keys={"e": (say("list calls") if grouped else say("group calls"))}
+                )
 
         spec = trace_view(trace, entry.view.name, height, batch, grouped)
         spec.children = []

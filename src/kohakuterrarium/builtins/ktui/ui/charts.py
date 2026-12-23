@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.kt_ui.fallback import node_text
 from kohakuterrarium.builtins.kt_ui.values import to_display
 from kohakuterrarium.builtins.ktui.ui.slot import Slot
 from kohakuterrarium.builtins.ktui.ui.values import is_number, items, number, text
+from kohakuterrarium.builtins.ktui.words import say
 
 # a hole in the data is a hole in the line
 HOLE = float("nan")
@@ -48,7 +49,7 @@ def _chart(parent: Slot, node: dict, scope: dict) -> None:
         return
     if len(series) > 1:
         for i, one in enumerate(series):
-            one["name"] = one["name"] or f"series {i + 1}"
+            one["name"] = one["name"] or say("series {n}", n=i + 1)
     labels = [to_display(v) for v in items(node.get("labels"), scope)]
     title = text(node.get("title"), scope)
     kind = node.get("kind")

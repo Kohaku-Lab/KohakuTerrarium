@@ -16,6 +16,7 @@ from rich.cells import cell_len
 
 from kohakuterrarium.builtins.ktui.format import one_line, waiting_line
 from kohakuterrarium.builtins.ktui.transcript import Transcript
+from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.llm.message import content_display_text
 
 # rows of the live region that say what waits for the creature
@@ -36,7 +37,7 @@ class Inbound:
 
     @property
     def place(self) -> str:
-        return f"#{self.channel}" if self.channel else "direct"
+        return f"#{self.channel}" if self.channel else say("direct")
 
     @property
     def source(self) -> str:
@@ -60,7 +61,7 @@ def heading(messages: list[Inbound]) -> str:
     if len(messages) == 1:
         return messages[0].source
     senders = Counter(m.sender or m.place for m in messages)
-    count = f"{len(messages)} messages"
+    count = many(len(messages), "{n} message", "{n} messages")
     if len(senders) == 1:
         return f"{next(iter(senders))} · {count}"
     return f"{count} · " + ", ".join(f"{who} ×{n}" for who, n in senders.items())
@@ -188,7 +189,7 @@ class InboundCells:
                 row.body.update(value=listing(messages))
         self._waiting_rows += [self._waiting_row(r) for r in rows[kept:WAITING_ROWS]]
         if more:
-            text = Text(f"  … {more} more queued", tone="faint")
+            text = Text(say("  … {more} more queued", more=more), tone="faint")
             node = self.app.live.add(text)
             self._waiting_rows.append(_Row(("more", False), node, None))
 
@@ -199,7 +200,7 @@ class InboundCells:
         else:
             messages = _messages(items)
             spec = Cell(
-                role="system", detail="queued", tone="faint", **_folded(messages)
+                role="system", detail=say("queued"), tone="faint", **_folded(messages)
             )
             node = self.app.live.add(spec)
             body = node.add(Text(listing(messages), tone="faint"))

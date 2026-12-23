@@ -60,14 +60,15 @@ class Setup:
     def __init__(self, shell: "KtuiShell") -> None:
         self._shell = shell
         self._flow = SetupFlow()
-        self._lang = system_language()
         self._offering = False
         self._question = ""
-        self._lessons = Lessons(
-            shell, self._flow, self._lang, self._leave_for, self.open
-        )
+        self._lessons = Lessons(shell, self._flow, self._leave_for, self.open)
         self._held: dict[str, tuple[Entry, str, Any]] = {}
         self._answered = False
+
+    @property
+    def _lang(self) -> str:
+        return system_language()
 
     @property
     def _remote(self) -> bool:

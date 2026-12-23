@@ -17,10 +17,9 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Cell, Node, Text
 
-from kohakuterrarium.builtins.ktui.keys.words import word
 from kohakuterrarium.builtins.ktui.pending import LATER, SHOW_ALL, Pending, clip_rows
+from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
-from kohakuterrarium.studio.setup.texts import system_language
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -81,7 +80,7 @@ class Interactions:
         if event.timeout_s:
             loop = asyncio.get_running_loop()
             self._timers[pending.id] = loop.call_later(
-                event.timeout_s, self.supersede, pending.id, "timed out"
+                event.timeout_s, self.supersede, pending.id, say("timed out")
             )
         self.app.bell()
         if self.current is None:
@@ -123,13 +122,13 @@ class Interactions:
         return reply.values.get("selected")
 
     def supersede(
-        self, event_id: str | None, reason: str = "answered elsewhere"
+        self, event_id: str | None, reason: str = say("answered elsewhere")
     ) -> None:
         pending = self.find(str(event_id))
         if pending is None:
             return
         self._drop(pending)
-        pending.view.render("notice", f"{pending.title} · {reason}", "muted", None)
+        pending.view.render("notice", f"{pending.title} · {say(reason)}", "muted", None)
 
     def _drop(self, pending: Pending) -> None:
         if pending not in self.items:
@@ -173,10 +172,10 @@ class Interactions:
         self._clipped = hidden > 0
         lines = [Text(body)] if body else []
         if hidden:
-            plural = "s" if hidden > 1 else ""
-            lines.append(Text(f"… {hidden} more line{plural}", tone="muted"))
+            more = many(hidden, "… {n} more line", "… {n} more lines")
+            lines.append(Text(more, tone="muted"))
         lines.append(Text(self._hint(pending, opened), tone="muted"))
-        place = f"{self.items.index(pending) + 1} of {self.count}"
+        place = say("{at} of {n}", at=self.items.index(pending) + 1, n=self.count)
         spec = Cell(
             role="system",
             icon="!",
@@ -191,12 +190,11 @@ class Interactions:
         self._notice = self.app.live.add(spec, index=0)
 
     def _hint(self, pending: Pending, opened: bool) -> str:
-        lang = system_language()
-        said = [word("answer below" if opened else "F2 to answer", lang)]
+        said = [say("answer below") if opened else say("F2 to answer")]
         if self.count > 1 and not opened:
-            said.append(word("alt+j the next one", lang))
+            said.append(say("alt+j the next one"))
         if until := pending.deadline():
-            said.append(word("answer by {time}", lang).format(time=until))
+            said.append(say("answer by {time}", time=until))
         return " · ".join(said)
 
     def _room(self, opened: bool) -> tuple[int, int]:
@@ -221,9 +219,9 @@ class Interactions:
         if self._open is not None:
             return
         if self.current is None:
-            self.app.notify("nothing is waiting for you", "info")
+            self.app.notify(say("nothing is waiting for you"), "info")
         elif time.monotonic() - self._changed < SETTLE_SECONDS:
-            self.app.notify("that one just came up · F2 again opens it", "info")
+            self.app.notify(say("that one just came up · F2 again opens it"), "info")
         else:
             self.open(self.current)
 
@@ -242,7 +240,7 @@ class Interactions:
     def next(self) -> None:
         """alt+j: announces the item after the current one (an open dialog closes)."""
         if self.current is None:
-            self.app.notify("nothing is waiting for you", "info")
+            self.app.notify(say("nothing is waiting for you"), "info")
             return
         self._close_dialog()
         at = self.items.index(self.current)
@@ -326,7 +324,14 @@ class Interactions:
             else:
                 accepted, status = bool(router.submit_reply(reply)), "unknown"
             if not accepted:
-                self.app.notify(f"{pending.title} · too late ({status})", "warning")
+                self.app.notify(
+                    say(
+                        "{title} · too late ({status})",
+                        title=pending.title,
+                        status=status,
+                    ),
+                    "warning",
+                )
         except Exception as exc:
             logger.warning(
                 "ktui reply failed", event_id=pending.id, error=str(exc), exc_info=True

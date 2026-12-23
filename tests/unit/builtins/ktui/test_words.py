@@ -1,19 +1,25 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.keys.words`."""
+"""What ktui says in the six languages: nothing is left in English, and a thing has one name."""
 
-import inspect
-import re
+import ast
+from collections import Counter
 from pathlib import Path
+from string import Formatter
 
 import pytest
 from rich.cells import cell_len
 
-from kohakuterrarium.builtins.ktui import interactions
-from kohakuterrarium.builtins.ktui.keys import arming, table
+from kohakuterrarium.builtins import ktui
+from kohakuterrarium.builtins.command_words import translations
+from kohakuterrarium.builtins.ktui.keys import table
 from kohakuterrarium.builtins.ktui.keys.arming import Arm, ctrl_c, escape
 from kohakuterrarium.builtins.ktui.keys.line import key_line
 from kohakuterrarium.builtins.ktui.keys.state import KeyState
-from kohakuterrarium.builtins.ktui.keys.words import LANGUAGES, WORDS, word
-from kohakuterrarium.studio.setup import texts
+from kohakuterrarium.builtins.ktui.pages.settings.sections import GROUPS, SECTIONS
+from kohakuterrarium.builtins.ktui.words import LANGUAGES, TABLES, WORDS, many, say
+from kohakuterrarium.core.compact.shown import SKIPPED
+from kohakuterrarium.terrarium.engine import cli
+from kohakuterrarium.utils.language import LANGUAGES as OFFERED
+from kohakuterrarium.utils.language import prefer
 
 PAGES = ("chat", "graph", "work", "debug", "settings")
 SITUATIONS = (
@@ -31,64 +37,100 @@ SITUATIONS = (
     {"picking": True, "covered": True},
     *({"block": kind} for kind in table.BLOCK),
 )
+# which arguments are sentences
+SAID = {"say": slice(0, 1), "many": slice(1, 3)}
+# keyword arguments and dictionary keys whose text a page shows through ``say``
+SHOWN = {"enter"}
+
+
+def _sentences(tree: ast.AST) -> set[str]:
+    """The sentences that are said where they stand, both sides of a condition too."""
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.keyword) and node.arg in SHOWN:
+            found |= _texts(node.value)
+        if isinstance(node, ast.Constant) and str(node.value).startswith("enter:"):
+            found.add(node.value.removeprefix("enter:"))
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            for said in node.args[SAID.get(node.func.id, slice(0))]:
+                found |= _texts(said)
+    return found
+
+
+def _texts(node: ast.AST) -> set[str]:
+    if isinstance(node, ast.IfExp):
+        return _texts(node.body) | _texts(node.orelse)
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return {node.value}
+    return set()
 
 
 def _said() -> set[str]:
-    """Every word the key line can show, and the others asked for by name."""
-    source = inspect.getsource(table)
-    can = set(re.findall(r'_can\(\s*"(\w+)"', source))
-    can |= {what for what, _ in table.WORK_ENTER} | {"pause", "resume", "restart"}
-    can.add("change")
+    files = [*Path(ktui.__file__).parent.rglob("*.py")]
+    files += Path(cli.__file__).parent.glob("ktui*.py")
+    found = set().union(*(_sentences(ast.parse(f.read_text("utf-8"))) for f in files))
     states = [KeyState(page=page, **more) for page in PAGES for more in SITUATIONS]
-    states += [KeyState(page=page, can=frozenset({c})) for page in PAGES for c in can]
-    said = {key.hint(state) for state in states for key in table.KEYS if key.hint}
-    pages = Path(table.__file__).parents[1] / "pages"
-    for file in pages.rglob("*.py"):
-        written = file.read_text("utf-8")
-        said |= set(re.findall(r'\benter="([^"]+)"', written))
-        said |= set(re.findall(r'"enter:([^"{]+)"', written))
-    for module in (arming, interactions):
-        said |= set(re.findall(r'word\(\s*"([^"]+)"', inspect.getsource(module)))
-    return said - {""}
+    found |= {key.hint(state) for state in states for key in table.KEYS if key.hint}
+    found |= {what for _, what in table.WORK_ENTER} | set(GROUPS)
+    found |= {text for s in SECTIONS for text in (s.title, s.about)}
+    found |= set(SKIPPED.values())
+    return found - {""}
 
 
-def test_every_hint_has_its_word_in_every_language():
+def _places(sentence: str) -> set[str]:
+    return {name for _, name, _, _ in Formatter().parse(sentence) if name is not None}
+
+
+def test_every_sentence_is_there_in_every_language():
     said = _said()
-    assert len(said) > 60
-    assert said - WORDS.keys() == set()
-    assert set(LANGUAGES) == texts.LANGUAGES.keys() - {"en"}
-    for english, translations in WORDS.items():
-        assert len(translations) == len(LANGUAGES), english
-        places = re.findall(r"\{\w+\}", english)
-        for translated in translations:
-            assert translated.strip() == translated != "", english
-            assert re.findall(r"\{\w+\}", translated) == places, translated
+    assert len(said) > 600
+    assert {s for s in said - WORDS.keys() if not translations(s)} == set()
+    assert set(LANGUAGES) == set(OFFERED) - {"en"}
+    for english, translated in WORDS.items():
+        assert len(translated) == len(LANGUAGES), english
+        for text in translated:
+            assert text.strip(), english
+            assert _places(text) == _places(english), text
+
+
+def test_a_sentence_has_one_translation():
+    """The later of two tables would take the words of the first without a sign."""
+    found = Counter(english for table in TABLES for english in table.WORDS)
+    assert [english for english, times in found.items() if times > 1] == []
 
 
 def test_the_line_speaks_the_language_and_keeps_the_keys():
     state = KeyState(draft=True, waiting=1)
-    left, right = key_line(state, 200, "de")
+    english = key_line(state, 200)
+    prefer("de")
+    left, right = key_line(state, 200)
     assert left == "F2 Antwort   enter senden   shift+enter neue Zeile"
     assert right == "esc leeren"
-    assert key_line(state, 200, "fr") == key_line(state, 200)
+    prefer("en")
+    assert key_line(state, 200) == english
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
 def test_the_way_back_stays_on_a_narrow_terminal(lang):
+    prefer(lang)
     for page in PAGES:
         for more in ({"opened": True}, {"editing": True}, {"draft": True}):
-            left, right = key_line(KeyState(page=page, **more), 60, lang)
+            left, right = key_line(KeyState(page=page, **more), 60)
             assert right.startswith("esc "), (page, more)
             assert cell_len(left) + cell_len(right) < 60
 
 
 def test_a_first_press_says_in_the_language_what_the_second_does():
+    prefer("de")
     arm = Arm()
     escape(KeyState(working="coder"), arm, 1.0)
-    assert arm.text(1.1, "de") == "noch einmal esc stoppt coder"
+    assert arm.text(1.1) == "noch einmal esc stoppt coder"
     ctrl_c(KeyState(), arm, 2.0)
-    assert arm.text(2.1, "de") == "noch einmal ctrl+c beendet"
+    assert arm.text(2.1) == "noch einmal ctrl+c beendet"
 
 
-def test_a_word_without_a_translation_stays_as_it_is():
-    assert word("somebody's own word", "de") == "somebody's own word"
+def test_a_word_nobody_translated_stays_and_a_number_chooses_its_sentence():
+    prefer("de")
+    assert say("somebody's own word") == "somebody's own word"
+    assert many(1, "{n} day", "{n} days") == "1 Tag"
+    assert many(3, "{n} day", "{n} days") == "3 Tage"

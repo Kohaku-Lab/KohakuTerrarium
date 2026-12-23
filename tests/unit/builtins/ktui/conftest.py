@@ -2,7 +2,11 @@
 
 import pytest
 
+from kohakuterrarium.utils.language import prefer
+
 
 @pytest.fixture(autouse=True)
 def _english(monkeypatch):
     monkeypatch.setenv("LC_ALL", "C.UTF-8")
+    yield
+    prefer(None)

@@ -29,6 +29,7 @@ from kohakuterrarium.builtins.ktui.pages.work.memory import (
     NoteDetail,
 )
 from kohakuterrarium.builtins.ktui.pages.work.output import JobDetail
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -259,7 +260,7 @@ class WorkPage:
                 self._stop(cid, self._job().holder)
             case "background" if "background" in can:
                 if not shell.entries[cid].agent._promote_handle(self._job().job_id):
-                    text = "this one cannot move to the background"
+                    text = say("this one cannot move to the background")
                     shell.app.notify(text, "warning")
             case "chat" if "chat" in can:
                 shell.chrome.open(f"creature:{cid}")
@@ -310,7 +311,7 @@ class WorkPage:
         entry = self.shell.entries[cid]
         name = entry.view.job_name(job_id)
         entry.agent._cancel_job(job_id, name)
-        self.shell.app.notify(f"stopping {name}", "info")
+        self.shell.app.notify(say("stopping {name}", name=name), "info")
 
     async def new_goal(self) -> None:
         """For the creature of the conversation."""

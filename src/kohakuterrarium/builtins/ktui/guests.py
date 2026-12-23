@@ -11,6 +11,7 @@ from kohakutui.ui import Card, Picker
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -57,9 +58,11 @@ def guest_of(creature: Any) -> dict[str, Any] | None:
 def presence(guest: dict[str, Any]) -> str:
     """In a few words: whether a message reaches it at once."""
     if guest.get("waiting"):
-        return "waits for messages"
+        return say("waits for messages")
     minutes = int((time.time() - (guest.get("last_seen") or time.time())) / 60)
-    return f"seen {minutes}m ago" if minutes else "seen just now"
+    return (
+        say("seen {minutes}m ago", minutes=minutes) if minutes else say("seen just now")
+    )
 
 
 class Guests:
@@ -70,15 +73,16 @@ class Guests:
         """The kinds of invitation, then who was invited."""
         shell = self.shell
         if not getattr(shell.engine, "keeps_running", False):
-            close = [{"id": "close", "label": "Close"}]
-            title = "Invite an agent outside KT"
-            await shell.panel(Card(title=title, body=NO_SERVER, actions=close))
+            close = [{"id": "close", "label": say("Close")}]
+            title = say("Invite an agent outside KT")
+            await shell.panel(Card(title=title, body=say(NO_SERVER), actions=close))
             return
         try:
             listed = await shell.engine.guests()
             kinds = [*KINDS, WHOLE_KT] if listed.get("manageable") else KINDS
-            items = [*kinds, *_guests(listed), *_invitations(listed)]
-            title = "Agents outside KT (Claude Code, Codex, …)"
+            offered = [_said(kind) for kind in kinds]
+            items = [*offered, *_guests(listed), *_invitations(listed)]
+            title = say("Agents outside KT (Claude Code, Codex, …)")
             answer = await shell.panel(Picker(items=items, title=title, max_visible=10))
             verb, _, what = str(answer or "").partition(":")
             if verb == "invite":
@@ -98,7 +102,11 @@ class Guests:
             row["guest_id"]
         )
         shell.sync_creatures()
-        done = f"removed {name}" if name else "the invitation is taken back"
+        done = (
+            say("removed {name}", name=name)
+            if name
+            else say("the invitation is taken back")
+        )
         shell.app.notify(done, "success")
 
     # -- the invitation ---------------------------------------------------
@@ -143,13 +151,18 @@ class Guests:
                 return
 
 
+def _said(kind: dict[str, str]) -> dict[str, str]:
+    """A kind of invitation in the language of the user."""
+    return {key: text if key == "value" else say(text) for key, text in kind.items()}
+
+
 def _guests(listed: dict[str, Any]) -> list[dict]:
     return [
         {
             "label": f"{MARK} {g['name']}",
-            "detail": f"{_kind(g)} · {presence(g) if g['here'] else 'away'}",
+            "detail": f"{_kind(g)} · {presence(g) if g['here'] else say('away')}",
             "value": f"guest:{g['guest_id']}",
-            "group": INVITED,
+            "group": say(INVITED),
         }
         for g in listed["guests"]
     ]
@@ -158,10 +171,10 @@ def _guests(listed: dict[str, Any]) -> list[dict]:
 def _invitations(listed: dict[str, Any]) -> list[dict]:
     return [
         {
-            "label": "not used yet",
-            "detail": f"{_kind(i)} · until {_until(i)}",
+            "label": say("not used yet"),
+            "detail": say("{kind} · until {until}", kind=_kind(i), until=_until(i)),
             "value": f"invitation:{i['guest_id']}",
-            "group": INVITED,
+            "group": say(INVITED),
         }
         for i in listed["invitations"]
     ]
@@ -169,8 +182,8 @@ def _invitations(listed: dict[str, Any]) -> list[dict]:
 
 def _kind(guest: dict[str, Any]) -> str:
     if guest.get("whole_kt"):
-        return "manages KT"
-    return "privileged" if guest["privileged"] else "normal"
+        return say("manages KT")
+    return say("privileged" if guest["privileged"] else "normal")
 
 
 def _until(invitation: dict[str, Any]) -> str:
@@ -179,11 +192,16 @@ def _until(invitation: dict[str, Any]) -> str:
 
 def _card(made: dict[str, Any]) -> Card:
     return Card(
-        title=f"Paste this into your chat with the agent ({_kind(made)})",
-        body=f"```\n{made['text']}```\n\nAdd what you want from it. Works once, until "
-        f"{_until(made)}. This closes when the agent has joined.",
+        title=say(
+            "Paste this into your chat with the agent ({kind})", kind=_kind(made)
+        ),
+        body=say(
+            "```\n{text}```\n\nAdd what you want from it. Works once, until {until}. This closes when the agent has joined.",
+            text=made["text"],
+            until=_until(made),
+        ),
         actions=[
-            {"id": "copy", "label": "Copy"},
-            {"id": "close", "label": "Close"},
+            {"id": "copy", "label": say("Copy")},
+            {"id": "close", "label": say("Close")},
         ],
     )

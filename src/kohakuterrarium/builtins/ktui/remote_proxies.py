@@ -27,6 +27,7 @@ from kohakuterrarium.builtins.ktui.remote_parts import (
 )
 from kohakuterrarium.builtins.ktui.splits import Moved
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import ui_notify
 from kohakuterrarium.utils.host_api import is_loopback
 from kohakuterrarium.utils.logging import get_logger
@@ -47,7 +48,7 @@ class NotAttachedLocally(RuntimeError):
     """An action only a local engine can do."""
 
     def __init__(self) -> None:
-        super().__init__(NOT_HERE)
+        super().__init__(say(NOT_HERE))
 
 
 @dataclass
@@ -387,8 +388,10 @@ class RemoteAgent:
         self.llm_name = str((body or {}).get("model") or selector)
         await self.session.refresh_creatures()
         return CommandResult(
-            output=f"Switched to: {self.llm_name}",
-            data=ui_notify(f"Model switched to {self.llm_name}", level="success"),
+            output=say("Switched to: {name}", name=self.llm_name),
+            data=ui_notify(
+                say("Model switched to {name}", name=self.llm_name), level="success"
+            ),
         )
 
 

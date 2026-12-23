@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from kohakuterrarium.builtins.ktui.attach import working_dir
 from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
@@ -37,9 +38,11 @@ async def run_shell(shell: "KtuiShell", entry: "Entry", command: str) -> None:
             out, _ = await asyncio.wait_for(proc.communicate(), SHELL_TIMEOUT)
         except asyncio.TimeoutError:
             proc.kill()
-            out, error = b"", f"stopped after {SHELL_TIMEOUT:.0f} s"
+            out, error = b"", say(
+                "stopped after {seconds} s", seconds=f"{SHELL_TIMEOUT:.0f}"
+            )
         else:
-            error = f"exit {proc.returncode}" if proc.returncode else ""
+            error = say("exit {code}", code=proc.returncode) if proc.returncode else ""
     except OSError as exc:
         out, error = b"", str(exc)
     text = out.decode("utf-8", errors="replace")
@@ -87,14 +90,15 @@ class Attention:
 
     def turn_done(self, name: str) -> None:
         if self.away and self._on("notify_done"):
-            self.shell.app.alert(f"{name} finished", "KohakuTerrarium")
+            self.shell.app.alert(say("{name} finished", name=name), "KohakuTerrarium")
             if self._on("bell"):
                 self.shell.app.bell()
 
     def approval(self, text: str) -> None:
         if self.away and self._on("notify_waiting"):
             self.shell.app.alert(
-                f"approval needed · {one_line(text, 80)}", "KohakuTerrarium"
+                say("approval needed · {text}", text=one_line(text, 80)),
+                "KohakuTerrarium",
             )
             if self._on("bell"):
                 self.shell.app.bell()

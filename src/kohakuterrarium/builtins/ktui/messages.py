@@ -18,6 +18,7 @@ from kohakuterrarium.builtins.ktui.replay import (
     shown_branches,
 )
 from kohakuterrarium.builtins.ktui.spent import Usage
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.session.history.replay import collect_branch_metadata
 from kohakuterrarium.utils.logging import get_logger
 
@@ -65,7 +66,9 @@ class MessageActions:
                 shell.composer.update(value=msg.text)
                 shell.composer.focus()
                 shell.app.notify(
-                    "editing · enter re-runs from this message · esc cancels", "info", 6
+                    say("editing · enter re-runs from this message · esc cancels"),
+                    "info",
+                    6,
                 )
                 shell.refresh()
             case "retry" if self._ready(entry, msg):
@@ -82,10 +85,12 @@ class MessageActions:
     def _ready(self, entry: "Entry", msg: "Message") -> bool:
         shell = self.shell
         if msg.turn is None or entry.agent.session_store is None:
-            shell.app.notify("this message cannot be re-run", "warning")
+            shell.app.notify(say("this message cannot be re-run"), "warning")
             return False
         if shell.is_busy(entry):
-            shell.app.notify("wait for the turn to finish (ctrl+c stops it)", "warning")
+            shell.app.notify(
+                say("wait for the turn to finish (ctrl+c stops it)"), "warning"
+            )
             return False
         return True
 
@@ -94,7 +99,7 @@ class MessageActions:
             return False
         self.editing = None
         self.shell.composing.end_edit()
-        self.shell.app.notify("edit cancelled", "info")
+        self.shell.app.notify(say("edit cancelled"), "info")
         return True
 
     async def submit_edit(self, text: str) -> bool:
@@ -106,7 +111,7 @@ class MessageActions:
         self.shell.composing.end_edit()
         entry = self.shell.entries.get(cid)
         if entry is None or not text.strip():
-            self.shell.app.notify("edit cancelled", "info")
+            self.shell.app.notify(say("edit cancelled"), "info")
             return True
         agent = entry.agent
         self._redraw(entry, until=(turn, False))
