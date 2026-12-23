@@ -86,4 +86,31 @@ def deliver(engine: Any, sender: Any, name: str, message: Any) -> bool:
     return True
 
 
-__all__ = ["House", "Reader", "deliver", "names", "register", "unregister"]
+def write(engine: Any, name: str, sender: str, text: str) -> bool:
+    """Hand the words of the manager ``sender`` to another one; whether there is one."""
+    for _house, reader in _readers(engine):
+        if reader.name.casefold() == name.casefold() and reader.name != sender:
+            reader.hear(
+                {
+                    "kind": "message",
+                    "wake": True,
+                    "session": "",
+                    "title": "",
+                    "path": "",
+                    "creature": sender,
+                    "text": text[:LETTER_CHARS],
+                }
+            )
+            return True
+    return False
+
+
+__all__ = [
+    "House",
+    "Reader",
+    "deliver",
+    "names",
+    "register",
+    "unregister",
+    "write",
+]

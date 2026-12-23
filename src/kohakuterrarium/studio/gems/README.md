@@ -7,7 +7,7 @@ again. User documentation: `docs/en/guides/gems.md`.
 gems/
 ├── record/      what is on disk, one folder per Gem: gem.json (model, settings), results;
 │                folder.py puts them together with the list, the diary and the news
-├── rhythm/      times (every way to write a time), plan (next_wake, due), clock
+├── rhythm/      times (every way to write a time), plan (next_wake, due)
 ├── talk/        prompt (the system prompt section), wake_text (what a wake reads)
 ├── host/        host (all Gems of one engine), gem (one life: the loop and its wakes),
 │                session, turn, desk (its tools' other side)

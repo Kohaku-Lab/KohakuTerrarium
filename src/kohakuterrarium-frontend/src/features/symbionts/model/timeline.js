@@ -1,0 +1,59 @@
+/** The timeline of a Symbiont: pages put together, and what each entry is on the screen. */
+
+/**
+ * `known` (oldest first) with the newest page (newest first) added. When the page does
+ * not reach back to what is known, only the page is left and `kept` is false.
+ */
+export function joinPages(known, page) {
+  const fresh = [...page].reverse()
+  const last = known.at(-1)?.seq ?? 0
+  const kept = known.length > 0 && (!fresh.length || fresh[0].seq <= last + 1)
+  if (!kept) return { entries: fresh, kept, changed: fresh.length > 0 || known.length > 0 }
+  const added = fresh.filter((entry) => entry.seq > last)
+  return { entries: added.length ? [...known, ...added] : known, kept, changed: added.length > 0 }
+}
+
+const ICONS = {
+  asks: "i-carbon-help",
+  ended: "i-carbon-checkmark",
+  failed: "i-carbon-warning-alt",
+  interrupted: "i-carbon-stop",
+  stopped: "i-carbon-stop",
+  message: "i-carbon-chat",
+  answer: "i-carbon-reply",
+  joined: "i-carbon-login",
+  left: "i-carbon-logout",
+}
+const DEEDS = {
+  started: "i-carbon-add",
+  continued: "i-carbon-play",
+  asked: "i-carbon-send",
+  wrote: "i-carbon-send",
+  answered: "i-carbon-send",
+  allowed: "i-carbon-checkmark-outline",
+  denied: "i-carbon-close-outline",
+  noted: "i-carbon-list",
+  finished: "i-carbon-list-checked",
+}
+
+/**
+ * `{side, icon, label, who, text, session, title}`. `side` is `user` and `told` for words
+ * between the user and it, `line` for everything it did or heard. `label` is a key of
+ * `symbionts.*`, given `who`; `text` are words as they were written.
+ */
+export function shown(entry) {
+  const choices = (entry.choices || []).join(" | ")
+  const text = [entry.text, choices].filter(Boolean).join("\n")
+  if (entry.kind === "user" || entry.kind === "told") return { side: entry.kind, text }
+  // Words it wrote are addressed `SESSION/CREATURE` in one piece.
+  const [session, ...inside] = (entry.session || "").split("/")
+  const who = entry.creature || inside.join("/")
+  const base = { side: "line", who, text, session, title: entry.title || "" }
+  if (entry.kind !== "did") {
+    return { ...base, icon: ICONS[entry.kind] || "i-carbon-dot-mark", label: `news.${entry.kind}` }
+  }
+  if (!(entry.do in DEEDS)) return { ...base, icon: "i-carbon-edit", label: "did.changed" }
+  // The title of a started session stands on its link.
+  const words = entry.do === "started" || entry.do === "continued" ? "" : text
+  return { ...base, icon: DEEDS[entry.do], label: `did.${entry.do}`, text: words }
+}

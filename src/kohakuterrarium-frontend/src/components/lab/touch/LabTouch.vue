@@ -25,6 +25,8 @@
         <WaitingRow v-for="item in items" :key="item.key" :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
       </template>
 
+      <SymbiontRows touch />
+
       <template v-if="sessions.length">
         <LabCap :title="t('lab.running')" :count="sessions.length">
           <button type="button" :class="LINK" data-test="lab-graph" @click="tabs.openTab({ kind: 'graph', id: 'graph', label: t('touch.lab.graph') })"><span class="i-carbon-network-3" />{{ t("touch.lab.graph") }}</button>

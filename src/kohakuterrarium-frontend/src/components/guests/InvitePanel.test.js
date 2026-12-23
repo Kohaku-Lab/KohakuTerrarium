@@ -3,8 +3,13 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import InvitePanel from "@/components/guests/InvitePanel.vue"
+import { symbiontsAPI } from "@/features/symbionts/api"
+import { useTabsStore } from "@/stores/tabs"
 import { guestsAPI } from "@/utils/guestsApi"
 
+vi.mock("@/features/symbionts/api", () => ({
+  symbiontsAPI: { list: vi.fn(), invite: vi.fn(), end: vi.fn() },
+}))
 vi.mock("@/utils/guestsApi", async (original) => ({
   ...(await original()),
   guestsAPI: { list: vi.fn(), invite: vi.fn(), remove: vi.fn() },
@@ -69,6 +74,41 @@ describe("InvitePanel", () => {
     await flushPromises()
     expect(guestsAPI.remove).toHaveBeenCalledWith("g1", "guest_1")
     expect(by(wrapper, "invite-list").exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it("invites to the whole KT, the only choice without a session", async () => {
+    let symbionts = []
+    symbiontsAPI.list.mockImplementation(async () => ({
+      symbionts,
+      invitations: [{ guest_id: "s1" }],
+    }))
+    symbiontsAPI.invite.mockResolvedValue({ code: "cc-dd", guest_id: "s1", expires_at: 1000 })
+    const wrapper = mount(InvitePanel)
+    await flushPromises()
+    expect(wrapper.findAll('input[type="radio"]')).toHaveLength(1)
+    await by(wrapper, "invite-create").trigger("click")
+    await flushPromises()
+    expect(by(wrapper, "invite-line").text()).toContain("kt-link join cc-dd")
+    expect(guestsAPI.list).not.toHaveBeenCalled()
+
+    symbionts = [
+      { id: "s1", name: "claude", here: true, left: null },
+      { id: "s0", name: "codex", here: false, left: 5 },
+    ]
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(by(wrapper, "invite-remove-codex").exists()).toBe(false)
+    const tabs = useTabsStore()
+    tabs.openTab = vi.fn()
+    await by(wrapper, "invite-open-codex").trigger("click")
+    expect(tabs.openTab).toHaveBeenCalledWith({
+      kind: "symbiont",
+      id: "symbiont:s0",
+      name: "codex",
+    })
+    expect(wrapper.emitted("opened")).toHaveLength(1)
+    await by(wrapper, "invite-remove-claude").trigger("click")
+    expect(symbiontsAPI.end).toHaveBeenCalledWith("s1")
     wrapper.unmount()
   })
 

@@ -17,6 +17,7 @@ from kohakuterrarium.api.auth import load_auth_config
 from kohakuterrarium.api.auth import router as auth_router
 from kohakuterrarium.api.auth.asset_token import new_asset_secret
 from kohakuterrarium.api.gems.keeper import GemKeeper
+from kohakuterrarium.api.symbionts.keeper import SymbiontKeeper
 from kohakuterrarium.api.boot_restore import auto_resume_enabled, restore_on_boot
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY
@@ -86,6 +87,7 @@ from kohakuterrarium.api.routes import app_secrets as app_secrets_route
 from kohakuterrarium.api.routes import app_shims as app_shims_route
 from kohakuterrarium.api.routes import app_update as app_update_route
 from kohakuterrarium.api.routes import gems as gems_route
+from kohakuterrarium.api.routes import symbionts as symbionts_route
 from kohakuterrarium.api.routes import health as health_route
 from kohakuterrarium.api.routes import lab_clients as lab_clients_route
 from kohakuterrarium.api.routes import lab_status as lab_status_route
@@ -341,10 +343,12 @@ async def lifespan(app: FastAPI):
         restore_task = asyncio.create_task(restore_on_boot(app))
     app.state.restore_task = restore_task
     await app.state.remote_access.reopen()
-    app.state.gem_keeper = None
+    app.state.gem_keeper = app.state.symbiont_keeper = None
     if multi_node_service is None:
         app.state.gem_keeper = GemKeeper(app)
-        app.state.gem_keeper.start(after=restore_task)
+        app.state.symbiont_keeper = SymbiontKeeper(app)
+        for keeper in (app.state.gem_keeper, app.state.symbiont_keeper):
+            keeper.start(after=restore_task)
     try:
         yield
     finally:
@@ -352,12 +356,14 @@ async def lifespan(app: FastAPI):
         if restore_task is not None and not restore_task.done():
             restore_task.cancel()
             await asyncio.gather(restore_task, return_exceptions=True)
-        # Gems use the engines, so they stop first.
-        if app.state.gem_keeper is not None:
+        # Those who manage KT use the engines, so they stop first.
+        for keeper in (app.state.gem_keeper, app.state.symbiont_keeper):
+            if keeper is None:
+                continue
             try:
-                await app.state.gem_keeper.stop()
+                await keeper.stop()
             except Exception:  # pragma: no cover - defensive
-                logger.exception("gem_keeper.stop failed")
+                logger.exception("keeper.stop failed", keeper=type(keeper).__name__)
         # Loop-bound listeners must detach before a later lifespan uses another loop.
         if multi_node_service is None:
             try:
@@ -795,6 +801,9 @@ def create_app(
     )
 
     app.include_router(gems_route.router, prefix="/api/gems", tags=["gems"])
+    app.include_router(
+        symbionts_route.router, prefix="/api/symbionts", tags=["symbionts"]
+    )
 
     # The non-empty Studio prefix permits composite routers to expose empty-path
     # index routes under FastAPI's prefix/path validation rules.

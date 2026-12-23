@@ -25,7 +25,7 @@ class Manage:
     def __init__(self, service: Any, reach: Reach) -> None:
         self._service = service
         self._reach = reach
-        self._targets = Targets(service, reach.session_dir)
+        self.targets = Targets(service, reach.session_dir)
 
     @staticmethod
     def tools() -> list[dict[str, Any]]:
@@ -61,7 +61,7 @@ class Manage:
         call_id: str,
         worker: str,
     ) -> Outcome:
-        service, reach, targets = self._service, self._reach, self._targets
+        service, reach, targets = self._service, self._reach, self.targets
         match name:
             case "kt_look":
                 return await look(service, reach, caller, args)

@@ -26,6 +26,8 @@ export function tabTitle(tab, t) {
       return t("shell.quick.settings")
     case "stats":
       return t("shell.stats.title")
+    case "symbiont":
+      return tab.name || t("guests.mark")
     case "code-editor":
       return tab.slug ?? "editor"
     case "graph":

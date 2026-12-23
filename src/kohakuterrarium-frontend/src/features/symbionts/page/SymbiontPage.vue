@@ -1,0 +1,136 @@
+<template>
+  <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="symbiont-page">
+    <header class="kt-v2-chrome kt-v2-edge shrink-0 border-b px-4 sm:px-6 py-3 flex items-center gap-3">
+      <GuestMark class="text-[26px]" />
+      <div class="flex-1 min-w-0">
+        <h1 v-if="!isCompact" class="m-0 truncate text-base leading-[22px] font-semibold text-warm-800 dark:text-warm-100">{{ name }}</h1>
+        <p class="m-0 kt-text-body text-warm-600 dark:text-warm-400" data-test="symbiont-state">{{ stateText }}</p>
+      </div>
+      <button v-if="symbiont" type="button" class="shrink-0 h-9 px-3 rounded-lg kt-text-body text-coral-shadow dark:text-coral-light hover:bg-coral/10" data-test="symbiont-end" @click="end">{{ t(symbiont.left ? "symbionts.forget" : "guests.remove") }}</button>
+    </header>
+    <div class="flex-1 min-h-0 flex">
+      <div class="flex-1 min-w-0 flex flex-col">
+        <main ref="scroller" class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4" @scroll.passive="follow">
+          <div class="max-w-3xl mx-auto">
+            <details v-if="isCompact && work.length" class="mb-3 kt-text-body text-warm-700 dark:text-warm-200" data-test="symbiont-work-fold">
+              <summary class="cursor-pointer py-2">{{ t("symbionts.workCount", { n: symbiont?.open_work ?? 0 }) }}</summary>
+              <WorkList :items="work" />
+            </details>
+            <button v-if="more" type="button" class="block mx-auto min-h-9 px-3 kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="symbiont-older" @click="loadOlder">{{ t("symbionts.older") }}</button>
+            <ul class="m-0 p-0 list-none">
+              <template v-for="(entry, i) in entries" :key="entry.seq">
+                <li v-if="i === 0 || dayOf(entry) !== dayOf(entries[i - 1])" class="pt-3 pb-1 kt-text-caption font-medium text-warm-600 dark:text-warm-400">{{ dayOf(entry) }}</li>
+                <TimelineRow :entry="entry" :titles="titles" @open="openSession" />
+              </template>
+            </ul>
+            <p v-if="loaded && !entries.length" class="m-0 py-3 kt-text-body text-warm-600 dark:text-warm-400">{{ t("symbionts.empty") }}</p>
+            <p v-if="error" class="m-0 my-3 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
+          </div>
+        </main>
+        <form v-if="symbiont && !symbiont.left" class="kt-v2-chrome kt-v2-edge shrink-0 border-t px-4 sm:px-6 py-2.5" @submit.prevent="send">
+          <div class="max-w-3xl mx-auto flex items-end gap-2">
+            <textarea v-model="text" rows="1" class="kt-v2-card kt-v2-edge flex-1 min-w-0 min-h-10 max-h-40 px-3 py-2 !rounded-xl border resize-none outline-none focus:!border-iolite text-[14px] max-sm:text-base leading-[21px] text-warm-800 dark:text-warm-100 placeholder-warm-500 [field-sizing:content]" :placeholder="t(symbiont.waiting ? 'symbionts.write' : 'guests.placeholder', { name })" :aria-label="t('symbionts.write', { name })" data-test="symbiont-text" @keydown.enter.exact="enter" />
+            <button type="submit" class="w-10 h-10 max-sm:w-11 max-sm:h-11 shrink-0 rounded-xl bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-40 flex items-center justify-center" :disabled="!text.trim() || sending" :aria-label="t('symbionts.write', { name })" data-test="symbiont-send"><span class="i-carbon-arrow-up" /></button>
+          </div>
+        </form>
+      </div>
+      <aside v-if="!isCompact && work.length" class="kt-v2-panel kt-v2-edge w-72 shrink-0 border-l overflow-y-auto px-4 py-5"><WorkList :items="work" /></aside>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ElMessageBox } from "element-plus"
+import { computed, nextTick, ref, watch } from "vue"
+
+import GuestMark from "@/components/common/GuestMark.vue"
+import { useDensity } from "@/composables/useDensity"
+import { symbiontsAPI } from "@/features/symbionts/api"
+import { presenceText } from "@/features/symbionts/model/presence"
+import TimelineRow from "@/features/symbionts/page/TimelineRow.vue"
+import WorkList from "@/features/symbionts/page/WorkList.vue"
+import { useSymbiont } from "@/features/symbionts/store/useSymbiont"
+import { useConversationsStore } from "@/stores/conversations"
+import { useLocaleStore } from "@/stores/locale"
+import { useTabsStore } from "@/stores/tabs"
+import { apiErrorDetail } from "@/utils/apiErrors"
+import { useI18n } from "@/utils/i18n"
+
+/** An outside agent that manages KT: what was said and done, in one timeline, and a line to write to it. */
+const props = defineProps({ id: { type: String, required: true } })
+const emit = defineEmits(["gone"])
+
+const { t } = useI18n()
+const { isCompact } = useDensity()
+const locale = useLocaleStore()
+const tabs = useTabsStore()
+const conversations = useConversationsStore()
+const { symbiont, entries, more, work, loaded, error, older, act } = useSymbiont(props.id)
+
+const name = computed(() => symbiont.value?.name || "")
+const stateText = computed(() => (symbiont.value ? `${t("symbionts.manages")} · ${presenceText(symbiont.value, t)}` : ""))
+// The titles of the sessions it started, for the entries that only have a name.
+const titles = computed(() => Object.fromEntries(entries.value.filter((e) => e.session && e.title).map((e) => [e.session, e.title])))
+const dayOf = (entry) => new Date(entry.at * 1000).toLocaleDateString(locale.locale, { weekday: "long", month: "long", day: "numeric" })
+
+// The newest entry stays in view until the user scrolls up.
+const scroller = ref(null)
+let atEnd = true
+function follow() {
+  const el = scroller.value
+  atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 48
+}
+watch(entries, async () => {
+  if (!atEnd) return
+  await nextTick()
+  if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
+})
+async function loadOlder() {
+  const el = scroller.value
+  const below = el.scrollHeight - el.scrollTop
+  atEnd = false
+  await act(older())
+  await nextTick()
+  el.scrollTop = el.scrollHeight - below
+}
+
+const text = ref("")
+const sending = ref(false)
+async function send() {
+  const words = text.value.trim()
+  if (!words || sending.value) return
+  sending.value = true
+  atEnd = true
+  if (await act(symbiontsAPI.say(props.id, words))) text.value = ""
+  sending.value = false
+}
+function enter(event) {
+  if (event.isComposing || isCompact.value) return
+  event.preventDefault()
+  send()
+}
+
+/** Open a session it worked in: the live one, else what was saved of it. */
+function openSession(session) {
+  const live = conversations.liveRows.find((row) => row.saved_name === session)
+  if (live) return conversations.openSurface(live, "chat")
+  tabs.openTab({ kind: "session-viewer", id: `session:${session}`, name: session })
+}
+
+async function end() {
+  const { left } = symbiont.value
+  const title = t(left ? "symbionts.forget" : "guests.remove")
+  try {
+    await ElMessageBox.confirm(t(left ? "symbionts.forgetHint" : "symbionts.endHint", { name: name.value }), title, { confirmButtonText: title, cancelButtonText: t("common.cancel") })
+  } catch {
+    return
+  }
+  if (!left) return act(symbiontsAPI.end(props.id))
+  try {
+    await symbiontsAPI.forget(props.id)
+    emit("gone")
+  } catch (err) {
+    error.value = apiErrorDetail(err)
+  }
+}
+</script>

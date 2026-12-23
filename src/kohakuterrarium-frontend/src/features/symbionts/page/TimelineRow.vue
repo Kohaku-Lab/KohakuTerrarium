@@ -1,0 +1,35 @@
+<template>
+  <li v-if="view.side === 'user'" class="py-1.5 flex justify-end" data-test="symbiont-user">
+    <p class="m-0 max-w-[85%] px-3.5 py-2 rounded-2xl rounded-br-md bg-iolite/12 text-[14px] leading-[21px] text-warm-800 dark:text-warm-100 whitespace-pre-line break-words select-text" :title="time">{{ view.text }}</p>
+  </li>
+  <li v-else-if="view.side === 'told'" class="py-1.5 min-w-0" data-test="symbiont-told">
+    <MarkdownRenderer class="text-[14px] text-warm-800 dark:text-warm-100 select-text" :content="view.text" breaks :title="time" />
+  </li>
+  <li v-else class="py-1 flex items-start gap-2 kt-text-body text-warm-600 dark:text-warm-400" :data-test="`symbiont-${entry.kind}`">
+    <span :class="[view.icon, entry.kind === 'failed' ? 'text-coral' : '']" class="mt-[3px] shrink-0" />
+    <span class="min-w-0 flex-1 break-words">
+      <button v-if="place" type="button" class="kt-tap-around max-w-full align-bottom truncate text-iolite dark:text-iolite-light hover:underline" data-test="symbiont-session" @click="$emit('open', view.session)">{{ place }}</button>
+      <span v-if="place"> · </span>{{ t(`symbionts.${view.label}`, { who: view.who }) }}
+      <button v-if="view.text" type="button" class="block w-full text-left whitespace-pre-line select-text text-warm-700 dark:text-warm-300" :class="open ? '' : 'line-clamp-2'" :aria-expanded="open" @click="open = !open">{{ view.text }}</button>
+    </span>
+    <time class="shrink-0 pt-px font-mono kt-text-caption tabular-nums">{{ time }}</time>
+  </li>
+</template>
+
+<script setup>
+import { computed, ref } from "vue"
+
+import { shown } from "@/features/symbionts/model/timeline"
+import MarkdownRenderer from "@/public/chat/MarkdownRenderer.vue"
+import { useI18n } from "@/utils/i18n"
+
+/** One entry: words between the user and the agent, or one line of what it did or heard. */
+const props = defineProps({ entry: { type: Object, required: true }, titles: { type: Object, required: true } })
+defineEmits(["open"])
+
+const { t } = useI18n()
+const open = ref(false)
+const view = computed(() => shown(props.entry))
+const place = computed(() => view.value.title || props.titles[view.value.session] || view.value.session)
+const time = computed(() => new Date(props.entry.at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))
+</script>

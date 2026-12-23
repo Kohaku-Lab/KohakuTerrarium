@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome
@@ -30,7 +31,11 @@ async def send(
         question = None
     if question is not None:
         if question.is_approval:
-            raise InvalidRequestError("This approval is for the user to give")
+            raise InvalidRequestError(
+                "This approval is for the user to give"
+                if caller.kind == "gem"
+                else "This is an approval, not a question to answer in words"
+            )
         answer_question(question, text, user=caller.name)
         where = question.creature.graph_id
         book.follow(session_path(service, where), always=False)
@@ -49,10 +54,8 @@ async def send(
         )
         return Outcome(f"Sent to #{target.channel} in {target.name}.", did=did)
     creature = target.creature
-    if not creature.is_running:
-        await engine.start(creature.creature_id)
     busy = (creature.turn_status() or {}).get("state") == "running"
-    send_direct(creature, text, sender=caller.name, kind="kt_send")
+    await speak(engine, caller, creature, text)
     when = "reads it during its current turn" if busy else "has it"
     return Outcome(
         f"{creature.name} in {target.name} {when}. You are woken when the "
@@ -61,4 +64,17 @@ async def send(
     )
 
 
-__all__ = ["send"]
+async def speak(
+    engine: Any,
+    caller: Caller,
+    creature: Any,
+    text: str,
+    reply: ReplyCapture | None = None,
+) -> None:
+    """Write to one creature, which is started if it is stopped."""
+    if not creature.is_running:
+        await engine.start(creature.creature_id)
+    send_direct(creature, text, sender=caller.name, kind="kt_send", reply=reply)
+
+
+__all__ = ["send", "speak"]

@@ -1,0 +1,25 @@
+<template>
+  <SymbiontPage v-if="id" :id="id" :key="id" @gone="tabs.closeTab(tab.id)" />
+  <div v-else class="kt-tap kt-v2 kt-v2-canvas h-full overflow-y-auto overscroll-contain" data-test="symbiont-invite">
+    <div class="max-w-xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-4">
+      <h1 class="m-0 text-lg font-semibold text-warm-800 dark:text-warm-100">{{ t("guests.title") }}</h1>
+      <InvitePanel />
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed } from "vue"
+
+import InvitePanel from "@/components/guests/InvitePanel.vue"
+import SymbiontPage from "@/features/symbionts/page/SymbiontPage.vue"
+import { useTabsStore } from "@/stores/tabs"
+import { useI18n } from "@/utils/i18n"
+
+/** The tab of an outside agent that manages KT; without one, the way to invite one. */
+const props = defineProps({ tab: { type: Object, required: true } })
+
+const id = computed(() => (props.tab.id.startsWith("symbiont:") ? props.tab.id.slice("symbiont:".length) : ""))
+const tabs = useTabsStore()
+const { t } = useI18n()
+</script>

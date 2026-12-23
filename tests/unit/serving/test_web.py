@@ -95,7 +95,7 @@ def test_an_unused_server_stays_while_other_devices_or_a_gem_may_need_it(
     """Devices arrive at a port of their own, and a sleeping Gem wants to wake again."""
     app = SimpleNamespace(state=SimpleNamespace(remote_access=_Switch(outside)))
     if gems is not None:
-        app.state.gem_keeper = SimpleNamespace(has_gems=lambda: gems)
+        app.state.gem_keeper = SimpleNamespace(has_any=lambda: gems)
     server = SimpleNamespace(should_exit=False)
     looks = []
 
