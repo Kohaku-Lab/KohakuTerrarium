@@ -25,7 +25,7 @@ export function sessionTabs(phone) {
 /**
  * Conversations of a session: privileged nodes first, then the other
  * creatures, then designed channels. Each entry is {key, kind: "creature" |
- * "channel", name, status, privileged}; `key` is the chat store's tab key
+ * "channel", name, status, privileged, guest}; `key` is the chat store's tab key
  * (the privileged node under "root" when `rootName` names it), `name` the
  * real name. Each creature appears once.
  */
@@ -40,6 +40,7 @@ export function conversationOptions(instance, rootName = null) {
     name: c.name,
     status: creatureStatus(c),
     privileged: isPrivileged(c),
+    guest: !!c.guest,
   }))
   for (const ch of visibleChannels(instance))
     out.push({
@@ -65,11 +66,17 @@ export function channelMembers(instance, channel, rootName = null) {
       key: tabKeyFor(c.name, rootName),
       status: creatureStatus(c),
       privileged: isPrivileged(c),
+      guest: !!c.guest,
       sends: (c.send_channels || []).includes(channel),
       listens: (c.listen_channels || []).includes(channel),
     }))
     .filter((m) => m.sends || m.listens)
     .sort((a, b) => Number(b.privileged) - Number(a.privileged) || a.name.localeCompare(b.name))
+}
+
+/** Whether chat tab `key` belongs to an agent outside KT, which has no model of its own here. */
+export function isGuestTab(instance, key, rootName = null) {
+  return (instance?.creatures || []).some((c) => c.guest && tabKeyFor(c.name, rootName) === key)
 }
 
 export function isPrivileged(c) {

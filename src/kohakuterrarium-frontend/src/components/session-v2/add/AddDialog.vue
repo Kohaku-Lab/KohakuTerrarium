@@ -13,7 +13,8 @@
       </nav>
 
       <div class="flex flex-col min-h-0">
-        <fieldset class="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-4 border-none m-0 min-w-0" :disabled="busy || !!resume">
+        <div v-if="form.kind === 'guest'" class="flex-1 min-h-0 overflow-y-auto px-5 py-4"><InvitePanel :session-id="ctx.sessionId.value" @changed="ctx.refresh()" /></div>
+        <fieldset v-else class="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-4 border-none m-0 min-w-0" :disabled="busy || !!resume">
           <template v-if="form.kind === 'creature' || form.kind === 'inline'">
             <label class="flex flex-col gap-1">
               <span class="text-xs font-medium text-warm-600 dark:text-warm-300">{{ t("add.name") }}</span>
@@ -109,8 +110,8 @@
           </div>
           <div v-if="failure" class="text-xs text-coral" role="alert" data-test="add-failure">{{ failure }}</div>
           <div class="flex items-center justify-end gap-2">
-            <button type="button" class="h-8 px-4 rounded-lg text-sm text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="busy" @click="close">{{ resume ? t("add.done") : t("add.cancel") }}</button>
-            <button type="button" class="h-8 px-4 rounded-lg text-sm bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="busy" data-test="add-submit" @click="submit">{{ busy ? t("add.working") : resume ? t("add.retry") : t("add.submit") }}</button>
+            <button type="button" class="h-8 px-4 rounded-lg text-sm text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="busy" @click="close">{{ resume || form.kind === "guest" ? t("add.done") : t("add.cancel") }}</button>
+            <button v-if="form.kind !== 'guest'" type="button" class="h-8 px-4 rounded-lg text-sm bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="busy" data-test="add-submit" @click="submit">{{ busy ? t("add.working") : resume ? t("add.retry") : t("add.submit") }}</button>
           </div>
         </footer>
       </div>
@@ -121,6 +122,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue"
 
+import InvitePanel from "@/components/guests/InvitePanel.vue"
 import ChipToggles from "@/components/session-v2/add/ChipToggles.vue"
 import ConfigPicker from "@/components/session-v2/add/ConfigPicker.vue"
 import LocalPathField from "@/components/session-v2/add/LocalPathField.vue"
@@ -135,7 +137,7 @@ import { useBackClose } from "@/composables/useBackClose"
  * "Add to session": one dialog for every way to grow a running session —
  * a creature from a catalog config, a local path or an inline/imported
  * document (with its channel and output wiring), a terrarium recipe merged
- * in, or a channel with members. Shows the steps it will run, applies them
+ * in, a channel with members, or an invitation for an agent outside KT. Shows the steps it will run, applies them
  * in order, and on a failed step offers to retry the remaining ones.
  */
 const props = defineProps({ kind: { type: String, default: "creature" } })

@@ -5,6 +5,7 @@
         <span class="text-base leading-none" :class="status.text">{{ status.glyph }}</span>
         <span class="text-base font-semibold text-warm-800 dark:text-warm-100 truncate">{{ creature.name }}</span>
         <span v-if="creature.privileged" class="i-carbon-security text-sm text-iolite" :title="t('graph.node.privileged')" />
+        <GuestMark v-if="creature.guest" class="text-sm" />
         <span class="flex-1" />
         <SiteChip :node-id="creature.hostId" />
       </div>
@@ -14,13 +15,20 @@
     <div class="flex flex-wrap gap-1.5">
       <button class="kt-graph-action kt-graph-action--primary" @click="$emit('open-chat')"><span class="i-carbon-chat" />{{ t("graph.action.chat") }}</button>
       <button v-if="creature.status === 'busy'" class="kt-graph-action" @click="actions.interrupt(creature)"><span class="i-carbon-stop-outline" />{{ t("graph.action.interrupt") }}</button>
-      <button v-if="creature.status === 'stopped'" class="kt-graph-action" @click="actions.start(creature)"><span class="i-carbon-play" />{{ t("graph.action.start") }}</button>
-      <button v-else class="kt-graph-action" @click="actions.stop(creature)"><span class="i-carbon-pause" />{{ t("graph.action.stop") }}</button>
+      <template v-if="!creature.guest">
+        <button v-if="creature.status === 'stopped'" class="kt-graph-action" @click="actions.start(creature)"><span class="i-carbon-play" />{{ t("graph.action.start") }}</button>
+        <button v-else class="kt-graph-action" @click="actions.stop(creature)"><span class="i-carbon-pause" />{{ t("graph.action.stop") }}</button>
+      </template>
       <button class="kt-graph-action" @click="actions.openChatTab(creature.sessionId, tabKey)"><span class="i-carbon-launch" />{{ t("graph.action.openTab") }}</button>
       <button class="kt-graph-action" @click="actions.openInspector(creature.sessionId)"><span class="i-carbon-search-locate" />{{ t("graph.action.inspect") }}</button>
     </div>
 
-    <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+    <p v-if="creature.guest" class="text-xs text-warm-700 dark:text-warm-300">{{ t("guests.markHint") }}</p>
+    <dl v-if="creature.guest" class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs" data-test="creature-guest">
+      <dt class="text-warm-500">{{ t("guests.lastSeen") }}</dt>
+      <dd class="text-warm-700 dark:text-warm-300">{{ creature.guest.waiting ? t("guests.waiting") : new Date(creature.guest.last_seen * 1000).toLocaleTimeString() }}</dd>
+    </dl>
+    <dl v-else class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
       <dt class="text-warm-500">{{ t("graph.field.model") }}</dt>
       <dd class="min-w-0 text-warm-700 dark:text-warm-300"><CreatureModelPicker :key="`${runtimeGeneration}:${creature.sessionId}:${creature.id}`" :creature="creature" :view="view" /></dd>
       <dt class="text-warm-500">{{ t("graph.field.config") }}</dt>
@@ -84,6 +92,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
+import GuestMark from "@/components/common/GuestMark.vue"
 import SiteChip from "@/components/cluster/SiteChip.vue"
 import { statusStyle } from "@/components/graph/graphTheme"
 import { creatureDeleteRequest } from "@/components/graph/dock/details/deleteRequests"

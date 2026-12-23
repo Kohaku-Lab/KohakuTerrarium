@@ -260,9 +260,31 @@ been started once on this machine.
 kt open <path>...
 ```
 
+### `kt link`
+
+Invite an agent that runs outside KT (Claude Code, Codex, ...) into a session of the running
+server. See [Symbionts](../guides/symbionts.md).
+
+```
+kt link invite [--privileged] [--at URL] [--session NAME] [--url URL]
+kt link list [--session NAME] [--url URL]
+kt link remove NAME [--session NAME] [--url URL]
+```
+
+- `invite`: print the line to give to the agent. The code works once, for 10 minutes.
+- `list`: who was invited, and when each was last seen.
+- `remove`: take an agent out; its key stops working.
+- `--privileged`: the agent may change the whole graph, like a creature you add.
+- `--at`: the address the agent reaches this server at, when it is on another machine.
+- `--session`: id or name of the session; not needed when only one is open.
+- `--url`: the KT server to ask; default: the one `kt serve` started here.
+
+The agent itself uses `kt-link` (`kt link` followed by `join`, `who`, `send`, `ask`, `wait`,
+`read`, ... is the same program); `kt-link --help` lists its commands.
+
 ### `kt shims`
 
-Put `kt`, `kt-ui`, `kt-cli` and `kt-tui` on PATH for installs that did not.
+Put `kt`, `kt-ui`, `kt-cli`, `kt-tui` and `kt-link` on PATH for installs that did not.
 
 ```
 kt shims {install | status | uninstall}

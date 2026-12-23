@@ -222,9 +222,30 @@ kt doctor [target] [--llm NAME] [--ping]
 kt open <path>...
 ```
 
+### `kt link`
+
+邀請在 KT 外面執行的代理（Claude Code、Codex 等）進入執行中伺服器的一個工作階段。見[共生者](../guides/symbionts.md)。
+
+```
+kt link invite [--privileged] [--at URL] [--session NAME] [--url URL]
+kt link list [--session NAME] [--url URL]
+kt link remove NAME [--session NAME] [--url URL]
+```
+
+- `invite`：印出要交給代理的那一行。代碼只能用一次，10 分鐘內有效。
+- `list`：邀請了誰，以及最後一次看到的時間。
+- `remove`：請代理離開；它的金鑰隨即失效。
+- `--privileged`：代理可以改動整張圖，和你自己加入的生物相同。
+- `--at`：代理在另一台機器時，它連到這個伺服器的位址。
+- `--session`：工作階段的 id 或名稱；只開著一個時不必寫。
+- `--url`：要詢問的 KT 伺服器；預設是這台機器上 `kt serve` 啟動的那個。
+
+代理自己用的是 `kt-link`（`kt link` 後面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一個程式）；
+`kt-link --help` 列出它的指令。
+
 ### `kt shims`
 
-替沒有放上 PATH 的安裝，把 `kt`、`kt-ui`、`kt-cli`、`kt-tui` 放到 PATH。
+替沒有放上 PATH 的安裝，把 `kt`、`kt-ui`、`kt-cli`、`kt-tui`、`kt-link` 放到 PATH。
 
 ```
 kt shims {install | status | uninstall}

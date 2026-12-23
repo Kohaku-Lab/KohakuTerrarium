@@ -222,9 +222,30 @@ kt doctor [target] [--llm NAME] [--ping]
 kt open <path>...
 ```
 
+### `kt link`
+
+邀请在 KT 外面运行的 Agent（Claude Code、Codex 等）进入运行中服务器的一个会话。见[共生者](../guides/symbionts.md)。
+
+```
+kt link invite [--privileged] [--at URL] [--session NAME] [--url URL]
+kt link list [--session NAME] [--url URL]
+kt link remove NAME [--session NAME] [--url URL]
+```
+
+- `invite`：打印要交给 Agent 的那一行。代码只能用一次，10 分钟内有效。
+- `list`：邀请了谁，以及最后一次看到的时间。
+- `remove`：请 Agent 离开；它的密钥随即失效。
+- `--privileged`：Agent 可以改动整张图，和你自己加入的 Creature 相同。
+- `--at`：Agent 在另一台机器时，它连到这个服务器的地址。
+- `--session`：会话的 id 或名称；只开着一个时不必写。
+- `--url`：要询问的 KT 服务器；默认是这台机器上 `kt serve` 启动的那个。
+
+Agent 自己用的是 `kt-link`（`kt link` 后面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一个程序）；
+`kt-link --help` 列出它的命令。
+
 ### `kt shims`
 
-为没有放上 PATH 的安装，把 `kt`、`kt-ui`、`kt-cli`、`kt-tui` 放到 PATH。
+为没有放上 PATH 的安装，把 `kt`、`kt-ui`、`kt-cli`、`kt-tui`、`kt-link` 放到 PATH。
 
 ```
 kt shims {install | status | uninstall}
