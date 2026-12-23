@@ -22,7 +22,17 @@ DIGEST_SUFFIX = ":event_digest"
 # Namespaces shorter than this are cheap to fold again, so they are not persisted.
 PERSIST_MIN_EVENTS = 2048
 BUILD_LOG_EVERY = 50_000
-_TABLES = ("marks", "nodes", "pairs", "users", "jobs", "compacts", "pearls", "notes")
+_TABLES = (
+    "marks",
+    "nodes",
+    "pairs",
+    "users",
+    "jobs",
+    "compacts",
+    "pearls",
+    "notes",
+    "answers",
+)
 _FOLDED_FIELDS = (
     "event_id",
     "turn_index",
@@ -34,6 +44,7 @@ _FOLDED_FIELDS = (
     "renderer",
     "widget_id",
     "canvas_preview",
+    "answered",
     "interactive",
     "asks",
     "ui_event_id",
@@ -249,6 +260,7 @@ class EventDigestMixin:
                 "compacts": digest.compacts,
                 "pearls": digest.pearls,
                 "notes": digest.notes,
+                "answers": digest.answers,
             }
             writes: list[tuple[str, Any]] = []
             for table, rows in tables.items():

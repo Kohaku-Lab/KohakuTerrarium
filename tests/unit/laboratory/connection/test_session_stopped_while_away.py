@@ -188,6 +188,7 @@ async def test_what_was_asked_of_an_away_part_wins_over_its_return(
         session_id, saved = far.graph_id, Path(lead.agent.session_store.path)
         await one.service.saved_teams.settled()
         await unload_session_graph(one.engine, session_id)
+        one.client._instance = "the next process"
         await one.restart_host()
         adopted = []
         adopt = one.engine.adopt_session

@@ -36,7 +36,8 @@ vi.mock("@/features/setup/sessions", () => ({
 
 import SetupScreen from "./SetupScreen.vue"
 import FolderChoice from "@/features/shell/newSession/FolderChoice.vue"
-import { ownFolder, setup } from "@/features/setup/state"
+import { connectModel, ownFolder, setup } from "@/features/setup/state"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useLocaleStore } from "@/platform/i18n/locale"
 
 const at = (screen, name) => screen.find(`[data-test="${name}"]`)
@@ -259,6 +260,22 @@ describe("SetupScreen", () => {
     })
     await click(again, "setup-demo")
     expect(sessions.lessons).toHaveBeenLastCalledWith({ demo: false })
+  })
+
+  it("goes back to the tab that asked for a model once the questions are answered", async () => {
+    const openTab = vi.spyOn(useTabsStore(), "openTab").mockImplementation(() => {})
+    const gem = { kind: "gem", id: "gem" }
+    connectModel({ from: gem })
+    openTab.mockClear()
+    const screen = await open(ownerView(), { again: true })
+    await screen.find('[data-test="setup-source-key"] button').trigger("click")
+    connected()
+    wire.scripts.push([done])
+    await type(screen, "key", "sk-1")
+    expect(openTab).not.toHaveBeenCalled()
+    api.approvals.mockResolvedValue({ ...ownerView().approvals, answered: true, chosen: "ask" })
+    await click(screen, "setup-approvals-ask")
+    expect(openTab.mock.calls).toEqual([[gem]])
   })
 
   it("tells a guest who has to act and shows no way to enter a key", async () => {

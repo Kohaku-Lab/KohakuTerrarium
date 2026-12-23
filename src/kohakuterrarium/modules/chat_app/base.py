@@ -195,6 +195,8 @@ class ChatApp(ABC):
     shows_user: bool = True
     # What the user does to get a token, one sentence each; links in Markdown.
     steps: tuple[str, ...] = ()
+    # The same in other languages of the page, by locale such as ``zh-TW``.
+    steps_i18n: dict[str, tuple[str, ...]] = {}
 
     def __init__(self, token: str) -> None:
         self.token = token

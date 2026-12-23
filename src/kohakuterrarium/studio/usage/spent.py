@@ -14,8 +14,6 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-_ALL = 1_000_000
-
 
 @dataclass
 class Sum:
@@ -89,7 +87,11 @@ def spent(session_dir: Path, now: datetime, days: int = 7) -> Spent:
     index = get_session_index_default(session_dir)
     reconcile_guarded(session_dir, index, full_rescan=False)
     # The latest session comes first and keeps what others are copies of.
-    rows = index.list(limit=_ALL).rows
+    rows = sorted(
+        index.matching(every_file=True),
+        key=lambda row: row.get("last_active") or "",
+        reverse=True,
+    )
     marks: set[tuple[Any, ...]] = set()
     for row in rows:
         path = index.path_of(row["filename"])

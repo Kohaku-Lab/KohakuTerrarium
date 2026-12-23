@@ -34,8 +34,20 @@ DONE = Message(role="user", content=f"[Tool completed]\n{CHECK_DONE}")
 def test_background_needs_an_answer_while_the_check_runs(messages, happened):
     background = lesson("background")
     assert background.happened(Scene(messages)) is happened
-    second = STARTED in messages
-    assert background.step(Scene(messages)).name == ("meanwhile" if second else "check")
+    running = STARTED in messages and DONE not in messages
+    assert background.step(Scene(messages)).name == (
+        "meanwhile" if running else "check"
+    )
+
+
+def test_a_check_nobody_asked_during_can_be_run_again():
+    background = lesson("background")
+    missed = (ASKED, STARTED, SAID, DONE, ANSWER)
+    again = (*missed, ASKED, STARTED, SAID)
+    assert background.step(Scene(again)).name == "meanwhile"
+    assert not background.happened(Scene(again))
+    assert background.happened(Scene((*again, ALSO, ANSWER)))
+    assert background.happened(Scene((*again, ALSO, ANSWER, DONE, ANSWER)))
 
 
 def test_a_write_counts_whatever_the_answer_was():

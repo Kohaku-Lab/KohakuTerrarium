@@ -3,6 +3,7 @@
   <div class="ktui" :class="[`ktui-${layout}`, { 'ktui-closed': widget.closed }]" data-test="ktui">
     <div v-if="titleText" class="ktui-title" :class="{ 'ktui-page-header': layout === 'page' }">{{ titleText }}</div>
     <UiNode v-if="spec.root" :node="spec.root" :scope="scope" />
+    <div v-if="sendBlocked && !disabled && sendsToCreature(spec.root)" class="ktui-note" data-test="ktui-waits">{{ sendBlocked }}</div>
   </div>
 </template>
 
@@ -11,13 +12,17 @@ import { computed, provide, reactive, watch } from "vue"
 
 import "./ktui.css"
 import { KTUI_KEY } from "./context.js"
-import { buildScope, computedOrder, resolveText } from "./runtime.js"
+import { buildScope, computedOrder, resolveText, sendsToCreature } from "./runtime.js"
 import UiNode from "./UiNode.vue"
+import { useSharedT } from "@/platform/i18n/sharedT"
 
 const props = defineProps({
   widget: { type: Object, required: true },
   host: { type: Object, required: true },
 })
+
+const t = useSharedT()
+const sendBlocked = computed(() => (props.host.awayAt ? t("interaction.whenBack", { machine: props.host.awayAt }) : ""))
 
 const spec = computed(() => (props.widget.spec && typeof props.widget.spec === "object" ? props.widget.spec : {}))
 const layout = computed(() => (["page", "line"].includes(spec.value.layout) ? spec.value.layout : "inline"))
@@ -63,6 +68,9 @@ provide(KTUI_KEY, {
   get sayBlocked() {
     return typeof props.host.sayBlocked === "string" ? props.host.sayBlocked : ""
   },
+  get sendBlocked() {
+    return sendBlocked.value
+  },
   setVar(name, value) {
     if (disabled.value) return
     local[name] = value
@@ -74,7 +82,7 @@ provide(KTUI_KEY, {
     props.host.setState({ ...values })
   },
   send(name, data) {
-    if (disabled.value) return
+    if (disabled.value || sendBlocked.value) return
     props.host.send(name, data || {})
   },
   uiState(path) {

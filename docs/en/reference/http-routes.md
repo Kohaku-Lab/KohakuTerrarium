@@ -170,6 +170,8 @@ server shows the types.
 |---|---|---|
 | `GET /api/sessions` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project` |
 | `GET /api/sessions/disk-usage` | Return separate session, retained-artifact, and total disk usage. |  |
+| `GET /api/sessions/left-files` | The files that sessions left behind and no saved session shows any more. |  |
+| `POST /api/sessions/left-files/delete` | Delete the left files of these `ids`; returns the list, and `kept` ids. | `{ids*}` |
 | `GET /api/sessions/stats` | Return aggregations from the cached session-index sidecar. |  |
 | `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, wait, operation` |
 | `GET /api/sessions/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
@@ -178,7 +180,7 @@ server shows the types.
 | `GET /api/sessions/{session_name}/diff` | Return a structured diff against another session. | `?other*, agent` |
 | `GET /api/sessions/{session_name}/events` |  | `?agent, turn_index, types, from_ts, to_ts, limit, cursor` |
 | `GET /api/sessions/{session_name}/exchanges` | The last `limit` quoted exchanges of the primary (or given) agent. | `?agent, limit` |
-| `GET /api/sessions/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. | `?format, agent` |
+| `GET /api/sessions/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. `html` and `jsonl` hold the pictures of messages, `md` their names. | `?format, agent` |
 | `POST /api/sessions/{session_name}/fork` | Fork a session at `at_event_id` into a new `.kohakutr` store. | `{at_event_id*, mutate, name}` |
 | `GET /api/sessions/{session_name}/history` | Return session metadata and available read-only history targets. |  |
 | `GET /api/sessions/{session_name}/history/{target}` | Return one bounded history page for an agent, root, or channel target. | `?paged, stream, limit, before, after, history_id, shared_paths, around` |
@@ -196,7 +198,7 @@ server shows the types.
 | `PUT /api/sessions/{session_name}/summary/text` |  | `{text}` |
 | `GET /api/sessions/{session_name}/timeline` | Compact per-event timing spans for the trace-tab lane overview. | `?agent, limit` |
 | `PUT /api/sessions/{session_name}/title` | Name a session; a running one is renamed live, empty text clears the name. | `{title}` |
-| `GET /api/sessions/{session_name}/tree` |  |  |
+| `GET /api/sessions/{session_name}/tree` | The session with its forks, attached agents and what was merged into it. |  |
 | `GET /api/sessions/{session_name}/turns` |  | `?agent, from_turn, to_turn, limit, offset, aggregate` |
 
 ## Projects
@@ -605,6 +607,8 @@ server shows the types.
 | `POST /api/persistence/resume/{session_name}/resume/preflight` | Inspect local session workspaces without creating a runtime. | `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides}` |
 | `GET /api/persistence/saved` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project` |
 | `GET /api/persistence/saved/disk-usage` | Return separate session, retained-artifact, and total disk usage. |  |
+| `GET /api/persistence/saved/left-files` | The files that sessions left behind and no saved session shows any more. |  |
+| `POST /api/persistence/saved/left-files/delete` | Delete the left files of these `ids`; returns the list, and `kept` ids. | `{ids*}` |
 | `GET /api/persistence/saved/stats` | Return aggregations from the cached session-index sidecar. |  |
 | `DELETE /api/persistence/saved/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, wait, operation` |
 | `GET /api/persistence/saved/{session_name}/deletion` | What deleting a session concerns: its other files, its pearls, its machine. |  |
@@ -612,10 +616,10 @@ server shows the types.
 | `GET /api/persistence/viewer/{session_name}/drives` | Return persisted Drive records for a saved or live session. |  |
 | `GET /api/persistence/viewer/{session_name}/events` |  | `?agent, turn_index, types, from_ts, to_ts, limit, cursor` |
 | `GET /api/persistence/viewer/{session_name}/exchanges` | The last `limit` quoted exchanges of the primary (or given) agent. | `?agent, limit` |
-| `GET /api/persistence/viewer/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. | `?format, agent` |
+| `GET /api/persistence/viewer/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. `html` and `jsonl` hold the pictures of messages, `md` their names. | `?format, agent` |
 | `GET /api/persistence/viewer/{session_name}/summary` |  | `?agent` |
 | `GET /api/persistence/viewer/{session_name}/timeline` | Compact per-event timing spans for the trace-tab lane overview. | `?agent, limit` |
-| `GET /api/persistence/viewer/{session_name}/tree` |  |  |
+| `GET /api/persistence/viewer/{session_name}/tree` | The session with its forks, attached agents and what was merged into it. |  |
 | `GET /api/persistence/viewer/{session_name}/turns` |  | `?agent, from_turn, to_turn, limit, offset, aggregate` |
 | `GET /api/registry` | List installed catalog entries without blocking the event loop. |  |
 | `POST /api/registry/install` | Install a package from a git URL. | `{url*, name}` |

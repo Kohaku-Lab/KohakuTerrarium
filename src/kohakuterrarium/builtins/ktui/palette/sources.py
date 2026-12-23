@@ -7,9 +7,10 @@ import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.channels import ChannelView
 from kohakuterrarium.builtins.ktui.commands import command_list
 from kohakuterrarium.builtins.ktui.format import one_line
-from kohakuterrarium.builtins.ktui.guests import MARK, guest_of, presence
+from kohakuterrarium.builtins.ktui.guests import guest_of
 from kohakuterrarium.builtins.ktui.models.items import model_id, model_items
 from kohakuterrarium.builtins.ktui.models.offers import offer_items
+from kohakuterrarium.builtins.ktui.pages.graph.picture import resting
 from kohakuterrarium.builtins.ktui.pages.settings.sections import SECTIONS
 from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry
 from kohakuterrarium.builtins.ktui.words import say
@@ -77,12 +78,14 @@ def creatures(shell: "KtuiShell") -> list[Entry]:
         if cid == shell.focus_id and shell.chrome.channel is None:
             continue
         busy = shell.is_busy(entry)
-        state = say("working" if busy else "idle")
         new = entry.view.unread
         unread = f" · {say('{n} new', n=new)}" if new else ""
-        what, icon = entry.view.usage.model or "?", "⚙" if busy else "●"
-        if (guest := guest_of(entry.creature)) is not None:
-            state, what, icon = presence(guest), say("outside KT"), MARK
+        what = entry.view.usage.model or "?"
+        if guest_of(entry.creature) is not None:
+            busy, what = False, say("outside KT")
+        icon, _, state = resting(entry)
+        if busy:
+            icon, state = "⚙", say("working")
         out.append(
             Entry(
                 name=entry.view.name,

@@ -108,7 +108,13 @@ describe("channelMembers", () => {
       creatures: [
         { name: "worker", running: false, listen_channels: ["tasks"], send_channels: ["report"] },
         { name: "root", is_privileged: true, status: "running", send_channels: ["tasks"] },
-        { name: "alpha", status: "running", send_channels: ["tasks"], listen_channels: ["tasks"] },
+        {
+          name: "alpha",
+          status: "running",
+          home_node: "desk",
+          send_channels: ["tasks"],
+          listen_channels: ["tasks"],
+        },
         { name: "idle", status: "running", listen_channels: ["other"] },
       ],
     }
@@ -121,6 +127,7 @@ describe("channelMembers", () => {
         guest: false,
         sends: true,
         listens: false,
+        site: "",
       },
       {
         name: "alpha",
@@ -130,6 +137,7 @@ describe("channelMembers", () => {
         guest: false,
         sends: true,
         listens: true,
+        site: "desk",
       },
       {
         name: "worker",
@@ -139,6 +147,7 @@ describe("channelMembers", () => {
         guest: false,
         sends: false,
         listens: true,
+        site: "",
       },
     ])
     const aliased = channelMembers(

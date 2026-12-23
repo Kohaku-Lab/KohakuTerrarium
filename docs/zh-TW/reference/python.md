@@ -202,6 +202,8 @@ side_context = restored.conversation()
 描述取自 docstring 第一行，JSON-schema 參數從型別註記產生。
 同步函式透過 `asyncio.to_thread` 執行。`context`
 參數會收到 `ToolContext`。
+函式的回傳值會變成文字。要讓模型看到圖片，回傳一個 `ImagePart`，
+或一個含有它的 list (`["Here it is:", ImagePart(url=...)]`)。
 
 - `tool(fn=None, *, name=None, description=None, execution_mode=ExecutionMode.DIRECT, url_arguments=(), network_hosts=(), network_access=False) -> FunctionTool | decorator`：
   可寫成 `@tool`、`@tool(name=..., description=...)`，或直接呼叫

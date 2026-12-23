@@ -30,6 +30,7 @@ from kohakuterrarium.session.history.replay import (
     normalize_resumable_events,
     resolve_selected_branches,
 )
+from kohakuterrarium.session.pearls.deletion import record_hidden
 from kohakuterrarium.session.resume.memory import restore_scratchpad
 from kohakuterrarium.session.resume.open import (
     # Re-exported for callers that import them from this module.
@@ -507,11 +508,14 @@ def inject_saved_state(
     store: SessionStore,
     agent_name: str,
     saved: SavedConversation | None = None,
+    *,
+    keep_model: bool = False,
 ) -> None:
     """Restore identity, conversation, prompt, branch, scratchpad and pending work.
 
     ``saved`` is the conversation as already read from ``store`` for this
     resume; without it, or when the store moved on since, it is read here.
+    ``keep_model`` says that the caller chose the model, so the saved one is not used.
     """
     built_prompt = agent.controller.conversation.get_system_message()
     align_agent_name(agent, agent_name)
@@ -621,7 +625,7 @@ def inject_saved_state(
 
     # Restore persisted model/plugin selections before the store is attached.
     try:
-        restore_selections(agent, store)
+        restore_selections(agent, store, keep_model=keep_model)
     except Exception:  # pragma: no cover - resume continues without selections
         logger.warning("selection restore failed", agent=agent_name, exc_info=True)
     rebuild_system_prompt(agent, store)
@@ -747,6 +751,7 @@ def _attach_resumed_agent(
     if mark_conversation_open:
         _mark_conversation_open(store)
         store.update_status("running")
+        record_hidden(store)
     agent.attach_session_store(store)
 
     logger.info("Agent resumed", agent=agent_name, session=str(session_path))

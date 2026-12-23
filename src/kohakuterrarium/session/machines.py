@@ -7,12 +7,14 @@ HOST_NODE = "_host"
 _NOW = "on_node"
 _BEFORE = "former_nodes"
 _ENDS = "former_ends"
+# Records of deleted pearls that the machine of the session has yet to write.
+HIDDEN_PEARLS = "hidden_pearls"
 
 # Beside the own sessions of a host: its copies of those that other machines run.
 MIRROR_FOLDER = "mirror"
 
 # What only the host says about its saved sessions.
-MACHINE_KEYS = (_NOW, _BEFORE, _ENDS)
+MACHINE_KEYS = (_NOW, _BEFORE, _ENDS, HIDDEN_PEARLS)
 # The sessions on other machines that are one team with this one; empty: it left one.
 TEAM_KEY = "cluster_members"
 # Channel -> the machines that heard it of this session and in which of theirs, also
@@ -61,6 +63,7 @@ def workers_of(meta: Mapping[str, Any]) -> list[str]:
 
 __all__ = [
     "HEARD_BY_KEY",
+    "HIDDEN_PEARLS",
     "HOST_KEYS",
     "HOST_NODE",
     "MACHINE_KEYS",

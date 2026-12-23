@@ -105,7 +105,7 @@ checkpoint 可能已包含經過省略的工具輸出，而原始歷程重建可
 ~/.kohakuterrarium/sessions/<name>.kohakutr
 ```
 
-`<name>` 由生物 / 生態瓶名稱加時間戳自動產生。`KT_SESSION_DIR` 會統一調整 CLI、Studio 與 web API 的根目錄；單次執行明確指定的 `--session <path>` 優先。產生的媒體存放在所屬執行的工作階段檔旁，包含自訂 `session=` 路徑或 `Terrarium(session_dir=...)` 指定的目錄；兩者不同時，不會改存到全域 `KT_SESSION_DIR` 下。目錄名稱固定為：provider 產生圖片使用 `generated_images/`，影片使用 `generated_videos/`，一般工具的二進位輸出仍使用 `tool_outputs/`。刪除工作階段不會刪除其產物，除非你選擇刪除：確認框裡有一個針對圖片、影片與其他檔案的選項，預設不勾選，並顯示數量與大小。即使勾選，如果另一個已儲存的工作階段可能還要顯示它們（分叉、合併或拆分出的工作階段，或同一團隊的工作階段），產物仍會保留。工作階段的珍珠會隨工作階段一起刪除；分叉保有自己的珍珠。使用 `--no-session` 可停用工作階段持久化。
+`<name>` 由生物 / 生態瓶名稱加時間戳自動產生。`KT_SESSION_DIR` 會統一調整 CLI、Studio 與 web API 的根目錄；單次執行明確指定的 `--session <path>` 優先。產生的媒體存放在所屬執行的工作階段檔旁，包含自訂 `session=` 路徑或 `Terrarium(session_dir=...)` 指定的目錄；兩者不同時，不會改存到全域 `KT_SESSION_DIR` 下。目錄名稱固定為：provider 產生圖片使用 `generated_images/`，影片使用 `generated_videos/`，一般工具的二進位輸出仍使用 `tool_outputs/`。刪除工作階段不會刪除其產物，除非你選擇刪除：確認框裡有一個針對圖片、影片與其他檔案的選項，預設不勾選，並顯示數量與大小。即使勾選，如果另一個已儲存的工作階段可能還要顯示它們（分叉、合併或拆分出的工作階段，或同一團隊的工作階段），產物仍會保留。工作階段的珍珠會隨工作階段一起刪除；分叉保有自己的珍珠。留在執行 KT 的電腦上的檔案，連同大小列在「設定 → **儲存**」，可以在那裡刪除：單一工作階段的檔案直接刪除，全部刪除前會先詢問。使用 `--no-session` 可停用工作階段持久化。
 
 什麼都沒發生的 `kt run` 不會留下工作階段檔。只要有過一個回合、頻道裡有訊息、有目標或其他 drive、取了名稱、改動過圖，或還有訊息在等待，檔案就會保留。用 `--session <path>` 指定的檔案一律保留，無法讀取的檔案也是。
 
@@ -230,7 +230,7 @@ engine = await Terrarium.resume("runs/swe_20240101.kohakutr", pwd="/work", llm=N
 graph_id = await engine.adopt_session("runs/other.kohakutr")
 ```
 
-兩者都接受路徑或 `SessionStore`；`llm=` 是選用的選擇器字串覆寫。圖的工作階段為每隻生物各存一個工作目錄。恢復在取得可寫入的 store、建立執行期、登記生命週期或接入生物之前，先做唯讀的工作目錄檢查。存下的目錄不能用時，呼叫端必須提供新的目錄、以唯讀打開歷史，或取消；不會默默退回 KohakuTerrarium 程序的目錄。
+兩者都接受路徑或 `SessionStore`；`llm=` 可以不寫，用來指定模型，可以是選擇器字串或模型物件，優先於這個工作階段裡先前用 `/model` 選的模型。圖的工作階段為每隻生物各存一個工作目錄。恢復在取得可寫入的 store、建立執行期、登記生命週期或接入生物之前，先做唯讀的工作目錄檢查。存下的目錄不能用時，呼叫端必須提供新的目錄、以唯讀打開歷史，或取消；不會默默退回 KohakuTerrarium 程序的目錄。
 
 用 `workspace_overrides={"creature-id": "/new/path"}` 只替換指定的生物。多隻生物共用的失效路徑也可以用檢查回傳的 `gap_id` 指定，只替換那一組的成員。單一值的 `pwd=` 把同一個目錄用於所有成員，不能和 `workspace_overrides` 一起用。
 
@@ -387,6 +387,8 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 恢復從工作階段 metadata 記錄的設定路徑（含 `@pkg` 參照）重建拓樸，每個代理使用自己的工作目錄；不會對你的程序做 `os.chdir`。目錄失效時怎麼替換，見 [CLI 恢復](#cli-恢復)。
 
 檔案存不下 Python 物件。如果 creature 的模型、工具或外掛是以物件傳入的（`llm=provider`、`tools=[...]`），重新開啟後會用它設定裡的模型，也沒有那些工具和外掛；`NotRestoredWarning` 會說明少了什麼。在 `resume` 傳入 `llm=` 可以重新給所有 creature 一個模型，其他的用 `creature.agent.add_tool(...)` 和 `await creature.agent.add_plugin(...)` 加回來。
+
+以物件傳入模型的 creature，凡是設定裡沒有另外指定模型的地方都用這個物件：它自己的回合、壓縮、工作階段標題、子代理，以及它在同一台機器上啟動的 creature。物件沒辦法送到另一台機器；在那裡啟動的 creature 會用那台機器的預設模型，`group_add_node` 的結果會說明這一點。
 
 用 Python 建立、由較早版本儲存的團隊，檔案裡可能只有第一個 creature 的設定。其他 creature 會保留對話和最後的系統提示詞，並使用預設的模型和工具。
 

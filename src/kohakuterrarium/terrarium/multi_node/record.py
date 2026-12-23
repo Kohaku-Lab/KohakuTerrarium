@@ -375,6 +375,9 @@ class TeamKeeper(Protocol):
     async def settled(self) -> None:
         """Return once everything that changed is saved."""
 
+    async def close(self) -> None:
+        """Save what there is, and nothing after that."""
+
 
 def teams_changed(service: object) -> None:
     """Have the files of sessions follow, where somebody keeps the teams in them."""

@@ -1,6 +1,7 @@
 """Deadline-based waiting for tests that observe background work."""
 
 import asyncio
+import os
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -36,15 +37,47 @@ async def wait_until(
     interval: float = 0.01,
     what: str = "condition",
 ) -> Any:
-    """Return the first truthy ``predicate()`` result; fail once ``timeout`` passes."""
-    deadline = time.monotonic() + timeout
+    """Return the first truthy ``predicate()`` result; fail once ``timeout`` passes.
+
+    The failure names the longest time the event loop did not turn meanwhile.
+    """
+    asked = time.monotonic()
+    deadline = asked + timeout
+    still = 0.0
     while True:
         value = predicate()
         if value:
             return value
-        if time.monotonic() >= deadline:
-            raise AssertionError(f"timed out after {timeout}s waiting for {what}")
+        now = time.monotonic()
+        still = max(still, now - asked - interval)
+        asked = now
+        if now >= deadline:
+            raise AssertionError(
+                f"timed out after {timeout}s waiting for {what}"
+                f" (longest standstill of the loop: {still:.1f}s)"
+            )
         await asyncio.sleep(interval)
+
+
+def unfinished_tasks() -> list[str]:
+    """Every task of the running loop, with the calls that lead to what it awaits."""
+    lines = []
+    for task in asyncio.all_tasks():
+        calls, waiting = [], task.get_coro()
+        while waiting is not None:
+            frame = getattr(waiting, "cr_frame", None) or getattr(
+                waiting, "gi_frame", None
+            )
+            if frame is not None:
+                code = frame.f_code
+                calls.append(
+                    f"{os.path.basename(code.co_filename)}:{frame.f_lineno} {code.co_name}"
+                )
+            waiting = getattr(waiting, "cr_await", None) or getattr(
+                waiting, "gi_yieldfrom", None
+            )
+        lines.append(f"{task.get_name()}: {' > '.join(calls)}")
+    return sorted(lines)
 
 
 def wait_until_sync(

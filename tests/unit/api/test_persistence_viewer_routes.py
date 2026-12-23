@@ -357,8 +357,7 @@ class TestLiveSessionResolution:
         # actively-written file fails with SQLITE_IOERR. While the
         # session is live, every viewer read — addressed by graph_id OR
         # by the store's file stem — must reuse the engine's open store,
-        # so constructing a new store (and on-disk name resolution) is
-        # bombed.
+        # so constructing a new store is bombed.
         store_path = tmp_path / "alice_3f2a9c11.kohakutr"
         store = SessionStore(str(store_path))
         store.init_meta("alice", "agent", "/p", "/w", ["alice"])
@@ -369,7 +368,9 @@ class TestLiveSessionResolution:
             raise AssertionError("live viewer read must not reopen the session file")
 
         monkeypatch.setattr(views_mod, "SessionStore", _bomb)
-        monkeypatch.setattr(folders_mod, "resolve_session_path", _bomb)
+        monkeypatch.setattr(
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: None
+        )
         monkeypatch.setattr(diff_mod, "SessionStore", _bomb)
 
         app = FastAPI()

@@ -41,6 +41,10 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.store.records.key_order import (
+    event_in_order,
+    keep_event_order,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -236,7 +240,7 @@ class SessionEventTee:
             payload = {
                 "session_id": self._session_id,
                 "key": key,
-                "data": _json_safe(data),
+                "data": keep_event_order(_json_safe(data)),
             }
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception("session-sync: failed to serialise event %r", key)
@@ -482,7 +486,7 @@ class SessionEventTee:
                             {
                                 "session_id": self._session_id,
                                 "key": key,
-                                "data": _json_safe(rows[seq]),
+                                "data": keep_event_order(_json_safe(rows[seq])),
                             },
                         )
                     else:
@@ -1058,7 +1062,7 @@ class SessionMirrorWriter:
         if msg.type == "ends":
             return await self._ends(session_id, msg.sender_node)
         key = body.get("key")
-        data = body.get("data") or {}
+        data = event_in_order(body.get("data") or {})
         if not isinstance(key, str):
             return None
         try:

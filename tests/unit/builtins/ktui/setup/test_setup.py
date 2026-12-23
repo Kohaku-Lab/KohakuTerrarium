@@ -53,7 +53,7 @@ class _Shell:
         self.settings = self.composing = self
         self.entries = {"c": self}
         self.asked = asyncio.Queue()
-        self.next_creature = None
+        self.next_creature = self.fetching = None
         self.draft = ""
         self.left = False
         self.opened, self.dialogs, self.has_draft = [], 0, False
@@ -65,7 +65,8 @@ class _Shell:
 
     async def panel(self, spec, on_open=None):
         self.panels.append(spec)
-        if not self.answers:
+        busy = self.fetching and getattr(spec, "title", "") == self.fetching
+        if busy or not self.answers:
             await asyncio.Event().wait()
         return self.answers.pop(0)
 
@@ -193,6 +194,25 @@ async def test_the_offer_opens_by_itself_only_at_the_very_first_start(
         task.cancel()
 
 
+@pytest.mark.parametrize("begun_to_type", [False, True])
+async def test_a_way_that_was_left_leads_back_to_the_open_list(
+    view, monkeypatch, begun_to_type
+):
+    async def connect(self, source):
+        return None
+
+    monkeypatch.setattr(Steps, "connect", connect)
+    state.update(begun=True, started=True)
+    shell = _Shell()
+    _, task = await _offered(shell)
+    shell.has_draft = begun_to_type
+    shell.asked.put_nowait("login")
+    while len(shell.opened) < 2:
+        await asyncio.sleep(0.01)
+    assert shell.opened == [False, not begun_to_type]
+    task.cancel()
+
+
 async def test_the_model_of_setup_is_taken_without_a_command_in_the_chat():
     shell = _Shell()
     used = []
@@ -209,8 +229,7 @@ async def test_the_model_of_setup_is_taken_without_a_command_in_the_chat():
 async def test_ready_made_goes_on_here_when_this_is_its_creature(
     view, monkeypatch, tmp_path, draft
 ):
-    question = {"title": {"text": "Begin?"}, "options": []}
-    view["start"] = question
+    view["start"] = {"title": {"text": "Begin?"}, "options": [], "available": True}
     view["texts"]["first_message"] = {"text": "Look around"}
 
     async def choose(self, choice):
@@ -235,18 +254,40 @@ async def test_ready_made_goes_on_here_when_this_is_its_creature(
     assert shell.draft == "Look around"
 
 
-async def test_a_package_that_cannot_be_fetched_leaves_the_session_open(
-    view, monkeypatch
+async def test_a_package_that_cannot_be_fetched_leaves_the_other_ways(
+    view, monkeypatch, tmp_path
 ):
-    view["start"] = {"title": {"text": "Begin?"}, "options": []}
+    """While it is fetched that is said; a failure can be tried again or leads back."""
+    view["start"] = {
+        "title": {"text": "Begin?"},
+        "options": [],
+        "available": False,
+        "package": "kt-biome",
+    }
+    view["texts"]["first_message"] = {"text": "Look around"}
+    tried = []
 
     async def choose(self, choice):
-        raise PackageError("no network")
+        tried.append(choice)
+        await asyncio.sleep(0.01)
+        if choice == "ready":
+            raise PackageError("no network")
+        return "@/creatures/own"
 
     monkeypatch.setattr(SetupFlow, "choose_start", choose)
-    shell = _Shell("ready")
-    await mod.Setup(shell)._choose_start()
-    assert shell.notices == ["no network"] and not shell.left
+    monkeypatch.setattr(mod, "resolve_package_path", lambda ref: tmp_path)
+    shell = _Shell("ready", "retry", "other_way", "own")
+    shell.agent.config = SimpleNamespace(agent_path=tmp_path)
+    shell.fetching = "Fetching kt-biome..."
+    shell.set_text = shell.notices.append
+    await asyncio.wait_for(mod.Setup(shell)._choose_start(), 5)
+    assert tried == ["ready", "ready", "own"]
+    titles = [panel.title for panel in shell.panels]
+    failed = "kt-biome could not be installed"
+    fetched = [shell.fetching, failed]
+    assert titles == ["Begin?", *fetched, *fetched, "Begin?"]
+    assert "no network" in shell.panels[2].body
+    assert shell.notices == ["Look around"] and not shell.left
 
 
 @pytest.mark.parametrize("answers", [True, False])
@@ -318,11 +359,14 @@ async def test_a_step_that_fails_is_said_and_the_lesson_stays(monkeypatch):
     monkeypatch.setattr("kohakuterrarium.builtins.ktui.setup.lessons.run", fake)
     shell = _Shell()
     shell.creature = guide
+    talked = SimpleNamespace(get_messages=list)
+    shell.agent.controller = SimpleNamespace(conversation=talked)
     for choice in ("act", "leave"):
         shell.asked.put_nowait(choice)
     lessons = Lessons(shell, SetupFlow(), None, None)
     assert await asyncio.wait_for(lessons.lead(), 10)
     assert shell.notices == ["3/5  Channels", "no room", "3/5  Channels"]
+    assert shell.opened == [True, False], "chosen the first time, then waiting"
 
 
 def test_the_card_of_a_creature_shows_its_folder_as_it_is():

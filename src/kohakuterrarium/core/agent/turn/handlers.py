@@ -5,6 +5,7 @@ import asyncio
 from kohakuterrarium.errors import AgentNotRunningError
 from kohakuterrarium.core.agent.turn.mid_turn import AgentMidTurnMixin
 from kohakuterrarium.core.agent.turn.output_wiring import AgentOutputWiringMixin
+from kohakuterrarium.core.agent.turn.own_chat import answered_in_own_chat
 from kohakuterrarium.core.agent.turn.pre_dispatch import (
     run_pre_subagent_dispatch,
     run_pre_tool_dispatch,
@@ -784,18 +785,22 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         # Channel-triggered event notification
         trigger_channel = event.context.get("channel") if event.context else None
         trigger_sender = event.context.get("sender") if event.context else None
-        if trigger_channel and trigger_sender:
-            round_output = "".join(all_round_text).strip()
-            if round_output:
-                self.output_router.notify_activity(
-                    "processing_complete",
-                    f"Processed message from {trigger_channel}",
-                    metadata={
-                        "trigger_channel": trigger_channel,
-                        "trigger_sender": trigger_sender,
-                        "output_preview": round_output[:500],
-                    },
-                )
+        round_output = "".join(all_round_text).strip()
+        interrupted = bool((event.context or {}).get("interrupted_by_user"))
+        answered = []
+        if "".join(self._last_turn_text).strip() and not interrupted:
+            answered = answered_in_own_chat(self)
+        if round_output and ((trigger_channel and trigger_sender) or answered):
+            self.output_router.notify_activity(
+                "processing_complete",
+                f"Processed message from {trigger_channel or 'a channel'}",
+                metadata={
+                    "trigger_channel": trigger_channel or "",
+                    "trigger_sender": trigger_sender or "",
+                    "output_preview": round_output[:500],
+                    "answered": answered,
+                },
+            )
 
         # Emit usage before processing_end so readers can bind it to this turn.
         accum = getattr(self, "_turn_usage_accum", None)
@@ -825,7 +830,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             await self.plugins.notify(
                 "on_turn_end",
                 event=event,
-                interrupted=bool((event.context or {}).get("interrupted_by_user")),
+                interrupted=interrupted,
             )
 
         await self.output_router.emit(OutputEvent(type="processing_end"))

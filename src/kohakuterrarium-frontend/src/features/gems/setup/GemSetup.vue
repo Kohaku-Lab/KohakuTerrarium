@@ -40,7 +40,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, ref, toRefs, watch } from "vue"
 
 import { useDensity } from "@/platform/device/useDensity"
 import { gemsAPI } from "@/features/gems/api"
@@ -51,8 +51,9 @@ import DayPart from "@/features/gems/setup/DayPart.vue"
 import WhoPart from "@/features/gems/setup/WhoPart.vue"
 import { useChoices } from "@/features/gems/setup/useChoices"
 import { reachText } from "@/features/gems/setup/words"
-import { useGemsStore } from "@/features/gems/store/gems"
+import { NEW_GEM, useGemsStore } from "@/features/gems/store/gems"
 import TellPart from "@/features/gems/tell/TellPart.vue"
+import { useHostsStore } from "@/platform/hosts/hosts"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { setAutostart } from "@/platform/desktop/hostBridge"
@@ -71,15 +72,30 @@ const QUIET = `${BUTTON} text-warm-700 dark:text-warm-200 hover:bg-warm-300/50 d
 const { t } = useI18n()
 const { isCompact } = useDensity()
 const { choices, ready } = useChoices()
-const step = ref(0)
-const draft = ref(
-  emptyDraft(
-    t,
-    useGemsStore().gems.map((gem) => gem.name),
-  ),
+const gems = useGemsStore()
+const host = useHostsStore().activeHostId
+// Leaving the page, to connect a model for example, keeps what is filled in.
+if (gems.begun?.host !== host)
+  gems.begun = {
+    host,
+    step: 0,
+    draft: emptyDraft(
+      t,
+      gems.gems.map((gem) => gem.name),
+    ),
+    wantsChat: false,
+    withComputer: false,
+  }
+const { step, draft, wantsChat, withComputer } = toRefs(gems.begun)
+watch(
+  () => gems.beginChat,
+  (asked) => {
+    if (asked !== NEW_GEM) return
+    gems.beginChat = ""
+    wantsChat.value = true
+  },
+  { immediate: true },
 )
-const wantsChat = ref(false)
-const withComputer = ref(false)
 const starting = ref(false)
 const error = ref("")
 const who = computed(() => ({ creatures: choices.creatures, models: choices.models, standard: choices.standard }))
@@ -92,6 +108,7 @@ async function start() {
   try {
     const made = await gemsAPI.create(draft.value)
     if (withComputer.value && (await setAutostart(true))) await patchShellSetting({ startHidden: true })
+    gems.begun = null
     emit("made", made, wantsChat.value)
   } catch (err) {
     error.value = apiErrorDetail(err)

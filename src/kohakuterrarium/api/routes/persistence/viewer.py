@@ -23,6 +23,9 @@ from fastapi.responses import Response
 
 import kohakuterrarium.studio.persistence.viewer.diff as _diff
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.persistence._executor import (
+    run_in_persistence_executor,
+)
 from kohakuterrarium.api.routes.persistence.cluster_merge import (
     merge_events,
     merge_summary,
@@ -31,6 +34,10 @@ from kohakuterrarium.api.routes.persistence.cluster_merge import (
 )
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
+from kohakuterrarium.studio.persistence.session_index import (
+    get_session_index_default,
+)
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.persistence.viewer.timeline import merge_timeline_payloads
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -117,7 +124,8 @@ async def get_session_tree(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    return await session_view(
+    """The session with its forks, attached agents and what was merged into it."""
+    tree = await session_view(
         service,
         folders,
         session_name,
@@ -125,6 +133,34 @@ async def get_session_tree(
         {},
         merge=lambda parts: merge_tree(parts, session_name),
     )
+    merged = await run_in_persistence_executor(_merged_nodes, session_name, folders)
+    edges = [
+        {"from": node["id"], "to": tree["session_id"], "type": "merge"}
+        for node in merged
+    ]
+    return {
+        **tree,
+        "nodes": [*tree["nodes"], *merged],
+        "edges": [*tree["edges"], *edges],
+    }
+
+
+def _merged_nodes(session_name: str, folders: SessionFolders) -> list[dict[str, Any]]:
+    """The sessions the list shows under this one, each with its ``row`` of the list."""
+    path, folder = folders.locate(session_name)
+    if path is None:
+        return []
+    index = get_session_index_default(folder)
+    return [
+        {
+            "id": row["name"],
+            "type": "session",
+            "label": row["title"] or row["name"],
+            "is_merged_stub": True,
+            "row": {key: value for key, value in row.items() if key != "owners"},
+        }
+        for row in index.merged_under(normalize_session_stem(path))
+    ]
 
 
 @router.get("/{session_name}/summary")
