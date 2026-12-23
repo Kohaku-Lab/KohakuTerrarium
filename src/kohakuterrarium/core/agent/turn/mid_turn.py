@@ -10,6 +10,11 @@ session records, while background completions share a delivery banner.
 import asyncio
 from typing import Any
 
+from kohakuterrarium.core.agent.turn.inbound import (
+    inbound_metadata,
+    is_inbound,
+    record_inbound,
+)
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.controller.context import (
     folded_message_slips,
@@ -159,7 +164,11 @@ class AgentMidTurnMixin:
             controller.conversation.append(
                 "user",
                 combined,
-                metadata={"origin_known": False, **slips_metadata(slips)},
+                metadata={
+                    "origin_known": False,
+                    **inbound_metadata([evt for evt, _ in pairs]),
+                    **slips_metadata(slips),
+                },
             )
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning(
@@ -179,6 +188,8 @@ class AgentMidTurnMixin:
             # session record + queued-banner frame; background completions
             # already got the combined delivery banner above.
             if evt.type not in ("user_input", "trigger"):
+                if is_inbound(evt):
+                    await record_inbound(self, evt, content)
                 continue
             # ``create_user_input_event`` runs ``normalize_content_parts``
             # which converts WS dict lists into typed ``[TextPart, ...]``

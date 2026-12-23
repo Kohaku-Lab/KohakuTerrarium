@@ -42,8 +42,8 @@ neighbours.
 ## Reference
 
 Event types: `user` is typed or injected input, `text` is what the assistant
-said, `trigger` is an automatic input, `channel` is a message from a channel,
-`subagent` is a task given to a sub-agent or its answer.
+said, `trigger` is an automatic input, `channel` is a message from a channel or
+another creature, `subagent` is a task given to a sub-agent or its answer.
 
 Earlier searches and their results are never hits. A part of a Chinese,
 Japanese or Korean sentence is found without separate words.

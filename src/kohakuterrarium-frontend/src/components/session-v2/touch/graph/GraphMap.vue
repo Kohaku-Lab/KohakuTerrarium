@@ -8,6 +8,7 @@
             <span v-else-if="column.creature.status === 'busy'" class="i-carbon-circle-dash animate-spin text-aquamarine" />
             <span v-else class="w-2 h-2 rounded-full" :class="statusStyle(column.creature.status).dot" />
             <span v-if="column.creature.privileged" class="i-carbon-security text-iolite/80 text-sm" />
+            <span v-if="column.creature.full" class="text-[11px] font-semibold tabular-nums text-amber-shadow dark:text-amber-light" :title="t('graph.team.fullHint', { used: column.creature.below })">{{ column.creature.below }}/{{ column.creature.spawn.limit }}</span>
           </span>
           <span class="max-w-full truncate text-[13.5px] leading-[18px] font-semibold text-warm-800 dark:text-warm-100">{{ column.creature.name }}</span>
         </button>

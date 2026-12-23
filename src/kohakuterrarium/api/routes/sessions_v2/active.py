@@ -582,17 +582,18 @@ async def set_creature_spawn_budget(
     req: SpawnBudget,
     service: TerrariumService = Depends(get_service),
 ):
-    """Change how many generations and creatures a creature may still spawn."""
+    """Change how many creatures may live below a creature or in its line."""
     limits = req.model_dump(exclude_none=True)
     if not limits:
-        raise HTTPException(400, "give generations or total")
+        raise HTTPException(400, "give limit, first or ratio")
     cid = await resolve_creature_id(service, creature_id, session_id, by_id=True)
     try:
         await service.set_spawn_budget(cid, **limits)
     except KeyError as e:
         raise HTTPException(404, str(e))
-    status = await service.creature_status(cid) or {}
-    return {key: status.get(key) for key in ("generations_left", "spawn")}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"spawn": (await service.creature_status(cid) or {}).get("spawn")}
 
 
 def _session_legacy_agent_response(sess) -> dict:

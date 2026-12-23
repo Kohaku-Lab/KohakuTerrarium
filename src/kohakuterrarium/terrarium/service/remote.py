@@ -330,7 +330,9 @@ class RemoteTerrariumService(
             payload["subtree"] = True
         _maybe_raise(await self._req("remove_creature", payload))
 
-    async def set_spawn_budget(self, creature_id: str, **limits: int | str) -> None:
+    async def set_spawn_budget(
+        self, creature_id: str, **limits: int | float | str
+    ) -> None:
         payload = {"creature_id": creature_id, "limits": limits}
         _maybe_raise(await self._req("set_spawn_budget", payload))
 

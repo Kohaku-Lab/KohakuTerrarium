@@ -44,9 +44,8 @@ from kohakuterrarium.terrarium.events import EventKind
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
 from kohakuterrarium.terrarium.tools.lifecycle import (
+    GroupControlNodeTool,
     GroupRemoveNodeTool,
-    GroupStartNodeTool,
-    GroupStopNodeTool,
 )
 from kohakuterrarium.terrarium.tools.send import (
     GroupSendTool,
@@ -388,14 +387,14 @@ class TestProgTerrariumJourney:
         )
         assert gs_res.error is None, gs_res.error
         assert json.loads(gs_res.output)["delivered"] is True
-        # group_stop_node / group_start_node — pause + resume the analyst.
-        stop_res = await GroupStopNodeTool()._execute(
-            {"creature_id": analyst_id}, context=ctx
+        # group_control_node — pause + resume the analyst.
+        stop_res = await GroupControlNodeTool()._execute(
+            {"creature_id": analyst_id, "action": "stop"}, context=ctx
         )
         assert stop_res.error is None, stop_res.error
         assert engine.get_creature(analyst_id).is_running is False
-        start_res = await GroupStartNodeTool()._execute(
-            {"creature_id": analyst_id}, context=ctx
+        start_res = await GroupControlNodeTool()._execute(
+            {"creature_id": analyst_id, "action": "start"}, context=ctx
         )
         assert start_res.error is None, start_res.error
         assert engine.get_creature(analyst_id).is_running is True

@@ -592,14 +592,15 @@ Read `{"type", "name", "schema", "options"}`, or apply
 
 #### Who made what, and spawn limits
 
-Creatures carry `parent_creature_id`, `generations_left` (`null`: unlimited)
-and `spawn` (`{"child_generations", "total"}`, what a new child starts with and
-how many may live below); channels carry `creator` and `closed`.
+Creatures carry `parent_creature_id` and `spawn`; channels carry `creator` and
+`closed`. In `spawn`, `limit` is how many creatures may live below it and
+`child_limit` below a new child of it, `generation` its place in the line (0:
+privileged), `first` and `ratio` the rule of the line. `null` is unlimited.
 
 | Method + path | Purpose |
 |---|---|
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | Remove a creature. Its children and channels go to its creator; with `?subtree=true` everything below it is removed too. |
-| `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `generations` and/or `total`, a number from 0 or `"unlimited"`. Returns `{"generations_left", "spawn"}`. |
+| `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `limit` (this creature; 400 for a privileged one), `first` and/or `ratio` (its whole line). Counts are a number from 0 or `"unlimited"`, `ratio` is from 0 to 1, and `"default"` clears one. Returns `{"spawn"}`. |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a channel: body `description` and/or `closed`. Returns the channel. |
 
 ### Live creature jobs
@@ -985,6 +986,13 @@ Response: `{"status": "deleted", "name"}`.
 Same as `GET /api/configs/models`.
 
 ### Tool and plugin defaults
+
+#### `GET /api/settings/spawn`, `PUT /api/settings/spawn`
+
+The [spawn limits](configuration.md#spawn-limits) of the whole KT:
+`{"first": 16, "ratio": 0.5}`. The body holds the values to change; `null` brings
+a default back. A change counts at once for running creatures. `PUT` needs the
+admin token when one is set.
 
 #### `GET /api/settings/module-defaults`
 

@@ -502,14 +502,15 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 #### 由誰建立，以及生成上限
 
-生物帶有 `parent_creature_id`、`generations_left`（`null`：不限）與 `spawn`
-（`{"child_generations", "total"}`，新孩子的起始代數與底下最多幾隻）；頻道帶有
-`creator` 與 `closed`。
+生物帶有 `parent_creature_id` 與 `spawn`；頻道帶有 `creator` 與 `closed`。`spawn` 中，
+`limit` 是它底下可以活著多少生物，`child_limit` 是它的新孩子底下可以有多少，
+`generation` 是它在這條線的第幾代（0：特權），`first` 與 `ratio` 是這條線的規則。
+`null` 表示不限。
 
 | 方法 + 路徑 | 用途 |
 |---|---|
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一隻生物。它的孩子與頻道交給它的創建者；加上 `?subtree=true` 會把它底下的全部一起移除。 |
-| `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 變更它的上限：body 為 `generations` 與／或 `total`，從 0 起的整數或 `"unlimited"`。回傳 `{"generations_left", "spawn"}`。 |
+| `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 變更它的上限：body 為 `limit`（這隻生物；特權生物回 400）、`first` 與／或 `ratio`（整條線）。數量是從 0 起的整數或 `"unlimited"`，`ratio` 為 0 到 1，`"default"` 清除設定。回傳 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 變更頻道：body 為 `description` 與／或 `closed`。回傳該頻道。 |
 
 ### 執行中 creature 的 job
@@ -855,6 +856,11 @@ Response：`{"status": "deleted", "name"}`。
 同 `GET /api/configs/models`。
 
 ### 工具與外掛預設值
+
+#### `GET /api/settings/spawn`、`PUT /api/settings/spawn`
+
+整個 KT 的[生成上限](configuration.md#生成上限)：`{"first": 16, "ratio": 0.5}`。body 放要變更
+的值；`null` 恢復預設。變更立刻對執行中的生物生效。設有管理權杖時，`PUT` 需要它。
 
 #### `GET /api/settings/module-defaults`
 

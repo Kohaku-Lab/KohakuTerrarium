@@ -767,17 +767,27 @@ class TestSessionCreatureCrud:
             app.dependency_overrides[get_service] = lambda: service
             client = TestClient(app)
             url = f"/active/{made.graph_id}/creatures/worker/spawn"
-            answer = client.put(url, json={"generations": 1, "total": 5})
+            answer = client.put(url, json={"limit": 5, "ratio": 0.25})
             assert answer.status_code == 200
             assert answer.json() == {
-                "generations_left": 1,
-                "spawn": {"child_generations": 0, "total": 5},
+                "spawn": {
+                    "generation": 1,
+                    "limit": 5,
+                    "child_limit": 4,
+                    "first": 16,
+                    "ratio": 0.25,
+                }
             }
-            answer = client.put(url, json={"generations": "unlimited"})
-            assert answer.json()["generations_left"] is None
+            answer = client.put(url, json={"limit": "unlimited"})
+            assert answer.json()["spawn"]["limit"] is None
+            answer = client.put(url, json={"limit": "default"})
+            assert answer.json()["spawn"]["limit"] == 16
             assert client.put(url, json={}).status_code == 400
-            for bad in ({"generations": -1}, {"total": "many"}):
+            for bad in ({"limit": -1}, {"first": "many"}, {"ratio": 1.5}):
                 assert client.put(url, json=bad).status_code == 422
+            made.is_privileged = True
+            refused = client.put(url, json={"limit": 3})
+            assert refused.status_code == 400 and "no limit" in refused.json()["detail"]
 
     def test_remove_creature_success(self, monkeypatch):
         removed = []

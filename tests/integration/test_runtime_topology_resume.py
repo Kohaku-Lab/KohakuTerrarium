@@ -51,6 +51,7 @@ from kohakuterrarium.terrarium.drive.requests import (
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.terrarium.spawn.budget import spawn_limit
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
 from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
 
@@ -290,7 +291,7 @@ class TestRuntimeTopologyResume:
                 "config_path": str(child_path),
                 "name": "inherited-worker",
                 "pwd": str(worker_pwd),
-                "generations": 1,
+                "spawn_limit": 1,
             },
             context=ctx_of(parent),
         )
@@ -303,13 +304,14 @@ class TestRuntimeTopologyResume:
         assert not child.is_privileged
         assert store.state.get("inherited-worker:model_selection") is None
 
-        # The child makes a closed channel; both of its limits are lowered.
+        # The child makes a closed channel; its limit is raised, its line's rule changed.
         made = await GroupChannelTool()._execute(
             {"action": "create", "channel": "team-room", "closed": True},
             context=ctx_of(child),
         )
         assert made.error is None, made.error
-        await engine1.set_spawn_budget(child_id, total=3)
+        await engine1.set_spawn_budget(child_id, limit=33)
+        await engine1.set_spawn_budget(parent.creature_id, ratio=0.25)
 
         def assert_ownership(engine, graph_id):
             graph = engine.get_graph(graph_id)
@@ -319,9 +321,14 @@ class TestRuntimeTopologyResume:
             saved = engine.get_creature(child_id)
             assert saved.parent_creature_id == parent.creature_id
             status = saved.get_status()
-            assert status["generations_left"] == 1
-            assert status["spawn"] == {"child_generations": 0, "total": 3}
-            assert engine.get_creature("alice").generations == 2
+            assert status["spawn"] == {
+                "generation": 1,
+                "limit": 33,
+                "child_limit": 4,
+                "first": 16,
+                "ratio": 0.25,
+            }
+            assert spawn_limit(engine.get_creature("alice")) == 16
 
         assert_ownership(engine1, gid)
 
