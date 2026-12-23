@@ -6,6 +6,8 @@ through deterministic dependency seams; real model loading is out of scope
 per the ``CLAUDE.md`` policy on 3rd-party deterministic-test exceptions.
 """
 
+import sys
+
 import model2vec
 import numpy as np
 from types import SimpleNamespace
@@ -292,7 +294,27 @@ class TestModel2VecEmbedder:
             Model2VecEmbedder()
 
 
-# ── SentenceTransformerEmbedder (import-guard only — broken in env) ─
+# ── SentenceTransformerEmbedder ───────────────────────────────────
+
+
+class _SentenceModel:
+    """Like transformers: a model class refuses an argument it does not know."""
+
+    tasks = {}
+
+    def __init__(self, name, *, device, trust_remote_code, model_kwargs=None):
+        task = (model_kwargs or {}).get("default_task")
+        if task and "jina" not in name:
+            raise TypeError("__init__() got an unexpected argument 'default_task'")
+        if "broken" in name:
+            raise TypeError("another mistake")
+        self.tasks[name] = task
+
+    def get_sentence_embedding_dimension(self):
+        return 2
+
+    def encode(self, texts, normalize_embeddings=True):
+        return np.asarray([[0.6, 0.8]] * len(texts))
 
 
 class TestSentenceTransformerEmbedder:
@@ -309,6 +331,18 @@ class TestSentenceTransformerEmbedder:
         monkeypatch.setattr(builtins, "__import__", fake_import)
         with pytest.raises(ImportError, match="sentence-transformers"):
             SentenceTransformerEmbedder()
+
+    @pytest.mark.parametrize(
+        ("name", "task"), [("jina-embeddings", "retrieval"), ("all-MiniLM", None)]
+    )
+    def test_a_model_without_tasks_loads_too(self, monkeypatch, name, task):
+        module = SimpleNamespace(SentenceTransformer=_SentenceModel)
+        monkeypatch.setitem(sys.modules, "sentence_transformers", module)
+        emb = SentenceTransformerEmbedder(name)
+        assert _SentenceModel.tasks[name] == task
+        assert emb.encode(["a", "b"]).shape == (2, 2)
+        with pytest.raises(TypeError, match="another mistake"):
+            SentenceTransformerEmbedder("broken-model")
 
 
 # ── APIEmbedder.encode (mocked HTTP) ─────────────────────────────
