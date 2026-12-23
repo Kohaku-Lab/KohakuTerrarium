@@ -246,11 +246,11 @@ def load_profiles() -> dict[tuple[str, str], LLMProfile]:
 
 # The first available provider supplies the implicit default model — this is
 # what a fresh install runs on before anyone sets `kt model default`. Each
-# entry names that provider's current flagship.
+# entry names the preset that provider starts with.
 _PROVIDER_DEFAULT_MODELS: list[tuple[str, str]] = [
     ("codex", "gpt-6-astra"),
     ("openrouter", "mimo-v2.6-pro"),
-    ("anthropic", "claude-opus-4.8"),
+    ("anthropic", "claude-sonnet-5.6"),
     ("openai", "gpt-5.6-sol"),
     ("gemini", "gemini-4-carbon"),
     ("mimo", "mimo-v2.6-pro"),

@@ -549,7 +549,7 @@ class AgentLifecycleMixin:
         await self._join_work(state, labelled, "jobs")
 
     async def _cancel_subagents(self, state: ShutdownState) -> None:
-        """Request cancellation of sub-agents once, join them, stop interactives."""
+        """Request cancellation of sub-agents once, join them."""
         manager = self.subagent_manager
         request_all = getattr(manager, "request_cancel_all", None)
         if not callable(request_all):
@@ -560,6 +560,3 @@ class AgentLifecycleMixin:
         }
         if labelled:
             await self._join_work(state, labelled, "subagents")
-        await self._run_stage(
-            state, "interactive_subagents", manager.stop_all_interactive()
-        )

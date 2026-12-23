@@ -2511,9 +2511,8 @@ class TestOutputWiringEmit:
 
     async def test_emit_not_stranded_by_unrelated_or_persistent_job(self, make_agent):
         # Critic Failure A: a running job that THIS turn did NOT dispatch as
-        # deliverable background work (a persistent stateful tool, an
-        # interactive sub-agent, or work from a prior turn) must NOT strand
-        # the wire — otherwise the creator gets NO output at all.
+        # deliverable background work (a persistent stateful tool, or work
+        # from a prior turn) must NOT strand the wire — otherwise the creator gets NO output at all.
         from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobType
         from kohakuterrarium.core.output_wiring import OutputWiringEntry
 

@@ -8,7 +8,10 @@ from kohakuterrarium.builtins.subagent_catalog import get_builtin_subagent_confi
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.loader import ModuleLoader, ModuleLoadError
 from kohakuterrarium.modules.subagent import SubAgentManager
-from kohakuterrarium.modules.subagent.config import SubAgentConfig
+from kohakuterrarium.modules.subagent.config import (
+    SubAgentConfig,
+    warn_interactive_ignored,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -41,6 +44,8 @@ def create_subagent_config(
     loader: ModuleLoader | None,
 ) -> SubAgentConfig | None:
     """Resolve a builtin, module-backed, or inline sub-agent config."""
+    if item.interactive:
+        warn_interactive_ignored(item.name)
     match item.type:
         case "builtin":
             config = get_builtin_subagent_config(item.name)
@@ -86,7 +91,6 @@ def create_subagent_config(
                 "description": item.description or f"{item.name} sub-agent",
                 "tools": item.tools,
                 "can_modify": item.can_modify,
-                "interactive": item.interactive,
                 **item.options,
             }
             return SubAgentConfig.from_dict(config_dict)

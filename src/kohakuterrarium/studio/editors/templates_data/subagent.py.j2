@@ -13,9 +13,6 @@ from kohakuterrarium.modules.subagent.config import SubAgentConfig
     system_prompt={{ system_prompt_var }},
     can_modify={{ can_modify }},
     stateless={{ stateless }},
-{%- if interactive %}
-    interactive=True,
-{%- endif %}
 {%- if model %}
     model={{ model | pystr }},
 {%- endif %}

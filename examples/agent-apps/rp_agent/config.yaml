@@ -52,8 +52,6 @@ subagents:
     type: custom
     description: Generate in-character roleplay responses
     prompt_file: prompts/output.md
-    interactive: true
-    context_mode: interrupt_restart
     output_to: external
     tools: []
     max_turns: 3

@@ -244,8 +244,8 @@ plugins:
   `status == "stopped"` 的結果，agent 等待下一個輸入。模型會連同該輸入一起讀到被拒絕的
   結果。子 agent 會結束該次執行，父 agent 會讀到原因。`/persistent` 會暫停到使用者的
   下一則訊息。
-- **不涵蓋**：每次都改變參數的模型（請設定 `max_iterations`）、不帶外掛而以 `max_turns` 為限的
-  互動式子 agent，以及迴圈在外部程式中執行的 agent。
+- **不涵蓋**：每次都改變參數的模型（請設定 `max_iterations`），以及迴圈在
+  外部程式中執行的 agent。
 
 ### 範例
 

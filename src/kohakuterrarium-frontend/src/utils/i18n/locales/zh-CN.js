@@ -1034,8 +1034,6 @@ export default {
   "studio.moduleOptions.maxOutputHint": "0 = 不限",
   "studio.moduleOptions.notifyBgComplete": "后台完成通知",
   "studio.moduleOptions.notifyBgCompleteLabel": "此工具在后台运行完成时通知控制器",
-  "studio.moduleOptions.interactive": "交互式",
-  "studio.moduleOptions.interactiveLabel": "在多个回合之间保持此子智能体存活，以便接收上下文更新",
   "studio.moduleOptions.canModify": "可修改文件",
   "studio.moduleOptions.canModifyLabel": "允许此子智能体使用会修改文件的工具（write / edit）",
   "studio.moduleOptions.advanced": "高级选项（JSON）",
@@ -1242,7 +1240,6 @@ export default {
   "studio.module.form.subagentNameHint": "snake_case。控制器会用此名称派遣子智能体。",
   "studio.module.form.subagentFlags": "标志",
   "studio.module.form.stateless": "无状态——每次运行都使用新上下文（建议工具型子智能体开启）",
-  "studio.module.form.interactive": "交互模式——在父级回合之间保持存活，以接收上下文更新",
   "studio.module.form.canModify": "允许文件修改工具（write / edit）。除非确有需要，否则请关闭。",
   "studio.module.form.subagentTools": "授权工具",
   "studio.module.form.subagentToolsHint":

@@ -967,8 +967,6 @@ export default {
   "studio.moduleOptions.maxOutputHint": "0 = 不限",
   "studio.moduleOptions.notifyBgComplete": "背景完成通知",
   "studio.moduleOptions.notifyBgCompleteLabel": "當此工具在背景執行完成時通知控制器",
-  "studio.moduleOptions.interactive": "互動式",
-  "studio.moduleOptions.interactiveLabel": "保持此子代理在回合之間存活,用於接收上下文更新",
   "studio.moduleOptions.canModify": "可修改檔案",
   "studio.moduleOptions.canModifyLabel": "允許此子代理使用會修改檔案的工具(write / edit)",
   "studio.moduleOptions.advanced": "進階選項(JSON)",
@@ -1173,7 +1171,6 @@ export default {
   "studio.module.form.subagentNameHint": "snake_case。控制器以此名稱派遣子代理。",
   "studio.module.form.subagentFlags": "旗標",
   "studio.module.form.stateless": "無狀態 — 每次執行都是新上下文(工具型子代理建議開啟)",
-  "studio.module.form.interactive": "互動模式 — 在父層回合之間保留,接收上下文更新",
   "studio.module.form.canModify": "允許檔案修改工具(write / edit)。除非確有必要,否則請關閉。",
   "studio.module.form.subagentTools": "授權工具",
   "studio.module.form.subagentToolsHint":

@@ -33,8 +33,8 @@ async def read_subagent_conversation_route(
 ):
     """Return a live or persisted sub-agent conversation.
 
-    Job IDs select exact runs; names select live interactive children or saved
-    runs. Completed user-side threads can receive follow-up messages.
+    Job IDs select exact runs; names select saved runs. Completed user-side
+    threads can receive follow-up messages.
     """
     cid = await resolve_creature_id(service, creature_id, session_id)
     try:
