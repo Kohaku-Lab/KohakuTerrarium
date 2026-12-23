@@ -10,7 +10,8 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.errors import WorkspaceFileError
-from kohakuterrarium.studio.attach.workspace import machine, scoped
+from kohakuterrarium.laboratory.delivery import pace
+from kohakuterrarium.studio.attach.workspace import scoped
 from kohakuterrarium.studio.node.files import conversation
 from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
@@ -76,7 +77,10 @@ async def read_raw(service, *where, limit=scoped.MAX_SHOWN_BYTES, **rule):
     source = await scoped.open_file(service, *where, limit=limit, **rule)
     if source.path is not None:
         return source.path.read_bytes(), source.media_type
-    return b"".join([part async for part in source.parts]), source.media_type
+    return (
+        b"".join([part async for part in source.read(0, source.size)]),
+        source.media_type,
+    )
 
 
 async def code_of(world, path, creature_id="alice", session=None, read=None):
@@ -296,7 +300,7 @@ class TestAttachments:
             assert saved.parent == folder and saved.read_bytes() == b"abcd", name
 
     async def test_a_large_file_arrives_whole_in_parts(self, world, monkeypatch):
-        monkeypatch.setattr(machine, "PART_BYTES", 1000)
+        monkeypatch.setattr(pace, "PIECE_BYTES", 1000)
         data = os.urandom(50_123)
         saved = await scoped.save_attachment(
             world.service, world.g1, "alice", "big.bin", chunks(data[:7], data[7:])
@@ -304,7 +308,7 @@ class TestAttachments:
         assert Path(saved["path"]).read_bytes() == data
 
     async def test_an_upload_that_breaks_off_leaves_nothing(self, world, monkeypatch):
-        monkeypatch.setattr(machine, "PART_BYTES", 2)
+        monkeypatch.setattr(pace, "PIECE_BYTES", 2)
         folder = world.root / "attachments"
 
         def kept():

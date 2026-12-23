@@ -223,22 +223,20 @@ class TerrariumOutputWireAdapter:
                     "error": "target not found or ambiguous",
                 }
             target_graph_id, peer, target_creature_id = next(iter(entries))
+            relayed = {
+                "target_name": target_name,
+                "event": dict(body.get("event", {})),
+                "source_creature_id": source_id,
+                "source_graph_id": source_graph_id,
+                "target_graph_id": target_graph_id,
+                "target_creature_id": target_creature_id,
+                "hop": 1,
+                "peer": self._node_id(),
+                "message_id": body.get("message_id", ""),
+            }
             try:
-                result = await self._request(
-                    peer,
-                    _MSG_INJECT,
-                    {
-                        "target_name": target_name,
-                        "event": dict(body.get("event", {})),
-                        "source_creature_id": source_id,
-                        "source_graph_id": source_graph_id,
-                        "target_graph_id": target_graph_id,
-                        "target_creature_id": target_creature_id,
-                        "hop": 1,
-                        "peer": self._node_id(),
-                        "message_id": body.get("message_id", ""),
-                    },
-                )
+                request = self._request(peer, _MSG_INJECT, relayed)
+                result = await while_heard(self._messenger, peer, request)
             except (RequestRefusedError, RequestFailedError):
                 raise
             except Exception:

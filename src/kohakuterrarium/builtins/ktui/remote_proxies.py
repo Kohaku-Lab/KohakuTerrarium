@@ -11,7 +11,7 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
@@ -23,13 +23,18 @@ from kohakuterrarium.builtins.ktui.remote_parts import (
     RemoteTriggers,
     RemoteWidgets,
 )
+from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
 from kohakuterrarium.modules.user_command.base import ui_notify
+from kohakuterrarium.utils.host_api import is_loopback
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.remote import RemoteSession
 
 logger = get_logger(__name__)
+
+# What a server calls itself among the machines of its sessions.
+HOST_NODE = "_host"
 
 NOT_HERE = "not available while attached to a server (use the web UI)"
 
@@ -362,12 +367,25 @@ class RemoteCreature:
         self.creature_id = str(info.get("creature_id") or info.get("agent_id") or "")
         self.name = str(info.get("name", ""))
         self.graph_id = str(info.get("graph_id") or session.session_id)
+        self._session = session
+        self._home = str(info.get("home_node") or HOST_NODE)
         self.agent = RemoteAgent(session, info)
         self._wiring(info)
 
     def update(self, info: dict) -> None:
         self.agent.update(info)
         self._wiring(info)
+
+    def media_place(self) -> MediaPlace:
+        """Where the pictures of this creature are, seen from this computer."""
+        server = self._session.base_url
+        here = is_loopback(urlsplit(server).hostname or "")
+        return MediaPlace(
+            server=server,
+            conversation=self.graph_id,
+            speaker=self.creature_id,
+            elsewhere=not here or self._home != HOST_NODE,
+        )
 
     def _wiring(self, info: dict) -> None:
         self.listen_channels = list(info.get("listen_channels") or [])

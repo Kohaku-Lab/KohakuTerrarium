@@ -153,11 +153,10 @@ class KtuiShell(ShellInput):
         view.usage.model = model_id(creature.agent)
         store = getattr(creature.agent, "session_store", None)
         view.saved = store is not None
-        remote = getattr(self.engine, "keeps_running", False)
-        view.media = MediaPlace(
-            session_path=None if remote else getattr(store, "path", None),
-            server=self.engine.session.base_url if remote else None,
-        )
+        if getattr(self.engine, "keeps_running", False):
+            view.media = creature.media_place()
+        else:
+            view.media = MediaPlace(session_path=getattr(store, "path", None))
         router = creature.agent.output_router
         output = KtuiOutput(self, view, creature.agent)
         entry = Entry(creature, view, output, router.default_output)

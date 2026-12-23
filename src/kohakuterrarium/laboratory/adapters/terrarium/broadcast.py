@@ -18,6 +18,7 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestRefusedError,
 )
 from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
+from kohakuterrarium.laboratory.delivery.pictures import with_pictures
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -27,6 +28,14 @@ logger = get_logger(__name__)
 
 # How much of a message its sender is reminded of when it is given up.
 _QUOTED_CHARS = 500
+
+
+def _words(content: Any) -> str:
+    """The text of a message, without the pictures in it."""
+    if not isinstance(content, list):
+        return str(content)
+    parts = [part for part in content if isinstance(part, dict)]
+    return "\n".join(str(part["text"]) for part in parts if part.get("text"))
 
 
 class TerrariumBroadcastAdapter:
@@ -90,10 +99,18 @@ class TerrariumBroadcastAdapter:
         """Forward a local channel message to every subscribed peer.
 
         Returns how it fared with each. A peer out of reach stays subscribed and
-        gets the message when it is back; one that no longer listens does not.
+        gets the message when it is back; one that no longer listens does not. The
+        pictures in it go along.
         """
         peers = sorted(self._subs.get((graph_id, channel), ()))
-        body = {"graph_id": graph_id, "channel": channel, "message": wire_message}
+        store = self._engine._session_stores.get(graph_id)
+        content = wire_message.get("content")
+        if isinstance(content, list):
+            content = await asyncio.to_thread(
+                with_pictures, content, getattr(store, "path", None)
+            )
+        message = {**wire_message, "content": content}
+        body = {"graph_id": graph_id, "channel": channel, "message": message}
         outcomes = await asyncio.gather(
             *(self._held.send(peer, body) for peer in peers)
         )
@@ -146,7 +163,7 @@ class TerrariumBroadcastAdapter:
             f"Your message {message.get('message_id')} on channel "
             f"{body['channel']!r} did not reach the creatures on machine {peer!r}: "
             f"it stayed away too long or they no longer listen. The message was: "
-            f"{str(message.get('content'))[:_QUOTED_CHARS]}"
+            f"{_words(message.get('content'))[:_QUOTED_CHARS]}"
         )
         sender.agent.post_event(create_error_event("message_not_delivered", text))
 

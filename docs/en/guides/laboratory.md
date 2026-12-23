@@ -147,11 +147,15 @@ its OpenAI key in:
 3. The host's identity store (via the Lab APP `studio.identity`
    namespace), only if (1) and (2) miss.
 
-The host lends a login only while it starts a creature, applies a recipe,
-resumes a session or switches a model on that worker, and only the login that
-model uses; for a recipe, the logins of the models its creatures name. If the
-host cannot read the config of a creature, because it lies on the worker, it
-does not know the login and lends at most two.
+The host lends a login while it starts a creature, applies a recipe,
+resumes a session or switches a model on that worker: the logins of the models
+named there, those of sub-agents and of compaction included. If the host cannot
+read the config of a creature, because it lies on the worker, it lends the logins
+the worker asks for, at most eight.
+
+A worker gets a login it was lent again at any time, so a sub-agent with a model
+of its own can start hours later. A key you remove or change on the host is
+replaced on the worker after its next use, 30 seconds or more after it was lent.
 
 A Codex login is lent as an access token without the refresh token;
 the worker asks the host for a new one when it runs out. After the
@@ -436,6 +440,27 @@ worker's `config://resume/` scope, then calls the worker's
 `terrarium.session.resume` adapter; the worker rebuilds the engine
 graph and reattaches the session store. Subsequent events flow
 back to the host mirror as normal.
+
+## Files and pictures
+
+The page asks the host only; the host fetches a file from the machine that has it,
+over the connection the worker opened. No port has to be opened on a worker.
+
+- Pictures and other files a session keeps (`<session>.artifacts/`) are copied to
+  the host with the session's record. They stay visible while the worker is away.
+- A picture that a message names by its path is read on the machine of its
+  conversation, never from the host's disk. While that machine is away it says so.
+- When a session goes on on another machine, its pictures are there before its
+  creatures start. Files over 8 MB follow once it runs.
+- A picture in a channel message goes along to creatures on other machines, made
+  smaller above 2 MB.
+- Other files stay where they are until you open or download them. Downloads have
+  no size limit, videos can jump, and an interrupted download can go on as long as
+  the file has not changed.
+- Files go in small pieces, fewer at a time on a slow line, so that chat text keeps
+  arriving meanwhile. When the connection ends, the transfer ends with an error, and
+  an unfinished upload leaves no file.
+- With accounts, an account's folder limits hold on every machine.
 
 ## When a worker is away
 

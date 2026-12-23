@@ -1,10 +1,13 @@
 """Which logins of the host a worker gets, and when, through real sockets."""
 
+import asyncio
 import time
 
 import pytest
+import yaml
 
 import kohakuterrarium.llm.codex.auth as codex_auth
+from kohakuterrarium.core.config.serde import unpack_agent_config
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.laboratory._internal.client import RequestRefusedError
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
@@ -18,6 +21,7 @@ from kohakuterrarium.laboratory.adapters.studio import identity as identity_modu
 from kohakuterrarium.laboratory.adapters.studio.lending import LOGIN_REQUESTS
 from kohakuterrarium.laboratory.identity_cache import IdentityCache
 from kohakuterrarium.llm.codex.auth import CodexTokens
+from kohakuterrarium.llm.profiles import api_keys
 from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
 from kohakuterrarium.studio.identity.api_keys import get_existing_key, set_key
 from kohakuterrarium.studio.sessions.remote_terrarium import start_remote_terrarium
@@ -85,9 +89,10 @@ async def keys_during(host, worker, kind, body, namespace="terrarium.runtime"):
 
 async def test_a_worker_gets_the_keys_its_creature_uses():
     async with laboratory("worker", "bystander") as (host, worker, bystander):
-        StudioIdentityAdapter(host)
+        identity = StudioIdentityAdapter(host)
 
         async def during(kind, **body):
+            identity._lending._lent.clear()
             return await keys_during(host, worker, kind, body)
 
         def inline(**config):
@@ -105,7 +110,6 @@ async def test_a_worker_gets_the_keys_its_creature_uses():
             "deepseek",
             "openai",
         }
-        assert len(await during("apply_recipe", **recipe, models=None)) == 2
         assert await during("add_creature", **inline(llm_profile="mine")) == {
             "deepseek"
         }
@@ -115,16 +119,17 @@ async def test_a_worker_gets_the_keys_its_creature_uses():
         assert await during("add_creature", **inline(model="openai/gpt-6")) == {
             "openai"
         }
+        subagents = [{"name": "reader", "options": {"model": "mine"}}]
+        assert await during(
+            "add_creature", **inline(model="openai/gpt-6", subagents=subagents)
+        ) == {"openai", "deepseek"}
         resume = {"models": ["openai/gpt-6", "mine"]}
+        identity._lending._lent.clear()
         assert await keys_during(
             host, worker, "resume", resume, "terrarium.session"
         ) == {"openai", "deepseek"}
         # Requests that build no model give out nothing.
         assert await during("inject_input", content="hello") == set()
-        # A config on the worker is not readable here: few logins, whichever.
-        on_worker = {"config": {"kind": "path", "value": "/creatures/cat"}}
-        assert len(await during("add_creature", **on_worker)) == 2
-        assert await ask(worker, "get_api_key", provider="openai") == "refused"
 
         # What another worker is asked for opens nothing for this one.
         async def meanwhile(_message):
@@ -137,6 +142,94 @@ async def test_a_worker_gets_the_keys_its_creature_uses():
             type="switch_model",
             body={"model": "openai/gpt-6"},
         ) == {"key": "refused"}
+
+
+@pytest.mark.parametrize(
+    "kind, body",
+    [
+        ("add_creature", {"config": {"kind": "path", "value": "/creatures/cat"}}),
+        ("apply_recipe", {"recipe_path": "/r", "llm": None, "models": None}),
+    ],
+)
+async def test_a_config_on_the_worker_gives_out_what_it_is_asked_for(kind, body):
+    async with laboratory("worker") as (host, worker):
+        StudioIdentityAdapter(host)
+        assert await keys_during(host, worker, kind, body) == set(KEYS)
+
+
+async def test_a_worker_gets_again_what_it_got_and_nothing_else():
+    async with laboratory("worker") as (host, worker):
+        StudioIdentityAdapter(host)
+        model = {"model": "openai/gpt-6"}
+        await keys_during(host, worker, "switch_model", model)
+        set_key("openai", "changed-since")
+        assert await ask(worker, "get_api_key", provider="openai") == "changed-since"
+        assert await ask(worker, "get_api_key", provider="deepseek") == "refused"
+
+
+SUBAGENTS = [
+    {
+        "name": "reader",
+        "type": "custom",
+        "options": {"model": "mine", "prompt": "Read."},
+    },
+    {"name": "explore", "options": {"model": "inherit"}},
+    {"name": "summarize", "options": {}},
+]
+
+
+@pytest.mark.real_llm_provider
+@pytest.mark.parametrize("on_worker", [False, True])
+async def test_a_subagent_starts_with_the_login_of_its_own_model(
+    monkeypatch, tmp_path, on_worker
+):
+    config = {
+        "name": "cat",
+        "llm_profile": "main",
+        "subagents": SUBAGENTS,
+        "subagent_models": {"summarize": "third"},
+    }
+    save_profile(LLMPreset("main", "some-model", "openai"))
+    save_profile(LLMPreset("third", "some-model", "anthropic"))
+    # Host and worker share this process: only the host reads the saved keys.
+    monkeypatch.setattr(
+        "kohakuterrarium.laboratory.identity_cache._read_local_api_key", lambda _: ""
+    )
+    monkeypatch.setattr(identity_module, "get_existing_key", KEYS.get)
+    async with laboratory("worker") as (host, worker):
+        StudioIdentityAdapter(host)
+        engine, cache = Terrarium(), IdentityCache(worker, key_ttl=0.2)
+        TerrariumRuntimeAdapter(engine, worker, identity_cache=cache)
+        service = MultiNodeTerrariumService(host=host)
+        service.add_remote("worker")
+        api_keys.register_api_key_resolver(cache.sync_api_key)
+        try:
+            given = unpack_agent_config(config)
+            if on_worker:
+                inline = {"llm_profile", "subagents"}
+                data = {name: one for name, one in config.items() if name not in inline}
+                data["llm"] = config["llm_profile"]
+                data["subagents"] = [
+                    {"name": one["name"], "type": one.get("type", "builtin")}
+                    | one["options"]
+                    for one in SUBAGENTS
+                ]
+                (tmp_path / "config.yaml").write_text(yaml.safe_dump(data))
+                given = str(tmp_path)
+            made = await service.add_creature(given, on_node="worker", start=False)
+            await asyncio.sleep(0.3)  # Long after the host had the creature made.
+            agent = engine.get_creature(made.creature_id).agent
+            manager = agent.subagent_manager
+            for name, provider in (
+                ("reader", "deepseek"),
+                ("explore", "openai"),
+                ("summarize", "anthropic"),
+            ):
+                llm = manager._resolve_subagent_llm(manager._configs[name])
+                assert llm._client.api_key == KEYS[provider], name
+        finally:
+            api_keys.clear_api_key_resolver()
+            await engine.shutdown()
 
 
 async def test_the_members_of_a_recipe_get_the_logins_of_their_own_models(
@@ -185,12 +278,13 @@ async def test_the_members_of_a_recipe_get_the_logins_of_their_own_models(
 async def test_the_creatures_of_a_limited_account_get_their_logins_too():
     caller = CommandAuthority("user:1", False, {"worker": OpenFolders(("/work",))})
     async with laboratory("worker") as (host, worker):
-        StudioIdentityAdapter(host)
+        identity = StudioIdentityAdapter(host)
         with acting_as(lambda: caller, Limits(lambda: None)):
             switched = addressed("worker", "switch_model", {"model": "openai/gpt-6"})
             resumed = addressed("worker", "resume", {"models": ["mine"]})
         assert switched[0] != "switch_model"
         assert await keys_during(host, worker, *switched) == {"openai"}
+        identity._lending._lent.clear()
         assert await keys_during(host, worker, *resumed, "terrarium.session") == {
             "deepseek"
         }
@@ -216,12 +310,16 @@ async def test_a_job_has_its_logins_until_it_ends(monkeypatch):
         assert await key() == KEYS["openai"]
         assert await ask(worker, "get_api_key", provider="deepseek") == "refused"
         job.close()
-        assert await key() == "refused"
 
-        host.expect("worker", "terrarium.node", "job_start", body, within=0.2)
-        assert await key() == KEYS["openai"]
+        async def other():
+            return await ask(worker, "get_api_key", provider="deepseek")
+
+        mine = {"name": "build_it", "args": {"model": "mine"}}
+        host.expect("worker", "terrarium.node", "job_start", mine, within=30).close()
+        assert await other() == "refused"
+        host.expect("worker", "terrarium.node", "job_start", mine, within=0.2)
         await wait_until(lambda: not host.open_requests("worker"), timeout=5)
-        assert await key() == "refused"
+        assert await other() == "refused"
 
         # The job is over for the host when its worker is gone.
         host.expect("worker", "terrarium.node", "job_start", body, within=30)

@@ -4,8 +4,12 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.session.store.records.artifacts import (
+    artifact_target,
     artifacts_dir_for,
+    carried_name,
+    resolve_artifact_file,
     resolve_artifact_relpath,
     write_artifact_bytes,
 )
@@ -91,3 +95,30 @@ class TestWriteArtifactBytes:
         monkeypatch.setattr(Path, "resolve", fake_resolve)
         with pytest.raises(ValueError, match="escapes"):
             write_artifact_bytes(d, "x.png", b"data")
+
+
+def test_a_file_that_appears_while_it_is_looked_up_is_found(tmp_path, monkeypatch):
+    folder = tmp_path / "s.artifacts"
+    (folder / "sub").mkdir(parents=True)
+    (folder / "sub" / "a.png").write_bytes(b"x")
+    resolve = Path.resolve
+
+    def with_prefix(self, *args):
+        found = resolve(self, *args)
+        return Path(f"\\\\?\\{found}") if found.name == "a.png" else found
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(Path, "resolve", with_prefix)
+        assert resolve_artifact_file(folder, "sub/a.png").read_bytes() == b"x"
+        assert artifact_target(folder, "sub/a.png") == folder / "sub" / "a.png"
+    with pytest.raises(InvalidRequestError):
+        resolve_artifact_file(folder, "../other")
+
+
+def test_files_from_other_places_never_share_a_name():
+    paths = ["C:/a/pic.png", "C:/b/pic.png", "/a/pic.png", "C:\\a\\pic.png"]
+    names = {carried_name(path) for path in paths}
+    assert len(names) == len(paths)
+    assert all(name.startswith("carried/") for name in names)
+    assert all(name.endswith("/pic.png") for name in names)
+    assert carried_name("/x/a b:?*.png").rsplit("/", 1)[1] == "a_b___.png"

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import warnings
+from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
@@ -169,6 +170,31 @@ def inspect_resume_images(path: str | Path) -> ResumeImageReport:
         return _inspect_store(store)[0]
     finally:
         store.close()
+
+
+def history_image_urls(path: str | Path) -> list[str]:
+    """The pictures the saved live conversations name, each once."""
+    store = SessionStore.open_readonly(resolve_resume_path(Path(path)))
+    urls: dict[str, None] = {}
+    try:
+        for namespace in _namespaces(store):
+            if verified_text_checkpoint(store, namespace) is not None:
+                continue
+            for message in SavedConversation(store, namespace).final_messages():
+                urls.update(dict.fromkeys(_image_urls(message.get("content"))))
+    finally:
+        store.close()
+    return list(urls)
+
+
+def _image_urls(content: object) -> Iterator[str]:
+    for part in content if isinstance(content, list) else ():
+        if not isinstance(part, dict) or part.get("type") != "image_url":
+            continue
+        image = part.get("image_url")
+        url = image.get("url") if isinstance(image, dict) else image
+        if isinstance(url, str):
+            yield url
 
 
 def apply_resume_image_policy(
