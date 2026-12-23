@@ -2,11 +2,13 @@
 
 import pytest
 
+from kohakuterrarium.llm.sign_in.failure import SignInFailed
 from kohakuterrarium.studio.identity.codex import oauth as mod
 from kohakuterrarium.studio.identity.codex.oauth import (
     get_status,
     get_usage_async,
     login_async,
+    run_login_blocking,
 )
 
 
@@ -62,60 +64,70 @@ class TestGetStatus:
 
 
 class TestLoginAsync:
-    async def test_returns_status(self, monkeypatch):
-        async def fake_oauth(
-            *, on_device_code=None, open_browser=True, on_browser_url=None
-        ):
-            # Stub accepts + ignores the kwargs so the legacy
-            # contract test keeps passing as ``oauth_login`` grows
-            # new parameters.
+    async def test_passes_every_option_on_and_returns_status(self, monkeypatch):
+        seen = []
+
+        async def fake_oauth(**options):
+            seen.append(options)
             return _FakeTokens(expires_at=12345)
 
         monkeypatch.setattr(mod, "oauth_login", fake_oauth)
-        out = await login_async()
-        assert out == {"status": "ok", "expires_at": 12345}
+        assert await login_async() == {"status": "ok", "expires_at": 12345}
+        given = {
+            "way": "code",
+            "on_device_code": print,
+            "on_browser_url": repr,
+            "open_browser": False,
+        }
+        await login_async(**given)
+        nothing = {
+            "way": "",
+            "on_device_code": None,
+            "on_browser_url": None,
+            "open_browser": True,
+        }
+        assert seen == [nothing, given]
 
-    async def test_forwards_on_device_code_callback(self, monkeypatch):
-        # The SSE route relies on login_async piping the callback
-        # through to oauth_login.  Verify the kwarg actually arrives.
-        seen = {}
 
-        async def fake_oauth(
-            *, on_device_code=None, open_browser=True, on_browser_url=None
-        ):
-            seen["callback"] = on_device_code
-            seen["open_browser"] = open_browser
-            return _FakeTokens(expires_at=999)
+class TestRunLoginBlocking:
+    @pytest.fixture(autouse=True)
+    def signed_out(self, monkeypatch):
+        monkeypatch.setattr(mod.CodexTokens, "load", staticmethod(lambda: None))
 
-        monkeypatch.setattr(mod, "oauth_login", fake_oauth)
+    def _run(self, monkeypatch, login, way=""):
+        monkeypatch.setattr(mod, "oauth_login", login)
+        return run_login_blocking(way)
 
-        async def cb(url, code, expires_in):  # pragma: no cover
-            pass
+    def test_the_browser_way_prints_the_page_and_the_other_way(
+        self, monkeypatch, capsys
+    ):
+        async def login(*, way, on_browser_url, on_device_code):
+            on_browser_url("https://auth.example/authorize?x=1")
 
-        await login_async(on_device_code=cb)
-        assert seen["callback"] is cb
-        # Default ``open_browser`` is True for back-compat with the
-        # CLI ``run_login_blocking`` entry point.
-        assert seen["open_browser"] is True
+        assert self._run(monkeypatch, login) == 0
+        out = capsys.readouterr().out
+        assert "\nhttps://auth.example/authorize?x=1\n" in out
+        assert "kt login codex --device-auth" in out
+        assert "Signed in." in out
 
-    async def test_forwards_open_browser_false(self, monkeypatch):
-        # The SSE route MUST pass ``open_browser=False`` so the
-        # backend doesn't auto-pop a system browser on the host
-        # machine while the modal is already driving the user's
-        # interaction.  Pin the forwarding contract; a future
-        # refactor that drops this kwarg would let the Android
-        # event-loop-blocking ``webbrowser.open`` bug come back.
-        seen = {}
+    def test_the_code_way_prints_the_code_alone(self, monkeypatch, capsys):
+        async def login(*, way, on_browser_url, on_device_code):
+            assert way == "code"
+            on_device_code("https://auth.example/device", "ABCD-1234", 900)
 
-        async def fake_oauth(
-            *, on_device_code=None, open_browser=True, on_browser_url=None
-        ):
-            seen["open_browser"] = open_browser
-            return _FakeTokens(expires_at=42)
+        assert self._run(monkeypatch, login, "code") == 0
+        out = capsys.readouterr().out
+        assert "https://auth.example/device" in out
+        assert "ABCD-1234  (valid for 15 minutes)" in out
+        assert "browser" not in out
 
-        monkeypatch.setattr(mod, "oauth_login", fake_oauth)
-        await login_async(on_device_code=None, open_browser=False)
-        assert seen["open_browser"] is False
+    def test_a_failure_is_said_and_is_no_success(self, monkeypatch, capsys):
+        async def login(**_):
+            raise SignInFailed("denied", service="ChatGPT")
+
+        assert self._run(monkeypatch, login) == 1
+        out = capsys.readouterr().out
+        assert out == "Not signed in: ChatGPT did not allow it.\n"
 
 
 # ── get_usage_async (live-first, cache fallback) ─────────────────

@@ -99,6 +99,17 @@ def add_login(subparsers: Any) -> None:
         help="Provider name, e.g. codex, openai, anthropic, openrouter "
         "('kt config key list' shows all)",
     )
+    add_device_auth(parser)
+
+
+def add_device_auth(parser: Any) -> None:
+    """Add the option that picks the sign-in with a code."""
+    parser.add_argument(
+        "--device-auth",
+        action="store_true",
+        help="Codex: sign in with a code on any device instead of this "
+        "computer's browser",
+    )
 
 
 def add_model(subparsers: Any) -> None:

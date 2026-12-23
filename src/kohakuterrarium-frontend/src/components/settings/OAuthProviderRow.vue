@@ -2,7 +2,7 @@
   <ProviderRow :name="displayName" :identifier="backend.name" :status="t(`settings.oauth.${state}`)" :tone="tone" :subtitle="source">
     <p v-if="detail" class="mt-2 text-xs leading-relaxed" :class="error ? 'text-coral' : 'text-warm-400'" :role="error ? 'alert' : undefined">{{ detail }}</p>
     <template #actions>
-      <el-button v-if="kind === 'codex'" size="small" :type="backend.available ? 'default' : 'primary'" :loading="loginBusy" @click="$emit('login')">{{ t(backend.available ? "settings.oauth.relogin" : "settings.oauth.login") }}</el-button>
+      <el-button v-if="kind === 'codex'" size="small" :type="backend.available ? 'default' : 'primary'" @click="$emit('login')">{{ t(backend.available ? "settings.oauth.relogin" : "settings.oauth.login") }}</el-button>
       <el-button v-else size="small" :loading="busy" @click="load">{{ t("settings.oauth.check") }}</el-button>
       <slot name="actions" />
     </template>
@@ -13,7 +13,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue"
 import { settingsAPI } from "@/utils/api"
 import { useI18n } from "@/utils/i18n"
 import ProviderRow from "./ProviderRow.vue"
-const props = defineProps({ backend: { type: Object, required: true }, node: { type: String, default: "_host" }, loginBusy: Boolean })
+const props = defineProps({ backend: { type: Object, required: true }, node: { type: String, default: "_host" } })
 defineEmits(["login"])
 const { t } = useI18n()
 const kind = computed(() => props.backend.backend_type)

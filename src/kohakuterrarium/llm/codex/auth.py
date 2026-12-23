@@ -1,38 +1,29 @@
 """
-Authenticate Codex access through browser PKCE or device-code OAuth flows.
+Keep and renew the Codex login; ``sign_in/`` gets a new one.
 
 Standalone loading prefers the KohakuTerrarium cache and then the Codex CLI
 cache; worker mode delegates local-first and host-fallback resolution.
 """
 
 import asyncio
-import base64
-import hashlib
 import json
-import secrets
 import time
-import webbrowser
-from collections.abc import Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
-from threading import Event as ThreadEvent
-from threading import Thread
 from typing import Any
-from urllib.parse import urlencode
 
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.codex import cli_login
 from kohakuterrarium.llm.codex.claims import end_of_token
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.deferred import deferred, deferred_module
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.logging import get_logger
 
 httpx = deferred_module("httpx")
-_callback_server = deferred("kohakuterrarium.llm.codex.callback:CallbackServer")
 
 logger = get_logger(__name__)
 
@@ -44,21 +35,8 @@ _cli_renewals = ThreadPoolExecutor(1, thread_name_prefix="codex-cli-login")
 NEWER_LOGIN_SECONDS = 3.0
 
 ISSUER = "https://auth.openai.com"
-AUTH_URL = f"{ISSUER}/oauth/authorize"
 TOKEN_URL = f"{ISSUER}/oauth/token"
-DEVICE_USERCODE_URL = f"{ISSUER}/api/accounts/deviceauth/usercode"
-DEVICE_TOKEN_URL = f"{ISSUER}/api/accounts/deviceauth/token"
-DEVICE_VERIFY_URL = f"{ISSUER}/codex/device"
 CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann"
-REDIRECT_PORT = 1455
-REDIRECT_URI = f"http://localhost:{REDIRECT_PORT}/auth/callback"
-CALLBACK_THREAD = "codex-login-callback"
-# how soon the callback server notices that the sign-in was left
-CALLBACK_POLL_SECONDS = 0.25
-LOGIN_TIMEOUT_SECONDS = 300
-DEVICE_REDIRECT_URI = f"{ISSUER}/deviceauth/callback"
-SCOPE = "openid email profile offline_access"
-AUDIENCE = "https://api.openai.com/v1"
 
 # Import-time display value; live reads use :func:`login_consent.login_path`.
 CODEX_CLI_TOKEN_PATH = Path.home() / ".codex" / "auth.json"
@@ -213,281 +191,6 @@ class CodexTokens:
             )
         except Exception:
             return 0.0
-
-
-def _generate_pkce() -> tuple[str, str]:
-    """Generate a PKCE verifier and S256 challenge."""
-    code_verifier = secrets.token_urlsafe(64)
-    digest = hashlib.sha256(code_verifier.encode()).digest()
-    code_challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
-    return code_verifier, code_challenge
-
-
-def _build_auth_url(code_challenge: str, state: str) -> str:
-    """Construct the OAuth authorization URL with PKCE parameters."""
-    params = {
-        "client_id": CLIENT_ID,
-        "redirect_uri": REDIRECT_URI,
-        "response_type": "code",
-        "scope": SCOPE,
-        "audience": AUDIENCE,
-        "code_challenge": code_challenge,
-        "code_challenge_method": "S256",
-        "state": state,
-    }
-    return f"{AUTH_URL}?{urlencode(params)}"
-
-
-async def _browser_flow(
-    open_browser: bool = True, on_browser_url: "callable | None" = None
-) -> CodexTokens:
-    """Run PKCE login through a localhost callback, optionally opening a browser.
-
-    ``on_browser_url`` gets the address to visit, which is printed without it.
-    """
-    code_verifier, code_challenge = _generate_pkce()
-    state = secrets.token_urlsafe(32)
-    auth_url = _build_auth_url(code_challenge, state)
-
-    server = _callback_server(REDIRECT_PORT)
-    server.timeout = CALLBACK_POLL_SECONDS
-
-    received = asyncio.Event()
-    left = ThreadEvent()
-    loop = asyncio.get_running_loop()
-
-    def _serve() -> None:
-        with server:
-            while not (left.is_set() or server.answered):
-                server.handle_request()
-        if not left.is_set():
-            loop.call_soon_threadsafe(received.set)
-
-    try:
-        Thread(target=_serve, name=CALLBACK_THREAD, daemon=True).start()
-        if on_browser_url is not None:
-            on_browser_url(auth_url)
-        else:
-            print("[Browser] Authentication URL:")
-            print(auth_url)
-            print()
-        if open_browser:
-            webbrowser.open(auth_url)
-        await asyncio.wait_for(received.wait(), timeout=LOGIN_TIMEOUT_SECONDS)
-    except asyncio.TimeoutError:
-        raise RuntimeError(f"OAuth login timed out ({LOGIN_TIMEOUT_SECONDS}s)")
-    finally:
-        left.set()
-
-    if server.callback_state != state:
-        raise RuntimeError("OAuth state mismatch")
-    auth_code = server.auth_code
-    if not auth_code:
-        raise RuntimeError("No authorization code received")
-
-    return await _exchange_code(auth_code, code_verifier)
-
-
-async def device_login(
-    show: Callable[[str, str, int], Awaitable[None]],
-) -> CodexTokens:
-    """Sign in by a code the user confirms on any device, and save the login.
-
-    ``show(url, code, seconds)`` presents the code. Raises ``TimeoutError``
-    when it was not confirmed in time.
-    """
-    return await _device_code_flow(show, announce=False)
-
-
-async def _device_code_flow(
-    on_device_code: "callable | None" = None, *, announce: bool = True
-) -> CodexTokens:
-    """Run device-code login and report the user code before polling begins."""
-    async with httpx.AsyncClient(timeout=30) as client:
-        resp = await client.post(
-            DEVICE_USERCODE_URL,
-            json={"client_id": CLIENT_ID},
-        )
-        resp.raise_for_status()
-        data = resp.json()
-
-    device_auth_id = data["device_auth_id"]
-    user_code = data["user_code"]
-    interval = int(data.get("interval", 5))
-    if "expires_at" in data:
-        expires_at_dt = datetime.fromisoformat(data["expires_at"])
-        expires_in = max(
-            60, int(expires_at_dt.astimezone(timezone.utc).timestamp() - time.time())
-        )
-    else:
-        expires_in = int(data.get("expires_in", 900))
-
-    if announce:
-        print(f"[Device] Or visit: {DEVICE_VERIFY_URL}")
-        print(f"  Code: {user_code}")
-        print()
-        print("Waiting for authentication (either method)...")
-
-    # Publish before polling so interactive clients can render the login prompt.
-    if on_device_code is not None:
-        try:
-            res = on_device_code(DEVICE_VERIFY_URL, user_code, expires_in)
-            if asyncio.iscoroutine(res):
-                await res
-        except Exception as exc:
-            logger.warning(
-                "on_device_code callback raised",
-                error_type=type(exc).__name__,
-                error=str(exc),
-            )
-
-    deadline = time.time() + expires_in
-    async with httpx.AsyncClient(timeout=30) as client:
-        while time.time() < deadline:
-            try:
-                resp = await client.post(
-                    DEVICE_TOKEN_URL,
-                    json={
-                        "device_auth_id": device_auth_id,
-                        "user_code": user_code,
-                    },
-                )
-            except (httpx.NetworkError, httpx.TimeoutException) as exc:
-                # Network failures are indistinguishable from a still-pending authorization.
-                logger.debug("Device-code poll transient error", error=str(exc))
-                await asyncio.sleep(interval)
-                continue
-
-            if resp.status_code == 200:
-                token_data = resp.json()
-                auth_code = token_data.get("authorization_code", "")
-                code_verifier = token_data.get("code_verifier", "")
-                if auth_code and code_verifier:
-                    return await _exchange_code(
-                        auth_code, code_verifier, DEVICE_REDIRECT_URI
-                    )
-                # Older endpoints may return tokens directly instead of an exchange code.
-                if "access_token" in token_data:
-                    tokens = CodexTokens(
-                        access_token=token_data["access_token"],
-                        refresh_token=token_data.get("refresh_token", ""),
-                        expires_at=time.time() + token_data.get("expires_in", 3600),
-                        id_token=token_data.get("id_token", ""),
-                    )
-                    tokens.save()
-                    logger.info("Device code login successful")
-                    return tokens
-                # An incomplete success response may become usable on a later poll.
-                logger.debug(
-                    "Device-code poll returned 200 with no auth code; will retry"
-                )
-                await asyncio.sleep(interval)
-                continue
-
-            # OpenAI uses both statuses for pending user authorization.
-            if resp.status_code in (403, 404):
-                await asyncio.sleep(interval)
-                continue
-
-            # Rate limiting should slow polling without aborting authorization.
-            if resp.status_code == 429:
-                interval = min(interval + 5, 30)
-                await asyncio.sleep(interval)
-                continue
-
-            # Other responses are terminal; include a bounded body for diagnostics.
-            body = resp.text[:200]
-            raise RuntimeError(
-                f"Device code poll failed: HTTP {resp.status_code} {body}"
-            )
-
-    raise TimeoutError("Device code auth timed out")
-
-
-async def _exchange_code(
-    auth_code: str, code_verifier: str, redirect_uri: str = REDIRECT_URI
-) -> CodexTokens:
-    """Exchange an authorization code using the form encoding required by OAuth."""
-    async with httpx.AsyncClient(timeout=30) as client:
-        resp = await client.post(
-            TOKEN_URL,
-            data={
-                "grant_type": "authorization_code",
-                "code": auth_code,
-                "redirect_uri": redirect_uri,
-                "client_id": CLIENT_ID,
-                "code_verifier": code_verifier,
-            },
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
-        )
-        if resp.status_code != 200:
-            logger.error(
-                "Token exchange failed",
-                status=resp.status_code,
-                body=resp.text[:200],
-            )
-            resp.raise_for_status()
-        data = resp.json()
-
-    tokens = CodexTokens(
-        access_token=data["access_token"],
-        refresh_token=data.get("refresh_token", ""),
-        expires_at=time.time() + int(data.get("expires_in", 3600)),
-        id_token=data.get("id_token", ""),
-    )
-    tokens.save()
-    logger.info("OAuth login successful")
-    return tokens
-
-
-async def oauth_login(
-    on_device_code: "callable | None" = None,
-    open_browser: bool = True,
-    on_browser_url: "callable | None" = None,
-) -> CodexTokens:
-    """Race browser and device-code flows, returning the first successful login.
-
-    Cancelling it ends both.
-    """
-    browser_task = asyncio.create_task(
-        _browser_flow_safe(open_browser=open_browser, on_browser_url=on_browser_url)
-    )
-    device_task = asyncio.create_task(_device_code_flow(on_device_code=on_device_code))
-
-    tasks = {browser_task, device_task}
-    last_error: Exception | None = None
-
-    try:
-        while tasks:
-            done, tasks = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-            for task in done:
-                try:
-                    return task.result()
-                except Exception as e:
-                    logger.warning("Auth flow failed", error=str(e))
-                    last_error = e
-                    # One unavailable flow must not prevent the alternate flow from succeeding.
-    finally:
-        # A flow that succeeded, or a cancelled login, leaves nothing for the other to do.
-        for flow in (browser_task, device_task):
-            flow.cancel()
-        await asyncio.gather(browser_task, device_task, return_exceptions=True)
-
-    raise RuntimeError(f"All authentication flows failed: {last_error}")
-
-
-async def _browser_flow_safe(
-    open_browser: bool = True, on_browser_url: "callable | None" = None
-) -> CodexTokens:
-    """Translate local browser setup failures into an unavailable-flow error."""
-    try:
-        return await _browser_flow(
-            open_browser=open_browser, on_browser_url=on_browser_url
-        )
-    except OSError as e:
-        # Binding may fail when the callback port is occupied or reserved.
-        logger.debug("Browser flow unavailable", error=str(e))
-        raise RuntimeError(f"Browser flow unavailable: {e}") from e
 
 
 async def refresh_tokens(tokens: CodexTokens) -> CodexTokens:

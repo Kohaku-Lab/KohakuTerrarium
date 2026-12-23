@@ -5,8 +5,9 @@ import webbrowser
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.cli.setup.attempt import has_browser, print_problem, run_attempt
+from kohakuterrarium.cli.setup.attempt import print_problem, run_attempt
 from kohakuterrarium.cli.setup.prompts import Prompts
+from kohakuterrarium.llm.sign_in.browser import has_browser
 from kohakuterrarium.studio.setup.connect.choice import (
     INFORM,
     PAGES,

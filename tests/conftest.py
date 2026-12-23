@@ -436,7 +436,11 @@ def _no_real_provider_login(monkeypatch):
     async def _refuse(*args, **kwargs):
         raise AssertionError("a test tried to start a real provider login")
 
-    monkeypatch.setattr("kohakuterrarium.llm.codex.auth.oauth_login", _refuse)
+    def _no_browser(url, *args, **kwargs):
+        raise AssertionError(f"a test tried to open a browser: {url}")
+
+    monkeypatch.setattr("kohakuterrarium.llm.codex.sign_in.flow.oauth_login", _refuse)
+    monkeypatch.setattr("webbrowser.open", _no_browser)
 
 
 @pytest.fixture(autouse=True)
