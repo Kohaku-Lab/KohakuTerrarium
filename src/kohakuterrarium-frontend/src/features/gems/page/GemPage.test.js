@@ -14,6 +14,7 @@ vi.mock("@/platform/api/api", async (original) => {
 })
 
 import GemTab from "@/features/gems/page/GemTab.vue"
+import { connecting } from "@/features/setup/state"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -166,7 +167,8 @@ it("says in the words of the page what stopped a wake, and that KT does not answ
   wrapper.unmount()
   await open()
   expect(part("gem-failed").text()).toContain("KT 還沒有模型")
-  expect(part("gem-connect").attributes("href")).toBe("/?open=settings/setup/first-model")
+  await part("gem-connect").trigger("click")
+  expect(connecting.value).toBe(true)
   const silent = Object.assign(new Error("Network Error"), { code: "ERR_NETWORK" })
   gems.wake.mockRejectedValue(silent)
   await part("gem-wake").trigger("click")
