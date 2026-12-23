@@ -28,6 +28,7 @@ beforeEach(() => {
   Object.defineProperty(window, "devicePixelRatio", { configurable: true, value: 1 })
   box = { selectionStart: 4, selectionEnd: 7, focus: vi.fn(), setSelectionRange: vi.fn() }
   state.composer = {
+    gone: ref(false),
     inputText: ref("see OLD here"),
     composerEl: ref({ textarea: box, addFiles: vi.fn() }),
     onInputChanged: vi.fn(),

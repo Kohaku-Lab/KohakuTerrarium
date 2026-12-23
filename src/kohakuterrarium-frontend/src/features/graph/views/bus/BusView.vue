@@ -71,6 +71,7 @@
 import { computed } from "vue"
 
 import GuestMark from "@/design/GuestMark.vue"
+import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { groupIcon, groupTitle, statusStyle } from "@/features/graph/graphTheme"
 import FullBadge from "@/features/graph/team/FullBadge.vue"
 import { useStatusText } from "@/features/graph/useStatusText"
@@ -90,6 +91,7 @@ const COL = 112
 
 const { t } = useI18n()
 const statusText = useStatusText()
+const { changeWaits } = useMachineTexts()
 const live = useGraphLiveStore()
 const bus = computed(() => busModel(props.view.projection))
 
@@ -132,7 +134,7 @@ function pulsing(id) {
 function cellTitle(row, col) {
   const mode = row.cells.get(col.id)?.mode || "none"
   const now = mode === "none" ? t("graph.bus.notMember") : t(`graph.edge.mode.${mode}`)
-  return `${col.creature.name} · ${row.channel.name}: ${now}\n${t("graph.bus.clickToCycle")}`
+  return `${col.creature.name} · ${row.channel.name}: ${now}\n${changeWaits(col.creature) || t("graph.bus.clickToCycle")}`
 }
 
 function cycle(row, col) {

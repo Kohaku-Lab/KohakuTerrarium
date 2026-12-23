@@ -4,6 +4,7 @@ import asyncio
 from contextlib import asynccontextmanager
 
 import httpx
+import pytest
 from fastapi import FastAPI
 
 from kohakuterrarium.api.deps import get_service
@@ -19,6 +20,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 from kohakuterrarium.builtins.ktui import servers
 from kohakuterrarium.builtins.ktui.absence import absence_in, absence_of
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
+from kohakuterrarium.builtins.ktui.remote_errors import NotRunning
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.sessions import lifecycle
 from tests.helpers.host_and_worker import host_and_worker
@@ -67,6 +69,9 @@ async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
         await session.open()
         shown = session.creatures[far.creature_id]
         assert absence_of(shown) is None
+        # The team is one graph, seen from any of its creatures.
+        team = session.engine.get_graph(shown.graph_id)
+        assert set(team.creature_ids) == {lead.creature_id, far.creature_id}
         assert (await far.run("where are you", timeout=5)).ok
         at = f"/api/sessions/{lead.graph_id}/creatures"
         renamed = await http.post(
@@ -154,3 +159,13 @@ async def test_stopping_a_session_whose_machine_is_away_says_that_it_waits(
         await wait_until(lambda: not one.service._record.removed_creatures, timeout=10)
         error, later = await servers.stop_session("http://kt", far.session_id)
         assert "404" in error and not later
+        attached = RemoteSession("http://kt", far.session_id)
+        await attached.http.aclose()
+        attached.http = http
+        said = []
+        attached.on_state = lambda _level, text: said.append(text)
+        for _ in range(2):
+            with pytest.raises(NotRunning):
+                await attached.refresh_creatures()
+        assert said == ["this session does not run in the server now"]
+        assert not attached.running

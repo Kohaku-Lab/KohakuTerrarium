@@ -801,6 +801,29 @@ class TestSchemaRoute:
         assert r.status_code == 200
         assert r.json() == {"params": [], "warnings": []}
 
+    def test_the_options_are_those_of_the_class_the_manifest_names(
+        self, _workspace, tmp_path
+    ):
+        (tmp_path / "crew").mkdir()
+        (tmp_path / "crew" / "doors.py").write_text(
+            "class DoorInput:\n    def __init__(self, bell: str = ''): ...\n"
+            "class DoorOutput:\n    def __init__(self, loud: bool = False): ...\n",
+            encoding="utf-8",
+        )
+        (tmp_path / "kohaku.yaml").write_text(
+            "name: crew\nio:\n"
+            "- {name: door_output, module: crew.doors, class: DoorOutput}\n",
+            encoding="utf-8",
+        )
+        asked = {
+            "kind": "outputs",
+            "name": "door_output",
+            "type": "custom",
+            "module": "crew/doors.py",
+        }
+        r = _client(schema_mod.router).post(PREFIX, json=asked)
+        assert [p["name"] for p in r.json()["params"]] == ["loud"]
+
     def test_custom_plugin_with_sidecar_schema(self, _workspace, tmp_path):
         # A custom plugin module with a ``<stem>.schema.json`` sidecar →
         # the route resolves the source AND merges the sidecar params.

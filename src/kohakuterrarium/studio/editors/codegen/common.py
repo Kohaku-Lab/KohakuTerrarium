@@ -9,6 +9,7 @@ import textwrap
 import libcst as cst
 
 from kohakuterrarium.studio.editors.codegen.contract import check_python
+from kohakuterrarium.studio.editors.codegen.module_class import class_of_module
 
 
 def parse(source: str) -> cst.Module:
@@ -24,12 +25,9 @@ def find_class(tree: cst.Module, name: str) -> cst.ClassDef | None:
     return None
 
 
-def first_class(tree: cst.Module) -> cst.ClassDef | None:
-    """Return the first module-level class, or ``None`` when absent."""
-    for node in tree.body:
-        if isinstance(node, cst.ClassDef):
-            return node
-    return None
+def module_class(tree: cst.Module, kind: str, name: str = "") -> cst.ClassDef | None:
+    """The class that is the module; ``name`` when the file has it."""
+    return find_class(tree, class_of_module(tree.code, kind, name) or "")
 
 
 def class_members(klass: cst.ClassDef) -> list[cst.BaseStatement]:

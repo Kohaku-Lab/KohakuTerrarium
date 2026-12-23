@@ -203,53 +203,6 @@ class TestParseBack:
         assert out == src.replace("return 1", "return 2")
 
 
-# ── _pick_tool_class / _has_base ─────────────────────────────
-
-
-class TestPickToolClass:
-    def test_prefers_basetool_subclass(self):
-        import libcst as cst
-
-        src = "class Other:\n    pass\n" "class T(BaseTool):\n    pass\n"
-        tree = cst.parse_module(src)
-        cls = cg._pick_tool_class(tree)
-        assert cls.name.value == "T"
-
-    def test_falls_back_to_first_class(self):
-        import libcst as cst
-
-        src = "class A:\n    pass\n"
-        tree = cst.parse_module(src)
-        cls = cg._pick_tool_class(tree)
-        assert cls.name.value == "A"
-
-    def test_no_classes(self):
-        import libcst as cst
-
-        tree = cst.parse_module("x = 1\n")
-        assert cg._pick_tool_class(tree) is None
-
-
-class TestHasBase:
-    def test_simple_name_base(self):
-        import libcst as cst
-
-        cls = cst.parse_module("class A(BaseTool): pass\n").body[0]
-        assert cg._has_base(cls, "BaseTool")
-
-    def test_attribute_base(self):
-        import libcst as cst
-
-        cls = cst.parse_module("class A(mod.BaseTool): pass\n").body[0]
-        assert cg._has_base(cls, "BaseTool")
-
-    def test_no_base(self):
-        import libcst as cst
-
-        cls = cst.parse_module("class A: pass\n").body[0]
-        assert not cg._has_base(cls, "BaseTool")
-
-
 # ── _read_execution_mode ─────────────────────────────────────
 
 

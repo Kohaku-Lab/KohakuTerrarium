@@ -54,7 +54,7 @@ server shows the types.
 
 | Route | Purpose | Takes |
 |---|---|---|
-| `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | Bridge two sessions through representative creatures. | `?channel` |
+| `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | Make one session of two. | `?channel, creature, direction` |
 | `GET /api/sessions/topology/{session_id}/channels` | List a session's shared channels. |  |
 | `POST /api/sessions/topology/{session_id}/channels` | Declare a shared channel in a local or worker-hosted session. | `{name*, channel_type, description}` |
 | `DELETE /api/sessions/topology/{session_id}/channels/{channel}` | Remove a shared channel, unwiring every member; the graph may split. |  |

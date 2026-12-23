@@ -15,6 +15,7 @@ import { ADDRESSES, isRetired } from "@/platform/navigation/addresses"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { installChatLabels } from "@/features/chat/message/chatLabels"
 import { loadPreferredLocale, useLocaleStore } from "@/platform/i18n/locale"
+import { loadLaterTexts } from "@/platform/i18n/locales"
 import { useI18n } from "@/platform/i18n/i18n"
 import { takeInvitation } from "@/features/accounts/auth/invitation"
 import { tabKindRegistry } from "@/features/shell/tabs/store/tabKindRegistry"
@@ -75,7 +76,7 @@ async function bootstrap() {
         : { default: App },
     prefs,
     loadPreferredLocale(),
-    secondary ? null : loadFirstTouchScreen().catch(() => {}),
+    secondary ? loadLaterTexts().catch(() => {}) : loadFirstTouchScreen().catch(() => {}),
   ])
   // The preferences may name another language than this browser remembered.
   await loadPreferredLocale()

@@ -1,0 +1,137 @@
+"""A creature pulled to a channel of another session: who is on the channel after it."""
+
+from contextlib import asynccontextmanager
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.sessions_v2 import topology
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.terrarium.multi_node.record import record_of
+from tests.helpers.two_workers import read_by, two_workers
+from tests.helpers.waiting import wait_until
+from tests.unit.laboratory.connection.test_group_changes_across import say
+
+pytestmark = pytest.mark.timeout(60)
+
+
+@asynccontextmanager
+async def _page():
+    """Two sessions, each with somebody whom nobody pulls first in it."""
+    async with two_workers() as (service, engines, _w1, _w2):
+        app = FastAPI()
+        app.dependency_overrides[get_service] = lambda: service
+        app.include_router(topology.router, prefix="/topology")
+        transport = httpx.ASGITransport(app=app)
+        engines["_host"] = service.local.engine
+
+        async def add(name, node, graph_id=None):
+            info = await service.add_creature(
+                AgentConfig(name=name), on_node=node, graph_id=graph_id, enroll=True
+            )
+            return engines[node].get_creature(info.creature_id)
+
+        async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
+            yield service, http, add
+
+
+async def _on(service, channel):
+    """Who sends and who listens on a channel, by name."""
+    rows = await service.list_creatures()
+    return (
+        sorted(one.name for one in rows if channel in one.send_channels),
+        sorted(one.name for one in rows if channel in one.listen_channels),
+    )
+
+
+async def _pull(http, docs, creature, direction):
+    return await http.post(
+        f"/topology/{docs}/merge/{creature.graph_id}",
+        params={
+            "channel": "docs",
+            "creature": creature.creature_id,
+            "direction": direction,
+        },
+    )
+
+
+@pytest.mark.parametrize("direction", ["send", "listen"])
+@pytest.mark.parametrize(
+    "theirs, own", [("w1", "w1"), ("w1", "w2"), ("_host", "w1"), ("w1", "_host")]
+)
+async def test_only_the_creature_that_was_pulled_is_on_the_channel(
+    theirs, own, direction
+):
+    async with _page() as (service, http, add):
+        lead = await add("lead", theirs)
+        docs = lead.graph_id
+        scout = await add("scout", theirs, docs)
+        other = await add("other", own)
+        pal = await add("pal", own, other.graph_id)
+        await service.add_channel(docs, "docs")
+        for way in ("send", "listen"):
+            await service.wire_creature(docs, scout.creature_id, "docs", way)
+
+        done = await _pull(http, docs, pal, direction)
+        assert done.status_code == 200, done.text
+        assert done.json() == {"session_id": docs, "merged": True}
+        team = record_of(service).team_of(service, docs)
+        assert {one.graph_id for one in (lead, scout, other, pal)} <= team
+        sends, listens = await _on(service, "docs")
+        assert sends == (["pal", "scout"] if direction == "send" else ["scout"])
+        assert listens == (["pal", "scout"] if direction == "listen" else ["scout"])
+
+        speaks, hears = (pal, scout) if direction == "send" else (scout, pal)
+        await say(speaks, "docs", "the words")
+        await wait_until(lambda: "the words" in read_by(hears), timeout=10)
+        assert not any("the words" in read_by(one) for one in (lead, other))
+
+        # The other way is one more pull, in what is one session now.
+        rest = "listen" if direction == "send" else "send"
+        again = await _pull(http, docs, pal, rest)
+        assert again.json() == {"session_id": docs, "merged": False}
+        assert await _on(service, "docs") == (["pal", "scout"], ["pal", "scout"])
+
+
+async def test_a_session_with_a_part_on_the_machine_of_the_creature_is_joined_there():
+    async with _page() as (service, http, add):
+        lead, scout = await add("lead", "w1"), await add("scout", "w2")
+        await service.connect(lead.creature_id, scout.creature_id, channel="news")
+        docs = lead.graph_id
+        await service.add_channel(docs, "docs")
+        await service.wire_creature(docs, lead.creature_id, "docs", "listen")
+        other = await add("other", "w2")
+        pal = await add("pal", "w2", other.graph_id)
+
+        done = await _pull(http, docs, pal, "send")
+        assert done.status_code == 200, done.text
+        assert pal.graph_id == other.graph_id == scout.graph_id
+        assert await _on(service, "docs") == (["pal"], ["lead"])
+        await say(pal, "docs", "the words")
+        await say(lead, "news", "the news")
+        await wait_until(lambda: "the words" in read_by(lead), timeout=10)
+        await wait_until(lambda: "the news" in read_by(scout), timeout=10)
+        assert not any("the words" in read_by(one) for one in (scout, other))
+
+
+@pytest.mark.parametrize("own", ["w1", "w2"])
+async def test_what_cannot_be_joined_changes_neither_session(own):
+    async with _page() as (service, http, add):
+        lead, pal = await add("lead", "w1"), await add("pal", own)
+        docs, before = lead.graph_id, pal.graph_id
+        missing = await _pull(http, docs, pal, "send")
+        assert missing.status_code == 400 and "'docs' not in session" in missing.text
+        await service.add_channel(docs, "docs")
+        half = await http.post(
+            f"/topology/{docs}/merge/{before}", params={"creature": pal.creature_id}
+        )
+        assert half.status_code == 400
+        # Its own channel of that name is another one, with members of its own.
+        await service.add_channel(before, "docs")
+        both = await _pull(http, docs, pal, "send")
+        assert both.status_code == 400 and "docs" in both.text
+        assert record_of(service).team_of(service, docs) == {docs}
+        assert pal.graph_id == before
+        assert await _on(service, "docs") == ([], [])

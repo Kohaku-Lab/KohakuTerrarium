@@ -8,6 +8,13 @@ from kohakuterrarium.utils import host_api, process_name as naming
 from kohakuterrarium.utils.process_name import process_name
 
 
+@pytest.fixture(autouse=True)
+def a_process_of_its_own(monkeypatch):
+    """Neither a name nor a port that another test of this process left."""
+    monkeypatch.setattr(naming, "_given", "")
+    monkeypatch.setattr(host_api, "_announced", {})
+
+
 @pytest.mark.parametrize(
     ("argv", "name"),
     [
@@ -20,7 +27,6 @@ from kohakuterrarium.utils.process_name import process_name
 )
 def test_the_command_is_named_without_what_is_private(monkeypatch, argv, name):
     monkeypatch.setattr(sys, "argv", argv)
-    monkeypatch.setattr(naming, "own_port", lambda: None)
     assert process_name() == name
 
 

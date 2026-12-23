@@ -5,7 +5,7 @@ import libcst as cst
 from kohakuterrarium.studio.editors.codegen import common as cg
 from kohakuterrarium.studio.editors.codegen.contract import RoundTripError
 
-# ── parse / find_class / first_class ─────────────────────────
+# ── parse / find_class ───────────────────────────────────────
 
 
 class TestParseAndFind:
@@ -24,15 +24,6 @@ class TestParseAndFind:
     def test_find_class_missing(self):
         tree = cg.parse("class A: pass\n")
         assert cg.find_class(tree, "Ghost") is None
-
-    def test_first_class(self):
-        tree = cg.parse("x = 1\nclass A: pass\nclass B: pass\n")
-        cls = cg.first_class(tree)
-        assert cls.name.value == "A"
-
-    def test_first_class_none(self):
-        tree = cg.parse("x = 1\n")
-        assert cg.first_class(tree) is None
 
 
 # ── replace_string_property + read_property_string ──────────

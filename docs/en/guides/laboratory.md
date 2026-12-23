@@ -541,8 +541,9 @@ again by itself. Until then the host remembers what it runs:
   wait on the sender's machine and arrive in order, each once, when it is back.
   They wait as long as it takes, on disk, so that they also outlive a restart of
   the sender's machine; a direct message or a wired output then goes on once the
-  sender's session is resumed. The sender is told when the receiver was removed
-  or no longer listens. `group_status` shows a creature how many of its messages
+  sender's session is resumed. What a creature says on a channel right after a
+  restart, before the other machines listen again, waits in the same way. The
+  sender is told when the receiver was removed or no longer listens. `group_status` shows a creature how many of its messages
   wait, and for whom.
 - The list of saved sessions marks what ran there as `machine away`. Once the
   worker is back they are running again, or, if its process was killed, `cut

@@ -4273,7 +4273,14 @@ class TestMultiNodeApiIntegration:
 
         class _Service(_IntegMultiNodeService):
             async def wire_creature(
-                self, session_id, creature_id, channel, direction, *, enabled=True
+                self,
+                session_id,
+                creature_id,
+                channel,
+                direction,
+                *,
+                enabled=True,
+                join=False,
             ):
                 wire_calls.append(
                     (session_id, creature_id, channel, direction, enabled)
