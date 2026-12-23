@@ -49,7 +49,7 @@ def list_cli(agents_path: str = "agents") -> int:
 
     path = Path(agents_path)
     if path.exists():
-        print(f"Local agents in {agents_path}:")
+        print(f"Local creatures in {agents_path}:")
         print("-" * 40)
         found = False
         for agent_dir in sorted(path.iterdir()):

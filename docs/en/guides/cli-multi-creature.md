@@ -66,7 +66,7 @@ the ones that need your attention).
 |---|---|
 | `Tab` | Focus next creature |
 | `Shift+Tab` | Focus previous creature |
-| `Ctrl+A` | Open agent overlay (see below) |
+| `Ctrl+A` | Open the creature overlay (see below) |
 
 When you switch focus, the rich CLI gives you a **full context
 swap**: you see only the newly-focused creature's history, not an
@@ -131,12 +131,12 @@ the **focused** creature. For the graph:
 | `/channels` | List channels the focused creature participates in |
 | `/memory` | Show the notes in the focused creature's memory; `/memory <name>`, `set <name> <text>`, `delete <name>` and `clear` read and change them, `share <name>` gives a note to the whole graph, `keep <name>` to later sessions too |
 
-## Ctrl+A: agent overlay
+## Ctrl+A: creature overlay
 
 Press `Ctrl+A` to open a full-list overlay grouped by state:
 
 ```
-  ┌─ Agent view ───────────────────────────────────────────────────┐
+  ┌─ Creatures ────────────────────────────────────────────────────┐
   │ Filter: [           ]                              Esc to close│
   ├────────────────────────────────────────────────────────────────┤
   │ Needs input                                                    │

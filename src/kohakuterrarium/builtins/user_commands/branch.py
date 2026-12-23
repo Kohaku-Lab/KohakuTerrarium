@@ -13,6 +13,7 @@ from kohakuterrarium.session.history.replay import (
     collect_user_groups,
     dedupe_adjacent_duplicate_events,
 )
+from kohakuterrarium.utils.counted import counted
 
 
 def _format_listing(meta: dict[int, dict], user_groups: dict[int, dict]) -> str:
@@ -76,7 +77,7 @@ class BranchCommand(BaseUserCommand):
         if tokens[0] == "latest":
             count = await agent.select_branch()
             return UserCommandResult(
-                output=f"Switched every turn back to its latest branch ({count} messages)."
+                output=f"Switched every turn back to its latest branch ({counted(count, 'message')})."
             )
 
         if len(tokens) < 2:
@@ -104,7 +105,7 @@ class BranchCommand(BaseUserCommand):
         return UserCommandResult(
             output=(
                 f"Switched turn {turn_index} → branch {branch_id} "
-                f"({count} messages live)."
+                f"({counted(count, 'message')} live)."
             )
         )
 

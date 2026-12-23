@@ -28,7 +28,7 @@ export default {
   "settings.providers.removeProvider": "제공자 제거",
 
   "lab.library.title": "라이브러리",
-  "common.agent": "에이전트",
+  "common.agent": "크리처",
   "common.cached": "캐시됨",
   "common.cancel": "취소",
   "common.back": "뒤로",

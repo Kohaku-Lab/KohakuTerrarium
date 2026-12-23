@@ -2,7 +2,7 @@
 export default {
   en: {
     "chat.row.inboundFrom": "Inbound from {name}",
-    "chat.row.inboundCount": "{count} messages",
+    "chat.row.inboundCount": ({ count }) => `${count} message${count === 1 ? "" : "s"}`,
     "chat.row.inboundDirect": "direct",
     "chat.row.ping": "· ping (no content)",
     "chat.row.triggeredBy": "Triggered by {name}",
@@ -25,9 +25,10 @@ export default {
     "chat.row.compactAway": "Was compacting context when the machine went away",
     "chat.row.compactSkipped": "Compaction skipped",
     "chat.row.compacted": "Context Compacted (round {round})",
-    "chat.row.messagesCompacted": "{count} messages summarized",
+    "chat.row.messagesCompacted": ({ count }) =>
+      `${count} message${count === 1 ? "" : "s"} summarized`,
     "chat.row.cleared": "Context Cleared",
-    "chat.row.messagesCleared": "{count} messages",
+    "chat.row.messagesCleared": ({ count }) => `${count} message${count === 1 ? "" : "s"}`,
     "chat.row.thinking": "Thinking",
     "chat.row.generatedImage": "generated image",
     "chat.row.subagentResult": "Sub-agent result · {label}",
@@ -182,7 +183,7 @@ export default {
   },
   de: {
     "chat.row.inboundFrom": "Eingang von {name}",
-    "chat.row.inboundCount": "{count} Nachrichten",
+    "chat.row.inboundCount": ({ count }) => `${count} ${count === 1 ? "Nachricht" : "Nachrichten"}`,
     "chat.row.inboundDirect": "direkt",
     "chat.row.ping": "· nur Signal (ohne Inhalt)",
     "chat.row.triggeredBy": "Ausgelöst von {name}",
@@ -205,9 +206,11 @@ export default {
     "chat.row.compactAway": "Kontext wurde verdichtet, als der Rechner wegging",
     "chat.row.compactSkipped": "Verdichtung übersprungen",
     "chat.row.compacted": "Kontext verdichtet (Durchgang {round})",
-    "chat.row.messagesCompacted": "{count} Nachrichten zusammengefasst",
+    "chat.row.messagesCompacted": ({ count }) =>
+      `${count} ${count === 1 ? "Nachricht" : "Nachrichten"} zusammengefasst`,
     "chat.row.cleared": "Kontext geleert",
-    "chat.row.messagesCleared": "{count} Nachrichten",
+    "chat.row.messagesCleared": ({ count }) =>
+      `${count} ${count === 1 ? "Nachricht" : "Nachrichten"}`,
     "chat.row.thinking": "Überlegung",
     "chat.row.generatedImage": "erzeugtes Bild",
     "chat.row.subagentResult": "Ergebnis des Sub-Agenten · {label}",

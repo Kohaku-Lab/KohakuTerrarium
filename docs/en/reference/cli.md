@@ -137,7 +137,7 @@ Behaviour:
 
 ### `kt list`
 
-List installed packages and local agents.
+List installed packages and local creatures.
 
 ```
 kt list [--path agents]
