@@ -24,7 +24,7 @@ class _Link:
 async def _engine_with(count):
     engine = Terrarium()
     for number in range(count):
-        await engine.add_creature(AgentConfig(name=f"a{number}"), llm=ScriptedLLM([""]))
+        await engine.add_creature(AgentConfig(name=f"a{number}"))
     return engine
 
 

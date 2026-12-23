@@ -64,6 +64,11 @@ export function mountInRoom(
       this.shown.push(id)
     },
     readBackTo: async (find) => find(),
+    async openAt(find) {
+      const found = find()
+      if (found) this.shown.push(found.id)
+      return found
+    },
     followAfterSend() {},
   }
   let room

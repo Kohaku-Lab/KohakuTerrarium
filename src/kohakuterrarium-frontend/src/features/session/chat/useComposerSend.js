@@ -28,13 +28,9 @@ import { terrariumAPI } from "@/platform/api/api"
 import { attachmentSaver } from "@/features/chat/composer/attachmentSaver"
 import { buildMessageParts } from "@/features/chat/composer/chatAttachments"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
+import { draftKeyFor } from "@/features/session/chat/drafts"
 import { useI18n } from "@/platform/i18n/i18n"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
-
-/** The draft key shared with `ChatPanel`, or "" without a session or conversation. */
-export function draftKeyFor(instanceId, tab) {
-  return instanceId && tab ? `kt.chat.draft.${instanceId}.${tab}` : ""
-}
 
 const errorText = (err) => err?.response?.data?.detail || err?.message || String(err)
 

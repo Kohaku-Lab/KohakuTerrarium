@@ -4,7 +4,6 @@ Pictures, videos and other files stay when a session is deleted without them. Th
 from before an upgrade stay in their old folder when the older session file is gone.
 """
 
-import mimetypes
 import os
 import re
 import shutil
@@ -29,6 +28,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
     resolve_session_path,
 )
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.media_types import media_type
 
 logger = get_logger(__name__)
 
@@ -211,7 +211,7 @@ def _title(path: Path | None) -> str:
 
 
 def _kind(path: Path) -> str:
-    return (mimetypes.guess_type(path.name)[0] or "").split("/")[0]
+    return media_type(path.name, "").split("/")[0]
 
 
 def _stat(path: Path) -> os.stat_result | None:

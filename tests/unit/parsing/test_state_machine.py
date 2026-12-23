@@ -10,6 +10,8 @@ How a reply is taken apart whatever its chunks are, incomplete and misleading
 markers included, is in ``test_every_cut.py``; here is what a call carries.
 """
 
+import pytest
+
 from kohakuterrarium.parsing.events import (
     BlockEndEvent,
     BlockStartEvent,
@@ -83,17 +85,30 @@ class TestBracketTool:
         assert len(tools) == 1
         assert tools[0].args == {}
 
-    def test_attribute_set_via_inline_does_not_override_via_body(self):
-        # When ``@@command=preset`` is present AND a body follows, the
-        # attribute wins and the body is SILENTLY DROPPED.  This is the
-        # documented build_tool_args policy in patterns.py:
-        # "Don't override if already set via attribute."
-        ev = _events(
-            "[/bash]\n@@command=preset\nignored body\n[bash/]",
-            _cfg(known_tools={"bash"}),
-        )
-        tool = next(e for e in ev if isinstance(e, ToolCallEvent))
-        assert tool.args == {"command": "preset"}
+    @pytest.mark.parametrize(
+        ("name", "block", "args"),
+        [
+            (
+                "send_channel",
+                "@@channel=team\n@@message=Two rooms:\n- one\n\n  - two",
+                {"channel": "team", "message": "Two rooms:\n- one\n\n  - two"},
+            ),
+            (
+                "send_channel",
+                "@@message=Hello,\n@@channel=team\n\nthe ferry leaves at 9",
+                {"channel": "team", "message": "Hello,\n\nthe ferry leaves at 9"},
+            ),
+            ("python", "@@code=if a:\n    b()", {"code": "if a:\n    b()"}),
+            ("bash", "@@command=\nls", {"command": "ls"}),
+            ("agent", "@@task=Look at\nboth", {"task": "Look at\nboth"}),
+            ("read", "@@path=a.py\nLet me see.", {"path": "a.py"}),
+        ],
+        ids=["last", "not-last", "indented", "empty", "sub-agent", "one-line"],
+    )
+    def test_the_lines_after_a_text_argument_belong_to_it(self, name, block, args):
+        tools = {"send_channel", "python", "bash", "read"}
+        [call] = _events(f"[/{name}]\n{block}\n[{name}/]", _cfg(known_tools=tools))
+        assert call.args == args
 
     def test_arg_without_value(self):
         ev = _events("[/bash]\n@@flag\nls\n[bash/]", _cfg(known_tools={"bash"}))

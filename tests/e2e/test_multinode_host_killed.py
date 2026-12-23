@@ -11,9 +11,13 @@ Every page and every message arrives exactly once, in the order it was sent.
 A team of two creatures on the host and one on a worker is whole again after both
 machines were ended, also when the worker comes later. The one whose conversation was
 ended meanwhile stays ended, whichever machine starts first, until it is resumed.
+
+A machine is off while its host starts again: what ran there, alone or in a team, is
+away as before, and there again with its machine.
 """
 
 import re
+import time
 
 import pytest
 
@@ -309,7 +313,7 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         )
         session_id, found = room(server)
         assert found["ren"]["home_node"] == "bay"
-        assert found["ren"]["away_since"] == 0
+        assert 0 < found["ren"]["away_since"] < time.time()
 
         # A stop and a resume without it lose it neither.
         server.http.delete(f"/api/sessions/active/{session_id}").raise_for_status()
@@ -340,3 +344,112 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         assert answer["already_running"] and "absent" not in answer
         listed = server.get("/api/sessions")["sessions"]
         assert ren_session not in {one["name"] for one in listed}
+
+
+def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
+    """A session on one machine and a team on two: one machine is off, the host restarts.
+
+    A page is told the same as before: who is away, where and since when. What was
+    ended or removed meanwhile does not come back with the machine, the others do.
+    """
+    host = Kt(tmp_path / "host", ["Noted."] * 40)
+    kts = {name: Kt(tmp_path / name, ["Noted."] * 40) for name in ("desk", "bay")}
+    door, port = f"127.0.0.1:{free_port()}", free_port()
+
+    def join(name: str):
+        address = ("--host", f"ws://{door}", "--token", TOKEN)
+        return kts[name].start("lab-client", *address, "--name", name)
+
+    def here(server: Server, *names: str) -> None:
+        def connected() -> set[str]:
+            clients = server.get("/api/lab/status")["clients"]
+            return {one["node_id"] for one in clients}
+
+        wait_until_sync(lambda: connected() == {*names}, what=str(names), timeout=60)
+
+    def add(server: Server, name: str, node: str) -> tuple[str, str]:
+        kt = kts[node]
+        body = {"config_path": _creature(kt, name), "pwd": str(kt.work)}
+        made = server.post("/api/sessions/active/creature", {**body, "on_node": node})
+        return made["session_id"], made["creatures"][0]["creature_id"]
+
+    def team_of(server: Server, place: tuple[str, str]) -> dict[str, dict]:
+        answer = server.http.get(f"/api/sessions/active/{place[0]}")
+        rows = answer.json()["creatures"] if answer.status_code == 200 else ()
+        return {one["name"]: one for one in rows}
+
+    def is_here(server: Server, name: str) -> bool:
+        row = team_of(server, tom).get(name)
+        return row is not None and "away_since" not in row
+
+    def told(server: Server) -> dict:
+        """What a page is told of the machine that is away and of its creatures."""
+        graphs = server.get("/api/runtime/graph")["graphs"]
+        keys = ("home_node", "away_since", "held")
+        return {
+            "machines": server.get("/api/lab/status")["away"],
+            "team": {
+                name: [one.get(key) for key in keys]
+                for name, one in team_of(server, tom).items()
+            },
+            "graph": {
+                one["name"]: [one.get(key) for key in keys]
+                for graph in graphs
+                for one in graph["creatures"]
+            },
+            "alone": server.http.get(f"/api/sessions/active/{solo[0]}").json(),
+        }
+
+    with join("bay"):
+        with host.serve(*OPTIONS, door, port=port) as server, join("desk") as desk:
+            here(server, "desk", "bay")
+            solo, over = add(server, "solo", "desk"), add(server, "over", "desk")
+            lea, tom = add(server, "lea", "desk"), add(server, "tom", "bay")
+            out = add(server, "out", "desk")
+            for one in (lea, out):
+                body = {"sender": tom[1], "receiver": one[1], "channel": "plan"}
+                server.post(f"/api/sessions/topology/{tom[0]}/connect", body)
+            wait_until_sync(
+                lambda: team_of(server, tom).keys() == {"tom", "lea", "out"},
+                what="the team",
+            )
+            desk.kill()
+            here(server, "bay")
+            rows = server.get("/api/sessions/open")
+            (row,) = [r for r in rows if r["saved_name"] == over[0]]
+            server.post(f"/api/sessions/open/{row['conversation_id']}/end", {})
+            at = f"/api/sessions/active/{tom[0]}/creatures/{out[1]}"
+            server.http.delete(at).raise_for_status()
+            before = told(server)
+            (machine,) = before["machines"]
+            assert {solo[0], lea[0]} < {*machine["sessions"]}
+            assert before["team"]["lea"][:2] == ["desk", machine["last_seen"]]
+            assert before["team"].keys() == {"tom", "lea"}
+
+        with host.serve(*OPTIONS, door, port=port) as server:
+            here(server, "bay")
+            wait_until_sync(lambda: is_here(server, "tom"), what="tom")
+            assert told(server) == before
+            opened = server.post(f"/api/sessions/{lea[0]}/resume", {})
+            assert opened["already_running"]
+            assert [one["name"] for one in opened["absent"]] == ["lea"]
+
+            with join("desk"):
+                here(server, "bay", "desk")
+                wait_until_sync(lambda: is_here(server, "lea"), what="lea", timeout=60)
+                assert team_of(server, tom).keys() == {"tom", "lea"}
+                # The process that ran it ended with the machine: who wants it opens it.
+                at = f"/api/sessions/{solo[0]}/resume"
+                assert "absent" not in server.post(at, {"on_node": "desk"})
+                assert team_of(server, solo)["solo"]["home_node"] == "desk"
+                assert not team_of(server, over)
+                assert server.get("/api/lab/status")["away"] == []
+                was_here = time.time()
+        # Ended while the machine was here, the host knows when that was.
+        with host.serve(*OPTIONS, door, port=port) as server:
+            here(server, "bay")
+            wait_until_sync(
+                lambda: "lea" in team_of(server, tom), what="the team", timeout=30
+            )
+            since = team_of(server, tom)["lea"]["away_since"]
+            assert was_here - 60 < since < time.time()

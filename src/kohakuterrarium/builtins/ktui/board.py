@@ -14,7 +14,8 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Card, Node, Picker
 
 from kohakuterrarium.builtins.ktui.format import duration, one_line
-from kohakuterrarium.builtins.ktui.guests import MARK, guest_of, presence
+from kohakuterrarium.builtins.ktui.guests import guest_of
+from kohakuterrarium.builtins.ktui.pages.graph.picture import resting
 from kohakuterrarium.builtins.ktui.trace import (
     Trace,
     board_detail,
@@ -88,10 +89,12 @@ class Board:
                 view = entry.view
                 running = shell.is_busy(entry)
                 extra = say("{n} new", n=view.unread) if view.unread else ""
-                icon, state = ("⚙", say("running")) if running else ("●", say("idle"))
                 what = view.usage.model or say("model ?")
-                if (guest := guest_of(entry.creature)) is not None:
-                    icon, state, what = MARK, presence(guest), say("outside KT")
+                if guest_of(entry.creature) is not None:
+                    running, what = False, say("outside KT")
+                icon, _, state = resting(entry)
+                if running:
+                    icon, state = "⚙", say("running")
                 items.append(
                     {
                         "label": f"{icon} {view.name}",

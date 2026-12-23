@@ -483,6 +483,7 @@ class SessionActivityMixin:
                 "trigger_channel": metadata.get("trigger_channel", ""),
                 "trigger_sender": metadata.get("trigger_sender", ""),
                 "output_preview": metadata.get("output_preview", ""),
+                "answered": metadata.get("answered") or [],
             },
         )
 

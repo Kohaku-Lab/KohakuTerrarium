@@ -131,6 +131,7 @@
 }
 
 .kt-transcript-message-anchor {
+  scroll-margin-top: 1rem;
   align-self: flex-start;
   flex: 0 0 0;
   width: 0;

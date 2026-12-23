@@ -59,6 +59,7 @@ from kohakuterrarium.terrarium.service.dto import (
     completed_branch_result as _completed_branch_result,
     creature_to_info,
 )
+from kohakuterrarium.terrarium.channels.answers import add_answers
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.creature.changes import (
     agent_workspace_changes,
@@ -264,7 +265,8 @@ class TerrariumService(
         Each entry is a plain dict suitable for HTTP serialization:
         ``{message_id, sender, sender_id, content, reply_to, quote, ts,
         timestamp}``.  It holds the latest messages of this run; with
-        ``recorded`` all that the session has.  Returns
+        ``recorded`` all that the session has, and ``answered_by`` for who
+        answered one in their own chat.  Returns
         ``[]`` when the channel exists but has never received a message.
         Raises ``KeyError`` when the graph or channel is unknown.  In
         multi-node mode the call routes to the graph's home worker so the
@@ -770,6 +772,7 @@ class LocalTerrariumService(
         if store is not None:
             rows = await store.run(store.get_channel_messages, name)
             messages = [recorded_channel_message(name, row) for row in rows]
+            await add_answers(self._engine, graph_id, store, messages)
         else:
             messages = [_channel_message_to_dict(m) for m in ch.history]
         if limit is not None and limit >= 0:

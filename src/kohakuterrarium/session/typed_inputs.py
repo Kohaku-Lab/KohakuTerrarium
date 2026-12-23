@@ -68,14 +68,22 @@ def take(
     return True
 
 
-def settle(store: Any, agent: str, input_id: str) -> None:
-    """Forget an input that ended or was taken back; not while the server closes."""
+def _content_of(record: dict[str, list], input_id: str) -> Any:
+    return next((o["content"] for o in record["waiting"] if o["id"] == input_id), None)
+
+
+def settle(store: Any, agent: str, input_id: str) -> Any:
+    """Forget an input that ended or was taken back; not while the server closes.
+
+    Returns the content it had, ``None`` when nothing was forgotten.
+    """
     if run_state.is_frozen(store):
-        return
+        return None
     record = _read(store, agent)
     left = _without(record["waiting"], input_id)
     if len(left) != len(record["waiting"]):
         _write(store, agent, {**record, "waiting": left})
+    return _content_of(record, input_id)
 
 
 def leave_unsent(store: Any, agent: str, entry: dict[str, Any]) -> None:
@@ -86,13 +94,15 @@ def leave_unsent(store: Any, agent: str, entry: dict[str, Any]) -> None:
     _write(store, agent, record)
 
 
-def change(store: Any, agent: str, input_id: str, content: Any) -> None:
-    """Give an input that waits another content."""
+def change(store: Any, agent: str, input_id: str, content: Any) -> Any:
+    """Give an input that waits another content; returns the one it had."""
     record = _read(store, agent)
+    before = _content_of(record, input_id)
     for one in record["waiting"]:
         if one["id"] == input_id:
             one["content"] = content
             _write(store, agent, record)
+    return before
 
 
 def left_waiting(store: Any, agent: str) -> list[dict[str, Any]]:

@@ -92,6 +92,7 @@ async def host_and_worker(tmp_path, monkeypatch, *, older=False):
 
     await start()
     async with Wire(one.door) as wire:
+        one.wire = wire
         worker = []
 
         async def start_worker():
