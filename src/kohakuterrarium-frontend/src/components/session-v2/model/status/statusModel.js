@@ -138,6 +138,7 @@ export function agentRows(
         job: jobsByTab.get(key) || null,
         homeNode: c.home_node || instance?.home_node || "_host",
         privileged: isPrivileged(c),
+        guest: !!c.guest,
       }
     })
     .sort((a, b) => Number(b.privileged) - Number(a.privileged))

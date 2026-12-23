@@ -1,6 +1,6 @@
 <template>
   <div class="kt-graph-surface h-full w-full flex flex-col min-h-0 bg-warm-50 dark:bg-warm-950">
-    <GraphToolbar ref="toolbarEl" :store-key="storeKey" :compact="isCompact" @fit="fit" @quick-add="openQuickAdd" @new-session="newSessionOpen = true" />
+    <GraphToolbar ref="toolbarEl" :store-key="storeKey" :compact="isCompact" @fit="fit" @quick-add="openQuickAdd" @invite="inviteOpen = true" @new-session="newSessionOpen = true" />
 
     <div class="flex-1 min-h-0 flex relative">
       <div class="flex-1 min-w-0 relative">
@@ -27,6 +27,7 @@
 
     <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :flip-y="menu.flipY" :align="menu.align" :title="menu.title" :items="menu.items" @pick="onMenuPick" @close="menu = null" />
     <GraphQuickAdd v-if="quickAdd" :view="view" :actions="actions" :initial-kind="quickAdd.kind" :context="quickAdd.context" @close="quickAdd = null" />
+    <GraphInvite v-if="inviteOpen" :view="view" @close="inviteOpen = false" />
     <NewSession v-if="newSessionOpen" silent @close="newSessionOpen = false" />
   </div>
 </template>
@@ -42,6 +43,7 @@ import TiersView from "@/components/graph/views/tiers/TiersView.vue"
 import GraphContextMenu from "@/components/graph/canvas/GraphContextMenu.vue"
 import { menuItemsFor } from "@/components/graph/canvas/graphMenus"
 import GraphDock from "@/components/graph/dock/GraphDock.vue"
+import GraphInvite from "@/components/graph/toolbar/GraphInvite.vue"
 import GraphQuickAdd from "@/components/graph/toolbar/GraphQuickAdd.vue"
 import GraphToolbar from "@/components/graph/toolbar/GraphToolbar.vue"
 import NewSession from "@/components/shell/newSession/NewSession.vue"
@@ -80,6 +82,7 @@ const DOCK_MIN = 240
 const DOCK_MAX = 720
 const dockWidth = ref(readLocalJsonPref(DOCK_WIDTH_KEY, DOCK_DEFAULT) || DOCK_DEFAULT)
 const quickAdd = ref(null)
+const inviteOpen = ref(false)
 const newSessionOpen = ref(false)
 const menu = ref(null)
 const CANVAS_VIEWS = { network: NetworkView, flow: FlowView, tiers: TiersView }
@@ -220,6 +223,9 @@ function onMenuPick(id) {
     case "add-creature":
     case "add-channel":
       return openQuickAdd(id === "add-creature" ? "creature" : "channel")
+    case "invite":
+      inviteOpen.value = true
+      return
     case "fit":
       return fit()
     case "relayout":

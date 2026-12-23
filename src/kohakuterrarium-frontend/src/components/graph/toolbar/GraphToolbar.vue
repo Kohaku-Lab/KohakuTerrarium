@@ -51,19 +51,19 @@
 
     <button class="kt-graph-chip" :class="view.focusMode ? 'kt-graph-chip--on' : ''" :aria-pressed="view.focusMode" :title="t('graph.toolbar.focusHint')" @click="view.focusMode = !view.focusMode"><span class="i-carbon-center-circle" /> {{ t("graph.toolbar.focus") }}</button>
 
-    <span class="flex-1" />
-
-    <select v-if="!view.lockedSession" id="graph-sample" v-model="sampleValue" class="kt-graph-select" :title="t('graph.toolbar.sampleHint')">
-      <option value="">{{ t("graph.toolbar.live") }}</option>
-      <option v-for="p in samplePresets" :key="p" :value="p">{{ t("graph.toolbar.sample", { name: p }) }}</option>
-    </select>
-    <button class="kt-graph-action" :title="t('graph.toolbar.relayout')" @click="view.relayout()"><span class="i-carbon-renew" /></button>
-    <button class="kt-graph-action" :title="t('graph.toolbar.fit')" @click="$emit('fit')"><span class="i-carbon-fit-to-screen" /></button>
-    <button class="kt-graph-action" :class="view.minimap ? 'kt-graph-chip--on' : ''" :title="t('graph.toolbar.minimap')" @click="view.minimap = !view.minimap"><span class="i-carbon-map" /></button>
-    <div class="relative">
-      <button class="kt-graph-action kt-graph-action--primary" :aria-expanded="addOpen" @click="addOpen = !addOpen"><span class="i-carbon-add" />{{ compact ? "" : t("graph.toolbar.add") }}</button>
-      <div v-if="addOpen" class="absolute right-0 top-full mt-1 z-30 min-w-44 rounded-lg border border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg py-1" @mouseleave="addOpen = false">
-        <button v-for="item in addItems" :key="item.id" class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="item.disabled" @click="pickAdd(item.id)"><span :class="item.icon" />{{ item.label }}</button>
+    <div class="flex items-center gap-2 ml-auto">
+      <select v-if="!view.lockedSession" id="graph-sample" v-model="sampleValue" class="kt-graph-select" :title="t('graph.toolbar.sampleHint')">
+        <option value="">{{ t("graph.toolbar.live") }}</option>
+        <option v-for="p in samplePresets" :key="p" :value="p">{{ t("graph.toolbar.sample", { name: p }) }}</option>
+      </select>
+      <button class="kt-graph-action" :title="t('graph.toolbar.relayout')" @click="view.relayout()"><span class="i-carbon-renew" /></button>
+      <button class="kt-graph-action" :title="t('graph.toolbar.fit')" @click="$emit('fit')"><span class="i-carbon-fit-to-screen" /></button>
+      <button class="kt-graph-action" :class="view.minimap ? 'kt-graph-chip--on' : ''" :title="t('graph.toolbar.minimap')" @click="view.minimap = !view.minimap"><span class="i-carbon-map" /></button>
+      <div class="relative">
+        <button class="kt-graph-action kt-graph-action--primary" :aria-expanded="addOpen" @click="addOpen = !addOpen"><span class="i-carbon-add" />{{ compact ? "" : t("graph.toolbar.add") }}</button>
+        <div v-if="addOpen" class="absolute right-0 top-full mt-1 z-30 min-w-44 rounded-lg border border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg py-1" @mouseleave="addOpen = false">
+          <button v-for="item in addItems" :key="item.id" class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="item.disabled" @click="pickAdd(item.id)"><span :class="item.icon" />{{ item.label }}</button>
+        </div>
       </div>
     </div>
   </div>
@@ -82,7 +82,7 @@ const props = defineProps({
   storeKey: { type: String, required: true },
   compact: { type: Boolean, default: false },
 })
-const emit = defineEmits(["fit", "quick-add", "new-session"])
+const emit = defineEmits(["fit", "quick-add", "invite", "new-session"])
 
 const { t } = useI18n()
 const view = useGraphViewStore(props.storeKey)
@@ -139,12 +139,14 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", closeLinksOuts
 const addItems = computed(() => [
   { id: "creature", label: t("graph.action.addCreature"), icon: "i-carbon-bot", disabled: !view.model.sessions.length || view.isSample },
   { id: "channel", label: t("graph.action.addChannel"), icon: "i-carbon-flow-stream", disabled: !view.model.sessions.length || view.isSample },
+  { id: "guest", label: t("guests.title"), icon: "i-carbon-partnership", disabled: !view.model.sessions.length || view.isSample },
   { id: "session", label: t("graph.action.newSession"), icon: "i-carbon-network-4", disabled: view.lockedSession },
 ])
 
 function pickAdd(id) {
   addOpen.value = false
   if (id === "session") emit("new-session")
+  else if (id === "guest") emit("invite")
   else emit("quick-add", id)
 }
 

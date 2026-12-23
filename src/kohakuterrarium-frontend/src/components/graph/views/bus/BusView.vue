@@ -19,6 +19,7 @@
               <span class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(col.creature.status).dot" />
               <span class="text-xs font-semibold truncate">{{ col.creature.name }}</span>
               <span v-if="col.creature.privileged" class="i-carbon-security text-[10px] text-iolite shrink-0" />
+              <GuestMark v-if="col.creature.guest" class="text-[10px]" />
               <span class="flex-1" />
               <button class="kt-graph-more" :title="t('graph.menu.more')" @click.stop="menu($event, { kind: 'creature', item: col.creature }, col.id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
             </div>
@@ -67,6 +68,7 @@
 <script setup>
 import { computed } from "vue"
 
+import GuestMark from "@/components/common/GuestMark.vue"
 import { groupIcon, groupTitle, statusStyle } from "@/components/graph/graphTheme"
 import { useGraphLiveStore } from "@/stores/graph/live"
 import { busModel, nextMembership } from "@/utils/graph/layout/place/bus"

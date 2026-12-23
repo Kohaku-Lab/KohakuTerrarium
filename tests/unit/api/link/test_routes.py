@@ -168,6 +168,16 @@ class TestCalls:
         assert "removed from this session" in refused.json()["detail"]
         assert client.get(f"/api/sessions/{sid}/guests").json()["guests"] == []
 
+    def test_removing_it_on_the_web_page_ends_its_key_at_once(self, server):
+        client, engine, _run, session = server
+        sid = session("ada")
+        seat = join(client, invite(client, sid)["code"]).json()
+        path = f"/api/sessions/active/{sid}/creatures/{seat['guest_id']}"
+        assert client.delete(path).status_code == 200
+        assert client.get(f"/api/sessions/{sid}/guests").json()["guests"] == []
+        assert call(client, seat["key"], "who").status_code == 403
+        assert len(engine.list_creatures()) == 1
+
     def test_leaving_gives_the_key_back(self, server):
         client, engine, _run, session = server
         seat = join(client, invite(client, session("ada"))["code"]).json()

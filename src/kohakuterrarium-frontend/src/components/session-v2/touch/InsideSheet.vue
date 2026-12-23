@@ -22,7 +22,7 @@
         <span class="flex-1 min-w-0">
           <span class="flex items-center gap-1.5 text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100"
             ><span class="truncate" :class="row.active ? 'font-semibold' : ''">{{ row.name }}</span
-            ><span v-if="row.privileged" class="i-carbon-security text-iolite/80 text-sm shrink-0" :title="vt('privileged')"
+            ><span v-if="row.privileged" class="i-carbon-security text-iolite/80 text-sm shrink-0" :title="vt('privileged')" /><GuestMark v-if="row.guest" class="text-sm"
           /></span>
           <span class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">{{ doing(row) }}</span>
         </span>
@@ -65,6 +65,7 @@ import { computed, onBeforeUnmount, onMounted } from "vue"
 
 import AppSheet from "@/components/common/sheet/AppSheet.vue"
 import CreatureMark from "@/components/common/CreatureMark.vue"
+import GuestMark from "@/components/common/GuestMark.vue"
 import { buildSessions } from "@/components/lab/model/labSessions"
 import LabMiniGraph from "@/components/lab/shared/LabMiniGraph.vue"
 import { useSessionCanvas } from "@/components/session-v2/model/canvas/sessionCanvas"

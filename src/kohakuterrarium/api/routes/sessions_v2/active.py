@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from kohakuterrarium.api.account_folder import get_account_folder, start_folder
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
+from kohakuterrarium.api.link.keys import LinkKeys
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     conversation_coordination_key,
     detachable,
@@ -537,6 +538,9 @@ async def remove_session_creature(
 ):
     """Remove a creature, with ``subtree`` also everything spawned below it."""
     cid = await resolve_creature_id(service, creature_id, session_id, by_id=True)
+    info = await service.get_creature_info(cid)
+    if info is not None and info.guest is not None:
+        await asyncio.to_thread(LinkKeys().forget, cid)
     try:
         removed = await lifecycle.remove_creature(
             service, session_id, cid, subtree=subtree

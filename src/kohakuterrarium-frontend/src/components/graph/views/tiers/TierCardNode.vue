@@ -6,6 +6,7 @@
       <span class="w-2 h-2 rounded-full shrink-0" :class="status.dot" />
       <span class="text-[13px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
       <span v-if="c.privileged" class="text-[10px] px-1.5 rounded-full bg-iolite/12 text-iolite shrink-0 flex items-center gap-0.5"><span class="i-carbon-security" />{{ t("graph.tiers.privileged") }}</span>
+      <GuestMark v-if="c.guest" class="text-xs" />
       <span class="flex-1" />
       <SiteChip v-if="data.showHost" :node-id="c.hostId" always-show class="shrink-0" />
       <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
@@ -27,6 +28,7 @@
 import { computed, inject } from "vue"
 import { Handle, Position } from "@vue-flow/core"
 
+import GuestMark from "@/components/common/GuestMark.vue"
 import SiteChip from "@/components/cluster/SiteChip.vue"
 import { statusStyle } from "@/components/graph/graphTheme"
 import { channelNodeId } from "@/utils/graph/data/model"

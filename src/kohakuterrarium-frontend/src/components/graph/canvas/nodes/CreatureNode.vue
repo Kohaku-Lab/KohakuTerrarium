@@ -13,6 +13,7 @@
         <span class="w-2 h-2 rounded-full shrink-0" :class="status.dot" :title="statusLabel" />
         <span class="text-[13px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
         <span v-if="c.privileged" class="i-carbon-security text-xs text-iolite shrink-0" :title="t('graph.node.privileged')" />
+        <GuestMark v-if="c.guest" class="text-xs" />
         <span class="flex-1" />
         <GraphSlots variant="badge" kind="creature" :item="c" />
         <SiteChip v-if="data.showHost" :node-id="c.hostId" />
@@ -21,7 +22,7 @@
       <div class="flex items-center gap-1.5 min-w-0 text-[11px]">
         <span class="shrink-0 whitespace-nowrap" :class="status.text">{{ statusLabel }}</span>
         <span class="text-warm-300 dark:text-warm-600">·</span>
-        <span class="font-mono text-warm-500 truncate">{{ c.model || c.configName || "—" }}</span>
+        <span class="font-mono text-warm-500 truncate">{{ c.guest ? t("guests.mark") : c.model || c.configName || "—" }}</span>
       </div>
       <div v-if="lod === 'near'" class="flex items-center gap-1 min-w-0 text-[10px] font-mono">
         <span v-if="c.subagents.length" class="px-1 rounded bg-taaffeite/12 text-taaffeite" :title="c.subagents.join(', ')">◇ {{ t("graph.node.subagentCount", { count: c.subagents.length }) }}</span>
@@ -35,6 +36,7 @@
 import { computed, inject } from "vue"
 import { Handle, Position, useVueFlow } from "@vue-flow/core"
 
+import GuestMark from "@/components/common/GuestMark.vue"
 import SiteChip from "@/components/cluster/SiteChip.vue"
 import { lodForZoom, statusStyle } from "@/components/graph/graphTheme"
 import GraphSlots from "@/ext/GraphSlots.vue"

@@ -8,6 +8,7 @@
             <span v-else-if="column.creature.status === 'busy'" class="i-carbon-circle-dash animate-spin text-aquamarine" />
             <span v-else class="w-2 h-2 rounded-full" :class="statusStyle(column.creature.status).dot" />
             <span v-if="column.creature.privileged" class="i-carbon-security text-iolite/80 text-sm" />
+            <GuestMark v-if="column.creature.guest" class="text-sm" />
           </span>
           <span class="max-w-full truncate text-[13.5px] leading-[18px] font-semibold text-warm-800 dark:text-warm-100">{{ column.creature.name }}</span>
         </button>
@@ -51,6 +52,7 @@
 import { useElementSize } from "@vueuse/core"
 import { computed, ref } from "vue"
 
+import GuestMark from "@/components/common/GuestMark.vue"
 import { statusStyle } from "@/components/graph/graphTheme"
 import { lastRows } from "@/components/session-v2/touch/graph/phoneGraph"
 import { useI18n } from "@/utils/i18n"
