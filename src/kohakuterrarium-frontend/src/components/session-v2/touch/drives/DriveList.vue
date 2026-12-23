@@ -11,6 +11,7 @@
       <span class="flex-1 min-w-0">
         <span class="kt-drive-title text-[15px] leading-[21px] text-warm-800 dark:text-warm-100">{{ record.title || record.drive_id }}</span>
         <span class="block truncate text-[13px] leading-[19px] text-warm-600 dark:text-warm-400">{{ line(record) }}</span>
+        <span v-if="changed(record)" class="block truncate text-[13px] leading-[19px] text-warm-600 dark:text-warm-400" data-test="drive-change">{{ changed(record) }}</span>
         <span v-if="troubles(record)" class="block text-[13px] leading-[19px] text-amber-shadow dark:text-amber-light">{{ troubles(record) }}</span>
       </span>
     </button>
@@ -18,20 +19,22 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from "vue"
+import { computed, onMounted, ref } from "vue"
 
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useSessionDrives } from "@/components/session-v2/model/useSessionDrives"
 import { assigneeName, driveTroubles, statusLook } from "@/components/session-v2/touch/drives/driveModel"
 import { creatableKinds } from "@/components/session-v2/touch/drives/newDrive"
 import { useDriveText } from "@/composables/useDriveText"
+import { useNow } from "@/composables/useNow"
 import { TONE_TEXT } from "@/utils/driveStatus"
 import { useI18n } from "@/utils/i18n"
 
 /** The session's drives: how each stands and who has it; a row opens it, and a button creates one when this machine runs any kind. */
 const ctx = useSessionV2()
 const { t } = useI18n()
-const { status } = useDriveText()
+const { status, change } = useDriveText()
+const now = useNow(30000)
 const { store } = useSessionDrives(ctx)
 const kinds = ref(null)
 
@@ -41,6 +44,9 @@ function line(record) {
   const who = assigneeName(record, ctx.instance.value?.creatures)
   return [status(record.status), who || t("touch.drive.nobody"), record.kind].filter(Boolean).join(" · ")
 }
+
+const names = computed(() => new Map((ctx.instance.value?.creatures || []).map((c) => [c.creature_id, c.name])))
+const changed = (record) => change(record, names.value, now.value)
 
 const troubles = (record) =>
   driveTroubles(record, store.deliveryFlags[record.drive_id])

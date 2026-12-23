@@ -7,6 +7,7 @@
         <span class="flex-1 min-w-0">
           <span class="block truncate text-sm font-medium text-warm-800 dark:text-warm-100">{{ row.title || row.drive_id }}</span>
           <span class="block truncate text-xs text-warm-500">{{ driveStatus(row.status) }} · {{ row.kind || "—" }} · {{ assigneeName(row.assignee_creature_id) }}</span>
+          <span v-if="changed(row)" class="block truncate text-xs text-warm-500">{{ changed(row) }}</span>
         </span>
         <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
       </button>
@@ -26,6 +27,7 @@
           <td class="px-4 py-2 font-medium text-warm-800 dark:text-warm-100 truncate max-w-80">{{ row.title || row.drive_id }}</td>
           <td class="px-2 py-2">
             <span class="inline-flex items-center gap-1" :class="TONE_TEXT[statusDisplay(row.status).tone]"><span :class="statusDisplay(row.status).icon" />{{ driveStatus(row.status) }}</span>
+            <span v-if="changed(row)" class="block text-warm-500">{{ changed(row) }}</span>
           </td>
           <td class="px-2 py-2 text-warm-500">{{ row.kind || "—" }}</td>
           <td class="px-2 py-2 text-warm-600 dark:text-warm-300">{{ actorLabel(row.owner) }}</td>
@@ -46,19 +48,25 @@ import { useV2T } from "@/components/session-v2/model/v2Strings"
 import StatusSection from "@/components/session-v2/status/StatusSection.vue"
 import { useDensity } from "@/composables/useDensity"
 import { useDriveText } from "@/composables/useDriveText"
+import { useNow } from "@/composables/useNow"
 import { TONE_TEXT, actorLabel, statusDisplay } from "@/utils/driveStatus"
 
 /** The session's drives with status, kind, owner and assignee; a row opens its detail beside the chat (full screen on phones). */
 const ctx = useSessionV2()
 const t = useV2T()
 const { isCompact } = useDensity()
-const { status: driveStatus } = useDriveText()
+const words = useDriveText()
+const { status: driveStatus } = words
+const now = useNow(30000)
 const { store } = useSessionDrives(ctx, { poll: true, kept: true })
 
+const names = computed(() => new Map((ctx.instance.value?.creatures || []).map((c) => [c.creature_id, c.name])))
 const rows = computed(() => store.order.map((id) => store.records[id]).filter(Boolean))
 
 function assigneeName(id) {
   if (!id) return t("status.unassigned")
-  return (ctx.instance.value?.creatures || []).find((c) => c.creature_id === id)?.name || id
+  return names.value.get(id) || id
 }
+
+const changed = (row) => words.change(row, names.value, now.value)
 </script>
