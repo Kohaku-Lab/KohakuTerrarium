@@ -9,8 +9,6 @@
  * These actions are mixed into the chat store.
  */
 
-import { markRaw } from "vue"
-
 import { terrariumAPI } from "@/platform/api/api"
 
 // How often the server is asked for the messages a machine that is back has yet to get.
@@ -40,34 +38,25 @@ export const awayActions = {
     const before = this.awayByTab
     this.awayByTab = away
     this._machineByTab = present
+    // A machine that comes back is not on a connection from before.
+    const there = Object.values(present)
+    if (this._machinesOnSocket)
+      this._machinesOnSocket = this._machinesOnSocket.filter((one) => there.includes(one))
     const left = Object.keys(away).filter((tab) => !before[tab])
     if (left.length) this._restTabs(left)
     if (left.length || Object.keys(before).some((tab) => !away[tab])) void this._reviewWaiting()
-    this._reachEveryMachine()
   },
 
-  /** The machines a socket opened now reaches; `again` opens another in its place. */
-  _noteSocketOpen(again) {
+  /** Note the machines that a connection opened now reaches; null: all of them. */
+  _noteSocketOpen() {
     const machines = Object.values(this._machineByTab)
     this._machinesOnSocket = machines.length ? machines : null
-    this._openSocketAgain = markRaw(again)
   },
 
   /** Whether the creature of `tab` is there and the socket was opened without its machine. */
   _isOffSocket(tab) {
     const machine = this._machineByTab[tab]
     return !!(machine && this._machinesOnSocket && !this._machinesOnSocket.includes(machine))
-  },
-
-  /** Open the socket anew when it lacks a machine; between turns, so that no answer is cut. */
-  _reachEveryMachine() {
-    const there = Object.values(this._machineByTab)
-    // One opened before the creatures were read is taken to reach them all.
-    const reached = this._machinesOnSocket
-    this._machinesOnSocket = reached ? reached.filter((one) => there.includes(one)) : there
-    if (this.wsStatus !== "open" || Object.values(this.processingByTab).some(Boolean)) return
-    if (Object.keys(this._machineByTab).some((tab) => this._isOffSocket(tab)))
-      this._openSocketAgain()
   },
 
   _restTabs(tabs) {

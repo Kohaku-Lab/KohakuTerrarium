@@ -3636,7 +3636,7 @@ const _chatStoreOptions = {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
         this.wsStatus = "open"
         openedAt = Date.now()
-        this._noteSocketOpen(reconnect)
+        this._noteSocketOpen()
         this._sendClientHello()
         if (!this._helloWatchStop) {
           this._helloWatchStop = markRaw(watchHelloRenderers(() => this._sendClientHello()))

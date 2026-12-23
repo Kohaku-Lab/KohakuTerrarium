@@ -340,7 +340,7 @@ describe("a session while its machine is away", () => {
     expect(queue()).toEqual([])
   })
 
-  it("connects anew for a creature on a machine that came after the connection, between turns", async () => {
+  it("reaches a creature on a machine that came after the connection without it", async () => {
     chat.sessionInfo = { ...chat.sessionInfo, homeNode: "_host" }
     const at = (name, home_node, status = "idle") => ({ name, home_node, status })
     const session = (status) => ({ creatures: [at("lead", "_host"), at("alice", "desk", status)] })
@@ -348,10 +348,8 @@ describe("a session while its machine is away", () => {
     chat._noteAway(session("away"))
     last().onopen()
     chat._historyLoaded = true
-    chat.processingByTab = { lead: true }
     const first = last()
     chat._noteAway(session("idle"))
-    expect(last()).toBe(first)
 
     // Its machine is there, but this connection does not reach it.
     terrariumAPI.sendInput.mockResolvedValue({ waiting: null })
@@ -361,14 +359,13 @@ describe("a session while its machine is away", () => {
     expect(terrariumAPI.sendInput).toHaveBeenCalledTimes(1)
     expect(texts()).toEqual(["Hello"])
 
-    chat.processingByTab = {}
-    chat._noteAway(session("idle"))
+    // The server ends it, and the next one has the machine.
+    first.onclose({ code: 1012, reason: "team changed" })
+    await flush()
     expect(last()).not.toBe(first)
     last().onopen()
     chat._historyLoaded = true
     const second = last()
-    chat._noteAway(session("idle"))
-    expect(last()).toBe(second)
     await chat.send("Again", { tab: "alice" })
     expect(second.send).toHaveBeenCalled()
   })
