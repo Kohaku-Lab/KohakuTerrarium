@@ -129,7 +129,7 @@ class TestLink:
 
             # Asking one creature: its written answer comes back.
             model = _script(bob, "It is 42.")
-            code, said = await agent.run("ask", "@bob", "how much?")
+            code, said = await agent.run("ask", "bob", "how much?")
             assert (code, said) == (0, "It is 42.\n")
             assert "claude, an agent outside KT" in model.call_log[0][-1]["content"]
             assert (await agent.run("wait", "--for", "0"))[1] == "No new messages.\n"
