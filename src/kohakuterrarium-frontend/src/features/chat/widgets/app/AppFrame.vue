@@ -31,6 +31,7 @@
         <p v-if="errorNote">{{ errorNote }}</p>
       </div>
     </div>
+    <div v-if="unsent && host?.awayAt" class="app-frame-notice" role="status" data-test="app-frame-waits">{{ t("interaction.whenBack", { machine: host.awayAt }) }}</div>
     <div ref="stage" class="app-frame-stage">
       <div v-if="loadError" class="app-frame-notice text-coral" data-test="app-frame-load-error">{{ t("app.loadError", { error: loadError }) }}</div>
       <div v-else-if="srcdoc === null" class="app-frame-notice text-warm-400">{{ t("app.loading") }}</div>
@@ -92,6 +93,8 @@ const errorNote = computed(() => (props.host?.pageErrors?.told() ? t("app.errorT
 const dismissed = ref(0)
 const failuresOpen = ref(false)
 const shownFailures = computed(() => failures.value.slice(dismissed.value))
+// Whether the page wanted to send something that could not go out.
+const unsent = ref(false)
 const height = ref(240)
 const theme = ref(readTheme())
 const nativeFull = ref(false)
@@ -143,6 +146,9 @@ const bridge = createAppBridge({
     props.host?.pageErrors?.failed({ message, line, sent })
     const known = failures.value.some((one) => one.message === message && one.line === line)
     if (!known && failures.value.length < MAX_FAILURES) failures.value.push({ message, line })
+  },
+  onUnsent: () => {
+    unsent.value = true
   },
   onResize: (h) => {
     height.value = Math.max(80, Math.ceil(h))

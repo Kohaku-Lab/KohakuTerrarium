@@ -3,7 +3,7 @@
 import asyncio
 import time
 from collections import Counter, deque
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -106,7 +106,7 @@ class NodeKeeper:
     def __init__(
         self,
         laboratory: HostEngine,
-        order: Callable[[str, tuple[str, ...]], NodeOrder],
+        order: Callable[[str, tuple[str, ...]], Awaitable[NodeOrder]],
         *,
         at_work: AtWork = nobody_at_work,
     ) -> None:
@@ -239,10 +239,10 @@ class NodeKeeper:
         left_out: tuple[str, ...] = ()
         while True:
             self._why = why
-            order = self._order(why, left_out)
             try:
+                order = await self._order(why, left_out)
                 process = NodeProcess(order)
-            except OSError:
+            except Exception:
                 logger.exception("the node process cannot be started")
                 self._change(state=STOPPED, pid=None)
                 return

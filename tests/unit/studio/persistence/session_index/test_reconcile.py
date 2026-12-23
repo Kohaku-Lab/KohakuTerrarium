@@ -2,6 +2,7 @@
 
 import errno
 import os
+import shutil
 import threading
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from contextlib import closing
@@ -10,7 +11,9 @@ from pathlib import Path
 import pytest
 
 import kohakuterrarium.studio.persistence.session_index.reconcile as reconcile_mod
+from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     ReconcileReport,
     _extract_text_preview,
@@ -107,7 +110,7 @@ def test_scan_does_not_delete_session_created_after_directory_walk(
 ):
     captured = threading.Event()
     release = threading.Event()
-    original = reconcile_mod.canonical_files
+    original = reconcile_mod.session_file_groups
 
     def paused_walk(directory):
         paths = original(directory)
@@ -115,7 +118,7 @@ def test_scan_does_not_delete_session_created_after_directory_walk(
         assert release.wait(10)
         return paths
 
-    monkeypatch.setattr(reconcile_mod, "canonical_files", paused_walk)
+    monkeypatch.setattr(reconcile_mod, "session_file_groups", paused_walk)
     with ThreadPoolExecutor(max_workers=1) as pool:
         scan = pool.submit(reconcile, idx, session_dir)
         try:
@@ -665,6 +668,16 @@ class TestReconcile:
         # Left out, it still counts as there.
         assert reconcile(idx, session_dir, running=running).deleted == 0
         assert idx.names() == {"alice", "bob"}
+
+    def test_a_running_session_is_left_alone_in_whichever_file_it_is(
+        self, idx, session_dir
+    ):
+        old = _make_session(session_dir, "alice")
+        new = Path(shutil.copy(old, f"{old}-v{FORMAT_VERSION}"))
+        for running in ({session_key(old)}, {session_key(new)}):
+            assert reconcile(idx, session_dir, running=running).read == 0
+        assert reconcile(idx, session_dir).read == 1
+        assert idx.all_filenames() == [new.name]
 
     def test_what_an_open_session_wrote_is_read_from_beside_its_file(
         self, idx, session_dir

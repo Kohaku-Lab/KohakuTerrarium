@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { createRouter, createMemoryHistory } from "vue-router"
@@ -49,7 +49,7 @@ vi.mock("@/features/studio/app/rail/StudioRailNav.vue", () => ({
 import MacroShell from "./MacroShell.vue"
 import RailItem from "@/features/shell/rail/RailItem.vue"
 import RailPane from "@/features/shell/rail/RailPane.vue"
-import { loadFirstTouchScreen } from "@/features/shell/touch/lazyParts"
+import { loadFirstScreen } from "@/features/shell/macro/lazyParts"
 import TabGroupContainer from "@/features/shell/tabs/strip/TabGroupContainer.vue"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -62,6 +62,7 @@ import {
 import { _resetAppModeForTests } from "@/features/shell/rail/useAppMode"
 
 enableAutoUnmount(afterEach)
+beforeAll(loadFirstScreen, 60_000)
 
 let storage
 
@@ -200,7 +201,7 @@ describe("MacroShell — density branch", () => {
     window.innerWidth = 600
     const { _resetDensityForTests } = await import("@/platform/device/useDensity")
     _resetDensityForTests()
-    await loadFirstTouchScreen()
+    await loadFirstScreen()
 
     const router = makeRouter()
     const wrapper = mount(MacroShell, {

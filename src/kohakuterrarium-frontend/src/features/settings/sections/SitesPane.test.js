@@ -81,6 +81,9 @@ it("switches the start at login of a connected machine, and shows that of one th
     false,
     false,
   ])
+  const note = (name) => wrapper.find(`[data-test='login-note-${name}']`)
+  expect(note("linux").text()).toContain("kt service install")
+  expect(["_host", "gpu", "older", "laptop"].some((name) => note(name).exists())).toBe(false)
   expect([isOn("gpu"), isOn("laptop")]).toEqual([false, true])
   expect(toggle("laptop").classes()).toContain("is-disabled")
 

@@ -15,19 +15,23 @@ from kohakuterrarium.builtins.ktui.pages.graph.team import (
     Spot,
     Team,
 )
+from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
 
 SENDS, LISTENS, BOTH = "●", "○", "◉"
 FROM, RIGHT, LEFT = "■", "▶", "◀"
-LEGEND = f"{SENDS} sends   {LISTENS} listens   {BOTH} both"
-LEGEND_DIRECT = f"{FROM}─{RIGHT} messages directly"
 ABOUT_MAX = 60
 
 
 def legend(team: Team) -> str:
-    return f"{LEGEND}   {LEGEND_DIRECT}" if team.reach else LEGEND
+    marks = {"SENDS": SENDS, "LISTENS": LISTENS, "BOTH": BOTH}
+    said = say("{SENDS} sends   {LISTENS} listens   {BOTH} both", **marks)
+    if team.reach:
+        direct = say("{FROM}─{RIGHT} messages directly", FROM=FROM, RIGHT=RIGHT)
+        said = f"{said}   {direct}"
+    return said
 
 
 def columns(shell: "KtuiShell", team: Team) -> list[dict]:
@@ -51,7 +55,7 @@ def rows(team: Team, at: Spot) -> list[dict]:
         cells[cid] = FROM
         row = {"label": team.names[cid], "value": DIRECT + cid, "icon": "→"}
         row |= {"cells": cells, "line": "─", "icon_tone": "agent"}
-        row["detail"] = "messages them directly"
+        row["detail"] = say("messages them directly")
         out.append(row)
     for row in out:
         if alone is not None and alone not in row["cells"]:
@@ -70,9 +74,9 @@ def _creature(shell: "KtuiShell", cid: str, name: str) -> dict:
     entry = shell.entries[cid]
     icon, tone, doing = state(shell, entry)
     pct = entry.view.usage.context_pct()
-    context = f"ctx {pct}%" if pct is not None else "ctx —"
+    context = say("ctx {pct}%", pct=pct) if pct is not None else say("ctx —")
     if guest_of(entry.creature) is not None:
-        context = "outside KT"
+        context = say("outside KT")
     away = absence_of(entry.creature)
     return {
         "label": name,
@@ -93,15 +97,22 @@ def state(shell: "KtuiShell", entry: "Entry") -> tuple[str, str, str]:
     if (away := absence_of(entry.creature)) is not None:
         return AWAY, "muted", str(away)
     if any(p.view is entry.view for p in shell.interactions.items):
-        return "!", "attention", "needs you"
+        return "!", "attention", say("needs you")
     if shell.is_busy(entry):
         jobs = list(entry.view.jobs.values())
         if not jobs:
-            return "⚙", "running", "working"
+            return "⚙", "running", say("working")
         ran = clock(time.monotonic() - jobs[-1].started)
         return "⚙", "running", f"{one_line(jobs[-1].name, 12)} {ran}"
+    return resting(entry)
+
+
+def resting(entry: "Entry") -> tuple[str, str, str]:
+    """:func:`state` of one that does nothing now."""
+    if (away := absence_of(entry.creature)) is not None:
+        return AWAY, "muted", str(away)
     if (guest := guest_of(entry.creature)) is not None:
         return MARK, "agent", presence(guest)
     if not runs(entry):
-        return "○", "muted", "stopped"
-    return "●", "attention", "idle"
+        return "○", "muted", say("stopped")
+    return "●", "attention", say("idle")

@@ -812,6 +812,7 @@ class RemoteTerrariumService(
         direction: str,
         *,
         enabled: bool = True,
+        join: bool = False,
     ) -> None:
         _maybe_raise(
             await self._req(
@@ -822,6 +823,7 @@ class RemoteTerrariumService(
                     "channel": channel,
                     "direction": direction,
                     "enabled": enabled,
+                    "join": join,
                 },
             )
         )

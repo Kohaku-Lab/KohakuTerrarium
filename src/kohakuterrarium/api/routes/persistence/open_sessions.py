@@ -21,6 +21,7 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     resume_coordinator,
     session_coordination_key,
 )
+from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.live import live_facts
@@ -73,7 +74,7 @@ def _live_rows(
         if fact.get("path"):
             meta = fact["meta"]
             path = Path(fact["path"])
-            key = fact.get("key") or file_key(path)
+            key = fact.get("key") or session_key(path)
             live_paths.add(key)
             saved_name = normalize_session_stem(path)
         else:
@@ -89,7 +90,7 @@ def _live_rows(
             member_meta = meta_registry.get(member_id) or {}
             member_path = str(member_meta.get("remote_session_path") or "")
             if member_path:
-                live_paths.add(file_key(member_path))
+                live_paths.add(session_key(member_path))
             member_conversation_id = str(member_meta.get("conversation_id") or "")
             if member_conversation_id:
                 live_conversation_ids.add(member_conversation_id)
@@ -210,7 +211,7 @@ def _saved_conversation_paths(path: Path, session_dir: Path) -> list[Path]:
 
     unique: dict[str, Path] = {}
     for candidate in paths:
-        unique.setdefault(file_key(candidate), candidate)
+        unique.setdefault(session_key(candidate), candidate)
     return list(unique.values())
 
 
@@ -286,7 +287,7 @@ def _open_rows(
             continue
         if conversation_id in live_conversation_ids:
             continue
-        filename = os.path.normcase(str(indexed.get("filename") or ""))
+        filename = lasting_path(os.path.normcase(str(indexed.get("filename") or "")))
         if live_paths & {
             os.path.join(folder, filename),
             os.path.join(folder, "mirror", filename),

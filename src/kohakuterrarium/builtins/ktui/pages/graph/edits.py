@@ -5,6 +5,7 @@ one after another; what can be reversed is on the undo list.
 import asyncio
 from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Confirm, Picker, Prompt
@@ -14,10 +15,10 @@ from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.pages.graph import growth
 from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Team
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.studio.sessions.module_defaults import ask_first
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from kohakuterrarium.terrarium.tools.across import later_text
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -26,10 +27,10 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 SAID = {
-    (SEND, True): "now sends to",
-    (SEND, False): "no longer sends to",
-    (LISTEN, True): "now listens to",
-    (LISTEN, False): "no longer listens to",
+    (SEND, True): "{name} now sends to #{channel}",
+    (SEND, False): "{name} no longer sends to #{channel}",
+    (LISTEN, True): "{name} now listens to #{channel}",
+    (LISTEN, False): "{name} no longer listens to #{channel}",
 }
 
 
@@ -68,14 +69,14 @@ class GraphEdit:
                 notify(str(exc), "info")
             except Exception as exc:
                 logger.warning("graph edit failed", error=str(exc))
-                notify(f"not changed: {one_line(str(exc), 90)}", "error")
+                notify(say("not changed: {why}", why=one_line(str(exc), 90)), "error")
         self.shell.sync_creatures()
 
     @property
     def _graph(self) -> Any:
         graph = data.graph_of(self.shell)
         if graph is None:
-            raise Refused("the graph is gone")
+            raise Refused(say("the graph is gone"))
         return graph
 
     # -- who is on a channel --------------------------------------------
@@ -87,7 +88,7 @@ class GraphEdit:
         on = channel not in table.get(cid, ())
         await self._wire(cid, channel, direction, on)
         name = self.shell.entries[cid].view.name
-        text = f"{name} {SAID[direction, on]} #{channel}"
+        text = say(SAID[direction, on], name=name, channel=channel)
         self._made(text, lambda: self._wire(cid, channel, direction, not on))
 
     async def _wire(self, cid: str, channel: str, direction: str, on: bool) -> None:
@@ -96,7 +97,15 @@ class GraphEdit:
             engine = LocalTerrariumService(engine)
         entry = self.shell.entries.get(cid)
         if entry is None:
-            raise Refused("that creature is gone")
+            raise Refused(say("that creature is gone"))
+        if (away := absence_of(entry.creature)) is not None:
+            raise Refused(
+                say(
+                    "{name} can be changed once {machine} is back",
+                    name=entry.view.name,
+                    machine=away.machine,
+                )
+            )
         graph_id = entry.creature.graph_id
         await engine.wire_creature(graph_id, cid, channel, direction, enabled=on)
 
@@ -109,19 +118,23 @@ class GraphEdit:
             return
         change = self.changes.pop()
         await change.reverse()
-        self.shell.app.notify(f"undone: {change.text}", "info")
+        self.shell.app.notify(say("undone: {text}", text=change.text), "info")
 
     # -- channels -------------------------------------------------------
 
     async def add_channel(self, name: str) -> None:
         graph_id = self._graph.graph_id
         await self.shell.engine.add_channel(graph_id, name, "")
-        self._made(f"#{name} is ready", lambda: self._take_back(graph_id, name))
+        self._made(
+            say("#{name} is ready", name=name), lambda: self._take_back(graph_id, name)
+        )
 
     async def _take_back(self, graph_id: str, name: str) -> None:
         channel = self.shell.engine.channel(graph_id, name)
         if getattr(channel, "history", None):
-            raise Refused(f"#{name} has messages: x on its name removes it")
+            raise Refused(
+                say("#{name} has messages: x on its name removes it", name=name)
+            )
         await self.shell.engine.remove_channel(graph_id, name)
 
     async def edit_channel(self, name: str) -> None:
@@ -135,21 +148,25 @@ class GraphEdit:
         fields = [
             {
                 "name": "description",
-                "label": "For",
+                "label": say("For"),
                 "value": before["description"],
-                "hint": "what the channel is for; creatures read it",
+                "hint": say("what the channel is for; creatures read it"),
             },
             {
                 "name": "closed",
-                "label": "Members",
+                "label": say("Members"),
                 "value": before["closed"],
                 "control": "select",
-                "options": [OPEN, CLOSED],
-                "hint": "closed: only its creator's team and privileged creatures "
-                "add members",
+                "options": [
+                    {"label": say("open to all"), "value": OPEN},
+                    {"label": say("closed"), "value": CLOSED},
+                ],
+                "hint": say(
+                    "closed: only its creator's team and privileged creatures add members"
+                ),
             },
         ]
-        values = await self.shell.forms.ask(f"Channel #{name}", fields)
+        values = await self.shell.forms.ask(say("Channel #{name}", name=name), fields)
         changed = [k for k in before if values and values[k].strip() != before[k]]
         if not changed:
             return
@@ -161,15 +178,19 @@ class GraphEdit:
             await engine.update_channel(graph.graph_id, name, **new)
 
         await put(values)
-        self._made(f"#{name} is changed", lambda: put(before))
+        self._made(say("#{name} is changed", name=name), lambda: put(before))
 
     async def remove_channel(self, name: str, members: str) -> None:
         """``members``: who is on it, for the question."""
         shell, graph_id = self.shell, self._graph.graph_id
-        question = f"Remove #{name}? On it: {members}. This cannot be undone."
+        question = say(
+            "Remove #{name}? On it: {members}. This cannot be undone.",
+            name=name,
+            members=members,
+        )
         if await shell.panel(Confirm(question=question)):
             await shell.engine.remove_channel(graph_id, name)
-            shell.app.notify(f"#{name} is removed", "success")
+            shell.app.notify(say("#{name} is removed", name=name), "success")
 
     # -- creatures ------------------------------------------------------
 
@@ -179,7 +200,7 @@ class GraphEdit:
         if not config:
             return
         name = await shell.panel(
-            Prompt(question="Name (empty: the config's)", placeholder="")
+            Prompt(question=say("Name (empty: the config's)"), placeholder="")
         )
         if name is None:
             return
@@ -191,7 +212,7 @@ class GraphEdit:
         )
         if not getattr(shell.engine, "keeps_running", False):
             await ask_first(shell.engine, creature.creature_id)
-        shell.app.notify(f"added {creature.name}", "success")
+        shell.app.notify(say("added {name}", name=creature.name), "success")
 
     async def _pick_config(self) -> str:
         """An installed creature, or a path that is typed."""
@@ -206,90 +227,127 @@ class GraphEdit:
                 "label": e.name,
                 "detail": one_line(e.description or str(e.path), 60),
                 "value": str(e.path),
-                "group": e.source or "installed",
+                "group": e.source or say("installed"),
             }
             for e in entries
         ]
-        items.append({"label": "a config path…", "value": "path:", "group": "other"})
+        items.append(
+            {"label": say("a config path…"), "value": "path:", "group": say("other")}
+        )
         picked = await shell.panel(
             Picker(
                 items=items,
-                title="Add a creature",
-                placeholder="type to filter installed creatures",
+                title=say("Add a creature"),
+                placeholder=say("type to filter installed creatures"),
                 sidebar=True,
                 max_visible=10,
             )
         )
         if picked != "path:":
             return str(picked or "")
-        typed = Prompt(question="Creature config path", placeholder="./creatures/x")
+        typed = Prompt(
+            question=say("Creature config path"), placeholder="./creatures/x"
+        )
         return str(await shell.panel(typed) or "").strip()
 
     async def stop_creature(self, cid: str) -> None:
         """Asks first while it works."""
         shell, entry = self.shell, self.shell.entries[cid]
         name = entry.view.name
-        question = f"{name} is working. Stop it and what it runs?"
+        question = say("{name} is working. Stop it and what it runs?", name=name)
         working = shell.is_busy(entry) and absence_of(entry.creature) is None
         if working and not await shell.panel(Confirm(question=question)):
             return
-        later = later_text(await shell.engine.stop(cid) or (), "stopped")
-        shell.app.notify(later or f"{name} is stopped", "success")
+        later = _later(
+            say("Still to be stopped: {places}."), await shell.engine.stop(cid) or ()
+        )
+        shell.app.notify(later or say("{name} is stopped", name=name), "success")
 
     async def start_creature(self, cid: str) -> None:
         entry = self.shell.entries[cid]
         waited = absence_of(entry.creature) is not None
         await self.shell.engine.start(cid)
-        said = "is not stopped any more" if waited else "runs again"
-        self.shell.app.notify(f"{entry.view.name} {said}", "success")
+        said = (
+            say("{name} is not stopped any more")
+            if waited
+            else say("{name} runs again")
+        )
+        self.shell.app.notify(say(said, name=entry.view.name), "success")
 
     async def limit_creature(self, cid: str, team: Team) -> None:
         """How far its team may grow."""
         shell, entry = self.shell, self.shell.entries[cid]
         now = growth.growth(entry.creature)
         fields = growth.fields(now, len(team.below(cid)))
-        values = await shell.forms.ask(f"What {entry.view.name} may spawn", fields)
+        values = await shell.forms.ask(
+            say("What {name} may spawn", name=entry.view.name), fields
+        )
         limits = growth.changed(fields, values) if values else {}
         if limits:
             await shell.engine.set_spawn_budget(cid, **limits)
-            shell.app.notify(f"{entry.view.name}: limits changed", "success")
+            shell.app.notify(
+                say("{name}: limits changed", name=entry.view.name), "success"
+            )
 
     async def remove_creature(self, cid: str, team: Team) -> None:
         """One that created others: they stay, or they go with it."""
         shell = self.shell
         if len(shell.entries) < 2:
-            raise Refused("the last creature stays (/exit leaves)")
+            raise Refused(say("the last creature stays (/exit leaves)"))
         name = shell.entries[cid].view.name
-        question = f"Remove {name}? Its session stays saved. This cannot be undone."
+        question = say(
+            "Remove {name}? Its session stays saved. This cannot be undone.", name=name
+        )
         below = team.below(cid)
         if not below:
             if await shell.panel(Confirm(question=question)):
                 waiting = await shell.engine.remove_creature(cid)
-                shell.app.notify(_removed(name, waiting), "success")
+                shell.app.notify(_removed(name, 0, waiting), "success")
             return
         choices = _removals(name, team, cid, len(below) + 1 < len(shell.entries))
         answer = await shell.panel(Picker(items=choices, title=question))
         if answer not in (ONLY, SUBTREE):
             return
         waiting = await shell.engine.remove_creature(cid, subtree=answer == SUBTREE)
-        more = f" and {len(below)} below it" if answer == SUBTREE else ""
-        shell.app.notify(_removed(f"{name}{more}", waiting), "success")
+        gone = len(below) if answer == SUBTREE else 0
+        shell.app.notify(_removed(name, gone, waiting), "success")
 
 
-def _removed(who: str, waiting: Any) -> str:
-    later = later_text(waiting or ())
-    return f"removed {who}" + (f". {later}" if later else "")
+def _removed(name: str, below: int, waiting: Any) -> str:
+    said = (
+        say("removed {name} and {below} below it") if below else say("removed {name}")
+    )
+    later = _later(say("Still to be removed: {places}."), waiting or ())
+    return ". ".join(p for p in (say(said, name=name, below=below), later) if p)
+
+
+def _later(said: str, waiting: Iterable[dict[str, str]]) -> str:
+    """``said`` of what happens once its machine is back; empty when nothing waits."""
+    places: dict[str, list[str]] = {}
+    for one in waiting:
+        places.setdefault(one["machine"], []).append(one["name"])
+    found = [
+        say(
+            "{names} on {machine}, as soon as that machine is back",
+            names=", ".join(names),
+            machine=repr(machine),
+        )
+        for machine, names in places.items()
+    ]
+    return say(said, places="; ".join(found)) if found else ""
 
 
 def _removals(name: str, team: Team, cid: str, all_may_go: bool) -> list[dict]:
     """The answers for a creature that created others, the declining one first."""
     children, below = team.children(cid), team.below(cid)
     heir = team.names.get(team.parents.get(cid, ""))
-    kept = f"remove it, keep what it created ({len(children)})"
+    kept = say("remove it, keep what it created ({n})")
+    if heir:
+        kept += "; {heir} takes it over"
     items = [
-        {"label": f"do not remove {name}", "value": NOT},
+        {"label": say("do not remove {name}", name=name), "value": NOT},
         {
-            "label": f"{kept}; {heir} takes it over" if heir else kept,
+            "label": say(kept, n=len(children), heir=heir),
             "detail": ", ".join(team.names[c] for c in children),
             "value": ONLY,
         },
@@ -297,7 +355,7 @@ def _removals(name: str, team: Team, cid: str, all_may_go: bool) -> list[dict]:
     if all_may_go:
         items.append(
             {
-                "label": f"remove everything below it too ({len(below)})",
+                "label": say("remove everything below it too ({n})", n=len(below)),
                 "detail": ", ".join(team.names[c] for c in below),
                 "value": SUBTREE,
             }

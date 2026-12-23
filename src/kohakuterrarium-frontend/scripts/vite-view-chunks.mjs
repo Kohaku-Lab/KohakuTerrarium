@@ -6,14 +6,20 @@
  *   component style and win over an equally specific one;
  * - `soon`: the parts the app draws right after the first screen, whatever is open;
  * - `touch`: what the first screen of a phone or a tablet adds to that;
+ * - `desk`: what the first screen of a desktop adds to it. What both draw is `startup`;
+ * - `desk-parts`: what views opened later share with it, which a phone loads with those;
+ * - `pages`: what the pages of the navigation share with a session;
+ * - `page-parts`: what they share with each other or with other views;
  * - `session`: what opening a session adds to that;
  * - `touch-session`: what a touch screen draws a session with;
  * - `dialogs`: the dialogs the first screen may open;
  * - `views`: what several other views share;
- * - `styles-touch`, `styles-session`, `styles-views`: the styles of the views
- *   opened from the first screen, which `vite-sheet-order.mjs` puts before the utilities;
- * - `element-plus`, `element-dialogs`, `element-session`, `element-views`: the parts of
- *   Element Plus for the first screen, its dialogs, a touch screen or a session, and the rest.
+ * - `styles-session`, `styles-views`: the styles of the views opened from the first screen,
+ *   which `vite-sheet-order.mjs` puts before the utilities;
+ * - `element-plus`, `element-dialogs`, `element-pages`, `element-page-parts`,
+ *   `element-session`, `element-views`: the parts of Element Plus for the first screen, its
+ *   dialogs, both a session and the pages of the navigation, those pages alone, a touch
+ *   screen or a session, and the rest.
  *
  * Without them the bundler makes one small chunk for every combination of
  * views that share a module, and opening a session asks for fifty files.
@@ -24,15 +30,34 @@ const SESSION_ROOTS = ["/src/features/shell/tabs/kinds/AttachTab.vue", SESSION_S
 
 const TOUCH_SESSION = ["/src/features/session/touch/TouchSession.vue"]
 
-const TOUCH_ROOTS = [
-  "/src/features/shell/touch/TouchShell.vue",
-  "/src/features/lab/touch/LabTouch.vue",
-]
+/** What the first screen of a touch screen and of a desktop draws. */
+export const SHELL_ROOTS = {
+  touch: "/src/features/shell/touch/touchScreen.js",
+  desk: "/src/features/shell/macro/desktopScreen.js",
+}
 
 /** Loaded with every page, so nothing of them may be in a chunk that brings a session or views. */
-const SOON_ROOTS = ["/src/features/settings/remote/DeviceRequest.vue"]
+const SOON_ROOTS = [
+  "/src/features/settings/remote/DeviceRequest.vue",
+  "/src/features/gems/notices/notices.js",
+  "/src/features/gems/stay/keepApp.js",
+  "/src/features/gems/row/GemRows.vue",
+  "/src/features/pointing/PagePointer.vue",
+  "/src/features/symbionts/row/SymbiontRows.vue",
+]
+
+/** The pages one tap away from the first screen, which open without the code of a session. */
+const PAGE_ROOTS = ["SettingsTab", "CatalogTab", "SavedSessionsTab"].map(
+  (name) => `/src/features/shell/tabs/kinds/${name}.vue`,
+)
 
 const DIALOGS = ["/src/design/dialog/laterDialogs.js"]
+
+/** What is on the screen first, by its paths under `src`. */
+export const FIRST_SCREEN = [
+  "/main.js",
+  ...[...Object.values(SHELL_ROOTS), ...SOON_ROOTS].map((root) => root.slice(4)),
+]
 
 const UTILITIES = ["uno.css", "/src/style.css", "/src/print.css"]
 
@@ -69,14 +94,19 @@ export function viewStages(ids, getModuleInfo) {
   const listed = (id, lists) => lists.some((list) => posix(id).endsWith(list))
   const ours = (id) => !posix(id).includes("/node_modules/")
   const entries = ids.filter((id) => getModuleInfo(id)?.isEntry)
-  const startup = reach(entries, getModuleInfo)
   const from = (roots) =>
     reach(
       ids.filter((id) => listed(id, roots)),
       getModuleInfo,
     )
   const soon = from(SOON_ROOTS)
-  const touch = from(TOUCH_ROOTS)
+  const touch = from([SHELL_ROOTS.touch])
+  const desk = from([SHELL_ROOTS.desk])
+  const startup = reach(entries, getModuleInfo)
+  // Few and small, the styles of both shells come with the start.
+  for (const id of [...touch, ...desk])
+    if ((isStyle(id) && !isElement(posix(id))) || (touch.has(id) && desk.has(id))) startup.add(id)
+  const pages = from(PAGE_ROOTS)
   const session = from(SESSION_ROOTS)
   const touchSession = from(TOUCH_SESSION)
   const anySession = (id) => session.has(id) || touchSession.has(id)
@@ -97,25 +127,33 @@ export function viewStages(ids, getModuleInfo) {
     ].filter((id) => isStyle(id) && !OWN_STYLES.test(posix(id))),
   )
   const views = new Map()
+  const later = new Set()
   for (const root of ids) {
     if (startup.has(root) || !getModuleInfo(root)?.dynamicImporters.length) continue
     if (!ours(root)) continue
-    for (const id of reach([root], getModuleInfo)) views.set(id, (views.get(id) || 0) + 1)
+    for (const id of reach([root], getModuleInfo)) {
+      views.set(id, (views.get(id) || 0) + 1)
+      if (!listed(root, [SHELL_ROOTS.desk])) later.add(id)
+    }
   }
   return (id) => {
     if (entries.includes(id)) return null
     if (isElement(posix(id))) {
       if (startup.has(id)) return "element-plus"
       if (dialogs.has(id)) return "element-dialogs"
-      return touch.has(id) || anySession(id) ? "element-session" : "element-views"
+      const inSession = touch.has(id) || desk.has(id) || anySession(id)
+      if (pages.has(id)) return inSession ? "element-pages" : "element-page-parts"
+      return inSession ? "element-session" : "element-views"
     }
     if (startup.has(id) && isStyle(id) && listed(id, UTILITIES)) return "utilities"
     if (startup.has(id)) return "startup"
-    if (viewStyles.has(id))
-      return touch.has(id) ? "styles-touch" : anySession(id) ? "styles-session" : "styles-views"
+    if (viewStyles.has(id)) return anySession(id) ? "styles-session" : "styles-views"
     if (soon.has(id)) return "soon"
     if (dialogs.has(id)) return "dialogs"
     if (touch.has(id)) return "touch"
+    if (desk.has(id)) return later.has(id) ? "desk-parts" : "desk"
+    if (pages.has(id) && anySession(id)) return "pages"
+    if (pages.has(id) && views.get(id) > 1 && ours(id)) return "page-parts"
     if (session.has(id)) return "session"
     if (touchSession.has(id)) return "touch-session"
     return views.get(id) > 1 && ours(id) ? "views" : null
@@ -140,14 +178,19 @@ export function viewChunks() {
       { name: only("element-plus"), priority: 5 },
       { name: only("startup"), priority: 3 },
       { name: only("element-dialogs"), priority: 2.9 },
+      { name: only("element-pages"), priority: 2.85 },
+      { name: only("element-page-parts"), priority: 2.75 },
       { name: only("element-session"), priority: 2.8 },
       { name: only("element-views"), priority: 1.5 },
-      { name: only("styles-touch"), priority: 2.7 },
       { name: only("styles-session"), priority: 2.7 },
       { name: only("styles-views"), priority: 2.7 },
       { name: only("soon"), priority: 2.65 },
       { name: only("dialogs"), priority: 2.6 },
       { name: only("touch"), priority: 2.5 },
+      { name: only("desk-parts"), priority: 2.5 },
+      { name: only("desk"), priority: 2.45 },
+      { name: only("pages"), priority: 2.4 },
+      { name: only("page-parts"), priority: 2.3 },
       { name: only("session"), priority: 2 },
       { name: only("touch-session"), priority: 1.8 },
       { name: only("views"), priority: 1 },

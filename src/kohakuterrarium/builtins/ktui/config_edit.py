@@ -19,6 +19,7 @@ from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.models.offers import model_label
+from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.llm.discovery import discover_models, supports_discovery
 from kohakuterrarium.llm.presets.groups import REASONING_ORDER
 from kohakuterrarium.llm.profiles.backends import is_builtin_backend
@@ -62,14 +63,16 @@ def provider_rows() -> list[dict]:
                     for p in (
                         b.backend_type,
                         b.base_url or "",
-                        "built in" if built_in else "",
+                        say("built in") if built_in else "",
                     )
                     if p
                 ),
                 "value": f"cfg:provider:{name}",
             }
         )
-    rows.append({"label": "+ add a provider", "value": "cfg:provider:", "tone": "info"})
+    rows.append(
+        {"label": say("+ add a provider"), "value": "cfg:provider:", "tone": "info"}
+    )
     return rows
 
 
@@ -79,15 +82,19 @@ def model_rows() -> list[dict]:
         {
             "label": f"{provider}/{name}" if provider else name,
             "detail": one_line(preset.model, 40)
-            + ("" if provider in providers else " · its provider is gone"),
+            + ("" if provider in providers else say(" · its provider is gone")),
             "value": f"cfg:model:{provider}/{name}",
         }
         for (provider, name), preset in sorted(load_presets().items())
     ]
     rows.append(
-        {"label": "Browse provider models", "value": "cfg:catalog:", "tone": "info"}
+        {
+            "label": say("Browse provider models"),
+            "value": "cfg:catalog:",
+            "tone": "info",
+        }
     )
-    rows.append({"label": "+ add a model", "value": "cfg:model:", "tone": "info"})
+    rows.append({"label": say("+ add a model"), "value": "cfg:model:", "tone": "info"})
     return rows
 
 
@@ -104,7 +111,9 @@ def mcp_rows() -> list[dict]:
         }
         for s in load_servers()
     ]
-    rows.append({"label": "+ add an MCP server", "value": "cfg:mcp:", "tone": "info"})
+    rows.append(
+        {"label": say("+ add an MCP server"), "value": "cfg:mcp:", "tone": "info"}
+    )
     return rows
 
 
@@ -115,16 +124,16 @@ def _number(text: str) -> float | None:
 
 async def _check_model(values: dict[str, str]) -> dict[str, str]:
     """Why the answers of the model form are not taken, by field."""
-    wrong = {k: "is needed" for k in ("name", "model") if not values[k].strip()}
+    wrong = {k: say("is needed") for k in ("name", "model") if not values[k].strip()}
     for size in ("max_context", "max_output"):
         if not values[size].strip().isdecimal():
-            wrong[size] = "takes a whole number"
-    return wrong | _check_number(values, "temperature", "takes a number")
+            wrong[size] = say("takes a whole number")
+    return wrong | _check_number(values, "temperature", say("takes a number"))
 
 
 async def _check_server(values: dict[str, str]) -> dict[str, str]:
     wrong = {} if values["name"].strip() else {"name": "is needed"}
-    return wrong | _check_number(values, "connect_timeout", "takes seconds")
+    return wrong | _check_number(values, "connect_timeout", say("takes seconds"))
 
 
 def _check_number(values: dict[str, str], name: str, why: str) -> dict[str, str]:
@@ -156,7 +165,7 @@ class ConfigEdit:
                     await self.shell.chrome.pages.work.new_goal()
         except Exception as exc:
             logger.warning("ktui config edit failed", kind=kind, error=str(exc))
-            self.shell.app.notify(f"{kind}: {one_line(str(exc), 90)}", "error")
+            self.shell.app.notify(f"{say(kind)}: {one_line(str(exc), 90)}", "error")
 
     async def _menu(self, title: str, actions: list[tuple[str, str]]) -> str | None:
         items = [{"label": label, "value": value} for value, label in actions]
@@ -171,10 +180,10 @@ class ConfigEdit:
         backend = load_backends().get(name) if name else None
         if backend is not None:
             built_in = is_builtin_backend(backend)
-            actions = [("login", "sign in / set the key")]
+            actions = [("login", say("sign in / set the key"))]
             if not built_in:
-                actions += [("edit", "edit"), ("delete", "delete")]
-            choice = await self._menu(f"Provider {name}", actions)
+                actions += [("edit", say("edit")), ("delete", say("delete"))]
+            choice = await self._menu(say("Provider {name}", name=name), actions)
             if choice == "login":
                 await shell.sign_in.provider(name)
                 return None
@@ -188,40 +197,40 @@ class ConfigEdit:
             new = values["name"].strip()
             why = ""
             if not new or " " in new:
-                why = "needs a name without spaces"
+                why = say("needs a name without spaces")
             elif backend is None and new in load_backends():
-                why = "is taken by another provider"
+                why = say("is taken by another provider")
             elif backend is not None and new != name:
-                why = "stays as it is: delete the provider and add a new one"
+                why = say("stays as it is: delete the provider and add a new one")
             return {"name": why} if why else {}
 
         values = await shell.forms.ask(
-            "Edit provider" if backend else "Add provider",
+            say("Edit provider") if backend else say("Add provider"),
             [
                 {
                     "name": "name",
-                    "label": "Name",
+                    "label": say("Name"),
                     "value": name,
-                    "hint": "unique id, no spaces",
+                    "hint": say("unique id, no spaces"),
                 },
                 {
                     "name": "backend_type",
-                    "label": "Backend type",
+                    "label": say("Backend type"),
                     "control": "select",
                     "options": BACKEND_TYPES,
                     "value": backend.backend_type if backend else "openai",
                 },
                 {
                     "name": "base_url",
-                    "label": "Base URL",
+                    "label": say("Base URL"),
                     "value": backend.base_url if backend else "",
                     "hint": "https://api.example.com/v1",
                 },
                 {
                     "name": "api_key_env",
-                    "label": "API key variable",
+                    "label": say("API key variable"),
                     "value": backend.api_key_env if backend else "",
-                    "hint": "optional, e.g. MY_API_KEY",
+                    "hint": say("optional, e.g. MY_API_KEY"),
                 },
             ],
             check,
@@ -236,7 +245,7 @@ class ConfigEdit:
             ),
             preserve_api_dialect=True,
         )
-        shell.app.notify(f"provider {new} saved", "success")
+        shell.app.notify(say("provider {new} saved", new=new), "success")
         if backend is None and not get_existing_key(new):
             await shell.sign_in.key(new)
         return new
@@ -246,27 +255,39 @@ class ConfigEdit:
         shell = self.shell
         own = await asyncio.to_thread(presets_of, name)
         if own:
-            too = "its preset" if len(own) == 1 else f"its {len(own)} presets"
+            with_them = many(
+                len(own),
+                "delete the provider and its preset too",
+                "delete the provider and its {n} presets too",
+            )
             choice = await self._menu(
-                f"Delete provider {name}? Its presets: {', '.join(own)}",
+                say(
+                    "Delete provider {name}? Its presets: {presets}",
+                    name=name,
+                    presets=", ".join(own),
+                ),
                 [
-                    ("provider", "delete the provider, keep the presets"),
-                    ("presets", f"delete the provider and {too} too"),
-                    ("no", "cancel"),
+                    ("provider", say("delete the provider, keep the presets")),
+                    ("presets", with_them),
+                    ("no", say("cancel")),
                 ],
             )
             if choice not in ("provider", "presets"):
                 return
         else:
             choice = "provider"
-            if not await shell.panel(Confirm(question=f"Delete provider {name}?")):
+            if not await shell.panel(
+                Confirm(question=say("Delete provider {name}?", name=name))
+            ):
                 return
         deleted = await asyncio.to_thread(remove_backend, name, choice == "presets")
         if deleted is None:
-            shell.app.notify(f"provider {name} is not there any more", "error")
+            shell.app.notify(
+                say("provider {name} is not there any more", name=name), "error"
+            )
             return
         shell.app.notify(
-            " ".join([f"provider {name} deleted.", *told(deleted)]),
+            " ".join([say("provider {name} deleted.", name=name), *told(deleted, say)]),
             "warning" if deleted.without_model else "success",
             10 if told(deleted) else 3,
         )
@@ -281,12 +302,16 @@ class ConfigEdit:
             for name, backend in backends.items()
             if supports_discovery(backend)
         ]
-        provider = await self._menu("Browse provider models · choose provider", choices)
+        provider = await self._menu(
+            say("Browse provider models · choose provider"), choices
+        )
         if not provider:
             return
         models = await discover_models(provider)
         if not models:
-            shell.app.notify(f"{provider} returned no models", "info")
+            shell.app.notify(
+                say("{provider} returned no models", provider=provider), "info"
+            )
             return
         by_id = {model.id: model for model in models}
         items = [
@@ -299,20 +324,34 @@ class ConfigEdit:
         selected = await shell.panel(
             Picker(
                 items=items,
-                title=f"Models · {provider}",
-                placeholder="Filter by name or ID",
+                title=say("Models · {provider}", provider=provider),
+                placeholder=say("Filter by name or ID"),
             )
         )
         if selected not in by_id:
             return
         if await shell.panel(
-            Confirm(question=f"Save preset for {provider}/{selected}?")
+            Confirm(
+                question=say(
+                    "Save preset for {provider}/{selected}?",
+                    provider=provider,
+                    selected=selected,
+                )
+            )
         ):
             preset, created = await asyncio.to_thread(
                 save_discovered_model, provider, by_id[selected]
             )
             shell.app.notify(
-                f"{'Saved' if created else 'Existing preset:'} {provider}/{preset.name}",
+                say(
+                    (
+                        say("Saved {provider}/{name}")
+                        if created
+                        else say("Existing preset: {provider}/{name}")
+                    ),
+                    provider=provider,
+                    name=preset.name,
+                ),
                 "success",
             )
 
@@ -322,68 +361,75 @@ class ConfigEdit:
         preset = load_presets().get((provider, name)) if key else None
         if preset is not None:
             choice = await self._menu(
-                f"Model {key}",
+                say("Model {key}", key=key),
                 [
-                    ("default", "make it the default"),
-                    ("edit", "edit"),
-                    ("delete", "delete"),
+                    ("default", say("make it the default")),
+                    ("edit", say("edit")),
+                    ("delete", say("delete")),
                 ],
             )
             if choice == "default":
                 identifier, error = resolve_and_set_default(key)
                 shell.app.notify(
-                    error or f"default model: {identifier}",
+                    error or say("default model: {identifier}", identifier=identifier),
                     "error" if error else "success",
                 )
                 return
             if choice == "delete":
-                if await shell.panel(Confirm(question=f"Delete model {key}?")):
+                if await shell.panel(
+                    Confirm(question=say("Delete model {key}?", key=key))
+                ):
                     delete_profile(name, provider)
-                    shell.app.notify(f"model {key} deleted", "success")
+                    shell.app.notify(say("model {key} deleted", key=key), "success")
                 return
             if choice != "edit":
                 return
         backends = load_backends()
         values = await shell.forms.ask(
-            "Edit model" if preset else "Add model",
+            say("Edit model") if preset else say("Add model"),
             [
-                {"name": "name", "label": "Name", "value": name, "hint": "e.g. my-gpt"},
+                {
+                    "name": "name",
+                    "label": say("Name"),
+                    "value": name,
+                    "hint": say("e.g. my-gpt"),
+                },
                 {
                     "name": "provider",
-                    "label": "Provider",
+                    "label": say("Provider"),
                     "control": "select",
                     "options": sorted(backends),
                     "value": provider or min(backends, default=""),
                 },
                 {
                     "name": "model",
-                    "label": "Model id",
+                    "label": say("Model id"),
                     "value": preset.model if preset else "",
-                    "hint": "what the provider calls it",
+                    "hint": say("what the provider calls it"),
                 },
                 {
                     "name": "max_context",
-                    "label": "Context window",
+                    "label": say("Context window"),
                     "value": str(preset.max_context if preset else 256000),
                 },
                 {
                     "name": "max_output",
-                    "label": "Max output",
+                    "label": say("Max output"),
                     "value": str(preset.max_output if preset else 65536),
                 },
                 {
                     "name": "temperature",
-                    "label": "Temperature",
+                    "label": say("Temperature"),
                     "value": (
                         ""
                         if not preset or preset.temperature is None
                         else str(preset.temperature)
                     ),
-                    "hint": "empty: the provider's",
+                    "hint": say("empty: the provider's"),
                 },
                 {
                     "name": "reasoning_effort",
-                    "label": "Reasoning effort",
+                    "label": say("Reasoning effort"),
                     "control": "select",
                     "options": EFFORTS,
                     "value": preset.reasoning_effort if preset else "",
@@ -408,7 +454,14 @@ class ConfigEdit:
             updated.api_dialect = None
         same = preset is None or (to, new) == (provider, name)
         save_profile(updated, preserve_api_dialect=same)
-        shell.app.notify(f"model {updated.provider}/{updated.name} saved", "success")
+        shell.app.notify(
+            say(
+                "model {provider}/{name} saved",
+                provider=updated.provider,
+                name=updated.name,
+            ),
+            "success",
+        )
 
     # -- MCP ------------------------------------------------------------
 
@@ -420,42 +473,47 @@ class ConfigEdit:
         )
         if server is not None:
             choice = await self._menu(
-                f"MCP server {name}", [("edit", "edit"), ("delete", "delete")]
+                say("MCP server {name}", name=name),
+                [("edit", say("edit")), ("delete", say("delete"))],
             )
             if choice == "delete":
-                if await shell.panel(Confirm(question=f"Delete MCP server {name}?")):
+                if await shell.panel(
+                    Confirm(question=say("Delete MCP server {name}?", name=name))
+                ):
                     save_servers([s for s in servers if s.get("name") != name])
-                    shell.app.notify(f"MCP server {name} deleted", "success")
+                    shell.app.notify(
+                        say("MCP server {name} deleted", name=name), "success"
+                    )
                 return
             if choice != "edit":
                 return
         server = server or {}
         values = await shell.forms.ask(
-            "Edit MCP server" if name else "Add MCP server",
+            say("Edit MCP server") if name else say("Add MCP server"),
             [
-                {"name": "name", "label": "Name", "value": name},
+                {"name": "name", "label": say("Name"), "value": name},
                 {
                     "name": "transport",
-                    "label": "Transport",
+                    "label": say("Transport"),
                     "control": "select",
                     "options": TRANSPORTS,
                     "value": choice_for_transport(server.get("transport")),
                 },
                 {
                     "name": "command",
-                    "label": "Command",
+                    "label": say("Command"),
                     "value": server.get("command", ""),
-                    "hint": "stdio: the program to run",
+                    "hint": say("stdio: the program to run"),
                 },
                 {
                     "name": "url",
                     "label": "URL",
                     "value": server.get("url", ""),
-                    "hint": "streamable_http / sse: the endpoint",
+                    "hint": say("streamable_http / sse: the endpoint"),
                 },
                 {
                     "name": "connect_timeout",
-                    "label": "Timeout (s)",
+                    "label": say("Timeout (s)"),
                     "value": str(server.get("connect_timeout") or ""),
                 },
             ],
@@ -478,4 +536,6 @@ class ConfigEdit:
             }
         )
         save_servers(kept)
-        shell.app.notify(f"MCP server {new} saved · new sessions use it", "success")
+        shell.app.notify(
+            say("MCP server {new} saved · new sessions use it", new=new), "success"
+        )

@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed bottom-[calc(1rem+env(safe-area-inset-bottom)+var(--kt-keyboard,0px))] right-[calc(1rem+env(safe-area-inset-right))] flex flex-col gap-2 z-[9999] pointer-events-none">
+  <div ref="stack" class="fixed right-[calc(1rem+env(safe-area-inset-right))] flex flex-col gap-2 z-[9999] pointer-events-none" :style="{ bottom }">
     <div v-for="t in notifications.toasts.slice(-6)" :key="t.id" class="min-w-64 max-w-96 rounded-lg border border-solid px-3 py-2 text-xs shadow-lg backdrop-blur bg-white/95 dark:bg-warm-900/95 pointer-events-auto flex items-start gap-2" :class="levelBorder(t.level)">
       <div :class="levelIcon(t.level)" class="text-base shrink-0 mt-0.5" />
       <div class="flex-1 min-w-0">
@@ -19,11 +19,36 @@
 </template>
 
 <script setup>
+import { onBeforeUnmount, ref, watch } from "vue"
+
 import { useNotificationsStore } from "@/features/attention/store/notifications"
+import { aboveBars } from "@/features/pointing/where"
+import { useSoftKeyboard } from "@/platform/device/useSoftKeyboard"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const notifications = useNotificationsStore()
 const i18n = useI18n()
+
+// ── Above the composer or the navigation it would cover ──────────
+const { covered } = useSoftKeyboard()
+const stack = ref(null)
+const bottom = ref("")
+let frame = 0
+
+/** Every frame while one is shown: the composer grows, and another page may open. */
+function follow() {
+  frame = notifications.toasts.length ? requestAnimationFrame(follow) : 0
+  const { left, right } = stack.value.getBoundingClientRect()
+  const bars = [...document.querySelectorAll("[data-bottom-bar]")].map((bar) => bar.getBoundingClientRect()).filter((bar) => bar.left < right && bar.right > left)
+  bottom.value = `calc(${aboveBars(bars, window.innerHeight - covered.value)} + ${covered.value}px)`
+}
+
+watch(
+  () => notifications.toasts.length,
+  () => frame || follow(),
+  { flush: "post" },
+)
+onBeforeUnmount(() => cancelAnimationFrame(frame))
 
 function act(toast, action) {
   notifications.dismiss(toast.id)

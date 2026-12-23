@@ -22,6 +22,7 @@ from kohakuterrarium.builtins.tui.widgets import (
 )
 from kohakuterrarium.core.compact.shown import signed_summary, skipped_words
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.session.file_note import file_note_text
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
@@ -62,8 +63,13 @@ def _group_into_turns(events: list[dict]) -> list[dict]:
                 "trigger_content": content_display_text(evt.get("content", "")),
                 "steps": [],
             }
-        elif etype in ("compact_start", "compact_complete", "compact_skipped"):
-            # Background compaction belongs to the nearest active or prior turn.
+        elif etype in (
+            "compact_start",
+            "compact_complete",
+            "compact_skipped",
+            "file_note",
+        ):
+            # Written beside the turns: belongs to the nearest active or prior one.
             target = current if current else (turns[-1] if turns else None)
             if target:
                 target["steps"].append((etype, evt))
@@ -256,6 +262,9 @@ def _build_turn_widgets(
             widgets.append(
                 CompactSummaryBlock(f"(skipped: {skipped_words(reason)})", done=True)
             )
+
+        elif step_type == "file_note":
+            widgets.append(SystemNotice(file_note_text(data), command="Session file"))
 
         elif step_type == "processing_error":
             text = f"{data.get('error_type') or 'Error'}: {data.get('error', '')}"

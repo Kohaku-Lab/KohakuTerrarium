@@ -14,6 +14,7 @@ from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.llm.cost import add_cost, cost_fields
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
 from kohakuterrarium.modules.output.router.turn import fails_turn
+from kohakuterrarium.session.file_note import FILE_NOTE
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -44,9 +45,11 @@ class SessionActivityMixin:
         "compact_decision": "_handle_compact_decision",
         "turn_token_usage": "_handle_turn_token_usage",
         "plugin_hook_timing": "_handle_plugin_hook_timing",
+        "session_info": "_handle_session_info",
         "cache_stats": "_handle_cache_stats",
         "assistant_reasoning": "_handle_assistant_reasoning",
         "scratchpad_write": "_handle_scratchpad_write",
+        FILE_NOTE: "_handle_file_note",
         # Suppress duplicate activity rows for what the agent persists itself.
         "user_input_injected": "_handle_already_recorded",
         CHANGED_EVENT: "_handle_already_recorded",
@@ -72,6 +75,9 @@ class SessionActivityMixin:
                 f"activity:{activity_type}",
                 {"name": name, "detail": detail, **metadata},
             )
+
+    def _handle_file_note(self, name: str, detail: str, metadata: dict) -> None:
+        self._record(FILE_NOTE, metadata["note"], in_turn=False)
 
     def _skip_activity(self, name: str, detail: str, metadata: dict) -> None:
         """An activity that is only for whoever watches now."""
@@ -477,6 +483,7 @@ class SessionActivityMixin:
                 "trigger_channel": metadata.get("trigger_channel", ""),
                 "trigger_sender": metadata.get("trigger_sender", ""),
                 "output_preview": metadata.get("output_preview", ""),
+                "answered": metadata.get("answered") or [],
             },
         )
 
@@ -536,15 +543,42 @@ class SessionActivityMixin:
     def _handle_plugin_hook_timing(
         self, name: str, detail: str, metadata: dict
     ) -> None:
+        """Record a call that blocked; the others are summed up for their turn."""
+        hook, plugin = metadata.get("hook", name), metadata.get("plugin", "")
+        duration_ms = metadata.get("duration_ms", 0)
+        if not metadata.get("blocked"):
+            turn_index, branch_id = self._current_turn_branch()
+            self._hook_times.add(
+                turn_index,
+                branch_id,
+                self._current_parent_path(),
+                plugin=plugin,
+                hook=hook,
+                duration_ms=duration_ms,
+            )
+            return
         self._record(
             "plugin_hook_timing",
             {
-                "hook": metadata.get("hook", name),
-                "plugin": metadata.get("plugin", ""),
-                "duration_ms": metadata.get("duration_ms", 0),
-                "blocked": bool(metadata.get("blocked", False)),
+                "hook": hook,
+                "plugin": plugin,
+                "duration_ms": duration_ms,
+                "blocked": True,
             },
         )
+
+    def _handle_session_info(self, name: str, detail: str, metadata: dict) -> None:
+        """Published when a creature has started, so its start hooks come first."""
+        self._write_hook_times()
+        self._record(
+            "activity:session_info", {"name": name, "detail": detail, **metadata}
+        )
+
+    def _write_hook_times(
+        self, *, but: tuple[int | None, int | None] | None = None
+    ) -> None:
+        for data, *stamp in self._hook_times.take(but=but):
+            self._append_event_at("plugin_hook_timing", data, *stamp)
 
     def _handle_cache_stats(self, name: str, detail: str, metadata: dict) -> None:
         self._record(

@@ -158,7 +158,7 @@ stands for `/api/sessions/wiring/{session_id}/creatures/{creature_id}`.
 | `DELETE {topology}/creatures/{creature_id}/wire` | Take that back, with the same body. |
 | `POST {topology}/connect` | Connect two creatures: `{sender, receiver, channel?}`. Creatures of two sessions make one session of them. |
 | `POST {topology}/disconnect` | Cut the connection, with the same body. |
-| `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | Make one session of two. Query: `channel`, an existing channel to use. Returns `{"session_id", "merged"}`. |
+| `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | Make one session of two. Query: `channel`, an existing channel to use; with `creature` (one of session b) and `direction` (`send` or `listen`) only that creature is put on the channel of session a, and only that way. Without `creature` a creature of each session is connected. Returns `{"session_id", "merged"}`. |
 | `GET \| POST {wiring}/outputs` | The [output wires](../guides/terrariums.md#output-wiring) of a creature, or a new one: `{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`. |
 | `DELETE {wiring}/outputs/{edge_id}` | Remove a wire. |
 | `GET {wiring}/sinks`, `DELETE {wiring}/sinks/{sink_id}` | Further outputs attached to the creature. The list is always empty. |
@@ -348,6 +348,21 @@ What deleting a session concerns, for the question before it: `files` and `bytes
 (its pictures, videos and other files), `shown_elsewhere` (another saved session
 may show them, so they stay), `pearls`, `node` (the machines with a copy) and
 `node_away` (then `node` names only those that are away).
+
+### `GET /api/sessions/left-files`
+
+The files that sessions left on the disk and no saved session shows as its own:
+`{"items", "files", "bytes"}`, the largest item first. An item has `id`, `kind`,
+`name`, `title`, `files`, `bytes`, `last_changed`, `maybe_shown` and `samples` (up to
+four pictures as `{"session", "artifact"}`). `kind` is `deleted_session`, or
+`before_upgrade` for the older copies of a session that goes on in a newer file
+while its first file is gone. With `maybe_shown` another saved session may still show
+some of them.
+
+### `POST /api/sessions/left-files/delete`
+
+Delete the files of the items in `{"ids": [...]}`. The answer is the new list, with
+the ids that could not be deleted in `kept`.
 
 ### `POST /api/sessions/{session_name}/resume`
 
@@ -544,7 +559,7 @@ Every change is a version, kept in the session. `{base}` stands for
 | `GET /api/sessions/{session_id}/pearls` | The lists of all creatures of the session at once: `{"creatures": {"<creature_id>": <as GET {base}>}}`. A creature that cannot be read within a few seconds is left out. |
 | `GET /api/pearls` | The newest version of every pearl of all saved sessions, changed last first: `{"pearls", "sessions", "total", "unread"}`. Query `search`, `kind`, `limit` (default 60, at most 1000), `offset`, and `refresh`, which looks for new session files first. `unread` counts the sessions that did not fit into the time of this answer; asking again goes on with them. |
 | `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | The newest version of a pearl as this computer has it saved, by the `session` and `creature` of its row in `GET /api/pearls`: the fields of one version, with `kind`, `number` and `artifact`. |
-| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | Delete it by those names, whether the session runs or not. `204`; `409` while the machine that may still run the session is away. |
+| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | Delete it by those names, whether the session runs or not. Returns `node` and `node_waits`: when true, the machines in `node` are away or did not answer, and delete it from their copies once they are back. |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | Append that version as the newest one; returns the updated list. `409` when it already is the newest. |
 | `POST {base}/{pearl_id}/versions` | Append the user's own version. Body `{"based_on": "<version_id>", "content"?, "title"?}`; returns the updated list. `409`, and nothing is saved, when `based_on` is not the newest version. |
 | `POST {base}` | Make a pearl. Body `{"kind", "title", "content"}`, or for an image `{"kind": "image", "artifact"}` with the path of a picture in the session's artifacts; returns the updated list with the new `pearl_id`. What a pearl of that kind already holds returns that pearl. |

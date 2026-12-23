@@ -48,6 +48,26 @@ describe("a message of a channel", () => {
     expect(wrapper.text()).not.toContain("2026-12-23T")
   })
 
+  it("opens a creature's chat at its answer, once that chat is read", async () => {
+    const message = row("m1", "human", "Who?", { answeredBy: ["ann", "bob"] })
+    const { wrapper, chat, viewport } = show(message, { chat: { historyPageByTab: {} } })
+    const names = wrapper.findAll("[data-test=room-answered] button")
+    expect(names.map((name) => name.text())).toEqual(["ann", "bob"])
+    await names[1].trigger("click")
+    expect([chat.activeTab, viewport.shown]).toEqual(["bob", []])
+    chat.messagesByTab.bob = [
+      { id: "a0", role: "assistant", content: "before" },
+      { id: "t1", role: "trigger", messageId: "m1" },
+      { id: "a1", role: "assistant", content: "", parts: [{ type: "tool" }] },
+      { id: "a2", role: "assistant", content: "", parts: [{ type: "text", content: "Me" }] },
+      { id: "t2", role: "trigger", messageId: "m2" },
+      { id: "a3", role: "assistant", content: "later" },
+    ]
+    chat.historyPageByTab.bob = { initialized: true }
+    await flushPromises()
+    expect(viewport.shown).toEqual(["a2"])
+  })
+
   it("answers with an inline UI block to its own message", async () => {
     const text = 'Which?\n\n<ui>\n<button send="North">Go</button>\n</ui>'
     const { wrapper, chat } = show(row("m1", "ann", text))

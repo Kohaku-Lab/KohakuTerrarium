@@ -12,6 +12,8 @@ from pathlib import Path
 from kohakutui import THEMES
 
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.language import LANGUAGES as OFFERED
+from kohakuterrarium.utils.language import prefer
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -27,6 +29,8 @@ ATTENTION = {
 }
 # auto: OSC 8 hyperlinks on a terminal; text writes "name (url)" for terminals that drop OSC 8
 LINKS = ("auto", "osc8", "text")
+# auto: the language of the computer
+LANGUAGES = ("auto", *OFFERED)
 
 
 @dataclass
@@ -37,6 +41,7 @@ class KtuiConfig:
     theme: str = "kohaku-dark"
     verbosity: str = "medium"
     links: str = "auto"
+    language: str = "auto"
     # full-screen panels ("rail", "side"): {"width": int, "collapsed": bool}
     panes: dict = field(default_factory=dict)
     # attention, as the web's notification settings: the terminal title follows the
@@ -66,6 +71,10 @@ class KtuiConfig:
         config = cls(**{k: v for k, v in values.items() if k in known})
         return config.normalized()
 
+    def speak(self) -> None:
+        """Everything this process says is in the chosen language from now on."""
+        prefer(self.language)
+
     def normalized(self) -> "KtuiConfig":
         """Replaces unknown choices with the defaults."""
         if self.renderer not in RENDERERS:
@@ -76,6 +85,8 @@ class KtuiConfig:
             self.verbosity = "medium"
         if self.links not in LINKS:
             self.links = "auto"
+        if self.language not in LANGUAGES:
+            self.language = "auto"
         given = self.attention if isinstance(self.attention, dict) else {}
         self.attention = {k: bool(given.get(k, v)) for k, v in ATTENTION.items()}
         if not isinstance(self.taken, dict):

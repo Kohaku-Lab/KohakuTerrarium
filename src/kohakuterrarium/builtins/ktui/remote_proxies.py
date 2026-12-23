@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, urlsplit
 from uuid import uuid4
 
-from kohakuterrarium.builtins.ktui.absence import absence_in, absence_of
+from kohakuterrarium.builtins.ktui.absence import Absence, absence_in, absence_of
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.remote_parts import (
@@ -27,6 +27,7 @@ from kohakuterrarium.builtins.ktui.remote_parts import (
 )
 from kohakuterrarium.builtins.ktui.splits import Moved
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import ui_notify
 from kohakuterrarium.utils.host_api import is_loopback
 from kohakuterrarium.utils.logging import get_logger
@@ -47,7 +48,7 @@ class NotAttachedLocally(RuntimeError):
     """An action only a local engine can do."""
 
     def __init__(self) -> None:
-        super().__init__(NOT_HERE)
+        super().__init__(say(NOT_HERE))
 
 
 @dataclass
@@ -394,8 +395,10 @@ class RemoteAgent:
         self.llm_name = str((body or {}).get("model") or selector)
         await self.session.refresh_creatures()
         return CommandResult(
-            output=f"Switched to: {self.llm_name}",
-            data=ui_notify(f"Model switched to {self.llm_name}", level="success"),
+            output=say("Switched to: {name}", name=self.llm_name),
+            data=ui_notify(
+                say("Model switched to {name}", name=self.llm_name), level="success"
+            ),
         )
 
 
@@ -434,6 +437,8 @@ class RemoteCreature:
         self.listen_channels = list(info.get("listen_channels") or [])
         self.send_channels = list(info.get("send_channels") or [])
         self.is_privileged = bool(info.get("is_privileged"))
+        # whose chat is shown first
+        self.is_root = bool(info.get("is_root"))
         self.parent_creature_id = info.get("parent_creature_id")
         # last contact and whether it waits, for one whose agent runs outside KT
         self.guest = info.get("guest")
@@ -441,6 +446,12 @@ class RemoteCreature:
         self.absence = absence_in(info)
         # how many may live below it; None from a server that does not say
         self.growth = info.get("spawn")
+
+    def left(self, away: Absence | None) -> None:
+        """Its session does not run in the server now: it is ``away``, or stopped."""
+        self.absence = away
+        self.agent.processing = False
+        self.agent._running = away is not None
 
 
 class RemoteEngine:

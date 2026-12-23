@@ -381,6 +381,22 @@ describe("graph model", () => {
     expect(predictChannelRemoval(wired, channelNodeId("g", "x"))).toEqual([["a", "b"]])
   })
 
+  it("draws a wire to a creature on another machine, which is named by its id", () => {
+    const across = buildGraphModel({
+      graphs: [
+        {
+          graph_id: "g",
+          creatures: [
+            { creature_id: "a_1", name: "a", running: true },
+            { creature_id: "b_2", name: "b", running: true, home_node: "desk" },
+          ],
+          output_edges: [{ edge_id: "e", from: "a_1", to: "b_2", to_creature_id: "" }],
+        },
+      ],
+    })
+    expect(across.edges).toEqual([expect.objectContaining({ kind: "wire", target: "b_2" })])
+  })
+
   it("tolerates an empty or missing snapshot", () => {
     expect(buildGraphModel(null).creatures).toEqual([])
     expect(buildGraphModel({ graphs: [{ creatures: [creature("x")] }] }).sessions).toEqual([])

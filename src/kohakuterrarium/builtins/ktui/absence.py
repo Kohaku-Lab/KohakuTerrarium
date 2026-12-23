@@ -4,14 +4,23 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from kohakuterrarium.builtins.ktui.words import say
+
 MARK = "–"
 LATER = {
-    "stop": "stops",
-    "kill": "stops",
-    "pause": "pauses",
+    "stop": "stops once it is back",
+    "kill": "stops once it is back",
+    "pause": "pauses once it is back",
     # with its whole session
-    "stop_session": "stops",
-    "end_session": "ends",
+    "stop_session": "stops once it is back",
+    "end_session": "ends once it is back",
+}
+THEN = {
+    "stop": "then stops",
+    "kill": "then stops",
+    "pause": "then pauses",
+    "stop_session": "then stops",
+    "end_session": "then ends",
 }
 
 
@@ -29,29 +38,38 @@ class Absence:
 
     @property
     def later(self) -> str:
-        return f"{LATER[self.held]} once it is back" if self.held else ""
+        return say(LATER[self.held]) if self.held else ""
 
     @property
     def brief(self) -> str:
         """Both on two short lines, for a narrow column."""
-        then = f"then {LATER[self.held]}" if self.held else ""
-        return f"away {self._left()}".rstrip() + f"\n{then}"
+        then = say(THEN[self.held]) if self.held else ""
+        return (
+            f"{say('away {left}', left=self._left()).rstrip()}\n{then}"
+            if self.since
+            else f"{say('away')}\n{then}"
+        )
 
     @property
     def kept(self) -> str:
         """Up to when what is shown of it reaches, and why."""
-        upto = f"as of {left}; " if (left := self._left()) else ""
-        return f"{upto}{self.machine} is away"
+        if left := self._left():
+            return say(
+                "as of {left}; {machine} is away", left=left, machine=self.machine
+            )
+        return say("{machine} is away", machine=self.machine)
 
     def _left(self) -> str:
         if not self.since:
             return ""
         left = datetime.fromtimestamp(self.since)
         today = left.date() == datetime.now().date()
-        return f"{left:%H:%M}" if today else f"{left:%b %d %H:%M}"
+        return f"{left:%H:%M}" if today else f"{left:%m-%d %H:%M}"
 
     def __str__(self) -> str:
-        return f"away since {self._left()}" if self.since else "away"
+        return (
+            say("away since {left}", left=self._left()) if self.since else say("away")
+        )
 
 
 def absence_in(info: dict[str, Any]) -> Absence | None:
@@ -60,6 +78,15 @@ def absence_in(info: dict[str, Any]) -> Absence | None:
         return None
     machine, held = str(info.get("home_node") or ""), str(info.get("held") or "")
     return Absence(machine, float(info["away_since"]), held)
+
+
+def session_away(machines: list[dict[str, Any]], session_id: str) -> Absence | None:
+    """The machine that has a session, of those a server says are away."""
+    for one in machines:
+        if session_id in (one.get("sessions") or ()):
+            held = str((one.get("stopping") or {}).get(session_id) or "")
+            return Absence(str(one["node_id"]), float(one.get("last_seen") or 0), held)
+    return None
 
 
 def absence_of(creature: Any) -> Absence | None:

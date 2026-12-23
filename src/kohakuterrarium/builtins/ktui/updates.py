@@ -6,6 +6,7 @@ the launcher's cache (``check_cache_hours``), off the UI thread, and nothing is 
 import asyncio
 from typing import Any
 
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.launcher import settings as launcher_settings
 from kohakuterrarium.launcher.feeds import FeedError, resolve_feed
 from kohakuterrarium.launcher.migration import is_launcher_install
@@ -37,7 +38,10 @@ async def notice(app: Any) -> None:
     """Tells ``app``'s user about a newer release, if there is one."""
     version = await asyncio.to_thread(newer_release)
     if version:
-        app.notify(f"KohakuTerrarium {version} is out · kt self-update", "info")
+        app.notify(
+            say("KohakuTerrarium {version} is out · kt self-update", version=version),
+            "info",
+        )
 
 
 __all__ = ["newer_release", "notice"]

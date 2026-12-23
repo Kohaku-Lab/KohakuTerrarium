@@ -1,11 +1,17 @@
 """What a creature says in a channel before the others can listen to it again."""
 
+import asyncio
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
 from fastapi import FastAPI
 
+import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.api import deps
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.boot_restore import restore_on_boot
 from kohakuterrarium.api.deps import (
     get_present_service,
     get_service,
@@ -17,7 +23,10 @@ from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.adapters import TerrariumBroadcastAdapter
+from kohakuterrarium.laboratory.adapters import (
+    TerrariumBroadcastAdapter,
+    TerrariumOutputWireAdapter,
+)
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
@@ -103,6 +112,74 @@ async def test_they_arrive_once_and_in_order(tmp_path, monkeypatch, speaker):
 
         await wait_until(lambda: "three" in heard(), timeout=10)
         assert heard() == ["one", "two", "three"]
+
+
+@pytest.fixture
+def no_service_left():
+    yield
+    deps.set_service(None)
+
+
+@pytest.mark.usefixtures("no_service_left")
+async def test_what_the_host_says_outlasts_restarts_before_a_worker_joins(
+    tmp_path, monkeypatch
+):
+    """On a channel, directly and by a wire; each once, in the order it was said."""
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.05)
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+    adopt = Terrarium.adopt_session
+
+    async def adopt_slowly(engine, *args, **how):
+        done = await adopt(engine, *args, **how)
+        # What waited is tried again before the host knows whom the session misses.
+        await asyncio.sleep(0.3)
+        return done
+
+    monkeypatch.setattr(Terrarium, "adopt_session", adopt_slowly)
+    app = SimpleNamespace(state=SimpleNamespace(scopes=None, auth_config=AuthConfig()))
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        _lead, far = await _team(one)
+        TerrariumOutputWireAdapter(one.engine, one.client)
+
+        async def say(text):
+            engine = one.node.engine
+            lead, _talk = _channel(engine, "lead")
+            await _say(engine, "lead", f"{text} to all")
+            direct = await engine._group_link.send(lead, "far", f"{text} to you")
+            event = {"type": "creature_output", "content": f"{text} by wire"}
+            where = {
+                "source_creature_id": lead.creature_id,
+                "source_graph_id": lead.graph_id,
+            }
+            await engine._output_wire_adapter.forward_event(
+                target_name="far", event=event, **where
+            )
+            return direct
+
+        await one.leave()
+        assert (await say("one")).held_for
+        for text in ("two", "three"):
+            await one.restart_host()
+            monkeypatch.setattr(run_state, "BOOT_ID", f"boot {text}")
+            deps.set_service(one.service)
+            (came,) = await restore_on_boot(app)
+            assert came["status"] == "restored", came
+            assert (await say(text)).held_for
+        await one.come_back()
+        await take_in(one.service, "w1")
+
+        _far, channel = _channel(one.engine, "far")
+        said = ["one", "two", "three"]
+        await wait_until(
+            lambda: all(f"three {how}" in read_by(far) for how in ("to you", "by wire"))
+            and any("three" in str(m.content) for m in channel.history),
+            timeout=10,
+        )
+        assert [m.content for m in channel.history] == [f"{x} to all" for x in said]
+        for how in ("to you", "by wire"):
+            places = [read_by(far).find(f"{x} {how}") for x in said]
+            assert -1 not in places and places == sorted(places), how
+            assert [read_by(far).count(f"{x} {how}") for x in said] == [1, 1, 1]
 
 
 async def test_whoever_speaks_is_told_when_nobody_will_listen_again(

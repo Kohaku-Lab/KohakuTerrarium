@@ -1,27 +1,57 @@
 """Resolve retired session files only when resuming execution."""
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import SessionNotResumableError
+from kohakuterrarium.session.files import same_session
 from kohakuterrarium.session.readonly.view import SessionReadView
-from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
+from kohakuterrarium.session.repair.check import looks_broken
+from kohakuterrarium.session.store.lifecycle.version import (
+    FORMAT_VERSION,
+    archive_family,
+)
+from kohakuterrarium.utils.deferred import deferred
+
+# Only a resume that opens the file mends it.
+mend_if_broken = deferred("kohakuterrarium.session.repair.mend:mend_if_broken")
 
 SUCCESSOR_KEY = "resume_successor"
 
 
-def _latest_resume_file(path: Path) -> Path:
-    """Select a format companion without copying live SQLite/WAL files."""
-    stem, separator, suffix = path.name.rpartition(".v")
-    bare = path.with_name(stem) if separator and suffix.isdigit() else path
-    candidates = []
-    for candidate in bare.parent.glob(f"{bare.name}.v*"):
-        version = candidate.name.rsplit(".v", 1)[-1]
-        if version.isdigit() and candidate.is_file():
-            candidates.append((int(version), 0, candidate))
+def merged_into(meta: Mapping[str, Any]) -> Path | None:
+    """The file that continues a session since it was merged, once that is complete."""
+    marker = meta.get(SUCCESSOR_KEY)
+    if not isinstance(marker, dict) or marker.get("kind") != "merge":
+        return None
+    match marker.get("state"), marker.get("targets"):
+        case "ready", [{"path": str(path)}] if path:
+            return Path(path)
+    return None
+
+
+def current_file(path: str | Path) -> Path:
+    """The newest file this version can read of the session at ``path``.
+
+    ``path`` itself when nothing newer is there, also if it does not exist. A
+    damaged file is chosen only when it is all there is.
+    """
+    path = Path(path)
+    family = archive_family(path)
+    candidates = [
+        (version, 0, file)
+        for version, file in family
+        if version is not None and file.is_file()
+    ]
+    if any(not looks_broken(file) for _, file in family):
+        candidates = [item for item in candidates if not looks_broken(item[2])]
+        if not candidates and path.exists() and looks_broken(path):
+            path = next(f for version, f in family if version is None)
+    bare = next((file for version, file in family if version is None), None)
     if not candidates:
-        return path
-    if bare.is_file():
+        return bare if bare is not None and not path.exists() else path
+    if bare is not None and bare.is_file() and not looks_broken(bare):
         with SessionReadView(bare) as view:
             try:
                 version = int(view.get("meta", "format_version", 1))
@@ -32,13 +62,41 @@ def _latest_resume_file(path: Path) -> Path:
     return max(readable or candidates)[2]
 
 
+def _was_deleted(path: Path) -> bool:
+    """Whether nothing is left of the session at ``path``, in a folder that is there."""
+    return path.parent.is_dir() and not archive_family(path)
+
+
+def _in_force(marker: Any, folder: Path) -> Any:
+    """``marker`` of a session in ``folder``, or None when all that continues it was deleted."""
+    targets = marker.get("targets") if isinstance(marker, Mapping) else None
+    if not isinstance(targets, list) or not targets:
+        return marker
+    paths = [one.get("path") if isinstance(one, Mapping) else None for one in targets]
+    if all(isinstance(path, str) and path for path in paths):
+        if all(_was_deleted(folder / path) for path in paths):
+            return None
+    return marker
+
+
+def _highest_file(path: Path) -> Path:
+    """The file of the newest format this version reads, by the names alone."""
+    known = [
+        (version or 0, file)
+        for version, file in archive_family(path)
+        if (version or 0) <= FORMAT_VERSION
+    ]
+    return max(known, default=(0, path))[1]
+
+
 def resolve_resume_path(
     path: str | Path, *, session_dir: str | Path | None = None
 ) -> Path:
     """Follow explicit merge successors without changing historical lookups.
 
-    A missing, unfinished, or ambiguous successor never falls back to the
-    retired file. API callers supply their authorized session directory.
+    An unreadable, unfinished, or ambiguous successor never falls back to the
+    retired file; one whose successor was deleted is a session of its own
+    again. API callers supply their authorized session directory.
     """
     current = Path(path).expanduser()
     root = Path(session_dir).expanduser().resolve() if session_dir is not None else None
@@ -50,7 +108,11 @@ def resolve_resume_path(
             raise SessionNotResumableError(
                 "Resume successor is outside the session directory"
             )
-        current = _latest_resume_file(current).resolve()
+        # A damaged file is mended before an older one is taken in its place.
+        for file in dict.fromkeys((_highest_file(current), current_file(current))):
+            mend_if_broken(file, thorough=True)
+        current = current_file(current)
+        current = current.resolve()
         if root is not None and not current.is_relative_to(root):
             raise SessionNotResumableError(
                 "Resume successor is outside the session directory"
@@ -76,7 +138,7 @@ def resolve_resume_path(
             raise SessionNotResumableError(
                 "Resume successor conversation identity changed"
             )
-        successor = meta.get(SUCCESSOR_KEY)
+        successor = _in_force(meta.get(SUCCESSOR_KEY), current.parent)
         if successor is None:
             manifest = meta.get("live_graph_manifest")
             agents = (
@@ -133,20 +195,24 @@ def resolve_resume_path(
 
 
 def reject_retired_writer(store: Any) -> None:
-    """Revalidate retirement after acquiring a live resume's writer lock."""
-    if store.meta.get(SUCCESSOR_KEY) is not None:
+    """Revalidate retirement after acquiring a live resume's writer lock.
+
+    A store whose successor was deleted is a session of its own from here on.
+    """
+    marker = store.meta.get(SUCCESSOR_KEY)
+    if marker is None:
+        return
+    if _in_force(marker, Path(store.path).parent) is not None:
         raise SessionNotResumableError(
             "Session was superseded during resume; retry using its current successor"
         )
+    store.meta.pop(SUCCESSOR_KEY, None)
 
 
 def active_resume_graph(engine: Any, path: Path) -> str | None:
     """Find an already-adopted canonical file without rebuilding its agents."""
     for graph_id, store in engine._session_stores.items():
-        if (
-            Path(store.path).resolve() == path.resolve()
-            and graph_id in engine._topology.graphs
-        ):
+        if same_session(store.path, path) and graph_id in engine._topology.graphs:
             with SessionReadView(path) as view:
                 identity = view.get("meta", "conversation_id")
             if store.meta.get("conversation_id") != identity:

@@ -6,38 +6,19 @@ explicit directory and prefers the highest available format version.
 """
 
 import os
-import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from kohakuterrarium.session.files import (
+    is_session_file_name,
+    normalize_session_stem,
+    version_in_name,
+)
 from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.repair.check import looks_broken
 
-_VERSIONED_SUFFIX_RE = re.compile(r"\.kohakutr\.v[0-9]+\Z")
-
-
-def is_session_file_name(name: str) -> bool:
-    """Return whether a file name has a supported session-file form.
-
-    Locks, Drive stores and SQLite sidecars of a session are companions, not
-    session files, whether or not the session file is versioned.
-    """
-    return (
-        name.endswith((".kohakutr", ".kt"))
-        or _VERSIONED_SUFFIX_RE.search(name) is not None
-    )
-
-
-def normalize_session_stem(path: Path) -> str:
-    """Return the logical session name without format or legacy suffixes."""
-    name = path.name
-    if name.endswith(".kohakutr"):
-        return name[: -len(".kohakutr")]
-    if name.endswith(".kt"):
-        return name[: -len(".kt")]
-    if ".kohakutr.v" in name:
-        idx = name.find(".kohakutr.v")
-        return name[:idx]
-    return path.stem
+# Path -> size and time of a file when it was looked at, and what was found.
+_judged: dict[str, tuple[tuple[int, int], bool]] = {}
 
 
 @dataclass(frozen=True)
@@ -55,7 +36,6 @@ class FoundFile:
 
 def scan_session_files(session_dir: Path) -> list[FoundFile]:
     """Every session file of the main and mirror directories, looked at by listing them.
-
 
     Lab-host mirrors are included so listing and history can surface worker
     sessions with their recorded node IDs. A directory that exists but cannot
@@ -91,15 +71,6 @@ def all_session_files(session_dir: Path) -> list[Path]:
     return [found.path for found in scan_session_files(session_dir)]
 
 
-def _version_rank(path: Path) -> int:
-    """Numeric version of a versioned session file (``foo.kohakutr.v2`` → 2)."""
-    name = path.name
-    if ".kohakutr.v" in name:
-        tail = name.rsplit(".v", 1)[-1]
-        return int(tail) if tail.isdigit() else 0
-    return 0
-
-
 def resolve_session_path(
     session_name: str, session_dir: Path, *, partial: bool = True
 ) -> Path | None:
@@ -114,9 +85,9 @@ def resolve_session_path(
 
     versions = sorted(
         (
-            (int(p.name.rsplit(".v", 1)[1]), p)
-            for p in session_dir.glob(f"{session_name}.kohakutr.v*")
-            if p.name.rsplit(".v", 1)[-1].isdigit()
+            (version_in_name(p), p)
+            for p in session_dir.glob(f"{session_name}.kohakutr[.-]v*")
+            if version_in_name(p)
         ),
         reverse=True,
     )
@@ -136,7 +107,7 @@ def resolve_session_path(
     if len(matches) == 1:
         return matches[0]
     if len(matches) > 1:
-        return max(matches, key=_version_rank)
+        return max(matches, key=version_in_name)
     if not partial:
         return None
 
@@ -160,15 +131,34 @@ def all_versions_for_session(session_name: str, session_dir: Path) -> list[Path]
     ]
 
 
-def canonical_files(session_dir: Path) -> list[FoundFile]:
-    """The highest-versioned file of each logical session."""
-    by_canonical: dict[str, FoundFile] = {}
+def session_file_groups(session_dir: Path) -> list[list[FoundFile]]:
+    """The files of each logical session, the one in use first, then by version.
+
+    A damaged file comes after the others of its session.
+    """
+    groups: dict[str, list[FoundFile]] = {}
     for found in scan_session_files(session_dir):
-        key = normalize_session_stem(found.path)
-        existing = by_canonical.get(key)
-        if existing is None or _version_rank(found.path) > _version_rank(existing.path):
-            by_canonical[key] = found
-    return list(by_canonical.values())
+        groups.setdefault(normalize_session_stem(found.path), []).append(found)
+    for group in groups.values():
+        if len(group) > 1:
+            group.sort(key=lambda f: (_is_broken(f), -version_in_name(f.path)))
+    return list(groups.values())
+
+
+def canonical_files(session_dir: Path) -> list[FoundFile]:
+    """The file in use of each logical session."""
+    return [group[0] for group in session_file_groups(session_dir)]
+
+
+def _is_broken(found: FoundFile) -> bool:
+    """:func:`looks_broken`, asked once for a file as it is now."""
+    if found.in_use or found.stat is None:
+        return False
+    key, now = str(found.path), (found.stat.st_size, found.stat.st_mtime_ns)
+    known = _judged.get(key)
+    if known is None or known[0] != now:
+        known = _judged[key] = (now, looks_broken(found.path))
+    return known[1]
 
 
 def pick_canonical_per_session(session_dir: Path) -> list[Path]:

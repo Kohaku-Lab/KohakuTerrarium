@@ -18,6 +18,7 @@ from kohakuterrarium.core.agent.observability import (
     wire_scratchpad_observer,
 )
 from kohakuterrarium.core.config.history import history_embedding
+from kohakuterrarium.core.constants import NO_MODEL
 from kohakuterrarium.core.conversation.context_snapshot import (
     ContextSnapshot,
     capture_agent_context,
@@ -103,7 +104,7 @@ class AgentSessionMixin:
         model = (
             getattr(self.llm, "model", "")
             or getattr(getattr(self.llm, "config", None), "model", "")
-            or "(no model)"
+            or NO_MODEL
         )
         # ``llm_name`` carries the canonical ``provider/name[@variations]``
         # identifier so CLI banners, the web ModelSwitcher pill, and
@@ -111,7 +112,9 @@ class AgentSessionMixin:
         # Falls back to whatever the user originally specified if
         # resolution failed (shouldn't happen at this point but we're
         # conservative — the event still fires with best-effort data).
-        llm_identifier = self.llm_identifier() or selected_llm_name
+        llm_identifier = self.llm_identifier()
+        if not llm_identifier and not self._llm_is_given:
+            llm_identifier = selected_llm_name
         self.output_router.notify_activity(
             "session_info",
             "",
@@ -148,6 +151,7 @@ class AgentSessionMixin:
         if store is None:
             if self._session_output is not None:
                 self.output_router.remove_secondary(self._session_output)
+                self._session_output.stop_watching()
                 self._session_output = None
         elif (
             self._session_output is None
@@ -155,6 +159,7 @@ class AgentSessionMixin:
         ):
             if self._session_output is not None:
                 self.output_router.remove_secondary(self._session_output)
+                self._session_output.stop_watching()
             self._session_output = SessionOutput(
                 self.config.name, store, self, capture_activity=capture_activity
             )

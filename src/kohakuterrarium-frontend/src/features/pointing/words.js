@@ -86,6 +86,7 @@ export const WORDS = {
   "library.from-source": "library.fromSource",
   "source.address": "library.source.label",
   "source.install": "library.install",
+  "gem.settings": "gems.page.settings",
   "chat.add": ["gems.chat.connect", "gems.chat.another"],
   "chat.token": "gems.chat.token",
   "chat.connect": "gems.chat.connect",

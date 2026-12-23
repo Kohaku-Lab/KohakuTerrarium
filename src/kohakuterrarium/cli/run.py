@@ -30,10 +30,11 @@ from kohakuterrarium.cli.recipe_terminal import let_person_talk, person_at_termi
 from kohakuterrarium.cli.run_end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.hooks import register_group_hooks
-from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.terrarium.creature.naming import as_member, record_key, root_id
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
@@ -590,25 +591,14 @@ def _looks_like_recipe(path: str) -> bool:
 def _pick_focus_creature(engine: "Terrarium", graph_id: str) -> str:
     """Return the creature_id the TUI should focus on.
 
-    Preference order: the privileged root (recipe-declared), the first
-    privileged creature, the first creature in the graph.
+    The graph's root, else its privileged creature, else its first one.
     """
-    graph = engine.get_graph(graph_id)
-    privileged: list[str] = []
-    fallback: list[str] = []
-    for cid in graph.creature_ids:
-        try:
-            c = engine.get_creature(cid)
-        except KeyError:
-            continue
-        if getattr(c, "is_privileged", False):
-            privileged.append(cid)
-        else:
-            fallback.append(cid)
-    if privileged:
-        return privileged[0]
-    if fallback:
-        return fallback[0]
+    ids = engine.get_graph(graph_id).creature_ids
+    members = [c for c in engine.list_creatures() if c.creature_id in ids]
+    if lead := root_id(as_member(c) for c in members if not is_guest(c)):
+        return lead
+    if members:
+        return members[0].creature_id
     raise RuntimeError(f"graph {graph_id!r} has no creatures to focus on")
 
 

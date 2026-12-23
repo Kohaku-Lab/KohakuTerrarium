@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Cell, Markdown, Text
 
 from kohakuterrarium.builtins.ktui.transcript import Transcript
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.service.dto import SentToChannel
@@ -41,10 +42,19 @@ def _missing(sent: SentToChannel) -> str:
     said = []
     if sent.held_for:
         where = ", ".join(sent.held_for)
-        said.append(f"not on {where} yet: the message arrives there once it is back")
+        said.append(
+            say(
+                "not on {where} yet: the message arrives there once it is back",
+                where=where,
+            )
+        )
     if sent.not_delivered_to:
         where = ", ".join(sent.not_delivered_to)
-        said.append(f"not delivered to {where}: nobody there hears this channel")
+        said.append(
+            say(
+                "not delivered to {where}: nobody there hears this channel", where=where
+            )
+        )
     return " · ".join(said)
 
 
@@ -114,7 +124,7 @@ class ChannelView:
         try:
             graph = self.shell.engine.get_graph(self.graph_id)
         except KeyError:
-            return f"no messages on #{self.name} yet"
+            return say("no messages on #{name} yet", name=self.name)
         names = {cid: e.view.name for cid, e in self.shell.entries.items()}
         listen = [
             names.get(c, c) for c, chs in graph.listen_edges.items() if self.name in chs
@@ -123,13 +133,17 @@ class ChannelView:
             names.get(c, c) for c, chs in graph.send_edges.items() if self.name in chs
         ]
         info = graph.channels.get(self.name)
-        lines = [f"no messages on **#{self.name}** yet"]
+        lines = [say("no messages on **#{name}** yet", name=self.name)]
         if info is not None and info.description:
             lines.append(f"*{info.description}*")
         lines.append(
-            f"listen: {', '.join(listen) or '—'} · send: {', '.join(send) or '—'}"
+            say(
+                "listen: {listen} · send: {send}",
+                listen=", ".join(listen) or "—",
+                send=", ".join(send) or "—",
+            )
         )
-        lines.append("type below to send to the channel")
+        lines.append(say("type below to send to the channel"))
         return "\n\n".join(lines)
 
     def _add(
@@ -167,7 +181,7 @@ class ChannelView:
     async def send(self, text: str) -> None:
         channel = self._channel()
         if channel is None:
-            self.shell.app.notify(f"#{self.name} is gone", "warning")
+            self.shell.app.notify(say("#{name} is gone", name=self.name), "warning")
             return
         sent = await channel.send(ChannelMessage(sender=HUMAN, content=text))
         if missing := sent and _missing(sent):
@@ -189,7 +203,7 @@ class ChannelView:
         self.doc.trim((), self._older)
 
     def _older(self, turns: int, index: int) -> None:
-        text = "older messages not shown · the channel's history keeps them"
+        text = say("older messages not shown · the channel's history keeps them")
         self.doc.add_mark(
             Cell(role="system", icon="↑", children=[Text(text, tone="muted")]),
             turns,

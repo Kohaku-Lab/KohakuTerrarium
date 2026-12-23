@@ -41,7 +41,7 @@ tags:
 | `channels` | 按频道名索引的频道消息历史 |
 | `subagents` | 按父 Agent + 名称 + 运行编号索引的子代理对话快照 |
 | `jobs` | 工具与子代理的任务记录 |
-| `conversation` | 每个 Agent 最新的对话快照（用于快速恢复） |
+| `messages` | 每个 Agent 与分支保存的对话，切成共用的段（用于快速恢复） |
 | `history_blocks`, `history_vectors` | 事件上的关键字（FTS5）与向量索引（供 `kt search`） |
 | `vectors` | 可选的嵌入列（由 `kt embedding` 填充） |
 
@@ -49,6 +49,14 @@ tags:
 还可以放在同级的 `<session>.artifacts/` 目录里：一次运行生成过图片
 或其他二进制输出时，请把 `.kohakutr` 文件和它的 artifacts 目录一起
 归档。
+
+### 旧格式的会话
+
+打开旧格式的会话并继续时，会在旁边写出新文件 `<name>.kohakutr-v4`，并在新文件上
+继续。旧文件保持原样，所以两份文件会多占硬盘空间。KohakuTerrarium 2.x 会在旧
+文件上继续，旧文件里是转换前的会话；在那里写下的内容，等新版打开或列出这个会话时，
+会成为另一个会话。2.2 会拒绝旁边还有 `.kohakutr.v3` 文件的会话，请先把那个文件
+移走。用新版创建的会话只能用新版打开。
 
 ### 压缩后的编辑与重新生成
 
@@ -105,7 +113,7 @@ checkpoint 可能已包含经过省略的工具输出，而原始历史重建可
 ~/.kohakuterrarium/sessions/<name>.kohakutr
 ```
 
-`<name>` 由生物/terrarium 名加时间戳自动生成。`KT_SESSION_DIR` 会统一调整 CLI、Studio 和 web API 的根目录；单次运行显式指定的 `--session <path>` 优先级更高。生成媒体存放在所属运行的会话文件旁，包括自定义 `session=` 路径或 `Terrarium(session_dir=...)` 指定的目录；两者不同时，不会改存到全局 `KT_SESSION_DIR` 下。目录名称固定为：provider 生成图片使用 `generated_images/`，视频使用 `generated_videos/`，普通工具的二进制输出仍使用 `tool_outputs/`。删除会话不会删除其产物，除非你选择删除：确认框里有一个针对图片、视频和其他文件的选项，默认不勾选，并显示数量和大小。即使勾选，如果另一个已保存的会话可能还要显示它们（分叉、合并或拆分出的会话，或同一团队的会话），产物仍会保留。会话的珍珠会随会话一起删除；分叉保有自己的珍珠。用 `--no-session` 可以关闭会话持久化。
+`<name>` 由生物/terrarium 名加时间戳自动生成。`KT_SESSION_DIR` 会统一调整 CLI、Studio 和 web API 的根目录；单次运行显式指定的 `--session <path>` 优先级更高。生成媒体存放在所属运行的会话文件旁，包括自定义 `session=` 路径或 `Terrarium(session_dir=...)` 指定的目录；两者不同时，不会改存到全局 `KT_SESSION_DIR` 下。目录名称固定为：provider 生成图片使用 `generated_images/`，视频使用 `generated_videos/`，普通工具的二进制输出仍使用 `tool_outputs/`。删除会话不会删除其产物，除非你选择删除：确认框里有一个针对图片、视频和其他文件的选项，默认不勾选，并显示数量和大小。即使勾选，如果另一个已保存的会话可能还要显示它们（分叉、合并或拆分出的会话，或同一团队的会话），产物仍会保留。会话的珍珠会随会话一起删除；分叉保有自己的珍珠。留在运行 KT 的电脑上的文件，连同大小列在“设置 → **存储**”，可以在那里删除：单个会话的文件直接删除，全部删除前会先询问。用 `--no-session` 可以关闭会话持久化。
 
 什么都没发生的 `kt run` 不会留下会话文件。只要有过一个回合、频道里有消息、有目标或其他 drive、取了名称、改动过图，或还有消息在等待，文件就会保留。用 `--session <path>` 指定的文件一律保留，无法读取的文件也是。
 
@@ -165,7 +173,7 @@ Live Inspector 即使停留在 Conversation，也保持摘要和 header 总量�
 
 每个轮次 KohakuTerrarium 都会记录：
 
-- **对话快照**：经 msgpack 的原始消息 dict。保留 `tool_calls`、
+- **对话快照**：经 msgpack 的原始消息 dict，分段存放，分支之间共用。保留 `tool_calls`、
   多模态内容和元数据。
 - **事件日志**：每个文本块、工具调用、子代理输出、触发器触发、
   频道消息、压缩、中断或错误各一条。这是权威历史。
@@ -235,7 +243,7 @@ engine = await Terrarium.resume("runs/swe_20240101.kohakutr", pwd="/work", llm=N
 graph_id = await engine.adopt_session("runs/other.kohakutr")
 ```
 
-两者都接受路径或 `SessionStore`；`llm=` 是选用的选择器字符串覆盖。图的会话为每只生物各存一个工作目录。恢复在取得可写入的 store、创建运行时、登记生命周期或接入生物之前，先做只读的工作目录检查。存下的目录不能用时，调用端必须提供新的目录、以只读打开历史，或取消；不会默默退回 KohakuTerrarium 进程的目录。
+两者都接受路径或 `SessionStore`；`llm=` 可以不写，用来指定模型，可以是选择器字符串或模型对象，优先于这个会话里先前用 `/model` 选的模型。图的会话为每只生物各存一个工作目录。恢复在取得可写入的 store、创建运行时、登记生命周期或接入生物之前，先做只读的工作目录检查。存下的目录不能用时，调用端必须提供新的目录、以只读打开历史，或取消；不会默默退回 KohakuTerrarium 进程的目录。
 
 用 `workspace_overrides={"creature-id": "/new/path"}` 只替换指定的生物。多只生物共享的失效路径也可以用检查返回的 `gap_id` 指定，只替换那一组的成员。单一值的 `pwd=` 把同一个目录用于所有成员，不能和 `workspace_overrides` 一起用。
 
@@ -311,7 +319,7 @@ Resume 按保存对话执行 singleflight：两个浏览器同时请求时只执
 
 ## HTTP 历史分页
 
-历史端点每次返回一页，`limit` 默认与上限都是 400 笔记录。请把 `history_page` 和记录一起保存；一次响应不是完整的日志。页面不含 `plugin_hook_timing` 记录，追踪查看器用的 `GET /api/sessions/{session_name}/events` 会返回它们。
+历史端点每次返回一页，`limit` 默认与上限都是 400 笔记录。请把 `history_page` 和记录一起保存；一次响应不是完整的日志。页面不含 `plugin_hook_timing` 记录，追踪查看器用的 `GET /api/sessions/{session_name}/events` 会返回它们。一笔记录汇总一整轮的调用：`hooks` 按插件与 hook 列出 `count`、`total_ms` 和 `longest_ms`；被拦下的调用单独成一笔。
 
 - 运行中的生物：`GET /api/sessions/{session_id}/creatures/{creature_id}/history`。
 - 已保存的目标：`GET /api/sessions/{session_name}/history/{target}`。
@@ -396,6 +404,8 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 
 文件存不下 Python 对象。如果 creature 的模型、工具或插件是以对象传入的（`llm=provider`、`tools=[...]`），重新打开后会用它设置里的模型，也没有那些工具和插件；`NotRestoredWarning` 会说明少了什么。在 `resume` 传入 `llm=` 可以重新给所有 creature 一个模型，其他的用 `creature.agent.add_tool(...)` 和 `await creature.agent.add_plugin(...)` 加回来。
 
+以对象传入模型的 creature，凡是设置里没有另外指定模型的地方都用这个对象：它自己的回合、压缩、会话标题、子代理，以及它在同一台机器上启动的 creature。对象没办法送到另一台机器；在那里启动的 creature 会用那台机器的默认模型，`group_add_node` 的结果会说明这一点。
+
 用 Python 创建、由较早版本保存的团队，文件里可能只有第一个 creature 的设置。其他 creature 会保留对话和最后的系统提示词，并使用默认的模型和工具。
 
 ### 读取：`SessionReader`
@@ -448,7 +458,7 @@ compact:
 压缩在后台运行（见 [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)）：
 控制器继续干活；新摘要就绪后，对话被换入。每次压缩都记成一个事件。
 
-写摘要要付那个模型的完整输入价格，所以可以为所有生物另选一个便宜的模型：设置 → **自定义模型** → **压缩用的模型**，或 ktui 的 Settings 页上的同一项。试过的例子是 DeepSeek V4.1 Flash (preset `openrouter/deepseek-v4.1-flash-1214`，不是较贵的 `openrouter/deepseek-v4.1-flash`)：在三段长对话的小规模试验里，靠它的摘要继续工作，和靠 Claude Sonnet 5.6 的摘要一样顺利，每次花 0.003 到 0.014 美元、一到三分钟。从下一次压缩起生效，运行中的生物与 worker 机器上的也一样。生物自己的 `compact_model` 优先；在那里写 `inherit` 表示用生物自己的模型。选定的模型失败时，由生物自己的模型撰写摘要，聊天里那一行会写出两者。它的窗口比生物的小也没关系：文字会分段摘要。
+写摘要要付那个模型的完整输入价格，所以可以为所有生物另选一个便宜的模型：设置 → **自定义模型** → **压缩用的模型**，或 ktui 的设置页上的同一项。试过的例子是 DeepSeek V4.1 Flash (preset `openrouter/deepseek-v4.1-flash-1214`，不是较贵的 `openrouter/deepseek-v4.1-flash`)：在三段长对话的小规模试验里，靠它的摘要继续工作，和靠 Claude Sonnet 5.6 的摘要一样顺利，每次花 0.003 到 0.014 美元、一到三分钟。从下一次压缩起生效，运行中的生物与 worker 机器上的也一样。生物自己的 `compact_model` 优先；在那里写 `inherit` 表示用生物自己的模型。选定的模型失败时，由生物自己的模型撰写摘要，聊天里那一行会写出两者。它的窗口比生物的小也没关系：文字会分段摘要。
 
 手动压缩：
 

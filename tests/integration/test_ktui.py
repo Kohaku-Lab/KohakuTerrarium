@@ -34,8 +34,13 @@ from kohakuterrarium.builtins.ktui.servers import running_sessions
 from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.builtins.ktui.everywhere import LOOKS_EVERY
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
+from kohakuterrarium.builtins.ktui import interactions
+from kohakuterrarium.builtins.ktui import shell as ktui_shell
 from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
+from kohakuterrarium.builtins.ktui.pages.work import output as output_page
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
+from kohakuterrarium.builtins.ktui.view import WORTH_LISTING
+from kohakuterrarium.builtins.ktui.words import WORDS, say
 from kohakuterrarium.builtins.tools.bash.bash import BashTool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
@@ -54,7 +59,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import Creature
-from kohakuterrarium.terrarium.engine.cli.ktui_remote import draw
+from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_ktui, draw
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
@@ -67,6 +72,7 @@ from kohakuterrarium.studio.setup.tutorial import run as tutorial
 from kohakuterrarium.terrarium.spawn.budget import spawn_limit
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
+from kohakuterrarium.utils.language import LANGUAGES, prefer
 from tests.helpers.fake_model_server import fake_model_server
 
 
@@ -126,6 +132,8 @@ for i in itertools.count():
 @pytest.fixture(autouse=True)
 def _english(monkeypatch):
     monkeypatch.setenv("LC_ALL", "C.UTF-8")
+    yield
+    prefer(None)
 
 
 def _printer(folder: Path) -> str:
@@ -170,6 +178,167 @@ async def _go_on_there(url: str, session_id: str) -> None:
         await asyncio.wait_for(run, 10)
         link.cancel()
         await session.close()
+
+
+async def _begins_with_the_leader(url: str, folder: Path) -> None:
+    """``kt attach`` without a creature's name opens a team on root, one without a root on its
+    privileged creature, wherever they stand in the list, and of several on the first
+    that joined, which the server names to the page too."""
+    alone = (folder / "alice" / "config.yaml").read_text(encoding="utf-8")
+    for lead, recipe in (
+        ("root", "  root:\n    base_config: ./root\n"),
+        ("chief", "    - {name: chief, base_config: ./chief, privileged: true}\n"),
+        ("zoe", "    - {name: zoe, base_config: ./zoe, privileged: true}\n"),
+    ):
+        team = folder / f"team-{lead}"
+        for name in ("aide", lead):
+            (team / name).mkdir(parents=True)
+            config = alone.replace("alice", name)
+            (team / name / "config.yaml").write_text(config, encoding="utf-8")
+        members = "  creatures:\n    - {name: aide, base_config: ./aide}\n"
+        if lead == "zoe":
+            members = "    - {name: aide, base_config: ./aide, privileged: true}\n"
+            recipe = "  creatures:\n" + recipe
+        blocks = [members, recipe] if lead == "chief" else [recipe, members]
+        (team / "terrarium.yaml").write_text(
+            f"terrarium:\n  name: {lead}s-team\n" + "".join(blocks), encoding="utf-8"
+        )
+        async with httpx.AsyncClient(base_url=url, timeout=30) as http:
+            made = await http.post(
+                "/api/sessions/active/terrariums", json={"config_path": str(team)}
+            )
+            assert made.status_code == 200, made.text
+            session_id = made.json()["terrarium_id"]
+            shown = (await http.get(f"/api/sessions/active/{session_id}")).json()
+        assert [c["name"] for c in shown["creatures"] if c["is_root"]] == [lead]
+        apps = []
+
+        def terminal(**given) -> App:
+            apps.append(App(backend="test", size=(100, 30), **given))
+            return apps[-1]
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(ktui_shell, "App", terminal)
+            run = asyncio.create_task(
+                attach_ktui(url, session_id, renderer="fullscreen")
+            )
+            await _until(
+                lambda: apps and f"message {lead}" in "\n".join(apps[0].screen()),
+                f"{lead}'s chat",
+            )
+            assert "aide" in "\n".join(apps[0].screen())
+            await _type(apps[0], "/exit")
+            assert await asyncio.wait_for(run, 10) == 0
+
+
+def _left_in_english(rows: list[str]) -> list[str]:
+    """What the rows say in English though it has a translation: whole sentences of ktui,
+    and the one-word labels that stand between two gaps."""
+    screen = "\n".join(rows)
+    parts = {part.strip() for part in re.split(r"\s{2,}|[│·\n]", screen)}
+    found = []
+    for sentence, translated in WORDS.items():
+        if sentence in translated or "{" in sentence or sentence.isascii() is False:
+            continue
+        if sentence in parts or (" " in sentence and sentence in screen):
+            found.append(sentence)
+    return found
+
+
+async def _speak_another_language(shell: KtuiShell, app: App) -> None:
+    """The language chosen on the Settings page is the one of the whole screen at once: tabs,
+    input, key line, every page, an approval and its dialog, all within 80 columns. Ends in
+    the language of the computer."""
+
+    def screen() -> str:
+        return "\n".join(app.screen())
+
+    async def shows(*words: str) -> None:
+        try:
+            await _until(lambda: all(w in screen() for w in words), " and ".join(words))
+        except AssertionError as late:
+            raise AssertionError(f"{late}; it shows:\n{screen()}")
+
+    def chosen(language: str) -> bool:
+        row = next((r for r in app.screen() if r.startswith("  ›")), "")
+        return f"‹ {language} ›" in row
+
+    async def turn_to(row: str, language: str) -> None:
+        """Finds the setting by its present name and goes on to ``language``."""
+        app.inject({"key": "alt+5"})
+        await _until(lambda: shell.chrome.page == "settings", "the Settings page")
+        app.inject({"key": "/"})
+        await shows("│ › ")
+        app.inject({"text": row})
+        await shows(f"› {row}")
+        app.inject({"key": "enter"})
+        await _until(lambda: "╭" not in screen(), "the row")
+        for _ in LANGUAGES:
+            if chosen(language):
+                break
+            before = screen()
+            app.inject({"key": "right"})
+            await _until(lambda: screen() != before, "the next language")
+        await _until(lambda: chosen(language), language)
+
+    async def deny(prompt: str, no: str) -> None:
+        event = OutputEvent(
+            type="confirm",
+            interactive=True,
+            id=f"ask-{no}",
+            payload={
+                "prompt": "Allow tool: bash?",
+                "tool": "bash",
+                "detail": "rm -rf build",
+                "options": [
+                    {"id": "allow_once", "label": "Allow once", "style": "primary"},
+                    {"id": "deny", "label": "Deny", "style": "danger"},
+                ],
+            },
+        )
+        router = shell.focused.agent.output_router
+        answer = asyncio.create_task(router.emit_and_wait(event, timeout_s=60))
+        await shows(prompt, "F2 ")
+        await asyncio.sleep(interactions.SETTLE_SECONDS + 0.05)
+        app.inject({"key": "f2"})
+        await shows(f"✗  {no}")
+        assert "Allow" not in screen() and "Deny" not in screen()
+        assert say("enter select · esc cancel") in screen(), "the engine's own hint"
+        box = [row for row in app.screen() if row.startswith("│")]
+        assert not _left_in_english(box), screen()
+        app.inject({"key": "enter"})
+        assert (await asyncio.wait_for(answer, 10)).action_id == "deny"
+
+    app.inject({"resize": (80, 30)})
+    await _until(lambda: shell.size[0] == 80, "80 columns")
+    await turn_to("Language", "Deutsch")
+    for row, to, tab, talk, back, prompt, no in (
+        (
+            "Sprache",
+            "繁體中文",
+            "Arbeit",
+            "Nachricht an",
+            "esc zurück",
+            "Werkzeug bash erlauben?",
+            "Ablehnen",
+        ),
+        ("語言", "auto", "工作", "傳訊息給", "esc 返回", "允許工具 bash？", "拒絕"),
+    ):
+        for number, page in enumerate(("graph", "work", "debug", "settings"), 2):
+            app.inject({"key": f"alt+{number}"})
+            await _until(lambda: shell.chrome.page == page, page)
+            await asyncio.sleep(0.2)
+            await shows(back, tab)
+            assert not _left_in_english(app.screen()), screen()
+        app.inject({"key": "alt+1"})
+        await shows(talk, tab)
+        await deny(prompt, no)
+        await turn_to(row, to)
+    assert KtuiConfig.load().language == "auto"
+    app.inject({"key": "alt+1"})
+    await shows("message ", "Work")
+    app.inject({"resize": (100, 30)})
+    await _until(lambda: shell.size[0] == 100, "100 columns")
 
 
 async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
@@ -490,12 +659,9 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             await _type(app, "own server")
             await _until(lambda: "Address of the server" in screen(), "the address")
             app.inject({"key": "esc"})
-            await _until(lambda: "F2 to answer" in screen(), "the offer again")
+            await _until(lambda: "My own server or" in screen(), "the open list")
             assert "queued · who are you" in screen()
-
             await asyncio.sleep(0.6)
-            app.inject({"key": "f2"})
-            await _until(lambda: "My own server or" in screen(), "the sources")
             await _type(app, "own server")
             await _until(lambda: "Address of the server" in screen(), "the address")
             await _type(app, "http://127.0.0.1:9/v1")
@@ -529,10 +695,12 @@ async def _lessons(monkeypatch, tmp_path) -> None:
     def screen() -> str:
         return "\n".join(app.screen())
 
-    async def next_step(title: str, action: str) -> None:
+    async def next_step(title: str, action: str, *, opened: bool = False) -> None:
+        """Answer a lesson; ``opened`` after a choice of the user, else it waits for F2."""
         await _until(lambda: title in screen(), title)
         await asyncio.sleep(0.6)
-        app.inject({"key": "f2"})
+        if not opened:
+            app.inject({"key": "f2"})
         await _until(lambda: action in screen(), action)
         app.inject({"key": "enter"})
 
@@ -546,14 +714,14 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         )
         shell.attach(guide)
         running = asyncio.create_task(shell.run())
-        await next_step("1/5  Creatures", "Ask what is in the folder")
+        await next_step("1/5  Creatures", "Ask what is in the folder", opened=True)
         await _until(lambda: "There are three files" in screen(), "the answer")
         await next_step("1/5  Creatures", "See what guide has")
         await _until(lambda: "practice_check" in screen(), "the card")
         app.inject({"key": "enter"})
-        await next_step("1/5  Creatures", "Next lesson")
+        await next_step("1/5  Creatures", "Next lesson", opened=True)
 
-        await next_step("2/5  Tools", "Ask it to write a file")
+        await next_step("2/5  Tools", "Ask it to write a file", opened=True)
         await _until(lambda: "[ ] Reply to Robin" in screen(), "what it would write")
         assert not (practice_folder() / "list.md").exists()
         await asyncio.sleep(0.6)
@@ -564,21 +732,21 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         assert (practice_folder() / "list.md").is_file()
         await next_step("2/5  Tools", "Next lesson")
 
-        await next_step("3/5  Channels", "Add reviewer and ask it")
+        await next_step("3/5  Channels", "Add reviewer and ask it", opened=True)
         await _until(lambda: "found a task I missed" in screen(), "the reviewer")
         await next_step("3/5  Channels", "Next lesson")
 
         # what a lesson sends goes to the guide, whoever is on screen
         reviewer = next(c for c in engine.list_creatures() if c.name == "reviewer")
         shell.focus(reviewer.creature_id)
-        await next_step("4/5  Background", "Start a check")
+        await next_step("4/5  Background", "Start a check", opened=True)
         await _until(lambda: "running in background" in screen(), "the job")
         await next_step("4/5  Background", "Ask something else")
         await _until(lambda: "Reply to Robin first" in screen(), "the answer meanwhile")
         assert guide.agent.executor.get_running_jobs()
         await next_step("4/5  Background", "Next lesson")
 
-        await next_step("5/5  Sessions", "Stop it and come back")
+        await next_step("5/5  Sessions", "Stop it and come back", opened=True)
         await asyncio.wait_for(running, 10)
         assert Path(shell.next_session).is_file()
     assert not setup_state.load().first_answer, "a demo is no answer"
@@ -596,6 +764,18 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         await next_step("5/5  Sessions", "Finish")
         await _until(lambda: "Use KT from your phone" in screen(), "what comes next")
         assert setup_state.load().lesson == ""
+
+        # on to a model, and to the question how to begin, without the lessons just had
+        with fake_model_server() as server:
+            app.inject({"key": "enter"})
+            await _until(lambda: "My own server or" in screen(), "the sources")
+            await _type(app, "own server")
+            await _until(lambda: "Address of the server" in screen(), "the address")
+            await _type(app, server.base_url)
+            await _until(lambda: "Do creatures ask before" in screen(), "the question")
+            app.inject({"key": "enter"})
+            await _until(lambda: "How do you want to begin" in screen(), "the ways")
+        assert "Design my own" in screen() and "five short lessons" not in screen()
         shell.exit()
         await asyncio.wait_for(running, 10)
 
@@ -1341,6 +1521,8 @@ class TestKtuiWorkflow:
         """
         saved = tmp_path / "ktui.json"
         monkeypatch.setattr(KtuiConfig, "default_path", staticmethod(lambda: saved))
+        monkeypatch.setattr(output_page, "EVERY", 0.1)
+        monkeypatch.setattr(interactions, "SETTLE_SECONDS", 0.1)
         root = _creature(monkeypatch, tmp_path, ["root here"], "root")
         helper = _creature(
             monkeypatch,
@@ -1646,7 +1828,7 @@ class TestKtuiWorkflow:
             await _until(lambda: "other" in shell.entries, "another creature")
             graph = engine.get_graph(helper.graph_id)
             app.inject({"key": "alt+2"})
-            await says("Session", "x remove", "● other")
+            await says("Session", "x remove   enter open", "esc back", "● other")
             app.inject({"key": "down"})
             await says("helper is not on #review.")
             app.inject({"key": "s"})
@@ -1737,8 +1919,13 @@ class TestKtuiWorkflow:
             await _until(lambda: "› # review" in "\n".join(app.screen()), "chat again")
             assert "say something on #review" in "\n".join(app.screen())
             # the creature picked in the rail: its chat; the composer talks to it again
+            # (tall: the notices of the steps before leave room for the chat)
+            app.inject({"resize": (100, 60)})
+            await _until(lambda: shell.size == (100, 60), "60 rows")
             click("helper")
             await _until(lambda: "helper reply" in "\n".join(app.screen()), "back")
+            app.inject({"resize": (100, 30)})
+            await _until(lambda: shell.size == (100, 30), "30 rows")
             # the rail divider dragged: the width is remembered
             divider = app.screen()[1].index("│")
             app.inject({"drag": (divider, 4, divider + 6)})
@@ -1757,7 +1944,10 @@ class TestKtuiWorkflow:
                 lambda: "output appears when it ends" in "\n".join(app.screen()),
                 "the sentence",
             )
-            await asyncio.sleep(1.1)
+            # a call this long stays in the list once it ended
+            quiet = next(iter(shell.focused.view.jobs.values()))
+            await _until(lambda: quiet.took() >= WORTH_LISTING, "a call worth listing")
+            assert "output appears when it ends" in "\n".join(app.screen())
             gate.gate.set()
             await _until(lambda: "gate opened" in "\n".join(app.screen()), "its output")
             assert "output appears" not in "\n".join(app.screen())
@@ -1818,6 +2008,7 @@ class TestKtuiWorkflow:
 
             await _same_place_whatever_runs(shell, app)
             await _one_area_has_the_keys(shell, app)
+            await _speak_another_language(shell, app)
 
             # /resume: a session is found by words said in it, and takes this one's place
             sessions = tmp_path / "sessions"
@@ -2173,6 +2364,7 @@ class TestKtuiWorkflow:
         ((_, there),) = session.moved.items()
         assert there.session_id not in ("", session_id)
         await _go_on_there(url, there.session_id)
+        await _begins_with_the_leader(url, tmp_path)
 
         # /stop: confirmed, the session stops in the server (it stays saved), ktui leaves;
         # /exit would have left it running

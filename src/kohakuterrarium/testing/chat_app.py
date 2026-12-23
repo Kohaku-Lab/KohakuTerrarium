@@ -171,6 +171,7 @@ class FakeChatApp(ChatApp):
     chat = FakeChat()
     text_limit = 200
     steps = ("Make a bot.", "Copy its token.")
+    steps_i18n = {"zh-TW": ("建立機器人。", "複製它的 token。")}
 
     def __init__(self, token: str) -> None:
         super().__init__(token)

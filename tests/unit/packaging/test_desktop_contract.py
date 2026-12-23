@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.session.files import name_with_version
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.utils import desktop_launch
 from kohakuterrarium.utils.interpreter import PYTHON_ENV
 
@@ -151,7 +153,8 @@ def test_session_file_association_and_open_event_match_the_app():
     extensions = {
         ext for item in conf["bundle"]["fileAssociations"] for ext in item["ext"]
     }
-    assert extensions == {"kohakutr"}
+    now = name_with_version("s.kohakutr", FORMAT_VERSION).removeprefix("s.")
+    assert extensions == {"kohakutr", now}
     opens_rs = _text(TAURI / "src" / "opens.rs")
     assert _rust_const(opens_rs, "SESSION_EXTENSION") in extensions
     event = _rust_const(opens_rs, "OPEN_EVENT")

@@ -102,6 +102,14 @@ export function boundNames(node, out = new Set()) {
   return out
 }
 
+/** Whether anything in ``node`` sends a message to the creature that opened the widget. */
+export function sendsToCreature(node) {
+  if (!node || typeof node !== "object") return false
+  const sends = node.type === "form" || (node.type === "button" && typeof node.send === "string")
+  if (sends && typeof node.message !== "string") return true
+  return Object.values(node).some(sendsToCreature)
+}
+
 /** A same-origin path or ``data:image/`` URL; anything else is refused. */
 export function safeImageSrc(src) {
   if (typeof src !== "string") return ""

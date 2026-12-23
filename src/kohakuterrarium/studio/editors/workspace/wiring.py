@@ -11,6 +11,7 @@ from typing import Any
 from kohakuterrarium.studio.catalog.catalog_sources import workspace_manifest_entries
 from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
 from kohakuterrarium.studio.editors import wiring
+from kohakuterrarium.studio.editors.codegen.module_class import classes_of
 from kohakuterrarium.studio.editors.utils_paths import sanitize_name
 from kohakuterrarium.studio.editors.workspace.manifest import (
     detect_class_name,
@@ -76,22 +77,31 @@ def module_wiring(ws: Any, kind: str, name: str) -> dict:
     return {"ref": ref, "name": wired_name, "entry": entry}
 
 
+def declared_class(ws: Any, kind: str, name: str) -> str:
+    """The class that the manifest of the workspace names for the module, or ""."""
+    path = _module_file(ws, kind, name)
+    named = [
+        e["class_name"] for e in _manifest_for(ws, kind, path) if e["name"] == name
+    ]
+    return next((one for one in named if one), "")
+
+
 def loads_as_copy(ws: Any, kind: str, name: str) -> bool:
     """Whether a copy of the module's file alone loads what the module loads.
 
-    It does not when the file imports its neighbours, or when only the manifest says
-    which class of it is meant. A file with an error in it is not judged.
+    It does not when the file imports its neighbours, or when its class is in another
+    file. A file with an error in it is not judged.
     """
     path = _module_file(ws, kind, name)
     try:
-        tree = ast.parse(path.read_text(encoding="utf-8"))
+        source = path.read_text(encoding="utf-8")
+        tree = ast.parse(source)
     except (OSError, SyntaxError, ValueError):
         return True
     if any(isinstance(node, ast.ImportFrom) and node.level for node in ast.walk(tree)):
         return False
-    form = ws.load_module(kind, name).get("form") or {}
-    found = form.get("class_name") or detect_class_name(path, kind)
-    return module_wiring(ws, kind, name)["entry"].get("class") in (None, found)
+    declared = declared_class(ws, kind, name)
+    return not declared or declared in {one.name for one in classes_of(source)}
 
 
 def _creature_configs(ws: Any, names: list[str] | None):

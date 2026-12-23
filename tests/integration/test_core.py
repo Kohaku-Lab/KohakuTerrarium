@@ -79,7 +79,10 @@ from kohakuterrarium.llm.message import (
     TextPart,
     create_message,
 )
-from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
+from kohakuterrarium.llm.media.artifacts import (
+    resolve_artifact_url,
+    resolve_message_image_urls,
+)
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.codex.format import to_responses_input
 from kohakuterrarium.core.token_ledger import ledger_for
@@ -828,7 +831,7 @@ async def _exercise_user_attachment_history(tmp_path):
         assert_media_request(media_llm, "FILE_C")
         saved_events = media_agent.session_store.get_events("mediahistory")
         assert [
-            e["content"]
+            resolve_message_image_urls([e], session_path=media_path)[0]["content"]
             for e in saved_events
             if e["type"] == "user_message" and e["turn_index"] == 1
         ] == [

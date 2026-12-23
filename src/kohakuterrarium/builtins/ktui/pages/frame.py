@@ -10,6 +10,7 @@ from kohakutui.ui import Cell, Component, Node, Pane, Text, Tree
 from kohakuterrarium.builtins.ktui.frame.look import FRAME
 from kohakuterrarium.builtins.ktui.frame.widths import is_narrow, list_columns
 from kohakuterrarium.builtins.ktui.palette.entry import Entry, row
+from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -129,7 +130,7 @@ class ListDetail:
         width = self.width()
         items: list[dict] = []
         for title, entries in groups:
-            items.append({"label": title, "value": HEAD + title, "tone": "faint"})
+            items.append({"label": say(title), "value": HEAD + title, "tone": "faint"})
             for e in entries:
                 item = row(e, e.action, width, chosen=e.action == at)
                 if e.action == at:

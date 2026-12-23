@@ -3,7 +3,7 @@
 * ``kt-ui`` opens the launcher: running sessions in a KT server to attach to, recent saved
   sessions (search, resume, rename, delete), installed creatures and terrariums to start.
   With nothing to start yet it offers to install the starter package, and starts a plain
-  creature without it. On a new install the first creature starts at once, and connecting a
+  creature without it or when it cannot be fetched. On a new install the first creature starts at once, and connecting a
   model is offered inside.
 * ``kt-ui <creature>`` starts it (``--add`` / ``--channel`` as in ``kt-cli``); with
   ``--daemon`` it runs in the background KT server and outlives the terminal.
@@ -43,6 +43,7 @@ from kohakuterrarium.utils.startup_trace import mark as mark_startup
 attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
 load_config = deferred("kohakuterrarium.builtins.ktui.config:KtuiConfig.load")
 launch = deferred("kohakuterrarium.builtins.ktui.launcher:launch")
+say = deferred("kohakuterrarium.builtins.ktui.words:say")
 
 daemon_cli = deferred("kohakuterrarium.cli.entry.daemon:daemon_cli")
 install_cli = deferred("kohakuterrarium.cli.packages:install_cli")
@@ -135,10 +136,11 @@ def _run(ns: argparse.Namespace, ref: str) -> int:
 
 def _wants(package: str) -> bool | None:
     """Asks whether to install ``package``, the terminal being ours again; None: leave."""
-    print("Nothing to start yet: no creature or terrarium is installed.")
-    print(f"{package} brings ready ones; without it you start with a plain creature.")
+    print(say("Nothing to start yet: no creature or terrarium is installed."))
+    brings = "{package} brings ready ones; without it you start with a plain creature."
+    print(say(brings, package=package))
     try:
-        answer = input(f"Install {package} now? [Y/n]: ")
+        answer = input(say("Install {package} now?", package=package) + " [Y/n]: ")
     except (EOFError, KeyboardInterrupt):
         print()
         return None
@@ -161,6 +163,7 @@ def main(
     if reason := ktui_unavailable():
         print(reason, file=sys.stderr)
         return 1
+    load_config().speak()
     if not ns.renderer and preset is not None:
         ns.renderer = preset(remembered_renderer())
     if ns.renderer:
@@ -188,13 +191,16 @@ def main(
     if chosen is not None and chosen[0] == "install":
         wants = _wants(chosen[1])
         if not wants:
-            print(f"`kt install {chosen[1]}` adds it later.")
+            print(say("`kt install {package}` adds it later.", package=chosen[1]))
         if wants is None:
             return 0
         if not wants:
             return _run(ns, plain_session(SetupFlow()))
-        if code := install_cli(chosen[1]):
-            return code
+        if install_cli(chosen[1]):
+            print()
+            print(say("You start with a plain creature for now."))
+            print(say("`kt install {package}` adds it later.", package=chosen[1]))
+            return _run(ns, plain_session(SetupFlow()))
         if creature := first_session(SetupFlow()):
             return _run(ns, creature)
         chosen = asyncio.run(launch(ns.url))
@@ -203,7 +209,8 @@ def main(
     verb, value = chosen
     match verb:
         case "install":
-            print("There is still nothing to start; `kt list` shows what is installed.")
+            said = "There is still nothing to start; `kt list` shows what is installed."
+            print(say(said))
             return 1
         case "attach":
             url, _, session_id = value.partition("|")

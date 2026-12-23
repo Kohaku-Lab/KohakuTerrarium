@@ -23,8 +23,10 @@ from kohakuterrarium.builtins.ktui.servers import (
     stop_session,
 )
 from kohakuterrarium.builtins.ktui.sessions import recent_sessions
+from kohakuterrarium.builtins.ktui.words import many, say, tell
 from kohakuterrarium.cli.select.select import enumerate_runnables
 from kohakuterrarium.computer.desks import delete_desks_of
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.deletion import (
     delete_saved,
@@ -34,7 +36,6 @@ from kohakuterrarium.studio.persistence.deletion import (
 from kohakuterrarium.studio.persistence.store import session_targets_of
 from kohakuterrarium.studio.sessions.deleting import count_desks
 from kohakuterrarium.studio.sessions.summary.edit import reindex, set_title
-from kohakuterrarium.utils.counted import counted
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -50,7 +51,7 @@ def _running_items(url: str, sessions: list[dict]) -> list[dict]:
         # the listing gives a count; a full session record gives the creatures
         creatures = s.get("creatures") or []
         if isinstance(creatures, int):
-            names = counted(creatures, "creature")
+            names = many(creatures, "{n} creature", "{n} creatures")
         else:
             names = ", ".join(
                 str(c.get("name", "")) for c in creatures if isinstance(c, dict)
@@ -60,7 +61,7 @@ def _running_items(url: str, sessions: list[dict]) -> list[dict]:
                 "label": str(s.get("name") or s["session_id"]),
                 "detail": one_line(f"{names or '—'} · {s['session_id']}", 60),
                 "value": f"attach:{url}{SEP}{s['session_id']}",
-                "group": "running",
+                "group": say("running"),
             }
         )
     return items
@@ -81,7 +82,7 @@ def _runnable_items() -> list[dict]:
                     "label": f"{icon} {r.name}",
                     "detail": one_line(r.description or r.ref, 60) or None,
                     "value": f"run:{r.ref}",
-                    "group": group.source or "creatures",
+                    "group": group.source or say("creatures"),
                 }
             )
     return items
@@ -92,7 +93,7 @@ async def _picker(app: App, items: list[dict], title: str) -> str | None:
         Picker(
             items=items,
             title=title,
-            placeholder="type to search",
+            placeholder=say("type to search"),
             sidebar=True,
             max_visible=14,
         )
@@ -102,23 +103,25 @@ async def _picker(app: App, items: list[dict], title: str) -> str | None:
 
 async def _saved(app: App, path: str) -> tuple[str, str] | None:
     """Resume / rename / delete for one saved session; None goes back to the list."""
-    name = Path(path).stem
+    name = normalize_session_stem(Path(path))
     choice = await app.run_dialog_async(
         Picker(
             items=[
-                {"label": "resume", "value": "resume"},
-                {"label": "rename", "value": "rename"},
-                {"label": "delete", "value": "delete", "tone": "error"},
-                {"label": "‹ back", "value": "back"},
+                {"label": say("resume"), "value": "resume"},
+                {"label": say("rename"), "value": "rename"},
+                {"label": say("delete"), "value": "delete", "tone": "error"},
+                {"label": say("‹ back"), "value": "back"},
             ],
-            title=f"Session {name}",
+            title=say("Session {name}", name=name),
         )
     )
     match choice:
         case "resume":
             return ("resume", path)
         case "rename":
-            title = await app.run_dialog_async(Prompt(question=f"New title for {name}"))
+            title = await app.run_dialog_async(
+                Prompt(question=say("New title for {name}", name=name))
+            )
             if title and str(title).strip():
                 store = await asyncio.to_thread(SessionStore, path)
                 try:
@@ -126,7 +129,7 @@ async def _saved(app: App, path: str) -> tuple[str, str] | None:
                     await reindex(store)
                 finally:
                     await asyncio.to_thread(store.close, update_status=False)
-                app.notify(f"renamed: {str(title).strip()}", "success")
+                app.notify(say("renamed: {title}", title=str(title).strip()), "success")
         case "delete":
             await _delete(app, name)
     return None
@@ -137,45 +140,60 @@ async def _delete(app: App, name: str) -> None:
     about = await asyncio.to_thread(describe_deletion, name)
     sessions = await asyncio.to_thread(session_ids, session_targets_of(name))
     if about is None:
-        app.notify(f"{name} is not there any more", "warning")
+        app.notify(say("{name} is not there any more", name=name), "warning")
         return
-    lines = ["This cannot be undone."]
-    actions = [{"id": "keep", "label": "Delete"}, {"id": "back", "label": "Back"}]
+    lines = [say("This cannot be undone.")]
+    actions = [
+        {"id": "keep", "label": say("Delete")},
+        {"id": "back", "label": say("Back")},
+    ]
     if about["files"] and about["shown_elsewhere"]:
         lines.append(
-            "Another session may show its pictures and other files: they stay."
+            say("Another session may show its pictures and other files: they stay.")
         )
     elif about["files"]:
         size = size_text(about["bytes"])
         lines.append(
-            f"Its pictures, videos and other files: {about['files']} ({size})."
+            say(
+                "Its pictures, videos and other files: {files} ({size}).",
+                files=about["files"],
+                size=size,
+            )
         )
     elif about["node"] and not about["shown_elsewhere"]:
         lines.append(
-            f"{literal(about['node'])} may have pictures, videos and other files of it."
+            say(
+                "{node} may have pictures, videos and other files of it.",
+                node=literal(about["node"]),
+            )
         )
     if desks := await count_desks(sessions):
-        lines.append(f"Its creatures' desktops: {desks}.")
+        lines.append(say("Its creatures' desktops: {desks}.", desks=desks))
     files = (about["files"] or about["node"]) and not about["shown_elsewhere"]
     if desks or files:
-        actions[0]["label"] = "Delete, keep these"
-        actions.insert(1, {"id": "all", "label": "Delete with these"})
+        actions[0]["label"] = say("Delete, keep these")
+        actions.insert(1, {"id": "all", "label": say("Delete with these")})
     if about["pearls"]:
-        lines.append("Its pearls go with the session; a fork keeps its own.")
+        lines.append(say("Its pearls go with the session; a fork keeps its own."))
     if about["node"]:
         lines.append(
-            f"The copy on {literal(about['node'])} is deleted when it next connects."
+            say(
+                "The copy on {node} is deleted when it next connects.",
+                node=literal(about["node"]),
+            )
         )
-    title, body = f"Delete {name}?", "\n\n".join(lines)
+    title, body = say("Delete {name}?", name=name), "\n\n".join(lines)
     choice = await app.run_dialog_async(
         Card(title=title, body=body, actions=actions, default="back")
     )
     if choice in ("keep", "all"):
         done = await asyncio.to_thread(delete_saved, name, artifacts=choice == "all")
-        kept = "; its files stay" if done.artifacts == "kept" else ""
+        told = [say("deleted {name}", name=name)]
+        if done.artifacts == "kept":
+            told.append(say("its files stay"))
         if choice == "all" and await delete_desks_of(sessions):
-            kept += "; a desktop could not be deleted"
-        app.notify(f"deleted {name}{kept}", "success")
+            told.append(say("a desktop could not be deleted"))
+        app.notify("; ".join(told), "success")
 
 
 async def _running(app: App, value: str) -> tuple[str, str] | str | None:
@@ -185,28 +203,34 @@ async def _running(app: App, value: str) -> tuple[str, str] | str | None:
     choice = await app.run_dialog_async(
         Picker(
             items=[
-                {"label": "attach", "value": "attach"},
-                {"label": "stop", "value": "stop", "tone": "error"},
-                {"label": "‹ back", "value": "back"},
+                {"label": say("attach"), "value": "attach"},
+                {"label": say("stop"), "value": "stop", "tone": "error"},
+                {"label": say("‹ back"), "value": "back"},
             ],
-            title=f"Running {session_id}",
+            title=say("Running {session_id}", session_id=session_id),
         )
     )
     if choice == "attach":
         return ("attach", value)
     if choice == "stop":
         sure = await app.run_dialog_async(
-            Confirm(question=f"Stop {session_id}? Its creatures stop; it stays saved.")
+            Confirm(
+                question=say(
+                    "Stop {session_id}? Its creatures stop; it stays saved.",
+                    session_id=session_id,
+                )
+            )
         )
         if sure:
             error, later = await stop_session(url, session_id)
             if error:
-                app.notify(f"not stopped: {error}", "error")
+                app.notify(say("not stopped: {why}", why=error), "error")
                 return None
             if later:
                 app.notify(later, "info")
             else:
-                app.notify(f"stopped {session_id}", "success")
+                stopped = say("stopped {session_id}", session_id=session_id)
+                app.notify(stopped, "success")
             return "stopped"
     return None
 
@@ -222,19 +246,20 @@ async def launch(
     )
     app = app or App(mode="inline", interrupt="event")
     app.start()
+    tell(app)
     try:
         while True:
             items = [
                 *_running_items(base, running),
                 *(
-                    {**i, "group": "recent", "value": f"saved:{i['value']}"}
+                    {**i, "group": say("recent"), "value": f"saved:{i['value']}"}
                     for i in await asyncio.to_thread(recent_sessions)
                 ),
                 *runnables,
             ]
             if not items:
                 return ("install", STARTER)
-            picked = await _picker(app, items, "kt-ui · start, resume or attach")
+            picked = await _picker(app, items, say("kt-ui · start, resume or attach"))
             if picked is None:
                 return None
             verb, _, value = picked.partition(":")
@@ -259,8 +284,11 @@ async def pick_running(
     """One of ``sessions`` (running at ``url``) by its id, or None."""
     app = app or App(mode="inline", interrupt="event")
     app.start()
+    tell(app)
     try:
-        picked = await _picker(app, _running_items(url, sessions), f"Attach · {url}")
+        picked = await _picker(
+            app, _running_items(url, sessions), say("Attach · {url}", url=url)
+        )
     finally:
         app.stop()
     return picked.rpartition(SEP)[2] if picked else None

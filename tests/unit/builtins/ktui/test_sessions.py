@@ -67,3 +67,32 @@ def test_no_folder_and_an_unreadable_file(monkeypatch, tmp_path):
     broken.write_bytes(b"not a session")
     (entry,) = saved_sessions()
     assert entry.name == "broken" and entry.action == str(broken)
+
+
+def test_a_joined_session_is_found_under_the_one_it_went_into(monkeypatch, tmp_path):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    team = _session(tmp_path, "team", [("user", "plan the trip")])
+    into = {
+        "kind": "merge",
+        "state": "ready",
+        "targets": [{"path": str(team), "conversation_id": "c"}],
+    }
+    said = [("user", "only a walrus knows")]
+    alone = _session(tmp_path, "alone", said, {"resume_successor": into}, age=60)
+    _session(tmp_path, "older", age=120)
+    first, second = saved_sessions(limit=2)
+    assert (first.action, second.name) == (str(team), "older")
+    assert found([second, first], "walrus") == [first]
+    team.unlink()
+    assert str(alone) in [entry.action for entry in saved_sessions()]
+
+
+def test_a_converted_session_is_listed_once_by_its_new_file(monkeypatch, tmp_path):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    old = _session(tmp_path, "s", meta={"name": "Before"}, age=7200)
+    new = tmp_path / "s.kohakutr-v4"
+    _session(tmp_path, "later", meta={"name": "Now"}).rename(new)
+    (tmp_path / "nameless.kohakutr-v4").write_bytes(b"not a session")
+    entries = {entry.name: entry.action for entry in saved_sessions()}
+    assert entries.pop("nameless").endswith("nameless.kohakutr-v4")
+    assert entries == {"Now": str(new)} and old.exists()

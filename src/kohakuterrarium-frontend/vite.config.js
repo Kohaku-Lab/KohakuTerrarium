@@ -10,11 +10,12 @@ import { fileURLToPath, URL } from "node:url"
 import { controlsOfPage } from "./scripts/vite-controls.mjs"
 import { elementParts } from "./scripts/vite-element-parts.mjs"
 import extSharedPlugin from "./scripts/vite-ext-shared.mjs"
+import { firstShell } from "./scripts/vite-first-shell.mjs"
 import { sheetOrder } from "./scripts/vite-sheet-order.mjs"
 import { startupGuard } from "./scripts/vite-startup-guard.mjs"
 import { texts, textsChunk } from "./scripts/vite-texts.mjs"
 import { fontLicenses } from "./scripts/vite-font-licenses.mjs"
-import { viewChunks } from "./scripts/vite-view-chunks.mjs"
+import { FIRST_SCREEN, viewChunks } from "./scripts/vite-view-chunks.mjs"
 
 // Backend the dev server proxies to; set KT_API_TARGET when the API runs on another port.
 const apiTarget = process.env.KT_API_TARGET || "http://127.0.0.1:8001"
@@ -79,9 +80,10 @@ export default defineConfig({
     elementParts(),
     extSharedPlugin(),
     fontLicenses(),
-    texts({ split: true }),
+    texts({ first: FIRST_SCREEN }),
     views.plugin,
     sheetOrder(),
+    firstShell(),
     startupGuard(),
   ],
   resolve: {

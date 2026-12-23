@@ -6,10 +6,11 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import TERMINAL_STATUSES
 from kohakuterrarium.builtins.ktui.format import clock, one_line
 from kohakuterrarium.builtins.ktui.pages.work.memory import notes_in
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.memory.model import KEPT, SESSION, TEAM
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.trace import STATUS_ICON
-from kohakuterrarium.terrarium.drive.status_change import change_text
+from kohakuterrarium.terrarium.drive.status_change import actor_text, change_text
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -31,9 +32,6 @@ STATUS_TONE = {
 }
 
 Groups = list[tuple[str, list[Entry]]]
-NOTHING: Groups = [
-    (RUNNING, [Entry(name="nothing yet", about="all is quiet", action="none:")])
-]
 
 
 def groups(shell: "KtuiShell", drives: list[dict]) -> Groups:
@@ -52,7 +50,9 @@ def groups(shell: "KtuiShell", drives: list[dict]) -> Groups:
         (FINISHED, finished(shell, over)),
         (MEDIA, media(shell)),
     ]
-    return [(title, entries) for title, entries in found if entries] or NOTHING
+    return [(title, entries) for title, entries in found if entries] or [
+        (RUNNING, [Entry(say("nothing yet"), say("all is quiet"), action="none:")])
+    ]
 
 
 def waiting(shell: "KtuiShell") -> list[Entry]:
@@ -124,21 +124,29 @@ def _goal(shell: "KtuiShell", drive: dict[str, Any]) -> Entry:
     moved = change and change["what"] != "started"
     return Entry(
         name=one_line(str(drive["title"]), 60),
-        about=change_text(change, names) if moved else "",
-        kind=str(drive["status"]),
+        about=changed(change, names) if moved else "",
+        kind=say(str(drive["status"])),
         action=f"drive:{drive['drive_id']}",
         icon="◇",
     )
 
 
+def changed(change: dict[str, Any], names: dict[str, str]) -> str:
+    """What happened to a goal last and who did it."""
+    text, who = change_text(change, names), actor_text(change["by"], names)
+    if text.endswith(f" by {who}"):
+        return say(text.removesuffix(who) + "{who}", who=say(who))
+    return say(text)
+
+
 def memory(shell: "KtuiShell") -> list[Entry]:
     """The notes the creatures keep, the newest of each first."""
-    many = len(shell.entries) > 1
+    several = len(shell.entries) > 1
     return [
         Entry(
             name=one_line(note["name"], 60),
             about=one_line(note["text"], 120),
-            kind=entry.view.name if many else "",
+            kind=entry.view.name if several else "",
             action=f"note:{cid}:{note['name']}",
             icon="≡",
         )
@@ -173,9 +181,9 @@ def media(shell: "KtuiShell") -> list[Entry]:
             file = "" if url.startswith("data:") else url.rsplit("/", 1)[-1]
             out.append(
                 Entry(
-                    name=one_line(name or file or kind, 60),
+                    name=one_line(name or file or say(kind), 60),
                     about=entry.view.name,
-                    kind=kind,
+                    kind=say(kind),
                     action=f"art:{cid}:{i}",
                     icon=MEDIA_ICON.get(kind, "·"),
                 )

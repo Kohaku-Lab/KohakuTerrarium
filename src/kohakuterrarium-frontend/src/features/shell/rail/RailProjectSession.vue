@@ -35,6 +35,7 @@ import { useSessionDeleteStore } from "@/features/shell/store/sessionDelete"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 import { nativeMenuSupported, showNativeMenu } from "@/platform/desktop/nativeMenu"
+import { loadPart } from "@/platform/pageVersion/lazyView"
 
 /**
  * One stopped project session. A click opens the conversation or resumes
@@ -93,7 +94,7 @@ async function openMenu(anchor) {
 
 async function remove() {
   const name = props.session.name
-  const { deleteSession } = await import("@/features/history/list/deletion/deleteSession")
+  const { deleteSession } = await loadPart(() => import("@/features/history/list/deletion/deleteSession"))
   if (!(await deleteSession(t, name, knownBy(row.value)))) return
   useSessionDeleteStore().completed = { name }
   emit("deleted", name)

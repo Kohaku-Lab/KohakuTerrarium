@@ -41,7 +41,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { tellsOpenFile } from "@/features/session/model/files/reference/viewing"
+import { tellsOpenFile } from "@/features/session/model/files/reference/tellsOpenFile"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"

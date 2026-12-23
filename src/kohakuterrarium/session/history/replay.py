@@ -660,6 +660,7 @@ def replay_conversation(
             "scratchpad_write",
             CHANGED_EVENT,
             SEEN_EVENT,
+            "file_note",
             "plugin_hook_timing",
             "processing_start",
             "processing_complete",

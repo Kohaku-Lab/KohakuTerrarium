@@ -9,7 +9,7 @@ from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.child_model import (
-    caller_llm,
+    caller_model,
     model_payload,
     resolve_spawn_model,
     spawn_config,
@@ -206,12 +206,12 @@ async def _start_here(
             raise GroupToolError(late)
 
     try:
-        model = caller_llm(caller.agent)
+        model = caller_model(caller.agent)
         loaded = load_agent_config(ref)
         choice = resolve_spawn_model(
             loaded,
             asked.llm,
-            model,
+            model.name,
             child_models=caller.agent.config.child_models,
         )
         child = await gctx.engine.add_creature(
@@ -226,12 +226,14 @@ async def _start_here(
             # Started once it runs under its parent's plugin policies.
             start=False,
             _admit=admit,
-            **spawn_llm_args(choice, model),
+            **spawn_llm_args(choice, model.selector, model.live),
         )
     except GroupToolError as exc:
         return err(str(exc))
     except Exception as exc:
         return err(_failed(asked, exc))
+    if model.live is not None and child.agent.llm is caller.agent.llm:
+        child.agent.share_llm()
 
     await group_hooks.attach_session_store(
         gctx.engine, child, config_path=ref, config_type="agent"

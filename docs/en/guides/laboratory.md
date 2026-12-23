@@ -132,7 +132,7 @@ update, update the host first. `GET /api/lab/status` gives `lab_version` and
 
 ## Start a worker when you log in
 
-On Windows and macOS a worker can come back by itself whenever you log in to its
+On Windows, macOS and Linux a worker can come back by itself whenever you log in to its
 computer. It is off until you switch it on, in one of three ways:
 
 - Settings → **Sites**: a switch for each connected machine.
@@ -149,10 +149,13 @@ kt service uninstall --client --name gpu1
 keeps its folder. The switch in Settings changes only what happens at the next
 login; the worker runs on.
 
-- It needs a login: after a restart the worker is away until you log in. It needs
-  no administrator rights.
+- It needs a login: after a restart the worker is away until you log in, and it ends
+  when you log out. It needs no administrator rights.
+- On Linux it can do without a login: `sudo loginctl enable-linger <user>` lets it run
+  on after a logout, over ssh too, and starts it with the computer. `install` prints
+  the command.
 - Address, token and name are kept in `client.yaml` of the worker's folder. The token
-  is neither in the entry of the system nor in the command line of the running worker. On macOS only you
+  is neither in the entry of the system nor in the command line of the running worker. On macOS and Linux only you
   can read the file; on Windows it has the access rights of its folder.
 - The folder is `~/.kohakuterrarium`, and `~/.kohakuterrarium-workers/<name>` for
   another worker on the same computer. With `--home-dir` it is the folder with the
@@ -167,11 +170,17 @@ login; the worker runs on.
   yourself applies again when the host restarts, so it is not passed on.
 
 Windows keeps the entry in the `Run` key of your user, where the list of startup
-apps can also switch it off; macOS keeps it in
+apps shows it as **KohakuTerrarium worker** (with a pip install, as **pythonw**) and can
+switch it off; macOS keeps it in
 `~/Library/LaunchAgents`. Switching it off under Login Items of macOS works too, but
-`status` and Settings still show it as on. On Linux the
-same command installs a [systemd unit](deployment-systemd.md), which needs root and
-starts the worker with the computer.
+`status` and Settings still show it as on. Linux keeps it as a systemd unit of your
+user in `~/.config/systemd/user`; `systemctl --user disable` switches it off. That needs
+a login of your own, at the screen or over ssh, not through `su`, and does not exist in
+a container.
+
+On Linux the same command with `sudo` installs a
+[unit of the whole computer](deployment-systemd.md) instead. That one starts with the
+computer and has a folder of its own below `/var/lib`.
 
 ## Encryption between the machines
 
@@ -572,10 +581,13 @@ ends, all of it is kept as a separate saved session, with the title of the sessi
 and the name of the worker (`Meeting notes (worker-1)`), which you can open and resume like any other. The two
 are never merged.
 
-The host remembers this until it is restarted. After a restart it asks each worker
-that connects which sessions it runs and which channels they share with other
-machines, so they are back in the lists under their names and in their teams. A
-session of the host itself joins its team again when it is resumed. The saved session still says which worker it belongs to, so of two running copies the
+A restart of the host changes little. It keeps in its session folder which sessions
+ran on which machine and when each machine was last there, so a worker that is away
+then is shown as before: its creatures in their teams, away since the same time. After
+a host that ended without warning, that time is up to five minutes early. Each worker
+that connects is asked which sessions it runs and which channels they share with other
+machines. A session of the host itself joins its team again when it is resumed. The
+saved session still says which worker it belongs to, so of two running copies the
 other one stops, and is always kept as a separate session.
 
 ## Common workflows

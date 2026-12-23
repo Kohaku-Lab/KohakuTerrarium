@@ -150,6 +150,12 @@ const PAGES = [
   [WidgetSurfaceList, { store: { messagesByTab: {} } }],
   [InlineUiBlock, { source: "", closed: false, streaming: true }],
   [ConversationMessage, { message: { role: "clear", messagesCleared: 3 } }],
+  ...[
+    { kind: "went_on", session: "a", file: "/a" },
+    { kind: "damaged" },
+    { kind: "damaged", from_old: true },
+    { kind: "unreadable", entries: 2, others: 1, conversation: true },
+  ].map((note) => [ConversationMessage, { message: { role: "file_note", note } }]),
   [ConversationMessage, { message: { role: "compact", round: 2, messagesCompacted: 4 } }],
   [ConversationMessage, { message: { role: "compact", status: "running" } }],
   [ConversationMessage, { message: { role: "compact", status: "skipped" } }],

@@ -11,6 +11,7 @@ from kohakuterrarium.session.store.identity import (
 from kohakuterrarium.session.store.joined.names import JoinedNames
 from kohakuterrarium.session.vault.io import key_text, read_prefix
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
+from kohakuterrarium.session.store.records.storage import SEGMENTS_SINCE
 
 
 class StoreMetaMixin:
@@ -19,6 +20,7 @@ class StoreMetaMixin:
     # Owned by the handle part.
     _path: str
     meta: Any
+    conversation: Any
     # Owned by the joined part.
     joined: JoinedNames
 
@@ -45,10 +47,12 @@ class StoreMetaMixin:
             )
 
         now = datetime.now(timezone.utc).isoformat()
+        # A file with whole conversations stays in the format that has them.
+        whole = self.conversation.segments is None
 
         values = {
             "session_id": session_id,
-            "format_version": FORMAT_VERSION,
+            "format_version": SEGMENTS_SINCE - 1 if whole else FORMAT_VERSION,
             "config_type": config_type,
             "config_path": config_path,
             "config_snapshot": config_snapshot or {},

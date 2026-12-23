@@ -11,6 +11,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
+from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.session.store.events.carried import is_carried
 from kohakuterrarium.studio.manage.targets import running
 from kohakuterrarium.studio.manage.unattended import started_by, ungate
@@ -71,7 +72,9 @@ class Watcher:
         )
         for session_id, store in list(stores.items()):
             self._store_joined(session_id, store)
-        for path in self._listener.state.follows:
+        state = self._listener.state
+        state.follows = {lasting_path(path): how for path, how in state.follows.items()}
+        for path in state.follows:
             self._hear(path)
         self._engine._answerers.append(self._questions.takes)
 
@@ -93,7 +96,8 @@ class Watcher:
 
     def follow(self, path: str, *, always: bool) -> None:
         """Hear from the session with that file, from what it does next."""
-        if not path or path == self._listener.state.session_path:
+        path = lasting_path(path)
+        if not path or path == lasting_path(self._listener.state.session_path):
             return
         follows = self._listener.state.follows
         if always or path not in follows:
@@ -101,6 +105,7 @@ class Watcher:
         self._hear(path)
 
     def unfollow(self, path: str) -> None:
+        path = lasting_path(path)
         self._listener.state.follows.pop(path, None)
         self._heard.pop(path, None)
 
@@ -117,7 +122,7 @@ class Watcher:
 
     def _store_joined(self, session_id: str, store: Any) -> None:
         if id(store) not in self._subscribed:
-            callback = partial(self._event, str(store.path))
+            callback = partial(self._event, lasting_path(store.path))
             self._subscribed[id(store)] = (store, callback)
             store.subscribe(callback)
         self._call(self._changed_graphs)
@@ -253,8 +258,8 @@ class Watcher:
         for creature_id in heard.baseline.ended:
             creature = self._engine._creatures.get(creature_id)
             store = creature and self._engine._session_stores.get(creature.graph_id)
-            place = str(store.path) if store else ""
-            if place in ("", path, self._listener.state.session_path):
+            place = lasting_path(store.path) if store else ""
+            if place in ("", path, lasting_path(self._listener.state.session_path)):
                 continue
             moved = True
             if place not in self._heard:
@@ -268,7 +273,7 @@ class Watcher:
 
     def _session_of(self, path: str) -> str | None:
         for session_id, store in self._engine._session_stores.items():
-            if str(store.path) == path:
+            if lasting_path(store.path) == path:
                 return session_id
         return None
 

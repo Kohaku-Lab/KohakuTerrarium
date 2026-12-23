@@ -1,7 +1,8 @@
 """Read-only export builders for the Session Viewer.
 
 Supports human-readable Markdown, self-contained HTML with collapsible tool
-calls, and event-per-line JSONL. Every format is returned as text.
+calls, and event-per-line JSONL. Every format is returned as text. HTML and JSONL
+hold the pictures of messages; Markdown gives their names.
 """
 
 import html as _html_lib
@@ -14,6 +15,10 @@ from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.history.record_json import RecordEncoder
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.viewer.export_pictures import (
+    pictures_of,
+    with_picture_bytes,
+)
 
 SUPPORTED_FORMATS = ("md", "html", "jsonl")
 
@@ -93,7 +98,9 @@ def _render_markdown(store: SessionStore, session_name: str, agent: str | None) 
 
         for msg in messages:
             role = msg.get("role", "user")
-            content = _flatten_content(msg.get("content", ""))
+            said = msg.get("content", "")
+            names = [f"[image: {name}]" for name, _ in pictures_of(said, store)]
+            content = " ".join(filter(None, [_flatten_content(said), *names]))
             tool_calls = msg.get("tool_calls") or []
             if role == "system":
                 lines.append("**System:**")
@@ -146,6 +153,7 @@ pre { background: #f5f3ef; padding: 0.6em 0.8em; border-radius: 4px; overflow: a
 .tool { color: #b06000; font-family: monospace; font-size: 12px; }
 details { margin: 0.4em 0; }
 summary { cursor: pointer; color: #555; }
+img { max-width: 100%; }
 hr { border: 0; border-top: 1px solid #ddd; margin: 2em 0; }
 </style>"""
 
@@ -198,6 +206,12 @@ def _render_html(store: SessionStore, session_name: str, agent: str | None) -> s
                     out.append(f"<pre>{_esc(content)}</pre>")
                 else:
                     out.append(f"<p>{_esc(content)}</p>")
+            for name, data in pictures_of(msg.get("content", ""), store):
+                out.append(
+                    f'<p><img src="{_esc(data)}" alt="{_esc(name)}"></p>'
+                    if data
+                    else f"<p>[image: {_esc(name)}]</p>"
+                )
             for tc in tool_calls:
                 fn = (tc or {}).get("function", {}) or {}
                 name = fn.get("name", "")
@@ -222,6 +236,8 @@ def _render_jsonl(store: SessionStore, session_name: str, agent: str | None) -> 
         for evt in store.get_events(ag):
             payload = dict(evt)
             payload.setdefault("agent", ag)
+            if "content" in payload:
+                payload["content"] = with_picture_bytes(payload["content"], store)
             out.append(encoder.encode(payload))
     return "\n".join(out) + ("\n" if out else "")
 

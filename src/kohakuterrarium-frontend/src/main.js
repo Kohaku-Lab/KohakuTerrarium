@@ -15,13 +15,14 @@ import { ADDRESSES, isRetired } from "@/platform/navigation/addresses"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { installChatLabels } from "@/features/chat/message/chatLabels"
 import { loadPreferredLocale, useLocaleStore } from "@/platform/i18n/locale"
+import { loadLaterTexts } from "@/platform/i18n/locales"
 import { useI18n } from "@/platform/i18n/i18n"
 import { takeInvitation } from "@/features/accounts/auth/invitation"
 import { tabKindRegistry } from "@/features/shell/tabs/store/tabKindRegistry"
 import { useThemeStore } from "@/platform/theme/theme"
 import { registerViewWidgetRenderer } from "@/features/chat/widgets/view/register"
 import { registerBuiltinTabKinds } from "@/features/shell/macro/registerBuiltins"
-import { loadFirstTouchScreen } from "@/features/shell/touch/lazyParts"
+import { loadFirstScreen } from "@/features/shell/macro/lazyParts"
 import { takePlace } from "@/features/shell/places/places"
 import { closeQuestionsOnBack } from "@/platform/navigation/windowBack"
 import { takeConnectLink } from "@/features/accounts/hosts/useConnectIntent"
@@ -75,7 +76,7 @@ async function bootstrap() {
         : { default: App },
     prefs,
     loadPreferredLocale(),
-    secondary ? null : loadFirstTouchScreen().catch(() => {}),
+    secondary ? loadLaterTexts().catch(() => {}) : loadFirstScreen().catch(() => {}),
   ])
   // The preferences may name another language than this browser remembered.
   await loadPreferredLocale()

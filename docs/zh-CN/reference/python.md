@@ -201,6 +201,8 @@ side_context = restored.conversation()
 同步或异步函数变成 Agent 工具：名称取自函数名，描述取自 docstring 首行，
 JSON-schema 参数取自类型注解。同步函数经 `asyncio.to_thread` 运行。
 名为 `context` 的参数会收到 `ToolContext`。
+函数的返回值会变成文本。要让模型看到图片，返回一个 `ImagePart`，
+或一个含有它的列表（`["Here it is:", ImagePart(url=...)]`）。
 
 - `tool(fn=None, *, name=None, description=None, execution_mode=ExecutionMode.DIRECT, url_arguments=(), network_hosts=(), network_access=False) -> FunctionTool | decorator`：
   可写作 `@tool`、`@tool(name=..., description=...)`，或直接调用

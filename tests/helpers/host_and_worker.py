@@ -1,6 +1,5 @@
 """A server and one worker over real WebSockets, either of which can go away."""
 
-import asyncio
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -26,6 +25,39 @@ from tests.helpers.lab_sockets import Wire, join
 from tests.helpers.waiting import wait_until
 
 
+def _serve_as_worker(engine, client, name, folder, *, older=False):
+    """Have ``client`` answer for ``engine``, whose sessions are saved in ``folder``."""
+    attacher = WorkerSessionAttacher(
+        engine, client, session_dir=folder, worker_name=name
+    )
+    TerrariumRuntimeAdapter(engine, client, session_attacher=attacher)
+    TerrariumSessionAdapter(engine, client, session_attacher=attacher)
+    if not older:
+        TerrariumNodeAdapter(engine, client)
+    TerrariumBroadcastAdapter(engine, client)
+    StudioDeployAdapter(engine, client)
+    return attacher
+
+
+async def _end_worker(engine, client, attacher):
+    await client.stop()
+    attacher.close_all()
+    attacher.shelf.close()
+    await engine.shutdown()
+
+
+@asynccontextmanager
+async def another_worker(one, name, folder):
+    """A second worker of the server ``one``; yields its engine."""
+    client, engine = await join(one.door, name), Terrarium()
+    attacher = _serve_as_worker(engine, client, name, folder)
+    await wait_until(lambda: name in one.service.connected_nodes(), timeout=10)
+    try:
+        yield engine
+    finally:
+        await _end_worker(engine, client, attacher)
+
+
 @asynccontextmanager
 async def host_and_worker(tmp_path, monkeypatch, *, older=False):
     """A server with its routes, and the worker ``w1`` with a session folder of its own.
@@ -44,9 +76,11 @@ async def host_and_worker(tmp_path, monkeypatch, *, older=False):
     app.include_router(saved.router, prefix="/sessions")
 
     async def start():
-        one.node = make_node(sessions)
-        one.service, host = one.node.service, await one.node.open()
-        one.door = Door(WebSocketTransport(), lambda _token: asyncio.sleep(0, host))
+        node = one.node = make_node(sessions)
+        one.service = node.service
+        await node.begin()
+        # As in the server, the first worker that joins opens it.
+        one.door = Door(WebSocketTransport(), lambda _token: node.open())
         await one.door.open("127.0.0.1", 0)
 
     async def stop():
@@ -58,18 +92,17 @@ async def host_and_worker(tmp_path, monkeypatch, *, older=False):
 
     await start()
     async with Wire(one.door) as wire:
-        client = one.client = await join(one.door, "w1", over=wire)
-        engine = one.engine = Terrarium()
-        attacher = WorkerSessionAttacher(
-            engine, client, session_dir=there, worker_name="w1"
-        )
-        TerrariumRuntimeAdapter(engine, client, session_attacher=attacher)
-        TerrariumSessionAdapter(engine, client, session_attacher=attacher)
-        if not older:
-            TerrariumNodeAdapter(engine, client)
-        TerrariumBroadcastAdapter(engine, client)
-        StudioDeployAdapter(engine, client)
-        await is_back()
+        one.wire = wire
+        worker = []
+
+        async def start_worker():
+            client = one.client = await join(one.door, "w1", over=wire)
+            engine = one.engine = Terrarium()
+            attacher = _serve_as_worker(engine, client, "w1", there, older=older)
+            worker[:] = engine, client, attacher
+            await is_back()
+
+        await start_worker()
 
         async def leave():
             wire.cut()
@@ -81,20 +114,24 @@ async def host_and_worker(tmp_path, monkeypatch, *, older=False):
             wire.repair()
             await is_back()
 
+        async def restart_worker():
+            """End the program of a worker that left; a new one, ``one.engine``, joins."""
+            await _end_worker(*worker)
+            wire.repair()
+            await start_worker()
+
         async def restart_host():
             await stop()
             await start()
             wire._port = one.door._server.local_addr[1]
 
         one.leave, one.come_back, one.restart_host = leave, come_back, restart_host
+        one.restart_worker = restart_worker
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
             one.http = http
             try:
                 yield one
             finally:
-                await client.stop()
-                attacher.close_all()
-                attacher.shelf.close()
-                await engine.shutdown()
+                await _end_worker(*worker)
                 await stop()

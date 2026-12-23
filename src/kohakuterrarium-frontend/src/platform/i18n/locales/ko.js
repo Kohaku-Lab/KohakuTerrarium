@@ -1421,7 +1421,7 @@ export default {
   "settings.desc.account": "계정과 제공자 사용량.",
   "settings.desc.sites": "이 랩에 연결된 컴퓨터.",
   "settings.desc.software": "버전, 업데이트, 설치 정보, 진단.",
-  "settings.desc.storage": "설정 파일과 데이터 위치.",
+  "settings.desc.storage": "KohakuTerrarium이 디스크에 두는 것.",
   "settings.nav.search": "설정 검색",
   "settings.nav.empty": "일치하는 설정이 없습니다.",
   "settings.appearance.look": "모양",

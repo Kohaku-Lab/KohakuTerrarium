@@ -16,17 +16,22 @@
  *   virtual:kt-texts/accounts/<language> the topics that only the pages about accounts show
  *   virtual:kt-texts/studio/<language>   the topics that only the Studio app shows
  *   virtual:kt-texts/deletion/<language> the topics that only the question before a deletion shows
- *   virtual:kt-texts/loaders             language → loader of all of them and Element Plus's own texts, without English
+ *   virtual:kt-texts/start/en            the texts of the app the first screen can ask for
+ *   virtual:kt-texts/loaders             language → loader of the same of all groups but the session, and of Element Plus's own texts, without English
+ *   virtual:kt-texts/later               language → loader of all other texts, for the views opened later
  *   virtual:kt-texts/app-all             language → texts of the app, for a host with one file
  *
- * With `{ split: true }` every language but English is a chunk of its own, and
- * the build fails when anything else brings another language along.
+ * With `{ first: [paths under src] }`, the files the first screen starts from,
+ * `start` and `later` part the texts (see `vite-first-words.mjs`), every language
+ * but English is in chunks of its own, and the build fails when anything else
+ * brings another language along. Without it everything is in `start`.
  */
 
 import { existsSync, readdirSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
 import { LANGUAGES } from "../src/platform/i18n/languages.js"
+import { asksForTexts, keysAskedFor, sourcesOf } from "./vite-first-words.mjs"
 
 const posix = (id) => id.replaceAll("\\", "/")
 const source = (path) => posix(fileURLToPath(new URL(`../src/${path}`, import.meta.url)))
@@ -46,6 +51,7 @@ const LATER = ["settings", "gems", "accounts", "studio", "deletion"]
 
 const PREFIX = "virtual:kt-texts/"
 const PART = /\?(?:.*&)?texts=([\w-]+)/
+const WHEN = /[?&]when=(start|later)/
 const OTHERS = LANGUAGES.filter((language) => language !== "en")
 const NOT_TOPICS = new Set(["index", "all", ...LANGUAGES].map((name) => `${name}.js`))
 
@@ -74,29 +80,44 @@ function merged(files) {
   return `${imports.join("\n")}\nexport default { ${files.map((_, i) => `...t${i}`).join(", ")} }`
 }
 
-function virtualModule(name) {
+/** The files with the texts of `group` in `language`; with `when`, those of the first screen or the others. */
+function textFiles(group, language, when) {
+  const query = when ? `&when=${when}` : ""
+  const topics = topicFiles(TOPICS[group]).map((file) => `${file}?texts=${language}${query}`)
+  const main = `${mainFile(language)}${when ? `?when=${when}` : ""}`
+  return group === "app" ? [main, ...topics] : topics
+}
+
+const importAll = (files) => `Promise.all([${files.map((file) => `import("${file}")`).join(", ")}])`
+
+const byLanguage = (languages, load) =>
+  `export default {\n${languages.map((language) => `${JSON.stringify(language)}: () => ${load(language)}`).join(",\n")}\n}`
+
+/** The source of a virtual module; `split` parts the texts of the first screen from the others. */
+function virtualModule(name, split) {
   const [group, language] = name.split("/")
+  if ((group === "start" || group === "rest") && LANGUAGES.includes(language)) {
+    const groups = language === "en" ? ["app"] : ["app", ...LATER]
+    const when = split ? { start: "start", rest: "later" }[group] : null
+    return merged(groups.flatMap((one) => textFiles(one, language, when)))
+  }
   if (language && TOPICS[group] && LANGUAGES.includes(language)) {
-    const topics = topicFiles(TOPICS[group]).map((file) => `${file}?texts=${language}`)
-    return merged(group === "app" ? [mainFile(language), ...topics] : topics)
+    return merged(textFiles(group, language))
   }
-  if (name === "loaders") {
-    const later = LATER.map((_, i) => `...later[${i}].default`).join(", ")
-    const load = (language) => {
-      const parts = [
-        `${PREFIX}session/${language}`,
-        elementFile(language),
-        `${PREFIX}app/${language}`,
-      ]
-      const files = [...parts, ...LATER.map((group) => `${PREFIX}${group}/${language}`)]
-      return (
-        `Promise.all([${files.map((file) => `import("${file}")`).join(", ")}])` +
-        `.then(([session, element, app, ...later]) => ({ app: { ...app.default, ${later} }, session: session.default, element: element.default }))`
-      )
-    }
-    const rows = OTHERS.map((language) => `${JSON.stringify(language)}: () => ${load(language)}`)
-    return `export default {\n${rows.join(",\n")}\n}`
-  }
+  if (name === "loaders")
+    return byLanguage(
+      OTHERS,
+      (language) =>
+        `${importAll([`${PREFIX}start/${language}`, elementFile(language)])}.then(([app, element]) => ({ app: app.default, element: element.default }))`,
+    )
+  if (name === "later")
+    return byLanguage(LANGUAGES, (language) => {
+      const parts = split ? [`${PREFIX}rest/${language}`] : []
+      if (language !== "en") parts.push(`${PREFIX}session/${language}`)
+      const app = split ? "parts[0].default" : "{}"
+      const session = language === "en" ? "" : ", session: parts.at(-1).default"
+      return `${importAll(parts)}.then((parts) => ({ app: ${app}${session} }))`
+    })
   if (name === "app-all") {
     const imports = OTHERS.map((language, i) => `import t${i} from "${PREFIX}app/${language}"`)
     const rows = OTHERS.map((language, i) => `${JSON.stringify(language)}: t${i}`)
@@ -130,11 +151,37 @@ export function textsOf(code, ast, language) {
   return rest
 }
 
+/**
+ * The source of a file with texts, left with those whose key `keep` accepts. `fixed` keeps
+ * what has no plain key as well. Null when it has no table.
+ */
+export function textsWhere(code, ast, keep, fixed) {
+  const table = ast.body.find((node) => node.type === "ExportDefaultDeclaration")?.declaration
+  const texts = table?.type === "ParenthesizedExpression" ? table.expression : table
+  if (texts?.type !== "ObjectExpression") return null
+  return texts.properties
+    .filter((property) => {
+      const key = property.computed ? null : (property.key?.name ?? property.key?.value)
+      return key == null ? !fixed : !keep(key)
+    })
+    .reduceRight((text, { start, end }) => {
+      const comma = /^\s*,/.exec(text.slice(end))?.[0].length ?? 0
+      return text.slice(0, start) + text.slice(end + comma)
+    }, code)
+}
+
+/** The same source with `query` on its imports of the files that hold one language each. */
+const askParts = (code, query) =>
+  code.replace(
+    new RegExp(`(from\\s*["']\\./(?:${LANGUAGES.join("|")}))(?:\\.js)?(["'])`, "g"),
+    `$1.js?${query}$2`,
+  )
+
 /** The language whose texts a module holds: `*` for a whole topic, null for other modules. */
 export function languageOf(id) {
   const file = posix(id)
   if (file.startsWith(`\0${PREFIX}`))
-    return OTHERS.find((name) => file.endsWith(`/${name}`)) ?? null
+    return LANGUAGES.find((name) => file.endsWith(`/${name}`)) ?? null
   const element = OTHERS.find((name) => file.endsWith(`/${elementFile(name)}`))
   if (element) return element
   if (!Object.values(TOPICS).some((dir) => file.startsWith(`${dir}/`))) return null
@@ -163,13 +210,27 @@ export function misplacedTexts(chunks) {
   return wrong
 }
 
-/** The chunk of a module with texts of another language than English. */
+const OF_LATER = new RegExp(`^\0${PREFIX}(?:rest|session)/`)
+
+/** The chunk of a module with texts of another language than English, or of any for later. */
 export function textsChunk(id) {
   const language = languageOf(id)
-  return language && language !== "*" && language !== "en" ? `texts-${language}` : null
+  const file = posix(id)
+  if (!language || language === "*") return null
+  if (language === "en") return WHEN.exec(file)?.[1] === "later" ? "texts-en-later" : null
+  const later =
+    WHEN.exec(file)?.[1] === "later" || OF_LATER.test(file) || file.startsWith(`${TOPICS.session}/`)
+  return `texts-${language}${later ? "-later" : ""}`
 }
 
-export function texts({ split = false } = {}) {
+export function texts({ first = null } = {}) {
+  let scanned = null
+  let asked = null
+  const askedFor = (key) => {
+    scanned ??= sourcesOf(first)
+    asked ??= keysAskedFor(scanned.values())
+    return asked(key)
+  }
   return {
     name: "kt-texts",
     resolveId(id) {
@@ -185,21 +246,35 @@ export function texts({ split = false } = {}) {
     },
     load(id) {
       if (!id.startsWith(`\0${PREFIX}`)) return null
-      const code = virtualModule(id.slice(PREFIX.length + 1))
+      const code = virtualModule(id.slice(PREFIX.length + 1), Boolean(first))
       if (code === null) this.error(`unknown texts: ${id.slice(1)}`)
       return code
     },
     transform(code, id) {
       const language = PART.exec(id)?.[1]
-      if (!language) return null
-      const texts = textsOf(code, this.parse(code), language)
+      const when = WHEN.exec(id)?.[1]
+      if (!language && !when) return null
+      let texts = language ? textsOf(code, this.parse(code), language) : code
       if (texts === null)
         this.error(`${id.split("?")[0]} is not a topic: export default { en: { … }, ja: { … }, … }`)
+      if (when) {
+        const start = when === "start"
+        texts =
+          textsWhere(texts, this.parse(texts), (key) => askedFor(key) === start, start) ??
+          askParts(texts, `when=${when}`)
+      }
       return { code: texts, map: null }
     },
     generateBundle(_options, bundle) {
-      if (!split) return
-      const wrong = misplacedTexts(Object.values(bundle).filter((file) => file.type === "chunk"))
+      if (!first) return
+      const chunks = Object.values(bundle).filter((file) => file.type === "chunk")
+      const missed = chunks
+        .filter((chunk) => chunk.isEntry || chunk.name === "startup")
+        .flatMap((chunk) => Object.keys(chunk.modules).map(posix))
+        .filter((file) => asksForTexts(file) && !scanned.has(file))
+      if (missed.length)
+        this.error(`the first screen's texts were chosen without:\n  ${missed.join("\n  ")}`)
+      const wrong = misplacedTexts(chunks)
       if (wrong.length)
         this.error(`texts of other languages load too early:\n  ${wrong.join("\n  ")}`)
     },

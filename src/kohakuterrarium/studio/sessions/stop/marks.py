@@ -1,9 +1,10 @@
 """Mark the files of a session as paused or ended, and put the marks back."""
 
-import os
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.session.files import session_key
+from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
 
 # What a file said before it was marked: whether it was open, and its status.
@@ -29,10 +30,6 @@ def stopped_mark(*, end_conversation: bool) -> Mark:
     return (False, "completed") if end_conversation else (True, "paused")
 
 
-def _path_key(path: str | Path) -> str:
-    return os.path.normcase(str(Path(path).expanduser().resolve(strict=False)))
-
-
 def host_copies(
     session_ids: list[str],
     meta: dict[str, dict[str, Any]],
@@ -41,17 +38,17 @@ def host_copies(
     live_store: SessionStore | None = None,
 ) -> list[Path]:
     """Each distinct saved copy of the sessions on this machine, but the live one."""
-    seen = {_path_key(live_store.path)} if live_store is not None else set()
+    seen = {session_key(live_store.path)} if live_store is not None else set()
     copies: list[Path] = []
     for session_id in session_ids:
         resumed_from = str((meta.get(session_id) or {}).get("resumed_from") or "")
         for candidate in (resumed_from, str(mirror_dir / f"{session_id}.kohakutr")):
-            if not candidate or not Path(candidate).is_file():
+            if not candidate or not (file := current_file(candidate)).is_file():
                 continue
-            key = _path_key(candidate)
+            key = session_key(candidate)
             if key not in seen:
                 seen.add(key)
-                copies.append(Path(candidate))
+                copies.append(file)
     return copies
 
 

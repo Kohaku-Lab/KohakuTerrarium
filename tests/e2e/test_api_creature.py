@@ -618,15 +618,15 @@ class TestApiCreatureJourney:
             edit_events = client.get(
                 f"/api/sessions/{session_id}/creatures/{creature_id}/history"
             ).json()["events"]
-            assert (
-                next(
-                    event
-                    for event in edit_events
-                    if event.get("type") == "user_message"
-                    and event.get("request_id") == "m1b-e2e-edit"
-                )["content"]
-                == replacement_parts
-            )
+            [picture, *others] = next(
+                event
+                for event in edit_events
+                if event.get("type") == "user_message"
+                and event.get("request_id") == "m1b-e2e-edit"
+            )["content"]
+            assert others == replacement_parts[1:]
+            assert picture["meta"] == {"source_name": "kept.png"}
+            assert client.get(picture["image_url"]["url"]).content == b"a"
             assert (
                 next(
                     event
@@ -1061,14 +1061,14 @@ class TestApiCreatureJourney:
         ev_payload = resp.json()
         ev_types = {e.get("type") for e in ev_payload["events"]}
         assert "user_input" in ev_types
-        assert {
-            (e["type"], e.get("hook"), e.get("turn_index"))
-            for e in ev_payload["events"]
-            if e.get("turn_index") != 1
-        } == {
-            ("plugin_hook_timing", "on_session_attach", None),
-            ("plugin_hook_timing", "on_agent_start", None),
-            ("activity:session_info", None, None),
+        outside = [e for e in ev_payload["events"] if e.get("turn_index") != 1]
+        assert {(e["type"], e.get("turn_index")) for e in outside} == {
+            ("plugin_hook_timing", None),
+            ("activity:session_info", None),
+        }
+        assert {h["hook"] for e in outside for h in e.get("hooks", [])} == {
+            "on_session_attach",
+            "on_agent_start",
         }
 
         # Inline UI: a reply with a <ui> block; one client moves its slider,

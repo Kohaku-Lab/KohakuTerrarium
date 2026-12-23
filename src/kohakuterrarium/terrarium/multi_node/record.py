@@ -6,7 +6,8 @@ against the worker that ran it before.
 """
 
 import time
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -101,6 +102,8 @@ class HostRecord:
     processes: dict[str, str] = field(default_factory=dict)
     # Workers that joined and are still asked what they run.
     joining: set[str] = field(default_factory=set)
+    # One for each start or resume whose sessions may run before their team is known.
+    gathering: set[object] = field(default_factory=set)
     # Workers that told the teams they had before this host started.
     told_teams: set[str] = field(default_factory=set)
     # The worker a saved session names, empty when none; asked in a dispute.
@@ -111,6 +114,16 @@ class HostRecord:
     saved_ends: Callable[[str, str], Mapping[str, int] | None] = (
         lambda _graph_id, _node_id: None
     )
+
+    @contextmanager
+    def gathers(self) -> Iterator[None]:
+        """While sessions come back, any of them may miss members of its team."""
+        mark = object()
+        self.gathering.add(mark)
+        try:
+            yield
+        finally:
+            self.gathering.discard(mark)
 
     def leave(self, service: "MultiNodeTerrariumService", node_id: str) -> None:
         """Keep what the service knows of a worker that goes away."""
@@ -361,6 +374,9 @@ class TeamKeeper(Protocol):
 
     async def settled(self) -> None:
         """Return once everything that changed is saved."""
+
+    async def close(self) -> None:
+        """Save what there is, and nothing after that."""
 
 
 def teams_changed(service: object) -> None:

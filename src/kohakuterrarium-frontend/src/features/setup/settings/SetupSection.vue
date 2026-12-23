@@ -8,7 +8,7 @@
     <template v-else>
       <SettingsGroup data-place="first-model" :title="t('setup.model')">
         <SettingsRow :title="view.connected ? t('setup.connected') : t('setup.notConnected')" :hint="view.connected ? view.model || creatureName : ''">
-          <KButton data-test="setup-again" @click="connecting = true">{{ t(view.connected ? "setup.again" : "setup.connect") }}</KButton>
+          <KButton data-test="setup-again" @click="again">{{ t(view.connected ? "setup.again" : "setup.connect") }}</KButton>
         </SettingsRow>
         <SettingsRow v-for="login in view.logins" :key="login.source" :title="login.title.text" :hint="login.source === 'codex-cli' ? `${login.path} · ${t('setup.loginKept')}` : login.path">
           <KButton :data-test="`setup-withdraw-${login.source}`" :disabled="busy" @click="run(() => setupAPI.withdraw(login.source))">{{ t("setup.withdraw") }}</KButton>
@@ -46,7 +46,7 @@ import KButton from "@/design/ActionButton.vue"
 import SetupScreen from "@/features/setup/screen/SetupScreen.vue"
 import { step } from "@/features/pointing/pointing"
 import { errorOf, openTutorial } from "@/features/setup/sessions"
-import { connecting, loadSetup, ownFolder, setup } from "@/features/setup/state"
+import { backToAsker, connecting, leaveConnecting, loadSetup, setup } from "@/features/setup/state"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { useInnerPage } from "@/features/settings/layout/innerPage"
@@ -66,10 +66,14 @@ const view = computed(() => setup.view)
 const creatureName = computed(() => view.value.defaults.creature_text.text)
 
 const { isCompact } = useDensity()
-const leave = () => (connecting.value = ownFolder.value = false)
+function again() {
+  leaveConnecting()
+  connecting.value = true
+}
+const leave = () => backToAsker() || leaveConnecting()
 
 useInnerPage({ back: leave, isOpen: () => isCompact.value && connecting.value })
-onBeforeUnmount(leave)
+onBeforeUnmount(leaveConnecting)
 
 // A guide to a model points at what stands on that page.
 watchEffect(() => step.value?.control.startsWith("setup.") && (connecting.value = true))

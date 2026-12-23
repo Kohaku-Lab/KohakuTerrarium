@@ -35,15 +35,28 @@ from kohakuterrarium.session.machines import (
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, stop_reason
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.session.repair.mark import SOURCE_KEY
+from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.store.records.key_order import (
+    event_in_order,
+    keep_event_order,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 NAMESPACE = "terrarium.session.sync"
+
+# What the host knows better than the worker: the mirror's own file, which worker it
+# belongs to, and its team.
+_OWN_META = frozenset({*HOST_KEYS, "format_version", SOURCE_KEY})
+# A controller that does not know format 4 gives its mirror the format named here. The
+# events are written alike in both.
+_FORMAT_OF_MIRROR = 3
 
 # Events read from the store at once when the mirror is brought up to date.
 _HISTORY_BATCH = 256
@@ -186,6 +199,9 @@ class SessionEventTee:
         """What of ``meta`` differs from the metadata last sent; counts as sent."""
         meta = _json_safe(dict(meta))
         meta.pop(SUCCESSOR_KEY, None)
+        meta.pop(SOURCE_KEY, None)
+        if meta.get("format_version") == FORMAT_VERSION:
+            meta["format_version"] = _FORMAT_OF_MIRROR
         changed = {
             key: value
             for key, value in meta.items()
@@ -224,7 +240,7 @@ class SessionEventTee:
             payload = {
                 "session_id": self._session_id,
                 "key": key,
-                "data": _json_safe(data),
+                "data": keep_event_order(_json_safe(data)),
             }
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception("session-sync: failed to serialise event %r", key)
@@ -469,7 +485,7 @@ class SessionEventTee:
                             {
                                 "session_id": self._session_id,
                                 "key": key,
-                                "data": _json_safe(rows[seq]),
+                                "data": keep_event_order(_json_safe(rows[seq])),
                             },
                         )
                     else:
@@ -666,7 +682,7 @@ class SessionMirrorWriter:
 
     Mirror writes are best-effort because the worker store remains authoritative.
     Open stores are bounded by an insertion-ordered LRU to prevent unbounded
-    SQLite and FTS handles.
+    SQLite handles.
     """
 
     def __init__(
@@ -852,11 +868,11 @@ class SessionMirrorWriter:
         self._saved_paths.add(session_id, path)
 
     def path_of(self, session_id: str) -> Path:
-        """The file ``session_id`` is mirrored into."""
-        path = self._saved_paths.get(session_id)
-        if path is None or not path.exists():
-            path = self._mirror_dir / f"{session_id}.kohakutr"
-        return path
+        """The newest file of ``session_id``, which it is mirrored into."""
+        saved = self._saved_paths.get(session_id)
+        if saved is not None and (path := current_file(saved)).exists():
+            return path
+        return current_file(self._mirror_dir / f"{session_id}.kohakutr")
 
     def store_for(self, session_id: str) -> SessionStore:
         """Return the mirror store for ``session_id``, opening it lazily.
@@ -890,13 +906,12 @@ class SessionMirrorWriter:
         """Initialise the mirror store's meta from the worker's snapshot.
 
         Worker metadata makes the mirror resumable. Per-key assignment preserves
-        mirror-only annotations absent from the source snapshot. Which worker
-        the mirror belongs to, and its team, are never taken from the snapshot.
+        mirror-only annotations absent from the source snapshot.
         """
         meta = body.get("meta")
         if not isinstance(meta, dict):
             return None
-        meta = {key: value for key, value in meta.items() if key not in HOST_KEYS}
+        meta = {key: value for key, value in meta.items() if key not in _OWN_META}
         # The end of a session whose copy was deleted does not bring it back.
         if body.get("last") and not self.path_of(session_id).exists():
             return None
@@ -904,6 +919,7 @@ class SessionMirrorWriter:
             if (marker := meta.pop(SUCCESSOR_KEY, None)) is not None:
                 meta |= self._successor(marker, sender)
             store = self.store_for(session_id)
+            store.meta.setdefault("format_version", FORMAT_VERSION)
             if sender and session_id not in self._saved_paths:
                 store.meta.setdefault("on_node", sender)
             if (team := self._teams.pop(session_id, None)) is not None:
@@ -1042,7 +1058,7 @@ class SessionMirrorWriter:
         if msg.type == "ends":
             return await self._ends(session_id, msg.sender_node)
         key = body.get("key")
-        data = body.get("data") or {}
+        data = event_in_order(body.get("data") or {})
         if not isinstance(key, str):
             return None
         try:

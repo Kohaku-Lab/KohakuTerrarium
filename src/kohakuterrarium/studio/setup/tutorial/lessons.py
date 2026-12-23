@@ -59,31 +59,35 @@ def _other_spoke(scene: Scene) -> bool:
     return any(speaker != GUIDE for speaker in scene.speakers)
 
 
-def _check_called(scene: Scene) -> bool:
-    return bool(_after_check(scene))
+def _check_runs(scene: Scene) -> bool:
+    """Whether the newest check has no result yet."""
+    running = False
+    for message in scene.messages:
+        if _starts_check(message):
+            running = True
+        elif CHECK_DONE in _text(message):
+            running = False
+    return running
 
 
 def _answered_meanwhile(scene: Scene) -> bool:
-    """Whether the user got an answer between the start of the check and its result."""
-    asked = False
-    for message in _after_check(scene)[1:]:
-        if CHECK_DONE in _text(message):
-            return False
-        if message.role == "user":
-            asked = True
-        elif asked and message.role == "assistant" and _text(message).strip():
-            return True
+    """Whether the user got an answer between the start of a check and its result."""
+    running = asked = False
+    for message in scene.messages:
+        if _starts_check(message):
+            running, asked = True, False
+        elif CHECK_DONE in _text(message):
+            running = False
+        elif message.role == "user":
+            asked = running
+        elif running and asked and message.role == "assistant":
+            if _text(message).strip():
+                return True
     return False
 
 
-def _after_check(scene: Scene) -> tuple[Any, ...]:
-    started = (
-        index
-        for index, message in enumerate(scene.messages)
-        if message.role == "tool" and message.name == CHECK_TOOL
-    )
-    first = next(started, None)
-    return () if first is None else scene.messages[first:]
+def _starts_check(message: Any) -> bool:
+    return message.role == "tool" and message.name == CHECK_TOOL
 
 
 def _text(message: Any) -> str:
@@ -101,7 +105,7 @@ LESSONS = (
         "background",
         (Step(SEND, "check"), Step(SEND, "meanwhile")),
         _answered_meanwhile,
-        second=_check_called,
+        second=_check_runs,
     ),
     Lesson("session", (Step(RESUME, "session"),)),
 )

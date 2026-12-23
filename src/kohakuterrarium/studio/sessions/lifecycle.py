@@ -34,6 +34,7 @@ from kohakuterrarium.studio.sessions.handles import (  # noqa: F401 — re-expor
     SessionListing,
     channel_row,
     now_iso,
+    with_root,
 )
 from kohakuterrarium.studio.sessions.module_defaults import (
     initialize_modules,
@@ -401,6 +402,8 @@ def get_session(service: "TerrariumService", session_id: str) -> Session:
             config_path=meta.get("config_path", ""),
             home_node=home,
         )
+    if (away := record_of(service).holder(session_id)) is not None:
+        raise KeyError(f"machine {away!r} is not connected")
     # Non-primary cluster IDs were normalized above, so this ID is unknown.
     raise KeyError(f"session {session_id!r} not found")
 
@@ -443,7 +446,7 @@ async def get_session_async(service: "TerrariumService", session_id: str) -> Ses
     session_id = _reachable_part(service, session_id)
     session = await _present_session(service, session_id)
     absent = cluster_fold.absent_members(service, session_id)
-    session.creatures = [*session.creatures, *absent]
+    session.creatures = with_root([*session.creatures, *absent])
     return session
 
 

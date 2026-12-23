@@ -22,9 +22,16 @@ from kohakuterrarium.session import run_state
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import read_prefix, read_values, scan_keys
+from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SCHEMA_VERSION,
     SessionIndexEntry,
+)
+from kohakuterrarium.studio.persistence.session_index.folding import (
+    PLACES,
+    fold,
+    merged_under,
+    places_of,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -111,7 +118,8 @@ class SessionIndex:
         # schemas before opening prevents TextVault from reusing an incompatible
         # table that would fail on the next upsert.
         self._purge_if_stale_schema(sidecar_path)
-        self._entries = KVault(self._path, table="entries")
+        shrink_pages(sidecar_path)
+        self._entries = KVault(self._path, table="entries", page_size=PAGE_SIZE)
         self._entries.enable_auto_pack()
         self._search = TextVault(
             self._path,
@@ -119,9 +127,9 @@ class SessionIndex:
             columns=list(SEARCH_COLUMNS),
         )
         self._search.enable_auto_pack()
-        self._meta = KVault(self._path, table="meta")
+        self._meta = KVault(self._path, table="meta", page_size=PAGE_SIZE)
         self._meta.enable_auto_pack()
-        self._pearls = KVault(self._path, table="pearls")
+        self._pearls = KVault(self._path, table="pearls", page_size=PAGE_SIZE)
         self._pearls.enable_auto_pack()
         self._closed = False
         self._stamp_schema()
@@ -214,8 +222,9 @@ class SessionIndex:
     def upsert(self, entry: SessionIndexEntry) -> None:
         """Insert or update an entry and its FTS row by filename.
 
-        Existing search row IDs are reused to keep the index compact. A missing
-        or externally removed search row is recreated transparently.
+        Existing search row IDs are reused to keep the index compact, and a row
+        with the same text is left alone. A missing or externally removed
+        search row is recreated transparently.
         """
         with self._write_lock:
             cols = entry.to_search_columns()
@@ -224,7 +233,8 @@ class SessionIndex:
             rowid = int((existing or {}).get("_search_rowid", 0))
             if rowid:
                 try:
-                    self._search.update(id=rowid, texts=cols, value=entry.filename)
+                    if self._search.get_by_id(rowid)[0] != cols:
+                        self._search.update(rowid, cols, entry.filename)
                     entry._search_rowid = rowid
                 except Exception as exc:  # noqa: BLE001
                     logger.warning(
@@ -366,11 +376,15 @@ class SessionIndex:
         return mirrored if mirrored.is_file() and not here.is_file() else here
 
     def location_counts(self) -> dict[tuple[str, str], tuple[int, str]]:
-        """Session count and latest ``last_active`` per ``(node_id, pwd)``.
+        """Listed sessions and latest ``last_active`` per ``(node_id, pwd)``.
 
         One pass over the entry table; project grouping folds these pairs.
         """
-        return count_locations(self._entry_rows())
+        return count_locations(self.matching())
+
+    def merged_under(self, name: str) -> list[dict[str, Any]]:
+        """The sessions that were merged into ``name`` and are listed as that one."""
+        return [_strip_internal(row) for row in merged_under(name, self._entry_rows())]
 
     def matching(
         self,
@@ -381,13 +395,19 @@ class SessionIndex:
         node_id: str | None = None,
         locations: set[tuple[str, str]] | None = None,
         reach: int = 20,
+        every_file: bool = False,
     ) -> list[dict[str, Any]]:
-        """Every stored row a query selects, for :func:`page_of`.
+        """Every row a query selects, for :func:`page_of`.
 
-        ``reach`` is the last row the caller shows; a search reads enough hits for it.
+        A session that was merged into another one is found as that one, unless
+        ``every_file``. ``reach`` is the last row the caller shows; a search reads
+        enough hits for it.
         """
         q = (search or "").strip()
         rows = self._search_rows(q, reach) if q else self._entry_rows()
+        if not every_file:
+            rows = list(rows)
+            rows = fold(rows, self._entry_rows() if q else rows)
         return [
             row
             for row in rows
@@ -441,10 +461,7 @@ class SessionIndex:
             return False
         if node_id is not None and e.get("node_id") != node_id:
             return False
-        if locations is not None:
-            where = (str(e.get("node_id") or ""), str(e.get("pwd") or ""))
-            return where in locations
-        return True
+        return locations is None or not locations.isdisjoint(places_of(e))
 
     def _search_rows(self, q: str, reach: int) -> Iterator[dict[str, Any]]:
         """Stored rows of the full-text hits, most relevant first, with their score."""
@@ -515,12 +532,15 @@ class SessionIndex:
 def count_locations(
     rows: Iterable[dict[str, Any]],
 ) -> dict[tuple[str, str], tuple[int, str]]:
-    """Number of rows and latest ``last_active`` per ``(node_id, pwd)``."""
+    """Number of rows and latest ``last_active`` per ``(node_id, pwd)``.
+
+    A row counts once in every place it stands for.
+    """
     out: dict[tuple[str, str], tuple[int, str]] = {}
     for row in rows:
-        key = (str(row.get("node_id") or ""), str(row.get("pwd") or ""))
-        count, latest = out.get(key, (0, ""))
-        out[key] = (count + 1, max(latest, str(row.get("last_active") or "")))
+        for key in dict.fromkeys(places_of(row)):
+            count, latest = out.get(key, (0, ""))
+            out[key] = (count + 1, max(latest, str(row.get("last_active") or "")))
     return out
 
 
@@ -548,5 +568,6 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     e = dict(e)
     e.pop("_search_rowid", None)
     e.pop("_fts_score", None)
+    e.pop(PLACES, None)
     e["stop_reason"] = run_state.saved_stop_reason(e)
     return e

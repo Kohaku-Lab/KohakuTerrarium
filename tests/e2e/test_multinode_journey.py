@@ -1012,6 +1012,24 @@ async def _drive_journey(
             found,
             f"primary_sid={primary_sid!r}; no history entry matched content",
         )
+        # bravo reads it on the other machine and answers in its own chat.
+        url = f"/api/sessions/{primary_sid}/creatures/ch:ch1/history"
+        names: list = []
+        for _ in range(100):
+            page = (await host.http.get(url)).json()
+            names = [
+                row.get("answered_by")
+                for row in page.get("messages", [])
+                if row["content"] == "cluster send via host"
+            ]
+            if names == [["bravo"]]:
+                break
+            await asyncio.sleep(0.1)
+        bugs.check(
+            "the page of a cluster channel names who answered in their own chat",
+            names == [["bravo"]],
+            f"answered_by of the message: {names}",
+        )
 
     # === 10. user refreshes graph editor — sees ONE cluster ======
     snap = await asyncio.wait_for(

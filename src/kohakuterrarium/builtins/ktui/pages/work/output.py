@@ -8,6 +8,7 @@ from kohakutui.ui import Code, Log, Node, Text
 
 from kohakuterrarium.builtins.ktui.format import clock
 from kohakuterrarium.builtins.ktui.pages.work.detail import FINAL, Detail
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.jobs.output import LINES
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
@@ -18,7 +19,7 @@ if TYPE_CHECKING:
 EVERY = 1.0
 AT_THE_END = "output appears when it ends"
 NOT_KEPT = "the rest of its output is not kept any more"
-LEFT_OUT = "\n… output left out …\n"
+LEFT_OUT = "… output left out …"
 # colours, cursor moves, titles and links
 ESCAPES = re.compile(
     r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\^_=>])"
@@ -71,11 +72,10 @@ class JobDetail(Detail):
     def facts(self) -> str:
         job = self.job
         if job.ended is not None:
-            state = FINAL.get(job.status, job.status)
+            state = say(FINAL.get(job.status, job.status))
             return f"{state} {clock(job.took())} · {self.creature} · {job.name}"
-        return (
-            f"running {clock(job.took())} · {self.creature} · {job.name} · {job.where}"
-        )
+        runs = say("running {time}", time=clock(job.took()))
+        return f"{runs} · {self.creature} · {job.name} · {job.where}"
 
     async def _follow(self) -> None:
         while True:
@@ -84,7 +84,7 @@ class JobDetail(Detail):
                     self.shell.engine, self.cid, self.job.job_id, self._cursor
                 )
             except Exception as exc:
-                self._say(f"output not read: {exc}", "error")
+                self._say(say("output not read: {why}", why=exc), "error")
             else:
                 self._show(found)
                 if found is None or not found["running"]:
@@ -94,17 +94,17 @@ class JobDetail(Detail):
     def _show(self, found: dict | None) -> None:
         if found is None:
             self._write(self.job.output)
-            self._say(NOT_KEPT, "muted")
+            self._say(say(NOT_KEPT), "muted")
             return
         gap = self._cursor is not None and found["start"] > self._cursor
         self._cursor = found["cursor"]
-        self._write((LEFT_OUT if gap else "") + found["text"])
+        self._write((f"\n{say(LEFT_OUT)}\n" if gap else "") + found["text"])
         if found["running"]:
-            self._say("" if found["live"] or self._log else AT_THE_END, "muted")
+            self._say("" if found["live"] or self._log else say(AT_THE_END), "muted")
         elif found["error"]:
             self._say(str(found["error"]), "error")
         else:
-            self._say("" if self._log else "no output", "muted")
+            self._say("" if self._log else say("no output"), "muted")
 
     def _write(self, text: str) -> None:
         text = self._plain(text)

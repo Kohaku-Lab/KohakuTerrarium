@@ -76,6 +76,7 @@ from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAtt
 from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
 )
+from kohakuterrarium.laboratory.adapters.terrarium.files import TerrariumFilesAdapter
 from kohakuterrarium.laboratory.adapters.terrarium.node import TerrariumNodeAdapter
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
@@ -985,6 +986,7 @@ async def _run_creatures_on(worker, session_dir):
     attacher = WorkerSessionAttacher(engine, worker, session_dir=session_dir)
     TerrariumRuntimeAdapter(engine, worker, session_attacher=attacher)
     TerrariumNodeAdapter(engine, worker)
+    TerrariumFilesAdapter(engine, worker)
     TerrariumSessionAdapter(engine, worker)
     TerrariumBroadcastAdapter(engine, worker)
     return engine, attacher
@@ -1111,10 +1113,69 @@ def _accounts_share_nothing(client, host, door, alice_id, config):
                     f"/api/sessions/active/{row['session_id']}", headers=headers
                 )
                 assert r.is_success, r.text
+        limit = f"/api/auth/users/{alice_id}"
+        _limited_on_a_worker(client, engine, people, limit, config.parent)
     finally:
         client.portal.call(engine.shutdown)
         attacher.close_all()
         client.portal.call(worker.stop)
+
+
+def _limited_on_a_worker(client, engine, people, account, root):
+    """A limited account starts on its worker: in its folder there, without commands."""
+    here, there, closed = (root / f"limited-{n}" for n in ("here", "there", "closed"))
+    for folder in (here, there, closed):
+        folder.mkdir()
+        (folder / "note.txt").write_text("note", encoding="utf-8")
+        (folder / "config.yaml").write_text(
+            "name: kid\ninput: {type: none}\ntools: [{name: read}, {name: bash}]\n",
+            encoding="utf-8",
+        )
+    choice = {"kind": "limited", "folders": [str(here), f"w2: {there}"]}
+    changed = client.patch(account, json=choice, headers=people["operator"])
+    assert changed.status_code == 200, changed.text
+
+    def start(node, folder, config=None):
+        body = {"config_path": str(config or folder), "on_node": node}
+        return client.post(
+            "/api/sessions/active/creature",
+            json=body | {"pwd": str(folder)},
+            headers=people["alice"],
+        )
+
+    async def read(creature, folder):
+        tools = creature.agent.executor
+        job = await tools.submit("read", {"path": str(folder / "note.txt")})
+        return await tools.wait_for(job, timeout=10)
+
+    # The change ended the connections of the account; the worker comes back.
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        lab = client.get("/api/lab/status", headers=people["alice"]).json()
+        if [one["node_id"] for one in lab["clients"]] == ["w2"]:
+            break
+        time.sleep(0.05)
+
+    # A folder is open on the machine it was named for, and only there.
+    for node, *asked in (
+        ("w2", closed),
+        ("w2", here),
+        ("w2", there, closed),
+        ("_host", there),
+    ):
+        refused = start(node, *asked)
+        assert refused.status_code == 403, (node, asked, refused.text)
+        assert refused.json()["detail"]["error"] == "folder_not_open"
+        assert refused.json()["detail"]["node"] == node
+    assert engine.list_creatures() == []
+
+    made = start("w2", there)
+    assert made.status_code == 200, made.text
+    [creature] = engine.list_creatures()
+    tools = set(creature.agent.executor.list_tools())
+    assert "read" in tools and "bash" not in tools
+    assert "note" in client.portal.call(read, creature, there).output
+    assert client.portal.call(read, creature, closed).error
 
 
 class _FastSleepAsyncio:

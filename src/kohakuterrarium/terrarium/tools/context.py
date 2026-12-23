@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.session.machines import HOST_NODE, TEAM_KEY
 from kohakuterrarium.terrarium.creature.host_resources import TERRARIUM_ENGINE_KEY
 from kohakuterrarium.terrarium.graph.identity import (
     CallerGraphNotFoundError,
@@ -127,7 +128,8 @@ def resolve_group_target(gctx: GroupContext, identifier: str) -> "Creature":
 def machine_links(engine: "Terrarium", graph_id: str) -> dict[str, list[str]]:
     """Other machines that hold a part of the graph, with the channels between.
 
-    One that only has a creator or child of a member shares no channel.
+    One that only has a creator or child of a member shares no channel, nor does one
+    that is away since before this process and is known from the session file.
     """
     adapter = getattr(engine, "_broadcast_adapter", None)
     links = dict(adapter.links_of(graph_id)) if adapter is not None else {}
@@ -135,7 +137,16 @@ def machine_links(engine: "Terrarium", graph_id: str) -> dict[str, list[str]]:
     for creature_id in graph.creature_ids if graph is not None else ():
         for machine in kin_elsewhere(engine, creature_id).get("machines", ()):
             links.setdefault(machine, ())
+    for machine in _saved_machines(engine, graph_id) if adapter is not None else ():
+        links.setdefault(machine, ())
     return {machine: sorted(links[machine]) for machine in sorted(links)}
+
+
+def _saved_machines(engine: "Terrarium", graph_id: str) -> set[str]:
+    """The other machines of the team that the graph's session file names."""
+    store = engine._session_stores.get(graph_id)
+    team = store.meta.get(TEAM_KEY) if store is not None else None
+    return {one["on_node"] for one in team or ()} - {HOST_NODE}
 
 
 def waiting_messages(engine: "Terrarium", creature_id: str) -> list[str]:

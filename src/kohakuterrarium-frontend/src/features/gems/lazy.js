@@ -2,7 +2,7 @@
 
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
-export const GemRows = lazyView(() => import("@/features/gems/row/GemRows.vue"))
+export const GemRows = lazyView(() => import("@/features/gems/row/GemRows.vue"), { early: true })
 export const GemTab = lazyView(() => import("@/features/gems/page/GemTab.vue"))
 export const GemIcon = lazyView(() => import("@/features/gems/face/GemIcon.vue"))
 

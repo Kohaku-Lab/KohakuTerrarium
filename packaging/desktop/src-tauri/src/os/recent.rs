@@ -3,15 +3,12 @@
 use std::path::{Path, PathBuf};
 
 use crate::commands::{string_arg, Args};
-use crate::opens::SESSION_EXTENSION;
+use crate::opens::is_session_name;
 
 /// A session file the page names: an absolute path to an existing `.kohakutr` file.
 pub fn valid_session_path(text: &str) -> Option<PathBuf> {
     let path = PathBuf::from(text);
-    let is_session = path
-        .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case(SESSION_EXTENSION));
-    (path.is_absolute() && is_session && path.is_file()).then_some(path)
+    (path.is_absolute() && is_session_name(&path) && path.is_file()).then_some(path)
 }
 
 #[cfg(windows)]

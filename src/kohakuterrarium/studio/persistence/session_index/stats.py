@@ -65,7 +65,7 @@ def aggregate_stats(index: SessionIndex) -> dict[str, Any]:
     age_count = 0
     count = 0
 
-    for entry in index.iter_entries():
+    for entry in index.matching():
         count += 1
         by_config_type[entry.get("config_type") or "unknown"] += 1
         by_status[_status(entry)] += 1
