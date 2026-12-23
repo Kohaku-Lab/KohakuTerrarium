@@ -2,11 +2,14 @@
 
 import asyncio
 
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.gems.host import letters
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.tracking import mark_live
+from kohakuterrarium.terrarium.guest.seat import take_seat
+from kohakuterrarium.terrarium.service.direct import question_of
 from kohakuterrarium.utils.file.scope import FolderScope
 from kohakuterrarium.utils.limits import Limits
 
@@ -147,6 +150,10 @@ async def test_joined_with_a_session_of_the_user_it_stays_itself(life, ruby):
     path = str(life.engine._session_stores[own.graph_id].path)
     assert ruby.gem.state.session_path == path
     assert path not in [row["path"] for row in live_sessions().rows()]
+    assert creature.agent.plugins.is_enabled(
+        "permgate"
+    ), "the user's is asked as before"
+    assert ruby.watcher.own_sessions() == []
     start = life.clock.now()
     ruby.wake_now()
     await life.settled()
@@ -170,8 +177,8 @@ async def test_a_fork_of_its_session_and_of_its_work_is_the_users(life, ruby):
     life.minds.gem = [call("kt_start", task="sum up", title="Sum"), "Started."]
     ruby.wake_now()
     await life.settled()
-    (work,) = ruby.watcher.own_sessions()
-    for session_id in (work, ruby.session.id):
+    assert len(ruby.watcher.own_sessions()) == 2
+    for session_id in ruby.watcher.own_sessions():
         store = life.engine._session_stores[session_id]
         fork = store.fork(str(life.folder / f"{session_id}.kohakutr"), at_event_id=1)
         try:
@@ -179,6 +186,48 @@ async def test_a_fork_of_its_session_and_of_its_work_is_the_users(life, ruby):
             assert mark_live(life.engine, "fork", fork) is not None
         finally:
             fork.close(update_status=False)
+
+
+async def test_a_part_that_splits_off_is_still_its_own(life, ruby):
+    life.minds.gem = [call("kt_start", task="sum up", title="Sum"), "Started."]
+    ruby.wake_now()
+    await life.settled()
+    (work,) = set(ruby.watcher.own_sessions()) - {ruby.session.id}
+    (worker,) = life.members(work)
+    parts = []
+    for creature in (worker, ruby.session.creature):
+        part = await life.engine.add_creature(
+            str(life.folder / "helper"), graph=creature.graph_id
+        )
+        await life.engine.connect(creature, part, channel="talk")
+        await life.engine.disconnect(creature, part, channel="talk")
+        assert part.graph_id != creature.graph_id
+        parts.append(part)
+    assert len(ruby.watcher.own_sessions()) == 4
+    asked = "[direct from me] ask first"
+    turns = [asyncio.create_task(part.agent.run(asked)) for part in parts]
+    await wait_until(lambda: all(question_of(part) for part in parts))
+    await life.pass_time(31 * 60)
+    await asyncio.wait_for(asyncio.gather(*turns), 10)
+
+    # Without the Gem, what lived with it is the user's.
+    home = life.engine._session_stores[ruby.session.id]
+    path = home.path
+    await life.host.remove("ruby")
+    store = SessionStore(path)
+    assert started_by(store) == {}
+    store.close(update_status=False)
+
+
+async def test_a_guest_alone_does_not_keep_its_session_running(life, ruby):
+    home = ruby.session.id
+    guest = await take_seat(life.engine, home, guest_id="guest_1", name="claude")
+    ruby.wake_now()
+    await life.settled()
+    assert life.wakes()[-1]["outcome"] == "done"
+    await life.host.remove("ruby")
+    assert home not in life.engine._session_stores
+    assert guest.creature_id not in life.engine._creatures
 
 
 async def test_with_limits_it_starts_work_and_comes_back(life, ruby):
@@ -189,7 +238,7 @@ async def test_with_limits_it_starts_work_and_comes_back(life, ruby):
     life.minds.gem = [call("kt_start", task="sum up", title="Sum"), "Started."]
     ruby.wake_now()
     await life.settled()
-    (work,) = ruby.watcher.own_sessions()
+    (work,) = set(ruby.watcher.own_sessions()) - {ruby.session.id}
     (worker,) = life.members(work)
     assert worker.agent.limits is not None
     assert worker.agent.registry.get_tool("bash") is None
