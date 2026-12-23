@@ -125,6 +125,8 @@ def _format_drive(summary: dict[str, Any]) -> str:
     actions = summary.get("allowed_actions") or []
     if actions:
         lines.append(f"Allowed actions: {_format_value(actions)}")
+    if summary.get("notice"):
+        lines.append(f"Notice: {summary['notice']}")
     return "\n".join(lines)
 
 

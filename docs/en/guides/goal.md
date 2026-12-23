@@ -179,7 +179,9 @@ compatibility setting can restore automatic unconditional wake for Goals.
 A goal that is paused, blocked, or cancelled can be made to run again by you, by
 the creature it is assigned to, by a creature above that one in the team, and by
 a privileged one, whoever stopped it. The goal's row says who did it and when,
-its history keeps every change, and you can pause it again at any time.
+its history keeps every change, and you can pause it again at any time. When a
+creature undoes a stop of yours, a card in its chat tells you, and the creature
+is asked to say why.
 
 ## Ownership
 

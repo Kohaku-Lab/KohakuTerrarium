@@ -420,12 +420,23 @@ class TestPerRecordDurability:
             await engine.shutdown()
 
 
+class _Shown:
+    """An output router that keeps what the user is shown."""
+
+    def __init__(self):
+        self.events = []
+
+    async def emit(self, event):
+        self.events.append(event)
+
+
 class TestResumingWhatTheUserStopped:
     @pytest.mark.parametrize("stop", ["paused", "cancelled", "interrupted"])
     @pytest.mark.parametrize("who", ["worker", "maker"])
     async def test_its_creature_and_the_one_above_it_may(self, who, stop):
         engine, worker, maker = await _team()
         caller = {"worker": worker, "maker": maker}[who]
+        shown = caller.agent.output_router = _Shown()
         try:
             manager, record = await _drive_of_the_user(engine, worker)
             if stop == "interrupted":
@@ -435,12 +446,66 @@ class TestResumingWhatTheUserStopped:
             told = await _status(engine, caller, record.drive_id)
             word = {"cancelled": "Cancelled by the user, "}.get(stop, "Paused")
             assert word in told.output
+            assert "Notice" not in told.output and shown.events == []
             assert "transition" in told.metadata["drive"]["allowed_actions"]
             res = await _activate(engine, caller, manager, record.drive_id)
             assert res.error is None, res.error
             assert res.metadata["drive"]["status"] == "active"
             word = "Started again" if stop == "cancelled" else "Resumed"
             assert f"{word} by {caller.name}, " in res.output
+            [card] = shown.events
+            assert (card.type, card.interactive) == ("card", False)
+            if stop == "cancelled":
+                did = (
+                    "stopped this drive. Tell them that you started it again, and why."
+                )
+                title = f"{caller.name} started a Drive you had stopped"
+            else:
+                did = "paused this drive. Tell them that you resumed it, and why."
+                title = f"{caller.name} resumed a Drive you had paused"
+            assert f"Notice: The user had {did}" in res.output
+            assert (card.payload["title"], card.payload["body"]) == (title, "x")
+        finally:
+            await engine.shutdown()
+
+    @pytest.mark.parametrize("last", ["creature paused", "user resumed in between"])
+    async def test_nothing_is_said_when_no_stop_of_the_user_holds(self, last):
+        engine, worker, maker = await _team()
+        shown = maker.agent.output_router = _Shown()
+        try:
+            manager, record = await _drive_of_the_user(engine, worker)
+            if last == "user resumed in between":
+                await _move(manager, record.drive_id, DriveStatus.PAUSED, USER)
+                await _move(manager, record.drive_id, DriveStatus.ACTIVE, USER)
+            args = {"drive_id": record.drive_id, "status": "paused"}
+            now = await manager.get_drive(record.drive_id)
+            await DriveTransitionTool()._execute(
+                {**args, "expected_revision": now.revision},
+                context=_ctx(engine, maker),
+            )
+            res = await _activate(engine, maker, manager, record.drive_id)
+            assert res.metadata["drive"]["status"] == "active"
+            assert "Notice" not in res.output and shown.events == []
+        finally:
+            await engine.shutdown()
+
+    async def test_a_block_in_between_does_not_hide_the_pause_of_the_user(self):
+        engine, worker, _ = await _team()
+        shown = worker.agent.output_router = _Shown()
+        try:
+            manager, record = await _drive_of_the_user(engine, worker)
+            await _move(manager, record.drive_id, DriveStatus.PAUSED, USER)
+            now = await manager.get_drive(record.drive_id)
+            await manager.transition(
+                record.drive_id,
+                DriveStatus.BLOCKED,
+                expected_revision=now.revision,
+                actor=ActorRef("creature", "worker"),
+                is_privileged=True,
+            )
+            await _activate(engine, worker, manager, record.drive_id)
+            [card] = shown.events
+            assert card.payload["title"] == "worker resumed a Drive you had paused"
         finally:
             await engine.shutdown()
 

@@ -114,7 +114,8 @@ Creature。它从不从命令文本接受一个 actor 字符串，也不存自�
 
 暂停、卡住或取消的 Goal，不论是谁停下的，都可以由你、受派的 Creature、团队里在
 它上面的 Creature，以及特权 Creature 让它继续。Goal 那一行会写出是谁、在什么
-时候做的，历史保留每一次变更，你也随时可以再暂停它。
+时候做的，历史保留每一次变更，你也随时可以再暂停它。若是 Creature 让你停下的
+Goal 继续，它的聊天里会有一张卡片告诉你，系统也会请它说明原因。
 
 命令只是 UI。它调用 Python、HTTP、web 面板和通用 Drive 工具所调用的同一批
 `TerrariumService` 方法，所以一个通过 `/goal` 创建的 Goal 和用任何其他

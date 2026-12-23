@@ -27,6 +27,7 @@ from kohakuterrarium.terrarium.drive.errors import (
 )
 from kohakuterrarium.terrarium.drive.models import (
     SYSTEM_ACTOR,
+    USER_INTERRUPT_OPERATION,
     USER_INTERRUPTED_REASON,
     ActorRef,
     DriveRecord,
@@ -136,7 +137,7 @@ class DriveManagerOps:
                 expected_revision=record.revision,
                 actor=SYSTEM_ACTOR,
                 status_reason=USER_INTERRUPTED_REASON,
-                operation="user_interrupt_pause",
+                operation=USER_INTERRUPT_OPERATION,
             )
         except DriveError as exc:
             # The acknowledgement already blocks self-continuation.

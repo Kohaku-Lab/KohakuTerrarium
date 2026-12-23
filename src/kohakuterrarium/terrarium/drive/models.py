@@ -151,6 +151,7 @@ SYSTEM_ACTOR = ActorRef(kind="system", identity="terrarium")
 
 # Status reason of a Drive whose turn the user interrupted.
 USER_INTERRUPTED_REASON = "user_interrupted"
+USER_INTERRUPT_OPERATION = "user_interrupt_pause"
 
 
 @dataclass(frozen=True)

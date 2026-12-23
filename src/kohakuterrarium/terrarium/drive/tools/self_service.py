@@ -27,6 +27,10 @@ from kohakuterrarium.terrarium.drive.tools.common import (
     _ok,
     _summary_with_actions,
 )
+from kohakuterrarium.terrarium.drive.tools.notice import (
+    note_running_again,
+    stopped_by_user,
+)
 
 # Terminal states require proposal verification; administrative retirement is
 # intentionally absent from the self-service surface.
@@ -434,6 +438,9 @@ class DriveTransitionTool(_BaseDriveTool):
             current = await call.manager.get_drive(drive_id)
             assignment = await call.manager.get_assignment(drive_id)
             grants = call.grants(current, assignment) if current else frozenset()
+            stopped = stopped_by_user(
+                await call.manager.repository.list_audit(drive_id)
+            )
             record = await call.manager.transition(
                 drive_id,
                 target,
@@ -451,7 +458,9 @@ class DriveTransitionTool(_BaseDriveTool):
             )
         except DriveError as exc:
             return _drive_error_result(exc)
-        return _ok(await _summary_with_actions(call, record))
+        summary = await _summary_with_actions(call, record)
+        summary["notice"] = await note_running_again(call.caller, record, stopped)
+        return _ok(summary)
 
     async def _propose(
         self,
