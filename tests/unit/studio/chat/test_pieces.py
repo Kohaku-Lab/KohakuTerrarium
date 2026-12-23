@@ -54,8 +54,8 @@ def test_messages_with_files(tmp_path):
     files = [str(small), str(big), str(tmp_path / "gone.txt")]
     (message,) = outgoing(app, "Look", files=files, speaker="ann")
     assert message.files == (small,) and message.speaker == "ann"
-    assert f"b.bin is too large for here: {big}" in message.text
-    assert "gone.txt is not there any more" in message.text
+    assert f"b.bin (> 0 MB): {big}" in message.text
+    assert "gone.txt ✗" in message.text
     (message,) = outgoing(app, "", files=[str(small)])
     assert (message.text, message.files) == ("", (small,))
     assert outgoing(app, " ") == []

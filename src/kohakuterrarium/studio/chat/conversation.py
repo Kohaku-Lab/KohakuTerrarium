@@ -1,12 +1,17 @@
 """What was said between a creature and its user, read from the events of a session."""
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.builtins.kt_ui.markup_lex import split_message
 
-SHOWN_IN_KT = "[shown in KT]"
+# Stands for a block that only KT can draw.
+SHOWN_IN_KT = "[→ KT]"
+# Folders of artifacts that hold what a tool has made.
+MADE = ("generated_images/", "generated_videos/")
+_PICTURE = re.compile(r"!\[([^\]\n]*)\]\(\s*<?([^)>\n]+?)>?(?:\s+\"[^\"\n]*\")?\s*\)")
 
 
 @dataclass(frozen=True)
@@ -19,6 +24,8 @@ class Said:
     key: str = ""
     # More follows in the same turn.
     quiet: bool = False
+    # Addresses of pictures and videos that belong to it.
+    files: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -28,6 +35,8 @@ class TurnOver:
     event: int
     failed: bool = False
     stopped: bool = False
+    # Whether the user had a part in it.
+    with_user: bool = True
 
 
 class Conversation:
@@ -42,6 +51,8 @@ class Conversation:
         # Where another object can go on: the end of the last whole turn.
         self.settled: dict[str, Any] = {}
         self._words: list[str] = []
+        # What was made in this turn and is not in a message yet.
+        self._made: list[str] = []
         self._calls = False
         self._error = self._stop = False
         self._answered = False
@@ -65,20 +76,32 @@ class Conversation:
                     self._words.append(str(event.get("content") or ""))
                 case "tool_call" | "subagent_call":
                     self._calls = True
+                case "tool_result":
+                    self._made += made_by(event)
+                case "assistant_image":
+                    self._made.append(str(event.get("url") or ""))
                 case "assistant_message":
-                    text = shown_text("".join(self._words))
+                    text, files = pictures_of(shown_text("".join(self._words)))
                     self._words = []
                     self._answered = not self._calls
-                    if self.to_user and text:
-                        found.append(Said(number, text, quiet=self._calls))
+                    if not self._calls:
+                        files += [url for url in self._made if url not in files]
+                        self._made = []
+                    if self.to_user and (text or files):
+                        found.append(
+                            Said(number, text, quiet=self._calls, files=tuple(files))
+                        )
                 case "processing_error":
                     self._error = True
                 case "activity:interrupt":
                     self._stop = True
                 case "processing_end":
+                    if self._made and self.to_user:
+                        found.append(Said(number, "", files=tuple(self._made)))
+                    self._made = []
                     stopped = self._stop and not self._answered
                     failed = self._error and not self._answered and not stopped
-                    found.append(TurnOver(number, failed, stopped))
+                    found.append(TurnOver(number, failed, stopped, self.to_user))
                     self._words, self._answered = [], False
                     self._error = self._stop = False
                     self.settled = {
@@ -107,6 +130,32 @@ def user_words(content: Any) -> str:
                 name = (part.get("meta") or {}).get("source_name") or "picture"
                 lines.append(f"[picture: {name}]")
     return "\n".join(line for line in lines if line.strip()).strip()
+
+
+def made_by(event: dict[str, Any]) -> list[str]:
+    """Addresses of the pictures and videos a tool has made, not of those it read."""
+    details = event.get("tool_metadata")
+    artifacts = details.get("artifacts") if isinstance(details, dict) else None
+    return [
+        str(artifact["url"])
+        for artifact in artifacts or ()
+        if str(artifact.get("relative_path") or "").startswith(MADE)
+        and artifact.get("url")
+    ]
+
+
+def pictures_of(text: str) -> tuple[str, list[str]]:
+    """``text`` with the names of its pictures, and their addresses on this computer."""
+    files: list[str] = []
+
+    def take(found: re.Match) -> str:
+        name, address = found.groups()
+        if re.match(r"(https?|data):", address):
+            return found.group(0)
+        files.append(address)
+        return f"[{name}]" if name else ""
+
+    return _PICTURE.sub(take, text).strip(), list(dict.fromkeys(files))
 
 
 def shown_text(text: str) -> str:

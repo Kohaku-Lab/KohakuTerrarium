@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from kohakuterrarium.studio.chat import inbox
+from kohakuterrarium.studio.chat import inbox, texts
 
 from tests.helpers.fake_chat import until
 
@@ -51,14 +51,58 @@ async def test_a_restart_before_and_after_the_session_had_it(dm):
     assert [begun for _, _, begun in dm.listener.heard] == [False, False, True]
 
 
-async def test_a_turn_that_fails_is_tried_again_and_said_once(dm, chat):
+def _sorry(chat, place="dm"):
+    return [text for text in chat.texts(place) if "⚠️" in text]
+
+
+async def test_an_outage_is_tried_through_and_said_once(dm, chat):
     dm.write("dm", "ann", "hi")
-    for count in (1, 2, 3):
+    for count in range(1, 6):
         await until(lambda n=count: len(dm.listener.heard) == n)
         dm.finish(failed=True)
-    assert dm.door.record.heard == [], "after the last try it is over"
-    sorry = [text for text in chat.texts("dm") if "could not answer" in text]
-    assert len(sorry) == 1
+    dm.write("dm", "ann", "still there?")
+    await until(lambda: ("dm", ["still there?"], False) in dm.listener.heard)
+    dm.finish(failed=True)
+    await until(lambda: _sorry(chat))
+    await dm.leave()
+    await dm.enter()
+    assert dm.door.record.outage and len(dm.door.record.heard) == 2
+    dm.finish()
+    dm.door.inbox.ended(failed=False)
+    assert (dm.door.record.heard, dm.door.record.outage) == ([], [])
+    assert len(_sorry(chat)) == 1
+    dm.write("dm", "ann", "again")
+    await until(lambda: dm.door.record.heard and dm.door.record.heard[0].handed)
+    dm.finish(failed=True)
+    await until(lambda: len(_sorry(chat)) == 2)
+
+
+async def test_the_model_is_back_before_the_next_try(dm, monkeypatch):
+    monkeypatch.setattr(inbox, "RETRY_S", (3600,))
+    dm.write("dm", "ann", "hi")
+    await until(lambda: dm.listener.heard)
+    dm.finish(failed=True)
+    dm.door.inbox.ended(failed=False, with_user=False)
+    await until(lambda: len(dm.listener.heard) == 2)
+
+
+async def test_sorry_in_the_language_of_the_place(dm, chat, monkeypatch):
+    monkeypatch.setattr(inbox, "RETRY_S", (3600,))
+    dm.write("#work", "ann", "hi", to_bot=True)
+    await until(lambda: dm.listener.heard)
+    dm.finish()
+    (work,) = [p for p in dm.door.record.places if p.kind == "group"]
+    work.everybody = True
+    dm.write("#work", "bob", "just talking")
+    await until(lambda: len(dm.listener.heard) == 2)
+    dm.finish(failed=True)
+    dm.write("#work", "bob", "你們還在嗎？", to_bot=True)
+    await until(lambda: len(dm.listener.heard) == 3)
+    dm.finish(failed=True)
+    await until(lambda: _sorry(chat, "#work"))
+    assert [t.removeprefix("Ruby: ") for t in _sorry(chat, "#work")] == [
+        texts.SORRY["zh-TW"]
+    ]
 
 
 async def test_a_later_answer_covers_what_failed(dm, monkeypatch):

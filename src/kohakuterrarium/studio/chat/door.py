@@ -71,8 +71,11 @@ class ChatDoor:
 
     # Setting up
 
-    async def add_link(self, app: str, token: str) -> Link:
-        """Link the bot of ``token``; one that is linked already gets the new token."""
+    async def add_link(self, app: str, token: str, language: str = "") -> Link:
+        """Link the bot of ``token``; one that is linked already gets the new token.
+
+        ``language`` is the one the user sets it up in.
+        """
         token = token.strip()
         if not token:
             raise InvalidRequestError("Paste the token of the bot")
@@ -91,6 +94,7 @@ class ChatDoor:
                 link = Link(id=secrets.token_hex(4), app=app)
                 self.record.links.append(link)
             _describe(link, account)
+            link.language = language or link.language
             await asyncio.to_thread(save_api_key, link.token_name, token)
             self.record.save()
             await self._open(link)

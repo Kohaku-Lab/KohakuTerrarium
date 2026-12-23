@@ -23,6 +23,8 @@ class Link:
     owner_name: str = ""
     invite_url: str = ""
     problems: list[str] = field(default_factory=list)
+    # The language it was set up in.
+    language: str = ""
 
     @property
     def token_name(self) -> str:
@@ -90,6 +92,8 @@ class ChatRecord:
     heard: list[Heard] = field(default_factory=list)
     # How far the conversation was read; kept for the one who reads it.
     position: dict[str, Any] = field(default_factory=dict)
+    # Places that were told that the creature cannot answer at present.
+    outage: list[str] = field(default_factory=list)
 
     @classmethod
     def load(cls, path: Path) -> "ChatRecord":
@@ -102,6 +106,7 @@ class ChatRecord:
             places=_all(Place, saved.get("places")),
             heard=_all(Heard, saved.get("heard")),
             position=dict(saved.get("position") or {}),
+            outage=[str(key) for key in saved.get("outage") or []],
         )
 
     def save(self) -> None:
@@ -112,6 +117,7 @@ class ChatRecord:
                 "places": [asdict(place) for place in self.places],
                 "heard": [asdict(heard) for heard in self.heard],
                 "position": self.position,
+                "outage": self.outage,
             },
         )
 

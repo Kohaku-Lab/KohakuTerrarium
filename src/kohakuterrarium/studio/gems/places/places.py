@@ -7,13 +7,15 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.errors import KTError
+from kohakuterrarium.llm.media.reference import session_media_path
 from kohakuterrarium.studio.chat.conversation import Conversation, Said, TurnOver
 from kohakuterrarium.studio.chat.door import ChatDoor
 from kohakuterrarium.studio.chat.record import MINE, Heard, Link, Place
 from kohakuterrarium.studio.gems.host.letters import LETTER_CHARS
 from kohakuterrarium.studio.gems.rhythm.times import local, zone_of
 from kohakuterrarium.studio.gems.talk.places import places_prompt
-from kohakuterrarium.studio.manage.caller import Outcome
+from kohakuterrarium.studio.manage.caller import Outcome, Reach
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -39,9 +41,10 @@ GO_ON = (
 class GemPlaces:
     """Reads the conversation of a Gem for its door, and hears for it."""
 
-    def __init__(self, gem: "LivingGem", clock: Any) -> None:
+    def __init__(self, gem: "LivingGem", clock: Any, reach: Reach) -> None:
         self._gem = gem
         self._clock = clock
+        self._reach = reach
         self.door = ChatDoor(gem.folder.path / "chat", self, clock)
         self._changed = asyncio.Event()
         self._task: asyncio.Task | None = None
@@ -85,11 +88,11 @@ class GemPlaces:
         """Something may have been said."""
         self._changed.set()
 
-    async def add_link(self, app: str, token: str) -> Link:
+    async def add_link(self, app: str, token: str, language: str = "") -> Link:
         """Link a bot; what was said before is not sent to its places."""
         if not self.door.is_used:
             self.door.record.position = {"ts": time.time(), "waiting": []}
-        link = await self.door.add_link(app, token)
+        link = await self.door.add_link(app, token, language)
         self._begin()
         return link
 
@@ -144,7 +147,7 @@ class GemPlaces:
             if found.stopped and not live:
                 self.door.inbox.cut()
             else:
-                self.door.inbox.ended(failed=found.failed)
+                self.door.inbox.ended(failed=found.failed, with_user=found.with_user)
             return
         key, again, _ = found.key.partition(AGAIN)
         came_from = key.removeprefix("chat:").rpartition("/")[0] if key else ""
@@ -157,7 +160,24 @@ class GemPlaces:
                 user=found.by_user,
                 not_to=came_from,
                 quiet=found.quiet,
+                files=self._local_files(found.files, Path(path)),
             )
+
+    def _local_files(self, addresses: tuple[str, ...], session: Path) -> list[str]:
+        """The files of pictures that the Gem has made or shown."""
+        files = []
+        for address in addresses:
+            try:
+                path = session_media_path(address, session_path=session)
+                named = path is None or address.startswith("file:")
+                path = path or Path(address)
+                if named and self._reach.refuses(str(path)):
+                    continue
+                if path.is_absolute() and path.is_file():
+                    files.append(str(path))
+            except (KTError, OSError, ValueError) as exc:
+                logger.debug("A picture was not found", error=str(exc))
+        return list(dict.fromkeys(files))
 
     def _listen(self, store: Any) -> None:
         """Be told when the session that is loaded now has something new."""

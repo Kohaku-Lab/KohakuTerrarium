@@ -27,9 +27,10 @@ def outgoing(
     for name in files or []:
         path = Path(name)
         if not path.is_file():
-            missing.append(f"({path.name} is not there any more)")
+            missing.append(f"📎 {path.name} ✗")
         elif path.stat().st_size > app.file_limit:
-            missing.append(f"({path.name} is too large for here: {path})")
+            megabytes = app.file_limit // (1024 * 1024)
+            missing.append(f"📎 {path.name} (> {megabytes} MB): {path}")
         else:
             attached.append(path)
     text = "\n".join([text, *missing]).strip()

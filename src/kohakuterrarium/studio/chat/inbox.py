@@ -4,19 +4,16 @@ import asyncio
 from typing import Any, Awaitable, Callable, Protocol
 
 from kohakuterrarium.studio.chat.record import MINE, ChatRecord, Heard, Place
+from kohakuterrarium.studio.chat.texts import SORRY, language_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 DAY_S = 86400
-# When a turn that failed is tried again, one after the other.
+# When a turn that failed is tried again; the last one repeats.
 RETRY_S = (300, 1800, 7200)
 NOT_TAKEN_S = 60
 TYPING_EVERY_S = 8
-SORRY = (
-    "⚠️ I could not answer just now; KT shows why. I try again by myself in "
-    "{minutes} minutes."
-)
 
 
 class Clock(Protocol):
@@ -114,28 +111,39 @@ class Inbox:
             if heard.key == key:
                 heard.handed = heard.begun = True
 
-    def ended(self, *, failed: bool) -> None:
-        """The turn is over that answered everything that had begun."""
+    def ended(self, *, failed: bool, with_user: bool = True) -> None:
+        """A turn is over; one ``with_user`` answered everything that had begun."""
         for heard in [h for h in self._record.heard if h.begun and h.handed]:
-            if not failed or heard.tries >= len(RETRY_S):
+            if not failed:
                 self._record.heard.remove(heard)
                 continue
-            wait = RETRY_S[heard.tries]
-            if not heard.tries:
-                minutes = round(wait / 60)
-                self._say(
-                    SORRY.format(minutes=minutes),
-                    to=[heard.place],
-                    source=f"sorry:{heard.key}",
-                )
+            self._say_sorry(heard)
+            wait = RETRY_S[min(heard.tries, len(RETRY_S) - 1)]
             heard.tries += 1
             heard.handed, heard.again_at = False, self._clock.now() + wait
         if not failed:
-            # What failed before was read together with what was answered now.
-            self._record.heard = [
-                h for h in self._record.heard if not (h.begun and h.tries)
-            ]
+            self._record.outage = []
+            waiting = [h for h in self._record.heard if h.begun and h.tries]
+            for heard in waiting:
+                # A turn with the user has read what failed before; else it is time.
+                if with_user:
+                    self._record.heard.remove(heard)
+                else:
+                    heard.again_at = self._clock.now()
         self._changed.set()
+
+    def _say_sorry(self, heard: Heard) -> None:
+        """Tell those who wait for an answer, once until one worked again."""
+        place = self._record.place(heard.place)
+        if place is None or place.key in self._record.outage:
+            return
+        if place.kind != MINE and not any(m["to_bot"] for m in heard.messages):
+            return
+        self._record.outage.append(place.key)
+        link = self._record.link(place.link)
+        words = " ".join(message["text"] for message in heard.messages)
+        lang = language_of(words, link.language if link else "")
+        self._say(SORRY[lang], to=[place.key], source=f"sorry:{heard.key}")
 
     def cut(self) -> None:
         """KT stopped before it was answered; it is handed on again at once."""

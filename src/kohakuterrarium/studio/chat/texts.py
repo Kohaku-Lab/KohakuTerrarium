@@ -1,0 +1,46 @@
+"""What KT itself writes into a chat, in the language of the people there."""
+
+import re
+
+SORRY: dict[str, str] = {
+    "en": "⚠️ I could not answer just now. I keep trying and answer as soon as it "
+    "works; KT shows the reason.",
+    "zh-TW": "⚠️ 我剛才沒能回答。我會自己再試，恢復後馬上回覆你；原因可以在 KT 裡看到。",
+    "zh-CN": "⚠️ 我刚才没能回答。我会自己再试，恢复后马上回复你；原因可以在 KT 里看到。",
+    "ja": "⚠️ いま答えられませんでした。自動でやり直し、直りしだいお返事します。"
+    "理由は KT で確認できます。",
+    "ko": "⚠️ 방금은 답하지 못했습니다. 계속 다시 시도하고, 되는 대로 답하겠습니다. "
+    "이유는 KT에서 볼 수 있습니다.",
+    "de": "⚠️ Ich konnte gerade nicht antworten. Ich versuche es weiter und antworte, "
+    "sobald es geht; den Grund zeigt KT.",
+}
+LANGUAGES = tuple(SORRY)
+
+_KANA = re.compile(r"[\u3041-\u30ff]")
+_HANGUL = re.compile(r"[\uac00-\ud7a3]")
+_HAN = re.compile(r"[\u4e00-\u9fff]")
+_LATIN = re.compile(r"[A-Za-z]")
+# Frequent characters that only one of the two ways to write Chinese has.
+_SIMPLIFIED = frozenset("们这个来时说对会过还没为什样么现开关问间让给请吗吧应该无发经")
+_TRADITIONAL = frozenset("們這個來時說對會過還沒為什樣麼現開關問間讓給請嗎應該無發經")
+
+
+def language_of(text: str, setup: str) -> str:
+    """The language ``text`` is written in; ``setup`` decides where that is open."""
+    setup = setup if setup in LANGUAGES else "en"
+    if _KANA.search(text):
+        return "ja"
+    if _HANGUL.search(text):
+        return "ko"
+    if _HAN.search(text):
+        simplified = len(set(text) & (_SIMPLIFIED - _TRADITIONAL))
+        traditional = len(set(text) & (_TRADITIONAL - _SIMPLIFIED))
+        if simplified != traditional:
+            return "zh-CN" if simplified > traditional else "zh-TW"
+        return setup if setup in ("zh-TW", "zh-CN", "ja") else "zh-CN"
+    if _LATIN.search(text):
+        return setup if setup in ("en", "de") else "en"
+    return setup
+
+
+__all__ = ["LANGUAGES", "SORRY", "language_of"]

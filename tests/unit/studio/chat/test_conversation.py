@@ -4,6 +4,7 @@ from kohakuterrarium.studio.chat.conversation import (
     Conversation,
     Said,
     TurnOver,
+    pictures_of,
     shown_text,
     user_words,
 )
@@ -129,5 +130,53 @@ def test_words_of_the_user_with_attachments():
 
 def test_blocks_that_only_kt_draws():
     text = 'Before\n<ui>\n<button id="a">Go</button>\n</ui>\nAfter'
-    assert shown_text(text) == "Before\n[shown in KT]\nAfter"
+    assert shown_text(text) == "Before\n[→ KT]\nAfter"
     assert shown_text("```\n<ui>\n```") == "```\n<ui>\n```"
+
+
+def _tool(*paths):
+    artifacts = [{"relative_path": p, "url": f"/a/{p}"} for p in paths]
+    return ("tool_result", {"tool_metadata": {"artifacts": artifacts}})
+
+
+def test_pictures_go_with_the_answer():
+    made = _tool("generated_images/1/cat.png", "tool_outputs/screen.png")
+    video = _tool("generated_videos/a.mp4")
+    own = ("assistant_image", {"url": "/a/own.png"})
+    link = "Done ![the cat](/a/generated_images/1/cat.png)."
+    rows = [
+        _user("a cat"),
+        START,
+        *_round("I draw.", True),
+        made,
+        *_round("Longer.", True),
+        video,
+        own,
+        *_round(link),
+        END,
+    ]
+    said = [s for s in Conversation().read(_events(*rows)) if isinstance(s, Said)]
+    assert [s.files for s in said[:3]] == [(), (), ()], "what comes first is only words"
+    assert said[3].text == "Done [the cat]."
+    assert said[3].files == (
+        "/a/generated_images/1/cat.png",
+        "/a/generated_videos/a.mp4",
+        "/a/own.png",
+    )
+
+
+def test_pictures_without_a_word_and_in_an_own_wake():
+    made = _tool("generated_images/cat.png")
+    rows = [_user("a cat"), START, *_round("", True), made, END]
+    said = Conversation().read(_events(*rows))
+    assert (said[1].text, said[1].files) == ("", ("/a/generated_images/cat.png",))
+    rows = [WAKE, START, *_round("", True), made, END, _user("hi"), *_round("Yes"), END]
+    said = [s for s in Conversation().read(_events(*rows)) if isinstance(s, Said)]
+    assert [(s.text, s.files) for s in said] == [("hi", ()), ("Yes", ())]
+
+
+def test_pictures_in_a_text():
+    text = '![a](C:/my pics/a.png "t") ![](<b.png>) ![web](https://x.y/c.png) [d](e)'
+    left, files = pictures_of(text)
+    assert left == "[a]  ![web](https://x.y/c.png) [d](e)"
+    assert files == ["C:/my pics/a.png", "b.png"]

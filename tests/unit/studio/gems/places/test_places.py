@@ -122,6 +122,19 @@ async def test_kt_send_to_a_place_with_files(talk, ruby, tmp_path):  # noqa: F81
     assert failed.failed and "write their paths" in failed.text
 
 
+async def test_a_picture_goes_with_the_answer(talk, ruby, tmp_path):  # noqa: F811
+    store = ruby.session.creature.agent.session_store
+    store.write_artifact("generated_images/cat.png", PIXEL)
+    outside = tmp_path / "a dog.png"
+    outside.write_bytes(PIXEL)
+    made = f"/api/sessions/{Path(store.path).stem}/artifacts/generated_images/cat.png"
+    talk.write("dm", "ann", "a cat please")
+    await talk.hear(f"Here: ![the cat]({made}) ![a dog]({outside}) ![x](no.png)")
+    await talk.shown("Ruby: Here: [the cat] [a dog] [x]")
+    files = talk.chat.messages["dm"][-1].files
+    assert [file.name for file in files] == ["cat.png", "a dog.png"]
+
+
 async def test_results_ring_at_their_time_and_are_seen(talk, ruby, life):  # noqa: F811
     await ruby.desk.call("kt_send", {"to": "user", "text": "by day"})
     await talk.shown("Ruby: by day")
@@ -220,10 +233,13 @@ async def test_the_model_is_away(talk, life):  # noqa: F811
     talk.write("dm", "ann", "anybody?")
     await talk.hear()
     await until(lambda: "could not answer" in talk.chat.texts("dm")[-1])
+    await life.pass_time(301)
+    await until(lambda: talk.places.door.record.heard[0].tries == 2)
     talk.minds.down = False
     talk.minds.gem = ["Back again."]
-    await life.pass_time(301)
+    await life.pass_time(1801)
     await talk.shown("Ruby: Back again.")
+    assert sum("could not answer" in text for text in talk.chat.texts("dm")) == 1
     assert talk.places.door.record.heard == []
 
 
