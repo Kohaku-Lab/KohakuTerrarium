@@ -1549,7 +1549,8 @@ and `ts` (Unix seconds).
     `trigger_id`, `event_type`, `channel`, `sender`, `content`,
     `prompt_tokens`, `completion_tokens`, `total_tokens`,
     `cached_tokens`, `reasoning_tokens` (only when the provider reports
-    it), `round`, `summary`, `messages_compacted`,
+    it), `round`, `summary`, `messages_compacted`, `notes_chars` (how many characters
+    at the end of `summary` are the notes of the memory),
     `session_id`, `model`, `agent_name`, `max_context`,
     `compact_threshold`, `error_type`, `error`, `messages_cleared`,
     `background`, `subagent`, `tool`, `interrupted`, `final_state`

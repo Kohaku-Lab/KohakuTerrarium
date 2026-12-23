@@ -537,7 +537,7 @@ assert env.output.all_text == "..."
 
 - **Module not found**。 `module:` 路径是相对于生物目录。如果会有歧义就用绝对路径。
 - **工具没有出现在 prompt 里**。 跑 `kt info path/to/creature`。八成是被默默拒绝了，请确认 YAML 的 `class:` 值有对上模组里实际的 class 名称。(YAML key 是 `class`，不是 `class_name`；只有插件为了向后兼容也接受 `class_name`，tools/inputs/outputs/triggers/sub-agents 都必须用 `class`。)
-- **`needs_context=True` 但测试里 `context` 是 `None`**。 `TestAgentBuilder` 会提供 context；如果要用频道或草稿区，确认你有调用 `.with_session(...)`。
+- **`needs_context=True` 但测试里 `context` 是 `None`**。 `TestAgentBuilder` 会提供 context；如果要用频道或记忆，确认你有调用 `.with_session(...)`。
 - **触发器不会 resume**。 在类别将 `resumable = True` 并实作 `to_resume_dict()`。
 
 ## 延伸阅读

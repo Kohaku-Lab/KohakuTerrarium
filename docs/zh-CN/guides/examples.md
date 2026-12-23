@@ -26,7 +26,7 @@ kt run examples/agent-apps/<name>
 |---|---|---|
 | `swe_agent` | 程式开发代理 | 偏重工具使用的生物，接近 `kt-biome/creatures/swe` |
 | `discord_bot` | 群组聊天机器人 | 自定义 Discord I/O、短暂型、原生工具调用 |
-| `planner_agent` | 规划－执行－反思 | 草稿区状态机 + 评审子代理 |
+| `planner_agent` | 规划－执行－反思 | 记忆状态机 + 评审子代理 |
 | `monitor_agent` | 触发器驱动 | `input: none` + 计时器触发器，没有用户介入 |
 | `conversational` | 串流 ASR/TTS | Whisper 输入、TTS 输出、记忆 |
 | `rp_agent` | 角色扮演 | 以记忆为优先的设计、启动触发器、角色提示词 |

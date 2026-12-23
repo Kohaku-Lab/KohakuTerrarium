@@ -41,7 +41,10 @@ tags:
   工具结果、trigger 触发、频道消息、token 使用量）。永不改写。
 - `conversation`：每个（Agent、轮次边界）对应一列快照，
   储存消息列表（透过 msgpack，可保留 tool-call 结构）。
-- `state`：草稿区与各 Agent 的计数器。
+- `state`：记忆里的笔记（方便快速启动）与各 Agent 的计数器。以 `memory_changed`
+  事件的日志为准。为以后的会话保留的笔记是会话以外的文件，这里只记录生物
+  读过哪些。团队笔记每条一行，键是 `team_note:<name>`，并记下它接在哪些改动之后，
+  所以两个关系图不论先后都能合并。
 - `channels`：频道消息历史。
 - `sub-agents`：已生成子 Agent 的对话快照，会在销毁前储存。
 - `jobs`：工具／子 Agent 执行纪录（状态、参数、结果）。
@@ -55,7 +58,7 @@ tags:
 1. 加载 `meta` → 取得 session id、config path、生物清单。
 2. 加载 `conversation[Agent]` 快照 → 重建 Agent 的
   `Conversation` 对象。
-3. 加载 `state[Agent]:*` → 还原草稿区。
+3. 加载 `state[Agent]:*` → 还原记忆。
 4. 加载 `type == "trigger_state"` 的 events → 透过
   `from_resume_dict` 重新建立 triggers。
 5. 将事件重播给 output module 的 `on_resume` → 为 TTY 用户
