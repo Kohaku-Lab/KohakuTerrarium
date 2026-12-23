@@ -2,7 +2,7 @@
 
 import asyncio
 
-from kohakuterrarium.core.conversation.model_notes import WORKING_NOTE
+from kohakuterrarium.core.conversation.slips import WORKING_SLIP
 from kohakuterrarium.core.events import TriggerEvent, create_tool_complete_event
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.core.agent.turn.mid_turn import AgentMidTurnMixin
@@ -135,7 +135,7 @@ class TestFoldedMessageNotes:
         )
         assert "[User message" not in kept and "while you were working" not in kept
 
-    async def test_events_without_a_user_message_carry_no_note(self, tmp_path):
+    async def test_events_without_a_user_message_carry_no_slip(self, tmp_path):
         async with queued_turns(tmp_path, [CALL_GATE, "done", "after"]) as turns:
             await turns.start("TASK A")
             turns.send(
@@ -153,7 +153,7 @@ class TestFoldedMessageNotes:
             kept = typed_contents(turns.agent)[1]
         assert seen.startswith("[Tool bash_1 completed]\none\n\nCheck the build.")
         assert kept.startswith("[Tool bash_1 completed]\none\n\nCheck the build.")
-        assert WORKING_NOTE not in seen and WORKING_NOTE not in kept
+        assert WORKING_SLIP not in seen and WORKING_SLIP not in kept
 
     async def test_images_and_files_stay_with_their_message(self, tmp_path):
         image = ImagePart(url=_IMAGE_URL)
@@ -228,7 +228,7 @@ class TestFoldedMessageNotes:
             assert user_contents(turns.llm.call_log[0]) == ["TASK A"]
             assert "The user sent" not in repr(turns.llm.call_log[0])
 
-    async def test_an_interrupt_leaves_the_next_message_without_a_note(self, tmp_path):
+    async def test_an_interrupt_leaves_the_next_message_without_a_slip(self, tmp_path):
         async with queued_turns(tmp_path, [CALL_GATE, "stopped", "next"]) as turns:
             await turns.start("TASK A")
             turns.send("TASK B")

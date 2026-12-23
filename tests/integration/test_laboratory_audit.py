@@ -90,6 +90,7 @@ class TestClientPendingRequestOnDisconnect:
             return {}
 
         host.register_app_extension("slow-ns", slow_handler)
+        host.rights.allow("host", "slow-ns")
         client = await _start_client(port=101)
 
         async def issue_request():
@@ -242,6 +243,7 @@ class TestOrphanedResponseDoesNotCorruptClient:
                 return {"ok": True}
 
             host.register_app_extension("audit-echo", echo)
+            host.rights.allow("host", "audit-echo")
             resp = await client.request(
                 to_node="_host",
                 namespace="audit-echo",

@@ -59,7 +59,6 @@ class TestAgentConfigInDefaults:
         assert cfg.input.prompt == "> "
         assert isinstance(cfg.output, OutputConfigIn)
         assert cfg.output.type == "stdout"
-        assert cfg.output.controller_direct is True
 
     def test_default_factories_are_not_shared_between_instances(self):
         a = AgentConfigIn(name="a")

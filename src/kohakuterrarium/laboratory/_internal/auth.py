@@ -4,7 +4,7 @@ A single cluster-wide token authenticates clients to the host. Tokens are
 compared in constant time so rejection does not reveal matching prefixes.
 
 An empty server token (``""``) disables authentication and accepts every
-client, which is only safe for in-process tests and local development.
+client; a host without a token listens on its own machine only.
 """
 
 import hmac

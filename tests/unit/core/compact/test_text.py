@@ -22,7 +22,7 @@ from kohakuterrarium.llm.message import ImagePart, TextPart, create_message
 
 def test_summary_input_shows_the_notes_the_model_read():
     noted = create_message(
-        "user", "one two", metadata={"model_notes": [[0, "<1>"], [4, "<2>"]]}
+        "user", "one two", metadata={"slips": [[0, "<1>"], [4, "<2>"]]}
     )
     assert extract_message_text(noted) == "one two"
     assert format_messages_for_summary([noted, create_message("user", "plain")]) == (
@@ -31,9 +31,9 @@ def test_summary_input_shows_the_notes_the_model_read():
 
 
 def test_noted_image_is_not_summarized_as_an_empty_message():
-    notes = {"model_notes": [[0, "<1>"], [1, "<2>"]]}
+    slips = {"slips": [[0, "<1>"], [1, "<2>"]]}
     content = [ImagePart(url="u"), TextPart(text="two")]
-    noted = create_message("user", content, metadata=notes)
+    noted = create_message("user", content, metadata=slips)
     assert format_messages_for_summary([noted]) == "[user]: <1>\n[image]\n<2>\ntwo"
     assert format_messages_for_summary([create_message("user", content)]) == (
         "[user]: two"
