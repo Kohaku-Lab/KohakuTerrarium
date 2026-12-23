@@ -582,7 +582,7 @@ class TestPrewarmIdentity:
         cache = _RecordingIdentityCache(profile={"provider": "openai"})
         adapter = TerrariumRuntimeAdapter(engine, _FakeNode(), identity_cache=cache)
         try:
-            config = SimpleNamespace(llm_profile="my-profile", provider="", model="")
+            config = AgentConfig(name="a", llm_profile="my-profile")
             await adapter._prewarm_identity(config)
             # The profile's provider is pre-warmed.
             assert "openai" in cache.providers
@@ -595,7 +595,7 @@ class TestPrewarmIdentity:
         adapter = TerrariumRuntimeAdapter(engine, _FakeNode(), identity_cache=cache)
         try:
             selector = "qwen/shared@thinking=on"
-            config = SimpleNamespace(llm_profile=selector, provider="", model="")
+            config = AgentConfig(name="a", llm_profile=selector)
             await adapter._prewarm_identity(config)
             await adapter._prewarm_profile_by_selector(selector)
             assert cache.names == ["qwen/shared", "qwen/shared"]
@@ -608,7 +608,7 @@ class TestPrewarmIdentity:
         adapter = TerrariumRuntimeAdapter(engine, _FakeNode(), identity_cache=cache)
         try:
             # No explicit provider; provider derived from "openai/gpt-4o".
-            config = SimpleNamespace(llm_profile="", provider="", model="openai/gpt-4o")
+            config = AgentConfig(name="a", model="openai/gpt-4o")
             await adapter._prewarm_identity(config)
             assert cache.providers == ["openai"]
         finally:
@@ -618,7 +618,7 @@ class TestPrewarmIdentity:
         adapter = await _make_adapter()
         try:
             # No identity cache wired → _prewarm_identity returns silently.
-            config = SimpleNamespace(llm_profile="x", provider="y", model="z/m")
+            config = AgentConfig(name="a", llm_profile="x")
             await adapter._prewarm_identity(config)
         finally:
             await adapter._engine.shutdown()

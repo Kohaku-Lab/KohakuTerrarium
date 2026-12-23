@@ -147,11 +147,15 @@ its OpenAI key in:
 3. The host's identity store (via the Lab APP `studio.identity`
    namespace), only if (1) and (2) miss.
 
-The host lends a login only while it starts a creature, applies a recipe,
-resumes a session or switches a model on that worker, and only the login that
-model uses; for a recipe, the logins of the models its creatures name. If the
-host cannot read the config of a creature, because it lies on the worker, it
-does not know the login and lends at most two.
+The host lends a login while it starts a creature, applies a recipe,
+resumes a session or switches a model on that worker: the logins of the models
+named there, those of sub-agents and of compaction included. If the host cannot
+read the config of a creature, because it lies on the worker, it lends the logins
+the worker asks for, at most eight.
+
+A worker gets a login it was lent again at any time, so a sub-agent with a model
+of its own can start hours later. A key you remove or change on the host is
+replaced on the worker after its next use, 30 seconds or more after it was lent.
 
 A Codex login is lent as an access token without the refresh token;
 the worker asks the host for a new one when it runs out. After the

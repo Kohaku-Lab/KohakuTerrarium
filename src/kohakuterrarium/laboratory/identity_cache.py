@@ -8,8 +8,10 @@ the same record share one underlying fetch.
 import asyncio
 import time
 import weakref
+from contextlib import suppress
 from typing import Any
 
+from kohakuterrarium.laboratory._internal.client import RequestRefusedError
 from kohakuterrarium.laboratory.protocols import LabSender
 from kohakuterrarium.llm.profiles import changes
 from kohakuterrarium.llm.profiles.api_keys import (
@@ -76,6 +78,9 @@ class IdentityCache:
         self._mcp: dict[str, _Entry] = {}
         # A host has one ChatGPT subscription, so Codex tokens use a fixed key.
         self._codex: dict[str, _Entry] = {}
+        # Where a login that has run out is asked for again, and which are now.
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._renewing: dict[str, asyncio.Task] = {}
         # Weak references discard per-key locks after all concurrent waiters
         # release them, preventing growth from one-time cache keys.
         self._locks: "weakref.WeakValueDictionary[str, asyncio.Lock]" = (
@@ -115,12 +120,7 @@ class IdentityCache:
         local = _read_local_codex_tokens()
         if local is not None:
             return local
-        entry = self._codex.get("_singleton")
-        if entry is None:
-            return None
-        if entry.expires_at <= time.monotonic():
-            return None
-        data = entry.value
+        data = self._lent("codex", "_singleton", self._codex)
         if not isinstance(data, dict) or not data.get("access_token"):
             return None
         return CodexTokens(
@@ -153,19 +153,44 @@ class IdentityCache:
     def sync_api_key(self, provider: str) -> str:
         """Return a worker-local or cached API key without blocking.
 
-        Local credentials take precedence. An empty string indicates a miss.
+        Local credentials take precedence. An empty string indicates a miss. A key
+        past its time is used once more while the host is asked for it again.
         """
         # The private loader honors KT_CONFIG_DIR without re-entering this
         # registered resolver through the public accessor.
         local = _read_local_api_key(provider)
         if local:
             return local
-        entry = self._keys.get(provider)
+        key = self._lent("key", provider, self._keys)
+        return key if isinstance(key, str) else ""
+
+    def _lent(self, kind: str, name: str, cache: dict[str, _Entry]) -> Any:
+        """The login the host lent, renewed in the background when it has run out."""
+        entry = cache.get(name)
         if entry is None:
-            return ""
-        if entry.expires_at <= time.monotonic():
-            return ""
-        return entry.value if isinstance(entry.value, str) else ""
+            return None
+        if entry.expires_at <= time.monotonic() and self._loop is not None:
+            with suppress(RuntimeError):  # The loop closed during shutdown.
+                self._loop.call_soon_threadsafe(self._renew_soon, kind, name, cache)
+        return entry.value
+
+    def _renew_soon(self, kind: str, name: str, cache: dict[str, _Entry]) -> None:
+        at = f"{kind}:{name}"
+        if at not in self._renewing:
+            task = asyncio.ensure_future(self._renew(kind, name, cache))
+            self._renewing[at] = task
+            task.add_done_callback(lambda _task: self._renewing.pop(at, None))
+
+    async def _renew(self, kind: str, name: str, cache: dict[str, _Entry]) -> None:
+        """Ask again for a login; one the host no longer lends is forgotten."""
+        try:
+            await (self.get_api_key(name) if kind == "key" else self.get_codex_token())
+        except (IdentityNotFound, RequestRefusedError) as exc:
+            cache.pop(name, None)
+            changes.note()
+            logger.warning("the host lends a login no more", login=name, error=str(exc))
+        except Exception as exc:
+            logger.debug("login not renewed", login=name, error=str(exc))
 
     async def prefetch_for_provider(self, provider: str) -> None:
         """Warm one provider's cache, ignoring missing credentials."""
@@ -233,6 +258,7 @@ class IdentityCache:
             entry = cache.get(key)
             if entry is not None and entry.expires_at > now:
                 return entry.value
+            self._loop = asyncio.get_running_loop()
             value = await fetcher(key)
             cache[key] = _Entry(value, time.monotonic() + ttl)
             changes.note()
