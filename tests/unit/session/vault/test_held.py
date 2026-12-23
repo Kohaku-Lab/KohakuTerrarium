@@ -1,12 +1,30 @@
 """Unit tests for :mod:`kohakuterrarium.session.vault.held`."""
 
-import sqlite3
 from contextlib import closing
 
 import pytest
 from kohakuvault import KVault
 
 from kohakuterrarium.session.vault.held import HeldWrites
+from tests.helpers.other_process import run_elsewhere
+
+REFUSE = """
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1], isolation_level=None)
+for event in ("INSERT", "DELETE"):
+    db.execute(
+        f"CREATE TRIGGER no_{event} BEFORE {event} ON t "
+        "BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END"
+    )
+db.close()
+"""
+TAKE = """
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1], isolation_level=None)
+for event in ("INSERT", "DELETE"):
+    db.execute(f"DROP TRIGGER no_{event}")
+db.close()
+"""
 
 
 class _NoTimer:
@@ -40,24 +58,18 @@ def test_changes_made_while_the_file_refuses_read_and_end_as_usual(tmp_path, buf
         table = writes.table(raw, buffers=buffers)
         table.put_many([("a", 1), ("b", 1), ("c", 1)])
         table.flush_cache()
-        with closing(sqlite3.connect(path, isolation_level=None)) as db:
-            for event in ("INSERT", "DELETE"):
-                db.execute(
-                    f"CREATE TRIGGER no_{event} BEFORE {event} ON t "
-                    "BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END"
-                )
-            assert table.delete("a") and not table.delete("a")
-            table["b"] = 2
-            assert table.pop("c") == 1 and table.pop("c", None) is None
-            table.update({"c": 3, "d": 4})
-            table.delete("d")
-            expected = {"b": 2, "c": 3}
-            assert _contents(table) == expected
-            with pytest.raises(Exception, match="disk is full"):
-                writes.commit()
-            assert _contents(table) == expected
-            for event in ("INSERT", "DELETE"):
-                db.execute(f"DROP TRIGGER no_{event}")
+        run_elsewhere(REFUSE, path)
+        assert table.delete("a") and not table.delete("a")
+        table["b"] = 2
+        assert table.pop("c") == 1 and table.pop("c", None) is None
+        table.update({"c": 3, "d": 4})
+        table.delete("d")
+        expected = {"b": 2, "c": 3}
+        assert _contents(table) == expected
+        with pytest.raises(Exception, match="disk is full"):
+            writes.commit()
+        assert _contents(table) == expected
+        run_elsewhere(TAKE, path)
         writes.commit()
         assert writes.failure is None and _contents(table) == expected
         table["a"] = 5

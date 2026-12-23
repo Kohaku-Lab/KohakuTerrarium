@@ -4,7 +4,6 @@ import asyncio
 import errno
 import io
 import shutil
-import sqlite3
 import subprocess
 import sys
 from contextlib import closing, contextmanager
@@ -21,6 +20,7 @@ from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.terrarium.creature.kept_inputs import inject_typed
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.other_process import run_elsewhere
 from tests.helpers.waiting import finish_within, wait_until
 
 HOLD = """
@@ -29,6 +29,26 @@ db = sqlite3.connect(sys.argv[1], isolation_level=None)
 db.execute("BEGIN IMMEDIATE")
 print("held", flush=True)
 sys.stdin.read()
+"""
+
+TABLES = """
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1], isolation_level=None)
+rows = db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+names = [name for (name,) in rows if not name.startswith("sqlite_")]
+"""
+FILL = TABLES + """
+for name in names:
+    db.execute(
+        f'CREATE TRIGGER "full_{name}" BEFORE INSERT ON "{name}" '
+        "BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END"
+    )
+db.close()
+"""
+EMPTY = TABLES + """
+for name in names:
+    db.execute(f'DROP TRIGGER "full_{name}"')
+db.close()
 """
 
 
@@ -45,17 +65,9 @@ def _locked(path):
 @contextmanager
 def _full(path):
     """No table of the file takes a row."""
-    with closing(sqlite3.connect(path, isolation_level=None)) as db:
-        rows = db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
-        names = [name for (name,) in rows if not name.startswith("sqlite_")]
-        for name in names:
-            db.execute(
-                f'CREATE TRIGGER "full_{name}" BEFORE INSERT ON "{name}" '
-                "BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END"
-            )
-        yield "disk is full"
-        for name in names:
-            db.execute(f'DROP TRIGGER "full_{name}"')
+    run_elsewhere(FILL, path)
+    yield "disk is full"
+    run_elsewhere(EMPTY, path)
 
 
 def _alice(folder, output="none", name="alice"):
@@ -186,7 +198,8 @@ async def test_the_team_and_the_answers_change_while_the_disk_is_full(tmp_path):
         assert [one["creature_id"] for one in team] == [creature.creature_id]
 
 
-async def test_ktui_shows_a_message_that_waits_for_the_file(tmp_path):
+async def test_ktui_shows_a_message_that_waits_for_the_file(tmp_path, monkeypatch):
+    monkeypatch.setenv("LC_ALL", "C.UTF-8")
     app = App(backend="test", size=(100, 30), interrupt="event")
 
     def screen():

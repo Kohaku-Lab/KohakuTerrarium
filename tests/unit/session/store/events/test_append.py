@@ -1,6 +1,5 @@
 """Unit tests for :mod:`kohakuterrarium.session.store.events.append`."""
 
-import sqlite3
 import threading
 from contextlib import closing
 
@@ -8,6 +7,7 @@ import pytest
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.append import WRITTEN_AT_ONCE
+from tests.helpers.other_process import events_on_disk
 
 
 @pytest.fixture
@@ -117,21 +117,15 @@ def test_event_ends_covers_buffered_rows(store):
     assert [e["type"] for _, e in store.iter_events("a", 0, ends["a"])] == ["x"]
 
 
-def _on_disk(path):
-    """The events another process would read."""
-    with closing(sqlite3.connect(path)) as db:
-        return db.execute("SELECT count(*) FROM events").fetchone()[0]
-
-
 @pytest.mark.parametrize("kind", sorted(WRITTEN_AT_ONCE))
 def test_what_must_not_be_lost_is_on_disk_when_append_returns(tmp_path, kind):
     path = tmp_path / "s.kohakutr"
     gates_off = {"flush_every_n_events": 0, "flush_every_n_seconds": 0}
     with closing(SessionStore(path, **gates_off)) as store:
         store.append_event("a", "text_chunk", {"content": "before"})
-        assert _on_disk(path) == 0
+        assert events_on_disk(path) == 0
         store.append_event("a", kind, {"content": "said"})
-        assert _on_disk(path) == 2
+        assert events_on_disk(path) == 2
 
 
 def test_other_events_reach_the_disk_together_without_another_append(tmp_path):
@@ -151,4 +145,4 @@ def test_other_events_reach_the_disk_together_without_another_append(tmp_path):
                 store.append_event("a", "x", {"n": n})
         assert done.wait(5)
         assert sum(counts) == 50 and len(counts) <= 2
-        assert _on_disk(path) == 50
+        assert events_on_disk(path) == 50

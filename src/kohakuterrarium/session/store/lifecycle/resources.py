@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.session.occupancy.registry import (
+    close_parked,
     register_open_store,
     unregister_open_store,
 )
@@ -77,5 +78,6 @@ class StoreResourceMixin:
             released = close_tables(tables, self._writer_lock, self._companion_closers)
         finally:
             self._writer_lock = None
+            close_parked(self._path)
             self._finish_resource_lease(released)
             logger.debug("SessionStore closed", path=self._path)
