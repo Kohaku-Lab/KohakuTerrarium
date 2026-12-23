@@ -365,6 +365,7 @@ async def _use_a_computer(ask, sid: str) -> FakePlace:
     await ask("computer.set_up", place=place.id)
     assert (await ask("computer.settings"))["known"][0]["status"] == READY
     await ask("computer.set_up", place="nowhere")
+    assert await ask("computer.licences", place=place.id) == []
     for creature in ("alice", "bob"):
         await ComputerSession(place, Desk(sid, creature)).look()
     desks = await ask("computer.desks")
