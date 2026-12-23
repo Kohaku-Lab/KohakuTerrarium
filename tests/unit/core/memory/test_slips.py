@@ -108,6 +108,20 @@ async def test_the_reminder_comes_once_before_a_compaction(
         assert _last(agent) == "three"
 
 
+async def test_every_compaction_has_a_reminder_of_its_own():
+    # The last reminder stands in the recent turns, which a compaction keeps.
+    usage = {"prompt_tokens": 650}
+    async with _agent(usage, usage, usage, usage) as agent:
+        await agent.run("one")
+        await agent.run("two")
+        assert REMINDER in _last(agent)
+        agent.compact_manager._compact_count += 1
+        await agent.run("three")
+        assert REMINDER in _last(agent)
+        await agent.run("four")
+        assert _last(agent) == "four"
+
+
 async def test_the_reminder_shows_the_notes_it_asks_to_correct():
     async with _agent({"prompt_tokens": 650}) as agent:
         await agent.run("one")
