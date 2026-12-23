@@ -8,6 +8,7 @@ cancellation stops the pump without EOF.
 import asyncio
 from typing import Any
 
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.laboratory.streams import StreamDemux
@@ -52,12 +53,12 @@ class TerrariumEventsAdapter:
         try:
             return await self._handle(msg)
         except KeyError as e:
-            return {"error": {"kind": "not_found", "message": str(e)}}
+            return {"error": {"kind": "not_found", "message": error_text(e)}}
         except ValueError as e:
             return {"error": {"kind": "invalid", "message": str(e)}}
         except Exception as e:  # pragma: no cover - defensive
             logger.exception("terrarium.events handler failed: %s", msg.type)
-            return {"error": {"kind": "events", "message": str(e)}}
+            return {"error": {"kind": "events", "message": error_text(e)}}
 
     async def _handle(self, msg: AppMessage) -> dict[str, Any]:
         match msg.type:
@@ -122,7 +123,7 @@ class TerrariumEventsAdapter:
                 consumer,
                 {
                     "stream_id": stream_id,
-                    "error": {"kind": "engine", "message": str(e)},
+                    "error": {"kind": "engine", "message": error_text(e)},
                 },
             )
         finally:
@@ -148,7 +149,7 @@ class TerrariumEventsAdapter:
                 consumer,
                 {
                     "stream_id": stream_id,
-                    "error": {"kind": "events", "message": str(e)},
+                    "error": {"kind": "events", "message": error_text(e)},
                 },
             )
         finally:

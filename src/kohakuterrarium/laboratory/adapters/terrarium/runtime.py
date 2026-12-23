@@ -59,7 +59,11 @@ from kohakuterrarium.terrarium.service.wire import (
 )
 from kohakuterrarium.terrarium.service.limited import received, without_caller
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.errors import ConflictError, HistoryMutationConflictError
+from kohakuterrarium.errors import (
+    ConflictError,
+    HistoryMutationConflictError,
+    error_text,
+)
 
 logger = get_logger(__name__)
 
@@ -125,9 +129,9 @@ class TerrariumRuntimeAdapter:
                 return await self._handle(replace(msg, type=type_))
         except _NotHostedHere as e:
             # Catch the routing sentinel before its KeyError base class.
-            return {"error": {"kind": "creature_not_hosted", "message": str(e)}}
+            return {"error": {"kind": "creature_not_hosted", "message": error_text(e)}}
         except (KeyError, FileNotFoundError) as e:
-            return {"error": {"kind": "not_found", "message": str(e)}}
+            return {"error": {"kind": "not_found", "message": error_text(e)}}
         except ConflictError as e:
             # Coded conflicts carry their structured detail (code + data)
             # so the caller can rebuild HistoryMutationConflictError.
@@ -140,7 +144,7 @@ class TerrariumRuntimeAdapter:
             return {"error": {"kind": "invalid", "message": str(e)}}
         except Exception as e:  # pragma: no cover - defensive
             logger.exception("terrarium.runtime handler failed: %s", msg.type)
-            return {"error": {"kind": "engine", "message": str(e)}}
+            return {"error": {"kind": "engine", "message": error_text(e)}}
 
     async def _send_channel_message(
         self, service: LocalTerrariumService, body: dict[str, Any]

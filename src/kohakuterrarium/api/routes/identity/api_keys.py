@@ -14,6 +14,7 @@ from kohakuterrarium.api.routes.identity.node_routing import (
     call_node_identity,
     is_host_target,
 )
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.identity.api_keys import (
     list_keys_payload,
     remove_key,
@@ -65,7 +66,7 @@ async def set_key_route(
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         except LookupError as e:
-            raise HTTPException(404, str(e)) from e
+            raise HTTPException(404, error_text(e)) from e
         rotated = await _reload_provider_credentials(service)
         return {"status": "saved", "provider": req.provider, "rotated": rotated}
     return await call_node_identity(
@@ -89,7 +90,7 @@ async def remove_key_route(
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         except LookupError as e:
-            raise HTTPException(404, str(e)) from e
+            raise HTTPException(404, error_text(e)) from e
         # Providers may retain a cached value when no replacement exists, while
         # providers with an environment fallback can rotate immediately.
         rotated = await _reload_provider_credentials(service)

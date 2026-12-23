@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_command_authority, get_service
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.attach.io import attach_io
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -47,7 +48,7 @@ async def session_creature_chat(
     except Exception as e:
         logger.warning("IO WS error", error=str(e), exc_info=True)
         try:
-            await websocket.send_json({"type": "error", "content": str(e)})
+            await websocket.send_json({"type": "error", "content": error_text(e)})
         except Exception:
             pass
         await websocket.close()

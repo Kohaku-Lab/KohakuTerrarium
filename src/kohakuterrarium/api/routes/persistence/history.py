@@ -22,6 +22,7 @@ from kohakuterrarium.errors import (
     NotFoundError,
     SessionError,
     SessionNotFoundError,
+    error_text,
 )
 from kohakuterrarium.session.history.paging import (
     HistoryPagingError,
@@ -128,7 +129,7 @@ async def get_session_history_detail(
     except ConflictError as exc:
         raise HTTPException(409, str(exc)) from exc
     except (NotFoundError, KeyError) as exc:
-        raise HTTPException(404, str(exc)) from exc
+        raise HTTPException(404, error_text(exc)) from exc
     except HistoryPagingError as exc:
         raise HTTPException(400, str(exc)) from exc
 

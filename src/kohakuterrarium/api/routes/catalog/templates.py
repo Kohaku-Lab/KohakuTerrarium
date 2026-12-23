@@ -3,6 +3,7 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.editors.codegen.tool import (
     BASE_IMPORTS as TOOL_BASE_IMPORTS,
 )
@@ -83,7 +84,7 @@ async def render_template(body: RenderBody) -> dict:
             400,
             detail={
                 "code": "render_failed",
-                "message": str(e),
+                "message": error_text(e),
             },
         )
     return {"id": body.id, "source": out}

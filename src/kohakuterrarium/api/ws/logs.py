@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
 from kohakuterrarium.api.auth.host_paths import require_unlimited
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.attach.log import (
     _find_current_process_log,
     _tail_file,
@@ -47,7 +48,7 @@ async def tail_logs(websocket: WebSocket):
     except Exception as e:
         logger.warning("log WS error", error=str(e), exc_info=True)
         try:
-            await websocket.send_json({"type": "error", "text": str(e)})
+            await websocket.send_json({"type": "error", "text": error_text(e)})
         except Exception:
             pass
         try:

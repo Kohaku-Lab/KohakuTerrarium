@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -75,7 +76,7 @@ async def runtime_graph_stream(
     except Exception as exc:
         logger.warning("Runtime graph WS error", error=str(exc), exc_info=True)
         with suppress(Exception):
-            await websocket.send_json({"type": "error", "message": str(exc)})
+            await websocket.send_json({"type": "error", "message": error_text(exc)})
         with suppress(Exception):
             await websocket.close()
     finally:
