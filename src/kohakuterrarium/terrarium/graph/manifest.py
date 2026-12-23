@@ -61,6 +61,8 @@ class ManifestCreature:
     generation: int | None = None
     # Its creator, when that one lives on another machine.
     parent_elsewhere: str | None = None
+    # What it was given as Python objects, which a file cannot hold.
+    injected_runtime: tuple[str, ...] = ()
 
     def unpack_config(self) -> AgentConfig:
         """Recreate the resolved agent config stored in this record."""
@@ -160,6 +162,9 @@ def _parse_creature(value: object, index: int) -> ManifestCreature:
     former_ids = data.get("former_ids") or ()
     if not isinstance(former_ids, (list, tuple)):
         raise _error("expected an array", f"{prefix}.former_ids")
+    injected = data.get("injected_runtime") or ()
+    if not isinstance(injected, (list, tuple)):
+        raise _error("expected an array", f"{prefix}.injected_runtime")
 
     return ManifestCreature(
         creature_id=_string(_required(data, "creature_id"), f"{prefix}.creature_id"),
@@ -193,6 +198,9 @@ def _parse_creature(value: object, index: int) -> ManifestCreature:
         generation=_optional_count(data.get("generation"), f"{prefix}.generation"),
         parent_elsewhere=_optional_string(
             data.get("parent_elsewhere"), f"{prefix}.parent_elsewhere"
+        ),
+        injected_runtime=tuple(
+            _string(value, f"{prefix}.injected_runtime") for value in injected
         ),
     )
 
@@ -285,6 +293,8 @@ def _creature_dict(creature: ManifestCreature) -> dict[str, Any]:
         out["generation"] = creature.generation
     if creature.parent_elsewhere is not None:
         out["parent_elsewhere"] = creature.parent_elsewhere
+    if creature.injected_runtime:
+        out["injected_runtime"] = list(creature.injected_runtime)
     return out
 
 
@@ -521,13 +531,6 @@ def capture_manifest(
                 f"Creature {creature.name!r} ({creature_id}) has no effective "
                 "build working directory provenance"
             )
-        injected_runtime = getattr(creature, "injected_runtime", ())
-        if injected_runtime:
-            labels = ", ".join(sorted(injected_runtime))
-            raise SessionNotResumableError(
-                f"Creature {creature.name!r} ({creature_id}) depends on "
-                f"non-declarative runtime injection: {labels}"
-            )
         parent_id = creature.parent_creature_id
         if parent_id not in residents:
             parent_id = None
@@ -551,6 +554,7 @@ def capture_manifest(
                 "former_ids": list(getattr(creature, "former_ids", ())),
                 "generation": (None if creature.is_privileged else creature.generation),
                 "parent_elsewhere": parent_elsewhere(engine, creature),
+                "injected_runtime": list(getattr(creature, "injected_runtime", ())),
             }
         )
 
