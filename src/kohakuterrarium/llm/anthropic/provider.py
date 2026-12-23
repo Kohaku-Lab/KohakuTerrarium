@@ -37,7 +37,7 @@ from kohakuterrarium.llm.anthropic.images import (
     prepare_anthropic_request,
 )
 from kohakuterrarium.llm.anthropic.models import fit_thinking, model_accepts_sampling
-from kohakuterrarium.llm.anthropic.outcome import ensure_usable
+from kohakuterrarium.llm.anthropic.outcome import TRUNCATED, ensure_usable
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key, get_api_key
 from kohakuterrarium.llm.base import (
     BaseLLMProvider,
@@ -374,6 +374,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
                     continue
 
         content_blocks = ordered_blocks(blocks)
+        self._answer_cut = stop_reason in TRUNCATED
         ensure_usable(
             stop_reason,
             stop_details,
@@ -459,6 +460,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
             block_to_dict(block) for block in getattr(response, "content", [])
         ]
         self._last_usage = usage_to_dict(getattr(response, "usage", None))
+        self._answer_cut = getattr(response, "stop_reason", None) in TRUNCATED
         ensure_usable(
             getattr(response, "stop_reason", None),
             getattr(response, "stop_details", None),
