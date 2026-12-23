@@ -23,6 +23,11 @@ from kohakuterrarium.terrarium.service.service import TerrariumService
 router = APIRouter()
 
 
+def _check_here(paths: HostPaths) -> scoped_files.PathCheck | None:
+    """The check of this server; for a limited account the machine of the file has it."""
+    return None if paths.limited else paths.check
+
+
 def _is_scoped(session: str | None, creature: str | None) -> bool:
     """Whether a read is confined to one creature; half a scope is an error."""
     if (session is None) != (creature is None) or "" in (session, creature):
@@ -90,7 +95,7 @@ async def read_file(
     """
     if _is_scoped(session, creature):
         return await scoped_files.read_file(
-            service(), session, creature, path, check=paths.check
+            service(), session, creature, path, check=_check_here(paths)
         )
     await asyncio.to_thread(paths.check, path)
     return await workspace_files.read_file(path)
@@ -110,7 +115,7 @@ async def read_file_raw(
     """
     if _is_scoped(session, creature):
         data, media_type = await scoped_files.read_file_raw(
-            service(), session, creature, path, check=paths.check
+            service(), session, creature, path, check=_check_here(paths)
         )
     else:
         await asyncio.to_thread(paths.check, path)

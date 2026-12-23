@@ -12,8 +12,12 @@ from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace import scoped
 from kohakuterrarium.studio.node.creature import files
 from kohakuterrarium.terrarium.creature.naming import rename_creature
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.service.limited import acting_as
+from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-from tests.helpers.node_link import node_under_test
+from kohakuterrarium.utils.limits import Limits
+from tests.helpers.node_link import WORKER, node_under_test
 
 windows_only = pytest.mark.skipif(os.name != "nt", reason="Windows path forms")
 
@@ -96,6 +100,21 @@ class TestReads:
         assert (await read(world.service, world.g1, "alice", "page.html"))[
             1
         ] == "text/plain"
+
+    async def test_a_limited_account_reads_only_its_folders(self, world):
+        here = OpenFolders((str(world.root / "src"),))
+        caller = CommandAuthority("user:1", False, {"_host": here, WORKER: here})
+        with acting_as(lambda: caller, Limits(here.scope)):
+            got = await scoped.read_file(world.service, world.g1, "alice", "src/a b.py")
+            assert got["content"].splitlines() == ["x = 1"]
+            assert await code_of(world, "page.html") == "denied"
+            assert await code_of(world, "page.html", read=scoped.read_file_raw) == (
+                "denied"
+            )
+            url = "/api/sessions/g1/artifacts/img/x%20y.png"
+            assert (await scoped.read_file(world.service, world.g1, "alice", url))[
+                "content"
+            ] == "mine"
 
     async def test_a_check_sees_the_resolved_file_before_it_is_read(self, world):
         def check(path):

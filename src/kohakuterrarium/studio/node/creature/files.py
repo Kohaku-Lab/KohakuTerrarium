@@ -17,6 +17,7 @@ from kohakuterrarium.errors import KTError, WorkspaceFileError
 from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
 from kohakuterrarium.studio.attach.workspace.files import detect_language
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.utils.limits import is_open
 
 MAX_TEXT_BYTES = 2 * 1024 * 1024
 MAX_RAW_BYTES = 32 * 1024 * 1024
@@ -89,7 +90,10 @@ def _named(agent: Any, raw: str) -> Path:
     root = str(getattr(getattr(agent, "executor", None), "_working_dir", "") or "")
     if not root:
         raise WorkspaceFileError("missing", "This creature has no working directory.")
-    return resolve_in_root(Path(root), raw)
+    path = resolve_in_root(Path(root), raw)
+    if not is_open(path):
+        raise WorkspaceFileError("denied", f"{raw} is not open to your account.")
+    return path
 
 
 def _resolve(agent: Any, raw: str, approved: str | None) -> Path:
