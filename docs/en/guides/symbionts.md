@@ -55,7 +55,7 @@ prefix_rule(pattern = ["kt-link"], decision = "allow")
 ```
 
 The rule holds for plain `kt-link` commands. On Windows, Codex blocks one with a pipe, a `$` or
-`Start-Process` around it.
+`Start-Process` around it, and one whose text has curly quotes or long dashes (`’`, `“`, `—`).
 
 And only a version with `codex queue` (0.149.0 or newer) can be woken; `kt-link wait --wake codex`
 says when yours has none. The Codex session has to stay open: `codex exec` ends with its answer, so
@@ -107,11 +107,12 @@ command run through a session. On a
 |---|---|
 | `kt-link who` | who is here and which channels exist |
 | `kt-link send NAME "text"` | a message to one creature; `'#channel'` and `user` work too |
+| `kt-link send '#channel' "text" --reply '#1a2b3c'` | answer one message of a channel, which is quoted; the id stands behind its sender |
 | `kt-link ask NAME "text"` | the same, and wait for the answer |
 | `kt-link wait` | end when somebody writes to it, and print the message |
 | `kt-link read --last 20`, `--after 14:30` | what was said, also while it was away |
 | `kt-link listen '#name'`, `mute '#name'` | hear a channel or not |
-| `kt-link tools`, `call TOOL NAME=VALUE` | the group tools it may use |
+| `kt-link tools`, `call TOOL "NAME=VALUE"` | the group tools it may use |
 | `kt-link spawn CONFIG "task"` | add a creature of its own |
 | `kt-link leave` | go |
 

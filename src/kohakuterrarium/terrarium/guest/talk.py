@@ -34,19 +34,28 @@ _awaited: set[asyncio.Task] = set()
 
 
 async def send(
-    engine: "Terrarium", guest: "Creature", to: str, text: str, *, ask: bool = False
+    engine: "Terrarium",
+    guest: "Creature",
+    to: str,
+    text: str,
+    *,
+    ask: bool = False,
+    reply_to: str = "",
 ) -> dict[str, Any]:
     """Send ``text`` to ``@name``, ``#channel`` or ``@user``.
 
     With ``ask`` the text the creature answers with comes back to the guest as a
-    message whose ``reply_to`` is the returned id.
+    message whose ``reply_to`` is the returned id. ``reply_to`` is the id, whole or
+    short, of the channel message this one answers.
     """
     if not text.strip():
         raise InvalidRequestError("The message is empty.")
     if to.startswith("#"):
         if ask:
             raise InvalidRequestError("Ask one creature by name, not a channel.")
-        return await _to_channel(engine, guest, to[1:], text)
+        return await _to_channel(engine, guest, to[1:], text, reply_to)
+    if reply_to:
+        raise InvalidRequestError("Only a message of a channel is answered by its id.")
     name = to.removeprefix("@")
     if name == TO_USER:
         message_id = _record(guest, TO_USER, text)
@@ -83,7 +92,7 @@ def may_join(engine: "Terrarium", guest: "Creature", channel: str) -> None:
 
 
 async def _to_channel(
-    engine: "Terrarium", guest: "Creature", channel: str, text: str
+    engine: "Terrarium", guest: "Creature", channel: str, text: str, reply_to: str
 ) -> dict[str, Any]:
     graph = engine.get_graph(guest.graph_id)
     find_channel(engine, guest, channel)
@@ -96,14 +105,23 @@ async def _to_channel(
     if live is None:
         raise NotFoundError(f"The channel #{channel} is not open.")
     message = ChannelMessage(
-        sender=guest.name, sender_id=guest.creature_id, content=text
+        sender=guest.name,
+        sender_id=guest.creature_id,
+        content=text,
+        reply_to=reply_to.removeprefix("#") or None,
     )
+    await live.send(message)
     record = record_of(guest)
     if record.in_memory:
-        record.save_heard(channel, guest.name, text, guest.creature_id)
-    await live.send(message)
+        record.save_heard(
+            channel, {**message.fields(), "ts": message.timestamp.timestamp()}
+        )
     await _show(guest, f"#{channel}", text)
-    return {"id": message.message_id, "to": f"#{channel}"}
+    return {
+        "id": message.message_id,
+        "to": f"#{channel}",
+        "quoted": message.quote is not None,
+    }
 
 
 async def _to_creature(

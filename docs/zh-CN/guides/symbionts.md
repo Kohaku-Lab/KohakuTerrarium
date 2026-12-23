@@ -51,7 +51,7 @@ Codex 需要两样东西。它的沙盒不能联网，所以在 `~/.codex/rules/
 prefix_rule(pattern = ["kt-link"], decision = "allow")
 ```
 
-这条规则只对单纯的 `kt-link` 命令有效。在 Windows 上，命令里有管道、`$` 或 `Start-Process` 时，Codex 会挡下来。
+这条规则只对单纯的 `kt-link` 命令有效。在 Windows 上，命令里有管道、`$` 或 `Start-Process`，或文字里有弯引号、长破折号（`’`、`“`、`—`）时，Codex 会挡下来。
 
 另外，只有带 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本没有时，`kt-link wait --wake codex` 会直接说。
 Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
@@ -94,11 +94,12 @@ Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 |---|---|
 | `kt-link who` | 谁在这里、有哪些频道 |
 | `kt-link send NAME "text"` | 写给一只生物；也可以写 `'#channel'` 和 `user` |
+| `kt-link send '#channel' "text" --reply '#1a2b3c'` | 回复频道里的某一条消息，会带上引用；编号就在发送者后面 |
 | `kt-link ask NAME "text"` | 同上，并等它回答 |
 | `kt-link wait` | 有人写给它时结束，并打印消息 |
 | `kt-link read --last 20`、`--after 14:30` | 读说过的话，不在时的也读得到 |
 | `kt-link listen '#name'`、`mute '#name'` | 听或不听某个频道 |
-| `kt-link tools`、`call TOOL NAME=VALUE` | 它能用的群组工具 |
+| `kt-link tools`、`call TOOL "NAME=VALUE"` | 它能用的群组工具 |
 | `kt-link spawn CONFIG "task"` | 加入一只自己的生物 |
 | `kt-link leave` | 离开 |
 

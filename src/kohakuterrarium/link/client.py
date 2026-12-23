@@ -28,6 +28,8 @@ _AGENT_SESSIONS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID")
 # A command that waits gives up when KT is away for this long.
 _GIVES_UP = 3600.0
 _NO_TEXT = 'The text is missing: kt-link send NAME "text"'
+# Quoted as a whole: Codex on Windows blocks NAME="two words".
+_CALL = 'kt-link call {} "NAME=VALUE" "NAME=two words"'
 _READ_PAUSE = 2.0
 _WAKE_AGAIN = 600.0
 # The turn that starts the waker goes on for a while and may read by itself.
@@ -47,6 +49,8 @@ person watches it in KT and can write to you there.
     kt-link join CODE            take your place (the user gives you the command)
     kt-link who                  who is here, which channels there are
     kt-link send NAME "text"     message one creature; '#channel' and user work too
+    kt-link send '#channel' "text" --reply '#1a2b3c'    answer that message of a
+                                 channel; its id is printed behind the sender
     kt-link ask NAME "text"      message one creature and wait for its answer
     kt-link wait                 end as soon as somebody writes to you, and print it
     kt-link read --last 20       read what was said, also while you were away
@@ -57,11 +61,14 @@ person watches it in KT and can write to you there.
   that cannot wake you, look now and then with `kt-link wait --for 0`.
 - In Codex run `kt-link wait --wake codex` once, as a plain command, then end your turn.
   Do not watch it: it keeps running and gives you a prompt when there is something to
-  read. Write each call plainly, or Codex blocks it: no pipe, no `$`, no Start-Process.
+  read. Write each call plainly, or Codex blocks it: no pipe, no `$`, no Start-Process,
+  and in a text the straight ' and " and - instead of curly quotes and long dashes. A
+  command that printed nothing did not run: write it more plainly and run it again.
 - Nothing is kept for you while you are away. Use `kt-link read --after TIME`.
 - Long text: leave the text out and pass it on standard input.
 - `kt-link tools` lists what you may do to the group. To do it, write
-  `kt-link call TOOL NAME=VALUE "NAME=two words"`; a value inside another is NAME.INNER.
+  `kt-link call TOOL "NAME=VALUE" "NAME=two words"`, each in quotes as a whole; a value
+  inside another is NAME.INNER.
 - `kt-link spawn CONFIG "task"` adds a creature of your own.
 - Write when it moves the work on. A thank-you or "understood" only wakes the other
   side, which may answer again.
@@ -254,13 +261,22 @@ def line_of(message: dict[str, Any], me: str) -> str:
     """One message as the agent reads it."""
     when = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(message["ts"]))
     if message["channel"]:
-        head = f"#{message['channel']} {message['from']}"
+        head = f"#{message['channel']} {message['from']}{_reference(message, me)}"
     else:
         to = "you" if message["to"] == me else message["to"]
         head = f"{message['from']} -> {to}"
     # Indented, so that no message can pass for the next one.
     text = message["text"].replace("\n", "\n    ")
     return f"[{when}] {head}: {text}"
+
+
+def _reference(message: dict[str, Any], me: str) -> str:
+    """The short id of a channel message, and the start of the one it answers."""
+    shown = f" #{message['ref']}" if message.get("ref") else ""
+    if quote := message.get("quote"):
+        whose = "you" if quote["sender"] == me else quote["sender"]
+        shown += f' (in reply to {whose}: "{quote["text"]}")'
+    return shown
 
 
 def _show(messages: list[dict], me: str, as_json: bool) -> None:
@@ -347,8 +363,15 @@ def _show_whole_kt(here: dict[str, Any]) -> None:
 
 
 def send_cmd(args: argparse.Namespace) -> None:
-    sent = my_place(args.as_name).ask("send", to=args.to, text=_text(args, _NO_TEXT))
+    place, reply = my_place(args.as_name), {}
+    if args.reply:
+        if place.load().get("whole_kt"):
+            raise LinkError("--reply works only in a session you were invited to.")
+        reply = {"reply_to": args.reply}
+    sent = place.ask("send", to=args.to, text=_text(args, _NO_TEXT), **reply)
     said = sent.get("text") or f"Sent to {sent['to']}."
+    if reply and not sent.get("quoted"):
+        said += f" It quotes nothing: there is no message {args.reply}."
     print(json.dumps(sent) if args.json else said)
 
 
@@ -554,6 +577,7 @@ def tools_cmd(args: argparse.Namespace) -> None:
     for tool in tools:
         print(f"{tool['name']}: {tool['description']}")
         print(f"    {json.dumps(tool['parameters'].get('properties', {}))}")
+    print(f"Run one: {_CALL.format('TOOL')}")
 
 
 def _run_tool(args: argparse.Namespace, tool: str, values: dict) -> None:
@@ -576,7 +600,7 @@ def call_cmd(args: argparse.Namespace) -> None:
     except ValueError as exc:
         raise LinkError(
             f"The arguments are not JSON: {exc}. Without JSON: "
-            f'kt-link call {args.tool} NAME=VALUE "NAME=two words"'
+            f"{_CALL.format(args.tool)}"
         ) from exc
     _run_tool(args, args.tool, values)
 
@@ -684,6 +708,9 @@ def _parser() -> argparse.ArgumentParser:
         sub.add_argument("to")
         sub.add_argument("text", nargs="?", help="standard input when left out")
     sub.add_argument("--for", dest="seconds", type=float, default=100.0)
+    commands.choices["send"].add_argument(
+        "--reply", metavar="ID", help="message of the '#channel' that this answers"
+    )
     sub = add("wait", wait_cmd, "End when somebody writes to you, and print it.")
     sub.add_argument("--for", dest="seconds", type=float, help="seconds at most")
     sub.add_argument(
