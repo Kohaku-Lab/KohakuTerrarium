@@ -13,6 +13,8 @@ vi.mock("@/platform/api/api", () => {
     getGrokStatus: vi.fn(),
     getBackends: vi.fn(),
     saveBackend: vi.fn(),
+    deleteBackend: vi.fn(),
+    getProfiles: vi.fn(),
     getNativeTools: vi.fn(),
     listMCP: vi.fn(),
     addMCP: vi.fn(),
@@ -292,6 +294,39 @@ describe("SettingsPage model presets", () => {
     const custom = wrapper.get('[data-provider-section="custom"]')
     expect(custom.text()).toContain("echo-2")
     expect(custom.text()).not.toContain("pkg-x")
+  })
+
+  it("deletes a custom provider once the question is answered and reads the list again", async () => {
+    const acme = { name: "acme", backend_type: "openai", base_url: "https://a/v1" }
+    settingsAPI.getBackends.mockResolvedValueOnce({ backends: [acme] })
+    settingsAPI.deleteBackend.mockResolvedValue({ kept_presets: [], without_model: [] })
+    const answer = Promise.withResolvers()
+    vi.spyOn(ElMessageBox, "confirm").mockReturnValue(answer.promise)
+    vi.spyOn(ElMessage, "success").mockImplementation(() => {})
+    const wrapper = mountSettingsPage("providers")
+    await flushPromises()
+    const custom = wrapper.get('[data-provider-section="custom"]')
+    await custom.get('[aria-label="settings.providers.removeProvider"]').trigger("click")
+    await flushPromises()
+    expect(settingsAPI.deleteBackend).not.toHaveBeenCalled()
+    answer.resolve()
+    await flushPromises()
+    expect(settingsAPI.deleteBackend).toHaveBeenCalledExactlyOnceWith("acme", { presets: false })
+    expect(custom.text()).not.toContain("acme")
+    wrapper.unmount()
+  })
+
+  it("deletes nothing when the settings of this host are gone before the answer", async () => {
+    settingsAPI.getBackends.mockResolvedValue({ backends: [{ name: "acme" }] })
+    const answer = Promise.withResolvers()
+    vi.spyOn(ElMessageBox, "confirm").mockReturnValue(answer.promise)
+    const wrapper = mountSettingsPage("providers")
+    await flushPromises()
+    await wrapper.get('[aria-label="settings.providers.removeProvider"]').trigger("click")
+    wrapper.unmount()
+    answer.resolve()
+    await flushPromises()
+    expect(settingsAPI.deleteBackend).not.toHaveBeenCalled()
   })
 
   it("hides the package section when no package provides a backend", async () => {

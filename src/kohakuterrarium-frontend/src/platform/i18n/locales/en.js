@@ -411,7 +411,6 @@ export default {
   "settings.backends.name": "Provider name",
   "settings.backends.backendType": "Backend type",
   "settings.backends.baseUrl": "Base URL",
-  "settings.backends.deleteConfirm": "Delete this provider?",
   "settings.backends.providerName": "Provider identity",
   "settings.backends.providerNameHint":
     "The compatibility key that provider-native tools match against. Defaults to the provider name. Set to 'codex' to expose Codex-compatible tools on your own endpoint.",

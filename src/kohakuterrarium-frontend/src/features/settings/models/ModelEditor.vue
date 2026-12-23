@@ -11,6 +11,7 @@
             <span v-if="saved && preset?.is_default" class="chip-aqua" data-default-tag>{{ t("settings.models.isDefault") }}</span>
           </div>
           <p v-if="builtin" class="mt-1 kt-text-caption text-warm-500">{{ t("settings.models.builtinHint") }}</p>
+          <p v-if="saved && preset?.provider_missing" class="mt-1 kt-text-caption text-amber-shadow dark:text-amber-light" data-provider-gone>{{ t("deleteProvider.gone", { name: preset.provider }) }}</p>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
           <KButton v-if="saved && !preset?.is_default" size="sm" :title="t('settings.models.setDefaultHint')" data-action="set-default" @click="emit('set-default', preset)"><span class="i-carbon-checkmark" />{{ t("settings.models.setAsDefault") }}</KButton>

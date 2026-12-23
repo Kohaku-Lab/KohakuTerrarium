@@ -403,7 +403,6 @@ export default {
   "settings.backends.name": "提供者名稱",
   "settings.backends.backendType": "後端類型",
   "settings.backends.baseUrl": "基底 URL",
-  "settings.backends.deleteConfirm": "要刪除此提供者嗎？",
   "settings.backends.providerName": "提供者識別名稱",
   "settings.backends.providerNameHint":
     "提供者原生工具用來比對的相容鍵，預設為提供者名稱。設為「codex」即可在自己的端點上使用 Codex 相容工具。",

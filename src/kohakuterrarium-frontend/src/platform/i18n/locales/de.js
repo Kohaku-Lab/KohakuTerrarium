@@ -332,7 +332,6 @@ export default {
   "settings.backends.name": "Anbietername",
   "settings.backends.backendType": "Backend-Typ",
   "settings.backends.baseUrl": "Basis-URL",
-  "settings.backends.deleteConfirm": "Diesen Anbieter löschen?",
   "settings.backends.providerName": "Anbieterkennung",
   "settings.backends.providerNameHint":
     "Der Kompatibilitätsschlüssel, mit dem anbietereigene Werkzeuge abgeglichen werden. Standard ist der Anbietername. Mit „codex“ stehen Codex-kompatible Werkzeuge an deinem eigenen Endpunkt bereit.",

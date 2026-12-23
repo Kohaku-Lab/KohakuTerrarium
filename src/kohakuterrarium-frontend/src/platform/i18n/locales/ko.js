@@ -316,7 +316,6 @@ export default {
   "settings.backends.name": "제공자 이름",
   "settings.backends.backendType": "백엔드 종류",
   "settings.backends.baseUrl": "기본 URL",
-  "settings.backends.deleteConfirm": "이 제공자를 삭제할까요?",
   "settings.backends.providerName": "제공자 식별 이름",
   "settings.backends.providerNameHint":
     "제공자 고유 도구가 대조하는 호환 키입니다. 기본값은 제공자 이름입니다. 'codex'로 설정하면 직접 운영하는 엔드포인트에서 Codex 호환 도구를 쓸 수 있습니다.",
