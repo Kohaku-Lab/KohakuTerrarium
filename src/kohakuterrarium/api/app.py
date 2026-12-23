@@ -67,6 +67,7 @@ from kohakuterrarium.laboratory.host_token import load_or_make_host_token
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.media_types import media_type
 
 logger = get_logger(__name__)
 
@@ -837,8 +838,11 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
         app.mount("/assets", HashedAssets(directory=assets_dir), name="assets")
 
     index_html = static_dir / "index.html"
-    index_headers = {"Cache-Control": "no-cache"}
     static_dir_resolved = static_dir.resolve()
+
+    def _index() -> FileResponse:
+        headers = {"Cache-Control": "no-cache"}
+        return FileResponse(str(index_html), media_type="text/html", headers=headers)
 
     def _resolve_static_path(full_path: str) -> Path | None:
         """Return an existing file only when it resolves beneath ``static_dir``."""
@@ -861,13 +865,13 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
     async def spa_fallback(full_path: str):
         # Common case: ``GET /`` → index.html, no filesystem walk.
         if not full_path:
-            return FileResponse(str(index_html), headers=index_headers)
+            return _index()
         # Real-file path: off-load the existence check so a slow disk
         # doesn't stall the event loop.  ``FileResponse`` itself
         # streams via anyio's threadpool, so once we've decided what
         # to serve the body transfer is non-blocking.
         target = await run_in_io_executor(_resolve_static_path, full_path)
         if target is not None:
-            return FileResponse(str(target))
+            return FileResponse(str(target), media_type=media_type(target))
         # Everything else → index.html (Vue Router handles client-side routing).
-        return FileResponse(str(index_html), headers=index_headers)
+        return _index()

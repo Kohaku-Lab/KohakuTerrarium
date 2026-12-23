@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import _mount_spa
 from kohakuterrarium.api.static_assets import IMMUTABLE, accepts_encoding
+from tests.helpers.type_registry import written_types  # noqa: F401
 
 SCRIPT = "export const words = 'lorem ipsum dolor sit amet';\n" * 200
 
@@ -138,3 +139,39 @@ def test_a_brotli_copy_goes_to_a_client_that_accepts_it(client, assets):
 def test_a_file_without_a_brotli_copy_is_gzipped(client):
     resp, _ = _raw(client, "/assets/app-abc123.js", **{"Accept-Encoding": "br, gzip"})
     assert resp.headers["content-encoding"] == "gzip"
+
+
+@pytest.mark.parametrize("accept", ["identity", "gzip", "br"])
+def test_the_registry_of_the_machine_does_not_choose_the_types(
+    client, assets, written_types, accept  # noqa: F811
+):
+    (assets / "app-abc123.js.br").write_bytes(b"packed by the build")
+    (assets / "look-abc123.css").write_text("body{}" * 500, encoding="utf-8")
+    (assets / "face-abc123.svg").write_text("<svg/>" * 500, encoding="utf-8")
+    kinds = {
+        name: _raw(client, f"/assets/{name}", **{"Accept-Encoding": accept})[0].headers[
+            "content-type"
+        ]
+        for name in ("app-abc123.js", "look-abc123.css", "face-abc123.svg")
+    }
+    assert kinds == {
+        "app-abc123.js": "text/javascript; charset=utf-8",
+        "look-abc123.css": "text/css; charset=utf-8",
+        "face-abc123.svg": "image/svg+xml",
+    }
+
+
+def test_nor_those_of_the_files_beside_them(
+    client, assets, written_types  # noqa: F811
+):
+    shared = assets.parent / "ext-shared" / "vendor"
+    shared.mkdir(parents=True)
+    (shared / "element-plus.mjs").write_text("export {}", encoding="utf-8")
+    (assets.parent / "kohaku-icon.png").write_bytes(b"\x89PNG")
+    for url, kind in {
+        "/": "text/html",
+        "/some/page": "text/html",
+        "/ext-shared/vendor/element-plus.mjs?v=1": "text/javascript",
+        "/kohaku-icon.png": "image/png",
+    }.items():
+        assert client.get(url).headers["content-type"].split(";")[0] == kind, url
