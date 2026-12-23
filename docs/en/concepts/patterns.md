@@ -127,8 +127,8 @@ brittle, but a full LLM turn per-tick is affordable.
 
 **Shape.** Two creatures cooperating in a terrarium both use the
 shared environment's scratchpad-like channels as a rendezvous: one
-writes a `tasks_done: 3` record; the other polls it. Or they use the
-`scratchpad` tool via a shared session key.
+writes a `tasks_done: 3` record; the other polls it. Or, outside a
+terrarium, they have the same `session_key` and with it one `memory`.
 
 **Why it works.** Sessions and environments already have KV storage.
 Tools expose them to the LLM.

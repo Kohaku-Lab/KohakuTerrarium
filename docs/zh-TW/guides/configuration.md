@@ -411,7 +411,7 @@ name: reviewer
 session_key: shared-workspace
 ```
 
-這兩隻生物現在會共用 `Scratchpad` 與 `ChannelRegistry`。當多隻生物跑在同一個程序、又不想搭生態瓶時很方便。
+這兩隻生物現在共用同一份記憶與同一組頻道。當多隻生物跑在同一個程序、又不想搭生態瓶時很方便。
 
 ## 怎麼設定歷史搜尋與 embedding？
 
