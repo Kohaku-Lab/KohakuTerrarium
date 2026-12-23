@@ -3,7 +3,7 @@
     <!-- Header -->
     <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${t(tc.kind === 'subagent' ? 'chat.call.subagent' : 'chat.call.tool')} ${tc.name}`" class="flex items-center gap-2 text-xs px-3 py-1 min-h-8 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
       <span :class="statusIcon.class">{{ statusIcon.icon }}</span>
-      <span class="font-semibold font-mono shrink-0" :class="tc.kind === 'subagent' ? 'text-taaffeite dark:text-taaffeite-light' : 'text-iolite dark:text-iolite-light'">
+      <span class="font-semibold font-mono truncate min-w-0" :class="tc.kind === 'subagent' ? 'text-taaffeite dark:text-taaffeite-light' : 'text-iolite dark:text-iolite-light'">
         {{ tc.kind === "subagent" ? `[sub] ${tc.name}` : tc.name }}
       </span>
       <span class="text-warm-400 dark:text-warm-500 truncate flex-1 font-mono min-w-0">
