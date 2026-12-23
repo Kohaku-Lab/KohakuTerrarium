@@ -68,7 +68,7 @@ class KtuiOutput(BaseOutputModule):
 
     def ui_renderers(self) -> dict[str, int]:
         """``kt.ui`` (inline ``<ui>`` blocks, drawn by ``ui``); no ``kt.app``: ktui runs
-        no HTML apps, so the model is not offered ``show_app`` or ``html`` blocks."""
+        no HTML apps, so the model is not offered pages or ``html`` blocks."""
         return {"kt.ui": 1}
 
     async def write(self, content: str) -> None:

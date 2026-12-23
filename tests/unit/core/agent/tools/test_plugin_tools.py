@@ -8,6 +8,8 @@ name clash fails the load without changing the registry.
 import pytest
 
 import kohakuterrarium as kt
+from kohakuterrarium.builtins.plugins.apps.plugin import AppsPlugin
+from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.errors import ConflictError, KTError, PluginToolConflictError
 from kohakuterrarium.modules.plugin.base import BasePlugin
@@ -75,19 +77,19 @@ class TestConstruction:
         agent = await kt.Agent.build(
             _cfg(tmp_path),
             llm=ScriptedLLM(["x"]),
-            plugins=[_plugin("apps", "show_app")],
+            plugins=[_plugin("apps", "canvas")],
             pwd=str(tmp_path),
         )
-        assert _registered(agent, "show_app")
-        assert agent.registry.get_origin("show_app").label == "plugin:apps"
+        assert _registered(agent, "canvas")
+        assert agent.registry.get_origin("canvas").label == "plugin:apps"
 
     async def test_clash_with_an_existing_tool_fails_the_build(self, tmp_path):
         with pytest.raises(PluginToolConflictError, match="already registered"):
             await kt.Agent.build(
                 _cfg(tmp_path),
                 llm=ScriptedLLM(["x"]),
-                tools=[_tool_class("show_app")()],
-                plugins=[_plugin("apps", "show_app")],
+                tools=[_tool_class("canvas")()],
+                plugins=[_plugin("apps", "canvas")],
                 pwd=str(tmp_path),
             )
 
@@ -135,30 +137,30 @@ class TestBeforeStart:
         agent = await kt.Agent.build(
             _cfg(tmp_path),
             llm=ScriptedLLM(["x"]),
-            plugins=[_plugin("apps", "show_app")],
+            plugins=[_plugin("apps", "canvas")],
             pwd=str(tmp_path),
         )
         agent.plugins.disable("apps")
-        assert "show_app" not in agent.registry.list_tools()
-        assert agent.executor.get_tool("show_app") is None
-        assert "show_app" not in agent.get_system_prompt()
+        assert "canvas" not in agent.registry.list_tools()
+        assert agent.executor.get_tool("canvas") is None
+        assert "canvas" not in agent.get_system_prompt()
         agent.plugins.enable("apps")
-        assert _registered(agent, "show_app")
+        assert _registered(agent, "canvas")
 
     async def test_catalog_plugin_enabled_before_start_brings_its_tool(self, tmp_path):
         cfg = _cfg(tmp_path)
         cfg.plugins = [{"name": "ui.apps", "enabled": False}]
         agent = await kt.Agent.build(cfg, llm=ScriptedLLM(["x"]), pwd=str(tmp_path))
         assert not agent.plugins.is_enabled("ui.apps"), "config enabled: false wins"
-        assert "show_app" not in agent.registry.list_tools()
+        assert "canvas" not in agent.registry.list_tools()
         agent.plugins.enable("ui.apps")
-        assert "show_app" in agent.registry.list_tools()
-        assert agent.executor.get_tool("show_app") is not None
+        assert "canvas" in agent.registry.list_tools()
+        assert agent.executor.get_tool("canvas") is not None
         await agent.start()
         try:
-            assert "show_app" in agent.registry.list_tools()
+            assert "canvas" in agent.registry.list_tools()
             agent.plugins.disable("ui.apps")
-            assert "show_app" not in agent.registry.list_tools()
+            assert "canvas" not in agent.registry.list_tools()
         finally:
             await agent.stop()
 
@@ -171,19 +173,31 @@ class TestDefaultOn:
         assert agent.plugins.is_enabled("ui.apps")
         assert agent.plugins.is_enabled("ui.declarative")
         assert not agent.plugins.is_enabled("sandbox"), "policy plugins stay off"
-        assert "show_app" in agent.registry.list_tools()
-        assert "show_app" not in agent.get_system_prompt(), "no client draws kt.app"
+        assert "canvas" in agent.registry.list_tools()
+        assert "canvas" not in agent.get_system_prompt(), "no client draws kt.app"
+
+    async def test_a_configured_canvas_is_joined_with_the_plugins(self, tmp_path):
+        canvas = CanvasTool()
+        agent = await kt.Agent.build(
+            _cfg(tmp_path),
+            llm=ScriptedLLM(["x"]),
+            tools=[canvas],
+            plugins=[AppsPlugin(allowed_hosts=[])],
+            pwd=str(tmp_path),
+        )
+        assert agent.registry.get_tool("canvas") is canvas
+        assert canvas.allowed_hosts == () and "canvas" in agent.get_system_prompt()
 
     async def test_a_clashing_default_plugin_stands_down(self, tmp_path):
         agent = await kt.Agent.build(
             _cfg(tmp_path),
             llm=ScriptedLLM(["x"]),
-            plugins=[_plugin("my_apps", "show_app")],
+            plugins=[_plugin("my_apps", "canvas")],
             pwd=str(tmp_path),
         )
         assert not agent.plugins.is_enabled("ui.apps")
         assert agent.plugins.is_enabled("my_apps")
-        assert type(agent.registry.get_tool("show_app")).__name__ == "_T"
+        assert type(agent.registry.get_tool("canvas")).__name__ == "_T"
         # The user's own explicit enable still reports the clash.
         with pytest.raises(PluginToolConflictError):
             agent.plugins.enable("ui.apps")
@@ -193,30 +207,30 @@ class TestDefaultOn:
         agent = await kt.Agent.build(
             _cfg(tmp_path),
             llm=ScriptedLLM(["x"]),
-            tools=[_tool_class("show_app")()],
+            tools=[_tool_class("canvas")()],
             pwd=str(tmp_path),
         )
         assert not agent.plugins.is_enabled("ui.apps")
         assert agent.plugins.is_enabled("ui.declarative")
-        assert type(agent.registry.get_tool("show_app")).__name__ == "_T"
+        assert type(agent.registry.get_tool("canvas")).__name__ == "_T"
 
 
 class TestRuntimeMembership:
     async def test_disable_removes_and_enable_restores(self, tmp_path):
-        plugin = _plugin("apps", "show_app", "read_app")
+        plugin = _plugin("apps", "canvas", "read_app")
         agent = await kt.Agent.build(
             _cfg(tmp_path), llm=ScriptedLLM(["x"]), plugins=[plugin], pwd=str(tmp_path)
         )
         await agent.start()
         try:
-            first = agent.registry.get_tool("show_app")
+            first = agent.registry.get_tool("canvas")
             agent.plugins.disable("apps")
-            assert "show_app" not in agent.registry.list_tools()
+            assert "canvas" not in agent.registry.list_tools()
             assert agent.executor.get_tool("read_app") is None
-            assert "show_app" not in agent.get_system_prompt()
+            assert "canvas" not in agent.get_system_prompt()
             agent.plugins.enable("apps")
-            assert _registered(agent, "show_app") and _registered(agent, "read_app")
-            assert agent.registry.get_tool("show_app") is first
+            assert _registered(agent, "canvas") and _registered(agent, "read_app")
+            assert agent.registry.get_tool("canvas") is first
             assert plugin.calls == [1]
         finally:
             await agent.stop()
@@ -227,11 +241,11 @@ class TestRuntimeMembership:
         )
         await agent.start()
         try:
-            await agent.add_plugin(_plugin("apps", "show_app"))
-            assert _registered(agent, "show_app")
+            await agent.add_plugin(_plugin("apps", "canvas"))
+            assert _registered(agent, "canvas")
             agent.plugins.unregister("apps")
-            assert "show_app" not in agent.registry.list_tools()
-            assert "show_app" not in agent.get_system_prompt()
+            assert "canvas" not in agent.registry.list_tools()
+            assert "canvas" not in agent.get_system_prompt()
         finally:
             await agent.stop()
 
@@ -257,18 +271,18 @@ class TestRuntimeMembership:
         agent = await kt.Agent.build(
             _cfg(tmp_path),
             llm=ScriptedLLM(["x"]),
-            plugins=[_plugin("apps", "show_app")],
+            plugins=[_plugin("apps", "canvas")],
             pwd=str(tmp_path),
         )
         await agent.start()
         try:
             agent.plugins.disable("apps")
-            agent.add_tool(_tool_class("show_app")())
-            own = agent.registry.get_tool("show_app")
+            agent.add_tool(_tool_class("canvas")())
+            own = agent.registry.get_tool("canvas")
             with pytest.raises(PluginToolConflictError):
                 agent.plugins.enable("apps")
             assert not agent.plugins.is_enabled("apps")
-            assert agent.registry.get_tool("show_app") is own
+            assert agent.registry.get_tool("canvas") is own
         finally:
             await agent.stop()
 
@@ -276,14 +290,14 @@ class TestRuntimeMembership:
         agent = await kt.Agent.build(
             _cfg(tmp_path),
             llm=ScriptedLLM(["x"]),
-            plugins=[_plugin("apps", "show_app")],
+            plugins=[_plugin("apps", "canvas")],
             pwd=str(tmp_path),
         )
         await agent.start()
         try:
-            agent.add_tool(_tool_class("show_app")())
-            replacement = agent.registry.get_tool("show_app")
+            agent.add_tool(_tool_class("canvas")())
+            replacement = agent.registry.get_tool("canvas")
             agent.plugins.disable("apps")
-            assert agent.registry.get_tool("show_app") is replacement
+            assert agent.registry.get_tool("canvas") is replacement
         finally:
             await agent.stop()

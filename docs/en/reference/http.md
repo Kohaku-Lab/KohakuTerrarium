@@ -523,19 +523,22 @@ when it ends (a sandboxed command, a tool that is no command). 404 for an unknow
 
 ### Pearls: what a creature made, with versions
 
-A pearl is a page (`show_app`) or an image (`canvas_image`) a creature made.
+A pearl is a page, document, code or image a creature made with `canvas`, a
+picture it generated, or something the user kept.
 Every change is a version, kept in the session. `{base}` stands for
 `/api/sessions/{session_id}/creatures/{creature_id}/pearls`.
 
 | Method + path | Purpose |
 |---|---|
 | `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`, oldest version first. `recorded` is `false` for a creature without a session. Query `branch_view`: a JSON object `{"<turn>": <branch>}`; without it the creature's selected branch. |
-| `GET {base}/{pearl_id}/versions/{version_id}` | One version. A page carries `html`, `data`, `allowed_hosts` and `state`. |
+| `GET {base}/{pearl_id}/versions/{version_id}` | One version. A page carries `html`, `data`, `allowed_hosts` and `state`, a document or code `text`. |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | The content file. It never changes, so it may be cached. |
 | `GET /api/sessions/{session_id}/pearls` | The lists of all creatures of the session at once: `{"creatures": {"<creature_id>": <as GET {base}>}}`. A creature that cannot be read within a few seconds is left out. |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | Append that version as the newest one; returns the updated list. `409` when it already is the newest. |
+| `POST {base}/{pearl_id}/versions` | Append the user's own version. Body `{"based_on": "<version_id>", "content"?, "title"?}`; returns the updated list. `409`, and nothing is saved, when `based_on` is not the newest version. |
+| `POST {base}` | Make a pearl. Body `{"kind", "title", "content"}`, or for an image `{"kind": "image", "artifact"}` with the path of a picture in the session's artifacts; returns the updated list with the new `pearl_id`. A picture that a pearl already holds returns that pearl. |
 
-A version has `version_id`, `number`, `title`, `media_type`, `size`, `made_by`
+A version has `version_id`, `number`, `title`, `artifact`, `media_type`, `size`, `made_by`
 (`creature` or `user`), `made_at` and `change` (`kind`: `made`, `edited`,
 `replaced`, `updated`, `data` or `restored`). An unknown version is `404`.
 Attached clients get a `pearl_version` frame for each new version.

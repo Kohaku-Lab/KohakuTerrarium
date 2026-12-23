@@ -521,7 +521,7 @@ class TestCatalogVisibility:
         return _registry(
             _tool("read", "Read files", contribution="read guidance"),
             _gated_tool(
-                "show_app",
+                "canvas",
                 "Show an app",
                 {"kt.app"},
                 doc_mode="full",
@@ -542,21 +542,21 @@ class TestCatalogVisibility:
     def test_gated_tool_absent_without_its_renderer(self):
         out = self._build(self._reg(), {})
         assert "- `read`: Read files" in out
-        assert "show_app" not in out
+        assert "canvas" not in out
         assert "read guidance" in out and "app guidance" not in out
         assert "## Function Documentation" not in out
 
     def test_gated_tool_present_with_its_renderer(self):
         out = self._build(self._reg(), {"kt.app": 1})
-        assert "- `show_app`: Show an app" in out
-        assert "show_app" in out.split("## Function Documentation", 1)[1]
+        assert "- `canvas`: Show an app" in out
+        assert "canvas" in out.split("## Function Documentation", 1)[1]
         assert "app guidance" in out
 
     def test_tools_template_variable_follows_the_gate(self):
         hidden = self._build(self._reg(), {}, base="{{ tools }}")
         shown = self._build(self._reg(), {"kt.app": 1}, base="{{ tools }}")
-        assert "show_app" not in hidden and "read" in hidden
-        assert "show_app" in shown
+        assert "canvas" not in hidden and "read" in hidden
+        assert "canvas" in shown
 
     def test_native_guidance_follows_the_gate(self):
         reg = self._reg()
@@ -570,14 +570,14 @@ class TestCatalogVisibility:
 
     def test_plugin_visibility_applies_to_text_format_prompts(self):
         visibility = ToolVisibility(
-            allowed_tools=frozenset({"show_app"}), allowed_subagents=frozenset()
+            allowed_tools=frozenset({"canvas"}), allowed_subagents=frozenset()
         )
         out = aggregate_system_prompt(
             "base", self._reg(), tool_format="bracket", visibility=visibility
         )
         listing = out.split("## Available Functions", 1)[1]
-        assert "`show_app`" in listing
-        assert "`read`" not in listing and "`explore`" not in listing
+        assert "`canvas`" in listing
+        assert "Read files" not in listing and "`explore`" not in listing
         assert "read guidance" not in out
 
     def test_hidden_tools_never_appear_in_call_examples(self):

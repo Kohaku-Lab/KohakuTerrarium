@@ -232,6 +232,10 @@ class TestPersistence:
         agent, _ = await _agent(tmp_path)
         agent.restore_disabled_tools(["group_kill_node", "group_stop_node"])
         assert agent.disabled_tools == frozenset({"group_control_node"})
+        agent.restore_disabled_tools(["canvas_image", "probe"])
+        assert agent.disabled_tools == frozenset({"probe"}), "pages were not off"
+        agent.restore_disabled_tools(["show_app"])
+        assert agent.disabled_tools == frozenset({"canvas"})
 
     async def test_restore_replaces_the_off_set_and_refreshes_the_prompt(
         self, tmp_path

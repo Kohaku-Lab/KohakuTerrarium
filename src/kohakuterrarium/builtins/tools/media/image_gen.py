@@ -6,7 +6,9 @@ from typing import Any, ClassVar
 from kohakuterrarium.builtins.tools.media.image_inputs import (
     ImageInputError,
     file_data_url,
-    recent_image_urls,
+    file_digest,
+    inline_url,
+    recent_image_references,
 )
 from kohakuterrarium.builtins.tools.network import policy_of, refusal
 from kohakuterrarium.builtins.tools.registry import register_builtin
@@ -25,6 +27,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
+from kohakuterrarium.session.pearls.generated import MADE_OF, content_digest
 from kohakuterrarium.utils.limits import is_open
 
 _GUIDANCE = (
@@ -145,7 +148,7 @@ class ImageGenTool(BaseTool):
         }
         prompt = str(args.get("prompt") or "")
         try:
-            images = await self._input_images(args, context)
+            images, sources = await self._input_images(args, context)
             client = self._client or _client_for(context)
             with policy_of(context):
                 if reason := refusal(client.base_url):
@@ -169,12 +172,14 @@ class ImageGenTool(BaseTool):
                 "image_count": len(parts),
                 "edited_images": len(images),
                 "_image_artifact_subdir": "generated_images",
+                MADE_OF: {"title": prompt, "sources": sources},
             },
         )
 
     async def _input_images(
         self, args: dict[str, Any], context: ToolContext | None
-    ) -> list[str]:
+    ) -> tuple[list[str], list[str]]:
+        """The images to edit as inline URLs, and the content hash of each."""
         paths = args.get("referenced_image_paths") or []
         last = args.get("num_last_images_to_include")
         if paths and last is not None:
@@ -190,7 +195,8 @@ class ImageGenTool(BaseTool):
             for path in resolved:
                 if not is_open(path):
                     raise ImageInputError(f"{path} is outside the folders you may use")
-            return [await asyncio.to_thread(file_data_url, path) for path in resolved]
+            images = [await asyncio.to_thread(file_data_url, p) for p in resolved]
+            return images, [await asyncio.to_thread(file_digest, p) for p in resolved]
         if last is not None:
             if isinstance(last, bool) or not isinstance(last, int):
                 raise ImageInputError(
@@ -207,10 +213,11 @@ class ImageGenTool(BaseTool):
             )
             if conversation is None:
                 raise ImageInputError("the conversation is not available to this tool")
-            return recent_image_urls(
+            urls = recent_image_references(
                 conversation.get_messages(), last, none_hint=_NO_IMAGE_HINT
             )
-        return []
+            return [inline_url(u) for u in urls], [content_digest(u) for u in urls]
+        return [], []
 
 
 def _client_for(context: ToolContext | None) -> CodexImageClient:
