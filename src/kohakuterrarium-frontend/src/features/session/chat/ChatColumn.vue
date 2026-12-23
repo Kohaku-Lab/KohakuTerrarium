@@ -175,9 +175,11 @@ const runningJobs = computed(() => chat.runningJobCountForTab(tabKey.value))
 const recovery = computed(() => chat.modelRecoveryForTab?.(tabKey.value))
 const toolArgs = computed(() => chat.toolArgsProgressForTab?.(tabKey.value) || null)
 const streaming = computed(() => viewport.processing.value && chat.viewsRunningBranch(tabKey.value))
-const asked = computed(() => !room.channel.value && (viewport.messages.value || []).some(holdsTurn))
+const away = computed(() => !!chat.machineAwayAt?.(tabKey.value))
+const asked = computed(() => !room.channel.value && !away.value && (viewport.messages.value || []).some(holdsTurn))
 // On a phone an approval has its own line in the transcript.
-const askedBelow = computed(() => !!slots.above && (viewport.messages.value || []).some((message) => isOpenPrompt(message) && approvalOf(message)))
+const answeredBelow = (message) => !!slots.above && !away.value && isOpenPrompt(message) && !!approvalOf(message)
+const askedBelow = computed(() => (viewport.messages.value || []).some(answeredBelow))
 const showProcessing = computed(() => !!room.workingLine.value || !!recovery.value || (!askedBelow.value && (runningJobs.value > 0 || streaming.value)))
 const processingLabel = computed(() => {
   if (room.channel.value) return room.workingLine.value
@@ -231,7 +233,7 @@ provide(SENDER_SCOPE_KEY, SenderFiles)
 const withSenderFiles = (message, row) => (message.sender ? h(SenderFiles, { sender: message.sender }, { default: () => row }) : row)
 
 function renderMessage(message, context) {
-  if (slots.above && isOpenPrompt(message) && approvalOf(message)) return h(WaitsBelow)
+  if (answeredBelow(message)) return h(WaitsBelow)
   const row = withSenderFiles(
     message,
     h(ChatMessage, {

@@ -5,6 +5,7 @@ export default {
     "lab.history.status.awayHint": "The machine this session ran on is not connected",
     "machine.messageWaits": "Not on {machines} yet: the message arrives there once it is back.",
     "machine.messageLost": "Not delivered to {machines}: nobody there hears this channel any more.",
+    "machine.rerunThen": "{machine} is away. This can be saved and rerun once it is back.",
     "machine.composer": "Message… {machine} gets it once it is back",
     "machine.waitsFor": "waits for {machine} since {time}",
     "machine.waitsForHint":
@@ -49,6 +50,7 @@ export default {
     "lab.history.status.awayHint": "執行此工作階段的機器沒有連線",
     "machine.messageWaits": "{machines} 還沒收到，等它回來就會送達。",
     "machine.messageLost": "沒有送到 {machines}：那裡已經沒有生物在聽這個頻道。",
+    "machine.rerunThen": "{machine} 不在線上，它回來後才能儲存並重新執行。",
     "machine.composer": "輸入訊息… {machine} 回來後會收到",
     "machine.waitsFor": "{time} 起等待 {machine}",
     "machine.waitsForHint": "{machine} 回來後就會送達。伺服器會一直保留，重新啟動也不會遺失。",
@@ -92,6 +94,7 @@ export default {
     "lab.history.status.awayHint": "运行此会话的机器没有连接",
     "machine.messageWaits": "{machines} 还没收到，等它回来就会送达。",
     "machine.messageLost": "没有送到 {machines}：那里已经没有生物在听这个频道。",
+    "machine.rerunThen": "{machine} 不在线，它回来后才能保存并重新运行。",
     "machine.composer": "输入消息… {machine} 回来后会收到",
     "machine.waitsFor": "{time} 起等待 {machine}",
     "machine.waitsForHint": "{machine} 回来后就会送达。服务器会一直保留，重新启动也不会丢失。",
@@ -136,6 +139,7 @@ export default {
     "machine.messageWaits": "{machines} にはまだ届いていません。戻ったときに届きます。",
     "machine.messageLost":
       "{machines} には届きませんでした。このチャンネルを聞いているクリーチャーがもういません。",
+    "machine.rerunThen": "{machine} は離れています。戻ると保存して再実行できます。",
     "machine.composer": "メッセージを入力… {machine} が戻ると届きます",
     "machine.waitsFor": "{time} から {machine} を待っています",
     "machine.waitsForHint":
@@ -183,6 +187,8 @@ export default {
     "machine.messageWaits": "{machines}에는 아직 전달되지 않았습니다. 다시 연결되면 전달됩니다.",
     "machine.messageLost":
       "{machines}에 전달되지 않았습니다. 그곳에는 이 채널을 듣는 크리처가 더 이상 없습니다.",
+    "machine.rerunThen":
+      "{machine}이(가) 자리를 비웠습니다. 돌아오면 저장하고 다시 실행할 수 있습니다.",
     "machine.composer": "메시지 입력… {machine}이(가) 돌아오면 전달됩니다",
     "machine.waitsFor": "{time}부터 {machine} 대기 중",
     "machine.waitsForHint":
@@ -230,6 +236,8 @@ export default {
       "Noch nicht auf {machines}: Die Nachricht kommt dort an, sobald die Maschine zurück ist.",
     "machine.messageLost":
       "Nicht bei {machines} angekommen: Dort hört niemand mehr auf diesen Kanal.",
+    "machine.rerunThen":
+      "{machine} ist nicht da. Speichern und erneut ausführen geht, sobald sie wieder da ist.",
     "machine.composer": "Nachricht … {machine} erhält sie nach der Rückkehr",
     "machine.waitsFor": "wartet seit {time} auf {machine}",
     "machine.waitsForHint":

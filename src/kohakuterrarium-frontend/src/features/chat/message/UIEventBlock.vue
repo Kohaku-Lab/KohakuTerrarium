@@ -20,11 +20,13 @@ const props = defineProps({
   // Explicit override; when omitted the host-installed platform origin (or, in
   // the browser, ``window.location.origin``) resolves card Markdown links.
   origin: { type: String, default: null },
+  // The machine its creature is on, while that is away: it can be answered later.
+  awayAt: { type: String, default: "" },
 })
 
 const emit = defineEmits(["reply"])
 
-const widget = computed(() => widgetFromLegacyMessage(props.message))
+const widget = computed(() => widgetFromLegacyMessage(props.message, props.awayAt))
 
 const host = {
   send(name, data) {

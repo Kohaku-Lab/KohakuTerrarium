@@ -22,7 +22,7 @@ const button = () => {
   return { exists: () => !!el, trigger: (name) => el.dispatchEvent(new Event(name)) }
 }
 
-function show({ nearBottom = false, messages = [{ id: 1 }], page = null } = {}) {
+function show({ nearBottom = false, messages = [{ id: 1 }], page = null, slots = {} } = {}) {
   state.composer = { inputText: ref(""), composerEl: ref(null), sideConversation: {} }
   state.ctx = {
     chat: reactive({
@@ -53,6 +53,7 @@ function show({ nearBottom = false, messages = [{ id: 1 }], page = null } = {}) 
     followAfterSend: vi.fn(),
   }
   wrapper = shallowMount(ChatColumn, {
+    slots,
     global: { stubs: { JumpToLatest: false, Teleport: false, Transition: true } },
   })
 }
@@ -88,6 +89,29 @@ describe("ChatColumn jump to latest", () => {
     state.ctx.chat.machineMissing = true
     await flushPromises()
     expect(says()).toBe(false)
+  })
+
+  it("sends a phone to the answer below only while the machine can take it", async () => {
+    const approval = {
+      id: 1,
+      role: "ui_event",
+      interactive: true,
+      uiEventType: "confirm",
+      payload: { tool: "write", args: [], options: [{ id: "allow_once" }, { id: "deny" }] },
+    }
+    show({ messages: [approval], slots: { above: "<p />" } })
+    state.ctx.chat.awayName = ""
+    state.ctx.chat.machineAwayAt = () => state.ctx.chat.awayName
+    state.ctx.chat.viewsRunningBranch = () => true
+    state.viewport.processing.value = true
+    const section = () => wrapper.findComponent({ name: "ChatTranscriptSection" })
+    const drawn = () => section().props("renderMessage")(approval, {}).type.__name
+    await flushPromises()
+    expect(drawn()).toBe("WaitsBelow")
+    state.ctx.chat.awayName = "desk"
+    await flushPromises()
+    expect(drawn()).toBe("ChatMessage")
+    expect(section().props("processingLabel")).not.toBe("chat.processingAsk")
   })
 
   it("says that a question waits for the user, not that the creature writes", async () => {

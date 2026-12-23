@@ -4406,7 +4406,9 @@ const _chatStoreOptions = {
       }
     },
 
+    /** Send a frame of a widget; false when it cannot reach its creature. */
     _sendWidgetFrame(frame) {
+      if (frame.target && this.machineAwayAt(frame.target)) return false
       if (!this._ws || this._ws.readyState !== WebSocket.OPEN) return false
       try {
         this._ws.send(JSON.stringify({ ...frame, ts: Date.now() / 1000 }))
@@ -4448,6 +4450,7 @@ const _chatStoreOptions = {
      */
     submitUIReply(tab, eventId, actionId, values) {
       if (!this._ws || this._ws.readyState !== WebSocket.OPEN) return false
+      if (this.machineAwayAt(tab)) return false
       const list = this.messagesByTab[tab] || []
       const target = list.find((m) => m.role === "ui_event" && m.eventId === eventId)
       if (target?.viaWidget) {
