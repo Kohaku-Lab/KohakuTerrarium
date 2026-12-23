@@ -50,3 +50,19 @@ def python_command() -> list[str]:
     if executable_is_stub():
         return [sys.executable, STUB_FLAG]
     return [sys.executable]
+
+
+def bundled_runtime() -> tuple[str, str] | None:
+    """The interpreter and launcher directory a native shell ships, if any."""
+    python = os.environ.get(PYTHON_ENV)
+    bootstrap = os.environ.get("KT_BOOTSTRAP_DIR")
+    return (python, bootstrap) if python and bootstrap else None
+
+
+def drop_verbatim_prefix(path: str) -> str:
+    """``\\\\?\\C:\\x`` as ``C:\\x``: cmd.exe cannot run or search a verbatim path."""
+    if path.startswith("\\\\?\\UNC\\"):
+        return "\\\\" + path[8:]
+    if path.startswith("\\\\?\\"):
+        return path[4:]
+    return path

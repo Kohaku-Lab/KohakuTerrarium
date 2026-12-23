@@ -18,15 +18,23 @@
       <button v-if="!maximized" type="button" class="app-frame-btn" :title="t('app.fullscreen')" :disabled="srcdoc === null" data-test="app-frame-fullscreen" @click="enterFullscreen"><span class="i-carbon-maximize" /></button>
       <button v-else type="button" class="app-frame-btn app-frame-exit" :title="t('app.exitFullscreen')" data-test="app-frame-exit" @click="exitFullscreen"><span class="i-carbon-minimize" /> {{ t("app.exitFullscreen") }}</button>
     </div>
+    <div v-if="shownFailures.length" class="app-frame-error" role="alert" data-test="app-frame-error">
+      <button type="button" class="app-frame-error-line" :title="t('app.scriptError', { error: failureText(shownFailures[0]) })" :aria-expanded="failuresOpen" data-test="app-frame-error-toggle" @click="failuresOpen = !failuresOpen">
+        <span class="i-carbon-warning-alt app-frame-error-icon" />
+        <span class="app-frame-error-text">{{ failureText(shownFailures[0]) }}</span>
+        <span v-if="shownFailures.length > 1 && !failuresOpen" class="app-frame-error-more" data-test="app-frame-error-more">+{{ shownFailures.length - 1 }}</span>
+        <span v-if="errorNote && !failuresOpen" class="app-frame-error-note" data-test="app-frame-error-note">{{ errorNote }}</span>
+      </button>
+      <button type="button" class="app-frame-btn" :title="t('app.dismiss')" :aria-label="t('app.dismiss')" data-test="app-frame-error-dismiss" @click="dismissFailures"><span class="i-carbon-close" /></button>
+      <div v-if="failuresOpen" class="app-frame-error-all" data-test="app-frame-error-all">
+        <div v-for="one in shownFailures.slice(1)" :key="failureText(one)">{{ failureText(one) }}</div>
+        <p v-if="errorNote">{{ errorNote }}</p>
+      </div>
+    </div>
     <div ref="stage" class="app-frame-stage">
       <div v-if="loadError" class="app-frame-notice text-coral" data-test="app-frame-load-error">{{ t("app.loadError", { error: loadError }) }}</div>
       <div v-else-if="srcdoc === null" class="app-frame-notice text-warm-400">{{ t("app.loading") }}</div>
       <iframe v-else :key="frameKey" ref="frame" class="app-frame-iframe" :title="appTitle" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" :srcdoc="srcdoc" :style="frameStyle" data-test="app-frame-iframe" @load="askForPlace" @mouseenter="bridge.setHovering(true)" @mouseleave="bridge.setHovering(false)" @focus="bridge.noteInteraction()" />
-      <div v-if="scriptError" class="app-frame-error" role="alert" data-test="app-frame-error">
-        <span class="i-carbon-warning-alt shrink-0" />
-        <span class="app-frame-error-text">{{ t("app.scriptError", { error: scriptError }) }}</span>
-        <button type="button" class="app-frame-btn" :title="t('app.dismiss')" data-test="app-frame-error-dismiss" @click="scriptError = ''"><span class="i-carbon-close" /></button>
-      </div>
     </div>
     <div v-for="(line, i) in sentLines" :key="i" class="text-[10px] text-warm-400 px-1" data-test="app-frame-sent">{{ t("app.sent", { name: line }) }}</div>
     <el-dialog v-model="sourceOpen" :title="t('app.sourceTitle', { title: appTitle })" width="min(860px, 94vw)" append-to-body data-test="app-frame-source-dialog">
@@ -48,6 +56,7 @@ import { buildSrcdoc, buildTabPage, readTheme } from "./appDocument.js"
 
 const CHAT_MAX_VH = 70
 const MAX_SENT_LINES = 5
+const MAX_FAILURES = 50
 const TAB_URL_LIFETIME_MS = 60_000
 
 const props = defineProps({
@@ -77,7 +86,13 @@ const srcdoc = ref(null)
 const sourceHtml = ref(null)
 const frameKey = ref(0)
 const loadError = ref("")
-const scriptError = ref("")
+// The different script errors of the running document, `{message, line}`.
+const failures = ref([])
+const errorNote = computed(() => (props.host?.pageErrors?.told() ? t("app.errorTold") : ""))
+// How many of them the user has put away.
+const dismissed = ref(0)
+const failuresOpen = ref(false)
+const shownFailures = computed(() => failures.value.slice(dismissed.value))
 const sentLines = ref([])
 const height = ref(240)
 const theme = ref(readTheme())
@@ -129,8 +144,10 @@ const bridge = createAppBridge({
   onSent: (name) => {
     sentLines.value = [...sentLines.value, name].slice(-MAX_SENT_LINES)
   },
-  onError: (message) => {
-    scriptError.value = message
+  onError: (message, line, sent) => {
+    props.host?.pageErrors?.failed({ message, line, sent })
+    const known = failures.value.some((one) => one.message === message && one.line === line)
+    if (!known && failures.value.length < MAX_FAILURES) failures.value.push({ message, line })
   },
   onResize: (h) => {
     height.value = Math.max(80, Math.ceil(h))
@@ -147,6 +164,11 @@ const bridge = createAppBridge({
     }
   },
 })
+
+function failureText({ message, line }) {
+  const text = message.replace(/^Uncaught (?:\(in promise\) )?/, "")
+  return line ? t("app.errorAtLine", { line, message: text }) : text
+}
 
 function askForPlace() {
   if (props.pointable) bridge.notify("kt/point", { on: props.pointing })
@@ -176,9 +198,19 @@ async function loadDocument() {
   }
 }
 
+function dismissFailures() {
+  dismissed.value = failures.value.length
+  failuresOpen.value = false
+}
+
+function forgetFailures() {
+  failures.value = []
+  dismissFailures()
+}
+
 function reload() {
   if (sourceHtml.value === null) return
-  scriptError.value = ""
+  forgetFailures()
   setDocument(sourceHtml.value)
   frameKey.value += 1
 }
@@ -269,7 +301,7 @@ watch(
   () => [spec.value.sha256, spec.value.document_url, spec.value.html, props.html],
   (next, prev) => {
     if (prev && next.some((v, i) => v !== prev[i])) {
-      scriptError.value = ""
+      forgetFailures()
       loadDocument()
     }
   },
@@ -393,24 +425,72 @@ defineExpose({ bridge, enterFullscreen, exitFullscreen, openInTab, reload })
   padding: 0.5rem;
 }
 .app-frame-error {
-  position: absolute;
-  left: 0.5rem;
-  right: 0.5rem;
-  bottom: 0.5rem;
+  container-type: inline-size;
+  flex: none;
   display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  padding: 0.375rem 0.5rem;
-  border-radius: 0.375rem;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-right: 0.25rem;
   font-size: 0.75rem;
-  color: #fff;
-  background: var(--kg-solid-coral);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  color: var(--color-text, inherit);
+  background: color-mix(in srgb, var(--kg-solid-coral) 14%, var(--color-bg, #fff));
+}
+.app-frame-error-line {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.75rem;
+  padding: 0.125rem 0.5rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.app-frame-error-icon {
+  flex: none;
+  color: var(--kg-solid-coral);
 }
 .app-frame-error-text {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[aria-expanded="true"] > .app-frame-error-text {
+  white-space: normal;
   overflow-wrap: anywhere;
+}
+.app-frame-error-more {
+  flex: none;
+  color: var(--color-text-muted, inherit);
+}
+.app-frame-error-note {
+  flex: none;
+  margin-left: auto;
+  color: var(--color-text-muted, inherit);
+}
+@container (max-width: 34rem) {
+  .app-frame-error-note {
+    display: none;
+  }
+}
+.app-frame-error-all {
+  flex: 0 0 100%;
+  max-height: 9rem;
+  overflow: auto;
+  padding: 0 0.5rem 0.5rem 1.75rem;
+  overflow-wrap: anywhere;
+}
+.app-frame-error-all > :not(:last-child) {
+  margin-bottom: 0.25rem;
+}
+.app-frame-error-all > p {
+  margin: 0;
+  color: var(--color-text-muted, inherit);
 }
 .app-frame-source {
   max-height: 70vh;

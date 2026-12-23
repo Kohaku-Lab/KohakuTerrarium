@@ -18,6 +18,7 @@ from kohakuterrarium.errors import (
     NotFoundError,
 )
 from kohakuterrarium.session.pearls.book import PearlBook, pearl_book
+from kohakuterrarium.session.pearls.failed import tell_failure
 from kohakuterrarium.session.pearls.read import (
     find_version,
     list_pearls,
@@ -178,6 +179,29 @@ async def save_pearl(
         kept = await book.add(saved, raw)
         await tell_change(creature.agent, book, newest, kept)
     return await creature_pearls(creature, store)
+
+
+async def report_page_errors(
+    creature: Any,
+    store: Any,
+    pearl_id: str,
+    version_id: str,
+    errors: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Tell the creature what failed in a page the user has open, if it is still the newest.
+
+    It reads of it with its next request. ``version_id`` may be ``latest``; ``told``
+    is false for an earlier version.
+    """
+    book = _own_book(creature)
+    async with book.lock:
+        newest = await book.version(pearl_id)
+        if newest is None or newest.creature != book.creature:
+            raise NotFoundError("This pearl is not in the session.")
+        current = newest.kind == "page" and version_id in ("latest", *newest.ids)
+        if current:
+            tell_failure(creature.agent, newest, errors)
+        return {"told": current}
 
 
 async def make_pearl(

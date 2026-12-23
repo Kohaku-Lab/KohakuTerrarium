@@ -25,6 +25,7 @@ vi.mock("@/platform/navigation/useOpeningTap", () => ({ useOpeningTap: () => () 
 vi.mock("@/features/shell/newSession/firstMessage", () => ({ leaveFirstMessage: leave }))
 
 import { configAPI, filesAPI, projectsAPI, sessionAPI } from "@/platform/api/api"
+import { _resetDensityForTests, useDensity } from "@/platform/device/useDensity"
 import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
 import NewSessionSheet from "./NewSessionSheet.vue"
@@ -110,6 +111,28 @@ describe("the phone's New session sheet", () => {
     w.unmount()
     await open()
     expect(box().value).toBe("")
+  })
+
+  it("starts at Enter from a real keyboard, not from one on the screen", async () => {
+    const enter = async () => {
+      box().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }))
+      await flushPromises()
+    }
+    const pointer = { matches: true, addEventListener: vi.fn() }
+    vi.stubGlobal("matchMedia", () => pointer)
+    _resetDensityForTests()
+    useDensity().setOverride("compact")
+    await open()
+    await type(box(), "look at it")
+    await enter()
+    expect(createSession).not.toHaveBeenCalled()
+    pointer.matches = false
+    pointer.addEventListener.mock.calls[0][1]()
+    await flushPromises()
+    await enter()
+    expect(createSession).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
+    _resetDensityForTests()
   })
 
   it("keeps the text over the pickers, a failed start and a closed sheet", async () => {

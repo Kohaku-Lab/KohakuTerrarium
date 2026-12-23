@@ -101,7 +101,7 @@ const emit = defineEmits(["show-pending", "pick-file"])
 const QUEUE_VISIBLE = 5
 const { t: it, locale } = useI18n()
 const t = useV2T()
-const { isCompact } = useDensity()
+const { isCompact, byFinger } = useDensity()
 const guest = computed(() => props.composer.guest?.value || null)
 const { slash, inputText, attachments, composerEl } = props.composer
 const setComposerEl = (el) => (composerEl.value = el)
@@ -202,7 +202,7 @@ function onKeydown(e) {
     dismiss: slash.dismiss,
   })
   if (handled) return
-  if (shouldSendOnEnter(e, { isCompact: isCompact.value })) {
+  if (shouldSendOnEnter(e, { isTouch: byFinger.value })) {
     e.preventDefault()
     send()
   }

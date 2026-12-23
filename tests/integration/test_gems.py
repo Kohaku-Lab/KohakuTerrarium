@@ -331,11 +331,13 @@ class TestGemsIntegration:
             call("kt_send", to="#work", text="Tomorrow at nine."),
             "I answered there.",
         ]
-        before = len(chat.messages["dm"])
+        before, read = len(chat.messages["dm"]), len(minds.read)
         chat.write("#work", "ann", "when is it?", at=clock.now(), to_bot=True)
         await quiet()
         await until(lambda: line("#work", "Ruby: Tomorrow at nine."))
-        assert "ann (to you): when is it?" in minds.read[-2]
+        await life.settled()
+        words, sent = minds.read[read:]
+        assert "ann (to you): when is it?" in words and "when is it?" not in sent
         assert "nothing of this\nconversation" in minds.prompts[-1]
         assert len(chat.messages["dm"]) == before
         assert not any("status?" in text for text in chat.texts("#work"))

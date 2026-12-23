@@ -13,6 +13,7 @@ from typing import Any, ClassVar
 from kohakuterrarium.builtins.tools.canvas.call import (
     SURFACES,
     CanvasCall,
+    current_arguments,
     parse_call,
     shortened_arguments,
 )
@@ -77,6 +78,7 @@ class CanvasTool(BaseTool):
     """
 
     changes_nothing = True
+    shows_draft: ClassVar[bool] = True
     needs_context: bool = True
     path_arguments: ClassVar[dict[str, str]] = {"path": "read"}
 
@@ -123,6 +125,17 @@ class CanvasTool(BaseTool):
             "Put a page (HTML app), document, code or image on the canvas. Use it for "
             "what the user will keep, use or change. Not for project files - use write."
         )
+
+    def draft(self, arguments: dict[str, Any]) -> dict[str, Any] | None:
+        """The text of a new pearl or version, with what it is as far as known."""
+        try:
+            args = current_arguments(arguments)
+        except ValueError:
+            return None
+        if not args.get("content"):
+            return None
+        said = {key: args.get(key) or "" for key in ("pearl", "kind", "title")}
+        return {**said, "text": args["content"]}
 
     @property
     def execution_mode(self) -> ExecutionMode:

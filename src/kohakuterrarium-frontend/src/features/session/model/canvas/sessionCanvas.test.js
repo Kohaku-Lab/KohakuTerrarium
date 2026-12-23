@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, reactive, ref } from "vue"
 
 vi.mock("@/features/canvas/store/pearlsApi", () => ({
-  pearlsAPI: { session: vi.fn(), list: vi.fn(), make: vi.fn() },
+  pearlsAPI: { session: vi.fn(), list: vi.fn(), make: vi.fn(), failed: vi.fn() },
 }))
 
+import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import { useCodePin } from "@/features/chat/markdown/codePin"
 import { provideSessionCanvas } from "./sessionCanvas.js"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
@@ -59,10 +60,13 @@ async function open({ phone = false, creatures = [{ name: "lead", creature_id: "
     pearlRevisionByTab: {},
     branchViewByTab: {},
     _browsedBranchByTab: {},
+    toolDraftByTab: {},
+    toolDraftForTab: (tab) => chat.toolDraftByTab[tab] || null,
+    dropToolDraft: (tab) => delete chat.toolDraftByTab[tab],
   })
   const instance = ref({ id: "g1", creatures })
-  let ctx, canvas, pin
-  const Pin = { setup: () => ((pin = useCodePin()), () => null) }
+  let ctx, canvas, pin, host
+  const Pin = { setup: () => ((pin = useCodePin()), (host = usePearlHost()), () => null) }
   const Host = defineComponent({
     setup() {
       ctx = provideSessionV2(createSessionV2({ instance, instanceId: ref("g1"), chat }))
@@ -78,7 +82,7 @@ async function open({ phone = false, creatures = [{ name: "lead", creature_id: "
     vi.advanceTimersByTime(200)
     await flushPromises()
   }
-  return { ctx, canvas, chat, instance, made, pin }
+  return { ctx, canvas, chat, instance, made, pin, host }
 }
 
 describe("session canvas", () => {
@@ -105,6 +109,31 @@ describe("session canvas", () => {
     expect(Object.keys(wanted.bySession)).toEqual(["g2"])
   })
 
+  it("tells what fails in a page of the conversation, as long as it shows its newest messages", async () => {
+    pearlsAPI.failed.mockResolvedValue(true)
+    const { chat, host } = await open()
+    let digest = "one"
+    const errors = host.errorsOf(
+      () => "root",
+      "w1",
+      () => digest,
+    )
+    const fail = async () => {
+      errors.failed({ message: "x", line: 1, sent: false })
+      await vi.advanceTimersByTimeAsync(400)
+      return pearlsAPI.failed.mock.calls
+    }
+    const told = [{ session: "g1", creature: "c1" }, "w1", "latest", [{ message: "x", line: 1 }]]
+    expect(await fail()).toEqual([told])
+    expect(errors.told()).toBe(true)
+    digest = "two"
+    expect(errors.told()).toBe(false)
+    chat._browsedBranchByTab.root = true
+    expect(await fail()).toHaveLength(1)
+    chat._browsedBranchByTab = {}
+    expect(await fail()).toEqual([told, told])
+  })
+
   it("opens for the first pearl only, and only while the side is free", async () => {
     const { ctx, canvas, made } = await open()
     expect(ctx.side.value).toBe(null)
@@ -118,6 +147,90 @@ describe("session canvas", () => {
     await made()
     expect(canvas.entries.value).toHaveLength(2)
     expect(ctx.side.value).toBe(null)
+  })
+
+  describe("while the first pearl is written", () => {
+    const draft = (more) => ({
+      index: 0,
+      pearl: "",
+      kind: "page",
+      title: "New",
+      text: "<p>",
+      chars: 9,
+      ...more,
+    })
+
+    it("shows it, then the pearl it became, once the list has that version", async () => {
+      const { ctx, canvas, chat, made, host } = await open()
+      expect(host.draftKey("lead")).toBe("")
+      chat.toolDraftByTab.root = draft()
+      await flushPromises()
+      expect(ctx.side.value.kind).toBe("canvas")
+      expect(canvas.active.value).toMatchObject({ key: "draft:lead", name: "New" })
+      expect(host.isShown(host.draftKey("lead"))).toBe(true)
+      canvas.select("draft:lead")
+
+      chat.toolDraftByTab.root = draft({ finished: true, pearlId: "w1", versionId: "w1-v2" })
+      listed.c1 = [pearl("w1")]
+      await made()
+      expect(canvas.active.value.key).toBe("draft:lead")
+      listed.c1 = [pearl("w1", 2)]
+      await made()
+      expect(canvas.active.value.key).toBe("pearl:lead:w1")
+      expect(canvas.entries.value).toHaveLength(1)
+      expect(chat.toolDraftByTab).toEqual({})
+    })
+
+    it("closes again when the call was stopped, and opens for the next one", async () => {
+      const { ctx, chat } = await open()
+      chat.toolDraftByTab.root = draft()
+      await flushPromises()
+      delete chat.toolDraftByTab.root
+      await flushPromises()
+      expect(ctx.side.value).toBe(null)
+      chat.toolDraftByTab.root = draft()
+      await flushPromises()
+      expect(ctx.side.value.kind).toBe("canvas")
+    })
+
+    it("closes when nothing came of it, however it was opened, but keeps the other pearls", async () => {
+      const { ctx, canvas, chat, made } = await open({ phone: true })
+      chat.toolDraftByTab.root = draft()
+      await flushPromises()
+      expect(ctx.side.value).toBe(null)
+      canvas.show("draft:lead")
+      delete chat.toolDraftByTab.root
+      await flushPromises()
+      expect(ctx.side.value).toBe(null)
+
+      chat.toolDraftByTab.root = draft()
+      listed.c1 = [pearl("w1")]
+      await made()
+      canvas.show("draft:lead")
+      delete chat.toolDraftByTab.root
+      await flushPromises()
+      expect(ctx.side.value.kind).toBe("canvas")
+      expect(canvas.active.value.key).toBe("pearl:lead:w1")
+    })
+
+    it("takes no place from what the user looks at", async () => {
+      listed.c1 = [pearl("w1")]
+      const { ctx, canvas, chat, made } = await open()
+      canvas.show("pearl:lead:w1")
+      chat.toolDraftByTab.root = draft()
+      await flushPromises()
+      expect(canvas.entries.value.map((entry) => entry.key)).toEqual([
+        "draft:lead",
+        "pearl:lead:w1",
+      ])
+      expect(canvas.active.value.key).toBe("pearl:lead:w1")
+      chat.toolDraftByTab.root = draft({ finished: true, pearlId: "w2", versionId: "w2-v1" })
+      listed.c1 = [pearl("w1"), pearl("w2")]
+      await made()
+      expect(canvas.active.value.key).toBe("pearl:lead:w1")
+      expect(ctx.side.value.kind).toBe("canvas")
+      expect(chat.toolDraftByTab).toEqual({})
+    })
   })
 
   it("stays closed on a phone, over another side view, and for pearls made earlier", async () => {

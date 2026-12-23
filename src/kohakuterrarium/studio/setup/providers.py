@@ -51,6 +51,14 @@ _KNOWN = (
     ProviderInfo("agy", "Google Antigravity"),
     ProviderInfo("ollama", "Ollama"),
     ProviderInfo("lmstudio", "LM Studio"),
+    ProviderInfo("rapid-mlx", "Rapid-MLX"),
+    ProviderInfo("vllm", "vLLM"),
+    ProviderInfo("llamacpp", "llama.cpp"),
+    ProviderInfo("sglang", "SGLang"),
+    ProviderInfo("mlx-lm", "MLX LM"),
+    ProviderInfo("omlx", "oMLX"),
+    ProviderInfo("koboldcpp", "KoboldCpp"),
+    ProviderInfo("tabbyapi", "TabbyAPI"),
 )
 
 PROVIDERS: dict[str, ProviderInfo] = {info.id: info for info in _KNOWN}

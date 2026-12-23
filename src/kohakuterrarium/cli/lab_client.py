@@ -20,6 +20,7 @@ from typing import Any
 
 from kohakuterrarium import __version__
 from kohakuterrarium.cli._config_layers import load_layered_config
+from kohakuterrarium.cli.login_service import login_note
 from kohakuterrarium.laboratory import ClientConfig
 from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
@@ -44,12 +45,14 @@ from kohakuterrarium.llm.codex.auth import (
     register_codex_lender,
     register_codex_resolver,
 )
+from kohakuterrarium.serving.at_login.here import RunningHere, set_worker
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
@@ -61,25 +64,8 @@ from kohakuterrarium.utils.logging import (
 logger = get_logger(__name__)
 
 
-def lab_client_cli(args: argparse.Namespace) -> int:
-    """Resolve worker configuration and run the foreground Lab client."""
-    cfg = load_layered_config("client")
-    # Explicit CLI values take precedence over environment, YAML, and defaults.
-    if not args.host:
-        args.host = cfg.get("host_url") or ""
-    if not args.token:
-        args.token = cfg.get("host_token") or ""
-    if not args.name:
-        args.name = cfg.get("client_name") or ""
-    if not getattr(args, "home_dir", ""):
-        args.home_dir = cfg.get("home_dir") or ""
-    if not getattr(args, "session_dir", ""):
-        args.session_dir = cfg.get("session_dir") or ""
-    if args.heartbeat_interval == 5.0 and cfg.get("heartbeat_interval"):
-        args.heartbeat_interval = float(cfg["heartbeat_interval"])
-    if args.log_level == "INFO" and cfg.get("log_level"):
-        args.log_level = cfg["log_level"]
-
+def _lacks_settings(args: argparse.Namespace) -> bool:
+    """Whether a setting that a worker needs is missing; says which."""
     missing = [
         flag
         for flag, value in (
@@ -94,14 +80,55 @@ def lab_client_cli(args: argparse.Namespace) -> int:
             "lab-client: missing required configuration: " + ", ".join(missing),
             file=sys.stderr,
         )
+    return bool(missing)
+
+
+def _settings_to_keep(args: argparse.Namespace) -> dict[str, Any]:
+    """The ``client.yaml`` that starts this worker with no other setting."""
+    return {
+        "host_url": args.host,
+        "host_token": args.token,
+        "client_name": args.name,
+        "session_dir": os.path.abspath(args.session_dir) if args.session_dir else "",
+        "heartbeat_interval": args.heartbeat_interval,
+        "log_level": args.log_level,
+    }
+
+
+def lab_client_cli(args: argparse.Namespace) -> int:
+    """Resolve worker configuration and run the foreground Lab client."""
+    environment = dict(os.environ)
+    # The folder is known first: its ``client.yaml`` is one of the layers.
+    if args.home_dir:
+        os.environ["KT_CONFIG_DIR"] = args.home_dir
+    cfg = load_layered_config("client")
+    # Explicit CLI values take precedence over environment, YAML, and defaults.
+    if not args.host:
+        args.host = cfg.get("host_url") or ""
+    if not args.token:
+        args.token = cfg.get("host_token") or ""
+    if not args.name:
+        args.name = cfg.get("client_name") or ""
+    if not args.home_dir:
+        args.home_dir = cfg.get("home_dir") or ""
+    if not args.session_dir:
+        args.session_dir = cfg.get("session_dir") or ""
+    if args.heartbeat_interval == 5.0 and cfg.get("heartbeat_interval"):
+        args.heartbeat_interval = float(cfg["heartbeat_interval"])
+    if args.log_level == "INFO" and cfg.get("log_level"):
+        args.log_level = cfg["log_level"]
+
+    # Set the config home before any configuration consumer first resolves it.
+    if args.home_dir:
+        os.environ["KT_CONFIG_DIR"] = args.home_dir
+
+    if _lacks_settings(args):
         return 2
+    set_worker(RunningHere(config_path(), _settings_to_keep(args), environment))
 
     # The logger may initialize before this command sets the environment, so
     # install stderr logging explicitly rather than relying on KT_LOG_STDERR.
     os.environ.setdefault("KT_LOG_STDERR", "1")
-    # Set the config home before any configuration consumer first resolves it.
-    if getattr(args, "home_dir", ""):
-        os.environ["KT_CONFIG_DIR"] = args.home_dir
     configure_utf8_stdio(log=True)
     raise_fd_limit(log=True)
     tune_server_interpreter()
@@ -255,6 +282,8 @@ async def _run_worker(args: argparse.Namespace) -> None:
             # ``name`` is reserved by LogRecord, so the context uses client_name.
             logger.info("lab-client connected", client_name=args.name, host=args.host)
             print(f"lab-client {args.name!r} connected to {args.host}")
+            if sys.stdout.isatty() and (note := login_note(args.name)):
+                print(note)
             try:
                 await stop_event.wait()
             except (asyncio.CancelledError, KeyboardInterrupt):

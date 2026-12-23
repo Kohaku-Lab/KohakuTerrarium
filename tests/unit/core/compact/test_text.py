@@ -192,11 +192,14 @@ def test_the_summary_prompt_names_the_room_and_keeps_the_facts_of_the_one_before
         assert "merge its information" not in text
 
 
-def test_a_summary_reads_the_unusual_lines_of_a_long_tool_result():
-    rows = [f"06:{n % 60:02} oven {n} level {n / 7:.2f} ok" for n in range(200)]
-    rows[137] = "08:17 correction: torque of the motor is now 737 Nm"
-    message = create_message("tool", "\n".join(rows), tool_call_id="1")
-    assert "737 Nm" in format_messages_for_summary([message])
+def test_a_summary_reads_the_beginning_and_the_end_of_a_long_tool_result():
+    text = "FIRST" + "x" * 100_000 + "LAST"
+    message = create_message("tool", text, tool_call_id="1")
+    short = format_messages_for_summary([message])
+    assert short.startswith("[tool]: FIRSTx") and "xLAST\n" in short
+    assert f"({len(text)} chars total)" in short and len(short) < 600
+    whole = create_message("tool", "y" * 500, tool_call_id="1")
+    assert format_messages_for_summary([whole]) == "[tool]: " + "y" * 500
 
 
 def test_what_follows_shows_the_first_messages_that_stay():
