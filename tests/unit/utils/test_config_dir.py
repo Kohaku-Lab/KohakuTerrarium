@@ -9,7 +9,12 @@ import os
 
 import pytest
 
-from kohakuterrarium.utils.config_dir import config_dir, config_path, config_subdir
+from kohakuterrarium.utils.config_dir import (
+    config_dir,
+    config_path,
+    config_subdir,
+    saved_sessions_dir,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -111,3 +116,12 @@ class TestConfigPath:
         assert not target.exists()
         assert config_dir() == target
         assert target.is_dir()
+
+
+class TestSavedSessionsDir:
+    def test_lies_in_the_config_directory_unless_named(self, tmp_path, monkeypatch):
+        monkeypatch.delenv("KT_SESSION_DIR", raising=False)
+        assert saved_sessions_dir() == tmp_path / ".kohakuterrarium" / "sessions"
+        for named in (str(tmp_path / "s"), (tmp_path / "s").as_uri()):
+            monkeypatch.setenv("KT_SESSION_DIR", named)
+            assert saved_sessions_dir() == tmp_path / "s"
