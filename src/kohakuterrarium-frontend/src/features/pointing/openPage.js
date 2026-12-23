@@ -65,8 +65,12 @@ export function useOpenPage() {
   }
 
   const FRAMES = {
-    look: ({ ask }) =>
-      send({ type: "answer", ask, controls: controlsInView().map(([name]) => name) }),
+    async look({ ask }) {
+      const controls = controlsInView().map(([name]) => name)
+      // Without a network the names alone are an answer, too.
+      const texts = await import("@/features/pointing/words").catch(() => null)
+      send({ type: "answer", ask, controls, words: texts?.wordsOfControls(locale.locale) })
+    },
     point({ ask, guide: id, steps }) {
       if (ask) return send({ type: "answer", ask, shown: point(steps, id) })
       if (id !== wanted.value) return

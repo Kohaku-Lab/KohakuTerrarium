@@ -1,6 +1,6 @@
 <template>
   <div class="flex items-center gap-2 w-full min-w-0">
-    <button class="h-8 px-2 rounded-lg inline-flex items-center gap-1.5 text-[13px] text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('studio.frame.back')" data-test="creature-back" @click="$emit('back')"><span class="i-carbon-arrow-left" />{{ t("studioApp.nav.overview") }}</button>
+    <button class="h-8 px-2 rounded-lg inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap text-[13px] text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('studio.frame.back')" data-test="creature-back" @click="$emit('back')"><span class="i-carbon-arrow-left" />{{ t("studioApp.nav.overview") }}</button>
     <span class="text-warm-400">/</span>
     <span class="i-carbon-bee text-iolite shrink-0" />
     <h1 class="text-[14px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ name }}</h1>

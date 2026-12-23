@@ -84,6 +84,29 @@ describe("chunks by when they are needed", () => {
     expect(apart("/app/src/chat.js")).toBe("session")
   })
 
+  it("opens a page of the navigation without the code of a session", () => {
+    const PAGE = "/app/src/features/shell/tabs/kinds/CatalogTab.vue"
+    const part = (name) => `/app/node_modules/element-plus/es/components/${name}/index.mjs`
+    const apart = graph({
+      "/app/src/main.js": [[], [PAGE, ATTACH, "/app/src/Stats.vue"]],
+      [PAGE]: [["/app/src/markdown.js", "/app/src/list.js", part("table"), part("select")], []],
+      [ATTACH]: [["/app/src/markdown.js", "/app/src/chat.js", part("select")], []],
+      "/app/src/Stats.vue": [["/app/src/list.js", "/app/src/chat.js"], []],
+      "/app/src/markdown.js": [["/app/node_modules/katex.js"], []],
+      "/app/node_modules/katex.js": [[], []],
+      "/app/src/list.js": [[], []],
+      "/app/src/chat.js": [[], []],
+      [part("table")]: [[], []],
+      [part("select")]: [[], []],
+    })
+    expect(apart("/app/src/markdown.js")).toBe("pages")
+    expect(apart("/app/node_modules/katex.js")).toBe("pages")
+    expect(apart("/app/src/list.js")).toBe("page-parts")
+    expect(apart(part("table"))).toBe("element-page-parts")
+    expect(apart(part("select"))).toBe("element-pages")
+    expect(apart("/app/src/chat.js")).toBe("session")
+  })
+
   it("keeps what is drawn right after the first screen apart from the views it shares with", () => {
     const SOON = "/app/src/features/settings/remote/DeviceRequest.vue"
     const apart = graph({

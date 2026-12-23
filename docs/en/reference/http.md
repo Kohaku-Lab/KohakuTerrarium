@@ -158,7 +158,7 @@ stands for `/api/sessions/wiring/{session_id}/creatures/{creature_id}`.
 | `DELETE {topology}/creatures/{creature_id}/wire` | Take that back, with the same body. |
 | `POST {topology}/connect` | Connect two creatures: `{sender, receiver, channel?}`. Creatures of two sessions make one session of them. |
 | `POST {topology}/disconnect` | Cut the connection, with the same body. |
-| `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | Make one session of two. Query: `channel`, an existing channel to use. Returns `{"session_id", "merged"}`. |
+| `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | Make one session of two. Query: `channel`, an existing channel to use; with `creature` (one of session b) and `direction` (`send` or `listen`) only that creature is put on the channel of session a, and only that way. Without `creature` a creature of each session is connected. Returns `{"session_id", "merged"}`. |
 | `GET \| POST {wiring}/outputs` | The [output wires](../guides/terrariums.md#output-wiring) of a creature, or a new one: `{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`. |
 | `DELETE {wiring}/outputs/{edge_id}` | Remove a wire. |
 | `GET {wiring}/sinks`, `DELETE {wiring}/sinks/{sink_id}` | Further outputs attached to the creature. The list is always empty. |

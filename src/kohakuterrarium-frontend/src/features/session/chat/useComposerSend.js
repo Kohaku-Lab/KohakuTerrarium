@@ -458,6 +458,7 @@ export function useComposerSend({
     viewing,
     named,
     guest,
+    gone,
     labels,
     slash,
     pick: (entry, how) => (slash.choose(entry, how) ? send() : undefined),

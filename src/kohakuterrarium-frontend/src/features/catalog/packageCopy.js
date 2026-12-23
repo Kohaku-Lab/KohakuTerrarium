@@ -1,5 +1,7 @@
 /** Whose the copy of a part of a package is, in the words of its button and its message. */
 
+import "@/platform/i18n/studioTexts"
+
 /**
  * The texts for copying out of `pkg` (`{shared, writable}` of the server). A limited
  * account has a project of its own; the other accounts of a server share one.

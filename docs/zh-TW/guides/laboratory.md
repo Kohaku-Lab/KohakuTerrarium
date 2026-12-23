@@ -126,7 +126,7 @@ KohakuTerrarium on the host"。所以更新時先更新主機。`GET
 
 ## 登入時啟動 worker
 
-在 Windows 和 macOS 上，worker 可以在你每次登入那台電腦時自己連回來。沒有打開
+在 Windows、macOS 和 Linux 上，worker 可以在你每次登入那台電腦時自己連回來。沒有打開
 之前它是關著的。打開的方式有三種：
 
 - 設定 → **站點**：每台連線中的機器有一個開關。
@@ -142,9 +142,12 @@ kt service uninstall --client --name gpu1
 `install` 會立刻在背景啟動 worker。`uninstall` 會結束它，並保留它的資料夾。設定
 裡的開關只改變下次登入時的行為，執行中的 worker 會繼續。
 
-- 需要登入：電腦重新開機後，在你登入之前 worker 不會在線。不需要系統管理員權限。
+- 需要登入：電腦重新開機後，在你登入之前 worker 不會在線；你登出時它也會結束。不
+  需要系統管理員權限。
+- 在 Linux 上也可以不必登入：`sudo loginctl enable-linger <使用者>` 會讓它在登出後
+  （包括 ssh）繼續執行，並隨電腦啟動。`install` 會印出這個指令。
 - 位址、token 和名稱存在 worker 資料夾的 `client.yaml`。系統的啟動項目和執行中
-  worker 的指令列裡都沒有 token。在 macOS 上只有你能讀這個檔案；在 Windows 上它的存取權限和所在
+  worker 的指令列裡都沒有 token。在 macOS 和 Linux 上只有你能讀這個檔案；在 Windows 上它的存取權限和所在
   資料夾相同。
 - 資料夾是 `~/.kohakuterrarium`；同一台電腦的另一個 worker 用
   `~/.kohakuterrarium-workers/<名稱>`。加上 `--home-dir` 時，是那個資料夾底下以
@@ -157,10 +160,15 @@ kt service uninstall --client --name gpu1
   token 再執行一次 `install`。你自己指定給主機的 token 在主機重新啟動後會再次
   生效，所以輪換出來的不會傳給它們。
 
-Windows 把項目存在你使用者的 `Run` 機碼，也可以在「啟動應用程式」清單裡關掉它；
+Windows 把項目存在你使用者的 `Run` 機碼，也可以在「啟動應用程式」清單裡關掉它，
+那裡的名稱是 **KohakuTerrarium worker**（用 pip 安裝時是 **pythonw**）；
 macOS 存在 `~/Library/LaunchAgents`。在 macOS 的「登入項目」裡關掉也有效，但
-`status` 和設定頁仍會顯示為開啟。在 Linux 上，同一個指令會安裝
-[systemd unit](deployment-systemd.md)，需要 root，並隨電腦啟動 worker。
+`status` 和設定頁仍會顯示為開啟。Linux 把它存成你使用者的 systemd unit，放在
+`~/.config/systemd/user`；`systemctl --user disable` 可以關掉它。這需要你自己登入
+（在螢幕前或透過 ssh，不能用 `su`），容器裡沒有這個功能。
+
+在 Linux 上，同一個指令加上 `sudo` 則會安裝[整台電腦的 unit](deployment-systemd.md)。
+它隨電腦啟動，並在 `/var/lib` 底下有自己的資料夾。
 
 ## 機器之間的加密
 

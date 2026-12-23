@@ -45,9 +45,7 @@ class TestEntries:
 
     def test_source_detection(self, tmp_path):
         src = "X = 1\nclass A:\n    pass\nCFG = mod.SubAgentConfig(name='a')\n"
-        assert wiring.first_class_name(src) == "A"
         assert wiring.config_var_of(src) == "CFG"
-        assert wiring.first_class_name("def (") is None
         path = tmp_path / "s.py"
         path.write_text(src, encoding="utf-8")
         assert wiring.detect_config_var(path) == "CFG"

@@ -24,14 +24,16 @@ from kohakuterrarium.studio.setup.readiness import usable_model
 STEPS = 20
 TEXT = 300
 IN_VIEW = 60
+WORDS = 80
 
 _HOW = """\
 kt_point(steps=[{"control": NAME, "text": ONE SENTENCE}, ...]) frames these one after the
 other. The user does each step; the next one comes by itself, in another part of the page
-too. Say in each text what to do there and why, in {language}, and use the words
-the page has. Name every control they have to use, until what they want works and not only
-to the first save. A control that only opens the next one is left out when that is open
-already, and shown when it is closed, also if you did not name it.
+too. Say in each text what to do there and why, in {language}, and call the
+control what stands on it: the words in quotes behind its name. Name every control they have
+to use, until what they want works and not only to the first save. A control that only opens
+the next one is left out when that is open already, and shown when it is closed, also if you
+did not name it.
 A name that ends with ':' goes on with whose it is, such as key.edit:openrouter.
 More for a step, seldom needed: "unless", a control or a list of them: when one is in view and
 the control of the step is not, it is left out. "done", what ends it, when it is not what
@@ -39,7 +41,8 @@ stands behind the name: click, filled, gone (something was chosen and it went aw
 _SHOW = (
     "## The user has KT open now\n\nWhen they ask how to do something, show it before you "
     "answer: call kt_point with steps, each a control of these and a text of yours in "
-    "{language}, one for each thing they press or fill in, until what they want "
+    "{language}, which calls the control what stands on it (the words in quotes behind "
+    "its name), one for each thing they press or fill in, until what they want "
     "works and not only to the first save. It frames them one after the other in their "
     "page, across parts of it too. Then one sentence that it is there is enough."
 )
@@ -200,7 +203,7 @@ def has_page(service: Any) -> bool:
     return service is not None and pages_of(as_engine(service)).front() is not None
 
 
-def ways_to_show(here: Here, entries: list[Entry]) -> str:
+async def ways_to_show(here: Here, entries: list[Entry]) -> str:
     """What can be framed of the settings ``entries``; empty when nothing can."""
     known = controls()
     near = [
@@ -209,13 +212,17 @@ def ways_to_show(here: Here, entries: list[Entry]) -> str:
         if any(_covers(entry, control.place) for entry in entries)
     ]
     after = [known[name] for control in near for name in control.then]
-    lines = [
-        _line(control)
+    there = [
+        control
         for control in dict.fromkeys([*near, *after])
-        if _is_there(here, control)
+        if await asyncio.to_thread(_is_there, here, control)
     ]
     page = pages_of(as_engine(here.service)).front()
-    return "\n".join([_in_language(_SHOW, page), *lines]) if lines else ""
+    if not there or page is None:
+        return ""
+    _, words = await page.look()
+    lines = [_line(control, words) for control in there]
+    return "\n".join([_in_language(_SHOW, page), *lines])
 
 
 def _in_language(text: str, page: Page | None) -> str:
@@ -224,8 +231,14 @@ def _in_language(text: str, page: Page | None) -> str:
     return text.replace("{language}", f"the language they write to you in{shown}")
 
 
-def _line(control: Control) -> str:
-    return f"- {control.name} ({control.done}): {control.what}"
+def _line(control: Control, words: Mapping[str, str]) -> str:
+    says = _quoted(words.get(control.name))
+    return f"- {control.name} ({control.done}){says}: {control.what}"
+
+
+def _quoted(words: str | None) -> str:
+    plain = " ".join((words or "").replace('"', "'").split())[:WORDS]
+    return f' "{plain}"' if plain else ""
 
 
 async def look_at_page(service: Any, reach: Reach) -> str:
@@ -234,7 +247,8 @@ async def look_at_page(service: Any, reach: Reach) -> str:
     pages = pages_of(as_engine(service))
     page = pages.front()
     how = _in_language(_HOW, page)
-    lines = [*await _open_page(page), *_last(pages.last_guide()), "", how]
+    in_view, words = await page.look() if page else (None, {})
+    lines = [*_open_page(page, in_view, words), *_last(pages.last_guide()), "", how]
     place = ""
     for control in controls().values():
         if not await asyncio.to_thread(_is_there, here, control):
@@ -242,24 +256,25 @@ async def look_at_page(service: Any, reach: Reach) -> str:
         if control.place != place:
             place = control.place
             lines += ["", f"/?open={place}"]
-        lines.append(_line(control))
+        lines.append(_line(control, words))
     return "\n".join(lines)
 
 
-async def _open_page(page: Page | None) -> list[str]:
+def _open_page(
+    page: Page | None, in_view: list[str] | None, words: Mapping[str, str]
+) -> list[str]:
     if page is None:
         return ["The user has no page of KT open now."]
     device = "a phone" if page.layout == "phone" else "a computer"
     state = "looks at" if page.visible else "has open, behind something else,"
     lines = [
         f"The user {state} KT on {device}, in the language {page.language or '?'}, "
-        f"at {page.place or 'its start'}."
+        f"at {page.place or 'its start'}.",
     ]
-    answer = await page.ask({"type": "look"})
-    names = answer.get("controls") if answer else None
-    if isinstance(names, list):
-        names = [str(name) for name in names if control_of(str(name))][:IN_VIEW]
-        lines.append(f"In view there now: {', '.join(names) or 'none of the controls'}")
+    if in_view is not None:
+        names = [f"{n}{_quoted(words.get(n))}" for n in in_view if control_of(n)]
+        listed = ", ".join(names[:IN_VIEW]) or "none of the controls"
+        lines.append(f"In view there now: {listed}")
     return lines
 
 
