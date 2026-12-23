@@ -96,6 +96,31 @@ def copy_usage_meta(meta: dict[str, Any], info: Any) -> None:
         meta["context_tokens"] = int(getattr(info, "context_tokens", 0) or 0)
 
 
+async def _drop_ended(
+    meta_registry: dict[str, dict[str, Any]],
+    service: "TerrariumService",
+    by_cid: dict[str, Any],
+) -> None:
+    """Forget the sessions whose worker says that it runs them no more.
+
+    A session with a creature in ``by_cid``, or on a worker that did not answer,
+    stays.
+    """
+    connected = set(getattr(service, "connected_nodes", tuple)())
+    connected -= set(getattr(service, "_unanswered", ()))
+    for session_id, meta in list(meta_registry.items()):
+        node = meta.get("on_node")
+        ids = {meta.get("creature_id"), *(meta.get("creature_ids") or ())}
+        if node not in connected or ids & by_cid.keys():
+            continue
+        try:
+            graph = await service.service_for(node).get_graph(session_id)
+        except Exception:
+            continue
+        if graph is None and meta_registry.get(session_id) is meta:
+            meta_registry.pop(session_id)
+
+
 async def refresh_all_remote_creature_meta(
     meta_registry: dict[str, dict[str, Any]],
     service: "TerrariumService",
@@ -125,6 +150,7 @@ async def refresh_all_remote_creature_meta(
         cid = getattr(info, "creature_id", "") or ""
         if cid:
             by_cid[cid] = info
+    await _drop_ended(meta_registry, service, by_cid)
     for meta in meta_registry.values():
         if not meta.get("on_node"):
             continue

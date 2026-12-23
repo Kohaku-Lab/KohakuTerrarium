@@ -5,8 +5,10 @@ each parameter of each route that ``create_app`` mounts; the others use the real
 routes and sockets.
 """
 
+import asyncio
 import os
 import re
+import threading
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,6 +17,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketDenialResponse
+from starlette.websockets import WebSocketDisconnect
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
@@ -32,9 +35,11 @@ from kohakuterrarium.api.auth.host_paths import (
     _PATH_KEY_RE,
     HostPaths,
     creature_limits,
+    require_unlimited,
 )
 from kohakuterrarium.api.auth.kinds import split_folder
 from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.auth.open_sockets import CLOSE_CODE, OpenSockets
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import (
     create_user,
@@ -49,6 +54,7 @@ from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
 from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.laboratory.adapters.terrarium.files import _judge_sync
 from kohakuterrarium.packages import locations
+from kohakuterrarium.studio.node.attach import terminal
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 
@@ -548,6 +554,77 @@ class TestSockets:
                 assert self._status(_as(app, ANN), path) == 403
                 assert self._status(_as(app, TESS), path) == 101
                 assert self._status(_as(app, BOSS), path) == 101
+
+    def test_the_terminal_of_a_creature_stays_closed_behind_the_route(self, host):
+        """The stream itself refuses, so another caller of it opens no shell either."""
+        app = _app()
+        app.dependency_overrides[require_unlimited] = lambda: None
+        with TestClient(app):
+            ann = _as(app, ANN)
+            sid = _started(ann, host.open, pwd=str(host.open))
+            url = f"/ws/sessions/{sid}/creatures/probe/pty"
+            with ann.websocket_connect(url) as shell:
+                frame = shell.receive_json()
+            assert frame["type"] == "error" and "no terminal" in frame["data"]
+
+    @pytest.mark.parametrize("change", ["limited", "disabled", "deleted"])
+    def test_an_open_terminal_ends_with_the_right_to_it(
+        self, host, monkeypatch, change
+    ):
+        ended = threading.Event()
+
+        async def pty_session(socket, cwd):
+            try:
+                while True:
+                    await socket.send_json({"type": "output", "data": "$ "})
+                    await socket.receive_text()
+            finally:
+                ended.set()
+
+        monkeypatch.setattr(terminal, "pty_session", pty_session)
+        app = _app()
+        with TestClient(app):
+            boss, tess = _as(app, BOSS), _as(app, TESS)
+            sid = _started(tess, host.closed, pwd=str(host.closed))
+            url = f"/ws/sessions/{sid}/creatures/probe/pty"
+            user = f"/api/auth/users/{TESS}"
+            with tess.websocket_connect(url) as shell:
+                assert shell.receive_json()["type"] == "output"
+                assert boss.patch(user, json={}).is_success
+                shell.send_json({"type": "input", "data": "ls"})
+                assert shell.receive_json()["type"] == "output", "nothing changed"
+                match change:
+                    case "limited":
+                        answer = boss.patch(user, json={"kind": "limited"})
+                    case "disabled":
+                        answer = boss.patch(user, json={"is_active": False})
+                    case "deleted":
+                        answer = boss.delete(user)
+                assert answer.is_success, answer.text
+                with pytest.raises(WebSocketDisconnect) as closed:
+                    shell.receive_json()
+                assert closed.value.code == CLOSE_CODE
+                assert ended.wait(10)
+            assert self._status(tess, url) in (401, 403)
+
+    async def test_an_ended_socket_that_only_sends_closes_once(self):
+        sockets, passed = OpenSockets(), []
+
+        async def send(message):
+            passed.append(message["type"])
+
+        with sockets.of(ANN) as mine, sockets.of(BEN) as other:
+            _, sent = mine.wrap(asyncio.Event().wait, send)
+            _, others = other.wrap(asyncio.Event().wait, send)
+            await sent({"type": "websocket.send"})
+            sockets.end(ANN)
+            await asyncio.sleep(0)
+            for _ in range(2):
+                with pytest.raises(OSError):
+                    await sent({"type": "websocket.send"})
+            await others({"type": "websocket.send"})
+        assert passed == ["websocket.send", "websocket.close", "websocket.send"]
+        sockets.end(ANN)
 
     def test_without_accounts_nothing_is_closed(self, host):
         app = _app("off")

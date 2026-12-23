@@ -37,6 +37,8 @@ from kohakuterrarium.llm.profiles.api_keys import (
 from kohakuterrarium.llm.profiles.resolve import get_default_model, load_backends
 from kohakuterrarium.studio.identity.codex.oauth import get_status
 from kohakuterrarium.studio.identity.llm.default import resolve_and_set_default
+from kohakuterrarium.studio.setup import approvals
+from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -64,6 +66,7 @@ class Settings:
             for group in (
                 "display",
                 "models",
+                "approvals",
                 "keys",
                 "providers",
                 "your models",
@@ -79,6 +82,8 @@ class Settings:
                 return self._display_items()
             case "models":
                 return self._model_items()
+            case "approvals":
+                return [self._approvals_item()]
             case "keys":
                 return self._key_items()
         rows = {"providers": provider_rows, "your models": model_rows, "mcp": mcp_rows}
@@ -148,6 +153,18 @@ class Settings:
             },
         ]
 
+    def _approvals_item(self) -> dict:
+        if approvals.asks():
+            label, detail, value = (
+                "Never ask again",
+                "no creature asks any more",
+                "free",
+            )
+        else:
+            label, detail, value = "Ask again", "in sessions started from now on", "ask"
+        value = f"approvals:{value}"
+        return {"label": label, "detail": detail, "value": value, "group": "approvals"}
+
     def _key_items(self) -> list[dict]:
         items = []
         backends = load_backends()
@@ -216,6 +233,21 @@ class Settings:
                 await shell.sign_in.key(rest)
             case "login":
                 await shell.sign_in.provider(rest)
+            case "approvals":
+                await self.set_approvals(rest)
+
+    async def set_approvals(self, choice: str) -> None:
+        """Whether creatures ask before changes, in the KT that runs this session."""
+        if getattr(self.shell.engine, "keeps_running", False):
+            path = "/api/setup/approvals"
+            await self.shell.engine.session.post(path, {"choice": choice})
+        else:
+            SetupFlow().choose_approvals(choice)
+        said = {
+            "free": "creatures no longer ask before they change something",
+            "ask": "creatures ask before they change something, in new sessions",
+        }
+        self.shell.app.notify(said[choice], "success")
 
     async def apply(self, name: str, option: str) -> None:
         """Sets a display choice (``renderer``, ``theme``, ``verbosity``, ``links``)."""

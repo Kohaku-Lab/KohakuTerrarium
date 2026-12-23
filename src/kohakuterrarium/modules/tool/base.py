@@ -202,6 +202,10 @@ class BaseTool(UIOwnerMixin):
     # Unsafe tools share a serial lock while safe tools may remain parallel.
     is_concurrency_safe: bool = True
 
+    # A call only reads, talks to the user or the group, or keeps the agent's own
+    # notes; approvals may let it run without asking.
+    changes_nothing: bool = False
+
     # False drops the ``run_in_background`` argument from this tool's schema.
     supports_background: bool = False
 

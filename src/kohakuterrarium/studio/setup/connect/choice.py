@@ -1,0 +1,57 @@
+"""What a screen's answers mean: a picked source, or a way out of a problem."""
+
+from dataclasses import replace
+from typing import Any
+
+from kohakuterrarium.studio.setup.connect.request import ConnectRequest
+
+# actions that open a page, and actions that only say something
+PAGES = ("key_page", "billing_page")
+INFORM = ("set_proxy", "certificate", "pull_model", "copy_command")
+
+
+def request_for(
+    source: dict[str, Any], *, value: str = "", same_computer: bool = False
+) -> ConnectRequest:
+    """The request for a source the user picked.
+
+    ``value`` is the typed key or address.
+    """
+    match source["kind"]:
+        case "key":
+            return ConnectRequest("key", key=value)
+        case "address":
+            return ConnectRequest("server", base_url=value)
+        case "server":
+            return ConnectRequest(
+                "server", source["provider"], base_url=source["base_url"]
+            )
+    return ConnectRequest(
+        source["kind"], source["provider"], same_computer=same_computer
+    )
+
+
+def described(source: dict[str, Any]) -> str:
+    """What picking ``source`` does, in one text for a list."""
+    detail = source["detail"]["text"]
+    if source.get("usable"):
+        return f"{detail} {source['button']}. {source['terms']}"
+    return detail
+
+
+def changed(request: ConnectRequest, action: str, value: str = "") -> ConnectRequest:
+    """The next request after an action of a problem; ``value`` is its answer."""
+    match action:
+        case "edit_key":
+            kind = "server" if request.kind == "server" else "key"
+            return replace(request, kind=kind, key=value)
+        case "edit_address":
+            return replace(request, base_url=value, provider="")
+        case "choose_model":
+            return replace(request, model=value)
+        case "choose_provider":
+            return replace(request, provider=value)
+    return request
+
+
+__all__ = ["INFORM", "PAGES", "changed", "described", "request_for"]

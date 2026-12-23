@@ -1,45 +1,22 @@
 /**
  * Running sessions for the lab: each session with the saved session it
  * records into, its creatures (privileged first), channels, channel and wire
- * edges, status counts and the most urgent status; and the richest tile level
- * that fits a region of a given size. Pure.
+ * edges, status counts and the most urgent status; and the measures of their
+ * tiles. Pure.
  */
 
 import { HOST_SITE, sortHosts } from "@/utils/graph/data/model"
 
 const STATUS_RANK = { error: 4, busy: 3, paused: 2, idle: 1, stopped: 0 }
 
-const HEAD = 34
-const SUMMARY = 46
-const LINE = 28
-const GRAPH = 196
-const BORDER = 1
-
-const LEVEL_PARTS = {
-  full: [HEAD, SUMMARY, GRAPH],
-  brief: [HEAD, SUMMARY],
-  compact: [HEAD, LINE],
-}
-
-/** Tile levels, richest first: full (with the graph), brief (no graph), compact (one-line summary). */
-export const TILE_LEVELS = Object.freeze(Object.keys(LEVEL_PARTS))
-
-/** Tile geometry (px) of a closed tile: it renders its parts at these heights, and the fit check adds them up per level. */
+/** Tile geometry (px); `graphLow` is the graph area of a creature alone, `graph` of a team. */
 export const TILE = Object.freeze({
   minWidth: 340,
   gap: 14,
-  head: HEAD,
-  summary: SUMMARY,
-  line: LINE,
-  graph: GRAPH,
-  height: Object.freeze(
-    Object.fromEntries(
-      Object.entries(LEVEL_PARTS).map(([level, parts]) => [
-        level,
-        parts.reduce((a, b) => a + b, 0) + 2 * BORDER,
-      ]),
-    ),
-  ),
+  head: 34,
+  summary: 46,
+  graph: 196,
+  graphLow: 96,
 })
 
 /** The status a whole session shows: the most urgent of its creatures. */
@@ -82,12 +59,13 @@ export function tileColumns(width) {
 }
 
 /**
- * The richest tile level at which `count` tiles fit a `width`×`height`
- * region without scrolling; compact when none does.
+ * Height of each tile's graph area, in the order of `sessions`: low for a
+ * creature alone, unless a team shares its row of `columns` tiles.
  */
-export function tileLevel(count, width, height) {
-  if (!count || !width || !height) return TILE_LEVELS[0]
-  const rows = Math.ceil(count / tileColumns(width))
-  const fits = (level) => rows * TILE.height[level] + (rows - 1) * TILE.gap <= height
-  return TILE_LEVELS.find(fits) || TILE_LEVELS[TILE_LEVELS.length - 1]
+export function graphHeights(sessions, columns) {
+  const own = sessions.map((s) => (s.size > 1 || s.channels.length ? TILE.graph : TILE.graphLow))
+  return own.map((_, i) => {
+    const start = i - (i % columns)
+    return Math.max(...own.slice(start, start + columns))
+  })
 }

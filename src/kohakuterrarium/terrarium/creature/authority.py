@@ -22,6 +22,10 @@ class CommandAuthority:
     is_operator: bool = False
     folders: Mapping[str, OpenFolders] | None = None
 
+    def identity(self) -> dict[str, Any]:
+        """Who types, without the folders."""
+        return {"principal": self.principal, "is_operator": self.is_operator}
+
     @property
     def open_here(self) -> OpenFolders | None:
         """The folders of the machine that runs the command, ``None`` without a limit."""

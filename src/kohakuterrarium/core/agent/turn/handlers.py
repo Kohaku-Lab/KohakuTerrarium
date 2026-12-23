@@ -143,7 +143,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         Returns ``True`` when the event started (or was the primary of) a
         turn, ``False`` when it folded into a running turn or was queued
         while warm-paused. The WS attach path
-        (``studio/attach/io.py:_process_input``) uses ``False`` to suppress
+        (``studio/node/attach/input_ops.py:_process_input``) uses ``False`` to suppress
         the ``idle`` frame — the running turn owns the terminal frames.
 
         ``capture`` receives the text of the turn this event opens or folds

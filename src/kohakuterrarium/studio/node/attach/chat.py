@@ -1,0 +1,490 @@
+"""The ``chat`` stream: one client connected to a creature and its graph.
+
+Output events of the creature and its siblings become frames, shared-channel
+messages join them, and frames of the client become input, replies and edits.
+"""
+
+import asyncio
+import time
+from collections.abc import Iterator
+from functools import partial
+from typing import Any, Protocol
+
+from kohakuterrarium.core.pending_input import new_pending_id
+from kohakuterrarium.errors import WorkspaceMoveError
+from kohakuterrarium.modules.output.event import UIReply
+from kohakuterrarium.studio.node.attach.event_stream import (
+    StreamOutput,
+    get_event_log,
+    session_info_frame,
+)
+from kohakuterrarium.studio.node.attach.input_ops import (
+    _handle_pending_op,
+    _normalize_input_content,
+    _process_input,
+    _resolve_target,
+    addressed_name,
+)
+from kohakuterrarium.studio.node.attach.widget_frames import (
+    WIDGET_CLIENT_FRAMES,
+    apply_client_hello,
+    handle_widget_frame,
+)
+from kohakuterrarium.studio.node.find import find_addressed
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.creature.typed_input import (
+    is_typed_command,
+    run_typed_command,
+)
+from kohakuterrarium.terrarium.events import EventFilter, EventKind
+from kohakuterrarium.terrarium.service.limited import rights_here
+from kohakuterrarium.terrarium.service.node.registry import node_stream
+from kohakuterrarium.terrarium.service.node.stream import NodePort
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+# Sent inputs remembered so their broadcast copy is not shown to the sender twice.
+MAX_OWN_INPUTS = 512
+
+# Input that still runs; it belongs to the engine and outlives its client.
+_running_inputs: set[asyncio.Task] = set()
+
+
+class FrameSink(Protocol):
+    def put_nowait(self, frame: dict[str, Any]) -> None: ...
+
+
+class HeldFrames:
+    """Keeps frames back until :meth:`release`, then passes each one on."""
+
+    def __init__(self, port: FrameSink) -> None:
+        self._port = port
+        self._held: list[dict[str, Any]] | None = []
+
+    def put_nowait(self, frame: dict[str, Any]) -> None:
+        if self._held is None:
+            self._port.put_nowait(frame)
+        else:
+            self._held.append(frame)
+
+    def release(self) -> None:
+        held, self._held = self._held or [], None
+        for frame in held:
+            self._port.put_nowait(frame)
+
+
+def _handle_ui_reply(
+    data: dict[str, Any],
+    engine: Any,
+    creature: Any,
+    session_id: str,
+    queue: FrameSink,
+) -> None:
+    """Route an inbound ``ui_reply`` frame to the addressed creature's router.
+
+    Interactive prompts may originate from a sibling rather than the creature bound
+    to this connection, so replies follow the frame's ``target``. Misrouting leaves
+    the sibling's pending reply unresolved. The acknowledgement uses the name
+    the client addressed and is emitted even when the event is unknown or superseded.
+    """
+    event_id = data.get("event_id")
+    if not isinstance(event_id, str) or not event_id:
+        return
+    try:
+        target = _resolve_target(engine, creature, session_id, data)
+    except KeyError:
+        # Preserve replies from clients without a valid target by using the bound bus.
+        target = creature
+    action_id = data.get("action_id", "")
+    values = data.get("values") or {}
+    user = data.get("user")
+    ts = data.get("ts") or time.time()
+
+    reply = UIReply(
+        event_id=event_id,
+        action_id=action_id,
+        values=values if isinstance(values, dict) else {},
+        user=user if isinstance(user, str) else None,
+        timestamp=float(ts) if isinstance(ts, (int, float)) else time.time(),
+    )
+
+    try:
+        _accepted, ack_status = target.agent.output_router.submit_reply_with_status(
+            reply
+        )
+    except Exception as e:
+        logger.warning("submit_reply failed", error=str(e), exc_info=True)
+        ack_status = "unknown"
+
+    ack = {
+        "type": "ui_reply_ack",
+        "event_id": event_id,
+        "status": ack_status,
+        "source": addressed_name(target, data.get("target")),
+        "ts": time.time(),
+    }
+    queue.put_nowait(ack)
+
+
+def _handle_widget_frame(
+    data: dict[str, Any],
+    msg_type: str,
+    engine: Any,
+    creature: Any,
+    session_id: str,
+    outputs: dict[int, Any],
+    queue: FrameSink,
+) -> None:
+    """Route a client widget frame to the addressed creature's widget service."""
+    if msg_type == "client_hello":
+        apply_client_hello(data, outputs.values())
+        return
+    try:
+        target = _resolve_target(engine, creature, session_id, data)
+    except KeyError:
+        target = creature
+    handle_widget_frame(
+        msg_type,
+        data,
+        target.agent,
+        outputs.get(id(target.agent)),
+        addressed_name(target, data.get("target")),
+        queue.put_nowait,
+    )
+
+
+def _channel_frame(channel: str, message: Any) -> dict[str, Any]:
+    ts = message.timestamp
+    return {
+        "type": "channel_message",
+        "source": "channel",
+        "channel": channel,
+        "sender": message.sender,
+        "content": message.content,
+        "message_id": message.message_id,
+        "timestamp": ts.isoformat() if hasattr(ts, "isoformat") else str(ts),
+        "ts": time.time(),
+    }
+
+
+def _register_channel_callbacks(env: Any, queue: FrameSink) -> list[tuple[Any, Any]]:
+    """Subscribe the client to every shared channel in an environment."""
+
+    def deliver(channel_name: str, message: Any) -> None:
+        queue.put_nowait(_channel_frame(channel_name, message))
+
+    channels = list(env.shared_channels._channels.values())
+    for channel in channels:
+        channel.on_send(deliver)
+    return [(channel, deliver) for channel in channels]
+
+
+def _send_channel_history(queue: FrameSink, env: Any) -> None:
+    """Replay the shared-channel messages that predate this connection."""
+    for channel in env.shared_channels._channels.values():
+        for message in channel.history:
+            queue.put_nowait({**_channel_frame(channel.name, message), "history": True})
+
+
+class ChatConnection:
+    """One client at a creature: outgoing frames, siblings, channels and input."""
+
+    def __init__(
+        self,
+        service: LocalTerrariumService,
+        port: NodePort,
+        creature: Any,
+        *,
+        session_id: str,
+        called: str,
+        authority: CommandAuthority,
+    ) -> None:
+        self._service = service
+        self._engine = service.engine
+        self._port = port
+        self._creature = creature
+        self._agent = creature.agent
+        self._session_id = session_id
+        self._authority = authority
+        self._log = get_event_log(f"{session_id}:{creature.creature_id}")
+        self._own_inputs: set[str] = set()
+        self._name = addressed_name(creature, called)
+        # Frames made while the client is introduced follow its introduction.
+        self._sink = HeldFrames(port)
+        self._output = self._new_output(self._name, self._agent)
+        self._siblings: dict[str, tuple[Any, StreamOutput]] = {}
+        self._channels: list[tuple[Any, Any]] = []
+        self._watching: asyncio.Task | None = None
+
+    def _new_output(self, name: str, agent: Any) -> StreamOutput:
+        return StreamOutput(
+            name, self._sink, self._log, agent=agent, own_inputs=self._own_inputs
+        )
+
+    def open(self) -> None:
+        """Connect the outputs and send the client what it needs to begin."""
+        self._agent.output_router.add_secondary(self._output)
+        self._output.put_open_text()
+        siblings = list(self._sync_siblings())
+        self._watching = asyncio.create_task(self._watch_siblings())
+        env = self._engine._environments.get(self._creature.graph_id)
+        if env is not None and env.shared_channels.list_channels():
+            self._channels = _register_channel_callbacks(env, self._sink)
+            _send_channel_history(self._port, env)
+        self._port.put_nowait(
+            {**session_info_frame(self._creature), "source": self._name}
+        )
+        for sibling in siblings:
+            self._introduce(sibling, self._port)
+        self._sink.release()
+
+    def _introduce(self, sibling: Any, sink: FrameSink) -> None:
+        # One sibling's failed frame must not block the connection.
+        try:
+            sink.put_nowait(session_info_frame(sibling))
+        except Exception:
+            logger.debug("sibling session_info frame failed", exc_info=True)
+
+    async def close(self) -> None:
+        """Disconnect; turns belong to the engine and go on without the client."""
+        if self._watching is not None:
+            self._watching.cancel()
+        try:
+            self._agent.output_router.remove_secondary(self._output)
+        except Exception as e:
+            logger.warning(
+                "Failed to remove secondary output", error=str(e), exc_info=True
+            )
+        for creature_id in list(self._siblings):
+            self._detach(creature_id)
+        for channel, callback in self._channels:
+            try:
+                channel.remove_on_send(callback)
+            except Exception as e:
+                logger.warning(
+                    "Failed to remove channel callback", error=str(e), exc_info=True
+                )
+        if self._watching is not None:
+            await asyncio.wait({self._watching})
+
+    def _detach(self, creature_id: str) -> None:
+        owner, module = self._siblings.pop(creature_id)
+        try:
+            owner.output_router.remove_secondary(module)
+        except Exception:
+            logger.warning("Failed to remove sibling secondary output", exc_info=True)
+
+    def _graph_siblings(self) -> dict[str, Any]:
+        """The other members of the graph the creature is in now."""
+        creature, engine = self._creature, self._engine
+        if engine._creatures.get(creature.creature_id) is not creature:
+            return {}
+        graph = engine._topology.graphs.get(creature.graph_id)
+        found: dict[str, Any] = {}
+        for creature_id in graph.creature_ids if graph is not None else ():
+            if creature_id == creature.creature_id:
+                continue
+            try:
+                found[creature_id] = engine.get_creature(creature_id)
+            except KeyError:
+                continue
+        return found
+
+    def _sync_siblings(self) -> Iterator[Any]:
+        """Follow the graph's members; yields each creature that is new."""
+        current = self._graph_siblings()
+        for creature_id, (owner, _) in list(self._siblings.items()):
+            if creature_id not in current or current[creature_id].agent is not owner:
+                self._detach(creature_id)
+        for creature_id, sibling in current.items():
+            if creature_id in self._siblings:
+                continue
+            try:
+                module = self._new_output(sibling.name, sibling.agent)
+                module.set_client_renderers(self._output.ui_renderers())
+                sibling.agent.output_router.add_secondary(module)
+                module.put_open_text()
+                self._siblings[creature_id] = (sibling.agent, module)
+            except Exception:
+                logger.warning("Failed to attach sibling output", exc_info=True)
+                continue
+            yield sibling
+
+    async def _watch_siblings(self) -> None:
+        events = self._engine.subscribe(
+            EventFilter(
+                kinds={
+                    EventKind.CREATURE_ADDED,
+                    EventKind.CREATURE_STARTED,
+                    EventKind.CREATURE_STOPPED,
+                    EventKind.TOPOLOGY_CHANGED,
+                    EventKind.SESSION_KIND_CHANGED,
+                }
+            )
+        )
+        for sibling in self._sync_siblings():
+            self._introduce(sibling, self._sink)
+        async for _ in events:
+            for sibling in self._sync_siblings():
+                self._introduce(sibling, self._sink)
+
+    async def serve(self) -> None:
+        """Handle the client's frames until it leaves.
+
+        Input runs in tasks of its own, so that the replies a running turn waits
+        for still arrive.
+        """
+        while True:
+            self.handle(await self._port.receive())
+
+    def handle(self, data: dict[str, Any]) -> None:
+        """Act on one frame of the client."""
+        kind = data.get("type")
+        if kind == "input":
+            self._handle_input(data)
+        elif kind == "ui_reply":
+            _handle_ui_reply(
+                data, self._engine, self._creature, self._session_id, self._sink
+            )
+        elif kind in WIDGET_CLIENT_FRAMES:
+            outputs = {id(agent): module for agent, module in self._siblings.values()}
+            _handle_widget_frame(
+                data,
+                kind,
+                self._engine,
+                self._creature,
+                self._session_id,
+                {id(self._agent): self._output, **outputs},
+                self._sink,
+            )
+        elif kind in ("input_edit", "input_cancel"):
+            _handle_pending_op(
+                data, kind, self._engine, self._creature, self._session_id, self._sink
+            )
+
+    def _refuse(self, source: str, text: str, **fields: Any) -> None:
+        self._sink.put_nowait(
+            {
+                "type": "error",
+                "source": source,
+                "content": text,
+                **fields,
+                "ts": time.time(),
+            }
+        )
+
+    def _handle_input(self, data: dict[str, Any]) -> None:
+        content = _normalize_input_content(data)
+        if not content:
+            return
+        called = (data.get("target") or "").strip()
+        target = self._creature
+        if called and called != target.name:
+            try:
+                target = find_addressed(
+                    self._engine, target.graph_id or self._session_id, called
+                )
+            except KeyError:
+                self._refuse(
+                    called,
+                    f"Cannot route to creature {called!r}: not found in this session.",
+                )
+                return
+        module = (
+            self._output
+            if target is self._creature
+            else self._siblings.get(target.creature_id, (None, None))[1]
+        )
+        source = addressed_name(target, called, module.source if module else "")
+        if module is not None:
+            module.source = source
+        workspace = getattr(target.agent, "workspace", None)
+        if workspace is not None and not (
+            isinstance(content, str) and content.strip() == "/status"
+        ):
+            try:
+                workspace.require_input_available()
+            except WorkspaceMoveError as exc:
+                self._refuse(source, str(exc), code=exc.code, status=409)
+                return
+        self._start_input(target, content, source, data)
+
+    def _start_input(
+        self, target: Any, content: Any, source: str, data: dict[str, Any]
+    ) -> None:
+        # A stable id keeps buffered input addressable for edit or cancellation.
+        pending_id = (data.get("event_id") or "").strip() or new_pending_id()
+        shown = {
+            "type": "user_input",
+            "source": source,
+            "content": content,
+            "event_id": pending_id,
+            "pending_id": pending_id,
+            "ts": time.time(),
+        }
+        if len(self._own_inputs) >= MAX_OWN_INPUTS:
+            self._own_inputs.clear()
+        self._own_inputs.add(pending_id)
+        self._log.append(shown)
+        self._sink.put_nowait(shown)
+        command = None
+        if is_typed_command(target.agent, content):
+            command = partial(
+                run_typed_command,
+                target.agent,
+                content,
+                creature_id=target.creature_id,
+                authority=self._authority,
+                service=self._service,
+                engine=self._engine,
+            )
+        task = asyncio.create_task(
+            _process_input(
+                target.agent,
+                content,
+                self._sink,
+                source,
+                pending_id,
+                branch_view=data.get("branch_view"),
+                wake=partial(self._engine.wake, target),
+                command=command,
+            )
+        )
+        _running_inputs.add(task)
+        task.add_done_callback(_running_inputs.discard)
+
+
+@node_stream("attach.chat")
+async def attach_chat(
+    service: LocalTerrariumService,
+    port: NodePort,
+    *,
+    session_id: str,
+    creature_id: str,
+    called: str,
+    authority: dict[str, Any],
+) -> None:
+    """Connect a client to ``creature_id``, which it calls ``called``.
+
+    Typed commands run with ``authority`` and in the folders of the caller in force;
+    no frame of the client can change either.
+    """
+    connection = ChatConnection(
+        service,
+        port,
+        service.engine.get_creature(creature_id),
+        session_id=session_id,
+        called=called,
+        authority=rights_here(**authority),
+    )
+    try:
+        connection.open()
+        port.ready()
+        await connection.serve()
+    finally:
+        await connection.close()
+
+
+__all__ = ["ChatConnection", "HeldFrames", "attach_chat"]

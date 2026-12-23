@@ -31,6 +31,7 @@ Contract (`kohakuterrarium.modules.tool.base`):
 - optionally override `execution_mode`
 - optionally provide `prompt_contribution()` for a short prompt hint
 - optionally mark `is_concurrency_safe = False` if this tool should be serialized against other unsafe tools
+- set `changes_nothing = True` when a call only reads, talks to the user or the team, or keeps the agent's own notes; approvals (`permgate` with `skip_unchanging`) then let it run without asking
 - optionally set `media_policy = MediaPolicy(...)` to say how images / video / audio in results are stored and shown
 - optionally override `get_full_documentation()` (loaded by the `info` framework command)
 

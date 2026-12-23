@@ -41,6 +41,10 @@ from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.service.service import DriveServiceMixin
 from kohakuterrarium.terrarium.drive.service.protocol import DriveServiceProtocol
 from kohakuterrarium.terrarium.service.local_command import LocalCommandServiceMixin
+from kohakuterrarium.terrarium.service.node.calls import (
+    LocalNodeCallsMixin,
+    NodeCallsProtocol,
+)
 from kohakuterrarium.terrarium.service.subagent import (
     LocalSubagentServiceMixin,
     SubagentServiceProtocol,
@@ -115,6 +119,7 @@ class TerrariumService(
     PearlServiceProtocol,
     DriveServiceProtocol,
     SubagentServiceProtocol,
+    NodeCallsProtocol,
     Protocol,
 ):
     """Operations Studio needs from a terrarium runtime.
@@ -539,6 +544,7 @@ class TerrariumService(
 
 
 class LocalTerrariumService(
+    LocalNodeCallsMixin,
     LocalHistoryServiceMixin,
     LocalPearlServiceMixin,
     LocalCommandServiceMixin,

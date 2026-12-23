@@ -88,14 +88,24 @@ class Interactions:
             self.redraw()
         self.shell.refresh()
 
-    async def ask(self, title: str, options: list[dict]) -> str | None:
-        """A question of ktui's own, waiting its turn like a creature's; the chosen id."""
+    async def ask(
+        self,
+        title: str,
+        options: list[dict],
+        *,
+        about: str = "",
+        question_id: str = "",
+    ) -> str | None:
+        """A question of ktui's own, waiting its turn like a creature's; the chosen id.
+
+        ``about`` is what its notice says instead of the choices.
+        """
         router = LocalRouter()
         event = OutputEvent(
             type="selection",
             interactive=True,
-            id=f"ktui:{uuid.uuid4().hex[:8]}",
-            payload={"prompt": title, "options": options},
+            id=question_id or f"ktui:{uuid.uuid4().hex[:8]}",
+            payload={"prompt": title, "options": options, "about": about},
         )
         self.add(event, router, self.shell.focused.view)
         try:

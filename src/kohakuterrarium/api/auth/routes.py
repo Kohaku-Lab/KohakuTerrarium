@@ -11,12 +11,14 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 import dataclasses
+import platform
 import secrets
 
 import kohakuterrarium.api.auth.invitations as invitations_db
 import kohakuterrarium.api.auth.sessions as sessions_db
 import kohakuterrarium.api.auth.tokens as tokens_db
 import kohakuterrarium.api.auth.users as users_db
+from kohakuterrarium import __version__
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.config_write import write_auth_section
 from kohakuterrarium.api.auth.db import connection
@@ -31,8 +33,10 @@ from kohakuterrarium.api.auth.engine_pool import EnginePool
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.auth.kinds import TRUSTED, Kind
 from kohakuterrarium.api.auth.invitations import Invitation
+from kohakuterrarium.api.auth.middleware import host_cookie, sends_host_token
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.named_folders import checked_folders, open_folders
+from kohakuterrarium.api.auth.open_sockets import open_sockets
 from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
 from kohakuterrarium.utils.logging import get_logger
 
@@ -42,6 +46,7 @@ router = APIRouter()
 
 
 _CAPABILITIES_SCHEMA = 1
+_HOST_COOKIE_SECONDS = 30 * 24 * 3600
 
 
 # Public authentication-policy discovery.
@@ -55,6 +60,43 @@ def capabilities(
     return {
         "schema": _CAPABILITIES_SCHEMA,
         "auth": auth_config.as_capabilities_dict(),
+    }
+
+
+@router.get("/host")
+def describe_host(
+    request: Request,
+    response: Response,
+    user: User | None = Depends(get_optional_user),
+) -> dict[str, object]:
+    """Name this host to a caller with its token, and tell what the logins sent are worth.
+
+    A browser on the host's own page also gets the cookie that loads pictures and
+    downloads. The name stays hidden from anonymous callers when accounts are required.
+    """
+    cfg = get_auth_config(request)
+    admin_token = "off"
+    if cfg.admin_token_enabled:
+        sent = bool(request.headers.get("x-admin-token"))
+        valid = holds_admin_token(request)
+        admin_token = "valid" if valid else "wrong" if sent else "missing"
+    if cfg.host_token_enabled and sends_host_token(request.scope, cfg.host_token):
+        name, value = host_cookie(request.scope, cfg.host_token)
+        response.set_cookie(
+            key=name,
+            value=value,
+            max_age=_HOST_COOKIE_SECONDS,
+            httponly=True,
+            samesite="strict",
+            secure=request.url.scheme == "https",
+            path="/",
+        )
+    hidden = cfg.multi_user == "required" and user is None
+    return {
+        "name": "" if hidden else platform.node(),
+        "version": __version__,
+        "admin_token": admin_token,
+        "user": _user_public(user) if user is not None else None,
     }
 
 
@@ -516,7 +558,8 @@ def admin_patch_user(
 ) -> dict[str, object]:
     """Change an account; its running creatures follow at once.
 
-    Creatures of an account that becomes limited stop. Their sessions stay saved.
+    Creatures of an account that becomes limited stop. Their sessions stay saved. Its
+    open connections end, terminals with them, and come back with the new rights.
     """
     _require_admin(actor)
     folders = _named_folders(req.folders) if req.folders is not None else None
@@ -550,12 +593,14 @@ def admin_patch_user(
         pool.get_or_create(
             user_id, is_admin=updated.role == "admin", limited=updated.limited
         )
+    if updated != target:
+        open_sockets(request.app).end(user_id)
     return {"user": _user_public(updated)}  # type: ignore[arg-type]
 
 
 @router.delete("/users/{user_id}")
 def admin_delete_user(
-    user_id: int, actor: User = Depends(get_current_user)
+    user_id: int, request: Request, actor: User = Depends(get_current_user)
 ) -> dict[str, object]:
     _require_admin(actor)
     with connection() as conn:
@@ -568,6 +613,7 @@ def admin_delete_user(
                 {"error": "last_admin", "message": "cannot delete last active admin"},
             )
         users_db.delete_user(conn, user_id)
+    open_sockets(request.app).end(user_id)
     return {"status": "deleted", "id": user_id}
 
 

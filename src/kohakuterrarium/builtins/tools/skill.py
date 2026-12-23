@@ -23,6 +23,7 @@ from kohakuterrarium.skills.search import (
 class SkillTool(BaseTool):
     """Browse, search, or invoke a procedural skill."""
 
+    changes_nothing = True
     needs_context = True
 
     @property

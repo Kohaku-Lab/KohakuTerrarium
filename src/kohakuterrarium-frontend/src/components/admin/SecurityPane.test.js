@@ -76,7 +76,7 @@ describe("SecurityPane — rotation", () => {
     authApi.rotateHostToken.mockResolvedValueOnce({ token: "NEWHOST123", field: "host_token" })
     vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm")
     const wrapper = await mountPane()
-    await buttonByText(wrapper, "Rotate host token").trigger("click")
+    await buttonByText(wrapper, "Rotate server token").trigger("click")
     await flushPromises()
     expect(authApi.rotateHostToken).toHaveBeenCalled()
     expect(wrapper.text()).toContain("NEWHOST123")

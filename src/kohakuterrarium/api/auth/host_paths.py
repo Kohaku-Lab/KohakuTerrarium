@@ -30,6 +30,7 @@ from kohakuterrarium.api.auth.dependencies import (
 )
 from kohakuterrarium.api.auth.kinds import HOST, folders_on
 from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.auth.open_sockets import open_sockets
 from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.packages.locations import (
@@ -399,6 +400,18 @@ class HostPathMiddleware:
             return
         conn = HTTPConnection(scope)
         paths = await run_in_threadpool(self._paths_of, conn)
+        user = scope[USER_SCOPE_KEY]
+        if scope["type"] == "websocket" and user is not None:
+            with open_sockets(conn.app).of(user.id) as socket:
+                await self._checked(conn, paths, *socket.wrap(receive, send))
+            return
+        await self._checked(conn, paths, receive, send)
+
+    async def _checked(
+        self, conn: HTTPConnection, paths: HostPaths, receive: Receive, send: Send
+    ) -> None:
+        """Pass a request on unless it names a path its caller may not use."""
+        scope = conn.scope
         if paths.everything:
             await self._app(scope, receive, send)
             return

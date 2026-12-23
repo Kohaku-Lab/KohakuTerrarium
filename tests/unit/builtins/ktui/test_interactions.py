@@ -259,7 +259,7 @@ async def test_a_sub_agents_question_is_whole_in_an_80_column_full_screen(monkey
         prompt = "Allow tool: write? (sub-agent worker)"
         path = "path: C:/work/service/src/limiter/window.py"
         options = [
-            {"id": "allow_session", "label": "Always allow in this run"},
+            {"id": "allow_session", "label": "Always allow"},
             {"id": "deny", "label": "Deny"},
         ]
         payload = {"prompt": prompt, "detail": path, "options": options}
@@ -271,7 +271,7 @@ async def test_a_sub_agents_question_is_whole_in_an_80_column_full_screen(monkey
         shell.interactions.open_current()
         await asyncio.sleep(0.1)
         screen = "\n".join(app.screen())
-        assert screen.count(prompt) == 2 and "Always allow in this run" in screen
+        assert screen.count(prompt) == 2 and "Always allow" in screen
     finally:
         shell.interactions.close()
         app.stop()

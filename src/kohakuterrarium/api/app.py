@@ -621,24 +621,20 @@ def create_app(
         limits_resolver=partial(creature_limits, app),
     )
 
-    # L4 — login gate (no-op unless accounts are ``required``). It sits inside CORS,
-    # which answers preflights and lets pages of other origins read the refusal.
+    # L4 — login gate (no-op unless accounts are ``required``). Both gates sit inside
+    # CORS, which answers preflights and lets pages of other origins read a refusal.
     app.add_middleware(UserLoginMiddleware)
+
+    # L2 — host token gate (no-op when ``auth.host_token`` empty).
+    app.add_middleware(HostTokenMiddleware)
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
         allow_methods=["*"],
         allow_headers=["*"],
-        expose_headers=[sessions_active.UNANSWERED_NODES_HEADER],
+        expose_headers=[sessions_active.UNANSWERED_NODES_HEADER, "X-Auth-Required"],
     )
-
-    # L2 — host token gate (no-op when ``auth.host_token`` empty).
-    # Added AFTER CORS so the preflight short-circuits inside CORS
-    # without ever hitting the auth check (preflights don't carry
-    # Authorization headers; the browser sends the real request only
-    # after preflight succeeds).
-    app.add_middleware(HostTokenMiddleware)
 
     # Logs in a socket that brings a ticket, so it runs before every login check.
     app.state.socket_tickets = SocketTickets()

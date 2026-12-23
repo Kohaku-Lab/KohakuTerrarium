@@ -34,8 +34,9 @@ from kohakuterrarium.modules.tool.function import tool
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.attach.input_ops import _handle_pending_op
-from kohakuterrarium.studio.attach.io import _handle_ui_reply, attach_io
+from kohakuterrarium.studio.node.attach.input_ops import _handle_pending_op
+from kohakuterrarium.studio.attach.io import attach_io
+from kohakuterrarium.studio.node.attach.chat import _handle_ui_reply
 from kohakuterrarium.studio.persistence.projects import (
     normalize_path,
     project_id,

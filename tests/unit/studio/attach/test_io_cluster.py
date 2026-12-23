@@ -7,6 +7,8 @@ import pytest
 from fastapi import WebSocketDisconnect
 
 from kohakuterrarium.studio.attach import io_cluster
+from kohakuterrarium.studio.attach.bridge import NODE_LOST_CLOSE_CODE
+from kohakuterrarium.terrarium.service.node.link import NodeLostError
 
 
 def _info(creature_id, name, graph_id, *, privileged=False):
@@ -25,29 +27,39 @@ CAROL = _info("carol_1", "carol", "g9", privileged=True)
 
 
 class _Stream:
-    def __init__(self, creature_id):
-        self.stream_id = f"s-{creature_id}"
-        self.start_response = {}
+    setup = {}
+
+    def __init__(self, node, creature_id, inputs):
+        self._where = (node, creature_id)
+        self._inputs = inputs
+        self.frames = asyncio.Queue()
         self.closed = False
 
     def __aiter__(self):
         return self
 
     async def __anext__(self):
-        await asyncio.Event().wait()
+        frame = await self.frames.get()
+        if isinstance(frame, Exception):
+            raise frame
+        return frame
+
+    async def send(self, frame):
+        self._inputs.append((*self._where, frame["content"]))
 
     async def aclose(self):
         self.closed = True
 
 
 class _Service:
-    demux = None
+    """Creatures on two nodes; ``unreachable`` nodes refuse every stream."""
 
     def __init__(self, *infos):
         self._infos = infos
-        self._home = {i.creature_id: "w2" if i is BRAVO else "w1" for i in infos}
-        self.host = self
         self.inputs = []
+        self.streams = {}
+        self.unreachable = set()
+        self.on_open = None
 
     def _cluster_members_for(self, sid):
         return [("w1", "g1"), ("w2", "g2")]
@@ -55,14 +67,22 @@ class _Service:
     async def list_creatures(self):
         return self._infos
 
-    async def request(self, *, to_node, namespace, type, body, timeout):
-        self.inputs.append((to_node, body["stream_id"], body["frame"]["content"]))
+    async def node_stream(self, name, args, *, creature, node):
+        assert name == "attach.chat" and creature == args["creature_id"]
+        if node in self.unreachable:
+            raise ConnectionError(f"{node} is unreachable")
+        stream = _Stream(node, creature, self.inputs)
+        self.streams[creature] = (node, args["session_id"], stream)
+        if self.on_open is not None:
+            self.on_open(creature, stream)
+        return stream
 
 
 class _Socket:
     def __init__(self, *frames):
         self._frames = list(frames)
         self.sent = []
+        self.closed = None
 
     async def send_json(self, frame):
         self.sent.append(frame)
@@ -73,22 +93,8 @@ class _Socket:
             raise WebSocketDisconnect()
         return self._frames.pop(0)
 
-
-@pytest.fixture
-def opened(monkeypatch):
-    """Creature id -> stream for each upstream; ``fail`` names workers to refuse."""
-    streams = {}
-    fail = set()
-
-    async def _open(*, target_node, body, **_kw):
-        if target_node in fail:
-            raise ConnectionError(f"{target_node} is unreachable")
-        stream = _Stream(body["creature_id"])
-        streams[body["creature_id"]] = (target_node, body["session_id"], stream)
-        return stream
-
-    monkeypatch.setattr(io_cluster.RemoteStream, "open", _open)
-    return SimpleNamespace(streams=streams, fail=fail)
+    async def close(self, code=1000, reason=""):
+        self.closed = code
 
 
 def _input(content, target=""):
@@ -103,7 +109,7 @@ async def _attach(service, bound, *frames):
 
 
 class TestClusterMembership:
-    async def test_only_the_clusters_creatures_are_attached_and_addressed(self, opened):
+    async def test_only_the_clusters_creatures_are_attached_and_addressed(self):
         service = _Service(CAROL, ALPHA, BRAVO)
         socket = await _attach(
             service,
@@ -114,48 +120,80 @@ class TestClusterMembership:
             _input("leak", "carol"),
             _input("leak", "carol_1"),
         )
-        assert {c: s[:2] for c, s in opened.streams.items()} == {
+        assert {c: s[:2] for c, s in service.streams.items()} == {
             "alpha_1": ("w1", "g1"),
             "bravo_1": ("w2", "g2"),
         }
         assert service.inputs == [
-            ("w2", "s-bravo_1", "default"),
-            ("w1", "s-alpha_1", "a"),
-            ("w2", "s-bravo_1", "b"),
+            ("w2", "bravo_1", "default"),
+            ("w1", "alpha_1", "a"),
+            ("w2", "bravo_1", "b"),
         ]
         refused = [f["source"] for f in socket.sent if f["type"] == "error"]
         assert refused == ["carol", "carol_1"]
-        assert all(s[2].closed for s in opened.streams.values())
+        assert all(s[2].closed for s in service.streams.values())
 
-    async def test_a_renamed_creature_keeps_its_earlier_name(self, opened):
+    async def test_a_renamed_creature_keeps_its_earlier_name(self):
         renamed = _info("alpha_1", "zed", "g1")
         renamed.config_name = "alpha"
         service = _Service(CAROL, renamed, BRAVO)
         await _attach(service, "alpha", _input("hi"), _input("a", "alpha"))
         assert service.inputs == [
-            ("w1", "s-alpha_1", "hi"),
-            ("w1", "s-alpha_1", "a"),
+            ("w1", "alpha_1", "hi"),
+            ("w1", "alpha_1", "a"),
         ]
 
-    async def test_root_means_the_clusters_own_privileged_creature(self, opened):
+    async def test_root_means_the_clusters_own_privileged_creature(self):
         service = _Service(CAROL, ALPHA, BRAVO)
         await _attach(service, "root", _input("hi"))
-        assert service.inputs == [("w2", "s-bravo_1", "hi")]
+        assert service.inputs == [("w2", "bravo_1", "hi")]
 
     @pytest.mark.parametrize("bound", ["alpha_1", "alpha", "carol_1", "carol"])
-    async def test_stopped_or_foreign_creature_is_not_found(self, opened, bound):
+    async def test_stopped_or_foreign_creature_is_not_found(self, bound):
         # Alpha is gone; carol still runs on the worker that hosted it.
+        service = _Service(CAROL, BRAVO)
         with pytest.raises(KeyError):
-            await io_cluster.attach_io_cluster(
-                _Socket(), _Service(CAROL, BRAVO), "g1", bound
-            )
-        assert opened.streams == {}
+            await io_cluster.attach_io_cluster(_Socket(), service, "g1", bound)
+        assert service.streams == {}
 
-    async def test_unreachable_worker_of_the_bound_creature(self, opened):
-        opened.fail.add("w1")
+    async def test_unreachable_worker_of_the_bound_creature(self):
         service = _Service(ALPHA, BRAVO)
+        service.unreachable.add("w1")
         with pytest.raises(KeyError):
             await io_cluster.attach_io_cluster(_Socket(), service, "g1", "alpha")
-        assert opened.streams["bravo_1"][2].closed
+        assert service.streams["bravo_1"][2].closed
         await _attach(service, "bravo", _input("still here"))
-        assert service.inputs == [("w2", "s-bravo_1", "still here")]
+        assert service.inputs == [("w2", "bravo_1", "still here")]
+
+
+class TestClusterFrames:
+    async def test_copies_of_a_channel_message_are_shown_once(self):
+        service = _Service(ALPHA, BRAVO)
+
+        def speak(creature, stream):
+            said = {"type": "channel_message", "message_id": "m1", "content": "hi"}
+            stream.frames.put_nowait(said)
+            stream.frames.put_nowait({"type": "text", "source": creature})
+
+        service.on_open = speak
+        socket = await _attach(service, "alpha")
+        kinds = sorted(frame["type"] for frame in socket.sent)
+        assert kinds == ["channel_message", "text", "text"]
+
+    async def test_a_lost_node_closes_the_websocket_for_a_new_connection(self):
+        service = _Service(ALPHA, BRAVO)
+
+        def lose(creature, stream):
+            if creature == "bravo_1":
+                stream.frames.put_nowait(NodeLostError("w2 is gone"))
+
+        service.on_open = lose
+        socket = await _attach(service, "alpha")
+        assert socket.closed == NODE_LOST_CLOSE_CODE
+
+    @pytest.mark.parametrize("kind", ["input_edit", "input_cancel"])
+    async def test_a_waiting_input_is_changed_where_it_waits(self, kind):
+        service = _Service(ALPHA, BRAVO)
+        frame = {"type": kind, "target": "bravo", "event_id": "p1", "content": "new"}
+        await _attach(service, "alpha", frame)
+        assert service.inputs == [("w2", "bravo_1", "new")]

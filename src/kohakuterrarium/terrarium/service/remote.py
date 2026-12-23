@@ -60,6 +60,8 @@ from kohakuterrarium.terrarium.events import (
 )
 from kohakuterrarium.terrarium.service.history_remote import RemoteHistoryServiceMixin
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
+from kohakuterrarium.terrarium.service.node.calls import RemoteNodeCallsMixin
+from kohakuterrarium.terrarium.service.node.link import CreatureNotHostedHere
 from kohakuterrarium.terrarium.service.pearls import RemotePearlServiceMixin
 from kohakuterrarium.terrarium.recipe.remote import RemoteRecipeServiceMixin
 from kohakuterrarium.terrarium.service.service import CreatureInfo
@@ -100,16 +102,6 @@ class RemoteEngineError(RuntimeError):
         super().__init__(f"{kind}: {message}")
         self.kind = kind
         self.message = message
-
-
-class CreatureNotHostedHere(KeyError):
-    """Raised when the targeted worker doesn't host the named creature.
-
-    Distinct from a generic ``KeyError`` (``not_found`` wire kind) so
-    :class:`MultiNodeTerrariumService` can specifically retry stale-
-    routing without re-running ops whose KeyError originated from
-    *inside* a successful engine call.
-    """
 
 
 def _maybe_raise(body: Any) -> dict[str, Any]:
@@ -186,6 +178,7 @@ def _branch_mutation_result(body: dict[str, Any]) -> BranchMutationResult:
 
 
 class RemoteTerrariumService(
+    RemoteNodeCallsMixin,
     RemoteHistoryServiceMixin,
     RemotePearlServiceMixin,
     RemoteSubagentServiceMixin,

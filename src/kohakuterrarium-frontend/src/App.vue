@@ -17,27 +17,24 @@
     <UpdateBar />
     <DeepLinkInstallDialog />
     <ToastCenter />
-    <HostPickerModal :open="hostPickerOpen" @close="hostPickerOpen = false" />
+    <HostsSheet v-if="hostPickerOpen" @close="hostPickerOpen = false" />
     <WorkspaceResumeDialog />
     <ResumeImagesDialog />
-    <AdminTokenModal />
-    <LoginPromptModal />
+    <AdminTokenModal v-if="auth.pendingAdminPrompt" />
+    <LoginPromptModal v-if="auth.pendingLoginPrompt && !auth.gate" />
   </div>
 </template>
 
 <script setup>
 import { onBeforeUnmount, ref, watch } from "vue"
 
-import AdminTokenModal from "@/components/auth/AdminTokenModal.vue"
 import AuthGate from "@/components/auth/AuthGate.vue"
-import LoginPromptModal from "@/components/auth/LoginPromptModal.vue"
 import CommandPalette from "@/components/chrome/CommandPalette.vue"
 import DesktopBackendBanner from "@/components/chrome/DesktopBackendBanner.vue"
 import DesktopFirstRun from "@/components/chrome/DesktopFirstRun.vue"
 import ShortcutHelp from "@/components/chrome/ShortcutHelp.vue"
 import UpdateBar from "@/components/chrome/update/UpdateBar.vue"
 import ToastCenter from "@/components/chrome/ToastCenter.vue"
-import HostPickerModal from "@/components/host-picker/HostPickerModal.vue"
 import DeepLinkInstallDialog from "@/components/shell/DeepLinkInstallDialog.vue"
 import DesktopOpenHost from "@/components/shell/DesktopOpenHost.vue"
 import MacroShell from "@/components/shell/MacroShell.vue"
@@ -67,13 +64,17 @@ import { provideCodePin } from "@/public/chat/codePin"
 import { useAccess } from "@/composables/useAccess"
 import { useAuthStore } from "@/stores/auth"
 import { useCanvasStore } from "@/stores/canvas"
-import { useHostsStore } from "@/stores/hosts"
 import { useInstancesStore } from "@/stores/instances"
 import { useLocaleStore } from "@/stores/locale"
 import { useThemeStore } from "@/stores/theme"
 import { useTabsStore } from "@/stores/tabs"
 import { installDeepLinks } from "@/utils/deepLink"
 import { installExternalLinkGuard } from "@/utils/externalLinks"
+import { lazyView } from "@/utils/lazyView"
+
+const HostsSheet = lazyView(() => import("@/components/hosts/HostsSheet.vue"))
+const AdminTokenModal = lazyView(() => import("@/components/auth/AdminTokenModal.vue"))
+const LoginPromptModal = lazyView(() => import("@/components/auth/LoginPromptModal.vue"))
 
 useDesktopPublisher(
   () => useWorkContext({ local: true, retainLast: true, includeSpeech: true }),
@@ -100,12 +101,6 @@ locale.init()
 watch(isCompact, (compact) => theme.setMobileMode(compact), { immediate: true })
 
 const auth = useAuthStore()
-const hostsStoreInstance = useHostsStore()
-if (!auth.ready) auth.fetch().then(() => auth.fetchMe())
-watch(
-  () => hostsStoreInstance.activeHostId,
-  () => auth.fetch().then(() => auth.fetchMe()),
-)
 
 useAccess()
 
@@ -129,7 +124,7 @@ useAutoTriggers()
 useArtifactDetector()
 provideCodePin((block) => useCanvasStore().pinBlock(block))
 
-// Host picker state — accessed by ``HostStatusChip`` via a global
+// Host picker state — accessed by ``HostChip`` via a global
 // event so we don't have to thread a prop through every shell
 // component.  The chip dispatches ``kt-open-host-picker`` on click.
 const hostPickerOpen = ref(false)
@@ -155,7 +150,7 @@ if (typeof window !== "undefined") {
   const uninstallExternalLinkGuard = installExternalLinkGuard()
   const uninstallDeepLinks = installDeepLinks()
   // Auto-open when an Android ``ktconnect://`` deep-link is
-  // queued — the modal's own watcher will consume + apply the URI.
+  // queued — the sheet's own watcher will consume + apply the URI.
   const { pendingUri } = useConnectIntent()
   watch(pendingUri, (uri) => {
     if (uri) hostPickerOpen.value = true

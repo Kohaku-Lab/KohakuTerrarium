@@ -174,6 +174,7 @@ class _TreeBuilder:
 class TreeTool(BaseTool):
     """List a bounded directory tree and annotate Markdown metadata."""
 
+    changes_nothing = True
     needs_context = True
     path_arguments = {"path": "read"}
 

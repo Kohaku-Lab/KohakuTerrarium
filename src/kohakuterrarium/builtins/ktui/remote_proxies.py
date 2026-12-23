@@ -444,7 +444,7 @@ class RemoteEngine:
         label = name or Path(path).stem
         body = await self.session.post(
             f"/api/sessions/active/{self.session.session_id}/creatures",
-            {"name": label, "config_path": path},
+            {"name": label, "config_path": path, "watched": True},
         )
         await self.session.refresh_creatures()
         return SimpleNamespace(name=label, creature_id=(body or {}).get("creature_id"))
