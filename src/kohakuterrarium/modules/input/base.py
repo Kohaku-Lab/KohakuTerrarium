@@ -38,6 +38,8 @@ class BaseInputModule(ABC):
     # Whether it starts programs or runs code; None is unknown outside KohakuTerrarium.
     runs_code: bool | None = None
     supports_busy_commands = False
+    # Every line read is a turn of its own instead of joining the running one.
+    serial_turns = False
     # On resume the agent replays the saved history to its output when its input loop starts.
     # Inputs that stand in for a front end attached later (the engine's NoneInput, ktui's
     # placeholder) set this False: the history is left in ``_pending_resume_events`` for that

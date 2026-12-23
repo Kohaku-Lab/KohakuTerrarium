@@ -25,7 +25,7 @@ class _FakeAgent:
         self.output_router = None
         self.events = []
 
-    async def _process_event(self, event):
+    def post_event(self, event):
         self.events.append(event)
 
 
@@ -139,58 +139,22 @@ class TestEmitCrossNodeForward:
 # ---------------------------------------------------------------------------
 
 
-class TestEmitActivityNotify:
+class TestEmitNotice:
     async def test_long_content_preview_is_truncated(self):
-        """The ``wire_inbound`` activity preview is capped at 240 chars
-        with an ellipsis."""
-
-        class _Router:
-            def __init__(self):
-                self.activities = []
-
-            def notify_activity(self, type_, detail, metadata=None):
-                self.activities.append((type_, detail, metadata))
-
+        """The ``wire_inbound`` preview is capped at 240 chars with an ellipsis."""
         bob = _FakeCreature("bob")
-        bob.agent.output_router = _Router()
         r = TerrariumOutputWiringResolver({"bob": bob})
-        long_content = "x" * 500
         await r.emit(
             source="alice",
-            content=long_content,
+            content="x" * 500,
             source_event_type="text",
             turn_index=1,
             entries=[OutputWiringEntry(to="bob", with_content=True)],
         )
-        await asyncio.sleep(0.05)
-        meta = bob.agent.output_router.activities[0][2]
-        preview = meta["content_preview"]
+        (event,) = bob.agent.events
+        preview = event.notice.metadata["content_preview"]
         assert preview.endswith("…")
         assert len(preview) <= 240
-
-    async def test_router_notify_exception_is_swallowed(self):
-        """A receiver router whose ``notify_activity`` raises does not
-        block the actual delivery — the event still reaches the
-        receiver."""
-
-        class _BadRouter:
-            def notify_activity(self, *a, **kw):
-                raise RuntimeError("router exploded")
-
-        bob = _FakeCreature("bob")
-        bob.agent.output_router = _BadRouter()
-        r = TerrariumOutputWiringResolver({"bob": bob})
-        await r.emit(
-            source="alice",
-            content="still delivered",
-            source_event_type="text",
-            turn_index=1,
-            entries=[OutputWiringEntry(to="bob", with_content=True)],
-        )
-        await asyncio.sleep(0.05)
-        # Delivery proceeded despite the router blowing up.
-        assert len(bob.agent.events) == 1
-        assert bob.agent.events[0].content == "still delivered"
 
 
 # ---------------------------------------------------------------------------

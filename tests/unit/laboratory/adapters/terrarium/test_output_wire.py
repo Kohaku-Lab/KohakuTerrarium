@@ -1,8 +1,7 @@
 """Graph-bound Laboratory output-wire routing tests."""
 
-import asyncio
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.terrarium.output_wire import (
@@ -27,7 +26,7 @@ class _Messenger:
 class _Agent:
     def __init__(self):
         self._running = True
-        self._process_event = AsyncMock()
+        self.post_event = Mock()
 
 
 class _Creature:
@@ -222,40 +221,6 @@ class TestHostRelay:
 
 
 class TestWorkerDelivery:
-    async def test_delivery_acknowledges_enqueue_without_waiting_for_full_turn(self):
-        messenger = _Messenger("worker-b")
-        target = _Creature("target-id", "worker", "graph-a")
-        entered = asyncio.Event()
-        release = asyncio.Event()
-
-        async def blocking_process(event):
-            entered.set()
-            await release.wait()
-
-        target.agent._process_event = blocking_process
-        adapter = TerrariumOutputWireAdapter(
-            SimpleNamespace(_creatures={target.creature_id: target}), messenger
-        )
-
-        result = await asyncio.wait_for(
-            adapter._dispatch(
-                _msg(
-                    "_host",
-                    _body(
-                        peer="_host",
-                        hop=1,
-                        target_graph_id="graph-a",
-                        target_creature_id="target-id",
-                    ),
-                )
-            ),
-            timeout=0.2,
-        )
-        assert result == {"delivered": True}
-        await asyncio.wait_for(entered.wait(), timeout=0.2)
-        release.set()
-        await asyncio.sleep(0)
-
     async def test_stopped_target_is_not_reported_as_delivered(self):
         messenger = _Messenger("worker-b")
         target = _Creature("target-id", "worker", "graph-a")
@@ -275,7 +240,7 @@ class TestWorkerDelivery:
             )
         )
         assert result == {"delivered": False, "error": "target not running"}
-        target.agent._process_event.assert_not_awaited()
+        target.agent.post_event.assert_not_called()
 
     async def test_exact_id_same_graph_is_queued_before_success(self):
         messenger = _Messenger("worker-b")
@@ -300,9 +265,13 @@ class TestWorkerDelivery:
             )
         )
         assert result == {"delivered": True}
-        await asyncio.sleep(0)
-        target.agent._process_event.assert_awaited_once()
-        foreign.agent._process_event.assert_not_awaited()
+        (event,), _ = target.agent.post_event.call_args
+        assert event.content == "hello"
+        # Shown by the receiver when a turn takes it, marked as from elsewhere.
+        assert event.notice.activity == "wire_inbound"
+        assert event.notice.metadata["from"] == "source-id"
+        assert event.notice.metadata["cross_node"] is True
+        foreign.agent.post_event.assert_not_called()
 
     async def test_worker_rejects_non_host_relay(self):
         messenger = _Messenger("worker-b")
@@ -322,7 +291,7 @@ class TestWorkerDelivery:
             )
         )
         assert result == {"delivered": False, "error": "invalid relay peer"}
-        target.agent._process_event.assert_not_awaited()
+        target.agent.post_event.assert_not_called()
 
     async def test_graph_mismatch_and_unknown_target_fail_closed(self):
         messenger = _Messenger("worker-b")
@@ -354,4 +323,4 @@ class TestWorkerDelivery:
         )
         assert mismatch["delivered"] is False
         assert unknown["delivered"] is False
-        target.agent._process_event.assert_not_awaited()
+        target.agent.post_event.assert_not_called()

@@ -242,3 +242,13 @@ async def test_stop_ends_the_wait_and_a_restart_reads_the_line(monkeypatch):
     typed.set()
     event = await asyncio.wait_for(input_module.get_input(), 5)
     assert event.content == "typed after the restart"
+
+
+def test_only_piped_lines_are_turns_of_their_own(monkeypatch):
+    piped = io.StringIO("one\ntwo\n")
+    monkeypatch.setattr(cli.sys, "stdin", piped)
+    assert CLIInput().serial_turns is True
+    monkeypatch.setattr(piped, "isatty", lambda: True)
+    assert CLIInput().serial_turns is False
+    monkeypatch.setattr(cli.sys, "stdin", None)
+    assert CLIInput().serial_turns is True

@@ -16,6 +16,7 @@ from kohakuterrarium.core.agent.mcp import (
 )
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
 from kohakuterrarium.core.controller.plugins import register_plugin_and_package_commands
+from kohakuterrarium.core.events import EventNotice
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.plugins_context import spawn_child_agent
 from kohakuterrarium.utils.logging import get_logger
@@ -50,7 +51,6 @@ class AgentStartupMixin:
             tui_input.on_promote_job = self._promote_handle
 
         self._wire_trigger_notifications()
-        await self.trigger_manager.start_all()
         self._wire_completion_callbacks()
 
         self._running = True
@@ -62,6 +62,8 @@ class AgentStartupMixin:
             session_output.mark_running()
         # Fresh run: the startup trigger has not settled yet.
         self._startup_settled.clear()
+        # A running agent keeps what its triggers bring until the consumer starts.
+        await self.trigger_manager.start_all()
 
         # Initialize MCP client manager if mcp_servers configured
         await self._init_mcp()
@@ -106,7 +108,7 @@ class AgentStartupMixin:
             )
 
     def _wire_trigger_notifications(self) -> None:
-        """Stage a notice per fired trigger, shown when a turn claims its event."""
+        """Give each fired event the notice that is shown when a turn takes it."""
 
         def _on_trigger_fired(trigger_id, event):
             ctx = event.context or {}
@@ -114,8 +116,8 @@ class AgentStartupMixin:
             sender = ctx.get("sender", "")
             raw_content = ctx.get("raw_content", "")
             detail = f"[{trigger_id}] channel={channel} sender={sender}"
-            self._stage_trigger_notice(
-                event,
+            event.notice = EventNotice(
+                "trigger_fired",
                 detail,
                 {
                     "trigger_id": trigger_id,
