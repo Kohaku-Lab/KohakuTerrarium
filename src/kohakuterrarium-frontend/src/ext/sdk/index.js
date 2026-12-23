@@ -62,7 +62,7 @@ import {
 export { default as ActionButton } from "@/components/common/ActionButton.vue"
 export { default as SettingsGroup } from "@/components/settings/ui/SettingsGroup.vue"
 export { default as SettingsRow } from "@/components/settings/ui/SettingsRow.vue"
-export { default as NewSessionDialog } from "@/components/shell/newSession/NewSessionDialog.vue"
+export { NewSessionDialog } from "@/components/shell/newSession/lazyDialog"
 export { OwnerCallError } from "@/ext/ownerClient"
 export { useWidget } from "@/components/chat/widgets/useWidget"
 export { useWorkContext } from "@/ext/workContext"
