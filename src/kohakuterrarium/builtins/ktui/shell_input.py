@@ -187,14 +187,14 @@ class ShellInput:
             elif callable(cancel) and cancel(unsent["id"]):
                 if not getattr(self.engine, "keeps_running", False):
                     kept = KeptInput(entry.creature, unsent["id"])
-                    run_detached(kept.settle())
+                    run_detached(kept.withdraw())
                 self.composing.replace(unsent["preview"])
             self.refresh()
             return
         held = self.setup.forget(pending_id)
         if held or (callable(cancel) and cancel(pending_id)):
             if not held and not getattr(self.engine, "keeps_running", False):
-                run_detached(KeptInput(entry.creature, pending_id).settle())
+                run_detached(KeptInput(entry.creature, pending_id).withdraw())
             self.app.notify(say("queued message cancelled"), "info")
         else:
             self.app.notify(say("too late: the creature already took it"), "warning")

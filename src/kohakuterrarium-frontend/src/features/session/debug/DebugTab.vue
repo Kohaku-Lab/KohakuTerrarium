@@ -5,7 +5,7 @@
     </TouchPage>
     <template v-else>
       <div class="kt-v2-line shrink-0 flex flex-col gap-2 px-3 py-2 border-b">
-        <nav class="flex gap-1 overflow-x-auto scrollbar-none" role="tablist">
+        <nav class="flex gap-1 overflow-x-auto scrollbar-none" role="tablist" @wheel="wheelAlong">
           <button v-for="v in views" :key="v.id" role="tab" :aria-selected="view === v.id" class="h-9 px-3 shrink-0 rounded-lg text-sm flex items-center gap-1.5" :class="view === v.id ? 'bg-iolite/12 text-iolite dark:text-iolite-light font-medium' : 'text-warm-600 dark:text-warm-300 active:bg-warm-200/60 dark:active:bg-warm-800'" :data-test="`v2-debug-view-${v.id}`" @click="setView(v.id)"><span :class="v.icon" />{{ t(`debug.${v.id}`) }}</button>
         </nav>
         <div class="flex items-center gap-1">
@@ -82,6 +82,7 @@
 <script setup>
 import { computed, ref, shallowRef, watch } from "vue"
 
+import { wheelAlong } from "@/design/dom/wheelAlong"
 import EventDetail from "@/features/session/debug/EventDetail.vue"
 import EventList from "@/features/session/debug/EventList.vue"
 import { eventRows, filterRows, logRows, rowKinds, rowPayload, rowSources, safeJson, traceRows } from "@/features/session/model/debug/debugModel"

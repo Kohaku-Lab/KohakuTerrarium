@@ -8,6 +8,7 @@ import inspect
 from collections.abc import Iterable
 from typing import Any, Callable
 
+from kohakuterrarium.llm.message import ContentPart, TextPart
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
@@ -42,6 +43,17 @@ def _names(value: Iterable[str]) -> tuple[str, ...]:
     if isinstance(value, str):
         return (value,)
     return tuple(str(item) for item in value)
+
+
+def _as_output(out: Any) -> str | list[ContentPart]:
+    """What a function returned as tool output: text, or parts when it has any."""
+    items = list(out) if isinstance(out, (list, tuple)) else [out]
+    if not any(isinstance(item, ContentPart) for item in items):
+        return "" if out is None else str(out)
+    return [
+        item if isinstance(item, ContentPart) else TextPart(text=str(item))
+        for item in items
+    ]
 
 
 class FunctionTool(BaseTool):
@@ -126,7 +138,7 @@ class FunctionTool(BaseTool):
             return ToolResult(error=f"{type(exc).__name__}: {exc}")
         if isinstance(out, ToolResult):
             return out
-        return ToolResult(output="" if out is None else str(out))
+        return ToolResult(output=_as_output(out))
 
 
 def tool(

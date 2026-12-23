@@ -7,6 +7,8 @@ const parts = (names) => names.split(" ").join("|")
 
 /** What must not be reached from main.js through static imports, by name. */
 export const LATER = {
+  "shell of one kind of device":
+    /\/src\/features\/(?:lab\/(?:desktop|touch)|shell\/(?:rail|tabs\/strip|touch))\/.*\.vue/,
   settings:
     /\/src\/features\/(?:drives\/settings\/|settings\/(?:(?:account|lab|layout|modals|models|modules|providers|sections|software)\/|[^/]+\.vue|remote\/(?!DeviceRequest).*\.vue|audit\/(?!AuditCount).*\.vue))/,
   "setup guide": /\/src\/features\/setup\/(?:lessons|screen|settings)\//,

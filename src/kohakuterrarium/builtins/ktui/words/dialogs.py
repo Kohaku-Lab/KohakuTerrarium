@@ -773,6 +773,13 @@ WORDS = {
         "나중에 `kt install {package}`로 추가할 수 있습니다.",
         "`kt install {package}` fügt es später hinzu.",
     ),
+    "You start with a plain creature for now.": (
+        "先從一個基本的生物開始。",
+        "先从一个基本的生物开始。",
+        "ひとまず基本のクリーチャーで始めます。",
+        "우선 기본 크리처로 시작합니다.",
+        "Du beginnst vorerst mit einer einfachen Kreatur.",
+    ),
     "There is still nothing to start; `kt list` shows what is installed.": (
         "還是沒有可以啟動的；`kt list` 會列出已安裝的。",
         "还是没有可以启动的；`kt list` 会列出已安装的。",

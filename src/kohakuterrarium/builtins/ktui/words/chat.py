@@ -618,6 +618,20 @@ WORDS = {
         "#{name} gibt es nicht mehr",
     ),
     # a machine that is away
+    "this session runs on {machine}": (
+        "這個工作階段在 {machine} 上執行",
+        "这个会话在 {machine} 上运行",
+        "このセッションは {machine} で動いています",
+        "이 세션은 {machine}에서 실행됩니다",
+        "diese Sitzung läuft auf {machine}",
+    ),
+    "the session is there again when it is back": (
+        "它回來後，這個工作階段就會再出現",
+        "它回来后，这个会话就会再出现",
+        "戻りしだい、このセッションも戻ります",
+        "돌아오면 이 세션도 다시 나타납니다",
+        "die Sitzung ist wieder da, sobald sie zurück ist",
+    ),
     "stops once it is back": (
         "回來後就會停止",
         "回来后就会停止",

@@ -1,5 +1,6 @@
 """Resolve retired session files only when resuming execution."""
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,17 @@ from kohakuterrarium.utils.deferred import deferred
 mend_if_broken = deferred("kohakuterrarium.session.repair.mend:mend_if_broken")
 
 SUCCESSOR_KEY = "resume_successor"
+
+
+def merged_into(meta: Mapping[str, Any]) -> Path | None:
+    """The file that continues a session since it was merged, once that is complete."""
+    marker = meta.get(SUCCESSOR_KEY)
+    if not isinstance(marker, dict) or marker.get("kind") != "merge":
+        return None
+    match marker.get("state"), marker.get("targets"):
+        case "ready", [{"path": str(path)}] if path:
+            return Path(path)
+    return None
 
 
 def current_file(path: str | Path) -> Path:
@@ -50,6 +62,23 @@ def current_file(path: str | Path) -> Path:
     return max(readable or candidates)[2]
 
 
+def _was_deleted(path: Path) -> bool:
+    """Whether nothing is left of the session at ``path``, in a folder that is there."""
+    return path.parent.is_dir() and not archive_family(path)
+
+
+def _in_force(marker: Any, folder: Path) -> Any:
+    """``marker`` of a session in ``folder``, or None when all that continues it was deleted."""
+    targets = marker.get("targets") if isinstance(marker, Mapping) else None
+    if not isinstance(targets, list) or not targets:
+        return marker
+    paths = [one.get("path") if isinstance(one, Mapping) else None for one in targets]
+    if all(isinstance(path, str) and path for path in paths):
+        if all(_was_deleted(folder / path) for path in paths):
+            return None
+    return marker
+
+
 def _highest_file(path: Path) -> Path:
     """The file of the newest format this version reads, by the names alone."""
     known = [
@@ -65,8 +94,9 @@ def resolve_resume_path(
 ) -> Path:
     """Follow explicit merge successors without changing historical lookups.
 
-    A missing, unfinished, or ambiguous successor never falls back to the
-    retired file. API callers supply their authorized session directory.
+    An unreadable, unfinished, or ambiguous successor never falls back to the
+    retired file; one whose successor was deleted is a session of its own
+    again. API callers supply their authorized session directory.
     """
     current = Path(path).expanduser()
     root = Path(session_dir).expanduser().resolve() if session_dir is not None else None
@@ -108,7 +138,7 @@ def resolve_resume_path(
             raise SessionNotResumableError(
                 "Resume successor conversation identity changed"
             )
-        successor = meta.get(SUCCESSOR_KEY)
+        successor = _in_force(meta.get(SUCCESSOR_KEY), current.parent)
         if successor is None:
             manifest = meta.get("live_graph_manifest")
             agents = (
@@ -165,11 +195,18 @@ def resolve_resume_path(
 
 
 def reject_retired_writer(store: Any) -> None:
-    """Revalidate retirement after acquiring a live resume's writer lock."""
-    if store.meta.get(SUCCESSOR_KEY) is not None:
+    """Revalidate retirement after acquiring a live resume's writer lock.
+
+    A store whose successor was deleted is a session of its own from here on.
+    """
+    marker = store.meta.get(SUCCESSOR_KEY)
+    if marker is None:
+        return
+    if _in_force(marker, Path(store.path).parent) is not None:
         raise SessionNotResumableError(
             "Session was superseded during resume; retry using its current successor"
         )
+    store.meta.pop(SUCCESSOR_KEY, None)
 
 
 def active_resume_graph(engine: Any, path: Path) -> str | None:

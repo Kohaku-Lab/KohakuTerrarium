@@ -1,25 +1,12 @@
 <template>
   <TouchShell v-if="isCompact" />
-  <div v-else class="kt-macro-shell h-full flex flex-col overflow-hidden bg-[var(--color-bg)] dark:bg-warm-950">
-    <PhoneLayoutReturn />
-    <div class="flex-1 min-h-0 flex overflow-hidden">
-      <RailPane />
-      <StudioApp v-if="appMode === 'studio'" />
-      <TabGroupContainer v-else />
-    </div>
-    <TabDragAvatar />
-  </div>
+  <DesktopShell v-else />
 </template>
 
 <script setup>
 import { onMounted, onBeforeUnmount } from "vue"
 
-import PhoneLayoutReturn from "@/features/shell/macro/PhoneLayoutReturn.vue"
-import RailPane from "@/features/shell/rail/RailPane.vue"
-import TabGroupContainer from "@/features/shell/tabs/strip/TabGroupContainer.vue"
-import TabDragAvatar from "@/features/shell/tabs/strip/TabDragAvatar.vue"
-import { useAppMode } from "@/features/shell/rail/useAppMode"
-import { StudioApp } from "@/features/shell/rail/useOpenStudio"
+import { DesktopShell } from "@/features/shell/macro/lazyParts"
 import { TouchShell } from "@/features/shell/touch/lazyParts"
 import { startGems } from "@/features/gems/lazy"
 import { useDensity } from "@/platform/device/useDensity"
@@ -35,7 +22,6 @@ const instances = useInstancesStore()
 const conversations = useConversationsStore()
 const cluster = useClusterStore()
 const { isCompact } = useDensity()
-const { appMode } = useAppMode()
 
 // Register tab-kind components — only the kinds wired up at the
 // current phase. Phase 2 has none; Phase 3+ adds Inspector, Dashboard,

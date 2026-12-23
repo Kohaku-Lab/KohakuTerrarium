@@ -207,8 +207,10 @@ def saved_stop_reason(row: Mapping[str, Any]) -> str | None:
     """:func:`stop_reason` for a listed session (``lifecycle``, ``status``, ``node_id``).
 
     One last known to run on another machine is ``away``: only that machine can
-    tell what became of it.
+    tell what became of it. One that went into another session ended there.
     """
+    if row.get("merged_into") or row.get("resume_successor"):
+        return STOP_USER
     lifecycle = row.get("lifecycle") or {}
     reason = stop_reason(lifecycle)
     of_worker = row.get("node_id") not in (None, "", "_host")

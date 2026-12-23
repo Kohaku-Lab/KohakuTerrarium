@@ -581,10 +581,13 @@ ends, all of it is kept as a separate saved session, with the title of the sessi
 and the name of the worker (`Meeting notes (worker-1)`), which you can open and resume like any other. The two
 are never merged.
 
-The host remembers this until it is restarted. After a restart it asks each worker
-that connects which sessions it runs and which channels they share with other
-machines, so they are back in the lists under their names and in their teams. A
-session of the host itself joins its team again when it is resumed. The saved session still says which worker it belongs to, so of two running copies the
+A restart of the host changes little. It keeps in its session folder which sessions
+ran on which machine and when each machine was last there, so a worker that is away
+then is shown as before: its creatures in their teams, away since the same time. After
+a host that ended without warning, that time is up to five minutes early. Each worker
+that connects is asked which sessions it runs and which channels they share with other
+machines. A session of the host itself joins its team again when it is resumed. The
+saved session still says which worker it belongs to, so of two running copies the
 other one stops, and is always kept as a separate session.
 
 ## Common workflows

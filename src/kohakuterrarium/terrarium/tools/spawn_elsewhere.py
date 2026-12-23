@@ -14,7 +14,7 @@ from kohakuterrarium.laboratory.bundle import read_folder, wire_files
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.packages.resolve import package_ref, resolve_any_path
 from kohakuterrarium.terrarium.child_model import (
-    caller_llm,
+    caller_model,
     model_payload,
     resolve_spawn_model,
     spawn_llm_args,
@@ -29,6 +29,11 @@ from kohakuterrarium.terrarium.tools.inherit import (
     runs_plugin,
 )
 from kohakuterrarium.utils.limits import require_open
+
+MODEL_STAYS = (
+    "Your model has no name in the settings, so it cannot be used on another machine. "
+    "This creature uses the default model there. Pass llm to name another one."
+)
 
 
 @dataclass(frozen=True)
@@ -57,11 +62,11 @@ async def spawn_elsewhere(
         config = await asyncio.to_thread(packed_config, asked.config_path)
     except Exception as exc:
         return err(f"failed to spawn creature from {asked.config_path!r}: {exc}")
-    model = caller_llm(gctx.caller.agent)
+    model = caller_model(gctx.caller.agent)
     choice = resolve_spawn_model(
         loaded,
         asked.llm,
-        model,
+        model.selector,
         child_models=gctx.caller.agent.config.child_models,
     )
     order = {
@@ -73,7 +78,7 @@ async def spawn_elsewhere(
         "config": config,
         # False: neither the config nor the caller names a model to use there.
         "own_model": choice.source != "default_model",
-        **spawn_llm_args(choice, model),
+        **spawn_llm_args(choice, model.selector),
         "plugins": _plugins_for(gctx.caller.agent, loaded, asked.pwd),
     }
     if files := config.pop("files", None):
@@ -87,7 +92,10 @@ async def spawn_elsewhere(
         return err(HOST_SILENT)
     if "refused" in done:
         return err(done["refused"])
-    return ok({**done, **model_payload(choice)})
+    told = {**done, **model_payload(choice)}
+    if model.live is not None and choice.source == "default_model":
+        told["note"] = MODEL_STAYS
+    return ok(told)
 
 
 def packed_config(config_path: str) -> dict[str, Any]:

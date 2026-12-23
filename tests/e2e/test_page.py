@@ -2,9 +2,9 @@
 
 ``kt serve`` runs as its own process on a new home; the only seam is the model
 (``KT_TEST_LLM_SCRIPT``). In a real Chromium the person starts a session, gets
-an answer, allows one change to a file and denies another, loads the page
-again, types while the connection ends, and goes on after the server was killed
-and started once more. Every message arrives, and once.
+an answer about a picture, allows one change to a file and denies another,
+loads the page again, types while the connection ends, and goes on after the
+server was killed and started once more. Every message arrives, and once.
 
 Needs the built page (``npm run build``), Playwright and a Chromium; skips
 without them, and fails instead under ``KT_TEST_REQUIRE_BROWSER=1``.
@@ -14,6 +14,7 @@ import json
 import re
 
 import pytest
+from PIL import Image
 
 from tests.e2e._kt import Kt
 from tests.helpers.waiting import wait_until_sync
@@ -69,10 +70,16 @@ OPENED_LATER = re.compile(
     r"/assets/((?:element-|touch-)?(?:pages|page-parts|session|views)|\S+-later)-"
 )
 SAVE_DATA = "Object.defineProperty(navigator, 'connection', {value: {saveData: true}})"
+# What shows that the page is there, the file of the other kind of screen, and the screen.
 SCREENS = [
-    ("[data-test=rail-new-session]", {"viewport": {"width": 1280, "height": 860}}),
+    (
+        "[data-test=rail-new-session]",
+        "/assets/touch",
+        {"viewport": {"width": 1280, "height": 860}},
+    ),
     (
         "[data-test=touch-nav-settings]",
+        "/assets/desk",
         {
             "viewport": {"width": 390, "height": 844},
             "has_touch": True,
@@ -83,18 +90,20 @@ SCREENS = [
 
 
 def opened_early(browser, url: str) -> list[str]:
-    """What the first screen loads although nothing was opened, on a desktop and a phone."""
+    """What the first screen of a desktop and a phone loads for later or for the other one."""
     early = []
-    for shown, screen in SCREENS:
+    for shown, other, screen in SCREENS:
+        asked = []
         page = browser.new_page(locale="en-US", **screen)
         # Without this the page loads the other views by itself once it is idle.
         page.add_init_script(SAVE_DATA)
-        page.on("request", lambda request: early.append(request.url))
+        page.on("request", lambda request, asked=asked: asked.append(request.url))
         page.goto(url)
         page.locator(shown).wait_for(timeout=SHOWN)
         page.wait_for_load_state("networkidle")
         page.close()
-    return [found[1] for found in map(OPENED_LATER.search, early) if found]
+        early += [url for url in asked if other in url or OPENED_LATER.search(url)]
+    return early
 
 
 class Line:
@@ -174,6 +183,15 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         words = [*WORDS, *CUT, *CUT_AT_WORK, *LATER]
         return re.findall("|".join(map(re.escape, words)), found)
 
+    def shows_the_plan():
+        """The picture of the first message is drawn, from a file of the session."""
+        plan = page.locator("img[src*='/artifacts/given_images/']")
+        plan.wait_for(timeout=SHOWN)
+        wait_until_sync(
+            lambda: plan.evaluate("image => image.naturalWidth") == 40,
+            what="the picture",
+        )
+
     with kt.serve() as server:
         page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -187,6 +205,10 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.locator("[data-test=rail-new-session]").click()
         page.locator("[data-test=new-config-path-input]").fill(str(creature))
         page.locator("[data-test=new-submit]").click()
+        Image.new("RGB", (40, 30), "orange").save(tmp_path / "plan.png")
+        attach = page.locator("input[type=file][accept='image/*']").last
+        attach.set_input_files(tmp_path / "plan.png")
+        page.get_by_text("plan.png").first.wait_for(timeout=SHOWN)
         say("Which room is it?")
         shows("The meeting is in room 4.")
 
@@ -207,6 +229,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.reload()
         shows("That step is over.", times=2)
         assert talk() == WORDS
+        shows_the_plan()
 
         # The connection ends with a message under way: the page sends it again.
         line.cut("before")
@@ -225,6 +248,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
     with kt.serve(port=server.port):
         say(LATER[0])
         shows(LATER[1])
+        shows_the_plan()
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER]
         page.close()
     assert errors == []

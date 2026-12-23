@@ -2,8 +2,8 @@
   <div class="kt-tap h-full flex flex-col bg-warm-50 dark:bg-warm-950 overflow-hidden">
     <!-- Header row: tab toggle + search + actions -->
     <div class="flex items-center gap-2 px-3 pt-3 shrink-0 flex-wrap">
-      <div class="flex items-center gap-0.5 rounded bg-warm-100 dark:bg-warm-800 p-0.5">
-        <button v-for="tab in tabs" :key="tab.id" type="button" :aria-pressed="activeTab === tab.id" :data-test="`library-${tab.id}`" class="px-2.5 py-1 rounded text-[12px] font-medium transition-colors" :class="activeTab === tab.id ? 'bg-white dark:bg-warm-900 text-iolite dark:text-iolite-light shadow-sm' : 'text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200'" @click="activeTab = tab.id">
+      <div class="flex items-center gap-0.5 rounded bg-warm-100 dark:bg-warm-800 p-0.5 min-w-0 overflow-x-auto scrollbar-none" @wheel="wheelAlong">
+        <button v-for="tab in tabs" :key="tab.id" type="button" :aria-pressed="activeTab === tab.id" :data-test="`library-${tab.id}`" class="px-2.5 max-sm:px-2 py-1 rounded text-[12px] font-medium whitespace-nowrap transition-colors" :class="activeTab === tab.id ? 'bg-white dark:bg-warm-900 text-iolite dark:text-iolite-light shadow-sm' : 'text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200'" @click="activeTab = tab.id">
           {{ tab.label }}
           <span v-if="tab.count != null" class="ml-1 text-[12px] text-warm-500 font-normal">({{ tab.count }})</span>
         </button>
@@ -119,6 +119,7 @@
 import { computed, onMounted, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import { wheelAlong } from "@/design/dom/wheelAlong"
 import { useLibraryPlaceStore } from "@/features/canvas/library/libraryPlace"
 import PearlLibrary from "@/features/canvas/library/PearlLibrary.vue"
 import CatalogCard from "@/features/catalog/CatalogCard.vue"

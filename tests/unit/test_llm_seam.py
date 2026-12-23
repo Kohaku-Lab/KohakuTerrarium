@@ -80,10 +80,12 @@ class TestSeam:
             assert isinstance(
                 OpenAIProvider(api_key="sk-test", model="m"), BaseLLMProvider
             )
-            assert isinstance(agent._build_own_llm(), BaseLLMProvider)
+            agent.switch_model("codex/gpt-6-sol")
+            assert isinstance(agent.llm, BaseLLMProvider)
         with pytest.raises(RealProviderBlocked):
             OpenAIProvider(api_key="sk-test", model="m")
-        assert not isinstance(agent._build_own_llm(), BaseLLMProvider)
+        agent.switch_model("codex/gpt-6-sol")
+        assert not isinstance(agent.llm, BaseLLMProvider)
 
     def test_scripted_llm_is_unaffected(self):
         assert ScriptedLLM(["ok"]) is not None

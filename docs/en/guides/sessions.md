@@ -312,8 +312,9 @@ engine = await Terrarium.resume("runs/swe_20240101.kohakutr", pwd="/work", llm=N
 graph_id = await engine.adopt_session("runs/other.kohakutr")
 ```
 
-Both accept a path or a `SessionStore`; `llm=` is an optional selector
-string override. Modern graph sessions persist one working directory per
+Both accept a path or a `SessionStore`; `llm=` is an optional override, a
+selector string or a model object, and comes before a model picked with
+`/model` earlier in the session. Modern graph sessions persist one working directory per
 creature. Resume performs a read-only workspace preflight before acquiring a
 writer store, constructing a runtime, registering lifecycle state, or adopting
 a creature. If a saved directory is unavailable, callers must either provide a
@@ -569,6 +570,12 @@ configured model and without those tools and plugins, and a
 `NotRestoredWarning` names what is missing. Pass `llm=` to `resume` to give
 all creatures a model again; `creature.agent.add_tool(...)` and
 `await creature.agent.add_plugin(...)` give the rest back.
+
+A creature that was given a model object uses it for everything that has no
+model of its own in the settings: its turns, compaction, session titles,
+sub-agents and the creatures it starts on the same machine. The object cannot
+go to another machine; a creature started there uses the default model of that
+machine, and the result of `group_add_node` says so.
 
 A team built in Python and saved by an earlier version may hold the settings
 of its first creature only. The others then keep their conversation and last

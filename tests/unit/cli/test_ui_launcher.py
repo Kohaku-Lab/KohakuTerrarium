@@ -70,10 +70,12 @@ def test_anything_else_installs_nothing_and_leaves_the_command(
     assert "Nothing to start yet" in out and "kt install @kt-biome" in out
 
 
-def test_a_failed_install_ends_with_its_code(monkeypatch):
+def test_a_failed_install_starts_the_plain_creature(monkeypatch, capsys):
+    """Without a network the first ``kt`` still opens, and names the later way."""
     t = _Terminal(monkeypatch, [NOTHING], "y", installed=1)
-    assert ui.main([]) == 1
-    assert t.installs == ["@kt-biome"]
+    assert ui.main([]) == 0
+    assert t.installs == ["@kt-biome"] and t.runs == [OWN_CREATURE]
+    assert "kt install @kt-biome" in capsys.readouterr().out
 
 
 def test_an_install_that_brings_nothing_is_not_offered_twice(monkeypatch, capsys):
