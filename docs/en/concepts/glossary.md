@@ -119,7 +119,8 @@ explicitly listen on. Full:
 The notes of a creature: short named texts it writes with the `memory`
 tool. When older messages are summarized, the notes stand behind the
 summary word for word. You see and change them in the Memory panel or
-with `/memory`. They belong to one session; a *kept* note is also there in
+with `/memory`. They belong to one session; a *team* note is
+shared by all creatures of a graph, and a *kept* note is also there in
 later sessions, usually those in the same project folder. Full:
 [history and compaction](modules/history-and-compaction.md#the-creatures-memory).
 

@@ -3,9 +3,10 @@
 from typing import Any
 
 from kohakuterrarium.core.memory.kept.notes import kept_of
-from kohakuterrarium.core.memory.model import KEPT, SESSION, USER, check_name
+from kohakuterrarium.core.memory.model import KEPT, SESSION, TEAM, USER, check_name
 from kohakuterrarium.core.memory.store import NoteConflict
-from kohakuterrarium.core.memory.where import move_to_kept
+from kohakuterrarium.core.memory.team.board import team_of
+from kohakuterrarium.core.memory.where import move_to_shared, shared_places
 from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
 from kohakuterrarium.utils.logging import get_logger
 
@@ -34,16 +35,20 @@ def agent_patch_scratchpad(
 
 
 def agent_memory(agent: Any) -> dict[str, Any]:
-    """The notes of the live branch and the kept ones as last read, the newest first.
+    """The notes of the live branch, the team and the kept ones, the newest first.
 
-    ``kept`` tells whom the kept notes are shared with, None when there are none.
+    ``kept`` tells whom the kept notes are shared with and where they lie, None
+    when there are none; ``team`` whether others would see a team note.
     """
-    kept = kept_of(agent)
+    kept, team = kept_of(agent), team_of(agent)
     notes = [*reversed(agent.scratchpad.notes.current().values())]
-    if kept is not None:
-        notes += reversed(kept.current().values())
-    place = kept.place.to_dict() if kept is not None and kept.place else None
-    return {"notes": [note.to_dict() for note in notes], "kept": place}
+    for shared in shared_places(agent).values():
+        notes += reversed(shared.current().values())
+    return {
+        "notes": [note.to_dict() for note in notes],
+        "kept": kept.place.to_dict() if kept is not None and kept.place else None,
+        "team": team is not None and team.shared(),
+    }
 
 
 async def read_memory(agent: Any) -> dict[str, Any]:
@@ -64,12 +69,12 @@ async def agent_change_memory(
 
     ``base`` is the change the user edited, empty for a new note. When the note
     has changed since, nothing is saved and ``conflict`` holds what it says now.
-    A session note saved as ``kept`` moves there.
+    A session note saved as ``kept`` or ``team`` moves there.
     """
-    kept = kept_of(agent)
-    if where not in (SESSION, KEPT):
+    if where not in (SESSION, TEAM, KEPT):
         raise ValueError(f"Unknown place for a note: {where}")
-    if where == KEPT and kept is None:
+    shared = shared_places(agent).get(where)
+    if where != SESSION and shared is None:
         raise ValueError("The memory of this creature is off")
     pad = agent.scratchpad
     name = check_name(name)
@@ -77,10 +82,10 @@ async def agent_change_memory(
         raise ValueError(f"A plugin keeps its own data under the name '{name}'")
     conflict = None
     try:
-        if where == KEPT and text is None:
-            await kept.delete(name, USER, base=base)
-        elif where == KEPT:
-            await move_to_kept(pad.notes, kept, name, text, USER, base=base)
+        if shared is not None and text is None:
+            await shared.delete(name, USER, base=base)
+        elif shared is not None:
+            await move_to_shared(pad.notes, shared, name, text, USER, base=base)
         elif text is None:
             pad.notes.delete(name, USER, base=base)
         else:

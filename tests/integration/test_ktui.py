@@ -604,7 +604,8 @@ async def _change_a_note(shell: KtuiShell, app: App) -> None:
     app.inject({"key": "enter"})
     await _until(lambda: "delete" in screen(), "what can be done with it")
     assert "keep it for later sessions" in screen()
-    app.inject({"key": "down"}, {"key": "down"}, {"key": "enter"})
+    assert "share it with the team" not in screen(), "it is alone in its graph"
+    app.inject({"text": "delete"}, {"key": "enter"})
     await _until(lambda: "≡ plan" not in screen(), "gone")
     app.inject({"key": "esc"}, {"key": "alt+1"})
     await _until(lambda: shell.chrome.page == "chat", "the conversation again")

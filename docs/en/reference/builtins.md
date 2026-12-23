@@ -234,10 +234,12 @@ gets the former tool (`action` `get` | `set` | `delete` | `list`, `key`,
 `value`) on the same notes.
 
 - Args: `action` (`write` | `edit` | `read` | `delete`), `name`, `content`,
-  `old` (for `edit`: the text to replace), `where` (`session` | `kept`).
+  `old` (for `edit`: the text to replace), `where` (`session` | `team` | `kept`).
 - A kept note is there in later sessions too; `memory.folder` in the config
-  says in which. Without `where` a note is found in either place, and a new one
-  belongs to the session.
+  says in which. A team note is shared by all creatures of the graph; the place
+  is offered while there is more than one. Without `where` a note is looked for in
+  the session, then the team, then the kept ones, and a new one belongs to the
+  session.
 - Keys in a known format are masked when a note is saved.
 
 **`search_history`**: Search what the session said and did before. Each hit

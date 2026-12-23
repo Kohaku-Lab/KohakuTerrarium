@@ -10,8 +10,9 @@ const url = (session, creature) =>
 
 export const memoryAPI = {
   /**
-   * `{notes, kept}`: the newest first, each with `where` it is ("session" or "kept"),
-   * and `{kind, name}` of whom kept notes are shared with, or null.
+   * `{notes, kept, team}`: the newest first, each with `where` it is ("session", "team"
+   * or "kept"); `{kind, name, path}` of whom kept notes are shared with and the folder
+   * they lie in, or null; and whether others would see a team note.
    */
   async read(session, creature) {
     return (await api.get(url(session, creature))).data
@@ -19,7 +20,8 @@ export const memoryAPI = {
   /**
    * Save a note, or delete it when `text` is null. `base` is the `change_id` that
    * was edited, "" for a new note; when the note changed since, nothing is saved
-   * and `conflict` holds what it says now. A session note saved as "kept" moves there.
+   * and `conflict` holds what it says now. A session note saved as
+   * "team" or "kept" moves there.
    */
   async write(session, creature, { name, text, base, where }) {
     return (await api.put(url(session, creature), { name, text, base, where })).data

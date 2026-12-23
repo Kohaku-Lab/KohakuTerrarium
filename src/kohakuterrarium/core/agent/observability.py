@@ -8,8 +8,14 @@ from typing import Any
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
-from kohakuterrarium.core.memory.model import CHANGED_EVENT, NoteChange, Pair
+from kohakuterrarium.core.memory.model import (
+    CHANGED_EVENT,
+    TOOL_NAME,
+    NoteChange,
+    Pair,
+)
 from kohakuterrarium.core.memory.store import NotesHost, notes_of
+from kohakuterrarium.core.memory.team.notes import TeamNotes
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -86,12 +92,22 @@ _KEPT_HOST = KeptHost(changed=_record_note, noticed=_tell_clients)
 def wire_memory(agent: Any) -> None:
     """Let the notes follow the agent's branches and report every change."""
     notes = notes_of(agent)
-    agent.kept_notes = None
+    agent.kept_notes = agent.team_notes = None
     if notes is None:
         return
     notes.bind(agent, _NOTES_HOST)
     if (agent.config.memory or {}).get("enabled", True):
         agent.kept_notes = KeptNotes(agent, notes, _KEPT_HOST)
+        agent.team_notes = TeamNotes(
+            agent,
+            notes,
+            changed=_record_note,
+            noticed=_tell_clients,
+            name_of=shown_name,
+        )
+        tool = agent.registry.get_tool(TOOL_NAME)
+        if tool is not None:
+            tool.has_team = agent.team_notes.shared
 
 
 def wire_scratchpad_observer(agent: Any) -> None:

@@ -9,6 +9,8 @@ from kohakuterrarium.core.memory.model import (
     EARLIER,
     KEPT,
     OUTSIDE,
+    SESSION,
+    TEAM,
     USER,
     NoteChange,
 )
@@ -58,6 +60,8 @@ def author_name(by: str) -> str:
 
 def _title(note: NoteChange) -> str:
     facts = []
+    if note.where == TEAM:
+        facts.append("shared with your team")
     if note.where == KEPT:
         facts.append(f"kept since {datetime.fromtimestamp(note.at):%Y-%m-%d}")
     if who := author_name(note.by):
@@ -84,18 +88,20 @@ def render_block(
     notes: Iterable[NoteChange],
     budget: int,
     head: str,
+    *,
+    team: Iterable[NoteChange] = (),
     kept: Iterable[NoteChange] = (),
 ) -> tuple[str, list[NoteChange]]:
     """The notes to attach, the newest first, and those among them that are whole.
 
     Notes are whole while ``budget`` tokens last. The first that does not fit
-    comes by its beginning, the others by name and first line. The ``kept``
-    notes come last and take half of the budget at most.
+    comes by its beginning, the others by name and first line. Those of the
+    ``team`` follow, and the ``kept`` ones come last and take half at most.
     """
     left, shown, named = budget, [], []
     whole = []
     count = 0
-    own, others = list(notes)[::-1], list(kept)[::-1]
+    own, others = [*list(notes)[::-1], *list(team)[::-1]], list(kept)[::-1]
     for note in [*own, *others]:
         if count == len(own):
             left = min(left, budget // KEPT_PART)
@@ -115,7 +121,8 @@ def render_block(
             left = 0
         else:
             left = 0
-            named.append(f"- {note.name}: {first_line(text)}")
+            place = "" if note.where == SESSION else f" ({note.where})"
+            named.append(f"- {note.name}{place}: {first_line(text)}")
     if not count:
         return "", []
     parts = [head, *shown]
@@ -134,7 +141,7 @@ def list_lines(notes: Iterable[NoteChange]) -> str:
     for note in reversed(list(notes)):
         changed = datetime.fromtimestamp(note.at).strftime("%Y-%m-%d %H:%M")
         text = note.text or ""
-        kept = "kept, " if note.where == KEPT else ""
+        place = "" if note.where == SESSION else f"{note.where}, "
         size = f"{len(text)} characters"
-        lines.append(f"- {note.name} ({kept}{size}, {changed}): {first_line(text)}")
+        lines.append(f"- {note.name} ({place}{size}, {changed}): {first_line(text)}")
     return "\n".join(lines)
