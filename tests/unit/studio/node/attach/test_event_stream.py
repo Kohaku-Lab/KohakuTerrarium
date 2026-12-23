@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.core.compact.manager import CompactConfig
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.jobs.serial_lock import LockedCall
 from kohakuterrarium.llm.cost import no_cost
@@ -61,7 +62,7 @@ class TestSessionInfoFrame:
         agent = _FakeAgent(name="alice")
         agent.session_store = store
         agent.compact_manager = SimpleNamespace(
-            config=SimpleNamespace(max_tokens=8000, threshold=0.75)
+            config=CompactConfig(max_tokens=8000, threshold=0.75)
         )
         return SimpleNamespace(name="alice", agent=agent, config_name="cfg")
 
