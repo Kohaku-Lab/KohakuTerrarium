@@ -42,16 +42,20 @@ export function elementOf(name) {
   return controlsInView().find(([known]) => known === name)?.[1] || null
 }
 
+// A tab that is chosen, a part that is unfolded.
+const OPEN = '[aria-selected="true"], [aria-expanded="true"]'
+
 /**
  * The control to frame for `name`: its own, or while that is not in the page the one that
- * has to be opened before, as `{element, first}`; null when neither is there.
+ * has to be opened before, as `{element, first}`; null when neither is there, or when that
+ * one is open and the control is still missing.
  */
 export function wayTo(name) {
   const element = elementOf(name)
   if (element) return { element, first: false }
   const behind = controlOf(name)?.behind
   const way = behind && wayTo(behind.endsWith(":") ? behind + name.split(":")[1] : behind)
-  return way ? { element: way.element, first: true } : null
+  return way && !way.element.matches(OPEN) ? { element: way.element, first: true } : null
 }
 
 /** Whether something that is there makes the step unnecessary. */

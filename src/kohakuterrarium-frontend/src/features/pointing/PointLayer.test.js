@@ -143,6 +143,21 @@ it("shows first what has to be opened, when whoever made the guide left that out
   list.remove()
 })
 
+it("waits behind a tab that is open already, instead of asking to open it", async () => {
+  const tab = put('<button data-control="gem.settings" id="tab">Settings</button>').firstChild
+  point([{ control: "chat.add", text: "Connect it here" }])
+  await nextTick()
+  await show()
+  await show()
+  expect(document.querySelector("[data-pointed]")).toBe(tab)
+  tab.setAttribute("aria-selected", "true")
+  await show()
+  await show()
+  await show()
+  expect(document.querySelector("[data-pointed]")).toBeNull()
+  expect(find("point-wait")).not.toBeNull()
+})
+
 it("opens the place of a control that is not in view, and a click beside ends it", async () => {
   point([{ control: "keys.unfold", text: "Here", done: "click" }])
   expect(opened).toEqual(["settings/providers"])
