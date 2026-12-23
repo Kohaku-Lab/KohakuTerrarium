@@ -89,8 +89,8 @@
                   </el-popconfirm>
                 </div>
               </div>
-              <div class="kt-text-caption text-warm-500 font-mono">
-                <span v-if="server.command">{{ server.command }} {{ (server.args || []).join(" ") }}</span>
+              <div class="kt-text-caption text-warm-500 font-mono [overflow-wrap:anywhere]">
+                <span v-if="server.command">{{ server.command }} {{ argsText(server.args) }}</span>
                 <span v-if="server.url">{{ server.url }}</span>
               </div>
             </div>
@@ -236,6 +236,7 @@ import { invalidateProviderModels } from "@/platform/api/providerModels"
 
 const auth = useAuthStore()
 import { configAPI, settingsAPI } from "@/platform/api/api"
+import { argsOf, argsText } from "@/features/settings/modules/commandArgs"
 import { MCP_TRANSPORT_OPTIONS, transportOption } from "@/features/settings/modules/mcpTransports"
 
 const { t } = useI18n()
@@ -605,7 +606,7 @@ async function addMCPServer() {
       name: mcpForm.name,
       transport: mcpForm.transport,
       command: stdio ? mcpForm.command : "",
-      args: stdio && mcpForm.argsStr ? mcpForm.argsStr.split(/\s+/).filter(Boolean) : [],
+      args: stdio ? argsOf(mcpForm.argsStr) : [],
       url: stdio ? "" : mcpForm.url,
     }
     await settingsAPI.addMCP(payload)
