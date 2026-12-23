@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { _replayEvents, useChatStore } from "@/stores/chat"
+import { useLocaleStore } from "@/stores/locale"
 
 import ChatMessage from "../ChatMessage.vue"
 
@@ -47,6 +48,25 @@ describe("an error in the chat", () => {
       expect(tones.map((c) => c.includes("is-stopped"))).toEqual([true, false])
       expect(tones.map((c) => c.includes("is-error"))).toEqual([false, true])
     }
+  })
+
+  it("says that a turn was stopped and why in the user's language, and keeps other reasons", () => {
+    useLocaleStore().setLocale("de")
+    const shown = (content, stopped) =>
+      mount(ChatMessage, {
+        props: {
+          message: { id: "e1", role: "error", errorType: "Stopped", content, stopped },
+          messageIdx: 0,
+          tabId: "main",
+        },
+      })
+        .get("[data-test='error-row']")
+        .text()
+    const refused = "the same call was refused 10 times (bash)"
+    expect(shown(refused, true)).toBe("Gestopptderselbe Aufruf wurde 10-mal abgelehnt (bash)")
+    expect(shown("budget used up", true)).toBe("Gestopptbudget used up")
+    expect(shown(refused, false)).toContain(refused)
+    useLocaleStore().setLocale("en")
   })
 
   it("is a plain row when the row says all of it", async () => {

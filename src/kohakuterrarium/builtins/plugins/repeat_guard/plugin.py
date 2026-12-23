@@ -151,6 +151,7 @@ class RepeatGuardPlugin(BasePlugin):
         if times < limit:
             return None
         self._refused.clear()
+        # The web chat translates this sentence (``utils/stopReason.js``).
         return StopTurn(f"the same call was refused {times} times ({call.name})")
 
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> None:
