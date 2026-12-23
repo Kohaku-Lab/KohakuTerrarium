@@ -51,7 +51,12 @@ from kohakuterrarium.core.conversation.pinned import PinnedContext
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_catalog
 from kohakuterrarium.core.tools.output import materialize_image_part
-from kohakuterrarium.errors import InvalidRequestError, ResponseStreamError
+from kohakuterrarium.core.tools.text_arguments import decode_tool_call
+from kohakuterrarium.errors import (
+    InvalidRequestError,
+    ResponseStreamError,
+    UnusableResponseError,
+)
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.message import (
     ContentPart,
@@ -448,7 +453,7 @@ class Controller:
                         assistant_content += chunk
                         if chunk:
                             yield TextEvent(text=chunk)
-            except ResponseStreamError as exc:
+            except (ResponseStreamError, UnusableResponseError) as exc:
                 await record_incomplete_assistant(self, assistant_content, exc)
                 raise
         self._log_token_usage()
@@ -599,9 +604,11 @@ class Controller:
                                 )
                                 assistant_content += text
                                 yield result_event
+                            elif isinstance(event, ToolCallEvent):
+                                yield decode_tool_call(event, self.registry)
                             else:
                                 yield event
-            except ResponseStreamError as exc:
+            except (ResponseStreamError, UnusableResponseError) as exc:
                 for event in self._parser.flush():
                     if isinstance(event, TextEvent):
                         yield event
@@ -613,6 +620,8 @@ class Controller:
                     text, result_event = await self._execute_command_inline(event)
                     assistant_content += text
                     yield result_event
+                elif isinstance(event, ToolCallEvent):
+                    yield decode_tool_call(event, self.registry)
                 else:
                     yield event
 

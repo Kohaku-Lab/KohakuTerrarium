@@ -131,7 +131,7 @@ _OR_REASONING_TOGGLE_GROUP: dict[str, dict[str, Any]] = {
 # ``thinking`` and ``output_config`` are passed through from ``extra_body``.
 # Effort availability by model (2026-07 docs):
 #   - Opus 4.6 / Sonnet 4.6:                  low / medium / high / max
-#   - Opus 4.7 / 4.8, Sonnet 5, Fable 5:      low / medium / high / xhigh / max
+#   - Opus 4.7+, Sonnet 5+, Haiku 5.5, Fable: low / medium / high / xhigh / max
 # Fast mode (Opus 4.7/4.8) requires beta headers and is not enabled here.
 _ANTHROPIC_EFFORT_46_GROUP: dict[str, dict[str, Any]] = {
     "low": {"extra_body.output_config.effort": "low"},

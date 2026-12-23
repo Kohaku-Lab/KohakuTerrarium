@@ -571,6 +571,7 @@ export default {
   "chat.cachedInputTokens": "キャッシュ済み入力トークン",
   "chat.cumulativeOutputTokens": "累計出力トークン",
   "chat.contextTitle": "コンテキスト: {current} / {limit}",
+  "chat.skillInstructions": "スキルの指示",
 
   "activity.jobs": ({ count }) => `${count} 件のジョブ`,
   "activity.context": "コンテキスト",
@@ -863,9 +864,6 @@ export default {
   "studio.moduleOptions.notifyBgComplete": "バックグラウンド完了通知",
   "studio.moduleOptions.notifyBgCompleteLabel":
     "バックグラウンド実行したこのツールが完了したらコントローラーに通知する",
-  "studio.moduleOptions.interactive": "対話型",
-  "studio.moduleOptions.interactiveLabel":
-    "コンテキスト更新のため、ターン間でサブエージェントを起動したままにする",
   "studio.moduleOptions.canModify": "ファイル変更を許可",
   "studio.moduleOptions.canModifyLabel":
     "このサブエージェントにファイル変更ツール（write / edit）の使用を許可する",
@@ -1092,7 +1090,6 @@ export default {
   "studio.module.form.subagentFlags": "フラグ",
   "studio.module.form.stateless":
     "ステートレス — 実行ごとに新しいコンテキストを使います（ツール利用サブエージェントに推奨）",
-  "studio.module.form.interactive": "対話型 — コンテキスト更新のため親ターン間で維持します",
   "studio.module.form.canModify":
     "ファイル変更ツール（write / edit）を許可します。本当に必要な場合以外はオフにしてください。",
   "studio.module.form.subagentTools": "許可するツール",

@@ -86,7 +86,7 @@ class SubAgentConfigItem:
     description: str | None = None
     tools: list[str] = field(default_factory=list)
     can_modify: bool = False
-    interactive: bool = False  # Whether agent stays alive for context updates
+    interactive: bool = False  # Accepted with a warning; has no effect.
     options: dict[str, Any] = field(default_factory=dict)
 
 

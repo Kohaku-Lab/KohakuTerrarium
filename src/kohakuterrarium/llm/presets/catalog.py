@@ -359,6 +359,20 @@ PRESETS: dict[str, dict[str, Any]] = {
             "cache": _ANTHROPIC_CACHE_GROUP,
         },
     },
+    "claude-opus-5.6": {
+        "provider": "anthropic",
+        "model": "claude-opus-5-6",
+        "max_context": 1000000,
+        # Requires 30-day data retention on the organization or workspace.
+        "extra_body": {
+            "thinking": {"type": "adaptive", "display": "summarized"},
+            "output_config": {"effort": "medium"},
+        },
+        "variation_groups": {
+            "reasoning": _ANTHROPIC_EFFORT_47_GROUP,
+            "cache": _ANTHROPIC_CACHE_GROUP,
+        },
+    },
     "claude-opus-5.5": {
         "provider": "anthropic",
         "model": "claude-opus-5-5",
@@ -379,6 +393,19 @@ PRESETS: dict[str, dict[str, Any]] = {
         "extra_body": {
             "thinking": {"type": "adaptive", "display": "summarized"},
             "output_config": {"effort": "high"},
+        },
+        "variation_groups": {
+            "reasoning": _ANTHROPIC_EFFORT_47_GROUP,
+            "cache": _ANTHROPIC_CACHE_GROUP,
+        },
+    },
+    "claude-sonnet-5.6": {
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-6",
+        "max_context": 1000000,
+        "extra_body": {
+            "thinking": {"type": "adaptive", "display": "summarized"},
+            "output_config": {"effort": "medium"},
         },
         "variation_groups": {
             "reasoning": _ANTHROPIC_EFFORT_47_GROUP,
@@ -503,6 +530,17 @@ PRESETS: dict[str, dict[str, Any]] = {
         },
         "variation_groups": {"reasoning": _OR_REASONING_GROUP_TOP},
     },
+    "claude-opus-5.6-or": {
+        "provider": "openrouter",
+        "model": "anthropic/claude-opus-5.6",
+        "max_context": 1000000,
+        "max_output": 128000,
+        "extra_body": {
+            "reasoning": {"enabled": True, "effort": "medium"},
+            "cache_control": {"type": "ephemeral"},
+        },
+        "variation_groups": {"reasoning": _OR_REASONING_GROUP_TOP},
+    },
     "claude-opus-5.5-or": {
         "provider": "openrouter",
         "model": "anthropic/claude-opus-5.5",
@@ -521,6 +559,17 @@ PRESETS: dict[str, dict[str, Any]] = {
         "max_output": 128000,
         "extra_body": {
             "reasoning": {"enabled": True, "effort": "high"},
+            "cache_control": {"type": "ephemeral"},
+        },
+        "variation_groups": {"reasoning": _OR_REASONING_GROUP_TOP},
+    },
+    "claude-sonnet-5.6-or": {
+        "provider": "openrouter",
+        "model": "anthropic/claude-sonnet-5.6",
+        "max_context": 1000000,
+        "max_output": 128000,
+        "extra_body": {
+            "reasoning": {"enabled": True, "effort": "medium"},
             "cache_control": {"type": "ephemeral"},
         },
         "variation_groups": {"reasoning": _OR_REASONING_GROUP_TOP},

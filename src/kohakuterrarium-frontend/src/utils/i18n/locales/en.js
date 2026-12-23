@@ -1115,9 +1115,6 @@ export default {
   "studio.moduleOptions.notifyBgComplete": "Background completion",
   "studio.moduleOptions.notifyBgCompleteLabel":
     "Notify the controller when a backgrounded run of this tool finishes",
-  "studio.moduleOptions.interactive": "Interactive",
-  "studio.moduleOptions.interactiveLabel":
-    "Keep the sub-agent alive between turns for context updates",
   "studio.moduleOptions.canModify": "Can modify files",
   "studio.moduleOptions.canModifyLabel":
     "Allow this sub-agent to use file-modifying tools (write / edit)",
@@ -1341,8 +1338,6 @@ export default {
   "studio.module.form.subagentFlags": "Flags",
   "studio.module.form.stateless":
     "Stateless — a fresh context every run (recommended for tool-use sub-agents)",
-  "studio.module.form.interactive":
-    "Interactive — keep alive between parent turns for context updates",
   "studio.module.form.canModify":
     "Allow file-modifying tools (write / edit). Leave off unless genuinely needed.",
   "studio.module.form.subagentTools": "Tools granted",
@@ -1755,6 +1750,7 @@ export default {
   "shell.stats.uiVersion": "UI version",
   "shell.stats.loading": "Loading…",
   "chat.tool.savedArtifacts": "Saved files",
+  "chat.skillInstructions": "Skill instructions",
   "shell.stats.liveThroughput": "Live throughput",
   "shell.stats.liveThroughputCaveat": "last 5 min · per minute",
   "shell.stats.llmCalls": "LLM calls",

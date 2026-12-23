@@ -376,7 +376,7 @@ class TestApiStudioJourney:
         )
         assert resp.status_code == 200
         sub_params = {p["name"] for p in resp.json()["params"]}
-        assert {"max_turns", "interactive"} <= sub_params
+        assert {"max_turns", "timeout"} <= sub_params
         resp = client.post(
             "/api/studio/module_schema", json={"kind": "plugins", "type": "builtin"}
         )

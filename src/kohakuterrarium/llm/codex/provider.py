@@ -15,7 +15,11 @@ import httpx
 AsyncOpenAI = None
 HAS_OPENAI = importlib.util.find_spec("openai") is not None
 
-from kohakuterrarium.errors import LLMNotConfiguredError, ResponseStreamError
+from kohakuterrarium.errors import (
+    LLMNotConfiguredError,
+    ResponseStreamError,
+    UnusableResponseError,
+)
 from kohakuterrarium.llm.responses import ws_options
 from kohakuterrarium.llm.base import (
     BaseLLMProvider,
@@ -43,6 +47,7 @@ from kohakuterrarium.llm.codex.rate_limits import (
 )
 from kohakuterrarium.llm.codex.stream import process_codex_event, stream_codex_ws_turn
 from kohakuterrarium.llm.codex.ws import CodexWSMixin
+from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
 from kohakuterrarium.llm.recovery.errors import (
     ErrorClass,
@@ -50,6 +55,7 @@ from kohakuterrarium.llm.recovery.errors import (
     backoff_delay,
     classify_openai_error,
 )
+from kohakuterrarium.llm.recovery.outcome import declined_by_error
 from kohakuterrarium.llm.responses.ws import ResponsesWSError, ResponsesWSSession
 from kohakuterrarium.llm.stream.replay import ReplayFilter
 from kohakuterrarium.llm.responses.ws_recovery import (
@@ -122,6 +128,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         self._last_assistant_parts: list[Any] = []
         self._last_assistant_extra_fields: dict[str, Any] = {}
         self._reasoning = ResponsesReasoningCollector()
+        self._outcome = ResponsesOutcome()
         self.prompt_cache_key: str | None = None
 
     @property
@@ -331,6 +338,10 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                                 yield text
                     return
                 except Exception as exc:
+                    if isinstance(exc, UnusableResponseError):
+                        raise
+                    if declined := declined_by_error(exc, self.model):
+                        raise declined from exc
                     refused = isinstance(exc, ResponseStreamError)
                     if refused and not exc.context_overflow:
                         raise
@@ -417,6 +428,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         self._last_assistant_parts = []
         self._last_assistant_extra_fields = {}
         self._reasoning = ResponsesReasoningCollector()
+        self._outcome = ResponsesOutcome()
         await self._ensure_valid_token()
 
         if not self._client:

@@ -3905,7 +3905,9 @@ class TestMultiNodeApiIntegration:
 
         dispatched: list[str] = []
 
-        async def _fake_remote(websocket, service, creature_info, session_id):
+        async def _fake_remote(
+            websocket, service, creature_info, session_id, authority
+        ):
             dispatched.append(creature_info.creature_id)
             await websocket.send_json({"type": "idle", "source": "test"})
 

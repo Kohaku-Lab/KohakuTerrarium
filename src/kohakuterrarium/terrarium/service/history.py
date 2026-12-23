@@ -10,6 +10,7 @@ from kohakuterrarium.session.history.paging import page_channels
 from kohakuterrarium.session.history.records import history_detail, history_page
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids
+from kohakuterrarium.terrarium.session.reading import readable_store
 
 
 class HistoryServiceProtocol(Protocol):
@@ -83,16 +84,16 @@ class LocalHistoryServiceMixin:
 
     def _history_source(self, creature_id: str):
         creature = self._engine.get_creature(creature_id)
-        store = getattr(
-            creature.agent, "session_store", None
-        ) or self._engine._session_stores.get(creature.graph_id)
+        store = getattr(creature.agent, "session_store", None) or readable_store(
+            self._engine, creature.graph_id
+        )
         if store is None:
             raise KeyError(creature_id)
         return creature, store
 
     async def channel_history_page(self, graph_id: str, name: str, **kwargs) -> dict:
         envelope = {"session_id": graph_id, "creature_id": f"ch:{name}"}
-        store = self._engine._session_stores.get(graph_id)
+        store = readable_store(self._engine, graph_id)
         if store is not None:
             return await store.run(
                 history_page,
@@ -106,7 +107,7 @@ class LocalHistoryServiceMixin:
         return channel_list_page(messages, graph_id, name, **kwargs)
 
     async def channel_history_detail(self, graph_id: str, name: str, **kwargs) -> dict:
-        store = self._engine._session_stores.get(graph_id)
+        store = readable_store(self._engine, graph_id)
         if store is not None:
             return await store.run(
                 history_detail, store, f"ch:{name}", session_id=graph_id, **kwargs

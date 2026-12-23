@@ -6,12 +6,12 @@
  * or the host changes.
  */
 
-import { wsUrl } from "@/utils/wsUrl"
+import { openSocket } from "@/utils/wsUrl"
 
 const PATH = "/ws/extensions/owner"
 const MAX_BACKOFF_MS = 15000
 
-let _factory = (url) => new WebSocket(url)
+let _factory = openSocket
 let _socket = null
 let _seq = 0
 let _attempt = 0
@@ -20,7 +20,7 @@ const _subs = new Map()
 
 /** Replace the WebSocket constructor; for tests. */
 export function setOwnerSocketFactory(factory) {
-  _factory = factory || ((url) => new WebSocket(url))
+  _factory = factory || openSocket
 }
 
 function send(message) {
@@ -39,7 +39,7 @@ function subscribeMessage(id, params) {
 
 function connect() {
   if (_socket || !_subs.size) return
-  const socket = _factory(wsUrl(PATH))
+  const socket = _factory(PATH)
   _socket = socket
   socket.onopen = () => {
     _attempt = 0

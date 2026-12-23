@@ -40,6 +40,7 @@ from kohakuterrarium.core.config.types import (
     OutputConfig,
 )
 from kohakuterrarium.core.conversation.continuation import live_branch_path
+from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session.history.replay import (
@@ -984,6 +985,67 @@ class TestTerrariumIntegration:
             {"creature_id": "ghost_creature"}, context=ctx
         )
         assert deny_ghost.error is not None
+
+        # 10. permgate follows the spawn line: the lead asks before `write`, so
+        # its child and grandchild ask too, each in its own name.
+        lead_agent.plugins.enable("permgate")
+        await lead_agent.plugins.load_pending()
+        lead_agent.plugin_options.set("permgate", {"gated_tools": ["write"]})
+        gated_yaml = tmp_path / "gated.yaml"
+        gated_yaml.write_text(
+            "name: gated\nsystem_prompt: You are gated.\n"
+            "tool_format: bracket\ninput:\n  type: none\n"
+            "output:\n  type: stdout\ntools:\n  - name: write\n"
+            "plugins:\n  - name: permgate\n    options:\n"
+            "      gated_tools: [bash]\n      allowlist: [write]\n",
+            encoding="utf-8",
+        )
+
+        async def asked_by(creature_id):
+            while True:
+                infos = {c.creature_id: c for c in await service.list_creatures()}
+                if infos[creature_id].turn["state"] == "waiting":
+                    return infos[creature_id].name
+                await asyncio.sleep(0.01)
+
+        kid = await GroupAddNodeTool()._execute(
+            {"config_path": str(gated_yaml), "name": "kid"}, context=ctx
+        )
+        assert kid.error is None, kid.error
+        kid_id = json.loads(kid.output)["creature_id"]
+        grandkid = await GroupSpawnChildTool()._execute(
+            {"config_ref": str(gated_yaml), "name": "grandkid"},
+            context=_ctx_for(service, kid_id),
+        )
+        assert grandkid.error is None, grandkid.error
+        grandkid_id = json.loads(grandkid.output)["creature_id"]
+        for creature_id, name, answer in (
+            (kid_id, "kid", "deny"),
+            (grandkid_id, "grandkid", "allow_once"),
+        ):
+            agent = engine.get_creature(creature_id).agent
+            target = tmp_path / f"{name}.txt"
+            agent.llm.script = [
+                ScriptEntry(f"[/write]\n@@path={target}\nhello\n[write/]"),
+                ScriptEntry("done"),
+            ]
+            agent.llm.call_count = 0
+            turn = asyncio.create_task(
+                engine.get_creature(creature_id).inject_input("write it")
+            )
+            assert await asyncio.wait_for(asked_by(creature_id), timeout=5) == name
+            assert not target.exists()
+            # Somebody watches the lead's page, so the question can be answered.
+            assert agent.output_router.attended is True
+            (question,) = agent.output_router.widgets.pending_replies
+            agent.output_router.submit_reply(
+                UIReply(event_id=question, action_id=answer)
+            )
+            await asyncio.wait_for(turn, timeout=5)
+            assert target.exists() is (answer == "allow_once")
+            saved = agent.session_store.state[f"{agent.config.name}:plugin_options"]
+            assert saved["permgate"]["gated_tools"] == ["bash", "write"]
+            assert saved["permgate"]["allowlist"] == []
 
         await service.shutdown()
 

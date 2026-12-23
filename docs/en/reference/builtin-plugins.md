@@ -339,7 +339,8 @@ Implementation: `src/kohakuterrarium/builtins/plugins/repeat_guard/plugin.py`.
   sub-agent run has its own instance, so one agent's failures never block
   another agent that shares the same tool. A call that another plugin blocks
   (`sandbox`, `budget`, `permgate`) never runs, so it is not a failure; it
-  counts as a refusal. Counts are not saved with the session.
+  counts as a refusal. A command that `sandbox` refuses to start from inside
+  `bash` counts as both. Counts are not saved with the session.
 - **Refusal**: a tool or sub-agent call that was not run, because a plugin
   blocked it (this one included), the tool is unknown or turned off, or the
   sub-agent could not start. Refusals are counted per call, so two refused calls
@@ -353,8 +354,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/repeat_guard/plugin.py`.
   sub-agent ends its run, and its parent reads the reason. `/persistent` pauses
   until the user's next message.
 - **Not covered**: a model that changes the arguments every time (set
-  `max_iterations` for that), interactive sub-agents, which carry no plugins and
-  end at their `max_turns`, and agents whose loop runs in an external program.
+  `max_iterations` for that), and agents whose loop runs in an external program.
 
 ### Example
 
@@ -495,6 +495,16 @@ tool server.
 Sub-agents follow the parent's gate: the question goes out on the parent's
 output and names the sub-agent. With no output router on the parent the call is
 denied. See [the parent's policies](../guides/sub-agents.md#the-parents-policies).
+
+A creature spawned by a creature with permgate (`group_add_node`,
+`group_spawn_child`) runs permgate too, and so do the ones it spawns. It starts
+from the spawner's options at that moment, even when its own config leaves
+permgate off. What its own config sets can only make it stricter: a tool passes
+unasked only where both let it pass, and the shorter `timeout_s` counts. "Always
+allow" is not passed on. The question appears on the spawned creature's own
+output, and lists of creatures show that creature as waiting. Where nobody can
+answer, the call waits until `timeout_s` passes. A spawner without permgate passes
+nothing on. Creatures started by a user are not affected.
 
 The web UI and TUI render the approval as an inline prompt on the
 output stream; CLI surfaces it via the same output bus and replies

@@ -124,7 +124,7 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Override LLM profile "
-            "(e.g., codex/gpt-6-sol, gemini, anthropic/claude-sonnet-5.5)"
+            "(e.g., codex/gpt-6-sol, gemini, anthropic/claude-sonnet-5.6)"
         ),
     )
     run_parser.add_argument(
@@ -261,7 +261,7 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Override LLM profile "
-            "(e.g., codex/gpt-6-sol, gemini, anthropic/claude-sonnet-5.5)"
+            "(e.g., codex/gpt-6-sol, gemini, anthropic/claude-sonnet-5.6)"
         ),
     )
     resume_parser.add_argument(

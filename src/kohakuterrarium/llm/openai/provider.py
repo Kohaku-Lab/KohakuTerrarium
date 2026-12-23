@@ -39,6 +39,7 @@ from kohakuterrarium.llm.openai.helpers import (
     tool_call_from_pending,
     tool_calls_from_message,
 )
+from kohakuterrarium.llm.openai.outcome import ChatOutcome, ensure_answered
 from kohakuterrarium.llm.openai.sanitize import (
     log_request_shape,
     strip_internal_message_fields,
@@ -55,6 +56,7 @@ from kohakuterrarium.llm.recovery.errors import (
     classify_openai_error,
     retry_delay,
 )
+from kohakuterrarium.llm.recovery.outcome import declined_by_error
 from kohakuterrarium.llm.responses.ws import ResponsesWSError, ResponsesWSSession
 from kohakuterrarium.llm.responses.ws_recovery import (
     WSRecovery,
@@ -365,6 +367,9 @@ class OpenAIProvider(BaseLLMProvider):
                                 yield text
                     return
                 except Exception as exc:
+                    model = kwargs.get("model", self.config.model)
+                    if declined := declined_by_error(exc, model):
+                        raise declined from exc
                     if recovery is not None and recovery.delivered:
                         raise
                     cls = classify_openai_error(exc)
@@ -490,6 +495,7 @@ class OpenAIProvider(BaseLLMProvider):
         tool_call_stream = ToolCallAccumulator()
         pending_calls = tool_call_stream.calls
         progress = ToolCallProgress()
+        outcome = ChatOutcome()
         segments = TurnSegmentsBuilder()
         reasoning_text = ""
         reasoning_details: list[Any] = []
@@ -511,6 +517,7 @@ class OpenAIProvider(BaseLLMProvider):
                 continue
 
             delta = chunk.choices[0].delta
+            outcome.consume(chunk.choices[0], delta)
 
             if delta.tool_calls:
                 for position, tc_delta in enumerate(delta.tool_calls):
@@ -557,6 +564,7 @@ class OpenAIProvider(BaseLLMProvider):
                 segments.append_text(piece)
                 yield piece
 
+        outcome.ensure_usable(create_kwargs["model"], create_kwargs.get("max_tokens"))
         if pending_calls:
             segments.finalize_tool_call_refs(pending_calls)
             self._last_tool_calls = [
@@ -614,6 +622,9 @@ class OpenAIProvider(BaseLLMProvider):
             try:
                 return await self._raw_complete_chat(current, **kwargs)
             except Exception as exc:
+                model = kwargs.get("model", self.config.model)
+                if declined := declined_by_error(exc, model):
+                    raise declined from exc
                 cls = classify_openai_error(exc)
                 replacement = await self._recover_context(
                     cls, exc, current, overflow_state
@@ -680,8 +691,14 @@ class OpenAIProvider(BaseLLMProvider):
 
         response = await self._open_client().chat.completions.create(**create_kwargs)
 
+        ensure_answered(response)
+        if response.usage:
+            self._last_usage = extract_usage(response.usage)
         choice = response.choices[0]
         message = choice.message
+        outcome = ChatOutcome()
+        outcome.consume(choice, message)
+        outcome.ensure_usable(create_kwargs["model"], create_kwargs.get("max_tokens"))
 
         tool_extra = collect_tool_call_extra(
             [
@@ -741,7 +758,6 @@ class OpenAIProvider(BaseLLMProvider):
             }
 
         if response.usage:
-            self._last_usage = extract_usage(response.usage)
             logger.debug(
                 "Request completed",
                 tokens_in=self._last_usage.get("prompt_tokens"),

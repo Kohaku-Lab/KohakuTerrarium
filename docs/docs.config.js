@@ -3,11 +3,11 @@
  *
  * Multi-locale: each locale has its own sidebar and landing-page copy,
  * but the physical Markdown files live under `docs/<locale>/` and can
- * be a subset — pages missing in a non-default locale fall back to
- * the default locale (English) per the `missingTranslation: "fallback"`
- * policy. The sidebar still lists every page so navigation stays
- * symmetric across locales.
+ * be a subset. The site build stops on a listed page that has no file,
+ * so each locale's sidebar lists only the pages that locale has.
  */
+
+import { existsSync } from "node:fs"
 
 // ---------------------------------------------------------------------------
 // Shared sidebar shape — the same ordered page list for every locale.
@@ -35,6 +35,7 @@ const sidebarStructure = {
     "guides/composition.md",
     "guides/programmatic-usage.md",
     "guides/programmatic-drive.md",
+    "guides/drive-identity-recovery.md",
     "guides/goal.md",
     "guides/sessions.md",
     "guides/memory.md",
@@ -45,19 +46,24 @@ const sidebarStructure = {
     "guides/mcp.md",
     "guides/mcp-server.md",
     "guides/browser.md",
+    "guides/chat-widgets.md",
+    "guides/ui-extensions.md",
     "guides/packages.md",
     "guides/serving.md",
     "guides/laboratory.md",
     "guides/cli-and-ui-equivalents.md",
     "guides/cli-multi-creature.md",
+    "guides/terminal-commands.md",
     "guides/authentication.md",
     "guides/deployment-docker.md",
     "guides/deployment-systemd.md",
     "guides/deployment-reverse-proxy.md",
+    "guides/desktop-app.md",
     "guides/app-update.md",
     "guides/examples.md",
     "guides/frontend-layout.md",
     "guides/split-tabs.md",
+    "guides/multi-chat.md",
   ],
   conceptsRoot: ["concepts/README.md"],
   conceptsFoundations: [
@@ -105,6 +111,7 @@ const sidebarStructure = {
     "concepts/impl-notes/non-blocking-compaction.md",
     "concepts/impl-notes/session-persistence.md",
     "concepts/impl-notes/graph-and-sessions.md",
+    "concepts/impl-notes/bounded-shutdown.md",
   ],
   reference: [
     "reference/README.md",
@@ -115,6 +122,7 @@ const sidebarStructure = {
     "reference/python.md",
     "reference/plugin-hooks.md",
     "reference/http.md",
+    "reference/module-layout-2.2.md",
     "reference/release-notes-1.3.0.md",
   ],
   dev: [
@@ -124,6 +132,19 @@ const sidebarStructure = {
     "dev/frontend.md",
     "dev/testing.md",
   ],
+}
+
+/** The sidebar without the pages that have no file in this locale. */
+function translatedPages(locale, items) {
+  return items
+    .filter(
+      (item) =>
+        typeof item !== "string" ||
+        existsSync(new URL(`./${locale}/${item}`, import.meta.url)),
+    )
+    .map((item) =>
+      item.items ? { ...item, items: translatedPages(locale, item.items) } : item,
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -341,9 +362,7 @@ export default {
   docsDir: "./docs",
   projectRoot: ".",
   defaultLocale: "en",
-  // Pages missing in a non-default locale fall back to English.
-  // Every locale's sidebar can list the full set of pages — missing
-  // files silently render the English content under the localised URL.
+  // The URL of a page without a translation shows the English page.
   missingTranslation: "fallback",
   markdown: {
     stripTitleHeading: true,
@@ -417,7 +436,7 @@ export default {
         ],
         cards: zhTWHomeCards,
       },
-      sidebar: zhTWSidebar,
+      sidebar: translatedPages("zh-TW", zhTWSidebar),
     },
     "zh-CN": {
       label: "简体中文",
@@ -452,7 +471,7 @@ export default {
         ],
         cards: zhCNHomeCards,
       },
-      sidebar: zhCNSidebar,
+      sidebar: translatedPages("zh-CN", zhCNSidebar),
     },
   },
 }

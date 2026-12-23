@@ -27,9 +27,20 @@ _MIN_THRESHOLD_MS = 20.0
 _LOOP_FRAMES = 20
 _OTHER_THREADS = 6
 _SOURCE_ROOTS = ("/site-packages/", "/src/", "/Lib/", "/lib/")
-# Threads whose innermost frame is in one of these are waiting for work.
+# Where a thread that waits for work, a lock or another thread stands.
+# Everything else in these files is a short call that a busy thread makes too.
 _WAITING = frozenset(
-    {"threading.py", "queue.py", "thread.py", "selectors.py", "windows_events.py"}
+    {
+        ("threading.py", "wait"),
+        ("threading.py", "join"),
+        ("threading.py", "_wait_for_tstate_lock"),
+        ("threading.py", "__enter__"),
+        ("threading.py", "run"),
+        ("thread.py", "_worker"),
+        ("selectors.py", "select"),
+        ("selectors.py", "_select"),
+        ("windows_events.py", "_poll"),
+    }
 )
 
 
@@ -184,7 +195,8 @@ class LoopWatchdog:
         for ident, frame in frames.items():
             if ident in (self._loop_thread, threading.get_ident()):
                 continue
-            if os.path.basename(frame.f_code.co_filename) in _WAITING:
+            code = frame.f_code
+            if (os.path.basename(code.co_filename), code.co_name) in _WAITING:
                 continue
             stack = _stack(frame, 60)
             if not stack:

@@ -68,7 +68,7 @@ Positional：
 執行一個任務後結束（`--task` / `--task-file`）：
 
 ```bash
-kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.5 \
+kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   --no-session --task-file task.md > result.md
 ```
 

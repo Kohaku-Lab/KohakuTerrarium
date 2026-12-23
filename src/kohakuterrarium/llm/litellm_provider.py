@@ -21,6 +21,7 @@ from kohakuterrarium.llm.openai.helpers import (
     merge_reasoning_detail_stream,
     pack_reasoning_fields,
 )
+from kohakuterrarium.llm.openai.outcome import ChatOutcome
 from kohakuterrarium.llm.openai.sanitize import strip_internal_message_fields
 from kohakuterrarium.llm.stream.segments import TurnSegmentsBuilder
 from kohakuterrarium.utils.logging import get_logger
@@ -78,7 +79,9 @@ class LiteLLMProvider(BaseLLMProvider):
         params = await asyncio.to_thread(
             self._build_params, messages, tools=tools, stream=True, **kwargs
         )
+        self._last_tool_calls = []
         self._last_assistant_extra_fields = {}
+        outcome = ChatOutcome()
         segments = TurnSegmentsBuilder()
         reasoning_text = ""
         reasoning_details: list[Any] = []
@@ -95,6 +98,7 @@ class LiteLLMProvider(BaseLLMProvider):
                 delta = chunk.choices[0].delta if chunk.choices else None
                 if delta is None:
                     continue
+                outcome.consume(chunk.choices[0], delta)
 
                 if delta_field_present(delta, "reasoning_content"):
                     reasoning_text_seen = True
@@ -142,6 +146,7 @@ class LiteLLMProvider(BaseLLMProvider):
                             if tc.function.arguments:
                                 entry["arguments"] += tc.function.arguments
 
+            outcome.ensure_usable(params["model"], params.get("max_tokens"))
             if (
                 reasoning_text_seen
                 or reasoning_details_seen
@@ -201,6 +206,9 @@ class LiteLLMProvider(BaseLLMProvider):
                     "total_tokens": response.usage.total_tokens or 0,
                 }
             self._last_usage = usage
+            outcome = ChatOutcome()
+            outcome.consume(response.choices[0], message)
+            outcome.ensure_usable(params["model"], params.get("max_tokens"))
 
             extras = {}
             if delta_field_present(message, "reasoning_content"):

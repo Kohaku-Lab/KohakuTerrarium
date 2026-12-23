@@ -21,6 +21,7 @@ from kohakuterrarium.terrarium.resume import manifest as manifest_resume_mod
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -567,6 +568,50 @@ class TestTurnsWhileTheGraphIsStarting:
             ends = [e for e in events if e["type"] == "processing_end"]
             # The startup turn and the one asked for.
             assert len(starts) == len(ends) == 2
+
+    @pytest.mark.parametrize("fail", [False, True])
+    async def test_saved_history_is_readable_during_the_start(
+        self, saved, monkeypatch, fail
+    ):
+        store = SessionStore(saved)
+        for name in ("early", "late"):
+            for kind, text in (("user_message", "hi"), ("text_chunk", f"I am {name}")):
+                store.append_event(
+                    name, kind, {"content": text}, turn_index=1, branch_id=1
+                )
+        store.close(update_status=False)
+        reached, release = self._hold_late_start(monkeypatch, fail=fail)
+        async with Terrarium() as engine:
+            service = LocalTerrariumService(engine)
+
+            async def shown(name):
+                cid = f"{name}_id"
+                page = await service.chat_history_page(cid, stream="events", limit=50)
+                whole = await service.chat_history(cid)
+                branches = await service.chat_branches(cid)
+                texts = [
+                    [e["content"] for e in events if e["type"] == "text_chunk"]
+                    for events in (page["events"], whole["events"])
+                ]
+                chunk = next(e for e in whole["events"] if e["type"] == "text_chunk")
+                one = await service.chat_event(cid, chunk["event_id"])
+                return *texts, len(branches), one["event"]["content"]
+
+            expected = {
+                name: ([f"I am {name}"], [f"I am {name}"], 1, f"I am {name}")
+                for name in ("early", "late")
+            }
+            resuming = asyncio.create_task(engine.adopt_session(str(saved)))
+            await asyncio.wait_for(reached.wait(), 10)
+            assert {name: await shown(name) for name in expected} == expected
+            release.set()
+            if fail:
+                with pytest.raises(RuntimeError, match="start failed"):
+                    await asyncio.wait_for(resuming, 10)
+            else:
+                await asyncio.wait_for(resuming, 10)
+                assert (await shown("late")) == expected["late"]
+            assert engine._restoring_stores == {}
 
     async def test_plugins_read_and_change_saved_state_while_loading(
         self, saved, monkeypatch

@@ -45,6 +45,7 @@ from kohakuterrarium.session.history.replay import project_branch_metadata
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.terrarium.service.command_inventory import build_command_inventory
+from kohakuterrarium.terrarium.session.reading import readable_store
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
@@ -584,6 +585,21 @@ def agent_command_inventory(agent: Any) -> dict[str, Any]:
     return build_command_inventory(agent).to_dict()
 
 
+def find_user_command(agent: Any, name: str) -> Any | None:
+    """Return the command a name or alias means on ``agent``.
+
+    The agent's live registry is first, so a declared override of a built-in holds.
+    """
+    lister = getattr(agent, "list_user_commands", None)
+    registry = lister() if callable(lister) else {}
+    if name in registry:
+        return registry[name]
+    for candidate in registry.values():
+        if name in (getattr(candidate, "aliases", None) or []):
+            return candidate
+    return get_builtin_user_command(name)
+
+
 async def agent_execute_command(
     agent: Any,
     command: str,
@@ -597,7 +613,7 @@ async def agent_execute_command(
 ) -> dict[str, Any]:
     """Run a slash command against ``agent`` with a trusted context.
 
-    Resolves a built-in first, then the agent's LIVE aggregated registry so
+    The agent's LIVE aggregated registry decides what a name means, so
     plugin-contributed commands (e.g. ``/goal``) are reachable over web/Lab.
     The trusted context DTO (service / engine / focused creature / principal /
     operator) rides in ``UserCommandContext.extra`` so Drive-aware commands can
@@ -605,23 +621,16 @@ async def agent_execute_command(
     context and MUST pass ``is_operator`` explicitly; omission means unprivileged.
     Raises ``ValueError`` for an unknown command name.
     """
-    cmd = get_builtin_user_command(command)
-    if cmd is None:
-        lister = getattr(agent, "list_user_commands", None)
-        registry = lister() if callable(lister) else {}
-        cmd = registry.get(command)
-        if cmd is None:
-            cmd = next(
-                (
-                    candidate
-                    for candidate in registry.values()
-                    if command in (getattr(candidate, "aliases", None) or [])
-                ),
-                None,
-            )
+    cmd = find_user_command(agent, command)
     if cmd is None:
         raise ValueError(f"Unknown command: /{command}")
-    extra: dict[str, Any] = {"principal": principal, "is_operator": is_operator}
+    lister = getattr(agent, "list_user_commands", None)
+    extra: dict[str, Any] = {
+        "principal": principal,
+        "is_operator": is_operator,
+        "command_registry": lister() if callable(lister) else {},
+        "terminal": False,
+    }
     if service is not None:
         extra["service"] = service
     if engine is not None:
@@ -712,7 +721,7 @@ def chat_history_for(engine: Terrarium, creature_id: str) -> dict[str, Any]:
         getattr(agent, "session_store", None), record_key(creature), live_jobs
     )
     if not events:
-        fallback = engine._session_stores.get(creature.graph_id)
+        fallback = readable_store(engine, creature.graph_id)
         events = _resumable_events(fallback, record_key(creature), live_jobs)
     return {
         "creature_id": creature_id,
@@ -754,7 +763,7 @@ async def chat_branches_for(
         getattr(agent, "session_store", None), record_key(creature), live_jobs
     )
     if not events:
-        fallback = engine._session_stores.get(creature.graph_id)
+        fallback = readable_store(engine, creature.graph_id)
         events = await _resumable_events_off_loop(
             fallback, record_key(creature), live_jobs
         )

@@ -13,6 +13,7 @@ from kohakuterrarium.builtins.plugins.permgate.arguments import (
     describe_args,
     shown_args,
 )
+from kohakuterrarium.builtins.plugins.permgate.inherit import child_options
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
@@ -120,6 +121,12 @@ class PermGatePlugin(BasePlugin):
             approvals.update(policy._session_approvals - self._session_approvals)
 
         return gate
+
+    def options_for_child(
+        self, configured: dict[str, Any], working_dir: str, *, active: bool
+    ) -> dict[str, Any] | None:
+        """This gate's options, with what the child's own gate asks about added."""
+        return child_options(self.options, configured if active else None)
 
     def refresh_options(self) -> None:
         """Re-derive cached fields from :attr:`options`."""

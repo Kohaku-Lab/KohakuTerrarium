@@ -14,9 +14,9 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from kohakuterrarium.api.auth.asset_token import scope_has_valid_asset_token
 from kohakuterrarium.api.auth.dependencies import (
     USER_SCOPE_KEY,
-    admin_token_matches,
     get_auth_config,
     get_optional_user,
+    holds_admin_token,
     login_required_error,
 )
 
@@ -46,9 +46,7 @@ class UserLoginMiddleware:
         user = await run_in_threadpool(
             get_optional_user, conn, conn.headers.get("authorization")
         )
-        if user is None and not admin_token_matches(
-            get_auth_config(conn), conn.headers.get("x-admin-token", "")
-        ):
+        if user is None and not holds_admin_token(conn):
             error = login_required_error()
             refusal = JSONResponse(
                 {"detail": error.detail}, error.status_code, error.headers

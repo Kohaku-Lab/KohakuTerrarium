@@ -13,6 +13,7 @@ from kohakuterrarium.bootstrap.plugins import (
     _resolve_from_packages,
     init_plugins,
 )
+from kohakuterrarium.builtins.plugin_catalog import list_catalog_plugins
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 
@@ -599,3 +600,19 @@ class TestDiscoverPackagePluginsEdgeCases:
         matches = [p for p in mgr._plugins if getattr(p, "name", "") == "shared_one"]
         assert len(matches) == 1
         assert mgr.is_enabled("shared_one") is True
+
+
+BUILTIN_OPTIONS = [
+    pytest.param(spec, option, schema, id=f"{spec['name']}-{option}")
+    for spec in list_catalog_plugins()
+    for option, schema in _load_one(spec, None).option_schema().items()
+]
+
+
+@pytest.mark.parametrize("spec, option, schema", BUILTIN_OPTIONS)
+def test_every_option_of_a_builtin_plugin_can_be_set_in_a_config(spec, option, schema):
+    value = schema.get("default")
+    if type(value) in (int, float):
+        value += 1
+    plugin = _load_one({**spec, "options": {option: value}}, None, strict=True)
+    assert plugin.get_options().get(option) == value

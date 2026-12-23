@@ -120,7 +120,6 @@ def build_subagent_conversation_payload(
         "run": resolved_run,
         "job_id": row.get("job_id"),
         "live": False,
-        "interactive": False,
         "can_receive": False,
         "messages": messages,
         "meta": meta,
