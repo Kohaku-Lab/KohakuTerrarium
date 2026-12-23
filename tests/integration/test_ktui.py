@@ -32,14 +32,15 @@ from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.builtins.kt_ui.markup import convert_block
 from kohakuterrarium.builtins.ktui.servers import running_sessions
 from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
-from kohakuterrarium.builtins.ktui.everywhere import LOOKS_EVERY
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
-from kohakuterrarium.builtins.ktui import interactions
+from kohakuterrarium.builtins.ktui import everywhere, guests, interactions
+from kohakuterrarium.builtins.ktui import remote as ktui_remote
 from kohakuterrarium.builtins.ktui import shell as ktui_shell
 from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
 from kohakuterrarium.builtins.ktui import view as ktui_view
 from kohakuterrarium.builtins.ktui.pages.work import output as output_page
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
+from kohakuterrarium.builtins.ktui.setup import lessons
 from kohakuterrarium.builtins.ktui.words import WORDS, say
 from kohakuterrarium.builtins.tools.bash.bash import BashTool
 from kohakuterrarium.core.agent import Agent
@@ -299,7 +300,7 @@ async def _speak_another_language(shell: KtuiShell, app: App) -> None:
         router = shell.focused.agent.output_router
         answer = asyncio.create_task(router.emit_and_wait(event, timeout_s=60))
         await shows(prompt, "F2 ")
-        await asyncio.sleep(interactions.SETTLE_SECONDS + 0.05)
+        await _settled()
         app.inject({"key": "f2"})
         await shows(f"✗  {no}")
         assert "Allow" not in screen() and "Deny" not in screen()
@@ -569,7 +570,12 @@ async def _until(
     while not predicate():
         if time.monotonic() > deadline:
             raise AssertionError(f"timed out waiting for {what}")
-        await asyncio.sleep(0.005)
+        await asyncio.sleep(0.02)
+
+
+async def _settled() -> None:
+    """F2 opens a question only after it was there for a moment."""
+    await asyncio.sleep(interactions.SETTLE_SECONDS + 0.05)
 
 
 def _seen(app: App) -> str:
@@ -653,7 +659,7 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             assert "waits here" in _seen(app) or "waits here" in screen()
             assert server.requests == []
 
-            await asyncio.sleep(0.6)
+            await _settled()
             app.inject({"key": "f2"})
             await _until(lambda: "My own server or" in screen(), "the sources")
             await _type(app, "own server")
@@ -661,7 +667,7 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             app.inject({"key": "esc"})
             await _until(lambda: "My own server or" in screen(), "the open list")
             assert "queued · who are you" in screen()
-            await asyncio.sleep(0.6)
+            await _settled()
             await _type(app, "own server")
             await _until(lambda: "Address of the server" in screen(), "the address")
             await _type(app, "http://127.0.0.1:9/v1")
@@ -698,7 +704,7 @@ async def _lessons(monkeypatch, tmp_path) -> None:
     async def next_step(title: str, action: str, *, opened: bool = False) -> None:
         """Answer a lesson; ``opened`` after a choice of the user, else it waits for F2."""
         await _until(lambda: title in screen(), title)
-        await asyncio.sleep(0.6)
+        await _settled()
         if not opened:
             app.inject({"key": "f2"})
         await _until(lambda: action in screen(), action)
@@ -724,7 +730,7 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         await next_step("2/5  Tools", "Ask it to write a file", opened=True)
         await _until(lambda: "[ ] Reply to Robin" in screen(), "what it would write")
         assert not (practice_folder() / "list.md").exists()
-        await asyncio.sleep(0.6)
+        await _settled()
         app.inject({"key": "f2"})
         await _until(lambda: "Allow once" in screen(), "the answers")
         app.inject({"key": "down"}, {"key": "enter"})
@@ -899,6 +905,8 @@ class TestKtuiWorkflow:
     @pytest.mark.timeout(120)
     async def test_chat_queue_approval_commands_and_exit(self, monkeypatch, tmp_path):
         """Chat with a tool, queue while busy, hide and answer an approval, run commands."""
+        monkeypatch.setattr(everywhere, "LOOKS_EVERY", 0.1)
+        monkeypatch.setattr(lessons, "CHECK_SECONDS", 0.05)
         script = [
             ScriptEntry("[/echo]ping[echo/]", match="hello"),
             ScriptEntry("direct done", match="echoed:ping"),
@@ -1147,6 +1155,7 @@ class TestKtuiWorkflow:
                 return asyncio.create_task(router.emit_and_wait(event, timeout_s=60))
 
             app.inject({"text": "fix"})
+            monkeypatch.setattr(interactions, "SETTLE_SECONDS", 600)
             answer = approval("ask-1", "Allow tool: bash?")
             app.inject({"text": " 2 files y1"})
             await _until(lambda: "F2 to answer" in screen(), "the announced approval")
@@ -1157,7 +1166,8 @@ class TestKtuiWorkflow:
             await asyncio.sleep(0.1)
             assert not answer.done(), "nothing answers an approval by itself"
             assert "Deny" not in screen(), "F2 as it came up is not taken for it"
-            await asyncio.sleep(0.5)
+            monkeypatch.setattr(interactions, "SETTLE_SECONDS", 0.1)
+            await _settled()
             app.inject({"key": "f2"})
             await _until(lambda: "› ✗  Deny" in screen(), "the dialog, on Deny")
             # docked: it sits where the input box was, under what it is about
@@ -1166,8 +1176,11 @@ class TestKtuiWorkflow:
             await _until(lambda: "no matches" in screen(), "typing finds no answer")
             assert not answer.done()
             app.inject({"key": "esc"})
-            await _until(lambda: "fix 2 files y122" in screen(), "the draft is back")
-            assert "F2 to answer" in screen() and not answer.done()
+            await _until(
+                lambda: "fix 2 files y122" in screen() and "F2 to answer" in screen(),
+                "the draft is back",
+            )
+            assert not answer.done()
 
             # a second one waits its turn: alt+j announces it without giving it the keys
             second = approval("ask-1b", "Allow tool: edit?")
@@ -1212,7 +1225,7 @@ class TestKtuiWorkflow:
             await asyncio.wait_for(third, 10)
 
             # from the active row (↓), enter opens it and enter again denies
-            await asyncio.sleep(0.5)
+            await _settled()
             app.inject({"key": "down"}, {"key": "enter"})
             await _until(lambda: "› ✗  Deny" in screen(), "the dialog from the row")
             app.inject({"key": "enter"})
@@ -1279,7 +1292,7 @@ class TestKtuiWorkflow:
             )
             asked = asyncio.create_task(router.emit_and_wait(pick, timeout_s=60))
             await _until(lambda: "Red · Green · Blue" in screen(), "the options")
-            await asyncio.sleep(0.5)
+            await _settled()
             app.inject({"key": "f2"})
             await _until(lambda: "☑ Green" in screen(), "the ticked default")
             app.inject(
@@ -1295,7 +1308,7 @@ class TestKtuiWorkflow:
             )
             asked = asyncio.create_task(router.emit_and_wait(single, timeout_s=60))
             await _until(lambda: "Pick one" in screen(), "single choice")
-            await asyncio.sleep(0.5)
+            await _settled()
             app.inject({"key": "f2"})
             await _until(lambda: "› Red" in screen(), "its list")
             app.inject({"key": "down"}, {"key": "enter"})
@@ -1318,7 +1331,7 @@ class TestKtuiWorkflow:
             )
             await _type(app, "/theme tokyo-night")
             save_prefs({"theme": "light"})
-            await asyncio.sleep(LOOKS_EVERY + 0.5)
+            await asyncio.sleep(5 * everywhere.LOOKS_EVERY)
             assert KtuiConfig.load().theme == "tokyo-night", "chosen here, it stays"
             await _type(app, "/definitely-not-a-command")
             await _until(
@@ -2064,13 +2077,18 @@ class TestKtuiWorkflow:
         socket. A reply, a tool, a remote command, a question answered here, then a dropped
         connection: reconnected, what was said meanwhile is drawn and talk goes on.
         """
+        monkeypatch.setattr(output_page, "EVERY", 0.1)
+        monkeypatch.setattr(interactions, "SETTLE_SECONDS", 0.1)
+        monkeypatch.setattr(guests, "LOOKS_EVERY", 0.2)
+        monkeypatch.setattr(ktui_remote, "POLL_SECONDS", 0.3)
+        slow = ScriptEntry("one moment " * 12, delay_per_chunk=0.3)
         script = [
             ScriptEntry("served answer", match="hello"),
             ScriptEntry("served again"),
             ScriptEntry(
                 "[/ask_user]\n@@question=Favourite colour?\n[ask_user/]", match="ask"
             ),
-            ScriptEntry("one moment " * 12, delay_per_chunk=0.3),
+            slow,
             ScriptEntry("all of it"),
             ScriptEntry("you said blue"),
             ScriptEntry("said while away", match="meanwhile"),
@@ -2133,14 +2151,19 @@ class TestKtuiWorkflow:
                 json={"config_path": str(creature)},
                 timeout=30,
             ).json()
-            asyncio.run(self._attached(url, created["session_id"], tmp_path))
+            story = self._attached(
+                url, created["session_id"], tmp_path, slow, monkeypatch
+            )
+            asyncio.run(story)
         finally:
             provider.shutdown()
             server.should_exit = True
             thread.join(10)
             set_service(None)
 
-    async def _attached(self, url: str, session_id: str, tmp_path: Path) -> None:
+    async def _attached(
+        self, url: str, session_id: str, tmp_path: Path, slow: ScriptEntry, monkeypatch
+    ) -> None:
         app = App(
             backend="test",
             size=(100, 30),
@@ -2204,12 +2227,13 @@ class TestKtuiWorkflow:
         await _type(app, "hurry please")
         await _type(app, "hurry please")
         assert screen().count("queued · hurry please") == 2
+        slow.delay_per_chunk = 0
         await _until(lambda: "all of it" in screen(), "the reply to the others")
         assert said().count("hurry please") == screen().count("hurry please") == 3
         assert "queued" not in screen()
         app.inject({"text": "red then"})
         await _until(lambda: "red then" in screen(), "the draft")
-        await asyncio.sleep(0.5)
+        await _settled()
         app.inject({"key": "f2"})
         await _until(lambda: "answer below" in screen(), "the question's dialog")
         await _until(lambda: "red then" not in screen(), "docked at the input")
@@ -2238,6 +2262,8 @@ class TestKtuiWorkflow:
         await session.post(chat, {"message": "meanwhile"}, timeout=30)
         await _until(lambda: bool(redrawn) and session.connected, "the reconnect")
         await _until(lambda: "said while away" in screen(), "what it missed")
+        # nothing below is said while the link is away: it may come back at once
+        monkeypatch.setattr(ktui_remote, "RETRY_PAUSES", (0.05, 1.0))
         once = [said().count(w) for w in ("ask me", "meanwhile", "hurry please")]
         assert once == [1, 1, 3]
         assert shell.focused.view.doc is shown and "served again" not in screen()
