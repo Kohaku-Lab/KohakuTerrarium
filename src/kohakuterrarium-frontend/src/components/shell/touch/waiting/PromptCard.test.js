@@ -76,6 +76,7 @@ describe("PromptCard", () => {
     await settle()
     await card.find("[data-test=prompt-read]").trigger("click")
     expect(card.emitted("read")).toHaveLength(1)
+    await settle()
     await card.find("[data-test=prompt-allow]").trigger("click")
     expect(card.emitted("answer")).toEqual([["allow_once"]])
   })

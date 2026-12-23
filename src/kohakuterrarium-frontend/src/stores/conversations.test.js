@@ -66,7 +66,8 @@ describe("conversations store", () => {
     expect(store.asked).toBe(true)
 
     const hosts = useHostsStore()
-    hosts.setActive(hosts.addHost({ url: "http://other:8001", name: "Other" }).id)
+    hosts.hosts = [{ id: "other", name: "Other", url: "http://other", token: "", adminToken: "" }]
+    hosts.activeHostId = "other"
     const next = store.fetchAll()
     expect(store.asked).toBe(false)
     await next

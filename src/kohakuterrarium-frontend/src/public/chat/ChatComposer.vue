@@ -185,7 +185,8 @@ async function addFiles(files, kind, source = "file", isCurrent = () => true) {
     const named = await Promise.all(Array.from(files || []).map(async (file) => (await props.attachmentTransform?.(file, kind || undefined, source)) || file))
     if (!isCurrent()) return false
     const limit = props.maxImageBytes
-    const normalized = await Promise.all(named.map((file) => (isPictureOver(file, kind, limit) ? fitPicture(file, limit) : file)))
+    const isOver = (file) => isPictureOver(file, kind, limit)
+    const normalized = named.some(isOver) ? await Promise.all(named.map((file) => (isOver(file) ? fitPicture(file, limit) : file))) : named
     const result = validateAttachments(normalized, { kind, maxAttachmentBytes: props.maxAttachmentBytes, maxImageBytes: props.maxImageBytes })
     for (const error of result.errors) emit("error", error)
     if (result.attachments.length) emit("update:attachments", [...props.attachments, ...result.attachments])
