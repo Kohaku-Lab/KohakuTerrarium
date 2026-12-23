@@ -491,3 +491,24 @@ class TestShownWhereTaken:
         ]
         agent.slow.release.set()
         await asyncio.wait_for(asyncio.gather(turn, a, b), 10)
+
+
+async def test_a_stop_while_the_turn_opens_is_kept(busy):
+    agent = await busy("after")
+    show = agent.output_router.emit
+
+    async def stop_on_input(event):
+        await show(event)
+        if event.type == "user_input" and event.content == "first":
+            agent.interrupt()
+
+    agent.output_router.emit = stop_on_input
+    result = await asyncio.wait_for(agent.run("first"), 10)
+    assert result.status == "interrupted" and result.interrupted_by_user
+    assert agent.llm.call_count == 0
+    assert not agent.slow.started.is_set()
+    agent.slow.release.set()
+    result = await asyncio.wait_for(agent.run("second"), 10)
+    assert result.status == "ok" and agent.llm.call_count == 2
+    asked = [m["content"] for m in agent.llm.call_log[0] if m["role"] == "user"]
+    assert "first" in "\n".join(asked) and asked[-1].endswith("second")
