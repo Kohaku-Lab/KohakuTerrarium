@@ -101,6 +101,9 @@ class GrepTool(BaseTool):
                     base, file_pattern, gitignore=follow_gitignore
                 )
 
+            if context and context.path_guard:
+                files_iter = context.path_guard.finds(files_iter)
+
             # iter_matching_files yields non-directory entries; the
             # single-file branch checked base.is_file() above. On POSIX
             # that can still include FIFOs/sockets/devices, which would

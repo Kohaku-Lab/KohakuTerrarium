@@ -7,6 +7,7 @@ from fastapi import Depends, HTTPException
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 
@@ -34,13 +35,17 @@ def get_workspace_owner(
 
 
 def get_workspace_optional(
+    paths: HostPaths = Depends(get_host_paths),
     owner: int | None = Depends(get_workspace_owner),
 ) -> Workspace | None:
     """The caller's open workspace, for routes that also work without one."""
-    return open_workspace_of(owner)
+    ws = open_workspace_of(owner)
+    if ws is not None and paths.limited and paths.refuses(ws.root):
+        return None
+    return ws
 
 
-def get_workspace(
+def get_workspace_to_read(
     ws: Workspace | None = Depends(get_workspace_optional),
 ) -> Workspace:
     """The caller's open workspace, or a 409 when there is none."""
@@ -52,4 +57,15 @@ def get_workspace(
                 "message": "No workspace open. POST /api/studio/workspace/open first.",
             },
         )
+    return ws
+
+
+def get_workspace(
+    conn_info: HTTPConnection,
+    ws: Workspace = Depends(get_workspace_to_read),
+    paths: HostPaths = Depends(get_host_paths),
+) -> Workspace:
+    """The caller's open workspace; 403 where a limited account may only read it."""
+    if paths.limited and conn_info.scope.get("method", "GET") not in ("GET", "HEAD"):
+        paths.check(ws.root, "write")
     return ws

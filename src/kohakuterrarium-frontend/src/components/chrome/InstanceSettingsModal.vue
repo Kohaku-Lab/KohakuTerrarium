@@ -31,6 +31,7 @@ import ExtensionsTab from "@/components/panels/settings/ExtensionsTab.vue"
 import ModelTab from "@/components/panels/settings/ModelTab.vue"
 import TriggersTab from "@/components/panels/settings/TriggersTab.vue"
 import WorkspaceTab from "@/components/panels/settings/WorkspaceTab.vue"
+import { useAccessStore } from "@/stores/access"
 import { useI18n } from "@/utils/i18n"
 
 defineProps({ instance: { type: Object, default: null } })
@@ -38,15 +39,18 @@ defineProps({ instance: { type: Object, default: null } })
 const open = defineModel({ default: false })
 const { t } = useI18n()
 
-const tabs = computed(() => [
-  { id: "model", label: t("instanceSettings.model"), icon: "i-carbon-chip" },
-  { id: "workspace", label: "Workspace", icon: "i-carbon-folder" },
-  { id: "modules", label: "Modules", icon: "i-carbon-3d-mpr-toggle" },
-  { id: "extensions", label: t("instanceSettings.extensions"), icon: "i-carbon-cube" },
-  { id: "triggers", label: t("instanceSettings.triggers"), icon: "i-carbon-event" },
-  { id: "cost", label: t("instanceSettings.cost"), icon: "i-carbon-currency-dollar" },
-  { id: "env", label: t("instanceSettings.environment"), icon: "i-carbon-cloud" },
-])
+const access = useAccessStore()
+const tabs = computed(() =>
+  [
+    { id: "model", label: t("instanceSettings.model"), icon: "i-carbon-chip" },
+    { id: "workspace", label: "Workspace", icon: "i-carbon-folder" },
+    { id: "modules", label: "Modules", icon: "i-carbon-3d-mpr-toggle" },
+    { id: "extensions", label: t("instanceSettings.extensions"), icon: "i-carbon-cube" },
+    { id: "triggers", label: t("instanceSettings.triggers"), icon: "i-carbon-event" },
+    { id: "cost", label: t("instanceSettings.cost"), icon: "i-carbon-currency-dollar" },
+    { id: "env", label: t("instanceSettings.environment"), icon: "i-carbon-cloud" },
+  ].filter((tab) => access.isOpen(tab.id)),
+)
 
 const activeTab = ref("model")
 </script>

@@ -52,14 +52,14 @@ async def test_restore_on_boot_records_outcomes_and_survives_errors(monkeypatch)
         state=SimpleNamespace(engine_pool=None, auth_config=AuthConfig())
     )
 
-    async def _boom(_resolver):
+    async def _boom(_resolver, _refusal_for):
         raise RuntimeError("restore exploded")
 
     monkeypatch.setattr(boot_restore, "restore_live_sessions", _boom)
     assert await boot_restore.restore_on_boot(app) == []
     assert app.state.restore_outcomes == []
 
-    async def _two(_resolver):
+    async def _two(_resolver, _refusal_for):
         return [{"path": "a", "status": "restored"}, {"path": "b", "status": "failed"}]
 
     monkeypatch.setattr(boot_restore, "restore_live_sessions", _two)

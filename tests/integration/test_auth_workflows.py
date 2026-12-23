@@ -25,6 +25,8 @@ Workflow exercised in one function:
     13. Each user's engine pool slot is distinct.
     13d. No route that takes a path opens another account's folder, the
         shared sessions or the server's settings; the user's own folder works.
+    13e. A limited account has its named folder and no commands; a trusted one has
+        everything; the administrator changes one into the other.
     14. Logout drops the session; subsequent /me → 401.
     15. Two signed-in users each subscribe to package:virtual-pet and
         only receive their own library pushes.
@@ -166,6 +168,81 @@ def _work_folder_of_an_account(client, headers, me, config):
     assert catalog_deps.open_workspace_of(me) is not None
     assert catalog_deps.open_workspace_of() is None
     assert ask("POST", f"{studio}/close").status_code == 204
+
+
+def _an_account_does_what_its_administrator_chose(client, host, admin, folders):
+    """Invite a limited account, use it beside a trusted one, and trust it later."""
+    open_dir, other = folders("guest-folder"), folders("elsewhere")
+    for folder in (open_dir, other):
+        (folder / "note.txt").write_text("note", encoding="utf-8")
+        (folder / "config.yaml").write_text(
+            "name: helper\nsystem_prompt: probe\ninput: {type: none}\n"
+            "output: {type: stdout}\ntools: [{name: read}, {name: bash}]\n",
+            encoding="utf-8",
+        )
+
+    def joined(name, **choice):
+        invited = client.post(
+            "/api/auth/invitations", json={"role": "user", **choice}, headers=admin
+        )
+        account = {"username": name, "password": "x"}
+        client.post(
+            "/api/auth/register",
+            json=account | {"invitation_token": invited.json()["token"]},
+            headers={"X-KT-Host-Token": host},
+        )
+        issued = client.post(
+            "/api/auth/tokens", json={"name": "t"}, headers={"X-KT-Host-Token": host}
+        )
+        client.cookies.clear()
+        token = issued.json()["token"]
+        return {"X-KT-Host-Token": host, "Authorization": f"Bearer {token}"}
+
+    def start(who, folder):
+        return client.post(
+            "/api/sessions/active/creature",
+            json={"config_path": str(folder), "pwd": str(folder)},
+            headers=who,
+        )
+
+    def tools(who, folder):
+        made = start(who, folder)
+        assert made.status_code == 200, made.text
+        (creature,) = made.json()["creatures"]
+        ended = client.delete(
+            f"/api/sessions/active/{made.json()['session_id']}", headers=who
+        )
+        assert ended.status_code == 200
+        return set(creature["tools"])
+
+    def read(who, folder):
+        query = {"path": str(folder / "note.txt")}
+        return client.get("/api/files/read", params=query, headers=who)
+
+    guest = joined("guest", kind="limited", folders=[str(open_dir)])
+    friend = joined("friend")
+    access = client.get("/api/auth/access", headers=guest).json()
+    assert access["limited"] is True
+    assert client.get("/api/auth/access", headers=friend).json()["limited"] is False
+
+    assert read(guest, open_dir).json()["content"] == "note"
+    for closed in (read(guest, other), start(guest, other)):
+        assert closed.status_code == 403
+        assert closed.json()["detail"]["error"] == "folder_not_open"
+    assert "read" in tools(guest, open_dir) and "bash" not in tools(guest, open_dir)
+    assert read(friend, other).json()["content"] == "note"
+    assert {"read", "bash"} <= tools(friend, other)
+
+    users = client.get("/api/auth/users", headers=admin).json()["users"]
+    kinds = {user["username"]: (user["id"], user["kind"]) for user in users}
+    assert kinds["guest"][1] == "limited"
+    assert {kinds[name][1] for name in ("friend", "alice", "carol")} == {"trusted"}
+    changed = client.patch(
+        f"/api/auth/users/{kinds['guest'][0]}", json={"kind": "trusted"}, headers=admin
+    )
+    assert changed.status_code == 200, changed.text
+    assert read(guest, other).json()["content"] == "note"
+    assert {"read", "bash"} <= tools(guest, other)
 
 
 def _paths_stay_inside_an_account(app, client, headers, me, other, config):
@@ -563,6 +640,12 @@ class TestAuthIntegration:
                     "/api/files/read", params=query, headers=operator_login
                 )
                 assert seen.json()["content"] == "secret"
+
+            # ── 13e. The administrator chose what an account may do ──
+            client2.cookies.clear()
+            _an_account_does_what_its_administrator_chose(
+                client2, new_token, operator_login, tmp_path_factory.mktemp
+            )
             client2.cookies.update(alice_cookies)
 
             # ── 15. Two libraries, one package, no foreign push ─────

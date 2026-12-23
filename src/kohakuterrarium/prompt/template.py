@@ -3,9 +3,11 @@
 from pathlib import Path
 from typing import Any
 
-from jinja2 import BaseLoader, Environment, TemplateNotFound, TemplateSyntaxError
+from jinja2 import BaseLoader, TemplateNotFound, TemplateSyntaxError
+from jinja2.sandbox import SandboxedEnvironment
 
 from kohakuterrarium.packages.slots.slots import resolve_package_prompt
+from kohakuterrarium.utils.limits import is_open
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -28,7 +30,7 @@ class PackagePromptLoader(BaseLoader):
             if candidate.exists() and candidate.is_file():
                 path = candidate.resolve()
 
-        if path is None or not path.exists():
+        if path is None or not path.exists() or not is_open(path):
             raise TemplateNotFound(template)
 
         source = path.read_text(encoding="utf-8")
@@ -43,7 +45,8 @@ class PackagePromptLoader(BaseLoader):
         return source, str(path), uptodate
 
 
-_env = Environment(
+# Prompts come from creature folders: a template reads its variables and runs no code.
+_env = SandboxedEnvironment(
     loader=PackagePromptLoader(),
     autoescape=False,  # Prompt text must remain literal.
     trim_blocks=True,

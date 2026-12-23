@@ -46,6 +46,7 @@ class BaseTrigger(UIOwnerMixin, ABC):
     # True when the next firing is timed from the end of the turn the last one
     # opened (a clock); a source of outside events is read while turns run.
     waits_for_turn: ClassVar[bool] = False
+    runs_code: bool | None = None
     # Universal triggers may be installed at runtime through a generated tool.
     universal: ClassVar[bool] = False
     # Stable name UI contributions use for this trigger (``trigger:<ui_name>``).

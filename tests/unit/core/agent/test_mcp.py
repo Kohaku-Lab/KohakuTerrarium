@@ -33,6 +33,9 @@ class _FakeManager:
     def list_servers(self):
         return list(self._servers)
 
+    def may_connect(self, config):
+        return True
+
 
 @pytest.mark.parametrize("mode", ["compact", "full"])
 async def test_refresh_preserves_replaced_prompt(tmp_path, mode):

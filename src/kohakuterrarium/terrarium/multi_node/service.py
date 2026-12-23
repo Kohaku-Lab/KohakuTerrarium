@@ -728,7 +728,7 @@ class MultiNodeTerrariumService(
         args: dict[str, Any] | str | None = None,
         **kwargs: Any,
     ) -> dict[str, Any]:
-        # The trusted ``principal`` and ``is_operator`` context rides to the home worker.
+        # The rights of the caller ride to the home worker.
         return await self._route_per_creature(
             creature_id,
             lambda svc: svc.execute_command(creature_id, command, args, **kwargs),

@@ -1,7 +1,6 @@
 """Agent event handling, tool dispatch, and result collection."""
 
 import asyncio
-import importlib
 
 from kohakuterrarium.errors import AgentNotRunningError
 from kohakuterrarium.core.agent.turn.mid_turn import AgentMidTurnMixin
@@ -93,8 +92,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 continue
 
             try:
-                mod = importlib.import_module(module_path)
-                cls = getattr(mod, type_name)
+                cls = self._loader.load_class(module_path, type_name, "package")
                 trigger = cls.from_resume_dict(data)
 
                 # Wire registry/session for ChannelTrigger

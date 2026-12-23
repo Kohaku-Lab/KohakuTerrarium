@@ -20,6 +20,7 @@ from kohakuterrarium.llm.grok.video import (
 )
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.modules.tool.base import BaseTool, ToolContext, ToolResult
+from kohakuterrarium.utils.limits import is_open
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -204,6 +205,8 @@ def _inline_local_reference(url: str) -> str | None:
     if url.startswith("data:"):
         return _validated_data_image(url)
     if not _is_local_reference(url):
+        return None
+    if url.startswith("file://") and not is_open(url):
         return None
     resolved = resolve_artifact_url(url)
     if resolved == url:

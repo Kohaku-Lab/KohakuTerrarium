@@ -28,6 +28,7 @@ from kohakuterrarium.modules.subagent.runtime_builders import (
 )
 from kohakuterrarium.modules.subagent.model_resolve import release_forked_llm
 from kohakuterrarium.parsing.events import SubAgentCallEvent
+from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -60,6 +61,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         self._tool_format: str | None = tool_format
         self._default_plugin_specs = default_plugin_specs or []
         self._loader = ModuleLoader(agent_path=agent_path)
+        self._limits = current_limits()
 
         self._on_complete: Callable[[Any], None] | None = None
         self._on_tool_activity: Callable[[str, str, str, str], None] | None = None
@@ -100,6 +102,9 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         """
         missing_tools = [
             t for t in config.tools if self.parent_registry.get_tool(t) is None
+        ]
+        missing_tools = [
+            t for t in missing_tools if t not in self.parent_registry.left_out
         ]
         if missing_tools:
             logger.warning(
@@ -218,18 +223,19 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             )
         compact_manager = build_compact_manager(config, llm)
 
-        subagent = SubAgent(
-            config=config,
-            parent_registry=self.parent_registry,
-            llm=llm,
-            agent_path=self.agent_path,
-            tool_format=effective_tool_format,
-            plugin_manager=plugin_manager,
-            compact_manager=compact_manager,
-            snapshot=snapshot,
-            audience=audience,
-            continuation=continuation,
-        )
+        with under(self._limits):
+            subagent = SubAgent(
+                config=config,
+                parent_registry=self.parent_registry,
+                llm=llm,
+                agent_path=self.agent_path,
+                tool_format=effective_tool_format,
+                plugin_manager=plugin_manager,
+                compact_manager=compact_manager,
+                snapshot=snapshot,
+                audience=audience,
+                continuation=continuation,
+            )
         if inherited_message_count is not None:
             subagent._inherited_message_count = inherited_message_count
 
