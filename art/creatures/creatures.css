@@ -44,7 +44,34 @@
   stroke: color-mix(in oklab, var(--kc-body) 55%, var(--kc-pale));
 }
 
-.kc .kc-fin {
+.kc .kc-fin,
+.kc .kc-hand {
+  fill: var(--kc-limb);
+}
+
+.kc .kc-horn {
+  fill: var(--kc-limb);
+}
+
+.kc .kc-belly {
+  fill: color-mix(in oklab, var(--kc-body) 45%, var(--kc-pale));
+}
+
+.kc-is-working .kc-belly {
+  fill: var(--kg-mark-amber, #d4920a);
+}
+
+.kc-ray {
+  stroke: var(--kc-deep);
+}
+
+.kc-bubble {
+  fill: none;
+  stroke: var(--kg-mark-aquamarine, #4c9989);
+  stroke-width: 1.4;
+}
+
+.kc-axolotl .kc-fin {
   fill: color-mix(in oklab, var(--kc-body) 60%, var(--kc-pale));
 }
 
@@ -66,11 +93,11 @@
   stroke: #1a1816;
 }
 
-.kc path.kc-own:not(.kc-skin) {
+.kc path.kc-own:not(.kc-skin, .kc-fin) {
   stroke: var(--kc-new);
 }
 
-.kc .kc-own:is(.kc-skin, .kc-tip) {
+.kc .kc-own:is(.kc-skin, .kc-tip, .kc-fin) {
   fill: var(--kc-new);
 }
 
@@ -82,6 +109,10 @@
 
     .kc-paddle {
       animation: kc-step 0.9s ease-in-out infinite alternate;
+    }
+
+    .kc-tail {
+      animation: kc-beat 0.7s ease-in-out infinite alternate;
     }
 
     .kc-drift {
@@ -113,6 +144,11 @@
 @keyframes kc-step {
   from { transform: rotate(-15deg); }
   to { transform: rotate(15deg); }
+}
+
+@keyframes kc-beat {
+  from { transform: rotate(-9deg); }
+  to { transform: rotate(9deg); }
 }
 
 @keyframes kc-sway {
