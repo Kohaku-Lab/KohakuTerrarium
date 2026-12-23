@@ -382,6 +382,10 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 
 恢復從工作階段 metadata 記錄的設定路徑（含 `@pkg` 參照）重建拓樸，每個代理使用自己的工作目錄；不會對你的程序做 `os.chdir`。目錄失效時怎麼替換，見 [CLI 恢復](#cli-恢復)。
 
+檔案存不下 Python 物件。如果 creature 的模型、工具或外掛是以物件傳入的（`llm=provider`、`tools=[...]`），重新開啟後會用它設定裡的模型，也沒有那些工具和外掛；`NotRestoredWarning` 會說明少了什麼。在 `resume` 傳入 `llm=` 可以重新給所有 creature 一個模型，其他的用 `creature.agent.add_tool(...)` 和 `await creature.agent.add_plugin(...)` 加回來。
+
+用 Python 建立、由較早版本儲存的團隊，檔案裡可能只有第一個 creature 的設定。其他 creature 會保留對話和最後的系統提示詞，並使用預設的模型和工具。
+
 ### 讀取：`SessionReader`
 
 `SessionReader` 是 `.kohakutr` 檔案的唯讀檢視介面。它透過
