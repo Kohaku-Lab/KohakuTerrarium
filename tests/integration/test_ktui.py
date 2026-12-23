@@ -131,6 +131,42 @@ def _printer(folder: Path) -> str:
     return f'[/bash]\n@@command="{python}" "{path.as_posix()}"\n[bash/]'
 
 
+async def _go_on_there(url: str, session_id: str) -> None:
+    """Inline, a session shown after another one begins with the creature's name; the name
+    is not written again when the link comes back."""
+    app = App(backend="test", size=(100, 30), interrupt="event", mode="inline")
+    session = RemoteSession(url, session_id)
+    await session.open()
+    (creature,) = session.creatures.values()
+    config = KtuiConfig(renderer="inline")
+    shell = KtuiShell(session.engine, creature.creature_id, config, app=app)
+    shell.follows_another = True
+    shell.attach(creature)
+    drawn = []
+
+    async def connected() -> None:
+        await draw(session, shell)
+        drawn.append(True)
+
+    session.on_connect = connected
+    link = asyncio.create_task(session.run())
+    run = asyncio.create_task(shell.run())
+    try:
+        await _until(lambda: len(drawn) == 1, "the link")
+        await session.drop()
+        await _until(lambda: len(drawn) == 2, "the link again")
+        app.sync()
+        shown = [line for line in app.history() if line.strip()]
+        name = f"── {creature.name} ──"
+        assert name in shown[0], shown
+        assert sum(name in line for line in shown) == 1, shown
+    finally:
+        shell.exit()
+        await asyncio.wait_for(run, 10)
+        link.cancel()
+        await session.close()
+
+
 async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
     """Full screen, a long conversation: the input box stays where it is before, during and
     after a turn in every width; crossing a limit keeps the draft, what is read and the keys.
@@ -2084,6 +2120,7 @@ class TestKtuiWorkflow:
         assert len(shell.entries) == 1
         ((_, there),) = session.moved.items()
         assert there.session_id not in ("", session_id)
+        await _go_on_there(url, there.session_id)
 
         # /stop: confirmed, the session stops in the server (it stays saved), ktui leaves;
         # /exit would have left it running

@@ -113,6 +113,8 @@ class KtuiShell(ShellInput):
         self.next_folder = ""
         # what setup types into the input box at the start, or leaves for that creature
         self.draft = ""
+        # another session of this run stands above in the scrollback
+        self.follows_another = False
         self.setup = Setup(self)
         self.attention = Attention(self)
         # what was typed in earlier runs, by the creature ktui starts on
@@ -159,6 +161,7 @@ class KtuiShell(ShellInput):
             focused=cid == self.focus_id,
             row=self.chrome.live,
         )
+        view.headed = self.follows_another and view.focused
         view.usage.model = model_id(creature.agent)
         store = getattr(creature.agent, "session_store", None)
         view.saved = store is not None
