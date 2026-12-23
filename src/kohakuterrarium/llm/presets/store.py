@@ -137,6 +137,22 @@ def get_child_models() -> dict[str, str]:
     return _string_mapping(_load_yaml().get("child_models", {}))
 
 
+def get_compact_model() -> str:
+    """The saved model for the compactions of every creature, ``""`` for its own."""
+    saved = _load_yaml().get("compact_model", "")
+    return saved.strip() if isinstance(saved, str) else ""
+
+
+def model_settings() -> dict[str, Any]:
+    """Which model serves what, as :func:`serialize_user_data` takes it."""
+    return {
+        "default_model": _load_yaml().get("default_model", ""),
+        "subagent_models": get_subagent_models(),
+        "child_models": get_child_models(),
+        "compact_model": get_compact_model(),
+    }
+
+
 def load_presets(*, include_remote: bool = True) -> dict[tuple[str, str], LLMPreset]:
     """Load nested or legacy presets, with worker-local entries overriding host fallbacks."""
     data = _load_yaml()
@@ -177,6 +193,7 @@ def serialize_user_data(
     default_model: str = "",
     subagent_models: dict[str, str] | None = None,
     child_models: dict[str, str] | None = None,
+    compact_model: str = "",
 ) -> dict[str, Any]:
     """Serialize user providers and presets in the current nested schema."""
     _check_preset_dialects(presets, backends)
@@ -187,6 +204,8 @@ def serialize_user_data(
         data["subagent_models"] = _string_mapping(subagent_models)
     if child_models:
         data["child_models"] = _string_mapping(child_models)
+    if compact_model:
+        data["compact_model"] = compact_model
     package_records = package_provider_records()
     user_backends = {
         name: backend.to_dict()

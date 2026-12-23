@@ -523,6 +523,11 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
                     )
             if hasattr(job.subagent, "plugins") and job.subagent.plugins:
                 await job.subagent.plugins.unload_all()
+            compaction = job.subagent.compact_manager
+            if compaction is not None:
+                await compaction.cancel()
+                if compaction._llm is not job.subagent.llm:
+                    await release_forked_llm(compaction._llm)
             if job.subagent._snapshot is not None:
                 await job.subagent.llm.close()
             else:

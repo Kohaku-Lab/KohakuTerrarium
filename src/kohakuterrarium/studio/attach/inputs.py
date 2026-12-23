@@ -65,7 +65,8 @@ class TypedInputs:
             return
         kind = frame.get("type")
         if kind == "input":
-            frame = confirmed_as(frame)
+            # Under the client's own id one that is sent again is known everywhere.
+            frame = confirmed_as(frame, _id_of_client(frame))
             sent_as = frame[CONFIRMS_INPUT]
             message = input_message(self._authority, place, stream.node, frame)
             if self._messages.has_waiting(place.creature_id):
@@ -124,6 +125,11 @@ class TypedInputs:
 
     def _send_on(self, message: Message) -> None:
         self._messages.put(message).add_done_callback(partial(_note, message))
+
+
+def _id_of_client(frame: dict[str, Any]) -> str | None:
+    given = frame.get("event_id")
+    return given if isinstance(given, str) else None
 
 
 def _note(message: Message, sending: asyncio.Future[Delivery]) -> None:

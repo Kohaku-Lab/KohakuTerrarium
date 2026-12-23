@@ -502,6 +502,7 @@ _STREAM_METADATA_KEYS = (
     "summary",
     "messages_compacted",
     "notes_chars",
+    "failed_model",
     "session_id",
     "llm_name",
     "model",

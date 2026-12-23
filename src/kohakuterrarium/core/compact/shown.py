@@ -5,6 +5,9 @@ from typing import Any
 
 from kohakuterrarium.core.memory.compaction import NOTES_CHARS, without_block
 
+# Events that end a compaction; both carry the tokens its summary took.
+COMPACTION_ENDS = frozenset({"compact_complete", "compact_skipped"})
+
 MEMORY_LINE = "The creature's memory follows this summary word for word."
 
 _CHANGED = "the conversation changed meanwhile"
@@ -26,6 +29,22 @@ SKIPPED = {
 def skipped_words(reason: str) -> str:
     """Why a compaction did not happen; an unknown reason as it is."""
     return SKIPPED.get(reason, reason) or "skipped"
+
+
+def writer_words(data: Mapping[str, Any]) -> str:
+    """Which model wrote the summary and which one could not; empty when unknown."""
+    name = str(data.get("llm_name") or data.get("model") or "")
+    failed = data.get("failed_model")
+    if not isinstance(failed, Mapping):
+        return f"by {name}" if name else ""
+    told = f"{failed.get('model')} failed ({failed.get('error')})"
+    return f"{told}, so {name} wrote it" if name else told
+
+
+def signed_summary(data: Mapping[str, Any]) -> str:
+    """The summary, and below it which model wrote it."""
+    by = writer_words(data)
+    return shown_summary(data) + (f"\n\n*Summary: {by}*" if by else "")
 
 
 def shown_summary(data: Mapping[str, Any]) -> str:

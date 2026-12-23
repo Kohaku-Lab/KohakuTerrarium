@@ -867,6 +867,15 @@ Response：`{"status": "deleted", "name"}`。
 - Body：`DefaultModelRequest` (`name`)。
 - Response：`{"status": "set", "default_model"}`。
 
+#### `GET /api/settings/compact-model`
+
+`{"compact_model"}`。空字符串表示每只生物自己的模型。
+
+#### `POST /api/settings/compact-model`
+
+- Body：`DefaultModelRequest` (`name`；空的表示生物自己的模型)。
+- Response：`{"status": "set", "compact_model"}`。
+
 #### `GET /api/settings/models`
 
 同 `GET /api/catalog/models`。
@@ -1021,7 +1030,8 @@ Response：`{"status": "removed", "name"}`。
 客户端发送：
 
 - `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?, "language"?}`：消息或 slash 命令。`event_id`
-  是你自己给它的 id。Slash 命令以 `language` 的语言回答，与 [`SlashCommand`](#slashcommand) 相同。
+  是你自己给它的 id，每条消息都用新的。如果连接在你收到对应的 `user_input` 之前断开，就用同一个 id 再发一次：同一个 id，creature
+  只会收下一次。Slash 命令以 `language` 的语言回答，与 [`SlashCommand`](#slashcommand) 相同。
 - `{"type": "input_edit", "event_id", "content"}` 与 `{"type": "input_cancel", "event_id"}`：修改或收回还在等待的
   消息。回答（`input_edit_ack`、`input_cancel_ack`）的 `status` 是 `edited`、`cancelled` 或 `already_sent`。
 - `{"type": "input_send", "event_id"}`：发送等待列表里带有 `unsent: true` 的消息。KT 在它被处理之前就停止了。

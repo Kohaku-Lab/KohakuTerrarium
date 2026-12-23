@@ -19,13 +19,16 @@ def test_the_command_attaches_to_the_same_server(monkeypatch):
 async def test_a_creature_that_moved_leads_to_its_session(monkeypatch, capsys):
     shown = []
 
-    async def once(url, session_id, creature, draft, renderer):
-        shown.append((session_id, creature, draft))
+    async def once(url, session_id, creature, draft, renderer, jumped):
+        shown.append((session_id, creature, draft, jumped))
         if session_id == "s1":
             return 0, "s1", ("s2", "scout_1", "look here")
         return 0, "s3", None  # A merge ended it meanwhile.
 
     monkeypatch.setattr(ktui_remote, "_attach_once", once)
     assert await ktui_remote.attach_ktui("http://box:9", "s1", "keeper") == 0
-    assert shown == [("s1", "keeper", ""), ("s2", "scout_1", "look here")]
+    assert shown == [
+        ("s1", "keeper", "", False),
+        ("s2", "scout_1", "look here", True),
+    ]
     assert "s3 keeps running" in capsys.readouterr().out

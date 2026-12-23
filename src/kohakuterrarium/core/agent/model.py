@@ -47,7 +47,7 @@ class AgentModelMixin:
     """Switch an agent's model and report its canonical identifier."""
 
     # These annotations describe state supplied by ``Agent.__init__``. A stub
-    # for ``_build_compact_llm`` would shadow ``AgentCompactMixin`` through MRO.
+    # for ``_build_own_llm`` would shadow ``AgentCompactMixin`` through MRO.
     llm: Any
     controller: Any
     compact_manager: Any
@@ -192,9 +192,7 @@ class AgentModelMixin:
         if subagent_manager is not None:
             subagent_manager.llm = new_llm
         if self.compact_manager:
-            self.compact_manager._llm = self._build_compact_llm(
-                self.compact_manager.config
-            )
+            self.compact_manager._llm = self._build_own_llm()
             new_max = getattr(new_llm, "_profile_max_context", 0)
             if new_max:
                 self.compact_manager.config.max_tokens = new_max

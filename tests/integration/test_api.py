@@ -811,6 +811,12 @@ class TestApiIntegration:
         assert [(m["provider"], m["name"]) for m in resp.json() if m["is_default"]] == [
             ("acme", "acme-fast")
         ]
+        # The model for compactions is chosen the same way; none is the creature's own.
+        for name, kept in (("acme-fast", "acme/acme-fast"), ("", "")):
+            resp = client.post("/api/settings/compact-model", json={"name": name})
+            assert resp.json() == {"status": "set", "compact_model": kept}
+            resp = client.get("/api/settings/compact-model")
+            assert resp.json() == {"compact_model": kept}
         # A bare name carried by several built-in providers is rejected
         # rather than silently bound to whichever provider sorts first.
         resp = client.post(

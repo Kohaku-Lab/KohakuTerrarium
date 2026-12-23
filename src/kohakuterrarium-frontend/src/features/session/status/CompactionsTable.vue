@@ -13,6 +13,7 @@
             <span class="flex-1" />
             <time class="text-warm-500" :title="dateText(new Date(row.ts))">{{ relativeTime(row.ts, locale) }}</time>
           </span>
+          <span v-if="writerWords(chatT, row)" class="w-full text-warm-500 break-words">{{ writerWords(chatT, row) }}</span>
           <span v-if="row.summary" class="w-full text-warm-600 dark:text-warm-300 break-words" :class="open === row.key ? 'whitespace-pre-wrap' : 'line-clamp-2'">{{ row.status === "skipped" ? skippedReason(t, row.summary) : row.summary }}</span>
         </button>
       </li>
@@ -23,7 +24,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { skippedReason } from "@/features/chat/message/compaction"
+import { skippedReason, writerWords } from "@/features/chat/message/compaction"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { rosterPending } from "@/features/session/model/sessionModel"
 import { useCompactions } from "@/features/session/model/status/useCompactions"
@@ -36,7 +37,7 @@ import { dateText } from "@/platform/time/dateText"
 /** Every compaction of the session: whose context, how many messages it replaced, and the summary that stands for them; a click shows the whole summary. */
 const ctx = useSessionV2()
 const t = useV2T()
-const { locale } = useI18n()
+const { t: chatT, locale } = useI18n()
 const open = ref("")
 const { rows, error, loading } = useCompactions(
   ctx,

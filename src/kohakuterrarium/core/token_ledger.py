@@ -107,6 +107,13 @@ class TokenLedger:
         add_cost(self.cost, cost)
         return cost
 
+    def add_beside(self, used: dict[str, Any]) -> None:
+        """Account tokens spent beside the conversation, with the cost they carry."""
+        self.prompt += _as_int(used.get("prompt_tokens"))
+        self.completion += _as_int(used.get("completion_tokens"))
+        self.cached += _as_int(used.get("cached_tokens"))
+        add_cost(self.cost, used)
+
     def reset_context(self) -> None:
         """Mark the conversation as rewritten: no prompt has been measured since."""
         self.context_tokens = 0
@@ -146,6 +153,15 @@ def token_snapshot(agent: Any) -> dict[str, Any]:
         return {"token_usage": empty_token_usage(), "context_tokens": 0}
     ledger = ledger_for(agent)
     return {"token_usage": ledger.totals(), "context_tokens": ledger.context_tokens}
+
+
+def count_beside(agent: Any, used: dict[str, Any]) -> dict[str, Any]:
+    """Count what ``agent`` spent beside its conversation; gives the new totals."""
+    if agent is None:
+        return {}
+    ledger = ledger_for(agent)
+    ledger.add_beside(used)
+    return {"totals": ledger.totals(), "context_tokens": ledger.context_tokens}
 
 
 def reset_context_tokens(agent: Any) -> None:
