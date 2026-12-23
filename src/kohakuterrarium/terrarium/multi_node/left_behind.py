@@ -1,6 +1,5 @@
 """Do on a machine that is back what its team did while it was away."""
 
-from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
@@ -86,7 +85,10 @@ async def carry_out(service: "MultiNodeTerrariumService") -> bool:
 async def _carry_out(
     service: "MultiNodeTerrariumService", note: RemovedCreature, creature_id: str
 ) -> bool:
+    notes = record_of(service).removed_creatures
     try:
+        if not notes.has(note):
+            return False
         if note.is_session_stop:
             done = await _stop_session(service, note, creature_id)
         else:
@@ -101,23 +103,31 @@ async def _carry_out(
             error=str(exc),
         )
         return False
-    record_of(service).removed_creatures.settle(note)
+    notes.settle(note)
     return done
 
 
 async def _hold(
     service: "MultiNodeTerrariumService", note: RemovedCreature, creature_id: str
 ) -> bool:
-    """Stop, pause or kill a creature that still runs."""
+    """Stop, pause or kill a creature that still runs, unless it was told else since.
+
+    The stop of a whole session stops it alone.
+    """
+    notes = record_of(service).removed_creatures
     info = await service.get_creature_info(creature_id)
     if info is None or info.is_privileged and not note.by_user:
         return False
+    if not notes.has(note):
+        return False
     node = service.home_of(creature_id)
-    args = {"creature_id": creature_id, "action": note.action}
+    action = "stop" if note.is_session_stop else note.action
+    args = {"creature_id": creature_id, "action": action}
     body = {"change": "control", "args": args}
     call = service.node_call(CHANGE, body, node=node, timeout=HOLD_SECONDS)
     try:
-        await while_heard(service._host, node, call)
+        async with notes.telling(note):
+            await while_heard(service._host, node, call)
     except (ChangeRefused, KeyError, NodeOperationError) as exc:
         logger.info("a creature is left as it is", reason=str(exc))
         return False
@@ -146,7 +156,7 @@ async def _stop_session(
     below = {one.creature_id for top in stopped for one in _below(service, top)}
     members = {one.creature_id for one in listed if one.graph_id == graph_id}
     if found is not None and members - stopped - below:
-        return await _hold(service, replace(note, action="stop"), creature_id)
+        return await _hold(service, note, creature_id)
     await service.group.stop_session(graph_id, note.machine, note.action == END)
     await service.list_creatures()
     return True
@@ -228,9 +238,9 @@ def _is_outdated(service: "MultiNodeTerrariumService", note: RemovedCreature) ->
     now = record.processes.get(note.machine) if note.machine in record.listed else None
     if not now or not note.process or now == note.process:
         return False
-    # A whole session that ended with the process is still to be marked as stopped.
+    # One that ended with the process is still to be marked, or may come back.
     listed = _answered(service).get(note.machine, ())
-    return not note.is_session_stop or any(note.is_it(o, note.machine) for o in listed)
+    return any(note.is_it(one, note.machine) for one in listed)
 
 
 def _answered(service: "MultiNodeTerrariumService") -> dict[str, tuple]:

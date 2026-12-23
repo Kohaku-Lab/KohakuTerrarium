@@ -1,16 +1,16 @@
 """Compensation helpers for distributed cluster resume failures."""
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 from kohakuterrarium.api.routes.persistence.resume.remote import (
     RemoteMirrorSnapshot,
     rollback_remote_workspace_meta,
-    snapshot_mirror,
 )
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.node.sessions.here import ask_here
@@ -34,7 +34,6 @@ class ControllerStateSnapshot:
     session_id: str
     registry_value: Any
     home_values: dict[str, Any]
-    held: GraphHeld
 
 
 def snapshot_controller_state(
@@ -55,28 +54,24 @@ def snapshot_controller_state(
             home_values[creature_id] = (
                 _MISSING if value is _MISSING else deepcopy(value)
             )
-    return ControllerStateSnapshot(
-        session_id, previous, home_values, held_before(service, session_id)
-    )
+    return ControllerStateSnapshot(session_id, previous, home_values)
 
 
 @dataclass(frozen=True)
-class SavedBefore:
-    """A saved session, and what the record held of it, before it resumed here."""
+class RecordBefore:
+    """What the record held of a saved session before its resume."""
 
-    file: RemoteMirrorSnapshot
+    path: Path
     held: GraphHeld
 
 
-def snapshot_saved(path: Path, service: Any) -> SavedBefore:
-    """Capture what a resume on this computer changes. Reads the file."""
-    return SavedBefore(
-        snapshot_mirror(path), held_before(service, normalize_session_stem(path))
-    )
+def record_before(service: Any, path: Path) -> RecordBefore:
+    """Capture what the record holds of the session in ``path``."""
+    return RecordBefore(path, held_before(service, normalize_session_stem(path)))
 
 
 async def _undo_here(
-    service: Any, session_ids: Iterable[str], before: Iterable[SavedBefore]
+    service: Any, session_ids: Iterable[str], before: Iterable[RemoteMirrorSnapshot]
 ) -> list[str]:
     """Stop what resumed on this computer, and have its files name their machines."""
     errors: list[str] = []
@@ -87,10 +82,9 @@ async def _undo_here(
             errors.append(f"rollback {session_id} on {HOST_NODE}: {error_text(exc)}")
     for saved in before:
         try:
-            await asyncio.to_thread(rollback_remote_workspace_meta, saved.file)
+            await asyncio.to_thread(rollback_remote_workspace_meta, saved)
         except BaseException as exc:
-            errors.append(f"rollback {saved.file.path}: {error_text(exc)}")
-        put_back(service, saved.held)
+            errors.append(f"rollback {saved.path}: {error_text(exc)}")
     return errors
 
 
@@ -101,9 +95,14 @@ async def rollback_cluster_resume(
     connected_pairs: list[tuple[str, str]],
     mirror_snapshots: Iterable[Any] = (),
     controller_snapshots: Iterable[ControllerStateSnapshot] = (),
-    saved_before: Iterable[SavedBefore] = (),
+    saved_before: Iterable[RemoteMirrorSnapshot] = (),
+    records: Mapping[str, RecordBefore] = MappingProxyType({}),
 ) -> list[str]:
-    """Best-effort cleanup in reverse side-effect order."""
+    """Best-effort cleanup in reverse side-effect order.
+
+    ``records`` has, by the keys of ``resumed``, what the record held before. A session
+    that was deleted meanwhile is not put back.
+    """
     errors: list[str] = []
     for left, right in reversed(connected_pairs):
         try:
@@ -160,6 +159,8 @@ async def rollback_cluster_resume(
         except BaseException as exc:
             errors.append(f"rollback {new_sid} on {node}: {error_text(exc)}")
 
+    before = [records[sid] for sid in resumed if sid in records]
+    kept = await asyncio.to_thread(lambda: [one for one in before if one.path.exists()])
     links = getattr(service, "_cluster_links", None)
     resumed_ids = {new_sid for new_sid, _new_meta, _node in resumed.values()}
     if isinstance(links, set):
@@ -167,15 +168,15 @@ async def rollback_cluster_resume(
     elif isinstance(links, dict):
         for new_sid, _new_meta, _node in resumed.values():
             links.pop(new_sid, None)
-    for snapshot in reversed(snapshots):
-        put_back(service, snapshot.held)
+    for one in kept:
+        put_back(service, one.held)
     return errors
 
 
 __all__ = [
     "ControllerStateSnapshot",
-    "SavedBefore",
+    "RecordBefore",
+    "record_before",
     "rollback_cluster_resume",
     "snapshot_controller_state",
-    "snapshot_saved",
 ]

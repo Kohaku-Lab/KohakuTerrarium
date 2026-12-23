@@ -122,6 +122,17 @@ describe("status rows", () => {
     ])
   })
 
+  it("measures a conversation that is kept short against that length", () => {
+    const [row] = contextRows(
+      { creatures: [{ name: "gem", max_context: 1_000_000, context_limit: 100_000 }] },
+      {
+        tokenUsage: { gem: { lastPrompt: 40_000 } },
+        modelByTab: { gem: { compactThreshold: 50_000, contextLimit: 50_000 } },
+      },
+    )
+    expect(row).toMatchObject({ limit: 50_000, maxContext: 1_000_000, pct: 80, tone: "bad" })
+  })
+
   it("finds a job's owning tab, falling back to the first creature conversation", () => {
     expect(jobOwnerTab({ tab: "worker" }, ["root"], [])).toBe("worker")
     expect(jobOwnerTab({}, ["ch:tasks", "solo"], [{ name: "x" }])).toBe("solo")

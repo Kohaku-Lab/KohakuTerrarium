@@ -15,6 +15,10 @@ MIRROR_FOLDER = "mirror"
 
 # What only the host says about its saved sessions.
 MACHINE_KEYS = (_NOW, _BEFORE, _ENDS, HIDDEN_PEARLS)
+# The sessions on other machines that are one team with this one; empty: it left one.
+TEAM_KEY = "cluster_members"
+# What the host never takes from a worker.
+HOST_KEYS = (*MACHINE_KEYS, TEAM_KEY)
 
 
 def given_to(
@@ -43,8 +47,10 @@ def workers_of(meta: Mapping[str, Any]) -> list[str]:
 
 __all__ = [
     "HIDDEN_PEARLS",
+    "HOST_KEYS",
     "HOST_NODE",
     "MACHINE_KEYS",
+    "TEAM_KEY",
     "ends_left_by",
     "given_to",
     "workers_of",

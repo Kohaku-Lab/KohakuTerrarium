@@ -7,7 +7,9 @@ from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_auth_config
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.routes.catalog._deps import (
+    about_package,
     get_workspace,
+    get_workspace_optional,
     get_workspace_owner,
     set_workspace,
 )
@@ -25,7 +27,10 @@ router = APIRouter()
 
 
 class OpenBody(BaseModel):
+    """The folder to open; ``unless_open`` keeps the one that is open already."""
+
     path: str
+    unless_open: bool = False
 
 
 def _resolve_root(path: str, paths: HostPaths) -> str:
@@ -44,13 +49,9 @@ def _resolve_root(path: str, paths: HostPaths) -> str:
 
 
 def _summary(ws: Workspace, paths: HostPaths, auth: AuthConfig) -> dict:
-    """What Studio lists, and for a package who else has it and whether it may be changed."""
+    """What Studio lists, and the package it is of."""
     summary = ws.summary()  # type: ignore[attr-defined]
-    package = ws.package()  # type: ignore[attr-defined]
-    if package is not None:
-        package["shared"] = auth.multi_user_enabled
-        package["writable"] = not (paths.limited and paths.refuses(ws.root, "write"))
-    return {**summary, "package": package}
+    return {**summary, "package": about_package(ws, paths, auth)}
 
 
 @router.get("")
@@ -75,6 +76,9 @@ async def open_workspace(
     owner: int | None = Depends(get_workspace_owner),
     auth: AuthConfig = Depends(get_auth_config),
 ) -> dict:
+    already = get_workspace_optional(paths, owner) if body.unless_open else None
+    if already is not None:
+        return _summary(already, paths, auth)
     root = _resolve_root(body.path, paths)
     if paths.limited:
         paths.check(root)

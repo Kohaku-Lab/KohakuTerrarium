@@ -2,25 +2,31 @@
 
 from contextlib import asynccontextmanager
 from dataclasses import replace
+from pathlib import Path
 
 import httpx
 import pytest
 from fastapi import FastAPI
 
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
+from kohakuterrarium.api.node import take_in
 from kohakuterrarium.api.routes.persistence import open_sessions
+from kohakuterrarium.api.routes.persistence.resume import resume
+from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.api.routes.sessions_v2.creatures import ctl
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.manage.change import sessions
 from kohakuterrarium.studio.manage.targets import Target
+from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.multi_node.record import (
     held_before,
     put_back,
     resumed_on,
 )
+from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
 
@@ -35,6 +41,7 @@ async def _page(one):
     app.include_router(ctl.router, prefix="/sessions")
     app.include_router(open_sessions.router, prefix="/sessions")
     app.include_router(active.router, prefix="/active")
+    app.include_router(resume.router, prefix="/sessions")
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
         yield http
@@ -131,6 +138,8 @@ async def _team_apart(tmp_path, monkeypatch):
         )
         lead = one.node.engine.get_creature(here.creatures[0]["creature_id"])
         far = await _session(one, "far")
+        # As one that a creature made: a privileged one is changed by the user alone.
+        far.is_privileged = False
         await one.service.connect(lead.creature_id, far.creature_id, channel="talk")
         await one.service.list_creatures()
         await one.service.group.kin.settled()
@@ -167,6 +176,72 @@ async def test_the_conversation_of_an_away_part_ends_without_its_team(
         await wait_until(lambda: not far.is_running, timeout=10)
         await _is_done(one)
         assert lead.is_running
+
+
+@pytest.mark.parametrize("first", ["host", "worker"])
+@pytest.mark.parametrize("asked", ["end", "end and keep", "stop", "pause", "remove"])
+async def test_what_was_asked_of_an_away_part_wins_over_its_return(
+    tmp_path, monkeypatch, asked, first
+):
+    """Its process ended and the host is another one, so only the files know the team."""
+    async with _team_apart(tmp_path, monkeypatch) as (one, http, lead, far):
+        session_id, saved = far.graph_id, Path(lead.agent.session_store.path)
+        await one.service.saved_teams.settled()
+        await unload_session_graph(one.engine, session_id)
+        await one.restart_host()
+        adopted = []
+        adopt = one.engine.adopt_session
+
+        async def seen(*args, **how):
+            adopted.append(session_id)
+            return await adopt(*args, **how)
+
+        async def boot():
+            """What a host that starts does with the session that ran on it."""
+            await resume_session(one.service, saved, restore_runs=False)
+            await bring_back(one.service, saved)
+            await one.service.group.kin.settled()
+
+        monkeypatch.setattr(one.engine, "adopt_session", seen)
+        await boot()
+        (away,) = one.service._record.absent_workers()
+        assert away["sessions"] == [session_id]
+        at = f"/sessions/{session_id}/creatures/{far.creature_id}"
+        match asked:
+            case "stop":
+                assert (await http.post(f"{at}/stop")).json()["waiting"]
+            case "pause":
+                (lead,) = one.node.engine.list_creatures()
+                tool = lead.agent.registry.get_tool("group_control_node")
+                context = lead.agent.executor._build_tool_context()
+                args = {"creature_id": "far", "action": "pause"}
+                done = await tool.execute(args, context=context)
+                assert not done.error, done.error
+            case "remove":
+                done = await http.delete(f"/active{at.removeprefix('/sessions')}")
+                assert done.status_code == 200, done.text
+            case _:
+                assert lifecycle.end_absent_part(one.service, session_id)
+        if asked == "end and keep":
+            kept = await http.post(f"/active/{session_id}/keep")
+            assert kept.json() == {"kept": True}
+
+        comes_back = asked not in ("end", "remove")
+        works = {"far": asked == "end and keep"} if comes_back else {}
+        for _again in range(2):
+            await one.restart_host()
+            if first == "host":
+                await boot()
+            await one.come_back()
+            await take_in(one.service, "w1")
+            if first == "worker":
+                await boot()
+            rows = await one.service.list_creatures()
+            assert {row.name for row in rows} - {"lead"} == set(works)
+            on_worker = one.engine.list_creatures()
+            assert {c.name: c.is_running and not c.paused for c in on_worker} == works
+            assert bool(adopted) is comes_back
+            await one.leave()
 
 
 async def test_who_manages_kt_is_told_that_it_waits(tmp_path, monkeypatch):

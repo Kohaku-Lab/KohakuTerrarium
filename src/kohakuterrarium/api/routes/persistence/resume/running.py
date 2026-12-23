@@ -6,10 +6,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.api.routes.persistence.resume.cluster import (
-    ClusterMember,
-    workers_of,
-)
+from kohakuterrarium.api.routes.persistence.resume.cluster import ClusterMember
 from kohakuterrarium.studio.persistence.running import (
     ask_workers,
     running_session,
@@ -17,7 +14,6 @@ from kohakuterrarium.studio.persistence.running import (
 )
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
-from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 
 # Member -> the session id and the node it runs as.
 Running = Mapping[str, tuple[str, str]]
@@ -37,27 +33,6 @@ async def running_members(
         if place is not None:
             found[member.sid] = place
     return found
-
-
-def still_to_resume(
-    service: Any, members: list[ClusterMember], running: Running, primary_sid: str
-) -> list[ClusterMember]:
-    """The members to bring together, each with the node it runs on or resumes on.
-
-    Those whose machine is away are left out while the primary one runs.
-    """
-    placed = [
-        (
-            one.model_copy(update={"on_node": running[one.sid][1]})
-            if one.sid in running
-            else one
-        )
-        for one in members
-    ]
-    if primary_sid not in running:
-        return placed
-    connected = {HOST_NODE, *workers_of(service)}
-    return [one for one in placed if one.on_node in connected]
 
 
 def is_together(
@@ -93,5 +68,4 @@ __all__ = [
     "answer_running",
     "is_together",
     "running_members",
-    "still_to_resume",
 ]

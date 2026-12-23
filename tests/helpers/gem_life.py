@@ -153,7 +153,7 @@ class Life:
                 for c in self.engine.list_creatures()
             }
             busy = "running" in states.values() or any(
-                gem._wake_task is not None and not self._asks(gem, states)
+                gem.is_busy() and not self._asks(gem, states)
                 for gem in self.host.living()
             )
             calm = self.clock.waiters >= len(self.host.living())
@@ -170,7 +170,7 @@ class Life:
 
     @staticmethod
     def _asks(gem: Any, states: dict[str, str]) -> bool:
-        """Whether the wake of that Gem waits for an answer."""
+        """Whether the turn of that Gem waits for an answer."""
         creature = gem.session.creature
         return creature is not None and states.get(creature.creature_id) == "waiting"
 

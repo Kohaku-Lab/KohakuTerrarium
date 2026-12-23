@@ -34,15 +34,16 @@ class Page {
   }
 }
 
-async function serve(t, answer) {
+async function serve(t, answer, { port = 0, upgrade } = {}) {
   const server = http.createServer(answer)
   const sockets = new WebSocketServer({ noServer: true })
   server.on('upgrade', (request, socket, head) => {
+    if (upgrade?.(request, socket)) return
     if (request.url !== '/api/ws/echo')
       return socket.end('HTTP/1.1 404 Not Found\r\nX-KT-Unknown-Route: 2.9.0\r\nContent-Length: 0\r\n\r\n')
     sockets.handleUpgrade(request, socket, head, (one) => one.on('message', (data, binary) => one.send(data, { binary })))
   })
-  server.listen(0, '127.0.0.1')
+  server.listen(port, '127.0.0.1')
   await once(server, 'listening')
   const stop = async () => {
     for (const one of sockets.clients) one.terminate()
@@ -50,7 +51,7 @@ async function serve(t, answer) {
     if (server.listening) await new Promise((resolve) => server.close(resolve))
   }
   t.after(stop)
-  return { endpoint: `http://127.0.0.1:${server.address().port}`, stop }
+  return { endpoint: `http://127.0.0.1:${server.address().port}`, port: server.address().port, stop }
 }
 
 test('a page works with its KT: login, a long answer, a request given up, sockets, and a KT that came back elsewhere', async (t) => {
@@ -135,4 +136,76 @@ test('a page works with its KT: login, a long answer, a request given up, socket
   await page.until('end', 7)
   assert.equal(page.text(7), 'hello')
   assert.equal(looks, 2)
+})
+
+test('another KT answers the page, and what any other service says never reaches it', async (t) => {
+  const asked = []
+  const secret = (request, response) => {
+    asked.push(request.url)
+    response.end('secret')
+  }
+  const hush = { upgrade: (request) => void asked.push(request.url) }
+  const service = await serve(t, secret, hush)
+
+  const off = { enabled: false }
+  const kt = (request, response) => {
+    if (request.url === '/api/auth/capabilities') {
+      response.setHeader('Content-Type', 'application/json')
+      return response.end(JSON.stringify({ schema: 1, auth: { host_token: off, admin_token: off, multi_user: off } }))
+    }
+    if (request.url === '/api/away') return response.writeHead(302, { Location: `${service.endpoint}/api/x` }).end()
+    response.end('hello')
+  }
+  const away = (request, socket) => {
+    if (request.url !== '/api/ws/away') return false
+    const place = service.endpoint.replace('http', 'ws')
+    return socket.end(`HTTP/1.1 302 Found\r\nLocation: ${place}/api/ws/echo\r\nContent-Length: 0\r\n\r\n`)
+  }
+  const other = await serve(t, kt, { upgrade: away })
+  // Its way to look like a KT is to send the question on to one.
+  const pretender = await serve(t, (request, response) => {
+    if (request.url !== '/api/auth/capabilities') return secret(request, response)
+    response.writeHead(302, { Location: other.endpoint + request.url }).end()
+  })
+
+  const page = new Page()
+  const requests = new PageRequests({
+    connect: async () => ({ endpoint: other.endpoint, token: '', version: '3.0.0' }),
+    lost: () => {},
+    cookies: { load: async () => {}, header: () => '', take: async () => {} },
+    post: page.post,
+  })
+  t.after(() => requests.dispose())
+  let id = 0
+  /** How a request of the page ends: with an answer, or without one. */
+  const ends = async (message) => {
+    requests.handle({ ...message, id: ++id })
+    return (await Promise.race(['end', 'fail', 'opened', 'closed'].map((kt) => page.until(kt, id)))).kt
+  }
+  const fetch = (url) => ends({ kt: 'fetch', url, method: 'GET', headers: [] })
+  const socket = (url) => ends({ kt: 'socket', url, protocols: [] })
+  const ws = (place) => place.endpoint.replace('http', 'ws')
+
+  assert.equal(await fetch(`${other.endpoint}/api/x`), 'end')
+  assert.equal(page.text(id), 'hello')
+  assert.equal(await socket(`${ws(other)}/api/ws/echo`), 'opened')
+
+  for (const place of [service, pretender]) {
+    assert.equal(await fetch(`${place.endpoint}/api/x`), 'fail')
+    assert.equal(await socket(`${ws(place)}/api/ws/echo`), 'closed')
+  }
+  for (const from of ['', other.endpoint]) {
+    assert.equal(await fetch(`${from}/api/away`), 'end')
+    assert.equal(await socket(`${from.replace('http', 'ws')}/api/ws/away`), 'closed')
+  }
+
+  // Another program takes the place of a KT that ended.
+  await other.stop()
+  const heir = await serve(t, secret, { ...hush, port: other.port })
+  assert.equal(await socket(`${ws(heir)}/api/ws/echo`), 'closed')
+  assert.equal(await fetch(`${heir.endpoint}/api/x`), 'fail')
+
+  assert.deepEqual([...new Set(asked)], ['/api/auth/capabilities'])
+  assert.equal(JSON.stringify(page.heard).includes('secret'), false)
+  for (let one = 1; one <= id; one++) assert.notEqual(page.text(one), 'secret')
 })

@@ -4,6 +4,10 @@ const http = require('node:http')
 const https = require('node:https')
 const WebSocket = require('ws')
 
+const { credentials } = require('../connect/app.cjs')
+const { probeCapabilities } = require('../connect/local.cjs')
+const { supported } = require('../connect/search.cjs')
+
 const UNKNOWN_ROUTE = 'x-kt-unknown-route'
 // Those of the connection between this extension and KT are its own.
 const NOT_PASSED_ON = /^(host|origin|referer|cookie|connection|content-length|accept-encoding|transfer-encoding|keep-alive|sec-.*)$/i
@@ -13,10 +17,23 @@ const MOST_UNDERWAY = 4 * 1024 * 1024
 
 const bytesOf = (buffer) => buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength)
 const isPath = (url) => url.startsWith('/')
+const PROBE_MS = 10_000
+
+const asking = new Map()
+/** Whether a KT answers at `origin` now; requests of the same moment share the question. */
+function isKt(origin) {
+  if (!asking.has(origin)) {
+    const answer = probeCapabilities(origin, PROBE_MS)
+      .then(supported, () => false)
+      .finally(() => asking.delete(origin))
+    asking.set(origin, answer)
+  }
+  return asking.get(origin)
+}
 
 class PageRequests {
   /**
-   * `connect()` resolves to `{endpoint, token}` of KT and `lost(connection)` says that
+   * `connect()` resolves to `{endpoint, token, pass}` of KT and `lost(connection)` says that
    * it did not answer. `post(message)` resolves once the page has the message.
    */
   constructor({ connect, lost, cookies, post }) {
@@ -68,9 +85,16 @@ class PageRequests {
     this.waiting.clear()
   }
 
-  /** Where `url` of the page leads, with what KT has to know of the sender. */
+  /**
+   * Where `url` of the page leads, with what KT has to know of the sender. A whole
+   * address is one of another KT the user added; nothing else is asked for the page.
+   */
   async target(url, headers = {}) {
-    if (!isPath(url)) return { url, headers, own: null }
+    if (!isPath(url)) {
+      const { origin } = new URL(url.replace(/^ws/i, 'http'))
+      if (!(await isKt(origin))) throw Error(`${origin} is no KohakuTerrarium`)
+      return { url, headers, own: null }
+    }
     const connection = await this.connect()
     await this.cookies.load()
     const cookie = this.cookies.header(connection.endpoint)
@@ -79,13 +103,14 @@ class PageRequests {
       own: connection,
       headers: {
         ...headers,
-        ...(connection.token ? { 'X-KT-Host-Token': connection.token } : {}),
+        ...credentials(connection),
         ...(cookie ? { Cookie: cookie } : {}),
       },
     }
   }
 
-  async fetch({ id, url, method, headers, body }) {
+  /** Carry out a request; `again` when the desktop app, started anew, asked for a new pass. */
+  async fetch({ id, url, method, headers, body }, again = false) {
     // A place for a drop that comes before the request is on its way.
     const early = { gone: false, destroy: () => (early.gone = true) }
     this.requests.set(id, early)
@@ -101,7 +126,12 @@ class PageRequests {
       const { request: start } = target.url.startsWith('https:') ? https : http
       const request = start(target.url, { method, headers: target.headers })
       this.requests.set(id, request)
-      request.on('response', (answer) => this.answer(id, answer, own).catch(fail))
+      request.on('response', async (answer) => {
+        if (again || !own?.pass || answer.headers['x-auth-required'] !== 'launch') return this.answer(id, answer, own).catch(fail)
+        answer.resume()
+        await this.lost(own)
+        if (this.requests.has(id)) void this.fetch({ id, url, method, headers, body }, true)
+      })
       request.on('error', (error) => {
         if (own && /^(ECONNREFUSED|ENOTFOUND)$/.test(error.code)) this.lost(own)
         fail(error)
@@ -141,6 +171,8 @@ class PageRequests {
       socket.on('unexpected-response', (_request, answer) => {
         unknownRoute = answer.headers[UNKNOWN_ROUTE] || ''
         answer.resume()
+        // The page tries again by itself, then with a new pass.
+        if (target.own?.pass && answer.statusCode === 403) void this.lost(target.own)
         socket.terminate()
         closed(1006)
       })

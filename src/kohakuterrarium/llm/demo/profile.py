@@ -1,4 +1,9 @@
-"""The model selector of demo mode: ``demo/demo-<language>``, never listed or a default."""
+"""The model selector of demo mode: ``demo/demo-<language>``, never listed or a default.
+
+A provider that a user named ``demo`` is theirs: its presets come before the script.
+"""
+
+from collections.abc import Container
 
 from kohakuterrarium.llm.profiles.types import LLMProfile
 from kohakuterrarium.utils.deferred import deferred
@@ -9,9 +14,12 @@ DEMO = "demo"
 _PREFIX = "demo-"
 
 
-def is_demo(selector: str) -> bool:
-    """Whether ``selector`` names the script instead of a model."""
-    return (selector or "").partition("/")[0] == DEMO
+def is_demo(selector: str, presets: Container[tuple[str, str]] = ()) -> bool:
+    """Whether ``selector`` names the script and none of ``presets``."""
+    provider, _, name = (selector or "").partition("/")
+    lang = name.removeprefix(_PREFIX)
+    script = provider == DEMO and name == f"{_PREFIX}{lang}" and language(lang) == lang
+    return script and (provider, name) not in presets
 
 
 def demo_selector(lang: str) -> str:

@@ -67,6 +67,8 @@ describe("attentionTargetLabel", () => {
     expect(attentionTargetLabel({ scope: "graph-a", tab: "reviewer" })).toBe(
       "review-team · reviewer",
     )
+    instances[0].session_name = "reviewer"
+    expect(attentionTargetLabel({ scope: "graph-a", tab: "reviewer" })).toBe("reviewer")
   })
 
   it("resolves the root tab alias to the privileged creature's real name", () => {

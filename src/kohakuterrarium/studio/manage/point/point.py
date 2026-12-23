@@ -7,6 +7,7 @@ from difflib import get_close_matches
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.caller import Outcome, Reach
 from kohakuterrarium.studio.manage.know.settings.entry import Entry, Here
@@ -18,18 +19,21 @@ from kohakuterrarium.studio.manage.point.controls import (
     controls,
 )
 from kohakuterrarium.studio.manage.point.pages import Guide, Page, pages_of
+from kohakuterrarium.studio.setup.readiness import usable_model
 
 STEPS = 20
 TEXT = 300
 IN_VIEW = 60
+WORDS = 80
 
 _HOW = """\
 kt_point(steps=[{"control": NAME, "text": ONE SENTENCE}, ...]) frames these one after the
 other. The user does each step; the next one comes by itself, in another part of the page
-too. Say in each text what to do there and why, in {language}, and use the words
-the page has. Name every control they have to use, until what they want works and not only
-to the first save. A control that only opens the next one is left out when that is open
-already, and shown when it is closed, also if you did not name it.
+too. Say in each text what to do there and why, in {language}, and call the
+control what stands on it: the words in quotes behind its name. Name every control they have
+to use, until what they want works and not only to the first save. A control that only opens
+the next one is left out when that is open already, and shown when it is closed, also if you
+did not name it.
 A name that ends with ':' goes on with whose it is, such as key.edit:openrouter.
 More for a step, seldom needed: "unless", a control or a list of them: when one is in view and
 the control of the step is not, it is left out. "done", what ends it, when it is not what
@@ -37,14 +41,25 @@ stands behind the name: click, filled, gone (something was chosen and it went aw
 _SHOW = (
     "## The user has KT open now\n\nWhen they ask how to do something, show it before you "
     "answer: call kt_point with steps, each a control of these and a text of yours in "
-    "{language}, one for each thing they press or fill in, until what they want "
+    "{language}, which calls the control what stands on it (the words in quotes behind "
+    "its name), one for each thing they press or fill in, until what they want "
     "works and not only to the first save. It frames them one after the other in their "
     "page, across parts of it too. Then one sentence that it is there is enough."
 )
 _SHOWN = (
-    "It is shown now in the page the user has open. Tell them so in one sentence and do "
+    "It is shown now in the page the user has open, which went to the right part by "
+    "itself: they open nothing first. Tell them so in one sentence and do "
     "not repeat the steps; when they speak from ktui or a chat app, name them in a few "
     "words. kt_look(at='page') says how far they are."
+)
+_ENOUGH = " After {last}, new creatures start with {model}."
+_GO_ON = (
+    " But it ends at {last}, and KT has no model that works yet. Call kt_point again now, "
+    "with all these steps and then {then}, so that they end with one."
+)
+_OFFER = (
+    " It ends at {last}; new creatures go on starting with {model}. Say so in your "
+    "sentence, and offer to show the rest too: {then}."
 )
 _BEHIND = (
     "It is shown in the page the user has open, which is behind something else now. Tell "
@@ -90,7 +105,21 @@ def _steps(here: Here, given: Any) -> list[dict[str, Any]]:
         raise InvalidRequestError(
             f"'steps' is a list of 1 to {STEPS} objects with control and text"
         )
-    return [_step(here, number, step) for number, step in enumerate(given, 1)]
+    steps: list[dict[str, Any]] = []
+    for number, step in enumerate(given, 1):
+        if isinstance(step, Mapping):
+            step = {**step, "control": _whose(str(step.get("control") or ""), steps)}
+        steps.append(_step(here, number, step))
+    return steps
+
+
+def _whose(name: str, before: list[dict[str, Any]]) -> str:
+    """``key.save`` after a step at ``key.edit:openai`` as ``key.save:openai``."""
+    known = controls().get(f"{name.rstrip(':')}:")
+    if known is None or control_of(name) is not None or not known.behind.endswith(":"):
+        return name
+    opened = [s["control"] for s in before if s["control"].startswith(known.behind)]
+    return known.name + opened[-1].removeprefix(known.behind) if opened else name
 
 
 def _step(here: Here, number: int, given: Any) -> dict[str, Any]:
@@ -111,6 +140,21 @@ def _step(here: Here, number: int, given: Any) -> dict[str, Any]:
         _named(here, number, name)
     step = {"control": str(given["control"]), "text": text, "done": done}
     return {**step, "unless": unless} if unless else step
+
+
+def _missing(here: Here, steps: list[dict[str, Any]]) -> str:
+    """What the last step leaves the user with, when it makes models usable."""
+    last = steps[-1]["control"]
+    provider = last.partition(":")[2]
+    then = [name for name in control_of(last).then if _is_there(here, controls()[name])]
+    if not then:
+        return ""
+    model = get_default_model(with_provider=provider)
+    if provider and model.startswith(f"{provider}/"):
+        return _ENOUGH.format(last=last, model=model)
+    model = usable_model()
+    more = _OFFER if model else _GO_ON
+    return more.format(last=last, model=model, then=", ".join(then))
 
 
 def _named(here: Here, number: int, name: Any) -> Control:
@@ -140,6 +184,7 @@ async def point(service: Any, reach: Reach, args: dict[str, Any]) -> Outcome:
     guide = await pages.show(steps)
     if guide.shown:
         text = _SHOWN if page.visible else _BEHIND
+        text += await asyncio.to_thread(_missing, here, steps)
     else:
         text = _NOT_OPEN.format(link=_link(guide))
     words = [step["text"] for step in steps]
@@ -158,16 +203,26 @@ def has_page(service: Any) -> bool:
     return service is not None and pages_of(as_engine(service)).front() is not None
 
 
-def ways_to_show(here: Here, entries: list[Entry]) -> str:
+async def ways_to_show(here: Here, entries: list[Entry]) -> str:
     """What can be framed of the settings ``entries``; empty when nothing can."""
-    lines = [
-        _line(control)
-        for control in controls().values()
+    known = controls()
+    near = [
+        control
+        for control in known.values()
         if any(_covers(entry, control.place) for entry in entries)
-        and _is_there(here, control)
+    ]
+    after = [known[name] for control in near for name in control.then]
+    there = [
+        control
+        for control in dict.fromkeys([*near, *after])
+        if await asyncio.to_thread(_is_there, here, control)
     ]
     page = pages_of(as_engine(here.service)).front()
-    return "\n".join([_in_language(_SHOW, page), *lines]) if lines else ""
+    if not there or page is None:
+        return ""
+    _, words = await page.look()
+    lines = [_line(control, words) for control in there]
+    return "\n".join([_in_language(_SHOW, page), *lines])
 
 
 def _in_language(text: str, page: Page | None) -> str:
@@ -176,8 +231,14 @@ def _in_language(text: str, page: Page | None) -> str:
     return text.replace("{language}", f"the language they write to you in{shown}")
 
 
-def _line(control: Control) -> str:
-    return f"- {control.name} ({control.done}): {control.what}"
+def _line(control: Control, words: Mapping[str, str]) -> str:
+    says = _quoted(words.get(control.name))
+    return f"- {control.name} ({control.done}){says}: {control.what}"
+
+
+def _quoted(words: str | None) -> str:
+    plain = " ".join((words or "").replace('"', "'").split())[:WORDS]
+    return f' "{plain}"' if plain else ""
 
 
 async def look_at_page(service: Any, reach: Reach) -> str:
@@ -186,7 +247,8 @@ async def look_at_page(service: Any, reach: Reach) -> str:
     pages = pages_of(as_engine(service))
     page = pages.front()
     how = _in_language(_HOW, page)
-    lines = [*await _open_page(page), *_last(pages.last_guide()), "", how]
+    in_view, words = await page.look() if page else (None, {})
+    lines = [*_open_page(page, in_view, words), *_last(pages.last_guide()), "", how]
     place = ""
     for control in controls().values():
         if not await asyncio.to_thread(_is_there, here, control):
@@ -194,24 +256,25 @@ async def look_at_page(service: Any, reach: Reach) -> str:
         if control.place != place:
             place = control.place
             lines += ["", f"/?open={place}"]
-        lines.append(_line(control))
+        lines.append(_line(control, words))
     return "\n".join(lines)
 
 
-async def _open_page(page: Page | None) -> list[str]:
+def _open_page(
+    page: Page | None, in_view: list[str] | None, words: Mapping[str, str]
+) -> list[str]:
     if page is None:
         return ["The user has no page of KT open now."]
     device = "a phone" if page.layout == "phone" else "a computer"
     state = "looks at" if page.visible else "has open, behind something else,"
     lines = [
         f"The user {state} KT on {device}, in the language {page.language or '?'}, "
-        f"at {page.place or 'its start'}."
+        f"at {page.place or 'its start'}.",
     ]
-    answer = await page.ask({"type": "look"})
-    names = answer.get("controls") if answer else None
-    if isinstance(names, list):
-        names = [str(name) for name in names if control_of(str(name))][:IN_VIEW]
-        lines.append(f"In view there now: {', '.join(names) or 'none of the controls'}")
+    if in_view is not None:
+        names = [f"{n}{_quoted(words.get(n))}" for n in in_view if control_of(n)]
+        listed = ", ".join(names[:IN_VIEW]) or "none of the controls"
+        lines.append(f"In view there now: {listed}")
     return lines
 
 

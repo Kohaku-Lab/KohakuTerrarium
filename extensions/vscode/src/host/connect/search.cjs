@@ -55,9 +55,10 @@ async function discoverLocalKt({
   isPidAlive = () => true,
   probe,
   verifyProbe = async () => true,
+  joinApp = async () => null,
   selectStrictCandidate = async (candidates) => candidates[0],
   ports = Array.from({ length: 50 }, (_, index) => 8001 + index),
-  concurrency = 8,
+  concurrency = 25,
 }) {
   let state = null
   try {
@@ -72,6 +73,8 @@ async function discoverLocalKt({
   }
 
   const strictCandidates = []
+  // The first one that runs elsewhere, for when none runs here.
+  let away = null
   for (let index = 0; index < ports.length; index += concurrency) {
     const endpoints = ports.slice(index, index + concurrency).map((port) => `http://127.0.0.1:${port}`)
     const found = await supportedCandidates(endpoints, probe)
@@ -82,10 +85,15 @@ async function discoverLocalKt({
         continue
       }
       try {
-        if (await verifyProbe(candidate.endpoint)) return candidate
+        const identity = await verifyProbe(candidate.endpoint)
+        if (identity && identity.here !== false) return candidate
+        if (identity) away ??= candidate
       } catch {}
     }
   }
+  const app = await joinApp()
+  if (app) return app
+  if (away) return away
   if (strictCandidates.length) {
     const selected = await selectStrictCandidate(strictCandidates)
     if (strictCandidates.includes(selected)) return selected
@@ -93,7 +101,7 @@ async function discoverLocalKt({
     error.code = 'KT_DISCOVERY_CANCELLED'
     throw error
   }
-  throw Error('No supported local KohakuTerrarium service was found')
+  throw Object.assign(Error('No supported local KohakuTerrarium service was found'), { code: 'KT_NOT_RUNNING' })
 }
 
 module.exports = { discoverLocalKt, normalizeDaemonEndpoint, requiresToken, supported }

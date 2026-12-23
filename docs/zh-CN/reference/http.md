@@ -308,9 +308,11 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 ### `POST /api/sessions/{session_name}/resume`
 
-恢复一个已存的会话。
+恢复一个已存的会话，以及团队中机器已连接的其他成员。
 
-- Response：`{"instance_id", "type": "agent"|"terrarium", "session_name"}`。
+- Body：`on_node` 是你选择的机器。省略时，团队成员在自己的机器上恢复，其他会话在主机上恢复。
+- Response：`{"instance_id", "type": "agent"|"terrarium", "session_name"}`。`absent` 列出团队中机器不在线的
+  生物，格式与会话中的生物相同，并带有 `away_since`；机器回来后它们会加入。
 - 状态码：`200`、`400` (前缀有歧义)、`404`、`500`。
 
 ### `GET /api/sessions/{session_name}/history`

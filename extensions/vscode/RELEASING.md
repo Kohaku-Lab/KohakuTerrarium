@@ -47,7 +47,9 @@ The page is then at <https://marketplace.visualstudio.com/items?itemName=kohaku-
 
 1. **Eclipse account.** Register at <https://accounts.eclipse.org/user/register>. `GitHub Username` must be the GitHub account you use at Open VSX.
 2. **Agreement.** Log in with GitHub at <https://open-vsx.org>, open `Settings` > `Profile`, press `Log in with Eclipse`, then `Show Publisher Agreement` and `Agree`.
-3. **Namespace.** `Settings` > `Namespaces` must show `kohaku-lab`. If it does not, create it there with `Create namespace`; the field is `Namespace Name`. If the name exists but is not in your list, part 5 gives it to you.
+3. **Namespace.** `Settings` > `Namespaces`:
+   - `kohaku-lab` is in your list: go on.
+   - It is not in the list: press `Create namespace` and enter `kohaku-lab` as `Namespace Name`. If the answer is that it exists already, do part 5 now and come back when it is granted.
 4. **Upload.** Drop `kohakuterrarium.vsix` on <https://open-vsx.org/publish>. Here too everything else is read from the package.
 
 The page is then at <https://open-vsx.org/extension/kohaku-lab/kohakuterrarium-vscode>. It says that the namespace is not verified until part 5 is done.
@@ -60,7 +62,7 @@ npx ovsx publish kohakuterrarium.vsix -p <token>
 
 ## 5. Own the namespace at Open VSX
 
-Trusted publishing needs an owner of the namespace; who only created it is a contributor. Ownership is asked for in public, with the form `Claim namespace ownership` at <https://github.com/EclipseFdn/open-vsx.org/issues/new/choose>, from the same GitHub account:
+Trusted publishing needs an owner of the namespace; who only created it is a contributor. If `Settings` > `Namespaces` says that you are the owner, skip this part. Otherwise the form is the same whether the name is in your list or not. Ownership is asked for in public, with the form `Claim namespace ownership` at <https://github.com/EclipseFdn/open-vsx.org/issues/new/choose>, from the same GitHub account:
 
 | Field | Enter |
 | --- | --- |
@@ -116,6 +118,7 @@ Renaming the workflow file or the environment breaks both entries.
 | Name, description, categories, search words, colour of the head | `package.json`; the description is in `package.nls.json` |
 | Page text, with what the extension sends and where | `README.md` |
 | Icon | `media/kohaku-icon.png` |
+| Pictures | `media/store/` on the branch `main` of the repository, not in the package. `README.md` links to them, so they have to be pushed before the upload |
 | Licence | `LICENSE` |
 | Links to source, problems and home page | `repository`, `bugs` and `homepage` in `package.json` |
 

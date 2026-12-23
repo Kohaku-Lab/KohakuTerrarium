@@ -22,6 +22,7 @@ from kohakuterrarium.studio.sessions.store_attach import mirror_dir
 from kohakuterrarium.terrarium.multi_node.bridges import learn_bridges
 from kohakuterrarium.terrarium.multi_node.left_behind import carry_out
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
+from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.retire import retire_taken
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
@@ -72,6 +73,7 @@ async def stop_returned(
     if graph_homes(service).get(session_id) != node_id:
         await mark_members(service, [session_id], **how)
         meta.pop(session_id, None)
+        forget_graphs(service, [session_id])
         return
     if session_id not in meta:
         await _enter(service, node_id, await service.list_creatures())

@@ -1,5 +1,5 @@
 <template>
-  <el-drawer v-model="visible" :title="t('registry.editFilesTitle', { name: packageName })" size="60%" direction="rtl">
+  <el-drawer v-model="visible" :title="t('registry.editFilesTitle', { name: shown === PROJECT ? t('studioApp.ws.project') : shown })" size="60%" direction="rtl">
     <div class="h-full flex flex-col gap-3 text-[13px]">
       <div v-if="loading" class="py-8 text-center text-secondary">{{ t("common.loading") }}</div>
       <template v-else>
@@ -31,6 +31,9 @@
                   <el-button size="small" :loading="saving" :disabled="!dirty" type="primary" @click="save">{{ t("common.save") }}</el-button>
                 </div>
               </div>
+              <PackageNote :pkg="about" :copy-loads="part?.copy_loads">
+                <el-button v-if="part" size="small" :loading="copying" data-test="part-copy" @click="copy">{{ t(copyTexts(about).button) }}</el-button>
+              </PackageNote>
               <el-input v-model="content" type="textarea" :rows="22" class="font-mono" @input="onEdit" />
               <p v-if="saveError" class="text-[12px] text-coral">{{ saveError }}</p>
             </template>
@@ -45,8 +48,11 @@
 import { computed, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import PackageNote from "@/features/catalog/PackageNote.vue"
+import { copyTexts } from "@/features/catalog/packageCopy"
 import { registryAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/studioTexts"
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -59,6 +65,18 @@ const visible = computed({
   get: () => props.modelValue,
   set: (v) => emit("update:modelValue", v),
 })
+
+// The package whose files are shown: the one asked for, or the project after a copy.
+const PROJECT = "@"
+const shown = ref("")
+const about = ref(null)
+const parts = ref([])
+const copying = ref(false)
+
+/** What the files of a creature or module begin with: its folder, or its name with the dot. */
+const start = ({ kind, path }) => (kind === "creatures" ? `${path}/` : path.replace(/[^.]*$/, ""))
+/** The creature or module the open file is of. */
+const part = computed(() => parts.value.find((p) => currentFile.value.startsWith(start(p))))
 
 const loading = ref(false)
 const files = ref([])
@@ -73,7 +91,7 @@ const _TEXT_SUFFIXES = [".yaml", ".yml", ".json", ".md", ".markdown", ".txt", ".
 const editableFiles = computed(() => files.value.filter((f) => !f.is_dir && _TEXT_SUFFIXES.some((s) => f.path.toLowerCase().endsWith(s))))
 
 async function load() {
-  if (!props.packageName) return
+  if (!shown.value) return
   loading.value = true
   currentFile.value = ""
   content.value = ""
@@ -81,10 +99,15 @@ async function load() {
   dirty.value = false
   saveError.value = ""
   try {
-    files.value = await registryAPI.listFiles(props.packageName)
+    const [listed, known] = await Promise.all([registryAPI.listFiles(shown.value), registryAPI.parts(shown.value)])
+    files.value = listed
+    about.value = known.package
+    parts.value = known.parts
   } catch (e) {
     ElMessage.error(e?.response?.data?.detail || e.message || "load failed")
     files.value = []
+    about.value = null
+    parts.value = []
   } finally {
     loading.value = false
   }
@@ -98,7 +121,7 @@ async function openFile(path) {
   currentFile.value = path
   saveError.value = ""
   try {
-    const data = await registryAPI.readFile(props.packageName, path)
+    const data = await registryAPI.readFile(shown.value, path)
     content.value = data.content
     originalSha.value = data.sha256
     dirty.value = false
@@ -116,7 +139,7 @@ async function save() {
   saving.value = true
   saveError.value = ""
   try {
-    const r = await registryAPI.writeFile(props.packageName, currentFile.value, content.value, originalSha.value || null)
+    const r = await registryAPI.writeFile(shown.value, currentFile.value, content.value, originalSha.value || null)
     originalSha.value = r.sha256
     dirty.value = false
     ElMessage.success(t("registry.fileSaved", { path: currentFile.value }))
@@ -124,6 +147,31 @@ async function save() {
     saveError.value = e?.response?.data?.detail || e.message || "save failed"
   } finally {
     saving.value = false
+  }
+}
+
+/** Go on in a copy in the user's own project, with what is not saved yet. */
+async function copy() {
+  copying.value = true
+  try {
+    const of = part.value
+    const { done } = copyTexts(about.value)
+    const made = await registryAPI.copyPart(shown.value, of.kind, of.name)
+    const unsaved = dirty.value ? content.value : null
+    const file = start(made) + currentFile.value.slice(start(of).length)
+    dirty.value = false
+    shown.value = PROJECT
+    await load()
+    await openFile(file)
+    if (unsaved !== null) {
+      content.value = unsaved
+      dirty.value = true
+    }
+    ElMessage.success(t(done, { name: made.name }))
+  } catch (e) {
+    ElMessage.error(e?.response?.data?.detail || e.message)
+  } finally {
+    copying.value = false
   }
 }
 
@@ -135,7 +183,9 @@ async function confirmDiscard() {
 watch(
   () => [visible.value, props.packageName],
   ([v]) => {
-    if (v) load()
+    if (!v) return
+    shown.value = props.packageName
+    load()
   },
 )
 </script>

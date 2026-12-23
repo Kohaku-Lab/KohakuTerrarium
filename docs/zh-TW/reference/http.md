@@ -311,9 +311,11 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 ### `POST /api/sessions/{session_name}/resume`
 
-恢復一個已存的工作階段。
+恢復一個已存的工作階段，以及團隊中機器已連線的其他成員。
 
-- Response：`{"instance_id", "type": "agent"|"terrarium", "session_name"}`。
+- Body：`on_node` 是你選擇的機器。省略時，團隊成員在自己的機器上恢復，其他工作階段在主機上恢復。
+- Response：`{"instance_id", "type": "agent"|"terrarium", "session_name"}`。`absent` 列出團隊中機器不在線的
+  生物，格式與工作階段中的生物相同，並帶有 `away_since`；機器回來後它們會加入。
 - 狀態碼：`200`、`400` (前綴有歧義)、`404`、`500`。
 
 ### `GET /api/sessions/{session_name}/history`

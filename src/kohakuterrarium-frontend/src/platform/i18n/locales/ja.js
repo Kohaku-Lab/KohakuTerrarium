@@ -1044,6 +1044,9 @@ export default {
     "会話がこの値を超えると圧縮を実行します。自動の場合はモデルから推定します。",
   "studio.compact.threshold": "しきい値",
   "studio.compact.thresholdHint": "圧縮を実行する最大トークン数に対する割合（0〜1）。",
+  "studio.compact.atMost": "開始するトークン数",
+  "studio.compact.atMostHint":
+    "この数に先に達したときも圧縮します。空欄ならしきい値だけで決まります。",
   "studio.compact.target": "目標",
   "studio.compact.targetHint": "圧縮後に縮小する最大トークン数に対する割合（0〜1）。",
   "studio.compact.keepRecentTurns": "最近のターンを保持",

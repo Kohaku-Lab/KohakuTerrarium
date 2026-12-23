@@ -582,6 +582,9 @@ export default {
     "Verdichtet wird, sobald die Unterhaltung diesen Wert überschreitet. Auto = aus dem Modell abgeleitet.",
   "studio.compact.threshold": "Schwelle",
   "studio.compact.thresholdHint": "Anteil der maximalen Token, ab dem verdichtet wird (0–1).",
+  "studio.compact.atMost": "Beginn bei",
+  "studio.compact.atMostHint":
+    "Oder schon bei so vielen Token, wenn das zuerst erreicht ist. Leer = nur die Schwelle.",
   "studio.compact.target": "Ziel",
   "studio.compact.targetHint": "Anteil der maximalen Token, auf den verkleinert wird (0–1).",
   "studio.compact.keepRecentTurns": "Letzte Runden behalten",

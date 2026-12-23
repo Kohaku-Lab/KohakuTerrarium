@@ -24,8 +24,8 @@
         </div>
         <CreatureMain v-else :config="creature.config" :prompts="creature.prompts" :effective="creature.effective" :validation-errors="creature.validationErrors" :validation-warnings="creature.validationWarnings" @patch="onPatch" @remove="onRemove" @patch-entry="onPatchEntry" @prompt="(file, text) => creature.setPromptFile(file, text)" @override="(kind, name) => creature.addModule(kind, name)">
           <template #note>
-            <PackageNote v-if="creature.saved">
-              <KButton size="sm" variant="secondary" icon="i-carbon-copy" :disabled="copying || creature.saving" data-test="creature-copy" @click="onCopy">{{ t("studioApp.package.copy") }}</KButton>
+            <PackageNote v-if="creature.saved" :pkg="ws.summary?.package">
+              <KButton size="sm" variant="secondary" icon="i-carbon-copy" :disabled="copying || creature.saving" data-test="creature-copy" @click="onCopy">{{ t(copyTexts(ws.summary?.package).button) }}</KButton>
             </PackageNote>
           </template>
         </CreatureMain>
@@ -60,7 +60,8 @@ import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { creatureAPI } from "@/features/studio/api/api"
 import { PROJECT_REF, rememberWorkspace } from "@/features/studio/app/useStudioRoute"
 import KButton from "@/features/studio/common/KButton.vue"
-import PackageNote from "@/features/studio/common/PackageNote.vue"
+import PackageNote from "@/features/catalog/PackageNote.vue"
+import { copyTexts } from "@/features/catalog/packageCopy"
 import CreatureDetail from "@/features/studio/creature/CreatureDetail.vue"
 import CreatureHead from "@/features/studio/creature/CreatureHead.vue"
 import CreatureMain from "@/features/studio/creature/CreatureMain.vue"
@@ -73,6 +74,7 @@ import { useStudioUiStore } from "@/features/studio/store/ui"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useStudioNav } from "@/features/studio/store/useStudioNav"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/studioTexts"
 import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
 
 const props = defineProps({
@@ -168,9 +170,10 @@ async function onCopy() {
       creature.leaveDraft(made.path, { ...unsaved, name: made.name, path: made.path, config })
       creature.discard()
     }
+    const { done } = copyTexts(ws.summary?.package)
     await ws.open(PROJECT_REF)
     rememberWorkspace(PROJECT_REF)
-    ElMessage.success(t("studioApp.package.copied", { name: made.name }))
+    ElMessage.success(t(done, { name: made.name }))
     studioNav.openCreature(made.name, { workspace: made.root })
     // Under another name the page loads it by itself.
     await Promise.all([catalog.fetchAll(), made.name === displayName.value ? reload() : null])

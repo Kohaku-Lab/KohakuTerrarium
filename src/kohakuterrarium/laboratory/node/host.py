@@ -69,6 +69,7 @@ class HostNode:
         )
         self._shelf = MessageShelf(self.session_dir / HOST_SHELF)
         self.service.messages.keep_on(self._shelf.line("typed"))
+        self._read_notes()
         self.record.saved_owner = self.mirror.owner_of
         self.record.saved_title = self.mirror.title_of
         self.record.saved_ends = self.mirror.ends_left_by
@@ -149,15 +150,22 @@ class HostNode:
             self._membership = asyncio.create_task(
                 follow_workers(self.service, events, self._on_join)
             )
-            self.laboratory.blocked.keep_on(self._shelf.line("blocked"))
+            self._read_notes()
             await self.laboratory.start(listen=False)
             self.service.messages.restore()
-            self.record.deleted_channels.keep_on(self._shelf.line("channels"))
-            self.record.removed_creatures.keep_on(self._shelf.line("creatures"))
-            self.record.heirs.keep_on(self._shelf.line("heirs"))
             for sender in self._senders:
                 sender.keep_on(self._shelf)
         return self.laboratory
+
+    def _read_notes(self) -> None:
+        """Know what is on disk about machines that are away or blocked.
+
+        Again before the first worker joins: another process may have added to it.
+        """
+        self.laboratory.blocked.keep_on(self._shelf.line("blocked"))
+        self.record.deleted_channels.keep_on(self._shelf.line("channels"))
+        self.record.removed_creatures.keep_on(self._shelf.line("creatures"))
+        self.record.heirs.keep_on(self._shelf.line("heirs"))
 
     async def stop(self) -> None:
         """Part from the workers and stop the engine; every part, whatever fails."""
