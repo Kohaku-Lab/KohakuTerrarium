@@ -13,6 +13,7 @@ import json
 
 from kohakuterrarium.computer.desks import delete_desks_of, desks_of
 from kohakuterrarium.computer.places import known
+from kohakuterrarium.computer.places.protocol import READY
 from kohakuterrarium.computer.settings import save_settings
 from kohakuterrarium.computer.steps import run
 from kohakuterrarium.llm.base import NativeToolCall
@@ -22,6 +23,7 @@ from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import LLMSeam, patch_factories
+from tests.helpers.fake_android import fake_android_place, use_fake_android
 from tests.helpers.fake_computer import FakePlace
 
 LIMIT_S = 30.0
@@ -234,6 +236,122 @@ class TestComputerIntegration:
             assert pictures == 1 and place.desktop is before
         finally:
             await later.shutdown()
+
+    async def test_a_creature_uses_a_phone(self, tmp_path, monkeypatch):
+        """a phone is set up and chosen → look → open an app, tap, write → the
+        connection drops and the next list works → the user takes over and taps
+        while it is away: the tap arrives once → cut off with the finger down: the
+        user is told → the engine stops, the phone sleeps → a resumed session wakes
+        the same phone."""
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "home"))
+        monkeypatch.setattr(run, "SETTLE_STILL_MS", 1.0)
+        fake = use_fake_android(monkeypatch, tmp_path)
+        place = fake_android_place(tmp_path)
+        monkeypatch.setitem(known._PLACES, place.id, place)
+        patch_factories(monkeypatch.setattr, LLMSeam(Painter).build)
+        operations.load()
+        folder = tmp_path / "creature"
+        folder.mkdir()
+        (folder / "config.yaml").write_text(CONFIG)
+        (folder / "system.md").write_text("You try apps.\n")
+
+        stages = []
+        await place.set_up(stages.append)
+        assert (await place.state()).status == READY and stages
+        save_settings({"places": [place.id]})
+        engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+        creature = await engine.add_creature(str(folder), pwd=str(tmp_path))
+
+        async def turn(creature, name, **values) -> tuple[str, int]:
+            llm = creature.agent.llm
+            llm.queue = [[(name, values)]]
+            result = await asyncio.wait_for(creature.agent.run("go on"), LIMIT_S)
+            assert result.ok, result.error
+            return llm.results()[-1]
+
+        def taps() -> list[tuple[int, int, int]]:
+            return [said[1:4] for said in phone.told if said[0] == "touch"]
+
+        text, pictures = await turn(creature, "computer_look")
+        assert "Screen 72x160." in text and pictures == 1
+        phone = fake.phone
+        phone.told.clear()
+        phone.scripts["am start"] = (0, "Starting")
+        text, _ = await turn(
+            creature,
+            "computer_do",
+            steps=[
+                {"do": "run", "code": "am start -n notes/.Main"},
+                {"do": "click", "x": 30, "y": 40},
+                {"do": "type", "text": "hello"},
+            ],
+        )
+        assert text.startswith("3 steps done") and "Starting" in text
+        assert taps() == [(0, 30, 40), (1, 30, 40)]
+        assert ("text", "hello") in phone.told
+
+        phone.drop(away=2)
+        text, _ = await turn(creature, "computer_look")
+        assert "Screen 72x160." in text
+
+        stream = await LocalTerrariumService(engine).node_stream(
+            "attach.screen",
+            {"creature_id": creature.creature_id},
+            creature=creature.creature_id,
+        )
+        frames = []
+
+        async def until(test) -> None:
+            async with asyncio.timeout(LIMIT_S):
+                while not any(test(frame) for frame in frames):
+                    frames.append(await anext(stream))
+
+        async def drop(away: int) -> None:
+            phone.drop(away)
+            # the end of a connection reaches the other side a moment later
+            await asyncio.sleep(0.05)
+
+        await stream.send({"type": "take"})
+        await until(lambda frame: frame.get("holder") == "user")
+        phone.told.clear()
+        await drop(away=3)
+        tap = {"do": "click", "x": 11, "y": 12}
+        await stream.send({"type": "input", "step": tap})
+        async with asyncio.timeout(LIMIT_S):
+            while len(taps()) < 2:
+                await asyncio.sleep(0.01)
+        assert taps() == [(0, 11, 12), (1, 11, 12)]
+        assert not any(frame["type"] == "missed" for frame in frames)
+
+        down = {"do": "down", "x": 11, "y": 12}
+        await stream.send({"type": "input", "step": down})
+        async with asyncio.timeout(LIMIT_S):
+            while len(taps()) < 3:
+                await asyncio.sleep(0.01)
+        await drop(away=0)
+        lift = {"do": "up", "x": 50, "y": 90}
+        await stream.send({"type": "input", "step": lift})
+        await until(lambda frame: frame["type"] == "missed" and frame["sent"])
+        await stream.send({"type": "give_back"})
+        await stream.aclose()
+
+        phone.files["/sdcard/note.txt"] = b"kept"
+        await engine.shutdown()
+        assert fake.phones == {}
+        assert any(asleep is phone for asleep in fake.asleep.values())
+        (saved,) = (tmp_path / "sessions").glob("*.kohakutr")
+        later = await Terrarium.resume(str(saved), pwd=str(tmp_path))
+        try:
+            (creature,) = later.list_creatures()
+            text, _ = await turn(
+                creature,
+                "computer_do",
+                steps=[{"do": "wait", "until": {"file": "/sdcard/note.txt"}}],
+            )
+            assert text.startswith("1 step done") and fake.phone is phone
+        finally:
+            await later.shutdown()
+            fake.end()
 
     async def test_a_desk_follows_its_creature(self, tmp_path, monkeypatch):
         """two sessions with a creature of the same name each → one is renamed → the

@@ -6,6 +6,7 @@ with the desktop and the step whenever a step of that kind is done; it may chang
 the desktop, answer a script, or raise.
 """
 
+import asyncio
 import io
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -40,6 +41,8 @@ class FakeDesktop:
     on: dict[str, Callable[["FakeDesktop", dict], Any]] = field(default_factory=dict)
     let_go: int = 0
     lost: bool = False
+    # set while the connection is made again; steps wait for its end
+    away: asyncio.Event = field(default_factory=asyncio.Event)
 
     def paint(self, box: tuple[int, int, int, int], colour: str) -> None:
         ImageDraw.Draw(self.image).rectangle(box, fill=colour)
@@ -53,6 +56,10 @@ class FakeDesktop:
 
 class FakeScreen:
     note = ""
+
+    @property
+    def away(self) -> bool:
+        return self.desktop.away.is_set()
 
     def __init__(self, desktop: FakeDesktop) -> None:
         self.desktop = desktop
@@ -97,6 +104,8 @@ class FakeScreen:
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
         desktop = self._alive()
+        while self.away:
+            await asyncio.sleep(0.005)
         desktop.steps.append(step)
         act = desktop.on.get(step["do"])
         answer = act(desktop, step) if act is not None else None

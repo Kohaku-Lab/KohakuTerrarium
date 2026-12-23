@@ -30,6 +30,8 @@ class Control:
         self._reader = reader
         self._writer = writer
         self._pastes = 0
+        # how many messages were given to the connection, whether they arrived or not
+        self.given = 0
         self._answers: dict[int, asyncio.Future] = {}
         self._reading = asyncio.create_task(self._read())
 
@@ -66,6 +68,7 @@ class Control:
     async def send(self, message: bytes) -> None:
         if not self.alive:
             raise ScreenLostError("the connection to the phone ended")
+        self.given += 1
         try:
             self._writer.write(message)
             await self._writer.drain()

@@ -7,7 +7,11 @@ import pytest
 from PIL import Image
 
 from kohakuterrarium.computer.android import screen as screen_module
-from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
+from kohakuterrarium.computer.errors import (
+    ScreenError,
+    ScreenLostError,
+    StepUnsureError,
+)
 from kohakuterrarium.computer.places.protocol import Desk, Screen
 
 DOWN, UP, MOVE = 0, 1, 2
@@ -204,6 +208,34 @@ async def test_a_step_that_was_cut_off_is_not_done_twice(screen, android):
     android.phone.mute = False
     await screen.perform({"do": "type", "text": "ok"})
     assert await told(android, 2) == [("paste", "測試", True), ("text", "ok")]
+
+
+async def test_a_step_waits_for_the_connection_and_is_sent_once(screen, android):
+    android.phone.drop(away=3)
+    while not screen.away:
+        await asyncio.sleep(0)
+    await screen.perform({"do": "click", "x": 5, "y": 6})
+    assert not screen.away and len(await told(android, 2)) == 2
+
+
+async def test_a_finger_lifted_by_a_lost_connection_is_told(screen, android):
+    await screen.perform({"do": "down", "x": 5, "y": 6})
+    android.phone.drop()
+    await asyncio.sleep(0.1)
+    with pytest.raises(StepUnsureError):
+        await screen.perform({"do": "up", "x": 50, "y": 60})
+    await screen.perform({"do": "click", "x": 7, "y": 8})
+    await screen.perform({"do": "down", "x": 5, "y": 6})
+    android.phone.drop()
+    await asyncio.sleep(0.1)
+    await screen.let_go()
+    await screen.perform({"do": "click", "x": 7, "y": 8})
+
+
+async def test_a_tap_into_a_connection_that_is_just_ending_is_told(screen, android):
+    android.phone.drop()
+    with pytest.raises(StepUnsureError):
+        await screen.perform({"do": "click", "x": 5, "y": 6})
 
 
 async def test_letting_go_lifts_the_finger_and_the_keys(screen, android):
