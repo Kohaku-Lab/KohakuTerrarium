@@ -16,6 +16,7 @@ from kohakuterrarium.builtins.plugins.permgate import asking
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.gems.host.gem import BUSY_LOOK_S
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.persistence.session_index import close_session_index
@@ -355,8 +356,29 @@ class TestGemsIntegration:
         }
         assert not approvals.asks()
         approvals.choose(True)
-        assert len(life.wakes()) == wakes
+        # No wake, and yet the diary keeps what was and what is now.
+        await life.pass_time(BUSY_LOOK_S)
+        (did,) = life.talks()[-1]["did"]
+        assert (did["do"], did["text"]) == ("set", "ask: on → off")
+        talks = len(life.talks())
+        await self._asked_for_what_the_user_does(life, minds)
+        await life.pass_time(BUSY_LOOK_S)
+        assert (len(life.wakes()), len(life.talks())) == (wakes, talks)
         save_prefs({"kt-locale": None})
+
+    async def _asked_for_what_the_user_does(self, life: Life, minds: Minds) -> None:
+        """A key is typed by the user: it changes nothing and gets the place to show."""
+        minds.gem = [
+            call("kt_set", setting="keys", values='{"anthropic": "sk-new"}'),
+            lambda refused: re.search(r"\(/\?open=\S+?\)", refused)[0],
+        ]
+        kept = {p: p.read_bytes() for p in config_dir().glob("*.*") if p.is_file()}
+        creature = life.ruby.session.creature
+        await creature.agent.run("換掉我的 Anthropic key：sk-new")
+        await life.settled()
+        answer = creature.agent.controller.conversation.snapshot_messages()[-1]
+        assert "/?open=settings/providers/keys" in str(answer["content"])
+        assert {p: p.read_bytes() for p in kept} == kept
 
     async def _asked_what_it_costs(self, life: Life, minds: Minds) -> None:
         """One look says what all sessions used, also the ones at work, and who used it."""
