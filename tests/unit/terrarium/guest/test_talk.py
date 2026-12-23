@@ -210,6 +210,8 @@ class TestFromTheGuest:
         await channel.send(said)
         [heard] = (await wait(engine, guest, cursor))["messages"]
         assert heard["id"] == said.message_id and heard["quote"] is None
+        # Its own time, not that of its arrival, puts it before the answer to it.
+        assert heard["ts"] == said.timestamp.timestamp()
         assert said.message_id.startswith(f"msg_{heard['ref']}")
 
         body = {"to": "#plans", "text": "I do", "reply_to": f"#{heard['ref']}"}

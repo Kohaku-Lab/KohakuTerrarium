@@ -557,20 +557,23 @@ async def remove_session_creature(
     subtree: bool = False,
     service: TerrariumService = Depends(get_service),
 ):
-    """Remove a creature, with ``subtree`` also everything spawned below it."""
+    """Remove a creature, with ``subtree`` also everything spawned below it.
+
+    ``waiting`` names those on a machine that is away: they go when it is back.
+    """
     cid = await resolve_creature_id(service, creature_id, session_id, by_id=True)
     info = await service.get_creature_info(cid)
     if info is not None and info.guest is not None:
         await asyncio.to_thread(LinkKeys().forget, cid)
     try:
-        removed = await lifecycle.remove_creature(
+        waiting = await lifecycle.remove_creature(
             service, session_id, cid, subtree=subtree
         )
     except KeyError as e:
         raise HTTPException(404, error_text(e))
-    if not removed:
+    if waiting is None:
         raise HTTPException(404, f"creature {creature_id!r} not found in session")
-    return {"status": "removed"}
+    return {"status": "removed", "waiting": waiting}
 
 
 @router.put("/{session_id}/creatures/{creature_id}/spawn")

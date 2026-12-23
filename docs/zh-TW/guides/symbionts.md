@@ -119,6 +119,7 @@ Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒�
 |---|---|
 | `kt-link who` | 每個執行中的工作階段和裡面的生物 |
 | `kt-link read SESSION --last 3` | 讀某個工作階段說過的話，已儲存的也可以 |
+| `kt-link read 'SESSION/#channel'` | 讀某個頻道說過的話；每則的編號可以用 `send 'SESSION/#channel' "text" --reply '#1a2b3c'` 回覆 |
 | `kt-link listen SESSION`、`mute SESSION` | 聽或不聽某個工作階段 |
 | `kt-link wait --only SESSION` | 只等那裡的消息 |
 | `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | 開一個工作階段 |

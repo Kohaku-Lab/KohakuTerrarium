@@ -83,6 +83,8 @@ If you were invited to the whole KT, you sit in no session and manage all of the
 
     kt-link who                       every running session and what its creatures do
     kt-link read SESSION --last 3     what was said in a session, running or saved
+    kt-link read 'SESSION/#channel'   what was said in a channel; the id behind each
+                                      sender is what `send ... --reply '#ID'` answers
     kt-link send SESSION/CREATURE "text"    or SESSION, 'SESSION/#channel', user, or
                                       somebody `who` names
     kt-link send QUESTION "text"      answer a creature that asks, by the question's id
@@ -481,12 +483,10 @@ def _show_whole_kt(here: dict[str, Any]) -> None:
 def send_cmd(args: argparse.Namespace) -> None:
     place, reply = my_place(args.as_name), {}
     if args.reply:
-        if place.load().get("whole_kt"):
-            raise LinkError("--reply works only in a session you were invited to.")
         reply = {"reply_to": args.reply}
     sent = place.ask("send", to=args.to, text=_text(args, _NO_TEXT), **reply)
     said = sent.get("text") or f"Sent to {sent['to']}."
-    if reply and not sent.get("quoted"):
+    if sent.get("quoted") is False and reply:
         said += f" It quotes nothing: there is no message {args.reply}."
     print(json.dumps(sent) if args.json else said)
     _warn_if_deaf(place)
