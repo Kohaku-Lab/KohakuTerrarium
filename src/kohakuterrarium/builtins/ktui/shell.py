@@ -464,7 +464,7 @@ class KtuiShell(ShellInput):
             case "focus":
                 self.attention.focus(bool(ev.data.get("gained", True)))
             case "error":
-                logger.debug("ktui engine error", message=ev.data.get("message"))
+                logger.debug("ktui engine error", error=ev.data.get("message"))
 
     def act(self, name: str, focus: Any = None) -> None:
         """What a bound key does (the actions of the key table), and esc. ``focus``: the id of
