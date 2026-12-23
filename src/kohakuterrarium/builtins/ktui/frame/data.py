@@ -52,6 +52,19 @@ def jobs(shell: "KtuiShell") -> list[dict]:
     return out
 
 
+def at_work(shell: "KtuiShell", everything: bool) -> str:
+    """What the live row says beside the turn: how many calls run (``everything``), and what
+    the calls of the creature on screen wait for."""
+    entry = shell.entries.get(shell.focus_id)
+    waits = [j for j in entry.view.jobs.values() if j.holder] if entry else []
+    running = sum(len(e.view.jobs) for e in shell.entries.values()) - len(waits)
+    said = [f"{running} running"] if everything and running else []
+    if waits:
+        behind = sum(1 for j in waits if j.holder == waits[0].holder)
+        said.append(f"{behind} waiting for {waits[0].waiting_for}")
+    return " · ".join(said)
+
+
 def running_traces(shell: "KtuiShell") -> list[dict]:
     """Running sub-agents, the newest of each creature first."""
     return [

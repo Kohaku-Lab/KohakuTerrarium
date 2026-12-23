@@ -90,7 +90,7 @@ class Inbox:
         heard.messages.append(message)
         heard.last = self._clock.now()
         self._writing.pop(place.key, None)
-        place.seen = seen
+        place.saw(seen)
         self._record.save()
         self._changed.set()
 

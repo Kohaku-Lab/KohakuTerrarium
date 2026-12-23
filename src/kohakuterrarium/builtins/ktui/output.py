@@ -14,7 +14,6 @@ from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     delivered_line,
     duration,
-    inbound_line,
     one_line,
     parse_detail,
     trigger_line,
@@ -26,6 +25,7 @@ from kohakuterrarium.builtins.ktui.replay import (
 )
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.view import CreatureView
+from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.llm.message import content_display_text
@@ -242,6 +242,7 @@ class KtuiOutput(BaseOutputModule):
                 job = view.jobs.get(job_id)
                 if job is not None:
                     job.waiting_for = _waited_for(md)
+                    job.holder = str(md.get("waiting_for") or "")
                     view.render("tool_waits", job_id, job.waiting_for)
             case "background_result":
                 delivered = md.get("jobs") or [{"job_id": job_id}]
@@ -283,7 +284,9 @@ class KtuiOutput(BaseOutputModule):
                     None,
                 )
             case "wire_inbound":
-                view.render("notice", inbound_line(md), "attention", None)
+                view.render("inbound", inbound_of(md))
+            case "trigger_fired" if md.get("channel"):
+                view.render("inbound", inbound_of(md))
             case "trigger_fired":
                 view.render("notice", trigger_line(md, name), "attention", None)
             case "drive_turn":

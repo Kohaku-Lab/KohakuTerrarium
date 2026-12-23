@@ -593,6 +593,25 @@ class TestOwnerAssigneeSplit:
         sent = await h.manager.list_deliveries(record.drive_id)
         assert [d.state for d in sent] == ["superseded", "acknowledged"]
 
+    @pytest.mark.parametrize("actor", [USER, WORKER])
+    async def test_a_turn_the_creature_already_holds_is_not_given_twice(self, actor):
+        h = build_manager()
+        h.sink.gate = asyncio.Event()
+        record = await h.manager.create_drive(
+            graph_request(), actor=USER, graph_id="g1", is_privileged=True
+        )
+        await h.manager.dispatcher.dispatch_once()
+        for status, by in ((DriveStatus.PAUSED, USER), (DriveStatus.ACTIVE, actor)):
+            record = await h.manager.transition(
+                record.drive_id, status, expected_revision=record.revision, actor=by
+            )
+        await h.manager.dispatcher.dispatch_once()
+        h.sink.gate.set()
+        await _round(h)
+        sent = await h.manager.list_deliveries(record.drive_id)
+        assert [d.state for d in sent] == ["acknowledged"]
+        assert len(h.sink.delivered) == 1
+
     async def test_wake_refuses_a_finished_drive(self):
         h = build_manager()
         did, _ = await TestExtraTransitions()._complete(h, "generic")

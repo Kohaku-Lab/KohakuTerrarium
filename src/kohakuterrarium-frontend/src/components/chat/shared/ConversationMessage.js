@@ -345,7 +345,7 @@ export default defineComponent({
         ])
       } else if (role === "wire_inbound") {
         content = h("section", { class: "kt-conversation-banner is-compact" }, [
-          h("strong", `Inbound from ${message.from || "another Creature"}`),
+          h("strong", t("chat.row.inboundFrom", { name: message.from || "?" })),
           message.preview ? renderedText(props.renderText, message.preview) : null,
         ])
       } else if (role === "trigger") {

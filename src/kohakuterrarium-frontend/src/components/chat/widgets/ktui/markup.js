@@ -44,7 +44,7 @@ const COMPONENT_KINDS = {
   tabs: "children:tabs",
   tab: "label:text children:children",
   divider: "",
-  accordion: "title:text open:bool children:children",
+  accordion: "title:text date:text open:bool children:children",
   text: "value:text size:enum muted:bool",
   heading: "value:text level:int",
   badge: "value:text tone:enum",

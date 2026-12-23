@@ -159,3 +159,14 @@ def test_the_prompt_parts_by_heading_and_a_comment_in_code_is_none():
     assert opening.body == "You are it."
     assert tools.text == "Tools" and "# not a heading" in tools.body
     assert rules.body == "## Rules\nBe kind."
+
+
+def test_a_record_is_found_by_any_word_in_it():
+    path = "C:\\logs\\late.txt"
+    call = {"type": "tool_call", "name": "bash", "call_id": "c", "ts": 1.0}
+    call["args"] = {"command": "echo " + "x" * 300 + f" {path}"}
+    result = {"type": "tool_result", "call_id": "c", "output": "a\n" * 200 + "done"}
+    [record] = event_records([call, result])
+    assert path not in record.text
+    for word in ("bash", path, "done", "call_id"):
+        assert word in record.words

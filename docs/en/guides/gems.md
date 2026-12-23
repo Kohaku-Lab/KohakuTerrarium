@@ -101,13 +101,47 @@ kt gem chat Ruby                                 # the places, and who is heard
 kt gem chat Ruby --place work --hear Eve         # Eve wrote there and may be heard
 kt gem chat Ruby --place work --everybody on
 kt gem chat Ruby --place ruby --kind mine
+kt gem chat Ruby --place work --collect 30       # wait 30 s for more words
+kt gem chat Ruby --place work --typing off
 kt gem chat Ruby --disconnect Rubybot            # removes the bot and its token
 ```
+
+Messages that come close together get one answer. In a place that is `mine` the Gem
+waits until nothing has come for 2 seconds, and longer while you are typing; a group is
+collected for 10 seconds. The app shows that the Gem is typing from the moment it starts
+to work; in a group only when somebody has spoken to it.
 
 What you write while KT is off is read when it starts. When the model is away, the bot
 says so once and answers as soon as it is back. Pictures the Gem makes come with its
 answer, files up to 10 MB. Other chat apps can be added by packages, see
 [Custom modules](custom-modules.md#chat-apps).
+
+## In Telegram
+
+*New in 3.0.* Telegram support comes with `kt-biome` too. The connection goes out from
+your computer; no public address is needed.
+
+```
+kt gem connect Ruby --app telegram
+```
+
+1. Open [@BotFather](https://t.me/BotFather) in Telegram, send `/newbot` and answer its
+   two questions: a name, and a username that ends in `bot`.
+2. Copy the token it sends you and paste it into KT. KT switches "Group Privacy" off
+   for the bot, so that it can read a group you add it to.
+3. Open the link that KT shows and press **Start**. This tells KT that the bot is yours,
+   and links your private chat.
+4. For a group, open the second link and choose the group. A topic of a group is a place
+   of its own.
+
+Places, who is heard and `kt gem chat` work as in Discord. What differs:
+
+- What you write to the Gem in KT appears as a quote under your name, sent by the bot.
+- Telegram does not tell bots that somebody is typing, and does not let them look back:
+  when the connection breaks while an answer is sent, it can arrive twice.
+- What you write while KT is off is kept by Telegram for 24 hours.
+- The Gem can send files up to 50 MB and read files up to 20 MB.
+- A bot has one reader. Use one that no other program uses.
 
 ## Settings
 

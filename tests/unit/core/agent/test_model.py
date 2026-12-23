@@ -19,6 +19,10 @@ from kohakuterrarium.core.agent.history.selection import (
     restore_selections,
 )
 from kohakuterrarium.core.agent.model import AgentModelMixin
+from kohakuterrarium.laboratory.identity_cache import IdentityCache
+from kohakuterrarium.llm.codex.auth import CodexTokens
+from kohakuterrarium.llm.profiles import login_consent, secret_store
+from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.backends import save_yaml_store
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.profiles.types import ModelIdentity
@@ -381,6 +385,62 @@ class TestLLMIdentifier:
         a.llm.model = "fallback"
         a.llm_identifier()
         assert captured["data"]["llm"] == "override/profile"
+
+
+class TestNoModel:
+    """An agent without a model does not search for one at every look."""
+
+    @pytest.fixture
+    def searched(self, monkeypatch):
+        """The searches so far, and an agent for which each finds ``found``."""
+        state = types.SimpleNamespace(count=0, found=None, now=100.0)
+
+        def search(*_args, **_kwargs):
+            state.count += 1
+            return state.found
+
+        monkeypatch.setattr(am, "resolve_controller_llm", search)
+        monkeypatch.setattr(am, "profile_to_identifier", lambda p: "openai/new")
+        monkeypatch.setattr(am.time, "monotonic", lambda: state.now)
+        state.agent = _build_agent()
+        state.agent.llm.model = ""
+        for _ in range(5):
+            assert state.agent.llm_identifier() == ""
+        assert state.count == 1
+        state.found = _OPENAI
+        return state
+
+    @pytest.mark.parametrize(
+        "change",
+        [
+            lambda: save_api_key("openai", "k"),
+            lambda: secret_store._write_index(["openai"]),
+            lambda: save_yaml_store({"default_model": "openai/new"}),
+            lambda: login_consent.allow(login_consent.CODEX_CLI),
+            lambda: CodexTokens(access_token="t", refresh_token="r").save(),
+            lambda: IdentityCache(None).invalidate(kind="key"),
+        ],
+        ids=["key", "keychain", "profile", "consent", "login", "host"],
+    )
+    def test_a_change_of_what_models_are_found_by_is_seen_at_once(
+        self, searched, change
+    ):
+        change()
+        assert searched.agent.llm_identifier() == "openai/new"
+
+    async def test_a_key_received_from_the_host_is_seen_at_once(self, searched):
+        async def answer(**_kwargs):
+            return {"key": "k"}
+
+        cache = IdentityCache(types.SimpleNamespace(request=answer))
+        assert await cache.get_api_key("openai") == "k"
+        assert searched.agent.llm_identifier() == "openai/new"
+
+    def test_a_change_made_elsewhere_is_seen_after_a_while(self, searched):
+        searched.now += am._NO_MODEL_SECONDS - 0.1
+        assert searched.agent.llm_identifier() == ""
+        searched.now += 0.2
+        assert searched.agent.llm_identifier() == "openai/new"
 
 
 class TestContextSelectionRoundTrip:

@@ -967,9 +967,14 @@ export const sessionAPI = {
     return data
   },
 
-  /** Active sessions — list every running session. */
-  async listActive() {
-    const { data } = await api.get("/sessions/active")
+  /**
+   * Active sessions — list every running session. `onSilent` receives the
+   * machines whose sessions are listed as last known, since they do not answer.
+   */
+  async listActive({ onSilent } = {}) {
+    const { data, headers } = await api.get("/sessions/active")
+    const silent = headers?.["x-kt-unanswered-nodes"] || ""
+    onSilent?.(silent.split(",").filter(Boolean).map(decodeURIComponent))
     return data
   },
 

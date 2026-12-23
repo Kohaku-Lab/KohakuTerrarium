@@ -2,6 +2,7 @@ import { cloneVNode, defineComponent, h } from "vue"
 
 import "./chat-transcript-section.css"
 import { provideMessageEditDrafts } from "./messageEditDrafts"
+import { inboundGrouper, inboundOf, inboundRuns } from "../../../utils/inboundGroups.js"
 
 const objectKeys = new WeakMap()
 let nextObjectKey = 0
@@ -84,6 +85,7 @@ export default defineComponent({
     provideMessageEditDrafts()
     let viewport = null
     let previousKeys = new WeakMap()
+    const groupOf = inboundGrouper()
     const setViewport = (element) => {
       if (!element || element === viewport) return
       viewport = element
@@ -231,17 +233,8 @@ export default defineComponent({
       }
       const usedKeys = new Set()
       const nextKeys = new WeakMap()
-      props.messages.forEach((message, index) => {
+      const rowKeys = props.messages.map((message, index) => {
         const absoluteIndex = props.messageOffset + index
-        const previousMessage = index > 0 ? props.messages[index - 1] : props.previousMessage
-        const context = {
-          index,
-          absoluteIndex,
-          previousMessage,
-          isFirst: absoluteIndex === 0,
-          isLastAssistant: message?.role === "assistant" && absoluteIndex === totalCount - 1,
-          reply: reply(message),
-        }
         const explicit = message?.id ?? message?.eventId ?? message?.clientId
         const key = messageKey(
           message,
@@ -253,8 +246,11 @@ export default defineComponent({
         )
         usedKeys.add(key)
         if (message && typeof message === "object") nextKeys.set(message, key)
-        const dataMessageKey = explicit == null ? key : String(explicit)
-        if (explicit != null) {
+        return { key, explicit }
+      })
+      for (const [start, end] of inboundRuns(props.messages, inboundOf)) {
+        for (const { key, explicit } of rowKeys.slice(start, end)) {
+          if (explicit == null) continue
           content.push(
             h("span", {
               key: `${key}:anchor`,
@@ -264,9 +260,21 @@ export default defineComponent({
             }),
           )
         }
-        const rendered = props.renderMessage(message, context)
+        const message =
+          end - start > 1 ? groupOf(props.messages.slice(start, end)) : props.messages[start]
+        const absoluteIndex = props.messageOffset + end - 1
+        const rendered = props.renderMessage(message, {
+          index: end - 1,
+          absoluteIndex,
+          previousMessage: start > 0 ? props.messages[start - 1] : props.previousMessage,
+          isFirst: props.messageOffset + start === 0,
+          isLastAssistant: message?.role === "assistant" && absoluteIndex === totalCount - 1,
+          reply: reply(message),
+        })
+        const { key, explicit } = rowKeys[start]
+        const dataMessageKey = explicit == null ? key : String(explicit)
         content.push(cloneVNode(rendered, { key, "data-message-key": dataMessageKey }))
-      })
+      }
       previousKeys = nextKeys
       if (props.processing) {
         content.push(

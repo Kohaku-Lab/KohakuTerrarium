@@ -32,6 +32,7 @@ LINK = {
     "name": "Rubybot",
     "owner": "Ann",
     "invite_url": "https://invite",
+    "pair": {"code": "c0de", "url": "https://t/start=c0de"},
     "state": "connected",
     "problems": [],
     "places": [],
@@ -56,6 +57,7 @@ def test_connect_waits_for_the_first_word(server, typed, capsys):
     out, err = capsys.readouterr()
     assert "1. Open the page (https://x.y) and press New." in err
     assert "! Click Save." in err and "https://invite" in err
+    assert "press Start: https://t/start=c0de" in err
     assert "#work in Office  a group" in out
     assert "secret" not in out + err
 

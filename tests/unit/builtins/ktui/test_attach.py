@@ -29,8 +29,9 @@ def test_a_large_image_is_made_smaller(tmp_path, monkeypatch):
     part = attach.to_part(path)
     header, data = part.url.split(",", 1)
     raw = base64.b64decode(data)
-    assert header == "data:image/jpeg;base64" and len(raw) < size
-    assert Image.open(io.BytesIO(raw)).size == (300, 200)
+    picture = Image.open(io.BytesIO(raw))
+    assert len(raw) < size and picture.size == (300, 200)
+    assert header == f"data:{picture.get_format_mimetype()};base64"
 
 
 def test_an_image_that_cannot_be_made_smaller_goes_by_path(tmp_path, monkeypatch):
