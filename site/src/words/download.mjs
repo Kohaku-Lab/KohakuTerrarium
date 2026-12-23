@@ -71,7 +71,7 @@ export default {
 
   'then.h': ['Then', '接著', '接着'],
   'then.app': ['In the terminal it is three commands. In the desktop app and on the web page, the first two are in **Settings**, under **Providers** and **Extensions**.', '在終端機裡是三行指令。在桌面程式和網頁上，前兩件在**設定**的**提供者**與**擴充**裡。', '在终端里是三行命令。在桌面应用和网页上，前两件在**设置**的**提供者**与**扩展**里。'],
-  'then.model': ['**Choose a model.** Sign in with ChatGPT, or [add a key](/docs/guides/getting-started#3-authenticate-a-model-provider) for Anthropic, OpenAI, OpenRouter, Gemini or a server of your own.', '**選一個模型。**用 ChatGPT 帳號登入，或[填入金鑰](/docs/guides/getting-started#3-驗證模型提供者)：Anthropic、OpenAI、OpenRouter、Gemini，或你自己的伺服器。', '**选一个模型。**用 ChatGPT 账号登录，或[填入密钥](/docs/guides/getting-started#3-验证模型提供者)：Anthropic、OpenAI、OpenRouter、Gemini，或你自己的服务器。'],
+  'then.model': ['**Choose a model.** Sign in with ChatGPT, or [add a key](/docs/guides/getting-started#4-authenticate-a-model-provider) for Anthropic, OpenAI, OpenRouter, Gemini or a server of your own.', '**選一個模型。**用 ChatGPT 帳號登入，或[填入金鑰](/docs/guides/getting-started#4-驗證模型提供者)：Anthropic、OpenAI、OpenRouter、Gemini，或你自己的伺服器。', '**选一个模型。**用 ChatGPT 账号登录，或[填入密钥](/docs/guides/getting-started#4-验证模型提供者)：Anthropic、OpenAI、OpenRouter、Gemini，或你自己的服务器。'],
   'then.biome': ['**Get creatures.** `kt-biome` is the official set.', '**裝一些生物。** `kt-biome` 是官方的一組。', '**装一些生物。** `kt-biome` 是官方的一组。'],
   'then.run': ['**Start one.**', '**放一隻出來。**', '**放一只出来。**'],
 

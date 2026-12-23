@@ -1,6 +1,6 @@
-/** A stage that shows creatures, channels and wires, and the glass around each connected group. */
+/** A stage that shows creatures, channels and wires, and the glass around each connected group, with one level of water in all of it. */
+import { drawCreature } from '../../../art/creatures/index.mjs'
 import { glass } from './field.js'
-import { gemMarkup } from './gem.js'
 
 const NS = 'http://www.w3.org/2000/svg'
 const svg = (tag, cls, parent) => {
@@ -16,27 +16,38 @@ const div = (cls, parent, tag = 'div') => {
   return el
 }
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
-const GENERAL = { tools: 20, genes: 8, prompts: 1 }
+const WAVE = 96
+/** A creature is drawn larger than the circle that its edges end at. */
+const SPREAD = 2.45
+let worlds = 0
 
 export class World {
-  constructor(host, { r = 26, cell = 10, words, onTap, labels = true, glassPad = 24, groupName } = {}) {
-    Object.assign(this, { host, r, cell, words, onTap, labels, glassPad, groupName })
+  constructor(host, { r = 26, cell = 10, words, onTap, labels = true, glassPad = 24, groupName, level = null, headroom = -4 } = {}) {
+    Object.assign(this, { host, r, cell, words, onTap, labels, glassPad, groupName, level, headroom })
     host.classList.add('world')
     this.svg = svg('svg', 'w-svg', host)
     this.svg.setAttribute('aria-hidden', 'true')
     this.gGlass = svg('g', 'w-glass', this.svg)
+    this.inside = `glass-${(worlds += 1)}`
+    const clip = svg('clipPath', '', this.svg)
+    clip.id = this.inside
+    this.clip = svg('path', '', clip)
+    this.gScene = svg('g', 'w-scene', this.svg)
+    this.gScene.setAttribute('clip-path', `url(#${this.inside})`)
+    this.gRim = svg('g', 'w-rim', this.svg)
     this.gEdges = svg('g', 'w-edges', this.svg)
     this.gBeads = svg('g', 'w-beads', this.svg)
-    this.gGems = svg('g', 'w-gems', this.svg)
+    this.gBodies = svg('g', 'w-bodies', this.svg)
     this.html = div('w-html', host)
     this.reset()
     this.size()
   }
 
   reset() {
-    for (const g of [this.gGlass, this.gEdges, this.gBeads, this.gGems]) g.replaceChildren()
+    for (const g of [this.gGlass, this.gScene, this.gRim, this.gEdges, this.gBeads, this.gBodies]) g.replaceChildren()
     this.html.replaceChildren()
     this.nodes = new Map()
+    this.water = this.level === null ? null : svg('path', 'water', this.gScene)
     this.edges = new Map()
     this.beads = []
     this.groups = new Map()
@@ -44,6 +55,7 @@ export class World {
     this.bubbleLeft = 0
     this.time = 0
     this.still = false
+    if (this.w) this.fill()
   }
 
   size() {
@@ -51,7 +63,18 @@ export class World {
     this.h = this.host.clientHeight
     this.svg.setAttribute('viewBox', `0 0 ${this.w} ${this.h}`)
     for (const n of this.nodes.values()) this.aim(n)
+    this.fill()
     this.still = false
+  }
+
+  /** Water up to `level`, a share of the height. */
+  fill(level = this.level) {
+    this.level = level
+    if (!this.water) return
+    const y = level * this.h
+    let d = `M0 ${y}`
+    for (let x = 0; x < this.w + WAVE; x += WAVE) d += `q${WAVE / 4} -5 ${WAVE / 2} 0t${WAVE / 2} 0`
+    this.water.setAttribute('d', `${d}V${this.h}H0Z`)
   }
 
   aim(n) {
@@ -61,29 +84,61 @@ export class World {
 
   // ── structure ──────────────────────────────────────────────
 
-  creature(id, at, { from, home, gem = GENERAL, name = id, lead = false, state = 'idle' } = {}) {
+  /** `body` holds the parts of its config; `land` puts it on a piece of land; `flip` turns it to the left. */
+  creature(id, at, { from, home, body = {}, name = id, land = false, flip = false, state = 'idle' } = {}) {
     if (this.nodes.has(id)) return this.move(id, at)
-    const g = svg('g', 'gem', this.gGems)
-    g.innerHTML = `<circle class="ring" r="${this.r + 6}"/>${gemMarkup(gem, this.r)}`
-    if (lead) g.classList.add('lead')
+    const g = svg('g', 'body', this.gBodies)
+    svg('circle', 'ring', g).setAttribute('r', this.r + 6)
     const el = div('w-name', this.html, this.onTap ? 'button' : 'div')
     el.innerHTML = `<b>${name}</b><span></span>`
     if (this.onTap) {
       el.type = 'button'
       el.addEventListener('click', () => this.onTap(id))
     }
-    const n = { id, kind: 'creature', at, g, el, scale: 0, goal: 1, home: home ?? from ?? id, x: 0, y: 0 }
+    const n = { id, kind: 'creature', at, g, el, body, flip, picture: svg('g', '', g), scale: 0, goal: 1, home: home ?? from ?? id, x: 0, y: 0 }
     this.nodes.set(id, n)
+    if (land) n.land = this.shore()
     this.place(n, from)
     this.state(id, state)
     return n
+  }
+
+  shore() {
+    const g = svg('g', 'land', this.gScene)
+    const w = this.r * 1.75
+    const low = this.labels ? this.r * 0.5 + 40 : this.r * 1.1
+    const top = `M${-w} -2Q${-w * 0.5} -7 0 0T${w} 4`
+    svg('path', 'earth', g).setAttribute('d', `${top}Q${w * 1.02} ${low * 0.42} ${w * 0.6} ${low * 0.72}Q${w * 0.2} ${low * 1.08} ${-w * 0.25} ${low * 0.94}T${-w * 0.86} ${low * 0.4}Q${-w * 1.06} ${low * 0.2} ${-w} -2Z`)
+    svg('path', 'moss', g).setAttribute('d', top)
+    return g
+  }
+
+  /** Draws a creature anew, after its state or its parts changed. */
+  draws(n) {
+    const size = this.r * SPREAD
+    const picture = drawCreature(n.body, { size, state: n.state, flip: n.flip, part: this.labels ? 'whole' : 'head' })
+    n.picture.innerHTML = picture.replace('<svg ', `<svg x="${-size / 2}" y="${-size / 2}" `)
+  }
+
+  /** Draws every creature anew, after `r` changed. */
+  redraw() {
+    for (const n of this.nodes.values()) if (n.kind === 'creature') this.draws(n)
+    this.still = false
+  }
+
+  /** Changes the parts of a creature, such as the sub-agents beside it. */
+  parts(id, body) {
+    const n = this.nodes.get(id)
+    if (!n) return
+    n.body = { ...n.body, ...body }
+    this.draws(n)
   }
 
   channel(id, at, { name = `#${id}`, home, from, kind = 'channel' } = {}) {
     if (this.nodes.has(id)) return this.move(id, at)
     const el = div(`w-pill ${kind}`, this.html)
     el.textContent = name
-    const g = this.labels ? null : svg('circle', `dot ${kind}`, this.gGems)
+    const g = this.labels ? null : svg('circle', `dot ${kind}`, this.gBodies)
     g?.setAttribute('r', 3.2)
     const [hw, hh] = this.labels ? [el.offsetWidth / 2, el.offsetHeight / 2] : [4, 4]
     const n = { id, kind, at, el, g, scale: 0, goal: 1, home, x: 0, y: 0, hw, hh }
@@ -112,9 +167,10 @@ export class World {
   state(id, state) {
     const n = this.nodes.get(id)
     if (!n || n.kind !== 'creature') return
+    if (n.state === state) return
     n.state = state
-    n.g.classList.toggle('busy', state === 'busy')
-    n.el.classList.toggle('busy', state === 'busy')
+    n.el.dataset.state = state
+    this.draws(n)
     n.el.lastChild.textContent = this.words[state] ?? state
     this.still = false
   }
@@ -219,6 +275,7 @@ export class World {
       if (Math.abs(dx) + Math.abs(dy) > 0.2 || ds) moving = true
       if (!n.goal && n.scale <= 0) {
         n.g?.remove()
+        n.land?.remove()
         n.el.remove()
         this.nodes.delete(n.id)
       }
@@ -237,7 +294,7 @@ export class World {
     this.still = !moving
   }
 
-  /** How far a creature extends in a direction: its gem, or the name below it. */
+  /** How far a creature extends in a direction: its body, or the name below it. */
   reach(ux, uy) {
     if (!this.labels || uy < 0.3) return this.r
     return Math.max(this.r, Math.min((this.r + 41) / uy, 36 / Math.max(Math.abs(ux), 1e-3)))
@@ -274,6 +331,7 @@ export class World {
         n.el.style.transform = `${at} translate(-50%,${(-this.r).toFixed(0)}px)`
         n.el.style.paddingTop = `${this.r * 2 + 5}px`
         n.el.style.opacity = s
+        n.land?.setAttribute('transform', `translate(${n.x.toFixed(1)} ${(n.y + this.r * 1.02).toFixed(1)}) scale(${s.toFixed(3)})`)
       } else {
         n.el.style.transform = `${at} translate(-50%,-50%) scale(${s.toFixed(3)})`
         n.g?.setAttribute('transform', `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)}) scale(${s.toFixed(3)})`)
@@ -323,7 +381,7 @@ export class World {
     if (!n) return this.hush()
     const x = Math.max(8, Math.min(this.w - w - 8, n.x - w / 2))
     const above = n.y - this.r - 14 - h
-    const under = below || above <= 4
+    const under = below || above <= -this.headroom
     const y = under ? n.y + this.r + 44 : above
     el.classList.toggle('below', under)
     el.style.setProperty('--tail', `${Math.max(16, Math.min(w - 16, n.x - x)).toFixed(0)}px`)
@@ -332,6 +390,7 @@ export class World {
 
   drawGlass() {
     const seen = new Set()
+    let whole = ''
     for (const ids of this.components((e) => e.p > 0)) {
       const prims = []
       for (const id of ids) {
@@ -363,20 +422,24 @@ export class World {
       }
       const key = ids[0]
       seen.add(key)
-      if (!this.groups.has(key)) this.groups.set(key, { tag: this.groupName ? div('w-group', this.html) : null, out: svg('path', 'g-out', this.gGlass), in: svg('path', 'g-in', this.gGlass) })
+      if (!this.groups.has(key)) this.groups.set(key, { tag: this.groupName ? div('w-group', this.html) : null, out: svg('path', 'g-out', this.gGlass), rim: svg('path', 'g-rim', this.gRim), in: svg('path', 'g-in', this.gRim) })
       const g = this.groups.get(key)
       const [outer, inner] = glass(prims, [0, -6], this.cell, this.glassPad * 2)
       g.out.setAttribute('d', outer)
+      g.rim.setAttribute('d', outer)
+      whole += outer
       g.in.setAttribute('d', inner)
       if (g.tag) this.nameGroup(g, ids, prims)
     }
     for (const [key, g] of this.groups) {
       if (seen.has(key)) continue
       g.out.remove()
+      g.rim.remove()
       g.in.remove()
       g.tag?.remove()
       this.groups.delete(key)
     }
+    this.clip.setAttribute('d', whole)
   }
 
   nameGroup(g, ids, prims) {

@@ -1,7 +1,9 @@
 import download from './download.mjs'
+import home from './home.mjs'
+import session from './session.mjs'
 
 const AT = ['en', 'zh-TW', 'zh-CN']
-const all = { ...download }
+const all = { ...download, ...home, ...session }
 
 const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
@@ -17,10 +19,16 @@ export function wordsFor(code) {
     return escape(all[key][at])
       .replace(/`([^`]+)`/g, '<code>$1</code>')
       .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text, address) => `<a href="${address.startsWith('/') ? `/${code}${address}` : address}">${text}</a>`)
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text, address) => `<a href="${address.startsWith('/') ? `/${code}${address.replace(/^\/(?=#|$)/, '')}` : address}">${text}</a>`)
       .replace(/\{(\w+)\}/g, (_, name) => values[name])
   }
 }
 
 /** The same words without markup, for titles and attributes. */
 export const plain = (html) => html.replace(/<[^>]+>/g, '')
+
+/** The words whose keys start with one of `parts`, as plain text for a script of the page. */
+export function wordList(code, parts) {
+  const at = AT.indexOf(code)
+  return Object.fromEntries(Object.entries(all).filter(([key]) => parts.includes(key.split('.')[0])).map(([key, words]) => [key, words[at]]))
+}

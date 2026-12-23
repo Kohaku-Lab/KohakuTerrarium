@@ -10,8 +10,12 @@ build of [kohaku-docs](https://github.com/Kohaku-Lab/Kohaku-Docs), set up in
 | `src/pages/` | one module for each page: HTML from words and data |
 | `src/words/` | the words, each in English, Traditional and Simplified Chinese |
 | `src/data/release.json` | files, sizes and SHA-256 of the newest release |
-| `src/client/`, `src/styles/` | browser scripts and styles, one of each for a page |
-| `src/graph/` | the graph of creatures, channels and wires |
+| `src/data/teams.json`, `recordings.json` | the teams on the shelf, from their recipes, and what was recorded of four of them |
+| `src/data/family.mjs` | the family tree: what each creature has and what is its own |
+| `src/data/terminal.json`, `src/assets/` | recorded screens: terminal cells and pictures |
+| `src/client/`, `src/styles/` | browser scripts and styles, one of each for a page; `site.css` is shared |
+| `src/graph/` | the graph: creatures, channels and wires, the jars around them and the water in them |
+| `../art/creatures/` | draws the creatures; it knows nothing of this site |
 | `tools/release.mjs` | reads the newest release from GitHub into `release.json` |
 
 ```sh
@@ -27,3 +31,15 @@ Terminal and desktop app are two products: the one-line install is for `kt-ui` a
 
 `/install.sh` and `/install.ps1` redirect to the installers on the `manifests-stable`
 release, so they never need a deploy.
+
+## Pages
+
+- `/{lang}` is the front page: the living graph, the shelf, the family tree, a creature that
+  writes a creature, and the two ways to install.
+- `/{lang}/session` is one session from start to end: a timeline of the same story, then six
+  recorded moments on terminal, browser and phone.
+- `/{lang}/download` has every file.
+
+Text is in the HTML; scripts add the moving pictures. With reduced motion the pictures
+stand still. In the graphs a colour is a state (amber idle or waiting, aquamarine working),
+in the family tree iolite is what a creature did not inherit.

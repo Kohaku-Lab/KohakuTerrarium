@@ -6,7 +6,9 @@ import path from 'node:path'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import family from '../src/data/family.mjs'
 import release from '../src/data/release.json' with { type: 'json' }
+import teams from '../src/data/teams.json' with { type: 'json' }
 
 const site = fileURLToPath(new URL('..', import.meta.url))
 const LANGUAGES = ['en', 'zh-TW', 'zh-CN']
@@ -65,6 +67,52 @@ test('the download page keeps the two products apart and offers each file once',
     }
     assert.ok(page.includes(release.android.url))
     assert.ok(page.includes(release.image))
+  }
+})
+
+test('the front page shows the ways in apart, and everything on it can be read without its script', async () => {
+  for (const code of LANGUAGES) {
+    const page = (await read(`${code}.html`)).replace(/<script\b.*?<\/script>/gs, '')
+    const terminal = page.slice(page.indexOf('id="start-terminal"'), page.indexOf('id="start-app"'))
+    const app = page.slice(page.indexOf('id="start-app"'), page.indexOf('id="next-h"'))
+    assert.match(terminal, /install\.sh \| sh.*install\.ps1 \| iex/s)
+    assert.doesNotMatch(terminal, /#app/)
+    assert.doesNotMatch(app, /install\.(?:sh|ps1)|kt-ui|kt serve/)
+    for (const [key, { cmd, src }] of Object.entries(teams)) {
+      const item = page.slice(page.indexOf(`data-team="${key}"`)).split('</li>')[0]
+      assert.ok(item.includes(cmd) && item.includes(`href="${src}"`), key)
+    }
+    assert.equal(page.split('data-creature=').length - 1, Object.keys(family).length)
+  }
+})
+
+test('the shelf and the family tree show no config of a team, and each creature says what is its own', async () => {
+  const page = await read('en.html')
+  const shelf = page.slice(page.indexOf('id="shelf"'), page.indexOf('id="evolution"'))
+  assert.doesNotMatch(shelf, /base_config|output_wiring|\.yaml/)
+  const sheet = (name) => page.slice(page.indexOf(`data-creature="${name}"`)).split('</li>')[0]
+  const own = (name) => [...sheet(name).matchAll(/<div class="own"><dt>([^<]+)/g)].map((match) => match[1])
+  assert.deepEqual(own('general'), [])
+  assert.deepEqual(own('swe'), ['Skin', 'Horns'])
+  assert.deepEqual(own('my-swe'), ['Spines'])
+  assert.equal(sheet('root').split('<dd>dropped').length - 1, 2)
+})
+
+test('the session page has the six moments, with screens in both themes', async () => {
+  for (const code of LANGUAGES) {
+    const page = await read(`${code}/session.html`)
+    assert.equal(page.split('<article data-states=').length - 1, 6)
+    for (const name of ['graph', 'chat', 'gate']) for (const theme of ['light', 'dark']) {
+      const address = pick(page, new RegExp(`class="when-${theme}" src="/([^"]*${name}-${theme}[^"]*)"`))
+      assert.ok(files.has(address), `${code} ${name} ${theme}`)
+    }
+  }
+})
+
+test('every page of the site links its own styles', async () => {
+  for (const [name, rule] of [['en.html', '.kc-skin'], ['en.html', '.water'], ['en/session.html', '.kc-skin'], ['en/session.html', '.tty'], ['en/download.html', '.ways']]) {
+    const styles = [...(await read(name)).matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)].map((match) => match[1])
+    assert.ok((await Promise.all(styles.map(read))).join('').includes(rule), `${name} ${rule}`)
   }
 })
 

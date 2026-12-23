@@ -1,52 +1,236 @@
-.world { position: relative; overflow: hidden; }
-.w-svg, .w-html { position: absolute; inset: 0; width: 100%; height: 100%; }
-.w-svg { overflow: visible; }
-.w-html { pointer-events: none; }
-.g-out { fill: var(--glass-fill, var(--kg-card)); stroke: var(--glass-edge, var(--kg-line-strong)); stroke-width: 1.5; }
-.g-in { fill: none; stroke: var(--glass-in, color-mix(in oklab, var(--kg-text) 13%, transparent)); stroke-width: 1; }
+.world {
+  position: relative;
+  overflow: clip;
+}
 
-.gem { --lo: var(--kg-amber-shadow); --g: var(--kg-amber); --hi: var(--kg-amber-light); }
-.gem.busy { --lo: var(--kg-aquamarine-shadow); --g: var(--kg-aquamarine); --hi: var(--kg-aquamarine-light); }
-.gem.stone { --lo: light-dark(#94897d, #2c2824); --g: light-dark(#cfc6bb, #5d564e); --hi: light-dark(#fffdfa, #a69c91); }
-.f { stroke: color-mix(in oklab, var(--g), var(--hi) 45%); stroke-width: 0.6; stroke-linejoin: round; transition: fill 0.45s, stroke 0.45s; }
-.s0 { fill: color-mix(in oklab, var(--g) 10%, var(--lo)); }
-.s1 { fill: color-mix(in oklab, var(--g) 45%, var(--lo)); }
-.s2 { fill: color-mix(in oklab, var(--g) 80%, var(--lo)); }
-.s3 { fill: var(--g); }
-.s4 { fill: color-mix(in oklab, var(--g) 78%, var(--hi)); }
-.s5 { fill: color-mix(in oklab, var(--g) 42%, var(--hi)); }
-.s6 { fill: color-mix(in oklab, var(--g) 8%, var(--hi)); }
+.w-svg,
+.w-html {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
 
-.e .l { fill: none; stroke: var(--c); stroke-width: 1.75; }
-.e .tip { fill: var(--c); }
-.e.send, .e.listen, .e.both { --c: var(--kg-mark-aquamarine); }
-.e.wire { --c: var(--kg-mark-sapphire); }
-.e.parent { --c: var(--kg-mark-sage); }
-.e.parent .l { stroke-dasharray: 2 5; stroke-linecap: round; }
-.e.plain { --c: var(--kg-line-strong); }
-.e.faint { opacity: 0.4; }
-.bead { fill: var(--kg-ink-aquamarine); stroke: var(--kg-card); stroke-width: 1.5; }
-.bead.wire { fill: var(--kg-ink-sapphire); }
+.w-html {
+  pointer-events: none;
+}
 
-.ring { fill: none; stroke: none; }
-.gem.picked .ring { stroke: var(--kg-mark-iolite); stroke-width: 2.5; }
-.dot { fill: var(--kg-mark-aquamarine); } .dot.tool { fill: var(--kg-mark-sapphire); } .dot.timer { fill: var(--kg-mark-amber); }
-.w-name { position: absolute; left: 0; top: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: center; line-height: 1.25; white-space: nowrap; }
-button.ring { fill: none; stroke: none; }
-.gem.picked .ring { stroke: var(--kg-mark-iolite); stroke-width: 2.5; }
-.dot { fill: var(--kg-mark-aquamarine); } .dot.tool { fill: var(--kg-mark-sapphire); } .dot.timer { fill: var(--kg-mark-amber); }
-.w-name { pointer-events: auto; cursor: pointer; border-radius: 12px; }
-.w-name b { display: block; font-size: 13px; font-weight: 600; }
-.w-name span { display: block; font-size: 11.5px; color: var(--kg-ink-amber); }
-.w-name.busy span { color: var(--kg-ink-aquamarine); }
-.w-pill { position: absolute; left: 0; top: 0; padding: 3px 10px; border-radius: 99px; white-space: nowrap; font: 500 12px/1.4 var(--kg-font-mono); background: color-mix(in oklab, var(--kg-mark-aquamarine) 22%, var(--kg-card)); color: var(--kg-ink-aquamarine); }
-.w-pill.tool { background: color-mix(in oklab, var(--kg-mark-sapphire) 14%, var(--kg-card)); color: var(--kg-ink-sapphire); border-radius: 6px; }
-.w-pill.timer { background: color-mix(in oklab, var(--kg-mark-amber) 18%, var(--kg-card)); color: var(--kg-ink-amber); }
-.w-group { position: absolute; left: 0; top: 0; font: 12px/1.5 var(--kg-font-mono); color: var(--kg-muted); white-space: nowrap; }
-.w-say { position: absolute; left: 0; top: 0; max-width: min(270px, 74%); padding: 8px 12px; border-radius: 12px; background: var(--kg-text); color: var(--kg-canvas); font-size: 13.5px; line-height: 1.5; z-index: 2; animation: say 0.2s; }
-.w-say .who { font-size: 11.5px; opacity: 0.7; }
-.w-say::after { content: ""; position: absolute; left: var(--tail); bottom: -5px; width: 10px; height: 10px; margin-left: -5px; background: inherit; transform: rotate(45deg); }
-.w-say.below::after { bottom: auto; top: -5px; }
-@keyframes say { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .w-group { position: absolute; left: 0; top: 0; font: 12px/1.5 var(--kg-font-mono); color: var(--kg-muted); white-space: nowrap; }
-.w-say { animation: none; } .f { transition: none; } }
+.g-out {
+  fill: var(--kg-card);
+}
+
+.g-rim {
+  fill: none;
+  stroke: var(--kg-line-strong);
+  stroke-width: 1.5;
+}
+
+.g-in {
+  fill: none;
+  stroke: color-mix(in oklab, var(--kg-text) 13%, transparent);
+}
+
+.water {
+  fill: color-mix(in oklab, var(--kg-mark-aquamarine) 15%, transparent);
+}
+
+.earth {
+  fill: color-mix(in oklab, var(--kg-mark-amber) 24%, var(--kg-card));
+}
+
+.moss {
+  fill: none;
+  stroke: color-mix(in oklab, var(--kg-mark-aquamarine) 60%, var(--kg-mark-amber));
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.e .l {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.75;
+}
+
+.e .tip {
+  fill: var(--c);
+}
+
+.e:is(.send, .listen, .both) {
+  --c: var(--kg-mark-aquamarine);
+}
+
+.e.wire {
+  --c: var(--kg-mark-sapphire);
+}
+
+.e.parent {
+  --c: var(--kg-mark-sage);
+}
+
+.e.parent .l {
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+}
+
+.e.plain {
+  --c: var(--kg-muted);
+}
+
+.e.faint {
+  opacity: 0.45;
+}
+
+.bead {
+  fill: var(--kg-ink-aquamarine);
+  stroke: var(--kg-card);
+  stroke-width: 1.5;
+}
+
+.bead.wire {
+  fill: var(--kg-ink-sapphire);
+}
+
+.ring {
+  fill: none;
+}
+
+.body.picked .ring {
+  stroke: var(--kg-mark-iolite);
+  stroke-width: 2.5;
+}
+
+.dot {
+  fill: var(--kg-mark-aquamarine);
+}
+
+.dot.tool {
+  fill: var(--kg-mark-sapphire);
+}
+
+.dot.timer {
+  fill: var(--kg-mark-amber);
+}
+
+.w-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 12px;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+}
+
+button.w-name {
+  pointer-events: auto;
+}
+
+.w-name b {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.w-name span {
+  display: block;
+  color: var(--kg-ink-amber);
+  font-size: 11.5px;
+}
+
+.w-name[data-state="working"] span {
+  color: var(--kg-ink-aquamarine);
+}
+
+.w-name.picked b {
+  color: var(--kg-ink-iolite);
+}
+
+.w-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: color-mix(in oklab, var(--kg-mark-aquamarine) 28%, var(--kg-card));
+  color: var(--kg-ink-aquamarine);
+  font: 500 12px/1.4 var(--kg-font-mono);
+  white-space: nowrap;
+}
+
+.w-pill.tool {
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--kg-mark-sapphire) 14%, var(--kg-card));
+  color: var(--kg-ink-sapphire);
+}
+
+.w-pill.timer {
+  background: color-mix(in oklab, var(--kg-mark-amber) 18%, var(--kg-card));
+  color: var(--kg-ink-amber);
+}
+
+.w-group {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--kg-muted);
+  font: 12px/1.5 var(--kg-font-mono);
+  white-space: nowrap;
+}
+
+.w-say {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  max-width: min(320px, 74%);
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--kg-text);
+  color: var(--kg-canvas);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.w-say .who {
+  font-size: 11.5px;
+  opacity: 0.75;
+}
+
+.w-say::after {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: var(--tail);
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+
+.w-say.below::after {
+  top: -5px;
+  bottom: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .water {
+    animation: water 5s linear infinite;
+  }
+
+  .w-say {
+    animation: say 0.2s;
+  }
+}
+
+@keyframes water {
+  to {
+    transform: translateX(-96px);
+  }
+}
+
+@keyframes say {
+  from {
+    opacity: 0;
+  }
+}
