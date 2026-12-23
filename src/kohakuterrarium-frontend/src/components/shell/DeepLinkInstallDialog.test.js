@@ -5,6 +5,7 @@ const install = vi.hoisted(() => vi.fn())
 vi.mock("@/stores/marketplace", () => ({ useMarketplaceStore: () => ({ install }) }))
 vi.mock("@/utils/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
 
+import "@/components/common/dialog/elementDialog"
 import { ElementDialog } from "@/components/common/dialog/laterDialogs"
 import DeepLinkInstallDialog from "@/components/shell/DeepLinkInstallDialog.vue"
 import { DEEP_LINK_INSTALL_EVENT } from "@/utils/deepLink"
