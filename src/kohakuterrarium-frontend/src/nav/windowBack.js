@@ -4,7 +4,7 @@
  * page. On the desktop these windows leave Back alone.
  */
 
-import { getCurrentInstance, ref, toValue, watch } from "vue"
+import { toValue } from "vue"
 
 import { useBackClose } from "@/composables/useBackClose"
 import { useShellKind } from "@/composables/useShellKind"
@@ -47,30 +47,5 @@ export function closeQuestionsOnBack(box) {
       )
       return answer.finally(gone)
     }
-  }
-}
-
-/** Every window of `component`, Element Plus's dialog or drawer. */
-export function closeDialogsOnBack(component) {
-  const { setup } = component
-  component.setup = (props, context) => {
-    const dialog = getCurrentInstance()
-    const showing = ref(false)
-    watch(
-      () => props.modelValue,
-      (open) => (showing.value = open),
-      { immediate: true },
-    )
-    // `modelValue` stays true until a closing dialog has faded out.
-    const { emit } = dialog
-    dialog.emit = (event, ...args) => {
-      if (event === "close") showing.value = false
-      return emit(event, ...args)
-    }
-    const render = setup(props, context)
-    useWindowBack(() => {
-      if (props.showClose || props.closeOnClickModal) dialog.exposed.handleClose()
-    }, showing)
-    return render
   }
 }

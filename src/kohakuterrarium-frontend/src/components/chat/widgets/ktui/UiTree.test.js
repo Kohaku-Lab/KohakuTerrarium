@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils"
-import { describe, expect, it, vi } from "vitest"
+import { beforeAll, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
 
 import UiTree from "./UiTree.vue"
@@ -82,6 +82,8 @@ function mountTree(w = widget(), h = host()) {
 }
 
 describe("kt.ui renderer", () => {
+  beforeAll(() => import("./UiChart.vue"), 60_000)
+
   it("is a built-in renderer announced in client_hello on chat and canvas", () => {
     ensureBuiltinWidgetRenderers()
     const entry = findWidgetRenderer("kt.ui")

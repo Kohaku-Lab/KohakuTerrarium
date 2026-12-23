@@ -120,7 +120,7 @@ class Delivery:
                 place.sending = {"seq": seq, "part": part, "after": self.newest}
                 self._record.save()
                 key = f"{self._link.id}-{seq}-{part}"
-                sent = await self._app.send(place.id, message, key)
+                sent = await self._app.send(place.target, message, key)
             self.newest, place.sending = sent, None
             place.parts += 1
             if place.parts >= len(messages):
@@ -138,7 +138,7 @@ class Delivery:
         try:
             key = f"{self._link.id}-{entry['seq']}-no"
             self.newest = await self._app.send(
-                self.place.id, Outgoing(NOT_ACCEPTED[lang]), key
+                self.place.target, Outgoing(NOT_ACCEPTED[lang]), key
             )
         except Exception as exc:  # noqa: BLE001 - KT has the message
             logger.debug("Nothing was said about a refused message", error=str(exc))
@@ -146,7 +146,7 @@ class Delivery:
     async def _find(self, message: Outgoing, after: str) -> str:
         """The id of ``message`` when the place has it already."""
         wanted = _plain(message.text)
-        for known in await self._app.history(self.place.id, after):
+        for known in await self._app.history(self.place.target, after):
             if known.own and wanted in _plain(known.text):
                 if wanted or len(known.files) == len(message.files):
                     return known.id
