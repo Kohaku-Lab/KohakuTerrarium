@@ -483,8 +483,22 @@ question of that creature; `count` is how many it has.
 
 ### `DELETE /api/sessions/{session_name}`
 
-Delete a session file, and its artifacts unless another saved session may show them. Response: `{"status": "deleted", "name"}`. Accepts
-stem or full filename.
+Delete a session. Accepts stem or full filename. With `?artifacts=true` its
+pictures, videos and other files are deleted too, unless another saved session
+may show them; by default they stay. The copy on the machine that ran the session
+is deleted as well, with its files under the same rule: at once, or when that
+machine is back.
+
+Response: `{"status": "deleted", "name", "files", "artifacts", "node",
+"node_waits"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
+`node` names the machine with a copy (empty without one), and `node_waits` says
+that it still has to delete it.
+
+### `GET /api/sessions/{session_name}/deletion`
+
+What deleting a session concerns, for the question before it: `files` and `bytes`
+(its pictures, videos and other files), `shown_elsewhere` (another saved session
+may show them, so they stay), `pearls`, `node` and `node_away`.
 
 ### `POST /api/sessions/{session_name}/resume`
 
