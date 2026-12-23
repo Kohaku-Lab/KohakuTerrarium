@@ -809,8 +809,9 @@ kt lab-client --host <ws-url> --token <token> --name <worker> [flags]
 | `--session-dir` | path | `<home-dir>/sessions` | 会话文件的位置。 |
 | `--heartbeat-interval` | 秒 | `5.0` | 心跳间隔。 |
 | `--log-level` | 同 `kt run` | | |
+| `--at-login` | `on`、`off` 或 `status` |（无）| 每次登录时自己启动这个 worker（Windows、macOS）；`status` 说明当前状态，不给值也一样。见 [Laboratory](../guides/laboratory.md#登录时启动工作节点)。 |
 
-`kt lab-client` 也能从 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME` 取得 host、token 与名称；`kt client` 则必须用旗标给。
+host、token 与名称也能来自 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME`，或配置目录里的 `client.yaml`。
 
 ### `kt service`
 
@@ -877,7 +878,7 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-移除安装器放置的指令、它们在 PATH 中的条目与运行环境。
+移除安装器放置的指令、它们在 PATH 中的条目、worker 的登录启动项与运行环境。
 
 ```
 kt self-uninstall [--purge] [-y|--yes]

@@ -19,6 +19,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from kohakuterrarium.cli.at_login.worker import remove_entries_of
 from kohakuterrarium.cli.serve import serve_stop_cli, state_path
 from kohakuterrarium.cli.shell_path import remove_from_path
 from kohakuterrarium.cli.shims import SHIM_SUBCOMMANDS, _dest_for, build_plan, is_ours
@@ -60,6 +61,15 @@ def _leave_user_path() -> None:
             print(f"removed {folder} from your PATH")
     except OSError as exc:
         print(f"{folder} is still on your PATH: {exc}")
+
+
+def _leave_login(targets: list[Path]) -> None:
+    """Take workers that start at login from this install out of the login."""
+    try:
+        if count := remove_entries_of(targets):
+            print(f"removed {count} start(s) of a worker at login")
+    except OSError as exc:
+        print(f"a worker may still be started at login: {exc}")
 
 
 def _ps_quote(path: Path) -> str:
@@ -119,6 +129,7 @@ def self_uninstall_cli(args: argparse.Namespace) -> int:
             )
             return 1
     _leave_user_path()
+    _leave_login(targets)
     if os.name == "nt":
         shims = _our_shims()
         _remove_later([*shims, *targets])

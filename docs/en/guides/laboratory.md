@@ -127,6 +127,39 @@ is older than this machine: update KohakuTerrarium on the host". So when you
 update, update the host first. `GET /api/lab/status` gives `lab_version` and
 `kt_version` of the host and of each connected worker.
 
+## Start a worker when you log in
+
+On Windows and macOS a worker can start by itself whenever you log in to its
+computer. Run its command once more with `--at-login on` at the end, or name the
+folder when its settings are already kept there:
+
+```bash
+kt lab-client --host ws://192.168.1.10:8100 --token <token> --name gpu1 \
+  --home-dir ~/.kohakuterrarium-workers/gpu1 --at-login on
+
+kt lab-client --home-dir ~/.kohakuterrarium-workers/gpu1 --at-login       # on or off?
+kt lab-client --home-dir ~/.kohakuterrarium-workers/gpu1 --at-login off
+```
+
+- It needs a login: after a restart the worker is away until you log in. It is
+  off until you switch it on, and needs no administrator rights.
+- Address, token and name are kept in `client.yaml` of the folder. Neither the
+  entry of the system nor a command line contains the token. On macOS only you can
+  read the file; on Windows it has the access rights of its folder.
+- Each folder has its own entry, so several workers of one computer can all start.
+  `off` removes the entry of that folder and nothing else. A worker that is running
+  runs on until you log out; `--at-login` shows the command that ends it.
+- It runs without a window and writes to `at-login/worker.log` in the folder. When
+  it fails or the host refuses it, it is started again after 5 seconds, then after
+  twice as long each time, up to 10 minutes.
+- An update of KohakuTerrarium changes nothing. When the Python it was installed
+  with is gone, `--at-login` says that the entry points to nothing; `--at-login on`
+  sets it again.
+
+Windows keeps the entry in the `Run` key of your user, where the list of startup
+apps can also switch it off; macOS keeps it in `~/Library/LaunchAgents`. On Linux,
+[systemd units](deployment-systemd.md) start a worker with the computer.
+
 ## Encryption between the machines
 
 The port of the host has no encryption of its own. Over `ws://` between two

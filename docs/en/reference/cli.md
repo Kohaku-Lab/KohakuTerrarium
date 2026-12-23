@@ -913,9 +913,10 @@ kt lab-client --host <ws-url> --token <token> --name <worker> [flags]
 | `--session-dir` | path | `<home-dir>/sessions` | Where session files go. |
 | `--heartbeat-interval` | seconds | `5.0` | Time between heartbeats. |
 | `--log-level` | as `kt run` | | |
+| `--at-login` | `on`, `off` or `status` | (none) | Start this worker by itself whenever you log in (Windows, macOS); `status`, also meant by no value, says how it stands. See [Laboratory](../guides/laboratory.md#start-a-worker-when-you-log-in). |
 
-`kt lab-client` can also take the host, token and name from `KT_HOST_URL`,
-`KT_HOST_TOKEN` and `KT_CLIENT_NAME`; `kt client` needs them as flags.
+The host, token and name can also come from `KT_HOST_URL`, `KT_HOST_TOKEN` and
+`KT_CLIENT_NAME`, or from `client.yaml` in the config folder.
 
 ### `kt service`
 
@@ -987,8 +988,8 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-Remove the commands, their entry on your PATH and the runtime that the installer put in
-place.
+Remove the commands, their entry on your PATH, the start of workers at login and the
+runtime that the installer put in place.
 
 ```
 kt self-uninstall [--purge] [-y|--yes]
