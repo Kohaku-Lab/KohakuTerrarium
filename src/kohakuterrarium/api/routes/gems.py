@@ -69,8 +69,8 @@ async def create_gem(
 
 
 @router.get("/options")
-async def gem_options() -> dict[str, Any]:
-    return view.options()
+async def gem_options(host: GemHost = Depends(get_gem_host)) -> dict[str, Any]:
+    return view.options(everywhere=host.engine.limits is None)
 
 
 @router.get("/{gem_id}")
@@ -121,7 +121,7 @@ async def gem_diary(
 ) -> dict[str, Any]:
     entries = gem.folder.diary.page(limit, before)
     more = bool(entries) and bool(gem.folder.diary.page(1, entries[-1]["seq"]))
-    return {"entries": entries, "more": more}
+    return {"entries": [view.diary_entry(e) for e in entries], "more": more}
 
 
 @router.get("/{gem_id}/work")
@@ -170,7 +170,6 @@ def _work_values(body: WorkBody, gem: LivingGem) -> dict[str, Any]:
     if "wake" not in values:
         return values
     text = values["wake"].strip()
-    values["woken_until"] = gem.now()
     values["wake"] = None
     if text and text.lower() != "none":
         try:

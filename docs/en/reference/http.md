@@ -463,8 +463,9 @@ Response:
 Side effects: the index is rebuilt on first request or after 30 seconds.
 
 Each row also has `"project": {"id", "name"}` (the session's project, see
-[Projects](#projects)) or `null`. Under multi-user auth the list reads the
-calling user's session folder only.
+[Projects](#projects)) or `null`, and `"kept_by": {"kind": "gem", "id"}` for
+the session a [Gem](../guides/gems.md) lives in, else `null`. Under multi-user auth
+the list reads the calling user's session folder only.
 
 ### `GET /api/sessions/open`
 
@@ -472,7 +473,8 @@ The Conversations rail: live runtimes plus saved conversations still marked
 open. Returns a JSON array; each row has `id`, `conversation_id`,
 `runtime_id`, `saved_name`, `config_name`, `type`, `status`, `is_live`,
 `pwd`, `node_id`, `creatures`, `last_active`, and `project`
-(`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`). A live
+(`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`), and
+`kept_by` as there. A live
 row also has `turn` (`state`, `started_at`, `ended_at`, `creature`, and `job`,
 the name of the tool or sub-agent it runs now, or `null`; the whole is `null`
 when unknown), `waiting`, the names of its creatures that wait for an answer
@@ -662,6 +664,8 @@ privileged), `first` and `ratio` the rule of the line. `null` is unlimited.
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | Remove a creature. Its children and channels go to its creator; with `?subtree=true` everything below it is removed too. |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `limit` (this creature; 400 for a privileged one), `first` and/or `ratio` (its whole line). Counts are a number from 0 or `"unlimited"`, `ratio` is from 0 to 1, and `"default"` clears one. Returns `{"spawn"}`. |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a channel: body `description` and/or `closed`. Returns the channel. |
+| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message: body `content`, `sender` (default `"human"`) and `reply_to`, the id of the message it answers. Returns `message_id`, with `held_for` / `not_delivered_to` naming machines that do not have it. |
+| `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | A page of the channel's messages; `around=<message_id>` gives the page that shows that message. A message that answers another has `reply_to` and `quote` (`sender`, `sender_id` and the first 120 characters). |
 
 ### Live creature jobs
 
@@ -765,7 +769,7 @@ logged in gets 401.
 
 | Method + path | Purpose |
 |---|---|
-| `GET /api/gems` | All Gems of the account: state, next wake, open entries, new results. |
+| `GET /api/gems` | All Gems of the account: state, next wake, open entries, new results, and `ringing` (`id`, `at`, `text`), the unread results whose time to ring has come. |
 | `POST /api/gems` | Set one up: `name`, `purpose`, `looks_after`, `creature`, `model`, `color`, `settings`. It wakes at once. |
 | `GET /api/gems/options` | Rhythms, accepted time forms and the default settings. |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | Read with all settings, change what is given, or remove. Sessions stay. |
@@ -1075,6 +1079,8 @@ Sign in to Codex and show the user what to do, as one JSON object per line.
   "verification_url", "user_code", "expires_in"}`, `{"event": "ping"}` while
   waiting, and at the end `{"event": "completed", "expires_at"}` or
   `{"event": "error", "message"}`.
+- One sign-in runs at a time: a new one ends the earlier one, which gets an
+  `error` event.
 - Closing the connection ends the sign-in, except on a worker, where the code
   stays valid until it expires or a new sign-in begins.
 
@@ -1267,7 +1273,7 @@ Outbound frames:
 - `{"type": "text", "content", "source", "ts"}`: streaming text chunk.
 - `{"type": "processing_start", "source", "ts"}`.
 - `{"type": "processing_end", "source", "ts"}`.
-- `{"type": "channel_message", "source": "channel", "channel", "sender", "content", "message_id", "timestamp", "ts", "history"?: bool}`:
+- `{"type": "channel_message", "source": "channel", "channel", "sender", "sender_id", "content", "message_id", "reply_to", "quote", "timestamp", "ts", "history"?: bool}`:
   `history` is `true` for the replay of messages that pre-date the
   connection.
 - `{"type": "error", "content", "source"?, "ts"}`.

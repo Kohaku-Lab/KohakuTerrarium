@@ -2,8 +2,8 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import ToastCenter from "@/components/chrome/ToastCenter.vue"
-import InvitePanel from "@/components/guests/InvitePanel.vue"
+import ToastCenter from "@/features/attention/ToastCenter.vue"
+import InvitePanel from "@/features/guests/InvitePanel.vue"
 import { symbiontsAPI } from "@/features/symbionts/api"
 import { UNDO_MS, useForget } from "@/features/symbionts/store/useForget"
 

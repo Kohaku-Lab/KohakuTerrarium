@@ -59,6 +59,7 @@ def _saved_history_page(
     after: str | None,
     history_id: str | None,
     shared_paths: bool = False,
+    around: str | None = None,
 ) -> dict[str, Any]:
     """Build a paged history slice for a saved (on-disk) session in a worker
     thread. The store is opened and closed within this call so a failed lookup
@@ -81,6 +82,7 @@ def _saved_history_page(
             history_id=history_id,
             is_processing=False,
             shared_paths=shared_paths,
+            around=around,
         )
     except (NotFoundError, SessionError, HistoryPagingError):
         raise
@@ -160,13 +162,15 @@ async def get_session_history(
     after: str | None = None,
     history_id: str | None = None,
     shared_paths: bool = False,
+    around: str | None = None,
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
     """Return one bounded history page for an agent, root, or channel target.
 
     Unbounded full-log reads (``paged=false`` or ``limit=0``) are rejected.
-    Channels use the ``ch:`` prefix and page the ``channel`` stream.
+    Channels use the ``ch:`` prefix and page the ``channel`` stream;
+    there ``around`` finds the page of one message id.
     ``shared_paths=true`` sends each branch path once, beside the events.
     """
     target = unquote(target)
@@ -177,6 +181,7 @@ async def get_session_history(
         "after": after,
         "history_id": history_id,
         "shared_paths": shared_paths,
+        **({"around": around} if around else {}),
     }
     try:
         require_bounded_history_page(paged=paged, limit=limit)

@@ -18,8 +18,9 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 _LISTENER_ATTR = "_kt_live_listener"
-# Keys of the sessions that somebody else in this process loads after a restart.
-_kept: set[str] = set()
+# The sessions that somebody else in this process loads after a restart, by their
+# keys: a file of each, and who that is.
+_kept: dict[str, tuple[Path, dict[str, str]]] = {}
 
 
 def _store_path(store: Any) -> str | None:
@@ -29,19 +30,35 @@ def _store_path(store: Any) -> str | None:
     return str(path) if path else None
 
 
-def keep(path: str) -> None:
-    """The caller loads the session with that file itself whenever it is needed."""
-    _kept.add(session_key(path))
+def keep(path: str, by: dict[str, str]) -> None:
+    """``by`` loads the session with that file itself whenever it is needed."""
+    _kept[session_key(path)] = Path(path), by
     rows = live_sessions()
     for row in rows.rows():
         if same_session(row["path"], path):
             rows.remove(row["path"])
 
 
+def kept_by(path: str | Path, started_by: Any) -> dict[str, str] | None:
+    """Who keeps the session with that file for itself, else ``None``.
+
+    ``started_by`` is what the file says about its start: a session that was joined
+    with one of the user belongs to the user, whoever loads it.
+    """
+    _path, by = _kept.get(session_key(path), (None, None))
+    kind = started_by.get("kind") if isinstance(started_by, dict) else None
+    return by if by and by.get("kind") == kind else None
+
+
+def kept_files() -> list[tuple[Path, dict[str, str]]]:
+    """A file of every session that somebody in this process keeps, and who that is."""
+    return list(_kept.values())
+
+
 def release(path: str) -> None:
     """The session with that file is like every other one again."""
     if path:
-        _kept.discard(session_key(path))
+        _kept.pop(session_key(path), None)
 
 
 def mark_live(engine: Any, graph_id: str, store: Any) -> dict | None:

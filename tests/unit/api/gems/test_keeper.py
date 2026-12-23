@@ -23,6 +23,7 @@ from kohakuterrarium.studio.persistence.session_index import close_session_index
 from tests.helpers.gem_life import CREATURE
 
 GEMS = "/api/gems"
+RUBY = {"kind": "gem", "id": "ruby"}
 
 
 @pytest.fixture
@@ -54,11 +55,25 @@ def _wakes(client, gem="ruby"):
     return entries if entries and idle else None
 
 
+def _keepers(client):
+    """Who keeps the open conversations, the same as History says."""
+    opened = client.get("/api/sessions/open").json()
+    saved = client.get("/api/sessions?refresh=true").json()["sessions"]
+    names = {row["saved_name"]: row["kept_by"] for row in opened}
+    assert names == {row["name"]: row["kept_by"] for row in saved}
+    running = client.get("/api/projects").json()
+    count = sum(p["running_count"] for p in running["projects"])
+    count += (running.get("unassigned") or {}).get("running_count", 0)
+    assert count == sum(row["is_live"] and not row["kept_by"] for row in opened)
+    return sorted(names.values(), key=bool)
+
+
 def test_a_gem_over_http_and_after_a_restart(folder):
     with TestClient(create_app()) as client:
         keeper = client.app.state.gem_keeper
         assert client.get(GEMS).json() == [] and not keeper.has_any()
-        assert client.get(f"{GEMS}/options").json()["defaults"]["rhythm"] == "day"
+        offer = client.get(f"{GEMS}/options").json()
+        assert offer["defaults"]["rhythm"] == "day" and offer["everywhere"] is True
         assert client.post(GEMS, json={"name": ""}).status_code == 400
         body = {"name": "Ruby", "creature": str(folder / "jewel")}
         made = client.post(GEMS, json=body).json()
@@ -83,6 +98,13 @@ def test_a_gem_over_http_and_after_a_restart(folder):
         opened = client.post(f"{GEMS}/ruby/open").json()
         rows = client.get("/api/sessions/active").json()
         assert opened["session_id"] in [row["session_id"] for row in rows]
+        # It is marked as kept where conversations are listed, running or saved.
+        config = str(folder / "jewel")
+        mine = client.post(
+            "/api/sessions/active/creature", json={"config_path": config}
+        )
+        assert mine.status_code == 200, mine.text
+        assert _keepers(client) == [None, RUBY]
         assert client.post(f"{GEMS}/ruby/rest").json()["state"] == "resting"
         ended = client.post(f"{GEMS}/ruby/rest", json={"end": True}).json()
         assert ended["state"] == "waiting"
@@ -98,10 +120,14 @@ def test_a_gem_over_http_and_after_a_restart(folder):
         assert _until(keeper.has_any)
         (row,) = client.get(GEMS).json()
         assert row["purpose"] == "tidy" and row["error"] == ""
+        assert _keepers(client) == [None, RUBY]
         assert client.post(f"{GEMS}/ruby/open").json()["session_id"]
         assert client.delete(f"{GEMS}/ruby").json() == {"status": "removed"}
         assert not keeper.has_any()
         assert client.get(GEMS).json() == []
+        # What it leaves behind is a session like any other.
+        saved = client.get("/api/sessions?refresh=true").json()["sessions"]
+        assert [row["kept_by"] for row in saved] == [None, None]
 
 
 @pytest.fixture
@@ -168,6 +194,9 @@ def test_the_gem_of_a_limited_account_stays_in_its_folders(accounts):
         (gem,) = host.living()
         agent = gem.session.creature.agent
         assert agent.limits is not None
+        offer = client.get(f"{GEMS}/options", headers=cat).json()
+        assert offer["everywhere"] is False
+        assert "anywhere on this machine" not in gem.desk.prompt()
         assert agent.registry.get_tool("bash") is None
         assert agent.registry.get_tool("kt_look") is not None
         assert host._reach.refuses(str(outside))

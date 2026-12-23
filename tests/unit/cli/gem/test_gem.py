@@ -41,6 +41,21 @@ def test_list_and_errors(server, capsys):
     assert json.loads(capsys.readouterr().out) == []
 
 
+def test_without_a_folder_it_is_said_to_see_the_whole_kt(server, capsys, tmp_path):
+    asked, answers = server
+    answers["/api/gems"] = (200, WHOLE)
+    assert _run("new", "Ruby") == 0
+    assert not asked[-1][2].get("looks_after")
+    answers["/api/gems/ruby"] = (200, WHOLE)
+    assert _run("show", "ruby") == 0
+    assert "looks_after: (the whole KT alike)" in capsys.readouterr().out
+    named = {**WHOLE, "looks_after": [str(tmp_path)]}
+    answers["/api/gems/ruby"] = (200, named)
+    assert _run("show", "ruby") == 0
+    out = capsys.readouterr().out
+    assert f"looks_after: {tmp_path}" in out and "whole KT" not in out
+
+
 def test_new_set_and_work(server, capsys, tmp_path, monkeypatch):
     asked, answers = server
     monkeypatch.chdir(tmp_path)
@@ -54,6 +69,7 @@ def test_new_set_and_work(server, capsys, tmp_path, monkeypatch):
         "looks_after": [str(tmp_path)],
     }
     words = ("purpose=a=b", "slots=09:00, 18:00", "steady_minutes=30", "rhythm=patrol")
+    words += ("app_notices=off",)
     assert _run("set", "ruby", *words) == 0
     assert asked[-1][2] == {
         "purpose": "a=b",
@@ -61,9 +77,10 @@ def test_new_set_and_work(server, capsys, tmp_path, monkeypatch):
             "slots": ["09:00", "18:00"],
             "steady_minutes": 30,
             "rhythm": "patrol",
+            "app_notices": False,
         },
     }
-    for wrong in ("nothing", "colour=red", "steady_minutes=often"):
+    for wrong in ("nothing", "colour=red", "steady_minutes=often", "app_notices=2"):
         assert _run("set", "ruby", wrong) == 1
     assert "colour" in capsys.readouterr().err
 

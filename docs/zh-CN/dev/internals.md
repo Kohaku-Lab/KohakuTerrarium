@@ -21,7 +21,7 @@ tags:
 
 ## 1. Agent runtime
 
-### 1.1 Agent 生命周期（独立 creature）
+### 1.1 Agent 生命周期（独立生物）
 
 CLI 入口位于 `cli/run.py:run_agent_cli()`。它会先检查配置路径，再选择 I/O 模式（`cli` / TUI），然后一切都走 Terrarium 引擎：`Terrarium(pwd=…)` 加 `engine.add_creature(…)`（配方则用 `engine.apply_recipe(…)`），再把引擎交给 `run_engine_with_rich_cli()` / `run_engine_with_tui()`。编程式嵌入方直接用 `await Agent.build(…)` 构造 agent。
 
@@ -99,7 +99,7 @@ Sub-agent 由 `modules/subagent/manager.py:spawn` 启动。Sub-agent 不能再�
 
 1. 基础 prompt，也就是 `system.md` 中的 agent personality。它会经过 Jinja2 和 `render_template_safe` 渲染，因此未定义的变量会变成空字符串。
 2. Tool 文档。`tool_doc_mode: standard` 时这里只放名称和一行说明；`static` 时会插入完整文档。
-3. Channel topology 提示，由 `terrarium/config.py:build_channel_topology_prompt` 在 creature 构建时生成。
+3. Channel topology 提示，由 `terrarium/config.py:build_channel_topology_prompt` 在生物构建时生成。
 4. 各种 tool format 对应的框架提示（bracket / xml / native）。
 5. Named-output 说明，也就是如何向 `discord`、`tts` 等输出写内容。
 
@@ -148,23 +148,23 @@ Session 都保存在单个 `.kohakutr` 文件中，底层是 KohakuVault（SQLit
 
 ### 3.1 Terrarium 引擎
 
-`terrarium/engine/engine.py:Terrarium` 是运行时引擎，每进程一个，托管所有 Creature。引擎拥有：
+`terrarium/engine/engine.py:Terrarium` 是运行时引擎，每进程一个，托管所有生物。引擎拥有：
 
-- `_topology: TopologyState`：纯数据 graph 模型 (`terrarium/graph/topology.py`)，记录哪些 Creature 共用哪个 graph、哪些频道存在、谁 listen / send。
+- `_topology: TopologyState`：纯数据 graph 模型 (`terrarium/graph/topology.py`)，记录哪些生物共用哪个 graph、哪些频道存在、谁 listen / send。
 - `_creatures: dict[str, Creature]`：运行中的 wrapper (`terrarium/creature/host.py`)。
 - `_environments: dict[str, Environment]`：每个 graph 一份；持有 `shared_channels`。
 - `_session_stores: dict[str, SessionStore]`：每个挂著 store 的 graph 一份。
 - `_subscribers: list[_Subscriber]`：`EngineEvent` 发布订阅。
 
-独立 Agent 是 1-creature graph；recipe 是用频道连起来的 connected graph。`Terrarium.with_creature(config)` 是独立 Agent 的捷径；`Terrarium.from_recipe(recipe)` 通过 `terrarium/recipe/loader.py:apply_recipe` 走完一份 `TerrariumConfig` (宣告频道、为每只 Creature 加一条 direct channel、若有 root 加 `report_to_root`、接 listen / send 边、启动一切)。Creature 除了通过频道和 (可选的) 嵌进 system prompt 的 topology hint 外，不会知道自己处于 Terrarium 中。
+独立 Agent 是 只有一只生物的 graph；recipe 是用频道连起来的 connected graph。`Terrarium.with_creature(config)` 是独立 Agent 的捷径；`Terrarium.from_recipe(recipe)` 通过 `terrarium/recipe/loader.py:apply_recipe` 走完一份 `TerrariumConfig` (宣告频道、为每只生物加一条 direct channel、若有 root 加 `report_to_root`、接 listen / send 边、启动一切)。生物除了通过频道和 (可选的) 嵌进 system prompt 的 topology hint 外，不会知道自己处于 Terrarium 中。
 
-**频道注入**。当一只 Creature 加入了一个有它要 listen 的频道的 graph，`terrarium/channels/channels.py:inject_channel_trigger` 会往它的 `trigger_manager` 加一个 `ChannelTrigger`。这是 layer 模型里唯一被允许的向下注入：在 graph 里的 Creature *会* 知道自己有同伴 (它得知道)，但只透过引擎给它的 handle。独立 Creature 不会有任何注入。
+**频道注入**。当一只生物加入了一个有它要 listen 的频道的 graph，`terrarium/channels/channels.py:inject_channel_trigger` 会往它的 `trigger_manager` 加一个 `ChannelTrigger`。这是 layer 模型里唯一被允许的向下注入：在 graph 里的生物 *会* 知道自己有同伴 (它得知道)，但只透过引擎给它的 handle。独立生物不会有任何注入。
 
 **热插拔**。拓扑可以在运行时变更。`Terrarium.connect(a, b, channel=...)` 可能合并两个 graph (environment 取联集，频道汇集，挂著的 session store 透过 `terrarium/session/coord.py:apply_merge` 合成一份)。`Terrarium.disconnect` 可能拆 graph (parent session 透过 `apply_split` 复制到两边)。`terrarium/graph/topology.py` 里的纯数据拓扑 mutator 返回 `TopologyDelta`，其 `kind in {"nothing", "merge", "split"}` 驱动这些 live 更新。
 
 **Session 合并 / 分裂**。Session 的单位是 graph 的连通分量。不影响 graph 成员的拓扑变更会沿用既有的 store。`terrarium/session/coord.py` 实作两条分支并发出 `SESSION_FORKED` / `TOPOLOGY_CHANGED` 事件。
 
-**事件 bus**。`terrarium/events.py:EngineEvent` 是统一的可观测面。kind 涵盖 text chunk、频道消息、拓扑变更、session fork、creature 生命周期、processing start / end、error。`Terrarium.subscribe(filter)` 返回与 `EventFilter` 匹配的事件 async iterator。每个订阅者各有一个 queue；取消 iterator 会自动撤销订阅。
+**事件 bus**。`terrarium/events.py:EngineEvent` 是统一的可观测面。kind 涵盖 text chunk、频道消息、拓扑变更、session fork、生物生命周期、processing start / end、error。`Terrarium.subscribe(filter)` 返回与 `EventFilter` 匹配的事件 async iterator。每个订阅者各有一个 queue；取消 iterator 会自动撤销订阅。
 
 旧版的 `TerrariumRuntime` 与 `KohakuManager` 栈已经删除，引擎和 `group_*` 工具是仅有的路径。HTTP route 路径使用 `api/deps.py:get_service()` 与 Studio 的 route / session 模块。
 
@@ -175,18 +175,18 @@ Session 都保存在单个 `.kohakutr` 文件中，底层是 KohakuVault（SQLit
 `core/channel.py` 定义了两个基础类型：
 
 - `SubAgentChannel`：队列型，一个消息只会发送给一个 consumer，FIFO。支持 `send` / `receive` / `try_receive`。
-- `AgentChannel`：广播型。每个订阅者都会通过 `ChannelSubscription` 拿到自己的队列。后订阅的消费者收不到历史消息。Creature 在接上监听的那一刻就订阅，即使之后才启动；启动后会读到这段时间的消息。
+- `AgentChannel`：广播型。每个订阅者都会通过 `ChannelSubscription` 拿到自己的队列。后订阅的消费者收不到历史消息。生物在接上监听的那一刻就订阅，即使之后才启动；启动后会读到这段时间的消息。
 
-Channel 都保存在 `ChannelRegistry` 中，要么挂在 `environment.shared_channels` 下（整个 terrarium 共用），要么挂在 `session.channels` 下（单个 creature 私有）。自动创建的 channel 包括每个 creature 一个广播频道，以及 `report_to_root`。`ChannelTrigger` 会把某个 channel 绑定到 agent 的事件流上，将收到的消息转换为 `channel_message` event。
+Channel 都保存在 `ChannelRegistry` 中，要么挂在 `environment.shared_channels` 下（整个生态瓶共用），要么挂在 `session.channels` 下（单只生物私有）。自动创建的 channel 包括每只生物一个广播频道，以及 `report_to_root`。`ChannelTrigger` 会把某个 channel 绑定到 agent 的事件流上，将收到的消息转换为 `channel_message` event。
 
 相关文档见 [concepts/modules/channel.md](../concepts/modules/channel.md)。
 
 ### 3.3 Environment 和 Session 的区别
 
-- `Environment`（`core/environment.py`）保存整个 terrarium 级别的状态：`shared_channels`、可选的共享 context dict、session bookkeeping。
-- `Session`（`core/session.py`）保存单个 creature 的状态：私有 channel registry（也可能直接别名到 environment 的）、`scratchpad`、`tui` 引用、`extra` dict。
+- `Environment`（`core/environment.py`）保存整个生态瓶级别的状态：`shared_channels`、可选的共享 context dict、session bookkeeping。
+- `Session`（`core/session.py`）保存单只生物的状态：私有 channel registry（也可能直接别名到 environment 的）、`scratchpad`、`tui` 引用、`extra` dict。
 
-每个 agent 实例都有一个 session。到了 terrarium 中，environment 是所有 creature 共享的，session 则各自独立。creature 之间不能直接访问彼此的 session。共享状态只能通过 `environment.shared_channels` 传递，不要绕过它。
+每个 agent 实例都有一个 session。到了生态瓶中，environment 是所有生物共享的，session 则各自独立。生物之间不能直接访问彼此的 session。共享状态只能通过 `environment.shared_channels` 传递，不要绕过它。
 
 相关文档见 [concepts/modules/session-and-environment.md](../concepts/modules/session-and-environment.md)。
 
@@ -245,6 +245,6 @@ agent 启动时，MCP 连接完成后会调用 `_inject_mcp_tools_into_prompt()`
 - **压缩不能阻塞。** 对话替换必须是原子的，而且只能发生在轮与轮之间。controller 不应在一次 LLM 调用中途看到消息消失。
 - **事件堆叠规则不能乱。** 一串相同的 stackable event 会合并成一条 user message；非 stackable event 一定会打断 batch。
 - **必须有背压。** `controller.push_event` 在队列满时会等待。trigger 暴走时，系统应限速，而不是直接丢弃事件。
-- **Terrarium 的 session 必须隔离。** creature 不能访问彼此的 session。共享状态只能通过 `environment.shared_channels` 传递，没有例外。
+- **生态瓶的 session 必须隔离。** 生物不能访问彼此的 session。共享状态只能通过 `environment.shared_channels` 传递，没有例外。
 
 只要你修改了这些流程中的任意部分，都应该回来重新核对这些规则。

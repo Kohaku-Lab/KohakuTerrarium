@@ -124,6 +124,7 @@ def history_page_from_store(
     live_job_ids: set[str] | None = None,
     is_processing: bool = False,
     shared_paths: bool = False,
+    around: str | None = None,
 ) -> dict[str, Any]:
     """Build a bounded paged history slice from an open session store.
 
@@ -153,4 +154,5 @@ def history_page_from_store(
         is_processing=is_processing,
         envelope={"target": target, "session_name": session_name},
         shared_paths=shared_paths,
+        **({"around": around} if around and target.startswith("ch:") else {}),
     )

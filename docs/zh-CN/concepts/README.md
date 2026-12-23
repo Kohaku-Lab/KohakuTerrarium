@@ -1,6 +1,6 @@
 ---
 title: 核心概念
-summary: Creature、Terrarium、频道、触发器、插件与 compose 代数的心智模型。
+summary: 生物、生态瓶、频道、触发器、插件与 compose 代数的心智模型。
 tags:
   - concepts
   - overview
@@ -17,12 +17,12 @@ tags:
 
 这组文档有明确的阅读顺序：
 
-1. [基础](foundations/README.md)：为什么这个框架存在，一个 Creature 到底是什么，以及六个模块如何在运行时组合。
-2. [模块](modules/README.md)：每个 Creature 模块一篇文档：控制器、输入、触发器、工具、子 Agent、输出，以及横跨多处的 Channel / Session / Memory / Plugin。
-3. [多 Agent 系统](multi-agent/README.md)：纵向 (子 Agent) 与横向 (Terrarium + 频道 + 输出接线) 两个轴向，何时挑哪一个。
+1. [基础](foundations/README.md)：为什么这个框架存在，一只生物到底是什么，以及六个模块如何在运行时组合。
+2. [模块](modules/README.md)：每只生物模块一篇文档：控制器、输入、触发器、工具、子 Agent、输出，以及横跨多处的 Channel / Session / Memory / Plugin。
+3. [多 Agent 系统](multi-agent/README.md)：纵向 (子 Agent) 与横向 (生态瓶 + 频道 + 输出接线) 两个轴向，何时挑哪一个。
 4. [Python 原生集成](python-native/README.md)：Agent 作为一等公民的 async Python 值，以及把它们串成 pipeline 的代数。
 5. [模式](patterns.md)：组合现有模块所得到的典型用法。
-6. [边界](boundaries.md)：Creature 抽象是预设值而不是铁律；框架何时可以弯曲自己的抽象；框架何时根本不适合你。
+6. [边界](boundaries.md)：生物抽象是预设值而不是铁律；框架何时可以弯曲自己的抽象；框架何时根本不适合你。
 7. [词汇表](glossary.md)：文件中用到的术语的白话解释。
 
 ## 多机器部署
@@ -30,7 +30,7 @@ tags:
 你想让生物跑在和 dashboard 不同的机器上（GPU 服务器、沙箱
 VM、云节点）。
 
-1. [Terrarium](multi-agent/terrarium.md)：Lab 包裹的引擎。
+1. [生态瓶](multi-agent/terrarium.md)：Lab 包裹的引擎。
 2. [Studio](studio.md)：Lab 在独立模式和多节点模式之间保
    持完全一致的管理面。
 3. [Laboratory](laboratory.md)：wire 协议、session 同步、

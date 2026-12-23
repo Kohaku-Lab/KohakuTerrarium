@@ -5,27 +5,12 @@ A host and a worker over real WebSockets, driven through the routes of the serve
 
 import asyncio
 import shutil
-from contextlib import asynccontextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
-import httpx
 import pytest
-from fastapi import FastAPI
 
-from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
-from kohakuterrarium.api.node import make_node
-from kohakuterrarium.api.routes.persistence import saved
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory._internal.door import Door
-from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
-from kohakuterrarium.laboratory.adapters import (
-    StudioDeployAdapter,
-    TerrariumNodeAdapter,
-    TerrariumRuntimeAdapter,
-    TerrariumSessionAdapter,
-)
-from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.store import SessionStore
@@ -43,77 +28,11 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.deleting import delete_waiting_copies
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium import Terrarium
-from tests.helpers.lab_sockets import Wire, join
+from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.old_sessions import OLD_FORMAT
 from tests.helpers.waiting import wait_until
 
 PICTURE = "generated_images/cat.png"
-
-
-@asynccontextmanager
-async def _host_and_worker(tmp_path, monkeypatch):
-    """A server with its routes, and the worker ``w1`` with a session folder of its own."""
-    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
-    sessions, there = tmp_path / "sessions", tmp_path / "w1"
-    one = SimpleNamespace(sessions=sessions, there=there)
-    app = FastAPI()
-    app.dependency_overrides[get_service] = lambda: one.service
-    app.dependency_overrides[resolve_request_session_dir] = lambda: sessions
-    app.include_router(saved.router, prefix="/sessions")
-
-    async def start():
-        one.node = make_node(sessions)
-        one.service, host = one.node.service, await one.node.open()
-        one.door = Door(WebSocketTransport(), lambda _token: asyncio.sleep(0, host))
-        await one.door.open("127.0.0.1", 0)
-
-    async def stop():
-        await one.door.close()
-        await one.node.stop()
-
-    async def is_back():
-        await wait_until(lambda: "w1" in one.service.connected_nodes(), timeout=10)
-
-    await start()
-    async with Wire(one.door) as wire:
-        client = await join(one.door, "w1", over=wire)
-        engine = one.engine = Terrarium()
-        attacher = WorkerSessionAttacher(
-            engine, client, session_dir=there, worker_name="w1"
-        )
-        TerrariumRuntimeAdapter(engine, client, session_attacher=attacher)
-        TerrariumSessionAdapter(engine, client, session_attacher=attacher)
-        TerrariumNodeAdapter(engine, client)
-        StudioDeployAdapter(engine, client)
-        await is_back()
-
-        async def leave():
-            wire.cut()
-            await wait_until(
-                lambda: "w1" not in one.service.connected_nodes(), timeout=10
-            )
-
-        async def come_back():
-            wire.repair()
-            await is_back()
-
-        async def restart_host():
-            await stop()
-            await start()
-            wire._port = one.door._server.local_addr[1]
-
-        one.leave, one.come_back, one.restart_host = leave, come_back, restart_host
-        transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
-            one.http = http
-            try:
-                yield one
-            finally:
-                await client.stop()
-                attacher.close_all()
-                attacher.shelf.close()
-                await engine.shutdown()
-                await stop()
 
 
 async def _session_with_picture(one) -> tuple[str, Path, Path]:
@@ -139,7 +58,7 @@ def _has_picture(session: Path) -> bool:
 async def test_the_file_of_the_worker_goes_and_its_pictures_only_with_the_tick(
     tmp_path, monkeypatch, scripted, artifacts
 ):
-    async with _host_and_worker(tmp_path, monkeypatch) as one:
+    async with host_and_worker(tmp_path, monkeypatch) as one:
         sid, there, mirror = await _session_with_picture(one)
         about = (await one.http.get(f"/sessions/{sid}/deletion")).json()
         assert about == {
@@ -150,8 +69,11 @@ async def test_the_file_of_the_worker_goes_and_its_pictures_only_with_the_tick(
             "node": "w1",
             "node_away": False,
         }
+        heirs = one.service._record.heirs
+        heirs.add(("creator",), None, {sid})
         asked = {"artifacts": "true"} if artifacts else {}
         answer = await one.http.delete(f"/sessions/{sid}", params=asked)
+        assert not heirs
         assert answer.status_code == 200, answer.text
         assert answer.json()["artifacts"] == ("deleted" if artifacts else "kept")
         assert (answer.json()["node"], answer.json()["node_waits"]) == ("w1", False)
@@ -168,7 +90,7 @@ async def test_a_worker_that_is_away_deletes_it_when_it_is_back(
     tmp_path, monkeypatch, scripted, artifacts, restarted
 ):
     """Also when the host was restarted in between; the session does not come back."""
-    async with _host_and_worker(tmp_path, monkeypatch) as one:
+    async with host_and_worker(tmp_path, monkeypatch) as one:
         sid, there, mirror = await _session_with_picture(one)
         await one.leave()
         about = (await one.http.get(f"/sessions/{sid}/deletion")).json()
@@ -217,7 +139,7 @@ async def test_a_copy_sent_to_the_worker_goes_with_its_folder(tmp_path, monkeypa
 async def test_a_worker_keeps_the_pictures_that_a_fork_here_may_show(
     tmp_path, monkeypatch, scripted
 ):
-    async with _host_and_worker(tmp_path, monkeypatch) as one:
+    async with host_and_worker(tmp_path, monkeypatch) as one:
         sid, there, mirror = await _session_with_picture(one)
         await lifecycle.stop_session(one.service, sid)
         one.service.mirror.release(sid)
@@ -245,7 +167,7 @@ async def test_a_worker_that_cannot_do_it_is_asked_again(
     tmp_path, monkeypatch, scripted
 ):
     """Unless the session is on this computer again by then."""
-    async with _host_and_worker(tmp_path, monkeypatch) as one:
+    async with host_and_worker(tmp_path, monkeypatch) as one:
         sid, there, mirror = await _session_with_picture(one)
         await lifecycle.stop_session(one.service, sid)
         one.service.mirror.release(sid)
@@ -257,8 +179,9 @@ async def test_a_worker_that_cannot_do_it_is_asked_again(
 
         with monkeypatch.context() as patch:
             patch.setattr(one.service, "node_call", unknown)
-            answer = (await one.http.delete(f"/sessions/{sid}")).json()
-        assert answer["node_waits"] and there.exists() and not mirror.exists()
+            answer = await one.http.delete(f"/sessions/{sid}")
+        assert answer.status_code == 200, answer.text
+        assert answer.json()["node_waits"] and there.exists() and not mirror.exists()
         shutil.copy(backup, mirror)
         await delete_waiting_copies(one.service, "w1")
         assert there.exists() and mirror.exists()
@@ -271,7 +194,7 @@ async def test_a_worker_that_cannot_do_it_is_asked_again(
 async def test_a_session_that_could_not_be_deleted_is_mirrored_on(
     tmp_path, monkeypatch, scripted
 ):
-    async with _host_and_worker(tmp_path, monkeypatch) as one:
+    async with host_and_worker(tmp_path, monkeypatch) as one:
         sid, there, mirror = await _session_with_picture(one)
         await one.leave()
 

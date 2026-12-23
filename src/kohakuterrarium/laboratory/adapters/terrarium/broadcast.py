@@ -162,10 +162,11 @@ class TerrariumBroadcastAdapter:
             )
         ]
         names = ("graph_id", "peer", "peer_graph_id", "channel", "hears")
+        graphs = self._engine._topology.graphs
         return [
             dict(zip(names, one))
             for one in sorted(found)
-            if one[0] in self._engine._topology.graphs
+            if one[0] in graphs and one[3] in graphs[one[0]].channels
         ]
 
     async def forward_send(
@@ -589,7 +590,10 @@ class TerrariumBroadcastAdapter:
         # Preserve the local message shape for listener filters. ChannelMessage
         # is not slotted, allowing the persistence hook's runtime marker.
         ts_raw = message.get("timestamp", "")
-        if isinstance(ts_raw, str) and ts_raw:
+        if isinstance(message.get("ts"), (int, float)):
+            # Seconds hold between machines of different time zones.
+            stamped = datetime.fromtimestamp(message["ts"])
+        elif isinstance(ts_raw, str) and ts_raw:
             try:
                 stamped = datetime.fromisoformat(ts_raw)
             except ValueError:
@@ -610,6 +614,9 @@ class TerrariumBroadcastAdapter:
                 content=message.get("content", ""),
                 timestamp=stamped,
                 sender_id=message.get("sender_id"),
+                metadata=dict(message.get("metadata") or {}),
+                reply_to=message.get("reply_to"),
+                quote=message.get("quote"),
             )
             if message.get("message_id"):
                 msg.message_id = message["message_id"]

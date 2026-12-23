@@ -12,6 +12,7 @@ from kohakuterrarium.studio.catalog.packages.scan import (
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.persistence.projects import build_view
 from kohakuterrarium.studio.persistence.session_index import get_session_index_default
+from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 
 OWN_KIND = Path(__file__).resolve().parent.parent / "gems" / "creature"
 TEAM_FILES = ("terrarium.yaml", "terrarium.yml")
@@ -59,6 +60,7 @@ def find_startable(name: str, reach: Reach) -> Startable:
 def projects(reach: Reach) -> list[dict[str, Any]]:
     """The projects of the account, latest first (requires blocking)."""
     index = get_session_index_default(reach.session_dir)
+    reconcile_guarded(reach.session_dir, index, full_rescan=False)
     view = build_view(index, user_id=reach.user_id, strict=False)
     return view.projects()
 

@@ -8,7 +8,8 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.core.channel import is_message
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.history.page_paths import (
     PATH_FIELD,
     PathReader,
@@ -19,6 +20,8 @@ from kohakuterrarium.session.vault.io import read_values, scan_keys
 DEFAULT_LIMIT = 400
 MAX_LIMIT = 400
 MAX_PAGE_BYTES = 4 * 1024 * 1024
+# Earlier messages on a page that is read around one message.
+ROWS_BEFORE_FOUND = 10
 # Diagnostics recorded beside a conversation; the trace viewer reads them.
 UNPAGED_TYPES = frozenset({"plugin_hook_timing"})
 # Stands for a branch path while the rest of its record is encoded.
@@ -282,8 +285,11 @@ def _page(
     unpaged: frozenset[str] = frozenset(),
     shared_paths: bool = False,
     get_records: Callable[[list[str]], Iterator[dict | None]] | None = None,
+    start: int | None = None,
 ) -> dict:
     """Read one bounded page of ``refs``.
+
+    ``start`` reads forward from that position instead of from a cursor.
 
     With ``whole_turns`` a page runs past ``limit``, by at most ``limit`` more,
     so that it ends on a turn boundary in the direction it was read. Records
@@ -347,9 +353,12 @@ def _page(
         raise HistoryPagingError("history metadata exceeds page byte budget")
     if reset:
         return result
+    if start is not None:
+        index = start - 1
+    forward = start is not None or (after is not None and index is not None)
     indexes = (
         range(index + 1, len(refs))
-        if after is not None and index is not None
+        if forward
         else range((index if index is not None else len(refs)) - 1, -1, -1)
     )
 
@@ -412,7 +421,7 @@ def _page(
             break
         consumed.append((idx, token, item))
         total += size
-    if after is None:
+    if not forward:
         consumed.reverse()
     if consumed:
         meta.update(
@@ -440,10 +449,31 @@ def page_events(store: Any, agent: str, *, session_id: str, **kwargs) -> dict:
     )
 
 
-def page_channel_store(store: Any, channel: str, *, session_id: str, **kwargs) -> dict:
-    """Page channel records without loading the full message log."""
+def _page_around(position: int | None, message_id: str) -> int:
+    """Where a page begins that shows a message with some before it."""
+    if position is None:
+        raise NotFoundError(f"message {message_id!r} is not in this channel")
+    return max(0, position - ROWS_BEFORE_FOUND)
+
+
+def page_channel_store(
+    store: Any,
+    channel: str,
+    *,
+    session_id: str,
+    around: str | None = None,
+    **kwargs,
+) -> dict:
+    """Page channel records without loading the full message log.
+
+    ``around`` names a message the page has to show, in place of a cursor.
+    """
+    refs = store.get_channel_message_keys(channel)
+    if around is not None:
+        found = store.find_channel_message(channel, around)
+        kwargs["start"] = _page_around(refs.index(found[0]) if found else None, around)
     return _page(
-        store.get_channel_message_keys(channel),
+        refs,
         lambda ref: store.channels[ref],
         stream="channel",
         target=channel,
@@ -453,9 +483,24 @@ def page_channel_store(store: Any, channel: str, *, session_id: str, **kwargs) -
 
 
 def page_channels(
-    messages: list[dict], *, session_id: str, channel: str, **kwargs
+    messages: list[dict],
+    *,
+    session_id: str,
+    channel: str,
+    around: str | None = None,
+    **kwargs,
 ) -> dict:
     """Page an already merged channel list in its existing order."""
+    if around is not None:
+        position = next(
+            (
+                index
+                for index in range(len(messages) - 1, -1, -1)
+                if is_message(messages[index].get("message_id"), around)
+            ),
+            None,
+        )
+        kwargs["start"] = _page_around(position, around)
     return _page(
         [str(i) for i in range(len(messages))],
         lambda ref: messages[int(ref)],

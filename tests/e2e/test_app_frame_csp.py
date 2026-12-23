@@ -18,7 +18,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 APP_DOCUMENT = (
-    ROOT / "src/kohakuterrarium-frontend/src/components/chat/widgets/app/appDocument.js"
+    ROOT / "src/kohakuterrarium-frontend/src/features/chat/widgets/app/appDocument.js"
 )
 
 PROBE_APP = """<!doctype html><html><head>

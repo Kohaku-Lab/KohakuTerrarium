@@ -10,7 +10,7 @@ tags:
 
 KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM 包裝器。
 
-其中的一級抽象是 **creature**：一種可獨立運作的代理，擁有自己的控制器、工具、子代理、觸發器、提示詞與輸入/輸出。Creature 可以獨立執行、繼承自另一個 creature，或隨套件一同發布。**terrarium** 則是可選的多代理連接層，透過 channel 組合多個 creature。所有內容都是 Python，你可以把其中任何部分嵌入自己的程式碼中。
+其中的一級抽象是 **生物**：一種可獨立運作的代理，擁有自己的控制器、工具、子代理、觸發器、提示詞與輸入/輸出。生物可以獨立執行、繼承自另一隻生物，或隨套件一同發布。**生態瓶** 則是可選的多代理連接層，透過 channel 組合多隻生物。所有內容都是 Python，你可以把其中任何部分嵌入自己的程式碼中。
 
 這份文件分為四個層次：tutorials（教學式）、guides（任務導向）、concepts（心智模型）與 reference（完整查詢）。請依照你目前所在階段選擇適合的內容。
 
@@ -20,7 +20,7 @@ KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM �
 |---|---|
 | **正在評估這個專案** | [Getting Started](guides/getting-started.md) · [What is an agent](concepts/foundations/what-is-an-agent.md) · [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome) |
 | **正在操作 CLI / 儀表板** | [Getting Started](guides/getting-started.md) · [Serving](guides/serving.md) · [CLI Reference](reference/cli.md) |
-| **正在建立 creature** | [Creatures](guides/creatures.md) · [Configuration](guides/configuration.md) · [Custom Modules](guides/custom-modules.md) |
+| **正在建立生物** | [生物](guides/creatures.md) · [Configuration](guides/configuration.md) · [Custom Modules](guides/custom-modules.md) |
 | **正在嵌入到 Python** | [Programmatic Usage](guides/programmatic-usage.md) · [Composition](guides/composition.md) · [Python API](reference/python.md) |
 | **正在為框架本身做出貢獻** | [Development](dev/README.md) · [Framework Internals](dev/internals.md) · [Testing](dev/testing.md) |
 
@@ -39,8 +39,8 @@ KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM �
 任務導向文件：「我要如何完成 X」。
 
 - [Getting Started](guides/getting-started.md)：安裝、驗證、執行、恢復。
-- [Creatures](guides/creatures.md)：結構、繼承、封裝。
-- [Terrariums](guides/terrariums.md)：多生物連接與特權節點。
+- [生物](guides/creatures.md)：結構、繼承、封裝。
+- [生態瓶](guides/terrariums.md)：多生物連接與特權節點。
 - [Sessions](guides/sessions.md)：`.kohakutr` 持久化與恢復。
 - [歷史搜尋](guides/history-search.md)：對工作階段歷史進行 FTS、語意與混合搜尋。
 - [Configuration](guides/configuration.md)：任務導向的「我要如何設定 X」。
@@ -61,7 +61,7 @@ KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM �
 - [Overview](concepts/README.md)
 - [Foundations](concepts/foundations/README.md)
 - [Modules](concepts/modules/README.md)：controller、input、trigger、tool、sub-agent、output、channel、plugin、memory、session。
-- [Multi-agent](concepts/multi-agent/README.md)：terrarium、特權節點、動態圖、channel topology。
+- [Multi-agent](concepts/multi-agent/README.md)：生態瓶、特權節點、動態圖、channel topology。
 - [Python-native](concepts/python-native/README.md)：將代理視為 Python 值，以及組合代數。
 - [Patterns](concepts/patterns.md)：agent-inside-plugin、agent-inside-tool 與相關用法。
 - [Boundaries](concepts/boundaries.md)：何時該忽略這層抽象、何時這個框架不適合。

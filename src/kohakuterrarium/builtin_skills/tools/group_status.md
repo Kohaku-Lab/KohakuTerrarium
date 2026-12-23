@@ -13,7 +13,7 @@ Reports the current graph as the engine sees it.
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
-| include_history | boolean | no | Recent messages of the channels you are on |
+| include_history | boolean | no | Recent messages of the channels you are on; `group_channel` reads earlier ones |
 | history_limit | integer | no | Messages per channel, default 10 |
 | include_spawnable | boolean | no | List the creatures `group_add_node` can spawn, default true |
 

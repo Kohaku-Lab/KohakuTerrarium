@@ -12,9 +12,10 @@ installJsdomStorage("sessionStorage")
 
 // Tests switch languages without waiting for a file.
 const [{ LANGUAGES }, { loadLocale }] = await Promise.all([
-  import("./src/utils/i18n/languages.js"),
-  import("./src/utils/i18n/locales/index.js"),
-  import("./src/utils/i18n/settingsTexts.js"),
+  import("./src/platform/i18n/languages.js"),
+  import("./src/platform/i18n/locales/index.js"),
+  import("./src/platform/i18n/settingsTexts.js"),
+  import("./src/platform/i18n/gemsTexts.js"),
 ])
 await Promise.all(LANGUAGES.map(loadLocale))
 

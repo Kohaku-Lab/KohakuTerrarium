@@ -52,7 +52,7 @@ checkpoint 可能已包含經過省略的工具輸出，而原始歷程重建可
 
 | 表 | 用途 |
 |---|---|
-| `meta` | 工作階段 metadata、設定快照、terrarium 拓樸 |
+| `meta` | 工作階段 metadata、設定快照、生態瓶拓樸 |
 | `state` | 各 agent 的記憶筆記、輪次計數、累積 token 用量、可恢復的觸發器 |
 | `events` | append-only 日誌：每個文字 chunk、工具呼叫、觸發、token 用量事件 |
 | `channels` | 以頻道名稱為 key 的頻道訊息歷史 |
@@ -177,7 +177,7 @@ kt resume my-agent_20240101 # 用名稱前綴
 kt resume ~/backup/run.kohakutr
 ```
 
-恢復會自動判斷類型：agent 的工作階段掛載單一生物；terrarium 的工作階段掛載完整接線，並強制 TUI 模式。
+恢復會自動判斷類型：agent 的工作階段掛載單一生物；生態瓶的工作階段掛載完整接線，並強制 TUI 模式。
 
 旗標與 `kt run` 相同：`--mode`、`--llm`、`--log-level`，外加 `--pwd <dir>` 覆寫工作目錄。
 
@@ -221,7 +221,7 @@ graph_id = await engine.adopt_session("runs/other.kohakutr")
 它的名稱下。
 
 在自己的工作階段裡，用名稱或以前的 id 仍找得到該生物。在工作階段之外，id 只代表
-正在使用它的那個生物。圖 id 同理：空著時保留，被占用時更換，因此分叉或副本可以
+正在使用它的那隻生物。圖 id 同理：空著時保留，被占用時更換，因此分叉或副本可以
 與來源同時開啟。
 
 ## Web UI 中的開放對話
@@ -232,7 +232,7 @@ Conversations Rail 只顯示目前仍附加 runtime 的對話。持久化對話�
 - **休眠且開放：** 目前沒有附加 runtime。儲存的對話仍可從 Sessions 存取，但不會渲染在 Rail 中。
 - **已結束：** 使用者明確結束對話。儲存的歷史仍可在 Sessions 中檢視。
 
-關閉 Chat 或 Inspector 分頁只會 detach 該檢視，不會停止或結束對話，因此仍在線的 runtime 會保留在 Rail 中。後端將已停止或斷線的 Creature 回報為非活躍後，對應列會在下一次重新整理時消失。Sessions 歷史頁維持唯讀，並沿用既有的 **View** 與 **Resume** 操作。
+關閉 Chat 或 Inspector 分頁只會 detach 該檢視，不會停止或結束對話，因此仍在線的 runtime 會保留在 Rail 中。後端將已停止或斷線的生物回報為非活躍後，對應列會在下一次重新整理時消失。Sessions 歷史頁維持唯讀，並沿用既有的 **View** 與 **Resume** 操作。
 
 每個新持久化的對話都有穩定的 `conversation_id`。runtime graph ID 在重新啟動或恢復後可以改變，檔案也可以移動或重新命名，但這些變化不會產生重複記錄。`GET /api/sessions/open` 使用此 identity 聚合在線 runtime 與帶開放 marker 的已儲存 session，並讓在線列優先；Rail 只渲染 `is_live: true` 的列。Session index 與查詢依已驗證使用者的 session directory 隔離，因此一位使用者的索引不會回傳另一位使用者的資料。
 
@@ -250,7 +250,7 @@ Resume 依儲存對話執行 singleflight：兩個瀏覽器同時要求時只執
 - **新增資料夾**、改名、釘選或隱藏會讓它成為**已存的**專案。已存專案儲存在設定目錄的
   `projects.json`（啟用多使用者驗證時每位使用者一份 `users/<id>/projects.json`）。
 - **忘記**只刪除已存記錄。工作階段保留；仍有工作階段的資料夾會再次以發現的專案出現。
-- 沒有資料夾的工作階段（較舊的工作階段、各生物使用不同資料夾的 terrarium）列為**未分類**。
+- 沒有資料夾的工作階段（較舊的工作階段、各生物使用不同資料夾的生態瓶）列為**未分類**。
 
 遠端 worker 節點上的資料夾與本機同一路徑是不同的專案。端點與
 `GET /api/sessions` 的 `project` 篩選參數見 [HTTP API：專案](../reference/http.md#專案-projects)。
@@ -327,7 +327,7 @@ adoption 前執行唯讀工作目錄預檢。目錄失效時必須選擇新目�
 明確的全隊相容覆寫，不能和 `workspace_overrides` 同時使用。成功替換會永久
 寫回 manifest；遠端與叢集會在實際 worker 上驗證路徑，並在第一次 adoption
 前完成全成員預檢。叢集 API 還可依成員 session ID 限定替換，讓不同 worker
-上相同的 creature 或路徑群組目標選擇不同目錄。若回滾無法持久化，session
+上相同的生物或路徑群組目標選擇不同目錄。若回滾無法持久化，session
 會標記為 `partial_dirty`；後續預檢與恢復會失敗關閉，直到 session 修復。
 
 ### 讀取：`SessionReader`

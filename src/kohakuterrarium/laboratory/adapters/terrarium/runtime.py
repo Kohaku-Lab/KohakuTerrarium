@@ -165,6 +165,7 @@ class TerrariumRuntimeAdapter:
                 unpack_content(body["content"]),
                 sender=body.get("sender", "human"),
                 message_id=message_id,
+                reply_to=body.get("reply_to"),
             )
         return sent.to_dict()
 
@@ -514,7 +515,10 @@ class TerrariumRuntimeAdapter:
 
             case "channel_history":
                 history = await service.channel_history(
-                    msg.body["graph_id"], msg.body["name"], limit=msg.body.get("limit")
+                    msg.body["graph_id"],
+                    msg.body["name"],
+                    limit=msg.body.get("limit"),
+                    recorded=bool(msg.body.get("recorded")),
                 )
                 return {"messages": history}
 

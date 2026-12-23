@@ -2,7 +2,7 @@
 
 import { defineStore } from "pinia"
 
-import { createVisibilityInterval } from "@/composables/visibilityInterval"
+import { createVisibilityInterval } from "@/platform/time/visibilityInterval"
 import { symbiontsAPI } from "@/features/symbionts/api"
 
 const LOOK_MS = 10000

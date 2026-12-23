@@ -99,7 +99,7 @@ Resume 時，觸發器的狀態會從 session store 的 `events[agent]:*` 列重
 
 1. 基底 prompt (來自 `system.md` 的代理人格)，用 `render_template_safe` 走 Jinja2 渲染；未定義變數會 degrade 成空字串。
 2. 工具說明。`tool_doc_mode: standard` 時只放名稱 + 一行描述；`static` 時放完整說明。
-3. 頻道拓樸提示，由 `terrarium/config.py:build_channel_topology_prompt` 在 creature 建起來時產生。
+3. 頻道拓樸提示，由 `terrarium/config.py:build_channel_topology_prompt` 在生物建起來時產生。
 4. 依工具格式產生的框架提示 (bracket / xml / native)。
 5. Named-output 模型 (怎麼寫到 `discord`、`tts` 等)。
 
@@ -160,7 +160,7 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個代理的 conversati
 - `_session_stores: dict[str, SessionStore]`：每個掛著 store 的 graph 一份。
 - `_subscribers: list[_Subscriber]`：`EngineEvent` 發布訂閱。
 
-獨立 agent 是 1-creature graph；recipe 是用頻道連起來的 connected graph。`Terrarium.with_creature(config)` 是獨立 agent 的捷徑；`Terrarium.from_recipe(recipe)` 透過 `terrarium/recipe/loader.py:apply_recipe` 走完一份 `TerrariumConfig` (宣告頻道、為每隻生物加一條 direct channel、若有 root 加 `report_to_root`、接 listen / send 邊、啟動一切)。生物除了透過頻道和 (選擇性的) 嵌進 system prompt 的拓樸提示外，不會知道自己處於生態瓶中。
+獨立 agent 是 只有一隻生物的 graph；recipe 是用頻道連起來的 connected graph。`Terrarium.with_creature(config)` 是獨立 agent 的捷徑；`Terrarium.from_recipe(recipe)` 透過 `terrarium/recipe/loader.py:apply_recipe` 走完一份 `TerrariumConfig` (宣告頻道、為每隻生物加一條 direct channel、若有 root 加 `report_to_root`、接 listen / send 邊、啟動一切)。生物除了透過頻道和 (選擇性的) 嵌進 system prompt 的拓樸提示外，不會知道自己處於生態瓶中。
 
 **頻道注入**。當一隻生物加入了一個有它要 listen 的頻道的 graph，`terrarium/channels/channels.py:inject_channel_trigger` 會往它的 `trigger_manager` 加一個 `ChannelTrigger`。這是 layer 模型裡唯一被允許的向下注入：在 graph 裡的生物 *會* 知道自己有同伴 (它得知道)，但只透過引擎給它的 handle。獨立生物不會有任何注入。
 
@@ -168,7 +168,7 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個代理的 conversati
 
 **Session 合併 / 分裂**。Session 的單位是 graph 的連通分量。不影響 graph 成員的拓樸變更會沿用既有的 store。`terrarium/session/coord.py` 實作兩條分支並發出 `SESSION_FORKED` / `TOPOLOGY_CHANGED` 事件。
 
-**事件 bus**。`terrarium/events.py:EngineEvent` 是統一的可觀測面。kind 涵蓋 text chunk、頻道訊息、拓樸變更、session fork、creature 生命週期、processing start / end、error。`Terrarium.subscribe(filter)` 回傳與 `EventFilter` 匹配的事件 async iterator。每個訂閱者各有一個 queue；取消 iterator 會自動撤銷訂閱。
+**事件 bus**。`terrarium/events.py:EngineEvent` 是統一的可觀測面。kind 涵蓋 text chunk、頻道訊息、拓樸變更、session fork、生物生命週期、processing start / end、error。`Terrarium.subscribe(filter)` 回傳與 `EventFilter` 匹配的事件 async iterator。每個訂閱者各有一個 queue；取消 iterator 會自動撤銷訂閱。
 
 舊版的 `TerrariumRuntime` 與 `KohakuManager` 那兩疊已經移除；引擎與 `group_*` 工具面是僅存的路徑。HTTP route 走 `api/deps.py:get_service()` 與 Studio 的 route / session 模組。
 

@@ -1,45 +1,45 @@
 import { createApp } from "vue"
 import { ElMessageBox } from "element-plus"
 import { createPinia } from "pinia"
-import { startDesktopContext } from "@/ext/desktopContext"
+import { startDesktopContext } from "@/ext/host/desktopContext"
 import { createRouter, createWebHistory } from "vue-router"
 import App from "./App.vue"
 
-import { startUiExtensions } from "@/ext/loader"
-import { startMainNavigation } from "@/ext/mainNavigation"
+import { startUiExtensions } from "@/ext/host/loader"
+import { startMainNavigation } from "@/ext/kinds/mainNavigation"
 import { registerHud } from "@/ext/hud"
-import { overlayKeyFromSearch, startOverlayWindows } from "@/ext/overlayWindows"
-import { installSharedModules } from "@/ext/shared"
-import { initializeAttentionPrefs } from "@/stores/attentionPrefs"
-import { ADDRESSES, isRetired } from "@/nav/addresses"
-import { useAuthStore } from "@/stores/auth"
-import { installChatLabels } from "@/public/chat/chatLabels"
-import { loadPreferredLocale, useLocaleStore } from "@/stores/locale"
-import { useI18n } from "@/utils/i18n"
-import { takeInvitation } from "@/utils/invitation"
-import { tabKindRegistry } from "@/stores/tabKindRegistry"
-import { useThemeStore } from "@/stores/theme"
-import { registerViewWidgetRenderer } from "@/components/chat/widgets/view/register"
-import { registerBuiltinTabKinds } from "@/components/shell/registerBuiltins"
-import { loadFirstTouchScreen } from "@/components/shell/touch/lazyParts"
-import { closeQuestionsOnBack } from "@/nav/windowBack"
-import { takeConnectLink } from "@/composables/useConnectIntent"
-import { restoredTabKind } from "@/composables/useTabPersistence"
-import { installExternalLinkGuard } from "@/utils/externalLinks"
-import { installDefaultContextMenuGuard } from "@/utils/defaultContextMenu"
-import { installElementLocale } from "@/utils/elementLocale"
-import { loadView, prefetchViews } from "@/utils/lazyView"
-import { watchPageVersion } from "@/utils/pageVersion/pageVersion"
-import { watchTyping } from "@/utils/pageVersion/unsavedWork"
-import { popoutScopeFromSearch } from "@/utils/popout"
-import { returnPopoutWindow } from "@/utils/hostBridge"
-import { ensureUIPrefsLoaded } from "@/utils/uiPrefs"
+import { overlayKeyFromSearch, startOverlayWindows } from "@/ext/overlay/overlayWindows"
+import { installSharedModules } from "@/ext/host/shared"
+import { initializeAttentionPrefs } from "@/features/attention/store/attentionPrefs"
+import { ADDRESSES, isRetired } from "@/platform/navigation/addresses"
+import { useAuthStore } from "@/platform/hosts/auth"
+import { installChatLabels } from "@/features/chat/message/chatLabels"
+import { loadPreferredLocale, useLocaleStore } from "@/platform/i18n/locale"
+import { useI18n } from "@/platform/i18n/i18n"
+import { takeInvitation } from "@/features/accounts/auth/invitation"
+import { tabKindRegistry } from "@/features/shell/tabs/store/tabKindRegistry"
+import { useThemeStore } from "@/platform/theme/theme"
+import { registerViewWidgetRenderer } from "@/features/chat/widgets/view/register"
+import { registerBuiltinTabKinds } from "@/features/shell/macro/registerBuiltins"
+import { loadFirstTouchScreen } from "@/features/shell/touch/lazyParts"
+import { closeQuestionsOnBack } from "@/platform/navigation/windowBack"
+import { takeConnectLink } from "@/features/accounts/hosts/useConnectIntent"
+import { restoredTabKind } from "@/features/shell/tabs/store/useTabPersistence"
+import { installExternalLinkGuard } from "@/platform/links/openLinks"
+import { installDefaultContextMenuGuard } from "@/platform/desktop/defaultContextMenu"
+import { installElementLocale } from "@/platform/i18n/elementLocale"
+import { loadView, prefetchViews } from "@/platform/pageVersion/lazyView"
+import { watchPageVersion } from "@/platform/pageVersion/pageVersion"
+import { watchTyping } from "@/platform/pageVersion/unsavedWork"
+import { popoutScopeFromSearch } from "@/features/shell/popout/popout"
+import { returnPopoutWindow } from "@/platform/desktop/hostBridge"
+import { ensureUIPrefsLoaded } from "@/platform/prefs/uiPrefs"
 
 import "./fonts.css"
 import "uno.css"
 import "./style.css"
 import "./print.css"
-import "./components/session-v2/surfaces.css"
+import "./features/session/surfaces.css"
 
 const invitation = takeInvitation()
 takeConnectLink()
@@ -63,9 +63,9 @@ async function bootstrap() {
   const prefs = ensureUIPrefsLoaded({ timeoutMs: 2500 })
   const [root] = await Promise.all([
     overlayKey
-      ? import("@/ext/OverlayWindowApp.vue")
+      ? import("@/ext/overlay/OverlayWindowApp.vue")
       : popoutScope
-        ? import("@/components/shell/PopoutApp.vue")
+        ? import("@/features/shell/popout/PopoutApp.vue")
         : { default: App },
     prefs,
     loadPreferredLocale(),

@@ -350,7 +350,7 @@ KT_MARKETPLACE_CACHE_TTL=0 kt marketplace search   # 這次呼叫繞過快取
 
 ### 從 app 裡瀏覽
 
-桌面 / 網頁 app 的 **Settings → Extensions** 分頁現在是雙欄的「Catalog」視圖：**Browse** (市集套件 + Install 按鈕) 與 **Installed** (你本地的集合 + Uninstall 與「Update available」徽章)。背後跑的是同一套 `@<name>` 安裝流程，所以 CLI 的 `kt install @kt-biome` 和在 app 裡點 Install 走的是同一條程式路徑。
+網頁介面與桌面應用程式的 **資源庫** 頁面有 **瀏覽**（市集，可以直接安裝）、**已安裝**（你的套件，可以更新與解除安裝）與 **模組**（套件帶來的內容）。背後跑的是同一套 `@<name>` 安裝流程，所以 CLI 的 `kt install @kt-biome` 和在 app 裡點安裝 走的是同一條程式路徑。
 
 ## 探索指令
 

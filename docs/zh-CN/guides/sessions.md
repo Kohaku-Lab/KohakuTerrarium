@@ -1,6 +1,6 @@
 ---
 title: 会话与恢复
-summary: .kohakutr 会话文件如何工作、如何恢复一个生物，以及如何重放对话历史。
+summary: .kohakutr 会话文件如何工作、如何恢复一只生物，以及如何重放对话历史。
 tags:
   - guides
   - session
@@ -53,7 +53,7 @@ checkpoint 可能已包含经过省略的工具输出，而原始历史重建可
 
 | 表 | 用途 |
 |---|---|
-| `meta` | 会话元数据、配置快照、terrarium 拓扑 |
+| `meta` | 会话元数据、配置快照、生态瓶拓扑 |
 | `state` | 每个 Agent 的便笺、轮次计数、累计 token 用量、可恢复触发器 |
 | `events` | 追加式日志：每个文本块、工具调用、触发、token 用量事件 |
 | `channels` | 按频道名索引的频道消息历史 |
@@ -189,7 +189,7 @@ kt resume my-agent_20240101 # by name prefix
 kt resume ~/backup/run.kohakutr
 ```
 
-恢复类型自动检测：Agent 会话挂载单个生物；terrarium 会话挂载完整
+恢复类型自动检测：Agent 会话挂载单只生物；生态瓶会话挂载完整
 连线并强制 TUI 模式。
 
 参数与 `kt run` 相同：`--mode`、`--llm`、`--log-level`，外加
@@ -238,7 +238,7 @@ graph_id = await engine.adopt_session("runs/other.kohakutr")
 它的名称下。
 
 在自己的会话里，用名称或以前的 id 仍能找到该生物。在会话之外，id 只表示正在
-使用它的那个生物。图 id 同理：空闲时保留，被占用时更换，因此分叉或副本可以与
+使用它的那只生物。图 id 同理：空闲时保留，被占用时更换，因此分叉或副本可以与
 来源同时打开。
 
 ## Web UI 中的开放对话
@@ -249,7 +249,7 @@ Conversations Rail 只显示当前仍附加 runtime 的对话。持久化对话�
 - **休眠且开放：** 当前没有附加 runtime。保存的对话仍可从 Sessions 访问，但不会渲染在 Rail 中。
 - **已结束：** 用户显式结束对话。保存的历史仍可在 Sessions 中查看。
 
-关闭 Chat 或 Inspector 标签页只会 detach 该视图，不会停止或结束对话，因此仍在线的 runtime 会保留在 Rail 中。后端将已停止或断线的 Creature 报告为非活跃后，对应行会在下一次刷新时消失。Sessions 历史页继续保持只读，并沿用现有的 **View** 与 **Resume** 操作。
+关闭 Chat 或 Inspector 标签页只会 detach 该视图，不会停止或结束对话，因此仍在线的 runtime 会保留在 Rail 中。后端将已停止或断线的生物报告为非活跃后，对应行会在下一次刷新时消失。Sessions 历史页继续保持只读，并沿用现有的 **View** 与 **Resume** 操作。
 
 每个新持久化的对话都有稳定的 `conversation_id`。runtime graph ID 在重启或恢复后可以变化，文件也可以移动或重命名，但这些变化不会产生重复记录。`GET /api/sessions/open` 使用该 identity 聚合在线 runtime 与带开放 marker 的已保存 session，并让在线行优先；Rail 只渲染 `is_live: true` 的行。Session index 与查询按已认证用户的 session directory 隔离，因此一个用户的索引不会返回另一个用户的数据。
 
@@ -267,7 +267,7 @@ Resume 按保存对话执行 singleflight：两个浏览器同时请求时只执
 - **添加文件夹**、改名、置顶或隐藏会让它成为**已存的**项目。已存项目保存在配置目录的
   `projects.json`（开启多用户认证时每个用户一份 `users/<id>/projects.json`）。
 - **忘记**只删除已存记录。会话保留；仍有会话的文件夹会再次以发现的项目出现。
-- 没有文件夹的会话（较旧的会话、各生物使用不同文件夹的 terrarium）列为**未归类**。
+- 没有文件夹的会话（较旧的会话、各生物使用不同文件夹的生态瓶）列为**未归类**。
 
 远程 worker 节点上的文件夹与本机同一路径是不同的项目。端点与
 `GET /api/sessions` 的 `project` 过滤参数见 [HTTP API：项目](../reference/http.md#项目-projects)。
@@ -346,7 +346,7 @@ KohakuTerrarium 进程目录。使用 `workspace_overrides={"creature-id":
 `gap_id` 成组替换。标量 `pwd=` 仅保留为显式全队兼容覆盖，不能与
 `workspace_overrides` 同时使用。成功替换会永久写回 manifest；远程和集群
 会在实际 worker 上校验路径，并在第一次 adoption 前完成全成员预检。集群
-API 还可按成员会话 ID 限定替换，让不同 worker 上相同的 creature 或路径组
+API 还可按成员会话 ID 限定替换，让不同 worker 上相同的生物或路径组
 目标选择不同目录。若回滚无法持久化，会话会标记为 `partial_dirty`；后续预检
 和恢复会失败关闭，直到会话修复。
 
@@ -437,13 +437,13 @@ compact:
 
 索引如何在不手动刷新的情况下保持同步：
 
-- **推送。**API 服务器运行期间，它持有的每个 `SessionStore` 都按
+- **推送。** API 服务器运行期间，它持有的每个 `SessionStore` 都按
   防抖节奏（每 20 个事件或 5 秒，先到为准）把更新推进索引，正常
   使用时索引不会落后。
-- **启动对账。**每次服务器启动，索引对会话目录做一次指纹差分，只
+- **启动对账。** 每次服务器启动，索引对会话目录做一次指纹差分，只
   重读变过的文件。首次启动会完整读取每个文件（*bootstrap* 步骤）
   并记住成功过。
-- **`?refresh=true`。**按需触发同样的增量对账，刚把备份的
+- **`?refresh=true`。** 按需触发同样的增量对账，刚把备份的
   `.kohakutr` 复制进会话目录之后特别有用。
 
 旁路索引可以放心删除：下次列表会从 `.kohakutr` 文件重建它。索引里
@@ -486,19 +486,19 @@ kt run @kt-biome/creatures/swe --no-session
 
 ## 故障排查
 
-- **压缩跑不完 / OOM。**压缩模型沿用了重型的控制器模型。把
+- **压缩跑不完 / OOM。** 压缩模型沿用了重型的控制器模型。把
   `compact_model` 设成便宜的（`gpt-4o-mini`、`claude-haiku`）。
-- **恢复报 `tool not registered`。**生物配置变了（某个工具被删），
+- **恢复报 `tool not registered`。** 生物配置变了（某个工具被删），
   但对话还引用它。手动改 `config.yaml` 把工具加回来，或开新会话。
-- **`kt resume` 找不到我刚见过的会话。**会话按前缀对
+- **`kt resume` 找不到我刚见过的会话。** 会话按前缀对
   `~/.kohakuterrarium/sessions/` 下的文件名解析。重命名或移动过的
   文件请传完整路径。
-- **复制会话后生成的图片不见了。**同级的 `<session>.artifacts/`
+- **复制会话后生成的图片不见了。** 同级的 `<session>.artifacts/`
   目录也要一起复制，不能只拷 `.kohakutr`。
-- **`.kohakutr` 文件很大。**事件日志是追加式的；长会话会增长。
+- **`.kohakutr` 文件很大。** 事件日志是追加式的；长会话会增长。
   归档旧会话，或把工作拆成多个会话。压缩只收缩活动对话，完整事件
   历史会保留供搜索。
-- **恢复后子代理输出缺失。**子代理对话在子代理完成时保存。父级在
+- **恢复后子代理输出缺失。** 子代理对话在子代理完成时保存。父级在
   子代理中途被打断时，最新快照就是上一个检查点持久化的内容。
 
 ## 另请参阅

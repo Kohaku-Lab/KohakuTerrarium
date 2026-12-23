@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 
-import moduleEditFormSource from "@/components/panels/modules/ModuleEditForm.vue?raw"
+import moduleEditFormSource from "@/features/settings/modules/ModuleEditForm.vue?raw"
 
 const styleSource = readFileSync("src/style.css", "utf8")
 

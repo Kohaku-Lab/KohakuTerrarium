@@ -19,7 +19,7 @@ KohakuTerrarium 隨附的所有內建工具、子代理、輸入、輸出、使�
 ## 工具
 
 內建工具類別位於
-`src/kohakuterrarium/builtins/tools/`。在 creature 設定中的 `tools:`
+`src/kohakuterrarium/builtins/tools/`。在生物設定中的 `tools:`
 底下，使用裸名稱即可註冊。
 
 ### Shell 與腳本
@@ -97,7 +97,7 @@ KohakuTerrarium 隨附的所有內建工具、子代理、輸入、輸出、使�
 
 **`web_search`**：預設 DuckDuckGo，可選 `codex`、`deepseek_api`（直連 Search）
 和 `deepseek`（舊 Responses，僅 Pro）。DeepSeek Key 透過 `kt config key set deepseek`
-設定。`fallback: duckduckgo` 僅處理暫時故障。後端獨立於 Creature 主模型。
+設定。`fallback: duckduckgo` 僅處理暫時故障。後端獨立於生物主模型。
 直連結果保留來源 URL，不標記為模型驗證過的引用。
 
 - 參數：`query`（必填）、`max_results`（相容 `limit`）；直連另支援
@@ -107,7 +107,7 @@ KohakuTerrarium 隨附的所有內建工具、子代理、輸入、輸出、使�
 ### Browser
 
 由 [`browser` 外掛](builtin-plugins.md#browser)提供，不必列在 `tools:` 底下：
-啟用外掛就會加入全部六個，停用則會移除。它們共用每個生物（及其子代理）的一個
+啟用外掛就會加入全部六個，停用則會移除。它們共用每隻生物（及其子代理）的一個
 Chromium，頁面來的文字會包在標記為不受信任的 `page_content` 元素裡回傳。除了
 `browser_tabs` 以外，每個工具都接受選用的 `tab`（預設為使用中分頁）。每個選用
 參數也接受空值（`""`、`0`、`false`、`[]`），代表沒有提供，給必須填滿每個參數的
@@ -159,11 +159,15 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 
 ### 互動與記憶
 
-**`ask_user`**：透過 stdin 向使用者提問（僅限 CLI 或 TUI）。
-具狀態性。
+**`ask_user`**：在使用者打開的介面裡提出一個自由回答的問題，並等待回答。沒有介面連著時立刻返回。
 
 - 參數：`question`（必填）、`placeholder`、`multiline`、
   `timeout_s`（預設不限）、`surface`（`chat` 或 `modal`）。
+
+**`show_card`**：顯示一張卡片，可以帶按鈕，並返回按下的按鈕。沒有按鈕、或只有連結的卡片不會等待。
+
+- 參數：`title`（必填）、`subtitle`、`icon`、`accent`、`body`（Markdown）、`fields`（`{label, value}`）、
+  `footer`、`actions`（`{id, label, style?, url?}`）、`wait_for_reply`、`timeout_s`。
 
 **`memory`**：生物的記憶：有名字的筆記，舊訊息被摘要之後一字不差地回來。除非設定寫 `memory: false`，每隻生物都有。`scratchpad` 是它的舊名；列出 `scratchpad` 的設定會得到舊的工具（`action` 為 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份筆記。
 
@@ -180,7 +184,7 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 
 ### 通訊
 
-**`send_message`**：向某個 channel 發出訊息。會先解析 creature 本地 channel，再解析環境中的共用 channel。直接執行。
+**`send_message`**：向某個 channel 發出訊息。會先解析生物本地 channel，再解析環境中的共用 channel。直接執行。
 
 - 參數：`channel`（必填）、`message`（必填）、`reply_to`。
 
@@ -202,7 +206,7 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 ### 可安裝的 trigger（以 `type: trigger` 形式暴露為工具）
 
 每個通用 trigger 類別都會透過
-`modules/trigger/callable.py:CallableTriggerTool` 包裝成各自的工具。creature 可以在 `tools:`
+`modules/trigger/callable.py:CallableTriggerTool` 包裝成各自的工具。生物可以在 `tools:`
 底下列出 trigger 的 `setup_tool_name`，並指定
 `type: trigger` 來選擇啟用。工具描述會以前綴
 `**Trigger**: ` 開頭，讓 LLM 知道呼叫它會安裝一個長期存在的副作用。這三個工具都會立即回傳已安裝的 trigger id；trigger 本身則在背景中執行。
@@ -222,7 +226,7 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 
 ### 群組工具（圖編輯器）
 
-這些工具檢查或變更呼叫者所在的[圖](../concepts/glossary.md#graph--圖)。terrarium
+這些工具檢查或變更呼叫者所在的[圖](../concepts/glossary.md#graph--圖)。生態瓶
 的每隻生物都有，會造成變更的那些用在自己的團隊上：自己、它生成的生物，以及它們再
 生成的生物。[特權節點](../concepts/glossary.md#privileged-node--特權節點)則用在整張
 圖上，其他特權節點除外。完整規則見
@@ -252,7 +256,7 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
   `start` 讓它回來；`kill` 停止卡住的生物，並標示為已終止。
   參數：`creature_id`（必填）、`action`（必填：`pause`、`resume`、`stop`、
   `start` 或 `kill`）。
-- **`group_channel`**：建立、變更或刪除頻道，加入或離開頻道。
+- **`group_channel`**：建立、變更或刪除頻道，加入或離開頻道，讀取較早的訊息。
   參數：`action`（必填：`create`、`update`、`delete`、`wire` 或 `unwire`）、
   `channel`（必填）、`description`、`closed`、`creature_id`、`creature_ids`、
   `direction`（`send`、`listen` 或 `both`）。
@@ -266,7 +270,7 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 ## 子代理
 
 隨附的子代理設定位於
-`src/kohakuterrarium/builtins/subagents/`。在 creature 設定中的 `subagents:`
+`src/kohakuterrarium/builtins/subagents/`。在生物設定中的 `subagents:`
 底下，以名稱引用即可。
 
 內建的 `worker`、`plan`、`research`、`coordinator`、`response` 已移除：舊設定引用它們時，會記一則警告並跳過，嚴格啟動也一樣。請更新 kt-biome 或該設定；自訂子代理仍可使用。
@@ -326,22 +330,41 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 
 ## 使用者命令
 
-可在輸入模組內使用的 slash 命令。位於
-`src/kohakuterrarium/builtins/user_commands/`。
+Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你正在對話的生物。外掛與套件會加入更多，
+例如 [`/goal`](../guides/goal.md)；[ktui](../guides/ktui.md#指令) 也有自己的指令。
 
-| 命令 | 別名 | 用途 |
+| 指令 | 別名 | 用途 |
 |---|---|---|
-| `/help` | `/h`, `/?` | 列出命令。 |
-| `/status` | `/info` | 模型、訊息數、工具、jobs、compact 狀態。 |
-| `/clear` | | 清除對話（session log 仍會保留歷史）。 |
-| `/model [name]` | `/llm` | 顯示目前模型或切換 profile。 |
-| `/compact` | | 手動壓縮上下文。 |
-| `/regen` | `/regenerate`, `/retry` | 將上一輪 assistant 回應作為 sibling branch 重新執行。 |
-| `/edit <message_index> <new content>` |（無）| 編輯過去的 user message，並從該點作為新 branch 重跑。 |
-| `/branch [<turn> <branch_id>\|latest]` | `/br` | 列出或切換 regen/edit alternatives 的 live branch。新訊息與恢復工作階段都會接續所選分支。 |
-| `/fork [event_id] [--name name]` |（無）| 將目前 session 複製成新的 `.kohakutr` 檔案，用於探索替代路線。 |
-| `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 檢視或切換 plugin。 |
-| `/exit` | `/quit`, `/q` | 優雅離開。在 web 上可能需要 force 旗標。 |
+| `/help` | `/h`, `/?` | 列出指令。 |
+| `/status` | `/info` | 模型、訊息數、工具、作業、壓縮狀態。 |
+| `/model [name]` | `/llm` | 顯示目前的模型或切換。可以寫 `provider/name[@variations]`。 |
+| `/settings` | `/config` | 打開設定：金鑰、提供者、模型、MCP 伺服器。 |
+| `/clear` | | 清除對話。工作階段的記錄仍保留歷史。 |
+| `/compact` | | 立刻壓縮上下文。 |
+| `/regen` | `/regenerate`, `/retry` | 重新回答上一輪，成為新的分支。 |
+| `/edit <message_index> <new content>` | | 修改過去的使用者訊息，並從那裡重新執行，成為新的分支。 |
+| `/branch [<turn> <branch_id>\|latest]` | `/br` | 列出一輪的分支或選擇其中一個。新訊息與恢復的工作階段都從所選的分支繼續。 |
+| `/fork [event_id] [--name name]` | | 把工作階段複製成新的 `.kohakutr` 檔案，目前這個不變。 |
+| `/btw <question>` | | 帶著對話的上下文問一個旁支問題。問題與回答都不會進入對話。 |
+| `/btw --continue\|--open\|--stop <job_id>` | | 繼續一個旁支問題（`--continue <job_id> <question>`）、再次顯示，或停止它。 |
+| `/memory [name]` | `/scratchpad`, `/pad` | 顯示或修改記憶：`set <name> <text>`、`share <name>`、`keep <name>`、`delete <name>`、`clear`。 |
+| `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 列出或切換外掛。 |
+| `/module [list\|enable\|disable\|set\|edit\|reset] [name]` | `/modules`, `/mod` | 外掛與工具和它們的選項：列出、切換、修改。 |
+| `/tool_options [tool] [option=value]` | `/tool-options`, `/tooloptions` | 顯示或修改由提供者執行的工具的選項，只對這個工作階段有效。`--reset` 清除。 |
+| `/skill [list\|enable\|disable\|toggle\|show] [name]` | `/skills` | 列出或切換程序式 skill。 |
+| `/<skill-name> [args]` | | 執行已啟用的程序式 skill（沒有同名指令時）。 |
+| `/system_prompt` | `/sysprompt`, `/system-prompt` | 顯示模型實際收到的 system prompt。 |
+| `/triggers` | `/trigger` | 列出作用中的觸發器。 |
+| `/workspace [path]` | `/pwd`, `/cwd` | 顯示或切換工作目錄。 |
+| `/env [filter]` | `/environment` | 列出環境變數。看起來像憑證的值會隱藏。 |
+| `/repair-images` | | 列出歷史裡遺失的圖片，經你確認後替換。 |
+| `/jobs` | | 列出這隻生物正在執行的作業。 |
+| `/channels` | | 列出這隻生物所在的頻道。 |
+| `/drives [list\|show\|create\|pause\|resume\|wake\|cancel\|progress]` | | 列出並修改 [Drive](../guides/programmatic-drive.md)。 |
+| `/spawn <recipe>` | | 從設定啟動另一隻生物。限特權生物。 |
+| `/start [name]` | | 啟動已停止的生物。 |
+| `/stop [name]` | | 停止這隻生物，或指定的生物。 |
+| `/exit` | `/quit`, `/q` | 離開。 |
 
 ---
 
@@ -350,7 +373,7 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架溝通（不經過工具往返）。定義於
 `src/kohakuterrarium/commands/`。
 
-框架命令使用與工具呼叫**同一語法家族**：它們遵循 creature 設定的 `tool_format`（bracket / XML / native）。預設是帶有裸識別子 placeholder 的 bracket 形式：
+框架命令使用與工具呼叫**同一語法家族**：它們遵循生物設定的 `tool_format`（bracket / XML / native）。預設是帶有裸識別子 placeholder 的 bracket 形式：
 
 - `[/info]tool_or_subagent[info/]`：按需載入某個工具或子代理的完整文件。
 - `[/read_job]job_id[read_job/]`：讀取背景 job 的輸出。內文支援 `--lines N` 與 `--offset M`。
@@ -426,7 +449,7 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 - `claude-haiku-5.5` (別名：`claude-haiku`、`haiku`)
 - `claude-haiku-4.5` (舊：`claude-haiku-4.5-direct`)
 
-短名稱指向該系列最新的版本。Creature 設定、`--llm` 或 `default_model` 裡寫 `opus`，會使用目前安裝的 KT 版本所對應的模型。執行中選過模型的 session 會保留當時選的那個模型。要固定在某個模型，請寫全名：`anthropic/claude-opus-5.5`。
+短名稱指向該系列最新的版本。生物設定、`--llm` 或 `default_model` 裡寫 `opus`，會使用目前安裝的 KT 版本所對應的模型。執行中選過模型的 session 會保留當時選的那個模型。要固定在某個模型，請寫全名：`anthropic/claude-opus-5.5`。
 
 `claude-opus-5.6` 要求 Anthropic 組織或 workspace 啟用 30 天資料保留。使用標準保留設定的組織已經符合。使用零資料保留的組織會收到「your organization or workspace must have data retention enabled」錯誤，除非 Anthropic 已將該組織列為符合資格。這種情況請使用 `anthropic/claude-opus-5.5`；它和 `claude-sonnet-5.6` 都沒有這項要求。
 
@@ -653,9 +676,9 @@ Grok 4.x (`grok-4`、`grok-4.20`、`grok-4.20-multi`、`grok-4-fast`、`grok-4.1
 
 ## Prompt 區段
 
-`prompt/aggregator.py` 由帶門控的框架區段組合出 system prompt：creature 的基礎 prompt、`## Available Functions` 與 `## Function Documentation`（文字工具格式或 `full` 文件模式）、`## Tool guidance`、外掛貢獻、`## Skills`、group 區塊（僅限處於圖中的 creature）以及執行模型。主題不存在的區段不會輸出。
+`prompt/aggregator.py` 由帶門控的框架區段組合出 system prompt：生物的基礎 prompt、`## Available Functions` 與 `## Function Documentation`（文字工具格式或 `full` 文件模式）、`## Tool guidance`、外掛貢獻、`## Skills`、group 區塊（僅限處於圖中的生物）以及執行模型。主題不存在的區段不會輸出。
 
-外掛透過在 `BasePlugin` 子類別上覆寫 `get_prompt_content(context)` 來增加文字，並在 creature config 的 `plugins` 欄位註冊。hook 見 [plugin-hooks.md](plugin-hooks.md)。工具透過 `prompt_contribution()` 向彙整的 `## Tool guidance` 區段貢獻一行或短段落的指引。
+外掛透過在 `BasePlugin` 子類別上覆寫 `get_prompt_content(context)` 來增加文字，並在生物 config 的 `plugins` 欄位註冊。hook 見 [plugin-hooks.md](plugin-hooks.md)。工具透過 `prompt_contribution()` 向彙整的 `## Tool guidance` 區段貢獻一行或短段落的指引。
 
 ---
 
@@ -702,5 +725,5 @@ Python 介面：`kohakuterrarium.mcp` 的 `MCPServerConfig`、`MCPClientManager`
 ## 延伸閱讀
 
 - 概念：[tool](../concepts/modules/tool.md)、[sub-agent](../concepts/modules/sub-agent.md)、[channel](../concepts/modules/channel.md)、[patterns](../concepts/patterns.md)。
-- 指南：[creatures](../guides/creatures.md)、[custom modules](../guides/custom-modules.md)、[plugins](../guides/plugins.md)。
+- 指南：[生物](../guides/creatures.md)、[custom modules](../guides/custom-modules.md)、[plugins](../guides/plugins.md)。
 - 參考：[configuration](configuration.md)、[plugin-hooks](plugin-hooks.md)、[python](python.md)、[cli](cli.md)。

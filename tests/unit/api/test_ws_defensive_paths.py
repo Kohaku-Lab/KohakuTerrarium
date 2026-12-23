@@ -78,7 +78,7 @@ class TestLogsWsDefensive:
     async def test_error_frame_send_failure_swallowed(self, monkeypatch, tmp_path):
         log = tmp_path / "log.txt"
         log.write_text("x")
-        monkeypatch.setattr(logs_mod, "_find_current_process_log", lambda: log)
+        monkeypatch.setattr(logs_mod, "current_log_path", lambda: log)
 
         async def _boom(path, ws):
             raise RuntimeError("tail crashed")
@@ -94,7 +94,7 @@ class TestLogsWsDefensive:
     async def test_close_failure_swallowed(self, monkeypatch, tmp_path):
         log = tmp_path / "log.txt"
         log.write_text("x")
-        monkeypatch.setattr(logs_mod, "_find_current_process_log", lambda: log)
+        monkeypatch.setattr(logs_mod, "current_log_path", lambda: log)
 
         async def _boom(path, ws):
             raise RuntimeError("tail crashed")

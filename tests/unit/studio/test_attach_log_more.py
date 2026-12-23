@@ -1,9 +1,14 @@
 """Push studio.attach.log._tail_file backfill + poll loop coverage."""
 
 import asyncio
+import logging
 import os
+from pathlib import Path
 
+import pytest
+from fastapi import WebSocketDisconnect
 
+import kohakuterrarium.utils.logging as ktlog
 from kohakuterrarium.studio.attach import log as log_mod
 
 
@@ -15,14 +20,45 @@ class _FakeWebSocket:
         self.sent.append(data)
 
 
-def test_find_current_process_log_honors_config_dir(tmp_path, monkeypatch):
+async def test_attach_follows_the_file_of_the_logger_and_reads_no_folder(
+    tmp_path, monkeypatch
+):
+    """The log folder may hold tens of thousands of files, so it is never listed."""
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-    logs = tmp_path / "logs"
-    logs.mkdir()
-    expected = logs / f"2025-01-01_000000_pid{os.getpid()}_desktop.log"
-    expected.write_text("desktop log\n", encoding="utf-8")
+    monkeypatch.setattr(ktlog, "_handler", None)
+    root = logging.getLogger("kohakuterrarium")
+    monkeypatch.setattr(root, "handlers", [])
+    ktlog.enable_file_logging()
+    own = ktlog.current_log_path()
+    # Another file with this process's number, as a reused number leaves behind.
+    other = own.with_name(f"2099-01-01_000000_pid{os.getpid()}_other.log")
+    other.write_text("[00:00:00] [m] [INFO] of another process\n", encoding="utf-8")
+    logging.getLogger("kohakuterrarium.attach_test").warning("of this process")
 
-    assert log_mod._find_current_process_log() == expected
+    def refuse(*args, **kwargs):
+        raise AssertionError("the log folder was listed")
+
+    for owner, name in ((os, "scandir"), (os, "listdir"), (Path, "glob")):
+        monkeypatch.setattr(owner, name, refuse)
+
+    class _Socket(_FakeWebSocket):
+        async def accept(self):
+            pass
+
+        async def send_json(self, data):
+            await super().send_json(data)
+            if data["type"] != "meta":
+                raise WebSocketDisconnect()
+
+    ws = _Socket()
+    try:
+        await log_mod.run_log_attach(ws)
+    finally:
+        ktlog._handler.close()
+
+    assert ws.sent[0]["path"] == str(own)
+    assert own.parent == tmp_path / "logs"
+    assert ws.sent[1]["text"] == "of this process"
 
 
 class TestRunLogAttachErrorPath:
@@ -38,7 +74,7 @@ class TestRunLogAttachErrorPath:
         error-frame send, `except Exception` around the close)."""
         log_file = tmp_path / "proc.log"
         log_file.write_text("[12:00:00] [m] [INFO] line\n", encoding="utf-8")
-        monkeypatch.setattr(log_mod, "_find_current_process_log", lambda: log_file)
+        monkeypatch.setattr(log_mod, "current_log_path", lambda: log_file)
 
         async def _boom_tail(path, ws):
             raise RuntimeError("tail loop crashed")
@@ -129,6 +165,29 @@ class TestTailFileBackfill:
         # Seeded with 200-line tail.
         line_frames = [s for s in ws.sent if s["type"] == "line"]
         assert 1 <= len(line_frames) <= 200
+
+    async def test_lines_logged_while_the_older_ones_are_sent(
+        self, tmp_path, monkeypatch
+    ):
+        log_file = tmp_path / "busy.log"
+        log_file.write_text("[12:00:00] [m] [INFO] older\n", encoding="utf-8")
+
+        class _Busy(_FakeWebSocket):
+            async def send_json(self, data):
+                await super().send_json(data)
+                if data["text"] == "older":
+                    with open(log_file, "a", encoding="utf-8") as f:
+                        f.write("[12:00:01] [m] [INFO] meanwhile\n")
+
+        async def _stop(_t):
+            raise asyncio.CancelledError()
+
+        monkeypatch.setattr(log_mod.asyncio, "sleep", _stop)
+        ws = _Busy()
+        with pytest.raises(asyncio.CancelledError):
+            await log_mod._tail_file(log_file, ws)
+
+        assert [frame["text"] for frame in ws.sent] == ["older", "meanwhile"]
 
     async def test_new_lines_appended_during_poll(self, tmp_path):
         log_file = tmp_path / "live.log"

@@ -38,7 +38,7 @@ class _FakeWebSocket:
 
 class TestRunLogAttach:
     async def test_no_log_file_closes(self, monkeypatch):
-        monkeypatch.setattr(log_mod, "_find_current_process_log", lambda: None)
+        monkeypatch.setattr(log_mod, "current_log_path", lambda: None)
         ws = _FakeWebSocket()
         await log_mod.run_log_attach(ws)
         assert ws.accepted
@@ -48,7 +48,7 @@ class TestRunLogAttach:
     async def test_tail_file_runs(self, monkeypatch, tmp_path):
         log_file = tmp_path / "log.txt"
         log_file.write_text("[12:34:56] [mod] [INFO] hello\n")
-        monkeypatch.setattr(log_mod, "_find_current_process_log", lambda: log_file)
+        monkeypatch.setattr(log_mod, "current_log_path", lambda: log_file)
 
         async def _instant_tail(path, ws):
             return  # Skip the infinite poll loop.
@@ -62,7 +62,7 @@ class TestRunLogAttach:
     async def test_disconnect_swallowed(self, monkeypatch, tmp_path):
         log_file = tmp_path / "log.txt"
         log_file.write_text("x")
-        monkeypatch.setattr(log_mod, "_find_current_process_log", lambda: log_file)
+        monkeypatch.setattr(log_mod, "current_log_path", lambda: log_file)
 
         async def _disconnect(path, ws):
             raise WebSocketDisconnect()
@@ -75,7 +75,7 @@ class TestRunLogAttach:
     async def test_exception_logs_and_closes(self, monkeypatch, tmp_path):
         log_file = tmp_path / "log.txt"
         log_file.write_text("x")
-        monkeypatch.setattr(log_mod, "_find_current_process_log", lambda: log_file)
+        monkeypatch.setattr(log_mod, "current_log_path", lambda: log_file)
 
         async def _boom(path, ws):
             raise RuntimeError("bad")

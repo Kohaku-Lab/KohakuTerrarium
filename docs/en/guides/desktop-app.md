@@ -33,7 +33,7 @@ package installs) use the bundled interpreter.
 
 Two things update separately. The Python runtime (the release tree) updates through
 the launcher without reinstalling. The desktop shell itself (the window, tray and
-native features) updates from **Settings → Preferences → Desktop app → App
+native features) updates from **Settings → Desktop → App
 updates**: **Check for updates** looks for a newer shell published with the latest
 stable release, and **Install and restart** downloads it, verifies its signature
 against the key built into the app, installs it and restarts. Shell updates are

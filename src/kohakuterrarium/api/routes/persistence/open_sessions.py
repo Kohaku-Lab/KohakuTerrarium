@@ -13,6 +13,7 @@ from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
+from kohakuterrarium.api.routes.persistence.kept import kept_names
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     conversation_coordination_key,
     detachable,
@@ -36,6 +37,7 @@ from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
+from kohakuterrarium.studio.sessions.live.tracking import kept_by
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -127,13 +129,21 @@ def _live_rows(
                 "node_id": listing.node_id,
                 "creatures": list(session.creatures),
                 "last_active": str(meta.get("last_active") or session.created_at or ""),
+                # Whoever keeps the session for itself: it is no conversation of the user.
+                "kept_by": (
+                    kept_by(fact["path"], meta.get("started_by"))
+                    if fact.get("path")
+                    else None
+                ),
                 "started_by": starter_name(meta),
             }
         )
     return rows, live_paths, live_conversation_ids
 
 
-def _dormant_row(row: dict[str, Any]) -> dict[str, Any]:
+def _dormant_row(
+    row: dict[str, Any], kept: dict[str, dict[str, str]]
+) -> dict[str, Any]:
     agents = [str(agent) for agent in (row.get("agents") or [])]
     saved_name = str(row.get("name", "") or "")
     display_name = str(row.get("terrarium_name", "") or "")
@@ -161,6 +171,7 @@ def _dormant_row(row: dict[str, Any]) -> dict[str, Any]:
         "last_active": str(row.get("last_active", "") or ""),
         "pwd_change_pending": row.get("pwd_change_pending", False),
         "pwd_change_error": row.get("pwd_change_error"),
+        "kept_by": kept.get(saved_name),
         "started_by": str(row.get("started_by") or ""),
     }
 
@@ -249,6 +260,7 @@ def build_open_session_rows(
     index = get_session_index_default(session_dir)
     reconcile_guarded(session_dir, index, full_rescan=False)
     dormant_rows: list[dict[str, Any]] = []
+    kept = kept_names(session_dir)
     for indexed in index.iter_entries():
         if indexed.get("conversation_open") is not True:
             continue
@@ -265,7 +277,7 @@ def build_open_session_rows(
         path = resolve_session_path_in(saved_name, session_dir)
         if path is not None and session_key(path) in live_paths:
             continue
-        row = _dormant_row(indexed)
+        row = _dormant_row(indexed, kept)
         if row["id"] in used_ids:
             continue
         used_ids.add(str(row["id"]))

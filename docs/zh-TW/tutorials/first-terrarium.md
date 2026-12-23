@@ -9,15 +9,15 @@ tags:
 
 # 第一個生態瓶
 
-**問題：**你想讓兩隻生物彼此合作（一隻 writer 產出內容，另一隻 reviewer 負責評論），而且你想看見訊息如何在它們之間流動。
+**問題：** 你想讓兩隻生物彼此合作（一隻 writer 產出內容，另一隻 reviewer 負責評論），而且你想看見訊息如何在它們之間流動。
 
-**完成狀態：**你會有一份包含兩隻生物與兩個頻道的 terrarium 設定，並在 TUI 下執行，清楚看見訊息如何從一方傳到另一方。
+**完成狀態：** 你會有一份包含兩隻生物與兩個頻道的生態瓶設定，並在 TUI 下執行，清楚看見訊息如何從一方傳到另一方。
 
 **前置需求：**[第一隻生物](first-creature.md)。你應該已安裝好
 `kt-biome`，並且能用 `kt run` 執行單一生物。
 
 生態瓶是**執行期引擎**：它擁有頻道圖、生物生命週期、輸出接線、以及在圖變化時跟著走的拓樸 + session 記帳。它本身不執行 LLM、也沒有推理迴圈；LLM 與推理都活在它內部的生物裡。完整契約請參見
-[terrarium 概念](../concepts/multi-agent/terrarium.md)。
+[生態瓶概念](../concepts/multi-agent/terrarium.md)。
 
 ## 步驟 1：建立資料夾
 
@@ -25,10 +25,10 @@ tags:
 mkdir -p terrariums
 ```
 
-你可以把 terrarium 設定放在任何地方；慣例上會在生物旁邊放一個
+你可以把生態瓶設定放在任何地方；慣例上會在生物旁邊放一個
 `terrariums/` 資料夾。
 
-## 步驟 2：撰寫 terrarium 設定
+## 步驟 2：撰寫生態瓶設定
 
 `terrariums/writer-team.yaml`：
 
@@ -157,7 +157,7 @@ terrarium:
     - ...
 ```
 
-在 terrarium yaml 旁邊建立 `prompts/root.md`，它只需要承載委派風格即可；框架會自動產生拓樸感知區塊，列出團隊中的生物與頻道，並強制注入[群組工具](../concepts/glossary.md#group-tools--群組工具)（`group_add_node`、`group_status`、`group_channel`、`group_wire` 等），讓 root 可以從圖內管理團隊。
+在生態瓶 yaml 旁邊建立 `prompts/root.md`，它只需要承載委派風格即可；框架會自動產生拓樸感知區塊，列出團隊中的生物與頻道，並強制注入[群組工具](../concepts/glossary.md#group-tools--群組工具)（`group_add_node`、`group_status`、`group_channel`、`group_wire` 等），讓 root 可以從圖內管理團隊。
 
 TUI 會把 root 掛在主分頁上；你和 root 對話，root 再和團隊對話。更多內容請見 [特權節點概念](../concepts/multi-agent/privileged-node.md)。
 
@@ -174,5 +174,5 @@ TUI 會把 root 掛在主分頁上；你和 root 對話，root 再和團隊對�
 
 - [生態瓶概念](../concepts/multi-agent/terrarium.md)：它的契約與邊界。
 - [特權節點概念](../concepts/multi-agent/privileged-node.md)：由 `root:` 指定、面向使用者的特權生物。
-- [Terrariums 指南](../guides/terrariums.md)：實用導向的操作參考。
+- [生態瓶指南](../guides/terrariums.md)：實用導向的操作參考。
 - [Channel 概念](../concepts/modules/channel.md)：廣播語意、observers，以及頻道如何跨越模組邊界。

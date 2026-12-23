@@ -90,7 +90,7 @@ async def test_rename_retains_queue_delivery_and_stop_restart(tmp_path):
         manager.resume_all()
         await asyncio.sleep(0.05)
         assert any(
-            "news" in str(event) and "after" in str(event)
+            "news" in event.content and event.content.endswith("after")
             for event in bob.agent.processed_events
         )
         old = await SendChannelTool()._execute(
@@ -110,7 +110,7 @@ async def test_rename_retains_queue_delivery_and_stop_restart(tmp_path):
         await asyncio.sleep(0.05)
         await channel.send(ChannelMessage(sender="alice", content="restarted"))
         await asyncio.sleep(0.05)
-        assert any("restarted" in str(event) for event in bob.agent.processed_events)
+        assert any("restarted" in event.content for event in bob.agent.processed_events)
     finally:
         for creature in engine._creatures.values():
             await creature.agent.trigger_manager.stop_all()

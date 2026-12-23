@@ -25,7 +25,7 @@ class WorkItem:
     session_path: str = ""
     session: str = ""
     wake: dict[str, Any] | None = None
-    # Times of ``wake`` up to here belong to a wake that has happened.
+    # Times of ``wake`` up to here have been, or lie before the rule was given.
     woken_until: float = 0.0
     created: float = 0.0
     changed: float = 0.0
@@ -114,6 +114,8 @@ class WorkList:
             raise InvalidRequestError("An entry needs words that say what it is")
         for name, value in values.items():
             setattr(item, name, value)
+        if "wake" in values:
+            item.woken_until = now
         item.changed, item.changed_by = now, by
 
     def _load(self) -> None:

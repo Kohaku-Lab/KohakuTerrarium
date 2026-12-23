@@ -1,0 +1,147 @@
+---
+title: 终端命令（kt-ui、kt-cli、kt-tui）
+summary: 用一行命令为终端安装 KohakuTerrarium，在 kt-ui 里和生物一起工作，让会话在后台继续，以及管理安装。
+tags:
+  - guides
+  - cli
+  - tui
+  - install
+---
+
+# 终端命令
+
+在终端里，你会用到两个命令：
+
+- **`kt-ui`**：和生物一起工作。它打开 KohakuTerrarium 的[终端界面](ktui.md) ktui。
+- **`kt`**：管理其他的事，例如设置、登录、包、`kt serve` 与更新。
+
+`kt-cli` 与 `kt-tui` 是用固定布局打开的 `kt-ui`（见下方）；`kt ui`、`kt cli`、`kt tui` 是同样的命令，写成 `kt`
+的子命令。
+
+## 用一行命令安装
+
+Linux 与 macOS：
+
+```sh
+curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
+```
+
+Windows PowerShell：
+
+```powershell
+irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
+```
+
+它只为你的用户安装，不需要管理员权限，也不需要你自己有 Python：
+
+| 内容 | 位置 |
+|---|---|
+| 终端用的 Python 与启动器 | `~/.kohakuterrarium/runtime/terminal/` |
+| 发布版本本身（桌面应用用的是同一份） | `~/.kohakuterrarium/runtime/versions/` |
+| `kt`、`kt-ui`、`kt-cli`、`kt-tui`、`kt-link` | `~/.local/bin/`（Windows：`%LOCALAPPDATA%\KohakuTerrarium\bin\`） |
+
+在 Windows 上，安装程序会把命令所在的文件夹加进你的用户 PATH。在 Linux 与 macOS 上，`~/.local/bin` 通常已经在
+PATH 里；不在的话，安装程序会在你的 shell 启动文件加上一行有标记的设置。`kt self-uninstall` 会把它们删除。
+
+最后，安装程序会在同一个终端打开 [`kt setup`](../reference/cli.md#kt-setup)。离开它不会影响已经完成的安装。
+
+选项：
+
+| | Linux / macOS（`... \| sh -s -- ...`） | Windows（写在 `irm` 之前） |
+|---|---|---|
+| 发布频道（`stable`、`beta`、`nightly`） | `--channel nightly` | `$env:KT_CHANNEL = "nightly"` |
+| 不修改 PATH | `KT_NO_MODIFY_PATH=1` | `$env:KT_NO_MODIFY_PATH = "1"` |
+| 不打开设置流程 | `KT_NO_SETUP=1` | `$env:KT_NO_SETUP = "1"` |
+| 不使用 `~/.kohakuterrarium`，改放别处 | `KT_CONFIG_DIR=...` | `$env:KT_CONFIG_DIR = "..."` |
+
+提供的版本有 Linux（x64、arm64）、Apple 芯片的 macOS 与 Windows x64。其他系统请用 pip 安装（见下方）。
+
+### 更新与删除
+
+```sh
+kt self-update             # 你的频道里最新的版本，装在当前版本的旁边
+kt self-update --rollback  # 回到上一个版本
+kt self-uninstall          # 删除命令与运行环境，设置与会话会留下
+kt self-uninstall --purge  # 删除 ~/.kohakuterrarium 里的所有内容
+```
+
+有新版本时，`kt-ui` 会告诉你。新旧版本并排安装，一次切换过去。
+
+### 改用 pip、pipx 或 uv
+
+```sh
+pipx install "kohakuterrarium[ktui]"     # 或：uv tool install "kohakuterrarium[ktui]"
+```
+
+`ktui` 这个可选包会带来 `kt-ui` 需要的 kohakutui；没有它时，`kt-cli` 与 `kt-tui` 会运行较早的前端。
+`kt self-update` 只用于启动器管理的安装；用 pip 安装的请用 pip 更新。
+
+## `kt-ui`
+
+```sh
+kt-ui                                         # 启动画面
+kt-ui @kt-biome/creatures/general             # 启动一只生物（或一个生态瓶）
+kt-ui general --add critic --channel reviews  # 临时组成的团队
+kt-ui resume [query | --last]                 # 已保存的会话
+kt-ui attach [session]                        # 在 KT 服务器里运行的会话
+```
+
+启动画面在同一份列表里列出：
+
+- **running**：在后台的 KT 服务器里运行的会话，可以连上去或停止它。
+- **recent**：已保存的会话，输入文字就能搜索；可以恢复、重命名或删除。只有在你选择时，才会一起删除它的
+  图片、视频与其他文件。
+- 每个包的**生物与生态瓶**，可以直接启动。
+
+`--inline`、`--hybrid`、`--fullscreen` 选择这一次的布局，不写就用记住的那一个（用 `/renderer` 或在 Settings
+里修改）。其他选项（`--llm`、`--session` / `--no-session`、`--log-level`、`--log-stderr`）和 `kt run` 相同。
+
+### 关掉终端后仍继续的会话
+
+```sh
+kt-ui --daemon @kt-biome/creatures/general
+```
+
+这会让会话在后台的 KT 服务器里运行，而不是在终端里。`/exit` 离开后它会继续工作；`kt-ui attach`（或启动画面的
+running 分组）可以从任何终端回到它，也可以同时从好几个终端或网页界面连上。连着的时候，`/stop` 会在服务器里停止
+它；它仍然保存着，可以恢复。
+
+后台服务器就是 `kt serve` 运行的那一个。没有服务器时，`--daemon` 会启动一个，并在最后一个会话结束两分钟后自行
+停止。服务器比当前安装的版本旧时（启动之后更新过），会在没有会话时重新启动。连着这台机器上的服务器时，Debug
+页面的日志也会显示服务器的日志。
+
+### 第一次运行
+
+单独运行 `kt` 会打开 `kt-ui`。还没有连接模型时，它会启动你的第一只生物，并列出在这台电脑上找到的登录、密钥与本机模型
+服务器，以及其他所有连接方式。你可以先输入：消息会等着，有模型可以回答时就送出。接着它会问，生物在改东西之前要不要先
+问你。`/setup` 随时可以打开同一份列表；Settings（alt+5）与 `/login` 可以修改个别的提供者。
+
+从源码运行时没有任何包，它会先问要不要安装 `@kt-biome`。回答「n」就从一只你自己的简单生物开始；之后可以用
+`kt install @kt-biome` 安装。
+
+## `kt-cli` 与 `kt-tui`
+
+- **`kt-cli`** 以 `inline` 布局打开 `kt-ui`，对话就在终端的滚动内容里（你选过 `hybrid` 时就用它；不会打开全屏）。
+- **`kt-tui`** 以全屏打开 `kt-ui`。
+
+它们的参数和 `kt-ui` 相同。较早的前端，也就是 rich prompt-toolkit CLI 与 Textual TUI，在这一个版本里仍可用
+**`legacy-cli`** 与 **`legacy-tui`** 打开；没有安装 kohakutui 时，`kt-cli` / `kt-tui` 运行的也是它们。
+
+## 其他安装方式的命令：`kt shims`
+
+```bash
+kt shims status      # 命令在哪里、有没有在 PATH 上
+kt shims install     # 把 kt / kt-ui / kt-cli / kt-tui / kt-link 放进 ~/.local/bin
+kt shims uninstall   # 删除它创建的那些
+```
+
+用 pip 装在虚拟环境时，命令在那个环境的 `bin/` 里；`kt shims install` 会把它们链接到用户的文件夹。它不会修改你的
+shell 配置文件：文件夹不在 PATH 上时，它会打印出要加的那一行。在 Windows 上建议用 pipx，它会替你管理 PATH。
+
+### 安装桌面应用时
+
+打开 **设置 → 桌面应用 → 终端命令**。这个开关会把命令写进用户的文件夹并加进 PATH（Windows 是用户的注册表值，
+macOS 是 `~/.zprofile` 里一段有标记的设置），不需要管理员权限；关掉就会把两者删除。这些命令使用应用内置的解释器与
+版本，所以会跟着应用更新。`kt shims install` / `uninstall` 做同样的事，但不动 PATH。
+
+`kt doctor` 在其他检查之外，也会列出这些命令的状态。

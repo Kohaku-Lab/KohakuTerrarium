@@ -99,6 +99,9 @@ def _channel_message(event: Any) -> dict[str, Any]:
         "content": _jsonable(content),
         "content_preview": _preview(content),
         "message_id": str(payload.get("message_id", "")),
+        "sender_id": payload.get("sender_id"),
+        "reply_to": payload.get("reply_to"),
+        "quote": payload.get("quote"),
         "timestamp": _timestamp_to_string(payload.get("timestamp")),
     }
 
