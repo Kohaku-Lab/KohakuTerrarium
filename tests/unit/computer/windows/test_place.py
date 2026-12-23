@@ -1,7 +1,9 @@
 """The place ``windows.background``: getting the driver, and desks that only run."""
 
+import asyncio
 import io
 import json
+import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -12,7 +14,7 @@ import pytest
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.places.protocol import CAN_SET_UP, NOT_HERE, READY, Desk
 from kohakuterrarium.computer.shared.connection import HandConnection
-from kohakuterrarium.computer.windows import package
+from kohakuterrarium.computer.windows import package, reader
 from kohakuterrarium.computer.windows import place as module
 from kohakuterrarium.computer.windows.place import WindowsPlace
 
@@ -28,6 +30,9 @@ for line in sys.stdin:
         said["left"] = []
     if asked["op"] == "picture":
         said["data"] = "%s"
+    if asked["op"] == "words":
+        word = {"text": "Save", "x": 7, "y": 8, "width": 30, "height": 9}
+        said["words"] = [{**word, "parts": [word]}]
     print(json.dumps(said), flush=True)
 """
 PNG = (
@@ -36,23 +41,44 @@ PNG = (
 )
 
 
+WHEELS = {
+    "cua_driver": ["cua_driver/__init__.py"],
+    "onnxruntime": ["onnxruntime/__init__.py"],
+    "rapidocr": [
+        "rapidocr/main.py",
+        *(f"rapidocr/models/{name}" for name in (reader.FINDS, reader.READS)),
+        "rapidocr-3.dist-info/licenses/LICENSE",
+    ],
+}
+
+
+@pytest.fixture
+def broken():
+    """The packages that cannot be fetched."""
+    return set()
+
+
 @pytest.fixture
 def started():
     return []
 
 
 @pytest.fixture
-def place(tmp_path, monkeypatch, started):
+def place(tmp_path, monkeypatch, started, broken):
     monkeypatch.setattr(
         module, "sys", SimpleNamespace(platform="win32", executable=sys.executable)
     )
     monkeypatch.setattr(package.platform, "machine", lambda: "AMD64")
+    monkeypatch.setattr(reader, "sys", SimpleNamespace(version_info=(3, 13)))
 
     async def fetch(url, target, checksum, progress):
-        assert checksum == package.WHEELS["amd64"].sha256 and url.endswith("amd64.whl")
+        name = url.rpartition("/")[2].partition("-")[0]
+        if name in broken:
+            raise PlaceUnavailableError(f"could not get {url}")
         packed = io.BytesIO()
         with zipfile.ZipFile(packed, "w") as archive:
-            archive.writestr("cua_driver/__init__.py", "")
+            for path in WHEELS[name]:
+                archive.writestr(path, "")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(packed.getvalue())
         progress(31_000_000)
@@ -66,14 +92,37 @@ def place(tmp_path, monkeypatch, started):
     return WindowsPlace(tmp_path / "windows", start)
 
 
-async def test_it_gets_the_driver_once_and_deletes_it(place):
+async def test_it_gets_its_programs_once_and_deletes_them(place):
     said = []
     assert (await place.state()).status == CAN_SET_UP
     await place.set_up(said.append)
-    assert said == ["downloading cua-driver, 31 of 31 MB"]
-    assert (await place.state()).status == READY
-    assert [path.name for path in place.folder.iterdir()] == [place.package.path.name]
+    assert said[0] == "downloading cua-driver, 31 of 31 MB"
+    assert (await place.state()).status == READY and place.features.words
+    kept = {path.name for path in place.folder.iterdir()}
+    assert kept == {place.package.path.name, place.reader.path.name}
     await place.clear()
+    assert (await place.state()).status == CAN_SET_UP and not place.features.words
+
+
+async def test_a_place_set_up_without_the_reader_can_get_it(place):
+    await place.set_up(lambda said: None)
+    await asyncio.to_thread(shutil.rmtree, place.reader.path)
+    assert (await place.state()).status == CAN_SET_UP
+    await place.set_up(lambda said: None)
+    assert (await place.state()).status == READY and place.features.words
+
+
+@pytest.mark.parametrize("missing", ["onnxruntime", "rapidocr"])
+async def test_without_the_reader_it_works_but_reads_no_words(place, broken, missing):
+    broken.add(missing)
+    await place.set_up(lambda said: None)
+    assert (await place.state()).status == READY and not place.features.words
+
+
+async def test_the_driver_is_needed(place, broken):
+    broken.add("cua_driver")
+    with pytest.raises(PlaceUnavailableError):
+        await place.set_up(lambda said: None)
     assert (await place.state()).status == CAN_SET_UP
 
 
@@ -91,6 +140,8 @@ async def test_two_screens_of_a_desk_share_one_hand(place, started, tmp_path):
     assert len(started) == 1 and screen.size == (1600, 1000)
     assert await viewer.view() and await viewer.view() is None
     assert await viewer.view(fresh=True)
+    (line,) = await screen.words()
+    assert (line.text, line.center, line.parts[0].text) == ("Save", (22, 12), "Save")
     await viewer.close()
     assert screen.alive
     (listed,) = await place.desks()

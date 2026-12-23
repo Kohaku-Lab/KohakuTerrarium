@@ -112,6 +112,13 @@ picture is put together from the windows of the desk alone.
 - **The driver** is cua-driver (MIT) in one fixed version, fetched with its checksum. It
   is only told to work in the background, its telemetry and update check are off, and its
   settings are never saved, as they lie in the home folder.
+- **Words** are read from the picture of the desk by `shared/reader.py`, in the hand.
+  Setting up fetches onnxruntime (MIT) for this Python and the two PP-OCRv6 networks
+  (Apache 2.0) with fixed checksums; numpy comes with KohakuTerrarium. When they cannot
+  be fetched, or there is no onnxruntime for this Python, the place works without words.
+  `hand/words.py` loads the libraries before the hand listens: on Windows, loading them
+  while a thread waits for the input never ends. What the hand has on `PYTHONPATH` is not
+  passed on to the programs of the creature.
 - **Honest results.** An action the driver refused is told with what to use instead. One
   it lost, such as a click that opens a dialog, counts as done when the windows or the
   picture changed; otherwise the creature is told that nobody knows.
