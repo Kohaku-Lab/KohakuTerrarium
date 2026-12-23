@@ -19,12 +19,9 @@ import json
 import os
 import time
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import httpx
 import yaml
-from packaging.specifiers import InvalidSpecifier, SpecifierSet
-from packaging.version import InvalidVersion, Version
 
 from kohakuterrarium.packages.marketplace.types import (
     IncompatibleFrameworkError,
@@ -37,7 +34,16 @@ from kohakuterrarium.packages.marketplace.types import (
     MarketplaceVersion,
 )
 from kohakuterrarium.utils.config_dir import config_dir, config_subdir
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from packaging.version import Version
+
+specifiers = deferred_module("packaging.specifiers")
+version_numbers = deferred_module("packaging.version")
+
+httpx = deferred_module("httpx")
 
 logger = get_logger(__name__)
 
@@ -297,7 +303,7 @@ def invalidate_cache() -> None:
 
 
 async def _fetch_one(
-    client: httpx.AsyncClient, source: MarketplaceSource, etag: str
+    client: "httpx.AsyncClient", source: MarketplaceSource, etag: str
 ) -> tuple[str, dict[str, Any] | None]:
     """Fetch one source.  Returns ``(new_etag, parsed_or_None)``.
 
@@ -577,7 +583,7 @@ def is_spec(value: str) -> bool:
     return isinstance(value, str) and value.startswith("@")
 
 
-def _current_framework_version() -> Version | None:
+def _current_framework_version() -> "Version | None":
     """Best-effort lookup of the running KohakuTerrarium version.
 
     Returns ``None`` when the package metadata isn't readable (e.g.
@@ -591,12 +597,12 @@ def _current_framework_version() -> Version | None:
     except importlib.metadata.PackageNotFoundError:
         return None
     try:
-        return Version(raw)
-    except InvalidVersion:
+        return version_numbers.Version(raw)
+    except version_numbers.InvalidVersion:
         return None
 
 
-def _framework_compatible(constraint: str, current: Version | None) -> bool:
+def _framework_compatible(constraint: str, current: "Version | None") -> bool:
     """True if ``constraint`` is satisfied by the running framework.
 
     Empty constraint / unknown current framework / malformed
@@ -614,8 +620,8 @@ def _framework_compatible(constraint: str, current: Version | None) -> bool:
     if not constraint or current is None:
         return True
     try:
-        spec = SpecifierSet(constraint)
-    except InvalidSpecifier:
+        spec = specifiers.SpecifierSet(constraint)
+    except specifiers.InvalidSpecifier:
         logger.warning(
             "Malformed framework constraint; allowing install",
             constraint=constraint,

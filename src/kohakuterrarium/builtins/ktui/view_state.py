@@ -7,24 +7,6 @@ from typing import Any
 
 from kohakutui.ui import Node
 
-
-@dataclass
-class Usage:
-    """Token and context figures of a conversation."""
-
-    model: str = ""
-    tokens_in: int = 0
-    tokens_out: int = 0
-    cached: int = 0
-    last_prompt: int = 0
-    max_context: int = 0
-
-    def context_pct(self) -> int | None:
-        if not self.max_context or not self.last_prompt:
-            return None
-        return min(100, self.last_prompt * 100 // self.max_context)
-
-
 # keys on a message in full-screen navigation (ctrl+↑ or a click): copy, edit, retry, versions
 USER_ACTIONS = [
     {"key": "c", "label": "copy", "value": "msg:copy"},

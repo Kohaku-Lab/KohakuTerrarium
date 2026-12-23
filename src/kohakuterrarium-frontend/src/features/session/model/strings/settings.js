@@ -30,8 +30,7 @@ export default {
     "set.triggers.running": "running",
     "set.triggers.idle": "waiting",
     "set.cost.title": "Cost",
-    "set.cost.hint":
-      "Tokens spent per conversation, with an estimate where the model's price is known.",
+    "set.cost.hint": "What each conversation used, and what it cost.",
     "set.cost.conversation": "Conversation",
     "set.cost.in": "Input tokens",
     "set.cost.out": "Output tokens",
@@ -39,7 +38,8 @@ export default {
     "set.cost.estimate": "Estimated cost",
     "set.cost.empty": "No tokens spent yet.",
     "set.cost.note":
-      "Token totals include sub-agent usage; the cost estimate covers the conversations listed. Cached input is billed at the cache rate; models without a list price are skipped.",
+      "Sub-agents are counted in the totals. Cached input costs less than new input.",
+    "set.cost.subagents": "Sub-agents",
     "set.workspace.title": "Workspace",
     "set.workspace.hint":
       "The directory a creature's tools (read, glob, grep, edit, bash) work in. Sub-agents follow the change.",
@@ -84,15 +84,15 @@ export default {
     "set.triggers.running": "執行中",
     "set.triggers.idle": "等待中",
     "set.cost.title": "費用",
-    "set.cost.hint": "每個對話花費的權杖，並在已知模型價格時估算費用。",
+    "set.cost.hint": "每個對話用了多少，花了多少。",
     "set.cost.conversation": "對話",
     "set.cost.in": "輸入權杖",
     "set.cost.out": "輸出權杖",
     "set.cost.cached": "快取",
     "set.cost.estimate": "估計費用",
     "set.cost.empty": "尚未花費任何權杖。",
-    "set.cost.note":
-      "權杖總計包含子代理用量；費用估算只涵蓋列出的對話。快取輸入以快取價格計算；沒有公開價格的模型不計入。",
+    "set.cost.note": "總計包含子代理。快取的輸入比新的輸入便宜。",
+    "set.cost.subagents": "子代理",
     "set.workspace.title": "工作區",
     "set.workspace.hint":
       "生物的工具（read、glob、grep、edit、bash）所操作的目錄。子代理會跟著切換。",
@@ -135,15 +135,15 @@ export default {
     "set.triggers.running": "运行中",
     "set.triggers.idle": "等待中",
     "set.cost.title": "费用",
-    "set.cost.hint": "每个对话花费的令牌，并在已知模型价格时估算费用。",
+    "set.cost.hint": "每个对话用了多少，花了多少。",
     "set.cost.conversation": "对话",
     "set.cost.in": "输入令牌",
     "set.cost.out": "输出令牌",
     "set.cost.cached": "缓存",
     "set.cost.estimate": "估计费用",
     "set.cost.empty": "尚未花费任何令牌。",
-    "set.cost.note":
-      "令牌总计包含子智能体用量；费用估算只涵盖列出的对话。缓存输入以缓存价格计算；没有公开价格的模型不计入。",
+    "set.cost.note": "总计包含子智能体。缓存的输入比新的输入便宜。",
+    "set.cost.subagents": "子智能体",
     "set.workspace.title": "工作区",
     "set.workspace.hint":
       "生物的工具（read、glob、grep、edit、bash）所操作的目录。子智能体会跟着切换。",
@@ -188,8 +188,7 @@ export default {
     "set.triggers.running": "実行中",
     "set.triggers.idle": "待機中",
     "set.cost.title": "コスト",
-    "set.cost.hint":
-      "会話ごとに使ったトークンです。モデルの価格がわかる場合は見積もりも表示します。",
+    "set.cost.hint": "会話ごとの使用量と費用です。",
     "set.cost.conversation": "会話",
     "set.cost.in": "入力トークン",
     "set.cost.out": "出力トークン",
@@ -197,7 +196,8 @@ export default {
     "set.cost.estimate": "推定コスト",
     "set.cost.empty": "まだトークンを使っていません。",
     "set.cost.note":
-      "トークンの合計にはサブエージェントの分も含まれます。推定コストは一覧の会話が対象です。キャッシュされた入力はキャッシュ料金で計算し、価格のないモデルは除きます。",
+      "合計にはサブエージェントの分も含まれます。キャッシュされた入力は新しい入力より安くなります。",
+    "set.cost.subagents": "サブエージェント",
     "set.workspace.title": "ワークスペース",
     "set.workspace.hint":
       "クリーチャーのツール（read、glob、grep、edit、bash）が働くディレクトリです。サブエージェントも変更に従います。",
@@ -244,15 +244,15 @@ export default {
     "set.triggers.running": "실행 중",
     "set.triggers.idle": "대기 중",
     "set.cost.title": "비용",
-    "set.cost.hint": "대화별로 쓴 토큰입니다. 모델 가격을 알면 예상 비용도 표시합니다.",
+    "set.cost.hint": "대화별 사용량과 비용입니다.",
     "set.cost.conversation": "대화",
     "set.cost.in": "입력 토큰",
     "set.cost.out": "출력 토큰",
     "set.cost.cached": "캐시",
     "set.cost.estimate": "예상 비용",
     "set.cost.empty": "아직 쓴 토큰이 없습니다.",
-    "set.cost.note":
-      "토큰 합계에는 하위 에이전트 사용량이 포함됩니다. 예상 비용은 목록에 있는 대화만 계산합니다. 캐시된 입력은 캐시 요금으로 계산하며, 가격이 없는 모델은 제외합니다.",
+    "set.cost.note": "합계에는 하위 에이전트도 포함됩니다. 캐시된 입력은 새 입력보다 저렴합니다.",
+    "set.cost.subagents": "하위 에이전트",
     "set.workspace.title": "워크스페이스",
     "set.workspace.hint":
       "크리처의 도구(read, glob, grep, edit, bash)가 일하는 디렉터리입니다. 하위 에이전트도 변경을 따릅니다.",
@@ -299,8 +299,7 @@ export default {
     "set.triggers.running": "läuft",
     "set.triggers.idle": "wartet",
     "set.cost.title": "Kosten",
-    "set.cost.hint":
-      "Verbrauchte Tokens je Gespräch, mit einer Schätzung, wo der Preis des Modells bekannt ist.",
+    "set.cost.hint": "Was jedes Gespräch verbraucht und gekostet hat.",
     "set.cost.conversation": "Gespräch",
     "set.cost.in": "Eingabe-Tokens",
     "set.cost.out": "Ausgabe-Tokens",
@@ -308,7 +307,8 @@ export default {
     "set.cost.estimate": "Geschätzte Kosten",
     "set.cost.empty": "Noch keine Tokens verbraucht.",
     "set.cost.note":
-      "Die Summen enthalten den Verbrauch der Sub-Agenten; die Schätzung umfasst die aufgeführten Gespräche. Zwischengespeicherte Eingaben zählen zum Cache-Preis, Modelle ohne Listenpreis werden ausgelassen.",
+      "Die Summen enthalten die Sub-Agenten. Eingaben aus dem Cache kosten weniger als neue.",
+    "set.cost.subagents": "Sub-Agenten",
     "set.workspace.title": "Arbeitsbereich",
     "set.workspace.hint":
       "Das Verzeichnis, in dem die Werkzeuge einer Kreatur (read, glob, grep, edit, bash) arbeiten. Sub-Agenten folgen dem Wechsel.",

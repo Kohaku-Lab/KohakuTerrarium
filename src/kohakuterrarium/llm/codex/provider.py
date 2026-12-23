@@ -10,10 +10,6 @@ from contextlib import aclosing
 from copy import deepcopy
 from typing import Any, AsyncIterator
 
-import httpx
-
-AsyncOpenAI = None
-HAS_OPENAI = importlib.util.find_spec("openai") is not None
 
 from kohakuterrarium.errors import (
     LLMNotConfiguredError,
@@ -29,6 +25,7 @@ from kohakuterrarium.llm.base import (
     OverflowRecoveryState,
     ToolSchema,
 )
+from kohakuterrarium.llm.client_slot import import_sdk, sdk_imported
 from kohakuterrarium.llm.codex.auth import CodexTokens, refresh_tokens
 from kohakuterrarium.llm.codex.effort import wire_effort
 from kohakuterrarium.llm.codex.format import (
@@ -68,9 +65,14 @@ from kohakuterrarium.llm.responses.ws_recovery import (
 )
 from kohakuterrarium.llm.responses.tools import function_tool, prepare_request_tools
 from kohakuterrarium.modules.tool.request_replay import tool_request_replay
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+httpx = deferred_module("httpx")
+AsyncOpenAI = None
+HAS_OPENAI = importlib.util.find_spec("openai") is not None
 
 SIGN_IN_HINT = "Sign in with 'kt login codex' or in the web UI's settings."
 
@@ -178,6 +180,20 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
 
         self._rebuild_client()
 
+    @property
+    def client_prepared(self) -> bool:
+        """Whether the SDK is imported; the client needs a sign-in and is made later."""
+        return sdk_imported("openai")
+
+    def prepare_client(self) -> None:
+        """Import the SDK the first request needs (requires blocking)."""
+        import_sdk("openai")
+
+    async def _sdk_ready(self) -> None:
+        """Have the SDK imported without holding up the event loop."""
+        if HAS_OPENAI and not self.client_prepared:
+            await asyncio.to_thread(self.prepare_client)
+
     def _rebuild_client(self) -> None:
         """Recreate the SDK client and attach passive rate-limit capture."""
         if not HAS_OPENAI:
@@ -209,6 +225,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
 
     async def _ensure_valid_token(self) -> None:
         """Adopt a newer on-disk login or refresh the expired access token."""
+        await self._sdk_ready()
         if self._api_key:
             if not self._client:
                 self._rebuild_client()

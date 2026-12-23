@@ -858,6 +858,21 @@ class TestTokenAccounting:
         assert result.completion_tokens == 8
         assert result.total_tokens == 28
         assert result.cached_tokens == 4
+        assert result.cost["unpriced_tokens"] == 28
+
+    async def test_tokens_cost_what_the_sub_agents_own_model_does(self):
+        llm = _UsageLLM()
+        llm.provider_name, llm.model = "codex", "gpt-6-sol"
+        llm.last_usage |= {"prompt_tokens": 100_004, "completion_tokens": 0}
+        sa = SubAgent(SubAgentConfig(name="x", max_turns=1), _registry(), llm)
+        updates = []
+        sa.on_tool_activity = lambda *args: updates.append(args)
+        result = await sa.run("task")
+        # 100_000 new tokens at 2 dollars and 4 cached ones at 0.2, per million.
+        assert result.cost["covered_usd"] == pytest.approx(0.2 + 0.8e-6)
+        assert result.cost["covered_tokens"] == 100_004
+        [update] = [args[-1] for args in updates if args[0] == "token_update"]
+        assert update["cost_usd"] == result.cost["cost_usd"]
 
     async def test_token_update_activity_emitted_to_parent(self):
         activities: list[tuple] = []

@@ -6,18 +6,15 @@ first use and shut down with the creature.
 """
 
 import asyncio
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from kohakuterrarium.builtins.plugins.computer.command import ComputerCommand
 from kohakuterrarium.builtins.tools.computer.do import ComputerDoTool
 from kohakuterrarium.builtins.tools.computer.look import ComputerLookTool
 from kohakuterrarium.computer.access import COMPUTER_SERVICE
-from kohakuterrarium.computer.desks import has_owner, note_owner
 from kohakuterrarium.computer.errors import PlaceUnavailableError
-from kohakuterrarium.computer.places.known import known_places
 from kohakuterrarium.computer.places.protocol import Desk, Place, usual_key
-from kohakuterrarium.computer.session import ComputerSession
 from kohakuterrarium.computer.settings import load_settings
 from kohakuterrarium.llm.model_registry import known_model
 from kohakuterrarium.modules.plugin.base import (
@@ -28,7 +25,16 @@ from kohakuterrarium.modules.plugin.base import (
 from kohakuterrarium.modules.tool.base import BaseTool
 from kohakuterrarium.session.store.records.plugin_state import NOT_IN_FORKS
 from kohakuterrarium.terrarium.creature.host_resources import host_resources_allowed
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.computer.session import ComputerSession
+
+has_owner = deferred("kohakuterrarium.computer.desks:has_owner")
+note_owner = deferred("kohakuterrarium.computer.desks:note_owner")
+known_places = deferred("kohakuterrarium.computer.places.known:known_places")
+open_session = deferred("kohakuterrarium.computer.session.session:ComputerSession")
 
 logger = get_logger(__name__)
 
@@ -93,10 +99,10 @@ class ComputerPlugin(BasePlugin):
         if self._context is None or not host_resources_allowed(self._context):
             return ()
         chosen = self.options.get("places") or load_settings().places
-        known = self.known()
+        known = self.known() if chosen else {}
         return tuple(place for place in chosen if place in known)
 
-    def session(self, place: str = "") -> ComputerSession:
+    def session(self, place: str = "") -> "ComputerSession":
         places = self.places()
         if not places:
             raise PlaceUnavailableError(
@@ -109,7 +115,7 @@ class ComputerPlugin(BasePlugin):
             )
         key = (place, self._desk_key())
         if key not in self._sessions:
-            self._sessions[key] = ComputerSession(self.known()[place], self._desk())
+            self._sessions[key] = open_session(self.known()[place], self._desk())
         self._follow()
         return self._sessions[key]
 
