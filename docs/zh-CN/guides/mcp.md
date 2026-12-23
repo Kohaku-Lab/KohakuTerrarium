@@ -105,6 +105,7 @@ kt config mcp delete sqlite
 
 - `mcp_list`：发现已连线服务器与工具、搜索工具、查看单个工具的参数与 server instructions。
 - `mcp_call`：指定工具名称与参数，调用某个 MCP 工具。
+- `mcp_list_resources` / `mcp_read_resource`：查找并读取服务器的资源。
 - `mcp_connect` / `mcp_disconnect`：执行时管理连线。
 
 默认（`mcp_tool_listing: compact`）会在 system prompt 中放入有界的「Available MCP Tools」区段：每台已连线服务器的名称、instructions 的首个非空行摘要，以及简短的发现指引。工具清单与参数细节不会塞进 prompt，模型按需用 `mcp_list` 探索：
@@ -129,6 +130,27 @@ kt config mcp delete sqlite
 如果你比较喜欢 `xml` 或 `native`，可以通过 [Creatures 指南](creatures.md) 切换。整体语意不变：`mcp_call` 仍然使用 `server`、`tool`、`args`，而 native function schema 现在也会直接暴露这些字段。
 
 你不需要逐一把每个 MCP 工具接进设置；meta-tool 方式的好处，就是 controller 的工具清单可以保持精简。
+
+## 读取资源
+
+有些服务器把可读的状态和文档做成 MCP **资源**，而不是工具，例如编辑器当前选中的对象。
+给 Creature 加上两个资源工具就能读到它们：
+
+```yaml
+tools:
+  - mcp_list
+  - mcp_call
+  - mcp_list_resources
+  - mcp_read_resource
+```
+
+- `mcp_list_resources(server="unity")` 列出资源的 URI 与描述，和 `mcp_list` 一样用
+  `offset` / `limit` 分页。标有 `(template)` 的条目，URI 里带有 `{占位符}`，读取前要先填好。
+- `mcp_read_resource(server="unity", uri="mcpforunity://editor/selection")` 以文字返回内容。
+  二进制内容只显示类型与大小。
+
+两者每次调用都会向服务器查询，并与 `mcp_call` 共用同一个会话，所以先用工具选定编辑器实例，
+之后的读取也会对应到它。服务器没有提供资源时会返回错误，它的工具仍可正常使用。
 
 ## 列出已连线服务器
 
@@ -164,7 +186,10 @@ Agent 执行时底层就是用这套机制。
 `[binary data: N bytes]`，服务器把结果标为错误时会加上 `[MCP Error] ` 前缀。
 `call_tool_result` 接受相同参数，返回原始的 `mcp.types.CallToolResult`
 （结构化内容、图片、`isError` 标记），给需要自行呈现结果的调用方使用。
-服务器未连线或没有列出该工具时，两者都会抛出 `ValueError`。`connect` 之后，
+服务器未连线或没有列出该工具时，两者都会抛出 `ValueError`。`list_resources(server)`
+返回字典列表（`uri`、`name`、`description`、`mime_type`、`template`），
+`read_resource(server, uri)` 返回文字；服务器未连线或没有提供资源时抛出 `ValueError`。
+`connect` 之后，
 `MCPServerInfo.instructions` 保存服务器在 `initialize` 结果中送出的说明
 （没有送出时为空字符串）。`list_servers()` 以 `instructions` 字段返回它。在 Creature 中，
 “Available MCP Tools” 提示词段落会在每个 `### Server: <name>` 标题下显示该服务器的说明

@@ -607,9 +607,9 @@ src/kohakuterrarium/
 │
 ├── mcp/                      # Model Context Protocol client integration
 │   ├── client.py             # MCPClientManager, MCPServerConfig, MCPServerInfo
-│   └── tools.py              # Four meta-tools: mcp_list / mcp_call / mcp_connect / mcp_disconnect
+│   └── tools.py              # Six meta-tools: mcp_list / mcp_call / mcp_{list_resources,read_resource,connect,disconnect}
 │   # MCP tools are NOT injected into the agent's tool list: the agent calls them
-│   # via the four meta-tools, keeping the system prompt small even with many MCP servers.
+│   # via the meta-tools, keeping the system prompt small even with many MCP servers.
 │
 ├── testing/                  # Test infrastructure
 │   ├── llm.py                # ScriptedLLM: deterministic mock (+ fake_llm_provider.py)
@@ -691,7 +691,7 @@ Loaded by `bootstrap/plugins.py`. Manager calls live in `core/agent/turn/handler
 
 `mcp/client.py` owns per-server `ClientSession`s for stdio and streamable-HTTP MCP servers. `MCPClientManager` is attached to `Agent._mcp_manager` when the agent config declares `mcp_servers`. The `mcp` SDK is a deferred import inside `connect()`, so frameworks without it installed start fine.
 
-The agent does **not** see MCP tools as native tools. Instead, four meta-tools (`mcp_list`, `mcp_call`, `mcp_connect`, `mcp_disconnect`) route to the manager. This keeps the system prompt short regardless of how many MCP servers the user attaches, and contains MCP failures to a single tool call.
+The agent does **not** see MCP tools as native tools. Instead, six meta-tools (`mcp_list`, `mcp_call`, `mcp_list_resources`, `mcp_read_resource`, `mcp_connect`, `mcp_disconnect`) route to the manager. This keeps the system prompt short regardless of how many MCP servers the user attaches, and contains MCP failures to a single tool call.
 
 ## Compose Algebra
 

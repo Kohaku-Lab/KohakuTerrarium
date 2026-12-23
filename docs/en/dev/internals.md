@@ -444,6 +444,8 @@ guidance; `full` restores the legacy server/tool/parameter listing.
 Runtime `mcp_connect` / `mcp_disconnect` refresh the same block. Agents
 invoke MCP tools through the builtin `mcp_call(server, tool, args)`
 meta-tool, plus `mcp_list` / `mcp_connect` / `mcp_disconnect`.
+`mcp_list_resources(server)` and `mcp_read_resource(server, uri)` fetch
+resources on demand over the same session.
 
 Transports: `stdio` (subprocess with stdin/stdout) and `streamable_http plus legacy http/sse`.
 

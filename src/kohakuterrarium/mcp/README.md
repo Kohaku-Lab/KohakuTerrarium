@@ -2,8 +2,9 @@
 
 MCP (Model Context Protocol) client integration. Lets agents talk to
 external MCP servers without injecting their tools directly into the
-agent's tool list; agents call MCP tools through four meta-tools
-(`mcp_list`, `mcp_call`, `mcp_connect`, `mcp_disconnect`).
+agent's tool list; agents reach MCP servers through six meta-tools
+(`mcp_list`, `mcp_call`, `mcp_list_resources`, `mcp_read_resource`,
+`mcp_connect`, `mcp_disconnect`).
 
 ## Responsibility
 
@@ -51,7 +52,7 @@ refresh tokens ([SDK #2270](https://github.com/modelcontextprotocol/python-sdk/i
 | `diagnose.py` | `HandshakeObserver` (fail fast on an HTTP error or refused connection during the handshake), `explain_failure` / `explain_timeout`: one typed `MCPError` naming the root cause |
 | `listing.py`  | Bounded text helpers, pagination bounds, server-instruction caps, and casefold keyword ranking for `mcp_list`                                                   |
 | `transports.py` | `MCP_TRANSPORT_NAMES` / `MCP_TRANSPORT_CHOICES` / `MCPTransportName`: the transport list the API, `kt config mcp`, rich CLI, ktui and web UI share; `normalize_mcp_transport`, `parse_transport`, `choice_for_transport` |
-| `tools.py`    | Four builtin tools (`@register_builtin`): `mcp_list`, `mcp_call`, `mcp_connect`, `mcp_disconnect`                                                    |
+| `tools.py`    | Six builtin tools (`@register_builtin`): `mcp_list`, `mcp_call`, `mcp_list_resources`, `mcp_read_resource`, `mcp_connect`, `mcp_disconnect`                                                    |
 
 ## Dependency direction
 
@@ -71,8 +72,11 @@ servers need the dep.
 - `MCPClientManager()`: owns connections, tools, sessions
 - `MCPClientManager.connect(MCPServerConfig)`: open session, discover tools
 - `MCPClientManager.call_tool(server, name, args)`: dispatch
-- `MCPListTool` / `MCPCallTool` / `MCPConnectTool` / `MCPDisconnectTool`
-  (in `tools.py`): the four meta-tools the agent uses
+- `MCPClientManager.list_resources(server)` / `read_resource(server, uri)`:
+  fetched on demand on the same session, never at connect
+- `MCPListTool` / `MCPCallTool` / `MCPListResourcesTool` /
+  `MCPReadResourceTool` / `MCPConnectTool` / `MCPDisconnectTool`
+  (in `tools.py`): the meta-tools the agent uses
 
 ## Notes
 
