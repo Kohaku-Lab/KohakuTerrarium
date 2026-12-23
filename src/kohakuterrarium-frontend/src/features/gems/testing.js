@@ -9,7 +9,7 @@ export const gemRow = (values = {}) => ({
   creature: "",
   model: "",
   purpose: "Look after it.",
-  looks_after: ["/work/site"],
+  looks_after: [],
   settings: {
     rhythm: "day",
     slots: [],
@@ -34,6 +34,7 @@ export function fakeGemsAPI() {
   return {
     list: vi.fn(empty),
     options: vi.fn(async () => ({
+      everywhere: true,
       rhythms: [
         { id: "patrol", slots: ["09:00", "15:00", "21:00"] },
         { id: "day", slots: ["09:00", "21:00"] },

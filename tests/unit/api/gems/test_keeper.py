@@ -72,7 +72,8 @@ def test_a_gem_over_http_and_after_a_restart(folder):
     with TestClient(create_app()) as client:
         keeper = client.app.state.gem_keeper
         assert client.get(GEMS).json() == [] and not keeper.has_any()
-        assert client.get(f"{GEMS}/options").json()["defaults"]["rhythm"] == "day"
+        offer = client.get(f"{GEMS}/options").json()
+        assert offer["defaults"]["rhythm"] == "day" and offer["everywhere"] is True
         assert client.post(GEMS, json={"name": ""}).status_code == 400
         body = {"name": "Ruby", "creature": str(folder / "jewel")}
         made = client.post(GEMS, json=body).json()
@@ -193,6 +194,9 @@ def test_the_gem_of_a_limited_account_stays_in_its_folders(accounts):
         (gem,) = host.living()
         agent = gem.session.creature.agent
         assert agent.limits is not None
+        offer = client.get(f"{GEMS}/options", headers=cat).json()
+        assert offer["everywhere"] is False
+        assert "anywhere on this machine" not in gem.desk.prompt()
         assert agent.registry.get_tool("bash") is None
         assert agent.registry.get_tool("kt_look") is not None
         assert host._reach.refuses(str(outside))

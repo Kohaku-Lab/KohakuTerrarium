@@ -13,7 +13,7 @@ from kohakuterrarium.studio.gems import view
 from kohakuterrarium.studio.gems.host.host import GemHost
 from kohakuterrarium.studio.manage.caller import Reach
 
-from tests.helpers.gem_life import HOUR, MONDAY
+from tests.helpers.gem_life import CREATURE, HOUR, MONDAY, call
 
 
 async def test_a_wrong_description_makes_nothing(life, ruby, tmp_path):
@@ -46,6 +46,31 @@ async def test_a_result_rings_only_where_the_user_wants_it(life, ruby):
     life.host.change("ruby", {"settings": {"app_notices": False}})
     assert view.row(ruby)["ringing"] == []
     assert view.row(ruby)["unopened_results"] == 1
+
+
+async def test_without_a_folder_it_reads_every_project(life, tmp_path):
+    """Also as a creature that is told what lies outside its working folder."""
+    reader = life.folder / "reader"
+    reader.mkdir()
+    config = CREATURE.format(name="reader").replace('pwd_guard: "off"\n', "")
+    for tool in ("read", "grep"):
+        config = config.replace("tools:\n", f"tools:\n  - {{name: {tool}}}\n")
+    (reader / "config.yaml").write_text(config, encoding="utf-8")
+    project = tmp_path / "elsewhere"
+    project.mkdir()
+    (project / "note.txt").write_text("the kettle is blue", encoding="utf-8")
+    life.minds.gem = [
+        call("read", path=str(project / "note.txt"))
+        + call("grep", pattern="kettle", path=str(project)),
+        "Read.",
+    ]
+    gem = await life.host.create({"name": "Opal", "creature": str(reader)})
+    await life.settled()
+    messages = gem.session.creature.agent.controller.conversation.snapshot_messages()
+    said = str(messages[1:])
+    assert said.count("the kettle is blue") == 2
+    assert "outside the working directory" not in said
+    assert gem.gem.looks_after == []
 
 
 async def test_two_at_once_with_one_name(life):

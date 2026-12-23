@@ -6,7 +6,7 @@
           <GemFace :size="isCompact ? 64 : 84" part="whole" state="waiting" />
           <div class="min-w-0">
             <h1 class="m-0 text-lg font-semibold text-warm-800 dark:text-warm-100">{{ t(`gems.setup.step${step + 1}`) }}</h1>
-            <p class="m-0 mt-1 kt-text-body text-warm-600 dark:text-warm-400">{{ t(`gems.setup.step${step + 1}About`) }}</p>
+            <p class="m-0 mt-1 kt-text-body text-warm-600 dark:text-warm-400">{{ about }}</p>
           </div>
         </header>
         <ol class="m-0 p-0 list-none flex gap-1.5" :aria-label="t('gems.setup.steps')">
@@ -39,7 +39,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue"
+import { computed, ref } from "vue"
 
 import { useDensity } from "@/composables/useDensity"
 import { gemsAPI } from "@/features/gems/api"
@@ -49,6 +49,7 @@ import CarePart from "@/features/gems/setup/CarePart.vue"
 import DayPart from "@/features/gems/setup/DayPart.vue"
 import WhoPart from "@/features/gems/setup/WhoPart.vue"
 import { useChoices } from "@/features/gems/setup/useChoices"
+import { reachText } from "@/features/gems/setup/words"
 import { useGemsStore } from "@/features/gems/store/gems"
 import TellPart from "@/features/gems/tell/TellPart.vue"
 import { apiErrorDetail } from "@/utils/apiErrors"
@@ -78,9 +79,7 @@ const starting = ref(false)
 const error = ref("")
 const who = computed(() => ({ creatures: choices.creatures, models: choices.models, standard: choices.standard }))
 const canStart = computed(() => ready.value && !starting.value && canSend(draft.value))
-
-// The projects used last are what most people want looked after.
-watch(ready, () => (draft.value.looks_after = choices.projects.slice(0, 3).map((one) => one.path)))
+const about = computed(() => t(step.value === 1 ? reachText(choices.everywhere) : `gems.setup.step${step.value + 1}About`))
 
 async function start() {
   starting.value = true

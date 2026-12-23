@@ -89,9 +89,10 @@ def entry(item: WorkItem, settings: GemSettings) -> dict[str, Any]:
     return {**item.to_dict(), "wake_text": text}
 
 
-def options() -> dict[str, Any]:
-    """What the setup can offer."""
+def options(*, everywhere: bool) -> dict[str, Any]:
+    """What the setup can offer; ``everywhere``: whether a Gem may read any file."""
     return {
+        "everywhere": everywhere,
         "rhythms": [
             {"id": name, "slots": list(plan.SLOTS[name]), "about": RHYTHM[name]}
             for name in RHYTHMS

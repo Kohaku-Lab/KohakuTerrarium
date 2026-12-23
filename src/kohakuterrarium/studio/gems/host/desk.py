@@ -4,6 +4,7 @@ from functools import partial
 from typing import Any, Callable
 
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.rhythm.times import (
@@ -63,7 +64,9 @@ class Desk:
         return agent is not None and agent is self.agent
 
     def prompt(self) -> str:
-        return "\n\n".join(filter(None, (prompt(self._gem), self.places.prompt())))
+        everywhere = as_engine(self._service).limits is None
+        own = prompt(self._gem, everywhere=everywhere)
+        return "\n\n".join(filter(None, (own, self.places.prompt())))
 
     async def call(self, name: str, args: dict[str, Any]) -> Outcome:
         """Carry out one tool call of the Gem."""

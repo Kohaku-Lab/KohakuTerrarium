@@ -69,8 +69,8 @@ async def create_gem(
 
 
 @router.get("/options")
-async def gem_options() -> dict[str, Any]:
-    return view.options()
+async def gem_options(host: GemHost = Depends(get_gem_host)) -> dict[str, Any]:
+    return view.options(everywhere=host.engine.limits is None)
 
 
 @router.get("/{gem_id}")

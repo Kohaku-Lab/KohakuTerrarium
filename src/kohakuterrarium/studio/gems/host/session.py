@@ -168,6 +168,9 @@ class GemSession:
 
     async def _equip(self, agent: Any) -> None:
         self._desk.agent = agent
+        if agent._path_guard.mode == "warn":
+            # No folder is outside for somebody who looks after all of them.
+            agent._path_guard.mode = "off"
         environment = self._engine._environments[self.id]
         environment.register(DESK_KEY, self._desk)
         for name, wanted in ((GemsPlugin.name, True), (GATE, False)):
@@ -179,7 +182,7 @@ class GemSession:
             agent.refresh_system_prompt()
 
     def _folder(self) -> str:
-        """Where it works: what it looks after, the account's folder, or its own."""
+        """Where it starts: what its user named first, the account's folder, or its own."""
         for place in self._gem.looks_after:
             if Path(place).is_dir():
                 return place

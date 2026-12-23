@@ -718,7 +718,7 @@ kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect
 | Subcommand | Form | Notes |
 |---|---|---|
 | `list` | `list` | All Gems and when each wakes next. The default. |
-| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | Set one up; it wakes at once. `--folder` can be given several times. |
+| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | Set one up; it wakes at once. It sees the whole KT; `--folder` names a folder to pay special attention to and can be given several times. |
 | `show` | `show <gem>` | Its state and every setting. |
 | `open` | `open <gem>` | Talk to it in the terminal UI. |
 | `wake` | `wake <gem>` | Wake it now, also out of a rest. |

@@ -6,8 +6,10 @@ export default {
     "gems.setup.step1About":
       "A Gem wakes by itself, looks for something useful to do, and does it. It finds nothing quite often. Then it says nothing.",
     "gems.setup.step2": "What it looks after",
-    "gems.setup.step2About":
-      "It sees every session of this KT. These are the things it takes care of.",
+    "gems.setup.reach":
+      "It sees every session and project of this KT, new ones too, and can read files anywhere on this machine.",
+    "gems.setup.reachAccount":
+      "It sees every session and project of your account, new ones too, and the files your account may open.",
     "gems.setup.step3": "Its day",
     "gems.setup.step3About": "It always wakes again, at least once a day.",
     "gems.setup.name": "Name",
@@ -18,8 +20,10 @@ export default {
     "gems.setup.standard": "The default model",
     "gems.setup.standardModel": "The default model ({name})",
     "gems.setup.purpose": "What it is for",
-    "gems.setup.purposeStart": "Look after these projects. Find what could be better, and do it.",
-    "gems.setup.looksAfter": "Folders",
+    "gems.setup.purposeStart": "Look after my projects. Find what could be better, and do it.",
+    "gems.setup.attention": "Pay special attention to",
+    "gems.setup.attentionNone": "nothing in particular",
+    "gems.setup.attentionHint": "It looks here first, and still sees everything else.",
     "gems.setup.addFolder": "Another folder",
     "gems.setup.ideas": "Changes it thought of itself",
     "gems.setup.ideas.branch": "On a branch of its own",
@@ -58,7 +62,10 @@ export default {
     "gems.setup.step1": "牠是誰",
     "gems.setup.step1About": "Gem 會自己醒來，找有用的事，然後去做。常常找不到，那牠就不說話。",
     "gems.setup.step2": "牠顧什麼",
-    "gems.setup.step2About": "這個 KT 的每個工作階段牠都看得到。這裡寫的是牠要照顧的。",
+    "gems.setup.reach":
+      "這個 KT 的每個工作階段和專案牠都看得到，以後新增的也是。這台電腦上任何地方的檔案，牠都能讀。",
+    "gems.setup.reachAccount":
+      "你帳號裡的每個工作階段和專案牠都看得到，以後新增的也是。檔案則是你的帳號能開的，牠都能讀。",
     "gems.setup.step3": "牠的一天",
     "gems.setup.step3About": "牠永遠會再醒來，每天至少一次。",
     "gems.setup.name": "名字",
@@ -69,8 +76,10 @@ export default {
     "gems.setup.standard": "預設模型",
     "gems.setup.standardModel": "預設模型（{name}）",
     "gems.setup.purpose": "要牠做什麼",
-    "gems.setup.purposeStart": "顧好這些專案，找出能變好的地方，然後去做。",
-    "gems.setup.looksAfter": "資料夾",
+    "gems.setup.purposeStart": "顧好我的專案，找出能變好的地方，然後去做。",
+    "gems.setup.attention": "特別留意",
+    "gems.setup.attentionNone": "沒有特別指定",
+    "gems.setup.attentionHint": "牠會先看這裡，其他的一樣看得到。",
     "gems.setup.addFolder": "其他資料夾",
     "gems.setup.ideas": "牠自己想到的修改",
     "gems.setup.ideas.branch": "放在自己的分支",
@@ -108,7 +117,10 @@ export default {
     "gems.setup.step1": "它是谁",
     "gems.setup.step1About": "Gem 会自己醒来，找有用的事，然后去做。常常找不到，那它就不说话。",
     "gems.setup.step2": "它照看什么",
-    "gems.setup.step2About": "这个 KT 的每个会话它都看得到。这里写的是它要照看的。",
+    "gems.setup.reach":
+      "这个 KT 的每个会话和项目它都看得到，以后新增的也是。这台电脑上任何地方的文件，它都能读。",
+    "gems.setup.reachAccount":
+      "你账号里的每个会话和项目它都看得到，以后新增的也是。文件则是你的账号能打开的，它都能读。",
     "gems.setup.step3": "它的一天",
     "gems.setup.step3About": "它永远会再醒来，每天至少一次。",
     "gems.setup.name": "名字",
@@ -119,8 +131,10 @@ export default {
     "gems.setup.standard": "默认模型",
     "gems.setup.standardModel": "默认模型（{name}）",
     "gems.setup.purpose": "要它做什么",
-    "gems.setup.purposeStart": "照看好这些项目，找出能变好的地方，然后去做。",
-    "gems.setup.looksAfter": "文件夹",
+    "gems.setup.purposeStart": "照看好我的项目，找出能变好的地方，然后去做。",
+    "gems.setup.attention": "特别留意",
+    "gems.setup.attentionNone": "没有特别指定",
+    "gems.setup.attentionHint": "它会先看这里，其他的一样看得到。",
     "gems.setup.addFolder": "其他文件夹",
     "gems.setup.ideas": "它自己想到的修改",
     "gems.setup.ideas.branch": "放在自己的分支",
@@ -159,8 +173,10 @@ export default {
     "gems.setup.step1About":
       "Gem は自分で起きて、役に立つことを探し、実行します。何も見つからないこともよくあり、そのときは何も言いません。",
     "gems.setup.step2": "見守るもの",
-    "gems.setup.step2About":
-      "この KT のセッションはすべて見えています。ここには世話をするものを書きます。",
+    "gems.setup.reach":
+      "この KT のセッションとプロジェクトは、あとから増えるものも含めてすべて見えます。このコンピューターのファイルは、どこにあっても読めます。",
+    "gems.setup.reachAccount":
+      "あなたのアカウントのセッションとプロジェクトは、あとから増えるものも含めてすべて見えます。ファイルは、アカウントで開けるものを読めます。",
     "gems.setup.step3": "一日の過ごし方",
     "gems.setup.step3About": "少なくとも一日に一度は、必ずまた起きます。",
     "gems.setup.name": "名前",
@@ -173,8 +189,10 @@ export default {
     "gems.setup.standardModel": "既定のモデル（{name}）",
     "gems.setup.purpose": "してほしいこと",
     "gems.setup.purposeStart":
-      "これらのプロジェクトを見守り、よくできるところを見つけて、実行してください。",
-    "gems.setup.looksAfter": "フォルダー",
+      "わたしのプロジェクトを見守り、よくできるところを見つけて、実行してください。",
+    "gems.setup.attention": "特に気にかけるもの",
+    "gems.setup.attentionNone": "指定なし",
+    "gems.setup.attentionHint": "まずここを見ます。ほかのものも変わらず見えています。",
     "gems.setup.addFolder": "別のフォルダー",
     "gems.setup.ideas": "自分で思いついた変更",
     "gems.setup.ideas.branch": "専用のブランチに置く",
@@ -214,7 +232,10 @@ export default {
     "gems.setup.step1About":
       "Gem은 스스로 일어나 도움이 될 일을 찾아서 합니다. 찾지 못할 때도 많고, 그럴 때는 아무 말도 하지 않습니다.",
     "gems.setup.step2": "돌보는 것",
-    "gems.setup.step2About": "이 KT의 모든 세션을 볼 수 있습니다. 여기에는 돌볼 대상을 적습니다.",
+    "gems.setup.reach":
+      "이 KT의 모든 세션과 프로젝트를 볼 수 있고, 나중에 생기는 것도 마찬가지입니다. 이 컴퓨터 어디에 있는 파일이든 읽을 수 있습니다.",
+    "gems.setup.reachAccount":
+      "내 계정의 모든 세션과 프로젝트를 볼 수 있고, 나중에 생기는 것도 마찬가지입니다. 파일은 계정에서 열 수 있는 것을 읽습니다.",
     "gems.setup.step3": "하루 일과",
     "gems.setup.step3About": "적어도 하루에 한 번은 반드시 다시 일어납니다.",
     "gems.setup.name": "이름",
@@ -226,8 +247,10 @@ export default {
     "gems.setup.standard": "기본 모델",
     "gems.setup.standardModel": "기본 모델 ({name})",
     "gems.setup.purpose": "맡길 일",
-    "gems.setup.purposeStart": "이 프로젝트들을 돌보고, 더 나아질 수 있는 점을 찾아 실행해 주세요.",
-    "gems.setup.looksAfter": "폴더",
+    "gems.setup.purposeStart": "내 프로젝트들을 돌보고, 더 나아질 수 있는 점을 찾아 실행해 주세요.",
+    "gems.setup.attention": "특별히 신경 쓸 것",
+    "gems.setup.attentionNone": "따로 정하지 않음",
+    "gems.setup.attentionHint": "여기를 먼저 살펴봅니다. 나머지도 그대로 볼 수 있습니다.",
     "gems.setup.addFolder": "다른 폴더",
     "gems.setup.ideas": "스스로 떠올린 변경",
     "gems.setup.ideas.branch": "자기 브랜치에",
@@ -268,7 +291,10 @@ export default {
     "gems.setup.step1About":
       "Ein Gem wacht von selbst auf, sucht etwas Nützliches und tut es. Oft findet es nichts. Dann sagt es auch nichts.",
     "gems.setup.step2": "Worum es sich kümmert",
-    "gems.setup.step2About": "Es sieht jede Sitzung dieses KT. Hier steht, worum es sich kümmert.",
+    "gems.setup.reach":
+      "Es sieht jede Sitzung und jedes Projekt dieses KT, auch neue, und kann Dateien überall auf diesem Rechner lesen.",
+    "gems.setup.reachAccount":
+      "Es sieht jede Sitzung und jedes Projekt deines Kontos, auch neue, und die Dateien, die dein Konto öffnen darf.",
     "gems.setup.step3": "Sein Tag",
     "gems.setup.step3About": "Es wacht immer wieder auf, mindestens einmal am Tag.",
     "gems.setup.name": "Name",
@@ -280,8 +306,10 @@ export default {
     "gems.setup.standardModel": "Das Standardmodell ({name})",
     "gems.setup.purpose": "Wofür es da ist",
     "gems.setup.purposeStart":
-      "Kümmere dich um diese Projekte. Finde, was besser sein könnte, und tu es.",
-    "gems.setup.looksAfter": "Ordner",
+      "Kümmere dich um meine Projekte. Finde, was besser sein könnte, und tu es.",
+    "gems.setup.attention": "Besonders beachten",
+    "gems.setup.attentionNone": "nichts Bestimmtes",
+    "gems.setup.attentionHint": "Hier schaut es zuerst hin und sieht trotzdem alles andere.",
     "gems.setup.addFolder": "Weiterer Ordner",
     "gems.setup.ideas": "Änderungen aus eigener Idee",
     "gems.setup.ideas.branch": "Auf einem eigenen Branch",

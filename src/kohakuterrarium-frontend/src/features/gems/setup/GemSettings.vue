@@ -2,6 +2,7 @@
   <div class="max-w-xl flex flex-col gap-7 pb-6" data-test="gem-settings">
     <template v-if="ready">
       <WhoPart v-model:draft="draft" :creatures="choices.creatures" :models="choices.models" :standard="choices.standard" />
+      <p class="m-0" :class="HINT" data-test="gem-reach">{{ t(reachText(choices.everywhere)) }}</p>
       <CarePart v-model:draft="draft" :projects="choices.projects" />
       <DayPart v-model:draft="draft" :slots="choices.slots" :standard="choices.standard" />
       <TellPart v-model:draft="draft"><ChatApps :id="gem.id" :begin="beginChat" /></TellPart>
@@ -27,6 +28,7 @@ import WhoPart from "@/features/gems/setup/WhoPart.vue"
 import TellPart from "@/features/gems/tell/TellPart.vue"
 import ChatApps from "@/features/gems/tell/chat/ChatApps.vue"
 import { useChoices } from "@/features/gems/setup/useChoices"
+import { HINT, reachText } from "@/features/gems/setup/words"
 import { useI18n } from "@/utils/i18n"
 
 /** The setup of a Gem that lives, all parts on one page; what is changed holds from its next wake on. */

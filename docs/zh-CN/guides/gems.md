@@ -13,10 +13,14 @@ Gem 是照看你整个 KohakuTerrarium 的 Creature，而不是只在一个会�
 一整周只有两三条消息是正常的。
 
 ```bash
-kt gem new Ruby --for "整理我的项目" --folder ~/code/project
+kt gem new Ruby --for "整理我的项目"
 kt gem list
 kt gem open Ruby
 ```
+
+Gem 看得到你 KT 里的每个会话和每个项目，以后新增的也是，这台电脑上任何地方的文件它都能读，
+不需要指定文件夹。想让它先看某个地方，可以请它特别留意：`--folder ~/code/project`，或它页面上的
+**特别留意**；其他的它一样看得到。启用账户时，Gem 看得到的是自己账户的会话，以及那个账户能打开的文件。
 
 Gem 住在 KT server 里（`kt serve`、`kt web` 或桌面应用）。server 停了它就停；再次启动时
 它会继续，中间错过的时间合成一次醒来，并告诉它晚了多久。
@@ -132,7 +136,7 @@ kt gem connect Ruby --app telegram
 
 ## 设置
 
-`kt gem set Ruby rhythm=patrol quiet_from=23:00`。除了 `name`、`purpose`、`looks_after`、
+`kt gem set Ruby rhythm=patrol quiet_from=23:00`。除了 `name`、`purpose`、`looks_after`（特别留意的文件夹）、
 `creature`、`model` 之外：
 
 | 设置 | 默认 | 意义 |

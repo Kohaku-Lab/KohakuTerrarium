@@ -9,7 +9,14 @@ const LOCAL = "_host"
 const nameOf = (path) => path.split(/[\\/]/).filter(Boolean).at(-1) || path
 
 export function useChoices() {
-  const choices = reactive({ creatures: [], models: [], standard: "", projects: [], slots: {} })
+  const choices = reactive({
+    creatures: [],
+    models: [],
+    standard: "",
+    projects: [],
+    slots: {},
+    everywhere: true,
+  })
   const ready = ref(false)
 
   // One list that cannot be had leaves the others usable.
@@ -31,7 +38,8 @@ export function useChoices() {
           .filter((one) => !one.hidden && (one.node || LOCAL) === LOCAL)
           .map((one) => ({ path: one.path, name: one.name || nameOf(one.path) }))
       }),
-      ask(gemsAPI.options(), ({ rhythms }) => {
+      ask(gemsAPI.options(), ({ rhythms, everywhere }) => {
+        choices.everywhere = everywhere !== false
         choices.slots = Object.fromEntries(rhythms.map((one) => [one.id, one.slots]))
       }),
     ])

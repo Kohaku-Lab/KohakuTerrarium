@@ -14,10 +14,16 @@ work, checks their results, and tells you what is worth knowing. When there is
 nothing to do it does nothing: two or three messages in a whole week are normal.
 
 ```bash
-kt gem new Ruby --for "keep my projects tidy" --folder ~/code/project
+kt gem new Ruby --for "keep my projects tidy"
 kt gem list
 kt gem open Ruby
 ```
+
+A Gem sees every session and every project of your KT, new ones too, and can read
+files anywhere on this machine. You need not name a folder. To have it look somewhere
+first, ask it to pay special attention: `--folder ~/code/project`, or
+**Pay special attention to** on its page. It still sees everything else. When accounts
+are on, a Gem sees the sessions of its account and the files that account may open.
 
 Gems live in the KT server (`kt serve`, `kt web` or the app). They stop when it
 stops. When it starts again they go on, and what was due in between becomes one
@@ -153,7 +159,7 @@ Places, who is heard and `kt gem chat` work as in Discord. What differs:
 ## Settings
 
 `kt gem set Ruby rhythm=patrol quiet_from=23:00`. Besides `name`, `purpose`,
-`looks_after`, `creature` and `model`:
+`looks_after` (folders to pay special attention to), `creature` and `model`:
 
 | Setting | Default | Meaning |
 |---|---|---|

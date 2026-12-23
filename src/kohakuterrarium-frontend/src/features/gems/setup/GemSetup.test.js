@@ -46,9 +46,32 @@ it("starts from the first step with what is filled in already", async () => {
   await part("gem-start-now").trigger("click")
   await flushPromises()
   const [draft] = gems.create.mock.calls[0]
-  expect(draft).toMatchObject({ name: "Jade", creature: "", looks_after: ["/work/site"] })
+  expect(draft).toMatchObject({ name: "Jade", creature: "", looks_after: [] })
   expect(draft.settings).toMatchObject({ rhythm: "day", own_ideas: "branch", app_notices: true })
   expect(wrapper.emitted("made")[0][1]).toBe(false)
+})
+
+it("sees everything unless its account is limited, and folders are only an extra", async () => {
+  await open()
+  await step(2)
+  expect(wrapper.text()).toContain("read files anywhere on this machine")
+  expect(part("gem-attention").text()).toContain("nothing in particular")
+  expect(part("gem-place-site").exists()).toBe(false)
+  await part("gem-attention").trigger("click")
+  expect(wrapper.text()).toContain("still sees everything else")
+  expect(part("gem-place-site").element.checked).toBe(false)
+  await part("gem-place-site").trigger("change")
+  await part("gem-attention").trigger("click")
+  expect(part("gem-attention").text()).toContain("site")
+  await part("gem-start-now").trigger("click")
+  await flushPromises()
+  expect(gems.create.mock.calls[0][0].looks_after).toEqual(["/work/site"])
+  wrapper.unmount()
+  gems.options.mockResolvedValue({ rhythms: [], everywhere: false })
+  await open()
+  await step(2)
+  expect(wrapper.text()).toContain("the files your account may open")
+  expect(wrapper.text()).not.toContain("anywhere on this machine")
 })
 
 it("names the branch after the Gem", async () => {

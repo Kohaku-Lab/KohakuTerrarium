@@ -168,7 +168,9 @@ def _say_whole(gem: dict) -> str:
     lines = [_say_gem(gem)]
     for key in ("purpose", "creature", "model"):
         lines.append(f"  {key}: {gem[key] or '(default)'}")
-    lines.append(f"  looks_after: {', '.join(gem['looks_after']) or '(nothing named)'}")
+    lines.append(
+        f"  looks_after: {', '.join(gem['looks_after']) or '(the whole KT alike)'}"
+    )
     lines += [f"  {key} = {value}" for key, value in gem["settings"].items()]
     return "\n".join(lines)
 
