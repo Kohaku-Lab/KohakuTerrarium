@@ -6,7 +6,7 @@
     </template>
     <div ref="scroller" class="kt-diff-page flex-1 min-h-0 overflow-auto overscroll-contain pb-4" :aria-busy="loading" data-test="diff-body">
       <p v-if="counts && (counts.added || counts.removed)" class="kt-diff-note !pb-2 font-mono" :class="NOTE" data-test="diff-counts">
-        <span v-if="counts.added" class="text-sage-shadow dark:text-sage-light">+{{ counts.added }}</span> <span v-if="counts.removed" class="text-coral-shadow dark:text-coral-light">−{{ counts.removed }}</span>
+        <span v-if="counts.added" class="text-sage-ink">+{{ counts.added }}</span> <span v-if="counts.removed" class="text-coral-shadow dark:text-coral-light">−{{ counts.removed }}</span>
       </p>
       <p v-if="error" :class="NOTE" class="kt-diff-note !text-coral-shadow dark:!text-coral-light" role="alert">{{ error }}</p>
       <p v-else-if="loading && !hunks.length" :class="NOTE">{{ t("touch.session.loading") }}</p>

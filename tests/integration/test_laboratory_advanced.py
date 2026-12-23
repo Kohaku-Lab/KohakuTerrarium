@@ -1041,17 +1041,14 @@ class TestLaboratoryRuntimePromptWorkflow:
             await engine._runtime_prompt.refresh_creature(ca)
             await engine._runtime_prompt.refresh_creature(cb)
 
-            # The alpha system prompt should now contain the sentinel
-            # block for the runtime graph.
+            # Alone in its graph, alpha has no block.
             sys_alpha = (
                 ca.agent.controller.conversation.get_system_message().get_text_content()
                 if ca.agent.controller.conversation.get_system_message()
                 else ""
             )
-            assert "<!-- runtime-graph -->" in sys_alpha
-            assert "<!-- /runtime-graph -->" in sys_alpha
-            # alpha is privileged
-            assert "privileged" in sys_alpha.lower()
+            assert "You are alpha." in sys_alpha
+            assert "<!-- runtime-graph -->" not in sys_alpha
 
             # Add a channel and connect — engine events should fire and
             # be queued for refresh.
@@ -1070,6 +1067,8 @@ class TestLaboratoryRuntimePromptWorkflow:
             # The connect mutated the listener set for alpha's wiring.
             # Both creatures appear in the same graph block.
             assert "<!-- runtime-graph -->" in sys_alpha2
+            assert "`ops`" in sys_alpha2
+            assert "(alpha) — privileged" in sys_alpha2
 
             # Repeated refresh replaces the block, never stacks.
             await engine._runtime_prompt.refresh_creature(ca)
@@ -1098,8 +1097,9 @@ class TestLaboratoryRuntimePromptWorkflow:
                 if ca.agent.controller.conversation.get_system_message()
                 else ""
             )
-            # Sentinels still exactly once after a no-op refresh
-            assert sys_alpha4.count("<!-- runtime-graph -->") == 1
+            # Alone again, alpha loses the block and keeps its own prompt.
+            assert "<!-- runtime-graph -->" not in sys_alpha4
+            assert "You are alpha." in sys_alpha4
 
             # Detach cleanly stops the listener.
             engine._runtime_prompt.detach()

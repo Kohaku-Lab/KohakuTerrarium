@@ -19,6 +19,7 @@ vi.mock("mermaid", () => ({ default: mermaid }))
 
 import MarkdownRenderer from "./MarkdownRenderer.vue"
 import { cachedMermaid, pageTheme, renderMermaid, setMermaidStyleNonce } from "./mermaidRender.js"
+import { mermaidTheme } from "./mermaidTheme.js"
 
 beforeEach(() => {
   mermaid.initialize.mockClear()
@@ -34,7 +35,8 @@ describe("mermaid rendering", () => {
       securityLevel: "strict",
       flowchart: { wrappingWidth: 220 },
       themeCSS: "foreignObject { overflow-wrap: normal; word-break: normal; }",
-      theme: "default",
+      theme: "base",
+      themeVariables: mermaidTheme(false),
     })
     await renderMermaid("graph LR; A1 --> B1", document)
     expect(mermaid.render).toHaveBeenCalledTimes(1)
@@ -48,7 +50,8 @@ describe("mermaid rendering", () => {
       securityLevel: "strict",
       flowchart: { wrappingWidth: 220 },
       themeCSS: "foreignObject { overflow-wrap: normal; word-break: normal; }",
-      theme: "dark",
+      theme: "base",
+      themeVariables: mermaidTheme(true),
     })
   })
 

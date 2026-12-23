@@ -622,7 +622,7 @@ kt serve start [flags]
 | `--no-resume` | flag |（無）| 不還原 server 上次停止時正在執行的工作階段。 |
 | `--mode` | `standalone\|lab-host` | `standalone` | `lab-host` 另外接受其他機器上的 worker；見[多台機器](#多台機器)。 |
 | `--lab-bind` | host:port | `127.0.0.1:8100` | `lab-host`：worker 連線的位址。 |
-| `--lab-token` | str |（無）| `lab-host` 必填：worker 必須出示的共享 token。 |
+| `--lab-token` | str | 自動產生並存在 `<config dir>/host-token` | `lab-host`：worker 必須出示的共享 token。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 設定目錄；會設定 `KT_CONFIG_DIR`。 |
 
 #### `kt serve stop`
@@ -681,7 +681,7 @@ kt host [flags]
 | `--host` | str | `0.0.0.0` | HTTP 綁定 host。 |
 | `--port` | int | `8001` | HTTP port。 |
 | `--lab-bind` | host:port | `0.0.0.0:8100` | worker 連線的位址。 |
-| `--lab-token` | str | `KT_HOST_TOKEN` | worker 必須出示的共享 token。 |
+| `--lab-token` | str | `KT_HOST_TOKEN`, `<config dir>/host-token` | worker 必須出示的共享 token。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 這個 host 的設定目錄。 |
 | `--dev` | flag |（無）| 同 `kt web`。 |
 | `--log-level` | 同 `kt run` | | |

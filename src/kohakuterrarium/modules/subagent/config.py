@@ -44,12 +44,21 @@ def warn_output_to_ignored(name: str) -> None:
     )
 
 
+def warn_return_as_context_ignored(name: str) -> None:
+    """Report that a config asks for ``return_as_context``, which has no effect."""
+    logger.warning(
+        f"Sub-agent {name!r} sets return_as_context, which has no effect: its "
+        "result always goes to its parent. Remove it from its config.",
+        subagent_name=name,
+    )
+
+
 @dataclass
 class SubAgentConfig:
     """Configure one sub-agent's tools, prompts, limits, and plugins.
 
-    ``interactive``, ``context_mode``, ``output_to`` and ``output_module`` are
-    accepted and not stored.
+    ``interactive``, ``context_mode``, ``output_to``, ``output_module`` and
+    ``return_as_context`` are accepted and not stored.
     """
 
     name: str
@@ -66,7 +75,7 @@ class SubAgentConfig:
     context_mode: InitVar[Any] = None
     output_to: InitVar[Any] = None
     output_module: InitVar[str | None] = None
-    return_as_context: bool = False
+    return_as_context: InitVar[bool] = False
     max_turns: int = 0
     timeout: float = 0
     # Runtime budget axes belong to the budget plugin, not core sub-agent config.
@@ -90,11 +99,14 @@ class SubAgentConfig:
         context_mode: Any,
         output_to: Any,
         output_module: str | None,
+        return_as_context: bool,
     ) -> None:
         if interactive:
             warn_interactive_ignored(self.name)
         if output_to is not None or output_module is not None:
             warn_output_to_ignored(self.name)
+        if return_as_context:
+            warn_return_as_context_ignored(self.name)
 
     def load_prompt(self, agent_path: Path | None = None) -> str:
         """Load the prompt with inline override, extras, and optional path context."""

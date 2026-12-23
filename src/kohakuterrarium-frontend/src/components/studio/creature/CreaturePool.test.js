@@ -51,8 +51,8 @@ describe("CreaturePool — this workspace", () => {
     const w = mount(CreaturePool)
     await flushPromises()
     const dot = (sel) => w.find(`${sel} span`).classes()
-    expect(dot("[data-test='pool-own-outputs-log']")).toContain("bg-iolite")
-    expect(dot("[data-test='pool-own-tools-echo']")).not.toContain("bg-iolite")
+    expect(dot("[data-test='pool-own-outputs-log']")).toContain("bg-iolite-mark")
+    expect(dot("[data-test='pool-own-tools-echo']")).not.toContain("bg-iolite-mark")
   })
 
   it("plugs or unplugs on disk and reloads the creature", async () => {

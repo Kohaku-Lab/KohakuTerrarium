@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full w-full flex flex-col overflow-hidden" :class="themeStore.dark ? 'bg-[#1a1a2e]' : 'bg-[#f7f5f2]'">
+  <div class="h-full w-full flex flex-col overflow-hidden bg-[var(--kg-code)]">
     <!-- Header -->
     <div class="flex items-center gap-2 px-2 h-6 border-b text-[10px] shrink-0" :class="themeStore.dark ? 'bg-warm-900 border-warm-800 text-warm-400' : 'bg-warm-100 border-warm-200 text-warm-500'">
       <span class="i-carbon-terminal text-[11px]" />
@@ -37,6 +37,7 @@ import { useAccessStore } from "@/stores/access"
 import { useChatStore } from "@/stores/chat"
 import { useInstancesStore } from "@/stores/instances"
 import { useThemeStore } from "@/stores/theme"
+import { terminalTheme } from "@/utils/terminalTheme"
 import { openSocket } from "@/utils/wsUrl"
 
 const props = defineProps({
@@ -48,19 +49,6 @@ const chat = useChatStore()
 const instances = useInstancesStore()
 const themeStore = useThemeStore()
 
-const DARK_THEME = {
-  background: "#1a1a2e",
-  foreground: "#e0e0e0",
-  cursor: "#e0e0e0",
-  selectionBackground: "#44475a",
-}
-
-const LIGHT_THEME = {
-  background: "#f7f5f2",
-  foreground: "#3a3632",
-  cursor: "#3a3632",
-  selectionBackground: "#c8c4be",
-}
 const termEl = ref(null)
 const connected = ref(false)
 // Explicit terrarium creature selection. Defaults to the current chat
@@ -189,7 +177,7 @@ onMounted(async () => {
       cursorBlink: true,
       fontSize: 13,
       fontFamily: "'Consolas NF', 'CaskaydiaCove NF', 'CaskaydiaCove Nerd Font', 'JetBrainsMono NF', 'FiraCode NF', 'Hack NF', 'JetBrains Mono', 'Fira Code', Consolas, monospace",
-      theme: themeStore.dark ? DARK_THEME : LIGHT_THEME,
+      theme: terminalTheme(themeStore.dark),
     })
 
     fitAddon = new FitAddon()
@@ -263,7 +251,7 @@ watch(
   () => themeStore.dark,
   (dark) => {
     if (term) {
-      term.options.theme = dark ? DARK_THEME : LIGHT_THEME
+      term.options.theme = terminalTheme(dark)
     }
   },
 )

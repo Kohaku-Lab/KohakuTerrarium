@@ -173,6 +173,8 @@ async def studio_handler(msg: AppMessage):
 
 # Host side: register the namespace handler
 host.register_app_extension("studio", studio_handler)
+# …and let the workers use it ("host": the host serves it)
+host.rights.allow("host", "studio")
 
 # Client side: send a request and await the response
 response = await client.request(
@@ -195,7 +197,15 @@ await client.notify(
 **Routing model** (host decides based on ``to_node``):
 - ``HOST_NODE_ID`` → dispatched to the host's registered extension.
 - A specific client id → forwarded to that client (its extension fires).
-- A ``channel://`` name → load-balanced across listeners (like Send).
+- Anything else is answered with ``RequestAbortedError``.
+
+**Rights.** The host may ask every worker for anything. What a worker may
+ask of the host or of another worker stands in one table,
+``host.rights`` (``_internal/app/rights.py``); a request that is not in it
+is refused with ``RequestRefusedError`` before any handler sees it. Add your
+own namespace with ``host.rights.allow("host" | "worker", namespace,
+*types)``; without types every type of it is allowed. The sender of a message
+is the node name of the connection it came through.
 
 **Namespaces** isolate extension protocols. Studio uses ``"studio"``,
 metrics ``"metrics"``, your app whatever you pick. Each namespace has
@@ -221,8 +231,7 @@ host.register_control_handler("my_directive", my_directive)
 
 Built-in CONTROL types (``subscribe``, ``unsubscribe``,
 ``register_creature``, ``unregister_creature``) can't be overridden.
-CONTROL envelopes addressed to a specific node (not the host) are
-forwarded like SEND, so peer-to-peer CONTROL works too.
+CONTROL envelopes of a client are for the host only.
 
 ### `Replicate`: not in 1.5.0
 
@@ -238,7 +247,7 @@ state system in a later release; see design.md §6.4 and §7.
 HostConfig(
     bind_host="127.0.0.1",          # "0.0.0.0" to expose externally
     bind_port=8100,                 # 0 to use an ephemeral port
-    token="",                       # shared cluster token (empty = auth off)
+    token="",                       # shared cluster token (empty = loopback only)
     heartbeat_interval_seconds=5.0,
     heartbeat_timeout_seconds=15.0,
     backpressure_buffer_size=1000,
@@ -286,6 +295,7 @@ from kohakuterrarium.laboratory._internal.client import (
     AuthFailedError,            # bad token; permanent
     ProtocolMismatchError,      # incompatible Lab versions; permanent
     NameConflictError,          # client_name already in use
+    InvalidNameError,           # empty, or begins with "_"; permanent
     RequestTimeoutError,        # client.request(...) timed out
 )
 from kohakuterrarium.laboratory._internal.backpressure import (

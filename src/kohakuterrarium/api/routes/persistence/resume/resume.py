@@ -447,18 +447,23 @@ async def _resume_session(
         }
 
     service = service_factory()
-    with claim_ids(service) as claim:
-        return await _resume_on_workers(
-            service,
-            claim,
-            session_name,
-            request,
-            req,
-            path,
-            session_dir,
-            on_node,
-            work,
-        )
+    mirror = getattr(request.app.state, "session_mirror", None)
+    try:
+        with claim_ids(service) as claim:
+            return await _resume_on_workers(
+                service,
+                claim,
+                session_name,
+                request,
+                req,
+                path,
+                session_dir,
+                on_node,
+                work,
+            )
+    finally:
+        if mirror is not None:
+            mirror.settle(request)
 
 
 async def _resume_on_workers(

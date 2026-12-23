@@ -64,6 +64,10 @@ class ProtocolMismatchError(ClientError):
     """Raised when the host rejects with ``reason='protocol_mismatch'``."""
 
 
+class InvalidNameError(ClientError):
+    """Raised when the host rejects with ``reason='invalid_name'``."""
+
+
 class NameConflictError(ClientError):
     """Raised when the host rejects with ``reason='name_conflict'``."""
 
@@ -115,7 +119,7 @@ def checked_reply(reply: Any, *, to_node: str, namespace: str, type: str) -> Any
             )
         case "not_allowed":
             raise RequestRefusedError(
-                f"only the host may ask node {to_node!r} for {namespace}/{type}"
+                f"this node may not ask node {to_node!r} for {namespace}/{type}"
             )
     return reply
 
@@ -137,6 +141,8 @@ class ClientConnector:
         self._transport = transport
         self._framework_version = framework_version
         self._client_id: str | None = None
+        # Tells the host that a later connection comes from the same process.
+        self._instance = new_request_id()
         self._connection: Connection | None = None
         self._send_buffer = BoundedSendBuffer(maxsize=config.backpressure_buffer_size)
         self._inbound_handlers: list[InboundHandler] = []
@@ -370,7 +376,11 @@ class ClientConnector:
                         "lab client connection dropped; will reconnect",
                         client_name=self._config.client_name,
                     )
-                except (AuthFailedError, ProtocolMismatchError) as exc:
+                except (
+                    AuthFailedError,
+                    InvalidNameError,
+                    ProtocolMismatchError,
+                ) as exc:
                     _log.error(
                         "lab client permanent rejection",
                         client_name=self._config.client_name,
@@ -428,6 +438,7 @@ class ClientConnector:
             client_name=self._config.client_name,
             token=self._config.token,
             capabilities=self._config.capabilities,
+            instance=self._instance,
         )
         try:
             await conn.send_frame(build_hello(hello).encode())
@@ -482,6 +493,8 @@ class ClientConnector:
                         raise ProtocolMismatchError(
                             reject.detail or "protocol mismatch"
                         )
+                    case "invalid_name":
+                        raise InvalidNameError(reject.detail or "invalid name")
                     case "name_conflict":
                         raise NameConflictError(reject.detail or "name conflict")
                     case _:
@@ -694,6 +707,7 @@ __all__ = [
     "AuthFailedError",
     "ClientConnector",
     "ClientError",
+    "InvalidNameError",
     "NameConflictError",
     "ProtocolMismatchError",
     "RequestAbortedError",

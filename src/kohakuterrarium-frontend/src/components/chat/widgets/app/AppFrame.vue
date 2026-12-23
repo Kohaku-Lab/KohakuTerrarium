@@ -388,7 +388,7 @@ defineExpose({ bridge, enterFullscreen, exitFullscreen, openInTab, reload })
   border-radius: 0.375rem;
   font-size: 0.75rem;
   color: #fff;
-  background: rgba(176, 58, 46, 0.92);
+  background: var(--kg-solid-coral);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 .app-frame-error-text {

@@ -53,7 +53,7 @@ const STATE_DISPLAY = {
   pending: { icon: "i-carbon-time", text: "text-warm-500" },
   claimed: { icon: "i-carbon-in-progress", text: "text-sapphire dark:text-sapphire-light" },
   admitted: { icon: "i-carbon-delivery", text: "text-sapphire dark:text-sapphire-light" },
-  acknowledged: { icon: "i-carbon-checkmark", text: "text-aquamarine" },
+  acknowledged: { icon: "i-carbon-checkmark", text: "text-sage" },
   retry_wait: { icon: "i-carbon-renew", text: "text-amber-shadow dark:text-amber-light" },
   dead_letter: { icon: "i-carbon-warning-square", text: "text-coral" },
   superseded: { icon: "i-carbon-subtract-alt", text: "text-warm-400" },

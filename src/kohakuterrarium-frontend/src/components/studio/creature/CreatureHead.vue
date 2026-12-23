@@ -5,7 +5,7 @@
     <span class="i-carbon-bee text-iolite shrink-0" />
     <h1 class="text-[14px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ name }}</h1>
     <span v-if="dirty" class="flex items-center gap-1 text-[11px] text-iolite dark:text-iolite-light shrink-0" :title="t('studio.frame.unsaved')">
-      <span class="w-1.5 h-1.5 rounded-full bg-iolite" />
+      <span class="w-1.5 h-1.5 rounded-full bg-iolite-mark" />
       {{ t("studio.frame.unsaved") }}
     </span>
 

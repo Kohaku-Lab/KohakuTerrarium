@@ -12,10 +12,10 @@ from typing import Any
 
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.controller.context import (
-    folded_message_notes,
+    folded_message_slips,
     format_events_for_context,
 )
-from kohakuterrarium.core.conversation.model_notes import notes_metadata
+from kohakuterrarium.core.conversation.slips import slips_metadata
 from kohakuterrarium.core.event_inbox import TurnOutcome
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.pending_input import pending_id_of
@@ -144,7 +144,7 @@ class AgentMidTurnMixin:
         self._note_turn_events([evt for evt, _ in pairs])
 
         combined = coalesce_user_contents([c for _, c in pairs])
-        notes = folded_message_notes(pairs) if working else []
+        slips = folded_message_slips(pairs) if working else []
         # A single completion arriving while siblings still run reads
         # as "the others failed" without explicit status — attach the
         # live-jobs line so the model neither re-dispatches nor mourns.
@@ -159,7 +159,7 @@ class AgentMidTurnMixin:
             controller.conversation.append(
                 "user",
                 combined,
-                metadata={"origin_known": False, **notes_metadata(notes)},
+                metadata={"origin_known": False, **slips_metadata(slips)},
             )
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning(

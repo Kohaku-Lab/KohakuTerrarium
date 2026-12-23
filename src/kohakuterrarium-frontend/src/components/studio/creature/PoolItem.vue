@@ -1,7 +1,7 @@
 <template>
   <div :class="['group w-full px-3 py-1 text-left flex items-center gap-2 text-xs transition-colors cursor-default', wired ? 'text-warm-800 dark:text-warm-200' : 'text-warm-600 dark:text-warm-400', 'hover:bg-warm-200/40 dark:hover:bg-warm-800/50']" :title="titleText" @mouseenter="$emit('hover')" @mouseleave="$emit('leave')">
     <!-- Wired indicator dot -->
-    <span :class="['shrink-0 w-1.5 h-1.5 rounded-full', wired ? 'bg-iolite' : 'bg-transparent border border-warm-300 dark:border-warm-600']" aria-hidden="true" />
+    <span :class="['shrink-0 w-1.5 h-1.5 rounded-full', wired ? 'bg-iolite-mark' : 'bg-transparent border border-warm-300 dark:border-warm-600']" aria-hidden="true" />
     <div v-if="icon" :class="[icon, 'text-sm shrink-0 opacity-70']" />
     <span :class="['flex-1 truncate font-mono', wired && 'font-medium']" @click="$emit('click')">
       {{ label }}

@@ -34,14 +34,10 @@ const compareLabel = computed(() => t(props.comparing ? "pearl.compareOff" : "pe
   height: 2.75rem;
   padding: 0 0.5rem 0 0.75rem;
   border-bottom: 1px solid var(--color-border, rgba(160, 160, 160, 0.25));
-  background: #fbf0d9;
-  color: #7a5200;
+  background: var(--kg-wash-amber);
+  color: var(--kg-ink-amber);
   font-size: 0.8125rem;
   white-space: nowrap;
-}
-html.dark .pearl-notice {
-  background: #3a2e17;
-  color: #f0c878;
 }
 .pearl-notice-text {
   flex: 1;
@@ -60,7 +56,7 @@ html.dark .pearl-notice {
 }
 .pearl-notice-icon:hover,
 .pearl-notice-icon-on {
-  background: rgba(150, 105, 10, 0.18);
+  background: var(--kg-wash-amber);
 }
 .pearl-notice-go {
   flex: none;
@@ -68,12 +64,8 @@ html.dark .pearl-notice {
   margin-left: 0.375rem;
   padding: 0 0.75rem;
   border-radius: 0.5rem;
-  background: #7a5200;
+  background: var(--kg-solid-amber);
   color: #fff;
-}
-html.dark .pearl-notice-go {
-  background: #f0c878;
-  color: #2c2210;
 }
 .pearl-notice-go:disabled {
   opacity: 0.5;

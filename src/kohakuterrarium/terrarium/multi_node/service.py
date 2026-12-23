@@ -70,7 +70,10 @@ from kohakuterrarium.terrarium.multi_node.runtime_options import (
     MultiNodeRuntimeOptionsMixin,
 )
 from kohakuterrarium.terrarium.multi_node.routing import (
+    GraphHomeIntegrityError,
+    bind_home,
     creature_graph_id,
+    graph_homes,
     list_creatures_fanout,
     purge_node_caches,
     resolve_cluster_target,
@@ -131,6 +134,8 @@ class MultiNodeTerrariumService(
         self._demux = StreamDemux(host)
         # Per worker, why it did not answer the last creature list.
         self._unanswered: dict[str, str] = {}
+        # (worker, id) of what a worker names although another one runs it.
+        self._disputed: set[tuple[str, str]] = set()
         self._remotes: dict[str, RemoteTerrariumService] = {}
         self._membership_epoch = 0
         self._home: dict[str, str] = {}  # creature_id → node_id
@@ -388,7 +393,12 @@ class MultiNodeTerrariumService(
             name=name,
             enroll=enroll,
         )
-        self._home[info.creature_id] = on_node
+        if graph_homes(self).get(info.graph_id, on_node) != on_node:
+            raise GraphHomeIntegrityError(
+                f"{on_node!r} answered with graph {info.graph_id!r} of another worker"
+            )
+        if not bind_home(self, info.creature_id, on_node):
+            return info
         identity = (info.graph_id, on_node, info.creature_id)
         self._creature_name_cache.setdefault(info.creature_id, set()).add(identity)
         self._creature_name_cache.setdefault(info.name, set()).add(identity)

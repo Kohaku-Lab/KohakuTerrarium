@@ -100,7 +100,7 @@ Rules that matter:
   into the prompt automatically; full docs load on demand via `##info##`.
 - `system.md` is for personality / role / agent-specific guidelines only.
 - The controller is an **orchestrator**: short outputs, tool calls, dispatch.
-  Long user-facing content should come from output sub-agents.
+  Sub-agents do the long work and return their results to it; it answers the user.
 - Any config path field accepts `@pkg/...` references, including
   `base_config:` for inheritance:
 
