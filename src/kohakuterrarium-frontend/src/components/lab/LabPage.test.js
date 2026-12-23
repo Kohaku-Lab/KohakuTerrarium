@@ -159,30 +159,34 @@ describe("LabPage on a desktop", () => {
     expect(w.findAll("[data-test='lab-new']")).toHaveLength(1)
   })
 
-  it("drops the graph, then the second summary line, only as tiles stop fitting the region", async () => {
+  it("shows every graph however many sessions run, until the user turns the previews off, and remembers that", async () => {
     const fleet = (n) => ({ graphs: Array.from({ length: n }, (_, i) => graph(`g${i}`, `s${i}`)) })
-    observed.size = {
-      width: 3 * TILE.minWidth + 2 * TILE.gap,
-      height: 2 * TILE.height.full + TILE.gap,
-    }
-    const { w, live } = await mountLab(fleet(6))
+    observed.size = { width: 3 * TILE.minWidth + 2 * TILE.gap, height: 300 }
+    const { w, live } = await mountLab(fleet(1))
     const count = (test) => w.findAll(`[data-test='${test}']`).length
-    const textClass = () => w.find("[data-test='lab-tile-text']").classes()
-    expect([count("lab-mini-graph"), count("lab-tile-text"), count("lab-tile-expand")]).toEqual([
-      6, 6, 6,
-    ])
-    expect(textClass()).toContain("line-clamp-2")
-    live.snapshot = fleet(7)
-    await flushPromises()
-    expect([count("lab-mini-graph"), count("lab-tile-text"), count("lab-tile-expand")]).toEqual([
-      0, 7, 7,
-    ])
-    live.snapshot = fleet(22)
-    await flushPromises()
-    expect([count("lab-mini-graph"), count("lab-tile-text"), count("lab-tile-expand")]).toEqual([
-      0, 22, 0,
-    ])
-    expect(textClass()).toContain("truncate")
+    for (const n of [1, 11, 40]) {
+      live.snapshot = fleet(n)
+      await flushPromises()
+      expect([count("lab-tile-graph"), count("lab-mini-graph")]).toEqual([n, n])
+    }
+    const button = w.get("[data-test='lab-previews']")
+    expect(button.attributes("aria-pressed")).toBe("true")
+    await button.trigger("click")
+    expect([count("lab-tile-graph"), count("lab-tile-text")]).toEqual([0, 40])
+    w.unmount()
+    const again = await mountLab(fleet(2))
+    expect(again.w.findAll("[data-test='lab-tile-graph']")).toHaveLength(0)
+    await again.w.get("[data-test='lab-previews']").trigger("click")
+    expect(again.w.findAll("[data-test='lab-tile-graph']")).toHaveLength(2)
+  })
+
+  it("starts without previews in a very low window, unless the user chose them", async () => {
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(500)
+    const low = await mountLab()
+    expect(low.w.find("[data-test='lab-tile-graph']").exists()).toBe(false)
+    low.w.unmount()
+    localStorage.setItem("kt.lab.previews", "on")
+    expect((await mountLab()).w.find("[data-test='lab-tile-graph']").exists()).toBe(true)
   })
 
   it("looks inside a session in place, switches with the chip strip, and comes back with ← or Esc", async () => {
