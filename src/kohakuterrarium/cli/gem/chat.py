@@ -61,8 +61,13 @@ def connect(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
     _tell(f"\n{link['name']} is connected.")
     for problem in link["problems"]:
         _tell(f"! {problem}")
+    if pair := link["pair"]:
+        if pair["url"]:
+            _tell(f"Open this link and press Start: {pair['url']}")
+        else:
+            _tell(f"Send this to {link['name']}, so that it knows you: {pair['code']}")
     if link["invite_url"]:
-        _tell(f"Add it to a server of yours: {link['invite_url']}")
+        _tell(f"To have it in a server or group, open: {link['invite_url']}")
     if not link["places"]:
         _tell(
             f"Then write to {link['name']}: a direct message, or @{link['name']} "
