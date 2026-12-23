@@ -56,6 +56,22 @@ describe("conversations store", () => {
     await store.fetchAll()
     expect(title.label.value).toBe("Later")
   })
+  it("knows once the server was asked, also when that failed, and forgets it with another server", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const store = useConversationsStore()
+    sessionAPI.listOpen.mockRejectedValueOnce(new Error("offline"))
+    const first = store.fetchAll()
+    expect(store.asked).toBe(false)
+    await first
+    expect(store.asked).toBe(true)
+
+    const hosts = useHostsStore()
+    hosts.setActive(hosts.addHost({ url: "http://other:8001", name: "Other" }).id)
+    const next = store.fetchAll()
+    expect(store.asked).toBe(false)
+    await next
+    expect(store.asked).toBe(true)
+  })
   it("maps the backend list without guessing which historical rows are closed", async () => {
     const store = useConversationsStore()
     const tabs = useTabsStore()

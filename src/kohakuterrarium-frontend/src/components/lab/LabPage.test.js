@@ -126,6 +126,7 @@ afterEach(() => {
 
 async function mountLab(snapshot = SNAPSHOT) {
   const live = useGraphLiveStore()
+  useConversationsStore().asked = true
   wrapper = mount(LabPage, { attachTo: document.body })
   live.snapshot = snapshot
   live.loading = false
@@ -464,6 +465,19 @@ describe("LabPage on a phone", () => {
     const quiet = await mountLab({ graphs: [graph("g3", "gamma")] })
     const bare = quiet.w.find("[data-test='lab-session-g3']")
     expect(bare.find("[data-test='lab-headline']").text()).toBe("gamma")
+  })
+
+  it("shows no session before the server said who waits, so that no row moves under a finger", async () => {
+    const { w } = await mountLab()
+    const conversations = useConversationsStore()
+    conversations.asked = false
+    await flushPromises()
+    expect(w.find("[data-test='lab-loading']").exists()).toBe(true)
+    expect(w.find("[data-test='lab-session-g1']").exists()).toBe(false)
+    conversations.asked = true
+    await flushPromises()
+    expect(w.find("[data-test='lab-loading']").exists()).toBe(false)
+    expect(w.find("[data-test='lab-session-g1']").exists()).toBe(true)
   })
 
   it("says who waits in a session, else what is being done", async () => {
