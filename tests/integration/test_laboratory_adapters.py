@@ -47,6 +47,7 @@ from kohakuterrarium.api.deps import (
 )
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.api.routes.persistence import open_sessions, summary_edit
+from kohakuterrarium.api.routes.persistence import saved as saved_sessions
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.api.routes.sessions_v2.creatures import chat, waiting
@@ -645,6 +646,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
     app.include_router(persistence_resume.router, prefix="/sessions")
     app.include_router(open_sessions.router, prefix="/sessions")
     app.include_router(summary_edit.router, prefix="/sessions")
+    app.include_router(saved_sessions.router, prefix="/sessions")
     app.include_router(active.router, prefix="/active")
     app.include_router(chat.router, prefix="/active")
     app.include_router(waiting.router, prefix="/active")
@@ -865,6 +867,16 @@ class TestWorkerSessionResume:
                 assert workers["w1"][1].get_creature(creature_id).name == "Other"
                 assert lifecycle.get_session(service, graph_id).name == "Other"
                 await lifecycle.stop_session(service, graph_id)
+
+            # Deleted, it leaves nothing on the worker, and the others stay.
+            staged = tmp_path / "config" / "resume"
+            sent = {path.stem for path in staged.glob("*/*.kohakutr")}
+            assert sid in sent and set(saved()) == {*pair, sid}
+            gone = await http.delete(f"/sessions/{sid}?artifacts=true")
+            assert (gone.json()["node"], gone.json()["node_waits"]) == ("w1", False)
+            left = {path.stem for path in staged.glob("*/*.kohakutr")}
+            assert left == sent - {sid}
+            assert set(saved()) == set(pair)
 
     async def test_this_computer_works_beside_its_workers(
         self, tmp_path, _reset_inproc, scripted_llm, monkeypatch

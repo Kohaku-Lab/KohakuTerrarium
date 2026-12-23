@@ -334,6 +334,10 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.stop", session_id=sid)
     await ask("sessions.path", name=sid)
     assert engine.list_graphs() == []
+    kept = await ask("sessions.saved_files", session_ids=[sid])
+    await ask("sessions.delete_saved", session_ids=[sid])
+    assert await ask("sessions.path", name=sid) is None
+    assert kept == {"files": 0, "bytes": 0}
     assert index_hooks.registry().keys().isdisjoint({sid, team["session_id"]})
 
 

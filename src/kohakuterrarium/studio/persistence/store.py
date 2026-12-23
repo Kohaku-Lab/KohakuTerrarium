@@ -31,6 +31,7 @@ from kohakuterrarium.studio.persistence.delete_family import (
 )
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
+    sidecar_path_for,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import (
     all_session_files,
@@ -331,30 +332,39 @@ def _enroll_delete_targets(stack: ExitStack, targets: list[Path]) -> None:
         stack.callback(lease.finish, source_released=True)
 
 
-def delete_session_files(
+def default_session_dir() -> Path:
+    """The folder sessions are saved in when no other is named."""
+    return _session_dir()
+
+
+def session_targets_of(
     session_name: str, session_dir: Path | None = None
+) -> list[Path]:
+    """Every file of the session that a name or a part of it stands for."""
+    versions, resolve = all_versions_for_session_default, resolve_session_path_default
+    if session_dir is not None:
+        versions = partial(all_versions_for_session, session_dir=session_dir)
+        resolve = partial(resolve_session_path, session_dir=session_dir)
+    targets = versions(session_name)
+    if not targets and (resolved := resolve(session_name)) is not None:
+        targets = versions(normalize_session_stem(resolved)) or [resolved]
+    return targets
+
+
+def delete_session_files(
+    session_name: str, session_dir: Path | None = None, *, artifacts: bool = False
 ) -> list[Path]:
     """Delete a session file family; return the removed files.
 
-    Its artifacts go too, unless another saved session may show them.
+    With ``artifacts`` its pictures, videos and other files go too, unless
+    another saved session may show them.
     Legacy raw stems use fuzzy resolution. An empty result means no matching
     session exists. Index entries are purged immediately so list and stats
     views do not retain deleted sessions until reconciliation. Occupancy uses
     canonical source identities; writer/Drive locks protect listed targets without
     adding file-symlink referents. Mutation and index cleanup retain original targets.
     """
-    versions, resolve = all_versions_for_session_default, resolve_session_path_default
-    if session_dir is not None:
-        versions = partial(all_versions_for_session, session_dir=session_dir)
-        resolve = partial(resolve_session_path, session_dir=session_dir)
-    targets = versions(session_name)
-    if not targets:
-        resolved = resolve(session_name)
-        if resolved is not None:
-            targets = versions(normalize_session_stem(resolved))
-            if not targets:
-                targets = [resolved]
-
+    targets = session_targets_of(session_name, session_dir)
     if not targets:
         return []
 
@@ -369,7 +379,7 @@ def delete_session_files(
         for key in migration_paths:
             guards.enter_context(drive_migration_lock.drive_migration_guard(key))
 
-        kept = shown_elsewhere(targets)
+        kept = not artifacts or shown_elsewhere(targets)
         family = []
         for path in targets:
             family.extend([path, *_sidecars_for(path), *_drive_sidecars_for(path)])
@@ -406,6 +416,8 @@ def _purge_index_entries(
     """
     try:
         session_dir = _session_dir() if session_dir is None else session_dir
+        if not sidecar_path_for(session_dir).exists():
+            return
         index = get_session_index_default(session_dir)
         for path in deleted_paths:
             index.delete(path.name)

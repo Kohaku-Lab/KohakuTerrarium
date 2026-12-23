@@ -248,7 +248,10 @@ class TestDeleteSessionFiles:
         assert live_sessions().get(path) is None
 
     @pytest.mark.parametrize("folder", ["", "mirror"])
-    def test_deletes_the_artifacts(self, tmp_path, monkeypatch, folder):
+    @pytest.mark.parametrize("asked", [False, True])
+    def test_deletes_the_artifacts_when_asked(
+        self, tmp_path, monkeypatch, folder, asked
+    ):
         """Also of a session on a worker, whose copy is in ``mirror``."""
         home = tmp_path / folder
         home.mkdir(exist_ok=True)
@@ -258,8 +261,8 @@ class TestDeleteSessionFiles:
             (one / "generated_images").mkdir(parents=True)
             (one / "generated_images" / "a.png").write_bytes(b"png")
         monkeypatch.setattr(store_mod, "_SESSION_DIR", tmp_path)
-        store_mod.delete_session_files("alice")
-        assert not artifacts.exists()
+        assert store_mod.delete_session_files("alice", artifacts=asked)
+        assert artifacts.exists() is (not asked)
         assert (others / "generated_images" / "a.png").read_bytes() == b"png"
 
     def test_deletes_wal_shm_sidecars(self, tmp_path, monkeypatch):

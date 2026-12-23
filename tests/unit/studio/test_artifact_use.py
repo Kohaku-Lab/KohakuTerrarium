@@ -47,12 +47,20 @@ def _has_picture(session: Path) -> bool:
 
 
 def _delete(session: Path) -> None:
-    assert delete_session_files(session.stem, _root(session)) and not session.exists()
+    root = _root(session)
+    assert delete_session_files(session.stem, root, artifacts=True)
+    assert not session.exists()
 
 
 def _root(session: Path) -> Path:
     folder = session.parent
     return folder.parent if folder.name == "mirror" else folder
+
+
+def test_without_being_asked_for_they_stay(tmp_path):
+    alone = _save(tmp_path, "alone")
+    assert delete_session_files("alone", tmp_path) == [alone]
+    assert _has_picture(alone)
 
 
 def test_the_artifacts_of_a_session_on_its_own_go(tmp_path):

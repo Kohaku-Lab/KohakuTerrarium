@@ -52,12 +52,13 @@ from kohakuterrarium.studio.persistence.session_index.refresh import (
 )
 from kohakuterrarium.studio.persistence.store import (
     all_versions_for_session,
-    delete_session_files,
     disk_usage,
     resolve_session_path_in,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import live as _live
+from kohakuterrarium.studio.sessions.deleting import delete_session as _delete
+from kohakuterrarium.studio.sessions.deleting import describe as _describe
 from kohakuterrarium.studio.sessions.lifecycle import end_session
 from kohakuterrarium.studio.sessions.registry import release_stale_store
 from kohakuterrarium.utils.logging import get_logger
@@ -230,10 +231,27 @@ async def _stop_live_session_holders(
         release_stale_store(service, path)
 
 
+@router.get("/{session_name}/deletion")
+async def describe_deletion(
+    session_name: str,
+    service: Any = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
+):
+    """What deleting a session concerns: its other files, its pearls, its machine."""
+    session_dir = await run_in_persistence_executor(folders.folder_of, session_name)
+    found = await _describe(
+        service, session_name, session_dir, run=run_in_persistence_executor
+    )
+    if found is None:
+        raise HTTPException(404, f"Session not found: {session_name}")
+    return found
+
+
 @router.delete("/{session_name}")
 @detachable
 async def delete_session(
     session_name: str,
+    artifacts: bool = False,
     service: Any = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ):
@@ -242,13 +260,19 @@ async def delete_session(
     Versioned and rollback files are removed together. Raw stems are accepted
     through fuzzy lookup for session names that omit the canonical suffix.
     A session that is still running is stopped first so its writer lock is
-    released before the file family is detached.
+    released before the file family is detached. With ``artifacts`` its pictures,
+    videos and other files go too, unless another session may show them. The
+    copy on the machine that ran it goes now, or when that machine is back.
     """
     session_dir = await run_in_persistence_executor(folders.folder_of, session_name)
     await _stop_live_session_holders(session_name, session_dir, service)
     try:
-        deleted_paths = await run_in_persistence_executor(
-            delete_session_files, session_name, session_dir
+        done, complete = await _delete(
+            service,
+            session_name,
+            session_dir,
+            artifacts=artifacts,
+            run=run_in_persistence_executor,
         )
     except HTTPException:
         raise
@@ -262,6 +286,7 @@ async def delete_session(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Delete failed: {e}")
 
+    deleted_paths = done.files
     if not deleted_paths:
         raise HTTPException(
             status_code=404, detail=f"Session not found: {session_name}"
@@ -281,4 +306,7 @@ async def delete_session(
         "status": "deleted",
         "name": session_name,
         "files": [p.name for p in deleted_paths],
+        "artifacts": done.artifacts,
+        "node": done.worker.node if done.worker else "",
+        "node_waits": not complete,
     }

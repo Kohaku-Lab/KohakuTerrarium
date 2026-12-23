@@ -1,4 +1,4 @@
-"""Whether other saved sessions may show the artifacts of a session."""
+"""How much the artifacts of a session are, and whether other sessions may show them."""
 
 import os
 from pathlib import Path
@@ -69,11 +69,37 @@ def shown_elsewhere(targets: list[Path]) -> bool:
     """
     if not any(_has_files(artifacts_folder(path)) for path in targets):
         return False
+    return is_shared(targets)
+
+
+def is_shared(targets: list[Path]) -> bool:
+    """Whether another saved session is related to the one with these files.
+
+    The answer is also True when that cannot be told.
+    """
     try:
         return _is_related(targets)
     except Exception as exc:
         logger.warning("unknown who shows the artifacts of a session", error=str(exc))
         return True
+
+
+def count_files(folder: Path) -> tuple[int, int]:
+    """How many files of a session its artifact folder holds, and their size.
+
+    The records KT keeps of the pages are not counted.
+    """
+    count = size = 0
+    for root, _folders, files in os.walk(folder):
+        if Path(root) == folder / "apps" / "widgets":
+            continue
+        for name in files:
+            try:
+                size += os.path.getsize(os.path.join(root, name))
+            except OSError:
+                continue
+            count += 1
+    return count, size
 
 
 def _has_files(folder: Path) -> bool:
@@ -104,4 +130,4 @@ def _is_related(targets: list[Path]) -> bool:
     )
 
 
-__all__ = ["shown_elsewhere"]
+__all__ = ["count_files", "is_shared", "shown_elsewhere"]
