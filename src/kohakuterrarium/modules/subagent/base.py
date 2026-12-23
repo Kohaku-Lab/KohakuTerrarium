@@ -32,6 +32,7 @@ from kohakuterrarium.core.tools.output import (
 )
 from kohakuterrarium.core.tools.text_arguments import body_arguments, decode_tool_call
 from kohakuterrarium.llm.base import LLMProvider
+from kohakuterrarium.llm.cost import add_cost, call_cost, no_cost
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
 from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.tools.build import build_tool_schemas
@@ -145,6 +146,7 @@ class SubAgent:
         self._prompt_tokens = 0
         self._completion_tokens = 0
         self._cached_tokens = 0
+        self._cost = no_cost()
 
         self._is_native = tool_format == "native"
         parser_tool_format = self._resolve_parser_format(tool_format)
@@ -276,6 +278,7 @@ class SubAgent:
         self._prompt_tokens = 0
         self._completion_tokens = 0
         self._cached_tokens = 0
+        self._cost = no_cost()
 
         try:
             if self.config.timeout > 0:
@@ -297,6 +300,7 @@ class SubAgent:
                 prompt_tokens=self._prompt_tokens,
                 completion_tokens=self._completion_tokens,
                 cached_tokens=self._cached_tokens,
+                cost=dict(self._cost),
             )
         except Exception as e:
             logger.error(
@@ -313,6 +317,7 @@ class SubAgent:
                 prompt_tokens=self._prompt_tokens,
                 completion_tokens=self._completion_tokens,
                 cached_tokens=self._cached_tokens,
+                cost=dict(self._cost),
             )
         finally:
             self._running = False
@@ -345,6 +350,7 @@ class SubAgent:
                     prompt_tokens=self._prompt_tokens,
                     completion_tokens=self._completion_tokens,
                     cached_tokens=self._cached_tokens,
+                    cost=dict(self._cost),
                     metadata={"tools_used": tools_used},
                 )
             # Admit live messages before spending the next model call.
@@ -383,6 +389,7 @@ class SubAgent:
                     prompt_tokens=self._prompt_tokens,
                     completion_tokens=self._completion_tokens,
                     cached_tokens=self._cached_tokens,
+                    cost=dict(self._cost),
                     metadata={"tools_used": tools_used},
                 )
 
@@ -621,6 +628,7 @@ class SubAgent:
             self._completion_tokens += usage.get("completion_tokens", 0)
             self._total_tokens += usage.get("total_tokens", 0)
             self._cached_tokens += usage.get("cached_tokens", 0)
+            add_cost(self._cost, call_cost(self.llm, usage))
         # Compaction remains opt-in; token totals are still reported to the parent.
         if self.on_tool_activity and self._total_tokens > 0:
             self.on_tool_activity(
@@ -632,6 +640,7 @@ class SubAgent:
                     "completion_tokens": self._completion_tokens,
                     "total_tokens": self._total_tokens,
                     "cached_tokens": self._cached_tokens,
+                    **self._cost,
                 },
             )
 
@@ -787,6 +796,7 @@ class SubAgent:
             prompt_tokens=self._prompt_tokens,
             completion_tokens=self._completion_tokens,
             cached_tokens=self._cached_tokens,
+            cost=dict(self._cost),
             metadata=metadata,
         )
 
@@ -974,6 +984,7 @@ class SubAgent:
             prompt_tokens=self._prompt_tokens,
             completion_tokens=self._completion_tokens,
             cached_tokens=self._cached_tokens,
+            cost=dict(self._cost),
             metadata={"tools_used": tools_used or []},
         )
 
@@ -1002,6 +1013,7 @@ class SubAgent:
                 prompt_tokens=self._prompt_tokens,
                 completion_tokens=self._completion_tokens,
                 cached_tokens=self._cached_tokens,
+                cost=dict(self._cost),
                 metadata={
                     "tools_used": tools_used,
                     "budget_exhausted": True,

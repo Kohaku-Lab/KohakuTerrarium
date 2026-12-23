@@ -256,7 +256,7 @@ tags:
 | `POST /api/files/rename` | Rename or move a file/directory. | `?node` `{old_path*, new_path*}` |
 | `GET /api/files/space` | Return the free bytes of the disk that `path` is on or would be on. | `?path*, node` |
 | `GET /api/files/tree` | Return a bounded file tree for lazy branch expansion. | `?root*, depth, node` |
-| `POST /api/files/upload` | Save the request body, the bytes of one file, as `path`. | `?path*, replace, session, creature, node` |
+| `POST /api/files/upload` | Save the request body, the bytes of one file, as `path`. | `?path*, replace, session, creature, folder, node` |
 | `POST /api/files/write` | Write content to a file, creating parent directories if needed. | `?node` `{path*, content*}` |
 
 ## 长时间工作
@@ -374,7 +374,8 @@ tags:
 | `GET /api/settings/computer/desks` |  | `?node` |
 | `DELETE /api/settings/computer/desks/{place}/{desk}` |  | `?node` |
 | `DELETE /api/settings/computer/places/{place}` | Delete all desks of a place and what was set up for it. | `?node` |
-| `POST /api/settings/computer/places/{place}/set-up` | Begin to set a place up; `GET` tells its stage and how it ended. | `?node` |
+| `GET /api/settings/computer/places/{place}/licences` | The licences of others that have to be accepted before the place is set up. | `?node` |
+| `POST /api/settings/computer/places/{place}/set-up` | Begin to set a place up; `GET` tells its stage and how it ended. | `?node` `{accepted}` |
 | `GET /api/settings/config-files` | List whitelisted configuration files without blocking the event loop. |  |
 | `GET /api/settings/config-files/{name}/content` | Read one whitelisted configuration file through the I/O executor. |  |
 | `PUT /api/settings/config-files/{name}/content` | Admin-gated write of one whitelisted configuration file. | `{content*, sha256_expected}` |
@@ -405,6 +406,7 @@ tags:
 | `GET /api/settings/native-tools` | Return metadata for every provider-native built-in tool. |  |
 | `GET /api/settings/node` | Whether creatures run in a process of their own, and what decides it. |  |
 | `PUT /api/settings/node` | Store `process`; null brings the default back. |  |
+| `GET /api/settings/prices` | What a million tokens of one model cost, and whether a subscription pays. | `?model*` |
 | `GET /api/settings/profiles` | Return all configured model profiles in API form. |  |
 | `POST /api/settings/profiles` | Validate and persist a model profile for an existing provider. | `{name*, model*, provider, create_only, catalog_model_id, max_context, max_output, context_window, temperature, reasoning_effort, service_tier, extra_body, provider_native_tools, api_dialect, variation_groups, context_aliases, background}` |
 | `DELETE /api/settings/profiles/{provider}/{name}` | Delete a provider-qualified model profile. |  |

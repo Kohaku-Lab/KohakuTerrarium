@@ -29,11 +29,13 @@ export function canvasPicture(ctx, artifact) {
 /**
  * Provide file links and file media below the calling component; `who()` names the creature
  * the text belongs to. `inSide` marks a side view, which the file can go back to.
+ * A file opens in the Workspace while that is shown, else beside the chat.
  */
 export function provideConversationFiles(ctx, who, { inSide = false } = {}) {
-  provideFileLinks((target) => {
+  provideFileLinks(async (target) => {
     const back = inSide ? ctx.side.value : null
-    ctx.openSide("file", { ...target, scope: fileScope(ctx, who()), back })
+    const payload = { ...target, scope: fileScope(ctx, who()), back }
+    if (!(await ctx.openHere?.value?.(payload))) ctx.openSide("file", payload)
   })
   provideFileMedia(() => fileScope(ctx, who()))
 }

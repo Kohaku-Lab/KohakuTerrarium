@@ -19,6 +19,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +61,8 @@ person watches it in KT and can write to you there.
     kt-link read --last 20       read what was said, also while you were away
     kt-link leave                go
 
+- The user reads your answer in KT, not in the chat you run in: when they write to you
+  there, answer with `kt-link send user "text"`.
 - Hear messages while you work: keep one `kt-link wait` running in the background.
   It ends when a message arrives; read it, act, and start the next one. In a tool
   that cannot wake you, look now and then with `kt-link wait --for 0`.
@@ -107,6 +110,8 @@ If you were invited to the whole KT, you sit in no session and manage all of the
     kt-link call kt_look "at=guide/NAME"                   reads it; it ends with what is
                                                            set in this KT now
     kt-link call kt_look "at=settings"                     all settings with their value
+    kt-link call kt_look "at=usage"                        tokens and cost, by day, session,
+                                                           creature and model
   Answer in a few sentences: what it does, how it is set now, and where they change it,
   with its link as kt_look gives it, `[words](/?open=...)`. It opens in the KT page;
   elsewhere the words have to do. When you have changed something for the user for the
@@ -128,6 +133,15 @@ Write texts in a command without contractions: "I will", not "I'll". A curly ’
 long dash makes Codex on Windows drop the whole command: it hangs, prints nothing, and
 nothing was sent. Then stop it and send the text again in plain characters.
 """
+
+# Any codex command prints this where it cannot write into its own folder.
+_KEPT_IN = b"could not create PATH aliases"
+_IN_SANDBOX = """\
+Codex keeps this command in its sandbox, so no message can wake you. Tell the user that
+one line in ~/.codex/rules/default.rules lets it out, and that Codex has to be started
+again after that:
+prefix_rule(pattern = {words}, decision = "allow")
+Until then look now and then with `kt-link wait --for 0`."""
 
 # A command inside a text: indented, in backticks or behind a colon.
 _COMMAND = re.compile(r"(^ {4}|`|: )kt-link (?=\S)", re.MULTILINE)
@@ -273,6 +287,24 @@ class Place:
         marks = self.path.parent.glob(f"{glob.escape(self.label)}.*.wait")
         now = time.time()
         return any(now - _changed(mark) < _MARK_HOLDS for mark in marks)
+
+    @contextmanager
+    def waking(self) -> Iterator[Callable[[], bool]]:
+        """Make this process the one that wakes the agent; yields whether it still is."""
+        owner, me = self.path.with_suffix(".wakes"), str(os.getpid())
+
+        def is_mine() -> bool:
+            try:
+                return owner.read_text(encoding="utf-8") == me
+            except FileNotFoundError:
+                return False
+
+        owner.write_text(me, encoding="utf-8")
+        try:
+            yield is_mine
+        finally:
+            if is_mine():
+                owner.unlink(missing_ok=True)
 
     def _mark(self) -> Path:
         return self.path.with_name(f"{self.label}.{os.getpid()}.wait")
@@ -544,7 +576,11 @@ def wait_cmd(args: argparse.Namespace) -> None:
     place = my_place(args.as_name)
     with place.listening():
         if args.wake:
-            _wake_forever(place, args.only)
+            thread, codex = _codex_thread(), _codex_with_queue()
+            with place.waking() as is_mine:
+                _wake_until_replaced(
+                    place, args.only, is_mine, partial(_prompt_codex, codex, thread)
+                )
         else:
             _wait_once(place, args)
 
@@ -563,37 +599,50 @@ def _wait_once(place: Place, args: argparse.Namespace) -> None:
             break
     if messages:
         _show(messages, data["name"], args.json)
+        asked = any(m["from"] == "user" and not m["channel"] for m in messages)
+        if asked and not args.json:
+            _note(
+                'The user reads KT, not what you write here: kt-link send user "text"'
+            )
     elif not args.json:
         print("No new messages.")
     # Saved after printing: a command that is killed shows its messages again.
     place.update(cursor=cursor, seen=[])
 
 
-def _wake_forever(place: Place, only: list[str]) -> None:
-    """Tell a Codex session about news each time, until the seat is lost."""
-    thread = os.environ.get("CODEX_THREAD_ID", "")
-    if not thread:
-        raise LinkError("--wake codex works inside a Codex session only.")
-    codex = _codex_with_queue()
+def _codex_thread() -> str:
+    if thread := os.environ.get("CODEX_THREAD_ID", ""):
+        return thread
+    raise LinkError("--wake codex works inside a Codex session only.")
+
+
+def _wake_until_replaced(
+    place: Place,
+    only: list[str],
+    is_mine: Callable[[], bool],
+    prompt: Callable[[str], None],
+) -> None:
+    """Prompt the agent about news each time, until a newer command does it."""
     hint = as_typed(
         f"kt-link has new messages. Read them: kt-link --as {place.label} wait --for 0"
     )
     cursor, first_turn = place.load()["cursor"], time.time() + _FIRST_TURN
-    while True:
+    while is_mine():
         news = _next(place, cursor, None)
         cursor = news["cursor"]
         if not any(_wakes(m, only) for m in news["messages"]):
             continue
         if (left := first_turn - time.time()) > 0:
             time.sleep(left)
-        if not _has_unread(place, only):
+        if not _has_unread(place, only) or not is_mine():
             continue
         before = place.load()["cursor"]
-        _prompt_codex(codex, thread, hint)
+        prompt(hint)
         again = time.time() + _WAKE_AGAIN
-        while time.time() < again and place.load()["cursor"] == before:
+        while time.time() < again and is_mine() and place.load()["cursor"] == before:
             place.still_listening()
             time.sleep(_READ_PAUSE)
+    print("A newer `kt-link wait --wake codex` wakes you now.")
 
 
 def _has_unread(place: Place, only: list[str]) -> bool:
@@ -620,6 +669,10 @@ def _codex_with_queue() -> str:
             "This version of Codex has no `codex queue`, so nothing can wake it. "
             "Update Codex, or run `kt-link wait` and read what it prints."
         )
+    if _KEPT_IN in usage.stderr:
+        python = sys.argv[0].endswith(".py")
+        words = [Path(sys.executable).stem, sys.argv[0]] if python else ["kt-link"]
+        raise LinkError(_IN_SANDBOX.format(words=json.dumps(words)))
     return program
 
 

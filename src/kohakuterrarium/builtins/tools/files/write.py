@@ -7,8 +7,6 @@ import time
 from pathlib import Path
 from typing import Any
 
-import aiofiles
-
 from kohakuterrarium.builtins.tools.files.missing import other_files
 from kohakuterrarium.builtins.tools.media.canvas_preview import build_canvas_preview
 from kohakuterrarium.builtins.tools.registry import register_builtin
@@ -18,8 +16,11 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.guard import check_read_before_write
 from kohakuterrarium.utils.logging import get_logger
+
+aiofiles = deferred_module("aiofiles")
 
 logger = get_logger(__name__)
 

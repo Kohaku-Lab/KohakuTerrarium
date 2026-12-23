@@ -15,6 +15,10 @@ vi.mock("@/features/canvas/store/pearlsApi", () => ({
     failed: vi.fn(),
   },
 }))
+vi.mock("@/platform/api/api", async (original) => {
+  const real = await original()
+  return { ...real, filesAPI: { ...real.filesAPI, saveNew: vi.fn() } }
+})
 vi.mock("@/platform/clipboard/clipboardMedia", () => ({
   copyText: vi.fn(async () => {}),
   copyImage: vi.fn(async () => {}),
@@ -24,6 +28,7 @@ vi.mock("@/platform/clipboard/clipboardMedia", () => ({
 import CanvasSide from "./CanvasSide.vue"
 import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
+import { filesAPI } from "@/platform/api/api"
 import { copyText, saveBlob } from "@/platform/clipboard/clipboardMedia"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 
@@ -143,8 +148,21 @@ describe("CanvasSide", () => {
     expect(at("frame").attributes("data-live")).toBe("false")
 
     await click("pearl-compare")
+    const sides = wrapper.findAll("[data-test='pearl-sides'] figure")
+    expect(sides.map((side) => side.find("figcaption").text())).toEqual(["Version 1", "Version 2"])
+    expect(sides.map((side) => side.find("[data-test='frame']").text())).toEqual([
+      "<p>v1</p>",
+      "<p>v2</p>",
+    ])
+    // Neither side is the running page: using them changes nothing.
+    expect(sides.map((side) => side.find("[data-test='frame']").attributes("data-live"))).toEqual([
+      "false",
+      "false",
+    ])
+    await click("canvas-source")
     expect(at("diff").text()).toBe("<p>v1</p>|<p>v2</p>|html")
-    expect(at("canvas-source").exists()).toBe(false)
+    await click("canvas-source")
+    expect(at("diff").exists()).toBe(false)
     await click("pearl-latest")
     expect(at("pearl-notice").exists()).toBe(false)
     expect(at("diff").exists()).toBe(false)
@@ -189,6 +207,7 @@ describe("CanvasSide", () => {
     await flushPromises()
     await click("pearl-compare")
     expect(at("diff").text()).toBe("# v1|# v2|markdown")
+    expect(at("canvas-source").exists()).toBe(false)
     await click("canvas-more")
     expect(at("canvas-fullscreen").exists()).toBe(false)
     pearlsAPI.blob.mockResolvedValue(new Blob(["# v1"]))
@@ -384,6 +403,11 @@ describe("CanvasSide", () => {
     canvas.select("pearl:alice:w1", "v1")
     await flushPromises()
     await click("pearl-compare")
+    const shownData = wrapper
+      .findAllComponents(AppFrame)
+      .map((one) => one.props("widget").spec.data)
+    expect(shownData).toEqual([{ from: "v1" }, { from: "v2" }])
+    await click("canvas-source")
     expect(at("diff").text()).toContain('"from": "v1"')
     expect(at("diff").text()).toContain("|json")
   })
@@ -425,8 +449,28 @@ describe("CanvasSide", () => {
     expect(copyText).toHaveBeenCalledWith("<p>v2</p>")
     await click("canvas-more")
     await click("canvas-download")
-    expect(saveBlob).toHaveBeenCalledWith(expect.anything(), "Plan.html")
-    expect(pearlsAPI.blob).toHaveBeenLastCalledWith({ session: "g1", creature: "c1" }, "w1", "v2")
+    expect(saveBlob).toHaveBeenCalledWith(expect.any(Blob), "Plan.html")
+    expect(await saveBlob.mock.calls.at(-1)[0].text()).toContain("<p>v2</p>")
+  })
+
+  it("saves the version on view into the working folder, while the session runs", async () => {
+    filesAPI.saveNew.mockResolvedValue({ path: "C:/work/Plan-2.html" })
+    await open([page(version(1), version(2))])
+    canvas.select("pearl:alice:w1", "v1")
+    await flushPromises()
+    await click("canvas-more")
+    await click("canvas-saveToFolder")
+    await flushPromises()
+    const [scope, name, blob] = filesAPI.saveNew.mock.calls[0]
+    expect([scope, name]).toEqual([{ session: "g1", creature: "c1" }, "Plan.html"])
+    expect(await blob.text()).toContain("<p>v1</p>")
+    expect(document.body.textContent).toContain("Saved as C:/work/Plan-2.html")
+    wrapper.unmount()
+
+    await open([page(version(1))], { state: "paused" })
+    await click("canvas-more")
+    expect(at("canvas-download").exists()).toBe(true)
+    expect(at("canvas-saveToFolder").exists()).toBe(false)
   })
 
   it("keeps what is open when a newer pearl arrives, and closes a menu with Esc", async () => {

@@ -12,14 +12,15 @@ from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import Any
 
-import aiofiles
-
 from kohakuterrarium.laboratory.delivery.pace import pace_to
 from kohakuterrarium.laboratory.file_limits import (
     FILES_NAMESPACE,
     STREAM_CHUNK_BYTES,
 )
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+aiofiles = deferred_module("aiofiles")
 
 logger = get_logger(__name__)
 

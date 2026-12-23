@@ -14,11 +14,10 @@ from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.record.folder import (
     GemFolder,
-    gems_folder,
-    saved_gems,
 )
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import GemSettings
+from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.watch.clock import Clock

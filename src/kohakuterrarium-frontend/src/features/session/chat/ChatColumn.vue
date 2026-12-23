@@ -113,7 +113,7 @@ watch(
 const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact })
 const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions })
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
-const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, pages: commandPages(ctx, tabKey), answering: room.answering, onSent: () => viewport.followAfterSend() })
+const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, onSent: () => viewport.followAfterSend() })
 room.useViewport(viewport)
 if (!props.second) useFirstMessage({ chat, tabKey, composer })
 
@@ -305,27 +305,15 @@ onDeactivated(unlisten)
 onUnmounted(unlisten)
 </script>
 
+<style scoped src="@/features/session/chat/transcriptColumn.css"></style>
 <style scoped>
 /* Messages and composer share one centered reading column of a fixed maximum width: resizing the column changes the empty margins first and reflows the text only once the margins are used up. */
 .kt-v2-chatcol {
   --kt-v2-read-width: 58rem;
   container-type: inline-size;
 }
-.kt-v2-transcript :deep(.chat-messages-viewport) {
-  container-type: size;
-}
 .kt-v2-read {
   max-width: var(--kt-v2-read-width);
-}
-.kt-v2-transcript :deep(.kt-conversation-list) {
-  width: 100%;
-  max-width: var(--kt-v2-read-width);
-  margin-inline: auto;
-  padding-inline: 1rem;
-}
-.kt-v2-transcript :deep(.kt-transcript-viewport) {
-  padding-bottom: 1rem;
-  scroll-padding-bottom: 1rem;
 }
 /* A row for the dock where the chat tab puts it on the composer (`--kt-v2-dock-row`). */
 .kt-v2-composer-pad {

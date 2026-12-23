@@ -34,6 +34,7 @@
       <button class="ml-auto text-amber-shadow dark:text-amber-light hover:underline" @click="emit('show-pending', pending[pending.length - 1].id)">{{ t("composer.pendingShow") }}</button>
     </div>
 
+    <ViewingLine v-if="composer.viewing && !guest" :viewing="composer.viewing" />
     <p v-if="movePending" class="text-xs text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
     <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact && !guest" :managed-submit="true" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value" :aria-controls="slashMenuId" :aria-activedescendant="slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedFilesText" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @update:attachments="composer.onAttachmentsChanged" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="composer.onInputChanged" @keydown="onKeydown" @focus="slash.reopen()">
       <template #toolbar>
@@ -46,6 +47,7 @@
       </template>
       <template #suggestions><SlashCommandMenu :id="slashMenuId" :open="slash.open.value" :loading="slash.loading.value" :error="slash.error.value" :entries="slash.entries.value" :selected-index="slash.selectedIndex.value" @choose="composer.pick($event)" @select-index="slash.selectedIndex.value = $event" /></template>
       <template #attachment-icon="{ attachment }"><span class="shrink-0" :class="attachmentIcon(attachment)" /></template>
+      <template #attachment-name="{ attachment }"><PointedName :attachment="attachment" :tab="tabKey || ''" /></template>
       <template #remove-icon><span class="i-carbon-close" /></template>
       <template #file-icon><span class="i-carbon-add" /></template>
       <template #image-icon><span class="i-carbon-image" /></template>
@@ -62,6 +64,7 @@
 <script setup>
 import { computed, nextTick, ref, useId } from "vue"
 
+import PointedName from "@/features/canvas/pointing/PointedName.vue"
 import SlashCommandMenu from "@/features/chat/composer/slash/SlashCommandMenu.vue"
 import GuestPresence from "@/features/guests/GuestPresence.vue"
 import WaitingEventRow from "@/features/chat/message/row/WaitingEventRow.vue"
@@ -69,6 +72,8 @@ import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
 import ComposerContextMeter from "@/features/session/chat/ComposerContextMeter.vue"
 import ComposerModelPicker from "@/features/session/chat/ComposerModelPicker.vue"
+import { attachmentIcon } from "@/features/session/chat/composerAttachments"
+import ViewingLine from "@/features/session/chat/ViewingLine.vue"
 import { useV2T } from "@/features/session/model/v2Strings"
 import AttachSheet from "@/features/session/touch/pick/AttachSheet.vue"
 import PhoneModelChip from "@/features/session/phone/PhoneModelChip.vue"
@@ -142,9 +147,6 @@ function composerActionContext() {
     },
   }
 }
-
-const ICONS = { image: "i-carbon-image text-iolite dark:text-iolite-light", pointing: "i-carbon-touch-1 text-iolite dark:text-iolite-light" }
-const attachmentIcon = ({ kind }) => ICONS[kind] || "i-carbon-document text-aquamarine"
 
 function attachFiles(files, kind) {
   attaching.value = false

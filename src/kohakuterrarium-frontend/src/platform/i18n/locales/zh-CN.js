@@ -390,7 +390,6 @@ export default {
   "settings.keys.deleteFailed": "删除密钥失败",
   "settings.models.storageHint": "自定义模型配置文件储存在 ~/.kohakuterrarium/llm_profiles.yaml",
   "settings.models.deleteConfirm": "要删除此配置文件吗？",
-  "settings.models.backToList": "返回列表",
 
   "settings.models.update": "更新",
   "settings.models.saved": "已保存配置文件“{name}”",
@@ -458,7 +457,7 @@ export default {
   "settings.account.noCredits": "无额度",
   "settings.account.overageLimitReached": "已达超额上限",
 
-  "settings.account.notLoggedIn": "尚未登录 Codex。请先执行 `kt login codex`。",
+  "settings.account.notLoggedIn": "尚未登录 Codex。",
   "settings.account.noDataYet": "尚未取得使用量。刷新以获取最新快照。",
   "settings.account.defaultLimit": "默认限额",
   "settings.account.resetCredit": "速率限制重置",

@@ -143,6 +143,14 @@ async function loadInstance() {
       if (!machine.value) loadedInstance.value = null
       return
     }
+    if (loaded.id !== id && !_matchesInstance(loaded, id)) {
+      // A merge ended it: the tab shows the session it is part of now, at its creature.
+      const [only, ...others] = loadedInstance.value?.creatures || []
+      const { config_name, type } = loaded
+      const meta = { config_name, type, initialTab: only && !others.length ? only.name : null }
+      tabsStore.followSession(id, loaded.id, meta)
+      return
+    }
     loadedInstance.value = loaded
     // Reset chat only when bound to a *truly different* instance
     // (e.g. the session viewer left ``chat._instanceId`` pointing at

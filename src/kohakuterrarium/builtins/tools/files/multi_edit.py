@@ -3,8 +3,6 @@
 from pathlib import Path
 from typing import Any
 
-import aiofiles
-
 from kohakuterrarium.builtins.tools.files.edit import (
     build_result_diff,
     check_edit_guards,
@@ -19,8 +17,11 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.newline import CRLF, LF, detect_newline
 from kohakuterrarium.utils.logging import get_logger
+
+aiofiles = deferred_module("aiofiles")
 
 logger = get_logger(__name__)
 

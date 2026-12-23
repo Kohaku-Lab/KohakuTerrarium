@@ -12,7 +12,11 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Any
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from kohakuterrarium.utils.deferred import deferred_module
+
+PIL = deferred_module("PIL")
+Image = deferred_module("PIL.Image")
+ImageOps = deferred_module("PIL.ImageOps")
 
 DEFAULT_IMAGE_BYTES = 512_000
 MIN_IMAGE_BYTES = 1024
@@ -162,7 +166,7 @@ class ImagePreparer:
                 ValueError,
                 OSError,
                 binascii.Error,
-                UnidentifiedImageError,
+                PIL.UnidentifiedImageError,
                 Image.DecompressionBombError,
                 Image.DecompressionBombWarning,
             ):
@@ -278,7 +282,7 @@ def shrink_image(data: bytes, max_bytes: int) -> tuple[bytes, str]:
     except (
         OSError,
         ValueError,
-        UnidentifiedImageError,
+        PIL.UnidentifiedImageError,
         Image.DecompressionBombError,
         Image.DecompressionBombWarning,
     ):

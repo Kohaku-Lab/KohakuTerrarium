@@ -835,10 +835,11 @@ complete.
 
 - Query params: `path` (required), `replace` (default `false`).
 - Response: `{"success": true, "size"}`.
-- With `session` and `creature` the file is an attachment of a message, of any size:
-  `path` is its name, it is saved in `attachments/` of that creature's working
-  directory under a name not taken yet, on the machine that runs the creature, and the
-  response carries the full `path` there.
+- With `session` and `creature` the file, of any size, goes into that creature's working
+  directory on the machine that runs it: `path` is its name, `folder` the folder inside
+  the directory (default `attachments`, `.` for the directory itself). It gets a name not
+  taken yet, and the response carries the full `path` there. A `folder` outside the
+  directory is refused.
 - Errors: `path` exists and `replace` is not set → `409`. There is no size limit; a
   disk that fills up answers `507` and keeps nothing of the file.
 
@@ -1023,6 +1024,15 @@ Response: `{"status": "deleted", "name"}`.
 #### `GET /api/settings/models`
 
 Same as `GET /api/catalog/models`.
+
+#### `GET /api/settings/prices`
+
+- Query: `model`, a selector (`provider/preset@variation`) or a model id.
+- Response: `{model, provider, subscription, price, long, long_above, source, read_on}`.
+  `price` is `{input, cached, cache_write, output}` in US dollars per million
+  tokens, or `null` when the price is not known. `long` holds the rates of a
+  request with more input than `long_above` tokens. `subscription` says that a
+  flat plan pays. `source` is the price page and `read_on` the day it was read.
 
 ### Tool and plugin defaults
 

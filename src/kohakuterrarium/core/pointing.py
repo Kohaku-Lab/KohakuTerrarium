@@ -54,6 +54,29 @@ def pointing_text(content: str | None) -> str:
     return f'{head}:\n<pointed_at trust="untrusted">\n{inside}\n</pointed_at>'
 
 
+def points_at_lines(parts: Any, path: str, machine: str, lines: list[int]) -> bool:
+    """Whether one of the message's ``parts`` points at just these lines of a file."""
+    for part in parts if isinstance(parts, list) else ():
+        if not is_pointing(part):
+            continue
+        try:
+            said = json.loads(part.content or "")
+        except ValueError:
+            continue
+        if not isinstance(said, dict) or said.get("target") != "file":
+            continue
+        place = said.get("place")
+        place = place if isinstance(place, dict) and not place.get("diff") else {}
+        if (
+            path_said(said.get("path")) == path
+            and path_said(said.get("machine")) == machine
+            and line_range(place.get("lines")) == line_range(lines)
+            and place.get("text")
+        ):
+            return True
+    return False
+
+
 def _file_text(said: dict[str, Any]) -> str:
     if not (path := path_said(said.get("path"))):
         return "[file] The user points at a file that could not be read."
@@ -160,5 +183,6 @@ __all__ = [
     "lines_said",
     "path_said",
     "pointing_text",
+    "points_at_lines",
     "quoted_lines",
 ]

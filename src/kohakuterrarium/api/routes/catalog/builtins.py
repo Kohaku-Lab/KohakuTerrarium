@@ -8,9 +8,6 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from kohakuterrarium.api.routes.catalog._deps import get_workspace_optional
 from kohakuterrarium.llm.profiles.resolve import list_all as list_all_models
-from kohakuterrarium.session.search.embedding import (
-    list_embedding_presets as _list_embedding_presets,
-)
 from kohakuterrarium.studio.catalog.builtins import (
     get_subagent_doc,
     get_tool_doc,
@@ -25,6 +22,11 @@ from kohakuterrarium.studio.catalog.catalog_sources import (
 )
 from kohakuterrarium.studio.editors.plugin_hooks import PLUGIN_HOOKS
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
+from kohakuterrarium.utils.deferred import deferred
+
+_list_embedding_presets = deferred(
+    "kohakuterrarium.session.search.embedding:list_embedding_presets"
+)
 
 router = APIRouter()
 

@@ -1,0 +1,129 @@
+"""``studio/usage``: the tokens of the last days, each once."""
+
+import shutil
+from datetime import datetime, timedelta
+
+import pytest
+
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.persistence.viewer.rollups import graph_total_usage
+from kohakuterrarium.studio.usage import recorded as reading
+from kohakuterrarium.studio.usage.recorded import recorded, recorded_in
+from kohakuterrarium.studio.usage.spent import spent, start_of_day
+
+NOW = datetime(2026, 12, 23, 15).astimezone()
+
+
+@pytest.fixture(autouse=True)
+def _no_index_left():
+    yield
+    close_session_index()
+
+
+class Written:
+    """A session file, written event by event."""
+
+    def __init__(self, folder, name, creature="ann"):
+        self.path = folder / f"{name}.kohakutr"
+        self.creature = creature
+        self.store = SessionStore(self.path)
+        self.store.init_meta(name, "agent", "/p", "/w", [creature])
+
+    def add(self, kind, *, days_ago=0, turn=1, creature="", **data):
+        at = (NOW - timedelta(days=days_ago)).timestamp()
+        who = creature or self.creature
+        self.store.append_event(who, kind, {"ts": at, **data}, turn_index=turn)
+
+    def close(self):
+        self.store.close()
+        return self.path
+
+
+def _busy(folder, name="busy"):
+    """A session with all that must not count twice."""
+    one = Written(folder, name)
+    one.add("session_info", model="gpt-6-sol", llm_name="codex/gpt-6-sol@reasoning=low")
+    one.add("token_usage", prompt_tokens=600, completion_tokens=10)
+    one.add("token_usage", prompt_tokens=400, completion_tokens=10)
+    one.add("turn_token_usage", prompt_tokens=1000, completion_tokens=20)
+    one.add("subagent_call", turn=2, job_id="j", model="claude-haiku-5-5")
+    one.add("subagent_token_usage", turn=2, name="look", job_id="j", prompt_tokens=30)
+    one.add("subagent_result", turn=2, name="look", job_id="j", prompt_tokens=70)
+    one.add("token_usage", turn=2, prompt_tokens=5, cached_tokens=4)
+    one.add("subagent_result", turn=2, name="look", job_id="j", carried=True)
+    helper = "ann:attached:side:1"
+    one.add("turn_token_usage", creature=helper, prompt_tokens=8, cost_usd=0.5)
+    return one
+
+
+def test_the_sum_is_the_one_the_cost_page_shows(tmp_path):
+    one = _busy(tmp_path)
+    rows = recorded(one.store)
+    shown = graph_total_usage(one.store)
+    one.close()
+    assert sum(r.tokens_in for r in rows) == shown["tokens_in"] == 1000 + 70 + 5 + 8
+    assert sum(r.tokens_out for r in rows) == shown["tokens_out"] == 20
+    for name in ("cost_usd", "covered_usd", "covered_tokens", "unpriced_tokens"):
+        assert sum(r.costs[name] for r in rows) == pytest.approx(shown[name] or 0)
+    assert {r.creature for r in rows} == {"ann"}
+    assert {(r.model, r.tokens_in) for r in rows} >= {
+        ("codex/gpt-6-sol", 1000),
+        ("claude-haiku-5-5", 70),
+    }
+
+
+def test_only_the_days_asked_for_and_today_alone(tmp_path):
+    one = Written(tmp_path, "long")
+    for days_ago, tokens in ((40, 1000), (7, 100), (6, 10), (0, 1)):
+        one.add(
+            "turn_token_usage", days_ago=days_ago, turn=tokens, prompt_tokens=tokens
+        )
+    one.close()
+    assert spent(tmp_path, NOW).total().tokens == 11
+    assert spent(tmp_path, NOW).total(start_of_day(NOW)).tokens == 1
+    assert spent(tmp_path, NOW, 1).total().tokens == 1
+    assert spent(tmp_path, NOW, 60).total().tokens == 1111
+
+
+def test_what_a_split_copied_counts_once(tmp_path):
+    path = _busy(tmp_path).close()
+    alone = spent(tmp_path, NOW).total()
+    shutil.copy(path, tmp_path / "part.kohakutr")
+    later = SessionStore(tmp_path / "part.kohakutr")
+    later.append_event(
+        "ann", "turn_token_usage", {"ts": NOW.timestamp(), "prompt_tokens": 3}
+    )
+    later.close()
+    both = spent(tmp_path, NOW)
+    assert both.total().tokens == alone.tokens + 3
+    # Only the three new tokens cost something more.
+    more = both.total().cost["cost_usd"] - alone.cost["cost_usd"]
+    assert more == pytest.approx(3 * 2 / 1_000_000)
+
+
+def test_a_broken_file_is_told_and_the_others_count(tmp_path, monkeypatch):
+    _busy(tmp_path, "good").close()
+    bad = _busy(tmp_path, "bad").close()
+    read = reading.recorded_in
+
+    def one_fails(path):
+        if path == bad:
+            raise OSError("gone")
+        return read(path)
+
+    monkeypatch.setattr("kohakuterrarium.studio.usage.spent.recorded_in", one_fails)
+    found = spent(tmp_path, NOW)
+    assert found.unread == 1 and found.total().tokens == 1103
+
+
+def test_a_file_is_read_again_only_when_it_changed(tmp_path, monkeypatch):
+    path = _busy(tmp_path).close()
+    first = recorded_in(path)
+    assert recorded_in(path) is first
+    store = SessionStore(path)
+    store.append_event("ann", "turn_token_usage", {"ts": 1.0, "prompt_tokens": 2})
+    store.flush()
+    # The writer still has it open.
+    assert len(recorded_in(path)) == len(first) + 1
+    store.close()

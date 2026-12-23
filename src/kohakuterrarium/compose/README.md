@@ -65,6 +65,6 @@ Imports: `terrarium` (`Terrarium`), `core/config/types` (`AgentConfig`),
 
 ## See also
 
-- `../terrarium/creature_host.py`: the `Creature.chat` adapter the runnables drive
+- `../terrarium/creature/host.py`: `Creature.run`, the turn every agent step drives
 - `docs/concepts/python-native/`: philosophy + examples of the algebra
-- `examples/compose/`: runnable pipeline demos
+- `examples/code/`: runnable pipeline demos

@@ -4,21 +4,23 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.routes.catalog._deps import get_workspace_optional
-from kohakuterrarium.studio.editors.codegen.init import get_codegen
-from kohakuterrarium.studio.editors.creatures_crud import render_creature
-from kohakuterrarium.studio.editors.modules_crud import render_module
 from kohakuterrarium.studio.editors.starters import (
     UnknownStarterError,
     list_starters,
     starter_form,
 )
 from kohakuterrarium.studio.editors.utils_paths import sanitize_name
-from kohakuterrarium.studio.editors.wiring import (
-    config_var_of,
-    first_class_name,
-    wiring_entry,
-)
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
+from kohakuterrarium.utils.deferred import deferred
+
+get_codegen = deferred("kohakuterrarium.studio.editors.codegen.init:get_codegen")
+render_creature = deferred(
+    "kohakuterrarium.studio.editors.creatures_crud:render_creature"
+)
+render_module = deferred("kohakuterrarium.studio.editors.modules_crud:render_module")
+config_var_of = deferred("kohakuterrarium.studio.editors.wiring:config_var_of")
+first_class_name = deferred("kohakuterrarium.studio.editors.wiring:first_class_name")
+wiring_entry = deferred("kohakuterrarium.studio.editors.wiring:wiring_entry")
 
 router = APIRouter()
 

@@ -99,6 +99,9 @@ WORDS = {
         "Optionen der Anbieter-Werkzeuge für diese Sitzung ansehen oder überschreiben (z. B. /tool_options <tool> <option>=<value>)"
     ),
     "List active triggers (read-only).": "Aktive Trigger auflisten (nur lesen).",
+    "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
+        "Nicht gesendete Nachrichten: auflisten, mit send [NUMBER] senden oder mit drop [NUMBER] verwerfen"
+    ),
     "Show or switch the creature's working directory: /workspace [<path>]": (
         "Arbeitsordner der Kreatur anzeigen oder wechseln: /workspace [<path>]"
     ),
@@ -462,6 +465,18 @@ WORDS = {
     "Failed to list triggers: {error}": "Trigger nicht lesbar: {error}",
     "No active triggers.": "Keine aktiven Trigger.",
     "Active triggers ({n}):": "Aktive Trigger ({n}):",
+    # /unsent
+    "{n} message was not sent: {first}": "{n} Nachricht wurde nicht gesendet: {first}",
+    "{n} messages were not sent: {first}, …": "{n} Nachrichten wurden nicht gesendet: {first}, …",
+    "(/unsent send sends, /unsent drop discards)": "(/unsent send sendet, /unsent drop verwirft)",
+    "Not sent:": "Nicht gesendet:",
+    "Every message was sent": "Alle Nachrichten wurden gesendet",
+    "No unsent message {number}": "Keine nicht gesendete Nachricht {number}",
+    "Nothing left to do": "Nichts mehr zu tun",
+    "Sent: {text}": "Gesendet: {text}",
+    "Dropped: {text}": "Verworfen: {text}",
+    "Sent {messages}": "{messages} gesendet",
+    "Dropped {messages}": "{messages} verworfen",
     # /repair-images
     "Replaced {n} missing historical image with a text note. Retry your message.": (
         "{n} fehlendes Bild im Verlauf durch einen Texthinweis ersetzt. Sende deine Nachricht noch einmal."

@@ -8,7 +8,6 @@ import asyncio
 import json
 from typing import Literal
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
@@ -20,13 +19,19 @@ from kohakuterrarium.api.routes.identity.node_routing import (
     is_host_target,
 )
 from kohakuterrarium.errors import KTError
-from kohakuterrarium.studio.identity.codex.oauth import (
-    consume_reset_credit_async,
-    get_status,
-    get_usage_async,
-    login_async,
-)
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.deferred import deferred, deferred_module
+
+consume_reset_credit_async = deferred(
+    "kohakuterrarium.studio.identity.codex.oauth:consume_reset_credit_async"
+)
+get_status = deferred("kohakuterrarium.studio.identity.codex.oauth:get_status")
+get_usage_async = deferred(
+    "kohakuterrarium.studio.identity.codex.oauth:get_usage_async"
+)
+login_async = deferred("kohakuterrarium.studio.identity.codex.oauth:login_async")
+
+httpx = deferred_module("httpx")
 
 router = APIRouter()
 

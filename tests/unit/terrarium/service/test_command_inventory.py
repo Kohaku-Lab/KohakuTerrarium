@@ -199,6 +199,7 @@ _BUILTIN_COMMAND_NAMES = {
     "system_prompt",
     "tool_options",
     "triggers",
+    "unsent",
     "workspace",
 }
 

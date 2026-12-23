@@ -10,7 +10,7 @@ logger = get_logger(__name__)
 TOOL_CALL_EXTRA_KEY = "_kt_tool_call_extra"
 
 
-def extract_usage(usage: Any) -> dict[str, int]:
+def extract_usage(usage: Any) -> dict[str, int | float]:
     """Extract KT's standard token-usage dict from SDK usage objects."""
     if not usage:
         return {}
@@ -31,7 +31,27 @@ def extract_usage(usage: Any) -> dict[str, int]:
     reasoning = getattr(completion_details, "reasoning_tokens", None)
     if reasoning is not None:
         result["reasoning_tokens"] = reasoning
+    dollars = _reported_dollars(usage)
+    if dollars is not None:
+        result["cost_usd"] = dollars
     return result
+
+
+def _reported_dollars(usage: Any) -> float | None:
+    """The dollars an endpoint such as OpenRouter says the request cost.
+
+    With a key of the user's own, the maker bills its part (``cost_details``)
+    beside what the endpoint takes.
+    """
+    dollars = delta_field(usage, "cost")
+    if isinstance(dollars, bool) or not isinstance(dollars, (int, float)):
+        return None
+    if delta_field(usage, "is_byok") is True:
+        details = delta_field(usage, "cost_details")
+        upstream = delta_field(details, "upstream_inference_cost") if details else None
+        if isinstance(upstream, (int, float)):
+            dollars += upstream
+    return float(dollars)
 
 
 def delta_field(obj: Any, name: str) -> Any:

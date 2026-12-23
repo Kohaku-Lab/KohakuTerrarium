@@ -7,13 +7,14 @@ sessions.
 from collections.abc import Iterable
 from typing import Any
 
-from kohakuterrarium.session.history.replay import dedupe_adjacent_duplicate_events
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.carried import without_carried
 from kohakuterrarium.studio.persistence.viewer.agents import (
     viewer_agent_names as _agents_for_summary,
 )
 from kohakuterrarium.studio.persistence.viewer.rollups import (
+    COST_NOTES,
+    _as_float,
     _add_usage,
     _aggregate_rollup_contributions,
     _creature_total_usage,
@@ -21,8 +22,13 @@ from kohakuterrarium.studio.persistence.viewer.rollups import (
     _iter_rollup_contributions_from_events,
     _merge_subagents,
     _own_rollups_from_events,
+    cost_notes,
     derive_subagent_turns_from_events,
     list_agent_namespaces,
+    no_usage,
+    priced_events,
+    subagent_total_usage,
+    usage_totals,
 )
 
 
@@ -51,6 +57,7 @@ def _aggregate_rollups(
     prompt = completion = cached = 0
     cost_usd = 0.0
     cost_seen = False
+    notes = dict.fromkeys(COST_NOTES, 0)
     rows = list(rollups)
     seen_turns: set[int] = set()
     for r in rows:
@@ -60,6 +67,8 @@ def _aggregate_rollups(
         prompt += int(r.get("tokens_in") or 0)
         completion += int(r.get("tokens_out") or 0)
         cached += int(r.get("tokens_cached") or 0)
+        for name, value in cost_notes(r).items():
+            notes[name] += value
         c = r.get("cost_usd")
         if c is not None:
             try:
@@ -81,6 +90,7 @@ def _aggregate_rollups(
         "turns": turns,
         "tokens": {"prompt": prompt, "completion": completion, "cached": cached},
         "cost_usd": cost_usd if cost_seen else None,
+        **notes,
     }
 
 
@@ -115,17 +125,20 @@ def _scan_events_for_summary(events: list[dict]) -> dict[str, Any]:
 
 def _namespace_summary_stats(
     store: SessionStore, name: str, kind: str, *, for_graph: bool
-) -> tuple[list[Any], dict[str, Any] | None, dict[str, Any]]:
-    """Return derived rollups, usage, and raw diagnostics for one namespace."""
+) -> tuple[list[Any], tuple[dict[str, Any], dict[str, Any]] | None, dict[str, Any]]:
+    """Return derived rollups, usage, and raw diagnostics for one namespace.
+
+    The usage is that of the whole namespace, and of its sub-agents alone.
+    """
     raw = store.get_events(name)
     diagnostics = _scan_events_for_summary(raw)
-    events = dedupe_adjacent_duplicate_events(raw)
+    events = priced_events(raw)
     stored = store.list_turn_rollups(name)
     if for_graph:
         rows: list[Any] = list(
             _iter_rollup_contributions_from_events(name, kind, events, stored)
         )
-        usage: dict[str, Any] | None = _creature_total_usage(events, stored)
+        usage = (_creature_total_usage(events, stored), subagent_total_usage(events))
     else:
         own_rows = _own_rollups_from_events(name, events, stored)
         sub_rows = derive_subagent_turns_from_events(events, name)
@@ -140,15 +153,15 @@ def build_summary_payload(
     """Aggregate stats for the Overview tab.
 
     When ``agent`` is omitted, sums across every agent listed in
-    ``meta["agents"]``. Hot turns are the top-5 by cost; falls back to
-    top-5 by total tokens when cost is unavailable for the provider.
+    ``meta["agents"]``. Hot turns are the top-5 by cost; turns without a known
+    cost come after them, by total tokens.
     """
     meta = store.load_meta()
     agents = _agents_for_summary(meta, store, agent)
     names = list_agent_namespaces(store) if agent is None else [(agents[0], "main")]
     contributions: dict[str, list[Any]] = {}
     diagnostics: dict[str, dict[str, Any]] = {}
-    graph = {"tokens_in": 0, "tokens_out": 0, "tokens_cached": 0, "cost_usd": None}
+    graph, subagents = no_usage(), no_usage()
     for name, kind in names:
         rows, usage, diag = _namespace_summary_stats(
             store, name, kind, for_graph=agent is None
@@ -156,7 +169,8 @@ def build_summary_payload(
         contributions[name] = rows
         diagnostics[name] = diag
         if usage is not None:
-            _add_usage(graph, usage)
+            _add_usage(graph, usage[0])
+            _add_usage(subagents, usage[1])
 
     if agent is None:
         flat_rollups = _aggregate_rollup_contributions(
@@ -171,22 +185,15 @@ def build_summary_payload(
         # Channel-driven cycles lack turn indexes, so graph token and cost
         # totals use the turn-agnostic sum. Turn counts and hot turns retain
         # their positive-turn-index semantics.
-        totals["tokens"] = {
-            "prompt": graph["tokens_in"],
-            "completion": graph["tokens_out"],
-            "cached": graph["tokens_cached"],
-        }
-        if graph["cost_usd"] is not None:
-            totals["cost_usd"] = graph["cost_usd"]
+        whole = usage_totals(graph)
+        if whole["cost_usd"] is None:
+            del whole["cost_usd"]
+        totals.update(whole, subagents=usage_totals(subagents))
 
-    def _hot_key(r: dict) -> tuple[int, float]:
-        c = r.get("cost_usd")
-        if c is not None:
-            try:
-                return (0, float(c))
-            except (TypeError, ValueError):
-                pass
-        return (1, float(r.get("tokens_in") or 0) + float(r.get("tokens_out") or 0))
+    def _hot_key(r: dict) -> tuple[bool, float]:
+        cost = _as_float(r.get("cost_usd"))
+        tokens = float(r.get("tokens_in") or 0) + float(r.get("tokens_out") or 0)
+        return (cost is not None, tokens if cost is None else cost)
 
     hot_sorted = sorted(flat_rollups, key=_hot_key, reverse=True)[:5]
     hot_turns = [
@@ -194,6 +201,7 @@ def build_summary_payload(
             "agent": r.get("agent"),
             "turn_index": r.get("turn_index"),
             "cost_usd": r.get("cost_usd"),
+            **cost_notes(r),
             "tokens_in": r.get("tokens_in"),
             "tokens_out": r.get("tokens_out"),
         }

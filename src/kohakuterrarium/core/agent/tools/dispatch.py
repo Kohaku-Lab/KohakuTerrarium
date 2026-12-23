@@ -317,6 +317,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             activity_meta["prompt_tokens"] = getattr(result, "prompt_tokens", 0)
             activity_meta["completion_tokens"] = getattr(result, "completion_tokens", 0)
             activity_meta["cached_tokens"] = getattr(result, "cached_tokens", 0)
+            activity_meta.update(getattr(result, "cost", {}))
             activity_meta["tools_used"] = getattr(result, "metadata", {}).get(
                 "tools_used", []
             )
@@ -509,6 +510,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                     "prompt_tokens": getattr(result, "prompt_tokens", 0),
                     "completion_tokens": getattr(result, "completion_tokens", 0),
                     "cached_tokens": getattr(result, "cached_tokens", 0),
+                    **getattr(result, "cost", {}),
                     "interrupted": bool(getattr(result, "interrupted", False)),
                     "cancelled": bool(getattr(result, "cancelled", False)),
                 }
@@ -570,6 +572,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                         existing, "completion_tokens", 0
                     )
                     metadata["cached_tokens"] = getattr(existing, "cached_tokens", 0)
+                    metadata.update(getattr(existing, "cost", {}))
                     metadata["tools_used"] = getattr(existing, "metadata", {}).get(
                         "tools_used", []
                     )
@@ -604,6 +607,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 metadata["prompt_tokens"] = getattr(result, "prompt_tokens", 0)
                 metadata["completion_tokens"] = getattr(result, "completion_tokens", 0)
                 metadata["cached_tokens"] = getattr(result, "cached_tokens", 0)
+                metadata.update(getattr(result, "cost", {}))
                 metadata["tools_used"] = getattr(result, "metadata", {}).get(
                     "tools_used", []
                 )
@@ -656,6 +660,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             metadata["prompt_tokens"] = getattr(result, "prompt_tokens", 0)
             metadata["completion_tokens"] = getattr(result, "completion_tokens", 0)
             metadata["cached_tokens"] = getattr(result, "cached_tokens", 0)
+            metadata.update(getattr(result, "cost", {}))
             metadata["tools_used"] = getattr(result, "metadata", {}).get(
                 "tools_used", []
             )

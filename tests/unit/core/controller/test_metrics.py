@@ -10,6 +10,7 @@ from kohakuterrarium.core.controller.metrics import (
     llm_identity,
     time_llm_call,
 )
+from kohakuterrarium.llm.cost import no_cost
 
 
 class _FakeLLM:
@@ -82,7 +83,25 @@ class TestEmitTokenMetrics:
             "completion": 7,
             "cache_read": 3,
             "cache_write": 1,
+            "cost": {**no_cost(), "unpriced_tokens": 12},
         }
+
+    def test_the_cost_of_a_known_model_goes_along(self, monkeypatch):
+        seen = []
+        monkeypatch.setattr(
+            cm.metrics, "observe_tokens", lambda *a, **k: seen.append(k["cost"])
+        )
+        usage = {"prompt_tokens": 100_000}
+        llm = _FakeLLM("codex", "gpt-6-sol", usage=usage)
+        emit_token_metrics(llm, "codex", "gpt-6-sol")
+        assert seen == [
+            {
+                "cost_usd": 0.2,
+                "covered_usd": 0.2,
+                "covered_tokens": 100_000,
+                "unpriced_tokens": 0,
+            }
+        ]
 
     def test_cache_read_alt_key(self, monkeypatch):
         seen = []

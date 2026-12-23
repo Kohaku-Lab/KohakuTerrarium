@@ -79,6 +79,9 @@ WORDS = {
         "查看或覆盖本会话的提供者原生工具选项（例如 /tool_options <tool> <option>=<value>）"
     ),
     "List active triggers (read-only).": "列出生效中的触发器（只读）。",
+    "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
+        "未发送的消息：列出、send [NUMBER] 发送或 drop [NUMBER] 丢弃"
+    ),
     "Show or switch the creature's working directory: /workspace [<path>]": (
         "显示或切换生物的工作目录：/workspace [<path>]"
     ),
@@ -396,6 +399,18 @@ WORDS = {
     "Failed to list triggers: {error}": "无法列出触发器：{error}",
     "No active triggers.": "没有生效中的触发器。",
     "Active triggers ({n}):": "生效中的触发器（{n}）：",
+    # /unsent
+    "{n} message was not sent: {first}": "有 {n} 条消息未发送：{first}",
+    "{n} messages were not sent: {first}, …": "有 {n} 条消息未发送：{first}、…",
+    "(/unsent send sends, /unsent drop discards)": "（/unsent send 发送，/unsent drop 丢弃）",
+    "Not sent:": "未发送：",
+    "Every message was sent": "所有消息都已发送",
+    "No unsent message {number}": "没有第 {number} 条未发送的消息",
+    "Nothing left to do": "没有需要处理的了",
+    "Sent: {text}": "已发送：{text}",
+    "Dropped: {text}": "已丢弃：{text}",
+    "Sent {messages}": "已发送 {messages}",
+    "Dropped {messages}": "已丢弃 {messages}",
     # /repair-images
     "Replaced {n} missing historical image with a text note. Retry your message.": (
         "已将 {n} 张缺失的历史图片换成文字注记。请重新发送消息。"

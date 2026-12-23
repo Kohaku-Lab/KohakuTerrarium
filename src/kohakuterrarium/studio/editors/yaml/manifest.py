@@ -6,14 +6,20 @@ the loading, saving, and list-entry operations needed by manifest editors.
 """
 
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from ruamel.yaml import YAML
-from ruamel.yaml.comments import CommentedMap, CommentedSeq
+from kohakuterrarium.utils.deferred import deferred_module
+
+if TYPE_CHECKING:
+    from ruamel.yaml import YAML
+    from ruamel.yaml.comments import CommentedSeq
+
+ruamel_yaml = deferred_module("ruamel.yaml")
+comments = deferred_module("ruamel.yaml.comments")
 
 
-def _yaml() -> YAML:
-    y = YAML(typ="rt")
+def _yaml() -> "YAML":
+    y = ruamel_yaml.YAML(typ="rt")
     y.indent(mapping=2, sequence=4, offset=2)
     y.width = 120
     y.preserve_quotes = True
@@ -26,11 +32,11 @@ def load_manifest(path: Path) -> Any:
     Missing and empty files return a fresh ``CommentedMap`` ready for mutation.
     """
     if not path.exists():
-        return CommentedMap()
+        return comments.CommentedMap()
     y = _yaml()
     with path.open("r", encoding="utf-8") as f:
         data = y.load(f)
-    return data if data is not None else CommentedMap()
+    return data if data is not None else comments.CommentedMap()
 
 
 def save_manifest(path: Path, data: Any) -> None:
@@ -42,26 +48,26 @@ def save_manifest(path: Path, data: Any) -> None:
     tmp.replace(path)
 
 
-def ensure_list(doc: Any, key: str) -> CommentedSeq:
+def ensure_list(doc: Any, key: str) -> "CommentedSeq":
     """Return ``doc[key]`` as a mutable round-trip sequence.
 
     Missing or plain-list values are replaced in place without disturbing other
     manifest keys.
     """
     current = doc.get(key)
-    if isinstance(current, CommentedSeq):
+    if isinstance(current, comments.CommentedSeq):
         return current
     if isinstance(current, list):
         # Convert plain lists so subsequent mutations retain round-trip metadata.
-        seq = CommentedSeq(current)
+        seq = comments.CommentedSeq(current)
         doc[key] = seq
         return seq
-    seq = CommentedSeq()
+    seq = comments.CommentedSeq()
     doc[key] = seq
     return seq
 
 
-def entry_by_name(seq: CommentedSeq, name: str) -> dict | None:
+def entry_by_name(seq: "CommentedSeq", name: str) -> dict | None:
     """Return the named mapping from a small manifest sequence."""
     for item in seq:
         if isinstance(item, dict) and item.get("name") == name:
@@ -69,9 +75,9 @@ def entry_by_name(seq: CommentedSeq, name: str) -> dict | None:
     return None
 
 
-def append_entry(seq: CommentedSeq, entry: dict) -> None:
+def append_entry(seq: "CommentedSeq", entry: dict) -> None:
     """Append an entry as a ``CommentedMap`` with stable key order."""
-    wrapped = CommentedMap()
+    wrapped = comments.CommentedMap()
     for k, v in entry.items():
         wrapped[k] = v
     seq.append(wrapped)

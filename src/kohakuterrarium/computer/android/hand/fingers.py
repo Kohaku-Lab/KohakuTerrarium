@@ -29,6 +29,10 @@ class Fingers:
         self._touching = False
         self._held: dict[str, int] = {}
 
+    @property
+    def holding(self) -> bool:
+        return self._touching or bool(self._held)
+
     async def down(self, point: Point) -> None:
         self.at, self._touching = point, True
         await self._touch(messages.DOWN)

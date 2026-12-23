@@ -20,19 +20,19 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
             "type": "object",
             "properties": {
                 "at": _text(
-                    "A session, session/creature, session/#channel or project; or "
-                    "'waiting', 'recent', "
-                    "'catalog', 'projects', 'machines'; 'guide' (the documentation, "
-                    "a page is 'guide/NAME'); 'settings' (all with their values, one "
-                    "is 'settings/NAME'). Empty: all running sessions."
+                    "A session, session/creature, session/#channel or project; "
+                    "'waiting', 'recent', 'catalog', 'projects', 'machines'; "
+                    "'guide' (documentation; a page: 'guide/NAME'); 'settings' "
+                    "(one: 'settings/NAME'); 'usage' (tokens, cost, "
+                    "subscriptions; 'usage/30': 30 days). Empty: what runs."
                 ),
                 "search": _text(
-                    "Words to find in saved and running sessions; with at='guide' or "
+                    "Words to find in all sessions; with at='guide' or "
                     "'settings' in these."
                 ),
                 "last": {
                     "type": "integer",
-                    "description": "How many exchanges (3) or channel messages (10) to read.",
+                    "description": "Exchanges (3) or channel messages (10) to read.",
                 },
             },
         },
@@ -50,9 +50,9 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                 "title": _text("What the user reads in lists."),
                 "with": _text(
                     "Creature or team from kt_look at='catalog', or a saved session. "
-                    "Empty: a creature that can read, write and run commands."
+                    "Empty: one that can read, write and run commands."
                 ),
-                "project": _text("Project or full folder path to work in."),
+                "project": _text("Project, or full path of a folder."),
                 "model": _TEXT,
             },
             "required": ["task", "title"],
@@ -73,7 +73,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                 ),
                 "text": _TEXT,
                 "reply_to": _text(
-                    "Id of the channel message this answers, as kt_look shows it."
+                    "Id of the channel message it answers, from kt_look."
                 ),
                 "files": {
                     "type": "array",
@@ -129,7 +129,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                     "type": "string",
                     "enum": ["idea", "open", "waiting", "done", "dropped"],
                 },
-                "note": _text("Where it stands now, or what came out."),
+                "note": _text("Where it stands, or what came out."),
                 "session": _text("The session that works on it; you hear from it."),
                 "wake": _text(
                     "'in 40m', '2026-12-24 09:00', 'tomorrow 09:00', 'daily 08:30', "

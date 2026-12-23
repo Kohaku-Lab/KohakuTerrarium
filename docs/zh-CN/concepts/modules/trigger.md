@@ -56,7 +56,7 @@ trigger manager 会为每个已注册 trigger 启动一个背景作业。每个�
 
 - **周期性 Agent**。 每小时触发一次的 `timer`，可以让某只生物定期重新整理它对文件系统或某组指标的观察。
 - **跨生物连线**。 `channel` trigger 是让以频道为基础的生态瓶通讯成立的机制。对于确定性的 pipeline 边，框架也会在生物宣告 `output_wiring` 时，于回合结束发出 `creature_output` 事件，见 [生态瓶](../multi-agent/terrarium.md)。
-- **由上下文驱动的摘要**。 `context` trigger 可以对快速更新做 debounce，等共享状态稳定后再派遣 `summarize` 子 Agent。
+- **由上下文驱动的摘要**。 `context` trigger 可以对快速更新做 debounce，等共享状态稳定后再派遣 `summarize` 子代理。
 - **运行时排程**。 `add_schedule` setup tool 让 Agent 能在运行时安装时钟对齐的重复唤醒，而不必把它硬编码进 `triggers:`。
 - **自适应监控器**。 某个自订 trigger 的 `fire()` 若内部跑一只小型嵌套 Agent，就能依据判断而不是固定规则来决定*何时*唤醒外层生物。参见 [patterns](../patterns.md)。
 

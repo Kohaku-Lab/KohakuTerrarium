@@ -1120,6 +1120,7 @@ backends:
     api_key_env: str
     provider_name: str                  # compatibility identity for native tools
     provider_native_tools: [str, ...]   # auto-injected native tools this backend serves
+    subscription: true | false          # set when a flat plan pays for the tokens
 
 presets:
   <preset-name>:

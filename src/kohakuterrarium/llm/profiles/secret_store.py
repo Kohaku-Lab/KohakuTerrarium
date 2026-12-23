@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 from types import ModuleType
 
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.logging import get_logger
 
@@ -28,11 +28,11 @@ class SecretStoreError(RuntimeError):
 
 
 def _settings_path() -> Path:
-    return config_dir() / "secret-store.json"
+    return config_path() / "secret-store.json"
 
 
 def _index_path() -> Path:
-    return config_dir() / "keychain-index.json"
+    return config_path() / "keychain-index.json"
 
 
 def _keyring() -> ModuleType | None:

@@ -45,15 +45,15 @@ class NoFactory:
 
 @pytest.fixture
 def kt_home(tmp_path, monkeypatch):
-    """Isolated config root; restores ``sys.path``, imported modules and preset caches."""
+    """Isolated config root; restores ``sys.path``, preset caches and its own modules."""
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
     monkeypatch.setattr(sys, "path", list(sys.path))
     monkeypatch.setattr(presets_mod, "_all_presets_cache", None)
     monkeypatch.setattr(presets_mod, "_all_presets_key", None)
-    before = set(sys.modules)
     yield tmp_path
-    for name in set(sys.modules) - before:
-        sys.modules.pop(name, None)
+    for name, module in list(sys.modules.items()):
+        if str(getattr(module, "__file__", None) or "").startswith(str(tmp_path)):
+            sys.modules.pop(name, None)
 
 
 def install_backend_package(
