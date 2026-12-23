@@ -16,7 +16,8 @@ what was spent, knowing what spends it, and setting limits.
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Tokens and estimated cost of an open session | The session's Settings → **Cost** | In full screen (`ctrl+t`): Settings (`alt+5`) → **Cost** | |
+| Tokens and estimated cost of an open session | The session's Settings → **Cost**, or **Status** → **Usage** | In full screen (`ctrl+t`): Settings (`alt+5`) → **Cost** | |
+| Tokens and estimated cost by model, since KT started | **Lab** → **Open stats** → **Tokens** | | |
 | Tokens per turn of a saved session | **History** → **View** → **Cost** | | |
 | What is left of a Codex or Grok subscription | Settings → **Account** | | |
 | A cheaper model | [Models and keys](models-and-keys.md) | `/model` | `kt model default <name>` |

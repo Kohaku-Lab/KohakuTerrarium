@@ -15,7 +15,8 @@ tags:
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 看打开中会话的 token 与估计费用 | 会话的设置 → **费用** | 全屏（`ctrl+t`）的 Settings（`alt+5`） → **Cost** | |
+| 看打开中会话的 token 与估计费用 | 会话的设置 → **费用**，或 **状态** → **用量** | 全屏（`ctrl+t`）的 Settings（`alt+5`） → **Cost** | |
+| 看 KT 启动以来各模型的 token 与估计费用 | **Lab** → **打开统计** → **Token** | | |
 | 看已保存会话每一轮的 token | **历史** → **查看** → **Cost** | | |
 | 看 Codex 或 Grok 订阅还剩多少 | 设置 → **账户** | | |
 | 换便宜一点的模型 | [模型与密钥](models-and-keys.md) | `/model` | `kt model default <name>` |
