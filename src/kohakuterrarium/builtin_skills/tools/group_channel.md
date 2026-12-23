@@ -20,7 +20,7 @@ Manages channels, who listens or sends on them, and reads what was said.
 | direction | string | no | `listen`, `send` or `both`, for `wire` / `unwire` |
 | description | string | no | Shown to every member; for `create` / `update` |
 | closed | boolean | no | `create` / `update`: only your side adds members |
-| limit | integer | no | `read`: how many, default 20 |
+| limit | integer | no | `read`: default 20 |
 | before | string | no | `read` the ones before this message id |
 | around | string | no | `read` the ones beside this message id |
 
@@ -31,9 +31,9 @@ Manages channels, who listens or sends on them, and reads what was said.
 - You change or delete a channel your team made or that only your team uses,
   and may take others off one your team made. They are told.
 - A creature's own inbox channel is closed.
-- `wire` needs an existing channel; `create` it first. To reach one member
-  use `group_send`.
-- A new listener gets messages from then on; `read` shows the earlier ones.
+- `wire` needs an existing channel; `create` it first. To reach one
+  member use `group_send`.
+- A new listener gets messages from then on; `read` shows earlier ones.
 - Refused when it would cut the group in two, unless you are privileged.
 
 ## Reference
