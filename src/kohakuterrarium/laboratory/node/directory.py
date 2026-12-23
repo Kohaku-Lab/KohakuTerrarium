@@ -7,9 +7,10 @@ from typing import Any
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.protocols import LabLink, LabNode
+from kohakuterrarium.terrarium.creature.model_names import model_names_read
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
-from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.terrarium.service.dto import creature_to_info
 from kohakuterrarium.terrarium.service.wire import (
     pack_creature_info,
     pack_graph_topology,
@@ -46,7 +47,6 @@ class DirectoryReporter:
         about: About = _nothing,
     ) -> None:
         self._engine = engine
-        self._service = LocalTerrariumService(engine)
         self._node = lab_node
         self._describe = describe
         self._about = about
@@ -55,6 +55,9 @@ class DirectoryReporter:
         self._told: dict[str, dict[str, Any]] = {}
         self._told_about: dict[str, Any] = {}
         self._sending = asyncio.Lock()
+        # Reports asked for so far, and those that a sent report covers.
+        self._asked = 0
+        self._covered = 0
         self._following: asyncio.Task | None = None
 
     def start(self) -> None:
@@ -83,8 +86,16 @@ class DirectoryReporter:
             await asyncio.gather(waiting, return_exceptions=True)
 
     async def report(self) -> None:
-        """Send the graphs that differ from what the host knows."""
+        """Send the graphs that differ from what the host knows.
+
+        Calls that wait for a running report share the next one.
+        """
+        self._asked += 1
+        mine = self._asked
         async with self._sending:
+            if self._covered >= mine:
+                return
+            covers = self._asked
             link = self._node.link if isinstance(self._node, LabLink) else 1
             if not link:
                 return
@@ -98,6 +109,7 @@ class DirectoryReporter:
             }
             changed |= dict.fromkeys(self._told.keys() - now.keys())
             if not changed and not full and about == self._told_about:
+                self._covered = covers
                 return
             await self._node.notify(
                 to_node=HOST_NODE_ID,
@@ -106,22 +118,24 @@ class DirectoryReporter:
                 body={"full": full, "graphs": changed, "about": about},
             )
             self._told, self._told_about, self._link = now, about, link
+            self._covered = covers
 
     async def _read(self, told: Mapping[str, dict[str, Any]]) -> dict[str, Any]:
         """Every graph; one that did not change is the entry of ``told`` itself."""
         packed: dict[str, list[dict[str, Any]]] = {}
-        for info in await self._service.list_creatures():
-            packed.setdefault(info.graph_id, []).append(pack_creature_info(info))
         found = {}
-        for graph in self._engine.list_graphs():
-            graph_id = graph.graph_id
-            now = {
-                "topology": pack_graph_topology(graph),
-                "creatures": packed.get(graph_id, []),
-                "facts": self._describe(self._engine, graph_id),
-            }
-            before = told.get(graph_id)
-            found[graph_id] = before if now == before else now
+        async with model_names_read(self._engine.list_creatures()):
+            for info in map(creature_to_info, self._engine.list_creatures()):
+                packed.setdefault(info.graph_id, []).append(pack_creature_info(info))
+            for graph in self._engine.list_graphs():
+                graph_id = graph.graph_id
+                now = {
+                    "topology": pack_graph_topology(graph),
+                    "creatures": packed.get(graph_id, []),
+                    "facts": self._describe(self._engine, graph_id),
+                }
+                before = told.get(graph_id)
+                found[graph_id] = before if now == before else now
         return found
 
 
