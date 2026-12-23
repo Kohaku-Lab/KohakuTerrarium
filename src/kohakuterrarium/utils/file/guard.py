@@ -5,14 +5,17 @@ Provides three independent guards used by file-manipulating tools:
 
 1. **Read state tracking**: Records which files the model has read,
    enforces read-before-write/edit, detects staleness via mtime.
-2. **Path boundary check**: Warns or blocks access to files outside
-   the agent's working directory. First attempt to a new outside
-   path is blocked with a warning; retrying the same path is allowed.
+2. **Path boundary check**: Notes or blocks access to files outside
+   the agent's working directory. A noted path is used normally; the
+   tool result says once that it lies outside.
 3. **Binary file detection**: Prevents reading/editing binary files
    that would produce garbled output.
 """
 
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -121,17 +124,26 @@ def check_read_before_write(
 # -- Path Boundary Guard ---------------------------------------------------
 
 PWD_GUARD_MODES = ("warn", "block", "off")
+_notes: ContextVar[list[str] | None] = ContextVar("outside_path_notes", default=None)
+
+
+@contextmanager
+def noting_outside_paths() -> Iterator[list[str]]:
+    """Collect what the guard notes about the paths one tool call uses."""
+    notes: list[str] = []
+    token = _notes.set(notes)
+    try:
+        yield notes
+    finally:
+        _notes.reset(token)
 
 
 class PathBoundaryGuard:
-    """Warns or blocks file access outside the working directory.
-
-    First access to a path outside cwd is blocked with a warning.
-    If the same path is retried, it is allowed (the model acknowledged
-    the warning and chose to proceed).
+    """Notes or blocks file access outside the working directory.
 
     Modes:
-    - "warn": first attempt blocked with warning, retry allowed
+    - "warn": allowed; the first use of a path is noted for the tool result
+      (see :func:`noting_outside_paths`)
     - "block": always blocked
     - "off": no checks
     """
@@ -139,8 +151,7 @@ class PathBoundaryGuard:
     def __init__(self, cwd: str | Path, mode: str = "warn") -> None:
         self.cwd = str(Path(cwd).resolve())
         self.mode = mode
-        # Paths that have been warned once (allowed on retry)
-        self._warned_paths: set[str] = set()
+        self._noted_paths: set[str] = set()
         # Exact files materialized from user-supplied inline attachments.
         # The owning controller revokes them when its live session ends.
         self._session_allowed_paths: set[str] = set()
@@ -159,10 +170,7 @@ class PathBoundaryGuard:
         return frozenset(self._session_allowed_paths)
 
     def check(self, path: str) -> str | None:
-        """Check if a path is within the working directory boundary.
-
-        Returns a warning/error message if blocked, or None if allowed.
-        """
+        """Return why ``path`` is blocked, or None when the call may use it."""
         if self.mode == "off":
             return None
 
@@ -190,15 +198,13 @@ class PathBoundaryGuard:
                 f"({self.cwd}). This operation is not allowed."
             )
 
-        # "warn" mode: first attempt is blocked, retry is allowed
-        if str(resolved) in self._warned_paths:
-            return None  # already warned, allow this time
-
-        self._warned_paths.add(str(resolved))
-        return (
-            f"Warning: '{path}' is outside the working directory ({self.cwd}). "
-            "If this is intentional, retry the same operation to proceed."
-        )
+        notes = _notes.get()
+        if notes is not None and str(resolved) not in self._noted_paths:
+            self._noted_paths.add(str(resolved))
+            notes.append(
+                f"Note: '{path}' is outside the working directory ({self.cwd})."
+            )
+        return None
 
 
 # -- Binary File Detection -------------------------------------------------

@@ -78,7 +78,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `disable_provider_tools` | list[str] | `[]` | no | Opt out of provider-native tools auto-injected by the active backend. |
 | `max_iterations` | int \| null | `null` | no | Shared iteration budget for the parent controller and inheriting sub-agents. |
 | `sanitize_orphan_tool_calls` | bool | `true` | no | Drop orphan tool-call/tool-result fragments before sending history to the provider. |
-| `pwd_guard` | str | `"warn"` | no | File access outside the working directory: `warn` (the first attempt on a path is refused with a warning, a retry proceeds), `block` (always refused), or `off` (no check). The working directory is a default, not a sandbox; use the `sandbox` plugin for real capability limits. |
+| `pwd_guard` | str | `"warn"` | no | File access outside the working directory: `warn` (allowed; the result says so the first time a path is used), `block` (always refused), or `off` (no check). The working directory is a default, not a sandbox; use the `sandbox` plugin for real capability limits. |
 
 ### Controller block
 

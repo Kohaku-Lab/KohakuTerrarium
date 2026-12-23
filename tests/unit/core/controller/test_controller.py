@@ -954,7 +954,6 @@ class TestResolveFilePart:
         path = joined.split("Path: ", 1)[1].split()[0]
         assert Path(path).is_file()
         assert guard.session_allowed_paths == frozenset({str(Path(path).resolve())})
-        assert guard._warned_paths == set()
         assert env.executor._build_tool_context().path_guard is guard
 
         written = await WriteTool().execute(
@@ -977,13 +976,18 @@ class TestResolveFilePart:
         )
 
         unrelated = tmp_path / "outside.txt"
-        unrelated.write_text("must stay guarded")
+        unrelated.write_text("from elsewhere")
+        named = await env.controller._resolve_file_part(
+            FilePart(name="outside.txt", path=str(unrelated))
+        )
+        assert "from elsewhere" in " ".join(getattr(p, "text", "") for p in named)
+        guard.mode = "block"
         blocked = await env.controller._resolve_file_part(
             FilePart(name="outside.txt", path=str(unrelated))
         )
         blocked_text = " ".join(getattr(p, "text", "") for p in blocked)
         assert "outside the working directory" in blocked_text
-        assert str(unrelated.resolve()) in guard._warned_paths
+        assert "from elsewhere" not in blocked_text
 
         env.controller.cleanup_inline_files()
         assert not Path(path).exists()

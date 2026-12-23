@@ -172,7 +172,7 @@ Each registered workspace loads its own runtime on its first tool call and keeps
 | `unavailable` | The last load failed, for example because the directory was deleted; see `error`. The next call retries the load |
 | `draining` | Being removed; new calls are rejected |
 
-Workspace runtimes are independent: each has its own job list, file-read history, `pwd_guard` allowances and delegation sessions. In tool results, `instance_id` identifies that workspace runtime and `server_instance_id` identifies the endpoint instance as a whole.
+Workspace runtimes are independent: each has its own job list, file-read history and delegation sessions. In tool results, `instance_id` identifies that workspace runtime and `server_instance_id` identifies the endpoint instance as a whole.
 
 ### Management commands while running
 
@@ -274,7 +274,7 @@ Omitting `tools` enables the nine tools above. Tool names must be unique, and `t
 
 The top level of the MCP tool configuration does not accept `workspace`, controller notification settings, LLM profiles, prompts, triggers, compact or AgentConfig inheritance; these fields are rejected explicitly rather than silently ignored. To have a local model perform tasks, use the delegation target configuration in the next section.
 
-The workspace directory is the default execution location, **not a sandbox**. KT's existing read-before-write, stale-read checks, path guard and execution policies still apply. `pwd_guard` controls access to paths outside the workspace. The default `warn` blocks the first operation on a given outside path and returns a warning; repeating it on the same path proceeds. `block` always refuses; `off` performs no check. Allowances apply only within that workspace's current runtime and are shared by every client using that workspace; another workspace needs its own allowance.
+The workspace directory is the default execution location, **not a sandbox**. KT's existing read-before-write, stale-read checks, path guard and execution policies still apply. `pwd_guard` controls access to paths outside the workspace. The default `warn` allows them and says so in the result the first time a path is used; `block` always refuses; `off` performs no check.
 
 ### Execution plugins and their limits
 
@@ -474,7 +474,7 @@ Supervisor and tunnel diagnostics are stored as `server.log` and `tunnel.log` un
 
 The full secret URL is a **bearer credential**, not OAuth or a ChatGPT account identity; anyone holding the URL can use the tools of every workspace registered on the endpoint. `setup` summaries, status and the JSON output of lifecycle commands hide the secret, but the human-readable ready output of `start` and `restart`, and the `url` command, display the full URL on purpose. Clients can only view registered workspaces; they cannot register or remove workspaces or change configuration remotely.
 
-Isolation between workspaces is **runtime-state isolation, not permission isolation**. Each workspace has its own jobs, file-read history, `pwd_guard` allowances and delegation sessions, but they run in the same process under the same secret, and tools such as `bash` can reach paths outside the workspace anyway. Do not treat different workspaces as a security boundary; when you need genuinely separate access scopes, use different configuration environments (different secrets and processes) and consider operating-system-level isolation.
+Isolation between workspaces is **runtime-state isolation, not permission isolation**. Each workspace has its own jobs, file-read history and delegation sessions, but they run in the same process under the same secret, and tools such as `bash` can reach paths outside the workspace anyway. Do not treat different workspaces as a security boundary; when you need genuinely separate access scopes, use different configuration environments (different secrets and processes) and consider operating-system-level isolation.
 
 All authenticated clients of one workspace share its read history, jobs, and access to its delegation sessions and history. Do not treat different clients or conversations as permission boundaries.
 

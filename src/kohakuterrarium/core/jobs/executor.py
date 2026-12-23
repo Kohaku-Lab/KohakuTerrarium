@@ -22,11 +22,12 @@ from kohakuterrarium.core.jobs.job import (
     generate_job_id,
 )
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
-from kohakuterrarium.core.tools.output import normalize_tool_result
+from kohakuterrarium.core.tools.output import normalize_tool_result, with_note
 from kohakuterrarium.llm.media.reference import store_media_scope
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.tool.base import BaseTool, Tool, ToolContext, ToolResult
 from kohakuterrarium.parsing.events import ToolCallEvent
+from kohakuterrarium.utils.file.guard import noting_outside_paths
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import default_workdir
 from kohakuterrarium.utils.timeouts import resolve_timeout_arg
@@ -266,7 +267,7 @@ class Executor(ExecutorContextMixin):
             )
             # Session images a tool reads are in the folder of the agent's own session.
             store = getattr(context.agent, "session_store", None)
-            with store_media_scope(store):
+            with store_media_scope(store), noting_outside_paths() as notes:
                 if tool.tool_name == "bash":
                     result = await self._run_bash(
                         tool,
@@ -295,6 +296,8 @@ class Executor(ExecutorContextMixin):
                         self._serial_lock.release()
                 else:
                     result = await exec_fn(args, context=context)
+            if notes and result.success:
+                result.output = with_note(result.output, "\n".join(notes))
             max_output = tool.config.max_output if isinstance(tool, BaseTool) else 0
             normalized, metadata = normalize_tool_result(
                 tool,
