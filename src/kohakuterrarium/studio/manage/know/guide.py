@@ -156,8 +156,8 @@ def where_to_set(language: str, name: str) -> str:
     return ""
 
 
-def search(language: str, words: str) -> str:
-    """The sections that fit best, each under the name it is read by."""
+def search(language: str, words: str) -> tuple[str, str]:
+    """The sections that fit best, each under the name it is read by; and the best page."""
     terms = _terms(words)
     terms = [term for term in terms if term not in _ASKING] or terms
     best: dict[str, tuple[float, Section]] = {}
@@ -168,13 +168,13 @@ def search(language: str, words: str) -> str:
                 best[path] = (score, section)
     found = sorted(best.values(), key=lambda one: -one[0])[:FOUND]
     if not found:
-        return "No page has these words. at='guide' lists all of them."
+        return "No page has these words. at='guide' lists all of them.", ""
     lines = ["Read one with at='guide/NAME'."]
     for _, section in found:
         page = section.page
         name = page.name + (f"#{section.heading}" if section.heading else "")
         lines.append(f"- {name}: {page.title}. {_snippet(section, terms)}")
-    return "\n".join(lines)
+    return "\n".join(lines), found[0][1].page.name
 
 
 def sections_of(page: Page) -> list[Section]:

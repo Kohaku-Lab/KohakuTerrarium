@@ -1,5 +1,7 @@
 """``studio/manage/know/guide.py``: the documentation, listed, searched and read."""
 
+import os
+
 import pytest
 
 from kohakuterrarium.errors import NotFoundError
@@ -73,14 +75,15 @@ def test_where_to_set_gives_only_the_table(docs):
 
 
 def test_a_search_finds_the_section_and_other_languages(docs):
-    found = guide.search("en", "How do I set the teapots?").splitlines()
+    text, page = guide.search("en", "How do I set the teapots?")
+    found = text.splitlines()
+    assert page == "tea"
     assert found[1].startswith("- tea#Where to set it: Tea: a drink.")
     assert not any("README" in line or "secret" in line for line in found)
-    assert "- tea" in guide.search("zh-TW", "茶壺在哪裡")
-    assert "- concepts/deep/water: Water" in guide.search("zh-TW", "boiled")
-    assert guide.search("en", "zebra") == (
-        "No page has these words. at='guide' lists all of them."
-    )
+    assert "- tea" in guide.search("zh-TW", "茶壺在哪裡")[0]
+    assert "- concepts/deep/water: Water" in guide.search("zh-TW", "boiled")[0]
+    none, page = guide.search("en", "zebra")
+    assert none.startswith("No page has these words.") and page == ""
 
 
 def test_a_changed_page_is_read_again(docs):
@@ -88,8 +91,7 @@ def test_a_changed_page_is_read_again(docs):
     file = docs / "en/guides/tea.md"
     before = file.stat().st_mtime_ns
     file.write_text("# Oolong\n", encoding="utf-8")
-    if file.stat().st_mtime_ns == before:
-        pytest.skip("the clock of this file system is too coarse")
+    os.utime(file, ns=(before + 10**9, before + 10**9))
     assert "Oolong" in guide.read("en", "tea")
 
 
@@ -128,7 +130,7 @@ def test_without_documentation_it_says_so(tmp_path, monkeypatch):
 )
 def test_the_documentation_answers_what_newcomers_ask(asked, page):
     language = "en" if asked.isascii() else "zh-TW"
-    first = guide.search(language, asked).splitlines()[1:5]
+    first = guide.search(language, asked)[0].splitlines()[1:5]
     assert any(line[2:].split(":")[0].split("#")[0] == page for line in first), first
 
 

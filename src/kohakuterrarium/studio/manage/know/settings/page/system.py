@@ -217,6 +217,7 @@ ENTRIES = (
         _first_model,
         "models-and-keys",
         words=("begin", "start", "first run"),
+        matters_in=("getting-started",),
     ),
     setting(
         "setup",

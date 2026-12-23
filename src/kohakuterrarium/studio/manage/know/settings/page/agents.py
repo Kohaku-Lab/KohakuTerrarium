@@ -102,6 +102,7 @@ ENTRIES = (
         _summaries,
         "sessions",
         words=("cost", "title"),
+        matters_in=("cost",),
     ),
     setting(
         "runtime",

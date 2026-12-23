@@ -14,6 +14,7 @@ from kohakuterrarium.studio.identity.mcp.servers import save_servers
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.know import guide
+from kohakuterrarium.studio.manage.know.look import know
 from kohakuterrarium.studio.manage.know.settings.entry import Here
 from kohakuterrarium.studio.manage.know.settings.show import ENTRIES, show, visible
 from kohakuterrarium.utils import log_files
@@ -241,6 +242,35 @@ async def test_a_user_of_an_account_sees_only_their_own(tmp_path):
         await show(here, "keys")
     # Without a word of the server an account is taken for an ordinary one.
     assert visible(_here(tmp_path, user_id=2)) == visible(here)
+
+
+async def test_a_page_of_the_guide_ends_with_what_is_set_now(tmp_path):
+    here = _here(tmp_path)
+    log_files.save_settings({"keep_days": 9})
+    for name, search in (
+        ("settings", ""),
+        ("guides/settings.md", ""),
+        ("", "log files"),
+    ):
+        text = await know(here.service, here.reach, "guide", name, search)
+        _, _, now = text.partition("## In this KT now")
+        assert "Now: deleted after 9 days. [logs](/?open=settings/software/logs)" in now
+    cost = await know(here.service, here.reach, "guide", "cost", "")
+    assert "Now: default none" in cost.partition("## In this KT now")[2]
+    for name in ("concepts", "concepts/foundations/what-is-an-agent"):
+        assert "In this KT now" not in await know(
+            here.service, here.reach, "guide", name, ""
+        )
+    # An account hears nothing of what it does not have.
+    bob = _here(tmp_path, user_id=2, runs_host=False)
+    text = await know(bob.service, bob.reach, "guide", "asking-before-changes", "")
+    assert "In this KT now" not in text
+
+
+def test_every_page_a_setting_matters_in_exists():
+    for entry in ENTRIES:
+        for page in entry.matters_in:
+            assert guide.find("en", page).name == page
 
 
 async def test_one_entry_a_section_and_a_search(tmp_path):

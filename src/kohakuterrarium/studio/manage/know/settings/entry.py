@@ -56,7 +56,8 @@ class Entry:
     when no page has it. ``there`` says whether the user has that page now. ``now``
     gives the value in a few words, ``more`` lines of detail; both may be coroutines,
     and plain ones may block. ``guide`` is the page of the
-    documentation whose table says where it is set. ``host`` marks what only the one
+    documentation whose table says where it is set, and ``matters_in`` are others whose
+    readers want to know its value. ``host`` marks what only the one
     who runs the KT sees.
     """
 
@@ -69,6 +70,7 @@ class Entry:
     host: bool = True
     words: tuple[str, ...] = ()
     cards: tuple[str, ...] = ()
+    matters_in: tuple[str, ...] = ()
     there: Callable[[Here], bool] = lambda here: True
 
     def address(self, here: Here) -> str:

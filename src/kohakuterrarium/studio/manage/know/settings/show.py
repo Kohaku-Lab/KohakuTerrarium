@@ -25,6 +25,10 @@ _HEAD = (
     "All settings with their value now. settings/NAME says more about one, and where a "
     "person sets it: page, ktui, command. The address behind each opens it in the page."
 )
+_SET_NOW = (
+    "## In this KT now\n\nTell the user what of this matters, with its link; write the "
+    "words between [ ] in the user's language."
+)
 _OTHERS = "The other settings of this KT belong to whoever runs it."
 
 
@@ -52,6 +56,20 @@ async def show(here: Here, name: str = "", search: str = "") -> str:
         )
     if not here.runs_host:
         lines.append(_OTHERS)
+    return "\n".join(lines)
+
+
+async def set_now(here: Here, page: str) -> str:
+    """How the things of a page of the guide are set in this KT; empty without any."""
+    entries = [e for e in visible(here) if page in (e.guide, *e.matters_in)]
+    if not entries:
+        return ""
+    values = await asyncio.gather(*(entry.value(here) for entry in entries))
+    lines = [_SET_NOW]
+    for entry, value in zip(entries, values):
+        address = entry.address(here)
+        link = f" [{entry.id}]({address})" if address else ""
+        lines.append(f"- {entry.about} Now: {value}.{link}")
     return "\n".join(lines)
 
 
@@ -96,4 +114,4 @@ def _fitting(entries: Iterable[Entry], search: str) -> list[Entry]:
     return [entry for score, entry in scored if score == best]
 
 
-__all__ = ["ENTRIES", "show", "visible"]
+__all__ = ["ENTRIES", "set_now", "show", "visible"]

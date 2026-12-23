@@ -158,6 +158,7 @@ ENTRIES = (
         "models-and-keys",
         more=_models_by_provider,
         words=("default model", "preset", "add a model"),
+        matters_in=("cost", "creatures"),
     ),
     setting(
         "mcp",
