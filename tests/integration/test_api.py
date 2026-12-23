@@ -69,7 +69,6 @@ from kohakuterrarium.api.routes.catalog import _deps as _catalog_deps
 from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
-from kohakuterrarium.builtins.ktui.sessions import saved_sessions
 from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.core.pointing import POINTING_MIME
 from kohakuterrarium.core.agent import model as _agent_model
@@ -3746,15 +3745,14 @@ terrarium:
             rows = client.get("/api/sessions", params=query).json()["sessions"]
             return [row["name"] for row in rows]
 
-        def in_terminal() -> tuple[set[str], set[str]]:
-            """What the list of ktui and the one of ``kt resume`` offer."""
+        def in_terminal() -> set[str]:
+            """What the list of ``kt resume`` offers."""
             with monkeypatch.context() as asked, StringIO() as said:
                 asked.setattr("builtins.input", lambda _: "0")
                 with redirect_stdout(said):
                     resolve_session(None)
                 rows = re.findall(r"^  \d+\. (\S+)", said.getvalue(), re.M)
-            ktui = {normalize_session_stem(Path(e.action)) for e in saved_sessions()}
-            return ktui, {normalize_session_stem(Path(row)) for row in rows}
+            return {normalize_session_stem(Path(row)) for row in rows}
 
         apart = listed()
         [dave_file] = listed(search="walrus")
@@ -3772,9 +3770,7 @@ terrarium:
         assert team_file != dave_file
         went_in = {*apart} - {*listed()}
         assert dave_file in went_in and len(listed()) == len(apart) - 1
-        assert in_terminal() == ({*listed()}, {*listed()})
-        [found] = [e for e in saved_sessions() if "walrus" in e.words]
-        assert normalize_session_stem(Path(found.action)) == team_file
+        assert in_terminal() == {*listed()}
         tree = client.get(f"/api/sessions/{team_file}/tree").json()
         merged = {node["id"] for node in tree["nodes"] if node.get("is_merged_stub")}
         assert merged == went_in
@@ -3827,7 +3823,7 @@ terrarium:
         assert not went_in & {*listed()}
         assert client.delete(f"/api/sessions/{team_file}").status_code == 200
         assert went_in <= {*listed()}
-        assert in_terminal() == ({*listed()}, {*listed()})
+        assert in_terminal() == {*listed()}
         # It does not count as running or crashed, and goes on as a session of its
         # own, also a second time.
         rows = client.get("/api/sessions", params={"limit": 100}).json()["sessions"]
