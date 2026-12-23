@@ -6,6 +6,7 @@ import io
 from PIL import Image
 
 from kohakuterrarium.builtins.ktui import attach
+from tests.helpers.type_registry import written_types  # noqa: F401
 
 
 def _picture(path, size=(300, 200)):
@@ -40,3 +41,10 @@ def test_an_image_that_cannot_be_made_smaller_goes_by_path(tmp_path, monkeypatch
     monkeypatch.setattr(attach, "INLINE_IMAGE_BYTES", 4)
     part = attach.to_part(broken)
     assert (part.path, part.mime) == (str(broken), "image/png")
+
+
+def test_a_picture_is_one_whatever_the_registry_says(
+    tmp_path, written_types  # noqa: F811
+):
+    part = attach.to_part(_picture(tmp_path / "a.png"))
+    assert part.url.startswith("data:image/png;base64,")

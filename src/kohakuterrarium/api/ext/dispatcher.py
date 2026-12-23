@@ -23,18 +23,9 @@ from kohakuterrarium.api.ext.policy import slot_enabled
 from kohakuterrarium.api.ext.refs import import_package_ref
 from kohakuterrarium.packages.slots.ui import UISlot, get_package_ui, resolve_ui_asset
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.media_types import media_type
 
 logger = get_logger(__name__)
-
-_MEDIA_TYPES: dict[str, str] = {
-    ".js": "text/javascript",
-    ".mjs": "text/javascript",
-    ".css": "text/css",
-    ".json": "application/json",
-    ".map": "application/json",
-    ".svg": "image/svg+xml",
-    ".html": "text/html",
-}
 
 
 def _route_path(scope: Scope) -> str:
@@ -112,7 +103,7 @@ class ExtensionDispatcher:
             return
         response = FileResponse(
             str(target),
-            media_type=_MEDIA_TYPES.get(target.suffix.lower()),
+            media_type=media_type(target),
             headers={"Cache-Control": "private, max-age=300"},
         )
         await response(scope, receive, send)

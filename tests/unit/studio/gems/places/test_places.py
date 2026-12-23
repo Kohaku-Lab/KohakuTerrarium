@@ -12,6 +12,7 @@ from kohakuterrarium.studio.gems.places import places as places_module
 
 from tests.helpers.fake_chat import install_fake_chat, until
 from tests.helpers.gem_life import HOUR, call
+from tests.helpers.type_registry import written_types  # noqa: F401
 from tests.unit.studio.gems.host.conftest import life, ruby  # noqa: F401
 
 PIXEL = base64.b64decode(
@@ -290,3 +291,12 @@ async def test_talk_during_a_wake(talk, life):  # noqa: F811
     await life.settled()
     said = talk.chat.texts("dm")[talk.chat.texts("dm").index("ann: are you awake?") :]
     assert len(said) >= 2, "the user gets an answer although it was in a wake"
+
+
+def test_a_picture_is_shown_whatever_the_registry_says(
+    tmp_path, written_types  # noqa: F811
+):
+    path = tmp_path / "a.png"
+    path.write_bytes(PIXEL)
+    part = places_module._part(path)
+    assert part["image_url"]["url"].startswith("data:image/png;base64,")
