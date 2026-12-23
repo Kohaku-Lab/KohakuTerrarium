@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
+from kohakuterrarium.terrarium.multi_node.routing import creatures_in
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium import TerrariumService
@@ -60,16 +61,11 @@ async def find_session_creature(
     A creature of another session is never returned, even when its id or name
     matches. :data:`ANY_SESSION` searches every session.
     """
-    scope = None if session_id == ANY_SESSION else session_scope(service, session_id)
-    return pick_creature(
-        (
-            candidate
-            for candidate in await service.list_creatures()
-            if scope is None or candidate.graph_id in scope
-        ),
-        name_or_id,
-        one_session=scope is not None,
-    )
+    if session_id == ANY_SESSION:
+        everywhere = await service.list_creatures()
+        return pick_creature(everywhere, name_or_id, one_session=False)
+    scope = session_scope(service, session_id)
+    return pick_creature(await creatures_in(service, scope), name_or_id)
 
 
 __all__ = [

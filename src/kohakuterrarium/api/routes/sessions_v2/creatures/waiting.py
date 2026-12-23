@@ -22,7 +22,10 @@ from kohakuterrarium.studio.attach.held_inputs import (
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.multi_node.routing import unheard_creature
-from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.terrarium.multi_node.service import (
+    HOST_NODE,
+    MultiNodeTerrariumService,
+)
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
@@ -68,7 +71,7 @@ async def send_input(
     found, node = await _find(service, session_id, creature_id)
     place = ChatPlace(session_id, found, creature_id)
     frame = confirmed_as(body.to_frame(creature_id), body.event_id)
-    if getattr(service, "messages", None) is None:
+    if node in ("", HOST_NODE):
         args = {**place.to_args(authority), "frame": frame}
         await service.node_call("attach.input", args, creature=found)
         return {"waiting": None}

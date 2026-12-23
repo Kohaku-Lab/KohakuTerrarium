@@ -8,7 +8,6 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException, WebSocketDisconnect
 
-from kohakuterrarium.api.app import _watch_membership
 from kohakuterrarium.api.routes.sessions_v2.creatures.waiting import (
     TypedInput,
     list_waiting_input,
@@ -21,6 +20,7 @@ from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
 from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.laboratory.node.host import follow_workers
 from kohakuterrarium.laboratory.adapters.terrarium.node import TerrariumNodeAdapter
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
@@ -82,8 +82,8 @@ async def _creature_far_away(monkeypatch):
     monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
     async with laboratory(beat=BEAT) as (host,), Wire(host) as wire:
         service = MultiNodeTerrariumService(host=host)
-        watching = asyncio.create_task(_watch_membership(host, service))
-        await asyncio.sleep(0)
+        events = host.membership.subscribe()
+        watching = asyncio.create_task(follow_workers(service, events))
         worker = await join(host, "w1", over=wire)
         engine = Terrarium()
         TerrariumRuntimeAdapter(engine, worker)

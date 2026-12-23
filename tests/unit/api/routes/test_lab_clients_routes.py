@@ -10,6 +10,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes import lab_clients as lc_mod
 
 
@@ -21,14 +23,8 @@ class _FakeClient:
 class _FakeHost:
     def __init__(self):
         self._clients = {}
-        self._config = SimpleNamespace(token="initial-token")
-        self.active_token = "initial-token"
         self.blocked = set()
         self.disconnect_calls = []
-
-    def set_token(self, token):
-        self._config.token = token
-        self.active_token = token
 
     def block_client_id(self, node_id):
         self.blocked.add(node_id)
@@ -51,10 +47,13 @@ def app():
     host._clients["worker-2"] = _FakeClient("worker-2")
     app = FastAPI()
     app.state.lab_mode = "lab-host"
-    app.state.lab_host_engine = host
     app.state.lab_token = "initial-token"
+    app.state.lab_token_made = False
+    app.state.auth_config = AuthConfig()
+    set_service(SimpleNamespace(host=host))
     app.include_router(lc_mod.router, prefix="/api/lab")
-    return app, host
+    yield app, host
+    set_service(None)
 
 
 @pytest.fixture
@@ -95,7 +94,6 @@ class TestBlock:
         body = resp.json()
         assert body["status"] == "ok"
         assert body["reason"] == "noisy"
-        assert "worker-2" in app[0].state.lab_blocklist
         assert "worker-2" in host.blocked
         assert host.disconnect_calls == [("worker-2", "operator-block")]
 
@@ -104,7 +102,6 @@ class TestBlock:
         client.post("/api/lab/clients/worker-2/block", json={"reason": ""})
         resp = client.delete("/api/lab/clients/blocklist/worker-2")
         assert resp.status_code == 200
-        assert "worker-2" not in app[0].state.lab_blocklist
         assert "worker-2" not in host.blocked
 
     def test_list_blocked(self, app, client):
@@ -117,12 +114,10 @@ class TestBlock:
 
 class TestRotate:
     def test_rotate_changes_token(self, app, client):
-        app_, host = app
+        app_, _host = app
         before = app_.state.lab_token
         resp = client.post("/api/lab/pairing-tokens/rotate")
         assert resp.status_code == 200
         body = resp.json()
         assert body["token"] != before
         assert app_.state.lab_token == body["token"]
-        assert host._config.token == body["token"]
-        assert host.active_token == body["token"]

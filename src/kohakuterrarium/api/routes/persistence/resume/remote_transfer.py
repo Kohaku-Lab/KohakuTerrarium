@@ -14,6 +14,7 @@ from kohakuterrarium.laboratory.file_transfer import (
     stream_write_path,
 )
 from kohakuterrarium.session.resume.staged import staged_path
+from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.limited import addressed, require_limits_known
 from kohakuterrarium.terrarium.service.node.calls import NodeLink, finish_job
@@ -63,6 +64,7 @@ async def push_and_resume_member(
     taken_ids: Collection[str] = (),
     closed_members: Collection[str] = (),
     models: Collection[str] = (),
+    mirror: SessionMirrorWriter | None = None,
     bring: Callable[[], Awaitable[None]] | None = None,
 ) -> tuple[str, dict, bool | None, str, list[dict[str, Any]]]:
     """Transfer one saved store and return its adopted worker identity.
@@ -74,7 +76,6 @@ async def push_and_resume_member(
     ``bring`` puts pictures that the sent history names beside the saved store.
     """
     saved_id = normalize_session_stem(path)
-    mirror = getattr(request.app.state, "session_mirror", None)
     if mirror is not None:
         mirror.continue_in(saved_id, path)
         mirror.hand_over(saved_id, on_node, by=request)

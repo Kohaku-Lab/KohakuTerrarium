@@ -28,8 +28,8 @@ from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.engine_pool import (
-    EnginePool,
+from kohakuterrarium.api.auth.scopes import (
+    Scopes,
     user_is_admin,
     user_is_limited,
 )
@@ -118,7 +118,7 @@ def host(tmp_path, monkeypatch):
 
 def _app(mode="required", **auth):
     app = create_app()
-    app.state.engine_pool = EnginePool(
+    app.state.scopes = Scopes(
         max_active=4,
         admin_resolver=user_is_admin,
         limited_resolver=user_is_limited,
@@ -512,12 +512,12 @@ class TestAdministration:
             boss, tess = _as(app, BOSS), _as(app, TESS)
             url = f"{self.USERS}/{TESS}"
             _started(tess, host.closed, pwd=str(host.closed))
-            free = app.state.engine_pool.peek(TESS)
+            free = app.state.scopes.peek(TESS).engine
             assert free.limits is None and len(free.list_creatures()) == 1
 
             body = {"kind": "limited", "folders": [str(host.open)]}
             self._user(boss.patch(url, json=body))
-            held = app.state.engine_pool.peek(TESS)
+            held = app.state.scopes.peek(TESS).engine
             assert held is not free and held.list_creatures() == []
             read = {"params": {"path": str(host.closed / "note.txt")}}
             assert _closed(tess.get("/api/files/read", **read))
@@ -527,12 +527,12 @@ class TestAdministration:
 
             # Folders follow at once, and the creatures run on.
             self._user(boss.patch(url, json={"folders": [str(host.closed)]}))
-            assert app.state.engine_pool.peek(TESS) is held
+            assert app.state.scopes.peek(TESS).engine is held
             assert not creature.agent.limits.refusal(host.closed)
             assert creature.agent.limits.refusal(host.open)
 
             self._user(boss.patch(url, json={"kind": "trusted"}))
-            assert app.state.engine_pool.peek(TESS) is held
+            assert app.state.scopes.peek(TESS).engine is held
             assert held.limits is None and len(held.list_creatures()) == 1
             assert tess.get("/api/files/read", **read).is_success
 

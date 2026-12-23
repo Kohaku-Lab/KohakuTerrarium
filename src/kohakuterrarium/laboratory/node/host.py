@@ -1,0 +1,166 @@
+"""This computer as the host of a laboratory: its engine and what serves its workers."""
+
+import asyncio
+from collections.abc import AsyncIterator, Awaitable, Callable
+from pathlib import Path
+
+from kohakuterrarium.laboratory._internal.host import HostEngine
+from kohakuterrarium.laboratory._internal.membership import MembershipEvent
+from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
+from kohakuterrarium.laboratory.adapters import (
+    StudioCatalogAdapter,
+    StudioIdentityAdapter,
+    TeamNotesEar,
+    TeamNotesLink,
+    TerrariumBroadcastAdapter,
+    TerrariumGroupAdapter,
+    TerrariumGroupHostAdapter,
+    TerrariumOutputWireAdapter,
+)
+from kohakuterrarium.laboratory.config import HostConfig
+from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+HEARTBEAT_TIMEOUT_SECONDS = 30.0
+
+# What to do when a worker joins, given the service and the name of the worker.
+OnJoin = Callable[[MultiNodeTerrariumService, str], Awaitable[None]]
+
+
+class HostNode:
+    """An engine of this computer and the workers that join it.
+
+    It works without a running loop until :meth:`open`; workers can join after that.
+    Two of them share nothing: not a route, a channel, a name or a copy of a session.
+    ``on_join`` runs for each worker that joins, until it leaves.
+    """
+
+    def __init__(
+        self,
+        engine: Terrarium,
+        session_dir: str | Path,
+        *,
+        version: str = "",
+        on_join: OnJoin | None = None,
+    ) -> None:
+        self.engine = engine
+        self.session_dir = Path(session_dir)
+        self.laboratory = HostEngine(
+            HostConfig(heartbeat_timeout_seconds=HEARTBEAT_TIMEOUT_SECONDS),
+            InProcTransport(),
+            framework_version=version,
+        )
+        self.service = MultiNodeTerrariumService(host=self.laboratory, engine=engine)
+        self.record = self.service._record
+        self.mirror = self.service.mirror = SessionMirrorWriter(
+            self.laboratory,
+            self.session_dir / "mirror",
+            is_here=lambda session_id: self.service.is_here(graph_id=session_id),
+        )
+        self.record.saved_owner = self.mirror.owner_of
+        self.record.saved_title = self.mirror.title_of
+        self._adapters = (
+            StudioIdentityAdapter(self.laboratory),
+            StudioCatalogAdapter(self.laboratory, is_host=True),
+            TerrariumBroadcastAdapter(engine, self.laboratory),
+            self._output_wires(),
+            TerrariumGroupHostAdapter(self.service.group, self.laboratory),
+            TerrariumGroupAdapter(engine, self.laboratory),
+            TeamNotesEar(self.laboratory, self.service.team_sync.wake),
+            TeamNotesLink(engine, self.laboratory),
+        )
+        self._on_join = on_join
+        self._membership: asyncio.Task | None = None
+        self._stopped = False
+
+    def _output_wires(self) -> TerrariumOutputWireAdapter:
+        wires = TerrariumOutputWireAdapter(self.engine, self.laboratory)
+        wires.set_names(self.service.names)
+        wires.set_cluster_members(
+            lambda graph_id: self.record.team_of(self.service, graph_id)
+        )
+        wires.set_is_away(self.record.is_away)
+        wires.set_has_peers(self.has_workers)
+        return wires
+
+    def has_workers(self) -> bool:
+        """Whether a worker is connected, or was and may come back."""
+        return bool(self.service.connected_nodes() or self.record.left)
+
+    async def open(self) -> HostEngine:
+        """Let workers join from now on, and return what they join."""
+        if self._stopped:
+            raise RuntimeError("the node was stopped")
+        if self._membership is None:
+            events = self.laboratory.membership.subscribe()
+            self._membership = asyncio.create_task(
+                follow_workers(self.service, events, self._on_join)
+            )
+            await self.laboratory.start(listen=False)
+        return self.laboratory
+
+    async def stop(self) -> None:
+        """Part from the workers and stop the engine; every part, whatever fails."""
+        if self._stopped:
+            return
+        self._stopped = True
+        if self._membership is not None:
+            self._membership.cancel()
+            await asyncio.gather(self._membership, return_exceptions=True)
+        for close in (self.mirror.close, *(one.detach for one in self._adapters)):
+            _try_to(close)
+        for stop in (self.service.shutdown, self.laboratory.stop):
+            try:
+                await stop()
+            except Exception:
+                logger.exception("a part of the node did not stop")
+
+
+async def follow_workers(
+    service: MultiNodeTerrariumService,
+    events: AsyncIterator[tuple[MembershipEvent, str]],
+    on_join: OnJoin | None = None,
+) -> None:
+    """Have ``service`` know the workers that join and leave, until cancelled."""
+    joined: dict[str, asyncio.Task] = {}
+    try:
+        async for event, node_id in events:
+            if event == MembershipEvent.JOINED:
+                service.add_remote(node_id)
+                if on_join is not None:
+                    joined[node_id] = asyncio.create_task(
+                        _greet(on_join, service, node_id)
+                    )
+            elif event in (MembershipEvent.LEFT, MembershipEvent.LOST):
+                service.drop_remote(node_id)
+                if node_id in joined:
+                    joined.pop(node_id).cancel()
+    except Exception:
+        logger.exception("workers that join or leave are not noticed any more")
+    finally:
+        for task in joined.values():
+            task.cancel()
+        await asyncio.gather(*joined.values(), return_exceptions=True)
+
+
+async def _greet(
+    on_join: OnJoin, service: MultiNodeTerrariumService, node_id: str
+) -> None:
+    try:
+        await on_join(service, node_id)
+    except Exception:
+        logger.exception("a worker that joined was not taken in", node_id=node_id)
+
+
+def _try_to(close: Callable[[], None]) -> None:
+    try:
+        close()
+    except Exception:
+        logger.exception("a part of the node did not close")
+
+
+__all__ = ["HostNode", "follow_workers"]

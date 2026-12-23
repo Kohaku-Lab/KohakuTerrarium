@@ -1,4 +1,4 @@
-"""Tell the host that the team notes of a graph changed on a worker."""
+"""Tell the host that the team notes of a graph changed on a machine."""
 
 import asyncio
 from collections.abc import Callable
@@ -16,7 +16,7 @@ NAMESPACE = "terrarium.team"
 
 
 class TeamNotesLink:
-    """Worker side: which graphs go on elsewhere, and word of their changes.
+    """Side of a machine that runs creatures: which graphs go on elsewhere, and word of their changes.
 
     The host reads the notes themselves (``terrarium/multi_node/team.py``), so
     word that gets lost is made up for by the next one or the next connection.
@@ -27,6 +27,12 @@ class TeamNotesLink:
         self._node = lab_node
         self._tasks: set[asyncio.Task] = set()
         engine._team_link = self
+
+    def detach(self) -> None:
+        for task in self._tasks:
+            task.cancel()
+        if self._engine._team_link is self:
+            self._engine._team_link = None
 
     def linked(self, graph_id: str) -> bool:
         adapter = getattr(self._engine, "_broadcast_adapter", None)

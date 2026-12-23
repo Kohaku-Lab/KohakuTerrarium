@@ -10,7 +10,7 @@ from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.studio.sessions.stop import marks
-from kohakuterrarium.studio.sessions.store_attach import session_dir
+from kohakuterrarium.studio.sessions.store_attach import mirror_dir
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.utils.logging import get_logger
@@ -42,7 +42,7 @@ async def stop_session(
     try:
         copies = marks.mark_copies(
             marks.host_copies(
-                [session_id], metas, Path(session_dir()) / "mirror", live_store=store
+                [session_id], metas, mirror_dir(service), live_store=store
             ),
             mark,
         )

@@ -71,11 +71,10 @@ class TeamSync:
 
     async def sync(self, graph_id: str) -> None:
         """Read, join and hand out the notes of a graph once."""
-        connected = set(self._service.connected_nodes())
         members = [
             member
             for member in cluster_members_for(self._service, graph_id)
-            if member[0] in connected
+            if member[0] in self._service._remotes
         ]
         answers = await self._ask(members, "memory.team_read", {})
         parts = {m: rows for m, rows in answers.items() if isinstance(rows, list)}

@@ -44,7 +44,7 @@ class HostRecord:
     left: dict[str, float] = field(default_factory=dict)
     # What the absent workers' creatures are called: name -> (graph, worker, creature).
     names: dict[str, set[tuple[str, str, str]]] = field(default_factory=dict)
-    # Worker -> its creatures as it listed them last.
+    # Worker -> its creatures as far as is known: listed last, or added since.
     creatures: dict[str, tuple["CreatureInfo", ...]] = field(default_factory=dict)
     # Connected workers that said what they run since they joined.
     listed: set[str] = field(default_factory=set)
@@ -74,6 +74,18 @@ class HostRecord:
         for key, count in service._cross_subs.items():
             if node_id in key[:2]:
                 self.subscriptions[key] = count
+
+    def add_creature(self, node_id: str, info: "CreatureInfo") -> None:
+        """Know a creature that was just started, before its worker lists it."""
+        self.drop_creature(info.creature_id)
+        self.creatures[node_id] = (*self.creatures.get(node_id, ()), info)
+
+    def drop_creature(self, creature_id: str) -> None:
+        """Forget a creature that was removed."""
+        for node_id, listed in self.creatures.items():
+            if any(one.creature_id == creature_id for one in listed):
+                kept = (one for one in listed if one.creature_id != creature_id)
+                self.creatures[node_id] = tuple(kept)
 
     def reported(
         self,

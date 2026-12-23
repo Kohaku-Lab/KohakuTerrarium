@@ -24,6 +24,7 @@ from kohakuterrarium.studio.attach.workspace.source import (
     file_here,
     file_in_parts,
 )
+from kohakuterrarium.studio.node.sessions.here import is_creature_here
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium import TerrariumService
@@ -37,13 +38,14 @@ async def _addressed(
     service: "TerrariumService", session_id: str, name: str
 ) -> tuple["TerrariumService", str, bool]:
     """The service to ask, the id of the creature, and whether it runs on this computer."""
-    here = local_service(service)
-    creature = await find_session_creature(here or service, session_id, name)
+    creature = await find_session_creature(service, session_id, name)
     if creature is None:
         raise WorkspaceFileError(
             "not_running", "Start this session to use the files of its folder."
         )
-    return here or service, creature.creature_id, here is not None
+    found = creature.creature_id
+    is_here = is_creature_here(service, found)
+    return local_service(service) if is_here else service, found, is_here
 
 
 async def read_file(

@@ -1,8 +1,7 @@
 """Restore the sessions that were running when the server last went down.
 
-Runs once per app start (standalone mode) as a background task, so startup
-never waits on it. Each live-session row maps to the engine that hosted it:
-the shared engine, or under user isolation the owning user's pool engine.
+Runs once per app start as a background task, so startup never waits on it. Each
+live-session row maps to the node that hosted it: the only one, or that of an account.
 ``KT_AUTO_RESUME=0`` (``kt serve --no-resume``) turns it off; on by default.
 """
 
@@ -11,20 +10,15 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.terrarium import LocalTerrariumService
-from kohakuterrarium.api.deps import _session_dir, get_service_legacy
+from kohakuterrarium.api.deps import _session_dir, get_service_legacy, has_accounts
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
-from kohakuterrarium.api.auth.engine_pool import (
-    EnginePool,
-    user_id_for_session_dir,
-)
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.scopes import user_id_for_session_dir
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.host_paths import user_paths
 from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.api.routes.persistence.resume.limits import saved_folders
 from kohakuterrarium.studio.sessions.live import path_key
-from kohakuterrarium.studio.sessions.registry import get_session_meta
 from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
 
 logger = get_logger(__name__)
@@ -38,11 +32,7 @@ def auto_resume_enabled() -> bool:
 
 def service_resolver(app: Any):
     """Map a row's session directory to the service that restores it (None: not here)."""
-    pool: EnginePool | None = getattr(app.state, "engine_pool", None)
-    auth = getattr(app.state, "auth_config", None)
-    if not isinstance(auth, AuthConfig):
-        auth = load_auth_config()
-    isolated = pool is not None and auth.multi_user_enabled
+    isolated = has_accounts(app.state)
     shared = path_key(_session_dir())
 
     def resolve(session_dir: str):
@@ -52,9 +42,7 @@ def service_resolver(app: Any):
             matched, user_id = user_id_for_session_dir(session_dir)
             if not matched:
                 return None
-            service = LocalTerrariumService(pool.get_or_create(user_id))
-            service.set_runtime_graph_meta_lookup(partial(get_session_meta, service))
-            return service
+            return app.state.scopes.get_or_create(user_id).service
         if path_key(session_dir) == shared:
             return get_service_legacy()
         return None

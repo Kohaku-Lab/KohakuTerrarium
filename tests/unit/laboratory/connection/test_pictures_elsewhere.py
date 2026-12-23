@@ -6,6 +6,7 @@ import hashlib
 import os
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
+from urllib.parse import urlencode
 
 import httpx
 import pytest
@@ -62,13 +63,17 @@ async def machines(tmp_path, monkeypatch, *names):
     monkeypatch.setenv("KT_SESSION_DIR", str(saved))
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
     async with laboratory(*names) as (host, *nodes):
-        coordination = Terrarium()
-        service = MultiNodeTerrariumService(host=host, coordination_engine=coordination)
-        TerrariumBroadcastAdapter(coordination, host)
-        mirror = SessionMirrorWriter(host, saved / "mirror")
+        here = Terrarium()
+        service = MultiNodeTerrariumService(host=host, engine=here)
+        TerrariumBroadcastAdapter(here, host)
+        mirror = service.mirror = SessionMirrorWriter(
+            host,
+            saved / "mirror",
+            is_here=lambda session_id: service.is_here(graph_id=session_id),
+        )
         service._record.saved_owner = mirror.owner_of
         app = FastAPI()
-        app.state.lab_mode, app.state.session_mirror = "lab-host", mirror
+        app.state.lab_mode = "lab-host"
         app.dependency_overrides[get_service] = lambda: service
         app.dependency_overrides[get_service_factory] = lambda: lambda: service
         app.dependency_overrides[resolve_request_session_dir] = lambda: saved
@@ -76,7 +81,7 @@ async def machines(tmp_path, monkeypatch, *names):
         app.include_router(resume.router, prefix="/api/sessions")
         app.include_router(artifacts.router, prefix="/api/sessions")
         app.include_router(file_routes.router, prefix="/api/files")
-        engines, attachers = {}, []
+        engines, attachers = {"_host": here}, []
         for node in nodes:
             name = node.client_id
             engine = engines[name] = Terrarium()
@@ -99,7 +104,7 @@ async def machines(tmp_path, monkeypatch, *names):
             finally:
                 for attacher in attachers:
                     attacher.close_all()
-                for engine in (*engines.values(), coordination):
+                for engine in engines.values():
                     await engine.shutdown()
                 mirror.close()
 
@@ -215,6 +220,30 @@ async def test_pictures_go_along_when_the_session_goes_on_elsewhere(
         await move(kt, session_id, "w1")
         _, sent = seen_by_model(the_creature(kt, "w1"))
         assert sent == [PIXEL, PIXEL + b"disk", PIXEL + b"new"]
+
+
+async def test_pictures_come_along_when_the_session_goes_on_on_this_computer(
+    tmp_path, monkeypatch
+):
+    on_disk = tmp_path / "from disk.png"
+    on_disk.write_bytes(PIXEL + b"disk")
+    async with machines(tmp_path, monkeypatch, "w1") as kt:
+        session_id = await session_with(kt, "w1", PIXEL, on_disk.as_uri())
+        await lifecycle.stop_session(kt.service, session_id)
+        answer = await kt.http.post(f"/api/sessions/{session_id}/resume")
+        assert answer.status_code == 200, answer.text
+        # Whatever lies at that path here is another file.
+        on_disk.write_bytes(b"something else")
+        creature = the_creature(kt, "_host")
+        urls, sent = seen_by_model(creature)
+        assert sent == [PIXEL, PIXEL + b"disk"]
+        for url, content in zip(urls, sent, strict=True):
+            where = url
+            if url.startswith("file:"):
+                where = "/api/files/raw?" + urlencode(
+                    {"path": on_disk.as_posix(), "conversation": session_id}
+                )
+            assert (await kt.http.get(where)).content == content
 
 
 async def test_a_picture_named_by_the_last_events_goes_along_too(tmp_path, monkeypatch):

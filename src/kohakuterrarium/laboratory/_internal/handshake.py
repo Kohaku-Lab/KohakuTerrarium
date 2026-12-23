@@ -1,0 +1,95 @@
+"""The first messages of a connection: read the Hello of a client, or refuse it."""
+
+from kohakuterrarium.laboratory._internal.envelope import (
+    Envelope,
+    EnvelopeDecodeError,
+    EnvelopeKind,
+)
+from kohakuterrarium.laboratory._internal.protocol import (
+    LAB_PROTOCOL_VERSION,
+    HelloPayload,
+    ProtocolError,
+    RejectPayload,
+    build_reject,
+    host_can_serve,
+    parse_hello,
+)
+from kohakuterrarium.laboratory._internal.transport.base import (
+    Connection,
+    ConnectionClosed,
+)
+from kohakuterrarium.utils.logging import get_logger
+
+_log = get_logger(__name__)
+
+
+async def read_hello(conn: Connection) -> HelloPayload | None:
+    """The Hello of a client this version can serve, or None after refusing it."""
+    try:
+        env = Envelope.decode(await conn.recv_frame())
+        if env.kind is not EnvelopeKind.HELLO:
+            _log.warning("first envelope is %s, not HELLO; closing", env.kind.value)
+            await conn.close()
+            return None
+        hello = parse_hello(env)
+    except ConnectionClosed:
+        await conn.close()
+        return None
+    except EnvelopeDecodeError as exc:
+        _log.warning("malformed first envelope: %s", exc)
+        await conn.close()
+        return None
+    except ProtocolError as exc:
+        _log.warning("invalid Hello: %s", exc)
+        await conn.close()
+        return None
+
+    _log.debug(
+        "received HELLO",
+        client_name=hello.client_name,
+        protocol_version=hello.protocol_version,
+        framework_version=hello.framework_version,
+        capabilities=list(hello.capabilities),
+    )
+    if host_can_serve(hello.protocol_version):
+        return hello
+    _log.warning(
+        "a worker is newer than this host: update KohakuTerrarium here",
+        client_name=hello.client_name,
+        worker_laboratory=hello.protocol_version,
+        host_laboratory=LAB_PROTOCOL_VERSION,
+        worker_kt=hello.framework_version,
+    )
+    await refuse(
+        conn,
+        hello,
+        reason="protocol_mismatch",
+        detail=(
+            f"laboratory version of the host {LAB_PROTOCOL_VERSION}, "
+            f"of this machine {hello.protocol_version}"
+        ),
+    )
+    return None
+
+
+async def refuse(
+    conn: Connection, hello: HelloPayload, *, reason: str, detail: str
+) -> None:
+    """Tell a client why it may not join, and close its connection."""
+    reject = build_reject(
+        RejectPayload(reason=reason, detail=detail), to_node=hello.client_name
+    )
+    try:
+        await conn.send_frame(reject.encode())
+    except ConnectionClosed:
+        pass
+    await conn.close()
+
+
+async def refuse_token(conn: Connection, hello: HelloPayload) -> None:
+    """Refuse a client whose token opens nothing here."""
+    _log.warning("rejecting client: auth failed", client_name=hello.client_name)
+    await refuse(conn, hello, reason="auth_failed", detail="token validation failed")
+
+
+__all__ = ["read_hello", "refuse", "refuse_token"]

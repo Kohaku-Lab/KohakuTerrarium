@@ -1,47 +1,37 @@
-"""Resolve request-scoped and process-wide Terrarium services.
+"""The service, the rights and the session folder of a request.
 
-Standalone mode lazily owns one local service, Laboratory host mode installs a
-multi-node service, and user-authenticated requests may resolve isolated local
-engines. ``get_engine`` exposes only the local or coordination engine and therefore
-cannot provide cross-node creature visibility.
+A server without accounts has one node for every request. With accounts each has its
+own, from :class:`~kohakuterrarium.api.auth.scopes.Scopes`.
 """
 
 import os
-import sys
-from typing import TYPE_CHECKING, Any
 from collections.abc import Callable
-from functools import partial
 from pathlib import Path
+from typing import Any
 
 from fastapi import Depends
 from starlette.requests import HTTPConnection
 
+from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
 from kohakuterrarium.api.auth.dependencies import (
     get_auth_config,
     get_optional_user,
     refuse_anonymous,
 )
-from kohakuterrarium.api.auth.engine_pool import EnginePool, _user_session_dir
 from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.auth.scopes import Scopes, _user_session_dir
+from kohakuterrarium.api.node import make_node
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
-from kohakuterrarium.studio.hooks import register_group_hooks
-from kohakuterrarium.studio.node import operations
+from kohakuterrarium.laboratory.node.host import HostNode
+from kohakuterrarium.studio.identity.drive_settings import settings as drive_settings
+from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.path import env_fs_path_text
-from kohakuterrarium.utils.logging import get_logger
 
-logger = get_logger(__name__)
-
-operations.load()
-
-if TYPE_CHECKING:
-    from kohakuterrarium.terrarium import Terrarium, TerrariumService
-
+# The node of a server without accounts, and the service its requests get.
+_node: HostNode | None = None
 _service: Any = None
-_engine_legacy: Any = None
-# Deduplicate warnings for call sites that request an engine without cross-node visibility.
-_engine_legacy_warned: set[str] = set()
 
 
 def _session_dir() -> str:
@@ -56,69 +46,75 @@ def _session_dir() -> str:
     return str(config_dir() / "sessions")
 
 
-def _host_drive_kwargs() -> dict:
-    """Resolve one immutable host Drive configuration for a new engine."""
-    from kohakuterrarium.studio.identity.drive_settings import (
-        settings as drive_settings,
+def shared_node() -> HostNode:
+    """The node of a server without accounts, made at the first call."""
+    global _node, _service
+    if _node is None:
+        _node = make_node(_session_dir(), **drive_settings.resolve_drive_kwargs())
+        _service = _node.service
+    return _node
+
+
+def set_service(service: TerrariumService | None) -> None:
+    """Have a server without accounts use ``service``, or make its own again."""
+    global _node, _service
+    _node = None
+    _service = service
+
+
+async def stop_shared() -> None:
+    """Stop what :func:`get_service_legacy` gives; the next call starts anew."""
+    global _node, _service
+    node, service = _node, _service
+    if node is None:
+        if service is not None:
+            await service.engine.shutdown()
+        return
+    _node = None
+    if service is node.service:
+        _service = None
+    await node.stop()
+
+
+def has_accounts(state: Any) -> bool:
+    """Whether every account of the app with this ``state`` has a node of its own."""
+    if getattr(state, "scopes", None) is None:
+        return False
+    config = getattr(state, "auth_config", None)
+    if not isinstance(config, AuthConfig):
+        config = load_auth_config()
+    return config.multi_user_enabled
+
+
+def node_of(state: Any, user: User | None) -> HostNode:
+    """The node of an account of the app with this ``state``."""
+    if not has_accounts(state):
+        return shared_node()
+    scopes: Scopes = state.scopes
+    return scopes.get_or_create(
+        user.id if user is not None else None,
+        is_admin=user is not None and user.role == "admin",
+        limited=user is not None and user.limited,
     )
 
-    return drive_settings.resolve_drive_kwargs()
 
-
-def _runtime_types():
-    from kohakuterrarium.studio.sessions.registry import get_session_meta
-    from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
-
-    return LocalTerrariumService, Terrarium, get_session_meta
-
-
-def set_service(service: "TerrariumService | None") -> None:
-    """Install or clear the process-wide service and invalidate its engine view."""
-    global _service, _engine_legacy
-    _service = service
-    # The cached engine belongs to the previous service and cannot survive replacement.
-    _engine_legacy = None
+def service_of(state: Any, user: User | None) -> TerrariumService:
+    """The service of an account of the app with this ``state``."""
+    if not has_accounts(state):
+        return get_service_legacy()
+    return node_of(state, user).service
 
 
 def get_service(
     conn_info: HTTPConnection,
     user: User | None = Depends(get_optional_user),
-) -> "TerrariumService":
-    """Return the service scoped to an HTTP or WebSocket connection.
+) -> TerrariumService:
+    """The service of an HTTP or WebSocket connection: the one of its account.
 
-    Required accounts reject anonymous access first, on every kind of host. A
-    multi-node service is then shared by all users and routes requests itself. On a
-    single host, enabled user isolation selects an engine-pool slot by user
-    identity; without it, all requests share the process-wide local service.
+    Required accounts reject anonymous access first.
     """
-    global _service
     refuse_anonymous(conn_info, user)
-    register_group_hooks()
-    LocalTerrariumService, Terrarium, get_session_meta = _runtime_types()
-    # Multi-node services own their routing and must not be wrapped as local engines.
-    if _service is not None and not isinstance(_service, LocalTerrariumService):
-        return _service
-
-    pool: EnginePool | None = getattr(conn_info.app.state, "engine_pool", None)
-    auth_config = get_auth_config(conn_info)
-    if pool is not None and auth_config.multi_user_enabled:
-        user_id = user.id if user is not None else None
-        engine = pool.get_or_create(
-            user_id,
-            is_admin=user is not None and user.role == "admin",
-            limited=user is not None and user.limited,
-        )
-        service = LocalTerrariumService(engine)
-        # Session metadata lookup must bind to the same service instance as the engine.
-        service.set_runtime_graph_meta_lookup(partial(get_session_meta, service))
-        return service
-
-    # Without user isolation, lazily construct the process-wide local service.
-    if _service is None:
-        engine = Terrarium(session_dir=_session_dir(), **_host_drive_kwargs())
-        _service = LocalTerrariumService(engine)
-        _service.set_runtime_graph_meta_lookup(partial(get_session_meta, _service))
-    return _service
+    return service_of(conn_info.app.state, user)
 
 
 def get_command_authority(
@@ -137,11 +133,11 @@ def get_command_authority(
 def get_service_factory(
     conn_info: HTTPConnection,
     user: User | None = Depends(get_optional_user),
-) -> "Callable[[], TerrariumService]":
+) -> Callable[[], TerrariumService]:
     """Return a request-scoped lazy service resolver."""
     resolved: TerrariumService | None = None
 
-    def resolve() -> "TerrariumService":
+    def resolve() -> TerrariumService:
         nonlocal resolved
         if resolved is None:
             resolved = get_service(conn_info, user)
@@ -154,65 +150,18 @@ def resolve_request_session_dir(
     conn_info: HTTPConnection,
     user: User | None = Depends(get_optional_user),
 ) -> Path:
-    """Return the saved-session directory matching the request's engine namespace.
-
-    Required user isolation rejects anonymous callers rather than exposing the
-    shared session directory.
-    """
+    """The folder of the caller's saved sessions; required accounts need a login."""
     refuse_anonymous(conn_info, user)
-    pool: EnginePool | None = getattr(conn_info.app.state, "engine_pool", None)
-    auth_config = get_auth_config(conn_info)
-    if pool is not None and auth_config.multi_user_enabled:
-        user_id = user.id if user is not None else None
-        return _user_session_dir(user_id)
+    if has_accounts(conn_info.app.state):
+        return _user_session_dir(user.id if user is not None else None)
     return Path(_session_dir())
 
 
-def get_service_legacy() -> "TerrariumService":
-    """Return the process-wide service when no request identity is available."""
-    global _service
-    register_group_hooks()
-    LocalTerrariumService, Terrarium, get_session_meta = _runtime_types()
-    if _service is None:
-        engine = Terrarium(session_dir=_session_dir(), **_host_drive_kwargs())
-        _service = LocalTerrariumService(engine)
-        _service.set_runtime_graph_meta_lookup(partial(get_session_meta, _service))
-    return _service
+def get_service_legacy() -> TerrariumService:
+    """The service of a server without accounts, for code without a request."""
+    return _service if _service is not None else shared_node().service
 
 
-def get_engine() -> "Terrarium":
-    """Return the local engine view of the process-wide service.
-
-    In Laboratory host mode this is the agent-free coordination engine, so callers
-    that need creature state must depend on :func:`get_service` instead.
-    """
-    global _engine_legacy
-    LocalTerrariumService, _, _ = _runtime_types()
-    svc = get_service_legacy()
-    if isinstance(svc, LocalTerrariumService):
-        _engine_legacy = svc.engine
-    else:
-        # Laboratory hosts expose the coordination engine for compatibility, but
-        # it intentionally contains no local creatures.
-        _engine_legacy = getattr(svc, "coordination_engine", None)
-        if _engine_legacy is None:
-            raise RuntimeError(
-                "get_engine() called in lab-host mode with no coordination "
-                "engine; route must migrate to Depends(get_service)"
-            )
-        # Filename and line identify the compatibility caller without logging per request.
-        frame = sys._getframe(1)
-        callsite = f"{frame.f_code.co_filename}:{frame.f_lineno}"
-        if callsite not in _engine_legacy_warned:
-            _engine_legacy_warned.add(callsite)
-            logger.warning(
-                "get_engine() in lab-host mode returns the (agent-free) "
-                "coordination engine — route needs Depends(get_service)",
-                extra={"callsite": callsite},
-            )
-    # Coordination-engine implementations are not required to expose prompt
-    # internals, so prompt attachment remains capability-based.
-    runtime_prompt = getattr(_engine_legacy, "_runtime_prompt", None)
-    if runtime_prompt is not None:
-        runtime_prompt.attach()
-    return _engine_legacy
+def keep_prompts() -> None:
+    """Keep the group prompts of a server without accounts up to date from now on."""
+    get_service_legacy().engine._runtime_prompt.attach()

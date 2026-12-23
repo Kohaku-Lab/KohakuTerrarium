@@ -546,9 +546,9 @@ async def _drive_journey(
             bugs.check(f"0 GET {path} 200", rr.status_code == 200, rr.text[:200])
         nodes = (await host.http.get("/api/nodes")).json()["nodes"]
         bugs.check(
-            "0 both workers are online",
+            "0 this computer and both workers are online",
             {(n["node_id"], n["status"]) for n in nodes}
-            == {("w1", "online"), ("w2", "online")},
+            == {("_host", "online"), ("w1", "online"), ("w2", "online")},
             str(nodes),
         )
     async with bugs.step("0 settings: a model, a key and a preference are kept"):
@@ -966,11 +966,8 @@ async def _drive_journey(
     # (alpha's graph + bravo's graph). The user POSTs to the cluster
     # primary sid (lex-smallest member). ``send_to_channel`` must
     # route via ``service.send_channel_message`` so the call lands on
-    # the worker hosting the primary's graph; the legacy short-circuit
-    # to a host engine would 404 because the lab-host runs no agent
-    # engine and any host-coordination engine has no per-cluster
-    # channel object. Behavior assert: HTTP returns 200 AND the
-    # message lands in the channel's history.
+    # the worker hosting the primary's graph. Behavior assert: HTTP
+    # returns 200 AND the message lands in the channel's history.
     async with bugs.step("9a CF-3 send via cluster primary sid lands in history"):
         svc = get_service()
         primary_sid = cluster_fold.sid_to_primary(svc).get(graph_a, graph_a)

@@ -73,7 +73,7 @@ async def _each_holder(
     members = [
         (service.service_for(node), sid)
         for node, sid in cluster_members_for(service, graph_id)
-        if node in service.connected_nodes()
+        if node in service._remotes
     ]
     listed = await ask_each((one, one[0].list_channels(one[1])) for one in members)
     holders = [

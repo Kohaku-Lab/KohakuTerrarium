@@ -126,7 +126,7 @@ async def test_the_addresses_decide_for_a_worker_that_does_not_say(monkeypatch):
 async def test_the_status_names_it(between_computers):
     app = create_app(lab_mode="lab-host", lab_bind="127.0.0.1:0", lab_token="t")
     async with app.router.lifespan_context(app):
-        worker = await join(app.state.lab_host_engine, "far", "t")
+        worker = await join(app.state.lab_door, "far", "t")
         try:
             transport = httpx.ASGITransport(app=app)
             async with httpx.AsyncClient(

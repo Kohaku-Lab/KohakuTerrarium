@@ -58,13 +58,13 @@ def _resolve_artifact(
 
 
 async def _where_it_runs(
-    request: Request, service: TerrariumService, session_name: str, name: str
+    service: TerrariumService, session_name: str, name: str
 ) -> FileSource | None:
     """An artifact that has not reached this server yet, from the session's machine.
 
     ``None`` when no machine that is connected runs the session.
     """
-    mirror = getattr(request.app.state, "session_mirror", None)
+    mirror = getattr(service, "mirror", None)
     owner = mirror.owner_of(session_name) if mirror is not None else ""
     if not owner or owner not in service.connected_nodes():
         return None
@@ -99,7 +99,7 @@ async def get_session_artifact(
     except NotFoundError:
         saved = await asyncio.to_thread(folders.exact, session_name)
         source = saved and await _where_it_runs(
-            request, service(), normalize_session_stem(saved), decoded
+            service(), normalize_session_stem(saved), decoded
         )
         if not source:
             raise

@@ -14,8 +14,9 @@ from tests.helpers.loop_witness import LoopWitness
 
 @pytest.fixture
 def sessions(monkeypatch, tmp_path):
-    monkeypatch.setattr(app_open, "_session_dir", lambda: tmp_path / "sessions")
-    return tmp_path / "sessions"
+    folder = tmp_path / "sessions"
+    monkeypatch.setenv("KT_SESSION_DIR", str(folder))
+    return folder
 
 
 def _client(address="127.0.0.1"):
