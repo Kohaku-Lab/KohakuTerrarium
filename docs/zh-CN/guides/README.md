@@ -16,6 +16,9 @@ tags:
 ## 入门
 
 - [快速开始指南](getting-started.md)：安装框架、安装 kt-biome、启动一个 agent。
+- [模型与密钥](models-and-keys.md)：连接提供者、存放密钥或登录、选择模型。
+- [改东西前先询问](asking-before-changes.md)：生物在运行命令或改文件之前要不要先问你。
+- [费用](cost.md)：一个会话花了多少，以及怎么少花一点。
 - [终端命令](terminal-commands.md)：一行命令安装、`kt-ui` 与它的启动画面、关掉终端后仍继续的会话。
 - [终端界面](ktui.md)：ktui 的页面、按键与命令。
 
@@ -29,6 +32,7 @@ tags:
 - [Programmatic Drive](programmatic-drive.md)：持久承诺运行时——启用它、创建/管理 Drive、提议完成、sidecar 持久化、resume。
 - [Studio](studio.md)：目录、身份、会话、存储与编辑器的管理层。
 - [Goal](goal.md)：`/goal` 作为 Drive 之上的选用组合——注册项与插件开关、命令集、完成语义。
+- [Drive 身份恢复](drive-identity-recovery.md)：停止会话时 Drive 保留什么，以及超时后怎么再停止一次。
 - [Gem](gems.md)：照看你整个 KT、会自己醒来的生物。
 
 ## 存续
@@ -51,7 +55,7 @@ tags:
 ## 发布与部署
 
 - [聊天小工具](chat-widgets.md)：画布（`canvas`）上的网页、文档、代码与图片，以及包的小工具渲染器。
-- [UI 扩展](ui-extensions.md)：在网页界面加入自己的标签页、面板与渲染器（英文）。
+- [UI 扩展](ui-extensions.md)：在网页界面加入自己的标签页、面板与渲染器。
 - [包指南](packages.md)：通过 `kt install` 安装、`kohaku.yaml` manifest、`@pkg/` 参照、发布你自己的包。
 - [服务部署指南](serving.md)：`kt serve` 提供的 HTTP API + WebSocket + Web Dashboard、`kt app` 提供桌面版。
 - [在外面使用](use-from-outside.md)：用手机使用你的 KT，以二维码配对。

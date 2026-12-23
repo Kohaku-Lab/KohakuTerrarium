@@ -34,6 +34,14 @@ This guide covers:
 4. [What the canvas shows](#what-the-canvas-shows)
 5. [For package authors](#for-package-authors)
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Files |
+|---|---|---|---|
+| Switch inline UI or the canvas on for a running creature | The session's **Settings** → **Tools & Plugins** → `ui.declarative`, `ui.apps` | Settings (`alt+5`) → **Plugins** | |
+| Default for every new session | Settings → **Tools & Plugins** | | |
+| Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+
 ## Presenting your answer
 
 With either plugin on and a client that can draw it, the system prompt gets a
@@ -297,6 +305,18 @@ and what was open is open again after a reload.
 
 A document is drawn as the chat draws Markdown, or shown as source; code has
 line numbers and the colours of the language its title names (`rate.py`).
+
+The user changes the title and text of a page, document or code with the pencil
+in the header, while the session runs. Saving makes a version of theirs. When the
+creature made a newer one meanwhile, nothing is overwritten: the user compares
+the two and chooses. With the user's next message the creature reads one line
+that says which pearl changed and how much, with the changed lines when they are
+short; a change alone never wakes it. On a phone pearls are read only.
+
+The **Pearls** page of the Library lists what the creatures of every session made,
+running or not, with a search over title, creature, session and project. Opening
+one opens its session, resumed if necessary, with the pearl on the canvas. With
+accounts it lists the sessions that the account's own session list shows.
 
 Code blocks stay in the chat until the user chooses "Open in canvas": the block
 is then a pearl of that creature, an HTML block a page and a Markdown block a

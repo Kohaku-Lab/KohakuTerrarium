@@ -3,32 +3,36 @@
     <p class="text-xs text-warm-400 mb-2">{{ t("advanced.description") }}</p>
 
     <div class="card overflow-x-auto">
-      <table class="w-full text-[12px] min-w-[640px]">
+      <table class="w-full text-[12px] md:min-w-[640px]">
         <thead>
           <tr class="text-left text-warm-400 text-[11px]">
             <th class="px-3 py-2">{{ t("advanced.colName") }}</th>
-            <th class="px-3 py-2">{{ t("advanced.colPath") }}</th>
-            <th class="px-3 py-2">{{ t("advanced.colKind") }}</th>
-            <th class="px-3 py-2 text-right">{{ t("advanced.colSize") }}</th>
-            <th class="px-3 py-2">{{ t("advanced.colMtime") }}</th>
+            <th class="px-3 py-2 max-md:hidden">{{ t("advanced.colPath") }}</th>
+            <th class="px-3 py-2 max-md:hidden">{{ t("advanced.colKind") }}</th>
+            <th class="px-3 py-2 max-md:hidden text-right">{{ t("advanced.colSize") }}</th>
+            <th class="px-3 py-2 max-md:hidden">{{ t("advanced.colMtime") }}</th>
             <th class="px-3 py-2 text-right">{{ t("advanced.colActions") }}</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="f in files" :key="f.name" class="border-t border-warm-100 dark:border-warm-800 align-middle">
-            <td class="px-3 py-2 font-mono">{{ f.name }}</td>
-            <td class="px-3 py-2 font-mono text-warm-400 truncate max-w-[280px]" :title="f.path">{{ f.path }}</td>
-            <td class="px-3 py-2">{{ f.kind }}</td>
-            <td class="px-3 py-2 text-right text-warm-400">{{ f.exists ? formatSize(f.size) : "—" }}</td>
-            <td class="px-3 py-2 text-warm-400">{{ f.exists ? formatTime(f.mtime) : t("advanced.notExist") }}</td>
-            <td class="px-3 py-2 text-right">
-              <el-button size="small" plain @click="openFile(f)">
-                <span class="i-carbon-edit mr-1" />
-                {{ t("common.edit") }}
+            <td class="px-3 py-2 font-mono">
+              {{ f.name }}
+              <span class="md:hidden block text-[11px] text-warm-400 break-all">{{ f.path }}</span>
+              <span v-if="!f.exists" class="md:hidden block text-[11px] text-warm-400 font-sans">{{ t("advanced.notExist") }}</span>
+            </td>
+            <td class="px-3 py-2 max-md:hidden font-mono text-warm-400 truncate max-w-[280px]" :title="f.path">{{ f.path }}</td>
+            <td class="px-3 py-2 max-md:hidden">{{ f.kind }}</td>
+            <td class="px-3 py-2 max-md:hidden text-right text-warm-400">{{ f.exists ? formatSize(f.size) : "—" }}</td>
+            <td class="px-3 py-2 max-md:hidden text-warm-400">{{ f.exists ? formatTime(f.mtime) : t("advanced.notExist") }}</td>
+            <td class="px-3 py-2 text-right whitespace-nowrap">
+              <el-button size="small" plain :aria-label="t('common.edit')" @click="openFile(f)">
+                <span class="i-carbon-edit md:mr-1" />
+                <span class="max-md:hidden">{{ t("common.edit") }}</span>
               </el-button>
-              <el-button size="small" plain :disabled="!f.exists" @click="downloadFile(f)">
-                <span class="i-carbon-download mr-1" />
-                {{ t("advanced.download") }}
+              <el-button size="small" plain :aria-label="t('advanced.download')" :disabled="!f.exists" @click="downloadFile(f)">
+                <span class="i-carbon-download md:mr-1" />
+                <span class="max-md:hidden">{{ t("advanced.download") }}</span>
               </el-button>
             </td>
           </tr>
@@ -63,6 +67,7 @@ import { ref } from "vue"
 import { ElMessage } from "element-plus"
 
 import { settingsAPI } from "@/platform/api/api"
+import { dateText } from "@/platform/time/dateText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()
@@ -138,7 +143,7 @@ function formatSize(bytes) {
 
 function formatTime(ts) {
   if (!ts) return "—"
-  return new Date(ts * 1000).toLocaleString()
+  return dateText(new Date(ts * 1000))
 }
 
 function downloadFile(f) {

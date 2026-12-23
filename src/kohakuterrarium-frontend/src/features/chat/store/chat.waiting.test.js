@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it } from "vitest"
 
+import { inboundOf } from "@/features/chat/store/inbound/inboundGroups"
 import { waitingRows } from "@/features/chat/store/inbound/waitingEvents"
 
 import { _replayEvents, useChatStore } from "./chat.js"
@@ -112,6 +113,36 @@ describe("chat store: events that wait for a creature", () => {
         ],
       )
       expect(shape(messages)).toEqual(order)
+    }
+  })
+
+  it("shows what a user wrote into a channel, and which trigger fired without one", () => {
+    const parts = [
+      { type: "text", text: "hello **team**" },
+      { type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } },
+    ]
+    const fired = {
+      channel: "team",
+      sender: "human",
+      content: parts,
+      trigger_id: "channel_bob_team",
+    }
+    const timer = { trigger_id: "gem", content: "You wake up" }
+    for (const notice of [fired, timer])
+      chat._onMessage(frame("trigger_fired", { name: notice.trigger_id, ...notice }))
+    const events = [fired, timer].map((notice) => ({
+      type: "inbound_message",
+      content: "as the model reads it",
+      turn_index: 1,
+      branch_id: 1,
+      notice: { activity: "trigger_fired", ...notice },
+    }))
+    for (const rows of [chat.messagesByTab.bob, _replayEvents([], events).messages]) {
+      expect(rows.map((row) => [row.content, row.triggerContent])).toEqual([
+        ["channel: team from human", "hello **team** [image]"],
+        ["gem", "You wake up"],
+      ])
+      expect(inboundOf(rows[0])).toMatchObject({ from: "human", text: "hello **team** [image]" })
     }
   })
 

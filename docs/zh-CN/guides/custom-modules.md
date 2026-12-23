@@ -1,6 +1,6 @@
 ---
 title: 自定义模块
-summary: 依模块协定写出自定义 input、trigger、tool、output、sub-agent，并注册进设置。
+summary: 依模块协议写出自定义 input、trigger、tool、output、sub-agent，并注册进设置。
 tags:
  - guides
  - extending
@@ -11,7 +11,7 @@ tags:
 
 给想要自己写工具、输入、输出、触发器、子代理的读者。
 
-KohakuTerrarium 每个可扩展的介面都是一个 Python 协定。你实作协定、在 config 指向你的模块，剩下框架会处理。不需要改框架原始码。
+KohakuTerrarium 每个可扩展的介面都是一个 Python 协议。你实作协议、在 config 指向你的模块，剩下框架会处理。不需要改框架原始码。
 
 相关概念：[模块索引](../concepts/modules/README.md)，以及 `../concepts/modules/` 下每个模块各自的页面。
 
@@ -19,15 +19,20 @@ KohakuTerrarium 每个可扩展的介面都是一个 Python 协定。你实作�
 
 每个模块就是一支 Python 档 (放哪都可以，通常放在生物目录里、或某个包里)。Config 用 `module: ./path/to/file.py` + `class: YourClass` 指过去。(每种模块的 YAML key 都是 `class`。插件另外为向后兼容接受 `class_name`；见 [插件指南](plugins.md)。)
 
-五种模块接线方式都一样。差别只在实作哪个协定。
+五种模块接线方式都一样。差别只在实作哪个协议。
 
 ## 工具
 
 契约 (`kohakuterrarium.modules.tool.base`)：
 
-- `async execute(args: dict, context: ToolContext | None) -> ToolResult`
-- 选用的类别属性：`needs_context`、`parallel_allowed`、`timeout`、`max_output`
-- 选用的 `get_full_documentation() -> str` (由 `info` 框架指令加载)
+- 继承 `BaseTool`
+- 实现 `tool_name`、`description` 与 `_execute(args, **kwargs) -> ToolResult`
+- 需要 `context=ToolContext` 时设 `needs_context = True`
+- 选用：覆盖 `execution_mode`
+- 选用：以 `prompt_contribution()` 提供简短的 prompt 提示
+- 选用：工具必须与其他不安全的工具依序运行时，标记 `is_concurrency_safe = False`
+- 选用：以 `media_policy = MediaPolicy(...)` 说明结果里的图片、视频、音频如何存放与显示
+- 选用：覆盖 `get_full_documentation()`（由 `info` 框架命令加载）
 - 如果调用只读取、与用户或队伍对话、或只记代理自己的笔记，设 `changes_nothing = True`；审批（开了 `skip_unchanging` 的 `permgate`）便不会询问它
 
 最小工具：
@@ -36,24 +41,21 @@ KohakuTerrarium 每个可扩展的介面都是一个 Python 协定。你实作�
 # tools/my_tool.py
 from kohakuterrarium.modules.tool.base import BaseTool, ToolContext, ToolResult
 
-class MyTool(BaseTool):
-    def __init__(self):
-        super().__init__(
-            name="my_tool",
-            description="Do the thing.",
-            parameters={
-                "type": "object",
-                "properties": {
-                    "target": {"type": "string"},
-                },
-                "required": ["target"],
-            },
-            needs_context=True,
-        )
 
-    async def execute(self, args: dict, context: ToolContext | None = None) -> ToolResult:
+class MyTool(BaseTool):
+    needs_context = True
+
+    @property
+    def tool_name(self) -> str:
+        return "my_tool"
+
+    @property
+    def description(self) -> str:
+        return "Do the thing."
+
+    async def _execute(self, args: dict, *, context: ToolContext | None = None) -> ToolResult:
         target = args["target"]
-        # context.pwd、context.session、context.environment、context.file_guard…
+        # context.working_dir, context.session, context.environment, ...
         return ToolResult(output=f"Did the thing to {target}.")
 ```
 
@@ -67,11 +69,26 @@ tools:
     class: MyTool
 ```
 
-工具执行模式 (在 `BaseTool` 设)：
+工具运行模式（以 `BaseTool.execution_mode` 设置）：
 
-- **direct** (默认)：在同一回合 await，结果变成 `tool_complete` 事件。
-- **background**：送出后回传 job id，结果晚点再到。
+- **direct**：在同一回合 await，结果变成 `tool_complete` 事件。
+- **background**：发送后返回 job id，结果晚点再到。
 - **stateful**：类似 generator，跨回合 yield 中间结果。
+
+并发是另一个设置：工具会不安全地改动共享状态时（破坏性的 shell 命令、写入同一个资源等），设 `is_concurrency_safe = False`。executor 会用一把共享的锁让它们依序运行。
+
+Provider-native 工具又是另一类。要做这种工具，设 `is_provider_native = True` 与 `provider_support = frozenset({...})`；executor 会略过它，由 provider 在连接的另一端处理。
+
+### 文件路径参数
+
+会读写文件的工具，在 `path_arguments` 里指明那些参数，把每个参数对应到 `"read"` 或 `"write"`：
+
+```python
+class UploadTool(BaseTool):
+    path_arguments = {"media": "read", "save_to": "write"}
+```
+
+内置的 `sandbox` 插件会在工具运行前，对每个声明的参数应用 `fs_read` / `fs_write` / `fs_deny` 策略。值可以是一个路径或路径列表；相对路径以 agent 的工作目录解析，与 `ToolContext.resolve_path` 相同。没有声明时沙箱看不到路径，所以会碰文件的包工具都应该声明。插件会在 `pre_tool_execute` 的 `tool` 关键字参数收到工具实例。
 
 ### 声明网络使用
 
@@ -118,30 +135,44 @@ class LookupTool(BaseTool):
 
 这样的类只通过 `ToolContext.resolve_path` 访问文件，并在 `path_arguments` 中声明。子类需要自己声明。
 
+### 需要 UI 渲染器的工具
+
+只有在客户端能画出它的界面时才有意义的工具（`kt.app` 这类组件渲染器，或包自己的 renderer id），用 `requires_renderers` 声明：
+
+```python
+class ShowBoardTool(BaseTool):
+    requires_renderers = frozenset({"mypkg.board"})
+```
+
+没有任何连着的输出报告全部列出的 renderer 时，模型看不到这个工具：原生工具 schema 与提示词里所有列出工具的区段（`## Available Functions`、`## Function Documentation`、`## Tool guidance`、`{{ tools }}`）都不含它。客户端连上或离开而使可见的工具改变时，system prompt 会重建；一轮进行中时等到下一次 LLM 请求才重建。工具一直保持注册，所以恰好在离开时发送的调用仍会到达它；那时请返回文字内容。
+
 ### 工具结果里的媒体
 
-回传 `ImagePart` / `FilePart` 媒体的工具，可用
+返回 `ImagePart` / `FilePart` 媒体的工具，可用
 `media_policy = MediaPolicy(...)` (`kohakuterrarium.modules.tool.media_policy`)
-声明两个独立开关：
+声明三个独立开关：
 
-- `persist` (默认 `True`)：内嵌的 `data:` 图片会复制进 session 的 artifact
-  store，并列在「已保存的 artifacts」里。只是「查看」而非「产出」媒体的工具设
-  `persist=False`：什么都不写，part 原样传递。
-- `pinned` (默认 `True`)：预览常驻在工具区块下方。`pinned=False` 则把预览折进
-  区块的展开内容里。
+- `persist` (默认 `True`)：内嵌的 `data:` 图片会复制进会话的 artifact
+  store，并列在「已保存的 artifacts」里。`persist=False` 则什么都不写，part 原样传递。
+- `pinned` (默认 `True`)：预览常驻在工具块下方。`pinned=False` 则把预览折进
+  块的展开内容里。
+- `inline_fallback` (默认 `False`)：没有存储或保存失败时，保留内嵌的图片字节。否则保存失败会变成文字占位。
 
 ```python
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
 
 
 class ScreenshotViewer(BaseTool):
-    media_policy = MediaPolicy(persist=False, pinned=False)
+    media_policy = MediaPolicy(persist=True, pinned=False, inline_fallback=True)
 ```
 
 单一结果可通过 `ToolResult(metadata={"media_policy": {"persist": True}})`
-覆盖类默认值，只改它点名的键。已在磁盘上的媒体应以 `file://` URL
-(`Path(...).resolve().as_uri()`) 引用而非内嵌：LLM provider 在送出时读取，
-web UI 则通过 `GET /api/files/raw?path=…` 提供。内建 `read` 工具就是这样做的。
+覆盖类默认值，只改它点名的键。内置的 `read` 工具以上面的策略返回已验证的图片字节快照。
+可以时 executor 会把它存成会话的 artifact，否则保持内嵌。删除或覆盖来源文件不会改变先前的工具结果。
+预览仍会收合。
+
+刻意要暴露实时文件的工具可以返回 `file://` URL（`Path(...).resolve().as_uri()`）。provider 在发送时重新读取，
+web UI 则通过 `GET /api/files/raw?path=…` 提供；文件是否存在、内容是什么，由工具负责。
 
 测试：
 
@@ -291,7 +322,7 @@ output:
 
 - `async wait_for_trigger() -> TriggerEvent | None`
 - 选用：`async _on_start()`、`async _on_stop()`
-- 选用类别属性：`resumable`、`universal`
+- 选用类属性：`resumable`、`universal`
 - 若 `resumable`：`to_resume_dict()` / `from_resume_dict()`
 
 最小的 timer：
@@ -301,6 +332,7 @@ output:
 import asyncio
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.core.events import TriggerEvent
+
 
 class TimerTrigger(BaseTrigger):
     resumable = True
@@ -328,11 +360,13 @@ triggers:
     prompt: "Check the dashboard."
 ```
 
-`universal: True` 标记这个类别可以由代理自己 setup。在类别上填 `setup_tool_name`、`setup_description`、`setup_param_schema`、(选用的) `setup_full_doc`；在生物 config 的 `tools:` 下放一笔 `type: trigger` + `name: <setup_tool_name>`。框架会把这个类别包成一个以 `setup_tool_name` 为名的工具，调用它时就通过代理的 `TriggerManager` 在背景装设触发器。
+每个注册的触发器都通过 `bind_host(creature_id, agent_name, agent)` 得知它的宿主。触发器管理器在加入触发器时（来自设置、运行时、setup 工具或恢复）调用它，宿主身份改变时再调用一次。默认实现会存下 `self.host_creature_id`、`self.host_agent_name` 与对 agent 的弱引用，可由 `self.host_agent` 读取（agent 消失后为 `None`）。由 Terrarium 托管时，`host_creature_id` 是引擎的生物 id；单独的 agent 则是它的设置名称；由同一份设置创建的两只生物有不同的 id。游标等各生物专属的键请用它。覆盖时应调用 `super().bind_host(...)`。
+
+`universal: True` 标记这个类可以由代理自己 setup。在类上填 `setup_tool_name`、`setup_description`、`setup_param_schema`、(选用的) `setup_full_doc`；在生物 config 的 `tools:` 下放一条 `type: trigger` + `name: <setup_tool_name>`。框架会把这个类包成一个以 `setup_tool_name` 为名的工具，调用它时就通过代理的 `TriggerManager` 在后台装设触发器。
 
 ## 聊天应用
 
-*3.0 新增。* 聊天应用让人从 KT 之外和生物说话：Discord、Telegram 或公司自己的聊天软件。
+聊天应用让人从 KT 之外和生物说话：Discord、Telegram 或公司自己的聊天软件。
 目前可以这样联系的是 [Gem](gems.md)。你的类只负责说该应用的协议，其余由 KT 处理：听谁的话、
 把相隔很近的消息合并、什么内容发到哪里，以及断线或 KT 重启时不丢失、不重复发送。
 

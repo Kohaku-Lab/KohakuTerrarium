@@ -175,6 +175,7 @@ class AgentSessionMixin:
             self._announced_store = None
             return
         sync_pinned_with_store(self, store)
+        self.load_waiting_slips()
         if self.environment is not None:
             self.environment.team_notes.bind(store)
         if self.compact_manager:

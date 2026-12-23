@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col gap-2" data-test="delete-session-question">
-    <p class="m-0 break-words">{{ t("sessions.deleteConfirm", { name }) }}</p>
+    <p class="m-0 break-words">{{ t("sessions.deleteConfirm", { name: label }) }}</p>
     <template v-if="about">
       <p v-if="about.files && about.shown_elsewhere" class="m-0 text-xs text-secondary" data-test="delete-files-shared">{{ t("sessionDelete.shared") }}</p>
       <div v-if="files || about.desks" class="flex flex-col gap-0.5">
@@ -24,7 +24,7 @@ import { formatBytes } from "@/features/chat/composer/chatAttachments"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The question before a session is deleted: what goes, what stays, and `artifacts` tells whether its files go too. */
-const props = defineProps({ name: { type: String, required: true } })
+const props = defineProps({ name: { type: String, required: true }, label: { type: String, required: true } })
 defineEmits(["artifacts"])
 const { t } = useI18n()
 const about = ref(null)

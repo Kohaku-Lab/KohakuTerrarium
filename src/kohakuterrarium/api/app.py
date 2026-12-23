@@ -138,6 +138,7 @@ from kohakuterrarium.api.routes.persistence import (
     search_index as persistence_search_index,
 )
 from kohakuterrarium.api.routes.persistence import open_sessions as persistence_open
+from kohakuterrarium.api.routes.persistence import pearls as persistence_pearls
 from kohakuterrarium.api.routes.persistence import projects as persistence_projects
 from kohakuterrarium.api.routes.persistence import (
     restore_state as persistence_restore_state,
@@ -517,6 +518,7 @@ def create_app(
     app.include_router(
         persistence_projects.router, prefix="/api/projects", tags=["projects"]
     )
+    app.include_router(persistence_pearls.router, prefix="/api/pearls", tags=["pearls"])
 
     # Registry and config prefixes mount the catalog routers directly so existing
     # frontend URLs and concern-specific URLs share one implementation.

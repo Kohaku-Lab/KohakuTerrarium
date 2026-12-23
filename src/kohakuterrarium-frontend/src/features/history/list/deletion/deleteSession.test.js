@@ -66,6 +66,18 @@ describe("deleting a session", () => {
     expect(api.delete).toHaveBeenLastCalledWith("s1", { artifacts: false })
   })
 
+  it("asks with the name of the row and deletes by the saved name", async () => {
+    api.describeDeletion.mockResolvedValueOnce(nothing)
+    messages.confirm.mockImplementationOnce(async (message) => {
+      const question = mount({ render: () => message })
+      expect(question.text()).toContain('Delete the session "bright-comet"?')
+      question.unmount()
+    })
+    await deleteSession(useI18n().t, "assistant_e907267a", "bright-comet")
+    expect(api.describeDeletion).toHaveBeenLastCalledWith("assistant_e907267a")
+    expect(api.delete).toHaveBeenLastCalledWith("assistant_e907267a", { artifacts: false })
+  })
+
   it("shows a box only where it does something", async () => {
     await ask({}, (question) => {
       for (const name of ["files", "files-shared", "pearls", "machine"])
