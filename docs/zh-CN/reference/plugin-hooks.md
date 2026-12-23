@@ -71,7 +71,8 @@ tags:
 `kind`（`"tool"` 或 `"subagent"`）、`name`、`args`、`ran`（调用被拒绝或无法启动时为
 false）、`success` 与 `error`。被取消的调用不会通知。有外部新输入加入该轮时会忽略
 `StopTurn`，让该输入得到回答。在子代理中，这个 hook 会结束该次执行，父代理会在结果中
-读到原因。
+读到原因。`StopTurn(reason, parts={"code": ..., ...})` 会一并送出组成原因的各部分：网页有该
+`code` 的文本时，会以用户的语言显示，否则显示 `reason`。
 
 ---
 

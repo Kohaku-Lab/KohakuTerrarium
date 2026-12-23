@@ -480,6 +480,17 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/spawn` | 變更它的上限：body 為 `generations` 與／或 `total`，從 0 起的整數或 `"unlimited"`。回傳 `{"generations_left", "spawn"}`。 |
 | `PATCH /api/sessions/{session_id}/channels/{channel}` | 變更頻道：body 為 `description` 與／或 `closed`。回傳該頻道。 |
 
+### 執行中 creature 的 job
+
+#### `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output`
+
+一個執行中或已結束的 job 寫出的內容：
+`{"job_id", "text", "start", "cursor", "live", "running", "state", "error", "duration"}`。
+不帶 `after` 時最多回傳最後 2,000 行；把上一次的 `cursor` 當作 `after` 就能接著讀。
+`start` 和 `cursor` 是位元組位置；`start` 大於 `after` 表示中間有內容被略過。
+輸出只在結束時才出現的 job（在 sandbox 中執行的指令、不是指令的工具），`live` 為 false。
+job 不存在時回傳 404。
+
 ---
 
 ### 珍珠：creature 做出來的東西，帶版本

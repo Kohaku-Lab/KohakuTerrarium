@@ -558,6 +558,17 @@ how many may live below); channels carry `creator` and `closed`.
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `generations` and/or `total`, a number from 0 or `"unlimited"`. Returns `{"generations_left", "spawn"}`. |
 | `PATCH /api/sessions/{session_id}/channels/{channel}` | Change a channel: body `description` and/or `closed`. Returns the channel. |
 
+### Live creature jobs
+
+#### `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output`
+
+What a running or finished job has written:
+`{"job_id", "text", "start", "cursor", "live", "running", "state", "error", "duration"}`.
+Without `after` it is the last 2,000 lines at most; pass the last `cursor` as `after`
+to read on. `start` and `cursor` are byte positions, and a `start` beyond `after` means
+output in between was left out. `live` is false for a job whose output appears only
+when it ends (a sandboxed command, a tool that is no command). 404 for an unknown job.
+
 ---
 
 ### Pearls: what a creature made, with versions

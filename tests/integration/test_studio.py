@@ -1502,6 +1502,7 @@ class TestStudioIntegration:
                 "type": "broadcast",
                 "description": "ops channel",
                 "scope": "shared",
+                "direct": False,
                 "creator": None,
                 "closed": False,
             }

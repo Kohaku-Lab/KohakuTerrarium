@@ -507,6 +507,14 @@ class TerrariumRuntimeAdapter:
                 self._require_hosted(cid)
                 return {"promoted": await service.promote_job(cid, msg.body["job_id"])}
 
+            case "job_output":
+                cid = msg.body["creature_id"]
+                self._require_hosted(cid)
+                output = await service.job_output(
+                    cid, msg.body["job_id"], msg.body.get("after")
+                )
+                return {"output": output}
+
             case "capture_context":
                 creature = self._require_hosted(msg.body["creature_id"])
                 return creature.capture_context().to_dict()
@@ -667,7 +675,12 @@ class TerrariumRuntimeAdapter:
                 cid = msg.body["creature_id"]
                 self._require_hosted(cid)
                 model = msg.body["model"]
-                # Remote profiles must be registered before synchronous model resolution.
+                # Remote profiles must be registered before synchronous model resolution,
+                # as the host has them now.
+                if self._identity_cache is not None:
+                    self._identity_cache.invalidate(
+                        kind="profile", name=model.partition("@")[0]
+                    )
                 await self._prewarm_profile_by_selector(model)
                 return {"model": await service.switch_model(cid, model)}
 

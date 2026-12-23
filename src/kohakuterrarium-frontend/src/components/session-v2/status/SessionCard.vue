@@ -4,7 +4,7 @@
       <span class="i-carbon-information text-warm-500" />
       <h3 class="text-sm font-semibold text-warm-700 dark:text-warm-200">{{ t("status.session") }}</h3>
       <span class="flex-1" />
-      <span class="text-[11px] px-2 py-0.5 rounded-full" :class="instance?.status === 'running' ? 'bg-aquamarine/10 text-aquamarine' : 'bg-warm-100 dark:bg-warm-800 text-warm-500'">{{ instance?.status || "—" }}</span>
+      <span class="text-[11px] px-2 py-0.5 rounded-full" :class="instance?.status === 'running' ? 'bg-aquamarine/10 text-aquamarine' : 'bg-warm-100 dark:bg-warm-800 text-warm-500'">{{ instance?.status ? statusLabel(instance.status) : "—" }}</span>
     </div>
     <dl class="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1.5 text-xs">
       <dt class="text-warm-400">{{ t("status.uptime") }}</dt>
@@ -34,10 +34,12 @@ import { formatUptime } from "@/components/session-v2/model/status/statusModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
 import { copyText } from "@/utils/clipboardMedia"
+import { useI18n } from "@/utils/i18n"
 
 /** The session at a glance: state, uptime, site, the session's (primary) model and provider, and its id, to copy. */
 const ctx = useSessionV2()
 const t = useV2T()
+const { statusLabel } = useI18n()
 const instance = computed(() => ctx.instance.value)
 const chat = ctx.chat
 

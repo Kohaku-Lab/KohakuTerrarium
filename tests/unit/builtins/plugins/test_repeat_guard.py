@@ -328,7 +328,10 @@ class TestRefusals:
         assert answers == [
             None,
             None,
-            StopTurn("the same call was refused 3 times (bash)"),
+            StopTurn(
+                "the same call was refused 3 times (bash)",
+                parts={"code": "repeat_refused", "count": 3, "tool": "bash"},
+            ),
             None,
         ]
 

@@ -338,6 +338,13 @@ class _SessionsCtl:
             self._studio._service, session_id, creature_id, job_id
         )
 
+    async def job_output(
+        self, session_id: str, creature_id: str, job_id: str, after: int | None = None
+    ) -> dict | None:
+        return await _session_ctl.job_output(
+            self._studio._service, session_id, creature_id, job_id, after
+        )
+
 
 class _SessionsState:
     """Per-creature state — scratchpad, triggers, env, system prompt, working dir."""

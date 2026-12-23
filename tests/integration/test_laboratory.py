@@ -56,7 +56,12 @@ from kohakuterrarium.llm.profiles.api_keys import (
     register_api_key_resolver,
 )
 from kohakuterrarium.studio.nodes import NodeMap
+from kohakuterrarium.modules.user_command.base import (
+    BaseUserCommand,
+    UserCommandResult,
+)
 from kohakuterrarium.terrarium.creature.naming import rename_creature
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.studio.sessions import lifecycle as session_lifecycle
 from kohakuterrarium.session.pearls.record import new_version, publish_version
@@ -172,6 +177,15 @@ def scripted_llm(monkeypatch):
     monkeypatch.setattr(_bootstrap_llm_mod, "create_llm_provider", _create)
     monkeypatch.setattr(_agent_init_mod, "create_llm_provider", _create)
     return holder
+
+
+class _WhoAmI(BaseUserCommand):
+    name = "whoami"
+    description = "Tell whose rights a command has"
+
+    async def _execute(self, args, context):
+        extra = context.extra
+        return UserCommandResult(output=f"{extra['principal']} {extra['is_operator']}")
 
 
 class _AttachWebSocket:
@@ -765,10 +779,17 @@ class TestLaboratoryMultiNodeService:
             # ── 16c. Studio attaches to remote alpha; a tool call fails ──
             # Driven like api/ws/io.py. The tool_error frame's string ``error``
             # field is payload: the turn's reply and idle must still arrive.
+            # A command typed there runs on the worker with the caller's rights.
+            alpha.agent._extra_user_commands = {"whoami": _WhoAmI()}
+            alpha.agent.refresh_user_commands()
             attach_ws = _AttachWebSocket()
             attach_task = asyncio.create_task(
                 attach_io(
-                    attach_ws, service, alpha_info.graph_id, alpha_info.creature_id
+                    attach_ws,
+                    service,
+                    alpha_info.graph_id,
+                    alpha_info.creature_id,
+                    authority=CommandAuthority("user:7", False),
                 )
             )
             try:
@@ -794,6 +815,12 @@ class TestLaboratoryMultiNodeService:
                 assert positions == sorted(positions)
                 assert tail["live"]["position"] < positions[0]
                 assert positions[-1] <= read["live"]["position"]
+                line = {"type": "text", "text": "/whoami"}
+                attach_ws.push({"type": "input", "content": [line]})
+                told = await attach_ws.wait_for(
+                    lambda f: f.get("activity_type") == "command_result"
+                )
+                assert told["detail"] == "user:7 False"
                 attach_ws.disconnect()
                 with pytest.raises(WebSocketDisconnect):
                     await asyncio.wait_for(attach_task, timeout=5.0)
@@ -854,7 +881,13 @@ class TestLaboratoryMultiNodeService:
             )
             cluster_ws = _AttachWebSocket()
             cluster_task = asyncio.create_task(
-                attach_io(cluster_ws, service, alpha_info.graph_id, "alpha")
+                attach_io(
+                    cluster_ws,
+                    service,
+                    alpha_info.graph_id,
+                    "alpha",
+                    authority=CommandAuthority("user:1", True),
+                )
             )
             carol_ws = _AttachWebSocket()
             carol_task = asyncio.create_task(
@@ -880,6 +913,13 @@ class TestLaboratoryMultiNodeService:
                         lambda f, n=name: f.get("type") == "idle"
                         and f.get("source") == n
                     )
+                cluster_ws.push(
+                    {"type": "input", "target": "alpha", "content": "/whoami"}
+                )
+                told = await cluster_ws.wait_for(
+                    lambda f: f.get("activity_type") == "command_result"
+                )
+                assert (told["source"], told["detail"]) == ("alpha", "user:1 True")
                 assert not [
                     f
                     for f in cluster_ws.sent

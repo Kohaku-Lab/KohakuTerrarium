@@ -14,12 +14,13 @@ from kohakuterrarium.builtins.ktui.tool_bodies import (
     image_cell,
     media_cell,
 )
+from kohakuterrarium.builtins.ktui.transcript import Transcript
 from kohakuterrarium.builtins.ktui.view_state import Message
 
 
 class NoticeCells:
     app: Any
-    doc: Any
+    doc: Transcript
     focused: bool
     messages: dict[int, Message]
     artifacts: list[tuple[str, str, str]]
@@ -47,16 +48,17 @@ class NoticeCells:
         self._assistant_end()
         self._seal(Cell(role="error", children=[Text(text)]))
 
-    def _older(self, turns: int) -> None:
-        """The mark where a long history starts: its keys load the turns before it."""
+    def _older(self, turns: int, index: int | None = None) -> None:
+        """The mark where a long history starts (``index``: its place in the document): its
+        keys load the turns before it."""
         spec = Cell(
             role="system",
             icon="↑",
             title=f"{turns} older turns not shown",
-            detail="click, or ctrl+↑ then l, to load them (inline: /older)",
+            detail="/older (or a click, or ctrl+↑ then l) loads them · /export saves all",
             actions=[{"key": "l", "label": "load older", "value": "msg:older"}],
         )
-        node = self.doc.add(spec)
+        node = self.doc.add_mark(spec, turns, index)
         node.seal()
         self.messages[node.id] = Message("older", "", None, node)
 

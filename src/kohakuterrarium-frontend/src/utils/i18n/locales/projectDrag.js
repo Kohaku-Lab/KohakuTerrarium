@@ -29,7 +29,7 @@ export default {
     "projectDrag.remote_node_unsupported": "远程节点上的会话无法移动。",
     "projectDrag.mixed_node_unsupported": "跨多个节点的会话无法移动。",
     "projectDrag.mixed_workspace_unsupported":
-      "会话中的代理在不同文件夹工作，不能整体移动到其他项目",
+      "会话中的智能体在不同文件夹工作，不能整体移动到其他项目",
     "projectDrag.target_missing": "目标项目目录已不存在。",
     "projectDrag.cross_node_move": "目标项目位于其他节点。",
     "projectDrag.sandbox_pinned": "沙箱已锁定此会话的工作目录。",
@@ -46,6 +46,9 @@ export default {
       "含有外部或由執行框架代管的代理程式的工作階段無法移動。",
     "projectDrag.remote_node_unsupported": "遠端節點上的工作階段無法移動。",
     "projectDrag.mixed_node_unsupported": "跨多個節點的工作階段無法移動。",
+    "projectDrag.mixed_workspace_unsupported":
+      "這個工作階段的生物在不同資料夾工作，無法移到其他專案",
+
     "projectDrag.target_missing": "目標專案目錄已不存在。",
     "projectDrag.cross_node_move": "目標專案位於其他節點。",
     "projectDrag.sandbox_pinned": "沙箱已鎖定此工作階段的工作目錄。",
@@ -63,6 +66,9 @@ export default {
       "外部またはハーネス管理のエージェントを含むセッションは移動できません。",
     "projectDrag.remote_node_unsupported": "リモートノード上のセッションは移動できません。",
     "projectDrag.mixed_node_unsupported": "複数のノードにまたがるセッションは移動できません。",
+    "projectDrag.mixed_workspace_unsupported":
+      "このセッションのクリーチャーは別々のフォルダーで作業しているため、ほかのプロジェクトに移せません",
+
     "projectDrag.target_missing": "移動先のプロジェクトフォルダーが見つかりません。",
     "projectDrag.cross_node_move": "移動先のプロジェクトは別のノードにあります。",
     "projectDrag.sandbox_pinned": "サンドボックスがセッションの作業フォルダーを固定しています。",
@@ -83,6 +89,9 @@ export default {
       "Sitzungen auf einem entfernten Knoten können nicht verschoben werden.",
     "projectDrag.mixed_node_unsupported":
       "Sitzungen auf mehreren Knoten können nicht verschoben werden.",
+    "projectDrag.mixed_workspace_unsupported":
+      "Die Kreaturen dieser Sitzung arbeiten in verschiedenen Ordnern, daher lässt sie sich nicht in ein anderes Projekt verschieben",
+
     "projectDrag.target_missing": "Der Zielprojektordner existiert nicht mehr.",
     "projectDrag.cross_node_move": "Das Zielprojekt befindet sich auf einem anderen Knoten.",
     "projectDrag.sandbox_pinned": "Die Sandbox sperrt diese Sitzung auf ihren Arbeitsordner.",
@@ -101,6 +110,9 @@ export default {
       "외부 또는 하네스에서 관리하는 에이전트가 있는 세션은 이동할 수 없습니다.",
     "projectDrag.remote_node_unsupported": "원격 노드의 세션은 이동할 수 없습니다.",
     "projectDrag.mixed_node_unsupported": "여러 노드에 걸친 세션은 이동할 수 없습니다.",
+    "projectDrag.mixed_workspace_unsupported":
+      "이 세션의 크리처들이 서로 다른 폴더에서 작업하므로 다른 프로젝트로 옮길 수 없습니다",
+
     "projectDrag.target_missing": "대상 프로젝트 폴더가 더 이상 존재하지 않습니다.",
     "projectDrag.cross_node_move": "대상 프로젝트가 다른 노드에 있습니다.",
     "projectDrag.sandbox_pinned": "샌드박스가 이 세션의 작업 폴더를 고정하고 있습니다.",

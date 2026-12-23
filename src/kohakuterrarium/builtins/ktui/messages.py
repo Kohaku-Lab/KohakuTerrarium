@@ -53,7 +53,7 @@ class MessageActions:
         shell = self.shell
         match name.removeprefix("msg:"):
             case "older":
-                self.load_older(entry)
+                self.shell.spawn(self.load_older(entry))
             case "copy":
                 shell.app.copy(msg.text)
             case "edit" if self._ready(entry, msg):
@@ -73,8 +73,9 @@ class MessageActions:
                 shell.spawn(self.switch(entry, msg.turn, 1 if step == "next" else -1))
         return True
 
-    def load_older(self, entry: "Entry") -> None:
+    async def load_older(self, entry: "Entry") -> None:
         """The whole history, not only its last turns."""
+        await _fresh(entry.agent)
         self._redraw(entry, everything=True)
 
     def _ready(self, entry: "Entry", msg: "Message") -> bool:
@@ -83,9 +84,7 @@ class MessageActions:
             shell.app.notify("this message cannot be re-run", "warning")
             return False
         if shell.is_busy(entry):
-            shell.app.notify(
-                "wait for the turn to finish (or esc to interrupt)", "warning"
-            )
+            shell.app.notify("wait for the turn to finish (ctrl+c stops it)", "warning")
             return False
         return True
 
@@ -163,7 +162,7 @@ class MessageActions:
         """The creature's transcript again from history, on the branch now selected: its
         last turns (a re-run from an older message, or ``everything``: all of it)."""
         view = entry.view
-        view.reset()
+        view.reset(self.shell.chrome.chatting)
         replay(
             view,
             _events(entry.agent),

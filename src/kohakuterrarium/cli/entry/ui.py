@@ -2,6 +2,7 @@
 
 * ``kt-ui`` opens the launcher: running sessions in a KT server to attach to, recent saved
   sessions (search, resume, rename, delete), installed creatures and terrariums to start.
+  With nothing to start yet it offers to install the starter package.
 * ``kt-ui <creature>`` starts it (``--add`` / ``--channel`` as in ``kt-cli``); with
   ``--daemon`` it runs in the background KT server and outlives the terminal.
 * ``kt-ui resume [query|--last]`` resumes a saved session.
@@ -19,6 +20,7 @@ import os
 import sys
 from typing import Callable
 
+from kohakuterrarium.cli.packages import install_cli
 from kohakuterrarium.cli.resume import resume_cli
 from kohakuterrarium.cli.run import resolve_then_run
 from kohakuterrarium.cli.select.args import (
@@ -125,6 +127,18 @@ def _run(ns: argparse.Namespace, ref: str) -> int:
     )
 
 
+def _wants(package: str) -> bool:
+    """Asks whether to install ``package``, the terminal being ours again."""
+    print("Nothing to start yet: no creature or terrarium is installed.")
+    print(f"{package} brings ready ones (`kt install {package}` does the same later).")
+    try:
+        answer = input(f"Install {package} now? [Y/n]: ")
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return False
+    return answer.strip().lower() in {"", "y", "yes"}
+
+
 def main(
     argv: list[str] | None = None,
     *,
@@ -162,10 +176,19 @@ def main(
         print("kt-ui needs an interactive terminal for its launcher; pass a creature.")
         return 2
     chosen = asyncio.run(launch(ns.url))
+    if chosen is not None and chosen[0] == "install":
+        if not _wants(chosen[1]):
+            return 0
+        if code := install_cli(chosen[1]):
+            return code
+        chosen = asyncio.run(launch(ns.url))
     if chosen is None:
         return 0
     verb, value = chosen
     match verb:
+        case "install":
+            print("There is still nothing to start; `kt list` shows what is installed.")
+            return 1
         case "attach":
             url, _, session_id = value.partition("|")
             return attach_cli(session_id, url, None, ns.renderer)

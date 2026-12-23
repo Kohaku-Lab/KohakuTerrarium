@@ -2,6 +2,7 @@
 
 import asyncio
 import math
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
@@ -143,6 +144,11 @@ class Executor(ExecutorContextMixin):
         """Submit a parsed tool-call event and return its job id."""
         return await self.submit(event.name, event.args, is_direct=is_direct)
 
+    def _set_output_file(self, job_id: str, path: Path) -> None:
+        status = self.job_store.get_status(job_id)
+        if status is not None:
+            status.output_file = path
+
     async def _run_bash(
         self,
         tool: Tool,
@@ -245,6 +251,7 @@ class Executor(ExecutorContextMixin):
 
             await commit_records(getattr(self._agent, "session_store", None))
             context = self._build_tool_context()
+            context.report_output_file = partial(self._set_output_file, job_id)
 
             # Call-site wrapping keeps shared tool instances free of agent-specific
             # plugin state.

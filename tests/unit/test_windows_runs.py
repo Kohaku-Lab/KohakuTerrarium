@@ -13,13 +13,11 @@ ROOT = Path(__file__).resolve().parents[2]
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
 
 
-@pytest.mark.parametrize(
-    "new_loop", [asyncio.ProactorEventLoop, asyncio.SelectorEventLoop]
-)
-def test_a_closed_event_loop_leaves_no_port_waiting(new_loop):
+@pytest.mark.parametrize("loop_class", ["ProactorEventLoop", "SelectorEventLoop"])
+def test_a_closed_event_loop_leaves_no_port_waiting(loop_class):
     used = set()
     for _ in range(5):
-        loop = new_loop()
+        loop = getattr(asyncio, loop_class)()
         used |= {
             (f"127.0.0.1:{end.getsockname()[1]}", f"127.0.0.1:{end.getpeername()[1]}")
             for end in (loop._ssock, loop._csock)

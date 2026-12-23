@@ -2,7 +2,7 @@
   <div class="ui-event-card" :class="{ 'ui-event-done': isResolved }">
     <div class="ui-event-header">
       <span class="i-carbon-list-checked text-iolite text-sm" />
-      <span class="text-xs font-medium text-iolite">{{ spec.multi ? "Pick options" : "Pick one" }}</span>
+      <span class="text-xs font-medium text-iolite">{{ spec.multi ? t("chat.widget.pickMany") : t("chat.widget.pickOne") }}</span>
       <span v-if="isResolved" class="text-[10px] text-warm-400 ml-auto">{{ resolvedLabel }}</span>
     </div>
     <div v-if="spec.prompt" class="text-sm py-2 px-1">{{ spec.prompt }}</div>
@@ -26,8 +26,8 @@
       <!-- The Submit/Cancel pair wraps below the options at a narrow width
            instead of overflowing the card, like the confirm row. -->
       <div class="flex gap-2 flex-wrap mt-2">
-        <el-button type="primary" :disabled="!hasSelection" @click="onSubmit">Submit</el-button>
-        <el-button @click="host.send('cancel', {})">Cancel</el-button>
+        <el-button type="primary" :disabled="!hasSelection" @click="onSubmit">{{ t("chat.widget.submit") }}</el-button>
+        <el-button @click="host.send('cancel', {})">{{ t("common.cancel") }}</el-button>
       </div>
     </div>
     <div v-else-if="repliedSelectionLabel" class="text-sm text-warm-500 italic px-1" data-test="ui-event-answer">→ {{ repliedSelectionLabel }}</div>
@@ -39,12 +39,14 @@ import { computed, ref } from "vue"
 import { ElButton, ElCheckbox, ElCheckboxGroup, ElRadio, ElRadioGroup } from "element-plus"
 
 import { optionLabel, useResolution } from "./legacyShared.js"
+import { useI18n } from "../../../../utils/i18n"
 
 const props = defineProps({
   widget: { type: Object, required: true },
   host: { type: Object, required: true },
 })
 
+const { t } = useI18n()
 const spec = computed(() => props.widget.spec || {})
 const { isResolved, resolvedLabel, repliedValues } = useResolution(props)
 const singleSelectedValue = ref(spec.value.default || "")

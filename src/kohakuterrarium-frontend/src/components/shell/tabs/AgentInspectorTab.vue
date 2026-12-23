@@ -9,7 +9,7 @@
          a saved session gets, for the running session (UXI-01). -->
     <div class="flex-1 min-h-0 overflow-hidden">
       <SessionViewerPage v-if="sessionName" :key="sessionName" :session-name-prop="sessionName" :live="true" />
-      <div v-else class="p-4 text-warm-400 italic text-sm">No active session.</div>
+      <div v-else class="p-4 text-warm-400 italic text-sm">{{ t("shell.watch.noSession") }}</div>
     </div>
   </div>
 </template>
@@ -22,6 +22,7 @@ import InspectorHeader from "@/components/shell/tabs/InspectorHeader.vue"
 import SessionViewerPage from "@/components/sessions/pages/SessionViewerPage.vue"
 import { provideScope } from "@/composables/useScope"
 import { useChatStore } from "@/stores/chat"
+import { useI18n } from "@/utils/i18n"
 import { useInstancesStore } from "@/stores/instances"
 import { useSessionDetailStore } from "@/stores/sessionDetail"
 
@@ -29,6 +30,7 @@ const props = defineProps({ tab: { type: Object, required: true } })
 
 const target = computed(() => props.tab.target)
 const instances = useInstancesStore()
+const { t } = useI18n()
 const instance = computed(() => instances.list.find((i) => i.id === target.value) ?? null)
 
 // Scope so the header + embedded viewer resolve this target's stores.

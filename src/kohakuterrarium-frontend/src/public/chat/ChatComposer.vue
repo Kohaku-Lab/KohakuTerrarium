@@ -10,7 +10,7 @@
       </span>
     </div>
 
-    <div class="kt-chat-composer__shell" :class="{ 'is-active': active, 'is-stacked': !!$slots.toolbar }">
+    <div class="kt-chat-composer__shell" :class="{ 'is-active': active, 'is-stacked': !!$slots.toolbar }" @mousedown.self.prevent>
       <template v-if="showAttachmentActions">
         <input ref="imageInput" class="kt-chat-composer__file-input" type="file" accept="image/*" :disabled="disabled" @change="onFileChange($event, 'image')" />
         <input ref="fileInput" class="kt-chat-composer__file-input" type="file" :disabled="disabled" @change="onFileChange($event, 'file')" />
@@ -31,7 +31,7 @@
         <button type="button" class="kt-chat-composer__action--compact" :aria-label="label('compact')" :title="label('compact')" :disabled="disabled || contextActionsDisabled" @click="$emit('compact')"><slot name="compact-icon">⇤</slot></button>
         <button type="button" class="kt-chat-composer__action--clear" :aria-label="label('clear')" :title="label('clear')" :disabled="disabled || contextActionsDisabled" @click="$emit('clear')"><slot name="clear-icon">⌫</slot></button>
       </template>
-      <button v-if="processing" type="button" class="kt-chat-composer__primary is-stop" :aria-label="label('stop')" :title="label('stop')" :disabled="disabled && !allowInterruptWhenDisabled" @click="$emit('interrupt')"><slot name="stop-icon">■</slot></button>
+      <button v-if="processing" type="button" class="kt-chat-composer__primary is-stop" :aria-label="label('stop')" :title="label('stop')" :disabled="disabled && !allowInterruptWhenDisabled" @mousedown.prevent @click="$emit('interrupt')"><slot name="stop-icon">■</slot></button>
       <button v-if="!processing || canSubmit" type="button" class="kt-chat-composer__primary" :aria-label="label('send')" :title="label('send')" :disabled="disabled || !canSubmit" @mousedown.prevent @click="submit"><slot name="send-icon">➤</slot></button>
 
       <template v-if="compactMode && secondaryOpen">

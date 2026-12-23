@@ -482,6 +482,17 @@ Creature 带有 `parent_creature_id`、`generations_left`（`null`：不限）�
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/spawn` | 变更它的上限：body 为 `generations` 与／或 `total`，从 0 起的整数或 `"unlimited"`。返回 `{"generations_left", "spawn"}`。 |
 | `PATCH /api/sessions/{session_id}/channels/{channel}` | 变更频道：body 为 `description` 与／或 `closed`。返回该频道。 |
 
+### 运行中 creature 的 job
+
+#### `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output`
+
+一个运行中或已结束的 job 写出的内容：
+`{"job_id", "text", "start", "cursor", "live", "running", "state", "error", "duration"}`。
+不带 `after` 时最多返回最后 2,000 行；把上一次的 `cursor` 作为 `after` 就能接着读。
+`start` 和 `cursor` 是字节位置；`start` 大于 `after` 表示中间有内容被略过。
+输出只在结束时才出现的 job（在 sandbox 中执行的命令、不是命令的工具），`live` 为 false。
+job 不存在时返回 404。
+
 ---
 
 ### 珍珠：creature 做出来的东西，带版本

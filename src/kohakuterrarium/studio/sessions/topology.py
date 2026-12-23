@@ -46,6 +46,7 @@ def _channel_dict(info: Any) -> dict[str, Any]:
         "type": "broadcast",
         "description": info.description,
         "scope": "shared",
+        "direct": info.direct,
         "creator": info.creator,
         "closed": info.closed,
     }

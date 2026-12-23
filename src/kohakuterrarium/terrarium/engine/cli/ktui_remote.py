@@ -61,15 +61,7 @@ async def attach_ktui(
         shell.attach(c)
     session.on_state = lambda level, text: shell.app.notify(text, level)
 
-    async def redraw() -> None:
-        for entry in shell.entries.values():
-            entry.view.reset()
-            entry.view.jobs.clear()
-            await entry.output.on_resume(await session.history(entry.creature))
-            entry.view.processing = entry.agent.processing
-        shell.refresh()
-
-    session.on_reconnect = redraw
+    session.on_reconnect = lambda: redraw(session, shell)
     shell.chrome.capture()
     link = asyncio.get_running_loop().create_task(session.run())
     try:
@@ -81,9 +73,28 @@ async def attach_ktui(
         shell.chrome.release()
         link.cancel()
         await session.close()
-    print(f"\nDetached; {session_id} keeps running at {url}. Back to it:")
-    print(f"  kt attach {session_id}")
+    print(f"\n{attach_note(url, session_id)}")
     return 0
+
+
+async def redraw(session: RemoteSession, shell: KtuiShell) -> None:
+    """Every transcript again from the server's history, after a lost connection."""
+    for entry in shell.entries.values():
+        entry.view.reset(shell.chrome.chatting)
+        entry.view.jobs.clear()
+        await entry.output.on_resume(await session.history(entry.creature))
+        entry.view.processing = entry.agent.processing
+    shell.refresh()
+
+
+def attach_note(url: str, session_id: str) -> str:
+    """What is said on leaving a session in a server: the command that attaches again."""
+    # the server a bare ``kt attach`` finds needs no --url
+    where = "" if server_url() == url else f" --url {url}"
+    return (
+        f"Detached; {session_id} keeps running at {url}. Back to it:\n"
+        f"  kt attach {session_id}{where}"
+    )
 
 
 async def _choose(url: str, session_id: str | None) -> str | None:

@@ -12,6 +12,8 @@ Consecutive tool calls are batched like the web's tool batch (see ``runs.py``); 
 calls are batched inside its cell the same way.
 """
 
+import time
+from collections import deque
 from collections.abc import Callable
 from typing import Any
 
@@ -19,7 +21,6 @@ from kohakutui import App
 from kohakutui.ui import (
     Cell,
     Node,
-    Status,
     Text,
 )
 
@@ -29,8 +30,9 @@ from kohakuterrarium.builtins.ktui.format import (
     result_summary,
     tokens,
 )
-from kohakuterrarium.builtins.ktui.inline_ui import ReplyStream
-from kohakuterrarium.builtins.ktui.ui_block import UiContext
+from kohakuterrarium.builtins.ktui.frame.live_row import LiveRow
+from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
+from kohakuterrarium.builtins.ktui.ui.block import UiContext
 from kohakuterrarium.builtins.ktui.view_notices import NoticeCells
 from kohakuterrarium.builtins.ktui.view_subagents import SubagentCells
 from kohakuterrarium.builtins.ktui.view_state import (
@@ -43,9 +45,12 @@ from kohakuterrarium.builtins.ktui.view_state import (
 )
 from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE, ToolRuns, output_box
 from kohakuterrarium.builtins.ktui.trace import Traces
+from kohakuterrarium.builtins.ktui.transcript import Transcript
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace, tool_body
 
-STATUS_LABEL = "kohakUwUing · esc to interrupt"
+# finished tool calls kept for the Work page: those that ran in the background or this long
+KEEP_FINISHED = 40
+WORTH_LISTING = 1.0
 UNREAD_KINDS = {
     "user_message",
     "assistant_end",
@@ -75,6 +80,7 @@ class CreatureView(SubagentCells, NoticeCells):
         batch_size: int = BATCH_SIZE,
         ui: UiContext | None = None,
         focused: bool = True,
+        row: LiveRow | None = None,
     ):
         self.app = app
         self.creature_id = creature_id
@@ -84,18 +90,23 @@ class CreatureView(SubagentCells, NoticeCells):
         self.batch_size = batch_size
         self.usage = Usage()
         self.jobs: dict[str, Job] = {}
+        # tool calls that took a while, newest last
+        self.finished: deque[Job] = deque(maxlen=KEEP_FINISHED)
         self.traces = Traces()
         self.processing = False
         self.focused = focused
         self.unread = 0
 
+        self.ui = ui
+        # its history can be read again (it has a session): old cells may leave the document
+        self.saved = False
         # this creature's transcript; shown while it has the focus
-        self.doc = app.add_document()
+        self.doc = Transcript.create(app)
         if focused:
             app.show_document(self.doc)
+            self.doc.set_printing(self._inline())
         self._assistant: Node | None = None
         self._reply: ReplyStream | None = None
-        self.ui = ui
         # replies whose <ui> blocks still take input: their cells stay open until they freeze
         self._lingering: list[tuple[ReplyStream, Node]] = []
         self._next_turn: tuple[int, int] | None = None  # a replayed reply's own turn
@@ -103,7 +114,8 @@ class CreatureView(SubagentCells, NoticeCells):
         self._children: dict[str, list[tuple[str, Node]]] = {}
         # calls already closed (cancelled, interrupted): their late end events are dropped
         self._closed: set[str] = set()
-        self._status: Node | None = None
+        # what it does now is said there while it is on screen
+        self._row = row or LiveRow(app)
         self._compacting: Node | None = None
         self._progress: dict[str, Node] = {}
         self._queued: dict[str, tuple[str, Node | None]] = {}
@@ -112,13 +124,29 @@ class CreatureView(SubagentCells, NoticeCells):
         self._sub_batch: dict[str, Node] = {}
         # node id → message, for the message actions; the turn of the newest user message
         self.messages: dict[int, Message] = {}
-        # pictures, videos and sounds of the conversation (the side panel's Canvas)
+        # pictures, videos and sounds of the conversation (listed on the Work page)
         self.artifacts: list[tuple[str, str, str]] = []
         # where its media files are (set by the shell for the creature's session)
         self.media: MediaPlace | None = None
         self._turn: int | None = None
         # turn → (version shown, versions) when a turn has several (edits, retries)
         self.versions: dict[int, tuple[int, int]] = {}
+
+    # -- jobs -----------------------------------------------------------
+
+    def job(self, job_id: str) -> Job | None:
+        """Running or finished."""
+        found = self.jobs.get(job_id)
+        return found or next((j for j in self.finished if j.job_id == job_id), None)
+
+    def end_job(self, job_id: str, status: str, output: str = "") -> Job | None:
+        """A job is over; None when it was not running."""
+        job = self.jobs.pop(job_id, None)
+        if job is not None:
+            job.ended, job.status, job.output = time.monotonic(), status, output
+            if job.kind == "tool" and (job.background or job.took() >= WORTH_LISTING):
+                self.finished.append(job)
+        return job
 
     # -- dispatch -------------------------------------------------------
 
@@ -142,11 +170,15 @@ class CreatureView(SubagentCells, NoticeCells):
         if not focused:
             self._leave()
             self.focused = False
+            self.doc.set_printing(False)
             return
 
         self.focused = True
         self.unread = 0
+        if self._inline():
+            self.catch_up()
         self.app.show_document(self.doc, note)
+        self.doc.set_printing(self._inline())
         for pending_id, (text, _) in list(self._queued.items()):
             self._queue_add(pending_id, text)
         if self.processing:
@@ -160,15 +192,24 @@ class CreatureView(SubagentCells, NoticeCells):
 
     def mode_changed(self, inline: bool) -> None:
         """Inline: the live <ui> blocks freeze (scrollback again); full screen: new hints."""
+        self.doc.set_printing(inline and self.focused)
         if inline:
             self.freeze_blocks()
         last = len(self._lingering) - 1
         for i, (reply, _) in enumerate(self._lingering):
             reply.refresh_hints(quiet=i < last)
 
-    @property
-    def has_live_blocks(self) -> bool:
-        return bool(self._lingering)
+    def catch_up(self) -> None:
+        """Before the document is shown inline: of what scrollback lacks only the last part
+        stays, under a mark that loads the rest."""
+        if not self.saved:
+            return
+        self.freeze_blocks()
+        unfinished = {node.id for node in self._cells.values()} | self._runs.open_ids()
+        if self._assistant is not None:
+            unfinished.add(self._assistant.id)
+        for gone in self.doc.trim(unfinished, self._older):
+            self.messages.pop(gone, None)
 
     def freeze_blocks(self) -> None:
         """Freezes the live <ui> blocks and closes their replies (they go to scrollback)."""
@@ -177,12 +218,16 @@ class CreatureView(SubagentCells, NoticeCells):
             cell.seal()
         self._lingering.clear()
 
-    def reset(self) -> None:
-        """A fresh, empty document in place of this one (a branch redrawn from history)."""
+    def reset(self, on_screen: bool = True) -> None:
+        """A fresh, empty document in place of this one (a branch redrawn from history).
+        ``on_screen``: False while a page or a form is where the conversation would be.
+        """
         old = self.doc
-        self.doc = self.app.add_document()
+        self.doc = Transcript.create(self.app)
         if self.focused:
-            self.app.show_document(self.doc)
+            if on_screen:
+                self.app.show_document(self.doc)
+            self.doc.set_printing(self._inline())
         old.remove()
         self._assistant = self._reply = None
         self._lingering.clear()
@@ -198,10 +243,11 @@ class CreatureView(SubagentCells, NoticeCells):
 
     def _leave(self) -> None:
         # the document keeps everything, open cells included; only the live rows go
-        for node in (self._status, self._compacting, *self._progress.values()):
+        self._row.stop()
+        for node in (self._compacting, *self._progress.values()):
             if node is not None:
                 node.remove()
-        self._status = self._compacting = None
+        self._compacting = None
         self._progress.clear()
         for pending_id, (text, node) in list(self._queued.items()):
             if node is not None:
@@ -298,25 +344,20 @@ class CreatureView(SubagentCells, NoticeCells):
     # -- turn status ----------------------------------------------------
 
     def _status_on(self) -> None:
-        if self._status is None and self.focused:
-            self._status = self.app.live.add(
-                Status(label=STATUS_LABEL, tone="running"), index=0
-            )
+        if self.focused:
+            self._row.start()
 
     def _args_progress(self, name: str, chars: int) -> None:
-        if self._status is not None:
-            label = f"kohakUwUing · writing {name} · {tokens(chars)} chars · esc to interrupt"
-            self._status.update(label=label)
+        self._row.say(f"writing {name} · {tokens(chars)} chars")
 
     def _status_label(self) -> None:
-        if self._status is not None:
-            self._status.update(label=STATUS_LABEL)
+        if self.focused:
+            self._row.say()
 
     def _status_off(self) -> None:
         self._assistant_end()
-        if self._status is not None:
-            self._status.remove()
-            self._status = None
+        if self.focused:
+            self._row.stop()
 
     # -- queued input ---------------------------------------------------
 

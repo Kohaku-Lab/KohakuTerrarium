@@ -6,7 +6,7 @@
 
 import { onMounted, onUnmounted, ref, watch } from "vue"
 
-import { wsUrl as _wsUrl } from "@/utils/wsUrl"
+import { openSocket } from "@/utils/wsUrl"
 
 export function useFileWatcher(agentIdRef) {
   const changes = ref([])
@@ -27,7 +27,7 @@ export function useFileWatcher(agentIdRef) {
     closed = false
 
     try {
-      ws = new WebSocket(_wsUrl(`/ws/files/${agentId}`))
+      ws = openSocket(`/ws/files/${agentId}`)
     } catch {
       scheduleRetry(agentId)
       return

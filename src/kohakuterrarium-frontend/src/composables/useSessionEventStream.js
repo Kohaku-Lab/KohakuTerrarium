@@ -19,7 +19,7 @@
 
 import { onUnmounted, ref, watch } from "vue"
 
-import { wsUrl as _wsUrl } from "@/utils/wsUrl"
+import { openSocket } from "@/utils/wsUrl"
 
 const BUFFER_SIZE = 500
 
@@ -70,7 +70,7 @@ export function useSessionEventStream() {
     if (agent) path += `?agent=${encodeURIComponent(agent)}`
     let socket
     try {
-      socket = new WebSocket(_wsUrl(path))
+      socket = openSocket(path)
       ws = socket
     } catch (err) {
       error.value = String(err)

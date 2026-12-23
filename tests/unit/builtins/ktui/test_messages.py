@@ -14,7 +14,7 @@ class _View:
     def __init__(self):
         self.reset()
 
-    def reset(self):
+    def reset(self, on_screen=True):
         self.rendered = []
         self.versions = {}
         self.usage = SimpleNamespace()
@@ -49,6 +49,7 @@ async def test_rerun_starts_from_the_version_on_screen(tmp_path, action):
             mode="fullscreen",
             refresh=lambda: None,
             composing=SimpleNamespace(end_edit=lambda: None),
+            chrome=SimpleNamespace(chatting=True),
             _sending={},
         )
         actions = MessageActions(shell)

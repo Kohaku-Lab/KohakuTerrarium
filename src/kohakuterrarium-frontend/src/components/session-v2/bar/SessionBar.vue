@@ -5,7 +5,7 @@
       <InlineName class="text-sm font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name" :value="name" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" />
     </div>
     <TabSwitcher />
-    <div class="self-center flex-1 min-w-0 flex items-center gap-3 overflow-hidden text-xs text-warm-500" data-test="session-bar-items"><StatusItems side="left" /><span class="flex-1" /><StatusItems side="right" /></div>
+    <div class="self-center flex-1 min-w-0 flex items-center gap-3 overflow-hidden text-xs text-warm-500" data-test="session-bar-items"><WaitingLine v-if="ctx.tab.value !== 'chat'" :asks="asks" class="max-w-80" @pick="answer" /><StatusItems side="left" /><span class="flex-1" /><StatusItems side="right" /></div>
     <button class="self-center w-7 h-7 flex items-center justify-center rounded-md text-warm-500 hover:text-coral hover:bg-coral/10" :title="t('stop')" data-test="v2-stop" @click="$emit('stop')"><span class="i-carbon-stop-filled-alt" /></button>
   </header>
 </template>
@@ -19,16 +19,25 @@ import { useSessionTitle } from "@/composables/useSessionTitle"
 import TabSwitcher from "@/components/session-v2/bar/TabSwitcher.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { creatureState, isSessionBusy } from "@/components/session-v2/model/sessionModel"
+import WaitingLine from "@/components/shell/WaitingLine.vue"
 import StatusItems from "@/ext/StatusItems.vue"
+import { useSessionWaits } from "@/components/session-v2/model/useSessionWaits"
+import { tabKeyFor } from "@/components/session-v2/model/creatureKeys"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 
-/** The desktop session bar (chrome): status and name, the session tabs fused into the page below, the status items of extensions, stop. */
+/** The desktop session bar (chrome): status and name, the session tabs fused into the page below, who waits for the user while the chat is not shown, the status items of extensions, stop. */
 defineEmits(["stop"])
 
 const ctx = useSessionV2()
 const sessionTitle = useSessionTitle({ target: () => ctx.instanceId.value })
 const t = useV2T()
-const state = computed(() => creatureState(ctx.instance.value?.status === "running" ? "running" : "stopped", isSessionBusy(ctx.chat)))
+const { asks } = useSessionWaits(ctx)
+
+function answer(ask) {
+  ctx.setTab("chat")
+  ctx.chat.openTab(ask.tab || tabKeyFor(ask.who, ctx.chat._rootSourceName))
+}
+const state = computed(() => (asks.value.length ? "waiting" : creatureState(ctx.instance.value?.status === "running" ? "running" : "stopped", isSessionBusy(ctx.chat))))
 const name = computed(() => {
   const inst = ctx.instance.value
   return sessionTitle.label.value || inst?.config_name || inst?.creatures?.[0]?.name || ctx.instanceId.value

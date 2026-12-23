@@ -24,6 +24,9 @@ class KtuiInput(BaseInputModule):
     def exit_requested(self) -> bool:
         return self._stopped.is_set()
 
+    async def _on_start(self) -> None:
+        self._stopped.clear()
+
     async def _on_stop(self) -> None:
         self._stopped.set()
 

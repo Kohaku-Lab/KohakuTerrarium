@@ -357,6 +357,8 @@ An implementation can set the `BaseTool.request_replay` class attribute to
 tools:
   - name: my_provider_tool
     type: custom
+    module: ./tools/my_provider_tool.py
+    class: MyProviderTool
     options:
       request_replay: forbid
 ```

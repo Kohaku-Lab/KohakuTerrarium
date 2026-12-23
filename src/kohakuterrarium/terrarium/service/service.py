@@ -60,6 +60,7 @@ from kohakuterrarium.terrarium.creature.ops import (
     agent_env as _agent_env,
     agent_get_module_options as _agent_get_module_options,
     agent_get_native_tool_options as _agent_get_native_tool_options,
+    agent_job_output as _agent_job_output,
     agent_list_modules as _agent_list_modules,
     agent_list_plugins as _agent_list_plugins,
     agent_native_tool_inventory as _agent_native_tool_inventory,
@@ -311,6 +312,13 @@ class TerrariumService(
 
     async def promote_job(self, creature_id: str, job_id: str) -> bool:
         """Promote a running direct job to background. Returns ``True`` on hit."""
+        ...
+
+    async def job_output(
+        self, creature_id: str, job_id: str, after: int | None = None
+    ) -> dict[str, Any] | None:
+        """What a running or finished job has written from byte ``after`` on (None: its last
+        lines), as ``core.jobs.output.job_output`` gives it. None for an unknown job."""
         ...
 
     # === Per-creature chat ops (route-by-home) ===
@@ -796,6 +804,12 @@ class LocalTerrariumService(
     async def promote_job(self, creature_id: str, job_id: str) -> bool:
         agent = self._engine.get_creature(creature_id).agent
         return bool(agent._promote_handle(job_id))
+
+    async def job_output(
+        self, creature_id: str, job_id: str, after: int | None = None
+    ) -> dict[str, Any] | None:
+        agent = self._engine.get_creature(creature_id).agent
+        return await _agent_job_output(agent, job_id, after)
 
     # ------------------------------------------------------------------
     # Per-creature ops — delegate to ``terrarium.creature_ops``.
