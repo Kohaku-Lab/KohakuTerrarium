@@ -1,10 +1,9 @@
 """The words of setup in every language, addressed by one set of keys."""
 
-import locale
-import os
 from typing import Any
 
 from kohakuterrarium.studio.setup.texts import en, zh_cn, zh_tw
+from kohakuterrarium.utils.language import closest, system_locale
 
 LANGUAGES: dict[str, dict[str, str]] = {
     "en": en.TEXTS,
@@ -12,24 +11,15 @@ LANGUAGES: dict[str, dict[str, str]] = {
     "zh-TW": zh_tw.TEXTS,
 }
 
-_TRADITIONAL = ("tw", "hk", "mo", "hant")
-
 
 def language(name: str | None) -> str:
     """The closest language setup has for a tag such as ``zh_TW.UTF-8``."""
-    tag = (name or "").replace("_", "-").split(".")[0].lower()
-    if tag.startswith(("zh", "chinese")):
-        traditional = any(part in _TRADITIONAL for part in tag.split("-"))
-        return "zh-TW" if traditional or "traditional" in tag else "zh-CN"
-    return "en"
+    return closest(name, LANGUAGES)
 
 
 def system_language() -> str:
     """The language of this computer's user."""
-    for name in ("LC_ALL", "LC_MESSAGES", "LANG"):
-        if value := os.environ.get(name):
-            return language(value)
-    return language(locale.getlocale()[0])
+    return language(system_locale())
 
 
 def text(key: str, lang: str = "en", **values: Any) -> str:
