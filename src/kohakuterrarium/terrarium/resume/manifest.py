@@ -133,7 +133,7 @@ async def _resume_reserved_manifest(
 ) -> str:
     """Restore a graph while the ids of its creatures are reserved."""
     try:
-        await store.run(
+        read = await store.run(
             apply_resume_image_policy,
             store,
             missing_images,
@@ -238,7 +238,9 @@ async def _resume_reserved_manifest(
 
         for creature in created:
             item = saved[creature.creature_id]
-            await inject_saved_state_async(creature.agent, store, item.name)
+            await inject_saved_state_async(
+                creature.agent, store, item.name, read.pop(item.name, None)
+            )
             apply_creature_name(creature, item.name)
             if item.display_name is not None:
                 show_name(creature, item.display_name)

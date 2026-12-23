@@ -1,7 +1,7 @@
 """Rebuild agents from session files and restore their persisted runtime state."""
 
 import os
-from functools import partial
+from functools import cached_property, partial
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -51,9 +51,12 @@ from kohakuterrarium.session.resume.prompt import (
     with_system_prompt,
 )
 from kohakuterrarium.session.resume.skills import restore_skill_toggles
-from kohakuterrarium.session.resume.window import read_resume_window
+from kohakuterrarium.session.resume.window import ResumeWindow, read_resume_window
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.snapshot import holds_checkpoints
+from kohakuterrarium.session.store.records.snapshot import (
+    holds_checkpoints,
+    load_records,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -226,15 +229,116 @@ def _load_conversation_result(
     return _LoadedConversation(snapshot)
 
 
+class SavedConversation:
+    """One creature's saved conversation, read and prepared once for a resume.
+
+    Each part is worked out when first asked for and kept, so that checking a
+    session and restoring it share one read of its event log.
+    """
+
+    def __init__(self, store: SessionStore, namespace: str) -> None:
+        self._store = store
+        self._namespace = namespace
+        self._read_at = self._position()
+
+    def _position(self) -> tuple[int, dict[int, int] | None]:
+        store, namespace = self._store, self._namespace
+        return (
+            store.event_sequence(namespace),
+            load_persisted_branch_view(store, namespace),
+        )
+
+    def is_current(self) -> bool:
+        """Whether the log and the branch selection are as they were read."""
+        return self._read_at == self._position()
+
+    @cached_property
+    def _records(self) -> list[dict]:
+        return load_records(self._store, self._namespace)
+
+    @cached_property
+    def window(self) -> ResumeWindow | None:
+        """The part of a compacted log a resume depends on, if that is enough."""
+        return read_resume_window(
+            self._store,
+            self._namespace,
+            replay=replay_with_settled_tools,
+            needs_replay=snapshot_needs_settled_tool_replay,
+            records=self._records,
+        )
+
+    @cached_property
+    def log(self) -> list[dict]:
+        """The whole event log."""
+        return self._store.get_events(self._namespace)
+
+    @property
+    def events(self) -> list[dict]:
+        """The events the restored conversation is built from."""
+        return self.log if self.window is None else self.window.events
+
+    @cached_property
+    def _parent_paths(self) -> dict[int, tuple[tuple[int, int], ...]]:
+        return index_parent_paths(self.events)
+
+    @cached_property
+    def selected(self) -> dict[int, int]:
+        """The branch of every turn on the saved branch view."""
+        if self.window is not None:
+            return self.window.selected
+        view = load_persisted_branch_view(self._store, self._namespace)
+        return resolve_selected_branches(self.events, self._parent_paths, view)
+
+    @cached_property
+    def prepared(self) -> dict | None:
+        """The checkpoint of the selected branch, brought up to date."""
+        if self.window is not None:
+            return self.window.prepared
+        return prepare_saved_snapshot(
+            self._store,
+            self._namespace,
+            self.events,
+            parent_paths=self._parent_paths,
+            selected=self.selected,
+            records=self._records,
+        )
+
+    @cached_property
+    def loaded(self) -> _LoadedConversation:
+        """The messages of the checkpoint, or of what stands in for one."""
+        if self.prepared is not None:
+            return _LoadedConversation(self.prepared["messages"])
+        return _load_conversation_result(
+            self._store, self._namespace, self.events, None
+        )
+
+    def final_messages(self) -> list[dict]:
+        """The messages a resume ends up with."""
+        return (
+            final_resume_history(
+                self._store,
+                self._namespace,
+                self.events,
+                self.prepared,
+                self.selected,
+                loaded=self.loaded,
+            )
+            or []
+        )
+
+
 def final_resume_history(
     store: SessionStore,
     namespace: str,
     events: list[dict],
     prepared: dict | None,
     selected: dict[int, int],
+    *,
+    loaded: _LoadedConversation | None = None,
 ) -> list[dict] | None:
     """Load the selected branch, including any replay needed after the snapshot."""
-    loaded = _load_conversation_result(store, namespace, events, prepared)
+    if loaded is None:
+        loaded = _load_conversation_result(store, namespace, events, prepared)
     if prepared is not None:
         return loaded.messages
     persisted = load_persisted_branch_view(store, namespace)
@@ -369,41 +473,39 @@ def _reapply_options(agent: Any, agent_name: str, attribute: str) -> None:
         logger.warning(message, agent=agent_name, error=str(exc))
 
 
-def inject_saved_state(agent, store: SessionStore, agent_name: str) -> None:
-    """Restore identity, conversation, prompt, branch, scratchpad and pending work."""
+def inject_saved_state(
+    agent,
+    store: SessionStore,
+    agent_name: str,
+    saved: SavedConversation | None = None,
+) -> None:
+    """Restore identity, conversation, prompt, branch, scratchpad and pending work.
+
+    ``saved`` is the conversation as already read from ``store`` for this
+    resume; without it, or when the store moved on since, it is read here.
+    """
     built_prompt = agent.controller.conversation.get_system_message()
     align_agent_name(agent, agent_name)
     prepared = prepare_clean_checkpoint(agent, store, agent_name)
     clean_checkpoint = prepared is not None
-    window = (
-        None
-        if clean_checkpoint
-        else read_resume_window(
-            store,
-            agent_name,
-            replay=replay_with_settled_tools,
-            needs_replay=snapshot_needs_settled_tool_replay,
-        )
-    )
+    window = None
+    events: list[dict] = []
+    if not clean_checkpoint:
+        if saved is None or not saved.is_current():
+            saved = SavedConversation(store, agent_name)
+        window, events, prepared = saved.window, saved.events, saved.prepared
     if window is not None:
-        prepared, events = window.prepared, window.events
         logger.info(
             "Resume read the post-cutoff window",
             agent=agent_name,
             events=len(events),
             skipped=window.skipped,
         )
-    else:
-        events = [] if clean_checkpoint else store.get_events(agent_name)
-        if not clean_checkpoint:
-            prepared = prepare_saved_snapshot(store, agent_name, events)
     agent._context_cutoff_event_id = (
         prepared.get("context_cutoff_event_id", 0) if prepared is not None else 0
     )
     loaded = (
-        _LoadedConversation(prepared["messages"])
-        if clean_checkpoint or window is not None
-        else _load_conversation_result(store, agent_name, events, prepared)
+        _LoadedConversation(prepared["messages"]) if clean_checkpoint else saved.loaded
     )
     saved_messages = loaded.messages
     installed = None
@@ -424,8 +526,8 @@ def inject_saved_state(agent, store: SessionStore, agent_name: str) -> None:
         agent._parent_branch_path = [
             (t, selected[t]) for t in sorted(selected) if t < agent._turn_index
         ]
-    elif window is not None:
-        _apply_selected_branches(agent, agent_name, window.selected)
+    elif prepared is not None:
+        _apply_selected_branches(agent, agent_name, saved.selected)
     else:
         _restore_turn_branch_state(agent, store, agent_name, events)
 

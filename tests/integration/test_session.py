@@ -63,7 +63,6 @@ from kohakuterrarium.session.pearls.read import (
     version_content,
 )
 from kohakuterrarium.session.pearls.record import new_version, publish_version
-from kohakuterrarium.session.resume import async_flow as _resume_async_mod
 from kohakuterrarium.session.resume import branch as _resume_branch_mod
 from kohakuterrarium.session.resume import resume as _resume_mod
 from kohakuterrarium.session.session import Session
@@ -1203,23 +1202,10 @@ class TestSessionIntegration:
         replay_counts = []
         replay_indexes = []
         replaying = False
-        checking_images = False
-        image_preflight_reads = []
-        image_policy = _resume_async_mod.apply_resume_image_policy
         replay = _resume_branch_mod.replay_with_settled_tools
-
-        def observe_image_policy(*args, **kwargs):
-            nonlocal checking_images
-            checking_images = True
-            try:
-                return image_policy(*args, **kwargs)
-            finally:
-                checking_images = False
 
         def observe_replay(events, **kwargs):
             nonlocal replaying
-            if checking_images:
-                return replay(events, **kwargs)
             replay_counts.append(len(events))
             replaying = True
             try:
@@ -1227,52 +1213,36 @@ class TestSessionIntegration:
             finally:
                 replaying = False
 
-        preparing = False
-        preparation_indexes = []
-        prepare = _resume_mod.prepare_saved_snapshot
+        log_indexes = []
         index = _history_mod.index_parent_paths
-        compact_restore_reads = []
+        log_reads = []
         get_events = SessionStore.get_events
 
         def observe_event_read(store, namespace, *args, **kwargs):
             if namespace == "scribe":
-                reads = (
-                    image_preflight_reads if checking_images else compact_restore_reads
-                )
-                reads.append(namespace)
+                log_reads.append(namespace)
             return get_events(store, namespace, *args, **kwargs)
 
         def observe_index(events):
-            if preparing and not checking_images:
-                preparation_indexes.append([event.get("event_id") for event in events])
-            if replaying and not checking_images:
+            if replaying:
                 replay_indexes.append(tuple(map(id, events)))
+            else:
+                log_indexes.append([event.get("event_id") for event in events])
             return index(events)
-
-        def observe_prepare(*args, **kwargs):
-            nonlocal preparing
-            preparing = True
-            try:
-                return prepare(*args, **kwargs)
-            finally:
-                preparing = False
 
         with monkeypatch.context() as tracing:
             tracing.setattr(
-                _resume_async_mod, "apply_resume_image_policy", observe_image_policy
-            )
-            tracing.setattr(
                 _resume_branch_mod, "replay_with_settled_tools", observe_replay
             )
-            tracing.setattr(_resume_mod, "prepare_saved_snapshot", observe_prepare)
+            tracing.setattr(_resume_mod, "index_parent_paths", observe_index)
             tracing.setattr(_resume_branch_mod, "index_parent_paths", observe_index)
             tracing.setattr(_history_mod, "index_parent_paths", observe_index)
             tracing.setattr(_message_history_mod, "index_parent_paths", observe_index)
             tracing.setattr(SessionStore, "get_events", observe_event_read)
             fallback_agent, fallback_store = await resume_agent_async(session_path)
         try:
-            assert image_preflight_reads == ["scribe"]
-            assert compact_restore_reads == ["scribe"]
+            # The image check and the restore share one read of the log.
+            assert log_reads == ["scribe"]
             with monkeypatch.context() as tracing:
                 tracing.setattr(SessionStore, "get_events", observe_event_read)
                 fallback_agent.attach_session_store(None)
@@ -1281,7 +1251,7 @@ class TestSessionIntegration:
                 assert fallback_agent.compact_manager._last_compact_time == 0.0
                 fallback_agent.attach_session_store(fallback_store)
                 fallback_agent.attach_session_store(fallback_store)
-                assert compact_restore_reads == ["scribe"]
+                assert log_reads == ["scribe"]
             wire = fallback_agent.controller.conversation.to_messages()
             assert [
                 m["content"]
@@ -1302,7 +1272,8 @@ class TestSessionIntegration:
             assert replay_counts == [len(raw)]
             assert len(replay_indexes) == 2
             assert replay_indexes[0] != replay_indexes[1]
-            assert preparation_indexes == [[event["event_id"] for event in raw]]
+            assert log_indexes[0] == [event["event_id"] for event in raw]
+            assert len(log_indexes) == 2
             continuation_llm = ScriptedLLM(["continued after recovery"])
             fallback_agent.llm = fallback_agent.controller.llm = continuation_llm
             result = await fallback_agent.run("continue recovered history")

@@ -22,15 +22,30 @@ from kohakuterrarium.session.history.replay import (
 from kohakuterrarium.session.store.records.snapshot import load_records
 
 
-def prepare_saved_snapshot(store, namespace: str, events: list[dict]) -> dict | None:
-    """Select a branch checkpoint under the persisted resume view."""
-    records = load_records(store, namespace)
+def prepare_saved_snapshot(
+    store,
+    namespace: str,
+    events: list[dict],
+    *,
+    parent_paths: dict | None = None,
+    selected: dict[int, int] | None = None,
+    records: list[dict] | None = None,
+) -> dict | None:
+    """Select a branch checkpoint under the persisted resume view.
+
+    ``parent_paths`` and ``selected`` are those of ``events``, and ``records``
+    the namespace's checkpoints, when known.
+    """
+    if records is None:
+        records = load_records(store, namespace)
     if not records:
         return None
-    parent_paths = index_parent_paths(events)
-    selected = resolve_selected_branches(
-        events, parent_paths, load_persisted_branch_view(store, namespace)
-    )
+    if parent_paths is None:
+        parent_paths = index_parent_paths(events)
+    if selected is None:
+        selected = resolve_selected_branches(
+            events, parent_paths, load_persisted_branch_view(store, namespace)
+        )
     return prepare_snapshot(
         store,
         namespace,
