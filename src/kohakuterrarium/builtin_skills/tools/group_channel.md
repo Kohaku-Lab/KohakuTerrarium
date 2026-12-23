@@ -1,25 +1,28 @@
 ---
 name: group_channel
-description: 'Create, change, delete, join or leave channels. Use it to set up broadcast routes between creatures. Not for output wires - use group_wire.'
+description: 'Create, change, delete, join, leave or read channels. Use it to set up broadcast routes or read earlier messages. Not for output wires - use group_wire.'
 category: builtin
 tags: [group]
 ---
 
 # group_channel
 
-Manages channels and which members listen or send on them.
+Manages channels, who listens or sends on them, and reads what was said.
 
 ## Arguments
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
-| action | string | yes | `create`, `update`, `delete`, `wire` (join), `unwire` (leave) |
+| action | string | yes | `create`, `update`, `delete`, `wire` (join), `unwire` (leave), `read` |
 | channel | string | yes | Channel name |
 | creature_id | string | no | Whom to wire or unwire (id or name); default you |
-| creature_ids | array | no | Several members to wire or unwire in one call |
+| creature_ids | array | no | Several members in one call |
 | direction | string | no | `listen`, `send` or `both`, for `wire` / `unwire` |
-| description | string | no | Shown in every member's group section; for `create` / `update` |
+| description | string | no | Shown to every member; for `create` / `update` |
 | closed | boolean | no | `create` / `update`: only your side adds members |
+| limit | integer | no | `read`: how many, default 20 |
+| before | string | no | `read` the ones before this message id |
+| around | string | no | `read` the ones beside this message id |
 
 ## Behavior
 
@@ -30,11 +33,18 @@ Manages channels and which members listen or send on them.
 - A creature's own inbox channel is closed.
 - `wire` needs an existing channel; `create` it first. To reach one member
   use `group_send`.
+- A new listener gets messages from then on; `read` shows the earlier ones.
 - Refused when it would cut the group in two, unless you are privileged.
-- With several members or `both`, the result lists each edge under `edges`.
-  A failure stops the call and names the edges already applied.
 
 ## Reference
 
+`read` works on the channels you are on. Without an id it gives the last messages;
+with the id of an answered message it shows the original. Ids may be short.
+Pictures and files are given by name.
+
 A channel reaches members on every machine. While one of its machines is away the
-channel is not changed; the answer says since when.
+channel is not changed; the answer says since when. `read` takes the messages of all
+its machines, from before a restart too, and names a machine it could not ask.
+
+With several members or `both`, the result lists each edge under `edges`. A failure
+stops the call and names the edges already applied.
