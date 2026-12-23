@@ -7,11 +7,9 @@
 
 import { markRaw } from "vue"
 
-export const WIDGET_STATE_DEBOUNCE_MS = 500
-/** How long after sending a history read may still lack the state. */
-export const WIDGET_STATE_SETTLE_MS = 5000
+import { OwnStates } from "./ownStates"
 
-const keyOf = (tab, eventId) => `${tab}|${eventId}`
+export const WIDGET_STATE_DEBOUNCE_MS = 500
 
 /** Store actions; spread into the chat store's ``actions``. */
 export const widgetStateActions = {
@@ -20,45 +18,26 @@ export const widgetStateActions = {
     if (!patch || typeof patch !== "object") return
     const target = this._findWidgetMessage(tab, eventId)
     if (target?.role === "widget") target.state = { ...target.state, ...patch }
-    if (!this._ownWidgetStates) this._ownWidgetStates = markRaw(new Map())
-    const own = this._ownWidgetStates
-    const key = keyOf(tab, eventId)
-    const known = own.get(key)
-    clearTimeout(known?.timer)
-    const entry = { tab, eventId, state: { ...known?.state, ...patch }, sent: false }
-    entry.timer = setTimeout(() => {
-      this._sendWidgetFrame({
-        type: "widget_state",
-        target: tab,
-        event_id: eventId,
-        state: entry.state,
-      })
-      entry.sent = true
-      entry.timer = setTimeout(() => own.delete(key), WIDGET_STATE_SETTLE_MS)
-    }, WIDGET_STATE_DEBOUNCE_MS)
-    own.set(key, entry)
+    this._ownWidgetStates ??= markRaw(new OwnStates(WIDGET_STATE_DEBOUNCE_MS))
+    this._ownWidgetStates.change(tab, eventId, patch, (state) =>
+      this._sendWidgetFrame({ type: "widget_state", target: tab, event_id: eventId, state }),
+    )
   },
 
   /** Lay what this page set over the messages a history read brought. */
   _keepOwnWidgetStates(tab) {
-    for (const own of this._ownWidgetStates?.values() || []) {
-      if (own.tab !== tab) continue
-      const message = this._findWidgetMessage(tab, own.eventId)
-      if (message?.role === "widget") message.state = { ...message.state, ...own.state }
+    for (const [eventId, state] of this._ownWidgetStates?.of(tab) || []) {
+      const message = this._findWidgetMessage(tab, eventId)
+      if (message?.role === "widget") message.state = { ...message.state, ...state }
     }
   },
 
   /** The server has a newer state than the one sent, or refused it. */
   _forgetOwnWidgetState(tab, eventId) {
-    const key = keyOf(tab, eventId)
-    const own = this._ownWidgetStates?.get(key)
-    if (!own?.sent) return
-    clearTimeout(own.timer)
-    this._ownWidgetStates.delete(key)
+    this._ownWidgetStates?.settle(tab, eventId)
   },
 
   _clearOwnWidgetStates() {
-    for (const { timer } of this._ownWidgetStates?.values() || []) clearTimeout(timer)
     this._ownWidgetStates?.clear()
   },
 }

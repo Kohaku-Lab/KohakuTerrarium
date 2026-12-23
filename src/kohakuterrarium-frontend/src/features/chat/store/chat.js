@@ -4279,6 +4279,10 @@ const _chatStoreOptions = {
     /** ``widget_ack``: legacy kinds map like ``ui_reply_ack``; generic widgets keep the last ack. */
     _handleWidgetAck(source, data) {
       ackLiveWidget(this, data)
+      if (data.kind === "inline_ui_state") {
+        this._ownInlineUiStates?.settle(source || "", data.event_id)
+        return
+      }
       const target = this._findWidgetMessage(source || "", data.event_id)
       if (!target) return
       const kind = data.kind || "message"
@@ -8089,7 +8093,7 @@ const _chatStoreOptions = {
       if (prepared) {
         const optimistic = (this.eventsByTab[tab] || []).filter((event) => event?._optimistic)
         this._setEvents(tab, [...prepared.events, ...optimistic])
-        this._adoptInlineUiStates(tab, this._projectHistoryPageRecords(older || [], stream))
+        this._adoptOlderInlineUiStates(tab, this._projectHistoryPageRecords(older || [], stream))
         if (!this.tokenUsage[tab] || this.tokenUsage[tab].partial) {
           this._restoreTokenUsage(tab, prepared.events, true)
         }
