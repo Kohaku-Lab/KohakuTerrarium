@@ -20,6 +20,8 @@ from kohakuterrarium.laboratory._internal.transport.base import (
 
 
 class _FakeConnection:
+    is_private = True
+
     def __init__(self, sent=None, to_recv=None, raise_send=None, raise_recv=None):
         self.sent = sent if sent is not None else []
         self.to_recv = list(to_recv or [])

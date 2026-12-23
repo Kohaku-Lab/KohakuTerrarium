@@ -20,7 +20,8 @@ async def lab_status(request: Request) -> dict[str, Any]:
     """Return lab mode, bind address, and the host's tracked client roster.
 
     The host and each client come with ``lab_version``, which decides whether they
-    fit, and ``kt_version``, which may differ.
+    fit, and ``kt_version``, which may differ. A client's ``private`` is False when
+    others on the network between can read what is sent.
 
     ``away`` lists the workers that were connected since the host started and are
     not now, each with ``last_seen`` (seconds since the epoch) and its sessions.
@@ -68,6 +69,9 @@ async def lab_status(request: Request) -> dict[str, Any]:
     if hasattr(host_engine, "client_versions"):
         for node_id, row in roster.items():
             row["lab_version"], row["kt_version"] = host_engine.client_versions(node_id)
+        readable = host_engine.unencrypted_clients()
+        for node_id, row in roster.items():
+            row["private"] = node_id not in readable
     out["clients"] = list(roster.values())
     out["away"] = [one for one in out["away"] if one["node_id"] not in roster]
     out["client_count"] = len(roster)

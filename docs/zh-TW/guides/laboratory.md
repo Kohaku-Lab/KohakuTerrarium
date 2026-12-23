@@ -109,6 +109,19 @@ KohakuTerrarium on the host"。所以更新時先更新主機。`GET
 /api/lab/status` 會給出主機和每個已連線 worker 的 `lab_version` 與
 `kt_version`。
 
+## 機器之間的加密
+
+主機的埠本身沒有加密。兩台電腦之間用 `ws://` 時，中間網路上的其他人
+可以讀到傳輸的內容：token、對話，以及主機借出的模型登入資訊。這樣的
+連線照常可用；主機和 worker 會在日誌裡寫一條警告，設定頁會把這台機器
+列在開放的項目中，`GET /api/lab/status` 裡它的那一列是
+`private: false`。
+
+在同一台電腦上、在 VPN 裡或透過 SSH 通道時沒有影響。其他情況請依
+[反向代理部署](deployment-reverse-proxy.md) 在主機前面加上 TLS，並讓
+worker 使用 `wss://` 位址。對 KohakuTerrarium 來說 VPN 和其他網路沒有
+區別，所以警告仍會出現。
+
 ## 每個 worker 的 provider 憑證
 
 `Settings → Providers` 有一個 **Manage on:** 下拉，用來挑選

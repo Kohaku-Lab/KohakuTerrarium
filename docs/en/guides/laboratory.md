@@ -113,6 +113,21 @@ is older than this machine: update KohakuTerrarium on the host". So when you
 update, update the host first. `GET /api/lab/status` gives `lab_version` and
 `kt_version` of the host and of each connected worker.
 
+## Encryption between the machines
+
+The port of the host has no encryption of its own. Over `ws://` between two
+computers, others on the network between can read what is sent: the token, the
+conversations and the model logins the host lends. Such a connection works; the
+host and the worker write a warning to their logs, Settings lists the machine
+among the things that are open, and its row in `GET /api/lab/status` says
+`private: false`.
+
+It makes no difference on one computer, inside a VPN or through an SSH tunnel.
+Otherwise put TLS in front of the host, as in
+[Reverse-proxy deployment](deployment-reverse-proxy.md), and give the workers
+the `wss://` address. A VPN looks like any other network to KohakuTerrarium, so
+the warning stays there.
+
 ## Per-worker provider credentials
 
 `Settings → Providers` has a **Manage on:** dropdown that picks the

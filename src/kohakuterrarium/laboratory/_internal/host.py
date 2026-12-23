@@ -109,6 +109,8 @@ class ConnectedClient:
     # Its laboratory version, and its KohakuTerrarium version when it sent one.
     lab_version: str = ""
     kt_version: str = ""
+    # Whether nobody on the network between can read what is sent.
+    is_private: bool = True
     # Its requests to other clients without a reply yet: request id to client.
     forwarded: dict[str, str] = field(default_factory=dict)
 
@@ -266,6 +268,12 @@ class HostEngine:
         """The laboratory and KohakuTerrarium version of a client, empty when unknown."""
         client = self._clients.get(node_id)
         return (client.lab_version, client.kt_version) if client else ("", "")
+
+    def unencrypted_clients(self) -> list[str]:
+        """The connected clients whose messages others on the network can read."""
+        return sorted(
+            name for name, client in self._clients.items() if not client.is_private
+        )
 
     def block_client_id(self, client_id: str) -> None:
         self._blocked_clients.add(client_id)
@@ -567,6 +575,7 @@ class HostEngine:
             capabilities=hello.capabilities,
             lab_version=hello.protocol_version,
             kt_version=hello.framework_version,
+            is_private=conn.is_private if hello.private is None else hello.private,
             send_buffer=BoundedSendBuffer(
                 maxsize=self._config.backpressure_buffer_size
             ),
@@ -588,6 +597,10 @@ class HostEngine:
             first_join=is_new,
             connected_count=len(self._clients),
         )
+        if is_new and not client.is_private:
+            _log.warning(
+                "a worker is connected without encryption", client_name=client_id
+            )
 
     async def _send_reject(
         self,

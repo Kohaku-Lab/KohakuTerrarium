@@ -87,6 +87,8 @@ class HelloPayload:
         capabilities: Strings the client advertises (e.g. ``["gpu"]``).
         instance: Random key of the running client process, the same on every
             connection it makes. Empty when the client sends none.
+        private: Whether nobody can read the connection where it leaves the client;
+            None when the client does not say.
     """
 
     protocol_version: str
@@ -95,6 +97,7 @@ class HelloPayload:
     token: str
     capabilities: tuple[str, ...] = field(default_factory=tuple)
     instance: str = ""
+    private: bool | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to a plain dict for embedding in an envelope payload."""
@@ -105,6 +108,7 @@ class HelloPayload:
             "token": self.token,
             "capabilities": list(self.capabilities),
             "instance": self.instance,
+            "private": self.private,
         }
 
     @classmethod
@@ -138,6 +142,7 @@ class HelloPayload:
             token=data["token"],
             capabilities=capabilities,
             instance=str(data.get("instance") or ""),
+            private=None if data.get("private") is None else bool(data["private"]),
         )
 
 

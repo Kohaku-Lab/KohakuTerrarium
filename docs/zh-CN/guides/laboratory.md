@@ -108,6 +108,19 @@ KohakuTerrarium on the host"。所以更新时先更新主机。`GET
 /api/lab/status` 会给出主机和每个已连接工作节点的 `lab_version` 与
 `kt_version`。
 
+## 机器之间的加密
+
+主机的端口本身没有加密。两台电脑之间用 `ws://` 时，中间网络上的其他
+人可以读到传输的内容：token、对话，以及主机借出的模型登录信息。这样
+的连接照常可用；主机和工作节点会在日志里写一条警告，设置页会把这台
+机器列在开放的项目中，`GET /api/lab/status` 里它的那一行是
+`private: false`。
+
+在同一台电脑上、在 VPN 里或通过 SSH 隧道时没有影响。其他情况请按
+[反向代理部署](deployment-reverse-proxy.md) 在主机前面加上 TLS，并让
+工作节点使用 `wss://` 地址。对 KohakuTerrarium 来说 VPN 和其他网络没有
+区别，所以警告仍会出现。
+
 ## 每工作节点的 provider 凭据
 
 `Settings → Providers` 有一个 **Manage on:** 下拉框，用来选
