@@ -1,12 +1,13 @@
 """The tutorial in ktui: one waiting question per lesson, above the input."""
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from kohakutui.ui import Card
 
+from kohakuterrarium.builtins.ktui.format import literal
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.texts import text
 from kohakuterrarium.studio.setup.tutorial import run
@@ -16,6 +17,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
 ACT, NEXT, LEAVE = "act", "next", "leave"
+START, CONNECT, STAY = "start", "connect", "stay"
 # how often a lesson looks whether it happened
 CHECK_SECONDS = 0.5
 
@@ -29,11 +31,13 @@ class Lessons:
         flow: SetupFlow,
         lang: str,
         leave_for: Callable[[str], None],
+        connect: Callable[[], Awaitable[None]],
     ) -> None:
         self._shell = shell
         self._flow = flow
         self._lang = lang
         self._leave_for = leave_for
+        self._connect = connect
 
     async def lead(self) -> bool:
         """Whether this is the practice session; returns once its lessons ended."""
@@ -120,29 +124,34 @@ class Lessons:
         """What the guide is made of."""
         return Card(
             title=card["title"],
-            body="\n\n".join(card["lines"]),
+            body="\n\n".join(literal(line) for line in card["lines"]),
             actions=[{"id": "close", "label": self._text("ktui.back")}],
         )
 
     async def _after(self, view: dict[str, Any]) -> None:
-        """Say where to go from here, and offer the first session of their own."""
+        """Say where to go from here: the first session of their own, or a model for it."""
         said = [
             f"**{part['title']['text']}**\n{part['detail']['text']}"
             for part in view["after"]
         ]
         creature = await self._flow.first_creature() if self._flow.answers() else ""
         name = creature.rstrip("/").rsplit("/", 1)[-1]
-        actions = [{"id": "stay", "label": self._text("ktui.stay")}]
+        actions = [{"id": STAY, "label": self._text("ktui.stay")}]
         if creature:
             label = self._text("ktui.start", creature=name)
-            actions.insert(0, {"id": "start", "label": label})
+            actions.insert(0, {"id": START, "label": label})
+        elif not self._flow.answers():
+            actions.insert(0, {"id": CONNECT, "label": self._text("view.title")})
         card = Card(
             title=view["texts"]["title"]["text"],
             body="\n\n".join(said),
             actions=actions,
         )
-        if await self._shell.panel(card) == "start":
+        picked = await self._shell.panel(card)
+        if picked == START:
             self._leave_for(creature)
+        elif picked == CONNECT:
+            await self._connect()
 
     def _text(self, key: str, **values: Any) -> str:
         return text(key, self._lang, **values)
