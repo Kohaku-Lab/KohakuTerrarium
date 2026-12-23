@@ -103,11 +103,13 @@ async def node_under_test(engine: Terrarium, way: str) -> AsyncIterator[NodeUnde
 
 
 def remote_service(request: Any = None) -> MultiNodeTerrariumService:
-    """A host's service without a worker; ``request`` answers what it sends."""
+    """A host's service; ``request`` answers what it sends to the machine ``worker-1``."""
     host = HostEngine(HostConfig(), InProcTransport())
     if request is not None:
         host.request = request
-    return MultiNodeTerrariumService(host=host)
+    service = MultiNodeTerrariumService(host=host)
+    service.connected_nodes = lambda: ("worker-1",)
+    return service
 
 
 __all__ = ["NodeUnderTest", "WAYS", "WORKER", "node_under_test", "remote_service"]

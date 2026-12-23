@@ -14,6 +14,7 @@
         <SettingsGroup v-if="remote.status.devices.length" :title="t('remote.devices.title')" :description="t('remote.devices.hint')">
           <DeviceRow v-for="device in remote.status.devices" :key="device.id" :device="device" />
         </SettingsGroup>
+        <OtherPages />
         <PublicRequests />
         <p v-if="!remote.self.device" class="kt-text-caption text-warm-500 leading-relaxed">{{ t("remote.kept") }}</p>
       </template>
@@ -27,6 +28,7 @@ import { onMounted, ref } from "vue"
 import KButton from "@/components/common/ActionButton.vue"
 import SectionShell from "@/components/session-v2/settings/SectionShell.vue"
 import DeviceRow from "@/components/settings/remote/DeviceRow.vue"
+import OtherPages from "@/components/settings/remote/OtherPages.vue"
 import PairingCard from "@/components/settings/remote/PairingCard.vue"
 import PublicRequests from "@/components/settings/remote/PublicRequests.vue"
 import WayRow from "@/components/settings/remote/WayRow.vue"

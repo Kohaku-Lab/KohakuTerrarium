@@ -1,7 +1,7 @@
-"""Unit tests for :mod:`kohakuterrarium.core.notes.render`."""
+"""Unit tests for :mod:`kohakuterrarium.core.memory.render`."""
 
 from kohakuterrarium.core.conversation.text_size import text_tokens
-from kohakuterrarium.core.notes.model import (
+from kohakuterrarium.core.memory.model import (
     CODE,
     CREATURE,
     EARLIER,
@@ -9,7 +9,7 @@ from kohakuterrarium.core.notes.model import (
     NoteChange,
     subagent_author,
 )
-from kohakuterrarium.core.notes.render import (
+from kohakuterrarium.core.memory.render import (
     END,
     PLAIN,
     author_name,

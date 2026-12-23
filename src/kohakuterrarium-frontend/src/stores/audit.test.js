@@ -50,6 +50,13 @@ describe("what counts as newly opened", () => {
     expect(audit.fresh).toEqual([])
   })
 
+  it("leaves out a note, which is nothing open", async () => {
+    const audit = await looked()
+    answer({ ...lasting("reach.page_refused"), level: "note" })
+    await audit.load()
+    expect(audit.fresh).toEqual([])
+  })
+
   it("is something closed and opened again, but not a machine that was away", async () => {
     const audit = await looked(lasting("a"), lasting("a", "gpu"))
     answer()

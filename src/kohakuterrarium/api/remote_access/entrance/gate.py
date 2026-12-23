@@ -6,16 +6,14 @@ computer and makes everybody look local. A caller without a device gets the pair
 page or a refusal, always with status 401, and the app is not called.
 """
 
-import asyncio
 import hashlib
 import hmac
-import json
 import secrets
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 from starlette.datastructures import Headers
-from starlette.requests import ClientDisconnect, Request
+from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -25,8 +23,13 @@ from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.connections import Connections
 from kohakuterrarium.api.remote_access.pairing.agent import device_name
 from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk
-from kohakuterrarium.api.remote_access.pairing.devices import Device, DeviceStore
+from kohakuterrarium.api.remote_access.pairing.devices import (
+    Device,
+    DeviceStore,
+    note_use,
+)
 from kohakuterrarium.api.remote_access.pairing.page import PAGE, PAGE_HEADERS
+from kohakuterrarium.api.remote_access.pairing.body import read_small_json
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -37,8 +40,6 @@ PROOF_HEADER = "x-kt-entrance"
 _MAX_CHECK_CHARS = 64
 
 COOKIE_SECONDS = 400 * 24 * 3600
-_MAX_PAIR_BYTES = 2048
-_PAIR_BODY_SECONDS = 10
 # Headers of the way here; KT must not read them as facts about the caller.
 _DROPPED_PREFIXES = (b"x-forwarded-", b"cf-", b"tailscale-")
 _DROPPED_HEADERS = frozenset(
@@ -88,7 +89,7 @@ class EntranceGate:
             await refusal(scope, receive, send)
             return
         if self._devices.needs_touch(device):
-            self._note_use(device)
+            note_use(self._devices, device)
             send = self._with_new_cookie(send, device, headers)
         await self._connections.run(
             device.id, self._app, self._scope_for_app(scope, device), receive, send
@@ -132,7 +133,7 @@ class EntranceGate:
             and self._is_for_here(headers)
             and self._is_own_page(headers)
         ):
-            body = await _read_small_json(Request(scope, receive))
+            body = await read_small_json(Request(scope, receive))
             answer = await step(body, headers)
             answer.headers.update(_COMMON_HEADERS)
         else:
@@ -178,7 +179,7 @@ class EntranceGate:
         if request.answer == "allowed":
             address = self.address
             device, cookie = await run_in_io_executor(
-                self._devices.add, request.agent, address.place
+                self._devices.add, request.device, address.place
             )
             logger.info("Device paired", device_name=device.name)
             self._set_cookie(answer, cookie)
@@ -202,10 +203,6 @@ class EntranceGate:
             error = {"error": "foreign_page", "message": "sent by another address"}
             return JSONResponse({"detail": error}, 403)
         return None
-
-    def _note_use(self, device: Device) -> None:
-        task = asyncio.ensure_future(run_in_io_executor(self._devices.touch, device.id))
-        task.add_done_callback(_log_failure)
 
     def _with_new_cookie(self, send: Send, device: Device, headers: Headers) -> Send:
         """Start the browser's time for the cookie again: a used device stays paired."""
@@ -261,33 +258,6 @@ def _without_device(raw: list[tuple[bytes, bytes]]) -> bytes:
         if not key.endswith("kt_device")
     ]
     return "; ".join(kept).encode("latin-1")
-
-
-async def _read_small_json(request: Request) -> dict[str, Any]:
-    """The JSON object of a short body; empty for anything else."""
-    if request.headers.get("content-type", "").split(";")[0] != "application/json":
-        return {}
-    try:
-        body = await asyncio.wait_for(_read_at_most(request), _PAIR_BODY_SECONDS)
-        data = json.loads(body)
-    except (asyncio.TimeoutError, ClientDisconnect, ValueError, RecursionError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
-async def _read_at_most(request: Request) -> bytes:
-    """The body, or nothing when it is longer than a pairing request can be."""
-    body = b""
-    async for chunk in request.stream():
-        body += chunk
-        if len(body) > _MAX_PAIR_BYTES:
-            return b""
-    return body
-
-
-def _log_failure(task: asyncio.Future) -> None:
-    if not task.cancelled() and task.exception() is not None:
-        logger.warning("Time of last use not stored", error=str(task.exception()))
 
 
 __all__ = ["CHECK_HEADER", "EntranceGate", "PROOF_HEADER"]

@@ -4,7 +4,8 @@ A browser cannot send login headers with a WebSocket, and a login in the URL wou
 end up in logs. The page asks for a ticket with an ordinary request and opens the
 socket with it. A ticket is good for one socket path, one use and a few seconds, and
 gives the socket the rights of the request that asked for it. A paired device's ticket
-is good for that device only, at the entrance it came through.
+is good for that device only, at the entrance it came through; one of a paired page
+names that page, which the check of pages compares.
 """
 
 import secrets
@@ -18,6 +19,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.entrance_mark import PairedDevice, device_of
 from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.auth.page_mark import PairedPage
 from kohakuterrarium.api.auth.users import get_user_by_id
 
 TICKET_PARAM = "kt_ticket"
@@ -34,6 +36,7 @@ class SocketTicket:
     user_id: int | None
     admin_token: bool
     device: PairedDevice | None
+    page: PairedPage | None
     expires_at: float
 
 
@@ -50,6 +53,7 @@ class SocketTickets:
         *,
         admin_token: bool,
         device: PairedDevice | None = None,
+        page: PairedPage | None = None,
     ) -> str:
         now = time.monotonic()
         for value, ticket in list(self._waiting.items()):
@@ -61,6 +65,7 @@ class SocketTickets:
             user_id=user.id if user is not None else None,
             admin_token=admin_token,
             device=device,
+            page=page,
             expires_at=now + TICKET_SECONDS,
         )
         return value

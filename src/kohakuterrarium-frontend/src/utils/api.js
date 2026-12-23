@@ -57,6 +57,7 @@ import {
   nodeProxiedTimeout,
 } from "@/utils/apiDeadlines"
 import { hostHeaders } from "@/utils/hostHeaders"
+import { PAGE_NOT_ALLOWED } from "@/utils/hosts/probe"
 import { withBranchPaths } from "@/utils/historyPagePaths"
 import { noteSaved } from "@/utils/pageVersion/unsavedWork"
 import { readRefusal } from "@/utils/remote/refusals"
@@ -175,7 +176,7 @@ const api = axios.create({
 
 /** The path a request was asked for, which a retry starts from again. */
 const PATH_KEY = "__kt_path"
-const LOGIN_HEADERS = ["X-KT-Host-Token", "X-Admin-Token", "Authorization"]
+const LOGIN_HEADERS = ["X-KT-Host-Token", "X-KT-Page-Key", "X-Admin-Token", "Authorization"]
 
 api.interceptors.request.use((config) => {
   // useHostsStore() is safe at request time because requests only
@@ -220,6 +221,7 @@ const RETRY_FLAG = "__kt_auth_retry"
 api.interceptors.response.use(noteSaved, async (error) => {
   const kind = _authRequiredKind(error)
   if (!kind) {
+    if (error.response?.data?.detail?.error === PAGE_NOT_ALLOWED) useAuthStore().notePageRefused()
     readRefusal(error)
     return Promise.reject(error)
   }

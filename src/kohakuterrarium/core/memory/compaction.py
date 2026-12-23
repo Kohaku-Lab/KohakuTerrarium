@@ -6,13 +6,13 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.core.conversation.text_size import text_tokens
-from kohakuterrarium.core.notes.model import NoteChange, Pair
-from kohakuterrarium.core.notes.render import (
+from kohakuterrarium.core.memory.model import NoteChange, Pair
+from kohakuterrarium.core.memory.render import (
     AFTER_SUMMARY,
     block_budget,
     render_block,
 )
-from kohakuterrarium.core.notes.store import notes_of
+from kohakuterrarium.core.memory.store import notes_of
 
 # Metadata of a summary message, and field of its event: characters added here.
 NOTES_CHARS = "notes_chars"
