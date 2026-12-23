@@ -11,6 +11,7 @@ import kohakuterrarium.terrarium.graph.identity_engine as _identity
 import kohakuterrarium.terrarium.graph.topology as _topo
 import kohakuterrarium.terrarium.wiring.wiring as _wiring
 from kohakuterrarium.core.environment import Environment
+from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
@@ -172,19 +173,24 @@ async def add_creature(
 
 
 def _share_attendance(engine: "Terrarium", creature: Creature) -> None:
-    """A creature that joins a graph a person watches is watched too."""
+    """A creature in a graph where a person watches any member is watched too."""
     router = getattr(creature.agent, "output_router", None)
-    if router is None:
+    if not isinstance(router, OutputRouter):
         return
-    for member_id in engine._topology.graphs[creature.graph_id].creature_ids:
-        member = engine._creatures.get(member_id)
-        if getattr(
-            getattr(getattr(member, "agent", None), "output_router", None),
-            "attended",
-            False,
-        ):
-            router.note_answer()
-            return
+
+    def watched() -> bool:
+        graph = engine._topology.graphs.get(creature.graph_id)
+        routers = [
+            getattr(engine._creatures[member].agent, "output_router", None)
+            for member in (graph.creature_ids if graph is not None else ())
+            if member in engine._creatures
+        ]
+        return any(isinstance(r, OutputRouter) and r.attended_directly for r in routers)
+
+    if watched():
+        router.note_answer()
+    else:
+        router.look_nearby(watched)
 
 
 def _prepare_creature(
