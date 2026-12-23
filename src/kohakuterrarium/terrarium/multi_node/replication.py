@@ -25,6 +25,7 @@ from kohakuterrarium.terrarium.events import (
 from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -116,6 +117,7 @@ def forget_graphs(service: Any, graph_ids: Iterable[str]) -> None:
     for link in [k for k in {*links, *refs} if any(gid in gone for _node, gid in k)]:
         links.discard(link)
         refs.pop(link, None)
+    record_of(service).forget(gone)
     subs = getattr(service, "_cross_subs", None) or {}
     for key in [k for k in subs if k[2] in gone]:
         subs.pop(key)

@@ -10,12 +10,22 @@ from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.core.channel import ChannelMessage
+from kohakuterrarium.core.events import create_error_event
 from kohakuterrarium.laboratory._internal.app.app import AppMessage, error_kind
+from kohakuterrarium.laboratory._internal.client import (
+    RequestFailedError,
+    RequestRefusedError,
+)
+from kohakuterrarium.laboratory.adapters.delivery.held import Delivery, HeldMessages
+from kohakuterrarium.laboratory.adapters.delivery.seen import SeenMessages
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# How much of a message its sender is reminded of when it is given up.
+_QUOTED_CHARS = 500
 
 
 class TerrariumBroadcastAdapter:
@@ -38,6 +48,9 @@ class TerrariumBroadcastAdapter:
         # (peer, peer graph, channel) -> local graph -> its creatures at subscribe time.
         # A ``None`` graph comes from a host that names no target.
         self._targets: dict[tuple[str, str, str], dict[str | None, frozenset[str]]] = {}
+        self._held = HeldMessages(self._deliver, self._give_up)
+        self._seen = SeenMessages()
+        self._notices: set[asyncio.Task] = set()
         lab_node.register_app_extension(self.NAMESPACE, self._dispatch)
         # Engine discovery avoids an import cycle in the persistence hook.
         engine._broadcast_adapter = self
@@ -47,6 +60,7 @@ class TerrariumBroadcastAdapter:
         if getattr(self._engine, "_broadcast_adapter", None) is self:
             self._engine._broadcast_adapter = None
         self._node.unregister_app_extension(self.NAMESPACE)
+        self._held.close()
         self._subs.clear()
         self._my_subs.clear()
         self._targets.clear()
@@ -60,43 +74,71 @@ class TerrariumBroadcastAdapter:
         graph_id: str,
         channel: str,
         wire_message: dict[str, Any],
-    ) -> list[str]:
+    ) -> dict[str, Delivery]:
         """Forward a local channel message to every subscribed peer.
 
-        Returns the peers that did not confirm it. One that is only out of reach
-        stays subscribed; one that no longer listens does not.
+        Returns how it fared with each. A peer out of reach stays subscribed and
+        gets the message when it is back; one that no longer listens does not.
         """
         peers = sorted(self._subs.get((graph_id, channel), ()))
         body = {"graph_id": graph_id, "channel": channel, "message": wire_message}
+        outcomes = await asyncio.gather(
+            *(self._held.send(peer, body) for peer in peers)
+        )
+        return dict(zip(peers, outcomes))
 
-        async def reaches(peer: str) -> bool:
-            try:
-                answer = await self._node.request(
-                    to_node=peer,
-                    namespace=self.NAMESPACE,
-                    type="inject",
-                    body=body,
-                    timeout=self.REQUEST_TIMEOUT,
-                )
-            except Exception as exc:
-                reason = str(exc)
-            else:
-                if not isinstance(answer, dict) or "error" not in answer:
-                    return True
-                reason = str(answer["error"])
-                if error_kind(answer) == "not_found":
-                    self._unsubscribe(peer, graph_id, channel)
-            logger.warning(
-                "channel message not delivered",
-                peer=peer,
-                graph_id=graph_id,
-                channel=channel,
-                reason=reason,
+    async def _deliver(self, peer: str, body: dict[str, Any]) -> Delivery:
+        """Try once to hand a message to a peer."""
+        graph_id, channel = body["graph_id"], body["channel"]
+        try:
+            answer = await self._node.request(
+                to_node=peer,
+                namespace=self.NAMESPACE,
+                type="inject",
+                body=body,
+                timeout=self.REQUEST_TIMEOUT,
             )
-            return False
+        except (RequestRefusedError, RequestFailedError) as exc:
+            reason = str(exc)
+        except Exception:
+            return Delivery.HELD
+        else:
+            if not isinstance(answer, dict) or "error" not in answer:
+                return Delivery.ARRIVED
+            reason = str(answer["error"])
+            if error_kind(answer) == "not_found":
+                self._unsubscribe(peer, graph_id, channel)
+        logger.warning(
+            "channel message not delivered",
+            peer=peer,
+            graph_id=graph_id,
+            channel=channel,
+            reason=reason,
+        )
+        return Delivery.LOST
 
-        reached = await asyncio.gather(*(reaches(peer) for peer in peers))
-        return [peer for peer, arrived in zip(peers, reached) if not arrived]
+    def _give_up(self, peer: str, body: dict[str, Any]) -> None:
+        """Tell the sender of a held message that it did not arrive."""
+        message = body["message"]
+        logger.warning(
+            "channel message given up",
+            peer=peer,
+            channel=body["channel"],
+            message_id=message.get("message_id"),
+        )
+        sender = self._engine._creatures.get(message.get("sender_id"))
+        if sender is None or not sender.is_running:
+            return
+        text = (
+            f"Your message {message.get('message_id')} on channel "
+            f"{body['channel']!r} did not reach the creatures on machine {peer!r}: "
+            f"it stayed away too long or they no longer listen. The message was: "
+            f"{str(message.get('content'))[:_QUOTED_CHARS]}"
+        )
+        event = create_error_event("message_not_delivered", text)
+        task = asyncio.create_task(sender.agent._process_event(event))
+        self._notices.add(task)
+        task.add_done_callback(self._notices.discard)
 
     def _unsubscribe(self, peer: str, graph_id: str, channel: str) -> None:
         """Send a peer no more messages of a channel."""
@@ -336,6 +378,10 @@ class TerrariumBroadcastAdapter:
         """
         channel_name = body["channel"]
         message = body.get("message") or {}
+        msg_id = message.get("message_id") or ""
+        key = (sender_node, body.get("graph_id", ""), channel_name, msg_id)
+        if msg_id and key in self._seen:
+            return {"injected": True}
         channels = self._local_channels(
             sender_node, body.get("graph_id", ""), channel_name
         )
@@ -353,7 +399,14 @@ class TerrariumBroadcastAdapter:
                 stamped = datetime.now()
         else:
             stamped = datetime.now()
-        msg_id = message.get("message_id") or ""
+        with self._seen.taking(key):
+            await self._send_into(channels, message, stamped)
+        return {"injected": True}
+
+    async def _send_into(
+        self, channels: list[Any], message: dict[str, Any], stamped: datetime
+    ) -> None:
+        """Send a peer's message through local channels, marked as a peer's."""
         for channel in channels:
             msg = ChannelMessage(
                 sender=message.get("sender", ""),
@@ -361,11 +414,10 @@ class TerrariumBroadcastAdapter:
                 timestamp=stamped,
                 sender_id=message.get("sender_id"),
             )
-            if msg_id:
-                msg.message_id = msg_id
+            if message.get("message_id"):
+                msg.message_id = message["message_id"]
             msg._injected = True  # type: ignore[attr-defined]
             await channel.send(msg)
-        return {"injected": True}
 
 
 __all__ = ["TerrariumBroadcastAdapter"]

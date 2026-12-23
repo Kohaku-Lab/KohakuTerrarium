@@ -178,6 +178,7 @@
         <AppearanceSection v-if="section.id === 'appearance'" />
         <NotificationsSection v-if="section.id === 'notifications'" />
         <DesktopAppSettings v-if="section.id === 'desktop'" />
+        <RemoteSection v-if="section.id === 'remote'" />
       </template>
     </SettingsLayout>
     <MCPServerEditModal v-model="mcpEditOpen" :server="mcpEditTarget" @saved="onMCPEditSaved" />
@@ -213,6 +214,7 @@ import NotificationsSection from "@/components/settings/sections/NotificationsSe
 import SettingsLayout from "@/components/settings/layout/SettingsLayout.vue"
 import NodeScope from "@/components/settings/ui/NodeScope.vue"
 import SitesPane from "@/components/settings/SitesPane.vue"
+import RemoteSection from "@/components/settings/remote/RemoteSection.vue"
 import SessionSummaryPanel from "@/components/settings/SessionSummaryPanel.vue"
 import SoftwareSection from "@/components/settings/software/SoftwareSection.vue"
 import { useDensity } from "@/composables/useDensity"

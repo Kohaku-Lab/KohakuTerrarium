@@ -59,6 +59,7 @@ loopback_bypass = true            # 127.0.0.1 skips L2 only
 session_expire_hours = 2160       # a login unused for 90 days ends
 session_idle_minutes = 0          # 0 = no idle expiry
 bcrypt_rounds = 12                # password hash cost factor
+refuse_public_without_login = true  # see "Requests from the internet"
 ```
 
 Environment-variable overrides (highest precedence):
@@ -72,10 +73,35 @@ Environment-variable overrides (highest precedence):
 | ``KT_AUTH_MULTI_USER`` | ``off`` / ``optional`` / ``required`` |
 | ``KT_AUTH_REGISTRATION`` | ``open`` / ``invite_only`` / ``admin_only`` |
 | ``KT_AUTH_LOOPBACK_BYPASS`` | ``0`` / ``1`` |
+| ``KT_AUTH_REFUSE_PUBLIC_WITHOUT_LOGIN`` | ``0`` / ``1`` |
 
 The ``*_FILE`` variants exist so secrets land via Docker
 ``secrets:`` mounts or systemd ``LoadCredential=`` directives, so they
 never appear in ``/proc/<pid>/environ``.
+
+## Requests from the internet
+
+Without a login, KT answers everybody who can reach it. A tunnel program on the same machine
+makes that everybody on the internet. So KT refuses (403) a request that carries the marks of
+a tunnel or public proxy, such as a public host name, unless one of these is set:
+
+- a host token
+- user accounts with ``multi_user = "required"``
+
+The home network, a VPN address and names such as ``my-pc`` or ``my-pc.local`` are not
+affected. To reach KT from a phone, use [Use from outside](use-from-outside.md) instead of a
+tunnel of your own.
+
+If something else checks the visitors, for example Cloudflare Access, a login at your reverse
+proxy, or an IP allow list, turn the refusal off:
+
+```toml
+[auth]
+refuse_public_without_login = false
+```
+
+``loopback_bypass`` does not apply to requests from the internet either: through a tunnel on
+the same machine, the host token is always asked for.
 
 ## Discovering what a host has enabled
 

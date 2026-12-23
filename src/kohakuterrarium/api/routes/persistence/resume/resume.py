@@ -56,7 +56,9 @@ from kohakuterrarium.api.routes.persistence.resume.response import (
     build_single_remote_response as _build_single_remote_response,
 )
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.readonly.models import saved_models
 from kohakuterrarium.session.resume.images import MissingResumeImagesError
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.studio.persistence.resume import resume_session as studio_resume
@@ -66,6 +68,7 @@ from kohakuterrarium.terrarium.multi_node.claims import (
     choose_for_saved,
     claim_ids,
 )
+from kohakuterrarium.terrarium.multi_node.record import resumed_on
 from kohakuterrarium.terrarium.resume.workspace import (
     WorkspaceResumeError,
     plan_workspace_resume,
@@ -475,6 +478,8 @@ async def _resume_on_workers(
         pwd_override=req.pwd,
     )
     choose = await asyncio.to_thread(choose_for_saved, path)
+    models = await asyncio.to_thread(saved_models, path)
+    known = await asyncio.to_thread(saved_event_ends, path)
     (
         sid,
         meta,
@@ -489,7 +494,10 @@ async def _resume_on_workers(
         pwd_override=req.pwd,
         workspace_overrides=req.workspace_overrides,
         image_repair_confirmation=req.image_repair_confirmation,
-        taken_ids=await claim.take(on_node, choose),
+        taken_ids=await claim.take(
+            on_node, choose, resumes=normalize_session_stem(path)
+        ),
+        models=models,
     )
     try:
         mirror_snapshot = await asyncio.to_thread(
@@ -522,6 +530,7 @@ async def _resume_on_workers(
         sid,
         snapshot_creature_ids,
     )
+    resumed_on(service, sid, on_node, known)
 
     # Resumed creatures bypass spawn-time home and name cache population.
     # Refreshing the worker roster makes subsequent creature, history, and

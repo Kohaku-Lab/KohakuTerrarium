@@ -11,6 +11,11 @@ from kohakuterrarium.api.routes.persistence.resume.remote import (
 )
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
+from kohakuterrarium.terrarium.multi_node.record import (
+    GraphHeld,
+    held_before,
+    put_back,
+)
 
 _MISSING = object()
 
@@ -22,6 +27,7 @@ class ControllerStateSnapshot:
     session_id: str
     registry_value: Any
     home_values: dict[str, Any]
+    held: GraphHeld
 
 
 def snapshot_controller_state(
@@ -42,7 +48,9 @@ def snapshot_controller_state(
             home_values[creature_id] = (
                 _MISSING if value is _MISSING else deepcopy(value)
             )
-    return ControllerStateSnapshot(session_id, previous, home_values)
+    return ControllerStateSnapshot(
+        session_id, previous, home_values, held_before(service, session_id)
+    )
 
 
 async def rollback_cluster_resume(
@@ -110,6 +118,8 @@ async def rollback_cluster_resume(
     elif isinstance(links, dict):
         for new_sid, _new_meta, _node in resumed.values():
             links.pop(new_sid, None)
+    for snapshot in reversed(snapshots):
+        put_back(service, snapshot.held)
     return errors
 
 

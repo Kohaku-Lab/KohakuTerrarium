@@ -54,6 +54,10 @@ class AuthConfig:
     processes must not gain configuration or user-data privileges implicitly.
     """
 
+    refuse_public_without_login: bool = True
+    """Refuse requests from the internet while neither a host token nor required
+    accounts protect the server, e.g. through a tunnel somebody opened to its port."""
+
     session_expire_hours: int = 24 * 90
     """How long an unused L4 login lasts; every use starts it again."""
 
@@ -250,6 +254,15 @@ def load_auth_config() -> AuthConfig:
         ),
         defaults.loopback_bypass,
     )
+    refuse_public_without_login = _coerce_bool(
+        os.environ.get(
+            "KT_AUTH_REFUSE_PUBLIC_WITHOUT_LOGIN",
+            toml_section.get(
+                "refuse_public_without_login", defaults.refuse_public_without_login
+            ),
+        ),
+        defaults.refuse_public_without_login,
+    )
     session_expire_hours = _coerce_int(
         os.environ.get(
             "KT_AUTH_SESSION_EXPIRE_HOURS",
@@ -278,6 +291,7 @@ def load_auth_config() -> AuthConfig:
         multi_user=multi_user,
         registration=registration,
         loopback_bypass=loopback_bypass,
+        refuse_public_without_login=refuse_public_without_login,
         session_expire_hours=session_expire_hours,
         session_idle_minutes=session_idle_minutes,
         bcrypt_rounds=bcrypt_rounds,
