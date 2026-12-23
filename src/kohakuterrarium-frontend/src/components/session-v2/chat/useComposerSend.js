@@ -64,6 +64,7 @@ export function useComposerSend({
     const early = !before && (!sessionBefore || sessionBefore === session) ? inputText.value : ""
     const saved = (key && readLocalPref(key)) || ""
     inputText.value = saved && early ? `${saved}\n${early}` : saved || early
+    if (early) persistDraft()
     nextTick(() => composerEl.value?.resize?.())
   }
   function persistDraft() {
