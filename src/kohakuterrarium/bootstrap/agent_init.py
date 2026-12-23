@@ -193,17 +193,15 @@ class AgentInitMixin:
             max_iterations=cap,
         )
 
-    def _init_termination(self) -> "TerminationChecker | None":
-        """Initialize termination checker from config."""
-        if not self.config.termination:
-            return None
-
+    def _init_termination(self) -> TerminationChecker:
+        """Build the checker of the config's limits; plugins vote through it too."""
+        limits = self.config.termination or {}
         tc = TerminationConfig(
-            max_turns=self.config.termination.get("max_turns", 0),
-            max_tokens=self.config.termination.get("max_tokens", 0),
-            max_duration=self.config.termination.get("max_duration", 0),
-            idle_timeout=self.config.termination.get("idle_timeout", 0),
-            keywords=self.config.termination.get("keywords", []),
+            max_turns=limits.get("max_turns", 0),
+            max_tokens=limits.get("max_tokens", 0),
+            max_duration=limits.get("max_duration", 0),
+            idle_timeout=limits.get("idle_timeout", 0),
+            keywords=limits.get("keywords", []),
         )
         checker = TerminationChecker(tc)
         if checker.is_active:
