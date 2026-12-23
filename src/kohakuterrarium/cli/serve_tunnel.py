@@ -15,18 +15,24 @@ from kohakuterrarium.utils.remote_control_key import sign_request
 _BASE = "/api/remote-access"
 _POLL_SECONDS = 1.0
 DEFAULT_WAY = "home"
-WAYS = ("home",)
+WAYS = ("home", "cloudflare-quick")
 
 # What the server reports, in words.
 REASONS = {
+    "download_failed": "the program could not be downloaded",
     "failed": "it failed; see `kt serve logs`",
+    "fingerprint_wrong": "the program is not the published one, so it was deleted",
     "network_changed": "this computer has another network address now",
     "only_at_computer": "the server does not listen on this computer's 127.0.0.1",
     "no_network": "this computer is not on a network",
     "not_open": "it is not open; run `kt serve tunnel` first",
+    "not_supported": "there is no cloudflared for this computer",
     "not_protected": "KT could get in without pairing, so it was closed at once",
     "entrance_stopped": "the entrance stopped",
+    "program_missing": "its program is not on this computer",
     "request_over": "the device no longer waits",
+    "tunnel_ended": "the tunnel program ended",
+    "tunnel_failed": "Cloudflare gave no address; see `kt serve logs`",
     "unreachable": "KT could not reach its own address",
     "unused": "no device used it for 12 hours",
 }
@@ -96,7 +102,7 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
                 server.ask("DELETE", f"/devices/{args.device}")
                 print("Removed. That device has to pair again.")
             case _:
-                return _open_and_pair(server, status, args.way)
+                return _open_and_pair(server, status, args.way.replace("-", "_"))
     except _Refused as exc:
         print(f"Not done: {exc}.")
         return 1
@@ -110,6 +116,11 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
 
 def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
     if status["state"] == "closed" or status["way"] != way:
+        if not _have_program(server, status, way):
+            return 1
+        if way == "cloudflare_quick":
+            print("Experimental. Everything passes through Cloudflare, which can read")
+            print("it, and Cloudflare does not promise that the address keeps working.")
         print("Opening and checking the address ...")
         status = server.ask("POST", "/open", {"way": way})
     while status["state"] in ("opening", "checking"):
@@ -126,6 +137,38 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
     if not sys.stdin.isatty():
         return 0
     return _wait_for_device(server)
+
+
+def _have_program(server: _Server, status: dict[str, Any], way: str) -> bool:
+    """Whether the way's program is there, after asking to download it if not."""
+    download = _download_of(status, way)
+    if download is None:
+        return True
+    size = download["size"] / 1e6
+    print(f"This way needs {download['name']}, a program by Cloudflare.")
+    print(f"KT would download it from {download['source']} ({size:.0f} MB) and check")
+    print("its fingerprint. Cloudflare's terms apply: cloudflare.com/website-terms")
+    if not sys.stdin.isatty():
+        print("Not downloaded: run this in a terminal to answer.")
+        return False
+    if input("Download it? [y/N] ").strip().lower() not in ("y", "yes"):
+        print("Not downloaded.")
+        return False
+    download = _download_of(server.ask("POST", f"/ways/{way}/download"), way)
+    while download is not None and download["done"] is not None:
+        print(f"\r  {download['done'] / 1e6:.0f} of {size:.0f} MB", end="", flush=True)
+        time.sleep(_POLL_SECONDS)
+        download = _download_of(server.ask("GET"), way)
+    print()
+    if download is not None:
+        reason = download["reason"]
+        print(f"Not downloaded: {REASONS.get(reason, reason)}.")
+    return download is None
+
+
+def _download_of(status: dict[str, Any], way: str) -> dict[str, Any] | None:
+    ways = [entry for entry in status["ways"] if entry["id"] == way]
+    return ways[0]["download"] if ways else None
 
 
 def _print_code(code: dict[str, Any]) -> None:
@@ -179,7 +222,11 @@ def add_tunnel_subparser(serve_sub: Any) -> None:
     )
     parser.set_defaults(tunnel_action="open")
     parser.add_argument(
-        "--way", choices=WAYS, default=DEFAULT_WAY, help="home: the home network"
+        "--way",
+        choices=WAYS,
+        default=DEFAULT_WAY,
+        help="home: the home network; cloudflare-quick: a temporary address on the "
+        "internet through Cloudflare (experimental)",
     )
     parser.add_argument("--home-dir", default="", help="config home of the server")
     actions = parser.add_subparsers(dest="tunnel_action")

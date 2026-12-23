@@ -10,6 +10,14 @@ export default {
     "remote.way.home": "Home network",
     "remote.way.home.hint":
       "For devices on the same network. It is not encrypted, so use it only on a network you trust.",
+    "remote.way.cloudflare_quick": "Temporary Cloudflare address",
+    "remote.way.cloudflare_quick.hint":
+      "From anywhere, without an account. The address is new each time. Everything passes through Cloudflare, which can read it, and Cloudflare does not promise that it keeps working.",
+    "remote.download": "Download",
+    "remote.download.title": "Download cloudflared?",
+    "remote.download.confirm":
+      "KT downloads {name}, a program by Cloudflare, from {source} ({size} MB) and checks its fingerprint. Cloudflare's terms apply: cloudflare.com/website-terms",
+    "remote.download.progress": "Downloading… {done} of {size} MB",
     "remote.experimental": "Experimental",
     "remote.open": "Open",
     "remote.close": "Close",
@@ -24,6 +32,17 @@ export default {
     "remote.reason.network_changed":
       "Closed: this computer has another network address now. Open it again.",
     "remote.reason.no_network": "This computer is not connected to a network.",
+    "remote.reason.program_missing":
+      "Needs cloudflared, a program by Cloudflare, which is not on this computer yet.",
+    "remote.reason.not_supported": "There is no cloudflared for this computer.",
+    "remote.reason.fingerprint_wrong":
+      "The program is not the one Cloudflare published, so it was deleted. Do not use it from another source.",
+    "remote.reason.download_failed":
+      "The program could not be downloaded. Check the connection and try again.",
+    "remote.reason.tunnel_failed":
+      "Closed: Cloudflare gave no address. Try again later; the log says more.",
+    "remote.reason.tunnel_ended":
+      "Closed: the tunnel program ended. Open it again for a new address.",
     "remote.reason.failed": "Could not open. The log says why.",
     "remote.pair.title": "Add a device",
     "remote.pair.qr": "QR code for the device",
@@ -64,6 +83,14 @@ export default {
     "remote.ways.hint": "要自己開啟才會開啟；KT 重新啟動後會是關閉的。",
     "remote.way.home": "家中網路",
     "remote.way.home.hint": "給同一個網路上的裝置使用。連線沒有加密，請只在信任的網路上使用。",
+    "remote.way.cloudflare_quick": "Cloudflare 臨時網址",
+    "remote.way.cloudflare_quick.hint":
+      "在任何地方都能用，不需要帳號。每次開啟都是新的網址。所有內容都會經過 Cloudflare，它看得到；Cloudflare 也不保證網址一直能用。",
+    "remote.download": "下載",
+    "remote.download.title": "要下載 cloudflared 嗎？",
+    "remote.download.confirm":
+      "KT 會從 {source} 下載 Cloudflare 的程式 {name}（{size} MB），並核對它的指紋。使用時適用 Cloudflare 的條款：cloudflare.com/website-terms",
+    "remote.download.progress": "正在下載… {done} / {size} MB",
     "remote.experimental": "實驗功能",
     "remote.open": "開啟",
     "remote.close": "關閉",
@@ -76,6 +103,13 @@ export default {
     "remote.reason.entrance_stopped": "已關閉：入口停止了，請重新開啟。",
     "remote.reason.network_changed": "已關閉：這台電腦的網路位址變了，請重新開啟。",
     "remote.reason.no_network": "這台電腦沒有連上網路。",
+    "remote.reason.program_missing": "需要 Cloudflare 的程式 cloudflared，這台電腦上還沒有。",
+    "remote.reason.not_supported": "這台電腦沒有可用的 cloudflared。",
+    "remote.reason.fingerprint_wrong":
+      "這個程式和 Cloudflare 公布的不同，已經刪除。請不要從其他來源取得。",
+    "remote.reason.download_failed": "無法下載程式，請檢查網路後再試一次。",
+    "remote.reason.tunnel_failed": "已關閉：Cloudflare 沒有給網址。請稍後再試，詳情請看日誌。",
+    "remote.reason.tunnel_ended": "已關閉：通道程式結束了。重新開啟會得到新的網址。",
     "remote.reason.failed": "無法開啟，原因請看日誌。",
     "remote.pair.title": "加入裝置",
     "remote.pair.qr": "給裝置掃描的 QR code",
@@ -115,6 +149,14 @@ export default {
     "remote.ways.hint": "要自己打开才会打开；KT 重新启动后会是关闭的。",
     "remote.way.home": "家庭网络",
     "remote.way.home.hint": "给同一个网络上的设备使用。连接没有加密，请只在信任的网络上使用。",
+    "remote.way.cloudflare_quick": "Cloudflare 临时网址",
+    "remote.way.cloudflare_quick.hint":
+      "在任何地方都能用，不需要账号。每次打开都是新的网址。所有内容都会经过 Cloudflare，它看得到；Cloudflare 也不保证网址一直能用。",
+    "remote.download": "下载",
+    "remote.download.title": "要下载 cloudflared 吗？",
+    "remote.download.confirm":
+      "KT 会从 {source} 下载 Cloudflare 的程序 {name}（{size} MB），并核对它的指纹。使用时适用 Cloudflare 的条款：cloudflare.com/website-terms",
+    "remote.download.progress": "正在下载… {done} / {size} MB",
     "remote.experimental": "实验功能",
     "remote.open": "打开",
     "remote.close": "关闭",
@@ -127,6 +169,13 @@ export default {
     "remote.reason.entrance_stopped": "已关闭：入口停止了，请重新打开。",
     "remote.reason.network_changed": "已关闭：这台电脑的网络地址变了，请重新打开。",
     "remote.reason.no_network": "这台电脑没有连上网络。",
+    "remote.reason.program_missing": "需要 Cloudflare 的程序 cloudflared，这台电脑上还没有。",
+    "remote.reason.not_supported": "这台电脑没有可用的 cloudflared。",
+    "remote.reason.fingerprint_wrong":
+      "这个程序和 Cloudflare 公布的不同，已经删除。请不要从其他来源获取。",
+    "remote.reason.download_failed": "无法下载程序，请检查网络后再试一次。",
+    "remote.reason.tunnel_failed": "已关闭：Cloudflare 没有给网址。请稍后再试，详情请看日志。",
+    "remote.reason.tunnel_ended": "已关闭：隧道程序结束了。重新打开会得到新的网址。",
     "remote.reason.failed": "无法打开，原因请看日志。",
     "remote.pair.title": "添加设备",
     "remote.pair.qr": "给设备扫描的二维码",
@@ -167,6 +216,14 @@ export default {
     "remote.way.home": "自宅のネットワーク",
     "remote.way.home.hint":
       "同じネットワークにある端末用です。暗号化されないため、信頼できるネットワークでのみ使ってください。",
+    "remote.way.cloudflare_quick": "Cloudflare の一時的なアドレス",
+    "remote.way.cloudflare_quick.hint":
+      "どこからでも、アカウントなしで使えます。アドレスは開くたびに変わります。通信はすべて Cloudflare を通り、Cloudflare はその内容を読めます。使い続けられる保証もありません。",
+    "remote.download": "ダウンロード",
+    "remote.download.title": "cloudflared をダウンロードしますか？",
+    "remote.download.confirm":
+      "KT は Cloudflare のプログラム {name} を {source} からダウンロードし（{size} MB）、フィンガープリントを確認します。Cloudflare の規約が適用されます：cloudflare.com/website-terms",
+    "remote.download.progress": "ダウンロード中… {done} / {size} MB",
     "remote.experimental": "実験的機能",
     "remote.open": "開く",
     "remote.close": "閉じる",
@@ -181,6 +238,17 @@ export default {
     "remote.reason.network_changed":
       "閉じました: このコンピューターのネットワークアドレスが変わりました。もう一度開いてください。",
     "remote.reason.no_network": "このコンピューターはネットワークに接続されていません。",
+    "remote.reason.program_missing":
+      "Cloudflare のプログラム cloudflared が必要ですが、このパソコンにはまだありません。",
+    "remote.reason.not_supported": "このパソコンで使える cloudflared はありません。",
+    "remote.reason.fingerprint_wrong":
+      "Cloudflare が公開したプログラムと一致しないため、削除しました。ほかの場所から入手しないでください。",
+    "remote.reason.download_failed":
+      "プログラムをダウンロードできませんでした。接続を確認して、もう一度試してください。",
+    "remote.reason.tunnel_failed":
+      "閉じました：Cloudflare からアドレスを取得できませんでした。後でもう一度試してください。詳細はログにあります。",
+    "remote.reason.tunnel_ended":
+      "閉じました：トンネルのプログラムが終了しました。開き直すと新しいアドレスになります。",
     "remote.reason.failed": "開けませんでした。理由はログにあります。",
     "remote.pair.title": "端末を追加",
     "remote.pair.qr": "端末で読み取る QR コード",
@@ -223,6 +291,14 @@ export default {
     "remote.way.home": "집 네트워크",
     "remote.way.home.hint":
       "같은 네트워크에 있는 기기용입니다. 암호화되지 않으므로 신뢰하는 네트워크에서만 사용하세요.",
+    "remote.way.cloudflare_quick": "Cloudflare 임시 주소",
+    "remote.way.cloudflare_quick.hint":
+      "어디서나 계정 없이 쓸 수 있습니다. 주소는 열 때마다 바뀝니다. 모든 내용이 Cloudflare를 거치며 Cloudflare가 읽을 수 있고, 계속 작동한다는 보장도 없습니다.",
+    "remote.download": "다운로드",
+    "remote.download.title": "cloudflared를 다운로드할까요?",
+    "remote.download.confirm":
+      "KT가 Cloudflare의 프로그램 {name}을(를) {source}에서 다운로드하고({size} MB) 지문을 확인합니다. Cloudflare 약관이 적용됩니다: cloudflare.com/website-terms",
+    "remote.download.progress": "다운로드 중… {done} / {size} MB",
     "remote.experimental": "실험 기능",
     "remote.open": "열기",
     "remote.close": "닫기",
@@ -236,6 +312,17 @@ export default {
     "remote.reason.entrance_stopped": "닫힘: 입구가 멈췄습니다. 다시 여세요.",
     "remote.reason.network_changed": "닫힘: 이 컴퓨터의 네트워크 주소가 바뀌었습니다. 다시 여세요.",
     "remote.reason.no_network": "이 컴퓨터가 네트워크에 연결되어 있지 않습니다.",
+    "remote.reason.program_missing":
+      "Cloudflare의 프로그램 cloudflared가 필요하지만 이 컴퓨터에 아직 없습니다.",
+    "remote.reason.not_supported": "이 컴퓨터에서 쓸 수 있는 cloudflared가 없습니다.",
+    "remote.reason.fingerprint_wrong":
+      "Cloudflare가 공개한 프로그램과 달라서 삭제했습니다. 다른 곳에서 받지 마세요.",
+    "remote.reason.download_failed":
+      "프로그램을 다운로드할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
+    "remote.reason.tunnel_failed":
+      "닫혔습니다: Cloudflare가 주소를 주지 않았습니다. 나중에 다시 시도하세요. 자세한 내용은 로그에 있습니다.",
+    "remote.reason.tunnel_ended":
+      "닫혔습니다: 터널 프로그램이 끝났습니다. 다시 열면 새 주소를 받습니다.",
     "remote.reason.failed": "열 수 없습니다. 이유는 로그에 있습니다.",
     "remote.pair.title": "기기 추가",
     "remote.pair.qr": "기기로 스캔할 QR 코드",
@@ -278,6 +365,14 @@ export default {
     "remote.way.home": "Heimnetz",
     "remote.way.home.hint":
       "Für Geräte im selben Netz. Die Verbindung ist nicht verschlüsselt, nutze sie nur in einem Netz, dem du vertraust.",
+    "remote.way.cloudflare_quick": "Vorübergehende Cloudflare-Adresse",
+    "remote.way.cloudflare_quick.hint":
+      "Von überall, ohne Konto. Die Adresse ist jedes Mal neu. Alles läuft über Cloudflare, das mitlesen kann, und Cloudflare verspricht nicht, dass sie dauerhaft funktioniert.",
+    "remote.download": "Herunterladen",
+    "remote.download.title": "cloudflared herunterladen?",
+    "remote.download.confirm":
+      "KT lädt {name}, ein Programm von Cloudflare, von {source} herunter ({size} MB) und prüft den Fingerabdruck. Es gelten die Bedingungen von Cloudflare: cloudflare.com/website-terms",
+    "remote.download.progress": "Wird heruntergeladen… {done} von {size} MB",
     "remote.experimental": "Experimentell",
     "remote.open": "Öffnen",
     "remote.close": "Schließen",
@@ -293,6 +388,17 @@ export default {
     "remote.reason.network_changed":
       "Geschlossen: Dieser Computer hat jetzt eine andere Netzadresse. Öffne es noch einmal.",
     "remote.reason.no_network": "Dieser Computer ist mit keinem Netz verbunden.",
+    "remote.reason.program_missing":
+      "Braucht cloudflared, ein Programm von Cloudflare, das auf diesem Computer noch fehlt.",
+    "remote.reason.not_supported": "Für diesen Computer gibt es kein cloudflared.",
+    "remote.reason.fingerprint_wrong":
+      "Das Programm ist nicht das von Cloudflare veröffentlichte und wurde gelöscht. Hole es nicht aus einer anderen Quelle.",
+    "remote.reason.download_failed":
+      "Das Programm konnte nicht heruntergeladen werden. Prüfe die Verbindung und versuche es erneut.",
+    "remote.reason.tunnel_failed":
+      "Geschlossen: Cloudflare hat keine Adresse vergeben. Versuche es später erneut; mehr steht im Protokoll.",
+    "remote.reason.tunnel_ended":
+      "Geschlossen: Das Tunnelprogramm wurde beendet. Öffne erneut für eine neue Adresse.",
     "remote.reason.failed": "Konnte nicht geöffnet werden. Der Grund steht im Protokoll.",
     "remote.pair.title": "Gerät hinzufügen",
     "remote.pair.qr": "QR-Code für das Gerät",

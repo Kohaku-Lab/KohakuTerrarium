@@ -17,7 +17,8 @@ device --> address --> entrance (own port) --> gate --> the app object, called d
 | `entrance/connections.py` | what a device has open, so removing it ends that |
 | `pairing/` | code, number and answer (`desk.py`), stored devices (`devices.py`), the page an unpaired device gets |
 | `check/outside.py` | KT asks its own address unpaired; the gate signs its refusal |
-| `ways/` | how an address leads to the entrance |
+| `ways/` | how an address leads to the entrance: `home.py`, `cloudflare_quick.py`; `download.py` gets a way's program after the user agreed |
+| `serving/tunnel/` (outside this package) | the tunnel programs: fingerprints, start, end with KT |
 | `routes.py` | `/api/remote-access`, answered at the computer only |
 | `control.py` | the same routes for `kt serve tunnel`, signed with a key file in the config folder |
 
@@ -30,7 +31,15 @@ device --> address --> entrance (own port) --> gate --> the app object, called d
 - An address is shown as a QR code only after the outside check was refused by the gate.
   The check runs again after every new connection and every 30 minutes. If it gets in, the
   way is closed.
+- A tunnel program ends when KT does, also when KT crashes: `serving/tunnel/owner.py` holds
+  a pipe to KT and, on Windows, a job object. It gets a short list of environment names.
+- A downloaded program is started only when its fingerprint is the one in `release.py`.
 - A device secret is stored as a hash and is removed from the request before KT sees it.
+
+A newer cloudflared: change version, sizes and fingerprints in
+`serving/tunnel/cloudflared/release.py` together. `gh api
+repos/cloudflare/cloudflared/releases/latest` lists the fingerprints of the files; the
+release notes list those of the macOS programs.
 
 `tests/unit/api/remote_access/test_every_route.py` walks every HTTP route and socket of the
 app. A new route that changes something must be named there as usual or be in `reserved.py`.

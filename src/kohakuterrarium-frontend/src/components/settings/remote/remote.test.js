@@ -18,6 +18,7 @@ vi.mock("@/utils/remote/api", () => {
       self: vi.fn(async () => server.self),
       status: act("status"),
       open: act("open"),
+      download: act("download"),
       close: act("close"),
       newCode: act("newCode"),
       answer: act("answer"),
@@ -44,6 +45,8 @@ vi.mock("element-plus", async (original) => ({
   ...(await original()),
   ElMessageBox: { confirm: vi.fn(async () => true) },
 }))
+
+import { ElMessageBox } from "element-plus"
 
 import DeviceRequest from "./DeviceRequest.vue"
 import RemoteSection from "./RemoteSection.vue"
@@ -169,6 +172,41 @@ describe("at the computer", () => {
     await flushPromises()
     expect(section.get("[data-row-status]").text()).toContain("network")
     expect(button(section, "open").attributes("disabled")).toBeDefined()
+  })
+
+  it("downloads the program of a way only after asking, and shows how it goes", async () => {
+    const missing = { name: "cloudflared 1", source: "github.com/x", size: 56e6, done: null }
+    const way = { id: "cloudflare_quick", experimental: true, missing: "program_missing" }
+    const having = (download) => ({ ...CLOSED, ways: [{ ...way, download }] })
+    server.status = having({ ...missing, reason: null })
+    await show(DeviceRequest)
+    const section = await show(RemoteSection)
+    expect(section.find("[data-experimental]").exists()).toBe(true)
+    expect(button(section, "open").exists()).toBe(false)
+
+    ElMessageBox.confirm.mockRejectedValueOnce("cancel")
+    await button(section, "download").trigger("click")
+    await flushPromises()
+    expect(ElMessageBox.confirm.mock.lastCall[0]).toContain("github.com/x")
+    expect(ElMessageBox.confirm.mock.lastCall[0]).toContain("56 MB")
+    expect(server.asked.some(([name]) => name === "download")).toBe(false)
+
+    server.status = having({ ...missing, done: 14e6, reason: null })
+    await button(section, "download").trigger("click")
+    await flushPromises()
+    expect(server.asked).toContainEqual(["download", "cloudflare_quick"])
+    expect(section.get("[data-row-status]").text()).toContain("14 of 56 MB")
+    expect(button(section, "download").attributes("disabled")).toBeDefined()
+
+    server.status = having({ ...missing, reason: "fingerprint_wrong" })
+    await poller.callback()
+    await flushPromises()
+    expect(section.get("[data-row-status]").classes()).toContain("text-coral")
+    server.status = { ...CLOSED, ways: [{ ...way, missing: null, download: null }] }
+    await poller.callback()
+    await flushPromises()
+    await button(section, "open").trigger("click")
+    expect(server.asked.at(-1)).toEqual(["open", "cloudflare_quick"])
   })
 
   it("lists devices and removes one after asking", async () => {

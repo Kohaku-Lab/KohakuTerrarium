@@ -37,8 +37,20 @@ QR code 的有效時間是 5 分鐘，只能用於一台裝置。輸入錯誤五
 | 方式 | 網址 | 加密 |
 |---|---|---|
 | 家中網路 | `http://<電腦的位址>:8031` | 否 |
+| Cloudflare 臨時網址（實驗功能） | `https://<隨機的字>.trycloudflare.com` | 是，到 Cloudflare 為止 |
 
 **家中網路** 給同一個 Wi-Fi 或有線網路上的裝置使用。連線沒有加密：同一個網路上的其他人可能看到內容，並複製配對資訊。請只在信任的網路上使用。如果手機連不到電腦，請確認電腦的防火牆允許 Python 在私人網路上接受連線。
+
+**Cloudflare 臨時網址**在任何地方都能用，不需要帳號。在終端機中：
+`kt serve tunnel --way cloudflare-quick`。
+
+- 需要 Cloudflare 的程式 `cloudflared`。KT 會先詢問，才從 Cloudflare 在 GitHub 上的發行頁下載
+  （20 到 56 MB），指紋和公布的相同才會啟動。你自己安裝的 `cloudflared` 會直接使用。
+- 每次都是新的網址。關閉、KT 重新啟動或 `cloudflared` 結束時網址就失效，裝置要重新配對。
+  12 小時沒有裝置使用也會關閉。
+- 所有內容都會經過 Cloudflare，它看得到。
+- Cloudflare 提供這種網址是為了測試，不保證一直能用，同時最多 200 個請求，並適用
+  [它的條款](https://www.cloudflare.com/website-terms/)。
 
 ## 配對過的裝置能做什麼
 

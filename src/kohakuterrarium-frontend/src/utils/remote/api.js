@@ -11,6 +11,8 @@ export const remoteAccessAPI = {
   leave: () => send("post", "/self/leave"),
   status: () => send("get", ""),
   open: (way) => send("post", "/open", { way }),
+  /** Get the program a way needs; call it only after the user agreed. */
+  download: (way) => send("post", `/ways/${encodeURIComponent(way)}/download`),
   close: () => send("post", "/close"),
   newCode: () => send("post", "/code"),
   answer: (id, allow) => send("post", `/requests/${encodeURIComponent(id)}`, { allow }),

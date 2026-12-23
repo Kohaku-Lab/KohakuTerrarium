@@ -88,6 +88,18 @@ async def open_way(
     return remote.status()
 
 
+@router.post("/ways/{way_id}/download", dependencies=_MANAGE)
+async def download_program(
+    way_id: str, remote: RemoteAccess = Depends(_remote_access)
+) -> dict[str, Any]:
+    """Get the program a way needs; asked for only after the user agreed."""
+    try:
+        remote.download(way_id)
+    except WayError as exc:
+        raise _refused(exc) from exc
+    return remote.status()
+
+
 @router.post("/close", dependencies=_MANAGE)
 async def close_way(remote: RemoteAccess = Depends(_remote_access)) -> dict[str, Any]:
     """Close the tunnel and the entrance; every device is cut off."""

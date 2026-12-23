@@ -29,6 +29,7 @@ class _Way:
 
     id = "fake"
     experimental = True
+    download = None
 
     def __init__(self, target=None, temporary=True):
         self.temporary = temporary
@@ -248,8 +249,17 @@ async def test_a_way_that_cannot_open_says_why(remote_of, tmp_path):
     away = HomeWay(tmp_path, lambda: None)
     remote = remote_of(away)
     assert remote.status()["ways"] == [
-        {"id": "home", "experimental": False, "missing": "no_network"}
+        {
+            "id": "home",
+            "experimental": False,
+            "missing": "no_network",
+            "download": None,
+        }
     ]
+    for way, reason in (("home", "nothing_to_download"), ("nothing", "unknown_way")):
+        with pytest.raises(WayError) as refused:
+            remote.download(way)
+        assert refused.value.reason == reason
     for way, reason in (("home", "no_network"), ("nothing", "unknown_way")):
         with pytest.raises(WayError) as refused:
             await remote.open(way)

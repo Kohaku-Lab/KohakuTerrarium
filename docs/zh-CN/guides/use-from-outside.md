@@ -37,8 +37,20 @@ KT 必须正在运行（`kt serve start` 或桌面应用）。KT 需要登录时
 | 方式 | 网址 | 加密 |
 |---|---|---|
 | 家庭网络 | `http://<电脑的地址>:8031` | 否 |
+| Cloudflare 临时网址（实验功能） | `https://<随机的词>.trycloudflare.com` | 是，到 Cloudflare 为止 |
 
 **家庭网络** 给同一个 Wi-Fi 或有线网络上的设备使用。连接没有加密：同一个网络上的其他人可能看到内容，并复制配对信息。请只在信任的网络上使用。如果手机连不到电脑，请确认电脑的防火墙允许 Python 在专用网络上接受连接。
+
+**Cloudflare 临时网址**在任何地方都能用，不需要账号。在终端中：
+`kt serve tunnel --way cloudflare-quick`。
+
+- 需要 Cloudflare 的程序 `cloudflared`。KT 会先询问，才从 Cloudflare 在 GitHub 上的发布页下载
+  （20 到 56 MB），指纹和公布的相同才会启动。你自己安装的 `cloudflared` 会直接使用。
+- 每次都是新的网址。关闭、KT 重新启动或 `cloudflared` 结束时网址就失效，设备要重新配对。
+  12 小时没有设备使用也会关闭。
+- 所有内容都会经过 Cloudflare，它看得到。
+- Cloudflare 提供这种网址是为了测试，不保证一直能用，同时最多 200 个请求，并适用
+  [它的条款](https://www.cloudflare.com/website-terms/)。
 
 ## 配对过的设备能做什么
 

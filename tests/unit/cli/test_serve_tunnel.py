@@ -15,9 +15,11 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.remote_access.control import ControlMiddleware
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
+from kohakuterrarium.api.remote_access.ways.cloudflare_quick import CloudflareQuickWay
 from kohakuterrarium.api.remote_access.ways.home import HomeWay
 from kohakuterrarium.cli import serve_tunnel
 from kohakuterrarium.cli.serve_tunnel import add_tunnel_subparser, serve_tunnel_cli
+from kohakuterrarium.serving.tunnel.cloudflared.program import ProgramError
 
 
 @pytest.fixture
@@ -40,6 +42,27 @@ def served(tmp_path, monkeypatch):
     server.should_exit = True
     thread.join(20)
     assert not thread.is_alive() and not remote.is_open
+
+
+class _Program:
+    """A program that is not there until it is downloaded."""
+
+    available = True
+    size = 56_000_000
+
+    def __init__(self, fails):
+        self.present = self.asked = False
+        self._fails = fails
+
+    def path(self):
+        return "cloudflared"
+
+    def download(self, progress):
+        self.asked = True
+        if self._fails:
+            raise ProgramError(self._fails)
+        progress(self.size, self.size)
+        self.present = True
 
 
 def _run(url, *argv) -> int:
@@ -86,6 +109,45 @@ def test_open_ask_about_the_phone_and_close(served, monkeypatch, answer, paired)
     assert _run(url, "remove", device.id) == 0 and remote.devices.all() == []
     assert _run(url, "remove", device.id) == 1
     assert _run(url, "close") == 0 and not remote.is_open
+
+
+@pytest.mark.parametrize(
+    "answers, fails, said",
+    [
+        ([""], None, "Not downloaded."),
+        (["y"], "fingerprint_wrong", "not the published one"),
+        (["y"], None, "Cloudflare gave no address"),
+    ],
+)
+def test_the_program_of_a_way_is_downloaded_only_after_a_yes(
+    served, monkeypatch, capsys, answers, fails, said
+):
+    url, remote = served
+    program = _Program(fails)
+    way = CloudflareQuickWay(
+        remote.folder,
+        program,
+        command=lambda *_: [sys.executable, "-c", "raise SystemExit(1)"],
+    )
+    way.download.on_change = remote._note_change
+    remote._ways[way.id] = way
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    monkeypatch.setattr(builtins, "input", lambda _: answers.pop(0))
+    assert _run(url, "--way", "cloudflare-quick") == 1
+    assert said in capsys.readouterr().out and answers == []
+    assert program.present == (said == "Cloudflare gave no address")
+    assert program.asked == (said != "Not downloaded.")
+
+
+def test_a_script_is_never_taken_for_a_yes(served, monkeypatch, capsys):
+    url, remote = served
+    program = _Program(None)
+    way = CloudflareQuickWay(remote.folder, program)
+    remote._ways[way.id] = way
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: False, raising=False)
+    assert _run(url, "--way", "cloudflare-quick") == 1
+    assert "run this in a terminal" in capsys.readouterr().out
+    assert not program.asked
 
 
 def test_it_says_what_is_wrong(served, tmp_path, monkeypatch, capsys):

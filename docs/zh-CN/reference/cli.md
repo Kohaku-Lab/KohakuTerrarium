@@ -669,15 +669,15 @@ kt serve logs [--follow] [--lines 80]
 用手机使用运行中的服务器，见[在外面使用](../guides/use-from-outside.md)。不加动作时会打开网址、打印二维码，并询问是否允许设备。
 
 ```
-kt serve tunnel [--way home] [--home-dir PATH] [status | close | remove <id>]
+kt serve tunnel [--way home | cloudflare-quick] [--home-dir PATH] [status | close | remove <id>]
 ```
 
 | 参数 | 说明 |
 |---|---|
 | `status` | 网址与已配对的设备。 |
-| `close` | 关闭网址。已配对的设备会留在列表中。 |
+| `close` | 关闭网址。在家庭网络配对的设备会留在列表中，临时网址的设备会移除。 |
 | `remove <id>` | 移除已配对的设备并断开它的连接。 |
-| `--way` | 设备如何连到这台电脑。`home`：家庭网络。 |
+| `--way` | 设备如何连到这台电脑。`home`：家庭网络。`cloudflare-quick`：通过 Cloudflare 的临时网址（实验功能），下载 `cloudflared` 前会先询问。 |
 | `--home-dir` | 服务器以 `--home-dir` 启动时，它的配置文件夹。 |
 
 ---

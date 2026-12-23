@@ -18,6 +18,7 @@ from kohakuterrarium.api.remote_access.entrance.listener import Listener
 from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk
 from kohakuterrarium.api.remote_access.pairing.devices import DeviceStore
 from kohakuterrarium.api.remote_access.ways.base import Line, Way, WayError
+from kohakuterrarium.api.remote_access.ways.cloudflare_quick import CloudflareQuickWay
 from kohakuterrarium.api.remote_access.ways.home import HomeWay
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.logging import get_logger
@@ -56,7 +57,11 @@ class RemoteAccess:
         self.devices = DeviceStore(folder / "devices.json")
         self.connections = Connections(self._note_change)
         self._app = app
-        self._ways = {way.id: way for way in ways or (HomeWay(folder),)}
+        ways = ways or (HomeWay(folder), CloudflareQuickWay(folder))
+        self._ways = {way.id: way for way in ways}
+        for way in self._ways.values():
+            if way.download is not None:
+                way.download.on_change = self._note_change
         self._timing = timing
         self._check = check
         self._lock = asyncio.Lock()
@@ -77,9 +82,7 @@ class RemoteAccess:
 
     async def open(self, way_id: str) -> None:
         """Open a way, closing another one first; the state tells how it goes."""
-        way = self._ways.get(way_id)
-        if way is None:
-            raise WayError("unknown_way", way_id)
+        way = self._find_way(way_id)
         missing = way.missing()
         if missing:
             raise WayError(missing)
@@ -95,6 +98,13 @@ class RemoteAccess:
             await self._stop()
             self._reason = None
             self._note_change()
+
+    def download(self, way_id: str) -> None:
+        """Start getting the program a way needs; the status tells how it goes."""
+        way = self._find_way(way_id)
+        if way.download is None:
+            raise WayError("nothing_to_download", way_id)
+        way.download.start()
 
     def new_code(self) -> None:
         """Show a code for one more device."""
@@ -146,10 +156,17 @@ class RemoteAccess:
                     "id": way.id,
                     "experimental": way.experimental,
                     "missing": way.missing(),
+                    "download": way.download.status() if way.download else None,
                 }
                 for way in self._ways.values()
             ],
         }
+
+    def _find_way(self, way_id: str) -> Way:
+        way = self._ways.get(way_id)
+        if way is None:
+            raise WayError("unknown_way", way_id)
+        return way
 
     def _shown_code(self) -> dict[str, Any] | None:
         code = self.desk.code

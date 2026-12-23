@@ -4,6 +4,7 @@ import asyncio
 from typing import Protocol
 
 from kohakuterrarium.api.remote_access.entrance.listener import Listener
+from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 
 
 class WayError(Exception):
@@ -46,6 +47,8 @@ class Way(Protocol):
     experimental: bool
     # The address is a new one every time, so its devices end with it.
     temporary: bool
+    # Gets the program the way needs, when it needs one.
+    download: ProgramDownload | None
 
     def missing(self) -> str | None:
         """A short code for what has to be set up first, or None when it can open."""

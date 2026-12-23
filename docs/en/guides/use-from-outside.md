@@ -40,11 +40,26 @@ A code is valid for 5 minutes and for one device. After five wrong codes it is v
 | Way | Address | Encrypted |
 |---|---|---|
 | Home network | `http://<address of the computer>:8031` | No |
+| Temporary Cloudflare address (experimental) | `https://<random words>.trycloudflare.com` | Yes, up to Cloudflare |
 
 **Home network** is for devices on the same Wi-Fi or cable network. The connection is not
 encrypted: somebody else on that network could read along and copy the pairing. Use it only
 on a network you trust. If the phone does not reach the computer, check that the firewall of
 the computer lets Python accept connections on private networks.
+
+**Temporary Cloudflare address** works from anywhere and needs no account. In a terminal:
+`kt serve tunnel --way cloudflare-quick`.
+
+- It needs `cloudflared`, a program by Cloudflare. KT asks before it downloads it from
+  Cloudflare's releases on GitHub (20 to 56 MB) and starts it only when its fingerprint is
+  the published one. A `cloudflared` you installed yourself is used as it is.
+- The address is a new one every time. Closing it, a restart of KT, or the end of
+  `cloudflared` ends it, and its devices have to pair again. It also closes when no device
+  used it for 12 hours.
+- Everything passes through Cloudflare, which can read it.
+- Cloudflare offers such addresses for testing, does not promise that they keep working, and
+  allows 200 requests at a time. [Its terms](https://www.cloudflare.com/website-terms/)
+  apply.
 
 ## What a paired device can do
 

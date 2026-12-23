@@ -30,7 +30,8 @@ def test_the_page_at_the_computer_sees_and_changes_the_switch(app):
     client = _client(app)
     status = client.get(BASE).json()
     assert status["state"] == "closed" and status["devices"] == []
-    assert [way["id"] for way in status["ways"]] == ["home"]
+    ways = {way["id"]: way["experimental"] for way in status["ways"]}
+    assert ways == {"home": False, "cloudflare_quick": True}
     own_page = {"Origin": "http://localhost:5173"}
     refused = client.post(f"{BASE}/open", json={"way": "x"}, headers=own_page)
     assert refused.status_code == 409
@@ -39,6 +40,8 @@ def test_the_page_at_the_computer_sees_and_changes_the_switch(app):
     answer = client.post(f"{BASE}/requests/x", json={"allow": True})
     assert answer.json()["detail"]["error"] == "request_over"
     assert client.delete(f"{BASE}/devices/x").status_code == 404
+    nothing = client.post(f"{BASE}/ways/home/download")
+    assert nothing.json()["detail"]["error"] == "nothing_to_download"
     assert client.post(f"{BASE}/close").json()["state"] == "closed"
 
 
@@ -61,6 +64,7 @@ def test_nobody_else_can_open_pair_or_read_the_code(app, caller, headers):
         client.get(BASE, headers=headers),
         client.post(f"{BASE}/open", json={"way": "home"}, headers=headers),
         client.post(f"{BASE}/requests/x", json={"allow": True}, headers=headers),
+        client.post(f"{BASE}/ways/cloudflare_quick/download", headers=headers),
     ]
     for answer in asked:
         assert answer.status_code == 403

@@ -538,6 +538,8 @@ src/kohakuterrarium/
 │   ├── desktop/              # `kt app` pywebview shell: desktop (window + server child), server
 │   │                         #   (child entry), links (external links), webview_probe (Linux
 │   │                         #   backend check), chrome / titlebar / attention (native chrome)
+│   ├── tunnel/               # Tunnel programs for api/remote_access: owner process, cloudflared
+│   │                         #   (release fingerprints, download, temporary address)
 │   ├── events.py             # Legacy serving event dataclasses
 │   └── process_metrics.py    # Process-wide metrics aggregator (canonical subscriber)
 │

@@ -95,6 +95,7 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     stop,
     refresh,
     open: (way) => act(() => remoteAccessAPI.open(way)),
+    download: (way) => act(() => remoteAccessAPI.download(way)),
     close: () => act(() => remoteAccessAPI.close()),
     newCode: () => act(() => remoteAccessAPI.newCode()),
     answer: (id, allow) => act(() => remoteAccessAPI.answer(id, allow)),
