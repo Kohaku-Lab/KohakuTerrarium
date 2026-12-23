@@ -164,12 +164,12 @@ class TestExecute:
             for name in names:
                 (folder / f"{name}.artifacts").mkdir(parents=True)
                 image = Image.new("RGB", (4, 4), color)
-                image.save(folder / f"{name}.artifacts" / "a.png")
+                image.save(folder / f"{name}.artifacts" / f"{name}.png")
         client, executor = _Client(), Executor()
         executor.register_tool(ImageGenTool(client=client))
 
         async def edit(name):
-            url = f"/api/sessions/{name}/artifacts/a.png"
+            url = f"/api/sessions/{name}/artifacts/{name}.png"
             message = Message(role="user", content=[ImagePart(url=url)])
             executor._agent = _context(tmp_path, [message]).agent
             executor._agent.session_store = SimpleNamespace(
@@ -180,7 +180,7 @@ class TestExecute:
             return await executor.wait_for(job)
 
         assert (await edit("s")).error is None
-        mine = (own / "s.artifacts" / "a.png").read_bytes()
+        mine = (own / "s.artifacts" / "s.png").read_bytes()
         sent = client.calls[0][2][0].split(",", 1)[1]
         assert base64.b64decode(sent) == mine
         assert "could not be loaded" in (await edit("other")).error

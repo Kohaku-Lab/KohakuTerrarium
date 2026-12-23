@@ -14,6 +14,7 @@ from kohakuterrarium.terrarium.tools.permission import split_refusal
 
 @register_builtin("group_remove_node")
 class GroupRemoveNodeTool(MemberTool):
+    across = True
     verb = "remove"
 
     @property
@@ -43,10 +44,11 @@ class GroupRemoveNodeTool(MemberTool):
     async def _act(
         self, gctx: GroupContext, target: Any, args: dict[str, Any]
     ) -> ToolResult:
-        engine, graph, cid = gctx.engine, gctx.graph, target.creature_id
+        graph, cid = gctx.graph, target.creature_id
+        creatures = gctx.engine._creatures
         subtree = bool(args.get("subtree", False))
         below = descendants(graph, cid) if subtree else []
-        for member in map(engine.get_creature, below):
+        for member in map(creatures.__getitem__, below):
             if member.is_privileged:
                 return err(
                     f"`{member.name}` below it is privileged; only the user can "
@@ -61,9 +63,12 @@ class GroupRemoveNodeTool(MemberTool):
         refusal = split_refusal(gctx, change, f"Removing `{target.name}`")
         if refusal:
             return err(refusal)
-        heir = engine._creatures.get(graph.parent_links.get(cid, ""))
+        heir = creatures.get(graph.parent_links.get(cid, ""))
         handed = [] if subtree else children_of(graph, cid)
-        await engine.remove_creature(cid, subtree=subtree)
+        away = gctx.changes.out_of_reach(map(creatures.get, (*going, *handed)))
+        if away:
+            return err(away)
+        await gctx.changes.remove(cid, subtree=subtree)
         result: dict[str, Any] = {"removed": going if subtree else cid}
         if handed:
             result["handed_over"] = handed
@@ -77,6 +82,8 @@ ACTIONS = ("pause", "resume", "stop", "start", "kill")
 
 @register_builtin("group_control_node")
 class GroupControlNodeTool(MemberTool):
+    across = True
+
     @property
     def tool_name(self) -> str:
         return "group_control_node"
@@ -119,28 +126,5 @@ class GroupControlNodeTool(MemberTool):
     async def _act(
         self, gctx: GroupContext, target: Any, args: dict[str, Any]
     ) -> ToolResult:
-        action, cid = self.verb_of(args), target.creature_id
-        if action in ("pause", "stop", "kill") and not target.is_running:
-            return err(f"creature {target.name!r} is not running")
-        match action:
-            case "start":
-                if target.is_running:
-                    return err(f"creature {target.name!r} is already running")
-                await gctx.engine.start(cid)
-                return ok({"started": cid})
-            case "stop":
-                await gctx.engine.stop(cid)
-                return ok({"stopped": cid})
-            case "pause":
-                if target.paused:
-                    return err(f"creature {target.name!r} is already paused")
-                target.pause()
-                return ok({"paused": cid})
-            case "resume":
-                if not target.paused:
-                    return err(f"creature {target.name!r} is not paused")
-                target.resume()
-                return ok({"resumed": cid})
-        await gctx.engine.stop(cid)
-        target._killed = True
-        return ok({"killed": cid, "hard_kill_supported": False})
+        done = await gctx.changes.control(target.creature_id, self.verb_of(args))
+        return ok(done)

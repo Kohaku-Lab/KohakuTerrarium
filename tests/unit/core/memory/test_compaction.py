@@ -70,7 +70,7 @@ def test_kept_notes_stand_behind_those_of_the_session():
         name: NoteChange(name=name, text=text, by="creature:b", where=KEPT, at=1e9)
         for name, text in {"long": "x" * 9000, "build": "uv"}.items()
     }
-    agent.kept_notes = SimpleNamespace(current=lambda: kept)
+    agent.kept_notes = SimpleNamespace(place_name=KEPT, current=lambda: kept)
     noted = with_notes(agent, "S", [[1, 1]], WINDOW)
     assert "## plan\none\n\n## build (kept since 2001-09-09, last changed by b)" in (
         noted.text

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { inConversation } from "../public/chat/mediaRefs"
 import { fileReferencePath, mediaSourceUrl, safeArtifactUrl, safeMediaParts } from "./artifacts"
 
 describe("safeArtifactUrl", () => {
@@ -49,6 +50,12 @@ describe("mediaSourceUrl", () => {
     expect(mediaSourceUrl(raw)).toBe(raw)
     expect(mediaSourceUrl("/api/files/raw?path=%2Ftmp%2Fa.mp4&x=1")).toBe("")
     expect(mediaSourceUrl("/api/files/raw?path=")).toBe("")
+    const shown = `${raw}&conversation=s%201&speaker=bob`
+    expect(inConversation(raw, { session: "s 1", creature: "bob" })).toBe(shown)
+    expect(mediaSourceUrl(shown)).toBe(shown)
+    expect(inConversation(shown, { session: "other" })).toBe(shown)
+    expect(inConversation(raw, null)).toBe(raw)
+    expect(mediaSourceUrl(`${shown}&node=w1`)).toBe("")
     for (const share of ["//evil/s/a.png", "\\\\evil\\s\\a.png"])
       expect(mediaSourceUrl(`/api/files/raw?path=${encodeURIComponent(share)}`)).toBe("")
     expect(mediaSourceUrl("file:////evil/s/a.png")).toBe("")

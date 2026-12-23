@@ -17,8 +17,7 @@ from kohakuterrarium.terrarium.multi_node import service as mns_mod
 from kohakuterrarium.terrarium.events import EventKind
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo, GraphTopology
 from kohakuterrarium.terrarium.multi_node.replication import (
-    drop_cross_sub,
-    find_channel_elsewhere,
+    graphs_with_channel,
     local_broadcast_adapter,
     record_cross_sub,
 )
@@ -602,24 +601,11 @@ class TestWireCreatureAndPolicies:
 
 
 class TestCrossSubBookkeeping:
-    def test_record_increments(self):
+    def test_a_subscription_is_recorded_once(self):
         svc = _make_service()
         record_cross_sub(svc, "a", "b", "g", "c")
         record_cross_sub(svc, "a", "b", "g", "c")
-        assert svc._cross_subs[("a", "b", "g", "c")] == 2
-
-    def test_drop_decrements_then_removes(self):
-        svc = _make_service()
-        record_cross_sub(svc, "a", "b", "g", "c")
-        record_cross_sub(svc, "a", "b", "g", "c")
-        drop_cross_sub(svc, "a", "b", "g", "c")
-        assert svc._cross_subs[("a", "b", "g", "c")] == 1
-        drop_cross_sub(svc, "a", "b", "g", "c")
-        assert ("a", "b", "g", "c") not in svc._cross_subs
-
-    def test_drop_missing_silent(self):
-        svc = _make_service()
-        drop_cross_sub(svc, "a", "b", "g", "c")  # no error
+        assert svc._cross_subs == {("a", "b", "g", "c"): 1}
 
 
 # ── local_broadcast_adapter ─────────────────────────────────
@@ -800,7 +786,7 @@ class TestCrossNodeChannelReplication:
         assert sub["graph_id"] == "g_b"
         assert sub["channel"] == "my_channel"
 
-    async def test_find_channel_elsewhere_skips_excluded_node(self):
+    async def test_graphs_with_channel_skips_excluded_node(self):
         # Even if a worker hosts the channel, the helper must skip the
         # ``exclude`` node (the caller has already established absence
         # there).
@@ -813,14 +799,12 @@ class TestCrossNodeChannelReplication:
         svc = _make_service()
         svc._remotes = {"w1": w1}
         svc._cluster_links.add(frozenset({("w1", "g_a"), ("w2", "g_target")}))
-        out = await find_channel_elsewhere(svc, "X", exclude="w1", graph_id="g_target")
-        assert out is None
-        out2 = await find_channel_elsewhere(
-            svc, "X", exclude="other", graph_id="g_target"
-        )
-        assert out2 == ("w1", "g_a")
+        out = await graphs_with_channel(svc, "X", exclude="w1", graph_id="g_target")
+        assert out == []
+        out2 = await graphs_with_channel(svc, "X", exclude="other", graph_id="g_target")
+        assert out2 == [("w1", "g_a")]
 
-    async def test_find_channel_elsewhere_swallows_worker_failure(self):
+    async def test_graphs_with_channel_swallows_worker_failure(self):
         # A failed list_graphs / list_channels on one worker must not
         # break the search — keep looking on other workers.
         graph_a = GraphTopology(graph_id="g_a", creature_ids=set(), channels={})
@@ -838,10 +822,8 @@ class TestCrossNodeChannelReplication:
         svc = _make_service()
         svc._remotes = {"bad": broken, "w1": good}
         svc._cluster_links.add(frozenset({("w1", "g_a"), ("w2", "g_target")}))
-        out = await find_channel_elsewhere(
-            svc, "X", exclude="other", graph_id="g_target"
-        )
-        assert out == ("w1", "g_a")
+        out = await graphs_with_channel(svc, "X", exclude="other", graph_id="g_target")
+        assert out == [("w1", "g_a")]
 
 
 # ── cluster-graph view: cross-node connection = ONE graph in snapshot ─

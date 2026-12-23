@@ -85,6 +85,7 @@ from kohakuterrarium.terrarium.multi_node.routing import (
     stream_subscribe,
 )
 from kohakuterrarium.terrarium.multi_node.sending import MessagesToWorkers
+from kohakuterrarium.terrarium.multi_node.team import TeamSync
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.terrarium.service.remote import RemoteTerrariumService
 from kohakuterrarium.terrarium.service.service import (
@@ -175,6 +176,7 @@ class MultiNodeTerrariumService(
         # cluster folded until the final bridge is removed.
         self._cluster_link_refs: dict[frozenset[tuple[str, str]], int] = {}
         self._cluster_mutation_lock = asyncio.Lock()
+        self.team_sync = TeamSync(self)
         # Studio-tier session metadata lookup, injected at boot — used
         # to enrich ``runtime_graph_snapshot`` graphs with name / kind.
         self._runtime_graph_meta_lookup = None
@@ -286,6 +288,11 @@ class MultiNodeTerrariumService(
     def unanswered_nodes(self) -> dict[str, str]:
         """Connected workers that did not answer the last creature list, and why."""
         return dict(self._unanswered)
+
+    def place_away(self, session_id: str, name: str) -> tuple[str, str] | None:
+        """Graph and worker of a creature of the session whose worker is away."""
+        team = self._record.team_of(self, session_id)
+        return self._record.place_away(name, team)
 
     def service_for(self, node_id: str) -> TerrariumService:
         """Resolve a connected worker's service.
@@ -422,6 +429,10 @@ class MultiNodeTerrariumService(
         await self._route_per_creature(
             creature_id, lambda svc: svc.remove_creature(creature_id, subtree=subtree)
         )
+        self.forget_creature(creature_id)
+
+    def forget_creature(self, creature_id: str) -> None:
+        """Drop what is known of a creature that was removed."""
         self._home.pop(creature_id, None)
         # Also purge every name-cache entry whose value's creature_id
         # matches the removed creature.  The sync output-wire resolver
@@ -461,6 +472,7 @@ class MultiNodeTerrariumService(
         coordination engine (if any) is shut down by the lifespan too.
         """
         self.messages.close()
+        await self.team_sync.close()
 
     # ------------------------------------------------------------------
     # Channel mutations route through the graph's home worker.

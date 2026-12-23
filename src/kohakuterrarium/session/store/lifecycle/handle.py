@@ -63,6 +63,8 @@ class StoreHandleMixin:
 
         # Artifact storage is created only on first use.
         self._artifacts_dir: Path | None = None
+        # Told the name of each artifact that was written.
+        self._artifact_subscribers: list[Callable[[str], None]] = []
         # Companion resources close in LIFO order before the store lock is released.
         self._companion_closers: list[Callable[[], None]] = []
         # Occupancy is enrolled before native open; the writer lock is optional.
@@ -112,7 +114,19 @@ class StoreHandleMixin:
 
     def write_artifact(self, filename: str, data: bytes) -> Path:
         """Write raw bytes to ``artifacts_dir/<filename>``. Traversal-safe."""
-        return write_artifact_bytes(self.artifacts_dir, filename, data)
+        path = write_artifact_bytes(self.artifacts_dir, filename, data)
+        for told in tuple(self._artifact_subscribers):
+            told(path.relative_to(self.artifacts_dir).as_posix())
+        return path
+
+    def subscribe_artifacts(self, callback: Callable[[str], None]) -> None:
+        """Have ``callback`` told the name of each artifact written from now on."""
+        self._artifact_subscribers.append(callback)
+
+    def unsubscribe_artifacts(self, callback: Callable[[str], None]) -> None:
+        """Remove a callback; one that is not registered is no error."""
+        if callback in self._artifact_subscribers:
+            self._artifact_subscribers.remove(callback)
 
     def register_companion_closer(self, closer: Callable[[], None]) -> None:
         # Registration is idempotent; companion resources close in reverse order.

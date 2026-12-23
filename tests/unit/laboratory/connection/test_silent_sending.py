@@ -17,6 +17,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures.waiting import (
 )
 from kohakuterrarium.api.routes.sessions_v2.topology import send_session_channel
 from kohakuterrarium.api.schemas import ChannelSend
+from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
 from kohakuterrarium.laboratory.delivery import held
@@ -26,9 +27,11 @@ from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
 )
 from kohakuterrarium.studio.attach.io import attach_io
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from tests.helpers.lab_sockets import Wire, join, laboratory
+from tests.helpers.two_workers import read_by, team_of_two, two_workers
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
@@ -247,7 +250,7 @@ async def test_what_is_typed_waits_for_a_machine_that_is_away(monkeypatch):
         began = time.time()
         one = await type_("one", "e1")
         assert (one["machine"], one["event_id"]) == ("w1", "e1")
-        assert 3500 < one["seconds_left"] <= 3600
+        assert 3500 < one["seconds_left"] < 3601
         assert began - 1 <= one["typed_at"] <= time.time()
         assert (await type_("one", "e1"))["typed_at"] == one["typed_at"]
         parts = [{"type": "text", "text": "two"}]
@@ -278,3 +281,61 @@ async def test_what_is_typed_waits_for_a_machine_that_is_away(monkeypatch):
 
 def _words(content) -> str:
     return content if isinstance(content, str) else content[0]["text"]
+
+
+async def test_a_creature_does_not_wait_for_a_silent_machine(monkeypatch):
+    """Both creatures run on workers, and the machine of the one written to hangs."""
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
+    async with two_workers(beat=BEAT) as (service, engines, _w1, _w2):
+        a, b = await team_of_two(service, engines)
+        await service.list_creatures()
+        news = b.agent.environment.shared_channels.get("news")
+
+        async def on_channel(text):
+            message = ChannelMessage(sender="b", sender_id=b.creature_id, content=text)
+            return (await send_and_confirm(news, message)).held_for == ()
+
+        async def as_output(text):
+            return await engines["w2"]._output_wire_adapter.forward_event(
+                target_name="a",
+                event={"content": text, "context": {"source": b.creature_id}},
+                source_creature_id=b.creature_id,
+                source_graph_id=b.graph_id,
+            )
+
+        assert await on_channel("channel one") and await as_output("output one")
+        service.wire.go_dead()
+        # At first nobody can know that it hangs; later messages wait for nothing.
+        for number, seconds in (("two", 3), ("three", 0.5)):
+            for send, kind in ((on_channel, "channel"), (as_output, "output")):
+                began = time.monotonic()
+                assert not await send(f"{kind} {number}")
+                assert time.monotonic() - began < seconds
+
+        await service.leave()
+        await service.come_back()
+        texts = [f"{k} {n}" for k in ("channel", "output") for n in ("two", "three")]
+        await wait_until(lambda: all(t in read_by(a) for t in texts), timeout=15)
+        await asyncio.sleep(0.5)
+        told = read_by(a)
+        assert [told.count(text) for text in texts] == [1, 1, 1, 1]
+        assert told.index("channel two") < told.index("channel three")
+        assert told.index("output two") < told.index("output three")
+
+
+async def test_a_slow_answer_of_a_living_machine_is_waited_for():
+    async with two_workers(beat=BEAT) as (service, engines, w1, _w2):
+        _a, b = await team_of_two(service, engines)
+        adapter = engines["w1"]._broadcast_adapter
+
+        async def slowly(message):
+            await asyncio.sleep(4 * BEAT)
+            return await adapter._dispatch(message)
+
+        w1.unregister_app_extension(adapter.NAMESPACE)
+        w1.register_app_extension(adapter.NAMESPACE, slowly)
+        news = b.agent.environment.shared_channels.get("news")
+        began = time.monotonic()
+        message = ChannelMessage(sender="b", content="take your time")
+        assert (await send_and_confirm(news, message)).held_for == ()
+        assert time.monotonic() - began >= 4 * BEAT

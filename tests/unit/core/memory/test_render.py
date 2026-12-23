@@ -79,11 +79,11 @@ def test_many_notes_do_not_grow_the_block_without_end():
 
 def test_kept_notes_take_half_of_the_budget_at_most():
     kept = [note(f"k{i}", "word " * 700, where=KEPT) for i in range(3)]
-    out, whole = render_block([note("a", "own")], 2000, PLAIN, kept)
+    out, whole = render_block([note("a", "own")], 2000, PLAIN, kept=kept)
     assert out.index("## a") < out.index("## k2 (kept since ")
-    assert [c.name for c in whole] == ["a", "k2"] and "- k0: word" in out
+    assert [c.name for c in whole] == ["a", "k2"] and "- k0 (kept): word" in out
     own = [note(f"n{i}", "word " * 700) for i in range(2)]
-    out, whole = render_block(own, 2000, PLAIN, kept)
+    out, whole = render_block(own, 2000, PLAIN, kept=kept)
     assert {c.name for c in whole} == {"n0", "n1"}
     assert list_lines(kept[:1]).startswith("- k0 (kept, 3500 characters")
 

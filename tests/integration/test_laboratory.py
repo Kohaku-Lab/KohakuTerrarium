@@ -370,7 +370,10 @@ class TestLaboratoryMultiNodeService:
             assert (await there.space(str(work)))["free"] > 0
             await there.rename(str(work / "a.bin"), str(work / "sub" / "b.bin"))
             opened = await there.open(str(work / "sub" / "b.bin"))
-            assert b"".join([part async for part in opened.parts]) == payload
+            assert (
+                b"".join([part async for part in opened.read(0, opened.size)])
+                == payload
+            )
             await there.write(str(work / "note.md"), "hello")
             assert (await there.read(str(work / "note.md")))["content"] == "hello"
             with pytest.raises(WorkspaceFileError, match="exist"):
@@ -936,6 +939,48 @@ class TestLaboratoryMultiNodeService:
                     lambda: f"[direct from {info.name}] direct to {machine}"
                     in str(reader.controller.conversation.to_messages())
                 )
+
+            # alpha sets up a channel, a wire and a Drive for bravo, and takes the
+            # channel away again; each worker carries out its part.
+            async def alpha_uses(name, **args):
+                agent = w1_engine.get_creature(alpha_info.creature_id).agent
+                done = await agent.registry.get_tool(name).execute(
+                    args, context=agent.executor._build_tool_context()
+                )
+                assert done.error is None, done.error
+                return done
+
+            bravo = w2_engine.get_creature(bravo_info.creature_id)
+            await alpha_uses("group_channel", action="create", channel="plan")
+            for one in ("alpha", "bravo"):
+                await alpha_uses(
+                    "group_channel",
+                    action="wire",
+                    channel="plan",
+                    creature_id=one,
+                    direction="both",
+                )
+            await alpha_uses("send_channel", channel="plan", message="step one")
+            await wait_until(
+                lambda: "step one"
+                in str(bravo.agent.controller.conversation.to_messages())
+            )
+            await alpha_uses(
+                "group_wire", action="add", **{"from": "bravo"}, to="alpha"
+            )
+            assert w2_engine.list_output_wiring(bravo)[-1]["to"] == (
+                alpha_info.creature_id
+            )
+            await alpha_uses(
+                "group_drive", action="create", title="keep the plan", assignee="bravo"
+            )
+            told = await alpha_uses("group_drive", action="list")
+            assert f"Assignee: {bravo_info.creature_id}" in told.output
+            await alpha_uses("group_channel", action="delete", channel="plan")
+            assert "plan" not in bravo.listen_channels
+            assert (
+                "ch2" in w1_engine.get_creature(alpha_info.creature_id).listen_channels
+            )
 
             # ── 19b. an unrelated session shares alpha's worker ──
             # The cluster's tab neither shows it nor reaches it, by id or by name.

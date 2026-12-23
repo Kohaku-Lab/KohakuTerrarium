@@ -16,6 +16,7 @@ SEEN_EVENT = "memory_seen"
 
 SESSION = "session"
 KEPT = "kept"  # a file in the KT folder, there for later sessions
+TEAM = "team"  # shared by all creatures of a graph
 
 CREATURE = "creature"
 USER = "user"
@@ -70,9 +71,11 @@ class NoteChange:
     after_web: bool = False
     at: float = field(default_factory=time.time)
     id: str = field(default_factory=_new_id)
+    follows: str = ""  # of a team note: id of the change this one replaced
 
     def payload(self) -> dict[str, Any]:
         """The fields of the session event that records this change."""
+        more = {"follows": self.follows} if self.follows else {}
         return {
             "note": self.name,
             "action": "delete" if self.text is None else "write",
@@ -82,6 +85,7 @@ class NoteChange:
             "secret": self.secret,
             "after_web": self.after_web,
             "change_id": self.id,
+            **more,
         }
 
     @classmethod
@@ -100,6 +104,7 @@ class NoteChange:
             after_web=bool(event.get("after_web")),
             at=float(event.get("ts") or 0.0),
             id=str(event.get("change_id") or event.get("event_id") or _new_id()),
+            follows=str(event.get("follows") or ""),
         )
 
     def to_dict(self) -> dict[str, Any]:

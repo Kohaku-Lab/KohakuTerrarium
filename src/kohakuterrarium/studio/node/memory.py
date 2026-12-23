@@ -17,6 +17,22 @@ async def read(service: LocalTerrariumService, *, creature_id: str) -> dict[str,
     return await read_memory(service.engine.get_creature(creature_id).agent)
 
 
+@node_op("memory.team_read")
+async def team_read(
+    service: LocalTerrariumService, *, graph_id: str
+) -> list[dict[str, Any]]:
+    """The team notes of the part of a graph that runs here, deletions included."""
+    return service.engine._environments[graph_id].team_notes.rows()
+
+
+@node_op("memory.team_join")
+async def team_join(
+    service: LocalTerrariumService, *, graph_id: str, rows: list[dict[str, Any]]
+) -> bool:
+    """Take in the team notes of the other parts of a graph."""
+    return service.engine._environments[graph_id].team_notes.join(rows)
+
+
 @node_op("memory.write")
 async def write(
     service: LocalTerrariumService,

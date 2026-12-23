@@ -19,9 +19,9 @@ from tests.helpers.waiting import wait_until
 
 
 @asynccontextmanager
-async def two_workers():
+async def two_workers(beat: float = 5.0):
     """A service with an engine on ``w1``, whose line can be cut, and on ``w2``."""
-    async with laboratory("w2") as (host, w2), Wire(host) as wire:
+    async with laboratory("w2", beat=beat) as (host, w2), Wire(host) as wire:
         w1 = await join(host, "w1", over=wire)
         coordination = Terrarium()
         service = MultiNodeTerrariumService(host=host, coordination_engine=coordination)
@@ -53,6 +53,7 @@ async def two_workers():
             service.add_remote("w1")
 
         service.leave, service.come_back, service.w2 = leave, come_back, w2
+        service.wire = wire
         try:
             yield service, engines, w1, w2
         finally:

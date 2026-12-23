@@ -23,9 +23,9 @@ from kohakuterrarium.session.store.lifecycle.open import (
     open_owned_store,
 )
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
+from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.terrarium.graph.topology import TopologyDelta, TopologyState
 from kohakuterrarium.terrarium.session.files import (
-    artifacts_path,
     delete_store_files,
     partial_path,
 )
@@ -57,7 +57,7 @@ def new_store(path: str | Path) -> SessionStore:
 
 def _is_unused(path: Path) -> bool:
     """Whether no session file or artifact folder exists at ``path``."""
-    return not path.exists() and not artifacts_path(path).exists()
+    return not path.exists() and not artifacts_folder(path).exists()
 
 
 def store_path_for(engine: "Terrarium", graph_id: str) -> Path | None:
@@ -176,8 +176,8 @@ def _publish(item: _Fresh) -> SessionStore:
     partial = partial_path(item.path)
     item.store.close(update_status=False)
     item.store = None
-    if artifacts_path(partial).is_dir():
-        os.replace(artifacts_path(partial), artifacts_path(item.path))
+    if artifacts_folder(partial).is_dir():
+        os.replace(artifacts_folder(partial), artifacts_folder(item.path))
     os.replace(partial, item.path)
     with suppress(OSError):
         partial.with_name(f"{partial.name}.lock").unlink(missing_ok=True)

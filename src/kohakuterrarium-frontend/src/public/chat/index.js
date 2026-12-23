@@ -89,11 +89,13 @@ export {
   createBrowserMediaResolver,
   createMarkdownMediaResolver,
   fileReferencePath,
+  inConversation,
   mediaSourceUrl,
   provideMediaResolver,
   safeArtifactUrl,
   safeImageUrl,
   safeMediaParts,
+  useMediaParts,
   useMediaResolver,
   useMediaResource,
 } from "./mediaResolver.js"

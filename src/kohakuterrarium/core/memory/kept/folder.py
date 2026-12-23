@@ -2,7 +2,7 @@
 
 import os
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -14,6 +14,7 @@ from kohakuterrarium.core.memory.kept.form import (
     to_file,
 )
 from kohakuterrarium.core.memory.model import NoteChange
+from kohakuterrarium.core.memory.shared import Make
 from kohakuterrarium.utils.file.atomic import write_atomic
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
@@ -25,8 +26,6 @@ LOCK_NAME = ".lock"
 PATIENCE = 10.0
 MAX_FILES = 1000
 MAX_BYTES = 1_000_000
-
-Make = Callable[[NoteChange | None], NoteChange | None]
 
 
 class KeptFolder:

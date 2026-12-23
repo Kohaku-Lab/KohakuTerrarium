@@ -234,10 +234,12 @@ gets the former tool (`action` `get` | `set` | `delete` | `list`, `key`,
 `value`) on the same notes.
 
 - Args: `action` (`write` | `edit` | `read` | `delete`), `name`, `content`,
-  `old` (for `edit`: the text to replace), `where` (`session` | `kept`).
+  `old` (for `edit`: the text to replace), `where` (`session` | `team` | `kept`).
 - A kept note is there in later sessions too; `memory.folder` in the config
-  says in which. Without `where` a note is found in either place, and a new one
-  belongs to the session.
+  says in which. A team note is shared by all creatures of the graph; the place
+  is offered while there is more than one. Without `where` a note is looked for in
+  the session, then the team, then the kept ones, and a new one belongs to the
+  session.
 - Keys in a known format are masked when a note is saved.
 
 **`search_history`**: Search what the session said and did before. Each hit
@@ -307,6 +309,7 @@ on its own team: itself, the creatures it spawned, and the ones they spawned. A
 [privileged node](../concepts/glossary.md#privileged-node) uses them on the
 whole graph, except on other privileged nodes. The full rules are in
 [privileged node](../concepts/multi-agent/privileged-node.md#who-may-do-what).
+They reach members on other machines too; one that is away is not changed.
 
 - **`send_channel`**: Broadcast a message to a channel the caller is
   wired to send on.

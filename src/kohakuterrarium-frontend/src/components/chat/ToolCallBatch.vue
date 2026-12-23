@@ -31,13 +31,14 @@
 import { computed } from "vue"
 
 import { summarizeBatch } from "../../public/chat/chatToolGrouping.js"
-import { safeMediaParts } from "../../public/chat/mediaRefs.js"
+import { useMediaParts } from "../../public/chat/mediaResolver.js"
 import { useI18n } from "../../utils/i18n"
 import ToolCallBlock from "./ToolCallBlock.vue"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import VideoFilePreview from "./VideoFilePreview.vue"
 
 const { t } = useI18n()
+const shownMedia = useMediaParts()
 
 const props = defineProps({
   tools: { type: Array, required: true },
@@ -58,7 +59,7 @@ function toolKey(tc, i) {
 const summary = computed(() => summarizeBatch(props.tools))
 // Only media a tool's policy pins stays above the fold; the rest lives in
 // each ToolCallBlock and appears when that block is expanded.
-const mediaParts = computed(() => props.tools.flatMap((tool) => (tool.resultMeta?.media?.pinned === false ? [] : safeMediaParts(tool.resultParts))))
+const mediaParts = computed(() => props.tools.flatMap((tool) => (tool.resultMeta?.media?.pinned === false ? [] : shownMedia(tool.resultParts))))
 
 // Compact name list e.g. ``read x3, bash x1, edit x1``.  Truncated to
 // the top 4 names; remainder collapses into ``+N more`` so the chip

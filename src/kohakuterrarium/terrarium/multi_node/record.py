@@ -137,6 +137,17 @@ class HostRecord:
             for graph, node, creature in self.names.get(name, ())
         )
 
+    def place_away(
+        self, name: str, graph_ids: Collection[str]
+    ) -> tuple[str, str] | None:
+        """Graph and absent worker of the one creature with that name or id."""
+        held = {(graph, node) for graph, node, _creature in self.names.get(name, ())}
+        if name in self.away:
+            node, graph = self.away[name]
+            held.add((graph, node))
+        here = {one for one in held if one[0] in graph_ids and one[0] in self.away}
+        return here.pop() if len(here) == 1 else None
+
     def team_of(self, service: "MultiNodeTerrariumService", graph_id: str) -> set[str]:
         """The graphs of one team, those of absent workers included."""
         links = {*service._cluster_links, *self.links}

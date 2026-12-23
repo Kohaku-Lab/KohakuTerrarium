@@ -110,7 +110,11 @@ class TestMemory:
 
     async def test_the_data_of_a_plugin_is_not_a_note(self, agent):
         agent.scratchpad.set("cursor", "5")
-        assert memory.agent_memory(agent) == {"notes": [], "kept": None}
+        assert memory.agent_memory(agent) == {
+            "notes": [],
+            "kept": None,
+            "team": False,
+        }
         with pytest.raises(ValueError, match="plugin"):
             await memory.agent_change_memory(agent, "cursor", "6")
 
@@ -123,7 +127,8 @@ class TestMemory:
 
         assert memory.agent_memory(agent)["kept"] is None, "nothing read yet"
         saved = await change(agent, "build", "uv", "", KEPT)
-        assert saved["kept"] == {"kind": "project", "name": "work"}
+        path = str(agent.kept_notes.place.path)
+        assert saved["kept"] == {"kind": "project", "name": "work", "path": path}
         await change(agent, "plan", "one")
         found = (await memory.read_memory(agent))["notes"]
         assert [(n["name"], n["where"]) for n in found] == [

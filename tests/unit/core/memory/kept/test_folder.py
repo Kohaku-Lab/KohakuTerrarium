@@ -8,7 +8,7 @@ import pytest
 
 from kohakuterrarium.core.memory.kept import folder as module
 from kohakuterrarium.core.memory.kept.folder import KeptFolder
-from kohakuterrarium.core.memory.kept.form import new_id
+from kohakuterrarium.core.memory.ids import new_id
 from kohakuterrarium.core.memory.model import KEPT, NoteChange
 from kohakuterrarium.utils.file.lock import FileLock
 
@@ -16,20 +16,20 @@ _ADD = """
 import sys
 from pathlib import Path
 from kohakuterrarium.core.memory.kept.folder import KeptFolder
-from kohakuterrarium.core.memory.kept.form import new_id
+from kohakuterrarium.core.memory.ids import new_id
 from kohakuterrarium.core.memory.model import NoteChange
 folder = KeptFolder(Path(sys.argv[1]))
 for i in range(15):
     line = f"{sys.argv[2]}{i}"
     folder.change("log", lambda now: NoteChange(
         name="log", text=f"{now.text}\\n{line}" if now else line, by="creature:x",
-        where="kept", id=new_id("log")))
+        where="kept", id=new_id("kept", "log")))
 """
 
 
 def _set(text, name="plan", at=1e9):
     return lambda now: NoteChange(
-        name=name, text=text, by="user", where=KEPT, at=at, id=new_id(name)
+        name=name, text=text, by="user", where=KEPT, at=at, id=new_id(KEPT, name)
     )
 
 

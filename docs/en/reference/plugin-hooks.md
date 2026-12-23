@@ -97,7 +97,7 @@ A `ConversationRecord` has these fields:
 | `sender` | `user`, `creature`, or the name of another creature. Empty for what nobody wrote, such as a timer. |
 | `text` | The message, the main argument of a tool, or the new text of a memory entry. Never tool output. |
 | `name` | The tool, the memory entry or the key of the slip. |
-| `source` | Who added a slip: the name of a plugin or a part of KT. For a memory entry its place: `session`, or `kept` for a note that later sessions have too; two entries of one name may stand in both. For a user's message, where it came in: `chat`, `cli`, `mcp`, `programmatic`, or the name another frontend gave. `unknown` in sessions that did not record it. |
+| `source` | Who added a slip: the name of a plugin or a part of KT. For a memory entry its place: `session`, `team` for a note the whole graph shares, or `kept` for a note that later sessions have too; each may have an entry of the same name. The records of a creature hold the team notes it or its user changed. For a user's message, where it came in: `chat`, `cli`, `mcp`, `programmatic`, or the name another frontend gave. `unknown` in sessions that did not record it. |
 | `ok` | `False` for a call that failed or was stopped. |
 | `visible` | Whether the creature still has it in its context: not compacted away and not cleared. |
 

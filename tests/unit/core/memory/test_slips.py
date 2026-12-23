@@ -9,7 +9,7 @@ from kohakuterrarium.core.memory.model import CREATURE, USER, subagent_author
 from kohakuterrarium.core.memory.render import PLAIN
 from kohakuterrarium.core.memory.slips import REMINDER
 from kohakuterrarium.core.memory.store import notes_of
-from kohakuterrarium.core.memory.where import move_to_kept
+from kohakuterrarium.core.memory.where import move_to_shared
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
 
@@ -154,7 +154,7 @@ async def test_the_first_message_brings_the_kept_notes(agent):
 async def test_a_note_the_user_keeps_is_one_piece_of_news(agent):
     notes, kept = notes_of(agent), agent.kept_notes
     own = notes.write("plan", "OWN", CREATURE)
-    await move_to_kept(notes, kept, "plan", "OWN", USER, base=own.id)
+    await move_to_shared(notes, kept, "plan", "OWN", USER, base=own.id)
     await agent.run("x")
     said = _last(agent)
     assert "The user changed your memory. Of 'plan' there is now only the kept" in said

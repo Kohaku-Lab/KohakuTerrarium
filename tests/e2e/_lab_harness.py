@@ -59,6 +59,7 @@ from kohakuterrarium.laboratory.adapters import (
     StudioCatalogAdapter,
     StudioDeployAdapter,
     StudioSettingsAdapter,
+    TeamNotesLink,
     TerrariumBroadcastAdapter,
     TerrariumEventsAdapter,
     TerrariumFilesAdapter,
@@ -315,6 +316,7 @@ class RealLabWorker:
         TerrariumNodeAdapter(self.engine, self.client)
         TerrariumBroadcastAdapter(self.engine, self.client)
         TerrariumOutputWireAdapter(self.engine, self.client)
+        TeamNotesLink(self.engine, self.client)
         TerrariumGroupAdapter(self.engine, self.client)
         files_adapter = TerrariumFilesAdapter(self.engine, self.client)
         StudioDeployAdapter(self.engine, self.client, files_adapter=files_adapter)

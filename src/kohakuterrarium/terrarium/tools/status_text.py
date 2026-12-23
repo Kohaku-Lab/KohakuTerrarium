@@ -74,11 +74,11 @@ def _elsewhere(snapshot: dict[str, Any]) -> str:
 def _machine(part: dict[str, Any]) -> str:
     """The name of a machine, and since when it is away."""
     if "away_since" in part:
-        return f"{part['machine']} (away{_since(part['away_since'])})"
+        return f"{part['machine']} (away{away_since(part['away_since'])})"
     return f"{part['machine']} (no answer)" if part.get("silent") else part["machine"]
 
 
-def _since(at: float) -> str:
+def away_since(at: float) -> str:
     """`` since 10:32`` in local time, with the date when that was another day."""
     if not at:
         return ""

@@ -9,10 +9,16 @@ import binascii
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 from kohakutui.ui import Cell, Component, Diff, Image, Stack, Text
 
-from kohakuterrarium.llm.media.reference import artifact_reference, session_media_path
+from kohakuterrarium.llm.media.reference import (
+    artifact_reference,
+    file_reference_path,
+    session_media_path,
+    written_path,
+)
 
 DIFF_LINES = 80
 
@@ -91,10 +97,14 @@ IMAGE_WIDTH = 48
 class MediaPlace:
     """Where a conversation's media live: its session file (artifact URLs such as
     ``/api/sessions/<name>/artifacts/...`` are files beside it) and, attached to a server, the
-    server's address (artifacts not on this machine open from there)."""
+    server's address (artifacts not on this machine open from there). Files that ``speaker``
+    of ``conversation`` names by a path are on another machine when ``elsewhere``."""
 
     session_path: str | None = None
     server: str | None = None
+    conversation: str = ""
+    speaker: str = ""
+    elsewhere: bool = False
 
 
 def media_path(url: str, place: MediaPlace | None = None) -> Path | None:
@@ -109,17 +119,24 @@ def media_path(url: str, place: MediaPlace | None = None) -> Path | None:
             return found if found is not None and found.is_file() else None
     except ValueError:
         return None
-    path = Path(url.removeprefix("file://"))
-    return path if path.is_file() else None
+    if place is not None and place.elsewhere:
+        return None
+    path = file_reference_path(url) if url.startswith("file://") else Path(url)
+    return path if path is not None and path.is_file() else None
 
 
 def _target(url: str, path: Path | None, place: MediaPlace | None) -> str:
     """What a click on the media's line opens."""
     if path is not None:
         return path.resolve().as_uri()
-    if url.startswith("/") and place is not None and place.server:
-        return place.server.rstrip("/") + url
-    return url
+    if place is None or not place.server:
+        return url
+    server = place.server.rstrip("/")
+    if url.startswith("file://") and place.elsewhere:
+        shown = {"conversation": place.conversation, "speaker": place.speaker}
+        query = urlencode({"path": written_path(url), **shown})
+        return f"{server}/api/files/raw?{query}"
+    return server + url if url.startswith("/") else url
 
 
 def image_cell(

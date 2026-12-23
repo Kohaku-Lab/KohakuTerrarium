@@ -14,15 +14,11 @@ when target listens; caller listens when target sends).
 import json
 from typing import Any
 
-import kohakuterrarium.terrarium.channels.lifecycle as _lifecycle
-import kohakuterrarium.terrarium.channels.channels as _channels
 import kohakuterrarium.terrarium.graph.topology as _topo
 from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.modules.tool.base import ToolResult
-from kohakuterrarium.terrarium.creature.naming import record_key
-from kohakuterrarium.terrarium.events import EngineEvent, EventKind
-from kohakuterrarium.terrarium.session.precopy import topology_change
 from kohakuterrarium.terrarium.tools.base import GroupTool
+from kohakuterrarium.terrarium.tools.changes import drop_edges
 from kohakuterrarium.terrarium.tools.common import (
     err,
     missing_channel_error,
@@ -30,7 +26,6 @@ from kohakuterrarium.terrarium.tools.common import (
     resolve_target_or_error,
 )
 from kohakuterrarium.terrarium.tools.context import GroupContext
-from kohakuterrarium.terrarium.tools.deliver import deliver_direct
 from kohakuterrarium.terrarium.tools.permission import (
     change_channel_refusal,
     join_refusal,
@@ -40,27 +35,10 @@ from kohakuterrarium.terrarium.tools.permission import (
 )
 
 
-def _emit_intra_graph_wire_event(gctx: GroupContext, target_id: str) -> None:
-    """Refresh caller and target prompts after an intra-graph edge change.
-
-    Cross-graph operations route through engine methods that emit their own event.
-    """
-    gctx.engine._emit(
-        EngineEvent(
-            kind=EventKind.TOPOLOGY_CHANGED,
-            graph_id=gctx.caller.graph_id,
-            payload={
-                "kind": "nothing",
-                "old_graph_ids": [gctx.caller.graph_id],
-                "new_graph_ids": [gctx.caller.graph_id],
-                "affected": sorted({gctx.caller.creature_id, target_id}),
-            },
-        )
-    )
-
-
 @register_builtin("group_channel")
 class GroupChannelTool(GroupTool):
+    across = True
+
     @property
     def tool_name(self) -> str:
         return "group_channel"
@@ -129,8 +107,8 @@ async def _create(gctx: GroupContext, channel: str, args: dict[str, Any]) -> Too
     if channel in gctx.graph.channels:
         return err(f"channel {channel!r} already exists in your graph")
     try:
-        info = await gctx.engine.add_channel(
-            gctx.graph.graph_id,
+        done = await gctx.changes.create_channel(
+            gctx.caller.graph_id,
             channel,
             description=args.get("description") or "",
             creator=gctx.caller.creature_id,
@@ -138,7 +116,7 @@ async def _create(gctx: GroupContext, channel: str, args: dict[str, Any]) -> Too
         )
     except Exception as exc:
         return err(f"add_channel failed: {exc}")
-    return ok({"created": info.name, "caller_graph_id": gctx.caller.graph_id})
+    return ok({**done, "caller_graph_id": gctx.caller.graph_id})
 
 
 async def _update(gctx: GroupContext, channel: str, args: dict[str, Any]) -> ToolResult:
@@ -147,39 +125,46 @@ async def _update(gctx: GroupContext, channel: str, args: dict[str, Any]) -> Too
     description, closed = args.get("description"), _closed_argument(args)
     if description is None and closed is None:
         return err("action='update' needs description or closed")
-    refusal = change_channel_refusal(gctx, channel)
+    refusal = change_channel_refusal(gctx, channel) or gctx.changes.out_of_reach(
+        channel=channel
+    )
     if refusal:
         return err(refusal)
-    info = await gctx.engine.update_channel(
-        gctx.graph.graph_id, channel, description=description, closed=closed
-    )
-    return ok(
-        {"updated": channel, "description": info.description, "closed": info.closed}
-    )
+    try:
+        done = await gctx.changes.update_channel(
+            gctx.caller.graph_id, channel, description=description, closed=closed
+        )
+    except Exception as exc:
+        return err(f"update_channel failed: {exc}")
+    return ok({"updated": channel, **done})
 
 
 async def _delete(gctx: GroupContext, channel: str) -> ToolResult:
     if channel not in gctx.graph.channels:
         return _unknown_channel(gctx, channel)
     graph_id = gctx.graph.graph_id
-    refusal = change_channel_refusal(gctx, channel) or split_refusal(
-        gctx,
-        lambda state: _topo.remove_channel(state, graph_id, channel),
-        f"Deleting `{channel}`",
+    refusal = (
+        change_channel_refusal(gctx, channel)
+        or split_refusal(
+            gctx,
+            lambda state: _topo.remove_channel(state, graph_id, channel),
+            f"Deleting `{channel}`",
+        )
+        or gctx.changes.out_of_reach(channel=channel)
     )
     if refusal:
         return err(refusal)
     outsiders = outsiders_on(gctx, channel)
     try:
-        delta = await gctx.engine.remove_channel(graph_id, channel)
+        done = await gctx.changes.delete_channel(gctx.caller.graph_id, channel)
     except Exception as exc:
         return err(f"remove_channel failed: {exc}")
-    told = _tell_outsiders(gctx, outsiders, f"I deleted channel `{channel}`.")
+    told = await _tell_outsiders(gctx, outsiders, f"I deleted channel `{channel}`.")
     return ok(
         {
             "deleted": channel,
             "caller_graph_id": gctx.caller.graph_id,
-            "delta_kind": delta.kind,
+            "delta_kind": done["delta_kind"],
             **({"told": told} if told else {}),
         }
     )
@@ -206,9 +191,12 @@ async def _rewire(
         leaving = [(t.creature_id, d) for t in targets for d in directions]
         refusal = leave_refusal(gctx, targets, channel) or split_refusal(
             gctx,
-            lambda state: _drop_edges(state, channel, leaving),
+            lambda state: drop_edges(state, channel, leaving),
             f"Leaving `{channel}`",
         )
+    refusal = refusal or gctx.changes.out_of_reach(
+        targets, channel if action == "wire" else ""
+    )
     if refusal:
         return err(refusal)
     apply = wire_member if action == "wire" else _unwire
@@ -234,7 +222,7 @@ async def _rewire(
     removed = {edge["creature_id"] for edge in done} & before
     if action == "unwire" and removed:
         lost = " or ".join(_ACCESS[direction] for direction in directions)
-        _tell_outsiders(
+        await _tell_outsiders(
             gctx,
             sorted(removed),
             f"You no longer {lost} channel `{channel}`: it is my team's and I took "
@@ -255,12 +243,13 @@ async def _rewire(
     )
 
 
-def _tell_outsiders(gctx: GroupContext, ids: list[str], message: str) -> list[str]:
+async def _tell_outsiders(
+    gctx: GroupContext, ids: list[str], message: str
+) -> list[str]:
     """Send ``message`` to the running creatures of ``ids``; return their names."""
     told = []
-    for creature in map(gctx.engine._creatures.get, ids):
-        if creature is not None and creature.is_running:
-            deliver_direct(gctx.caller, creature, message, "group_channel")
+    for creature in filter(None, map(gctx.engine._creatures.get, ids)):
+        if await gctx.changes.tell(gctx.caller, creature, message, "group_channel"):
             told.append(creature.name)
     return told
 
@@ -286,124 +275,42 @@ async def wire_member(
     graph = gctx.graph
     if channel not in graph.channels:
         return missing_channel_error(graph, channel, target_name=target.name)
-    # Cross-graph wiring merges the graphs; the caller takes the role opposite
-    # the requested target direction.
-    if target.graph_id != graph.graph_id:
-        sender = gctx.caller if direction == "listen" else target
-        receiver = target if direction == "listen" else gctx.caller
-        try:
-            await gctx.engine.connect(
-                sender.creature_id,
-                receiver.creature_id,
-                channel=channel,
-            )
-        except Exception as exc:
-            return err(f"cross-graph wire failed: {exc}")
-        return ok(
-            {
-                "wired": channel,
-                "creature_id": target.creature_id,
-                "direction": direction,
-                "caller_graph_id": gctx.caller.graph_id,
-                "merged": True,
-            }
+    try:
+        done = await gctx.changes.wire(
+            graph.graph_id,
+            target.creature_id,
+            channel,
+            direction,
+            caller_id=gctx.caller.creature_id,
         )
-
-    env = gctx.engine._environments.get(graph.graph_id)
-    registry = getattr(env, "shared_channels", None) if env is not None else None
-    if direction == "listen":
-        _topo.set_listen(
-            gctx.engine._topology, target.creature_id, channel, listening=True
-        )
-        if registry is not None:
-            _channels.inject_channel_trigger(
-                target.agent,
-                subscriber_id=record_key(target),
-                channel_name=channel,
-                registry=registry,
-                ignore_sender=target.name,
-                ignore_sender_id=target.creature_id,
-            )
-        if channel not in target.listen_channels:
-            target.listen_channels.append(channel)
-    else:
-        _topo.set_send(gctx.engine._topology, target.creature_id, channel, sending=True)
-        if channel not in target.send_channels:
-            target.send_channels.append(channel)
-    _emit_intra_graph_wire_event(gctx, target.creature_id)
-    await gctx.engine.checkpoint_graph(graph.graph_id)
+    except Exception as exc:
+        return err(f"wire failed: {exc}")
     return ok(
         {
             "wired": channel,
             "creature_id": target.creature_id,
             "direction": direction,
             "caller_graph_id": gctx.caller.graph_id,
+            **done,
         }
     )
 
 
 async def _unwire(
-    gctx: GroupContext,
-    target: Any,
-    channel: str,
-    direction: str,
+    gctx: GroupContext, target: Any, channel: str, direction: str
 ) -> ToolResult:
-    if target.graph_id != gctx.graph.graph_id:
-        return err(f"target {target.name!r} is not in your graph; nothing to unwire")
-    graph = gctx.graph
-    if channel not in graph.channels:
-        return _unknown_channel(gctx, channel)
-
-    def change(state: _topo.TopologyState) -> _topo.TopologyDelta:
-        return _drop_edges(state, channel, [(target.creature_id, direction)])
-
     try:
-        async with topology_change(gctx.engine, [target.graph_id], change):
-            graph_id = target.graph_id
-            delta = change(gctx.engine._topology)
-            _drop_edge(target, channel, direction)
-            if delta.kind == "split":
-                _lifecycle.apply_split_bookkeeping(gctx.engine, delta)
-            else:
-                _emit_intra_graph_wire_event(gctx, target.creature_id)
-    except KeyError as exc:
-        return err(f"nothing to unwire: {exc.args[0]}")
-    for changed in delta.new_graph_ids if delta.kind == "split" else [graph_id]:
-        await gctx.engine.checkpoint_graph(changed)
-    await gctx.engine._drain_drive_topology()
-
+        done = await gctx.changes.unwire(
+            target.creature_id, channel, direction, caller_id=gctx.caller.creature_id
+        )
+    except Exception as exc:
+        return err(str(exc))
     return ok(
         {
             "unwired": channel,
             "creature_id": target.creature_id,
             "direction": direction,
             "caller_graph_id": gctx.caller.graph_id,
-            "delta_kind": delta.kind,
+            "delta_kind": done["delta_kind"],
         }
     )
-
-
-def _drop_edges(
-    state: _topo.TopologyState, channel: str, edges: list[tuple[str, str]]
-) -> _topo.TopologyDelta:
-    """Remove single listen or send edges, then split what no longer connects."""
-    for creature_id, direction in edges:
-        if direction == "listen":
-            _topo.set_listen(state, creature_id, channel, listening=False)
-        else:
-            _topo.set_send(state, creature_id, channel, sending=False)
-    ids = {creature_id for creature_id, _ in edges}
-    graph = state.graph_of(edges[0][0])
-    return _topo._normalize_components(state, graph, affected=ids)
-
-
-def _drop_edge(target: Any, channel: str, direction: str) -> None:
-    """Take a removed topology edge off the live creature."""
-    if direction == "listen":
-        _channels.remove_channel_trigger(
-            target.agent, subscriber_id=record_key(target), channel_name=channel
-        )
-        if channel in target.listen_channels:
-            target.listen_channels.remove(channel)
-    elif channel in target.send_channels:
-        target.send_channels.remove(channel)

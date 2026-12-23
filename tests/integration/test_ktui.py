@@ -604,7 +604,8 @@ async def _change_a_note(shell: KtuiShell, app: App) -> None:
     app.inject({"key": "enter"})
     await _until(lambda: "delete" in screen(), "what can be done with it")
     assert "keep it for later sessions" in screen()
-    app.inject({"key": "down"}, {"key": "down"}, {"key": "enter"})
+    assert "share it with the team" not in screen(), "it is alone in its graph"
+    app.inject({"text": "delete"}, {"key": "enter"})
     await _until(lambda: "≡ plan" not in screen(), "gone")
     app.inject({"key": "esc"}, {"key": "alt+1"})
     await _until(lambda: shell.chrome.page == "chat", "the conversation again")
@@ -995,9 +996,7 @@ class TestKtuiWorkflow:
                 lambda: "Allow tool: write? · answered elsewhere" in _seen(app),
                 "the card closed by the other client",
             )
-            # (the closing line reaches scrollback on the frame that removes the notice, which
-            # the screen copy may not have caught yet)
-            await _until(lambda: "F2 to answer" not in screen(), "the notice gone")
+            assert "F2 to answer" not in screen(), "the notice goes with it"
             assert shell.interactions.count == 0
 
             # the job that asked was stopped: the card says so
@@ -1154,15 +1153,11 @@ class TestKtuiWorkflow:
             )
             app.inject({"key": "enter"})
             await _until(
-                lambda: "sub-agent trace" in "\n".join(app.screen()), "the trace"
-            )
-            # the body and its key hint can land a frame apart: wait for the whole view
-            await _until(
-                lambda: "e list calls" in "\n".join(app.screen()), "the trace's keys"
+                lambda: "3 tool calls" in "\n".join(app.screen()), "the trace's body"
             )
             screen = "\n".join(app.screen())
-            assert "find the flaky test" in screen and "3 tool calls" in screen, screen
-            assert "s stop" in screen
+            assert "sub-agent trace" in screen and "find the flaky test" in screen
+            assert "e list calls" in screen and "s stop" in screen
             app.inject({"text": "e"})
             await _until(
                 lambda: "e group calls" in "\n".join(app.screen()), "the calls listed"

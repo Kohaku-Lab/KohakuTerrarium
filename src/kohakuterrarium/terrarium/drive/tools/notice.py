@@ -38,6 +38,18 @@ def stopped_by_user(audit: Sequence[DriveAuditRecord]) -> DriveStatus | None:
     return None
 
 
+async def show_card(creature: Any, card: dict[str, Any]) -> None:
+    """Show a card in a creature's chat; its session keeps it for a user who is away."""
+    router = getattr(creature.agent, "output_router", None)
+    if router is None:
+        return
+    event = OutputEvent(type="card", id=f"drive_{uuid4().hex[:12]}", payload=card)
+    try:
+        await router.emit(event)
+    except Exception as exc:
+        logger.warning("Drive notice not shown", error=str(exc), exc_info=True)
+
+
 async def note_running_again(
     creature: Any, record: DriveRecord, stopped: DriveStatus | None
 ) -> str:
@@ -48,23 +60,17 @@ async def note_running_again(
     if stopped is None or record.status is not DriveStatus.ACTIVE:
         return ""
     had, did, word = _WORDS[stopped]
-    router = getattr(creature.agent, "output_router", None)
-    if router is not None:
-        # A card, because the session keeps it for a user who is away.
-        event = OutputEvent(
-            type="card",
-            id=f"drive_{uuid4().hex[:12]}",
-            payload={
-                "title": f"{creature.name} {word} a Drive you had {had}",
-                "body": record.title,
-                "accent": "warning",
-            },
-        )
-        try:
-            await router.emit(event)
-        except Exception as exc:
-            logger.warning("Drive notice not shown", error=str(exc), exc_info=True)
+    card = {
+        "title": f"{creature.name} {word} a Drive you had {had}",
+        "body": record.title,
+        "accent": "warning",
+    }
+    if hasattr(creature, "cards"):
+        # A creature of another machine: that machine shows it.
+        creature.cards.append(card)
+    else:
+        await show_card(creature, card)
     return f"The user had {had} this drive. Tell them that you {did}, and why."
 
 
-__all__ = ["note_running_again", "stopped_by_user"]
+__all__ = ["note_running_again", "show_card", "stopped_by_user"]

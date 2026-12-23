@@ -15,6 +15,7 @@ from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.studio._runtime import local_service
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.attach.workspace.machine import (
+    pace_from,
     readable_refusals,
     send_upload,
 )
@@ -87,13 +88,15 @@ async def open_file(
         )
         return await asyncio.to_thread(file_here, Path(named["path"]), named["type"])
 
-    async def ask(offset: int) -> dict[str, Any]:
+    async def ask(offset: int, size: int) -> dict[str, Any]:
         with readable_refusals("that machine"):
             return await service.node_call(
-                "files.creature_part", {**args, "offset": offset}, creature=found
+                "files.creature_part",
+                {**args, "offset": offset, "size": size},
+                creature=found,
             )
 
-    return await file_in_parts(ask)
+    return await file_in_parts(ask, pace_from(service, found))
 
 
 async def save_attachment(

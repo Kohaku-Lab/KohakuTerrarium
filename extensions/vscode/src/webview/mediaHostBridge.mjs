@@ -2,7 +2,7 @@
 // every shared media leaf below resolves through ``media.prepare`` (and cancels
 // an in-flight read on unmount). Kept out of the entry so the entry stays small
 // and under the file-size guard.
-import { fileReferencePath, provideMediaResolver } from '@kohakuterrarium/chat-ui'
+import { fileReferencePath, inConversation, mediaSourceUrl, provideMediaResolver } from '@kohakuterrarium/chat-ui'
 import { ref, watch } from 'vue'
 import { useI18n } from '@/utils/i18n'
 
@@ -15,15 +15,20 @@ export function installHostMediaResolver({ request, getFence, getOwner, error })
   // re-resolves an unchanged reference against the new fence rather than
   // replaying a spooled URI the Host has already superseded.
   const generation = ref(0)
-  // ``file://`` references are decoded by the shared host-neutral helper so the
-  // VS Code resolver derives the same local path the Dashboard's raw route uses.
+  // ``file://`` references become the raw route of the shared host-neutral helper,
+  // naming the conversation, so the server reads them on the machine that runs it.
+  const fileRoute = (value) => {
+    if (!fileReferencePath(value) && !value.startsWith('/api/files/raw?')) return ''
+    const { runtimeId: session, creatureId: creature } = getOwner?.() || {}
+    return inConversation(mediaSourceUrl(value), { session, creature })
+  }
   const resolver = createHostMediaResolver({
     request,
     getFence,
     getOwner,
     translate: t,
     generation,
-    filePathOf: fileReferencePath,
+    filePathOf: fileRoute,
   })
   resolver.onError = (cause) => (error.value = cause?.message || String(cause))
   if (typeof getOwner === 'function') watch(getOwner, () => (generation.value += 1), { flush: 'sync' })

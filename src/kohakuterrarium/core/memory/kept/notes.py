@@ -1,26 +1,17 @@
 """The kept notes of one creature: read from their folder, changed in it."""
 
 import asyncio
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.memory.kept.folder import KeptFolder, Make
-from kohakuterrarium.core.memory.kept.form import GONE, gone_id, new_id, split_id
+from kohakuterrarium.core.memory.kept.folder import KeptFolder
 from kohakuterrarium.core.memory.kept.place import Place, place_of
-from kohakuterrarium.core.memory.model import (
-    CREATURE,
-    KEPT,
-    OUTSIDE,
-    USER,
-    NoteChange,
-    check_name,
-)
-from kohakuterrarium.core.memory.store import NoteConflict, Notes, replace_once
+from kohakuterrarium.core.memory.model import KEPT, USER, NoteChange, check_name
+from kohakuterrarium.core.memory.shared import Make, SharedNotes
+from kohakuterrarium.core.memory.store import NoteConflict, Notes
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.secrets import find_secret, mask_secrets
 
 logger = get_logger(__name__)
 
@@ -33,30 +24,22 @@ class KeptHost:
     noticed: Callable[[Any, NoteChange], None]
 
 
-def _gone(name: str, by: str = OUTSIDE, last: str = "") -> NoteChange:
-    """The deletion of a kept note whose text had the id ``last``."""
-    return NoteChange(name=name, text=None, by=by, where=KEPT, id=gone_id(last))
-
-
-class KeptNotes:
+class KeptNotes(SharedNotes):
     """What the folder says, as last read, and the ways to change it.
 
-    Every session that uses the folder reads the same notes. Nobody writes over
-    a text they have not seen: the write raises :class:`NoteConflict` instead.
-    Which texts the creature has seen is kept with its session's ``notes``.
+    Every session that uses the folder reads the same notes.
     """
 
+    place_name = KEPT
+
     def __init__(self, agent: Any, notes: Notes, host: KeptHost) -> None:
-        self._agent = agent
-        self._notes = notes
+        super().__init__(agent, notes)
         self._host = host
         self._current: dict[str, NoteChange] = {}
         self._placed_for: tuple[Path, str | None] | None = None
         self._folder: KeptFolder | None = None
         self.place: Place | None = None
         self._lock = asyncio.Lock()
-        # (sub-agent, change id): what the sub-agents of this run have read.
-        self._read_by: set[tuple[str, str]] = set()
 
     # -- reading ---------------------------------------------------------
 
@@ -79,7 +62,7 @@ class KeptNotes:
                 return
         ids = {name: note.id for name, note in self._current.items()}
         others = before.items() if not first else ()
-        lost = [_gone(name, last=c.id) for name, c in others if name not in ids]
+        lost = [self._gone(name, last=c.id) for name, c in others if name not in ids]
         known = {note.id for note in before.values()}
         fresh = [note for note in self._current.values() if note.id not in known]
         if not first and (news := fresh + lost):
@@ -96,105 +79,7 @@ class KeptNotes:
             self.place, self._placed_for = place, now
         return self._folder
 
-    def mark_read(self, change: NoteChange, by: str) -> None:
-        """Note that the creature, or one of its sub-agents, has read ``change``."""
-        if by == CREATURE:
-            self._notes.mark_ids(self.ids(change), self._notes.now())
-        else:
-            self._read_by.add((by, change.id))
-
-    def ids(self, change: NoteChange) -> list[str]:
-        """What the creature has seen once it has read ``change``.
-
-        A deletion ends every text of the note it has read before.
-        """
-        if change.text is not None:
-            return [change.id]
-        return [gone_id(i) for i in self._read_texts(change.name)] or [change.id]
-
-    def _read_texts(self, name: str = "") -> list[str]:
-        """Ids of the texts the creature has read, of one note or of all."""
-        found = []
-        for change_id in self._notes.seen_ids():
-            mark, of = split_id(change_id)
-            if of and not mark.startswith(GONE) and name in ("", of):
-                found.append(change_id)
-        return found
-
-    def knows(self, name: str) -> bool:
-        """Whether the creature has read a text of the note ``name``."""
-        return bool(self._read_texts(name))
-
-    def unseen(self) -> list[NoteChange]:
-        """What changed since the creature last read it, deletions included."""
-        news = [c for c in self._current.values() if not self._notes.has_seen(c)]
-        lost: dict[str, NoteChange] = {}
-        for change_id in self._read_texts():
-            name = split_id(change_id)[1]
-            if name in self._current or self._notes.has_read(gone_id(change_id)):
-                continue
-            lost[name] = _gone(name, last=change_id)
-        return [*news, *lost.values()]
-
     # -- changing --------------------------------------------------------
-
-    async def write(
-        self, name: str, text: str, by: str, *, base: str | None = None
-    ) -> NoteChange:
-        """Set the text of a note; a certain key is masked unless the user typed it."""
-        secret = find_secret(text)
-        if by != USER:
-            text, secret = mask_secrets(text)
-
-        def make(now: NoteChange | None) -> NoteChange:
-            self._check_seen(now, by, base)
-            return self._new(name, text, by, secret)
-
-        return await self._change(name, by, make)
-
-    async def edit(self, name: str, old: str, new: str, by: str) -> NoteChange:
-        """Replace the one occurrence of ``old``; raises ``ValueError`` otherwise."""
-
-        def make(now: NoteChange | None) -> NoteChange:
-            if now is None:
-                raise ValueError(f"There is no kept note '{name}'")
-            self._check_seen(now, by, None)
-            text, secret = mask_secrets(replace_once(now, old, new))
-            return self._new(name, text, by, secret)
-
-        return await self._change(name, by, make)
-
-    async def delete(self, name: str, by: str, *, base: str | None = None) -> bool:
-        """Delete a note; return whether there was one."""
-
-        def make(now: NoteChange | None) -> NoteChange | None:
-            if now is None:
-                return None
-            self._check_seen(now, by, base)
-            return _gone(name, by, now.id)
-
-        return await self._change(name, by, make) is not None
-
-    def _new(self, name: str, text: str, by: str, secret: str) -> NoteChange:
-        text = text.replace("\r\n", "\n").rstrip("\n")
-        who = f"{CREATURE}:{self._agent.config.name}" if by == CREATURE else by
-        return NoteChange(
-            name=name, text=text, by=who, where=KEPT, secret=secret,
-            after_web=by != USER and self._notes.reads_outside(),
-            at=round(time.time(), 3), id=new_id(name),
-        )  # fmt: skip
-
-    def _check_seen(self, now: NoteChange | None, by: str, base: str | None) -> None:
-        if now is None:
-            return
-        if base is not None:
-            known = base == now.id
-        elif by == CREATURE:
-            known = self._notes.has_seen(now)
-        else:
-            known = by == USER or (by, now.id) in self._read_by
-        if not known:
-            raise NoteConflict(now)
 
     async def _change(self, name: str, by: str, make: Make) -> NoteChange | None:
         check_name(name)
