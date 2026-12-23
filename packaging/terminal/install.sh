@@ -7,12 +7,16 @@
 #   ~/.kohakuterrarium/runtime/terminal/   a Python of its own and the launcher
 #   ~/.kohakuterrarium/runtime/versions/   the release, shared with the desktop app
 #   ~/.local/bin/                          kt, kt-ui, kt-cli, kt-tui
+# and adds one marked line to your shell's start file when ~/.local/bin is not on PATH.
+# At the end it opens `kt setup` in this terminal, which connects a model.
 #
 # Options (after `sh -s --`), or the same as environment variables:
 #   --channel stable|beta|nightly   KT_CHANNEL       (default stable)
 #   --base URL                      KT_INSTALL_BASE  where the runtime archive lives
 #   --feed-url URL                  KT_FEED_URL      a custom release feed (<channel>.json)
 #   KT_CONFIG_DIR                   another home than ~/.kohakuterrarium
+#   KT_NO_MODIFY_PATH=1             leave the shell's start file alone
+#   KT_NO_SETUP=1                   do not open the setup at the end
 # Update later with `kt self-update`; remove with `kt self-uninstall`.
 
 # Everything is in functions and runs from the last line, so a download cut short runs
@@ -21,6 +25,7 @@
 set -eu
 
 RECORD=archive.sha256  # in the runtime: the checksum of the archive it came from
+MARK="# added by the KohakuTerrarium installer"
 MIN_GLIBC=2.28  # GLIBC_FLOOR in scripts/build_release_tree.py
 USE_PIP="With Python 3.10 or newer, use instead:  python3 -m pip install --user kohakuterrarium"
 
@@ -31,7 +36,8 @@ usage() {
     cat <<'EOF'
 KohakuTerrarium installer (Linux, macOS)
   curl -fsSL .../install.sh | sh -s -- [--channel stable|beta|nightly] [--base URL] [--feed-url URL]
-Environment: KT_CHANNEL, KT_INSTALL_BASE, KT_FEED_URL, KT_CONFIG_DIR
+Environment: KT_CHANNEL, KT_INSTALL_BASE, KT_FEED_URL, KT_CONFIG_DIR,
+  KT_NO_MODIFY_PATH, KT_NO_SETUP
 EOF
 }
 
@@ -94,15 +100,35 @@ sha256() {
     fi
 }
 
-# The command that puts ~/.local/bin on the PATH of the user's shell for good.
-path_command() {
+# The file the user's shell reads at its start, and the line that extends PATH there.
+# `kt self-uninstall` removes the line by $MARK (PATH_MARK in cli/shell_path.py).
+shell_start_file() {
     case "${SHELL:-}" in
-        */fish) printf '%s' 'fish_add_path ~/.local/bin'; return ;;
-        */zsh) file=.zshrc ;;
-        */bash) if [ "$(uname -s)" = Darwin ]; then file=.bash_profile; else file=.bashrc; fi ;;
-        *) file=.profile ;;
+        */fish) printf '%s' "${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/kohakuterrarium.fish" ;;
+        */zsh) printf '%s' "${ZDOTDIR:-$HOME}/.zshrc" ;;
+        */bash) if [ "$(uname -s)" = Darwin ]; then printf '%s' "$HOME/.bash_profile"; else printf '%s' "$HOME/.bashrc"; fi ;;
+        *) printf '%s' "$HOME/.profile" ;;
     esac
-    printf '%s' "echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/$file"
+}
+
+path_line() {
+    case "${SHELL:-}" in
+        */fish) printf '%s' "fish_add_path \"\$HOME/.local/bin\"  $MARK" ;;
+        *) printf '%s' "export PATH=\"\$HOME/.local/bin:\$PATH\"  $MARK" ;;
+    esac
+}
+
+add_to_path() {
+    file="$(shell_start_file)"
+    grep -qF "$MARK" "$file" 2>/dev/null && return 0
+    mkdir -p "$(dirname "$file")" 2>/dev/null || return 1
+    (printf '\n%s\n' "$(path_line)" >> "$file") 2>/dev/null || return 1
+    say "Added ~/.local/bin to your PATH in $file (KT_NO_MODIFY_PATH=1 leaves it alone)."
+}
+
+# Whether somebody is at this terminal: under `curl | sh` only stdin is taken.
+at_terminal() {
+    [ -t 1 ] && (: < /dev/tty) 2>/dev/null
 }
 
 # Whether the runtime in place came from the archive with checksum $1 and starts.
@@ -200,14 +226,23 @@ main() {
     bin="$HOME/.local/bin"
     say ""
     say "KohakuTerrarium is installed."
+    start=kt-ui
     case ":$PATH:" in
-        *":$bin:"*) say "Start with:  kt-ui" ;;
+        *":$bin:"*) ;;
         *)
-            say "Start it now with:"
-            say "    $bin/kt-ui"
-            say "To type just kt-ui, run this once and open a new terminal:"
-            say "    $(path_command)" ;;
+            start="$bin/kt-ui"
+            if [ -n "${KT_NO_MODIFY_PATH:-}" ] || ! add_to_path; then
+                say "To type just kt-ui, add this line to $(shell_start_file):"
+                say "    $(path_line)"
+            else
+                say "New terminals find the commands kt and kt-ui."
+            fi ;;
     esac
+    unset PYTHONPATH PYTHONNOUSERSITE KT_PYTHON KT_BOOTSTRAP_DIR KT_LAUNCHER_TERMINAL
+    if [ -z "${KT_NO_SETUP:-}" ] && at_terminal; then
+        "$bin/kt" setup --if-needed < /dev/tty > /dev/tty 2>&1 || true  # leaving it is no failure
+    fi
+    say "Start with:  $start"
 }
 
 main "$@"

@@ -198,6 +198,8 @@ async def test_a_server_with_several_models_asks_which(server):
     }
     assert server.chats == [] and _files() == before
     chosen = await _run("server", base_url=server.base_url, model="b")
+    notice = next(event for event in chosen if event["type"] == "notice")
+    assert f"to 127.0.0.1:{server.port} to see" in notice["text"]["text"]
     assert chosen[-1]["type"] == "done" and server.chats[-1]["model"] == "b"
 
 

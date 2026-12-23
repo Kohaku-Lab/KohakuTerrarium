@@ -6,6 +6,8 @@ from typing import Any
 from kohakuterrarium.studio.setup import providers
 from kohakuterrarium.studio.setup.texts import message, text
 
+PROGRAM_READY = ("detail", "unknown")
+
 
 @dataclass(frozen=True)
 class Source:
@@ -55,6 +57,7 @@ class Source:
         if self.kind == "program":
             button = "button" if self.needs_consent else "button_ready"
             shown["button"] = text(f"source.program.{button}", lang, **values)
+            shown["usable"] = self.detail in PROGRAM_READY
             shown["terms"] = text("source.program.terms", lang, **values)
         elif self.needs_consent:
             shown["consent"] = {
@@ -66,4 +69,4 @@ class Source:
         return shown
 
 
-__all__ = ["Source"]
+__all__ = ["PROGRAM_READY", "Source"]

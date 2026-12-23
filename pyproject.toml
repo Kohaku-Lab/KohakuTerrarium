@@ -204,7 +204,7 @@ exclude = ["kohakuterrarium-frontend*"]
 "kohakuterrarium.cli" = ["scaffold/ui_extension/*.tmpl"]
 "kohakuterrarium.studio.editors.starters" = ["data/*/*.yaml"]
 "kohakuterrarium.packaging.systemd" = ["*.template"]
-"kohakuterrarium" = ["web_dist/**/*", "app_icons/*"]
+"kohakuterrarium" = ["web_dist/**/*", "app_icons/*", "bundled_packages/**/*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

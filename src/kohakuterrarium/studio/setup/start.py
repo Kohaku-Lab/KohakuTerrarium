@@ -5,6 +5,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from kohakuterrarium.packages.bundled import bundled, ensure_bundled
 from kohakuterrarium.packages.install import ensure
 from kohakuterrarium.packages.locations import get_package_root, project_dir
 from kohakuterrarium.studio.editors.creatures_crud import scaffold_creature
@@ -40,7 +41,8 @@ def creature(state: SetupState) -> str:
 
 def prepare_ready_made() -> str:
     """Make kt-biome available and return its first creature."""
-    ensure(f"@{STARTER_PACKAGE}")
+    if not ensure_bundled(STARTER_PACKAGE):
+        ensure(f"@{STARTER_PACKAGE}")
     return READY_CREATURE
 
 
@@ -55,7 +57,8 @@ def prepare_own() -> str:
 
 def ready_made_available() -> bool:
     """Whether kt-biome can be used without a download."""
-    return get_package_root(STARTER_PACKAGE) is not None
+    installed = get_package_root(STARTER_PACKAGE) is not None
+    return installed or bundled(STARTER_PACKAGE) is not None
 
 
 def _unsuitable(folder: Path) -> bool:

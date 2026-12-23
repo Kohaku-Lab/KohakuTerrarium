@@ -5,6 +5,7 @@ import os
 from collections.abc import AsyncIterator
 from contextlib import ExitStack
 from typing import Any
+from urllib.parse import urlsplit
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.catalog_cache import invalidate_discovery
@@ -140,7 +141,7 @@ class Attempt:
 
     async def _connect_model(self, target: Target, wanted: str = "") -> None:
         wanted = self._request.model or wanted
-        name = providers.info(target.provider).name
+        name = _shown_name(target)
         with ExitStack() as trials:
             if target.consent:
                 trials.enter_context(login_consent.trial(target.consent))
@@ -260,6 +261,13 @@ class Attempt:
             state="ok" if state == "ok" else "running",
             text=message(key, self._lang, **values),
         )
+
+
+def _shown_name(target: Target) -> str:
+    name = providers.info(target.provider).name
+    if name == target.provider and target.base_url:
+        return urlsplit(target.base_url).netloc
+    return name
 
 
 def _from_environment(provider: str) -> Target:

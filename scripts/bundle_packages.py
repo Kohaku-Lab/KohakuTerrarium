@@ -1,0 +1,57 @@
+"""Put the packages pinned in ``packaging/bundled-packages.json`` into the source tree.
+
+Run before the wheel or a release tree is built. Each package is fetched at its
+commit and copied to ``src/kohakuterrarium/bundled_packages/<name>/`` without its
+history and tests; ``index.json`` beside them says where each came from.
+"""
+
+import argparse
+import json
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PINS = ROOT / "packaging" / "bundled-packages.json"
+TARGET = ROOT / "src" / "kohakuterrarium" / "bundled_packages"
+LEFT_OUT = shutil.ignore_patterns(".git*", "tests", "__pycache__", "*.pyc")
+
+
+def fetch(pin: dict[str, str], checkout: Path) -> None:
+    """Fetch exactly the pinned commit into ``checkout``."""
+    checkout.mkdir()
+    for command in (
+        ["init", "--quiet"],
+        ["fetch", "--quiet", "--depth", "1", pin["repository"], pin["commit"]],
+        ["checkout", "--quiet", "FETCH_HEAD"],
+    ):
+        subprocess.run(["git", *command], cwd=checkout, check=True)
+
+
+def bundle(pins: dict[str, dict[str, str]], target: Path) -> None:
+    """Replace ``target`` with the pinned packages."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
+        for name, pin in pins.items():
+            fetch(pin, Path(scratch) / name)
+            if not (Path(scratch) / name / "kohaku.yaml").is_file():
+                raise SystemExit(f"{name}: no kohaku.yaml at {pin['commit']}")
+        if target.exists():
+            shutil.rmtree(target)
+        target.mkdir(parents=True)
+        for name in pins:
+            shutil.copytree(Path(scratch) / name, target / name, ignore=LEFT_OUT)
+    (target / "index.json").write_text(json.dumps(pins, indent=2), encoding="utf-8")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--out", type=Path, default=TARGET)
+    out = parser.parse_args().out
+    pins = json.loads(PINS.read_text(encoding="utf-8"))
+    bundle(pins, out)
+    print(f"bundled {', '.join(pins)} into {out}")
+
+
+if __name__ == "__main__":
+    main()

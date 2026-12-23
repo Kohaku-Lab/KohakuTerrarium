@@ -1,0 +1,133 @@
+"""The ``kt setup`` command."""
+
+import argparse
+import asyncio
+import os
+import sys
+from pathlib import Path
+
+from kohakuterrarium.cli.entry.ui import main as open_ui
+from kohakuterrarium.cli.setup import headless
+from kohakuterrarium.cli.setup.dialog import Dialog
+from kohakuterrarium.cli.setup.prompts import Left, Prompts
+from kohakuterrarium.errors import KTError
+from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.studio.setup.flow import SetupFlow
+from kohakuterrarium.studio.setup.texts import LANGUAGES, system_language
+
+
+def in_terminal() -> bool:
+    """Whether somebody can read the questions and answer them."""
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def setup_cli(args: argparse.Namespace) -> int:
+    """Connect a model, by questions or by flags."""
+    lang = args.lang or system_language()
+    prompts = Prompts(lang)
+    flow = SetupFlow()
+    if args.forget:
+        flow.withdraw(args.forget)
+        prompts.say(prompts.text("cli.forgotten", source=args.forget))
+        return 0
+    if args.check:
+        return headless.check(flow, prompts, lang, as_json=args.json)
+    if args.if_needed and not flow.needed():
+        return 0
+    if args.source:
+        return headless.connect(flow, args, prompts, lang)
+    if not in_terminal():
+        print(prompts.text("cli.needs_terminal"), file=sys.stderr)
+        return 2
+    try:
+        return _ask(flow, prompts, lang)
+    except (Left, KeyboardInterrupt):
+        view = asyncio.run(flow.view(lang))
+        if not view["connected"]:
+            prompts.say(prompts.text("cli.left"))
+            return 1
+        return 0
+
+
+def _ask(flow: SetupFlow, prompts: Prompts, lang: str) -> int:
+    view = asyncio.run(flow.view(lang))
+    if view["connected"]:
+        name = view["model"] or view["defaults"]["creature"]
+        if not prompts.yes(prompts.text("cli.already", model=name)):
+            return 0
+    dialog = Dialog(flow, prompts, lang)
+    creature = dialog.connect()["creature"]
+    if not creature:
+        try:
+            creature = dialog.choose_creature()
+        except (KTError, OSError) as error:
+            prompts.say(prompts.text("cli.details", text=str(error)))
+            return 1
+    return _start(flow, prompts, lang, creature)
+
+
+def _start(flow: SetupFlow, prompts: Prompts, lang: str, creature: str) -> int:
+    """Open the first session, in the practice folder when this one does not fit."""
+    view = asyncio.run(flow.view(lang, here=Path.cwd()))
+    prompts.say()
+    prompts.say(view["defaults"]["creature_text"]["text"])
+    prompts.say(view["defaults"]["folder_text"]["text"])
+    if not prompts.yes(prompts.text("cli.start_now"), default=True):
+        command = f"kt-ui {creature}"
+        prompts.say(prompts.text("cli.next", command=command))
+        return 0
+    if view["defaults"]["practice"]:
+        folder = Path(view["defaults"]["folder"])
+        folder.mkdir(parents=True, exist_ok=True)
+        os.chdir(folder)
+    return open_ui([creature])
+
+
+def add_setup_subparser(subparsers) -> None:
+    parser = subparsers.add_parser(
+        "setup",
+        help="Connect a model: sign in, use a key or a local server, then start",
+        description="Connect a model. Asks in a terminal; with --source it asks nothing.",
+    )
+    parser.add_argument(
+        "--source", choices=headless.SOURCES, help="what to connect, without questions"
+    )
+    parser.add_argument("--provider", help="the company of the key, e.g. openai")
+    parser.add_argument(
+        "--key-env", metavar="NAME", help="environment variable that holds the key"
+    )
+    parser.add_argument("--url", help="address of a model server (--source server)")
+    parser.add_argument("--model", help="the model to use")
+    parser.add_argument(
+        "--start",
+        choices=("ready", "own"),
+        help="begin with the creatures of kt-biome, or with one of your own",
+    )
+    parser.add_argument(
+        "--yes",
+        "-y",
+        action="store_true",
+        help="agree to reading the named login or installing its package",
+    )
+    parser.add_argument(
+        "--check", action="store_true", help="only say whether a model is connected"
+    )
+    parser.add_argument(
+        "--if-needed",
+        action="store_true",
+        help="do nothing when KT was set up or used before",
+    )
+    parser.add_argument(
+        "--json", action="store_true", help="print the result as JSON for programs"
+    )
+    parser.add_argument(
+        "--forget",
+        choices=tuple(login_consent.SOURCES),
+        help="stop using the login of another application",
+    )
+    parser.add_argument(
+        "--lang", choices=tuple(LANGUAGES), help="language of the texts"
+    )
+
+
+__all__ = ["add_setup_subparser", "setup_cli"]

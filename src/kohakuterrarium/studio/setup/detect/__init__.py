@@ -6,9 +6,7 @@ from dataclasses import dataclass
 from kohakuterrarium.studio.setup.detect.environment import find_keys
 from kohakuterrarium.studio.setup.detect.local_servers import find_servers
 from kohakuterrarium.studio.setup.detect.logins import find_logins, find_programs
-from kohakuterrarium.studio.setup.detect.source import Source
-
-_READY = ("detail", "unknown")
+from kohakuterrarium.studio.setup.detect.source import PROGRAM_READY, Source
 
 
 @dataclass(frozen=True)
@@ -28,7 +26,7 @@ async def find_sources() -> Sources:
         asyncio.to_thread(find_programs),
     )
     servers.sort(key=lambda server: not server.models)
-    ready = [program for program in programs if program.detail in _READY]
+    ready = [program for program in programs if program.detail in PROGRAM_READY]
     grok_known = any(login.provider == "grok-subscription" for login in logins)
     other = [
         Source("codex", "codex"),
