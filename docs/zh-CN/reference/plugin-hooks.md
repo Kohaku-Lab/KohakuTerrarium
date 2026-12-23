@@ -40,6 +40,41 @@ tags:
 
 ---
 
+## 插件可以向生物要什么
+
+`PluginContext` 也提供自带模型或文件的插件所需的东西。类型由 `kohakuterrarium.modules.plugin` 导出。
+
+| 成员 | 给什么 |
+|---|---|
+| `await conversation()` | `list[ConversationRecord]`：生物当前分支上发生的事，由旧到新。session 没有保存时为空。 |
+| `creature` | `CreatureInfo`：`name`（创建时的名字，改名不会变）、`config_ref`（创建时用的引用，没有就是配置的名字）、`project_key`、`working_dir`。 |
+| `data_dir()` | 插件放文件的文件夹，比 session 活得久：`<账号数据>/plugins/<插件名>`，不存在就创建。没有账号时在配置目录里。UI owner 用 `context.data_dir` 拿到同一个文件夹。 |
+| `background_model()` | `BackgroundModel`：`llm`、`name`、`is_own`、`parallel`；生物没有可用的模型时为 `None`。由调用者关闭 `llm`。 |
+| `record_usage(role, usage)` | 把一次请求的 `prompt_tokens`、`completion_tokens`、`cached_tokens`、`total_tokens` 以 `role` 的名义算进 session 总量，不算作生物的上下文。 |
+
+`ConversationRecord` 的字段：
+
+| 字段 | 意思 |
+|---|---|
+| `event_id`、`time`、`turn` | 在 session 中的位置。 |
+| `kind` | `message`、`tool`、`slip`、`memory` 或 `compaction`。 |
+| `sender` | `user`、`creature` 或另一只生物的名字。不是谁写的（例如计时器）则为空。 |
+| `text` | 消息、工具的主要参数，或记忆条目的新内容。绝不含工具输出。 |
+| `name` | 工具、记忆条目，或 slip 的 key。 |
+| `source` | 用户的消息从哪里来：`chat`、`cli`、`mcp`、`programmatic`，或其他前端给的名字。没有记录的 session 为 `unknown`。 |
+| `ok` | 调用失败或被停止时为 `False`。 |
+| `visible` | 生物的上下文里是否还有它：没有被压缩掉，也没有被清除。 |
+
+session 记录了全文时，其他生物的消息就是全文。否则直接消息与接线输出是聊天里显示的通知，最多 240 个字符；频道消息最多 2000 个字符。
+
+同一个项目的所有子文件夹与 Git worktree 的 `project_key` 都相同，可以当文件夹名。
+
+`background_model()` 只用生物自己的供应商，所以内容不会送给还没看过它的人。顺序是：你标了 `background: true` 的模型（[配置](configuration.md)）、KT 所知该供应商与厂商的小模型、生物自己的模型并用最少的推理（`is_own`）。`parallel` 为 `False` 表示服务器不该同时收到另一个请求，请等回合结束。
+
+`examples/plugins/turn_journal.py` 用到全部五项。
+
+---
+
 ## LLM Hook
 
 | Hook | 签名 | 触发时机 | 返回值 |
