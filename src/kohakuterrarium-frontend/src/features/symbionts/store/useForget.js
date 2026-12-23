@@ -2,9 +2,9 @@
 
 import { symbiontsAPI } from "@/features/symbionts/api"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
-import { useNotificationsStore } from "@/stores/notifications"
-import { apiErrorDetail } from "@/utils/apiErrors"
-import { useI18n } from "@/utils/i18n"
+import { useNotificationsStore } from "@/features/attention/store/notifications"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { useI18n } from "@/platform/i18n/i18n"
 
 export const UNDO_MS = 6000
 

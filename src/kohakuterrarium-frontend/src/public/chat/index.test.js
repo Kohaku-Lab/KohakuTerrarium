@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import ConversationMessageImplementation from "../../components/chat/shared/ConversationMessage.js"
-import ChatTranscriptSectionImplementation from "../../components/chat/shared/ChatTranscriptSection.js"
-import MarkdownRendererImplementation from "./MarkdownRenderer.vue"
+import ConversationMessageImplementation from "../../features/chat/message/row/ConversationMessage.js"
+import ChatTranscriptSectionImplementation from "../../features/chat/message/row/ChatTranscriptSection.js"
+import MarkdownRendererImplementation from "../../features/chat/markdown/MarkdownRenderer.vue"
 import * as chatUi from "@kohakuterrarium/chat-ui"
 import {
   ChatTranscriptSection,

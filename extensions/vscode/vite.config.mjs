@@ -21,9 +21,9 @@ const webview = path.resolve(here, 'src/webview')
 // imports it.
 const selfModules = path.join(here, 'node_modules')
 
-// Exact-match so ``@/utils/i18n/locales`` falls through to the generic ``@``
+// Exact-match so ``@/platform/i18n/locales`` falls through to the generic ``@``
 // alias and resolves the real dictionary tables instead of the local shim.
-const i18nModule = new RegExp('^@/utils/i18n$')
+const i18nModule = new RegExp('^@/platform/i18n/i18n$')
 
 // One coherent element-plus scope: every subpath (component CSS, the real
 // package entry the shim re-exports) resolves from the Extension's own copy.
@@ -95,8 +95,8 @@ export default defineConfig({
         replacement: path.join(frontend, 'public/chat/index.js'),
       },
       {
-        find: '@/stores/chat',
-        replacement: path.join(frontend, 'stores/chat.js'),
+        find: '@/features/chat/store/chat',
+        replacement: path.join(frontend, 'features/chat/store/chat.js'),
       },
       // The bare ``element-plus`` root resolves to the host integration shim
       // (real components + the webview notification surface for ElMessage); any
@@ -109,56 +109,56 @@ export default defineConfig({
       elementPlusPackage,
       vueScope,
       {
-        find: '@/stores/cluster',
+        find: '@/features/cluster/store/cluster',
         replacement: path.join(webview, 'shims/stores.js'),
       },
       {
         // The Dashboard conversations store drags in the tab/hosts graph this
         // view must not own; the shim keeps only the two members shared chat
         // reads (workspace-move pending + refresh) as inert stand-ins.
-        find: '@/stores/conversations',
+        find: '@/features/shell/store/conversations',
         replacement: path.join(webview, 'shims/stores.js'),
       },
       {
-        find: '@/stores/instances',
+        find: '@/features/shell/store/instances',
         replacement: path.join(webview, 'shims/stores.js'),
       },
       {
         // Locale selection authority: reuse the Dashboard store so the webview
         // shares one supported-locale list and dictionary provider. Only its
         // preference source (the host language) is supplied by the shim below.
-        find: '@/stores/locale',
-        replacement: path.join(frontend, 'stores/locale.js'),
+        find: '@/platform/i18n/locale',
+        replacement: path.join(frontend, 'platform/i18n/locale.js'),
       },
       {
-        find: '@/stores/messages',
+        find: '@/features/attention/store/messages',
         replacement: path.join(webview, 'shims/stores.js'),
       },
       {
-        find: '@/stores/notifications',
+        find: '@/features/attention/store/notifications',
         replacement: path.join(webview, 'shims/stores.js'),
       },
       {
-        find: '@/stores/status',
+        find: '@/features/session/store/status',
         replacement: path.join(webview, 'shims/stores.js'),
       },
-      { find: '@/utils/api', replacement: path.join(webview, 'shims/api.js') },
+      { find: '@/platform/api/api', replacement: path.join(webview, 'shims/api.js') },
       {
         // Shared i18n provider seam: resolve the production module so shared
         // components localize through the real dictionary tables in both hosts.
         find: i18nModule,
-        replacement: path.join(frontend, 'utils/i18n.js'),
+        replacement: path.join(frontend, 'platform/i18n/i18n.js'),
       },
       {
-        find: '@/utils/uiPrefs',
+        find: '@/platform/prefs/uiPrefs',
         replacement: path.join(webview, 'shims/misc.js'),
       },
       {
-        find: '@/utils/wsUrl',
+        find: '@/platform/ws/wsUrl',
         replacement: path.join(webview, 'shims/misc.js'),
       },
       {
-        find: '@/composables/useVisibilityInterval',
+        find: '@/platform/time/useVisibilityInterval',
         replacement: path.join(webview, 'shims/visibility.mjs'),
       },
       { find: '@', replacement: frontend },

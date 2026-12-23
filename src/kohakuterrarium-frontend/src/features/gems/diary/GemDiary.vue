@@ -16,8 +16,8 @@ import { computed } from "vue"
 
 import DiaryRow from "@/features/gems/diary/DiaryRow.vue"
 import { diaryDays } from "@/features/gems/model/diary"
-import { useLocaleStore } from "@/stores/locale"
-import { useI18n } from "@/utils/i18n"
+import { useLocaleStore } from "@/platform/i18n/locale"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** What the Gem did at each wake, by day; wakes that found nothing take one line together. */
 const props = defineProps({

@@ -4,15 +4,15 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const { gems, scope } = vi.hoisted(() => ({ gems: {}, scope: { now: "here" } }))
 vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
-vi.mock("@/stores/runtimeScope", async (original) => ({
+vi.mock("@/platform/scope/runtimeScope", async (original) => ({
   ...(await original()),
   getRuntimeScope: () => scope.now,
 }))
 
 import { startNotices } from "@/features/gems/notices/notices"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
-import { subscribeAttentionEdges } from "@/stores/attention"
-import { useTabsStore } from "@/stores/tabs"
+import { subscribeAttentionEdges } from "@/features/attention/store/attention"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 const result = (id, text = id) => ({ id, at: 1, text })
 let told, stops

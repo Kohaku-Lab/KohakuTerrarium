@@ -136,7 +136,9 @@ def test_tray_capabilities_the_page_checks_are_declared_by_the_shell():
         / "src"
         / "kohakuterrarium-frontend"
         / "src"
-        / "composables"
+        / "features"
+        / "attention"
+        / "store"
         / "useAttentionEffects.js"
     )
     for flag in re.findall(r"hostCapabilities\?\.([A-Za-z]+) !== true", effects):
@@ -158,7 +160,9 @@ def test_session_file_association_and_open_event_match_the_app():
         / "src"
         / "kohakuterrarium-frontend"
         / "src"
-        / "composables"
+        / "features"
+        / "shell"
+        / "desktop"
         / "useDesktopOpen.js"
     )
     assert f'OPEN_EVENT = "{event}"' in composable
@@ -168,7 +172,14 @@ def test_session_file_association_and_open_event_match_the_app():
     route = _text(SRC / "api" / "routes" / "app_open.py")
     assert '"/open-session"' in route
     assert "/app/open-session" in _text(
-        ROOT / "src" / "kohakuterrarium-frontend" / "src" / "utils" / "appOpenApi.js"
+        ROOT
+        / "src"
+        / "kohakuterrarium-frontend"
+        / "src"
+        / "features"
+        / "shell"
+        / "desktop"
+        / "appOpenApi.js"
     )
 
 
@@ -203,7 +214,8 @@ def test_file_drop_event_name_matches_the_frontend():
         / "src"
         / "kohakuterrarium-frontend"
         / "src"
-        / "composables"
+        / "platform"
+        / "desktop"
         / "useDesktopFileDrop.js"
     )
     assert f'FILE_DROP_EVENT = "{event}"' in composable
@@ -221,7 +233,9 @@ def test_menu_actions_are_all_handled_by_the_page():
         / "src"
         / "kohakuterrarium-frontend"
         / "src"
-        / "composables"
+        / "features"
+        / "shell"
+        / "desktop"
         / "useDesktopMenu.js"
     )
     assert f'MENU_EVENT = "{event}"' in composable
@@ -235,11 +249,23 @@ def test_tray_item_event_name_matches_the_frontend():
     tray_rs = _text(TAURI / "src" / "tray.rs")
     event = _rust_const(tray_rs, "TRAY_ITEM_EVENT")
     tray_items = _text(
-        ROOT / "src" / "kohakuterrarium-frontend" / "src" / "ext" / "trayItems.js"
+        ROOT
+        / "src"
+        / "kohakuterrarium-frontend"
+        / "src"
+        / "ext"
+        / "kinds"
+        / "trayItems.js"
     )
     assert f'TRAY_ITEM_EVENT = "{event}"' in tray_items
     bridge = _text(
-        ROOT / "src" / "kohakuterrarium-frontend" / "src" / "utils" / "hostBridge.js"
+        ROOT
+        / "src"
+        / "kohakuterrarium-frontend"
+        / "src"
+        / "platform"
+        / "desktop"
+        / "hostBridge.js"
     )
     assert '"set_tray_items"' in bridge
     assert "set_tray_items" in _allowed("main.json")
@@ -248,7 +274,14 @@ def test_tray_item_event_name_matches_the_frontend():
 def test_popout_page_parameter_and_window_prefix_match_the_frontend():
     popout_rs = _text(TAURI / "src" / "popout.rs")
     popout_js = _text(
-        ROOT / "src" / "kohakuterrarium-frontend" / "src" / "utils" / "popout.js"
+        ROOT
+        / "src"
+        / "kohakuterrarium-frontend"
+        / "src"
+        / "features"
+        / "shell"
+        / "popout"
+        / "popout.js"
     )
     param = _rust_const(popout_rs, "POPOUT_PARAM")
     prefix = _rust_const(popout_rs, "LABEL_PREFIX")
@@ -262,7 +295,13 @@ def test_overlay_page_parameter_and_window_prefix_match_the_frontend():
     param = _rust_const(overlay_rs, "OVERLAY_PARAM")
     prefix = _rust_const(overlay_rs, "LABEL_PREFIX")
     windows = _text(
-        ROOT / "src" / "kohakuterrarium-frontend" / "src" / "ext" / "overlayWindows.js"
+        ROOT
+        / "src"
+        / "kohakuterrarium-frontend"
+        / "src"
+        / "ext"
+        / "overlay"
+        / "overlayWindows.js"
     )
     assert f'OVERLAY_PARAM = "{param}"' in windows
     assert f'WINDOW_LABEL_PREFIX = "{prefix}"' in windows
@@ -277,7 +316,8 @@ def test_protocol_version_agrees_across_shells_and_frontend():
             / "src"
             / "kohakuterrarium-frontend"
             / "src"
-            / "utils"
+            / "platform"
+            / "desktop"
             / "hostBridge.js"
         ),
     )
@@ -290,7 +330,13 @@ def test_protocol_version_agrees_across_shells_and_frontend():
 
 def test_commands_the_frontend_calls_exist_in_the_shell():
     bridge = _text(
-        ROOT / "src" / "kohakuterrarium-frontend" / "src" / "utils" / "hostBridge.js"
+        ROOT
+        / "src"
+        / "kohakuterrarium-frontend"
+        / "src"
+        / "platform"
+        / "desktop"
+        / "hostBridge.js"
     )
     called = set(re.findall(r'(?:hostSupports|call)\("([a-z_]+)"', bridge))
     shell = set()

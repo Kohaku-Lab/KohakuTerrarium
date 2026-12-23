@@ -1,0 +1,152 @@
+<template>
+  <div class="h-full min-h-0 flex flex-col overflow-hidden">
+    <!-- Header strip — full viewport width so the session name +
+         metadata line up with the tabs and content below. -->
+    <div class="px-4 py-3 flex items-center gap-3 shrink-0">
+      <div class="min-w-0 flex-1">
+        <h1 class="text-xl font-bold text-warm-800 dark:text-warm-200 truncate">{{ displayName }}</h1>
+        <p class="text-secondary text-xs truncate">
+          <template v-if="detail.meta">
+            {{ detail.meta.config_type || "session" }} · v{{ detail.meta.format_version || 1 }} · {{ sessionName }}
+            <span v-if="detail.meta.last_active"> · {{ t("sessionViewer.overview.lastActive") }}: {{ formatDate(detail.meta.last_active) }}</span>
+          </template>
+          <template v-else>—</template>
+        </p>
+      </div>
+    </div>
+
+    <!-- Tab strip — full width so it underlines all tabs across the
+         page edge to edge. -->
+    <div class="px-4 shrink-0 border-b border-warm-200 dark:border-warm-700">
+      <div class="flex gap-0 overflow-x-auto">
+        <button v-for="tab in tabs" :key="tab.id" class="px-4 py-2 text-sm whitespace-nowrap border-b-2 transition-colors flex items-center gap-2" :class="detail.activeTab === tab.id ? 'border-iolite text-iolite' : 'border-transparent text-warm-500 hover:text-warm-700 dark:hover:text-warm-300'" @click="detail.setTab(tab.id)">
+          <div :class="tab.icon" class="text-base shrink-0" />
+          <span>{{ tab.label }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Body: tree pane + tab content. No max-width — the tree pane
+         is a fixed 260px column and the tab content takes the rest of
+         the viewport. -->
+    <div class="flex-1 min-h-0 overflow-hidden px-4 pb-4 pt-3">
+      <div class="h-full min-h-0 grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-3">
+        <!-- Tree pane (collapses on small screens) -->
+        <div class="hidden lg:block min-h-0 overflow-hidden">
+          <SessionTreePane :display-name="displayName" />
+        </div>
+        <!-- Tab content -->
+        <div class="min-h-0 overflow-hidden">
+          <SessionDetail />
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed, onUnmounted, provide, ref, watch } from "vue"
+
+import SessionDetail from "@/features/history/viewer/SessionDetail.vue"
+import SessionTreePane from "@/features/history/viewer/SessionTreePane.vue"
+import { provideScope } from "@/platform/scope/useScope"
+import { SAVED_SESSION_TITLE, useSavedSessionTitle } from "@/features/shell/store/useSavedSessionTitle"
+import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
+import { drivesAPI } from "@/features/drives/store/drivesApi"
+import { useI18n } from "@/platform/i18n/i18n"
+
+const { t } = useI18n()
+const props = defineProps({
+  sessionNameProp: { type: String, required: true },
+  // The inspector embeds this page for a LIVE session (addressed by its
+  // graph_id): the Drives tab must read the live route, since the saved
+  // sidecar read returns [] under the live writer lock. Saved viewers
+  // leave this false and read the persisted sidecar (UXI-01 / item 17).
+  live: { type: Boolean, default: false },
+})
+
+const sessionName = computed(() => props.sessionNameProp)
+
+// Scope the session-viewer stores (sessionDetail / eventStream /
+// turnRollup) by session name. Two macro-shell session-viewer tabs
+// then own independent meta / loaded events / tab selection, instead
+// of trampling each other through a shared singleton.
+provideScope(sessionName.value)
+
+// Pass scope explicitly here — Vue 3's ``inject()`` doesn't see the
+// caller's own ``provide()``, so this component itself must thread the
+// scope in by hand to land on the same per-session store its
+// descendants resolve. (Same-component caveat documented in
+// ``useScope.js``.)
+const detail = useSessionDetailStore(sessionName.value)
+const displayName = useSavedSessionTitle(
+  () => sessionName.value,
+  () => detail.meta?.name || detail.meta?.config_name || detail.meta?.agents?.[0] || "",
+  (title) => {
+    if (detail.name === sessionName.value && detail.meta) detail.meta.name = title
+  },
+)
+
+provide(SAVED_SESSION_TITLE, displayName)
+
+// Only surface the Drives tab when the session actually recorded Drives —
+// a session with none must look byte-identical to today (no new chrome).
+const hasDrives = ref(false)
+
+const tabs = computed(() => {
+  const base = [
+    { id: "overview", label: t("sessionViewer.tabs.overview"), icon: "i-carbon-dashboard" },
+    { id: "trace", label: t("sessionViewer.tabs.trace"), icon: "i-carbon-chart-line" },
+    { id: "conv", label: t("sessionViewer.tabs.conv"), icon: "i-carbon-chat" },
+    { id: "cost", label: t("sessionViewer.tabs.cost"), icon: "i-carbon-currency-dollar" },
+    { id: "find", label: t("sessionViewer.tabs.find"), icon: "i-carbon-search" },
+    { id: "diff", label: t("sessionViewer.tabs.diff"), icon: "i-carbon-compare" },
+  ]
+  if (hasDrives.value) base.push({ id: "drives", label: "Drives", icon: "i-carbon-flow" })
+  return base
+})
+
+// Bumped on every probe so a slow response for a previously-selected
+// session cannot commit to the shared ``hasDrives`` after the user has
+// switched tabs (mirrors the chat store's request-generation idiom).
+let probeGeneration = 0
+
+async function probeDrives(name) {
+  const generation = ++probeGeneration
+  hasDrives.value = false
+  if (!name) return
+  try {
+    // A live session (inspector) reads the live route — its saved sidecar
+    // read returns [] under the writer lock; a saved viewer reads the
+    // persisted sidecar (UXI-01 / item 17).
+    const data = props.live ? await drivesAPI.list(name) : await drivesAPI.savedList(name)
+    if (generation !== probeGeneration) return
+    const items = Array.isArray(data) ? data : data.drives || data.items || []
+    hasDrives.value = items.length > 0
+  } catch {
+    // No persisted Drives (or session file missing) — the tab stays hidden.
+    if (generation !== probeGeneration) return
+    hasDrives.value = false
+  }
+}
+
+function formatDate(iso) {
+  if (!iso) return ""
+  try {
+    return new Date(iso).toLocaleString()
+  } catch {
+    return iso
+  }
+}
+
+watch(
+  () => [sessionName.value, props.live],
+  ([name, live]) => {
+    if (!name) return
+    detail.live = live
+    detail.load(name, { tab: detail.activeTab })
+    probeDrives(name)
+  },
+  { immediate: true },
+)
+</script>

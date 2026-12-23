@@ -14,7 +14,7 @@ loop) runs for real.
 
 Each ``TestApiIntegration`` method drives one COMPLETE workflow end to
 end — mirroring the REST+WS call sequences the Vue frontend
-(``src/kohakuterrarium-frontend/src/utils/api.js``) actually makes:
+(``src/kohakuterrarium-frontend/src/platform/api/api.js``) actually makes:
 
 * :meth:`test_creature_session_lifecycle_workflow` — create a creature
   session, see it in the active list, stream a chat turn over the WS,

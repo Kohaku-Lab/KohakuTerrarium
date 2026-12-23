@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const { gems, config } = vi.hoisted(() => ({ gems: {}, config: {} }))
 vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
-vi.mock("@/utils/api", () => ({
+vi.mock("@/platform/api/api", () => ({
   default: {},
   configAPI: {
     listCreatures: async () => [{ name: "swe", path: "@kt-biome/creatures/swe" }],
@@ -18,7 +18,7 @@ vi.mock("@/utils/api", () => ({
 import GemSetup from "@/features/gems/setup/GemSetup.vue"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
-import { useTabsStore } from "@/stores/tabs"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 let wrapper
 async function open() {

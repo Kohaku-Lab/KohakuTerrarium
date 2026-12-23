@@ -1,6 +1,6 @@
 /** The Gems of this account over HTTP. */
 
-import api from "@/utils/api"
+import api from "@/platform/api/api"
 
 const one = (id, rest = "") => `/gems/${encodeURIComponent(id)}${rest}`
 const placePath = (bot, place) =>

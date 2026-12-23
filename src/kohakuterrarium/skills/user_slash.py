@@ -6,7 +6,8 @@ from kohakuterrarium.skills.registry import Skill
 def build_user_skill_turn(skill: Skill, arguments: str) -> str:
     """Render skill instructions and append non-empty user arguments.
 
-    The web chat reads the typed line back from this form (``utils/skillTurn.js``).
+    The web chat reads the typed line back from this form
+    (``features/chat/message/skillTurn.js``).
     """
     header = f'Please follow the "{skill.name}" skill:\n\n'
     body = skill.render_body().rstrip()
