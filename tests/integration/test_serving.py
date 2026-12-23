@@ -808,7 +808,7 @@ class TestServingIntegration:
                     pass
                 replies.write_text('{"script": ["I go on."]}', encoding="utf-8")
                 code, out = kt_serve("restart", "--dev", "--port", port)
-            assert code == 0 and "Waiting for alice" in out, out
+            assert code == 0 and "alice" in out and "the work so far" in out, out
             log = serve.log_path().read_text(encoding="utf-8")
             assert log.count("Application shutdown complete") == 1
             second = serve._load_state()
