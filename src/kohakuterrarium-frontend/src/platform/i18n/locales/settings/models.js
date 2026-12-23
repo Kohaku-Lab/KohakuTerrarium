@@ -41,7 +41,7 @@ export default {
     "settings.models.filter.ready": "Ready",
     "settings.models.metaContext": "{size} context",
     "settings.models.metaOutput": "{size} output",
-    "settings.models.metaKnobs": "{count} knobs",
+    "settings.models.metaKnobs": ({ count }) => `${count} knob${count === 1 ? "" : "s"}`,
     "settings.models.builtinHint":
       "Built-in presets are read-only. Clone one to get a copy you can change.",
     "settings.models.newPreset": "New preset",
@@ -100,7 +100,8 @@ export default {
     "settings.models.variations.target": "Target field",
     "settings.models.variations.valueType": "Value type",
     "settings.models.variations.noOptions": "No options yet.",
-    "settings.models.variations.optionCount": "{count} options",
+    "settings.models.variations.optionCount": ({ count }) =>
+      `${count} option${count === 1 ? "" : "s"}`,
     "settings.models.variations.scalePlaceholder": "low, medium, high",
     "settings.models.variations.addScale": "Add these",
     "settings.models.variations.perOption": "Different fields per option",
@@ -763,7 +764,8 @@ export default {
     "settings.models.variations.target": "Zielfeld",
     "settings.models.variations.valueType": "Werttyp",
     "settings.models.variations.noOptions": "Noch keine Optionen.",
-    "settings.models.variations.optionCount": "{count} Optionen",
+    "settings.models.variations.optionCount": ({ count }) =>
+      `${count} ${count === 1 ? "Option" : "Optionen"}`,
     "settings.models.variations.scalePlaceholder": "low, medium, high",
     "settings.models.variations.addScale": "Diese hinzufügen",
     "settings.models.variations.perOption": "Je Option andere Felder",

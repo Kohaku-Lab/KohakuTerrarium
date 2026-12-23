@@ -14,7 +14,7 @@ from kohakuterrarium.modules.user_command.base import (
 class WorkspaceCommand(BaseUserCommand):
     name = "workspace"
     aliases = ["pwd", "cwd"]
-    description = "Show or switch the agent's working directory: /workspace [<path>]"
+    description = "Show or switch the creature's working directory: /workspace [<path>]"
     layer = CommandLayer.AGENT
 
     async def _execute(
@@ -25,7 +25,7 @@ class WorkspaceCommand(BaseUserCommand):
             return UserCommandResult(error="No agent context.")
         ws = getattr(agent, "workspace", None)
         if ws is None:
-            return UserCommandResult(error="This agent has no workspace controller.")
+            return UserCommandResult(error="This creature has no workspace controller.")
         path = (args or "").strip()
         if not path:
             return UserCommandResult(output=f"Working directory: {ws.get()}")

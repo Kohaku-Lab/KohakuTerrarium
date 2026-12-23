@@ -13,13 +13,13 @@ def add_mcp(subparsers: Any) -> None:
     )
     mcp_logout_parser.add_argument("name", help="MCP server name")
     mcp_logout_parser.add_argument(
-        "--agent", default=None, help="Agent config instead of global registry"
+        "--agent", default=None, help="Creature config instead of global registry"
     )
     mcp_list_parser = mcp_sub.add_parser(
-        "list", help="List MCP servers from agent config"
+        "list", help="List MCP servers from creature config"
     )
     mcp_list_parser.add_argument(
-        "--agent", required=True, help="Path to agent config folder"
+        "--agent", required=True, help="Path to creature config folder"
     )
 
 

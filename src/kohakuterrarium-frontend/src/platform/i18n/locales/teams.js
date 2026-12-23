@@ -10,8 +10,8 @@ export default {
     "graph.team.livingFree": "Creatures alive below it: {n}, no limit",
     "graph.team.full": "Full: {used}/{limit}",
     "graph.team.giveMore": "Give room for {n} more",
-    "graph.team.fullHint":
-      "{used} creatures live below it, as many as may. It cannot spawn another one until one is removed or you give it more room.",
+    "graph.team.fullHint": ({ used }) =>
+      `${used === 1 ? "1 creature lives" : `${used} creatures live`} below it, as many as may. It cannot spawn another one until one is removed or you give it more room.`,
     "settings.spawn.title": "Room for spawned creatures",
     "settings.spawn.hint":
       "A creature you add spawns as many as it likes. These limits are for the creatures it spawns. They count every creature alive below one, whoever spawned it.",
@@ -130,8 +130,8 @@ export default {
     "graph.team.livingFree": "Lebende Kreaturen darunter: {n}, ohne Grenze",
     "graph.team.full": "Voll: {used}/{limit}",
     "graph.team.giveMore": "Platz für {n} mehr geben",
-    "graph.team.fullHint":
-      "Darunter leben {used} Kreaturen, mehr dürfen es nicht sein. Sie kann erst wieder eine erzeugen, wenn eine entfernt wird oder du mehr Platz gibst.",
+    "graph.team.fullHint": ({ used }) =>
+      `Darunter ${used === 1 ? "lebt 1 Kreatur" : `leben ${used} Kreaturen`}, mehr dürfen es nicht sein. Sie kann erst wieder eine erzeugen, wenn eine entfernt wird oder du mehr Platz gibst.`,
     "settings.spawn.title": "Platz für erzeugte Kreaturen",
     "settings.spawn.hint":
       "Eine Kreatur, die du hinzufügst, erzeugt so viele, wie sie will. Diese Grenzen gelten für die Kreaturen, die sie erzeugt. Gezählt wird jede lebende Kreatur darunter, egal wer sie erzeugt hat.",

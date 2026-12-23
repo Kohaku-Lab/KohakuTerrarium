@@ -11,6 +11,7 @@ from kohakuterrarium.modules.user_command.base import (
     ui_confirm,
     ui_notify,
 )
+from kohakuterrarium.utils.counted import counted
 
 
 async def _do_clear(context: UserCommandContext) -> str:
@@ -23,7 +24,7 @@ async def _do_clear(context: UserCommandContext) -> str:
     # Activity notification keeps frontends and the session event log synchronized.
     agent.output_router.notify_activity(
         "context_cleared",
-        f"Cleared {msgs} messages",
+        f"Cleared {counted(msgs, 'message')}",
         metadata={"messages_cleared": msgs, "context_tokens": 0},
     )
 
@@ -39,7 +40,7 @@ async def _do_clear(context: UserCommandContext) -> str:
             agent.controller.conversation.snapshot_messages(),
         )
 
-    return f"Conversation cleared ({msgs} messages removed from context)."
+    return f"Conversation cleared ({counted(msgs, 'message')} removed from context)."
 
 
 @register_user_command("clear")
@@ -72,9 +73,9 @@ class ClearCommand(BaseUserCommand):
 
         # Frontends without an input module must confirm before destructive clearing.
         return UserCommandResult(
-            output=f"Clear {msgs} messages?",
+            output=f"Clear {counted(msgs, 'message')}?",
             data=ui_confirm(
-                f"Clear {msgs} messages from conversation context?\n"
+                f"Clear {counted(msgs, 'message')} from conversation context?\n"
                 "Chat history will be preserved in the session log.",
                 action="clear",
                 action_args="--force",

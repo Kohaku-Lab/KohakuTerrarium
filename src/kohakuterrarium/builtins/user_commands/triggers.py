@@ -24,7 +24,7 @@ class TriggersCommand(BaseUserCommand):
             return UserCommandResult(error="No agent context.")
         tm = getattr(agent, "trigger_manager", None)
         if tm is None:
-            return UserCommandResult(output="No trigger manager on this agent.")
+            return UserCommandResult(output="No trigger manager on this creature.")
         try:
             entries = list(tm.list())
         except Exception as exc:

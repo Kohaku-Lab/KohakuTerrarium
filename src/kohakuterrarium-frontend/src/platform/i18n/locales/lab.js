@@ -73,7 +73,7 @@ export default {
     "lab.history.lastRan": "Where it last ran",
     "lab.history.resumeInspector": "Resume with inspector",
     "lab.history.fork": "fork",
-    "lab.history.forks": "{n} forks",
+    "lab.history.forks": ({ n }) => `${n} fork${n === 1 ? "" : "s"}`,
     "lab.history.migrated": "migrated v{v}",
     "lab.history.status.running": "running",
     "lab.history.status.crashed": "cut off",

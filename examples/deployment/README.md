@@ -1,7 +1,12 @@
 # Deployment examples
 
 Reference Docker compose files and a reverse-proxy template for the
-three KohakuTerrarium 1.5 deployment shapes.
+three KohakuTerrarium deployment shapes.
+
+The images are `ghcr.io/kohaku-lab/kohakuterrarium` (host and worker in one),
+`-host` and `-client`. The files take the newest stable release; set
+`KT_VERSION` in the environment or in a `.env` file beside the compose file to
+stay on one, the same on every machine.
 
 ## Pick a compose file
 

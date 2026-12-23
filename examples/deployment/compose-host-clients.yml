@@ -14,7 +14,7 @@
 
 services:
   host:
-    image: ghcr.io/kohaku-blueleaf/kohakuterrarium-host:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium-host:${KT_VERSION:-latest}
     container_name: kt-host
     restart: unless-stopped
     ports:
@@ -30,7 +30,7 @@ services:
       - kt_host_token
 
   worker-cpu:
-    image: ghcr.io/kohaku-blueleaf/kohakuterrarium-client:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium-client:${KT_VERSION:-latest}
     container_name: kt-worker-cpu
     restart: unless-stopped
     depends_on:
@@ -46,7 +46,7 @@ services:
       - kt_host_token
 
   worker-gpu:
-    image: ghcr.io/kohaku-blueleaf/kohakuterrarium-client:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium-client:${KT_VERSION:-latest}
     container_name: kt-worker-gpu
     restart: unless-stopped
     depends_on:

@@ -41,11 +41,13 @@ from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.tool.base import ExecutionMode
 from kohakuterrarium.parsing import (
+    AssistantImageEvent,
     CommandResultEvent,
     SubAgentCallEvent,
     TextEvent,
     ToolCallEvent,
 )
+from kohakuterrarium.session.pearls.generated import keep_generated
 from kohakuterrarium.utils.logging import get_logger
 
 _BG_PLACEHOLDER = (
@@ -344,6 +346,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 if isinstance(parse_event, TextEvent):
                     round_text.append(parse_event.text)
                 await self.output_router.route(parse_event)
+                if isinstance(parse_event, AssistantImageEvent):
+                    title = parse_event.revised_prompt or ""
+                    await keep_generated(self, [parse_event.url], title)
 
         return _TurnResult(
             handles=handles,

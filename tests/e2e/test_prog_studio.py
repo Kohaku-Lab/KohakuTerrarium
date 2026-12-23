@@ -737,7 +737,7 @@ class TestProgStudioJourney:
             assert studio.identity.llm.delete_profile("house-model", "openai") is True
             assert studio.identity.llm.list_profiles() == []
             # The user backend deletes cleanly; built-ins cannot be deleted.
-            assert studio.identity.llm.delete_backend("acme") is True
+            assert studio.identity.llm.delete_backend("acme").name == "acme"
             with pytest.raises(ValueError):
                 studio.identity.llm.delete_backend("openai")
 

@@ -45,7 +45,10 @@ const DiffView = {
   props: ["original", "modified", "language"],
   template: "<div data-test='diff'>{{ original }}|{{ modified }}|{{ language }}</div>",
 }
-const CodeFileView = { props: ["text"], template: "<pre data-test='code'>{{ text }}</pre>" }
+const CodeFileView = {
+  props: ["text", "language"],
+  template: "<pre data-test='code' :data-language='language'>{{ text }}</pre>",
+}
 
 let wrapper, canvas, ctx, chat
 beforeEach(() => {
@@ -130,6 +133,35 @@ describe("CanvasSide", () => {
     expect(at("pearl-notice").exists()).toBe(false)
     expect(at("diff").exists()).toBe(false)
     expect(at("frame").text()).toBe("<p>v2</p>")
+  })
+
+  it("draws a document, shows its source, and compares two versions of its text", async () => {
+    pearlsAPI.version.mockImplementation(async (_scope, _pearl, id) => ({ text: `# ${id}` }))
+    const text = { media_type: "text/markdown" }
+    await open([{ ...page(version(1, undefined, text), version(2, undefined, text)), kind: "doc" }])
+    expect(at("pearl-doc").find("h1").text()).toBe("v2")
+    expect(at("frame").exists()).toBe(false)
+    await click("canvas-source")
+    expect(at("code").text()).toBe("# v2")
+    await click("canvas-versions")
+    await wrapper.findAll("[data-test='canvas-version']")[1].trigger("click")
+    await flushPromises()
+    await click("pearl-compare")
+    expect(at("diff").text()).toBe("# v1|# v2|markdown")
+    await click("canvas-more")
+    expect(at("canvas-fullscreen").exists()).toBe(false)
+    pearlsAPI.blob.mockResolvedValue(new Blob(["# v1"]))
+    await click("canvas-download")
+    expect(saveBlob.mock.calls[0][1]).toBe("Plan.md")
+  })
+
+  it("shows code with its language and no source button", async () => {
+    pearlsAPI.version.mockResolvedValue({ text: "x = 1" })
+    const code = version(1, { kind: "made" }, { title: "a.py", media_type: "text/plain" })
+    await open([{ pearl_id: "p1", kind: "code", title: "a.py", versions: [code] }])
+    expect(at("code").text()).toBe("x = 1")
+    expect(at("code").attributes("data-language")).toBe("python")
+    expect(at("canvas-source").exists()).toBe(false)
   })
 
   it("compares the data when two versions share one page", async () => {

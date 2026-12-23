@@ -32,8 +32,8 @@ export default {
     "audit.devices.unused.title": "Paired devices not used for {days} days",
     "audit.devices.unused.meaning":
       "They can still get in. The date is the last use; remove a device you no longer have.",
-    "audit.accounts.full.title":
-      "{count} accounts besides the administrators may do everything here",
+    "audit.accounts.full.title": ({ count }) =>
+      `${count} account${count === 1 ? "" : "s"} besides the administrators may do everything here`,
     "audit.accounts.full.meaning":
       "They can run commands and in effect read everything on this computer. A limited account gets only the folders you name.",
     "audit.level.note": "Only for your information",
@@ -321,7 +321,7 @@ export default {
     "audit.lab.unencrypted.title": "암호화 없이 연결된 기기",
     "audit.lab.unencrypted.meaning":
       "중간 네트워크에 있는 다른 사람이 laboratory 토큰, 대화, 모델 로그인 정보 등 전송되는 내용을 읽을 수 있습니다. VPN 안에서는 문제가 되지 않습니다.",
-    "audit.approvals.off.title": "새 세션에서 creature가 바꾸기 전에 묻지 않습니다",
+    "audit.approvals.off.title": "새 세션에서 크리처가 바꾸기 전에 묻지 않습니다",
     "audit.approvals.off.meaning": "묻지 않고 파일을 바꾸고 명령을 실행합니다.",
     "audit.creatures.free.title": "묻지 않고 바꾸는 실행 중인 크리처",
     "audit.creatures.free.meaning": "묻지 않고 파일을 바꾸고 명령을 실행합니다.",
@@ -339,7 +339,7 @@ export default {
       "명령을 가둘 수 있는 것은 macOS와 최신 Linux뿐입니다. 여기서는 파일과 웹 도구는 확인하지만 셸 명령이 하는 일은 확인하지 못합니다.",
     "audit.browser.own_servers.title": "KohakuTerrarium 자체를 열 수 있는 브라우저",
     "audit.browser.own_servers.meaning":
-      "creature가 방문한 웹 페이지가 KohakuTerrarium을 조작할 수 있습니다. 브라우저 플러그인 옵션에서 allow_host_api를 끌 수 있습니다.",
+      "크리처가 방문한 웹 페이지가 KohakuTerrarium을 조작할 수 있습니다. 브라우저 플러그인 옵션에서 allow_host_api를 끌 수 있습니다.",
   },
   de: {
     "audit.section": "Prüfen",
@@ -375,7 +375,8 @@ export default {
     "audit.devices.unused.title": "Gekoppelte Geräte, die seit {days} Tagen niemand benutzt hat",
     "audit.devices.unused.meaning":
       "Sie kommen weiterhin herein. Das Datum ist die letzte Nutzung; entferne Geräte, die du nicht mehr hast.",
-    "audit.accounts.full.title": "{count} Konten außer den Administratoren dürfen hier alles",
+    "audit.accounts.full.title": ({ count }) =>
+      `${count === 1 ? "1 Konto außer den Administratoren darf" : `${count} Konten außer den Administratoren dürfen`} hier alles`,
     "audit.accounts.full.meaning":
       "Sie können Befehle ausführen und praktisch alles auf diesem Computer lesen. Ein eingeschränktes Konto bekommt nur die Ordner, die du nennst.",
     "audit.level.note": "Nur zur Information",

@@ -27,7 +27,7 @@ export default {
   "settings.providers.more": "更多操作",
   "settings.providers.removeProvider": "移除提供者",
 
-  "common.agent": "生物配置",
+  "common.agent": "生物",
   "common.cached": "已快取",
   "common.cancel": "取消",
   "resumeImages.title": "歷史圖片無法使用",
@@ -553,7 +553,7 @@ export default {
   "chat.processingRetryBg": "KohakUwUing... (等待重試… + {n} 個背景任務)",
   "chat.processingStreaming": "KohakUwUing...（生成中）",
   "chat.processingStreamingBg": "KohakUwUing...（生成中 + {n} 個背景任務）",
-  "chat.writingApp": "正在撰寫應用程式… {size}",
+  "chat.writingCanvas": "正在寫畫布上的內容… {size}",
   "chat.writingTool": "正在撰寫 {tool} 參數… {size}",
   "app.reload": "重新載入",
   "app.source": "檢視原始碼",

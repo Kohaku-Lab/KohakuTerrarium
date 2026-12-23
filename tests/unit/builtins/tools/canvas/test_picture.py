@@ -1,9 +1,7 @@
-"""Unit tests for :class:`CanvasImageTool`.
+"""Unit tests for :mod:`kohakuterrarium.builtins.tools.canvas.picture`.
 
-The tool is the promote door: a local image path becomes a pinned
-``ImagePart`` plus ``canvas_preview.kind == "image"``. ``read`` of the
-same file must stay a look-up, so this test pins the metadata the
-Studio canvas actually keys on.
+A local image path becomes an ``ImagePart`` plus ``canvas_preview.kind ==
+"image"``, the metadata the page's canvas keys on.
 """
 
 from pathlib import Path
@@ -19,9 +17,12 @@ from kohakuterrarium.session.pearls.read import (
     version_content,
 )
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.builtins.tools.media.canvas_image import CanvasImageTool
+from kohakuterrarium.builtins.tools.canvas import picture as mod
+from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.modules.tool.base import ToolContext
 from tests.helpers.pearl_agents import RecordedAgent
+
+IMAGE = {"action": "make", "kind": "image"}
 
 
 class _Store:
@@ -89,8 +90,8 @@ class TestCanvasImagePromotes:
                 Image.new("RGB", (2, 2), color).save(path)
                 paths.append(path)
             ctx = _ctx(tmp_path, agent=_Agent(store))
-            first = await CanvasImageTool()._execute({"path": str(paths[0])}, ctx)
-            second = await CanvasImageTool()._execute({"path": str(paths[1])}, ctx)
+            first = await CanvasTool()._execute({**IMAGE, "path": str(paths[0])}, ctx)
+            second = await CanvasTool()._execute({**IMAGE, "path": str(paths[1])}, ctx)
             first_url = _image_part(first).url
             second_url = _image_part(second).url
             assert first_url != second_url
@@ -102,8 +103,10 @@ class TestCanvasImagePromotes:
 
             original = paths[0].read_bytes()
             Image.new("RGB", (2, 2), "green").save(paths[0])
-            updated = await CanvasImageTool()._execute({"path": str(paths[0])}, ctx)
-            repeated = await CanvasImageTool()._execute({"path": str(paths[0])}, ctx)
+            updated = await CanvasTool()._execute({**IMAGE, "path": str(paths[0])}, ctx)
+            repeated = await CanvasTool()._execute(
+                {**IMAGE, "path": str(paths[0])}, ctx
+            )
             assert _image_part(updated).url != first_url
             assert _image_part(repeated).url == _image_part(updated).url
             relative = unquote(first_url.split("/artifacts/", 1)[1])
@@ -118,7 +121,9 @@ class TestCanvasImagePromotes:
             ctx = _ctx(tmp_path, agent=agent)
             for color in ("red", "red", "blue"):
                 Image.new("RGB", (2, 2), color).save(tmp_path / "chart.png")
-                result = await CanvasImageTool()._execute({"path": "chart.png"}, ctx)
+                result = await CanvasTool()._execute(
+                    {**IMAGE, "path": "chart.png"}, ctx
+                )
                 assert result.error is None
             await agent.recorder.drain()
             (pearl,) = list_pearls(store, "alice")
@@ -139,27 +144,29 @@ class TestCanvasImagePromotes:
     async def test_rejects_unsupported_decoded_format(self, tmp_path):
         path = tmp_path / "disguised.png"
         Image.new("RGB", (2, 2), "red").save(path, "TIFF")
-        result = await CanvasImageTool()._execute({"path": str(path)}, _ctx(tmp_path))
+        result = await CanvasTool()._execute(
+            {**IMAGE, "path": str(path)}, _ctx(tmp_path)
+        )
         assert result.error
         assert "unsupported" in result.error
         assert result.metadata.get("canvas_preview") is None
 
     async def test_missing_path_errors(self, tmp_path):
-        result = await CanvasImageTool()._execute({}, _ctx(tmp_path))
+        result = await CanvasTool()._execute(dict(IMAGE), _ctx(tmp_path))
         assert result.error
         assert result.metadata.get("canvas_preview") is None
 
     async def test_missing_file_errors(self, tmp_path):
-        result = await CanvasImageTool()._execute(
-            {"path": str(tmp_path / "gone.png")}, _ctx(tmp_path)
+        result = await CanvasTool()._execute(
+            {**IMAGE, "path": str(tmp_path / "gone.png")}, _ctx(tmp_path)
         )
         assert result.error
         assert "not found" in result.error.lower()
         assert result.metadata.get("canvas_preview") is None
 
     async def test_directory_errors(self, tmp_path):
-        result = await CanvasImageTool()._execute(
-            {"path": str(tmp_path)}, _ctx(tmp_path)
+        result = await CanvasTool()._execute(
+            {**IMAGE, "path": str(tmp_path)}, _ctx(tmp_path)
         )
         assert result.error
         assert result.metadata.get("canvas_preview") is None
@@ -167,21 +174,25 @@ class TestCanvasImagePromotes:
     async def test_non_image_errors(self, tmp_path):
         txt = tmp_path / "notes.txt"
         txt.write_text("hello")
-        result = await CanvasImageTool()._execute({"path": str(txt)}, _ctx(tmp_path))
+        result = await CanvasTool()._execute(
+            {**IMAGE, "path": str(txt)}, _ctx(tmp_path)
+        )
         assert result.error
         assert result.metadata.get("canvas_preview") is None
 
     async def test_corrupt_png_errors(self, tmp_path):
         bad = tmp_path / "bad.png"
         bad.write_bytes(b"not an image")
-        result = await CanvasImageTool()._execute({"path": str(bad)}, _ctx(tmp_path))
+        result = await CanvasTool()._execute(
+            {**IMAGE, "path": str(bad)}, _ctx(tmp_path)
+        )
         assert result.error
         assert result.metadata.get("canvas_preview") is None
 
     async def test_path_guard_blocks(self, tmp_path):
         png = _png(tmp_path / "secret.png")
-        result = await CanvasImageTool()._execute(
-            {"path": str(png)},
+        result = await CanvasTool()._execute(
+            {**IMAGE, "path": str(png)},
             _ctx(tmp_path, path_guard=_Guard("blocked by policy")),
         )
         assert result.error == "blocked by policy"
@@ -189,7 +200,9 @@ class TestCanvasImagePromotes:
 
     async def test_promotes_without_session_store(self, tmp_path):
         png = _png(tmp_path / "out.png")
-        result = await CanvasImageTool()._execute({"path": str(png)}, _ctx(tmp_path))
+        result = await CanvasTool()._execute(
+            {**IMAGE, "path": str(png)}, _ctx(tmp_path)
+        )
         assert result.success
         preview = result.metadata["canvas_preview"]
         resolved = png.resolve()
@@ -206,8 +219,8 @@ class TestCanvasImagePromotes:
     async def test_copies_into_session_artifacts(self, tmp_path):
         png = _png(tmp_path / "shot.png")
         store = _Store(tmp_path)
-        result = await CanvasImageTool()._execute(
-            {"path": str(png)},
+        result = await CanvasTool()._execute(
+            {**IMAGE, "path": str(png)},
             _ctx(tmp_path, agent=_Agent(store)),
         )
         assert result.success
@@ -229,25 +242,19 @@ class TestCanvasImagePromotes:
                 raise RuntimeError("disk full")
 
         png = _png(tmp_path / "x.png")
-        result = await CanvasImageTool()._execute(
-            {"path": str(png)},
+        result = await CanvasTool()._execute(
+            {**IMAGE, "path": str(png)},
             _ctx(tmp_path, agent=_Agent(_BadStore())),
         )
         assert result.success
         assert result.metadata["canvas_preview"]["content"] == png.resolve().as_uri()
 
     async def test_too_large_errors(self, tmp_path, monkeypatch):
-        from kohakuterrarium.builtins.tools.media import canvas_image as mod
-
         png = _png(tmp_path / "big.png")
         monkeypatch.setattr(mod, "MAX_IMAGE_BYTES", 1)
-        result = await CanvasImageTool()._execute({"path": str(png)}, _ctx(tmp_path))
+        result = await CanvasTool()._execute(
+            {**IMAGE, "path": str(png)}, _ctx(tmp_path)
+        )
         assert result.error
         assert "large" in result.error.lower()
         assert result.metadata.get("canvas_preview") is None
-
-
-def test_registered_as_builtin():
-    from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
-
-    assert get_builtin_tool("canvas_image") is not None

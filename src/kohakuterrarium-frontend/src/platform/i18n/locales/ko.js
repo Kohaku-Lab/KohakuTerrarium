@@ -28,7 +28,7 @@ export default {
   "settings.providers.removeProvider": "제공자 제거",
 
   "lab.library.title": "라이브러리",
-  "common.agent": "에이전트",
+  "common.agent": "크리처",
   "common.cached": "캐시됨",
   "common.cancel": "취소",
   "common.back": "뒤로",
@@ -473,7 +473,7 @@ export default {
   "chat.processingRetryBg": "KohakUwUing... (재시도 대기 중… + 백그라운드 {n}개)",
   "chat.processingStreaming": "KohakUwUing... (스트리밍 중)",
   "chat.processingStreamingBg": "KohakUwUing... (스트리밍 중 + 백그라운드 {n}개)",
-  "chat.writingApp": "앱 작성 중… {size}",
+  "chat.writingCanvas": "캔버스에 쓰는 중… {size}",
   "chat.writingTool": "{tool} 인수 작성 중… {size}",
   "app.reload": "새로고침",
   "app.source": "소스 보기",

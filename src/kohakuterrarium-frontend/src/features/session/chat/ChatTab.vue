@@ -45,7 +45,6 @@ import { channelMembers } from "@/features/session/model/sessionModel"
 import { useV2T } from "@/features/session/model/v2Strings"
 import SideView from "@/features/session/side/SideView.vue"
 import { useDensity } from "@/platform/device/useDensity"
-import { provideCodePin } from "@/features/chat/markdown/codePin"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
@@ -82,7 +81,6 @@ provide(WIDGET_SURFACE_KEY, {
     if (surface === "canvas") canvas.showWidget(widgetId)
   },
 })
-provideCodePin((block) => canvas.locals.pinBlock(block))
 function setMembersOpen(value) {
   membersOpen.value = value
   writeLocalPref(MEMBERS_KEY, value ? "1" : "0")

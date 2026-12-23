@@ -31,6 +31,7 @@ from kohakuterrarium.modules.output.event import NobodyAnsweredError
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.tool.base import BaseTool, Tool, ToolResult
 from kohakuterrarium.parsing.events import ToolCallEvent
+from kohakuterrarium.session.pearls.generated import MADE_OF, keep_generated
 from kohakuterrarium.utils.file.guard import noting_outside_paths
 from kohakuterrarium.utils.limits import current_limits, runs_code, under
 from kohakuterrarium.utils.logging import get_logger
@@ -351,6 +352,9 @@ class Executor(ExecutorContextMixin):
                     result = await execute(args)
             if notes and result.success:
                 result.output = with_note(result.output, "\n".join(notes))
+            made_of = None
+            if isinstance(result.metadata, dict):
+                made_of = result.metadata.pop(MADE_OF, None)
             max_output = tool.config.max_output if isinstance(tool, BaseTool) else 0
             normalized, metadata = normalize_tool_result(
                 tool,
@@ -359,6 +363,9 @@ class Executor(ExecutorContextMixin):
                 job_id=job_id,
                 artifact_store=self._artifact_store,
             )
+            if made_of:
+                urls = [kept["url"] for kept in metadata.get("artifacts") or []]
+                await keep_generated(self._agent, urls, **made_of)
             job_result = JobResult(
                 job_id=job_id,
                 output=normalized.output,

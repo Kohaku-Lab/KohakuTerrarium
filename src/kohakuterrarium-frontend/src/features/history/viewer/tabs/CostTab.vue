@@ -158,7 +158,7 @@ function tooltipFor(turn) {
   const parts = [`#${turn.turn_index}`]
   if (turn.cost_usd != null) parts.push(`$${Number(turn.cost_usd).toFixed(3)}`)
   parts.push(`${turn.tokens_in || 0} in / ${turn.tokens_out || 0} out / ${turn.tokens_cached || 0} cached`)
-  if (turn.breakdown?.length) parts.push(`${turn.breakdown.length} agent${turn.breakdown.length === 1 ? "" : "s"}`)
+  if (turn.breakdown?.length) parts.push(t("sessionViewer.cost.nAgents", { n: turn.breakdown.length }))
   return parts.join("  ·  ")
 }
 

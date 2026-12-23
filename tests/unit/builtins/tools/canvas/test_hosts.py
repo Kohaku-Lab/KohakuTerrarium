@@ -1,8 +1,8 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.tools.app.hosts`."""
+"""Unit tests for :mod:`kohakuterrarium.builtins.tools.canvas.hosts`."""
 
 import pytest
 
-from kohakuterrarium.builtins.tools.app.hosts import PRESETS, parse_allowed_hosts
+from kohakuterrarium.builtins.tools.canvas.hosts import PRESETS, parse_allowed_hosts
 
 
 def test_default_is_the_common_preset_with_fonts_and_tailwind():
