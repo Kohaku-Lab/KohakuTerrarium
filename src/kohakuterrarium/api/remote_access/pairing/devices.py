@@ -49,7 +49,7 @@ class DeviceStore:
     def __init__(self, path: Path, clock: Callable[[], float] = time.time) -> None:
         self._path = path
         self._clock = clock
-        self._stamp: tuple[int, int] | None = None
+        self._stamp: tuple[int, int, int] | None = None
         self._devices: dict[str, Device] = {}
 
     def all(self) -> list[Device]:
@@ -110,7 +110,8 @@ class DeviceStore:
         except FileNotFoundError:
             self._stamp, self._devices = None, {}
             return
-        stamp = (stat.st_mtime_ns, stat.st_size)
+        # Every write makes a new file; two within one clock tick differ in its number.
+        stamp = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
         if stamp == self._stamp:
             return
         try:
@@ -138,6 +139,7 @@ class DeviceStore:
             edit(devices)
             rows = [asdict(device) for device in devices.values()]
             write_json(self._path, {"version": 1, "devices": rows})
+            self._stamp = None
             self._load()
 
 

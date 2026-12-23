@@ -499,7 +499,9 @@ class Controller:
                     tool_name=tc.name,
                     tool_args=tc.arguments[:100],
                 )
-                call_args = {**tc.parsed_arguments(), "_tool_call_id": tc.id}
+                name, call_args = self.registry.current_call(
+                    tc.name, {**tc.parsed_arguments(), "_tool_call_id": tc.id}
+                )
                 if tc.name in known_subagents:
                     pending_native_events.append(
                         SubAgentCallEvent(
@@ -508,11 +510,7 @@ class Controller:
                     )
                 else:
                     pending_native_events.append(
-                        ToolCallEvent(
-                            name=self.registry.current_name(tc.name),
-                            args=call_args,
-                            raw=tc.arguments,
-                        )
+                        ToolCallEvent(name=name, args=call_args, raw=tc.arguments)
                     )
             append_kwargs["tool_calls"] = tool_calls_data
 

@@ -162,12 +162,18 @@ class LiveHistoryIndex:
     # -- background work ---------------------------------------------------
 
     async def _bring_up(
-        self, kind: str, work: Callable[[], Coroutine], deadline: float
+        self,
+        kind: str,
+        work: Callable[[], Coroutine],
+        deadline: float,
+        *,
+        once: bool = False,
     ) -> bool:
         """Run ``work`` as the job of its kind; whether it ended in time.
 
         A job already running may have started before the newest events, so
-        it is joined first and ``work`` follows it. Raises what the job raised.
+        it is joined first and ``work`` follows it, except for work that is
+        needed only ``once``. Raises what the job raised.
         """
         running = self._jobs.get(kind)
         if running is not None and not running.task.done():
@@ -175,6 +181,9 @@ class LiveHistoryIndex:
                 return False
             if not await running.wait(deadline):
                 return False
+            if once:
+                running.task.result()
+                return True
         job = self._jobs.get(kind)
         if job is None or job.task.done():
             job = _Job(work(), external=kind in _MODEL_JOBS)
@@ -317,7 +326,7 @@ class LiveHistoryIndex:
     ) -> tuple[list | None, str | None]:
         """Rank by meaning; ``(None, None)`` when no model is configured."""
         if self._embedder is None and not await self._bring_up(
-            "model", lambda: self._load_model(create, config), deadline
+            "model", lambda: self._load_model(create, config), deadline, once=True
         ):
             raise TimeoutError("The embedding model is still loading")
         if isinstance(self._embedder, NullEmbedder):

@@ -3,7 +3,7 @@
     <div v-if="!bus.columns.length" class="h-full flex items-center justify-center text-sm text-warm-500">{{ t("graph.empty.title") }}</div>
     <div v-else class="kt-bus-grid relative" :style="{ width: `${HEAD + bus.columns.length * COL + 24}px` }">
       <div v-if="bus.bands.length" class="kt-bus-sticky-top flex" :style="{ paddingLeft: `${HEAD}px` }">
-        <div v-for="band in bus.bands" :key="band.id" class="kt-bus-band-head" :style="{ width: `${band.span * COL}px` }">
+        <div v-for="(band, i) in bus.bands" :key="band.id" class="kt-bus-band-head" :style="{ width: `${band.span * COL}px`, marginLeft: i ? 0 : `${band.start * COL}px` }">
           <span :class="[groupIcon(band.kind), band.kind === 'control' ? 'text-iolite' : '']" />
           <span class="truncate">{{ band.group ? groupTitle(band.group, t) : band.label }}</span>
         </div>
@@ -22,7 +22,8 @@
               <span class="flex-1" />
               <button class="kt-graph-more" :title="t('graph.menu.more')" @click.stop="menu($event, { kind: 'creature', item: col.creature }, col.id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
             </div>
-            <div class="text-[10px] text-warm-500 truncate font-mono">{{ col.creature.model || col.creature.configName }}</div>
+            <FullBadge v-if="col.creature.full" :creature="col.creature" />
+            <div v-else class="text-[10px] text-warm-500 truncate font-mono">{{ col.creature.model || col.creature.configName }}</div>
           </div>
         </div>
       </div>

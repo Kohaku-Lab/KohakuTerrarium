@@ -29,6 +29,7 @@ from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.builtins.kt_ui.markup import convert_block
 from kohakuterrarium.builtins.ktui.servers import running_sessions
 from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
+from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.builtins.tools.bash.bash import BashTool
 from kohakuterrarium.core.agent import Agent
@@ -56,6 +57,7 @@ from kohakuterrarium.studio.setup import state as setup_state
 from kohakuterrarium.studio.setup.detect import local_servers, logins
 from kohakuterrarium.studio.setup.start import practice_folder
 from kohakuterrarium.studio.setup.tutorial import run as tutorial
+from kohakuterrarium.terrarium.spawn.budget import spawn_limit
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from tests.helpers.fake_model_server import fake_model_server
@@ -1472,6 +1474,38 @@ class TestKtuiWorkflow:
             app.inject({"key": "t"})
             await says("t stop", "● other")
             assert other.is_running
+            # how far its team may grow, and a channel: changed in a form in the picture's place
+            await says("created by", "you or the recipe", "below it")
+            app.inject({"key": "e"})
+            await says("What other may spawn", "First generation", "Save")
+            app.inject({"key": "right"}, *[{"key": "tab"}] * 2, {"key": "enter"})
+            await says("other: limits changed")
+            await says("new ones", "at most 32 below each")
+            app.inject({"key": "down"}, {"key": "left"}, {"key": "left"})
+            await says("x remove   e edit", "# review")
+            app.inject({"key": "e"})
+            await says("Channel #review", "Members")
+            app.inject(*({"key": k} for k in ("tab", "right", "tab", "enter")))
+            await says("#review is changed")
+            assert graph.channels["review"].closed
+            app.inject({"key": "u"})
+            await _until(lambda: not graph.channels["review"].closed, "open again")
+            # one that created another: what becomes of that one is asked
+            kid = _creature(monkeypatch, tmp_path, [], "kid")
+            await engine.add_creature(
+                kid, graph=helper.graph_id, parent_creature_id="other"
+            )
+            await _until(lambda: "kid" in shell.entries, "the child")
+            assert spawn_limit(engine.get_creature("kid")) == 32
+            app.inject({"key": "right"}, {"key": "right"}, {"key": "up"})
+            await says("1 alive, no limit")
+            app.inject({"key": "x"})
+            await says("do not remove other", "remove everything below it too (1)")
+            app.inject({"key": "enter"})
+            await _until(lambda: "do not remove" not in "\n".join(app.screen()), "kept")
+            assert {"other", "kid"} <= set(graph.creature_ids)
+            await engine.remove_creature("kid", split=False)
+            await _until(lambda: "kid" not in shell.entries, "the child gone")
             # a creature is removed after a question; the picture moves on to its neighbour
             app.inject({"key": "x"})
             await says("Remove other?")
@@ -1798,6 +1832,15 @@ class TestKtuiWorkflow:
         await session.drop()
         await _until(lambda: bool(redrawn) and session.connected, "reconnected again")
         assert "# ops" in _left(app) and "back again" not in screen(), "the page stays"
+        engine, cid = session.engine, focus.creature_id
+        await engine.update_channel(
+            session_id, "ops", description="on call", closed=True
+        )
+        ops = engine.get_graph(session_id).channels["ops"]
+        assert (ops.description, ops.closed, ops.creator) == ("on call", True, None)
+        await engine.set_spawn_budget(cid, first=5, ratio=0.25)
+        assert growth(engine.get_creature(cid)) == Growth(True, None, 5, 5, 0.25)
+        await _until(lambda: "at most 5 below each" in screen(), "the limits there")
         app.inject({"key": "u"})
         await _until(lambda: "ops" not in wired()[0], "undone in the server")
         app.inject({"key": "alt+1"})

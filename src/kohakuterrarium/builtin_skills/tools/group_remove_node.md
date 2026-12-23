@@ -1,6 +1,6 @@
 ---
 name: group_remove_node
-description: 'Remove a member of your team. Use it when its work is finished. Not for stopping one for now - use group_stop_node.'
+description: 'Remove a member of your team. Use it when its work is finished. Not for stopping one for now - use group_control_node.'
 category: builtin
 tags: [group]
 ---
