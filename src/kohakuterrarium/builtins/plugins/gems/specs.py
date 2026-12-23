@@ -32,7 +32,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                 ),
                 "last": {
                     "type": "integer",
-                    "description": "How many exchanges (3) or channel messages (10) to read.",
+                    "description": "How many exchanges (3) or channel messages (10).",
                 },
             },
         },
@@ -72,9 +72,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                     "a channel of a chat app, or 'user'."
                 ),
                 "text": _TEXT,
-                "reply_to": _text(
-                    "Id of the channel message this answers, as kt_look shows it."
-                ),
+                "reply_to": _text("Id of the channel message it answers."),
                 "files": {
                     "type": "array",
                     "items": _TEXT,
