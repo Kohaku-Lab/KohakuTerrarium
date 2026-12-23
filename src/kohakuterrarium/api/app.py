@@ -193,6 +193,9 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     subagents as sessions_creatures_subagents,
 )
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    waiting as sessions_creatures_waiting,
+)
 from kohakuterrarium.api.studio import build_studio_router
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.persistence.session_index import close_session_index
@@ -321,6 +324,7 @@ async def lifespan(app: FastAPI):
         mirror_dir = Path(_session_dir()) / "mirror"
         mirror_writer = SessionMirrorWriter(host_engine, mirror_dir)
         record.saved_owner = mirror_writer.owner_of
+        record.saved_title = mirror_writer.title_of
         app.state.lab_record = record
         # Membership events are the source of truth for the service's remote registry.
         membership_task = asyncio.create_task(
@@ -1002,6 +1006,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_chat.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_creatures_waiting.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_creatures_memory.router, prefix="/api/sessions", tags=["sessions"]

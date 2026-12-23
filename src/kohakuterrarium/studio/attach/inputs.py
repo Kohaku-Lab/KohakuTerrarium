@@ -5,12 +5,14 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
-from uuid import uuid4
 
-from kohakuterrarium.laboratory.delivery.held import Delivery
+from kohakuterrarium.studio.attach.held_inputs import (
+    ChatPlace,
+    confirmed_as,
+    hand_over,
+)
 from kohakuterrarium.studio.node.attach.input_ops import CONFIRMS_INPUT, INPUT_TAKEN
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
-from kohakuterrarium.terrarium.service.limited import typing_as
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
 from kohakuterrarium.utils.logging import get_logger
 
@@ -20,23 +22,6 @@ logger = get_logger(__name__)
 _LOOK_SECONDS = 1.0
 
 SayToClient = Callable[[dict[str, Any]], Awaitable[None]]
-
-
-@dataclass
-class ChatPlace:
-    """The arguments an ``attach.chat`` stream was opened with."""
-
-    session_id: str
-    creature_id: str
-    called: str
-
-    def to_args(self, authority: CommandAuthority) -> dict[str, Any]:
-        return {
-            "session_id": self.session_id,
-            "creature_id": self.creature_id,
-            "called": self.called,
-            "authority": authority.identity(),
-        }
 
 
 @dataclass
@@ -74,8 +59,8 @@ class TypedInputs:
             return
         kind = frame.get("type")
         if kind == "input":
-            sent_as = uuid4().hex
-            frame = {**frame, CONFIRMS_INPUT: sent_as}
+            frame = confirmed_as(frame)
+            sent_as = frame[CONFIRMS_INPUT]
             one = _Open(stream, place, frame)
             if self._messages.has_waiting(place.creature_id):
                 self._send_on(one)
@@ -126,28 +111,7 @@ class TypedInputs:
         self._open.clear()
 
     def _send_on(self, one: _Open) -> None:
-        node = one.stream.node
-        creature = one.place.creature_id
-        args = {**one.place.to_args(self._authority), "frame": one.frame}
-        with typing_as(self._authority):
-            message, sending = self._messages.put(
-                creature,
-                lambda worker: worker.node_call(
-                    "attach.input", args, creature=creature
-                ),
-                lambda: self._service.home_of(creature) or node,
-            )
-
-        def note(done: asyncio.Future) -> None:
-            if not done.cancelled() and done.result() is Delivery.LOST:
-                logger.warning(
-                    "input not delivered",
-                    creature_id=creature,
-                    machine=node,
-                    reason=str(message.failure),
-                )
-
-        sending.add_done_callback(note)
+        hand_over(self._service, self._authority, one.place, one.stream.node, one.frame)
 
 
 def _waits(one: _Open) -> dict[str, Any]:
@@ -160,4 +124,4 @@ def _waits(one: _Open) -> dict[str, Any]:
     }
 
 
-__all__ = ["ChatPlace", "TypedInputs"]
+__all__ = ["TypedInputs"]

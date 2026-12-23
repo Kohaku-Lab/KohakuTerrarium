@@ -4,7 +4,7 @@ from fastapi import HTTPException
 
 from kohakuterrarium.studio.attach.session_creature import earlier_names
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
-from kohakuterrarium.terrarium.multi_node.routing import unheard_home
+from kohakuterrarium.terrarium.multi_node.routing import unheard_creature
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -84,11 +84,10 @@ async def resolve_creature_id(
             f"creature name {name_or_id!r} is ambiguous in this session",
         )
     if isinstance(service, MultiNodeTerrariumService):
-        if (home := unheard_home(service, name_or_id, session_id)) is not None:
-            node, connected = home
-            if connected:
-                raise HTTPException(504, f"machine {node!r} does not answer")
-            raise HTTPException(404, f"machine {node!r} is not connected")
+        if (one := unheard_creature(service, name_or_id, session_id)) is not None:
+            if one.connected:
+                raise HTTPException(504, f"machine {one.node!r} does not answer")
+            raise HTTPException(404, f"machine {one.node!r} is not connected")
     raise HTTPException(404, f"creature {name_or_id!r} not found")
 
 

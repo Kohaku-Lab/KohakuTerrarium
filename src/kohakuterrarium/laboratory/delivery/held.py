@@ -22,6 +22,7 @@ class Delivery(Enum):
     ARRIVED = "arrived"
     HELD = "held"
     LOST = "lost"
+    WITHDRAWN = "withdrawn"
 
 
 @dataclass(eq=False)
@@ -29,6 +30,7 @@ class _Waiting:
     message: Any
     until: float
     first_answer: asyncio.Future[Delivery] = field(repr=False)
+    on_its_way: bool = False
 
 
 class HeldMessages:
@@ -63,6 +65,22 @@ class HeldMessages:
         """Whether messages for a target are on their way or wait."""
         return target in self._queues
 
+    def waiting(self, target: Hashable) -> list[tuple[Any, float]]:
+        """The messages for a target in order, each with the seconds it may still wait."""
+        now = time.monotonic()
+        queue = self._queues.get(target, ())
+        return [(one.message, max(0.0, one.until - now)) for one in queue]
+
+    def withdraw(self, target: Hashable, message: Any) -> bool:
+        """Take back a message that waits; False when it is gone or on its way."""
+        queue = self._queues.get(target, ())
+        for waiting in queue:
+            if waiting.message is message and not waiting.on_its_way:
+                queue.remove(waiting)
+                _answer(waiting, Delivery.WITHDRAWN)
+                return True
+        return False
+
     def put(self, target: Hashable, message: Any) -> asyncio.Future[Delivery]:
         """Send without waiting for it; the future tells what :meth:`send` returns."""
         loop = asyncio.get_running_loop()
@@ -80,7 +98,10 @@ class HeldMessages:
         queue = self._queues[target]
         try:
             while queue:
-                outcome = await self._try(target, queue[0].message)
+                first = queue[0]
+                first.on_its_way = True
+                outcome = await self._try(target, first.message)
+                first.on_its_way = False
                 if outcome is not Delivery.HELD:
                     self._away.discard(target)
                     self._settle(target, queue.popleft(), outcome)
