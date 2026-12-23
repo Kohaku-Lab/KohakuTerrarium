@@ -75,7 +75,7 @@ describe("StudioRailNav", () => {
     w.unmount()
   })
 
-  it("switches to the local project, an editable package, a recent folder or a picked one", async () => {
+  it("switches to the local project, an installed package, a recent folder or a picked one", async () => {
     api.workspaceAPI.open.mockImplementation(async (p) => ({
       root: p,
       ref_prefix: null,
@@ -88,7 +88,7 @@ describe("StudioRailNav", () => {
     await flushPromises()
     const menu = w.find("[data-test='studio-ws-menu']")
     expect(menu.find("[data-test='studio-ws-pkg-kt-biome']").exists()).toBe(true)
-    expect(menu.find("[data-test='studio-ws-pkg-frozen']").exists()).toBe(false)
+    expect(menu.find("[data-test='studio-ws-pkg-frozen']").exists()).toBe(true)
     expect(menu.text()).toContain("/old/place")
     expect(menu.text()).not.toContain("/proj")
     await menu.find("[data-test='studio-ws-pkg-kt-biome']").trigger("click")
