@@ -3,6 +3,7 @@
 const os = require('node:os')
 const path = require('node:path')
 
+const { joinReturningApp } = require('../connect/app.cjs')
 const { runFolder } = require('../connect/folders.cjs')
 const { findCommand, installer, start } = require('../connect/program.cjs')
 
@@ -46,11 +47,18 @@ class Help {
     )
   }
 
-  /** Start KT, once for all pages; false when it is not installed. */
-  start() {
-    this.starting ??= this.command()
-      .then((command) => command && start(command).then(() => true))
-      .finally(() => (this.starting = null))
+  /**
+   * Start KT, once for all pages; false when it is not installed. With `byItself` nobody
+   * pressed for it, and the desktop app goes first when it is only starting again.
+   */
+  start({ byItself = false } = {}) {
+    const run = async () => {
+      if (byItself && (await joinReturningApp())) return true
+      const command = await this.command()
+      if (command) await start(command)
+      return Boolean(command)
+    }
+    this.starting ??= run().finally(() => (this.starting = null))
     return this.starting
   }
 
