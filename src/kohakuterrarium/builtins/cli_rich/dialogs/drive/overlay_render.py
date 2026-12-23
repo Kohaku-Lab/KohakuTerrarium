@@ -11,6 +11,8 @@ from rich.panel import Panel
 from rich.text import Text
 
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import (
+    last_change,
+    last_change_at,
     next_wake,
     owner_assignee,
     status_meta,
@@ -126,6 +128,8 @@ def _render_row(row: dict[str, Any], selected: bool) -> Text:
         title = title[:33] + "…"
     line.append(title.ljust(35), style="bold" if selected else "")
     line.append(owner_assignee(row), style="dim")
+    if change := last_change(row):
+        line.append(f"  {change}", style="dim")
     for text, badge_style in warning_badges(row):
         line.append(f"  [{text}]", style=badge_style)
     wake = next_wake(row)
@@ -152,6 +156,8 @@ def _render_detail(overlay: "DriveOverlay") -> RenderableType:
     if row.get("status_reason"):
         status_field.append(f"  — {row['status_reason']}", style="dim")
     rows.append(status_field)
+    if change := last_change_at(row):
+        rows.append(_field("last change", change))
     rows.append(_field("owner → assignee", owner_assignee(row)))
     rows.append(_field("scope", row.get("scope_type", "?")))
     rows.append(_field("priority", str(row.get("priority", 0))))

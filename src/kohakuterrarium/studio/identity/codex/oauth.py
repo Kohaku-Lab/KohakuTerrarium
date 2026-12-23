@@ -50,11 +50,7 @@ def run_login_blocking() -> int:
     existing = CodexTokens.load()
     if existing and not existing.is_expired():
         print("Already authenticated (tokens valid).")
-        path = (
-            existing._path
-            if hasattr(existing, "_path")
-            else "~/.kohakuterrarium/codex-auth.json"
-        )
+        path = existing.source or "~/.kohakuterrarium/codex-auth.json"
         print(f"Token path: {path}")
         answer = input("Re-authenticate? [y/N]: ").strip().lower()
         if answer != "y":

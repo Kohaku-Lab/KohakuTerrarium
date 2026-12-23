@@ -1,5 +1,6 @@
 """Every account has a work folder and an open Studio project of its own."""
 
+import errno
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -20,6 +21,7 @@ from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
 from kohakuterrarium.packages import locations
+from kohakuterrarium.studio.attach.workspace import files as workspace_files
 
 ROUNDS = 4
 ANN, BEN, BOSS = 1, 2, 3
@@ -178,15 +180,17 @@ class TestFilesOfTheFolder:
         answer = ann.post(url, params={"path": str(theirs)}, content=b"x")
         assert answer.status_code == 403 and not theirs.exists()
 
-    def test_an_upload_that_is_too_long_leaves_nothing(self, host, monkeypatch):
-        monkeypatch.setattr(
-            "kohakuterrarium.studio.attach.workspace.files.MAX_UPLOAD_BYTES", 3
-        )
+    def test_an_upload_to_a_full_disk_leaves_nothing(self, host, monkeypatch):
+        def full(*_):
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+        monkeypatch.setattr(workspace_files.os, "replace", full)
         ann, own = _as(_app(), ANN), account_folder(ANN)
         answer = ann.post(
             "/api/files/upload", params={"path": str(own / "big")}, content=b"four"
         )
-        assert answer.status_code == 413
+        assert answer.status_code == 507
+        assert answer.json()["code"] == "no_space"
         assert list(own.iterdir()) == []
 
 

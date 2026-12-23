@@ -50,8 +50,10 @@ def test_generic_contract_always_present():
     assert "Drive runtime" in text
     assert "do not begin by listing or inspecting Drives" in text
     # Assignee lifecycle + budget semantics are spelled out, not implied.
-    assert "'blocked' when you need user intervention" in text
+    assert "'blocked' (when you need the user)" in " ".join(text.split())
     assert "raise the budget and wake" in text
+    assert "whoever stopped it" in text
+    assert "tell them" not in text
     # An empty snapshot contributes NO kind prose.
     assert "Drive kind:" not in text
 

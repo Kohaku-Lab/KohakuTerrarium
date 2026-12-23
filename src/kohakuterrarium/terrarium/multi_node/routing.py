@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.output_wiring import ROOT_TARGET
 from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.laboratory._internal.app.heard import NodeSilentError
 from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
     ServiceNotAvailableError,
@@ -30,7 +31,11 @@ from kohakuterrarium.laboratory._internal.client import (
 from kohakuterrarium.terrarium.graph.identity import AmbiguousTargetError
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
-from kohakuterrarium.terrarium.multi_node.record import record_of, resumed_on
+from kohakuterrarium.terrarium.multi_node.record import (
+    is_being_resumed,
+    record_of,
+    resumed_on,
+)
 from kohakuterrarium.terrarium.multi_node.retire import retire_copy
 from kohakuterrarium.terrarium.service.remote import CreatureNotHostedHere
 from kohakuterrarium.terrarium.service.service import CreatureInfo
@@ -225,13 +230,16 @@ async def list_creatures_fanout(
             else:
                 merged_cache.pop(key, None)
         for c in resp:
+            unsettled = is_being_resumed(service, c.graph_id)
             if record.is_elsewhere(c.graph_id, node_id):
-                retire_copy(service, node_id, c.graph_id)
+                if not unsettled:
+                    retire_copy(service, node_id, c.graph_id)
                 continue
             # What its worker no longer reports is free for another one.
             holder = homes.get(c.graph_id) or record.holder(c.graph_id) or node_id
             if holder != node_id and c.graph_id in reported.get(holder, {c.graph_id}):
-                _keep_out(service, node_id, c.graph_id, holder)
+                if not unsettled:
+                    _keep_out(service, node_id, c.graph_id, holder)
                 continue
             holder = service._home.get(c.creature_id)
             if c.creature_id not in reported.get(holder, {c.creature_id}):
@@ -326,6 +334,17 @@ def unheard_home(
         if away and (team is None or graph in team):
             return node, False
     return None
+
+
+async def holder_of_graph(service: "MultiNodeTerrariumService", graph_id: str) -> str:
+    """As :func:`resolve_graph_home`, and the worker on record when that is silent."""
+    try:
+        return await resolve_graph_home(service, graph_id)
+    except NodeSilentError:
+        holder = graph_homes(service).get(graph_id)
+        if holder is None:
+            raise
+        return holder
 
 
 async def resolve_graph_home(
@@ -555,6 +574,7 @@ __all__ = [
     "bind_home",
     "creature_graph_id",
     "graph_homes",
+    "holder_of_graph",
     "list_creatures_fanout",
     "purge_node_caches",
     "resolve_cluster_target",

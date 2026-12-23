@@ -748,6 +748,7 @@ class LocalTerrariumService(
         content: str | list[dict[str, Any]],
         *,
         sender: str = "human",
+        message_id: str = "",
     ) -> SentToChannel:
         # Local-mode imports kept module-level (ChannelMessage); avoid
         # in-function imports per CLAUDE.md.
@@ -759,6 +760,8 @@ class LocalTerrariumService(
             available = env.shared_channels.list_channels()
             raise ValueError(f"Channel {name!r} not found. Available: {available}")
         msg = _ChannelMessage(sender=sender, content=content)
+        if message_id:
+            msg.message_id = message_id
         return await send_and_confirm(ch, msg)
 
     async def connect(

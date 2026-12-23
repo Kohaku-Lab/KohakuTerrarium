@@ -2,7 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { useProjectsStore } from "@/stores/projects"
 import { useSessionDeleteStore } from "@/stores/sessionDelete"
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 const api = vi.hoisted(() => ({
   projects: {
@@ -63,6 +63,8 @@ vi.mock("@/components/common/DirectoryPickerDialog.vue", () => ({
 }))
 
 import RailProjects from "./RailProjects.vue"
+import { DirectoryPicker } from "@/components/common/dialog/laterDialogs"
+import { loadView } from "@/utils/lazyView"
 import { nativeMenuSupported, showNativeMenu } from "@/utils/nativeMenu"
 import { useConversationsStore } from "@/stores/conversations"
 import { useTabsStore } from "@/stores/tabs"
@@ -92,6 +94,7 @@ async function openMenu(w, id) {
   return projectRow(w, id).find('[data-test="project-menu"]')
 }
 
+beforeAll(() => loadView(DirectoryPicker))
 beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()

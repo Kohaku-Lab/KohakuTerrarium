@@ -16,6 +16,11 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# In the setup of a chat stream: it confirms inputs; in an input: the id to confirm.
+CONFIRMS_INPUT = "confirm"
+# The frame that confirms an input to the host.
+INPUT_TAKEN = "input_taken"
+
 
 def _normalize_input_content(data: dict[str, Any]) -> str | list[dict[str, Any]]:
     """Return a canonical text or content-part payload from a websocket frame.

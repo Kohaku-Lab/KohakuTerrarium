@@ -798,6 +798,7 @@ class TestRuntimeTopologyResume:
                     DriveStatus.ACTIVE,
                     DriveStatus.PAUSED,
                     DriveStatus.BLOCKED,
+                    DriveStatus.CANCELLED,
                 ):
                     record = await manager.create_drive(
                         CreateDriveRequest(
@@ -845,6 +846,7 @@ class TestRuntimeTopologyResume:
                     assert current.scope_id == original.scope_id
                     assert current.status == original.status
                     assert current.status_reason == original.status_reason
+                    assert current.status_change == original.status_change
                     assert assignment.assignee_creature_id == cid
                     assert assignment.assignee_graph_id == gid
                     assert assignment.assignment_state == "assigned"
@@ -854,6 +856,20 @@ class TestRuntimeTopologyResume:
             assert engine.get_creature(cid).is_running
             await engine.get_creature(cid).wait_restoration_ready()
             manager = engine.drives.manager_for(gid)
+            # A cancelled Drive starts again after the restarts, still assigned.
+            for record in records:
+                if record.status is DriveStatus.CANCELLED:
+                    again = await manager.transition(
+                        record.drive_id,
+                        DriveStatus.ACTIVE,
+                        expected_revision=record.revision,
+                        actor=ActorRef("user", "local"),
+                        is_privileged=True,
+                    )
+                    assert again.status_change.before is DriveStatus.CANCELLED
+                    assert again.status_change.by == ActorRef("user", "local")
+                    assignment = await manager.get_assignment(record.drive_id)
+                    assert assignment.assignee_creature_id == cid
             active = await manager.get_drive(records[0].drive_id)
             updated = await manager.update_drive(
                 active.drive_id,

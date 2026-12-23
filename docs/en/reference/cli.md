@@ -215,8 +215,9 @@ kt setup --check [--json]
 
 - `--source`: `key`, `env`, `server`, `codex`, `openrouter`, a login of another
   program (`codex-cli`, `grok-cli`, `opencode`) or a program of its own
-  (`claude-code`, `agy`). Naming a login allows KT to read it; naming a program
-  installs its package.
+  (`claude-code`, `agy`). Naming a login allows KT to read it, and with
+  `codex-cli` also to write a renewed login back to the CLI's file; naming a
+  program installs its package.
 - `--provider`: the company of the key.
 - `--key-env NAME`: the variable that holds the key. `key` copies it into KT;
   `env` uses the variable each time and copies nothing.
@@ -687,7 +688,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 | `show` | `show <drive_id>` | Full record (use it to read the current revision). |
 | `create` | `create --kind K --title T [--scope graph\|creature] [--creature ID] [--graph ID] [--priority N] [--spec-json JSON]` | Operator-owned Drive. `--scope creature` needs `--creature`; `--graph` is needed when the session has several graphs. |
 | `assign` | `assign <drive_id> <creature> --revision N` | Assign to a graph member. |
-| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | Pause/resume/cancel/… |
+| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | Pause/resume/cancel/…; `active` also starts a cancelled one again. |
 | `deliveries` | `deliveries <drive_id>` | Delivery history. |
 | `replay` | `replay <delivery_id>` | Replay a dead-letter delivery. |
 
@@ -707,7 +708,7 @@ wakes by itself. Gems live in the KT server: every command talks to the running
 one and starts one in the background when there is none.
 
 ```
-kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | remove}
+kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
 ```
 
 - `--json`: print what the server answers. `<gem>` is a name or an id.
@@ -722,6 +723,8 @@ kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | r
 | `rest` | `rest <gem> [--end]` | Rest until the next morning; `--end` ends the rest. |
 | `diary` | `diary <gem> [-n N]` | What it did, newest first (default 10 entries). |
 | `work` | `work <gem> [words ...] [--wake WHEN]` | Its open list; with words, a new entry. |
+| `connect` | `connect <gem> [--app APP]` | Connect a bot of a chat app such as Discord, step by step. `--app` chooses one when several are installed. See [the guide](../guides/gems.md#in-discord). |
+| `chat` | `chat <gem> [--place NAME [--kind mine\|group] [--everybody on\|off] [--collect SECONDS] [--typing on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | Where it is connected and who is heard there; with flags, change it. |
 | `set` | `set <gem> <key=value ...>` | Change settings, see [the guide](../guides/gems.md#settings). |
 | `remove` | `remove <gem>` | Remove it with its list and diary. Its sessions stay. |
 
@@ -953,7 +956,8 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-Remove the commands and the runtime that the installer put in place.
+Remove the commands, their entry on your PATH and the runtime that the installer put in
+place.
 
 ```
 kt self-uninstall [--purge] [-y|--yes]

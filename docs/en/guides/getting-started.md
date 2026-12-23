@@ -73,7 +73,7 @@ Without the build step, `kt web` prints a message and `kt app` fails to open.
 kt setup
 ```
 
-It lists what it finds on your computer (a ChatGPT login of the Codex CLI, a Grok login, a key in an environment variable, Ollama or LM Studio, a signed-in Claude Code or Google Antigravity) and the other ways: signing in, pasting a key, or your own model server. It reads a login of another program only when you choose that login or one of its models; `kt setup --forget` takes that back. Then it sends one short request to see whether the model really answers, and saves everything only when it does. After that you choose ready-made creatures or your own, and the first session opens.
+It lists what it finds on your computer (a ChatGPT login of the Codex CLI, a Grok login, a key in an environment variable, Ollama or LM Studio, a signed-in Claude Code or Google Antigravity) and the other ways: signing in, pasting a key, or your own model server. It reads a login of another program only when you choose that login or one of its models; `kt setup --forget` takes that back. A chosen login of the Codex CLI stays in the CLI's own file, where KT keeps it fresh for both. Then it sends one short request to see whether the model really answers, and saves everything only when it does. After that you choose ready-made creatures or your own, and the first session opens.
 
 Without an account, choose the demo at the end of the list: five short lessons in a practice folder, with answers that were written beforehand. The same lessons with your own model: `kt setup --tutorial`.
 

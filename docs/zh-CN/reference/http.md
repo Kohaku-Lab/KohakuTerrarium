@@ -628,6 +628,10 @@ job 不存在时返回 404。
 | `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | 修改或移除一项；空的 `wake` 取消它的时间。 |
 | `GET /api/gems/{gem_id}/results` | 它告诉用户的结果，最新的在前。 |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` | 标记为已读。 |
+| `GET /api/gems/{gem_id}/chat` | 已安装的聊天应用与设置步骤，以及这个 Gem 的机器人：状态、问题、地点、谁会被听到。 |
+| `POST /api/gems/{gem_id}/chat/links` | 连接机器人：`app`、`token`、`language`。不行时是 400，并用一句话说明该按哪里。 |
+| `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再问一次应用并重新连接；或移除机器人与它的 token。 |
+| `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | 修改 `kind`（`mine`、`group`）、`everybody`、`people`（`{id: 名字}`）、`collect_seconds`（`null`：`mine` 为 2，`group` 为 10）、`shows_typing`；或忘掉这个地点。 |
 
 ---
 
@@ -649,7 +653,7 @@ actor 从已认证的请求推导（单租户调用者是 operator 控制台；L
 | `POST /api/sessions/{session_id}/drives/{drive_id}/assign` | 指派/重新指派给一个图成员（图权限）。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/unassign` | 取消指派（图权限）。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/owner` | 转移所有权边界（经审计）。 |
-| `POST /api/sessions/{session_id}/drives/{drive_id}/transition` | pause/resume/wait/block/cancel（通用转换）。 |
+| `POST /api/sessions/{session_id}/drives/{drive_id}/transition` | pause/resume/wait/block/cancel，或用 `active` 重新开始一个已取消的。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/propose` | 带证据提议一次终态转换（complete/fail）。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/approve` | 批准一个待定的终态提议。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/progress` | 追加一条进度观测（仅追加）。 |
@@ -665,7 +669,9 @@ Body 与语义：
 - detail/响应形状是 service 的 `DriveView` 序列化（record + assignment
   + 派生的 `availability`/`durability` + 按 actor 限定的
   `allowed_actions`）。`pending_proposal_id` 是正在等待审批的终态
-  提案，没有则为 null。
+  提案，没有则为 null。`status_change` 是 `{"what", "by", "at"}`：什么给了
+  Drive 目前的状态（`resumed`、`restarted`、`paused`、`interrupted`、
+  `cancelled`……）、actor 与时间；较早写下的记录没有它，为 null。
 - `propose` 在策略立即接受时返回更新后的 detail，或在需要验证器/另一个
   审批者定案时返回 `{"proposal_id": ..., "target_status": ..., "pending": true}`——
   然后用那个 `proposal_id` 调用 `approve`。
@@ -698,6 +704,14 @@ Drive sidecar（`<name>.kohakutr.drives`）读取而不 resume 它。行是遮�
 
 ## 文件
 
+除 `browse` 外，这里的每个端点都接受 query 参数 `node`：指已连接的哪一台机器的文件。
+不带时是本服务器的文件。另一台机器的上传与下载会经由本服务器流式传输。
+
+错误带有 `{"code", "detail"}`：`outside`、`denied` → `403`；`missing`、`not_running` → `404`；
+`exists` → `409`；`remote`（那台机器上的 KohakuTerrarium 版本太旧）→ `409`；`too_large` → `413`；
+`binary` → `415`；`no_space` → `507`；`invalid`、`directory`、`not_a_folder` → `400`；`failed` → `500`。
+对账户未开放的路径，有些会改为返回[认证](../guides/authentication.md)中说明的 `403`。
+
 ### `GET /api/files/tree`
 
 嵌套文件树。
@@ -723,19 +737,25 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 - Query 参数：`path` (必填)、`session` 与 `creature` (可选，须同时提供)。
 - Response：`{"path", "content", "size", "modified", "language"}`。
-- 错误：binary 档、权限不足 → `400`；不存在 → `404`。
 
 提供 `session` 与 `creature` 时，读取范围限于该 creature：`path` 可以相对于其工作目录，
-也可以是该会话的 artifact URL；范围外的路径（经由 `..`、链接、网络共享或 URL）一律拒绝。
-creature 只在发出请求的用户自己的 engine 中查找。错误会带 `{"code", "detail"}`：
-`outside`、`denied` → `403`；`missing`、`not_running` → `404`；`remote`（creature 在另一台机器上）→ `409`；
-`too_large`（超过 2 MB）→ `413`；`binary` → `415`；`invalid`、`directory` → `400`。
+也可以是该会话的 artifact URL；范围外的路径（经由 `..`、链接、网络共享或 URL）以 `outside` 拒绝，
+超过 2 MB 的文本以 `too_large` 拒绝。creature 只在发出请求的用户自己的 engine 中查找，
+文件在运行该 creature 的机器上读取。
 
 ### `GET /api/files/raw`
 
-返回文件的原始字节与 media type。Query 参数、范围与错误同 `GET /api/files/read`，限定范围时上限为 32 MB。
+返回文件的原始字节与 media type。Query 参数、范围与错误同 `GET /api/files/read`，限定范围时上限为 32 MB，
+带 `download=true` 时没有上限。
 响应带有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另带沙箱化的 `Content-Security-Policy`，
 限定范围时 HTML 以 `text/plain` 返回。
+
+### `GET /api/files/space`
+
+还能放下多大的文件；`path` 可以尚不存在。
+
+- Query 参数：`path` (必填)。
+- Response：`{"free"}`，单位为字节。
 
 ### `POST /api/files/write`
 
@@ -750,8 +770,9 @@ creature 只在发出请求的用户自己的 engine 中查找。错误会带 `{
 - Query 参数：`path` (必填)、`replace` (默认 `false`)。
 - Response：`{"success": true, "size"}`。
 - 带 `session` 和 `creature` 时，文件是消息的附件，大小不限：`path` 是文件名，存进该生物工作目录的
-  `attachments/`，不会覆盖同名文件，响应里的 `path` 是完整路径。
-- 错误：`path` 已存在且没有设置 `replace` → `409`；超过 512 MB → `413`。
+  `attachments/`，在运行该生物的机器上，不会覆盖同名文件，响应里的 `path` 是那里的完整路径。
+- 错误：`path` 已存在且没有设置 `replace` → `409`。没有大小限制；
+  磁盘写满时返回 `507`，不留下任何部分文件。
 
 ### `POST /api/files/rename`
 

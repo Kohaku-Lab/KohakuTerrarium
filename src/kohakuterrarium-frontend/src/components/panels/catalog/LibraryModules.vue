@@ -56,6 +56,7 @@ const KIND_ICON = {
   command: "i-carbon-terminal",
   "user-command": "i-carbon-user",
   prompt: "i-carbon-document",
+  "chat-app": "i-carbon-chat",
 }
 
 const { t } = useI18n()

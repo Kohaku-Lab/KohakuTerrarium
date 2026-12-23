@@ -727,6 +727,10 @@ logged in gets 401; a laboratory host answers 409.
 | `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | Change or remove an entry; an empty `wake` ends its times. |
 | `GET /api/gems/{gem_id}/results` | What it told the user, newest first. |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` | Mark a result as read. |
+| `GET /api/gems/{gem_id}/chat` | The chat apps that are installed with their steps, and the bots of this Gem with state, problems, places and who is heard. |
+| `POST /api/gems/{gem_id}/chat/links` | Connect a bot: `app`, `token`, `language`. 400 with a sentence that says what to click. |
+| `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | Ask the app again and reconnect; or remove the bot with its token. |
+| `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | Change `kind` (`mine`, `group`), `everybody`, `people` (`{id: name}`), `collect_seconds` (`null`: 2 in `mine`, 10 in `group`), `shows_typing`; or forget the place. |
 
 ---
 
@@ -750,7 +754,7 @@ Terrarium was constructed with a Drive runtime.
 | `POST /api/sessions/{session_id}/drives/{drive_id}/assign` | Assign/reassign to a graph member (graph authority). |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/unassign` | Unassign (graph authority). |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/owner` | Transfer the ownership boundary (audited). |
-| `POST /api/sessions/{session_id}/drives/{drive_id}/transition` | Pause/resume/wait/block/cancel (generic transition). |
+| `POST /api/sessions/{session_id}/drives/{drive_id}/transition` | Pause/resume/wait/block/cancel, or start a cancelled one again with `active`. |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/propose` | Propose a terminal transition (complete/fail) with evidence. |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/approve` | Approve a pending terminal proposal. |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/progress` | Append a progress observation (append-only). |
@@ -767,7 +771,10 @@ Bodies and semantics:
 - Detail/response shapes are the service `DriveView` serialization
   (record + assignment + derived `availability`/`durability` +
   actor-scoped `allowed_actions`). `pending_proposal_id` names the
-  terminal proposal that waits for an approver, or is null.
+  terminal proposal that waits for an approver, or is null. `status_change`
+  is `{"what", "by", "at"}`: what gave the Drive its status (`resumed`,
+  `restarted`, `paused`, `interrupted`, `cancelled`, …), the actor and the time;
+  null in records written before it was kept.
 - `propose` returns the updated detail when policy accepts immediately,
   or `{"proposal_id": ..., "target_status": ..., "pending": true}` when
   a verifier or a distinct approver must finalize — then call `approve`
@@ -803,6 +810,17 @@ Error bodies are `{"detail": "<message>"}` like every other route.
 
 ## Files
 
+Every route here except `browse` takes the query parameter `node`: the connected
+machine whose files are meant. Without it they are the files of this server.
+Uploads and downloads of another machine are streamed through this server.
+
+Errors carry `{"code", "detail"}`: `outside`, `denied` → `403`; `missing`,
+`not_running` → `404`; `exists` → `409`; `remote` (the other machine runs a version
+of KohakuTerrarium that is too old for this) → `409`; `too_large` → `413`;
+`binary` → `415`; `no_space` → `507`; `invalid`, `directory`, `not_a_folder` →
+`400`; `failed` → `500`. Some paths that are not open to an account get the `403`
+described in [Authentication](../guides/authentication.md) instead.
+
 ### `GET /api/files/tree`
 
 Nested file tree.
@@ -833,22 +851,26 @@ Read a text file.
 
 - Query params: `path` (required), `session` and `creature` (optional, together).
 - Response: `{"path", "content", "size", "modified", "language"}`.
-- Errors: binary files, permission denied → `400`; missing → `404`.
 
 With `session` and `creature` the read is confined to that creature: `path` may
 be relative to its working directory, or be an artifact URL of its session, and
-anything outside (through `..`, links, network shares or URLs) is refused. The
-creature is looked up in the requesting user's own engine. Errors then carry
-`{"code", "detail"}`: `outside`, `denied` → `403`; `missing`, `not_running` →
-`404`; `remote` (the creature runs on another machine) → `409`; `too_large`
-(over 2 MB) → `413`; `binary` → `415`; `invalid`, `directory` → `400`.
+anything outside (through `..`, links, network shares or URLs) is refused as
+`outside`, and a text over 2 MB as `too_large`. The creature is looked up in the
+requesting user's own engine, and the file is read on the machine that runs it.
 
 ### `GET /api/files/raw`
 
 A file's bytes with its media type. Same query params, confinement and errors as
-`GET /api/files/read`, with a 32 MB limit when confined. Responses carry
+`GET /api/files/read`, with a 32 MB limit when confined, unless `download=true`. Responses carry
 `X-Content-Type-Options: nosniff`; HTML, SVG and XML also carry a sandboxing
 `Content-Security-Policy`, and a confined read returns HTML as `text/plain`.
+
+### `GET /api/files/space`
+
+How much room there is for a file; `path` need not exist yet.
+
+- Query params: `path` (required).
+- Response: `{"free"}`, in bytes.
 
 ### `POST /api/files/write`
 
@@ -865,8 +887,10 @@ complete.
 - Response: `{"success": true, "size"}`.
 - With `session` and `creature` the file is an attachment of a message, of any size:
   `path` is its name, it is saved in `attachments/` of that creature's working
-  directory under a name not taken yet, and the response carries the full `path`.
-- Errors: `path` exists and `replace` is not set → `409`; over 512 MB → `413`.
+  directory under a name not taken yet, on the machine that runs the creature, and the
+  response carries the full `path` there.
+- Errors: `path` exists and `replace` is not set → `409`. There is no size limit; a
+  disk that fills up answers `507` and keeps nothing of the file.
 
 ### `POST /api/files/rename`
 

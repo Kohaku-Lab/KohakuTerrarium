@@ -6,13 +6,15 @@ again. User documentation: `docs/en/guides/gems.md`.
 ```
 gems/
 ├── record/      what is on disk, one folder per Gem: gem.json (model, settings), work,
-│                results, diary and news (log); folder.py puts them together
+│                results, diary and news; folder.py puts them together
 ├── rhythm/      times (every way to write a time), plan (next_wake, due), clock
 ├── watch/       watcher (which sessions did something), read (their news), questions
 │                (closes what nobody answered)
 ├── talk/        prompt (the system prompt section), wake_text (what a wake reads)
 ├── host/        host (all Gems of one engine), gem (one life: the loop and its wakes),
 │                session, turn, desk (its tools' other side), letters (group_send to it)
+├── places/      the chat apps a Gem is reached through: reads its session for the door
+│                of studio/chat, hears for it
 ├── creature/    the default creature of a Gem and of the sessions it starts
 └── view.py      what HTTP clients are shown
 ```
@@ -27,5 +29,6 @@ gems/
   keeps one `GemHost` per account engine (`api/gems/keeper.py`).
 - State that must survive is saved before a wake begins (`open_wake`), so a cut wake is
   found at the next start and counts as a failed one.
-- The session of a Gem has the metadata `kept_by: gem:<id>` and is not restored by the
-  live-session registry; sessions it starts have `started_by`.
+- The live-session registry does not restore the session of a Gem (`keep` in
+  `studio/sessions/live/tracking.py`). It and the sessions a Gem starts have the metadata
+  `started_by`: a part that a change of the graph splits off keeps it, a fork does not.

@@ -253,6 +253,12 @@ def _cont_manager(
     return build_manager(snapshot=snap, config=config, clock=clock)
 
 
+def _manual_goals(**over):
+    """A manager of goals that get one turn by themselves, each later one by hand."""
+    snapshot = EnabledRegistrySnapshot.build([GoalDriveRegistration()])
+    return build_manager(snapshot=snapshot, **over)
+
+
 async def _round(h) -> None:
     await h.manager.dispatcher.dispatch_once()
     await h.manager.dispatcher.drain()
@@ -471,8 +477,11 @@ class TestOwnerAssigneeSplit:
             == expected_deliveries + 1
         )
 
-    @pytest.mark.parametrize("revision_offset", [0, 1])
-    @pytest.mark.parametrize("owner_action", ["pause", "reassign"])
+    # A resume that names the revision after the pause is a resume of the pause.
+    @pytest.mark.parametrize(
+        ("owner_action", "revision_offset"),
+        [("pause", 0), ("reassign", 0), ("reassign", 1)],
+    )
     async def test_resume_cannot_race_owner_control(
         self, revision_offset, owner_action
     ):
@@ -518,6 +527,128 @@ class TestOwnerAssigneeSplit:
             await resume
         assert await h.manager.get_drive(record.drive_id) == controlled
         assert not await h.manager.list_deliveries(record.drive_id)
+
+    @pytest.mark.parametrize("stopped", [DriveStatus.PAUSED, DriveStatus.CANCELLED])
+    async def test_a_drive_the_user_stopped_goes_on_with_its_history(self, stopped):
+        h = _manual_goals()
+        record = await self._stopped_after_a_turn(h, stopped)
+        change = record.status_change
+        assert (change.before, change.by) == (DriveStatus.ACTIVE, USER)
+        again = await h.manager.transition(
+            record.drive_id,
+            DriveStatus.ACTIVE,
+            expected_revision=record.revision,
+            actor=WORKER,
+        )
+        change = again.status_change
+        assert (change.before, change.by, change.at) == (stopped, WORKER, h.clock())
+        assert (again.spec, again.owner) == (record.spec, record.owner)
+        assert again.lifecycle_epoch == record.lifecycle_epoch
+        audit = await h.repo.list_audit(record.drive_id)
+        moves = [(a.actor, a.after_status) for a in audit if a.after_status]
+        assert moves[-2:] == [(USER, stopped), (WORKER, DriveStatus.ACTIVE)]
+
+    @pytest.mark.parametrize("stopped", [DriveStatus.PAUSED, DriveStatus.CANCELLED])
+    @pytest.mark.parametrize("how", ["transition", "wake"])
+    async def test_the_user_resuming_gives_a_manual_drive_a_turn(self, stopped, how):
+        h = _manual_goals()
+        record = await self._stopped_after_a_turn(h, stopped)
+        if how == "wake":
+            await h.manager.wake_drive(record.drive_id, actor=USER)
+        else:
+            await h.manager.transition(
+                record.drive_id,
+                DriveStatus.ACTIVE,
+                expected_revision=record.revision,
+                actor=USER,
+            )
+        await _round(h)
+        assert (await h.manager.get_drive(record.drive_id)).status.value == "active"
+        sent = await h.manager.list_deliveries(record.drive_id)
+        assert [d.state for d in sent] == ["acknowledged", "acknowledged"]
+
+    async def test_the_creature_resuming_its_own_drive_waits_for_readiness(self):
+        h = _manual_goals()
+        record = await self._stopped_after_a_turn(h, DriveStatus.PAUSED)
+        await h.manager.transition(
+            record.drive_id,
+            DriveStatus.ACTIVE,
+            expected_revision=record.revision,
+            actor=WORKER,
+        )
+        await _round(h)
+        assert len(await h.manager.list_deliveries(record.drive_id)) == 1
+
+    @pytest.mark.parametrize("actor", [USER, WORKER])
+    async def test_a_drive_stopped_while_its_turn_was_queued_still_gets_it(self, actor):
+        h = build_manager()
+        record = await h.manager.create_drive(
+            graph_request(), actor=USER, graph_id="g1", is_privileged=True
+        )
+        for status, by in ((DriveStatus.PAUSED, USER), (DriveStatus.ACTIVE, actor)):
+            record = await h.manager.transition(
+                record.drive_id, status, expected_revision=record.revision, actor=by
+            )
+        await _round(h)
+        sent = await h.manager.list_deliveries(record.drive_id)
+        assert [d.state for d in sent] == ["superseded", "acknowledged"]
+
+    @pytest.mark.parametrize("actor", [USER, WORKER])
+    async def test_a_turn_the_creature_already_holds_is_not_given_twice(self, actor):
+        h = build_manager()
+        h.sink.gate = asyncio.Event()
+        record = await h.manager.create_drive(
+            graph_request(), actor=USER, graph_id="g1", is_privileged=True
+        )
+        await h.manager.dispatcher.dispatch_once()
+        for status, by in ((DriveStatus.PAUSED, USER), (DriveStatus.ACTIVE, actor)):
+            record = await h.manager.transition(
+                record.drive_id, status, expected_revision=record.revision, actor=by
+            )
+        await h.manager.dispatcher.dispatch_once()
+        h.sink.gate.set()
+        await _round(h)
+        sent = await h.manager.list_deliveries(record.drive_id)
+        assert [d.state for d in sent] == ["acknowledged"]
+        assert len(h.sink.delivered) == 1
+
+    async def test_wake_refuses_a_finished_drive(self):
+        h = build_manager()
+        did, _ = await TestExtraTransitions()._complete(h, "generic")
+        with pytest.raises(DriveTransitionError):
+            await h.manager.wake_drive(did, actor=WORKER)
+
+    async def test_a_cancelled_drive_starts_again_after_a_restart(self, tmp_path):
+        clock = Clock()
+        path = tmp_path / "drives.sqlite"
+        repo = SqliteDriveRepository(path, clock=clock, id_factory=ids("r1"))
+        h = _manual_goals(repo=repo, clock=clock)
+        record = await self._stopped_after_a_turn(h, DriveStatus.CANCELLED)
+        repo.close_blocking()
+        repo = SqliteDriveRepository(path, clock=clock, id_factory=ids("r2"))
+        h = _manual_goals(repo=repo, clock=clock)
+        try:
+            await h.manager.reconcile()
+            assert await h.manager.get_drive(record.drive_id) == record
+            await h.manager.wake_drive(record.drive_id, actor=USER)
+            await _round(h)
+            sent = await h.manager.list_deliveries(record.drive_id)
+            assert [d.state for d in sent] == ["acknowledged", "acknowledged"]
+        finally:
+            repo.close_blocking()
+
+    async def _stopped_after_a_turn(self, h, status) -> DriveRecord:
+        goal = graph_request(
+            kind="goal", spec={"objective": "watch", "autonomy": "manual"}
+        )
+        record = await h.manager.create_drive(
+            goal, actor=USER, graph_id="g1", is_privileged=True
+        )
+        await _round(h)
+        await h.manager.transition(
+            record.drive_id, status, expected_revision=record.revision, actor=USER
+        )
+        return await h.manager.get_drive(record.drive_id)
 
     async def _graph_drive(self, h) -> str:
         rec = await h.manager.create_drive(

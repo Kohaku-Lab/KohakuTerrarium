@@ -881,6 +881,8 @@ class TestSerialLock:
         await asyncio.sleep(0.1)
         assert sorted(shown) == sorted([(second, first), (last, first)])
         assert ex.get_status(last).to_dict()["waiting_for"] == first
+        holder = {"id": first, "tool": "bash", "about": ""}
+        assert ex.lock_waits() == {second: holder, last: holder}
 
         shown.clear()
         gates[0].set()
@@ -891,6 +893,7 @@ class TestSerialLock:
         await ex.wait_for(last, timeout=5.0)
         assert shown[-1] == (last, "")
         assert ex.get_status(last).waiting_for == ""
+        assert ex.lock_waits() == {}
 
     async def test_a_short_wait_is_not_shown(self):
         shown = []

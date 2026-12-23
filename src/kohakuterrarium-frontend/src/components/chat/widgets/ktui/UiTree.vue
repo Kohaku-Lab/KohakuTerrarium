@@ -1,6 +1,6 @@
 <template>
   <!-- kt.ui renderer root: owns the live state, the scope and the actions its nodes use. -->
-  <div class="ktui" :class="[layout === 'page' ? 'ktui-page' : 'ktui-inline', { 'ktui-closed': widget.closed }]" data-test="ktui">
+  <div class="ktui" :class="[`ktui-${layout}`, { 'ktui-closed': widget.closed }]" data-test="ktui">
     <div v-if="titleText" class="ktui-title" :class="{ 'ktui-page-header': layout === 'page' }">{{ titleText }}</div>
     <UiNode v-if="spec.root" :node="spec.root" :scope="scope" />
   </div>
@@ -20,7 +20,7 @@ const props = defineProps({
 })
 
 const spec = computed(() => (props.widget.spec && typeof props.widget.spec === "object" ? props.widget.spec : {}))
-const layout = computed(() => (spec.value.layout === "page" ? "page" : "inline"))
+const layout = computed(() => (["page", "line"].includes(spec.value.layout) ? spec.value.layout : "inline"))
 // Each part is read through its own computed so an update that leaves it equal does not rebuild the scope.
 const specState = computed(() => spec.value.state)
 const specComputed = computed(() => spec.value.computed)

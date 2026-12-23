@@ -32,6 +32,7 @@ from kohakuterrarium.terrarium.drive.config import (
     default_registrations,
     validate_runtime_selection,
 )
+from kohakuterrarium.terrarium.drive.policy import UNFINISHED_STATUSES
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 from kohakuterrarium.terrarium.drive.injection import (
     install_drive_runtime,
@@ -410,7 +411,9 @@ class DriveRuntime:
             )
         # Filtering by the current graph ID would omit persisted rows that still
         # carry the pre-resume graph identity.
-        for record in await manager.list_drives(DriveQuery(include_terminal=False)):
+        for record in await manager.list_drives(
+            DriveQuery(statuses=UNFINISHED_STATUSES)
+        ):
             if record.owner.kind == "creature" and record.owner.identity in resumed_as:
                 record = await manager.remap_owner(record.drive_id, resumed_as)
             assignment = await manager.get_assignment(record.drive_id)

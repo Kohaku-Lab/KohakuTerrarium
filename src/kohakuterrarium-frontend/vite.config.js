@@ -9,7 +9,10 @@ import UnoCSS from "unocss/vite"
 import { readFileSync } from "node:fs"
 import { fileURLToPath, URL } from "node:url"
 
+import { elementParts } from "./scripts/vite-element-parts.mjs"
 import extSharedPlugin from "./scripts/vite-ext-shared.mjs"
+import { sheetOrder } from "./scripts/vite-sheet-order.mjs"
+import { startupGuard } from "./scripts/vite-startup-guard.mjs"
 import { texts, textsChunk } from "./scripts/vite-texts.mjs"
 import { fontLicenses } from "./scripts/vite-font-licenses.mjs"
 import { viewChunks } from "./scripts/vite-view-chunks.mjs"
@@ -44,7 +47,6 @@ const CHUNK_GROUPS = [
     priority: 10,
   },
   { name: "highlight", test: isCommonHighlight, priority: 5 },
-  { name: "element-plus", test: /element-plus/, priority: 5 },
   { name: "vue-flow", test: /vue-flow/, priority: 5 },
   { name: "monaco-editor", test: /monaco-editor/, priority: 5 },
   ...views.groups,
@@ -65,10 +67,13 @@ export default defineConfig({
       dirs: ["src/components"],
       resolvers: [ElementPlusResolver()],
     }),
+    elementParts(),
     extSharedPlugin(),
     fontLicenses(),
     texts({ split: true }),
     views.plugin,
+    sheetOrder(),
+    startupGuard(),
   ],
   resolve: {
     alias: [

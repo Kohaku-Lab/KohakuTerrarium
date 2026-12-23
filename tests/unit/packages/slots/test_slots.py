@@ -10,6 +10,7 @@ import pytest
 from kohakuterrarium.packages.slots import slots as slots_mod
 from kohakuterrarium.packages.slots.slots import (
     list_package_commands,
+    iter_package_chat_app_entries,
     iter_package_llm_backend_entries,
     list_package_drive_registrations,
     list_package_prompts,
@@ -170,6 +171,13 @@ class TestIterPackageLlmBackendEntries:
             ],
         )
         assert [pkg for pkg, _ in iter_package_llm_backend_entries()] == ["a", "b"]
+
+    def test_chat_apps_are_their_own_slot(self, monkeypatch):
+        entry = {"name": "discord", "module": "m", "class": "C"}
+        packages = [{"name": "p", "chat_apps": [entry, {}], "llm_backends": ["x"]}]
+        _patch_packages(monkeypatch, packages)
+        assert iter_package_chat_app_entries() == [("p", entry)]
+        assert iter_package_llm_backend_entries() == []
 
 
 class TestResolvePackageDriveRegistration:

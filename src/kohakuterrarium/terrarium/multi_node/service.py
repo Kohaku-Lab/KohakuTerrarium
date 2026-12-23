@@ -31,8 +31,10 @@ import asyncio
 from collections.abc import AsyncIterator
 from typing import Any
 
+from kohakuterrarium.core.channel import generate_message_id
 from kohakuterrarium.errors import ChannelRenameError
 from kohakuterrarium.laboratory._internal.host import HostEngine
+from kohakuterrarium.laboratory.delivery.held import Delivery
 from kohakuterrarium.laboratory.streams import StreamDemux
 from kohakuterrarium.terrarium.drive.multi_node.homes import DriveRouteCache
 from kohakuterrarium.terrarium.drive.multi_node.ops import MultiNodeDriveServiceMixin
@@ -71,6 +73,7 @@ from kohakuterrarium.terrarium.multi_node.routing import (
     bind_home,
     creature_graph_id,
     graph_homes,
+    holder_of_graph,
     list_creatures_fanout,
     purge_node_caches,
     resolve_cluster_target,
@@ -80,6 +83,7 @@ from kohakuterrarium.terrarium.multi_node.routing import (
     runtime_graph_snapshot_fanout,
     stream_subscribe,
 )
+from kohakuterrarium.terrarium.multi_node.sending import MessagesToWorkers
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.terrarium.service.remote import RemoteTerrariumService
 from kohakuterrarium.terrarium.service.service import (
@@ -141,6 +145,7 @@ class MultiNodeTerrariumService(
         # (worker, graph) of the copies that are being stopped.
         self._retiring: dict[tuple[str, str], asyncio.Task] = {}
         self._remotes: dict[str, RemoteTerrariumService] = {}
+        self.messages = MessagesToWorkers(host, self._remotes)
         self._membership_epoch = 0
         self._home: dict[str, str] = {}  # creature_id → node_id
         self._drive_routes = DriveRouteCache()  # drive/delivery/proposal → home
@@ -445,14 +450,14 @@ class MultiNodeTerrariumService(
         )
 
     async def shutdown(self) -> None:
-        """No-op — the host runs no agent engine to tear down.
+        """Stop sending — the host runs no agent engine to tear down.
 
         Worker engines live in separate processes and are torn down by
         their own ``kt lab-client`` lifecycle; the host's Lab transport
         is stopped by the API lifespan's ``host_engine.stop()``.  The
         coordination engine (if any) is shut down by the lifespan too.
         """
-        return None
+        self.messages.close()
 
     # ------------------------------------------------------------------
     # Channel mutations route through the graph's home worker.
@@ -506,6 +511,11 @@ class MultiNodeTerrariumService(
         """Thin delegator to :func:`multi_node_channels.channel_history`."""
         return await _cluster_channel_history(self, graph_id, name, limit=limit)
 
+    def home_of(self, creature_id: str) -> str | None:
+        """The connected worker that runs a creature, as far as is known."""
+        node = self._home.get(creature_id)
+        return node if node in self._remotes else None
+
     async def send_channel_message(
         self,
         graph_id: str,
@@ -514,10 +524,26 @@ class MultiNodeTerrariumService(
         *,
         sender: str = "human",
     ) -> SentToChannel:
-        node_id = await self._resolve_graph_home(graph_id)
-        return await self.service_for(node_id).send_channel_message(
-            graph_id, name, content, sender=sender
+        """Send to a channel; for a worker that is silent the message waits."""
+        node_id = await holder_of_graph(self, graph_id)
+        remote = self.service_for(node_id)
+        if not remote.knows_message_ids:
+            return await remote.send_channel_message(
+                graph_id, name, content, sender=sender
+            )
+        message_id = generate_message_id()
+        message, sending = self.messages.put(
+            (graph_id, name),
+            lambda worker: worker.send_channel_message(
+                graph_id, name, content, sender=sender, message_id=message_id
+            ),
+            lambda: graph_homes(self).get(graph_id, node_id),
         )
+        if await sending is Delivery.HELD:
+            return SentToChannel(message_id, held_for=(node_id,))
+        if message.failure is not None:
+            raise message.failure
+        return message.answer
 
     async def connect(
         self,

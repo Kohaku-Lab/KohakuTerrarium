@@ -1,13 +1,18 @@
 /**
  * Chunk names by when code is needed, for `advancedChunks` groups.
  *
- * - `startup`: what index.html needs before the first screen, and the styles
- *   of the views opened from it;
+ * - `startup`: what index.html needs before the first screen;
  * - `utilities`: the global sheets of main.js, which come after every
  *   component style and win over an equally specific one;
  * - `touch`: what the first screen of a phone or a tablet adds to that;
  * - `session`: what opening a session adds to that;
- * - `views`: what several other views share.
+ * - `touch-session`: what a touch screen draws a session with;
+ * - `dialogs`: the dialogs the first screen may open;
+ * - `views`: what several other views share;
+ * - `styles-touch`, `styles-session`, `styles-views`: the styles of the views
+ *   opened from the first screen, which `vite-sheet-order.mjs` puts before the utilities;
+ * - `element-plus`, `element-dialogs`, `element-session`, `element-views`: the parts of
+ *   Element Plus for the first screen, its dialogs, a touch screen or a session, and the rest.
  *
  * Without them the bundler makes one small chunk for every combination of
  * views that share a module, and opening a session asks for fifty files.
@@ -16,10 +21,14 @@
 const SESSION_SHELL = "/src/components/session-v2/SessionShellV2.vue"
 const SESSION_ROOTS = ["/src/components/shell/tabs/AttachTab.vue", SESSION_SHELL]
 
+const TOUCH_SESSION = ["/src/components/session-v2/touch/TouchSession.vue"]
+
 const TOUCH_ROOTS = [
   "/src/components/shell/touch/TouchShell.vue",
   "/src/components/lab/touch/LabTouch.vue",
 ]
+
+const DIALOGS = ["/src/components/common/dialog/laterDialogs.js"]
 
 const UTILITIES = ["uno.css", "/src/style.css", "/src/print.css"]
 
@@ -35,6 +44,7 @@ const VIEW_LISTS = [
 /** Libraries whose styles touch only their own markup, loaded with their code. */
 const OWN_STYLES = /node_modules\/(vditor|@xterm)\//
 
+const isElement = (id) => /node_modules\/(@element-plus|element-plus)\//.test(id)
 const isStyle = (id) => /\.css($|\?)|[?&]type=style/.test(id)
 
 /** The modules reached from `roots` through static imports. */
@@ -57,21 +67,26 @@ export function viewStages(ids, getModuleInfo) {
   const ours = (id) => !posix(id).includes("/node_modules/")
   const entries = ids.filter((id) => getModuleInfo(id)?.isEntry)
   const startup = reach(entries, getModuleInfo)
-  const touch = reach(
-    ids.filter((id) => listed(id, TOUCH_ROOTS)),
-    getModuleInfo,
-  )
-  const session = reach(
-    ids.filter((id) => listed(id, SESSION_ROOTS)),
+  const from = (roots) =>
+    reach(
+      ids.filter((id) => listed(id, roots)),
+      getModuleInfo,
+    )
+  const touch = from(TOUCH_ROOTS)
+  const session = from(SESSION_ROOTS)
+  const touchSession = from(TOUCH_SESSION)
+  const anySession = (id) => session.has(id) || touchSession.has(id)
+  const openedFrom = (id, lists) =>
+    getModuleInfo(id)?.dynamicImporters.some((other) => listed(other, lists))
+  const dialogs = reach(
+    ids.filter((id) => openedFrom(id, DIALOGS)),
     getModuleInfo,
   )
   const viewStyles = new Set(
     [
       ...reach(
         ids.filter(
-          (id) =>
-            getModuleInfo(id)?.dynamicImporters.some((from) => listed(from, VIEW_LISTS)) &&
-            !listed(id, [SESSION_SHELL]),
+          (id) => openedFrom(id, [...VIEW_LISTS, ...DIALOGS]) && !listed(id, [SESSION_SHELL]),
         ),
         getModuleInfo,
       ),
@@ -85,11 +100,19 @@ export function viewStages(ids, getModuleInfo) {
   }
   return (id) => {
     if (entries.includes(id)) return null
+    if (isElement(posix(id))) {
+      if (startup.has(id)) return "element-plus"
+      if (dialogs.has(id)) return "element-dialogs"
+      return touch.has(id) || anySession(id) ? "element-session" : "element-views"
+    }
     if (startup.has(id) && isStyle(id) && listed(id, UTILITIES)) return "utilities"
-    if (viewStyles.has(id)) return "startup"
     if (startup.has(id)) return "startup"
+    if (viewStyles.has(id))
+      return touch.has(id) ? "styles-touch" : anySession(id) ? "styles-session" : "styles-views"
+    if (dialogs.has(id)) return "dialogs"
     if (touch.has(id)) return "touch"
     if (session.has(id)) return "session"
+    if (touchSession.has(id)) return "touch-session"
     return views.get(id) > 1 && ours(id) ? "views" : null
   }
 }
@@ -109,9 +132,18 @@ export function viewChunks() {
     // A group also takes what its modules import, so the earlier stage comes first.
     groups: [
       { name: only("utilities"), priority: 6 },
+      { name: only("element-plus"), priority: 5 },
       { name: only("startup"), priority: 3 },
+      { name: only("element-dialogs"), priority: 2.9 },
+      { name: only("element-session"), priority: 2.8 },
+      { name: only("element-views"), priority: 1.5 },
+      { name: only("styles-touch"), priority: 2.7 },
+      { name: only("styles-session"), priority: 2.7 },
+      { name: only("styles-views"), priority: 2.7 },
+      { name: only("dialogs"), priority: 2.6 },
       { name: only("touch"), priority: 2.5 },
       { name: only("session"), priority: 2 },
+      { name: only("touch-session"), priority: 1.8 },
       { name: only("views"), priority: 1 },
     ],
   }

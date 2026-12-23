@@ -87,6 +87,7 @@ async def test_read_saved_drives_redacted(tmp_path, monkeypatch):
     assert len(rows) == 1
     row = rows[0]
     assert row["title"] == "persisted watch"
+    assert row["status_change"]["what"] == "started"
     assert row["durability"] == "persistent"
     assert row["allowed_actions"] == []  # read-only viewer, no live ACL
     assert "spec" not in row  # redacted

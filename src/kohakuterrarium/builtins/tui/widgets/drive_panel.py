@@ -26,6 +26,7 @@ from textual.widgets import (
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import (
     TERMINAL_STATUSES,
     enabled_actions,
+    last_change_at,
     next_wake,
     owner_assignee,
     project_view,
@@ -114,6 +115,8 @@ def detail_lines(row: dict[str, Any], progress: list[Any]) -> list[str]:
     ]
     if row.get("status_reason"):
         lines.append(f"reason: {escape(str(row['status_reason']))}")
+    if change := last_change_at(row):
+        lines.append(f"last change: {escape(change)}")
     lines.append(f"owner → assignee: {escape(owner_assignee(row))}")
     lines.append(
         f"scope: {escape(str(row.get('scope_type', '?')))}   "
@@ -398,6 +401,7 @@ class DriveScreen(ModalScreen[None]):
         targets = {
             "pause": DriveStatus.PAUSED,
             "resume": DriveStatus.ACTIVE,
+            "restart": DriveStatus.ACTIVE,
             "cancel": DriveStatus.CANCELLED,
         }
         try:

@@ -18,8 +18,18 @@ export const FolderSheet = lazySheet(
 export const NewSessionSheet = lazySheet(
   () => import("@/components/shell/newSession/touch/NewSessionSheet.vue"),
 )
+export const TouchSession = lazyPart(() => import("@/components/session-v2/touch/TouchSession.vue"))
 /** A question that is no tool approval, in its usual form. */
 export const UIEventBlock = lazyPart(() => import("@/components/chat/UIEventBlock.vue"))
+
+/** The session screen, on a touch screen together with its touch form. */
+export async function loadSessionShell() {
+  const [shell] = await Promise.all([
+    import("@/components/session-v2/SessionShellV2.vue"),
+    isTouch() ? loadView(TouchSession) : null,
+  ])
+  return shell
+}
 
 /** Load what the first touch screen draws; nothing on a desktop. */
 export async function loadFirstTouchScreen() {

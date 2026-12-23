@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   actorLabel,
   availabilityDisplay,
+  canMove,
   isAttention,
   parseActor,
   statusDisplay,
@@ -14,6 +15,14 @@ describe("driveStatus helpers", () => {
     expect(statusDisplay("blocked").tone).toBe("bad")
     expect(statusDisplay("paused").tone).toBe("warn")
     expect(statusDisplay("nonsense")).toEqual({ icon: "i-carbon-help", tone: "neutral" })
+  })
+
+  it("a stopped drive may run again, a finished one may not", () => {
+    for (const status of ["draft", "waiting", "blocked", "paused", "cancelled"])
+      expect(canMove(status, "active")).toBe(true)
+    for (const status of ["completed", "failed", "retired"])
+      expect(canMove(status, "active")).toBe(false)
+    expect(canMove("cancelled", "paused")).toBe(false)
   })
 
   it("availabilityDisplay is null only when available", () => {
