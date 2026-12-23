@@ -179,8 +179,10 @@ class LivingGem:
             self._busy_since = now
         end = self._busy_since + self.gem.settings.longest_turn_hours * HOUR_S
         if now < end:
-            look = end if self._wake_task is not None else now + BUSY_LOOK_S
-            return min(end, look)
+            if self._wake_task is not None:
+                return end
+            self._look_when_over()
+            return min(end, now + BUSY_LOOK_S)
         self._busy_since, self._too_long = None, True
         logger.warning("A turn of a Gem takes too long and is stopped", gem=self.name)
         creature = self.session.creature
@@ -196,6 +198,16 @@ class LivingGem:
                 self._wake_task.cancel()
             await asyncio.wait_for(self.session.reload(), STOP_PATIENCE_S)
         return now + BUSY_LOOK_S
+
+    def _look_when_over(self) -> None:
+        """Have the next round come as soon as the turn of its creature has ended."""
+        turn = self.session.creature.agent._turn_completion
+        if turn is not None:
+            turn.remove_done_callback(self._turn_over)
+            turn.add_done_callback(self._turn_over)
+
+    def _turn_over(self, _turn: asyncio.Future) -> None:
+        self._changed.set()
 
     @property
     def name(self) -> str:
