@@ -55,6 +55,9 @@ class Pages {
   }
 }
 
+/** What the page is told of its KT; `app` is "runs" or "gone" for the one of the desktop app. */
+const aboutKt = ({ endpoint, version, here, app }) => ({ server: endpoint, version, here, app: app ? 'runs' : '' })
+
 class Page {
   constructor(pages, view) {
     this.pages = pages
@@ -65,8 +68,8 @@ class Page {
     this.listens = false
     // Whether the view shows a word of `help` in place of the page.
     this.noted = false
-    // The address of the KT the page was last told of.
-    this.server = ''
+    // What the page was last told of its KT.
+    this.told = {}
   }
 
   /** Tell the page something; resolves when it has it. */
@@ -78,15 +81,23 @@ class Page {
     }
   }
 
-  /** The KT to ask; the page hears of it when it is at another address than before. */
+  /** The KT to ask; the page hears of it when it is another one than before, or when that of the app is gone. */
   async connect() {
-    const connection = await this.pages.connection.current()
-    const { endpoint, version, here } = connection
-    if (this.server !== endpoint) {
-      this.server = endpoint
-      void this.post({ kt: 'server', server: endpoint, version, here })
+    try {
+      const connection = await this.pages.connection.current()
+      this.tell(aboutKt(connection))
+      return connection
+    } catch (error) {
+      if (this.told.app && error.code === 'KT_NOT_RUNNING') this.tell({ ...this.told, app: 'gone' })
+      throw error
     }
-    return connection
+  }
+
+  tell(about) {
+    const { server, app } = this.told
+    if (server === about.server && app === about.app) return
+    this.told = about
+    void this.post({ kt: 'server', ...about })
   }
 
   /**
@@ -136,10 +147,11 @@ class Page {
     }
     let html
     try {
-      const { endpoint, version, here } = await this.reach(start, (about) => {
+      const connected = await this.reach(start, (about) => {
         if (turn === this.turn) webview.html = note(about)
       })
-      this.server = endpoint
+      this.told = aboutKt(connected)
+      const { version, ...about } = this.told
       this.noted = false
       html = await pageHtml({
         folder: path.join(dist.fsPath, 'page'),
@@ -148,8 +160,7 @@ class Page {
         // A document that is the same as the last one would not load again.
         told: {
           versions: { kt: version, made },
-          server: endpoint,
-          here,
+          ...about,
           language: vscode.env.language,
           folder: folderOf(vscode),
           turn: nonce,

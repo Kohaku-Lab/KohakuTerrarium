@@ -29,5 +29,7 @@
   "Working: {0}": "進行中：{0}",
   "Failed: {0}": "失敗：{0}",
   "Done, not looked at: {0}": "已完成、還沒看：{0}",
-  "Show": "顯示"
+  "Show": "顯示",
+  "The KohakuTerrarium app does not answer.": "KohakuTerrarium 應用程式沒有回應。",
+  "It was closed or is starting again. You can also use KohakuTerrarium without it.": "它已經關閉，或正在重新啟動。不用它也可以使用 KohakuTerrarium。"
 }

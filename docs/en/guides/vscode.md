@@ -26,8 +26,11 @@ Press the KohakuTerrarium icon in the activity bar.
 A KT that VS Code started keeps running after VS Code is closed, and your creatures with it.
 `kt serve stop` ends it.
 
-The installed [desktop app](desktop-app.md) keeps its server to itself, so the extension cannot
-join it. It starts a KT of its own with `kt serve start`; both use the same sessions and settings.
+When the [desktop app](desktop-app.md) is open and no other KT runs, the view shows the KT of the app,
+with the same sessions. It ends when you quit the app; the view then offers **Start one here**. While
+the app only starts again, the view waits for it and goes on by itself. A KT that VS Code started stays
+the one of the view when you open the app later. A session is open in one of the two at a time; the
+other says which one has it.
 
 In a folder you do not trust, VS Code turns the extension off.
 
@@ -69,8 +72,8 @@ beside your files.
 | `kohakuterrarium.startAutomatically` | Start KT when the view opens and none is running. On by default |
 | `kohakuterrarium.command` | Full path of `kt`, for example of one in a virtual environment. Empty: the one on `PATH`, or where the one-line install puts it |
 
-KT is looked for on the ports 8001 to 8050 and where `kt serve start` wrote its address. For another
-one use the command **KohakuTerrarium: Set the Address of KohakuTerrarium**, and
+KT is looked for on the ports 8001 to 8050, where `kt serve start` wrote its address, and in the desktop
+app. For another one use the command **KohakuTerrarium: Set the Address of KohakuTerrarium**, and
 **Find KohakuTerrarium by Itself** to go back. With a [host token or accounts](authentication.md) the
 page asks for the login once and keeps it in the secret storage of VS Code.
 

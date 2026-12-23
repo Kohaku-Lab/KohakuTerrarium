@@ -20,6 +20,13 @@ the token a worker shows.
 required accounts are set (`refuse_public_without_login`). `entrance_mark.py` names the
 paired device of a request that came through the entrance of `api/remote_access`; such a
 request has passed a stronger check than L2 and the launch cookie, and still meets L4.
+`caller.py` says whether somebody at this computer asks.
+
+`launch_token.py` keeps the server of the desktop app to its window. `program_pass.py` lets
+other programs of the user in, such as the VS Code extension: a request signed with the key
+file, for this port and once, gets a pass that ends with the server. It stands in for the
+launch cookie alone; L2 to L4 are checked after it. The extension's side is
+`extensions/vscode/src/host/connect/app.cjs`.
 
 `socket_ticket.py` logs in the WebSockets of a page on another address, for all
 layers at once: a single-use ticket carries the rights of the request that got it.

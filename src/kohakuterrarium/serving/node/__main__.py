@@ -20,6 +20,7 @@ from kohakuterrarium.utils.logging import (
     get_logger,
     set_level,
 )
+from kohakuterrarium.utils.process_name import set_process_name
 
 logger = get_logger(__name__)
 
@@ -76,6 +77,7 @@ def main() -> int:
     order, pipe = _take_order()
     run_state.BOOT_ID = order.boot_id
     run_state.SERVER_KEY = order.server_key
+    set_process_name(order.process_name)
     configure_utf8_stdio(log=True)
     enable_file_logging(order.log_name)
     set_level(order.log_level)

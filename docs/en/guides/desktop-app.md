@@ -228,13 +228,18 @@ computer, open KT once and the Gem wakes again.
 The window talks to a server on `127.0.0.1`. Each launch generates a one-time
 token that only the app knows; the server exchanges it for a cookie that the
 window alone holds, and refuses every request without it, including requests from
-web pages in your browser and from other programs. Requests whose `Host` or
-`Origin` is not the local address are refused too. `kt serve` and `kt web` are
-unchanged.
+web pages in your browser. Requests whose `Host` or `Origin` is not the local
+address are refused too. `kt serve` and `kt web` are unchanged.
 
-A KT that `kt app` left running without a window lets nobody new in. When you open a
-window again it makes a new one-time token for it, in a file of the KT folder that
-only your account may read; the token is removed from there at once and works once.
+Another program of yours, such as the [VS Code extension](vscode.md), gets in with a key
+file in the KT folder that only your account may read. It signs a request for this one
+server, which works once and within half a minute, and gets a pass that ends with the
+server. A [host token or accounts](authentication.md) are asked for as before.
+
+A KT that `kt app` left running without a window lets no window in with what it had
+before. When you open a window again it makes a new one-time token for it, in a file of
+the KT folder that only your account may read; the token is removed from there at once
+and works once.
 
 ## First run on an unsigned build
 
