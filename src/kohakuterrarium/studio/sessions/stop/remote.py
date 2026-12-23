@@ -206,6 +206,9 @@ async def stop_session(
     Members on this computer stop too. Those on a machine that is away stop once it is
     back; the ``name`` and ``machine`` of each are returned.
     """
+    teams = getattr(service, "saved_teams", None)
+    if teams is not None:
+        await teams.settled()
     persist_cluster_members_to_mirror(
         service,
         session_id,
@@ -217,7 +220,7 @@ async def stop_session(
     team = _cluster_session_ids(service, session_id)
     beside = record_of(service).team_of(service, session_id)
     team += sorted(beside.difference(team))
-    absent = absent_sessions(service, team)
+    whole, absent = set(team), absent_sessions(service, team)
     if session_id not in absent and is_away(service, meta.get(session_id) or {}):
         raise KeyError(f"machine {meta[session_id]['on_node']!r} is not connected")
     team = [
@@ -238,6 +241,8 @@ async def stop_session(
         mirror_dir=mirror_dir,
         end_conversation=end_conversation,
     )
+    if teams is not None:
+        teams.stopped(whole)
     logger.info(
         "Session ended" if end_conversation else "Session stopped",
         session_id=session_id,
@@ -263,8 +268,13 @@ def stop_absent(
 
 
 def _name_of(service: Any, session_id: str, meta: dict[str, dict[str, Any]]) -> str:
-    title = record_of(service).saved_title(session_id)
-    return title or str((meta.get(session_id) or {}).get("name") or session_id)
+    record = record_of(service)
+    title = record.saved_title(session_id) or (meta.get(session_id) or {}).get("name")
+    if title:
+        return str(title)
+    known = (one for listed in record.creatures.values() for one in listed)
+    names = [one.name for one in known if one.graph_id == session_id]
+    return ", ".join(names) or session_id
 
 
 async def stop_members(

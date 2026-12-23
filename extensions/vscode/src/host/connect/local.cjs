@@ -42,13 +42,14 @@ async function runsHere({ platform, daemon, paths }) {
   )
 }
 
-async function probeCapabilities(endpoint, timeoutMs = 500) {
+async function probeCapabilities(endpoint, timeoutMs = 500, headers = {}) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const response = await fetch(`${endpoint}/api/auth/capabilities`, {
       signal: controller.signal,
       redirect: 'error',
+      headers,
     })
     if (!response.ok) throw Error(`KT discovery failed: ${response.status}`)
     return await response.json()
@@ -84,12 +85,13 @@ async function verifyKtProbe(endpoint, timeoutMs = 500, token = '') {
   }
 }
 
-function discoverInstalledKt({ selectStrictCandidate } = {}) {
+function discoverInstalledKt({ joinApp, selectStrictCandidate } = {}) {
   return discoverLocalKt({
     readState: () => readDaemonState(),
     isPidAlive,
     probe: probeCapabilities,
     verifyProbe: verifyKtProbe,
+    joinApp,
     selectStrictCandidate,
   })
 }

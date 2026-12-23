@@ -12,15 +12,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.external.access import normalize_capabilities
-from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions.here import creatures_here
-from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
-from kohakuterrarium.studio.sessions.cluster.members import saved_member
+from kohakuterrarium.studio.sessions.cluster.members import saved_id, saved_member
 from kohakuterrarium.studio.sessions.handles import SessionListing
 from kohakuterrarium.studio.sessions.remote_meta import is_away, own_name
 from kohakuterrarium.terrarium.multi_node.absent import absent_rows, known_row
-from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
+from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups, groups_of
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.utils.logging import get_logger
@@ -175,7 +173,8 @@ def persist_cluster_members_to_mirror(
     resume can never know the closed session was part of a cluster
     and silently downgrades it to a singleton.
 
-    Snapshot the cluster's ``(node, sid)`` pairs into each member's
+    Members whose machine is away stay in the team. Snapshot the
+    cluster's ``(node, sid)`` pairs into each member's
     host-side mirror :class:`SessionStore` meta under the
     ``cluster_members`` key. The persistence resume route reads this
     on resume to drive a multi-worker push. ``saved_paths`` gives the file
@@ -187,22 +186,10 @@ def persist_cluster_members_to_mirror(
     writer holds the file in WAL mode; a short-lived second
     connection from here commits cleanly.
     """
-    links = getattr(service, "_cluster_links", None)
-    if not links:
-        return
-    # Traverse linked session pairs to collect the full connected cluster.
-    members: dict[str, str] = {}  # Session ID mapped to its home node.
-    queue: list[str] = [session_id]
-    while queue:
-        current = queue.pop()
-        for pair in links:
-            sids = list(pair)
-            if current not in (gid for (_node, gid) in sids):
-                continue
-            for node, gid in sids:
-                if gid not in members:
-                    members[gid] = node
-                    queue.append(gid)
+    record = record_of(service)
+    links = {*(getattr(service, "_cluster_links", None) or ()), *record.links}
+    team = next((g for g in groups_of(links).values() if session_id in g), set())
+    members = {gid: node for link in links for node, gid in link if gid in team}
     if len(members) < 2:
         return
     stores = stores or {}
@@ -218,7 +205,7 @@ def persist_cluster_members_to_mirror(
     }
     payload = [
         saved_member(
-            _saved_id(resumed[sid]) if sid in resumed else sid, members[sid], path
+            saved_id(resumed[sid]) if sid in resumed else sid, members[sid], path
         )
         for sid, path in files.items()
     ]
@@ -268,12 +255,6 @@ def _opened(path: Path, store: SessionStore | None) -> Iterator[SessionStore]:
         yield opened
     finally:
         opened.close(update_status=False)
-
-
-def _saved_id(path: Path) -> str:
-    """The session id a saved file records, which its file name may not match."""
-    recorded = read_session_meta(path).get("session_id")
-    return str(recorded or normalize_session_stem(path))
 
 
 __all__ = [

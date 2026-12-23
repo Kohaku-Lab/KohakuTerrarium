@@ -3,8 +3,11 @@ import { createPinia, setActivePinia } from "pinia"
 import { nextTick } from "vue"
 import { afterEach, beforeEach, expect, it } from "vitest"
 
+import ServerSilentBar from "@/features/shell/macro/ServerSilentBar.vue"
+import { watchApp } from "@/platform/desktop/vscode/app"
 import { watchAway } from "@/platform/desktop/vscode/away"
 import { watchVersions } from "@/platform/desktop/vscode/versions"
+import { serverSilent } from "@/platform/ws/serverSilent"
 
 import EditorBar from "./EditorBar.vue"
 
@@ -38,6 +41,7 @@ afterEach(() => {
   bar.unmount()
   stop()
   delete window.ktEditor
+  localStorage.clear()
 })
 
 it.each([
@@ -92,4 +96,46 @@ it("says that KT runs elsewhere, until it is closed or one runs here", async () 
   await nextTick()
   expect(line()).toBe("")
   stopAway()
+})
+
+it("says that KT is the one of the desktop app, and offers another when that is gone", async () => {
+  open("3.0.0", "3.0.0")
+  const told = []
+  const become = async (app) => {
+    window.ktEditor.app = app
+    heard.server()
+    await nextTick()
+  }
+  Object.assign(window.ktEditor, { app: "runs", tell: (kind) => told.push(kind) })
+  let stopApp = watchApp()
+  await nextTick()
+  expect(line()).toContain("desktop app")
+  expect(bar.find("[data-test=editor-bar-start]").exists()).toBe(false)
+  await bar.get("[data-test=editor-bar-close]").trigger("click")
+  expect(line()).toBe("")
+
+  // The bar about a silent server stands at the same place: one of them at a time.
+  const silent = mount(ServerSilentBar)
+  serverSilent.value = true
+  await become("gone")
+  expect(silent.html()).not.toContain("server-silent")
+  await bar.get("[data-test=editor-bar-start]").trigger("click")
+  expect(told).toEqual(["start"])
+  await bar.get("[data-test=editor-bar-close]").trigger("click")
+  expect(line()).toBe("")
+  expect(silent.html()).toContain("server-silent")
+  serverSilent.value = false
+  silent.unmount()
+  await become("runs")
+  expect(line()).toBe("")
+  await become("gone")
+  expect(line()).not.toBe("")
+
+  // What was closed about the app that runs stays closed on this device.
+  stopApp()
+  window.ktEditor.app = "runs"
+  stopApp = watchApp()
+  await nextTick()
+  expect(line()).toBe("")
+  stopApp()
 })
