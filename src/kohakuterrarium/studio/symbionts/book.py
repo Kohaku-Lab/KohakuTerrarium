@@ -31,9 +31,13 @@ class SymbiontBook:
         self._now = now
         self._add = add
 
-    def tell(self, text: str) -> Outcome:
-        self._add({"kind": "told", "text": text})
+    def tell(self, text: str, files: list[str]) -> Outcome:
+        self._add({"kind": "told", "text": "\n\n".join((text, *files))})
         return Outcome("The user sees it on your page.")
+
+    def post(self, address: str, text: str, files: list[str]) -> Outcome | None:
+        """A Symbiont is in no chat app."""
+        return None
 
     def follow(self, session_path: str, *, always: bool) -> None:
         self._watcher.follow(session_path, always=always)

@@ -7,7 +7,9 @@ import pytest
 
 from kohakuterrarium.builtins.ktui.channels import ChannelView
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
-from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives
+from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import project_view
+from kohakuterrarium.builtins.ktui.pages.work.goals import _history
+from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives, view_of
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.remote_parts import RemoteChannel
 from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature, RemoteEngine
@@ -61,6 +63,27 @@ async def test_a_goal_edit_sends_only_what_changed():
     assert body == {"title": "new", "expected_revision": 3}
 
 
+async def test_a_goal_from_the_server_says_who_changed_it(monkeypatch):
+    change = {"what": "resumed", "by": "creature:c", "at": "2026-12-23T10:32:00+00:00"}
+    row = {"drive_id": "d1", "status": "active", "status_change": change}
+    assert project_view(view_of(row))["status_change"] == change
+    session = _Session()
+    entry = {
+        "actor": "user:local",
+        "before_status": "active",
+        "after_status": "paused",
+        "created_at": "2026-12-23T10:30:00+00:00",
+    }
+
+    async def get(path, **_):
+        assert path.endswith("/drives/d1/audit")
+        return {"audit": [entry]}
+
+    monkeypatch.setattr(session, "get", get, raising=False)
+    [line] = _history(await RemoteDrives(session).list_drive_audit("d1"), {})
+    assert line.endswith("active → paused · the user")
+
+
 async def test_the_team_edits_reach_the_routes_of_the_server():
     session = _Session()
     engine = RemoteEngine(session)
@@ -78,16 +101,44 @@ async def test_the_team_edits_reach_the_routes_of_the_server():
     assert set(session.calls[1::2]) == {"read again"}
 
 
-async def test_agents_outside_kt_go_through_the_guest_routes():
+async def test_agents_outside_kt_go_through_the_guest_routes(monkeypatch):
     session = _Session()
     engine = RemoteEngine(session)
-    await engine.guests()
+    guests, managing = "/api/sessions/s1/guests", "/api/symbionts"
+    left = {"id": "m0", "name": "gone", "left": 5.0}
+    here = {"id": "m1", "name": "claude", "left": None}
+    answers = {
+        guests: {"guests": [{"guest_id": "g1"}], "invitations": []},
+        managing: {"symbionts": [left, here], "invitations": [{"guest_id": "m2"}]},
+    }
+
+    async def get(path):
+        answer = answers[path]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(session, "get", get, raising=False)
+    listed = await engine.guests()
+    assert [g["guest_id"] for g in listed["guests"]] == ["g1", "m1"]
+    assert listed["guests"][1]["whole_kt"] and listed["invitations"][0]["whole_kt"]
+    assert listed["manageable"]
+    # A laboratory host is managed by nobody; any other failure is told.
+    answers[managing] = RemoteError("a laboratory host", 409)
+    listed = await engine.guests()
+    assert not listed["manageable"] and len(listed["guests"]) == 1
+    answers[managing] = RemoteError("broken", 500)
+    with pytest.raises(RemoteError):
+        await engine.guests()
+
     await engine.invite_guest(True)
+    await engine.invite_manager()
+    await engine.remove_manager("m1")
     await engine.remove_guest("g1")
-    guests = "/api/sessions/s1/guests"
     assert session.calls == [
-        (guests, {}),
         (f"{guests}/invitations", {"privileged": True}),
+        (f"{managing}/invitations", {}),
+        (f"{managing}/m1", None),
         (f"{guests}/g1", None),
         "read again",
     ]

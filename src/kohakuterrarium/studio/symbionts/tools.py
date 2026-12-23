@@ -10,6 +10,8 @@ _WORK = (
     "Keep your list; the user sees it. Use it when you take something on, change it or "
     "finish it. No arguments: shows the list."
 )
+_TO = "session, session/creature, session/#channel, a question id, or 'user'."
+_FILES = "Full paths on the machine of KT; only to 'user'."
 _CHANGE = "Change a session or its graph. Use it when work must stop or its shape must change."
 
 
@@ -21,6 +23,9 @@ def tools() -> list[dict[str, Any]]:
         if spec["name"] == "kt_work":
             spec["description"] = _WORK
             del properties["wake"]
+        elif spec["name"] == "kt_send":
+            properties["to"]["description"] = _TO
+            properties["files"]["description"] = _FILES
         elif spec["name"] == "kt_change":
             spec["description"] = _CHANGE
             properties["args"]["description"] = TOPICS["change"]

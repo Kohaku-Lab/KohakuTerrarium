@@ -57,3 +57,9 @@ export function shown(entry) {
   const words = entry.do === "started" || entry.do === "continued" ? "" : text
   return { ...base, icon: DEEDS[entry.do], label: `did.${entry.do}`, text: words }
 }
+
+/** `9:05` of a server time, which is seconds since 1970. */
+export function clockTime(seconds) {
+  const date = new Date(seconds * 1000)
+  return `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`
+}

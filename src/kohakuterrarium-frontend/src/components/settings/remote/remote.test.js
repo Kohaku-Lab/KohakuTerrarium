@@ -24,6 +24,7 @@ vi.mock("@/utils/remote/api", () => {
       forgetSetup: act("forgetSetup"),
       close: act("close"),
       newCode: act("newCode"),
+      newPageCode: act("newPageCode"),
       answer: act("answer"),
       setPublic: act("setPublic"),
       removeDevice: act("removeDevice"),
@@ -54,10 +55,8 @@ import { ElMessageBox } from "element-plus"
 
 import DeviceRequest from "./DeviceRequest.vue"
 import RemoteSection from "./RemoteSection.vue"
-import {
-  registerBuiltinSettingsSections,
-  visibleSettingsSections,
-} from "@/stores/settingsSectionRegistry"
+import { registerBuiltinSettingsSections } from "@/components/settings/builtinSections"
+import { visibleSettingsSections } from "@/stores/settingsSectionRegistry"
 import { useRemoteAccessStore } from "@/stores/remoteAccess"
 import { toPairing } from "@/utils/remote/refusals"
 
@@ -73,6 +72,7 @@ const CLOSED = {
   request: null,
   devices: [],
   ways: [{ id: "home", experimental: false, missing: null }],
+  pages: { offered: true, refused: null, code: null },
 }
 const OPEN = {
   ...CLOSED,
@@ -95,8 +95,9 @@ const stubs = {
       '<input :value="modelValue" @input="$emit(`update:modelValue`, $event.target.value)" />',
   },
   "el-dialog": {
-    props: ["modelValue", "title"],
-    template: '<div v-if="modelValue"><h1>{{ title }}</h1><slot /><slot name="footer" /></div>',
+    props: ["modelValue", "title", "beforeClose"],
+    template:
+      '<div v-if="modelValue"><h1>{{ title }}</h1><button data-action="close-window" @click="beforeClose?.()" /><slot /><slot name="footer" /></div>',
   },
 }
 let mounted = []
@@ -170,6 +171,33 @@ describe("at the computer", () => {
     await flushPromises()
     expect(server.asked).toContainEqual(["answer", "r1", allow])
     expect(dialog.find("[data-number]").exists()).toBe(false)
+  })
+
+  it("lets the question wait, and asks it again from the settings", async () => {
+    const dialog = await show(DeviceRequest)
+    server.status = { ...OPEN, code: null, request: REQUEST }
+    await poller.callback()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    await button(dialog, "close-window").trigger("click")
+    expect(dialog.find("[data-number]").exists()).toBe(false)
+    await poller.callback()
+    await flushPromises()
+    expect(dialog.find("[data-number]").exists()).toBe(false)
+    expect(server.asked.some(([what]) => what === "answer")).toBe(false)
+
+    const section = await show(RemoteSection)
+    expect(section.text()).toContain("iPhone, Safari waits for your answer")
+    expect(button(section, "code").exists()).toBe(false)
+    await button(section, "answer").trigger("click")
+    await flushPromises()
+    expect(dialog.get("[data-number]").text()).toBe("4821")
+
+    await button(dialog, "close-window").trigger("click")
+    server.status = { ...server.status, request: { ...REQUEST, id: "r2", number: "1111" } }
+    await poller.callback()
+    await flushPromises()
+    expect(dialog.get("[data-number]").text()).toBe("1111")
   })
 
   it("says why it is closed or cannot open", async () => {
@@ -301,7 +329,7 @@ describe("at the computer", () => {
     expect(button(section, "open").attributes("disabled")).toBeDefined()
   })
 
-  it("lists devices and removes one after asking", async () => {
+  it("lists devices and removes one at once", async () => {
     const used_at = Date.now() / 1000 - 7200
     const devices = [
       { id: "d1", name: "iPad, Safari", used_at, connected: false },
@@ -314,9 +342,12 @@ describe("at the computer", () => {
     expect(section.get('[data-device="d1"]').find("[data-row-status]").exists()).toBe(false)
     expect(section.get('[data-device="d2"]').text()).toContain("Unknown device")
     expect(section.get('[data-device="d2"]').text()).toContain("Not used for 90 days")
+    expect(section.text()).toContain("cut off at once and has to pair again")
+    ElMessageBox.confirm.mockClear()
     server.status = CLOSED
     await section.get('[data-device="d1"] button').trigger("click")
     await flushPromises()
+    expect(ElMessageBox.confirm).not.toHaveBeenCalled()
     expect(server.asked).toContainEqual(["removeDevice", "d1"])
     expect(section.find("[data-device]").exists()).toBe(false)
   })
@@ -449,5 +480,78 @@ describe("who sees it", () => {
     expect(listed()).toBe(visible)
     expect(poller.running).toBe(follows)
     expect(useRemoteAccessStore().relevant).toBe(visible)
+  })
+})
+
+describe("a page of another website", () => {
+  const SITE = "https://kt.example.com"
+  const CODE = { text: "ABCD-EFGH", seconds_left: 300, link: null, qr: null, only_here: false }
+  const withPages = (pages) => ({ ...CLOSED, pages: { ...CLOSED.pages, ...pages } })
+
+  it("gets a code to type, and a link and picture only for an address", async () => {
+    await show(DeviceRequest)
+    const section = await show(RemoteSection)
+    server.status = withPages({ code: CODE })
+    await button(section, "page-code").trigger("click")
+    await flushPromises()
+    expect(server.asked.at(-1)).toEqual(["newPageCode", "", window.location.origin])
+    expect(section.get("[data-page-code]").text()).toBe("ABCD-EFGH")
+    expect(section.get('[data-test="remote-pages"]').text()).toContain("5:00")
+    expect(section.find("[data-page-qr]").exists()).toBe(false)
+
+    const link = `${SITE}/#connect=x`
+    const linked = { ...CODE, link, qr: { size: 29, path: "M2 2h1v1h-1z" } }
+    server.status = withPages({ code: linked })
+    await section.get("input[data-page-address]").setValue(` ${SITE} `)
+    await section.get("form:has([data-page-address])").trigger("submit")
+    await flushPromises()
+    expect(server.asked.at(-1)).toEqual(["newPageCode", SITE, window.location.origin])
+    expect(section.get("[data-page-link]").text()).toBe(link)
+    expect(section.find("[data-page-qr]").exists()).toBe(true)
+
+    // A link for this computer is no use to a camera.
+    server.status = withPages({ code: { ...linked, only_here: true } })
+    await poller.callback()
+    await flushPromises()
+    expect(section.find("[data-page-qr]").exists()).toBe(false)
+    expect(section.find("[data-page-link]").exists()).toBe(true)
+  })
+
+  it("is named in the question, the list and the line about refusals", async () => {
+    const used_at = Date.now() / 1000
+    const refused = { name: "https://evil.example", count: 3, at: used_at }
+    server.status = {
+      ...withPages({ refused }),
+      devices: [{ id: "p1", name: "Windows, Chrome", page: SITE, used_at, connected: true }],
+      request: { ...REQUEST, page: SITE },
+    }
+    const dialog = await show(DeviceRequest)
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(dialog.text()).toContain(SITE)
+    expect(dialog.get("[data-number]").text()).toBe("4821")
+    const section = await show(RemoteSection)
+    // Put off, the question waits in the settings, with no address open.
+    const { request } = server.status
+    useRemoteAccessStore().postpone(request.id)
+    await flushPromises()
+    expect(dialog.find("[data-number]").exists()).toBe(false)
+    expect(section.get('[data-test="remote-pages"]').text()).toContain(SITE)
+    await button(section, "answer-page").trigger("click")
+    await flushPromises()
+    expect(dialog.find("[data-number]").exists()).toBe(true)
+    expect(section.get('[data-device="p1"]').text()).toContain(`${SITE} (Windows, Chrome)`)
+    const line = section.get("[data-page-refused]")
+    expect(line.text()).toContain("https://evil.example")
+    expect(line.text()).toContain("3")
+    await button(section, "allow-pages").trigger("click")
+    await flushPromises()
+    expect(server.asked.at(-1)).toEqual(["setPublic", true])
+  })
+
+  it("is not offered where every page is refused or let in anyway", async () => {
+    server.status = withPages({ offered: false })
+    const section = await show(RemoteSection)
+    expect(section.find('[data-test="remote-pages"]').exists()).toBe(false)
   })
 })

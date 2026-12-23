@@ -106,6 +106,9 @@ class TestSymbionts:
             mark = started_by(life.engine._session_stores[worker.graph_id])
             assert (mark["kind"], mark["id"]) == ("symbiont", row["id"])
             assert not worker.agent.plugins.is_enabled("permgate")
+            async with httpx.AsyncClient(timeout=30) as http:
+                (shown,) = (await http.get(f"{server.url}/api/sessions/open")).json()
+            assert shown["started_by"] == "Ruby"
             assert "do the work" in await kt_link("read", work, "--last", "1")
 
             # An answer it asked for comes once, not again as news.

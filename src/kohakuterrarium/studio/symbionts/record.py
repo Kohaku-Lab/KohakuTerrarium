@@ -4,9 +4,9 @@ import shutil
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
-from kohakuterrarium.studio.manage.record.log import EntryLog
 from kohakuterrarium.studio.manage.record.work import WorkList
 from kohakuterrarium.utils.file.atomic import read_json, write_json
+from kohakuterrarium.utils.file.entry_log import EntryLog
 from kohakuterrarium.utils.file.lock import FileLock
 
 FILE = "symbiont.json"

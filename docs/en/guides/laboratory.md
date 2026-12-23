@@ -461,11 +461,20 @@ connection. After about one and a half heartbeats without a sign of life
 answer". Anything the worker sends counts as a sign of life, so a large answer
 over a slow line is waited for.
 
+What you send to a creature or channel on a worker that hangs or is away is not
+lost. A note says that the message waits, and it arrives once, in order, when the
+worker answers again or is back, also when you have closed the page. While the
+worker is away the chat shows its creatures as `away`, and your message above
+the text box, where you can take it back. When the session goes on on another
+worker, the message arrives there. It waits at the host for up
+to an hour and does not outlive the host's process. On a worker with an older
+KohakuTerrarium, what had not arrived when it hung is lost.
+
 You need not wait for it: resume its session on another connected worker.
 The session belongs to that worker from then on. When the first one comes
 back, it stops its copy and says so in its log. If that copy did anything after the host's mirror
-ends, all of it is kept as a separate saved session, named after the worker
-(`alpha (worker-1)`), which you can open and resume like any other. The two
+ends, all of it is kept as a separate saved session, with the title of the session
+and the name of the worker (`Meeting notes (worker-1)`), which you can open and resume like any other. The two
 are never merged.
 
 The host remembers this until it is restarted. After a restart the saved

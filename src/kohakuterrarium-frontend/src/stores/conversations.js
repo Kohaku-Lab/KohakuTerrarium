@@ -2,6 +2,7 @@ import { ElMessage } from "element-plus"
 import { defineStore } from "pinia"
 
 import { useAuthStore } from "@/stores/auth"
+import { useClusterStore } from "@/stores/cluster"
 import { useHostsStore } from "@/stores/hosts"
 import { useInstancesStore } from "@/stores/instances"
 import { useLocaleStore } from "@/stores/locale"
@@ -303,13 +304,17 @@ export const useConversationsStore = defineStore("conversations", {
     },
 
     async openSurface(row, surface) {
+      const tabs = useTabsStore()
+      const meta = { config_name: row.config_name, type: row.type }
+      const waiting =
+        useClusterStore().isCluster &&
+        !row.is_live &&
+        row.saved_name &&
+        (await tabs.openWaiting(row.saved_name, row.node_id, [surface], meta))
+      if (waiting) return row.saved_name
       const runtimeId = await this.resume(row)
       if (runtimeId === null) return null
-      const tabs = useTabsStore()
-      await tabs.openSurface(runtimeId, surface, {
-        config_name: row.config_name,
-        type: row.type,
-      })
+      await tabs.openSurface(runtimeId, surface, meta)
       return runtimeId
     },
 
@@ -372,6 +377,7 @@ function mapConversation(data, hostScope) {
     creatures: data.creatures || [],
     last_active: data.last_active || null,
     project: data.project || null,
+    started_by: data.started_by || "",
     turn: data.turn || null,
     waiting: data.waiting || [],
     asks: data.asks || [],

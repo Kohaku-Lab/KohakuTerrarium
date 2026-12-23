@@ -50,6 +50,8 @@ class HostRecord:
     subscriptions: dict[Subscription, int] = field(default_factory=dict)
     # The worker a saved session names, empty when none; asked in a dispute.
     saved_owner: Callable[[str], str] = lambda _graph_id: ""
+    # The name the user gave a session, empty when none.
+    saved_title: Callable[[str], str] = lambda _graph_id: ""
 
     def leave(self, service: "MultiNodeTerrariumService", node_id: str) -> None:
         """Keep what the service knows of a worker that goes away."""
@@ -174,6 +176,12 @@ def record_of(service: object) -> HostRecord:
     return getattr(service, "_record", None) or HostRecord()
 
 
+def is_being_resumed(service: object, graph_id: str) -> bool:
+    """Whether a resume of the graph runs: which worker gets it is not settled yet."""
+    claims = getattr(service, "_id_claims", ())
+    return any(graph_id in claim.resumes for claim in claims)
+
+
 @dataclass(frozen=True)
 class GraphHeld:
     """Where one graph was, to put it back when a resume fails."""
@@ -225,6 +233,7 @@ __all__ = [
     "HostRecord",
     "Resumed",
     "held_before",
+    "is_being_resumed",
     "put_back",
     "record_of",
     "resumed_on",

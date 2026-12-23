@@ -3,10 +3,11 @@
 import pytest
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
-from kohakuterrarium.laboratory.adapters.delivery.held import Delivery
+from kohakuterrarium.laboratory.delivery.held import Delivery
 from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
 )
+from kohakuterrarium.terrarium.tools.context import machine_links
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
 
@@ -86,6 +87,29 @@ class TestSubscribeOps:
         finally:
             adapter.detach()
             await t.shutdown()
+
+    async def test_links_name_the_machines_of_a_graph_in_both_directions(self):
+        t = await TestTerrariumBuilder().with_creature("alice").build()
+        adapter = TerrariumBroadcastAdapter(t, _FakeLabNode({"subscribed": True}))
+        gid = t["alice"].graph_id
+        try:
+            for graph, channel in ((gid, "chat"), ("other", "news")):
+                await adapter._dispatch(
+                    _app_msg("subscribe", {"graph_id": graph, "channel": channel}, "p1")
+                )
+            await adapter.subscribe_remote("p2", "far", "tasks", gid)
+            # A graph recorded under its id from before a merge.
+            await adapter.subscribe_remote("p2", "far", "chat", gid)
+            key = ("p2", "far", "chat")
+            adapter._targets[key] = {"old": adapter._targets[key][gid]}
+            assert adapter.links_of(gid) == {"p1": {"chat"}, "p2": {"tasks", "chat"}}
+            assert machine_links(t, gid) == {"p1": ["chat"], "p2": ["chat", "tasks"]}
+            await adapter.unsubscribe_remote("p2", "far", "tasks", gid)
+            assert adapter.links_of(gid)["p2"] == {"chat"}
+        finally:
+            adapter.detach()
+        assert machine_links(t, gid) == {}
+        await t.shutdown()
 
     async def test_unsubscribe_removes_sender(self):
         t = await TestTerrariumBuilder().build()

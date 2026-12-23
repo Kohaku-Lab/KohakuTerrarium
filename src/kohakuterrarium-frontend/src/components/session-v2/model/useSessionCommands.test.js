@@ -4,12 +4,15 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { nextTick, ref } from "vue"
 
 import ShortcutHelp from "@/components/chrome/ShortcutHelp.vue"
+import "@/components/common/dialog/elementDialog"
+import { ElementDialog } from "@/components/common/dialog/laterDialogs"
 import { phoneChat, PHONE_INSTANCE } from "@/components/session-v2/phone/phoneHost"
 import { createSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useSessionCommands } from "@/components/session-v2/model/useSessionCommands"
 import { clearDockPanels, registerDockPanel } from "@/ext/dockPanels"
 import { useAccessStore } from "@/stores/access"
 import { usePaletteStore } from "@/stores/palette"
+import { loadView } from "@/utils/lazyView"
 
 const mounted = []
 
@@ -130,10 +133,14 @@ describe("session commands", () => {
   })
 
   it("is what the shortcut help lists, only while a session is shown", async () => {
+    await loadView(ElementDialog)
     const help = mount(ShortcutHelp, {
       global: { stubs: { "el-dialog": { template: "<div><slot /></div>" } } },
     })
     mounted.push(help)
+    press("?", { ctrlKey: false })
+    await nextTick()
+    expect(help.text()).toContain("Command palette")
     expect(help.text()).not.toContain("This session")
     expect(help.text()).not.toMatch(/preset|layout/i)
     const { wrapper } = shell()

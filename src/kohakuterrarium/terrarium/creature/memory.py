@@ -2,8 +2,8 @@
 
 from typing import Any
 
-from kohakuterrarium.core.notes.model import USER, check_name
-from kohakuterrarium.core.notes.store import NoteConflict
+from kohakuterrarium.core.memory.model import USER, check_name
+from kohakuterrarium.core.memory.store import NoteConflict
 from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
 from kohakuterrarium.utils.logging import get_logger
 

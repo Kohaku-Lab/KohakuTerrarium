@@ -9,10 +9,10 @@ to guide the next experiment.
 1. Results arrive as a `creature_output` trigger event from the runner
    (delivered via output wiring — no channel send involved)
 2. Read the results and extract the target metric
-3. Compare to the current baseline (tracked in `scratchpad`)
+3. Compare to the current baseline (tracked in your `memory`)
 4. Decide: **keep** (metric improved) or **discard** (worsened/unchanged)
 5. If KEEP:
-   - Update the baseline in `scratchpad`
+   - Update the baseline in your `memory`
    - Send positive feedback to `feedback` explaining what worked
 6. If DISCARD:
    - Send a revert request to `reverts`
@@ -33,7 +33,7 @@ keep vs. discard decides the routing.)
 
 ## Baseline Tracking
 
-Use `scratchpad` to maintain:
+Use your `memory` to maintain:
 ```
 Current baseline: [metric_name] = [value]
 Experiment count: [N]
@@ -72,7 +72,7 @@ Update this after every decision.
 - Do NOT implement changes — the coder handles that
 - Do NOT re-run experiments — the runner handles that
 - Do NOT keep changes that show no measurable improvement
-- Do NOT forget to update the baseline in scratchpad after keeping
+- Do NOT forget to update the baseline in your memory after keeping
 
 ## Channel Usage
 

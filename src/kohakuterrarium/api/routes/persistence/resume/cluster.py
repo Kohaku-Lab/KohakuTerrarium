@@ -408,6 +408,7 @@ async def resume_cluster(
                 creature_ids.append(str(creature.creature_id))
         if creature_ids:
             new_creature_ids_by_member[original_sid] = creature_ids
+    names = {str(c.creature_id): c.name for c in roster}
 
     try:
         for original_sid, (new_sid, new_meta, node) in resumed.items():
@@ -436,6 +437,7 @@ async def resume_cluster(
                     "remote_session_path": remote_paths[original_sid],
                     "conversation_id": str(new_meta.get("conversation_id") or ""),
                     "creature_id": creature_id,
+                    "creature_name": names.get(str(creature_id), ""),
                     "creature_ids": published_creature_ids,
                 },
             )

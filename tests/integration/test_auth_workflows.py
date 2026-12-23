@@ -47,11 +47,13 @@ import time
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketDenialResponse
+from starlette.websockets import WebSocketDisconnect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 from websockets.sync.client import connect
 
@@ -157,6 +159,7 @@ def _work_folder_of_an_account(client, headers, me, config):
     sent = {"path": os.path.join(at, "a.bin")}
     assert ask("POST", f"{files}/upload", params=sent, content=data).is_success
     assert ask("POST", f"{files}/upload", params=sent, content=b"").status_code == 409
+    assert ask("GET", f"{files}/space", params=sent).json()["free"] > 0
     moved = {"path": os.path.join(at, "b.bin")}
     names = {"old_path": sent["path"], "new_path": moved["path"]}
     assert ask("POST", f"{files}/rename", json=names).is_success
@@ -452,9 +455,12 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
     inside = config.relative_to(config.parent)
     for route in ("read", "raw"):
         for name in (f"users/{other}/notes.txt", "config.toml", "users/none.txt"):
-            for spelled in (inside / name, config / name):
-                query = named | {"path": spelled.as_posix()}
-                refused("GET", f"{files}/{route}", params=query)
+            whole = named | {"path": (config / name).as_posix()}
+            refused("GET", f"{files}/{route}", params=whole)
+            query = named | {"path": (inside / name).as_posix()}
+            answer = ask("GET", f"{files}/{route}", params=query)
+            assert answer.status_code == 403, (query, answer.text)
+            assert answer.json()["code"] == "denied"
         own = named | {"path": (inside / f"users/{me}/notes.txt").as_posix()}
         assert "secret" in ask("GET", f"{files}/{route}", params=own).text
     agent.executor._working_dir = str(code.root)
@@ -1264,6 +1270,49 @@ def _a_fixed_address_comes_back(app, folder):
         assert computer.get(base).json()["state"] == "closed"
 
 
+def _a_page_of_another_website_is_let_in(client):
+    """The page of another KT is refused, brings the code, works, and is removed."""
+    base, page = "/api/remote-access", {"Origin": "https://kt.example.com"}
+    read = "/api/sessions/active"
+    refused = client.get(read, headers=page)
+    assert refused.status_code == 403
+    assert refused.json()["detail"]["error"] == "page_not_allowed"
+    pages = client.get(base).json()["pages"]
+    assert pages["refused"]["name"] == page["Origin"] and pages["code"] is None
+
+    here = {"page": page["Origin"], "here": "http://localhost:8001"}
+    shown = client.post(f"{base}/pages/code", json=here).json()["pages"]["code"]
+    link = unquote(shown["link"].partition("#connect=")[2])
+    code = parse_qs(urlsplit(link).query)["code"][0]
+    start = client.post(f"{base}/pages/start", json={"code": code}, headers=page)
+    # Whoever starts it needs somebody at the computer, whose pages see the question.
+    computer = TestClient(
+        client.app, base_url="http://127.0.0.1:8001", client=("127.0.0.1", 5000)
+    )
+    request = computer.get(base).json()["request"]
+    assert request["number"] == start.json()["number"]
+    computer.post(f"{base}/requests/{request['id']}", json={"allow": True})
+    ticket = {"ticket": start.json()["ticket"]}
+    key = client.post(f"{base}/pages/wait", json=ticket, headers=page).json()["key"]
+
+    known = {**page, "X-KT-Page-Key": key}
+    assert client.get(read, headers=known).status_code == 200
+    path = "/ws/changes"
+    asked = client.post("/api/auth/socket-ticket", json={"path": path}, headers=known)
+    socket_path = f"{path}?kt_ticket={asked.json()['ticket']}"
+    (device,) = client.get(base).json()["devices"]
+    assert device["page"] == page["Origin"]
+    with client.websocket_connect(socket_path, headers=page) as socket:
+        socket.send_json({"watch": ["active_sessions"]})
+        assert socket.receive_json()["type"] == "watching"
+        client.delete(f"{base}/devices/{device['id']}")
+        with pytest.raises(WebSocketDisconnect) as closed:
+            while True:
+                socket.receive_json()
+        assert closed.value.code == 4401
+    assert client.get(read, headers=known).status_code == 403
+
+
 class TestAuthIntegrationOffMode:
     """A second workflow — all auth off → behaviour preserves the
     pre-1.5.0 single-user open-host contract.  This pins the
@@ -1295,6 +1344,7 @@ class TestAuthIntegrationOffMode:
                 assert client.get("/api/setup").json()["needed"] is True
                 assert client.post("/api/setup/dismiss").status_code == 200
                 assert client.get("/api/setup").json()["needed"] is False
+                _a_page_of_another_website_is_let_in(client)
 
                 # The internet is not the open host's network.
                 public = {"Host": "blue-cat-1.trycloudflare.com"}

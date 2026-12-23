@@ -28,7 +28,7 @@ from kohakuterrarium.core.agent.history.raw_history import (
     prepare_raw_prefix_for_target,
     raw_target_content,
 )
-from kohakuterrarium.core.agent.turn.inbound import carry_inbound
+from kohakuterrarium.core.agent.turn.inbound import carry_joined_messages
 from kohakuterrarium.core.conversation.continuation import (
     live_branch_path,
     persist_branch_view,
@@ -46,6 +46,7 @@ from kohakuterrarium.core.conversation.locator import (
     INBOUND_KIND,
     is_answerable_message,
     is_user_turn_message,
+    opens_reply,
 )
 from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.conversation.source import (
@@ -349,9 +350,12 @@ class AgentMessagesMixin:
         next_branch = self._max_branch_id_for_turn(source.turn_index) + 1
         conv = source.adopt(self, copy=False)
         removed = conv.truncate_from(last_user + 1)
+        for message in removed:
+            if is_answerable_message(message) and not opens_reply(message):
+                conv.append_message(message)
         self._branch_id = next_branch
-        conv.get_messages()[last_user].metadata.update(
-            turn_index=self._turn_index, branch_id=self._branch_id
+        question = self._move_turn_to_branch(
+            conv.get_messages(), last_user, source.branch_id
         )
         logger.info(
             "Regenerating",
@@ -374,27 +378,52 @@ class AgentMessagesMixin:
                 ppath,
                 replaces=(source.turn_index, source.branch_id),
             )
-            conv.get_messages()[last_user].metadata["event_id"] = event_id
+            if question is not None:
+                question.metadata["event_id"] = event_id
         opening = self._carry_opening_slips(conv.get_messages())
-        if self.session_store is not None and any(
-            message.metadata.get("kind") == INBOUND_KIND
-            for message in conv.get_messages()
+        turn = conv.get_messages()[opening:]
+        if self.session_store is not None and (
+            turn[0].metadata.get("kind") == INBOUND_KIND
+            or any(is_answerable_message(message) for message in turn[1:])
         ):
             await self.session_store.run(
-                carry_inbound,
+                carry_joined_messages,
                 self.session_store,
                 self.config.name,
                 self._turn_index,
                 (source.branch_id, self._branch_id),
                 [tuple(p) for p in getattr(self, "_parent_branch_path", [])],
             )
-        for message in conv.get_messages()[opening + 1 :]:
+        for message in turn[1:]:
             self._carry_slips(message)
         persist_branch_view(
             self.session_store, self.config.name, live_branch_path(self)
         )
         self._branch_request_id = request_id
         return True
+
+    def _move_turn_to_branch(
+        self, messages: list[Any], answered: int, old_branch: int
+    ) -> Any | None:
+        """Label the current turn's messages with the new branch.
+
+        ``answered`` is the message the new reply answers. Returns the user's
+        own message of the turn, when it is still there.
+        """
+        old = (self._turn_index, old_branch)
+        moved = [
+            message
+            for index, message in enumerate(messages)
+            if index == answered
+            or (message.metadata.get("turn_index"), message.metadata.get("branch_id"))
+            == old
+        ]
+        for message in moved:
+            message.metadata.update(
+                turn_index=self._turn_index, branch_id=self._branch_id
+            )
+            message.metadata.pop("event_id", None)
+        return next(filter(is_user_turn_message, moved), None)
 
     async def edit_and_rerun(
         self,

@@ -5,7 +5,7 @@ questions, ``<ui>`` block state, channel messages and errors.
 
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.notes.model import CHANGED_EVENT
+from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 
@@ -53,6 +53,13 @@ class FrameDispatch:
         kind = str(frame.get("type", ""))
         if kind == "channel_message":
             self._channel_message(frame)
+            return
+        if kind == "input_waits":
+            where = frame.get("machine", "")
+            self.on_state(
+                "warning",
+                f"not on {where} yet: the message arrives there once it is back",
+            )
             return
         if kind == "error" and not frame.get("source"):
             self.on_state("error", str(frame.get("content", "")))

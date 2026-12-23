@@ -215,8 +215,9 @@ kt setup --check [--json]
 
 - `--source`: `key`, `env`, `server`, `codex`, `openrouter`, a login of another
   program (`codex-cli`, `grok-cli`, `opencode`) or a program of its own
-  (`claude-code`, `agy`). Naming a login allows KT to read it; naming a program
-  installs its package.
+  (`claude-code`, `agy`). Naming a login allows KT to read it, and with
+  `codex-cli` also to write a renewed login back to the CLI's file; naming a
+  program installs its package.
 - `--provider`: the company of the key.
 - `--key-env NAME`: the variable that holds the key. `key` copies it into KT;
   `env` uses the variable each time and copies nothing.
@@ -268,12 +269,12 @@ kt open <path>...
 ### `kt link`
 
 Invite an agent that runs outside KT (Claude Code, Codex, ...) into a session of the running
-server. See [Symbionts](../guides/symbionts.md).
+server, or to manage the whole KT. See [Symbionts](../guides/symbionts.md).
 
 ```
-kt link invite [--privileged] [--at URL] [--session NAME] [--url URL]
-kt link list [--session NAME] [--url URL]
-kt link remove NAME [--session NAME] [--url URL]
+kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL]
+kt link list [--session NAME | --kt] [--url URL]
+kt link remove NAME [--session NAME | --kt] [--url URL]
 ```
 
 - `invite`: print the line to give to the agent. The code works once, for 10 minutes.
@@ -282,6 +283,7 @@ kt link remove NAME [--session NAME] [--url URL]
 - `--privileged`: the agent may change the whole graph, like a creature you add.
 - `--at`: the address the agent reaches this server at, when it is on another machine.
 - `--session`: id or name of the session; not needed when only one is open.
+- `--kt`: the whole KT instead of a session: the agent manages it, as a Gem does.
 - `--url`: the KT server to ask; default: the one `kt serve` started here.
 
 The agent itself uses `kt-link` (`kt link` followed by `join`, `who`, `send`, `ask`, `wait`,
@@ -687,7 +689,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 | `show` | `show <drive_id>` | Full record (use it to read the current revision). |
 | `create` | `create --kind K --title T [--scope graph\|creature] [--creature ID] [--graph ID] [--priority N] [--spec-json JSON]` | Operator-owned Drive. `--scope creature` needs `--creature`; `--graph` is needed when the session has several graphs. |
 | `assign` | `assign <drive_id> <creature> --revision N` | Assign to a graph member. |
-| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | Pause/resume/cancel/… |
+| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | Pause/resume/cancel/…; `active` also starts a cancelled one again. |
 | `deliveries` | `deliveries <drive_id>` | Delivery history. |
 | `replay` | `replay <delivery_id>` | Replay a dead-letter delivery. |
 
@@ -707,7 +709,7 @@ wakes by itself. Gems live in the KT server: every command talks to the running
 one and starts one in the background when there is none.
 
 ```
-kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | remove}
+kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
 ```
 
 - `--json`: print what the server answers. `<gem>` is a name or an id.
@@ -722,6 +724,8 @@ kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | r
 | `rest` | `rest <gem> [--end]` | Rest until the next morning; `--end` ends the rest. |
 | `diary` | `diary <gem> [-n N]` | What it did, newest first (default 10 entries). |
 | `work` | `work <gem> [words ...] [--wake WHEN]` | Its open list; with words, a new entry. |
+| `connect` | `connect <gem> [--app APP]` | Connect a bot of a chat app such as Discord, step by step. `--app` chooses one when several are installed. See [the guide](../guides/gems.md#in-discord). |
+| `chat` | `chat <gem> [--place NAME [--kind mine\|group] [--everybody on\|off] [--collect SECONDS] [--typing on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | Where it is connected and who is heard there; with flags, change it. |
 | `set` | `set <gem> <key=value ...>` | Change settings, see [the guide](../guides/gems.md#settings). |
 | `remove` | `remove <gem>` | Remove it with its list and diary. Its sessions stay. |
 
@@ -824,15 +828,16 @@ Use the running server from a phone; see [Use from outside](../guides/use-from-o
 Without an action it opens the address, prints a QR code and asks whether to allow the device.
 
 ```
-kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way> | allow-public | refuse-public]
+kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public | refuse-public]
 ```
 
 | Argument | Description |
 |---|---|
-| `status` | Address and paired devices. |
+| `status` | Address, paired devices and pages, and what was refused last. |
 | `close` | Close the address. Devices paired at home stay in the list; those of a temporary address are removed. |
 | `remove <id>` | Remove a paired device and disconnect it. |
 | `forget <way>` | Forget the setup of `cloudflare-fixed` or `ngrok` and its devices. What was created in your account at the company stays there. |
+| `page [<address>]` | Print a code that lets the page of another KT use this one, and ask about it. With the address of that page, also a link that opens it with the code. Only for a KT without a login. |
 | `allow-public`, `refuse-public` | Let requests from the internet reach a KT without a login, because your own tunnel or proxy checks who gets in; and undo that. |
 | `--way` | How devices reach this computer. `home`: the home network. `cloudflare-quick`: a temporary address on the internet through Cloudflare (experimental); asks before it downloads `cloudflared`. `cloudflare-fixed`: a name of your own domain at Cloudflare. `ngrok`: the address of your ngrok account. The last two ask for their setup the first time. |
 | `--home-dir` | Config folder of the server, when it was started with `--home-dir`. |
@@ -953,7 +958,8 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-Remove the commands and the runtime that the installer put in place.
+Remove the commands, their entry on your PATH and the runtime that the installer put in
+place.
 
 ```
 kt self-uninstall [--purge] [-y|--yes]

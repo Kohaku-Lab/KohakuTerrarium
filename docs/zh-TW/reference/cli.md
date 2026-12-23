@@ -188,7 +188,7 @@ kt setup --tutorial
 kt setup --check [--json]
 ```
 
-- `--source`：`key`、`env`、`server`、`codex`、`openrouter`，其他程式的登入（`codex-cli`、`grok-cli`、`opencode`），或自己登入的程式（`claude-code`、`agy`）。寫出某個登入，就是允許 KT 讀取它；寫出某個程式，就會安裝它的套件。
+- `--source`：`key`、`env`、`server`、`codex`、`openrouter`，其他程式的登入（`codex-cli`、`grok-cli`、`opencode`），或自己登入的程式（`claude-code`、`agy`）。寫出某個登入，就是允許 KT 讀取它（`codex-cli` 還允許把更新後的登入寫回 CLI 的檔案）；寫出某個程式，就會安裝它的套件。
 - `--provider`：key 屬於哪一家公司。
 - `--key-env NAME`：放著 key 的環境變數。`key` 會把它複製進 KT；`env` 每次讀取變數，不複製。
 - `--url`：相容 OpenAI 的伺服器位址。
@@ -226,12 +226,12 @@ kt open <path>...
 
 ### `kt link`
 
-邀請在 KT 外面執行的代理（Claude Code、Codex 等）進入執行中伺服器的一個工作階段。見[共生者](../guides/symbionts.md)。
+邀請在 KT 外面執行的代理（Claude Code、Codex 等）進入執行中伺服器的一個工作階段，或管理整個 KT。見[共生者](../guides/symbionts.md)。
 
 ```
-kt link invite [--privileged] [--at URL] [--session NAME] [--url URL]
-kt link list [--session NAME] [--url URL]
-kt link remove NAME [--session NAME] [--url URL]
+kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL]
+kt link list [--session NAME | --kt] [--url URL]
+kt link remove NAME [--session NAME | --kt] [--url URL]
 ```
 
 - `invite`：印出要交給代理的那一行。代碼只能用一次，10 分鐘內有效。
@@ -240,6 +240,7 @@ kt link remove NAME [--session NAME] [--url URL]
 - `--privileged`：代理可以改動整張圖，和你自己加入的生物相同。
 - `--at`：代理在另一台機器時，它連到這個伺服器的位址。
 - `--session`：工作階段的 id 或名稱；只開著一個時不必寫。
+- `--kt`：不是一個工作階段，而是整個 KT：代理和 Gem 一樣管理它。
 - `--url`：要詢問的 KT 伺服器；預設是這台機器上 `kt serve` 啟動的那個。
 
 代理自己用的是 `kt-link`（`kt link` 後面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一個程式）；
@@ -601,7 +602,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 | `show` | `show <drive_id>` | 完整記錄（用它讀當前 revision）。 |
 | `create` | `create --kind K --title T [--scope graph\|creature] [--creature ID] [--graph ID] [--priority N] [--spec-json JSON]` | operator 擁有的 Drive。`--scope creature` 需要 `--creature`；session 有多個圖時需要 `--graph`。 |
 | `assign` | `assign <drive_id> <creature> --revision N` | 指派給一個圖成員。 |
-| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | pause/resume/cancel/… |
+| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | pause/resume/cancel/…；`active` 也會重新開始一個已取消的。 |
 | `deliveries` | `deliveries <drive_id>` | 投遞歷史。 |
 | `replay` | `replay <delivery_id>` | 重放一個死信投遞。 |
 
@@ -618,7 +619,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 裡：每個指令都向執行中的 server 發出，沒有就在背景啟動一個。
 
 ```
-kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | remove}
+kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
 ```
 
 - `--json`：印出 server 的回答。`<gem>` 是名稱或 id。
@@ -633,6 +634,8 @@ kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | r
 | `rest` | `rest <gem> [--end]` | 休息到隔天早上；`--end` 結束休息。 |
 | `diary` | `diary <gem> [-n N]` | 它做了什麼，最新的在前（預設 10 筆）。 |
 | `work` | `work <gem> [words ...] [--wake WHEN]` | 未完成的清單；帶文字則新增一項。 |
+| `connect` | `connect <gem> [--app APP]` | 一步一步連接聊天應用（例如 Discord）的機器人；裝了多個時用 `--app` 選擇。見[指南](../guides/gems.md#在-discord-裡)。 |
+| `chat` | `chat <gem> [--place NAME [--kind mine\|group] [--everybody on\|off] [--collect SECONDS] [--typing on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | 連到了哪裡、誰會被聽到；加上參數就是修改。 |
 | `set` | `set <gem> <key=value ...>` | 修改設定，見[指南](../guides/gems.md#設定)。 |
 | `remove` | `remove <gem>` | 連同清單與日記一起移除。它的工作階段留著。 |
 
@@ -730,15 +733,16 @@ kt serve logs [--follow] [--lines 80]
 用手機使用執行中的伺服器，見[在外面使用](../guides/use-from-outside.md)。不加動作時會開啟網址、印出 QR code，並詢問是否允許裝置。
 
 ```
-kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way> | allow-public | refuse-public]
+kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public | refuse-public]
 ```
 
 | 參數 | 說明 |
 |---|---|
-| `status` | 網址與已配對的裝置。 |
+| `status` | 網址、已配對的裝置與網頁，以及上次拒絕了什麼。 |
 | `close` | 關閉網址。在家中網路配對的裝置會留在清單中，臨時網址的裝置會移除。 |
 | `remove <id>` | 移除已配對的裝置並中斷它的連線。 |
 | `forget <way>` | 忘記 `cloudflare-fixed` 或 `ngrok` 的設定與它的裝置。已經建立的東西會留在你在該公司的帳號裡。 |
+| `page [<address>]` | 印出代碼，讓另一個 KT 的網頁使用這個 KT，並詢問是否允許。加上那個網頁的網址時，還會印出已填好代碼的連結。只用於沒有登入的 KT。 |
 | `allow-public`、`refuse-public` | KT 沒有登入時放行來自網際網路的請求，因為你自己的通道或代理會檢查誰能進來；以及改回拒絕。 |
 | `--way` | 裝置如何連到這台電腦。`home`：家中網路。`cloudflare-quick`：透過 Cloudflare 的臨時網址（實驗功能），下載 `cloudflared` 前會先詢問。`cloudflare-fixed`：Cloudflare 上你自己網域的名稱。`ngrok`：你的 ngrok 帳號的網址。後兩種第一次使用時會詢問設定。 |
 | `--home-dir` | 伺服器以 `--home-dir` 啟動時，它的設定資料夾。 |
@@ -852,7 +856,7 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-移除安裝器放置的指令與執行環境。
+移除安裝器放置的指令、它們在 PATH 裡的項目與執行環境。
 
 ```
 kt self-uninstall [--purge] [-y|--yes]

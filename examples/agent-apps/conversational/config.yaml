@@ -57,7 +57,7 @@ tools:
     type: builtin
   - name: web_fetch
     type: builtin
-  - name: scratchpad
+  - name: memory
     type: builtin
 
 # Sub-agents

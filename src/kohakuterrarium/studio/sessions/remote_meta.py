@@ -1,6 +1,6 @@
 """Maintain cached status for remote creatures in session metadata.
 
-Model, LLM, running, privilege, and running token-usage fields let Studio render
+Name, model, LLM, running, privilege, and running token-usage fields let Studio render
 remote sessions during brief worker outages. Callers provide their runtime-scoped metadata registry;
 reads refresh lazily, while model switches can update the cache eagerly.
 """
@@ -9,6 +9,26 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium import TerrariumService
+
+
+def own_name(meta: dict[str, Any]) -> str:
+    """The name its machine knows the creature of ``meta`` by.
+
+    ``meta["name"]`` is the session's name, which a user may have changed.
+    """
+    return str(meta.get("creature_name") or meta.get("name") or "")
+
+
+def is_away(service: "TerrariumService", meta: dict[str, Any]) -> bool:
+    """Whether the machine that runs the session of ``meta`` is not connected.
+
+    The record stays for the machine's return; until then the session is not
+    among the active ones.
+    """
+    connected_nodes = getattr(service, "connected_nodes", None)
+    if not meta.get("on_node") or not callable(connected_nodes):
+        return False
+    return meta["on_node"] not in connected_nodes()
 
 
 def update_remote_creature_model_meta(
@@ -63,6 +83,7 @@ async def refresh_remote_creature_meta(
             info = None
         if info is None:
             continue
+        meta["creature_name"] = str(getattr(info, "name", "") or own_name(meta))
         new_model = str(getattr(info, "model", "") or "")
         new_llm_name = str(getattr(info, "llm_name", "") or "")
         if new_model:
@@ -158,6 +179,7 @@ async def refresh_all_remote_creature_meta(
         info = by_cid.get(cid)
         if info is None:
             continue
+        meta["creature_name"] = str(getattr(info, "name", "") or own_name(meta))
         new_model = str(getattr(info, "model", "") or "")
         new_llm_name = str(getattr(info, "llm_name", "") or "")
         if new_model:

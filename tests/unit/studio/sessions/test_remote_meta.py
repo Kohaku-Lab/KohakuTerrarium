@@ -3,6 +3,7 @@
 from kohakuterrarium.studio.sessions.remote_meta import (
     copy_capabilities_meta,
     copy_usage_meta,
+    own_name,
     refresh_all_remote_creature_meta,
     refresh_remote_creature_meta,
 )
@@ -116,3 +117,20 @@ class TestRefreshCopiesCapabilities:
         service._info = _bare_info(creature_id="w1")
         await refresh_all_remote_creature_meta(registry, service)
         assert registry["g1"]["capabilities"] == {"history_edit": False}
+
+
+class TestOwnName:
+    async def test_the_session_name_never_becomes_the_creature_name(self):
+        for refresh in (
+            lambda metas, service: refresh_remote_creature_meta(metas, service, "g1"),
+            refresh_all_remote_creature_meta,
+        ):
+            metas = _registry()
+            metas["g1"]["name"] = "Meeting notes"
+            await refresh(metas, _Service(_info()))
+            assert metas["g1"]["name"] == "Meeting notes"
+            assert own_name(metas["g1"]) == "worker"
+
+    def test_a_record_without_it_falls_back_to_the_session_name(self):
+        assert own_name({"name": "worker"}) == "worker"
+        assert own_name({}) == ""

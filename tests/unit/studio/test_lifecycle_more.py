@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.studio.node.sessions import start as node_start
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.creature.host import Creature
@@ -21,6 +22,7 @@ from kohakuterrarium.terrarium.service.service import (
     LocalTerrariumService,
 )
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
+from tests.helpers.node_link import remote_service
 
 # Session bookkeeping is instance-scoped (studio.sessions.registry) —
 # each test builds its own engine/service, so no module-state reset is
@@ -31,7 +33,7 @@ from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
 
 
 class TestStartCreaturePackageRef:
-    async def test_local_package_ref_resolution(self, monkeypatch):
+    async def test_local_package_ref_resolution(self, monkeypatch, tmp_path):
         engine = Terrarium()
         svc = LocalTerrariumService(engine)
         agent = _FakeAgent(name="alice")
@@ -70,15 +72,7 @@ class TestStartCreaturePackageRef:
         engine.get_creature = lambda cid: fake_creature
         engine._creatures = {"cid-x": fake_creature}
 
-        monkeypatch.setattr(
-            lifecycle,
-            "SessionStore",
-            lambda p: SimpleNamespace(
-                meta={},
-                init_meta=lambda **kw: None,
-                close=lambda: None,
-            ),
-        )
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
         try:
             sess = await lifecycle.start_creature(
                 svc, config_path="@pkg/x", name="renamed"
@@ -209,11 +203,11 @@ class TestStartTerrariumPackageRef:
         captured = {}
 
         monkeypatch.setattr(
-            lifecycle,
+            node_start,
             "load_terrarium_config",
             lambda p: (captured.setdefault("path", p), cfg)[1],
         )
-        monkeypatch.setattr(lifecycle, "_session_dir", lambda: str(tmp_path))
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
 
         async def _apply(c, **kwargs):
             return SimpleNamespace(graph_id="g-new", creature_ids=set())
@@ -249,27 +243,6 @@ class TestListSessionsFilter:
             await t.shutdown()
 
 
-# ── rename_session creature lookup error (463-464) ────────────
-
-
-class TestRenameSessionCreatureMissing:
-    async def test_creature_key_error_skipped(self, monkeypatch):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        svc = LocalTerrariumService(t)
-        try:
-            gid = t.get_creature("alice").graph_id
-
-            def _boom(cid):
-                raise KeyError(cid)
-
-            t.get_creature = _boom
-            # Should swallow KeyError and continue.
-            sess = lifecycle.rename_session(svc, gid, "new-name")
-            assert sess.name == "new-name"
-        finally:
-            await t.shutdown()
-
-
 # ── stop_session swallow paths (514-515, 527-530) ─────────────
 
 
@@ -291,23 +264,17 @@ class TestStopSessionSwallow:
             await t.shutdown()
 
     async def test_remote_unload_failure_preserves_metadata(self):
-        t = await TestTerrariumBuilder().build()
-        svc = LocalTerrariumService(t)
-
         async def _boom(**kwargs):
             raise KeyError("worker unavailable")
 
-        svc._host = SimpleNamespace(request=_boom)
-        try:
-            lifecycle.meta_for(svc)["sid-r"] = {
-                "on_node": "worker-1",
-                "creature_id": "cid-r",
-            }
-            with pytest.raises(KeyError, match="worker unavailable"):
-                await lifecycle.stop_session(svc, "sid-r")
-            assert "sid-r" in lifecycle.meta_for(svc)
-        finally:
-            await t.shutdown()
+        svc = remote_service(_boom)
+        lifecycle.meta_for(svc)["sid-r"] = {
+            "on_node": "worker-1",
+            "creature_id": "cid-r",
+        }
+        with pytest.raises(KeyError, match="worker unavailable"):
+            await lifecycle.stop_session(svc, "sid-r")
+        assert "sid-r" in lifecycle.meta_for(svc)
 
 
 # ── add_creature returns id (549-550) ─────────────────────────
@@ -439,7 +406,7 @@ class TestAddCreatureSuccess:
             await t.shutdown()
 
     async def test_worker_session_takes_path_form_only(self):
-        svc = LocalTerrariumService(Terrarium())
+        svc = remote_service()
         captured = {}
 
         async def _remote_add(cfg, **kw):
@@ -457,40 +424,35 @@ class TestAddCreatureSuccess:
 
         svc.add_creature = _remote_add
         lifecycle.meta_for(svc)["remote-g"] = {"on_node": "w1", "pwd": "/srv/team"}
-        try:
-            with pytest.MonkeyPatch.context() as mp:
-                mp.setattr(lifecycle, "host_engine_or_none", lambda _s: None)
-                path_cfg = CreatureConfig(
-                    name="r",
-                    config_data={"name": "r", "base_config": "@kt-biome/creatures/swe"},
-                    base_dir=Path("."),
-                )
-                out = await lifecycle.add_creature(
-                    svc, "remote-g", path_cfg, is_privileged=True
-                )
-                assert out == "cid-r"
-                assert captured["cfg"] == "@kt-biome/creatures/swe"
-                assert captured["kw"]["name"] == "r"
-                assert captured["kw"]["on_node"] == "w1"
-                assert captured["kw"]["pwd"] == "/srv/team"
-                assert captured["kw"]["enroll"] is True
-                inline = CreatureConfig(
-                    name="x",
-                    config_data={"name": "x", "system_prompt": "hi"},
-                    base_dir=Path("."),
-                )
-                with pytest.raises(InvalidRequestError, match="config path only"):
-                    await lifecycle.add_creature(svc, "remote-g", inline)
-                wired = CreatureConfig(
-                    name="y",
-                    config_data={"name": "y", "base_config": "/abs/y"},
-                    base_dir=Path("."),
-                    listen_channels=["team"],
-                )
-                with pytest.raises(InvalidRequestError):
-                    await lifecycle.add_creature(svc, "remote-g", wired)
-        finally:
-            await svc.engine.shutdown()
+        path_cfg = CreatureConfig(
+            name="r",
+            config_data={"name": "r", "base_config": "@kt-biome/creatures/swe"},
+            base_dir=Path("."),
+        )
+        out = await lifecycle.add_creature(
+            svc, "remote-g", path_cfg, is_privileged=True
+        )
+        assert out == "cid-r"
+        assert captured["cfg"] == "@kt-biome/creatures/swe"
+        assert captured["kw"]["name"] == "r"
+        assert captured["kw"]["on_node"] == "w1"
+        assert captured["kw"]["pwd"] == "/srv/team"
+        assert captured["kw"]["enroll"] is True
+        inline = CreatureConfig(
+            name="x",
+            config_data={"name": "x", "system_prompt": "hi"},
+            base_dir=Path("."),
+        )
+        with pytest.raises(InvalidRequestError, match="config path only"):
+            await lifecycle.add_creature(svc, "remote-g", inline)
+        wired = CreatureConfig(
+            name="y",
+            config_data={"name": "y", "base_config": "/abs/y"},
+            base_dir=Path("."),
+            listen_channels=["team"],
+        )
+        with pytest.raises(InvalidRequestError):
+            await lifecycle.add_creature(svc, "remote-g", wired)
 
 
 # ── list_creatures KeyError continue (583-584, 587) ───────────

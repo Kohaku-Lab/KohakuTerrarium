@@ -2,12 +2,14 @@
 
 import re
 from collections.abc import Sequence
+from datetime import date
 from typing import Any
 
 from rich.cells import cell_len, set_cell_size
 
 from kohakuterrarium.builtins.kt_ui.expr import ExprError, interpolate
 from kohakuterrarium.builtins.kt_ui.values import to_display, truthy
+from kohakuterrarium.studio.setup.texts import system_language
 
 # kt.ui tones → kohakutui theme roles
 TONES = {
@@ -18,6 +20,7 @@ TONES = {
     "warning": "attention",
     "danger": "danger",
 }
+_MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 _MARKS = re.compile(
     r"\*\*(?P<bold>.+?)\*\*|\*(?P<italic>[^*\s][^*]*)\*|`(?P<code>[^`]+)`"
     r"|\[(?P<name>[^\]]+)\]\((?P<url>[^)\s]+)\)"
@@ -53,6 +56,18 @@ def number(raw: Any, scope: dict[str, Any]) -> float | None:
 
 def is_number(got: Any) -> bool:
     return isinstance(got, (int, float)) and not isinstance(got, bool)
+
+
+def day(raw: Any, scope: dict[str, Any]) -> str:
+    """A ``YYYY-MM-DD`` prop as the user of this computer writes a date; other text as it is."""
+    got = text(raw, scope)
+    try:
+        when = date.fromisoformat(got)
+    except ValueError:
+        return got
+    if system_language().startswith("zh"):
+        return f"{when.year}年{when.month}月{when.day}日"
+    return f"{_MONTHS[when.month - 1]} {when.day}, {when.year}"
 
 
 def flag(raw: Any, scope: dict[str, Any]) -> bool:

@@ -13,9 +13,9 @@
       <dt class="text-warm-400">{{ t("status.recovering") }}</dt>
       <dd class="font-mono text-right" :class="recovering ? 'text-amber' : 'text-warm-500'">{{ recovering }}</dd>
       <dt class="text-warm-400">{{ t("status.stoppedAgents") }}</dt>
-      <dd class="font-mono text-right" :class="stopped ? 'text-coral' : 'text-warm-500'">{{ stopped }}</dd>
+      <dd class="font-mono text-right" :class="stopped ? 'text-coral' : 'text-warm-500'">{{ pending ? "–" : stopped }}</dd>
       <dt class="text-warm-400">{{ t("status.runningJobs") }}</dt>
-      <dd class="font-mono text-right text-warm-700 dark:text-warm-300">{{ jobs }}</dd>
+      <dd class="font-mono text-right text-warm-700 dark:text-warm-300">{{ pending ? "–" : jobs }}</dd>
       <dt class="text-warm-400">{{ t("status.unread") }}</dt>
       <dd class="font-mono text-right" :class="unread ? 'text-amber' : 'text-warm-500'">{{ unread }}</dd>
     </dl>
@@ -26,7 +26,7 @@
 import { computed } from "vue"
 
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
-import { creatureStatus } from "@/components/session-v2/model/sessionModel"
+import { creatureStatus, rosterPending } from "@/components/session-v2/model/sessionModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useI18n } from "@/utils/i18n"
 
@@ -43,6 +43,7 @@ const connectionDot = computed(() => {
 })
 const connection = computed(() => (chat.wsStatus ? appT(`graph.ws.${chat.wsStatus}`) : "—"))
 const recovering = computed(() => Object.values(chat.modelRecoveryByTab || {}).filter((s) => s?.phase).length)
+const pending = computed(() => rosterPending(ctx.instance.value))
 const stopped = computed(() => (ctx.instance.value?.creatures || []).filter((c) => creatureStatus(c) === "stopped").length)
 const jobs = computed(() => Object.keys(chat.runningJobs || {}).length)
 const unread = computed(() => Object.values(chat.unreadCounts || {}).reduce((sum, n) => sum + (n || 0), 0))

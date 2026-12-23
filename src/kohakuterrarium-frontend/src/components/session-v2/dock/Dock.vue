@@ -56,10 +56,11 @@ const moreOpen = ref(false)
 
 const panels = computed(() => dockPanelList().map((panel) => ({ id: panel.key, icon: panel.icon, label: "", title: panel.label, target: "widget", button: panel.button })))
 const extensionItems = computed(() => panels.value.filter((panel) => panel.button))
+const driveCount = computed(() => (drives.loaded ? drives.order.length : 0))
 const items = computed(() => [...builtinItems.value, ...extensionItems.value])
 const builtinItems = computed(() =>
   dockItems({
-    drives: drives.order.length,
+    drives: driveCount.value,
     jobs: Object.keys(ctx.chat.runningJobs || {}).length,
     artifacts: canvas.entries.value.length,
     usage: {
@@ -69,7 +70,7 @@ const builtinItems = computed(() =>
     },
   }),
 )
-const more = computed(() => [...moreItems({ drives: drives.order.length }).filter((item) => access.isOpen(item.id)), ...panels.value.filter((panel) => !panel.button)])
+const more = computed(() => [...moreItems({ drives: driveCount.value }).filter((item) => access.isOpen(item.id)), ...panels.value.filter((panel) => !panel.button)])
 const total = computed(() => builtinItems.value.reduce((sum, i) => sum + (i.count || 0), 0))
 
 function isActive(id) {

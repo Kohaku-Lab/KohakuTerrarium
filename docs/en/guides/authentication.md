@@ -101,6 +101,26 @@ the computer, or run `kt serve tunnel allow-public`. Both write this setting:
 refuse_public_without_login = false
 ```
 
+### Pages of other websites
+
+The browser on your computer reaches KT too, whatever website it shows. So under the same
+condition KT also refuses (403, `page_not_allowed`) requests and WebSockets of a page whose
+address (the `Origin` header) is a public name or address and is not the address the request
+went to, and of a page without an address (`Origin: null`). It answers requests without an
+`Origin` (programs), and pages at `localhost`, a home or VPN address, or a name such as
+``my-pc.local``.
+
+The page of another KT is let in with a code, see
+[Pages of another KohakuTerrarium](use-from-outside.md#pages-of-another-kohakuterrarium). It
+then sends its key in the ``X-KT-Page-Key`` header; KT stores only a hash of it. The key works
+for that website only.
+
+A reverse proxy that passes requests on with another ``Host`` than the one in the browser makes
+KT's own page look like another website. Let it keep the ``Host``, or, when it checks the
+visitors, use **I protect it myself**.
+
+### The host token behind a tunnel
+
 ``loopback_bypass`` does not apply to requests from the internet either: through a tunnel on
 the same machine, the host token is always asked for.
 
@@ -338,9 +358,10 @@ terminal, logs and environment variables get 403 ``limited_account``.
 
 A change of the folders holds at once. When an account becomes limited, its
 running creatures stop and its sessions stay saved. When it becomes trusted, all
-folders open at once and commands work in sessions opened after that. A change made
-in the account list also ends the account's open connections, terminals included; the
-page connects again with the new rights.
+folders open at once and commands work in sessions opened after that. Any
+change of an account also ends its open connections, terminals included, and the page
+connects again with the new rights. Changes made with ``kt admin`` reach a running
+server within a few seconds.
 
 On a lab host, where accounts share their sessions, a limited account can use a
 creature that a trusted account started, and that creature can run commands. Give

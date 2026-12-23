@@ -43,7 +43,11 @@ async def join(
 
 @asynccontextmanager
 async def laboratory(
-    *names: str, bind_host: str = "127.0.0.1", token: str = TOKEN, beat: float = 5.0
+    *names: str,
+    bind_host: str = "127.0.0.1",
+    token: str = TOKEN,
+    beat: float = 5.0,
+    lost_after: float = 15.0,
 ):
     """A running host, then one connected worker per name."""
     config = HostConfig(
@@ -51,6 +55,7 @@ async def laboratory(
         bind_port=0,
         token=token,
         heartbeat_interval_seconds=beat,
+        heartbeat_timeout_seconds=lost_after,
     )
     host = HostEngine(config, WebSocketTransport())
     await host.start()
@@ -72,6 +77,7 @@ class Wire:
         self._port = host._server.local_addr[1]
         self._through = asyncio.Event()
         self._through.set()
+        self._mute = False
         # Bytes that pass at once, and the seconds between.
         self.pace = (65536, 0.0)
         self._lines: list[tuple] = []
@@ -108,8 +114,13 @@ class Wire:
     async def _carry(self, line, source, target) -> None:
         while data := await source.read(self.pace[0]):
             await asyncio.sleep(self.pace[1])
-            if self._through.is_set() and line in self._lines[-1:]:
+            lost = self._mute and target is line[1]
+            if self._through.is_set() and line in self._lines[-1:] and not lost:
                 target.write(data)
+
+    def mute_worker(self) -> None:
+        """Swallow what the worker sends; it still gets what the host sends."""
+        self._mute = True
 
     def go_dead(self) -> None:
         """Swallow what is sent, without either end noticing."""
@@ -120,8 +131,14 @@ class Wire:
         self._through.clear()
         self._lines[-1][0].close()
 
+    def cut(self) -> None:
+        """End the connection for both."""
+        self.cut_at_worker()
+        self._lines[-1][1].close()
+
     def repair(self) -> None:
         """Let new connections through; what was swallowed stays lost."""
+        self._mute = False
         self._through.set()
 
 

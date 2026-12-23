@@ -1,0 +1,209 @@
+"""``files.*``: list, read, change and send the files of this machine.
+
+``private_closed`` keeps the node's own data closed, for a caller who is no operator;
+a limited caller is held to the open folders anyway. ``here`` names the caller's own
+places when the caller's host is this computer.
+"""
+
+import asyncio
+from collections.abc import AsyncIterator
+from typing import Any
+
+from kohakuterrarium.studio.attach.workspace import files
+from kohakuterrarium.studio.attach.workspace.source import read_part
+from kohakuterrarium.studio.node.files import access, conversation
+from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
+from kohakuterrarium.terrarium.service.node.stream import NodePort
+from kohakuterrarium.terrarium.service.open_folders import CallerPlaces
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+
+
+@node_op("files.tree")
+async def tree(
+    service: LocalTerrariumService, *, root: str, depth: int, private_closed: bool
+) -> dict[str, Any]:
+    await access.check(root, private_closed=private_closed)
+    found = await files.get_file_tree(root, depth)
+    judge = access.judge_for(private_closed)
+    return await asyncio.to_thread(access.prune, found, judge)
+
+
+@node_op("files.read")
+async def read(
+    service: LocalTerrariumService, *, path: str, private_closed: bool
+) -> dict[str, Any]:
+    await access.check(path, private_closed=private_closed)
+    return await files.read_file(path)
+
+
+@node_op("files.write")
+async def write(
+    service: LocalTerrariumService, *, path: str, content: str, private_closed: bool
+) -> dict[str, Any]:
+    await access.check(path, "write", private_closed=private_closed)
+    return await files.write_file(path, content)
+
+
+@node_op("files.rename")
+async def rename(
+    service: LocalTerrariumService,
+    *,
+    old_path: str,
+    new_path: str,
+    private_closed: bool,
+) -> dict[str, Any]:
+    await access.check(old_path, "whole", private_closed=private_closed)
+    await access.check(new_path, "write", private_closed=private_closed)
+    return await files.rename_file(old_path, new_path)
+
+
+@node_op("files.delete", job=True)
+async def delete(
+    service: LocalTerrariumService, *, path: str, private_closed: bool, progress: Any
+) -> dict[str, Any]:
+    await access.check(path, "whole", private_closed=private_closed)
+    return await files.delete_file(path)
+
+
+@node_op("files.mkdir")
+async def mkdir(
+    service: LocalTerrariumService, *, path: str, private_closed: bool
+) -> dict[str, Any]:
+    await access.check(path, "write", private_closed=private_closed)
+    return await files.make_directory(path)
+
+
+@node_op("files.space")
+async def space(
+    service: LocalTerrariumService, *, path: str, private_closed: bool
+) -> dict[str, Any]:
+    await access.check(path, "write", private_closed=private_closed)
+    return await files.free_space(path)
+
+
+@node_op("files.part")
+async def part(
+    service: LocalTerrariumService, *, path: str, offset: int, private_closed: bool
+) -> dict[str, Any]:
+    """A piece of a file from ``offset`` on, with the file's size and type."""
+    await access.check(path, private_closed=private_closed)
+    found = await files.find_file(path)
+    return await asyncio.to_thread(read_part, found, offset)
+
+
+@node_op("files.creature_text")
+async def creature_text(
+    service: LocalTerrariumService,
+    *,
+    creature_id: str,
+    path: str,
+    private_closed: bool,
+    here: CallerPlaces | None = None,
+) -> dict[str, Any]:
+    """Read a text named in the conversation of ``creature_id``."""
+    creature = service.engine.get_creature(creature_id)
+    check = access.checker(private_closed, here=here)
+    return await asyncio.to_thread(conversation.read_text, creature, path, check)
+
+
+@node_op("files.creature_find")
+async def creature_find(
+    service: LocalTerrariumService,
+    *,
+    creature_id: str,
+    path: str,
+    limit: int | None,
+    private_closed: bool,
+    here: CallerPlaces | None = None,
+) -> dict[str, Any]:
+    """The full path and type of a file named in the conversation of ``creature_id``."""
+    creature = service.engine.get_creature(creature_id)
+    check = access.checker(private_closed, here=here)
+    found = await asyncio.to_thread(conversation.find, creature, path, limit, check)
+    return {"path": str(found[0]), "type": found[1]}
+
+
+@node_op("files.creature_part")
+async def creature_part(
+    service: LocalTerrariumService,
+    *,
+    creature_id: str,
+    path: str,
+    offset: int,
+    limit: int | None,
+    private_closed: bool,
+) -> dict[str, Any]:
+    """:func:`part` of a file named in the conversation of ``creature_id``."""
+    creature = service.engine.get_creature(creature_id)
+    check = access.checker(private_closed)
+
+    def read_it() -> dict[str, Any]:
+        found, media_type = conversation.find(creature, path, limit, check)
+        return {**read_part(found, offset), "type": media_type}
+
+    return await asyncio.to_thread(read_it)
+
+
+async def _sent(port: NodePort) -> AsyncIterator[bytes]:
+    """The bytes a caller sends in ``data`` frames until ``end``.
+
+    Each frame is answered with ``taken`` once its bytes were used.
+    """
+    port.ready()
+    while "data" in (frame := await port.receive()):
+        yield frame["data"]
+        await port.send({"taken": len(frame["data"])})
+
+
+@node_stream("files.upload")
+async def upload(
+    service: LocalTerrariumService,
+    port: NodePort,
+    *,
+    path: str,
+    replace: bool,
+    private_closed: bool,
+) -> None:
+    """Save the bytes of the ``data`` frames as ``path`` once ``end`` arrives.
+
+    The last answer carries ``size``. A caller that leaves before ``end`` leaves no
+    file behind.
+    """
+    await access.check(path, "write", private_closed=private_closed)
+    await port.send(await files.upload_file(path, _sent(port), replace=replace))
+
+
+@node_stream("files.creature_attachment")
+async def creature_attachment(
+    service: LocalTerrariumService,
+    port: NodePort,
+    *,
+    creature_id: str,
+    name: str,
+    private_closed: bool,
+    here: CallerPlaces | None = None,
+) -> None:
+    """:func:`upload` of a file attached to a message for ``creature_id``.
+
+    The last answer also carries the ``path`` it got.
+    """
+    creature = service.engine.get_creature(creature_id)
+    check = access.checker(private_closed, "write", here)
+    await port.send(await conversation.attach(creature, name, _sent(port), check))
+
+
+__all__ = [
+    "creature_attachment",
+    "creature_find",
+    "creature_part",
+    "creature_text",
+    "delete",
+    "mkdir",
+    "part",
+    "read",
+    "rename",
+    "space",
+    "tree",
+    "upload",
+    "write",
+]

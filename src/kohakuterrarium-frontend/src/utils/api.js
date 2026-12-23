@@ -57,6 +57,8 @@ import {
   nodeProxiedTimeout,
 } from "@/utils/apiDeadlines"
 import { hostHeaders } from "@/utils/hostHeaders"
+import { PAGE_NOT_ALLOWED } from "@/utils/hosts/probe"
+import { withBranchPaths } from "@/utils/historyPagePaths"
 import { noteSaved } from "@/utils/pageVersion/unsavedWork"
 import { readRefusal } from "@/utils/remote/refusals"
 import { clearResumeProgress, setResumeProgress } from "@/utils/resumeProgress"
@@ -80,7 +82,7 @@ function buildHistoryPageParams({ limit, before, after, history_id, stream } = {
     throw new Error("history page limit must be a positive number")
   }
   const clamped = Math.min(Math.floor(raw), HISTORY_PAGE_LIMIT_MAX)
-  const params = { paged: true, limit: clamped }
+  const params = { paged: true, limit: clamped, shared_paths: true }
   if (history_id != null) params.history_id = history_id
   if (stream != null) params.stream = stream
   if (before != null && after != null) {
@@ -174,7 +176,7 @@ const api = axios.create({
 
 /** The path a request was asked for, which a retry starts from again. */
 const PATH_KEY = "__kt_path"
-const LOGIN_HEADERS = ["X-KT-Host-Token", "X-Admin-Token", "Authorization"]
+const LOGIN_HEADERS = ["X-KT-Host-Token", "X-KT-Page-Key", "X-Admin-Token", "Authorization"]
 
 api.interceptors.request.use((config) => {
   // useHostsStore() is safe at request time because requests only
@@ -219,6 +221,7 @@ const RETRY_FLAG = "__kt_auth_retry"
 api.interceptors.response.use(noteSaved, async (error) => {
   const kind = _authRequiredKind(error)
   if (!kind) {
+    if (error.response?.data?.detail?.error === PAGE_NOT_ALLOWED) useAuthStore().notePageRefused()
     readRefusal(error)
     return Promise.reject(error)
   }
@@ -489,7 +492,7 @@ export const terrariumAPI = {
     const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/history`, {
       params,
     })
-    return data
+    return withBranchPaths(data)
   },
 
   async interruptCreature(id, name) {
@@ -581,6 +584,26 @@ export const terrariumAPI = {
         command,
         args,
       },
+    )
+    return data
+  },
+
+  /** Give a creature an input without its chat; `waiting` is set while its machine is away. */
+  async sendInput(id, name, input) {
+    const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/input`, input)
+    return data
+  },
+
+  /** The inputs that wait until the creature's machine is back. */
+  async waitingInput(id, name) {
+    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/input`)
+    return data
+  },
+
+  /** Take back an input that waits; `withdrawn` is false when it is on its way. */
+  async withdrawInput(id, name, eventId) {
+    const { data } = await api.delete(
+      `/sessions/${id}/creatures/${encodeTarget(name)}/input/${encodeTarget(eventId)}`,
     )
     return data
   },
@@ -852,36 +875,69 @@ export const wiringAPI = {
 }
 
 /** File operations */
+const fileCalls = (node) => {
+  const on = (params = {}) => (node ? { ...params, node } : params)
+  const post = async (what, body) => (await api.post(`/files/${what}`, body, { params: on() })).data
+  return {
+    async getTree(root, depth = 1) {
+      const { data } = await api.get("/files/tree", { params: on({ root, depth }) })
+      return data
+    },
+
+    async readFile(path) {
+      const { data } = await api.get("/files/read", { params: on({ path }) })
+      return data
+    },
+
+    async readBlob(path) {
+      const { data } = await api.get("/files/raw", {
+        params: on({ path }),
+        responseType: "blob",
+        timeout: 0,
+      })
+      return data
+    },
+
+    /** Free bytes of the disk that holds `path` or would hold it. */
+    async freeSpace(path) {
+      const { data } = await api.get("/files/space", { params: on({ path }) })
+      return data.free
+    },
+
+    writeFile: (path, content) => post("write", { path, content }),
+
+    /** Save a file's bytes; 409 when `path` exists and `replace` is not set. */
+    async upload(path, body, { replace = false } = {}) {
+      const { data } = await api.post("/files/upload", body, {
+        params: on(replace ? { path, replace } : { path }),
+        headers: { "Content-Type": "application/octet-stream" },
+        timeout: 0,
+      })
+      return data
+    },
+
+    makeFolder: (path) => post("mkdir", { path }),
+
+    rename: (path, to) => post("rename", { old_path: path, new_path: to }),
+
+    /** Delete a file, or a folder with all it holds. */
+    async remove(path) {
+      const { data } = await api.post("/files/delete", { path }, { params: on(), timeout: 0 })
+      return data
+    },
+  }
+}
+
 export const filesAPI = {
+  ...fileCalls(""),
+
+  /** The same calls for the files of a connected machine. */
+  at: (node) => fileCalls(node),
+
   async browseDirectories(path = null, { signal } = {}) {
     const params = {}
     if (path) params.path = path
     const { data } = await api.get("/files/browse", { params, signal })
-    return data
-  },
-
-  async getTree(root, depth = 1) {
-    const { data } = await api.get("/files/tree", { params: { root, depth } })
-    return data
-  },
-
-  async readFile(path) {
-    const { data } = await api.get("/files/read", { params: { path } })
-    return data
-  },
-
-  async writeFile(path, content) {
-    const { data } = await api.post("/files/write", { path, content })
-    return data
-  },
-
-  /** Save a file's bytes; 409 when `path` exists and `replace` is not set. */
-  async upload(path, body, { replace = false } = {}) {
-    const { data } = await api.post("/files/upload", body, {
-      params: replace ? { path, replace } : { path },
-      headers: { "Content-Type": "application/octet-stream" },
-      timeout: 0,
-    })
     return data
   },
 
@@ -892,31 +948,6 @@ export const filesAPI = {
       headers: { "Content-Type": "application/octet-stream" },
       timeout: 0,
     })
-    return data
-  },
-
-  async readBlob(path) {
-    const { data } = await api.get("/files/raw", {
-      params: { path },
-      responseType: "blob",
-      timeout: 0,
-    })
-    return data
-  },
-
-  async makeFolder(path) {
-    const { data } = await api.post("/files/mkdir", { path })
-    return data
-  },
-
-  async rename(path, to) {
-    const { data } = await api.post("/files/rename", { old_path: path, new_path: to })
-    return data
-  },
-
-  /** Delete a file, or a folder with all it holds. */
-  async remove(path) {
-    const { data } = await api.post("/files/delete", { path })
     return data
   },
 }
@@ -958,9 +989,14 @@ export const sessionAPI = {
     return data
   },
 
-  /** Active sessions — list every running session. */
-  async listActive() {
-    const { data } = await api.get("/sessions/active")
+  /**
+   * Active sessions — list every running session. `onSilent` receives the
+   * machines whose sessions are listed as last known, since they do not answer.
+   */
+  async listActive({ onSilent } = {}) {
+    const { data, headers } = await api.get("/sessions/active")
+    const silent = headers?.["x-kt-unanswered-nodes"] || ""
+    onSilent?.(silent.split(",").filter(Boolean).map(decodeURIComponent))
     return data
   },
 
@@ -1187,7 +1223,7 @@ export const sessionAPI = {
     const { data } = await api.get(`/sessions/${sessionName}/history/${encodeTarget(target)}`, {
       params,
     })
-    return data
+    return withBranchPaths(data)
   },
 
   async delete(sessionName) {

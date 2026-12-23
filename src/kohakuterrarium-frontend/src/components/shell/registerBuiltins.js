@@ -12,13 +12,14 @@ import { registerTabKind } from "@/stores/tabKindRegistry"
 import { lazyView } from "@/utils/lazyView"
 
 import HomeTab from "@/components/shell/tabs/HomeTab.vue"
+import { loadSessionShell } from "@/components/shell/touch/lazyParts"
 import { SymbiontTab } from "@/features/symbionts/lazy"
 
 const AttachTab = lazyView(async () => {
   // The tab always draws the session shell: ask for both at once.
   const [tab] = await Promise.all([
     import("@/components/shell/tabs/AttachTab.vue"),
-    import("@/components/session-v2/SessionShellV2.vue"),
+    loadSessionShell(),
   ])
   return tab
 })

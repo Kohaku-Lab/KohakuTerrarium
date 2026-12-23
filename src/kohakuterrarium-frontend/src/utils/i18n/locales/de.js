@@ -72,6 +72,7 @@ export default {
   "common.status.done": "Fertig",
   "common.status.error": "Fehler",
   "common.status.stopped": "Angehalten",
+  "common.status.away": "Fort",
   "common.status": "Status",
   "common.stop": "Stoppen",
   "common.stopTask": "Aufgabe stoppen",
@@ -976,9 +977,9 @@ export default {
   "chat.skillInstructions": "Anweisungen des Skills",
   "cluster.chat.crossSiteBadge": "standortübergreifend",
   "cluster.spawn.label": "Ausführen auf",
-  "cluster.disconnect.title": "Worker getrennt",
+  "cluster.disconnect.title": "Maschine nicht verbunden",
   "cluster.disconnect.body": ({ site }) =>
-    `${site} ist offline. Chat wird fortgesetzt, sobald der Worker wieder verbunden ist.`,
+    `${site} ist nicht verbunden. Der Chat geht weiter, sobald sie zurück ist.`,
   "cluster.graphEditor.crossSiteEdge": "Standortübergreifender Kanal via terrarium.broadcast",
   "cluster.settings.title": "Standorte",
   "cluster.settings.empty": "Standalone-Modus — keine Cluster-Standorte.",
@@ -1027,7 +1028,7 @@ export default {
   "chat.file.binary": "Das ist keine Textdatei.",
   "chat.file.notImage": "Diese Datei ist kein anzeigbares Bild.",
   "chat.file.remote":
-    "Diese Kreatur läuft auf einem anderen Rechner, daher können ihre Dateien hier nicht angezeigt werden.",
+    "Das KohakuTerrarium auf der Maschine dieser Kreatur ist zu alt, um ihre Dateien hier zu zeigen. Aktualisiere es dort.",
   "chat.file.notRunning":
     "Starten Sie diese Sitzung, um Dateien aus ihrem Arbeitsverzeichnis zu lesen.",
   "chat.file.invalid": "Das ist kein gültiger Dateipfad.",
@@ -1221,7 +1222,10 @@ export default {
   "software.rollbackFailed": "Das Zurücksetzen ist fehlgeschlagen.",
   "software.rolledBack": "Zurück auf {version}. Starte die App neu, um sie zu nutzen.",
   "software.progress.starting": "Wird gestartet…",
-  "software.progress.working": "Wird ausgeführt…",
+  "software.progress.background": "Im Hintergrund weiter",
+  "software.progress.line": "KT wird aktualisiert, {percent} %",
+  "software.progress.lost":
+    "Die Verbindung ist abgebrochen, der Fortschritt wird nicht mehr angezeigt. Lade die Seite neu, um die installierte Version zu sehen.",
   "software.restart": "Beende die App und starte sie neu, um die neue Version zu nutzen.",
   "software.build": "Build {id}",
   "software.status.current": "Du bist auf dem neuesten Stand",

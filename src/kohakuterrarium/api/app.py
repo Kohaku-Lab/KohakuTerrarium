@@ -15,6 +15,7 @@ from kohakuterrarium import __version__
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import load_auth_config
 from kohakuterrarium.api.auth import router as auth_router
+from kohakuterrarium.api.auth.account_changes import account_changes, watch_accounts
 from kohakuterrarium.api.auth.asset_token import new_asset_secret
 from kohakuterrarium.api.gems.keeper import GemKeeper
 from kohakuterrarium.api.symbionts.keeper import SymbiontKeeper
@@ -46,6 +47,7 @@ from kohakuterrarium.api.ext import routes as ext_ui_routes
 from kohakuterrarium.api.ext.dispatcher import ExtensionDispatcher
 from kohakuterrarium.api.remote_access.control import ControlMiddleware
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
+from kohakuterrarium.api.remote_access.pages.gate import PageGateMiddleware
 from kohakuterrarium.api.remote_access.routes import router as remote_access_router
 from kohakuterrarium.api.static_assets import HashedAssets
 from kohakuterrarium.errors import (
@@ -74,6 +76,7 @@ from kohakuterrarium.laboratory.host_token import load_or_make_host_token
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
+from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.utils import host_api
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
@@ -86,9 +89,11 @@ from kohakuterrarium.api.routes import app_open as app_open_route
 from kohakuterrarium.api.routes import app_secrets as app_secrets_route
 from kohakuterrarium.api.routes import app_shims as app_shims_route
 from kohakuterrarium.api.routes import app_update as app_update_route
+from kohakuterrarium.api.routes import gem_chat as gem_chat_route
 from kohakuterrarium.api.routes import gems as gems_route
 from kohakuterrarium.api.routes import symbionts as symbionts_route
 from kohakuterrarium.api.routes import health as health_route
+from kohakuterrarium.api.routes import jobs as jobs_route
 from kohakuterrarium.api.routes import lab_clients as lab_clients_route
 from kohakuterrarium.api.routes import lab_status as lab_status_route
 from kohakuterrarium.api.routes import metrics as metrics_route
@@ -191,6 +196,9 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     subagents as sessions_creatures_subagents,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    waiting as sessions_creatures_waiting,
 )
 from kohakuterrarium.api.studio import build_studio_router
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
@@ -320,6 +328,7 @@ async def lifespan(app: FastAPI):
         mirror_dir = Path(_session_dir()) / "mirror"
         mirror_writer = SessionMirrorWriter(host_engine, mirror_dir)
         record.saved_owner = mirror_writer.owner_of
+        record.saved_title = mirror_writer.title_of
         app.state.lab_record = record
         # Membership events are the source of truth for the service's remote registry.
         membership_task = asyncio.create_task(
@@ -342,6 +351,9 @@ async def lifespan(app: FastAPI):
     if multi_node_service is None and auto_resume_enabled():
         restore_task = asyncio.create_task(restore_on_boot(app))
     app.state.restore_task = restore_task
+    account_task = None
+    if app.state.auth_config.multi_user_enabled:
+        account_task = await watch_accounts(account_changes(app))
     await app.state.remote_access.reopen()
     app.state.gem_keeper = app.state.symbiont_keeper = None
     if multi_node_service is None:
@@ -352,6 +364,9 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        if account_task is not None:
+            account_task.cancel()
+            await asyncio.gather(account_task, return_exceptions=True)
         await app.state.remote_access.shut_down()
         if restore_task is not None and not restore_task.done():
             restore_task.cancel()
@@ -446,9 +461,12 @@ _FILE_ERROR_STATUS = {
     "denied": 403,
     "missing": 404,
     "not_running": 404,
+    "exists": 409,
     "remote": 409,
     "too_large": 413,
     "binary": 415,
+    "failed": 500,
+    "no_space": 507,
 }
 
 
@@ -460,6 +478,8 @@ def kt_error_status(exc: KTError) -> int:
     """
     if isinstance(exc, (NotFoundError, FileNotFoundError)):
         return 404
+    if isinstance(exc, NodeLostError):
+        return 502
     if isinstance(exc, WorkspaceFileError):
         return _FILE_ERROR_STATUS.get(exc.code, 400)
     if isinstance(exc, ConflictError):
@@ -640,6 +660,10 @@ def create_app(
     # Signs the path-embedded tokens on package UI asset URLs.
     app.state.ui_asset_secret = new_asset_secret()
 
+    # Use from other devices: closed until somebody opens it.
+    public_requests = PublicRequests(app.state)
+    app.state.remote_access = RemoteAccess(app, public=public_requests)
+
     app.add_middleware(JsonCompressionMiddleware)
 
     app.add_middleware(CallerLimitsMiddleware)
@@ -666,6 +690,10 @@ def create_app(
     # L2 — host token gate (no-op when ``auth.host_token`` empty).
     app.add_middleware(HostTokenMiddleware)
 
+    # Pages of other websites, while neither L2 nor L4 protects the server: only paired
+    # ones get in. Inside CORS as well, so that a refused page can read why.
+    app.add_middleware(PageGateMiddleware, pages=app.state.remote_access.pages)
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -683,16 +711,15 @@ def create_app(
     )
 
     # Requests from the internet, while neither L2 nor L4 protects the server.
-    public_requests = PublicRequests(app.state)
     app.add_middleware(PublicRequestMiddleware, requests=public_requests)
 
     # Desktop shells set a per-launch token, checked before everything above.
     launch_gate = LaunchGate.from_env()
     if launch_gate is not None:
         app.add_middleware(LaunchTokenMiddleware, gate=launch_gate)
+        app.state.remote_access.pages.reachable = False
 
-    # Use from other devices: closed until somebody opens it.
-    app.state.remote_access = RemoteAccess(app, public=public_requests)
+    # `kt serve tunnel` proves itself with a key file.
     app.add_middleware(ControlMiddleware, remote_access=app.state.remote_access)
 
     # Configure config discovery directories on the new catalog scan routers.
@@ -801,6 +828,7 @@ def create_app(
     )
 
     app.include_router(gems_route.router, prefix="/api/gems", tags=["gems"])
+    app.include_router(gem_chat_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(
         symbionts_route.router, prefix="/api/symbionts", tags=["symbionts"]
     )
@@ -813,6 +841,7 @@ def create_app(
     # Dashboard mini-strip. Subscribes the aggregator on first call so
     # mounting the route is enough to start collecting data.
     app.include_router(metrics_route.router, prefix="/api/metrics", tags=["metrics"])
+    app.include_router(jobs_route.router, prefix="/api/jobs", tags=["jobs"])
     # /api/nodes — lab-only routes (404 in standalone mode).
     app.include_router(nodes_route.router, prefix="/api/nodes", tags=["nodes"])
 
@@ -996,6 +1025,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_chat.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_creatures_waiting.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_creatures_memory.router, prefix="/api/sessions", tags=["sessions"]

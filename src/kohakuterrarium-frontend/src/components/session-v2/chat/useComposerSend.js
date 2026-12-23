@@ -88,6 +88,7 @@ export function useComposerSend({
     if (!tab) return t("chat.selectTab")
     if (tab.startsWith("ch:")) return t("chat.sendToChannel", { channel: tab.slice(3) })
     if (guest.value) return t("guests.placeholder", { name: tab })
+    if (chat.awayMachine) return t("machine.composer", { machine: chat.awayMachine })
     return t("chat.messagePlaceholder")
   })
   const labels = computed(() => ({
@@ -249,7 +250,7 @@ export function useComposerSend({
         resultContext,
       }
       const viaHttp = sendTab.startsWith("ch:") || inline || isBtw
-      if (!viaHttp && chat._ws?.readyState !== WebSocket.OPEN) {
+      if (!viaHttp && chat._ws?.readyState !== WebSocket.OPEN && !chat.machineMissing) {
         if (inline) chat.releaseCommandResultContext(sendTab, resultContext)
         clearOwnedSlashTarget()
         ElMessage.error(v2t("composer.notConnected"))

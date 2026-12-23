@@ -128,6 +128,11 @@ describe("history rows", () => {
 })
 
 describe("history rows and projects", () => {
+  it("names who started a session for the user", () => {
+    expect(historyRow({ name: "a", started_by: "claude" }).startedBy).toBe("claude")
+    expect(historyRow({ name: "a" }).startedBy).toBe("")
+  })
+
   it("carries the project the server put the session in, and none when it has none", () => {
     const r = historyRow({ name: "s", pwd: "/w/app/sub", project: { id: "p1", name: "App" } })
     expect(r.projectId).toBe("p1")
@@ -152,5 +157,19 @@ describe("history rows and projects", () => {
       ["p2", "Lib", ["c"]],
     ])
     expect(groupByProject([])).toEqual([])
+  })
+
+  it("tells what a machine kept after another one took the session from an ordinary fork", () => {
+    const copy = {
+      name: "s-fork-1",
+      title: "Notes (desk)",
+      node_id: "lab-pc",
+      parent_session_id: "s",
+      kept_from: "desk",
+    }
+    expect(historyRow(copy)).toMatchObject({ keptFrom: "desk", forkedFrom: "s" })
+    expect(historyRow({ ...copy, title: "Another try" }).keptFrom).toBe("desk")
+    const fork = { ...copy, node_id: "desk", kept_from: "" }
+    expect(historyRow(fork).keptFrom).toBe("")
   })
 })

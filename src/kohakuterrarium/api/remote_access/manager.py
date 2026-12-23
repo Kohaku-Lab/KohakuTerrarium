@@ -5,7 +5,6 @@ from collections.abc import Awaitable, Callable, Coroutine, Iterable
 from dataclasses import dataclass
 from typing import Any, Literal
 
-import segno
 from starlette.datastructures import State as AppState
 from starlette.types import ASGIApp
 
@@ -17,8 +16,10 @@ from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.connections import Connections
 from kohakuterrarium.api.remote_access.entrance.gate import EntranceGate
 from kohakuterrarium.api.remote_access.entrance.listener import Listener
+from kohakuterrarium.api.remote_access.pages.pages import ForeignPages, website_of
 from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk
 from kohakuterrarium.api.remote_access.pairing.devices import DeviceStore
+from kohakuterrarium.api.remote_access.pairing.qr import qr_path
 from kohakuterrarium.api.remote_access.remembered import RememberedWay
 from kohakuterrarium.api.remote_access.ways.all import all_ways
 from kohakuterrarium.api.remote_access.ways.base import Line, Way, WayError
@@ -83,6 +84,7 @@ class RemoteAccess:
                 part.on_change = self._note_change
         self.public = public or PublicRequests(AppState({"auth_config": AuthConfig()}))
         self.public.on_change = self._note_change
+        self.pages = ForeignPages(self.devices, self.public, self._note_change)
         self._remembered = RememberedWay(folder / "reopen.json")
         self._timing = timing
         self._check = check
@@ -210,13 +212,32 @@ class RemoteAccess:
         """Forget a device and end what it has open."""
         known = await run_in_io_executor(self.devices.remove, device_id)
         await self.connections.end(device_id)
+        await self.pages.connections.end(device_id)
         self._note_change()
         return known
 
+    def answer(self, request_id: str, allow: bool) -> bool:
+        """Allow or refuse the device or page that waits; False when it does not."""
+        desks = (self.desk, self.pages.desk)
+        return any(desk.answer(request_id, allow) for desk in desks)
+
+    def _waiting(self) -> dict[str, Any] | None:
+        """The device or page to ask about now, a device first."""
+        for desk in (self.desk, self.pages.desk):
+            request = desk.request
+            if request is not None and request.answer == "waiting":
+                return {
+                    "id": request.id,
+                    "number": request.number,
+                    "device": request.agent,
+                    "page": request.page or None,
+                    "seconds_left": desk.seconds_left(),
+                }
+        return None
+
     def status(self) -> dict[str, Any]:
         """What the page at the computer shows."""
-        request = self.desk.request
-        connected = self.connections.connected
+        connected = self.connections.connected | self.pages.connections.connected
         return {
             "state": self._state,
             "way": self._way,
@@ -225,21 +246,13 @@ class RemoteAccess:
             "reason_detail": self._reason_detail,
             "code": self._shown_code(),
             "code_voided": self.desk.voided,
-            "request": (
-                {
-                    "id": request.id,
-                    "number": request.number,
-                    "device": request.agent,
-                    "seconds_left": self.desk.seconds_left(),
-                }
-                if request is not None and request.answer == "waiting"
-                else None
-            ),
+            "request": self._waiting(),
             "devices": [
                 {
                     "id": device.id,
                     "name": device.name,
                     "place": device.place,
+                    "page": website_of(device),
                     "added_at": device.added_at,
                     "used_at": device.used_at,
                     "connected": device.id in connected,
@@ -260,6 +273,7 @@ class RemoteAccess:
                 for way in self._ways.values()
             ],
             "public": self.public.status(),
+            "pages": self.pages.status(),
         }
 
     def _find_way(self, way_id: str) -> Way:
@@ -280,7 +294,7 @@ class RemoteAccess:
             return None
         link = f"{self._origin}/#pair={code}"
         if self._qr is None or self._qr[0] != link:
-            self._qr = (link, _qr_path(link))
+            self._qr = (link, qr_path(link))
         return {
             "link": link,
             "qr": self._qr[1],
@@ -449,18 +463,6 @@ async def _unless(
         return task.result() if task.done() else None
     finally:
         task.cancel()
-
-
-def _qr_path(link: str) -> dict[str, Any]:
-    """The code as one SVG path on a square of ``size`` modules, quiet zone included."""
-    rows = [list(row) for row in segno.make(link, error="m").matrix_iter(border=2)]
-    parts = [
-        f"M{x} {y}h1v1h-1z"
-        for y, row in enumerate(rows)
-        for x, dark in enumerate(row)
-        if dark
-    ]
-    return {"size": len(rows), "path": "".join(parts)}
 
 
 __all__ = ["RemoteAccess", "State", "Timing"]

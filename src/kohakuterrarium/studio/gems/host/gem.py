@@ -7,6 +7,7 @@ from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.host.session import GemSession
 from kohakuterrarium.studio.gems.host.turn import TurnReport, run_turn
+from kohakuterrarium.studio.gems.places.places import GemPlaces
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.rhythm.plan import Cause, due, next_morning, next_wake
@@ -28,6 +29,7 @@ DAY_S = 86400
 AGAIN_AFTER_ERROR_S = 60
 BUSY_LOOK_S = 5
 STOP_PATIENCE_S = 60
+STOP_LOOK_S = 0.05
 CUT = "KT stopped in the middle of it"
 TOO_LONG = "it took too long and was stopped"
 ASKED = "the user woke you"
@@ -66,6 +68,7 @@ class LivingGem:
             self._changed.set,
         )
         self.session = GemSession(service, gem, self.desk, reach, folder.path / "home")
+        self.places = self.desk.places = GemPlaces(self, clock, reach)
 
     # Life
 
@@ -77,10 +80,12 @@ class LivingGem:
             self._failed(CUT, cut["reasons"])
         self.save()
         self.watcher.start()
+        self.places.start()
         self._loop_task = asyncio.create_task(self._live(), name=f"gem_{self.gem.id}")
 
     async def stop(self) -> None:
         """Stop living in this process; what is running counts as cut off."""
+        await self.places.stop()
         tasks = [t for t in (self._loop_task, self._wake_task) if t is not None]
         for task in tasks:
             task.cancel()
@@ -115,14 +120,16 @@ class LivingGem:
         if self._engine._shutting_down:
             return self._clock.now() + AGAIN_AFTER_ERROR_S
         await self.session.follow()
+        self.places.look()
         for entry in await self.watcher.read():
             self.hear(entry)
         now = self._clock.now()
         times = [self.watcher.next_due() or now + DAY_S]
         if self._wake_task is not None and self._wake_task.done():
             self._close_wake(self._wake_task)
-        if self._is_busy():
+        if self.is_busy():
             self._hand_letters()
+            self.places.at_work()
             times.append(await self._watch_over(now))
             return min(times)
         self._busy_since = None
@@ -133,10 +140,11 @@ class LivingGem:
         cause = next_wake(self.gem, self.folder.work, now)
         if self._asked or cause.at <= now or self._has_news():
             self._begin_wake(now, cause)
+            self.places.at_work()
             return min(*times, now + self.gem.settings.longest_turn_hours * HOUR_S)
         return min(*times, cause.at)
 
-    def _is_busy(self) -> bool:
+    def is_busy(self) -> bool:
         """Whether a wake runs, or its creature is in a turn with the user."""
         creature = self.session.creature
         in_turn = creature is not None and creature.agent._processing_lock.locked()
@@ -228,6 +236,7 @@ class LivingGem:
         state.news_tried = self.folder.news.last_seq
         state.open_wake = {"at": now, "reasons": reasons}
         self._asked, self._busy_since, self._too_long = False, now, False
+        self._stopped = False
         self.save()
         self._wake_task = asyncio.create_task(
             self._wake(now, reasons, since), name=f"gem_wake_{self.gem.id}"
@@ -235,7 +244,7 @@ class LivingGem:
         self._wake_task.add_done_callback(lambda _done: self._changed.set())
 
     async def _wake(self, now: float, reasons: list[str], since: float | None) -> None:
-        state, told = self.gem.state, self.folder.news.last_seq
+        state, told, kept = self.gem.state, self.folder.news.last_seq, []
         news = self._news(state.news_seen)
         self.desk.did = []
         replaced = ""
@@ -255,7 +264,11 @@ class LivingGem:
                 text += f"\n\nYour earlier conversation is lost: {replaced}."
             store = self._engine._session_stores[self.session.id]
             title = f"[gem] {reasons[0]}"
-            report = await run_turn(creature, store, text, title)
+            if self._stopped:
+                # Its creature has read nothing, so the next wake tells the same.
+                report, told, kept = TurnReport("interrupted"), state.news_seen, reasons
+            else:
+                report = await run_turn(creature, store, text, title)
         except Exception as exc:  # noqa: BLE001 - becomes a failed wake
             logger.warning("A wake of a Gem failed", gem=self.name, error=str(exc))
             report = TurnReport("failed", f"{type(exc).__name__}: {exc}")
@@ -264,7 +277,7 @@ class LivingGem:
         if report.outcome == "failed":
             self._failed(report.error, reasons)
         else:
-            state.failures, state.unfinished, state.error = 0, [], ""
+            state.failures, state.unfinished, state.error = 0, kept, ""
             state.news_seen = max(state.news_seen, told)
             state.news_handed = [n for n in state.news_handed if n > state.news_seen]
         state.open_wake, state.last_end = None, self._clock.now()
@@ -279,7 +292,8 @@ class LivingGem:
         if cut is None:
             return
         broken = None if task.cancelled() else task.exception()
-        error = str(broken) if broken else "its turn was stopped from outside"
+        cause = TOO_LONG if self._too_long else "its turn was stopped from outside"
+        error = str(broken) if broken else cause
         self._failed(error, cut["reasons"])
         self.save()
         self._note(
@@ -340,7 +354,7 @@ class LivingGem:
 
     def state(self) -> str:
         """What it does, in one word: working, resting or waiting."""
-        if self._is_busy():
+        if self.is_busy():
             return "working"
         rest = self.gem.state.rest_until
         return "resting" if rest is not None and rest > self.now() else "waiting"
@@ -387,8 +401,24 @@ class LivingGem:
         self.save()
         self._changed.set()
 
+    async def _stop_wake(self) -> None:
+        """End the wake that runs, also one whose turn has not begun."""
+        wake = self._wake_task
+        if wake is None:
+            return
+        self._stopped = True
+        while not wake.done():
+            creature = self.session.creature
+            if creature is not None and creature.agent._processing_lock.locked():
+                await self._service.interrupt(creature.creature_id)
+            await asyncio.wait({wake}, timeout=STOP_LOOK_S)
+
     async def _stop_work(self) -> None:
         """Interrupt its own turn and the sessions it has running."""
+        try:
+            await asyncio.wait_for(self._stop_wake(), STOP_PATIENCE_S)
+        except Exception as exc:  # noqa: BLE001 - a turn that hangs has its own limit
+            logger.warning("A wake does not stop", gem=self.name, error=str(exc))
         found = [self.session.creature] if self.session.creature else []
         for session_id in self.watcher.own_sessions():
             found += members(self._service, session_id)

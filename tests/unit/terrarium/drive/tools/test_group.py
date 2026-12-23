@@ -17,7 +17,7 @@ from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
     default_registrations,
 )
-from kohakuterrarium.terrarium.drive.models import ActorRef
+from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 from kohakuterrarium.terrarium.drive.tools.group import GroupDriveTool
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -164,6 +164,53 @@ class TestGraphAdmin:
                 {"action": "wake", "drive_id": did}, context=_ctx(engine, root)
             )
             assert wake.error is None, wake.error
+            assert not _body(wake)["notice"]
+        finally:
+            await engine.shutdown()
+
+    @pytest.mark.parametrize(
+        "status, title, line",
+        [
+            ("paused", "root resumed a Drive you had paused", "Resumed by root, "),
+            (
+                "cancelled",
+                "root started a Drive you had stopped",
+                "Started again by root, ",
+            ),
+        ],
+    )
+    async def test_wake_runs_what_the_user_stopped_and_says_so(
+        self, status, title, line
+    ):
+        engine = await _engine()
+        try:
+            root = await _add(engine, "root", privileged=True)
+            cards = []
+
+            class Router:
+                async def emit(self, event):
+                    cards.append(event)
+
+            root.agent.output_router = Router()
+            tool = GroupDriveTool()
+            created = await _create(tool, engine, root)
+            did = created["drive_id"]
+            manager = engine._drive_runtime.manager_for(root.graph_id)
+            await manager.transition(
+                did,
+                DriveStatus(status),
+                expected_revision=created["revision"],
+                actor=ActorRef("user", "bob"),
+                is_privileged=True,
+            )
+            wake = await tool._execute(
+                {"action": "wake", "drive_id": did}, context=_ctx(engine, root)
+            )
+            body = _body(wake)
+            assert body["status"] == "active"
+            assert body["last_change"].startswith(line)
+            assert "Notice: The user had " in wake.output
+            assert [c.payload["title"] for c in cards] == [title]
         finally:
             await engine.shutdown()
 

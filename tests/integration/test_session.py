@@ -40,6 +40,7 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.events import (
     create_tool_complete_event,
+    TriggerEvent,
     create_user_input_event,
 )
 from kohakuterrarium.llm.base import NativeToolCall
@@ -63,7 +64,6 @@ from kohakuterrarium.session.pearls.read import (
     version_content,
 )
 from kohakuterrarium.session.pearls.record import new_version, publish_version
-from kohakuterrarium.session.resume import async_flow as _resume_async_mod
 from kohakuterrarium.session.resume import branch as _resume_branch_mod
 from kohakuterrarium.session.resume import resume as _resume_mod
 from kohakuterrarium.session.session import Session
@@ -304,6 +304,92 @@ def _new_store(path, *, config_path: str, agents: list[str]) -> SessionStore:
         agents=agents,
     )
     return store
+
+
+async def _answer_a_tool_turn_again(path, tool_format):
+    """Regenerate a turn others or tools spoke in, go on, and resume what was saved.
+
+    The session is then saved the way a wrong branch label left it, first with
+    every message in place and then without the turns that a resume had dropped.
+    """
+
+    def plain(agent):
+        messages = agent.controller.conversation.to_messages()
+        return [(m["role"], m["content"]) for m in messages]
+
+    async def reopen(*script):
+        return await resume_agent_async(
+            path,
+            llm=ScriptedLLM([*script, "unused"]),
+            input_module=NoneInput(),
+            output_module=NoneOutput(),
+        )
+
+    async def saved(change=None):
+        """What a resume reads, after ``change`` was made to the last checkpoint."""
+        if change is not None:
+            store = SessionStore(path)
+            try:
+                [*others, record] = store.state["plain:branch_snapshots"]
+                change(record)
+                store.state["plain:branch_snapshots"] = [*others, record]
+            finally:
+                store.close(update_status=False)
+        agent, store = await reopen()
+        await agent.stop()
+        store.close(update_status=False)
+        return plain(agent)
+
+    by_tool = tool_format == "bracket"
+    first = "[/echo]looked up[echo/]" if by_tool else "early"
+    agent, store = await reopen(first, "first try", "second try", "the end")
+    try:
+        agent.add_tool(_EchoTool())
+        await agent.start()
+        await agent.run("the question")
+        if not by_tool:
+            await agent.inject_event(
+                TriggerEvent(type="creature_output", content="a note")
+            )
+        turn = agent._turn_index
+        await agent.regenerate_last_response()
+        assert (await agent.run("go on")).text == "the end"
+        spoken = plain(agent)
+    finally:
+        await agent.stop()
+        store.close(update_status=False)
+    tail = ["the question", "second try", "go on", "the end"]
+    if not by_tool:
+        tail[1:1] = ["early", "[creature_output] a note"]
+    assert [text for _, text in spoken][-len(tail) :] == tail
+    assert await saved() == spoken
+
+    results = {
+        "role": "user",
+        "content": "what the tool found",
+        "metadata": {"kind": "tool_results", "turn_index": turn, "branch_id": 2},
+    }
+
+    def question_on_the_old_branch(record):
+        assert record["path"][-2:] == [[turn, 2], [turn + 1, 1]]
+        messages = record["messages"]
+        question = next(m for m in messages if m["content"] == "the question")
+        question["metadata"]["branch_id"] = 1
+        if by_tool:
+            messages.insert(messages.index(question) + 1, results)
+
+    def without_the_turns(record):
+        texts = [message["content"] for message in record["messages"]]
+        del record["messages"][texts.index("the question") :]
+
+    kept = [text for _, text in await saved(question_on_the_old_branch)]
+    if by_tool:
+        tail.insert(1, "what the tool found")
+    assert kept[-len(tail) :] == tail
+    # The log has the turns when the checkpoint does not.
+    told = [text for _, text in await saved(without_the_turns)]
+    said = ["the question", "second try", "go on", "the end"]
+    assert [text for text in told if text in said] == said
 
 
 class TestSessionIntegration:
@@ -1204,23 +1290,10 @@ class TestSessionIntegration:
         replay_counts = []
         replay_indexes = []
         replaying = False
-        checking_images = False
-        image_preflight_reads = []
-        image_policy = _resume_async_mod.apply_resume_image_policy
         replay = _resume_branch_mod.replay_with_settled_tools
-
-        def observe_image_policy(*args, **kwargs):
-            nonlocal checking_images
-            checking_images = True
-            try:
-                return image_policy(*args, **kwargs)
-            finally:
-                checking_images = False
 
         def observe_replay(events, **kwargs):
             nonlocal replaying
-            if checking_images:
-                return replay(events, **kwargs)
             replay_counts.append(len(events))
             replaying = True
             try:
@@ -1228,52 +1301,36 @@ class TestSessionIntegration:
             finally:
                 replaying = False
 
-        preparing = False
-        preparation_indexes = []
-        prepare = _resume_mod.prepare_saved_snapshot
+        log_indexes = []
         index = _history_mod.index_parent_paths
-        compact_restore_reads = []
+        log_reads = []
         get_events = SessionStore.get_events
 
         def observe_event_read(store, namespace, *args, **kwargs):
             if namespace == "scribe":
-                reads = (
-                    image_preflight_reads if checking_images else compact_restore_reads
-                )
-                reads.append(namespace)
+                log_reads.append(namespace)
             return get_events(store, namespace, *args, **kwargs)
 
         def observe_index(events):
-            if preparing and not checking_images:
-                preparation_indexes.append([event.get("event_id") for event in events])
-            if replaying and not checking_images:
+            if replaying:
                 replay_indexes.append(tuple(map(id, events)))
+            else:
+                log_indexes.append([event.get("event_id") for event in events])
             return index(events)
-
-        def observe_prepare(*args, **kwargs):
-            nonlocal preparing
-            preparing = True
-            try:
-                return prepare(*args, **kwargs)
-            finally:
-                preparing = False
 
         with monkeypatch.context() as tracing:
             tracing.setattr(
-                _resume_async_mod, "apply_resume_image_policy", observe_image_policy
-            )
-            tracing.setattr(
                 _resume_branch_mod, "replay_with_settled_tools", observe_replay
             )
-            tracing.setattr(_resume_mod, "prepare_saved_snapshot", observe_prepare)
+            tracing.setattr(_resume_mod, "index_parent_paths", observe_index)
             tracing.setattr(_resume_branch_mod, "index_parent_paths", observe_index)
             tracing.setattr(_history_mod, "index_parent_paths", observe_index)
             tracing.setattr(_message_history_mod, "index_parent_paths", observe_index)
             tracing.setattr(SessionStore, "get_events", observe_event_read)
             fallback_agent, fallback_store = await resume_agent_async(session_path)
         try:
-            assert image_preflight_reads == ["scribe"]
-            assert compact_restore_reads == ["scribe"]
+            # The image check and the restore share one read of the log.
+            assert log_reads == ["scribe"]
             with monkeypatch.context() as tracing:
                 tracing.setattr(SessionStore, "get_events", observe_event_read)
                 fallback_agent.attach_session_store(None)
@@ -1282,7 +1339,7 @@ class TestSessionIntegration:
                 assert fallback_agent.compact_manager._last_compact_time == 0.0
                 fallback_agent.attach_session_store(fallback_store)
                 fallback_agent.attach_session_store(fallback_store)
-                assert compact_restore_reads == ["scribe"]
+                assert log_reads == ["scribe"]
             wire = fallback_agent.controller.conversation.to_messages()
             assert [
                 m["content"]
@@ -1303,7 +1360,8 @@ class TestSessionIntegration:
             assert replay_counts == [len(raw)]
             assert len(replay_indexes) == 2
             assert replay_indexes[0] != replay_indexes[1]
-            assert preparation_indexes == [[event["event_id"] for event in raw]]
+            assert log_indexes[0] == [event["event_id"] for event in raw]
+            assert len(log_indexes) == 2
             continuation_llm = ScriptedLLM(["continued after recovery"])
             fallback_agent.llm = fallback_agent.controller.llm = continuation_llm
             result = await fallback_agent.run("continue recovered history")
@@ -1622,6 +1680,7 @@ class TestSessionIntegration:
                 )
             finally:
                 verified.close(update_status=False)
+            await _answer_a_tool_turn_again(clean_path, tool_format)
 
         background_config = _write_agent_config(tmp_path / "undelivered", name="plain")
         background_path = tmp_path / "undelivered.kohakutr"

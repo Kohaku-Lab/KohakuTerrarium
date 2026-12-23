@@ -124,12 +124,13 @@ EXPECTED_EDGES = {
     (S.COMPLETED, S.RETIRED),
     (S.FAILED, S.RETIRED),
     (S.CANCELLED, S.RETIRED),
+    (S.CANCELLED, S.ACTIVE),
 } | SUSPENDED_EXIT_EDGES
 
 
 def test_generic_transitions_match_design_exactly():
     assert dp.GENERIC_TRANSITIONS == EXPECTED_EDGES
-    assert len(dp.GENERIC_TRANSITIONS) == 21
+    assert len(dp.GENERIC_TRANSITIONS) == 22
 
 
 @pytest.mark.parametrize(
@@ -152,7 +153,7 @@ def test_suspended_state_admin_exits_are_generic(edge):
 
 
 def test_terminal_reopen_rejected_by_default():
-    for terminal in (S.COMPLETED, S.FAILED, S.CANCELLED):
+    for terminal in (S.COMPLETED, S.FAILED):
         with pytest.raises(DriveTransitionError):
             dp.validate_transition(terminal, S.ACTIVE)
     with pytest.raises(DriveTransitionError):
@@ -642,6 +643,9 @@ def test_assignee_transition_permissions_depend_on_source_state(status):
     allowed = {
         S.ACTIVE: {S.WAITING, S.BLOCKED},
         S.WAITING: {S.ACTIVE, S.BLOCKED},
+        S.BLOCKED: {S.ACTIVE},
+        S.PAUSED: {S.ACTIVE},
+        S.CANCELLED: {S.ACTIVE},
     }.get(status, set())
     for target in S:
         assert dp.is_operation_allowed(

@@ -1,5 +1,5 @@
 <template>
-  <StatusSection id="compactions" :title="t('status.compactions')" icon="i-carbon-collapse-all" :count="rows.length" :empty="!rows.length && !error" :empty-label="loading ? t('loading') : t('status.none.compactions')">
+  <StatusSection id="compactions" :title="t('status.compactions')" icon="i-carbon-collapse-all" :count="rows.length" :empty="!rows.length && !error" :loading="loading || rosterPending(ctx.instance.value)" :empty-label="t('status.none.compactions')">
     <div v-if="error" class="px-4 py-2 text-xs text-coral" role="alert">{{ t("status.compactionsFailed", { error }) }}</div>
     <ol class="max-h-96 overflow-y-auto m-0 p-0 list-none">
       <li v-for="row in rows" :key="row.key" class="kt-v2-line border-b last:border-b-0" data-test="status-compaction">
@@ -24,6 +24,7 @@
 import { computed, ref } from "vue"
 
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
+import { rosterPending } from "@/components/session-v2/model/sessionModel"
 import { useCompactions } from "@/components/session-v2/model/status/useCompactions"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import StatusSection from "@/components/session-v2/status/StatusSection.vue"

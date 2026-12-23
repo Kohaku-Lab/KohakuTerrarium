@@ -23,6 +23,7 @@ engine.
 | `routes/`     | REST endpoints (one file per resource); see `routes/README.md`                                                                |
 | `ws/`         | WebSocket handlers for streaming events; see `ws/README.md`                                                                   |
 | `link/`       | The door of agents outside KT: invitations and keys (`keys.py`), seating and requests (`door.py`), `/api/link` (`routes.py`)  |
+| `managers/`  | `Keeper`: one host of managers (Gems, Symbionts) per account engine; `gems/` and `symbionts/` each have their own            |
 
 ## Dependency direction
 

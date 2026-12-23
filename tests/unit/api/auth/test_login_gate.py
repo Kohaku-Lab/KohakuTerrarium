@@ -70,11 +70,12 @@ FOR_USERS = {
     "/api/projects": "session",
     "/api/projects/": "session",
     "/ws/files/": "session",
+    # Work the caller started; nobody else knows its number.
+    "/api/jobs/": "session",
     "/ws/sessions/": "session",
     # The caller's own account, preferences, package state and Gems.
     "/api/gems": "own Gems",
     "/api/gems/": "own Gems",
-    "/api/symbionts": "own Symbionts",
     "/api/symbionts/": "own Symbionts",
     "/api/auth/login": "own account",
     "/api/auth/logout": "own account",

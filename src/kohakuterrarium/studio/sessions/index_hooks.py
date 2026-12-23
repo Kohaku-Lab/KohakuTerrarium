@@ -48,5 +48,5 @@ def attach(sid: str, store: SessionStore, sess_dir: str | Path) -> None:
 
 
 def registry() -> dict[str, Any]:
-    """The dict ``stop_session`` receives so it can flush+detach."""
+    """The index hook of each running session, by session id."""
     return _session_index_hooks

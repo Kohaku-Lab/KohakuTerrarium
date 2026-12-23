@@ -59,6 +59,9 @@ class LocalHistoryServiceMixin:
         # Taken in the same step that queues the read, so both describe one moment.
         if kwargs.get("before") is None and (tail := _live_tail(creature.agent)):
             envelope["live"] = tail
+        read_waits = getattr(creature.agent.executor, "lock_waits", None)
+        if read_waits is not None and (waits := read_waits()):
+            envelope["waits"] = waits
         return await store.run(
             history_page,
             store,

@@ -26,7 +26,10 @@ from kohakuterrarium.terrarium.drive.tools.common import (
     _err,
     _ok,
     _summary_with_actions,
-    note_overridden_pause,
+)
+from kohakuterrarium.terrarium.drive.tools.notice import (
+    note_running_again,
+    stopped_by_user,
 )
 
 # Terminal states require proposal verification; administrative retirement is
@@ -191,7 +194,7 @@ class DriveCreateTool(_BaseDriveTool):
 
 
 class DriveStatusTool(_BaseDriveTool):
-    """List Drives the caller owns / is assigned, or get one by id."""
+    """List the Drives of the caller and its team, or get one by id."""
 
     @property
     def tool_name(self) -> str:
@@ -199,7 +202,7 @@ class DriveStatusTool(_BaseDriveTool):
 
     @property
     def description(self) -> str:
-        return "List your drives, or get one by drive_id"
+        return "List your drives and your team's, or get one by drive_id"
 
     def get_parameters_schema(self) -> dict:
         return {
@@ -219,14 +222,11 @@ class DriveStatusTool(_BaseDriveTool):
             if record is None:
                 return _err(f"not found: no drive {drive_id!r}")
             return _ok(await _summary_with_actions(call, record))
-        owned = await call.manager.list_drives(DriveQuery(owner=call.actor))
-        assigned = await call.manager.list_drives(
-            DriveQuery(assignee_creature_id=call.caller.creature_id)
-        )
-        seen: dict[str, DriveRecord] = {}
-        for record in (*owned, *assigned):
-            seen[record.drive_id] = record
-        summaries = [await _summary_with_actions(call, r) for r in seen.values()]
+        summaries = []
+        for record in await call.manager.list_drives(DriveQuery()):
+            assignment = await call.manager.get_assignment(record.drive_id)
+            if call.holds(record, assignment):
+                summaries.append(await _summary_with_actions(call, record))
         return _ok({"drives": summaries, "count": len(summaries)})
 
 
@@ -356,12 +356,13 @@ class DriveTransitionTool(_BaseDriveTool):
     @property
     def description(self) -> str:
         return (
-            "Transition a drive you own, or as the assignee of a foreign-owned "
-            "drive move active to waiting, resume waiting to active, or mark "
-            "active/waiting blocked for user intervention. Other control "
-            "transitions require the owner or privilege. Control "
-            "transitions require 'expected_revision' (see drive_status); "
-            "completed/failed go through proposal with evidence."
+            "Set the status of a drive you or your team own, or of one assigned "
+            "to you. 'active' resumes a waiting, blocked or paused drive and "
+            "starts a cancelled one again, whoever stopped it. On a drive you "
+            "are assigned but do not own, the others are 'waiting' and "
+            "'blocked' (you need the user). Every status but completed/failed "
+            "needs 'expected_revision' (see drive_status); those two are a "
+            "proposal with evidence."
         )
 
     def get_parameters_schema(self) -> dict:
@@ -382,10 +383,8 @@ class DriveTransitionTool(_BaseDriveTool):
                         "failed",
                     ],
                     "description": (
-                        "Target status. Assignees may move active to waiting, "
-                        "waiting to active, or active/waiting to blocked. Other "
-                        "controls require the owner or privilege; completed/failed "
-                        "go through proposal with evidence."
+                        "Target status; 'active' makes the drive run again. "
+                        "completed/failed are a proposal with evidence."
                     ),
                 },
                 "expected_revision": {
@@ -435,8 +434,13 @@ class DriveTransitionTool(_BaseDriveTool):
             )
         if expected_revision is None:
             return _err("'expected_revision' is required for a control transition")
-        was_paused = await call.manager.is_paused_by_user(drive_id)
         try:
+            current = await call.manager.get_drive(drive_id)
+            assignment = await call.manager.get_assignment(drive_id)
+            grants = call.grants(current, assignment) if current else frozenset()
+            stopped = stopped_by_user(
+                await call.manager.repository.list_audit(drive_id)
+            )
             record = await call.manager.transition(
                 drive_id,
                 target,
@@ -444,19 +448,18 @@ class DriveTransitionTool(_BaseDriveTool):
                 actor=call.actor,
                 status_reason=(args.get("reason") or None),
                 is_privileged=call.is_privileged,
+                extra_grants=grants,
             )
         except DrivePermissionError as exc:
             return _err(
-                f"permission denied: {exc}; as an assignee you may only "
-                "move active to 'waiting' or 'blocked', or waiting to 'active' "
-                "or 'blocked' (use 'blocked' when you need user intervention); "
-                "other controls require the owner or privilege"
+                f"permission denied: {exc}; on a drive you are assigned but do "
+                "not own you may set 'active', 'waiting' or 'blocked' (use "
+                "'blocked' when you need the user)"
             )
         except DriveError as exc:
             return _drive_error_result(exc)
         summary = await _summary_with_actions(call, record)
-        if was_paused and record.status is DriveStatus.ACTIVE:
-            summary["notice"] = await note_overridden_pause(call, record)
+        summary["notice"] = await note_running_again(call.caller, record, stopped)
         return _ok(summary)
 
     async def _propose(

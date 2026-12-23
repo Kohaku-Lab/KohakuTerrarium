@@ -4,7 +4,7 @@ Every public coroutine runs its filesystem work on a worker thread.
 """
 
 import asyncio
-import mimetypes
+import errno
 import os
 import shutil
 import uuid
@@ -12,12 +12,12 @@ from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import HTTPException
-
+from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace.roots import BrowseRoots
 from kohakuterrarium.utils.file.path import coerce_fs_path
 
-MAX_UPLOAD_BYTES = 512 * 1024 * 1024
+# ``ERROR_DISK_FULL`` and ``ERROR_HANDLE_DISK_FULL``.
+_WINDOWS_DISK_FULL = {39, 112}
 
 # Editor language IDs are derived from lowercase filename extensions.
 _EXT_LANG: dict[str, str] = {
@@ -84,11 +84,41 @@ _browse_roots = BrowseRoots()
 
 
 def _validate_path(path_str: str) -> Path:
-    """Resolve a filesystem path or raise an HTTP-friendly validation error."""
+    """Resolve a filesystem path."""
     try:
         return coerce_fs_path(path_str).resolve()
-    except (ValueError, OSError) as e:
-        raise HTTPException(400, f"Invalid path: {e}")
+    except (ValueError, OSError, RuntimeError) as e:
+        raise WorkspaceFileError("invalid", f"Invalid path: {e}") from None
+
+
+def _existing_file(path: str) -> Path:
+    found = _validate_path(path)
+    if not found.exists():
+        raise WorkspaceFileError("missing", f"File not found: {path}")
+    if not found.is_file():
+        raise WorkspaceFileError("directory", f"Not a file: {path}")
+    return found
+
+
+def _existing_folder(path: str) -> Path:
+    found = _validate_path(path)
+    if not found.exists():
+        raise WorkspaceFileError("missing", f"Not found: {path}")
+    if not found.is_dir():
+        raise WorkspaceFileError("not_a_folder", f"Not a directory: {path}")
+    return found
+
+
+def _failure(what: str, path: str, error: OSError) -> WorkspaceFileError:
+    """The readable form of an error of the file system."""
+    if isinstance(error, PermissionError):
+        return WorkspaceFileError("denied", f"Permission denied: {path}")
+    if (
+        error.errno in (errno.ENOSPC, errno.EDQUOT)
+        or getattr(error, "winerror", None) in _WINDOWS_DISK_FULL
+    ):
+        return WorkspaceFileError("no_space", f"The disk is full: {path}")
+    return WorkspaceFileError("failed", f"{what} error: {error}")
 
 
 def _parent_directory(path: Path) -> str | None:
@@ -193,21 +223,12 @@ def _get_file_tree_sync(root: str, depth: int = 1):
     The default includes immediate children. Callers may request deeper traversal,
     and every directory reports whether a visible child exists.
     """
-    root_path = _validate_path(root)
-    if not root_path.is_dir():
-        raise HTTPException(400, f"Not a directory: {root}")
-    if depth < 1:
-        depth = 1
-    return _build_tree(root_path, depth)
+    return _build_tree(_existing_folder(root), max(depth, 1))
 
 
 def _browse_directory(path: str) -> dict:
     """Describe a directory, its parent and its visible child directories."""
-    current = _validate_path(path)
-    if not current.exists():
-        raise HTTPException(404, f"Not found: {path}")
-    if not current.is_dir():
-        raise HTTPException(400, f"Not a directory: {path}")
+    current = _existing_folder(path)
     directories = []
     try:
         for entry in sorted(current.iterdir(), key=lambda e: e.name.lower()):
@@ -223,44 +244,16 @@ def _browse_directory(path: str) -> dict:
     }
 
 
-def _read_file_raw_sync(path: str) -> tuple[bytes, str]:
-    """Read a file's bytes and guess its media type for direct serving.
-
-    This is how a browser loads a ``file://`` media reference a tool result
-    carries; the path policy is the same as :func:`read_file`.
-    """
-    file_path = _validate_path(path)
-    if not file_path.exists():
-        raise HTTPException(404, f"File not found: {path}")
-    if not file_path.is_file():
-        raise HTTPException(400, f"Not a file: {path}")
-    try:
-        data = file_path.read_bytes()
-    except PermissionError:
-        raise HTTPException(400, f"Permission denied: {path}")
-    except OSError as e:
-        raise HTTPException(500, f"Read error: {e}")
-    mime, _ = mimetypes.guess_type(file_path.name)
-    return data, mime or "application/octet-stream"
-
-
 def _read_file_sync(path: str):
     """Read a UTF-8 text file with size, modification time, and language metadata."""
-    file_path = _validate_path(path)
-    if not file_path.exists():
-        raise HTTPException(404, f"File not found: {path}")
-    if not file_path.is_file():
-        raise HTTPException(400, f"Not a file: {path}")
-
+    file_path = _existing_file(path)
     try:
         stat = file_path.stat()
         content = file_path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
-        raise HTTPException(400, f"Cannot read binary file: {path}")
-    except PermissionError:
-        raise HTTPException(400, f"Permission denied: {path}")
+        raise WorkspaceFileError("binary", f"Cannot read binary file: {path}") from None
     except OSError as e:
-        raise HTTPException(500, f"Read error: {e}")
+        raise _failure("Read", path, e) from None
 
     modified = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat()
     return {
@@ -280,10 +273,8 @@ def _write_file_sync(path: str, content: str):
         file_path.parent.mkdir(parents=True, exist_ok=True)
         file_path.write_text(content, encoding="utf-8")
         size = file_path.stat().st_size
-    except PermissionError:
-        raise HTTPException(400, f"Permission denied: {path}")
     except OSError as e:
-        raise HTTPException(500, f"Write error: {e}")
+        raise _failure("Write", path, e) from None
 
     return {"success": True, "size": size}
 
@@ -294,17 +285,15 @@ def _rename_file_sync(old_path: str, new_path: str):
     new = _validate_path(new_path)
 
     if not old.exists():
-        raise HTTPException(404, f"Source not found: {old_path}")
+        raise WorkspaceFileError("missing", f"Source not found: {old_path}")
     if new.exists():
-        raise HTTPException(400, f"Destination already exists: {new_path}")
+        raise WorkspaceFileError("exists", f"Destination already exists: {new_path}")
 
     try:
         new.parent.mkdir(parents=True, exist_ok=True)
         old.rename(new)
-    except PermissionError:
-        raise HTTPException(400, "Permission denied")
     except OSError as e:
-        raise HTTPException(500, f"Rename error: {e}")
+        raise _failure("Rename", old_path, e) from None
 
     return {"success": True}
 
@@ -314,17 +303,15 @@ def _delete_file_sync(path: str):
     target = _validate_path(path)
 
     if not target.exists():
-        raise HTTPException(404, f"Not found: {path}")
+        raise WorkspaceFileError("missing", f"Not found: {path}")
 
     try:
         if target.is_dir():
             shutil.rmtree(target)
         else:
             target.unlink()
-    except PermissionError:
-        raise HTTPException(400, f"Permission denied: {path}")
     except OSError as e:
-        raise HTTPException(500, f"Delete error: {e}")
+        raise _failure("Delete", path, e) from None
 
     return {"success": True}
 
@@ -334,16 +321,29 @@ def _make_directory_sync(path: str):
     dir_path = _validate_path(path)
 
     if dir_path.exists():
-        raise HTTPException(400, f"Already exists: {path}")
+        raise WorkspaceFileError("exists", f"Already exists: {path}")
 
     try:
         dir_path.mkdir(parents=True, exist_ok=True)
-    except PermissionError:
-        raise HTTPException(400, f"Permission denied: {path}")
     except OSError as e:
-        raise HTTPException(500, f"Mkdir error: {e}")
+        raise _failure("Mkdir", path, e) from None
 
     return {"success": True}
+
+
+def _free_space_sync(path: str) -> dict:
+    place = _validate_path(path)
+    while not place.is_dir() and place != place.parent:
+        place = place.parent
+    try:
+        return {"free": shutil.disk_usage(place).free}
+    except OSError as e:
+        raise _failure("Read", path, e) from None
+
+
+async def free_space(path: str) -> dict:
+    """The free bytes of the disk that holds ``path`` or would hold it."""
+    return await asyncio.to_thread(_free_space_sync, path)
 
 
 async def get_file_tree(root: str, depth: int = 1):
@@ -375,9 +375,9 @@ async def browse_directories(path: str | None = None):
     }
 
 
-async def read_file_raw(path: str) -> tuple[bytes, str]:
-    """Read a file's bytes and guess its media type for direct serving."""
-    return await asyncio.to_thread(_read_file_raw_sync, path)
+async def find_file(path: str) -> Path:
+    """The existing file that ``path`` names."""
+    return await asyncio.to_thread(_existing_file, path)
 
 
 async def read_file(path: str):
@@ -405,33 +405,33 @@ async def make_directory(path: str):
     return await asyncio.to_thread(_make_directory_sync, path)
 
 
-async def upload_file(
-    path: str,
-    chunks: AsyncIterator[bytes],
-    *,
-    replace: bool = False,
-    any_size: bool = False,
-) -> dict:
-    """Save bytes as they arrive; the file appears once it is complete."""
+def _upload_target(path: str, replace: bool) -> Path:
     target = _validate_path(path)
     if target.is_dir() or (target.exists() and not replace):
-        raise HTTPException(409, f"Already exists: {path}")
+        raise WorkspaceFileError("exists", f"Already exists: {path}")
+    return target
+
+
+async def upload_file(
+    path: str, chunks: AsyncIterator[bytes], *, replace: bool = False
+) -> dict:
+    """Save bytes as they arrive; the file appears once it is complete."""
+    target = await asyncio.to_thread(_upload_target, path, replace)
     partial = target.with_name(f".{uuid.uuid4().hex}.upload")
     size = 0
     try:
         await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True)
-        with await asyncio.to_thread(partial.open, "xb") as out:
+        out = await asyncio.to_thread(partial.open, "xb")
+    except OSError as e:
+        raise _failure("Upload", path, e) from None
+    try:
+        with out:
             async for chunk in chunks:
                 size += len(chunk)
-                if size > MAX_UPLOAD_BYTES and not any_size:
-                    limit = MAX_UPLOAD_BYTES // (1024 * 1024)
-                    raise HTTPException(413, f"A file may have at most {limit} MB")
                 await asyncio.to_thread(out.write, chunk)
         await asyncio.to_thread(os.replace, partial, target)
-    except PermissionError:
-        raise HTTPException(400, f"Permission denied: {path}")
     except OSError as e:
-        raise HTTPException(500, f"Upload error: {e}")
+        raise _failure("Upload", path, e) from None
     finally:
-        partial.unlink(missing_ok=True)
+        await asyncio.to_thread(partial.unlink, missing_ok=True)
     return {"success": True, "size": size}

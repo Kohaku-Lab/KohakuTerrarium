@@ -1,15 +1,18 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import ElementPlus from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import CommandPalette from "./CommandPalette.vue"
+import { ElementDialog } from "@/components/common/dialog/laterDialogs"
 import { usePaletteStore } from "@/stores/palette"
 import { firePaletteOpen } from "@/utils/layoutEvents"
+import { loadView } from "@/utils/lazyView"
 
 let wrapper
 let palette
 
+beforeAll(() => loadView(ElementDialog))
 beforeEach(() => {
   setActivePinia(createPinia())
   palette = usePaletteStore()

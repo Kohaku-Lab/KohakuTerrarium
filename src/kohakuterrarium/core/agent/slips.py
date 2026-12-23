@@ -3,15 +3,15 @@
 from typing import Any
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
-from kohakuterrarium.core.conversation.locator import is_user_turn_message
+from kohakuterrarium.core.conversation.locator import turn_opening_index
 from kohakuterrarium.core.conversation.slips import placed_slips, put_slip
-from kohakuterrarium.core.notes.slips import (
+from kohakuterrarium.core.memory.slips import (
     NOTES_SOURCE,
     block_slip,
     note_slips,
     slip_changes,
 )
-from kohakuterrarium.core.notes.store import notes_of
+from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.slips.model import SLIP_EVENT, Pair, Slip
 
 
@@ -102,9 +102,7 @@ class AgentSlipsMixin:
 
         Messages of others may follow it in the same turn.
         """
-        opening = len(messages) - 1
-        while opening > 0 and not is_user_turn_message(messages[opening]):
-            opening -= 1
+        opening = max(turn_opening_index(messages, self._turn_index), 0)
         self._carry_slips(messages[opening])
         return opening
 

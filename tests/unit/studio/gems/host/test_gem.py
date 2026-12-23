@@ -2,6 +2,8 @@
 
 import asyncio
 
+import pytest
+
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
@@ -57,6 +59,26 @@ async def test_rest_interrupts_and_only_the_user_wakes_it(life, ruby):
     await ruby.rest()
     await ruby.rest(end=True)
     assert ruby.state() == "waiting"
+
+
+@pytest.mark.parametrize("opening", ["not yet", "opening"])
+async def test_a_rest_stops_a_wake_that_has_only_begun(life, ruby, opening):
+    read = len(life.minds.read)
+    agent = ruby.session.creature.agent
+    ruby.hear({"kind": "message", "wake": True, "title": "", "text": "help"} | WHO)
+    ruby.wake_now()
+    while ruby._wake_task is None:
+        await asyncio.sleep(0)
+    while opening == "opening" and not agent._processing_lock.locked():
+        await asyncio.sleep(0)
+    await asyncio.wait_for(ruby.rest(), 10)
+    await life.settled()
+    assert life.minds.read[read:] == [], "its model was never asked"
+    assert life.wakes()[-1]["outcome"] == "interrupted"
+    assert ruby.state() == "resting"
+    ruby.wake_now()
+    await life.settled()
+    assert '> "help"' in life.minds.read[-1], "what it was not told is not lost"
 
 
 WHO = {"session": "s", "creature": "Friend", "path": ""}

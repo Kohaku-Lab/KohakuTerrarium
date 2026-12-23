@@ -15,6 +15,7 @@
         <span class="font-mono text-warm-400">{{ record.drive_id }}</span>
         <span class="text-warm-400">· {{ t("rev", { n: record.revision }) }}</span>
       </div>
+      <div v-if="change" class="mt-1 text-[11px] text-warm-600 dark:text-warm-300" data-test="drive-change">{{ change }}</div>
     </div>
 
     <div class="flex-1 min-h-0 overflow-y-auto px-3 py-2 flex flex-col gap-3 text-[12px]">
@@ -112,7 +113,7 @@
             <span class="i-carbon-dot-mark text-iolite mt-0.5 shrink-0" />
             <div>
               <div class="text-warm-700 dark:text-warm-300">{{ p.summary }}</div>
-              <div class="text-[10px] text-warm-400">{{ actorLabel(p.actor) }} · {{ ago(p.created_at) }}</div>
+              <div class="text-[10px] text-warm-400">{{ words.who(p.actor, names) }} · {{ ago(p.created_at) }}</div>
             </div>
           </li>
         </ol>
@@ -132,7 +133,7 @@
             <span class="font-mono text-warm-500">{{ a.operation }}</span>
             <span v-if="a.before_status || a.after_status" class="text-warm-400">{{ words.status(a.before_status) }} → {{ words.status(a.after_status) }}</span>
             <span class="flex-1" />
-            <span class="text-warm-400">{{ actorLabel(a.actor) }} · {{ ago(a.created_at) }}</span>
+            <span class="text-warm-400">{{ words.who(a.actor, names) }} · {{ ago(a.created_at) }}</span>
           </li>
         </ul>
       </section>
@@ -151,7 +152,7 @@
           <!-- A WAITING Drive re-arms through the dedicated wake op, not a
                transition to ``waiting`` (which just parks it) — R1-38. -->
           <el-button v-if="record.status === 'waiting'" size="small" type="primary" plain @click="$emit('wake')">{{ t("do.wake") }}</el-button>
-          <el-button v-if="canGo('active') && record.status !== 'waiting'" size="small" @click="$emit('transition', 'active')">{{ t("do.resume") }}</el-button>
+          <el-button v-if="canGo('active') && record.status !== 'waiting'" size="small" data-test="drive-resume" @click="$emit('transition', 'active')">{{ t(record.status === "cancelled" ? "do.restart" : "do.resume") }}</el-button>
           <el-button v-if="canGo('paused')" size="small" @click="$emit('transition', 'paused')">{{ t("do.pause") }}</el-button>
           <el-button v-if="canGo('blocked')" size="small" @click="$emit('transition', 'blocked')">{{ t("do.block") }}</el-button>
         </template>
@@ -166,7 +167,7 @@
         <el-button v-if="has('assign') || has('reassign')" size="small" @click="$emit('assign')">{{ t("do.assign") }}</el-button>
         <el-button v-if="has('unassign')" size="small" @click="$emit('unassign')">{{ t("do.unassign") }}</el-button>
         <el-button v-if="has('transfer_owner')" size="small" @click="$emit('transfer-owner')">{{ t("do.transfer") }}</el-button>
-        <el-button v-if="has('transition')" size="small" type="danger" plain @click="$emit('transition', 'cancelled')">{{ t("do.cancel") }}</el-button>
+        <el-button v-if="has('transition') && canGo('cancelled')" size="small" type="danger" plain @click="$emit('transition', 'cancelled')">{{ t("do.cancel") }}</el-button>
       </div>
     </div>
   </div>
@@ -179,7 +180,7 @@ import DriveDeliveryList from "@/components/drives/DriveDeliveryList.vue"
 import DriveJsonBlock from "@/components/drives/DriveJsonBlock.vue"
 import { useDriveText } from "@/composables/useDriveText"
 import { useNow } from "@/composables/useNow"
-import { availabilityDisplay, isAttention, statusDisplay, actorLabel, TONE_TEXT } from "@/utils/driveStatus"
+import { availabilityDisplay, canMove, isAttention, statusDisplay, actorLabel, TONE_TEXT } from "@/utils/driveStatus"
 
 const props = defineProps({
   record: { type: Object, required: true },
@@ -192,6 +193,8 @@ const props = defineProps({
   pendingProposal: { type: String, default: null },
   readonly: { type: Boolean, default: false },
   closable: { type: Boolean, default: false },
+  // Creature names by id, where the page knows them.
+  names: { type: Map, default: () => new Map() },
 })
 
 const emit = defineEmits(["transition", "wake", "assign", "unassign", "transfer-owner", "report-progress", "propose-terminal", "verify-terminal", "edit", "replay", "close"])
@@ -215,16 +218,14 @@ const status = computed(() => statusDisplay(props.record.status))
 const availability = computed(() => availabilityDisplay(props.record.availability))
 const attention = computed(() => isAttention(props.record, props.flags))
 const progress = computed(() => props.detail?.progress || [])
+const change = computed(() => words.change(props.record, props.names, now.value))
 const audit = computed(() => props.detail?.audit || [])
 
 function has(action) {
   return props.allowedActions.includes(action)
 }
 
-// Only offer a transition target that differs from the current status.
-function canGo(target) {
-  return props.record.status !== target
-}
+const canGo = (target) => canMove(props.record.status, target)
 
 function hasContent(obj) {
   return obj && typeof obj === "object" && Object.keys(obj).length > 0

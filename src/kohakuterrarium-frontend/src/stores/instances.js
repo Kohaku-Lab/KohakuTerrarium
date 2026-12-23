@@ -1,3 +1,4 @@
+import { useClusterStore } from "@/stores/cluster"
 import { useTabsStore } from "@/stores/tabs"
 import { useSessionRenameStore } from "@/stores/sessionRename"
 import { getRuntimeScope } from "@/stores/runtimeScope"
@@ -68,7 +69,11 @@ export const useInstancesStore = defineStore("instances", {
       let task
       task = (async () => {
         try {
-          const sessions = await sessionAPI.listActive()
+          const sessions = await sessionAPI.listActive({
+            onSilent: (nodeIds) => {
+              if (scope === this._syncHostScope()) useClusterStore().setSilent(nodeIds)
+            },
+          })
           if (
             scope !== this._syncHostScope() ||
             seq !== this._fetchSeq ||
@@ -169,9 +174,9 @@ export const useInstancesStore = defineStore("instances", {
     renameSession(id, title) {
       for (const instance of new Set([...this.list, this.current])) {
         if (instance?.id !== id) continue
-        if (instance.creatures?.length === 1) {
-          instance.creatures[0].name = title
-        }
+        // A creature on another machine keeps its own name.
+        const [only, ...others] = instance.creatures || []
+        if (only && !others.length && (only.home_node || "_host") === "_host") only.name = title
         instance.config_name = title
         instance.session_name = title
         useTabsStore().updateSurfaceMeta(id, instance)

@@ -37,6 +37,24 @@ class TestFromMeta:
         assert e.file_size == 100
         assert e.file_mtime > 0
 
+    def test_who_started_it(self, tmp_path):
+        path = _touch(tmp_path, "a.kohakutr.v3")
+
+        def entry(meta):
+            return SessionIndexEntry.from_meta(
+                path=path, meta=meta, preview="", has_vector_index=False
+            )
+
+        mark = {"kind": "symbiont", "id": "s1", "name": "claude"}
+        assert entry({"started_by": mark}).started_by == "claude"
+        # Made the user's own again, or marked before the name was kept.
+        assert entry({"started_by": {}}).started_by == ""
+        # The session a Gem lives in.
+        assert entry({"started_by": {"kind": "gem", "id": "r"}}).started_by == ""
+        assert SessionIndexEntry.from_dict(entry({}).to_dict()).started_by == ""
+        kept = SessionIndexEntry.from_dict(entry({"started_by": mark}).to_dict())
+        assert kept.to_listing_dict()["started_by"] == "claude"
+
     def test_full_meta(self, tmp_path):
         path = _touch(tmp_path, "bob.kohakutr.v2")
         meta = {
@@ -53,7 +71,11 @@ class TestFromMeta:
             "conversation_open": True,
             "conversation_id": "conversation-123",
             "lineage": {
-                "fork": {"parent_session_id": "alice", "fork_point": 3},
+                "fork": {
+                    "parent_session_id": "alice",
+                    "fork_point": 3,
+                    "kept_from": "desk",
+                },
                 "migration": {"source_version": 1},
             },
             "forked_children": [
@@ -78,6 +100,11 @@ class TestFromMeta:
         assert e.has_vector_index is True
         assert e.parent_session_id == "alice"
         assert e.fork_point == 3
+        assert e.kept_from == "desk"
+        assert SessionIndexEntry.from_dict(e.to_dict()).kept_from == "desk"
+        assert e.to_listing_dict()["kept_from"] == "desk"
+        older = {k: v for k, v in e.to_dict().items() if k != "kept_from"}
+        assert SessionIndexEntry.from_dict(older).kept_from == ""
         assert e.migrated_from_version == 1
         # Mixed dict / string children — both pass through.
         assert e.forked_children == ["child1", "child2", "raw-string-id"]

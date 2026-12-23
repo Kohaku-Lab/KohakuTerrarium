@@ -399,18 +399,31 @@ class HostEngine:
             self._pending_request_targets.pop(request_id, None)
             self._pending_asks.pop(request_id, None)
 
+    def lab_version_of(self, node_id: str) -> str:
+        """The laboratory version of a connected client, empty for any other."""
+        client = self._clients.get(node_id)
+        return client.lab_version if client is not None else ""
+
     def patience_with(self, node_id: str) -> float:
         """Seconds until a node counts as silent when nothing more comes from it.
 
         That is one and a half heartbeats after it was heard last.
         """
         limit = self._config.heartbeat_interval_seconds * _SILENT_AFTER_HEARTBEATS
+        self._note_heard(node_id)
+        info = self._membership.info(node_id)
+        if info is None:
+            return limit
+        return info.last_heartbeat + limit - time.monotonic()
+
+    def _note_heard(self, node_id: str) -> None:
+        """Count whatever came from a node last, also part of a message, as a sign."""
         client = self._clients.get(node_id)
         info = self._membership.info(node_id)
         if client is None or info is None:
-            return limit
-        heard = max(info.last_heartbeat, client.connection.heard_at)
-        return heard + limit - time.monotonic()
+            return
+        if client.connection.heard_at > info.last_heartbeat:
+            self._membership.heartbeat(node_id, now=client.connection.heard_at)
 
     async def _accept_loop(self) -> None:
         assert self._server is not None
@@ -449,6 +462,7 @@ class HostEngine:
         try:
             raw = await conn.recv_frame()
         except ConnectionClosed:
+            await conn.close()
             return None
         try:
             env = Envelope.decode(raw)
@@ -1071,6 +1085,8 @@ class HostEngine:
         try:
             while not self._stopped:
                 await asyncio.sleep(self._reaper_interval_seconds)
+                for node_id in self._clients:
+                    self._note_heard(node_id)
                 lost = self._membership.check_lost(now=time.monotonic())
                 for node_id in lost:
                     _log.warning(

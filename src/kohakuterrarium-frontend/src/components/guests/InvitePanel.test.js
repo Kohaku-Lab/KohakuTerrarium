@@ -86,7 +86,7 @@ describe("InvitePanel", () => {
     symbiontsAPI.invite.mockResolvedValue({ code: "cc-dd", guest_id: "s1", expires_at: 1000 })
     const wrapper = mount(InvitePanel)
     await flushPromises()
-    expect(wrapper.findAll('input[type="radio"]')).toHaveLength(1)
+    expect(wrapper.findAll('input[type="radio"]')).toHaveLength(0)
     await by(wrapper, "invite-create").trigger("click")
     await flushPromises()
     expect(by(wrapper, "invite-line").text()).toContain("kt-link join cc-dd")

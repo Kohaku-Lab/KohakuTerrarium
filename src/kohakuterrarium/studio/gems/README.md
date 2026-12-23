@@ -11,6 +11,8 @@ gems/
 ├── talk/        prompt (the system prompt section), wake_text (what a wake reads)
 ├── host/        host (all Gems of one engine), gem (one life: the loop and its wakes),
 │                session, turn, desk (its tools' other side)
+├── places/      the chat apps a Gem is reached through: reads its session for the door
+│                of studio/chat, hears for it
 ├── creature/    the default creature of a Gem and of the sessions it starts
 └── view.py      what HTTP clients are shown
 ```

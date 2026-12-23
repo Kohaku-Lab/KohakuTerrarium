@@ -97,6 +97,16 @@ describe("SymbiontPage", () => {
     })
   })
 
+  it("says the name of a session of one creature once", async () => {
+    all.push({ seq: 5, at: NOW, kind: "ended", session: "ab12", creature: "Tests", text: "ok" })
+    all.push({ seq: 6, at: NOW, kind: "ended", session: "ab12", creature: "coder", text: "ok" })
+    await open()
+    const [alone, inTeam] = wrapper.findAll('[data-test="symbiont-ended"]')
+    expect(alone.text()).toMatch(/^Tests\s*finished/)
+    expect(alone.findAll('[data-test="symbiont-session"]')).toHaveLength(1)
+    expect(inTeam.text()).toMatch(/^Tests\s*·\s*coder finished/)
+  })
+
   it("sends what the user writes and keeps the words when that fails", async () => {
     await open()
     await by(wrapper, "symbiont-text").setValue(" go on ")

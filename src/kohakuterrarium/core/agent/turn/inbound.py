@@ -17,6 +17,8 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 INBOUND_EVENT = "inbound_message"
+# Events that add a message to a turn that is already open.
+_JOINED_EVENTS = frozenset({INBOUND_EVENT, "user_input_injected"})
 # These have records of their own.
 _RECORDED_TYPES = frozenset(
     {EventType.USER_INPUT, EventType.TOOL_COMPLETE, EventType.SUBAGENT_OUTPUT}
@@ -103,31 +105,32 @@ async def record_inbound(agent: Any, event: TriggerEvent, content: Any = None) -
         return False
 
 
-def carry_inbound(
+def carry_joined_messages(
     store: Any,
     agent_name: str,
     turn_index: int,
     branches: tuple[int, int],
     parent_branch_path: list[tuple[int, int]],
 ) -> None:
-    """Repeat a turn's inbound messages on the sibling branch that keeps them.
+    """Repeat what others and the user added to a turn on the branch that keeps it.
 
     ``branches`` are the branch that holds them and the new one.
     """
     source, target = branches
     for event in store.get_events(agent_name):
         if (
-            event.get("type") == INBOUND_EVENT
+            event.get("type") in _JOINED_EVENTS
             and event.get("turn_index") == turn_index
             and event.get("branch_id") == source
         ):
             store.append_event(
                 agent_name,
-                INBOUND_EVENT,
+                event["type"],
                 {
                     key: event[key]
                     for key in (
                         "content",
+                        "source",
                         "event_type",
                         "from",
                         "source_event_type",

@@ -16,6 +16,9 @@
         >
         <span v-else-if="state === 'failed'" class="shrink-0 text-coral-shadow dark:text-coral-light">{{ t("touch.lab.failed") }}</span>
         <span v-else class="shrink-0">{{ t("touch.lab.idle") }}</span>
+        <template v-if="row?.started_by"
+          ><span>·</span><span class="min-w-0 truncate" data-test="lab-started-by">{{ t("symbionts.startedBy", { name: row.started_by }) }}</span></template
+        >
       </span>
     </span>
     <span v-if="finished" class="shrink-0 min-w-5 px-1.5 rounded-full bg-amber-shadow text-white text-xs leading-5 font-bold text-center" :aria-label="t('touch.lab.unseen', { n: finished })">{{ finished }}</span>
@@ -46,7 +49,7 @@ const props = defineProps({
 const emit = defineEmits(["open", "more"])
 
 const { t } = useI18n()
-const name = computed(() => props.row?.title || props.digest?.title || props.session.name)
+const name = computed(() => props.row?.title || props.digest?.title || props.row?.config_name || props.session.name)
 const waits = computed(() => props.asks.map((ask) => ask.who))
 const state = computed(() => props.row?.turn?.state || "")
 const busy = computed(() => (state.value ? state.value === "running" : !!props.session.counts.busy))

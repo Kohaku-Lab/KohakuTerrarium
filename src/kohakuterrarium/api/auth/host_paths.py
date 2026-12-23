@@ -40,6 +40,7 @@ from kohakuterrarium.packages.locations import (
     project_dir,
 )
 from kohakuterrarium.terrarium.service.open_folders import (
+    CallerPlaces,
     Judged,
     OpenFolders,
     closed_message,
@@ -154,6 +155,11 @@ class HostPaths:
         """Where the caller keeps creatures of their own; without limits the local project."""
         root = self._own_folder / "project" if self.limited else project_dir()
         return ensure_local_project(root) if create else root
+
+    def places(self) -> CallerPlaces:
+        """The caller's own folder, and all that is closed, for the node on this server."""
+        own = [] if self._user_id is None else [str(self._own_folder)]
+        return CallerPlaces(own=own, private=[str(p) for p in self._private_paths()])
 
     def _open_folders(self, named: Iterable[str | Path]) -> OpenFolders:
         own: tuple[Path, ...] = ()

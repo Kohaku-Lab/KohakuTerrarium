@@ -1,6 +1,6 @@
 /** What a phone says about a drive and offers to do with it. Pure functions over drive records. */
 
-import { statusDisplay } from "@/utils/driveStatus"
+import { canMove, statusDisplay } from "@/utils/driveStatus"
 
 const ENDED = new Set(["completed", "failed", "cancelled", "retired"])
 
@@ -32,20 +32,21 @@ export function driveSteps(record, proposal) {
   const allowed = record.allowed_actions || []
   const may = (action) => allowed.includes(action)
   const { status } = record
-  const move = may("transition")
+  const move = (target) => may("transition") && canMove(status, target)
   const ended = ENDED.has(status)
   const steps = [
     [may("verify_terminal") && proposal, "approve", "i-carbon-checkmark"],
     [may("verify_terminal") && proposal, "reject", "i-carbon-undo"],
-    [move && status === "waiting", "wake", "i-carbon-alarm"],
-    [move && ["draft", "paused", "blocked"].includes(status), "resume", "i-carbon-play"],
-    [move && ["active", "waiting", "blocked"].includes(status), "pause", "i-carbon-pause"],
+    [move("active") && status === "waiting", "wake", "i-carbon-alarm"],
+    [move("active") && !["waiting", "cancelled"].includes(status), "resume", "i-carbon-play"],
+    [move("active") && status === "cancelled", "restart", "i-carbon-restart"],
+    [move("paused"), "pause", "i-carbon-pause"],
     [may("propose_terminal") && !proposal && status === "active", "finish", "i-carbon-checkmark"],
     [!ended && (may("assign") || may("reassign")), "assign", "i-carbon-user-follow"],
     [!ended && record.assignee_creature_id && may("unassign"), "unassign", "i-carbon-unlink"],
     [!ended && may("transfer_owner"), "owner", "i-carbon-user-role"],
-    [move && ["active", "waiting", "paused"].includes(status), "block", "i-carbon-warning-alt"],
-    [move && !ended, "cancel", "i-carbon-close", true],
+    [move("blocked"), "block", "i-carbon-warning-alt"],
+    [move("cancelled"), "cancel", "i-carbon-close", true],
   ]
   return steps
     .filter(([shown]) => shown)

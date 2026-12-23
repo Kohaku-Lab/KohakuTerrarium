@@ -1,6 +1,7 @@
 <template>
   <div class="overflow-y-auto overscroll-contain pb-4" data-test="drive-list">
     <p v-if="store.error && !store.order.length" class="px-4 py-3 text-sm text-coral-shadow dark:text-coral-light" role="alert">{{ store.error }}</p>
+    <p v-else-if="!store.loaded" class="px-4 py-6 text-sm text-warm-600 dark:text-warm-400" role="status" data-test="drives-loading">{{ t("touch.session.loading") }}</p>
     <p v-else-if="!store.order.length" class="px-4 py-6 text-sm text-warm-600 dark:text-warm-400">{{ t("touch.drive.none") }} {{ t("touch.drive.about") }}</p>
     <div v-if="kinds" class="px-4 py-3">
       <button v-if="kinds.length" type="button" class="w-full min-h-12 kt-v2-b rounded-xl border border-iolite/50 flex items-center justify-center gap-2 text-base font-medium text-iolite dark:text-iolite-light active:bg-iolite/10" data-test="drive-new" @click="ctx.openSide('newDrive', { kinds })"><span class="i-carbon-add shrink-0" />{{ t("touch.drive.new") }}</button>
@@ -11,6 +12,7 @@
       <span class="flex-1 min-w-0">
         <span class="kt-drive-title text-[15px] leading-[21px] text-warm-800 dark:text-warm-100">{{ record.title || record.drive_id }}</span>
         <span class="block truncate text-[13px] leading-[19px] text-warm-600 dark:text-warm-400">{{ line(record) }}</span>
+        <span v-if="changed(record)" class="block truncate text-[13px] leading-[19px] text-warm-600 dark:text-warm-400" data-test="drive-change">{{ changed(record) }}</span>
         <span v-if="troubles(record)" class="block text-[13px] leading-[19px] text-amber-shadow dark:text-amber-light">{{ troubles(record) }}</span>
       </span>
     </button>
@@ -18,20 +20,22 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from "vue"
+import { computed, onMounted, ref } from "vue"
 
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useSessionDrives } from "@/components/session-v2/model/useSessionDrives"
 import { assigneeName, driveTroubles, statusLook } from "@/components/session-v2/touch/drives/driveModel"
 import { creatableKinds } from "@/components/session-v2/touch/drives/newDrive"
 import { useDriveText } from "@/composables/useDriveText"
+import { useNow } from "@/composables/useNow"
 import { TONE_TEXT } from "@/utils/driveStatus"
 import { useI18n } from "@/utils/i18n"
 
 /** The session's drives: how each stands and who has it; a row opens it, and a button creates one when this machine runs any kind. */
 const ctx = useSessionV2()
 const { t } = useI18n()
-const { status } = useDriveText()
+const { status, change } = useDriveText()
+const now = useNow(30000)
 const { store } = useSessionDrives(ctx)
 const kinds = ref(null)
 
@@ -41,6 +45,9 @@ function line(record) {
   const who = assigneeName(record, ctx.instance.value?.creatures)
   return [status(record.status), who || t("touch.drive.nobody"), record.kind].filter(Boolean).join(" · ")
 }
+
+const names = computed(() => new Map((ctx.instance.value?.creatures || []).map((c) => [c.creature_id, c.name])))
+const changed = (record) => change(record, names.value, now.value)
 
 const troubles = (record) =>
   driveTroubles(record, store.deliveryFlags[record.drive_id])

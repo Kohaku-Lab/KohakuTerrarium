@@ -622,23 +622,16 @@ class TestChatHistoryFor:
 
 
 class TestAttachPolicies:
-    def test_unknown_creature_baseline(self):
-        eng = _Engine()
-        assert co.attach_policies_for(eng, "ghost") == ["log", "trace"]
+    def test_an_unknown_id_has_no_policies(self):
+        for ask in (co.attach_policies_for, co.session_attach_policies_for):
+            with pytest.raises(KeyError):
+                ask(_Engine(), "ghost")
 
     def test_with_input_module(self):
         agent = SimpleNamespace(input_module=object())
         eng = _Engine(creatures={"c1": _Creature(agent)})
         out = co.attach_policies_for(eng, "c1")
         assert "io" in out
-
-    def test_session_unknown_graph_baseline(self):
-        eng = _Engine()
-        assert co.session_attach_policies_for(eng, "g") == [
-            "log",
-            "observer",
-            "trace",
-        ]
 
     def test_session_with_privileged_creature(self):
         c = _Creature(SimpleNamespace())
@@ -720,6 +713,7 @@ class TestBuildRuntimeGraphSnapshot:
             ("/s/night_ab12.kohakutr.v2", "night_ab12"),
             ("/s/legacy_1.kt", "legacy_1"),
             ("/s/plain.db", "plain"),
+            (f"/w/resume/{'0' * 32}-night_ab12.kohakutr", "night_ab12"),
             ("", ""),
         ],
     )

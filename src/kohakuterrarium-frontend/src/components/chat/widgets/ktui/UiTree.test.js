@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils"
-import { describe, expect, it, vi } from "vitest"
+import { beforeAll, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
 
 import UiTree from "./UiTree.vue"
@@ -82,6 +82,8 @@ function mountTree(w = widget(), h = host()) {
 }
 
 describe("kt.ui renderer", () => {
+  beforeAll(() => import("./UiChart.vue"), 60_000)
+
   it("is a built-in renderer announced in client_hello on chat and canvas", () => {
     ensureBuiltinWidgetRenderers()
     const entry = findWidgetRenderer("kt.ui")
@@ -158,6 +160,11 @@ describe("kt.ui renderer", () => {
     expect(wrapper.find('[data-test="ktui-stat-value"]').text()).toBe("⚠")
     expect(wrapper.text()).toContain("division by zero")
     expect(wrapper.text()).toContain("unsupported component: mystery")
+  })
+
+  it("line layout has no frame class of the other layouts", () => {
+    const { wrapper } = mountTree(widget({ spec: { ...SPEC, layout: "line" }, closed: true }))
+    expect(wrapper.find(".ktui").classes()).toEqual(["ktui", "ktui-line", "ktui-closed"])
   })
 
   it("page layout gets the page header", () => {

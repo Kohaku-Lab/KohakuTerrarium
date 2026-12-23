@@ -11,6 +11,7 @@
           <span class="truncate">{{ t(statusKey) }}</span>
           <span v-if="elapsed" class="shrink-0 tabular-nums" data-test="rail-turn-elapsed">{{ elapsed }}</span>
         </span>
+        <span v-if="away" class="block truncate text-[10px] text-warm-500" :title="awaySentence(away)" data-test="rail-away">{{ t("lab.history.status.away") }}</span>
       </button>
       <WaitingLine :asks="asks" :name="shownName" class="w-full text-[10px]" @pick="waiting.show" />
     </div>
@@ -34,6 +35,7 @@ import { resumeLabel } from "@/utils/resumeProgress"
 import { computed, ref } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import { useMachineTexts } from "@/components/cluster/away/useMachineTexts"
 import InlineName from "@/components/common/InlineName.vue"
 import RailContextMenu from "@/components/shell/RailContextMenu.vue"
 import WaitingLine from "@/components/shell/WaitingLine.vue"
@@ -44,6 +46,7 @@ import { runActionMenuId } from "@/ext/actions"
 import { useRailTurn } from "@/components/shell/rail/useRailTurn"
 import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { asksOf } from "@/components/session-v2/touch/model/asks"
+import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
 import { useSessionTitle } from "@/composables/useSessionTitle"
 import { useTabsStore } from "@/stores/tabs"
@@ -59,7 +62,9 @@ const menuPosition = ref(null)
 const editingName = ref(false)
 const sessionTitle = useSessionTitle({ savedName: () => props.instance.saved_name })
 
-const runtimeTarget = computed(() => (props.instance.is_live ? props.instance.runtime_id : null))
+const { awaySentence } = useMachineTexts()
+const away = computed(() => (props.instance.is_live ? null : useClusterStore().awayOf(props.instance.saved_name)))
+const runtimeTarget = computed(() => (props.instance.is_live ? props.instance.runtime_id : away.value ? props.instance.saved_name : null))
 const surfaces = computed(() => (runtimeTarget.value ? tabs.surfaceTabsForTarget(runtimeTarget.value) : {}))
 const chatOpen = computed(() => Boolean(surfaces.value.chat))
 const inspectorOpen = computed(() => Boolean(surfaces.value.inspector))

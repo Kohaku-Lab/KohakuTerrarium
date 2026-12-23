@@ -1,6 +1,7 @@
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue"
+import { computed, onMounted, reactive, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import { useUpdateProgressStore } from "@/stores/updateProgress"
 import { appUpdateAPI } from "@/utils/appUpdateApi"
 import { useI18n } from "@/utils/i18n"
 
@@ -14,7 +15,7 @@ function errorText(err, fallback) {
 
 /**
  * State and actions of the self-update surface: the active install, the update
- * settings form, the channel probe, the progress stream and rollback.
+ * settings form, the channel probe, starting an update and rollback.
  */
 export function useAppUpdate() {
   const { t } = useI18n()
@@ -40,22 +41,16 @@ export function useAppUpdate() {
   const busy = ref(false)
   const loaded = ref(false)
   const error = ref("")
-  const progress = reactive({
-    open: false,
-    phase: "",
-    percent: 0,
-    message: "",
-    status: null,
-    restartRequired: false,
-  })
-  let stream = null
+  const progress = useUpdateProgressStore()
 
   const managed = computed(() => state.launcher_install)
   const target = computed(() => form.pinned || probe.latest)
   const previous = computed(
     () => (state.installed || []).find((item) => item.version !== state.active?.version) || null,
   )
-  const canRollback = computed(() => managed.value && !busy.value && previous.value !== null)
+  const canRollback = computed(
+    () => managed.value && !busy.value && !progress.running && previous.value !== null,
+  )
 
   // unmanaged: outside the launcher; unknown: not probed yet.
   const status = computed(() => {
@@ -153,13 +148,8 @@ export function useAppUpdate() {
     }
   }
 
-  function closeProgress() {
-    progress.open = false
-    stream?.close()
-    stream = null
-  }
-
   async function startUpdate() {
+    if (progress.running) return
     error.value = ""
     try {
       await appUpdateAPI.startUpdate()
@@ -167,32 +157,18 @@ export function useAppUpdate() {
       error.value = errorText(err, t("software.updateFailed"))
       return
     }
-    Object.assign(progress, {
-      open: true,
-      phase: t("software.progress.starting"),
-      percent: 0,
-      message: "",
-      status: null,
-      restartRequired: false,
-    })
-    stream = appUpdateAPI.openProgressStream({
-      onFrame(frame) {
-        if (frame.phase) progress.phase = frame.phase
-        if (typeof frame.percent === "number") progress.percent = frame.percent
-        if (frame.message !== undefined) progress.message = frame.message
-        if (!frame.status) return
-        progress.status = frame.status
-        progress.restartRequired = !!frame["restart-required"]
-        if (frame.status === "ok")
-          void load()
-            .then(probeFeed)
-            .catch(() => {})
-      },
-      onClose() {
-        stream = null
-      },
-    })
+    progress.follow(appUpdateAPI.openProgressStream)
   }
+
+  watch(
+    () => progress.status,
+    (now) => {
+      if (now === "ok")
+        void load()
+          .then(probeFeed)
+          .catch(() => {})
+    },
+  )
 
   async function rollBack() {
     busy.value = true
@@ -221,7 +197,6 @@ export function useAppUpdate() {
       error.value = errorText(err, t("software.checkFailed"))
     }
   })
-  onBeforeUnmount(closeProgress)
 
   return {
     form,
@@ -243,6 +218,5 @@ export function useAppUpdate() {
     edit,
     startUpdate,
     rollBack,
-    closeProgress,
   }
 }

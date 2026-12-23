@@ -3,7 +3,6 @@
 import asyncio
 from typing import Any
 
-import kohakuterrarium.studio.node.operations as _operations
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.protocols import LabNode
@@ -27,8 +26,6 @@ logger = get_logger(__name__)
 
 # Frames that wait together travel in one message.
 FRAMES_PER_MESSAGE = 64
-
-_operations.load()
 
 
 class TerrariumNodeAdapter:
@@ -92,7 +89,7 @@ class TerrariumNodeAdapter:
             case "stream_input":
                 run = self._streams.get(body["stream_id"])
                 if run is not None:
-                    run.port.put(body["frame"])
+                    run.port.put(unpack_value(body["frame"]))
                 return None
             case "stream_stop":
                 await self._stop_stream(body["stream_id"])
@@ -177,12 +174,18 @@ class TerrariumNodeAdapter:
                 to_node=HOST_NODE_ID,
                 namespace=StreamDemux.NAMESPACE,
                 type="frame",
-                body={**group, "stream_id": stream_id},
+                body={**_packed_frames(group), "stream_id": stream_id},
             )
         except Exception as exc:  # noqa: BLE001 - the stream goes on without it
             logger.warning("stream frames not sent", error=str(exc))
             return False
         return True
+
+
+def _packed_frames(group: dict[str, Any]) -> dict[str, Any]:
+    if "frames" not in group:
+        return group
+    return {**group, "frames": [pack_value(frame) for frame in group["frames"]]}
 
 
 def _packed_job(state: dict[str, Any]) -> dict[str, Any]:

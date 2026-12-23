@@ -1,10 +1,4 @@
-import {
-  defineConfig,
-  presetWind,
-  presetAttributify,
-  presetIcons,
-  transformerDirectives,
-} from "unocss"
+import { defineConfig, presetWind, presetIcons, transformerDirectives } from "unocss"
 
 import { gemTokensCss } from "./src/public/chat/gemTokens.js"
 
@@ -32,14 +26,13 @@ export default defineConfig({
     pipeline: {
       include: [
         /\.(vue|svelte|[jt]sx|mdx?|astro|html)($|\?)/,
-        /[\\/]src[\\/]components[\\/].*(?<!\.test)\.js($|\?)/,
+        /[\\/]src[\\/](components|features)[\\/].*(?<!\.test)\.js($|\?)/,
         /[\\/]src[\\/](composables[\\/]use\w+Commands|ext[\\/]\w+|stores[\\/]settingsSectionRegistry|utils[\\/]driveStatus)\.js($|\?)/,
       ],
     },
   },
   presets: [
     presetWind(),
-    presetAttributify(),
     presetIcons({
       scale: 1.2,
       extraProperties: {

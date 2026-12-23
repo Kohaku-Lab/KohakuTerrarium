@@ -11,8 +11,8 @@ from kohakuterrarium.core.compact.branch import (
 from kohakuterrarium.core.conversation.locator import INBOUND_KIND
 from kohakuterrarium.core.conversation.slips import replay_slip
 from kohakuterrarium.core.jobs.label import canonical_tool_name, make_job_label
-from kohakuterrarium.core.notes.compaction import NOTES_CHARS
-from kohakuterrarium.core.notes.model import CHANGED_EVENT, SEEN_EVENT
+from kohakuterrarium.core.memory.compaction import NOTES_CHARS
+from kohakuterrarium.core.memory.model import CHANGED_EVENT, SEEN_EVENT
 from kohakuterrarium.core.slips.model import SLIP_EVENT, slip_from_info
 from kohakuterrarium.llm.message import coalesce_user_contents
 from kohakuterrarium.session.history.assistant import (
@@ -375,13 +375,15 @@ def compact_replacement_rules(
     parent_paths: dict[int, tuple[tuple[int, int], ...]] | None = None,
 ) -> list[CompactRule]:
     """Select summary ranges; supplied paths must match unchanged events and order."""
+    rules = [
+        rule for evt in events if (rule := compact_rule_from_event(evt)) is not None
+    ]
+    if not rules:
+        return []
     if parent_paths is None:
         parent_paths = index_parent_paths(events)
     selected = resolve_selected_branches(events, parent_paths, branch_view)
     selected_pairs = set(selected.items())
-    rules = [
-        rule for evt in events if (rule := compact_rule_from_event(evt)) is not None
-    ]
     eligible = [r for r in rules if _rule_priority(r, selected_pairs)[0] > 0]
     return (
         [

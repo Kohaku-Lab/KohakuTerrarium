@@ -290,8 +290,9 @@ async def _read_records(shell: KtuiShell, app: App) -> None:
     await says("you     print please", "small records")
     app.inject({"key": "/"})
     await says("Find in events")
-    app.inject({"text": "python"})
-    await says("› python")
+    # words of the call that its row does not show
+    app.inject({"text": "printer took"})
+    await says("> printer took", "tool bash")
     app.inject({"key": "enter"})
     await says("command", "took")
     app.inject({"key": "enter"})
@@ -791,6 +792,19 @@ class TestKtuiWorkflow:
             )
             assert _seen(app).count("› ") == turns, "the widget started no turn"
             assert not shell.tool_widgets.open
+
+            # a side note: opened and closed at once, it stays as one line of the conversation
+            note = {
+                "type": "accordion",
+                "title": "↺ An earlier session",
+                "children": [{"type": "code", "value": "what the creature read"}],
+            }
+            line = await widgets.open(
+                "kt.ui", {"layout": "line", "root": note}, interactive=False
+            )
+            await line.close()
+            await _until(lambda: "↺ An earlier session" in _seen(app), "the side note")
+            assert "what the creature read" not in _seen(app)
 
             # four calls in a row fold into one web-style batch line, sealed into scrollback
             await _type(app, "four calls please")
@@ -1381,8 +1395,11 @@ class TestKtuiWorkflow:
             app.inject({"key": "alt+5"})
             await says("Your KT", "Model for helper", "1 of ", "openai · all")
             # what still arrives would change the page like a tab does
+            source = shell.chrome.pages.settings.source
             await _until(
-                lambda: "reading its list" not in "\n".join(app.screen()), "the lists"
+                lambda: "reading its list" not in "\n".join(app.screen())
+                and source.packages is not None,
+                "the lists",
             )
             await tab_shows("settings", 3)
             await find("repeat_guard", "Plugins for helper")

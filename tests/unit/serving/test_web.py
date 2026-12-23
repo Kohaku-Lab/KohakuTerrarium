@@ -62,6 +62,8 @@ async def test_api_lifespan_records_ready_boundary(monkeypatch):
     monkeypatch.setattr(api_app, "ensure_auth_migrated", lambda: None)
     monkeypatch.setattr(api_app, "get_engine", lambda: engine)
     monkeypatch.setattr(api_app, "close_session_index", lambda: None)
+    # Without accounts nothing looks at the account database.
+    monkeypatch.setattr(api_app, "watch_accounts", None)
     monkeypatch.delenv("KT_STARTUP_SURFACE", raising=False)
     monkeypatch.setattr(
         api_app,
@@ -74,7 +76,10 @@ async def test_api_lifespan_records_ready_boundary(monkeypatch):
         (),
         {
             "state": SimpleNamespace(
-                lab_mode="standalone", engine_pool=None, remote_access=_Switch()
+                lab_mode="standalone",
+                engine_pool=SimpleNamespace(evict_all_async=_shutdown),
+                remote_access=_Switch(),
+                auth_config=AuthConfig(),
             )
         },
     )()

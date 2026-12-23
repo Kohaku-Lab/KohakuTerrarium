@@ -15,6 +15,7 @@ vi.mock("@/utils/hostBridge", async (importOriginal) => ({
 
 import ToolCallBlock from "./ToolCallBlock.vue"
 import { useChatStore } from "@/stores/chat"
+import { useClusterStore } from "@/stores/cluster"
 import { sessionAPI, terrariumAPI } from "@/utils/api"
 
 beforeEach(() => {
@@ -543,6 +544,7 @@ it("shows which job a call waits for, until it goes on or is a tab's own busines
   send("tool_waiting", held)
   await flushPromises()
   expect(waiting().text()).toBe("waiting for bash · npm run dev")
+  expect(waiting().find("button").exists()).toBe(false)
   expect(chat.messagesByTab.root.flatMap((m) => m.parts)).toHaveLength(1)
 
   send("tool_waiting", { waiting_for: "" })
@@ -552,4 +554,105 @@ it("shows which job a call waits for, until it goes on or is a tab's own busines
   send("tool_done", { result: "ok" })
   await flushPromises()
   expect(waiting().exists()).toBe(false)
+})
+
+it("names the job a call waits for as its own row does, and stops that job, not the call", async () => {
+  const chat = useChatStore()
+  chat.messagesByTab = { root: [] }
+  chat._instanceGraphId = "g1"
+  const send = (activity_type, job_id, extra) =>
+    chat._handleActivity("root", { activity_type, name: job_id.split("_")[0], job_id, ...extra })
+  send("tool_start", "bash_9", { name: "bash[9]" })
+  send("tool_start", "edit_1", { args: { path: "a.py" } })
+  const held = { waiting_for: "bash_9", waiting_for_tool: "bash", waiting_for_about: "npm run dev" }
+  send("tool_waiting", "edit_1", held)
+  const calls = chat.messagesByTab.root.flatMap((m) => m.parts).filter((p) => p.type === "tool")
+  const wrapper = mountBlock(calls.find((part) => part.jobId === "edit_1"))
+  await flushPromises()
+  const line = wrapper.get("[data-testid='tool-waiting']")
+  expect(line.text()).toContain("waiting for bash[9] · npm run dev")
+  const button = wrapper.get("[data-testid='tool-waiting-stop']")
+  expect(button.attributes("title")).toBe("Stop bash[9]")
+
+  const stop = vi.spyOn(terrariumAPI, "stopCreatureTask")
+  stop.mockRejectedValueOnce(new Error("no route"))
+  await button.trigger("click")
+  await vi.waitFor(() => expect(line.get("[role='alert']").text()).toBe("no route"))
+  stop.mockResolvedValueOnce({})
+  await button.trigger("click")
+  await vi.waitFor(() => expect(button.attributes("disabled")).toBeDefined())
+  expect(stop.mock.calls).toEqual([
+    ["g1", "root", "bash_9"],
+    ["g1", "root", "bash_9"],
+  ])
+  expect(line.find("[role='alert']").exists()).toBe(false)
+  expect(wrapper.emitted("toggle")).toBeUndefined()
+
+  // A client that cannot stop a single job says what is waited for, without a button.
+  vi.spyOn(terrariumAPI, "stopCreatureTask", "get").mockReturnValue(undefined)
+  const bare = mountBlock(calls.find((part) => part.jobId === "edit_1"))
+  expect(bare.get("[data-testid='tool-waiting']").text()).toContain("waiting for bash[9]")
+  expect(bare.find("[data-testid='tool-waiting-stop']").exists()).toBe(false)
+  vi.restoreAllMocks()
+})
+
+it("shows a call that never started as that, not as a failed one, without opening it", async () => {
+  const chat = useChatStore()
+  chat.messagesByTab = { root: [] }
+  const end = (job_id, final_state) => {
+    const call = { name: "bash", job_id }
+    chat._handleActivity("root", { activity_type: "tool_start", ...call })
+    chat._handleActivity("root", {
+      activity_type: "tool_error",
+      error: "Not started. The lock is held.",
+      final_state,
+      ...call,
+    })
+    const parts = chat.messagesByTab.root.flatMap((m) => m.parts)
+    return mountBlock(parts.find((part) => part.jobId === job_id))
+  }
+  const never = end("bash_1", "not_started")
+  expect(never.get("[data-testid='tool-not-started']").text()).toBe("not started")
+  expect(never.text()).not.toContain("\u2717")
+  const failed = end("bash_2", "error")
+  expect(failed.find("[data-testid='tool-not-started']").exists()).toBe(false)
+  expect(failed.text()).toContain("\u2717")
+})
+
+it("takes the waits of a history read, unless the stream has said something newer", () => {
+  const chat = useChatStore()
+  const now = Date.now()
+  const waitOf = (id) => chat.runningJobs[id].waitingFor?.id
+  const job = (extra) => ({ name: "edit", type: "tool", tab: "root", startedAt: now, ...extra })
+  const old = { waitingFor: { id: "gone_1", name: "bash" }, waitChangedAt: now - 5000 }
+  chat.runningJobs = {
+    missed: job(),
+    over: job(old),
+    newer: job({ waitingFor: null, waitChangedAt: now + 5000 }),
+    elsewhere: job({ ...old, tab: "other" }),
+  }
+  const holder = { id: "bash_9", tool: "bash", about: "npm run dev" }
+  chat._restoreWaits("root", { missed: holder, newer: holder }, now)
+  expect(chat.runningJobs.missed.waitingFor).toEqual({
+    id: "bash_9",
+    name: "bash",
+    about: "npm run dev",
+  })
+  expect(["over", "newer", "elsewhere"].map(waitOf)).toEqual([undefined, undefined, "gone_1"])
+})
+
+it("does not claim that a call runs while its machine is away", async () => {
+  const tc = { type: "tool", id: "t1", jobId: "j1", name: "bash", kind: "tool", status: "running" }
+  const wrapper = mountBlock({ ...tc, startedAt: Date.now() - 5000 })
+  const chat = useChatStore()
+  expect(wrapper.text()).toContain("\u2699")
+  chat.sessionInfo = { ...chat.sessionInfo, homeNode: "desk" }
+  const cluster = useClusterStore()
+  cluster.$patch({ mode: "lab-host", away: [{ nodeId: "desk", since: 1, sessions: ["g1"] }] })
+  await flushPromises()
+  expect(wrapper.text()).not.toContain("\u2699")
+  expect(wrapper.text()).not.toMatch(/\d+(\.\d)?s/)
+  expect(wrapper.text()).toContain("away")
+  expect(wrapper.text()).toContain("desk is away. How this went shows once it is back.")
+  expect(wrapper.findAll("button").some((b) => b.text().includes("bg"))).toBe(false)
 })

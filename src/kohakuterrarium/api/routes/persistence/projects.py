@@ -29,6 +29,7 @@ from kohakuterrarium.errors import (
     ProjectsFileError,
 )
 from kohakuterrarium.studio.persistence import projects
+from kohakuterrarium.studio.persistence.live import live_facts
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
@@ -90,7 +91,7 @@ def _call(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
-def _with_live(
+async def _with_live(
     service: TerrariumService,
     session_dir: Path,
     op: Callable[..., Any],
@@ -98,9 +99,14 @@ def _with_live(
     **kwargs: Any,
 ) -> Any:
     """Call ``op(index, *args, live=..., **kwargs)`` for the request's sessions."""
-    rows = build_open_session_rows(service, session_dir)
-    index = get_session_index_default(session_dir)
-    return _call(op, index, *args, live=projects.live_locations(rows), **kwargs)
+    facts = await live_facts(service)
+
+    def run() -> Any:
+        rows = build_open_session_rows(service, session_dir, facts)
+        index = get_session_index_default(session_dir)
+        return _call(op, index, *args, live=projects.live_locations(rows), **kwargs)
+
+    return await run_in_persistence_executor(run)
 
 
 async def project_rows(
@@ -111,8 +117,7 @@ async def project_rows(
     include_hidden: bool,
 ) -> Any:
     """The user's projects with session counts, plus the unassigned tally."""
-    return await run_in_persistence_executor(
-        _with_live,
+    return await _with_live(
         service,
         session_dir,
         projects.list_projects,
@@ -144,8 +149,7 @@ async def add_project(
 ):
     """Save a folder as a project; an already saved folder is returned."""
     path = await work.check(req.path, service=service, node=req.node or "_host")
-    return await run_in_persistence_executor(
-        _with_live,
+    return await _with_live(
         service,
         session_dir,
         projects.add_project,
@@ -164,8 +168,7 @@ async def reorder_projects(
     user: User | None = Depends(get_optional_user),
 ):
     """Replace the displayed order of one node and pin group."""
-    return await run_in_persistence_executor(
-        _with_live,
+    return await _with_live(
         service,
         session_dir,
         projects.reorder_projects,
@@ -185,8 +188,7 @@ async def get_session_order(
     user: User | None = Depends(get_optional_user),
 ):
     """Return or initialize the stored order for a project's saved sessions."""
-    return await run_in_persistence_executor(
-        _with_live,
+    return await _with_live(
         service,
         session_dir,
         projects.get_session_order,
@@ -204,8 +206,7 @@ async def set_session_order(
     user: User | None = Depends(get_optional_user),
 ):
     """Replace the stored order for a project's saved sessions."""
-    return await run_in_persistence_executor(
-        _with_live,
+    return await _with_live(
         service,
         session_dir,
         projects.set_session_order,
@@ -224,8 +225,7 @@ async def update_project(
     user: User | None = Depends(get_optional_user),
 ):
     """Rename, pin, or hide a project; ``name: null`` restores the default."""
-    return await run_in_persistence_executor(
-        _with_live,
+    return await _with_live(
         service,
         session_dir,
         projects.update_project,

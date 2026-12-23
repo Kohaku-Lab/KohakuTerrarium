@@ -54,7 +54,7 @@ onActivated(() => {
 onDeactivated(() => ticker.stop())
 onBeforeUnmount(() => ticker.stop())
 
-const uptime = computed(() => formatUptime(instance.value?.created_at, now.value))
+const uptime = computed(() => (instance.value?.status === "away" ? "—" : formatUptime(instance.value?.created_at, now.value)))
 const homeNode = computed(() => chat.sessionInfo?.homeNode || instance.value?.home_node || "_host")
 const model = computed(() => chat.sessionInfo?.llmName || chat.sessionInfo?.model || instance.value?.llm_name || instance.value?.model || "")
 const provider = computed(() => {

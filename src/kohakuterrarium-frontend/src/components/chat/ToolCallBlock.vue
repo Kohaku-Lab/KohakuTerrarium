@@ -1,7 +1,7 @@
 <template>
   <div class="rounded-lg overflow-hidden min-w-0" :class="tc.kind === 'subagent' ? 'border border-taaffeite/25 dark:border-taaffeite/30' : 'border border-sapphire/20 dark:border-sapphire/25'">
     <!-- Header -->
-    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${t(tc.kind === 'subagent' ? 'chat.call.subagent' : 'chat.call.tool')} ${tc.name}`" class="flex items-center gap-2 text-xs px-3 py-1.5 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
+    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${t(tc.kind === 'subagent' ? 'chat.call.subagent' : 'chat.call.tool')} ${tc.name}`" class="flex items-center gap-2 text-xs px-3 py-1 min-h-8 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
       <span :class="statusIcon.class">{{ statusIcon.icon }}</span>
       <span class="font-semibold font-mono shrink-0" :class="tc.kind === 'subagent' ? 'text-taaffeite dark:text-taaffeite-light' : 'text-iolite dark:text-iolite-light'">
         {{ tc.kind === "subagent" ? `[sub] ${tc.name}` : tc.name }}
@@ -13,11 +13,14 @@
         >
         <span v-if="tc.kind === 'subagent' && (tc.llm_name || tc.model)"> · {{ t("chat.call.model", { name: tc.llm_name || tc.model }) }}</span>
       </span>
-      <span v-if="waiting" class="text-[11px] text-amber-shadow dark:text-amber-light truncate min-w-0 max-w-[60%]" :title="waiting" data-testid="tool-waiting">{{ waiting }}</span>
-      <span v-if="elapsed" class="text-[10px] text-warm-400 font-mono shrink-0">{{ elapsed }}</span>
+      <span v-if="tc.notStarted" class="text-[11px] text-warm-500 dark:text-warm-400 shrink-0" data-testid="tool-not-started">{{ t("chat.call.notStarted") }}</span>
+      <span v-if="away" class="text-[10px] text-warm-500 dark:text-warm-400 shrink-0">{{ t("machine.awayShort") }}</span>
+      <span v-else-if="elapsed" class="text-[10px] text-warm-400 font-mono shrink-0">{{ elapsed }}</span>
       <button v-if="canPromote" class="text-[10px] px-1.5 py-0.5 rounded bg-iolite/15 text-iolite hover:bg-iolite/25 shrink-0 font-mono" :title="t('chat.call.promote')" :aria-label="t('chat.call.promoteLabel')" @click.stop="chat.promoteTask(tc.jobId || tc.id)">→ bg</button>
       <span v-if="tc.result || tc.tools_used?.length || tc.children?.length || tc.status === 'running'" class="i-carbon-chevron-down text-warm-400 transition-transform text-[10px] shrink-0" :class="{ 'rotate-180': expanded }" />
     </div>
+
+    <WaitingLine v-if="running" :job-id="String(tc.jobId || tc.id || '')" class="px-3 pb-1.5" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" />
 
     <!-- Pinned media (the tool's product) stays visible while details are collapsed;
          the tool's media policy decides, so a file the creature merely looked at folds away. -->
@@ -51,7 +54,7 @@
           </div>
         </div>
         <div v-else-if="tc.status === 'interrupted'" class="px-3 py-2 text-xs text-amber dark:text-amber-light bg-amber/6 dark:bg-amber/10">{{ t("chat.call.interrupted") }}</div>
-        <div v-else-if="tc.status === 'running'" class="px-3 py-2 text-xs text-warm-400 bg-taaffeite/4 dark:bg-taaffeite/6">{{ waiting || t("chat.call.running") }}</div>
+        <div v-else-if="tc.status === 'running'" class="px-3 py-2 text-xs text-warm-400 bg-taaffeite/4 dark:bg-taaffeite/6">{{ away ? t("machine.callAway", { machine: chat.awayMachine }) : t("chat.call.running") }}</div>
         <!-- Sub-agent stats bar (solid dark strip) -->
         <div v-if="tc.turns || tc.total_tokens || tc.duration || tc.status === 'running'" class="px-3 py-1 text-[10px] text-taaffeite-shadow dark:text-taaffeite-light font-mono border-t border-taaffeite/20 dark:border-taaffeite/25 bg-taaffeite/15 dark:bg-taaffeite/20 flex gap-3">
           <template v-if="tc.status === 'running'">
@@ -76,7 +79,7 @@
             <span class="flex-1" />
             <span class="i-carbon-chevron-down text-[10px] transition-transform shrink-0" :class="{ 'rotate-180': convOpen }" />
           </button>
-          <SubagentConversationPanel v-if="convOpen" class="m-2" :session-id="conversationSessionId" :parent="messageTab || chat.activeTab || ''" :job-id="tc.jobId || ''" :name="tc.name" :run="tc.run" :status="tc.status" :depth="depth" :live="conversationLive" />
+          <SubagentConversationPanel v-if="convOpen" class="m-2" :session-id="conversationSessionId" :parent="messageTab || chat.activeTab || ''" :job-id="tc.jobId || ''" :name="tc.name" :run="tc.run" :status="away ? 'away' : tc.status" :depth="depth" :live="conversationLive" />
         </div>
       </template>
       <!-- A UI extension owning this tool renders its body. -->
@@ -99,7 +102,7 @@
             </div>
           </template>
           <template v-else>
-            {{ tc.result || t("chat.call.noOutput") }}
+            {{ tc.result || (away ? t("machine.callAway", { machine: chat.awayMachine }) : t("chat.call.noOutput")) }}
           </template>
         </div>
         <div v-if="tc.resultMeta?.truncated" class="px-3 py-1 text-[10px] border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/8 dark:bg-sapphire/10 text-amber-shadow dark:text-amber-light font-mono">
@@ -127,12 +130,12 @@ import { useFileLinks } from "../../public/chat/fileLinks.js"
 import { safeArtifactUrl, safeMediaParts } from "../../public/chat/mediaRefs.js"
 import { usePlatformOrigin } from "../../public/chat/platformOrigin.js"
 import { useI18n } from "../../utils/i18n"
-import { waitingText } from "../../utils/jobWaiting.js"
 import SubagentConversationPanel from "../subagents/SubagentConversationPanel.vue"
 import { builtinToolBody } from "./toolBodies/builtinToolBodies.js"
 import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import VideoFilePreview from "./VideoFilePreview.vue"
+import WaitingLine from "./WaitingLine.vue"
 
 const props = defineProps({
   tc: { type: Object, required: true },
@@ -229,10 +232,14 @@ watch(
   () => _stickToBottom(resultEl.value, resultFollow),
 )
 
+// The machine of a running call went away: how the call goes on is not known here.
+const away = computed(() => props.tc.status === "running" && !!chat.awayMachine)
+const running = computed(() => props.tc.status === "running" && !away.value)
+
 // Elapsed time — chat.getJobElapsed reads _jobTick internally so this
 // recomputes every second while a job is running.
 const elapsed = computed(() => {
-  if (props.tc.status === "running") return chat.getJobElapsed(props.tc)
+  if (running.value) return chat.getJobElapsed(props.tc)
   if (props.tc.duration) return `${props.tc.duration.toFixed(1)}s`
   return ""
 })
@@ -253,7 +260,7 @@ watch(
 // re-read elapsed.value so this computed is invalidated whenever the
 // store's job tick advances.
 const canPromote = computed(() => {
-  if (props.tc.status !== "running") return false
+  if (!running.value) return false
   const jobId = props.tc.jobId || props.tc.id
   const job = chat.runningJobs[jobId]
   if (!job || !job.promotable) return false
@@ -261,11 +268,10 @@ const canPromote = computed(() => {
   return Date.now() - (props.tc.startedAt || 0) > 1000
 })
 
-// What the call waits for before it can start.
-const waiting = computed(() => (props.tc.status === "running" ? waitingText(chat.runningJobs[props.tc.jobId || props.tc.id], t) : ""))
-
 const statusIcon = computed(() => {
+  if (away.value) return { icon: "\u25cb", class: "text-warm-500 dark:text-warm-400" }
   if (props.tc.status === "running") return { icon: "\u2699", class: "text-amber kohaku-pulse" }
+  if (props.tc.notStarted) return { icon: "\u25cb", class: "text-warm-500 dark:text-warm-400" }
   if (props.tc.status === "error") return { icon: "\u2717", class: "text-coral" }
   if (props.tc.status === "interrupted") return { icon: "\u25cb", class: "text-amber" }
   return { icon: "\u2713", class: "text-sage" }

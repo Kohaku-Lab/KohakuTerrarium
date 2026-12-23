@@ -10,12 +10,12 @@
     </header>
     <div class="flex-1 min-h-0 flex">
       <div class="flex-1 min-w-0 flex flex-col">
+        <details v-if="isCompact && work.length" class="kt-v2-panel kt-v2-edge shrink-0 max-h-[50%] overflow-y-auto border-b px-4 kt-text-body text-warm-700 dark:text-warm-200" data-test="symbiont-work-fold">
+          <summary class="cursor-pointer min-h-11 flex items-center gap-2"><span class="i-carbon-list" />{{ t("symbionts.workCount", { n: symbiont?.open_work ?? 0 }) }}<span class="ml-auto i-carbon-chevron-down" /></summary>
+          <WorkList :items="work" bare class="pb-2" />
+        </details>
         <main ref="scroller" class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4" @scroll.passive="follow">
           <div class="max-w-3xl mx-auto">
-            <details v-if="isCompact && work.length" class="mb-3 kt-text-body text-warm-700 dark:text-warm-200" data-test="symbiont-work-fold">
-              <summary class="cursor-pointer py-2">{{ t("symbionts.workCount", { n: symbiont?.open_work ?? 0 }) }}</summary>
-              <WorkList :items="work" />
-            </details>
             <button v-if="more" type="button" class="block mx-auto min-h-9 px-3 kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="symbiont-older" @click="loadOlder">{{ t("symbionts.older") }}</button>
             <ul class="m-0 p-0 list-none">
               <template v-for="(entry, i) in entries" :key="entry.seq">
@@ -29,7 +29,7 @@
         </main>
         <form v-if="symbiont && !symbiont.left" class="kt-v2-chrome kt-v2-edge shrink-0 border-t px-4 sm:px-6 py-2.5" @submit.prevent="send">
           <div class="max-w-3xl mx-auto flex items-end gap-2">
-            <textarea v-model="text" rows="1" class="kt-v2-card kt-v2-edge flex-1 min-w-0 min-h-10 max-h-40 px-3 py-2 !rounded-xl border resize-none outline-none focus:!border-iolite text-[14px] max-sm:text-base leading-[21px] text-warm-800 dark:text-warm-100 placeholder-warm-500 [field-sizing:content]" :placeholder="t(symbiont.waiting ? 'symbionts.write' : 'guests.placeholder', { name })" :aria-label="t('symbionts.write', { name })" data-test="symbiont-text" @keydown.enter.exact="enter" />
+            <textarea v-model="text" rows="1" class="kt-v2-card kt-v2-edge flex-1 min-w-0 min-h-10 max-h-40 px-3 py-2 !rounded-xl border resize-none outline-none focus:!border-iolite font-sans text-[14px] max-sm:text-base leading-[21px] text-warm-800 dark:text-warm-100 placeholder-warm-500 [field-sizing:content]" :placeholder="t(symbiont.waiting ? 'symbionts.write' : 'guests.placeholder', { name })" :aria-label="t('symbionts.write', { name })" data-test="symbiont-text" @keydown.enter.exact="enter" />
             <button type="submit" class="w-10 h-10 max-sm:w-11 max-sm:h-11 shrink-0 rounded-xl bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-40 flex items-center justify-center" :disabled="!text.trim() || sending" :aria-label="t('symbionts.write', { name })" data-test="symbiont-send"><span class="i-carbon-arrow-up" /></button>
           </div>
         </form>

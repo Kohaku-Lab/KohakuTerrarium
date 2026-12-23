@@ -4,8 +4,8 @@ import asyncio
 
 import pytest
 
-from kohakuterrarium.laboratory.adapters.delivery.held import Delivery, HeldMessages
-from kohakuterrarium.laboratory.adapters.delivery.seen import SeenMessages
+from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
+from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from tests.helpers.waiting import wait_until
 
 
@@ -61,6 +61,44 @@ async def test_a_message_is_given_up_after_the_time_it_may_wait():
     await wait_until(lambda: target.given_up == [("t", "old")])
     target.there = True
     await wait_until(lambda: target.got == ["new"])
+
+
+async def test_a_message_can_be_taken_back_while_it_waits():
+    target = Target()
+    target.there = False
+    held = HeldMessages(target.deliver, target.give_up, retry_seconds=0.02)
+    for message in ("one", "two", "three"):
+        assert await held.send("t", message) is Delivery.HELD
+    waiting = held.waiting("t")
+    assert [message for message, _ in waiting] == ["one", "two", "three"]
+    assert all(3590 < seconds <= 3600 for _, seconds in waiting)
+    await asyncio.sleep(0.01)
+    assert held.withdraw("t", "two")
+    assert not held.withdraw("t", "two")
+    target.there = True
+    await wait_until(lambda: target.got == ["one", "three"])
+    assert target.given_up == [] and held.waiting("t") == []
+    assert not held.withdraw("t", "one")
+
+
+async def test_a_message_on_its_way_is_not_taken_back():
+    arrived, trying = asyncio.Event(), asyncio.Event()
+
+    async def deliver(_target, _message):
+        trying.set()
+        await arrived.wait()
+        return Delivery.ARRIVED
+
+    held = HeldMessages(deliver, lambda *_: None)
+    first, second = held.put("t", 1), held.put("t", 2)
+    await trying.wait()
+    assert not held.withdraw("t", 1)
+    assert held.withdraw("t", 2)
+    arrived.set()
+    assert await asyncio.gather(first, second) == [
+        Delivery.ARRIVED,
+        Delivery.WITHDRAWN,
+    ]
 
 
 async def test_one_absent_target_holds_up_no_other():

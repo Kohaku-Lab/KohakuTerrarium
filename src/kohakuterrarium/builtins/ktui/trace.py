@@ -147,7 +147,13 @@ class Traces:
             del self.items[job_id]
 
 
-STATUS_ICON = {"running": "⚙", "ok": "✓", "error": "✗", "interrupted": "○"}
+STATUS_ICON = {
+    "running": "⚙",
+    "ok": "✓",
+    "error": "✗",
+    "interrupted": "○",
+    "not_started": "○",
+}
 
 
 def board_label(trace: Trace) -> str:

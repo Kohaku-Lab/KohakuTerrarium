@@ -3,13 +3,7 @@
 from typing import Any, AsyncIterator
 
 from kohakuterrarium.session.history.raw import UserMessageSelector
-from kohakuterrarium.studio.sessions.lifecycle import find_creature
-from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium import TerrariumService
-
-
-def _get_agent(engine: Terrarium, session_id: str, creature_id: str) -> Any:
-    return find_creature(engine, session_id, creature_id).agent
 
 
 async def chat(

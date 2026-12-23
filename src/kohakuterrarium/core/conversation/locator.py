@@ -8,9 +8,11 @@ from kohakuterrarium.llm.message import TextPart, normalize_content_parts
 # ``metadata["kind"]`` of a message that came from another creature, a channel,
 # a timer or a Drive.
 INBOUND_KIND = "inbound_message"
+# ``metadata["kind"]`` of a message that hands the model the results of its tools.
+TOOL_FEEDBACK_KIND = "tool_results"
 
-
-_NOT_ANSWERABLE = (None, "workspace_moved", LOOSE_KIND)
+_NOT_SPOKEN = (None, "workspace_moved", LOOSE_KIND)
+_NOT_ANSWERABLE = (*_NOT_SPOKEN, TOOL_FEEDBACK_KIND)
 
 
 def _user_role_kind(message: object) -> str | None:
@@ -26,8 +28,43 @@ def is_user_turn_message(message: object) -> bool:
 
 
 def is_answerable_message(message: object) -> bool:
-    """Whether a reply can be generated again from this message."""
+    """Whether the user or someone else says something to the model here."""
     return _user_role_kind(message) not in _NOT_ANSWERABLE
+
+
+def opens_reply(message: object) -> bool:
+    """Whether the model began to answer at this message.
+
+    Results of its own tools, and messages that joined while it worked, come in
+    the middle of an answer; they carry no turn.
+    """
+    if _user_role_kind(message) in _NOT_SPOKEN:
+        return False
+    metadata = message.metadata or {}
+    if isinstance(metadata.get("turn_index"), int):
+        return True
+    return is_answerable_message(message) and metadata.get("origin_known") is not False
+
+
+def turn_opening_index(messages: list[object], turn_index: int) -> int:
+    """Index of the message that opened ``turn_index``, or -1 when none is known.
+
+    Without turn labels it is the last message the user began a turn with.
+    """
+    for index, message in enumerate(messages):
+        if (
+            is_answerable_message(message)
+            and (message.metadata or {}).get("turn_index") == turn_index
+        ):
+            return index
+    return next(
+        (
+            index
+            for index in range(len(messages) - 1, -1, -1)
+            if is_user_turn_message(messages[index]) and opens_reply(messages[index])
+        ),
+        -1,
+    )
 
 
 def _content_signature(content: object) -> tuple[str, str]:
@@ -61,7 +98,6 @@ def user_message_indices_for_turn(
         if (
             is_user_turn_message(msg)
             and isinstance(metadata, dict)
-            and metadata.get("kind") != "tool_results"
             and metadata.get("turn_index") == turn_index
         ):
             indices.append(idx)
