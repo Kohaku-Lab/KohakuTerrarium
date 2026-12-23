@@ -284,6 +284,21 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         assert answer == ""
     assert [event.prompt_override for event in posted] == ["[direct from ivy] hello"]
     await ask("group.deliver", creature_id="nobody", message_id="m2", **letter)
+    plan = {"graph_id": part["graph_id"], "name": "plan"}
+    made = await ask("group.change", change="create_channel", args=plan)
+    assert made == {"created": "plan"}
+    await ask("group.change", change="delete_channel", args=plan)
+    assert "plan" not in engine.get_graph(part["graph_id"]).channels
+    await ask("group.change", change="shutdown", args={})
+    listed = await ask(
+        "group.drives",
+        tool="group_drive",
+        args={"action": "list"},
+        caller_id=member,
+        graph_id=part["graph_id"],
+        parts=[{**part, "machine": "w1"}],
+    )
+    assert listed is None or listed["error"] is None
     await ask("sessions.stop", session_id=team["session_id"])
     await ask("sessions.stop", session_id=sid, end_conversation=True)
     await ask("sessions.stop", session_id=sid)
