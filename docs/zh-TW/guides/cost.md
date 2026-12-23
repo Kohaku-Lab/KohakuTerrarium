@@ -19,6 +19,7 @@ tags:
 | 看已儲存工作階段每一輪的 token | **歷史** → **檢視** → **Cost** | | |
 | 看 Codex 或 Grok 訂閱還剩多少 | 設定 → **帳戶** | | |
 | 換便宜一點的模型 | [模型與金鑰](models-and-keys.md) | `/model` | `kt model default <name>` |
+| 壓縮改用便宜的模型 | 設定 → **模型** → **壓縮用的模型** | 全螢幕的 Settings → **Model for compaction** | |
 | 工作階段摘要由誰撰寫 | 設定 → **生物執行** → **工作階段摘要** | | |
 | 讓生物在上限停下來 | 工作階段的設定 → **工具與外掛** → **外掛** → `budget` | `/plugin` → `budget` | `plugins:` 底下的 [`budget`](../reference/builtin-plugins.md#budget) |
 
@@ -30,7 +31,7 @@ tags:
 - **不知道價格的模型**會明白寫出來，並附上它的 token 數；這些 token 不計入任何金額。
 - **較舊的工作階段**沒有記錄費用，改以 token 數估計。
 
-子代理也算在內：計入總計，並且自成一列。圖片、影片與撰寫摘要的請求不在金額裡。實際金額以提供者的帳單為準。
+子代理也算在內：計入總計，並且自成一列。壓縮以撰寫摘要的模型的價格計算。圖片、影片與一行的工作階段摘要不在金額裡。實際金額以提供者的帳單為準。
 
 自己加的提供者如果是固定月費：在 [`llm_profiles.yaml`](../reference/configuration.md) 的 `backends:` 底下，為它加上 `subscription: true`。
 
@@ -44,7 +45,7 @@ tags:
 
 ## 少花一點
 
-- 給幫手便宜的模型：[子代理](sub-agents.md#覆寫提示詞限制或模型)的 `model`、[壓縮](sessions.md#壓縮)的 `compact_model`。
+- 給幫手便宜的模型：[子代理](sub-agents.md#覆寫提示詞限制或模型)的 `model`、所有生物[壓縮](sessions.md#壓縮)時用的**壓縮用的模型**。
 - 選低一點的推理強度，它是模型的一種變體。
 - 新的工作開新的工作階段；長的工作階段用 `/compact`。
 

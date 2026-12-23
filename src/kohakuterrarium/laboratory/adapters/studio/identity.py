@@ -22,6 +22,7 @@ from kohakuterrarium.llm.codex.auth import (
     refresh_subscription_tokens,
 )
 from kohakuterrarium.llm.codex.claims import account_id_from_id_token
+from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import unresolved_model
 from kohakuterrarium.studio.identity.api_keys import (
     get_existing_key,
@@ -92,6 +93,10 @@ class StudioIdentityAdapter:
                 return self._op_get_api_key(msg.body)
             case "get_profile":
                 return self._op_get_profile(msg.body)
+            case "get_compact_model":
+                if msg.sender_node != HOST_NODE_ID:
+                    self._lending.note_work(msg.sender_node)
+                return {"model": get_compact_model()}
             case "list_profiles":
                 return {"profiles": list_profiles_payload()}
             case "get_mcp_server":

@@ -4,8 +4,9 @@
       <h2 class="text-lg font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h2>
       <p v-if="hint" class="mt-1 text-sm text-warm-500 leading-relaxed">{{ hint }}</p>
     </header>
-    <div class="flex-1 min-h-0 px-8 pb-6 max-md:px-3 max-md:pb-3 max-md:pt-3">
-      <div class="kt-v2-card h-full flex overflow-hidden">
+    <div class="flex-1 min-h-0 flex flex-col gap-3 px-8 pb-6 max-md:px-3 max-md:pb-3 max-md:pt-3">
+      <CompactModel v-if="!isCompact || !models.open.value" :backends="backends" class="shrink-0" />
+      <div class="kt-v2-card flex-1 min-h-0 flex overflow-hidden">
         <aside v-if="!isCompact || !models.open.value" class="kt-v2-edge min-h-0" :class="isCompact ? 'w-full' : 'w-80 shrink-0 border-r'">
           <ModelList v-model:query="models.query.value" v-model:filter="models.filter.value" :groups="models.groups.value" :total="models.presets.value.length" :shown-count="models.shownCount.value" :selected-key="models.selectedKey.value" @select="models.select" @discover="discoveryOpen = true" @new-blank="models.startBlank" @new-existing="pickerOpen = true" @clone="(preset) => models.startFrom(preset)" @set-default="models.setDefault" @delete="models.remove" />
         </aside>
@@ -36,6 +37,7 @@
 import { onMounted, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
+import CompactModel from "@/features/settings/models/CompactModel.vue"
 import DiscoveryPicker from "@/features/settings/models/DiscoveryPicker.vue"
 import ExistingPicker from "@/features/settings/models/ExistingPicker.vue"
 import ModelEditor from "@/features/settings/models/ModelEditor.vue"

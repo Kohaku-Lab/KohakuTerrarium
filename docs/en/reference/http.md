@@ -1020,6 +1020,15 @@ Response: `{"status": "deleted", "name"}`.
 - Body: `DefaultModelRequest` (`name`).
 - Response: `{"status": "set", "default_model"}`.
 
+#### `GET /api/settings/compact-model`
+
+`{"compact_model"}`. Empty: every creature's own model.
+
+#### `POST /api/settings/compact-model`
+
+- Body: `DefaultModelRequest` (`name`; empty for the creature's own model).
+- Response: `{"status": "set", "compact_model"}`.
+
 #### `GET /api/settings/models`
 
 Same as `GET /api/catalog/models`.

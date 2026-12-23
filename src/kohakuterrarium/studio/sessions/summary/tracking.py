@@ -10,7 +10,6 @@ import asyncio
 from typing import Any
 
 from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
-from kohakuterrarium.core.compact.manager import CompactConfig
 from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.studio.identity.session_summary import SummarySettings
 from kohakuterrarium.studio.sessions.summary.hook import SummaryHook
@@ -52,10 +51,10 @@ def summary_llm(agent: Any, settings: SummarySettings) -> Any:
     """
     if settings.model:
         return create_llm_from_profile_name(settings.model)
-    build = getattr(agent, "_build_compact_llm", None)
+    build = getattr(agent, "_build_own_llm", None)
     if not callable(build):
         return None
-    built = build(CompactConfig())
+    built = build()
     if built is getattr(agent, "llm", None) or isinstance(built, DemoProvider):
         return None
     return built

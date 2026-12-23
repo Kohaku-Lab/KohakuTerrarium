@@ -32,6 +32,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.modules import (
     Modules,
 )
 from kohakuterrarium.builtins.ktui.pages.settings.rows import Choice, Row
+from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium.spawn.settings import load_settings
@@ -53,6 +54,7 @@ APPROVALS = "approvals"
 SPAWNING = "spawning"
 LOGS = "logs"
 DEFAULT_MODEL = "default"
+COMPACT_MODEL = "compaction"
 PACKAGES = "packages"
 LAYOUT = "renderer"
 READING = "…"
@@ -102,6 +104,10 @@ class Section:
     listed: str = ""
     whose: bool = False
     seen: Callable[[Source, "Entry"], Any] = lambda source, entry: None
+
+
+# the row that chooses no model for compaction
+OWN_MODEL = "The creature's own model"
 
 
 def short(model: str) -> str:
@@ -203,6 +209,19 @@ def _default_model(source: Source, entry: "Entry") -> Reading:
     current = get_default_model()
     rows = _model_rows(source.shell.models.listed(None), current)
     return Reading(short(current) or NONE, rows)
+
+
+def _compact_model(source: Source, entry: "Entry") -> Reading:
+    current = get_compact_model()
+    own = Row(
+        OWN_MODEL,
+        "no other model is asked",
+        action="use:",
+        enter="use it",
+        current=not current,
+    )
+    rows = _model_rows(source.shell.models.listed(None), current)
+    return Reading(short(current) or "its own", [own, *rows])
 
 
 # -- this session -------------------------------------------------------
@@ -391,6 +410,14 @@ SECTIONS = (
         "For new creatures that name none.",
         YOUR_KT,
         _default_model,
+        listed="models",
+    ),
+    Section(
+        COMPACT_MODEL,
+        "Model for compaction",
+        "Summarizes older messages when a conversation gets long. A creature may name another.",
+        YOUR_KT,
+        _compact_model,
         listed="models",
     ),
     Section(

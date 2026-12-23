@@ -2,7 +2,7 @@ import { ElMessage } from "element-plus"
 import { getCurrentInstance, markRaw, toRaw, watch } from "vue"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
-import { readSummary, rowFor, runningRow } from "@/features/chat/message/compaction"
+import { readSummary, rowFor, runningRow, writerOf } from "@/features/chat/message/compaction"
 import { reduceModelRecovery } from "./recovery"
 import { inlineUiActions } from "./inlineUi"
 import { chatNameActions } from "./names"
@@ -1464,7 +1464,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     const round = evt.compact_round || evt.round || 0
     const fields = {
       round,
-      ...(status === "done" ? readSummary(evt) : { summary: "" }),
+      ...(status === "done" ? { ...readSummary(evt), ...writerOf(evt) } : { summary: "" }),
       status,
       messagesCompacted: evt.messages_compacted || 0,
     }
@@ -1984,7 +1984,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       const skipped = runningRow(result, evt.compact_round || evt.round || 0)
       if (skipped) {
         skipped.status = "skipped"
-        skipped.reason = evt.reason || ""
+        Object.assign(skipped, { reason: evt.reason || "", ...writerOf(evt) })
       }
     } else if (t === "processing_error") {
       cur = null
@@ -2225,7 +2225,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     }
   }
 
-  for (let i = 0; i < result.length; ) {
+  for (let i = 0; i < result.length;) {
     const anchor = untaggedTurn.get(result[i])
     let at = -1
     if (anchor != null)
@@ -3784,14 +3784,16 @@ const _chatStoreOptions = {
         const isTokenEvt =
           (evt.type === "activity" && evt.activity_type === "token_usage") ||
           evt.type === "token_usage"
-        if (isTokenEvt && !backendOwned) {
+        // What writing a summary took says nothing about the context.
+        const isCompactEvt = evt.type === "compact_complete" || evt.type === "compact_skipped"
+        if ((isTokenEvt || isCompactEvt) && !backendOwned) {
           const prev = this.tokenUsage[source]
           this.tokenUsage[source] = {
             prompt: prev.prompt + (evt.prompt_tokens || 0),
             completion: prev.completion + (evt.completion_tokens || 0),
             total: prev.total + (evt.total_tokens || 0),
             cached: prev.cached + (evt.cached_tokens || 0),
-            lastPrompt: evt.prompt_tokens || prev.lastPrompt,
+            lastPrompt: (isTokenEvt && evt.prompt_tokens) || prev.lastPrompt,
             cost: sumCosts([prev.cost, costIn(evt, evt.total_tokens)]),
           }
         }
@@ -4828,12 +4830,15 @@ const _chatStoreOptions = {
         return
       }
 
+      if (at === "compact_skipped" || at === "compact_complete")
+        this._applyCreatureUsage(source, data.totals, data.context_tokens)
+
       if (at === "compact_skipped") {
         const round = data.compact_round || data.round || 0
         const existing = runningRow(msgs, round)
         if (existing) {
           existing.status = "skipped"
-          existing.reason = data.reason || ""
+          Object.assign(existing, { reason: data.reason || "", ...writerOf(data) })
         }
         return
       }
@@ -4843,6 +4848,7 @@ const _chatStoreOptions = {
         const fields = {
           round,
           ...readSummary(data),
+          ...writerOf(data),
           status: "done",
           messagesCompacted: data.messages_compacted || 0,
         }

@@ -28,7 +28,11 @@ from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.view_state import Job
-from kohakuterrarium.core.compact.shown import shown_summary, skipped_words
+from kohakuterrarium.core.compact.shown import (
+    shown_summary,
+    skipped_words,
+    writer_words,
+)
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import token_snapshot
 from kohakuterrarium.llm.message import content_display_text
@@ -291,7 +295,10 @@ class KtuiOutput(BaseOutputModule):
                     int(md.get("round", 0) or 0),
                     shown_summary(md),
                     skipped,
+                    writer_words(md),
                 )
+                if "prompt_tokens" in md:
+                    view.usage.add_beside(md)
             case "context_cleared":
                 view.render(
                     "notice",

@@ -16,6 +16,7 @@ Everything persists through the same functions as ``kt config`` and the web sett
 (``config_edit.py`` holds the editors, ``sign_in.py`` asks for credentials).
 """
 
+from collections.abc import Callable
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
@@ -39,9 +40,13 @@ from kohakuterrarium.llm.profiles.api_keys import (
     PROVIDER_KEY_MAP,
     get_api_key,
 )
+from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import get_default_model, load_backends
 from kohakuterrarium.studio.identity.codex.oauth import get_status
-from kohakuterrarium.studio.identity.llm.default import resolve_and_set_default
+from kohakuterrarium.studio.identity.llm.default import (
+    choose_compact_model,
+    resolve_and_set_default,
+)
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.terrarium.spawn.settings import (
@@ -56,6 +61,9 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
 logger = get_logger(__name__)
+
+# how the setting reads while no model for compaction is chosen
+OWN = "the creature's own model"
 
 
 def mask(key: str) -> str:
@@ -152,9 +160,9 @@ class Settings:
     def _model_items(self) -> list[dict]:
         entry = self.shell.focused
         try:
-            default = get_default_model()
+            default, compact = get_default_model(), get_compact_model()
         except Exception:
-            default = ""
+            default = compact = ""
         return [
             {
                 "label": "Session model",
@@ -166,6 +174,12 @@ class Settings:
                 "label": "Default model",
                 "detail": f"{default or '(none)'} · for new sessions",
                 "value": "model:default",
+                "group": "models",
+            },
+            {
+                "label": "Model for compaction",
+                "detail": f"{compact or OWN} · summarizes older messages",
+                "value": "model:compaction",
                 "group": "models",
             },
         ]
@@ -244,6 +258,8 @@ class Settings:
                 await shell.config_edit.act(rest)
             case "model" if rest == "session":
                 await self.pick_model(shell.focused)
+            case "model" if rest == "compaction":
+                await self._compact_model()
             case "model":
                 await self._default_model()
             case "key":
@@ -355,18 +371,44 @@ class Settings:
         if selector:
             self.use_default(selector)
 
+    async def _compact_model(self) -> None:
+        """Asks whether another model writes the summaries, and which."""
+        shell, current = self.shell, get_compact_model()
+        items = [
+            {"label": "The creature's own model", "value": "own"},
+            {"label": "Another model…", "value": "other", "detail": current or None},
+        ]
+        items[bool(current)]["current"] = True
+        answer = await shell.panel(Picker(items=items, title="Model for compaction"))
+        if answer == "own":
+            self.use_for_compaction("")
+        elif answer == "other":
+            title = f"Model for compaction · now {current or OWN}"
+            selector = await ModelPicker(shell, LocalModels(), title, current).choose()
+            if selector:
+                self.use_for_compaction(selector)
+
     def use_default(self, selector: str) -> None:
         """Makes a model, by its id, the one new creatures start with."""
+        self._keep_model("default model", resolve_and_set_default, selector)
+
+    def use_for_compaction(self, selector: str) -> None:
+        """Makes a model write the summaries of every creature, ``""`` its own."""
+        self._keep_model("model for compaction", choose_compact_model, selector)
+
+    def _keep_model(
+        self, what: str, save: Callable[[str], tuple[str, str | None]], selector: str
+    ) -> None:
         shell = self.shell
         try:
             # validates the selector and stores it with its variations, as `kt model default`
-            identifier, error = resolve_and_set_default(selector)
+            identifier, error = save(selector)
         except Exception as exc:
             identifier, error = "", str(exc)
-        if error or not identifier:
-            shell.app.notify(f"default model not saved: {error}", "error")
+        if error:
+            shell.app.notify(f"{what} not saved: {error}", "error")
             return
-        shell.app.notify(f"default model: {identifier}", "success")
+        shell.app.notify(f"{what}: {identifier or OWN}", "success")
 
     # -- /model, /theme, /renderer --------------------------------------
 

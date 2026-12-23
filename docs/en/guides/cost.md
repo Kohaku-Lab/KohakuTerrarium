@@ -20,6 +20,7 @@ what was spent, knowing what spends it, and setting limits.
 | Tokens per turn of a saved session | **History** → **View** → **Cost** | | |
 | What is left of a Codex or Grok subscription | Settings → **Account** | | |
 | A cheaper model | [Models and keys](models-and-keys.md) | `/model` | `kt model default <name>` |
+| A cheaper model for compaction | Settings → **Models** → **Model for compaction** | In full screen: Settings → **Model for compaction** | |
 | Who writes the session summaries | Settings → **Creature runtime** → **Session summaries** | | |
 | Stop a creature at a limit | The session's Settings → **Tools & Plugins** → **Plugins** → `budget` | `/plugin` → `budget` | [`budget`](../reference/builtin-plugins.md#budget) under `plugins:` |
 
@@ -35,8 +36,8 @@ tiers. An endpoint that reports the dollars itself, such as OpenRouter, is belie
 - **A model without a known price** is named as such, with its tokens. They are in no amount.
 - **Older sessions**, recorded without a cost, are estimated from their tokens.
 
-Sub-agents are counted: in the totals, and in a row of their own. Pictures, videos and the requests that write
-summaries are not in the amounts. The bill of your provider is what counts.
+Sub-agents are counted: in the totals, and in a row of their own. Compactions are counted at the price of the
+model that wrote them. Pictures, videos and the one-line session summaries are not in the amounts. The bill of your provider is what counts.
 
 A provider of your own that a flat plan pays for: add `subscription: true` to its entry under `backends:` in
 [`llm_profiles.yaml`](../reference/configuration.md).
@@ -53,7 +54,7 @@ A provider of your own that a flat plan pays for: add `subscription: true` to it
 ## Spend less
 
 - Give helpers a cheaper model: `model` on a [sub-agent](sub-agents.md#override-prompts-limits-or-models),
-  `compact_model` for [compaction](sessions.md#compaction).
+  **Model for compaction** for [compaction](sessions.md#compaction) of every creature.
 - Choose a lower reasoning effort, a variation of the model.
 - Start a new session for a new task, or use `/compact` in a long one.
 

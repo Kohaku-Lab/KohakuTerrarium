@@ -593,7 +593,8 @@ async function applySelection() {
     // backend accepted so the pill matches what ``/model`` would show.
     const canonical = await ctx.switchModel({ target, selector: modelName })
     const label = wasTerrarium ? t("switcher.switchedTarget", { target, model: canonical }) : t("switcher.switched", { model: canonical })
-    ElMessage.success(label)
+    // A host that keeps a setting says itself what was saved.
+    if (!ctx.setting) ElMessage.success(label)
     popoverVisible.value = false
   } catch (err) {
     ElMessage.error(t("switcher.switchFailed", { error: err?.response?.data?.detail || err?.message || err }))

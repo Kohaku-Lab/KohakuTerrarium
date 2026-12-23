@@ -1,0 +1,212 @@
+"""Have a model write the summary of a compaction, and count what that took."""
+
+import asyncio
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
+from kohakuterrarium.core.compact.carry import carry_over
+from kohakuterrarium.core.compact.text import (
+    EARLIER_SUMMARY_PREFIX,
+    pieces_for_summary,
+    split_for_summary,
+    summary_input_tokens,
+    summary_prompt,
+)
+from kohakuterrarium.core.conversation.slips import without_slip_text
+from kohakuterrarium.llm.cost import add_cost, call_cost, identity
+from kohakuterrarium.llm.demo.provider import DemoProvider
+from kohakuterrarium.llm.profiles.compact_model import compact_model_for
+from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+# Halvings allowed when the model refuses a summarization input for length.
+MAX_SUMMARY_SPLITS = 4
+COUNTS = ("prompt_tokens", "completion_tokens", "cached_tokens")
+
+
+@dataclass(frozen=True)
+class Writer:
+    """A model that can write the summary, and how much it takes at once."""
+
+    llm: Any
+    name: str
+    # The most tokens of its answer.
+    answer: int
+    # The most tokens of text in one request; 0 tries the whole.
+    room: int = 0
+
+
+def own_writer(llm: Any, answer: int) -> Writer:
+    """The creature's own model."""
+    provider, model = identity(llm)
+    chosen = getattr(llm, "_model_identity", None)
+    name = getattr(chosen, "preset", None) or model
+    return Writer(llm, f"{provider}/{name}" if provider and name else name, answer)
+
+
+def chosen_writer(name: str, answer: int, window: int) -> Writer:
+    """The model ``name``, for a creature that has ``window`` tokens of context.
+
+    Raises what building the model raises.
+    """
+    llm = create_llm_from_profile_name(name)
+    own_window = _count(llm, "_profile_max_context")
+    limit = _count(getattr(llm, "config", None), "max_tokens")
+    answer = min(answer, limit) if limit else answer
+    if not own_window or own_window >= window:
+        return Writer(llm, name, answer)
+    answer = min(answer, max(512, own_window // 8))
+    return Writer(llm, name, answer, summary_input_tokens(own_window, answer))
+
+
+def _count(holder: Any, name: str) -> int:
+    value = getattr(holder, name, None)
+    return value if type(value) is int and value > 0 else 0
+
+
+class SummaryWriting:
+    """The writing of one summary: by the chosen model, else by the creature's own."""
+
+    def __init__(self, own: Any, answer: int, window: int) -> None:
+        self._own = own
+        self._answer = answer
+        self._window = window
+        # Who wrote it, as a selector and as the API calls it.
+        self.name = ""
+        self.model = ""
+        # Tokens and cost of all its requests, each at the price of its model.
+        self.used: dict[str, Any] = {}
+        # The chosen model that could not do it, and why.
+        self.failed: dict[str, str] = {}
+        # Provider and API model of the chosen one, once it is built.
+        self._tried = ("", "")
+
+    async def write(self, text: str, configured: str | None) -> str:
+        """The summary of ``text``; ``configured`` is the creature's ``compact_model``.
+
+        Raises when the creature's own model fails.
+        """
+        chosen = ""
+        if not isinstance(self._own, DemoProvider):
+            chosen = await compact_model_for(configured)
+        if chosen:
+            try:
+                return await self._by_chosen(chosen, text)
+            except Exception as exc:
+                if self._tried[1] and self._tried == identity(self._own):
+                    raise
+                self.failed = {"model": chosen, "error": _in_short(exc)}
+                logger.warning(
+                    "The model for compactions failed; the creature's own writes",
+                    model=chosen,
+                    error=str(exc),
+                )
+        return await self._by(own_writer(self._own, self._answer), text)
+
+    async def _by_chosen(self, name: str, text: str) -> str:
+        writer = chosen_writer(name, self._answer, self._window)
+        self._tried = identity(writer.llm)
+        try:
+            summary = await self._by(writer, text)
+        finally:
+            await _close(writer.llm)
+        if not summary:
+            raise ValueError("it answered with nothing")
+        return summary
+
+    async def _by(self, writer: Writer, text: str) -> str:
+        pieces = [text]
+        if writer.room:
+            pieces = await asyncio.to_thread(pieces_for_summary, text, writer.room)
+        summary = await self._fold(writer, pieces, MAX_SUMMARY_SPLITS)
+        self.name, self.model = writer.name, identity(writer.llm)[1]
+        return summary
+
+    async def _fold(self, writer: Writer, pieces: list[str], splits: int) -> str:
+        """Summarize one piece after another, each with the summary of those before."""
+        summary = await self._fitting(writer, pieces[0], splits)
+        for piece in pieces[1:]:
+            before = summary
+            joined = f"{EARLIER_SUMMARY_PREFIX}{before}\n" + piece.lstrip("\n")
+            summary = await self._fitting(writer, joined, splits)
+            if summary:
+                summary = await asyncio.to_thread(
+                    carry_over, before, summary, writer.answer // 4
+                )
+        return summary
+
+    async def _fitting(self, writer: Writer, text: str, splits: int) -> str:
+        """Summarize ``text``, in two parts when the model refuses it for length."""
+        try:
+            return await self._once(writer, text)
+        except Exception as exc:
+            head, tail = split_for_summary(text)
+            if (
+                splits <= 0
+                or not tail
+                or classify_openai_error(exc) is not ErrorClass.OVERFLOW
+            ):
+                raise
+        logger.info(
+            "Summarization input exceeds the model window; summarizing in parts",
+            model=writer.name,
+            chars=len(text),
+        )
+        return await self._fold(writer, [head, tail], splits - 1)
+
+    async def _once(self, writer: Writer, text: str) -> str:
+        """One summarization request over ``text``."""
+        messages = [
+            {"role": "system", "content": summary_prompt(writer.answer)},
+            {"role": "user", "content": f"Summarize this conversation:\n\n{text}"},
+        ]
+        result = ""
+        async for chunk in writer.llm.chat(
+            messages, stream=True, max_tokens=writer.answer
+        ):
+            result += chunk
+        self._count_request(writer.llm)
+        return without_slip_text(result).strip()
+
+    def _count_request(self, llm: Any) -> None:
+        usage = getattr(llm, "last_usage", None)
+        if not isinstance(usage, Mapping) or not usage:
+            return
+        for name in COUNTS:
+            self.used[name] = self.used.get(name, 0) + int(usage.get(name) or 0)
+        self.used["total_tokens"] = (
+            self.used["prompt_tokens"] + self.used["completion_tokens"]
+        )
+        add_cost(self.used, call_cost(llm, usage))
+
+    def told(self) -> dict[str, Any]:
+        """What the end of the compaction says about its writing."""
+        said: dict[str, Any] = dict(self.used)
+        if self.name or self.model:
+            said |= {"llm_name": self.name, "model": self.model}
+        if self.failed:
+            said["failed_model"] = self.failed
+        return said
+
+
+def _in_short(exc: Exception) -> str:
+    """The first line of an error, short enough for one line of the chat."""
+    text = next(iter(str(exc).strip().splitlines()), "") or type(exc).__name__
+    return text if len(text) <= 200 else f"{text[:197]}..."
+
+
+async def _close(llm: Any) -> None:
+    close = getattr(llm, "close", None)
+    if not callable(close):
+        return
+    try:
+        await close()
+    except Exception as exc:
+        logger.debug("summary model not closed", error=str(exc))
+
+
+__all__ = ["COUNTS", "MAX_SUMMARY_SPLITS", "SummaryWriting", "Writer"]

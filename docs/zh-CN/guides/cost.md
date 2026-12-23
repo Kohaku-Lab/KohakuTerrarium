@@ -19,6 +19,7 @@ tags:
 | 看已保存会话每一轮的 token | **历史** → **查看** → **Cost** | | |
 | 看 Codex 或 Grok 订阅还剩多少 | 设置 → **账户** | | |
 | 换便宜一点的模型 | [模型与密钥](models-and-keys.md) | `/model` | `kt model default <name>` |
+| 压缩改用便宜的模型 | 设置 → **模型** → **压缩用的模型** | 全屏的 Settings → **Model for compaction** | |
 | 会话摘要由谁撰写 | 设置 → **生物运行** → **会话摘要** | | |
 | 让生物在上限停下来 | 会话的设置 → **工具与插件** → **插件** → `budget` | `/plugin` → `budget` | `plugins:` 底下的 [`budget`](../reference/builtin-plugins.md#budget) |
 
@@ -30,7 +31,7 @@ tags:
 - **不知道价格的模型**会明白写出来，并附上它的 token 数；这些 token 不计入任何金额。
 - **较旧的会话**没有记录费用，改以 token 数估计。
 
-子代理也算在内：计入总计，并且自成一行。图片、视频与撰写摘要的请求不在金额里。实际金额以提供者的账单为准。
+子代理也算在内：计入总计，并且自成一行。压缩按撰写摘要的模型的价格计算。图片、视频与一行的会话摘要不在金额里。实际金额以提供者的账单为准。
 
 自己加的提供者如果是固定月费：在 [`llm_profiles.yaml`](../reference/configuration.md) 的 `backends:` 底下，为它加上 `subscription: true`。
 
@@ -44,7 +45,7 @@ tags:
 
 ## 少花一点
 
-- 给帮手便宜的模型：[子代理](sub-agents.md#覆盖提示词限制或模型)的 `model`、[压缩](sessions.md#压缩)的 `compact_model`。
+- 给帮手便宜的模型：[子代理](sub-agents.md#覆盖提示词限制或模型)的 `model`、所有生物[压缩](sessions.md#压缩)时用的**压缩用的模型**。
 - 选低一点的推理强度，它是模型的一种变体。
 - 新的工作开新的会话；长的会话用 `/compact`。
 

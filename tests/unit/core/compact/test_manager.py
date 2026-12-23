@@ -27,7 +27,6 @@ from kohakuterrarium.core.compact.manager import (
     DEFAULT_MAX_TOKENS,
     DEFAULT_TARGET,
     DEFAULT_THRESHOLD,
-    MAX_SUMMARY_SPLITS,
     CompactConfig,
     CompactManager,
 )
@@ -42,6 +41,7 @@ from kohakuterrarium.core.compact.text import (
     split_for_summary,
     summary_prompt,
 )
+from kohakuterrarium.core.compact.writing import MAX_SUMMARY_SPLITS
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.elide import estimate_messages_tokens
 from kohakuterrarium.core.conversation.slips import WORKING_SLIP

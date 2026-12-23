@@ -68,7 +68,7 @@ agent 框架裡，這等於「控制器卡住，等待 50k token 被濃縮成 2k
 （或自動推導）、`threshold`（到達多少預算百分比時開始壓縮）、
 `target`（壓縮後降到多少百分比）、`keep_recent_turns`
 （永不摘要的活躍區），以及可選的 `compact_model`
-（更便宜的摘要模型）。
+（由誰摘要；沒有寫時用設定裡的壓縮模型，再沒有就用生物自己的模型）。
 
 每回合結束時，如果 `prompt_tokens >= threshold * max_tokens`，
 compact manager 就會啟動一個背景 task。

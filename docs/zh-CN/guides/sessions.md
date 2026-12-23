@@ -442,6 +442,8 @@ compact:
 压缩在后台运行（见 [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)）：
 控制器继续干活；新摘要就绪后，对话被换入。每次压缩都记成一个事件。
 
+写摘要要付那个模型的完整输入价格，所以可以为所有生物另选一个便宜的模型：设置 → **模型** → **压缩用的模型**，或 ktui 的 Settings 页上的同一项。从下一次压缩起生效，运行中的生物与 worker 机器上的也一样。生物自己的 `compact_model` 优先；在那里写 `inherit` 表示用生物自己的模型。选定的模型失败时，由生物自己的模型撰写摘要，聊天里那一行会写出两者。它的窗口比生物的小也没关系：文字会分段摘要。
+
 手动压缩：
 
 ```
@@ -519,7 +521,7 @@ kt run @kt-biome/creatures/swe --no-session
 
 - **恢复时说有历史图片无法使用。** 应用与终端在打开对话前检查本机 `file://` 参照与会话产物参照。放回文件后重试就能保留图片；所有报告的参照都能安全替换时，也可以确认换成文字注记。Lab worker 检查自己的文件系统。终端脚本可以选 `--missing-images=ignore|warn|error`；Python 调用端可以把同样的 `missing_images=` 传给 `Terrarium.resume`、`adopt_session` 或 `Studio.resume`。Python 默认是 `warn`：历史不变，下一次模型请求若需要那张图仍可能失败。`ignore` 略过检查；`error` 在接入会话前抛出 `MissingResumeImagesError`，例外带有 `report`，含数量与每一个参照。`inspect_resume_images(path)` 不启动代理也能返回这份报告。两者都在 `kohakuterrarium.session.resume.images`。
 - **恢复之后有图片不见了。** 在一只闲置、有持久化会话的生物上运行 `/repair-images`，再用 `/repair-images --apply <confirmation>`（或网页上的确认）确认预览。它只替换可识别、已完成的较早轮次里缺少的原图或会话产物。上下文或文件有变动时需要重新预览。修复会保存当前分支的上下文；记录的事件与其他分支保持完整。被中断、未完成或无法识别的轮次里的图片，请放回或重新附上，不要自动替换。
-- **压缩跑不完 / OOM。** 压缩模型跟控制器用了同一个重模型。把 `compact_model` 设成便宜的 (`gpt-4o-mini`、`claude-haiku`)。
+- **压缩跑不完 / OOM。** 摘要由生物自己的重模型撰写。在设置 → **模型**选一个便宜的**压缩用的模型**。
 - **恢复时报 `tool not registered`。** 生物设置变了 (某个工具被删除)，但对话还引用着它。手动编辑 `config.yaml` 把工具加回去，或开新的会话。
 - **`kt resume` 找不到我刚刚还看到的会话。** 会话用前缀比对 `~/.kohakuterrarium/sessions/` 下的文件名。文件改名或搬走的话，传完整路径。
 - **复制会话后产生的图片不见了。** 旁边的 `<session>.artifacts/` 目录也要一起复制，不只 `.kohakutr` 文件。
