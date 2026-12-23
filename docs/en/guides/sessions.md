@@ -444,6 +444,13 @@ The live endpoint also rejects `since_event_id`; replace it with the opaque
 `after` cursor. A snapshot-only session may return `stream=snapshot` even when
 an initial events page was requested; always inspect the response stream.
 
+Every event names the branch of each earlier turn in `parent_branch_path`, so
+in a long session the paths outweigh the events. With `shared_paths=true` a page
+sends each path once, in `history_page.branch_paths`, and an event names its path
+by position in `parent_branch_path_ref`. An entry is `[kept, added]`: the first
+`kept` pairs of the entry before it, followed by `added`. Such a page also holds
+more events when the byte limit is what ends it.
+
 Keep previously loaded pages when refreshing the head of the same history.
 Treat token totals computed from an incomplete loaded range as partial. Large
 records may be previews with `_history_truncated` and `_history_detail`; fetch

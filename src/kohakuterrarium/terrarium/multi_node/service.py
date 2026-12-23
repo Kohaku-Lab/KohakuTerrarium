@@ -657,6 +657,7 @@ class MultiNodeTerrariumService(
         before: str | None = None,
         after: str | None = None,
         history_id: str | None = None,
+        **options: Any,
     ) -> dict[str, Any]:
         return await self._route_per_creature(
             creature_id,
@@ -667,6 +668,7 @@ class MultiNodeTerrariumService(
                 before=before,
                 after=after,
                 history_id=history_id,
+                **options,
             ),
         )
 

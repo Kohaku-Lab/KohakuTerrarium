@@ -81,6 +81,7 @@ from tests.helpers.kt_biome import find_kt_biome_source
 from tests.helpers.pet_archive import pet_archive
 from tests.helpers.resume_metadata_contention import resume_with_metadata_contention
 from tests.helpers.waiting import wait_until_sync
+from tests.helpers.shared_paths import with_paths
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -2124,6 +2125,12 @@ class TestApiIntegration:
         assert live_page["live_job_ids"] == []
         live_keys = [e["_history_key"] for e in live_page["events"]]
         assert all(k.startswith("events:") for k in live_keys)
+        shared = client.get(
+            f"/api/sessions/{session_id}/creatures/{creature_id}/history",
+            params={"limit": 3, "stream": "events", "shared_paths": "true"},
+        ).json()
+        assert with_paths(shared)["events"] == live_page["events"]
+        assert with_paths(shared)["history_page"] == live_hp
 
         # ``before`` walks to the next OLDER page; ``after`` walks back to
         # the next NEWER page. Together they prove bounded pages stitch into
@@ -2202,6 +2209,11 @@ class TestApiIntegration:
         assert saved_hp["history_id"] and len(saved_hp["history_id"]) == 16
         assert saved_page["messages"] == []
         assert saved_page["events"]
+        shared = client.get(
+            f"/api/sessions/{saved_name}/history/alice",
+            params={"limit": 3, "stream": "events", "shared_paths": "true"},
+        ).json()
+        assert with_paths(shared) == saved_page
         saved_keys = [e["_history_key"] for e in saved_page["events"]]
         assert all(k.startswith("events:") for k in saved_keys)
         saved_older = client.get(
