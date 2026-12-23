@@ -19,6 +19,7 @@ from typing import Any
 
 from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.readonly.view import SessionReadView
+from kohakuterrarium.session.run_state import RUN_PREFIX
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.io import read_prefix
 from kohakuterrarium.studio.persistence.session_index.entry import (
@@ -204,6 +205,7 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
                 file_mtime=pre_mtime,
                 file_size=pre_size,
                 exchange=_listing_exchange(conversation, meta),
+                run=reader.get("state", f"{RUN_PREFIX}{primary_agent(meta)}"),
             )
     except SessionNotReadyError:
         logger.debug("session still opening; retry later", path=str(path))

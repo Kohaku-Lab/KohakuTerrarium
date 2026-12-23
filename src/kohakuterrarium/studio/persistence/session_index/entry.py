@@ -108,6 +108,8 @@ class SessionIndexEntry:
     owners: list[str] = field(default_factory=list)
     # The name of the Gem or Symbiont that started it; an older row has none.
     started_by: str = ""
+    # Whether the primary creature's last turn ended with an error.
+    last_turn_failed: bool = False
 
     _search_rowid: int = 0
 
@@ -122,12 +124,14 @@ class SessionIndexEntry:
         file_mtime: float | None = None,
         file_size: int | None = None,
         exchange: dict | None = None,
+        run: dict | None = None,
     ) -> "SessionIndexEntry":
         """Build an entry from loaded metadata and an optional fingerprint.
 
         Missing fingerprint components are read from disk; supplied values let
         callers reuse an earlier stat and keep the indexed snapshot coherent.
-        ``exchange`` is the primary conversation's latest exchange.
+        ``exchange`` is the primary conversation's latest exchange, ``run`` the
+        run record of its creature.
         """
         if file_mtime is None or file_size is None:
             st = path.stat()
@@ -193,6 +197,7 @@ class SessionIndexEntry:
             pwd_change_error=meta.get(FAILURE_KEY),
             owners=owners_of(meta),
             started_by=starter_name(meta),
+            last_turn_failed=bool((run or {}).get("failed")),
         )
 
     @classmethod
@@ -242,6 +247,7 @@ class SessionIndexEntry:
             "pwd_change_error",
             "owners",
             "started_by",
+            "last_turn_failed",
             "_search_rowid",
         ):
             if f in d:
