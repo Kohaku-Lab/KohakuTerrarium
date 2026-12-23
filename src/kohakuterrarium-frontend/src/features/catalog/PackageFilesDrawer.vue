@@ -31,7 +31,7 @@
                   <el-button size="small" :loading="saving" :disabled="!dirty" type="primary" @click="save">{{ t("common.save") }}</el-button>
                 </div>
               </div>
-              <PackageNote :pkg="about">
+              <PackageNote :pkg="about" :copy-loads="part?.copy_loads">
                 <el-button v-if="part" size="small" :loading="copying" data-test="part-copy" @click="copy">{{ t(copyTexts(about).button) }}</el-button>
               </PackageNote>
               <el-input v-model="content" type="textarea" :rows="22" class="font-mono" @input="onEdit" />

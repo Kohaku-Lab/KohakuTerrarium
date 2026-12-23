@@ -68,3 +68,44 @@ def test_reports_the_wrong_base_type_and_nothing_to_load(ws):
 def test_a_missing_module_is_not_found(ws):
     with pytest.raises(FileNotFoundError):
         check_module(ws, "tools", "ghost")
+
+
+BELL = """\
+from kohakuterrarium.modules.output.base import BaseOutputModule
+class BellOutput(BaseOutputModule):
+    async def write(self, content): ...
+    async def write_stream(self, chunk): ...
+    async def flush(self): ...
+"""
+
+
+@pytest.mark.parametrize(
+    ("source", "works"),
+    [
+        (BELL, True),
+        ("from crew.parts import BellOutput\n", False),
+        ("from .parts import SOUND\n" + BELL, False),
+        ("class Rope:\n    pass\n" + BELL, False),
+    ],
+    ids=["alone", "elsewhere", "neighbour", "named by the manifest"],
+)
+def test_it_is_known_before_whether_a_copy_loads(tmp_path, monkeypatch, source, works):
+    root, mine = tmp_path / "theirs", tmp_path / "mine"
+    (root / "crew").mkdir(parents=True)
+    mine.mkdir()
+    (root / "crew" / "__init__.py").touch()
+    (root / "crew" / "parts.py").write_text("SOUND = 1\n" + BELL, "utf-8")
+    (root / "crew" / "bell.py").write_text(source, "utf-8")
+    (root / "kohaku.yaml").write_text(
+        "name: crew\nio:\n- {name: bell, module: crew.bell, class: BellOutput}\n",
+        "utf-8",
+    )
+    monkeypatch.syspath_prepend(root)
+    theirs, mine = LocalWorkspace.open(root), LocalWorkspace.open(mine)
+
+    mine.take_module_copy(theirs, "outputs", "bell")
+
+    assert theirs.loads_as_copy("outputs", "bell") is works
+    assert check_module(mine, "outputs", "bell")["ok"] is works
+    told = {(part["name"], part["copy_loads"]) for part in theirs.parts()}
+    assert ("bell", works) in told
