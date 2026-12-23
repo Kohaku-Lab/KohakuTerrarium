@@ -34,7 +34,9 @@ class Source:
         """Unique among the sources of one view."""
         if self.kind == "server":
             return f"server:{self.port}"
-        return ":".join(part for part in (self.kind, self.provider) if part)
+        if self.provider in ("", self.kind):
+            return self.kind
+        return f"{self.kind}:{self.provider}"
 
     @property
     def port(self) -> int | None:
