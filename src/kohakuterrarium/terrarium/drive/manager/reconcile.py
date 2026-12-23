@@ -40,6 +40,7 @@ from kohakuterrarium.terrarium.drive.models import (
     DriveDelivery,
     DriveRecord,
     DriveStatus,
+    with_status,
 )
 from kohakuterrarium.terrarium.drive.policy import (
     is_deliverable_status,
@@ -401,10 +402,10 @@ class DriveManagerReconcileMixin:
                 else current.status
             )
             updated = replace(
-                current,
+                with_status(
+                    current, new_status, by=SYSTEM_ACTOR, at=now, reason=reason
+                ),
                 revision=current.revision + 1,
-                status=new_status,
-                status_reason=reason,
                 updated_by=SYSTEM_ACTOR,
                 updated_at=now,
             )

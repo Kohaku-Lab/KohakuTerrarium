@@ -10,7 +10,7 @@ JSON/msgpack-safe once passed through :mod:`drive_wire`; ``datetime`` values
 are kept timezone-aware in memory and serialized as ISO strings there.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import Enum
 from typing import Any, Literal
@@ -149,6 +149,25 @@ class ActorRef:
 SYSTEM_ACTOR = ActorRef(kind="system", identity="terrarium")
 
 
+# Status reason of a Drive whose turn the user interrupted.
+USER_INTERRUPTED_REASON = "user_interrupted"
+
+
+@dataclass(frozen=True)
+class DriveStatusChange:
+    """The change that gave a Drive its current status."""
+
+    before: DriveStatus | None
+    by: ActorRef
+    at: datetime
+
+    def __post_init__(self) -> None:
+        if self.before is not None:
+            _require_status(self.before, "status_change.before")
+        _require_actor(self.by, "status_change.by")
+        _require_aware(self.at, "status_change.at", allow_none=False)
+
+
 @dataclass(frozen=True)
 class DriveRecord:
     """The canonical, revisioned commitment (design §3.2)."""
@@ -186,6 +205,8 @@ class DriveRecord:
     expires_at: datetime | None = None
     dependency_ids: tuple[str, ...] = ()
     policy_options: dict[str, Any] = field(default_factory=dict)
+    # None in records written before the change was kept.
+    status_change: DriveStatusChange | None = None
 
     def __post_init__(self) -> None:
         _require_nonempty(self.drive_id, "drive_id")
@@ -207,10 +228,33 @@ class DriveRecord:
         _require_aware(self.updated_at, "updated_at", allow_none=False)
         _require_aware(self.not_before, "not_before")
         _require_aware(self.expires_at, "expires_at")
+        if self.status_change is not None and not isinstance(
+            self.status_change, DriveStatusChange
+        ):
+            raise DriveValidationError("status_change must be a DriveStatusChange")
         if not isinstance(self.dependency_ids, tuple):
             raise DriveValidationError("dependency_ids must be a tuple")
         for dep in self.dependency_ids:
             _require_nonempty(dep, "dependency_ids entry")
+
+
+def with_status(
+    record: DriveRecord,
+    status: DriveStatus,
+    *,
+    by: ActorRef,
+    at: datetime,
+    reason: str | None,
+) -> DriveRecord:
+    """The record in ``status``, with who changed it and when.
+
+    A record that has the status already keeps its last change.
+    """
+    changed = record
+    if record.status is not status:
+        change = DriveStatusChange(before=record.status, by=by, at=at)
+        changed = replace(record, status=status, status_change=change)
+    return replace(changed, status_reason=reason)
 
 
 @dataclass(frozen=True)

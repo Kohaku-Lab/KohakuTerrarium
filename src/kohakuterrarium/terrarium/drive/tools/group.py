@@ -18,6 +18,7 @@ from kohakuterrarium.terrarium.channels.channels import DRIVE_SERVICE_KEY
 from kohakuterrarium.terrarium.drive.errors import DriveError
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveRecord
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DriveQuery
+from kohakuterrarium.terrarium.drive.tools.common import last_change
 from kohakuterrarium.terrarium.drive.tools.self_service import (
     _drive_error_result,
     _err,
@@ -78,6 +79,7 @@ async def _summary(call: _GroupDriveCall, record: DriveRecord) -> dict[str, Any]
         "kind": record.kind,
         "title": record.title,
         "status": record.status.value,
+        "last_change": last_change(call.gctx, record),
         "revision": record.revision,
         "scope_type": record.scope_type,
         "scope_id": record.scope_id,
@@ -117,7 +119,10 @@ class GroupDriveTool(BaseTool):
 
     @property
     def description(self) -> str:
-        return "Administer this graph's drives (create/list/assign/wake/retire/replay)"
+        return (
+            "Administer this graph's drives (create/list/assign/wake/retire/replay); "
+            "wake also runs a paused, blocked or cancelled one again"
+        )
 
     def get_parameters_schema(self) -> dict:
         return {

@@ -17,7 +17,7 @@ from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
     default_registrations,
 )
-from kohakuterrarium.terrarium.drive.models import ActorRef
+from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 from kohakuterrarium.terrarium.drive.tools.group import GroupDriveTool
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -164,6 +164,21 @@ class TestGraphAdmin:
                 {"action": "wake", "drive_id": did}, context=_ctx(engine, root)
             )
             assert wake.error is None, wake.error
+            # wake runs a cancelled drive again and says who did it.
+            runtime = engine._drive_runtime.manager_for(root.graph_id)
+            now = await runtime.get_drive(did)
+            await runtime.transition(
+                did,
+                DriveStatus.CANCELLED,
+                expected_revision=now.revision,
+                actor=ActorRef("user", "bob"),
+            )
+            wake = await tool._execute(
+                {"action": "wake", "drive_id": did}, context=_ctx(engine, root)
+            )
+            body = _body(wake)
+            assert body["status"] == "active"
+            assert body["last_change"].startswith("Started again by root, ")
         finally:
             await engine.shutdown()
 

@@ -1,7 +1,6 @@
 """Shared helpers and base tool for the self-service Drive tools."""
 
 from typing import Any
-from uuid import uuid4
 
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -9,7 +8,6 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
-from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.terrarium.channels.channels import DRIVE_SERVICE_KEY
 from kohakuterrarium.terrarium.drive.errors import (
     DriveConflictError,
@@ -21,14 +19,23 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveRegistrationIncompatibleError,
     DriveRegistrationNotFoundError,
 )
-from kohakuterrarium.terrarium.drive.models import ActorRef, DriveRecord
+from kohakuterrarium.terrarium.drive.models import (
+    ActorRef,
+    DriveAssignment,
+    DriveRecord,
+)
+from kohakuterrarium.terrarium.drive.policy import DriveCapability
+from kohakuterrarium.terrarium.drive.status_change import (
+    change_text,
+    change_time,
+    change_to_dict,
+)
 from kohakuterrarium.terrarium.tools.context import (
+    GroupContext,
     GroupToolError,
     resolve_group_context,
 )
-from kohakuterrarium.utils.logging import get_logger
-
-logger = get_logger(__name__)
+from kohakuterrarium.terrarium.tools.permission import holds_drive_below
 
 
 class _DriveCall:
@@ -37,21 +44,41 @@ class _DriveCall:
     __slots__ = (
         "manager",
         "runtime",
-        "engine",
+        "gctx",
         "caller",
         "actor",
         "graph_id",
         "is_privileged",
     )
 
-    def __init__(self, manager, runtime, engine, caller) -> None:
+    def __init__(self, manager: Any, runtime: Any, gctx: GroupContext) -> None:
         self.manager = manager
         self.runtime = runtime
-        self.engine = engine
-        self.caller = caller
+        self.gctx = gctx
+        self.caller = caller = gctx.caller
         self.actor = ActorRef("creature", caller.creature_id)
         self.graph_id = caller.graph_id
         self.is_privileged = bool(getattr(caller, "is_privileged", False))
+
+    def holds(self, record: DriveRecord, assignment: DriveAssignment | None) -> bool:
+        """Whether the Drive is the caller's own or of a creature below it."""
+        found = _holders(record, assignment)
+        return self.caller.creature_id in found or holds_drive_below(self.gctx, found)
+
+    def grants(
+        self, record: DriveRecord, assignment: DriveAssignment | None
+    ) -> frozenset[DriveCapability]:
+        """Control of the status when a creature below the caller has the Drive."""
+        if holds_drive_below(self.gctx, _holders(record, assignment)):
+            return frozenset({DriveCapability.TRANSITION})
+        return frozenset()
+
+
+def _holders(record: DriveRecord, assignment: DriveAssignment | None) -> set[str]:
+    found = {record.owner.identity} if record.owner.kind == "creature" else set()
+    if assignment is not None and assignment.assignee_creature_id is not None:
+        found.add(assignment.assignee_creature_id)
+    return found
 
 
 def _resolve_call(ctx: ToolContext | None) -> _DriveCall:
@@ -63,7 +90,7 @@ def _resolve_call(ctx: ToolContext | None) -> _DriveCall:
     manager = runtime.manager_for(gctx.caller.graph_id)
     if manager is None:
         raise GroupToolError("no Drive manager is available for this graph")
-    return _DriveCall(manager, runtime, gctx.engine, gctx.caller)
+    return _DriveCall(manager, runtime, gctx)
 
 
 def _err(message: str) -> ToolResult:
@@ -87,14 +114,14 @@ def _format_drive(summary: dict[str, Any]) -> str:
         f"Owner: {summary['owner']} | Assignee: {_format_value(summary.get('assignee'))}",
         f"Scope: {summary['scope_type']}:{summary['scope_id']} | Priority: {summary['priority']}",
     ]
+    if summary.get("last_change"):
+        lines.insert(2, summary["last_change"])
     if summary.get("availability") is not None:
         lines.append(f"Availability: {summary['availability']}")
     if summary.get("durability") is not None:
         lines.append(f"Durability: {summary['durability']}")
     if summary.get("proposal") is not None:
         lines.append(f"Proposal: {summary['proposal']}")
-    if summary.get("notice"):
-        lines.append(f"Notice: {summary['notice']}")
     actions = summary.get("allowed_actions") or []
     if actions:
         lines.append(f"Allowed actions: {_format_value(actions)}")
@@ -156,6 +183,14 @@ def _drive_error_result(exc: DriveError) -> ToolResult:
     return _err(f"invalid: {exc}")
 
 
+def last_change(gctx: GroupContext, record: DriveRecord) -> str:
+    """Who gave the Drive its status, and when; empty when not known."""
+    change = change_to_dict(record)
+    names = {cid: c.name for cid, c in gctx.engine._creatures.items()}
+    text = change_text(change, names)
+    return f"{text}, {change_time(change)}" if text else ""
+
+
 def _record_summary(call: _DriveCall, record: DriveRecord) -> dict[str, Any]:
     """Build a bounded authorized summary without exposing the raw Drive spec."""
     return {
@@ -163,6 +198,7 @@ def _record_summary(call: _DriveCall, record: DriveRecord) -> dict[str, Any]:
         "kind": record.kind,
         "title": record.title,
         "status": record.status.value,
+        "last_change": last_change(call.gctx, record),
         "revision": record.revision,
         "scope_type": record.scope_type,
         "scope_id": record.scope_id,
@@ -184,34 +220,14 @@ async def _summary_with_actions(
     )
     summary["allowed_actions"] = list(
         call.manager.allowed_actions(
-            call.actor, record, assignment, is_privileged=call.is_privileged
+            call.actor,
+            record,
+            assignment,
+            is_privileged=call.is_privileged,
+            extra_grants=call.grants(record, assignment),
         )
     )
     return summary
-
-
-async def note_overridden_pause(call: Any, record: DriveRecord) -> str:
-    """Show the user that a creature resumed a drive they had paused.
-
-    Returns what the creature is told about it.
-    """
-    router = getattr(call.caller.agent, "output_router", None)
-    if router is not None:
-        # A card, because the session keeps it for a user who is away.
-        event = OutputEvent(
-            type="card",
-            id=f"drive_{uuid4().hex[:12]}",
-            payload={
-                "title": f"{call.caller.name} resumed a Drive you had paused",
-                "body": record.title,
-                "accent": "warning",
-            },
-        )
-        try:
-            await router.emit(event)
-        except Exception as exc:
-            logger.warning("Drive notice not shown", error=str(exc), exc_info=True)
-    return "The user had paused this drive. Tell them that you resumed it, and why."
 
 
 class _BaseDriveTool(BaseTool):

@@ -11,8 +11,11 @@ from dataclasses import replace
 from typing import Any
 
 import kohakuterrarium.terrarium.drive.wire as drive_wire
-from kohakuterrarium.terrarium.drive.acl import DriveOperation, authorize
-from kohakuterrarium.terrarium.drive.delivery.delivery import USER_INTERRUPTED_REASON
+from kohakuterrarium.terrarium.drive.acl import (
+    DriveCapability,
+    DriveOperation,
+    authorize,
+)
 from kohakuterrarium.terrarium.drive.errors import (
     DriveConflictError,
     DriveError,
@@ -24,13 +27,12 @@ from kohakuterrarium.terrarium.drive.errors import (
 )
 from kohakuterrarium.terrarium.drive.models import (
     SYSTEM_ACTOR,
+    USER_INTERRUPTED_REASON,
     ActorRef,
     DriveRecord,
     DriveStatus,
 )
 from kohakuterrarium.terrarium.drive.policy import (
-    USER_INTERRUPT_OPERATION,
-    paused_by_user,
     validate_transition,
 )
 from kohakuterrarium.terrarium.drive.repository.repository import (
@@ -68,6 +70,8 @@ class DriveManagerOps:
         status_reason: str | None,
         idempotency_key: str | None,
         is_privileged: bool,
+        extra_grants: frozenset[DriveCapability] = frozenset(),
+        operation: str = "transition",
     ) -> tuple[DriveRecord, bool]:
         """Authorize and commit against one snapshot; replay has no new effects."""
         fresh = False
@@ -86,10 +90,11 @@ class DriveManagerOps:
                 self._snapshot,
                 is_privileged=is_privileged,
                 target_status=target,
+                extra_grants=extra_grants,
             )
             require_revision(current, expected_revision)
             self._validate_registration_transition(
-                current, target, {"operation": "transition"}
+                current, target, {"operation": operation}
             )
             mutation, record = build_transition(
                 current,
@@ -98,7 +103,7 @@ class DriveManagerOps:
                 terminal_evidence=None,
                 status_reason=status_reason,
                 extra_transitions=self._registration_extra_transitions(current.kind),
-                operation="transition",
+                operation=operation,
                 now=now,
                 mint=self._mint,
             )
@@ -131,7 +136,7 @@ class DriveManagerOps:
                 expected_revision=record.revision,
                 actor=SYSTEM_ACTOR,
                 status_reason=USER_INTERRUPTED_REASON,
-                operation=USER_INTERRUPT_OPERATION,
+                operation="user_interrupt_pause",
             )
         except DriveError as exc:
             # The acknowledgement already blocks self-continuation.
@@ -148,10 +153,6 @@ class DriveManagerOps:
                 "reason": USER_INTERRUPTED_REASON,
             },
         )
-
-    async def is_paused_by_user(self, drive_id: str) -> bool:
-        """Whether the user paused this drive and the pause still holds."""
-        return paused_by_user(await self._repo.list_audit(drive_id))
 
     async def resume_user_interrupted(self, creature_id: str) -> tuple[str, ...]:
         """Reactivate and redeliver the drives a user interrupt paused.

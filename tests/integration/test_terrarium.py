@@ -2946,7 +2946,7 @@ class TestTerrariumIntegration:
     async def test_drive_delivery_waits_for_startup_trigger(
         self, patched_llm, tmp_path
     ):
-        """Respect startup restoration, assignee waiting/resume, and owner pause.
+        """Respect startup restoration, waiting, and pauses that either side ends.
 
         Chats that wake the saved creature then share nothing with its startup
         turns: not the reply, the history, the resumed session, or a rerun.
@@ -3061,6 +3061,9 @@ class TestTerrariumIntegration:
                 expected_revision=current.revision,
                 actor=actor,
             )
+            # The creature may resume what the user paused; its spent budget
+            # still gives it no turn, and the user may pause it again.
+            before_resume = await manager.list_deliveries(record.drive_id)
             result = await worker.agent.registry.get_tool("drive_transition").execute(
                 {
                     "drive_id": record.drive_id,
@@ -3069,10 +3072,20 @@ class TestTerrariumIntegration:
                 },
                 context=_ctx_for(LocalTerrariumService(engine), "worker"),
             )
-            assert result.error is not None
-            assert (
-                await manager.get_drive(record.drive_id)
-            ).status is DriveStatus.PAUSED
+            assert result.error is None, result.error
+            assert "Resumed by worker, " in result.output
+            await manager._scan_ready()
+            await manager.dispatcher.dispatch_once()
+            await manager.dispatcher.drain()
+            assert await manager.list_deliveries(record.drive_id) == before_resume
+            resumed = await manager.get_drive(record.drive_id)
+            paused = await manager.transition(
+                record.drive_id,
+                DriveStatus.PAUSED,
+                expected_revision=resumed.revision,
+                actor=actor,
+            )
+            assert paused.status_change.by == actor
             before_completion = await manager.list_deliveries(record.drive_id)
             completed = await LocalTerrariumService(engine).propose_drive_transition(
                 record.drive_id,
