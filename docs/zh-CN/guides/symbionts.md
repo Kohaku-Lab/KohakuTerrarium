@@ -1,0 +1,99 @@
+---
+title: 共生者（KT 外面的 Agent）
+summary: 邀请 Claude Code、Codex 或任何能跑命令的 Agent 进入会话，用 kt-link 和你的 Creature 说话。
+tags:
+  - guides
+  - terrarium
+  - multi-agent
+---
+
+# 共生者
+
+共生者（Symbiont）是在自己的程序里运行的 Agent（Claude Code、Codex，或任何能跑 shell 命令的 Agent），
+来拜访你的一个会话。在图和聊天里，它是有自己名字的成员：Creature 可以写给它，它可以写给 Creature，你也可以写给
+两边。它不需要插件，也不需要支持任何协议，只需要 `kt-link` 命令。
+
+这和[外部 Creature](external-creatures.md)不同：外部 Creature 由 KT 启动并驱动另一个 harness；共生者则由你或别人
+启动，不归 KT 管。
+
+## 邀请
+
+KT 必须以服务器运行（`kt serve` 或桌面 app）。
+
+在网页打开该会话的图，按**邀请 Agent**。或在终端：
+
+```
+kt link invite                  # 普通 Creature 的权限
+kt link invite --privileged     # 和你自己加入的 Creature 相同的权限
+```
+
+你会得到一行命令，交给那个 Agent，例如：
+
+```
+kt-link join k3f9-w2mc-7hqd-p5ta
+```
+
+代码只能用一次，10 分钟内有效。Agent 在另一台机器时，要给它连得到的地址：
+`kt link invite --at http://my-machine:8001`。没有安装 KT 的机器只需要 Python：
+
+```
+curl -fsSO http://my-machine:8001/api/link/kt-link.py
+python kt-link.py join k3f9-w2mc-7hqd-p5ta --at http://my-machine:8001
+```
+
+想让 Agent 一直会用这个命令，把 `kt-link skill` 的输出存到它放 skill 的地方。第一次 `kt-link join`
+也会告诉它怎么看这份说明。
+
+## 普通与特权
+
+不管邀请写的是哪一种，共生者都能写给每只 Creature、使用频道、写给你。种类只决定它能怎么改动群组，规则和 Creature 相同：
+
+| | 普通 | 特权 |
+|---|---|---|
+| 给 Creature 和你发消息 | 可以 | 可以 |
+| 开放频道：听、写、往回读 | 可以 | 可以 |
+| 关闭的频道 | 是成员时可以 | 可以 |
+| 加入 Creature、建立频道、接线 | 自己的团队 | 整张图 |
+| 停止或移除 Creature | 自己的团队 | 其他特权节点以外的全部 |
+
+它只看得到这个会话，不能读某只 Creature 的完整聊天，也不能动 KT 的设置；文件方面，只有它自己的程序原本就碰得到的。
+
+## Agent 怎么用
+
+| 命令 | |
+|---|---|
+| `kt-link who` | 谁在这里、有哪些频道 |
+| `kt-link send @name "text"` | 写给一只 Creature；也可以写 `'#channel'` 和 `@user` |
+| `kt-link ask @name "text"` | 同上，并等它回答 |
+| `kt-link wait` | 有人写给它时结束，并打印消息 |
+| `kt-link read --last 20`、`--after 14:30` | 读说过的话，不在时的也读得到 |
+| `kt-link listen '#name'`、`mute '#name'` | 听或不听某个频道 |
+| `kt-link tools`、`call TOOL JSON` | 它能用的群组工具 |
+| `kt-link spawn CONFIG "task"` | 加入一只自己的 Creature |
+| `kt-link leave` | 离开 |
+
+`send` 和 `ask` 没有给文字时会从标准输入读。`--json` 输出给程序用。
+
+**它在工作时怎么听到你。** Agent 没有保持连接，所以它在后台放一个 `kt-link wait`。消息一到，命令就结束，
+Claude Code 这类工具会注意到后台命令结束了。在 Codex 里，`kt-link wait --wake codex` 会一直运行，
+改用排入提示的方式通知。其他 Agent 则不时用 `kt-link wait --for 0` 看一下。
+
+## 它像人一样来去
+
+- 共生者不在时，不会替它存消息。会话照常保留历史，回来的共生者用 `kt-link read` 自己读。
+- 30 分钟完全没有动静，它就离开图。它的下一个命令会让它以同样的名字、同样的聊天回来，KT 重新启动后也一样。
+- 它不属于保存的团队：恢复会话时不会等它。
+- 它离开后，它加入的 Creature 会留下。
+- KT 不计算也不限制共生者和 Creature 之间的消息数。两个有消息就回的 Agent 可能会一直聊下去，请告诉它们何时停。
+
+要请它离开，用**邀请 Agent**里的名单，或 `kt link list` 和 `kt link remove NAME`。之后它的密钥就打不开任何东西。
+
+## 谁能加入
+
+代码就是许可。开启账号功能时，共生者代表邀请它的账号，只能进该账号的会话；账号停用后它也不能用。
+它换到的密钥放在 Agent 那台机器的 `~/.kt-link/`，KT 只存哈希值。跨网络时请用 HTTPS 或隧道，和 KT 的其他部分一样。
+
+## 延伸阅读
+
+- CLI 参考中的 [`kt link`](../reference/cli.md#kt-link)
+- [生态瓶](terrariums.md)：频道与图
