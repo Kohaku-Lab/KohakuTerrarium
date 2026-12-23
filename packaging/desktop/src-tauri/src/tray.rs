@@ -37,8 +37,55 @@ pub fn draw_badge(rgba: &mut [u8], width: u32, height: u32, color: [u8; 3]) {
     }
 }
 
+/// A square RGBA image made smaller: each pixel is the mean of the area it covers.
+pub fn shrink(rgba: &[u8], side: u32, to: u32) -> Vec<u8> {
+    let edge = |at: u32| at as usize * side as usize / to as usize;
+    let mut small = Vec::with_capacity((to * to * 4) as usize);
+    for row in 0..to {
+        for column in 0..to {
+            let mut sums = [0u64; 4];
+            let mut pixels = 0;
+            for y in edge(row)..edge(row + 1) {
+                for x in edge(column)..edge(column + 1) {
+                    let at = (y * side as usize + x) * 4;
+                    let alpha = u64::from(rgba[at + 3]);
+                    for (sum, value) in sums.iter_mut().zip(&rgba[at..at + 3]) {
+                        *sum += u64::from(*value) * alpha;
+                    }
+                    sums[3] += alpha;
+                    pixels += 1;
+                }
+            }
+            let opaque = sums[3].max(1);
+            small.extend(sums[..3].iter().map(|sum| (sum / opaque) as u8));
+            small.push((sums[3] / pixels.max(1)) as u8);
+        }
+    }
+    small
+}
+
+/// The side of a tray icon in pixels, where the system does not scale it smoothly itself.
+fn tray_side() -> Option<u32> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSMICON};
+        // SAFETY: `GetSystemMetrics` only reads system state.
+        u32::try_from(unsafe { GetSystemMetrics(SM_CXSMICON) })
+            .ok()
+            .filter(|side| *side > 0)
+    }
+    #[cfg(not(windows))]
+    None
+}
+
 fn base_icon() -> Image<'static> {
-    tauri::include_image!("../../../src/kohakuterrarium/app_icon.png")
+    let full = tauri::include_image!("../../../src/kohakuterrarium/app_icon.png");
+    match tray_side() {
+        Some(side) if side < full.width() && full.width() == full.height() => {
+            Image::new_owned(shrink(full.rgba(), full.width(), side), side, side)
+        }
+        _ => full,
+    }
 }
 
 fn badged_icon(color: [u8; 3]) -> Image<'static> {
@@ -515,6 +562,29 @@ mod tests {
                 Entry::Separator => "-".into(),
             })
             .collect()
+    }
+
+    #[test]
+    fn a_smaller_icon_is_the_mean_of_what_it_covers() {
+        // Left half opaque red, right half transparent green.
+        let row = [
+            [200, 0, 0, 255],
+            [100, 0, 0, 255],
+            [0, 255, 0, 0],
+            [0, 255, 0, 0],
+        ];
+        let full: Vec<u8> = (0..4).flat_map(|_| row.concat()).collect();
+        assert_eq!(
+            shrink(&full, 4, 2),
+            [
+                [150, 0, 0, 255],
+                [0, 0, 0, 0],
+                [150, 0, 0, 255],
+                [0, 0, 0, 0]
+            ]
+            .concat()
+        );
+        assert_eq!(shrink(&full, 4, 1), [150, 0, 0, 127]);
     }
 
     #[test]

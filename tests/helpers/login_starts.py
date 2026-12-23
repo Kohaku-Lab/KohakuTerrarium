@@ -1,5 +1,6 @@
 """The start at login of either system, wherever a test runs, and a host to join."""
 
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -11,6 +12,9 @@ from kohakuterrarium.serving.at_login import entries, here, worker
 from tests.helpers.lab_sockets import address_of
 
 SYSTEMS = {"win32": entries.RunKey, "darwin": entries.LaunchAgents}
+if os.name == "posix":
+    # systemd wants a link, which a user of Windows may not make.
+    SYSTEMS["linux"] = entries.UserUnits
 
 
 def use_system(monkeypatch, name: str):
