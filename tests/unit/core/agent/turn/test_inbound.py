@@ -23,9 +23,9 @@ from kohakuterrarium.core.events import (
 )
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import replay_conversation
-from kohakuterrarium.session.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
+from tests.helpers.shown import ShownInOrder
 from tests.helpers.queued_turns import (
     CALL_GATE,
     queued_turns,
@@ -53,7 +53,7 @@ def store(tmp_path):
 
 def deliver(turns, text, event_type="group_send"):
     target = SimpleNamespace(name="queued", agent=turns.agent)
-    return deliver_direct(SimpleNamespace(name="lead"), target, text, event_type)
+    deliver_direct(SimpleNamespace(name="lead"), target, text, event_type)
 
 
 def message_from(source, text):
@@ -81,7 +81,7 @@ def rebuilt(store):
 class TestRecordedMessages:
     async def test_the_first_task_is_recorded_once_and_in_full(self, tmp_path, store):
         async with queued_turns(tmp_path, ["found it"], store=store) as turns:
-            await deliver(turns, LONG_TASK, "group_add_node")
+            deliver(turns, LONG_TASK, "group_add_node")
             await turns.settle()
             [event] = inbound_of(store)
             assert event["content"] == TASK_AS_READ
@@ -137,10 +137,7 @@ class TestRecordedMessages:
         self, tmp_path, store
     ):
         async with queued_turns(tmp_path, ["a", "b"], store=store) as turns:
-            turns.agent.output_router.add_secondary(
-                SessionOutput("queued", store, turns.agent)
-            )
-            await deliver(turns, LONG_TASK)
+            deliver(turns, LONG_TASK)
             await turns.settle()
             fired = {"trigger_id": "clock", "content": "tick"}
             turns.send(
@@ -166,6 +163,34 @@ class TestRecordedMessages:
             await turns.settle()
             assert as_shown(inbound_of(store)[-1])["trigger_id"] == "clock"
 
+    async def test_the_record_stands_between_the_two_replies(self, tmp_path, store):
+        """A message that came while a reply without a tool call was written."""
+
+        class Interrupting(ShownInOrder):
+            async def write_stream(self, chunk):
+                await super().write_stream(chunk)
+                if not getattr(self, "sent", False):
+                    self.sent = True
+                    turns.send(message_from("ann", "by the way"))
+
+        async with queued_turns(
+            tmp_path, ["the first reply", "the second reply"], store=store
+        ) as turns:
+            turns.agent.output_router.add_secondary(Interrupting())
+            turns.send("hello")
+            await turns.settle()
+            assert turns.llm.call_count == 2
+            rows = [
+                (row["type"], row["content"])
+                for row in store.get_events("queued")
+                if row["type"] in ("text_chunk", "inbound_message")
+            ]
+            assert rows == [
+                ("text_chunk", "the first reply"),
+                ("inbound_message", "[direct from ann] by the way"),
+                ("text_chunk", "the second reply"),
+            ]
+
     async def test_user_messages_are_not_recorded_a_second_time(self, tmp_path, store):
         async with queued_turns(tmp_path, ["hi"], store=store) as turns:
             turns.send("hello")
@@ -177,7 +202,8 @@ class TestRecordedMessages:
 class TestEditAndRegenerate:
     async def test_an_edit_of_a_later_turn_keeps_the_task(self, tmp_path, store):
         async with queued_turns(tmp_path, ["found", "v1", "v2"], store=store) as turns:
-            await deliver(turns, LONG_TASK)
+            deliver(turns, LONG_TASK)
+            await turns.settle()
             turns.send("explain")
             await turns.settle()
             assert await turns.agent.edit_and_rerun(-1, "explain shorter", turn_index=1)
@@ -192,7 +218,7 @@ class TestEditAndRegenerate:
         async with queued_turns(tmp_path, ["a", "b", "c"], store=store) as turns:
             turns.send("first")
             await turns.settle()
-            await deliver(turns, "by the way")
+            deliver(turns, "by the way")
             await turns.settle()
             assert await turns.agent.edit_and_rerun(-1, "changed", turn_index=1)
             await turns.settle()
@@ -202,7 +228,8 @@ class TestEditAndRegenerate:
         self, tmp_path, store
     ):
         async with queued_turns(tmp_path, ["a", "b", "c"], store=store) as turns:
-            await deliver(turns, LONG_TASK)
+            deliver(turns, LONG_TASK)
+            await turns.settle()
             turns.send("mine")
             await turns.settle()
             assert await turns.agent.edit_and_rerun(-1, "changed", user_position=0)
@@ -213,7 +240,7 @@ class TestEditAndRegenerate:
         async with queued_turns(tmp_path, ["a", "b", "again"], store=store) as turns:
             turns.send("first")
             await turns.settle()
-            await deliver(turns, LONG_TASK)
+            deliver(turns, LONG_TASK)
             await turns.settle()
             await turns.agent.regenerate_last_response()
             await turns.settle()
@@ -224,7 +251,7 @@ class TestEditAndRegenerate:
 
     async def test_a_new_answer_to_the_first_task_keeps_it(self, tmp_path, store):
         async with queued_turns(tmp_path, ["a", "again"], store=store) as turns:
-            await deliver(turns, LONG_TASK)
+            deliver(turns, LONG_TASK)
             await turns.settle()
             await turns.agent.regenerate_last_response()
             await turns.settle()

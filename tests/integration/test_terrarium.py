@@ -269,10 +269,7 @@ async def _events(service: LocalTerrariumService, sink: list) -> asyncio.Task:
 
 
 async def _settle() -> None:
-    """Drain the engine's deferred channel-trigger runner tasks.
-    ``connect`` / ``add_channel`` wiring spawns a task that performs
-    the actual channel ``subscribe()`` — it has not run yet when the
-    sync call returns. A few event-loop turns let it land."""
+    """Let the tasks that the engine has scheduled run."""
     for _ in range(5):
         await asyncio.sleep(0)
 
@@ -356,7 +353,6 @@ class TestTerrariumIntegration:
         assert info_carol.send_channels == ()
 
         # Broadcast on the live channel and capture engine events.
-        await _settle()  # let the receiver's async subscribe land
         events: list = []
         collector = await _events(service, events)
         env = service.engine._environments[gid]
@@ -383,7 +379,6 @@ class TestTerrariumIntegration:
         await service.stop_creature("bob")
         assert "bob_ops" not in ops._subscribers
         await service.start_creature("bob")
-        await _settle()
         assert set(ops._subscribers) == {"bob_ops"}
         assert [t["trigger_id"] for t in await service.list_triggers("bob")] == [
             "channel_bob_ops"
@@ -687,7 +682,6 @@ class TestTerrariumIntegration:
             },
             context=ctx,
         )
-        await _settle()
         # 5. send_channel — the privileged lead broadcasts on the wired
         # channel; the message lands in channel history + the worker's
         # subscription queue.
@@ -1858,7 +1852,6 @@ class TestTerrariumIntegration:
         await service.add_channel(gid, "relay", "host-helper relay")
         await service.connect("host", "helper", channel="relay")
         assert (await service.get_creature_info("helper")).listen_channels == ("relay",)
-        await _settle()  # let the receiver's subscribe task land
         env = engine._environments[gid]
         relay = env.shared_channels.get("relay")
         await relay.send(ChannelMessage(sender="host", content="ping"))
@@ -2036,7 +2029,6 @@ class TestTerrariumIntegration:
         # all three hold a subscription and all three queues receive
         # the send — the per-creature ChannelTrigger, not the channel
         # layer, is what filters a creature's own sends.
-        await _settle()
         env = engine._environments[gid]
         findings = env.shared_channels.get("findings")
         assert set(findings._subscribers) == {

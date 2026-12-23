@@ -179,7 +179,7 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個代理的 conversati
 `core/channel.py` 定義兩個原語：
 
 - `SubAgentChannel`：queue 結構，每則訊息一個消費者，FIFO。支援 `send` / `receive` / `try_receive`。
-- `AgentChannel`：broadcast。每個訂閱者透過 `ChannelSubscription` 持有自己的 queue。晚來的訂閱者拿不到舊訊息。
+- `AgentChannel`：broadcast。每個訂閱者透過 `ChannelSubscription` 持有自己的 queue。晚來的訂閱者拿不到舊訊息。生物在接上監聽的那一刻就訂閱，即使之後才啟動；啟動後會讀到這段期間的訊息。
 
 頻道存在 `ChannelRegistry` 裡，位置是 `environment.shared_channels` (生態瓶全域) 或 `session.channels` (生物私有)。自動建出來的頻道：每隻生物一條廣播頻道、以及 `report_to_root`。`ChannelTrigger` 把一條頻道接到代理的事件流，把進來的訊息轉成 `channel_message` 事件。
 

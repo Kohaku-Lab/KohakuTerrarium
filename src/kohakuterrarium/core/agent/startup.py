@@ -47,7 +47,6 @@ class AgentStartupMixin:
             tui_input.on_promote_job = self._promote_handle
 
         self._wire_trigger_notifications()
-        await self.trigger_manager.start_all()
         self._wire_completion_callbacks()
 
         self._running = True
@@ -59,6 +58,8 @@ class AgentStartupMixin:
             session_output.mark_running()
         # Fresh run: the startup trigger has not settled yet.
         self._startup_settled.clear()
+        # A running agent keeps what its triggers bring until the consumer starts.
+        await self.trigger_manager.start_all()
 
         # Initialize MCP client manager if mcp_servers configured
         await self._init_mcp()

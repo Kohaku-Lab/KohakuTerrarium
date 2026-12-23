@@ -357,6 +357,8 @@ and [concepts/multi-agent/privileged-node.md](../concepts/multi-agent/privileged
   Supports `send` / `receive` / `try_receive`.
 - `AgentChannel`: broadcast. Each subscriber holds its own queue via
   `ChannelSubscription`. Late subscribers miss old messages.
+  A creature subscribes in the moment it is wired to listen, also when it
+  starts later; it then reads what was sent meanwhile.
 
 Channels live in a `ChannelRegistry` under `environment.shared_channels`
 (terrarium-wide) or `session.channels` (per-creature private). Auto-

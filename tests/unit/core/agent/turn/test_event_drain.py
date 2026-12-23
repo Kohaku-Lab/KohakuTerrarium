@@ -18,6 +18,10 @@ from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
+from kohakuterrarium.terrarium.channels.channels import (
+    inject_channel_trigger,
+    remove_channel_trigger,
+)
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -57,7 +61,7 @@ async def busy(monkeypatch, tmp_path):
     """Build a started agent whose first round runs the slow tool."""
     made: list[Agent] = []
 
-    async def build(*replies):
+    async def build(*replies, start=True):
         llm = ScriptedLLM([CALL, *(replies or ("done",))])
         monkeypatch.setattr(
             agent_init, "create_llm_provider", lambda *a, **k: llm, raising=True
@@ -82,8 +86,9 @@ async def busy(monkeypatch, tmp_path):
         agent.slow = _SlowTool()
         agent.registry.register_tool(agent.slow)
         agent.executor.register_tool(agent.slow)
-        await agent.start()
         made.append(agent)
+        if start:
+            await agent.start()
         return agent
 
     yield build
@@ -125,6 +130,83 @@ def _direct(agent, sender, text):
         text,
         "group_send",
     )
+
+
+def _listen(agent, registry, channel="team"):
+    return inject_channel_trigger(
+        agent, subscriber_id="bob", channel_name=channel, registry=registry
+    )
+
+
+async def _say(channel, text, sender="alice"):
+    await channel.send(ChannelMessage(sender=sender, content=text))
+
+
+class TestChannelWiring:
+    """A creature hears its channel from the moment it is wired."""
+
+    async def test_a_message_sent_in_the_same_moment_is_read(self, busy):
+        agent = await busy()
+        agent.slow.release.set()
+        registry = ChannelRegistry()
+        channel = registry.get_or_create("team", "broadcast")
+        _listen(agent, registry)
+        await _say(channel, "right after the wiring")
+        await _started(agent)
+        await _idle(agent)
+        assert "right after the wiring" in _asked(agent, 0)
+
+    async def test_wiring_again_loses_and_repeats_nothing(self, busy):
+        agent = await busy()
+        registry, merged = ChannelRegistry(), ChannelRegistry()
+        old = registry.get_or_create("team", "broadcast")
+        new = merged.get_or_create("team", "broadcast")
+        _listen(agent, registry)
+        await _say(old, "apple")
+        _listen(agent, registry)
+        await _say(old, "berry")
+        # The listener moves to the channel of another graph.
+        _listen(agent, merged)
+        await _say(new, "cherry")
+        await _started(agent)
+        await _say(new, "damson")
+        await _hops()
+        agent.slow.release.set()
+        await _idle(agent)
+        read = _asked(agent, agent.llm.call_count - 1)
+        fruit = ("apple", "berry", "cherry", "damson")
+        at = [read.index(text) for text in fruit]
+        assert at == sorted(at)
+        assert [read.count(text) for text in fruit] == [1] * 4
+        assert (old.subscriber_count, new.subscriber_count) == (0, 1)
+
+    async def test_a_message_sent_before_the_wire_is_cut_is_read(self, busy):
+        agent = await busy()
+        agent.slow.release.set()
+        registry = ChannelRegistry()
+        channel = registry.get_or_create("team", "broadcast")
+        _listen(agent, registry)
+        await _say(channel, "goodbye")
+        remove_channel_trigger(agent, subscriber_id="bob", channel_name="team")
+        await _say(channel, "too late")
+        await _started(agent)
+        await _idle(agent)
+        read = _asked(agent, agent.llm.call_count - 1)
+        assert "goodbye" in read and "too late" not in read
+        assert channel.subscriber_count == 0
+
+    async def test_a_creature_that_starts_later_reads_what_came_before(self, busy):
+        agent = await busy(start=False)
+        agent.slow.release.set()
+        registry = ChannelRegistry()
+        channel = registry.get_or_create("team", "broadcast")
+        _listen(agent, registry)
+        await _say(channel, "before the start")
+        await _hops()
+        await agent.start()
+        await _started(agent)
+        await _idle(agent)
+        assert "before the start" in _asked(agent, 0)
 
 
 class TestRoundBoundary:

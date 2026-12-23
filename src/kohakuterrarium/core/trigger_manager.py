@@ -4,7 +4,7 @@ import asyncio
 import time
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Callable, Coroutine
+from typing import Any, Callable, Iterable, Coroutine
 from uuid import uuid4
 
 from kohakuterrarium.modules.trigger.base import BaseTrigger, weak_reference
@@ -242,7 +242,7 @@ class TriggerManager:
 
     async def start_all(self) -> None:
         """Start every registered trigger that lacks a run-loop task."""
-        for trigger_id, trigger in self._triggers.items():
+        for trigger_id, trigger in list(self._triggers.items()):
             if trigger_id not in self._tasks:
                 self._bind_host(trigger)
                 await trigger.start()
@@ -367,6 +367,13 @@ class TriggerManager:
         """
         self._fire_notification(trigger_id, event)
         return self._post_event(event)
+
+    def post_unread(self, trigger_id: str, events: Iterable[Any]) -> None:
+        """Queue events that a trigger had received when it was taken away."""
+        if self._post_event is None:
+            return
+        for event in events:
+            self._post_firing(trigger_id, event)
 
     def _post_backlog(self, trigger_id: str, trigger: BaseTrigger) -> None:
         """Queue everything else the trigger's source already holds."""
