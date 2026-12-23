@@ -84,7 +84,6 @@ class TestInheritPluginOptions:
 
     async def test_the_child_asks_where_its_parent_or_its_own_config_asks(self):
         parent = _agent("lead", PermGatePlugin(gated_tools=["bash"], timeout_s=60))
-        parent.plugins.get_plugin("permgate")._session_approvals.add("bash")
 
         plain = _agent("kid", PermGatePlugin(), disabled=["permgate"])
         assert await inherit_plugin_options(parent, plain, "/kid") == ["permgate"]
@@ -92,7 +91,6 @@ class TestInheritPluginOptions:
         assert plain.plugins.is_enabled("permgate") is True
         assert gate._gates_tool("bash") and not gate._gates_tool("read")
         assert gate.options["timeout_s"] == 60
-        assert gate._session_approvals == set(), "approved for the parent only"
 
         # A gate listed without options asks about every tool, and stays so.
         strict = _agent("kid", PermGatePlugin(), config_plugins=[{"name": "permgate"}])

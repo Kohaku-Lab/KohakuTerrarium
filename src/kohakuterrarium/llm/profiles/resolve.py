@@ -10,6 +10,7 @@ from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.llm.dialect import configured_api_dialect, validate_api_dialect
+from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles.api_keys import KEYS_PATH as KEYS_PATH
 from kohakuterrarium.llm.profiles.api_keys import KT_DIR as KT_DIR
 from kohakuterrarium.llm.profiles.api_keys import PROVIDER_KEY_MAP as PROVIDER_KEY_MAP
@@ -305,6 +306,7 @@ def _upgrade_bare_default(bare: str) -> str:
 
 @profile_update()
 def set_default_model(model_name: str) -> None:
+    login_consent.choose(model_name.partition("/")[0])
     _save_yaml(
         _serialize_user_data(
             load_presets(include_remote=False),
@@ -783,6 +785,18 @@ def _login_provider_for(profile_or_data: dict[str, Any] | LLMProfile) -> str:
     )
 
 
+def choose_login_of(selector: str | None) -> None:
+    """The user named this model, so a login that its provider needs may be read."""
+    if not selector:
+        return
+    try:
+        profile = get_profile(selector)
+    except ValueError:
+        return
+    if profile is not None:
+        login_consent.choose(profile.provider)
+
+
 def provider_available(provider: str) -> bool:
     """Whether a login or key for ``provider`` is there and may be used."""
     return _is_available(provider)
@@ -847,7 +861,9 @@ def list_all() -> list[dict[str, Any]]:
             "login_provider": profile.provider,
             "backend_type": profile.backend_type,
             "exclusive_to": _exclusive_to(profile.backend_type),
-            "available": _available(profile.provider),
+            # a login that waits is used once one of its models is chosen
+            "available": _available(profile.provider)
+            or login_consent.waiting(profile.provider),
             "source": source,
             "max_context": profile.max_context,
             "context_window": profile.context_window,

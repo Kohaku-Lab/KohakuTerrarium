@@ -39,6 +39,7 @@ REFUSAL = {
 # What a client needs before it can log in, or to log out.
 PUBLIC = {
     "/api/auth/capabilities",
+    "/api/auth/host",
     "/api/auth/login",
     "/api/auth/logout",
     "/api/auth/register",

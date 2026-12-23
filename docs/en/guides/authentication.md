@@ -151,6 +151,18 @@ socket with ``?kt_ticket=<ticket>``. A ticket works once, only for that path, fo
 30 seconds, and gives the socket the rights of the request: host token, user
 account and admin token. It does not appear in the server's log.
 
+**Entering the token in the browser.**  A page whose server wants its token asks
+for it at once, tests it and keeps it in the browser's storage. Tokens of this
+server and of other ones are changed under "Servers", which opens from the bottom
+of the sidebar, or from the settings on a phone.
+
+``GET /api/auth/host`` tells a caller that sends the host token the server's name
+and version, who is logged in, and whether the admin token it sent is right. It
+also sets a cookie for the pictures and downloads of the page, which a browser
+loads without headers. The cookie is derived from the token, is not readable by
+scripts, reads (``GET`` and ``HEAD``) but changes nothing, and stops working when
+the token changes.
+
 **Loopback bypass.**  Requests from ``127.0.0.1`` / ``::1`` skip L2
 by default (``loopback_bypass = true``).  This keeps the desktop app
 friction-free: your app doesn't need to know the token to talk to

@@ -74,6 +74,14 @@ class ShellInput:
 
     def send(self, target: "Entry", text: str, now: bool = False) -> None:
         """Sends a message; while the agent works it is queued (``now``: interrupt first)."""
+        if self.setup.hold(target, text):
+            return
+        self.deliver(target, text, self.composing.content(text, target), now)
+
+    def deliver(
+        self, target: "Entry", text: str, content: Any, now: bool = False
+    ) -> None:
+        """Hands a message to the creature; ``text`` is what the queue shows of it."""
         pending_id = None
         if self.is_busy(target):
             if now:
@@ -82,7 +90,6 @@ class ShellInput:
             target.view.queue(pending_id, text)
         cid = target.creature.creature_id
         self._sending[cid] = self._sending.get(cid, 0) + 1
-        content = self.composing.content(text, target)
         turn = self.spawn(
             target.agent.inject_input(content, source="cli", pending_id=pending_id)
         )
@@ -107,7 +114,8 @@ class ShellInput:
             self.app.notify("nothing queued", "info")
             return
         cancel = getattr(entry.agent, "cancel_pending", None)
-        if callable(cancel) and cancel(pending_id):
+        held = self.setup.forget(pending_id)
+        if held or (callable(cancel) and cancel(pending_id)):
             self.app.notify("queued message cancelled", "info")
         else:
             self.app.notify("too late: the agent already took it", "warning")

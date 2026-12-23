@@ -31,6 +31,7 @@ USUAL = {
     "/api/projects/": "conversations",
     "/api/files/": "files",
     "/api/setup/answered": "first-run guide",
+    "/api/setup/approvals": "whether creatures ask, as in /module-defaults",
     "/api/setup/dismiss": "first-run guide",
     "/api/setup/reopen": "first-run guide",
     "/api/setup/start": "first-run guide",

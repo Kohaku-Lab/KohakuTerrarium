@@ -734,7 +734,9 @@ describe("rail project drag", () => {
     expect(dragEvent(retainedRow, "dragover", sameProject, 29).defaultPrevented).toBe(true)
     await w.vm.$nextTick()
     expect(w.get(insertionLine).attributes("data-placement")).toBe("after")
-    expect(w.get(insertionLine).classes()).toEqual(expect.arrayContaining(["h-[3px]", "bg-iolite"]))
+    expect(w.get(insertionLine).classes()).toEqual(
+      expect.arrayContaining(["h-[3px]", "bg-iolite-mark"]),
+    )
     let rejectOrder
     projects.setSessionOrder.mockImplementationOnce(
       () =>

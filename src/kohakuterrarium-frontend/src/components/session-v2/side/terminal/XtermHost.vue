@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full min-h-0 flex flex-col pl-2 pt-1" :class="theme.dark ? 'bg-[#1a1a2e]' : 'bg-[#f7f5f2]'">
+  <div class="h-full min-h-0 flex flex-col pl-2 pt-1 bg-[var(--kg-code)]">
     <div ref="termEl" class="flex-1 min-h-0 min-w-0" />
   </div>
 </template>
@@ -13,6 +13,7 @@ import { WebLinksAddon } from "@xterm/addon-web-links"
 import "@xterm/xterm/css/xterm.css"
 
 import { useThemeStore } from "@/stores/theme"
+import { terminalTheme } from "@/utils/terminalTheme"
 import { openSocket } from "@/utils/wsUrl"
 
 /**
@@ -26,8 +27,6 @@ const props = defineProps({
 })
 const emit = defineEmits(["state"])
 
-const DARK = { background: "#1a1a2e", foreground: "#e0e0e0", cursor: "#e0e0e0", selectionBackground: "#44475a" }
-const LIGHT = { background: "#f7f5f2", foreground: "#3a3632", cursor: "#3a3632", selectionBackground: "#c8c4be" }
 const FONT = "'Consolas NF', 'CaskaydiaCove NF', 'JetBrainsMono NF', 'FiraCode NF', 'JetBrains Mono', 'Fira Code', Consolas, monospace"
 
 const theme = useThemeStore()
@@ -83,7 +82,7 @@ function disconnect() {
 }
 
 onMounted(async () => {
-  term = new Terminal({ allowProposedApi: true, cursorBlink: true, fontSize: 13, fontFamily: FONT, theme: theme.dark ? DARK : LIGHT })
+  term = new Terminal({ allowProposedApi: true, cursorBlink: true, fontSize: 13, fontFamily: FONT, theme: terminalTheme(theme.dark) })
   fit = new FitAddon()
   term.loadAddon(fit)
   term.loadAddon(new Unicode11Addon())
@@ -105,7 +104,7 @@ onMounted(async () => {
 watch(
   () => theme.dark,
   (dark) => {
-    if (term) term.options.theme = dark ? DARK : LIGHT
+    if (term) term.options.theme = terminalTheme(dark)
   },
 )
 watch(

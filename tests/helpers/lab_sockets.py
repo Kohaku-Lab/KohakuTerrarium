@@ -1,0 +1,112 @@
+"""A laboratory host and workers on this machine, connected by real WebSockets."""
+
+import asyncio
+from contextlib import asynccontextmanager
+
+from kohakuterrarium.laboratory._internal.client import ClientConnector
+from kohakuterrarium.laboratory._internal.host import HostEngine
+from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
+from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
+
+TOKEN = "lab-token"
+
+
+def address_of(host: HostEngine) -> str:
+    """The URL a worker on this machine reaches ``host`` at."""
+    return f"ws://127.0.0.1:{host._server.local_addr[1]}/"
+
+
+async def join(
+    host: HostEngine, name: str, token: str = TOKEN, *, over: "Wire | None" = None
+) -> ClientConnector:
+    """Connect a worker called ``name``; raises when the host refuses it."""
+    config = ClientConfig(
+        client_name=name,
+        host_url=over.address if over is not None else address_of(host),
+        token=token,
+        reconnect_initial_delay_seconds=0.1,
+    )
+    client = ClientConnector(config, WebSocketTransport())
+    await client.start()
+    return client
+
+
+@asynccontextmanager
+async def laboratory(*names: str, bind_host: str = "127.0.0.1", token: str = TOKEN):
+    """A running host, then one connected worker per name."""
+    config = HostConfig(bind_host=bind_host, bind_port=0, token=token)
+    host = HostEngine(config, WebSocketTransport())
+    await host.start()
+    workers = []
+    try:
+        for name in names:
+            workers.append(await join(host, name, token))
+        yield (host, *workers)
+    finally:
+        await asyncio.gather(*(one.stop() for one in workers))
+        await host.stop()
+
+
+class Wire:
+    """A line between one worker and the host that can go dead."""
+
+    def __init__(self, host: HostEngine) -> None:
+        self._port = host._server.local_addr[1]
+        self._through = asyncio.Event()
+        self._through.set()
+        self._lines: list[tuple] = []
+        self._tasks: list[asyncio.Task] = []
+
+    async def __aenter__(self) -> "Wire":
+        self._server = await asyncio.start_server(self._accept, "127.0.0.1", 0)
+        self.address = f"ws://127.0.0.1:{self._server.sockets[0].getsockname()[1]}/"
+        return self
+
+    async def __aexit__(self, *_exc) -> None:
+        self._server.close()
+        for task in self._tasks:
+            task.cancel()
+        for near, far in self._lines:
+            near.close()
+            far.close()
+
+    async def _accept(self, reader, writer) -> None:
+        await self._through.wait()
+        host_reader, host_writer = await asyncio.open_connection(
+            "127.0.0.1", self._port
+        )
+        line = (writer, host_writer)
+        self._lines.append(line)
+        for source, target in ((reader, host_writer), (host_reader, writer)):
+            self._tasks.append(asyncio.create_task(self._carry(line, source, target)))
+
+    async def _carry(self, line, source, target) -> None:
+        while data := await source.read(65536):
+            if self._through.is_set() and line in self._lines[-1:]:
+                target.write(data)
+
+    def go_dead(self) -> None:
+        """Swallow what is sent, without either end noticing."""
+        self._through.clear()
+
+    def cut_at_worker(self) -> None:
+        """End the connection for the worker; the host still takes it for alive."""
+        self._through.clear()
+        self._lines[-1][0].close()
+
+    def repair(self) -> None:
+        """Let new connections through; what was swallowed stays lost."""
+        self._through.set()
+
+
+class Heard:
+    """An extension that keeps the messages it gets and answers each."""
+
+    def __init__(self, node, namespace: str, answer=None) -> None:
+        self.messages = []
+        self._answer = answer if answer is not None else {"served": True}
+        node.register_app_extension(namespace, self._handle)
+
+    async def _handle(self, message):
+        self.messages.append(message)
+        return self._answer

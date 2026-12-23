@@ -29,7 +29,7 @@ class _Switch:
         self.is_open = is_open
         self.closed = False
 
-    async def close(self):
+    async def shut_down(self):
         self.closed = True
 
 
@@ -78,6 +78,7 @@ async def test_api_lifespan_records_ready_boundary(monkeypatch):
 
     async with api_app.lifespan(app):
         assert milestones == [("api_lifespan_ready", {"surface": "web"})]
+    assert app.state.remote_access.closed
 
 
 @pytest.mark.parametrize("outside, stops", [(False, True), (True, False)])

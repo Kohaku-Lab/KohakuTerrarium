@@ -19,6 +19,8 @@ from kohakuterrarium.terrarium.tools.status_text import render_group_status
 
 @register_builtin("group_status")
 class GroupStatusTool(GroupTool):
+    changes_nothing = True
+
     @property
     def tool_name(self) -> str:
         return "group_status"

@@ -11,7 +11,7 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandResult,
 )
 from kohakuterrarium.skills import Skill
-from kohakuterrarium.studio.attach.input_ops import _process_input
+from kohakuterrarium.studio.node.attach.input_ops import _process_input
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.creature.typed_input import (

@@ -1,6 +1,7 @@
 /**
  * The one slash-menu keyboard policy both hosts drive; returns whether the event
  * was consumed (so it must not reach the composer's submit-on-Enter path).
+ * `choose(entry, { complete })` gets `complete` for Tab, which only writes the name.
  */
 export function handleSlashKeydown(
   event,
@@ -19,7 +20,7 @@ export function handleSlashKeydown(
     const selected = entries[selectedIndex]
     if (selected) {
       event.preventDefault()
-      choose(selected)
+      choose(selected, { complete: event.key === "Tab" })
       return true
     }
   }

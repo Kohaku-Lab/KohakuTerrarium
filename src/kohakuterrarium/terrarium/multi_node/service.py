@@ -32,7 +32,6 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from kohakuterrarium.errors import ChannelRenameError
-from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory.streams import StreamDemux
 from kohakuterrarium.terrarium.drive.multi_node.homes import DriveRouteCache
@@ -65,12 +64,16 @@ from kohakuterrarium.terrarium.multi_node.replication import (
     local_broadcast_adapter,
     record_cross_sub,
 )
+from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim
 from kohakuterrarium.terrarium.multi_node.runtime_options import (
     MultiNodeRuntimeOptionsMixin,
 )
 from kohakuterrarium.terrarium.multi_node.routing import (
+    GraphHomeIntegrityError,
+    bind_home,
     creature_graph_id,
+    graph_homes,
     list_creatures_fanout,
     purge_node_caches,
     resolve_cluster_target,
@@ -87,6 +90,7 @@ from kohakuterrarium.terrarium.service.service import (
     TerrariumService,
 )
 from kohakuterrarium.terrarium.service.dto import BranchMutationResult
+from kohakuterrarium.terrarium.service.node.calls import MultiNodeCallsMixin
 from kohakuterrarium.terrarium.service.pearls import MultiNodePearlServiceMixin
 from kohakuterrarium.terrarium.service.subagent import MultiNodeSubagentServiceMixin
 from kohakuterrarium.terrarium.graph.topology import (
@@ -106,6 +110,7 @@ class CrossNodeNotSupportedError(RuntimeError):
 
 
 class MultiNodeTerrariumService(
+    MultiNodeCallsMixin,
     MultiNodeHistoryServiceMixin,
     MultiNodePearlServiceMixin,
     MultiNodeSubagentServiceMixin,
@@ -131,6 +136,8 @@ class MultiNodeTerrariumService(
         self._demux = StreamDemux(host)
         # Per worker, why it did not answer the last creature list.
         self._unanswered: dict[str, str] = {}
+        # (worker, id) of what a worker names although another one runs it.
+        self._disputed: set[tuple[str, str]] = set()
         self._remotes: dict[str, RemoteTerrariumService] = {}
         self._membership_epoch = 0
         self._home: dict[str, str] = {}  # creature_id → node_id
@@ -297,21 +304,24 @@ class MultiNodeTerrariumService(
 
     async def list_graphs(self) -> tuple[GraphTopology, ...]:
         results: list[GraphTopology] = []
-        for node_id, svc in list(self._remotes.items()):
-            try:
-                results.extend(await svc.list_graphs())
-            except Exception:
-                logger.exception("list_graphs failed on %s", node_id)
+        for node_id, answer in await ask_each(
+            (node_id, svc.list_graphs()) for node_id, svc in self._remotes.items()
+        ):
+            if isinstance(answer, BaseException):
+                logger.warning("list_graphs failed on %s", node_id, exc_info=answer)
+            else:
+                results.extend(answer)
         return tuple(results)
 
     async def status_snapshot(self) -> dict[str, Any]:
         snap: dict[str, Any] = {}
-        for node_id, svc in list(self._remotes.items()):
-            try:
-                snap[node_id] = await svc.status_snapshot()
-            except Exception:
-                logger.exception("status_snapshot failed on %s", node_id)
-                snap[node_id] = {"error": "unreachable"}
+        for node_id, answer in await ask_each(
+            (node_id, svc.status_snapshot()) for node_id, svc in self._remotes.items()
+        ):
+            if isinstance(answer, BaseException):
+                logger.warning("status_snapshot failed on %s", node_id, exc_info=answer)
+                answer = {"error": "unreachable"}
+            snap[node_id] = answer
         return snap
 
     # ------------------------------------------------------------------
@@ -335,15 +345,11 @@ class MultiNodeTerrariumService(
             return None
 
     async def get_graph(self, graph_id: str) -> GraphTopology | None:
-        # Ask each connected worker — the host hosts no graphs.
-        for svc in list(self._remotes.values()):
-            try:
-                g = await svc.get_graph(graph_id)
-            except ServiceNotAvailableError:
-                continue
-            if g is not None:
-                return g
-        return None
+        try:
+            node_id = await self._resolve_graph_home(graph_id)
+        except KeyError:
+            return None
+        return await self.service_for(node_id).get_graph(graph_id)
 
     async def list_channels(self, graph_id: str) -> tuple[ChannelInfo, ...]:
         """Thin delegator to :func:`multi_node_channels.list_channels`."""
@@ -388,7 +394,12 @@ class MultiNodeTerrariumService(
             name=name,
             enroll=enroll,
         )
-        self._home[info.creature_id] = on_node
+        if graph_homes(self).get(info.graph_id, on_node) != on_node:
+            raise GraphHomeIntegrityError(
+                f"{on_node!r} answered with graph {info.graph_id!r} of another worker"
+            )
+        if not bind_home(self, info.creature_id, on_node):
+            return info
         identity = (info.graph_id, on_node, info.creature_id)
         self._creature_name_cache.setdefault(info.creature_id, set()).add(identity)
         self._creature_name_cache.setdefault(info.name, set()).add(identity)

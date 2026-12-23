@@ -5,10 +5,13 @@ public so clients can load the authentication UI and determine host requirements
 Loopback bypass affects only this host-token layer; admin and user checks still apply.
 """
 
+import hashlib
+import hmac
 import secrets
 from typing import Any, Awaitable, Callable
 from urllib.parse import unquote
 
+from starlette.requests import HTTPConnection
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api.auth.asset_token import scope_has_valid_asset_token
@@ -29,6 +32,10 @@ _UNGATED_PREFIXES: tuple[str, ...] = (
     "/healthz",
     "/readyz",
 )
+
+
+# Tells a client whether the token it sends is right, so the cookie does not count there.
+_TOKEN_CHECK_PATH = "/api/auth/host"
 
 
 # Static SPA resources stay public so a remote browser can load the login flow
@@ -100,14 +107,20 @@ class HostTokenMiddleware:
             await self._app(scope, receive, send)
             return
 
+        # Pictures and downloads are loaded by the browser itself, without headers.
+        if _reads_with_host_cookie(scope, cfg.host_token):
+            await self._app(scope, receive, send)
+            return
+
         # HTTP and WebSocket handshakes carry host credentials in different shapes.
         if scope["type"] == "http":
-            supplied = _bearer_from_http_headers(scope)
+            valid = sends_host_token(scope, cfg.host_token)
         else:
             # Prefer WebSocket subprotocol credentials over the query fallback.
             supplied = _token_from_ws_handshake(scope)
+            valid = _constant_time_match(supplied, cfg.host_token)
 
-        if not supplied or not _constant_time_match(supplied, cfg.host_token):
+        if not valid:
             await _reject(scope, send)
             return
 
@@ -124,6 +137,34 @@ def _resolve_config(scope: Scope) -> AuthConfig:
     if isinstance(cached, AuthConfig):
         return cached
     return load_auth_config()
+
+
+def host_cookie(scope: Scope, host_token: str) -> tuple[str, str]:
+    """Name and value of the cookie that stands for ``host_token`` in a browser.
+
+    The value cannot be turned back into the token and changes with it. The name
+    holds the port, because servers on one machine share their cookies.
+    """
+    server = scope.get("server") or ("", 0)
+    value = hmac.new(host_token.encode(), b"kt-host-cookie", hashlib.sha256)
+    return f"kt_host_{server[1] or 0}", value.hexdigest()
+
+
+def sends_host_token(scope: Scope, host_token: str) -> bool:
+    """Whether the headers of an HTTP request carry ``host_token``."""
+    supplied = _bearer_from_http_headers(scope)
+    return bool(supplied) and _constant_time_match(supplied, host_token)
+
+
+def _reads_with_host_cookie(scope: Scope, host_token: str) -> bool:
+    """Whether a GET or HEAD request brings the host cookie."""
+    if scope["type"] != "http" or scope.get("method", "") not in ("GET", "HEAD"):
+        return False
+    if scope.get("path", "") == _TOKEN_CHECK_PATH:
+        return False
+    name, value = host_cookie(scope, host_token)
+    supplied = HTTPConnection(scope).cookies.get(name, "")
+    return bool(supplied) and _constant_time_match(supplied, value)
 
 
 def _is_loopback_client(scope: Scope) -> bool:
@@ -248,6 +289,7 @@ async def _reject(scope: Scope, send: Send) -> None:
             (b"content-length", str(len(body)).encode("ascii")),
             # Standards-aware clients can use this challenge to request credentials.
             (b"www-authenticate", b'Bearer realm="kohakuterrarium"'),
+            (b"x-auth-required", b"host"),
         ]
         await send({"type": "http.response.start", "status": 401, "headers": headers})
         await send({"type": "http.response.body", "body": body})
@@ -267,4 +309,4 @@ _Callable = Callable
 _Any = Any
 
 
-__all__ = ["HostTokenMiddleware"]
+__all__ = ["HostTokenMiddleware", "host_cookie", "sends_host_token"]

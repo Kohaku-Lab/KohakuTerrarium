@@ -38,6 +38,26 @@ class LabNotifier(Protocol):
 
 
 @runtime_checkable
+class LabLink(Protocol):
+    """A node that numbers its connections to the host."""
+
+    @property
+    def link(self) -> int: ...
+
+    async def linked(self) -> int: ...
+
+    async def notify_over(
+        self,
+        link: int,
+        *,
+        to_node: str,
+        namespace: str,
+        type: str,
+        body: Any = None,
+    ) -> None: ...
+
+
+@runtime_checkable
 class LabRegistrar(Protocol):
     """APP extension registration capability."""
 
@@ -51,4 +71,4 @@ class LabNode(LabSender, LabNotifier, LabRegistrar, Protocol):
     """Combined request, notification, and extension-registration capability."""
 
 
-__all__ = ["LabNode", "LabNotifier", "LabRegistrar", "LabSender"]
+__all__ = ["LabLink", "LabNode", "LabNotifier", "LabRegistrar", "LabSender"]

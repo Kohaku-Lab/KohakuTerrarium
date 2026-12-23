@@ -1,0 +1,332 @@
+.ktui-chart {
+  margin: 0;
+  min-width: 0;
+}
+.ktui-chart-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+.ktui-chart-names {
+  min-width: 0;
+}
+.ktui-chart-note {
+  display: block;
+  font-size: 0.6875rem;
+  color: var(--kg-muted);
+}
+.ktui-chart-switch {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: -0.25rem -0.25rem 0 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: none;
+  color: var(--kg-muted);
+  cursor: pointer;
+}
+.ktui-chart-switch:hover,
+.ktui-chart-switch[aria-pressed="true"] {
+  background: var(--kg-wash-iolite);
+  color: var(--kg-ink-iolite);
+}
+.ktui-chart-switch:focus-visible,
+.ktui-chart-box:focus-visible,
+.ktui-chart-table:focus-visible {
+  outline: 2px solid var(--kg-mark-iolite);
+  outline-offset: 2px;
+  border-radius: 0.375rem;
+}
+@media (pointer: coarse) {
+  .ktui-chart-switch {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: -0.75rem -0.5rem -0.5rem 0;
+  }
+}
+.ktui-chart-box {
+  position: relative;
+  width: 100%;
+  touch-action: pan-y;
+}
+.ktui-chart-box:focus {
+  outline: none;
+}
+.ktui-chart-svg {
+  display: block;
+  overflow: visible;
+}
+.ktui-chart-rule {
+  stroke: var(--kg-line);
+  shape-rendering: crispEdges;
+}
+.ktui-chart-zero {
+  stroke: var(--kg-line-strong);
+}
+.ktui-chart-tick,
+.ktui-chart-value,
+.ktui-chart-end,
+.ktui-chart-axis-label {
+  font-size: 11px;
+  fill: var(--kg-muted);
+}
+.ktui-chart-tick {
+  font-variant-numeric: tabular-nums;
+}
+.ktui-chart-value,
+.ktui-chart-end,
+.ktui-chart-on {
+  fill: var(--kg-text);
+}
+/* A grid line stops at a number or name that lies on it. */
+.ktui-chart-value,
+.ktui-chart-place {
+  paint-order: stroke;
+  stroke: var(--v2-canvas, var(--kg-card));
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.ktui-chart-band {
+  fill: color-mix(in srgb, var(--kg-text) 6%, transparent);
+}
+.ktui-chart-cross {
+  stroke: var(--kg-muted);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.ktui-chart-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ktui-chart-quiet {
+  stroke-width: 1.25;
+}
+.ktui-chart-area {
+  opacity: 0.12;
+}
+.ktui-chart-dot {
+  stroke: var(--v2-canvas, var(--kg-card));
+  stroke-width: 2;
+}
+.ktui-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.875rem;
+  margin-bottom: 0.375rem;
+  font-size: 0.6875rem;
+  color: var(--kg-text-2);
+}
+.ktui-chart-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ktui-chart-key {
+  flex: none;
+  width: 0.75rem;
+  height: 2px;
+  border-radius: 1px;
+}
+.ktui-chart-key-dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 2px;
+}
+.ktui-chart-tip {
+  position: absolute;
+  z-index: 2;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--kg-line-strong);
+  border-radius: 0.375rem;
+  background: var(--kg-card);
+  color: var(--kg-text);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.14);
+}
+.ktui-chart-tip-title {
+  color: var(--kg-muted);
+  overflow-wrap: anywhere;
+}
+.ktui-chart-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.ktui-chart-tip-row b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ktui-chart-tip-row span {
+  color: var(--kg-text-2);
+  overflow-wrap: anywhere;
+}
+.ktui-chart-tip-on span {
+  color: var(--kg-text);
+  font-weight: 600;
+}
+.ktui-chart-empty {
+  display: grid;
+  place-items: center;
+  min-height: 5rem;
+  border: 1px dashed var(--kg-line-strong);
+  border-radius: 0.5rem;
+  color: var(--kg-muted);
+  font-size: 0.75rem;
+}
+.ktui-chart-table {
+  max-height: 20rem;
+  overflow: auto;
+}
+.ktui-chart-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ktui-pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+}
+.ktui-pie-slice {
+  stroke: var(--v2-canvas, var(--kg-card));
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.ktui-pie-dim {
+  opacity: 0.45;
+}
+.ktui-pie-parts {
+  flex: 1 1 12rem;
+  max-width: 24rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+}
+.ktui-pie-parts li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+.ktui-pie-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--kg-text-2);
+  overflow-wrap: anywhere;
+}
+.ktui-pie-value,
+.ktui-pie-share {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ktui-pie-value {
+  color: var(--kg-muted);
+}
+.ktui-pie-share {
+  min-width: 3rem;
+  text-align: right;
+}
+.ktui-chart-grid {
+  fill: none;
+  stroke: var(--kg-line);
+  stroke-width: 1;
+}
+.ktui-radar-box {
+  margin: 0 auto;
+}
+.ktui-radar {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.ktui-radar-shape {
+  fill-opacity: 0.12;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.ktui-radar-hit {
+  fill: transparent;
+}
+.ktui-heatmap {
+  display: grid;
+  gap: 2px;
+  font-size: 0.75rem;
+  overflow-x: auto;
+}
+.ktui-heatmap-head {
+  font-size: 0.6875rem;
+  overflow: hidden;
+  color: var(--kg-muted);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ktui-heatmap-row {
+  max-width: 9rem;
+  align-self: center;
+  padding-right: 0.5rem;
+  text-align: right;
+}
+.ktui-heatmap-cell {
+  min-height: 1.75rem;
+  padding: 0.3125rem 0;
+  border-radius: 3px;
+  color: var(--kg-text);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.ktui-heatmap-strong {
+  color: #fff;
+}
+.ktui-heatmap-scale {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin: 0.375rem 0.125rem 0 0;
+  font-size: 0.6875rem;
+  color: var(--kg-muted);
+}
+.ktui-heatmap-scale i {
+  width: 6rem;
+  height: 0.375rem;
+  border-radius: 3px;
+}
+.ktui-gauge {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+.ktui-gauge-track,
+.ktui-gauge-fill {
+  fill: none;
+  stroke-width: 14;
+  stroke-linecap: round;
+}
+.ktui-gauge-track {
+  stroke: var(--kg-line);
+}
+.ktui-gauge-fill {
+  stroke: var(--kg-mark-iolite);
+}
+.ktui-gauge-value {
+  fill: var(--kg-text);
+  font-size: 26px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

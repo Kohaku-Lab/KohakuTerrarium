@@ -59,8 +59,9 @@ Flags:
   to. Use a bind address reachable from your workers; for
   production put it behind nginx / Cloudflare with TLS termination.
 - `--lab-token`: shared secret. Every worker presents this in its
-  Hello handshake; mismatched tokens are rejected. **Always set
-  this** when binding to a non-loopback address.
+  Hello handshake; mismatched tokens are rejected. Without it the
+  host makes one, keeps it in `<KT_CONFIG_DIR>/host-token` and shows
+  the command that joins a worker with it.
 - `--home-dir`: re-homes `KT_CONFIG_DIR`. API keys, OAuth tokens,
   LLM profiles, MCP servers, sessions all live under here. Defaults
   to `~/.kohakuterrarium` when omitted.
@@ -83,9 +84,10 @@ kt lab-client \
 
 Flags:
 
-- `--host`: `ws://` for plaintext or `wss://` for TLS. If you're
-  using Cloudflare or an nginx proxy, this is the public endpoint;
-  the Lab protocol traverses WebSocket-aware proxies unchanged.
+- `--host`: `ws://<host>:<lab port>` to reach the host directly; that
+  port itself has no TLS. Behind Cloudflare or an nginx proxy that
+  adds TLS, use the public `wss://` endpoint; the Lab protocol
+  traverses WebSocket-aware proxies unchanged.
 - `--token`: must match the host's `--lab-token`.
 - `--name`: the node id the host knows this worker by. Must be
   unique among connected workers.
@@ -98,6 +100,11 @@ Flags:
 
 When the worker connects, the host logs a CONTROL `register_creature`
 trace and the dashboard's site picker gains a new entry.
+
+A worker refused on its first attempt stops with the reason. One that
+has been connected keeps trying after every loss, also while the host
+refuses it: after a changed token it logs the refusal, and joins again
+as soon as its token is accepted. To give it another token, restart it.
 
 ## Per-worker provider credentials
 
@@ -118,9 +125,19 @@ its OpenAI key in:
 3. The host's identity store (via the Lab APP `studio.identity`
    namespace), only if (1) and (2) miss.
 
-For Codex specifically: the OAuth refresh token is process-bound, so
-**Codex must be logged in on the worker that uses it**. Hosts cannot
-share Codex tokens with workers in a way that survives refresh.
+The host lends a login only while it starts a creature, applies a
+recipe or switches a model on that worker, and only the login that
+model uses. If the creature's config lies on the worker, the host
+cannot read which one that is and lends at most two.
+
+A Codex login is lent as an access token without the refresh token;
+the worker asks the host for a new one when it runs out. After the
+worker restarts, start a creature or choose its model again to lend it
+again. To keep a worker independent of the host, log Codex in on the
+worker.
+
+A worker can ask the host only for what running a creature takes, and
+other workers only for channel messages.
 
 ## Spawn a creature on a worker
 
@@ -407,7 +424,7 @@ kt serve start --mode lab-host --foreground \
                --lab-bind 0.0.0.0:8100 --lab-token T
 
 # A bigger remote box runs the actual agent.
-ssh gpu-box "kt lab-client --host wss://laptop.tailnet:8100 \
+ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
                            --token T --name gpu-box \
                            --home-dir ~/.kohakuterrarium-gpu"
 
@@ -416,7 +433,7 @@ ssh gpu-box "kt lab-client --host wss://laptop.tailnet:8100 \
 
 ### Codex on a worker
 
-The host can't share Codex tokens with workers. Log in on the worker:
+To give a worker a Codex login of its own, log in on the worker:
 
 1. Settings → Providers → set **Manage on:** to your worker.
 2. Click **Codex login**. The OAuth browser opens *on the worker's
@@ -436,7 +453,7 @@ worker hosts the creature; the mirror is on the host.)
 
 ### Distributed debugging
 
-Each worker has its own filesystem, terminal (`TerrariumPtyAdapter`),
+Each worker has its own filesystem, terminal,
 and process group. A creature on `worker-test` can run `pytest`
 without touching the dev box. The host's PTY panel transparently
 proxies stdin/stdout/stderr.
@@ -470,7 +487,7 @@ won't appear in the host's logs.
 | `"on_node" is required` on spawn | You're in lab-host mode and tried to spawn on the host. Pick a connected worker. A selected recipe runs wholly on that worker; it is not split across workers automatically. |
 | Worker connects then immediately disconnects | Token mismatch. Hello/Welcome handshake logs the rejection at INFO. |
 | `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | The mirror file pre-dates 1.5.x meta-sync ordering. Spawn the creature fresh and resume from the new file. |
-| Codex `re-login due to process mismatch` errors | You're using the host's Codex token from a worker process. Log Codex in **on the worker** via Settings → Providers (with Manage on: set to that worker). |
+| Codex `re-login due to process mismatch` errors | The worker's own Codex login was renewed elsewhere. Log Codex in **on the worker** via Settings → Providers (with Manage on: set to that worker). |
 | `worker 'X' is not a connected lab node` (resume) | Worker disconnected. Reconnect via `kt lab-client …` and retry. |
 | Path-form `add_creature("./creature/")` fails on a remote spawn | The worker can't see that path. Either share the filesystem or `studio.deploy.deploy_creature_to_node(...)` first. |
 

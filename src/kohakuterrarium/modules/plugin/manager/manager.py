@@ -144,8 +144,12 @@ class PluginManager(
                 plugin_name=getattr(plugin, "name", "?"),
             )
 
-    def enable(self, name: str) -> bool:
-        """Enable a plugin, rolling back state if host inventory refresh fails."""
+    def enable(self, name: str, *, by_hand: bool = True) -> bool:
+        """Enable a plugin, rolling back state if host inventory refresh fails.
+
+        ``by_hand`` is False where no user asked for it: a restored or an
+        inherited selection.
+        """
         self._default_on.discard(name)
         if name in self._disabled:
             self._disabled.discard(name)
@@ -158,6 +162,9 @@ class PluginManager(
                 self._restore_host_inventories()
                 raise
             logger.info("Plugin enabled", plugin_name=name)
+            plugin = self.get_plugin(name)
+            if by_hand and isinstance(plugin, BasePlugin):
+                plugin.turned_on_by_hand()
             self._notify_selection_change()
             return True
         return any(getattr(p, "name", "") == name for p in self._plugins)

@@ -23,12 +23,11 @@ from kohakuterrarium.laboratory.adapters import (
     StudioDeployAdapter,
     StudioIdentityAdapter,
     StudioSettingsAdapter,
-    TerrariumAttachAdapter,
     TerrariumBroadcastAdapter,
     TerrariumEventsAdapter,
     TerrariumFilesAdapter,
+    TerrariumNodeAdapter,
     TerrariumOutputWireAdapter,
-    TerrariumPtyAdapter,
     TerrariumRuntimeAdapter,
     TerrariumSessionAdapter,
 )
@@ -41,7 +40,9 @@ from kohakuterrarium.llm.profiles.api_keys import (
     register_api_key_resolver,
 )
 from kohakuterrarium.llm.codex.auth import (
+    clear_codex_lender,
     clear_codex_resolver,
+    register_codex_lender,
     register_codex_resolver,
 )
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
@@ -212,6 +213,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
     # Codex uses the same cache path to avoid falling back to the worker-local,
     # intentionally isolated OAuth store.
     register_codex_resolver(identity_cache.sync_codex_tokens)
+    register_codex_lender(identity_cache.renew_codex_tokens)
     TerrariumRuntimeAdapter(
         engine,
         client,
@@ -220,8 +222,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
     )
     TerrariumEventsAdapter(engine, client)
     # Preserve the host-local attach event shape across the Lab boundary.
-    TerrariumAttachAdapter(engine, client)
-    TerrariumPtyAdapter(engine, client)
+    node_adapter = TerrariumNodeAdapter(engine, client)
     # The engine reference lets channel persistence find the cross-node
     # forwarder without importing Laboratory code into Terrarium channels.
     TerrariumBroadcastAdapter(engine, client)
@@ -286,8 +287,10 @@ async def _run_worker(args: argparse.Namespace) -> None:
             pass
         try:
             clear_codex_resolver()
+            clear_codex_lender()
         except Exception:  # pragma: no cover - defensive
             pass
+        await node_adapter.adetach()
         await client.stop()
         await engine.shutdown()
         watchdog.stop()

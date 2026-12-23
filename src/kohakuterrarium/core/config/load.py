@@ -254,7 +254,7 @@ def _parse_output_config(data: dict[str, Any] | None) -> OutputConfig:
         type=data.get("type", "stdout"),
         module=data.get("module"),
         class_name=data.get("class"),
-        controller_direct=data.get("controller_direct", True),
+        controller_direct=data.get("controller_direct"),
         options={k: v for k, v in data.items() if k not in reserved},
         named_outputs=named_outputs,
     )

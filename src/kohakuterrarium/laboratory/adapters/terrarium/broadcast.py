@@ -5,11 +5,12 @@ from the remote half. Injected messages retain normal local listener behavior
 but are marked so the persistence hook does not broadcast them again.
 """
 
+import asyncio
 from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.core.channel import ChannelMessage
-from kohakuterrarium.laboratory._internal.app.app import AppMessage
+from kohakuterrarium.laboratory._internal.app.app import AppMessage, error_kind
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.utils.logging import get_logger
@@ -59,33 +60,51 @@ class TerrariumBroadcastAdapter:
         graph_id: str,
         channel: str,
         wire_message: dict[str, Any],
-    ) -> None:
-        """Forward a local channel message to every subscribed peer."""
-        peers = self._subs.get((graph_id, channel))
-        if not peers:
-            return
+    ) -> list[str]:
+        """Forward a local channel message to every subscribed peer.
+
+        Returns the peers that did not confirm it. One that is only out of reach
+        stays subscribed; one that no longer listens does not.
+        """
+        peers = sorted(self._subs.get((graph_id, channel), ()))
         body = {"graph_id": graph_id, "channel": channel, "message": wire_message}
-        for peer in list(peers):
+
+        async def reaches(peer: str) -> bool:
             try:
-                await self._node.notify(
+                answer = await self._node.request(
                     to_node=peer,
                     namespace=self.NAMESPACE,
                     type="inject",
                     body=body,
+                    timeout=self.REQUEST_TIMEOUT,
                 )
-            except Exception:
-                logger.debug(
-                    "broadcast forward failed; dropping dead peer",
-                    peer=peer,
-                    graph_id=graph_id,
-                    channel=channel,
-                )
-                # Stop retrying a peer that failed and remove empty buckets.
-                sub_set = self._subs.get((graph_id, channel))
-                if sub_set is not None:
-                    sub_set.discard(peer)
-                    if not sub_set:
-                        self._subs.pop((graph_id, channel), None)
+            except Exception as exc:
+                reason = str(exc)
+            else:
+                if not isinstance(answer, dict) or "error" not in answer:
+                    return True
+                reason = str(answer["error"])
+                if error_kind(answer) == "not_found":
+                    self._unsubscribe(peer, graph_id, channel)
+            logger.warning(
+                "channel message not delivered",
+                peer=peer,
+                graph_id=graph_id,
+                channel=channel,
+                reason=reason,
+            )
+            return False
+
+        reached = await asyncio.gather(*(reaches(peer) for peer in peers))
+        return [peer for peer, arrived in zip(peers, reached) if not arrived]
+
+    def _unsubscribe(self, peer: str, graph_id: str, channel: str) -> None:
+        """Send a peer no more messages of a channel."""
+        subs = self._subs.get((graph_id, channel))
+        if subs is not None:
+            subs.discard(peer)
+            if not subs:
+                self._subs.pop((graph_id, channel), None)
 
     def _members(self, graph_id: str | None) -> frozenset[str]:
         graph = self._engine._topology.graphs.get(graph_id)
@@ -250,13 +269,9 @@ class TerrariumBroadcastAdapter:
                 self._subs.setdefault((graph_id, channel), set()).add(msg.sender_node)
                 return {"subscribed": True}
             case "unsubscribe":
-                graph_id = msg.body["graph_id"]
-                channel = msg.body["channel"]
-                subs = self._subs.get((graph_id, channel))
-                if subs is not None:
-                    subs.discard(msg.sender_node)
-                    if not subs:
-                        self._subs.pop((graph_id, channel), None)
+                self._unsubscribe(
+                    msg.sender_node, msg.body["graph_id"], msg.body["channel"]
+                )
                 return {"unsubscribed": True}
             case "proxy_subscribe":
                 # The proxy must subscribe itself so the peer records the

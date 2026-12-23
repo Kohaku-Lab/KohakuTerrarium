@@ -27,7 +27,7 @@
         <el-input v-model="name" size="small" spellcheck="false" autocomplete="off" data-field="name" />
       </label>
     </template>
-    <p v-if="setup.reason" class="kt-text-caption text-coral" role="alert" data-setup-problem>{{ t(`remote.reason.${setup.reason}`, { detail: setup.detail }) }}</p>
+    <p v-if="problem" class="kt-text-caption text-coral" role="alert" data-setup-problem>{{ problem }}</p>
     <KButton size="sm" type="submit" variant="primary" :disabled="remote.busy || setup.busy || !filled" data-action="setup">{{ setup.busy ? t("remote.setup.busy") : t(`remote.setup.${setup.step}.do`) }}</KButton>
   </form>
 </template>
@@ -46,13 +46,21 @@ const { t } = useI18n()
 const remote = useRemoteAccessStore()
 const name = ref("")
 const key = ref("")
+const refused = ref("")
 
 const setup = computed(() => props.way.setup)
+const problem = computed(() => refused.value || (setup.value.reason ? t(`remote.reason.${setup.value.reason}`, { detail: setup.value.detail }) : ""))
 const filled = computed(() => setup.value.step === "login" || Boolean((setup.value.step === "name" ? name : key).value.trim()))
 
 async function submit() {
+  refused.value = ""
   if (setup.value.step === "login") return remote.logIn(props.way.id)
-  const done = await remote.setUp(props.way.id, { name: name.value, key: key.value })
-  if (done) key.value = ""
+  if (await remote.setUp(props.way.id, { name: name.value, key: key.value })) {
+    key.value = ""
+    return
+  }
+  // Said next to the field instead of at the top of the page.
+  refused.value = remote.error
+  remote.error = ""
 }
 </script>

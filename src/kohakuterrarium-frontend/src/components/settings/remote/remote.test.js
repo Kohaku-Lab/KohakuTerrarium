@@ -273,7 +273,9 @@ describe("at the computer", () => {
     server.fail = { response: { data: { detail } } }
     await section.get("[data-setup]").trigger("submit")
     await flushPromises()
-    expect(section.get('[role="alert"]').text()).toBe("This does not look like an ngrok key.")
+    const alerts = section.findAll('[role="alert"]')
+    expect(alerts.map((alert) => alert.text())).toEqual(["This does not look like an ngrok key."])
+    expect(section.get("[data-setup]").find('[role="alert"]').exists()).toBe(true)
     expect(key.element.value).toBe("abc")
     server.fail = null
     await section.get("[data-setup]").trigger("submit")

@@ -13,15 +13,15 @@ def host_resources_allowed(source: Any) -> bool:
     an ``Agent`` or a ``Creature``. A source outside any Terrarium (a solo
     agent, or one whose engine is gone) counts as allowed.
     """
+    engine = engine_of(source)
+    return engine is None or bool(getattr(engine, "host_resources", True))
+
+
+def engine_of(source: Any) -> Any:
+    """The engine that runs the creature behind ``source``, or None."""
     environment = _environment_of(source)
-    if environment is None:
-        return True
-    engine = environment.get(TERRARIUM_ENGINE_KEY)
-    if isinstance(engine, weakref.ref):
-        engine = engine()
-    if engine is None:
-        return True
-    return bool(getattr(engine, "host_resources", True))
+    engine = environment.get(TERRARIUM_ENGINE_KEY) if environment is not None else None
+    return engine() if isinstance(engine, weakref.ref) else engine
 
 
 def _environment_of(source: Any) -> Any:

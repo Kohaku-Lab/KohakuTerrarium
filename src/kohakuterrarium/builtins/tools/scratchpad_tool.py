@@ -17,6 +17,7 @@ from kohakuterrarium.modules.tool.base import (
 class ScratchpadTool(BaseTool):
     """Read/write session-scoped key-value working memory."""
 
+    changes_nothing = True
     needs_context = True
 
     @property

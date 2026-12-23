@@ -4,7 +4,10 @@
       <template #title>
         <div class="flex-1 min-w-0 flex items-center gap-2 pl-2.5">
           <BrandMark class="w-[30px] h-[30px] rounded-full shrink-0" />
-          <h1 class="truncate text-[17px] font-semibold"><span class="text-amber">Kohaku</span><span class="text-iolite dark:text-iolite-light">Terrarium</span></h1>
+          <span class="flex-1 min-w-0 h-[26px] overflow-hidden flex flex-wrap"
+            ><span class="w-0 h-[26px]" />
+            <h1 class="text-[17px] leading-[26px] font-semibold whitespace-nowrap" data-test="lab-brand"><span class="text-amber">Kohaku</span><span class="text-iolite dark:text-iolite-light">Terrarium</span></h1></span
+          >
         </div>
       </template>
       <template #actions>
@@ -13,7 +16,8 @@
       </template>
     </TouchHeader>
 
-    <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+    <p v-if="!ready" class="flex-1 m-0 p-4 text-[13px] text-warm-500" data-test="lab-loading">{{ t("sessions.loading") }}</p>
+    <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
       <div class="px-3 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
 
       <template v-if="items.length">
@@ -98,7 +102,7 @@ import { resumeLabel } from "@/utils/resumeProgress"
  * The Lab on a phone, one column in the order things need the user: what waits
  * for a decision, what runs, what was saved lately, then projects and package
  * groups. A running row opens its conversation and, held, its details; the bar
- * at the bottom starts a session.
+ * at the bottom starts a session. The name in the title bar shows whole or not at all.
  */
 const props = defineProps({
   bench: { type: Object, required: true },
@@ -117,6 +121,8 @@ const conversations = useConversationsStore()
 const waiting = useWaiting()
 
 const items = waiting.items
+// Who waits stands above the sessions: shown later, it would move them under a finger.
+const ready = computed(() => conversations.asked || conversations.rows.length > 0)
 const sitesOpen = ref(false)
 const projectsOpen = ref(false)
 const moreId = ref(null)
