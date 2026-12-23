@@ -1,0 +1,340 @@
+"""``kt_look`` at 'guide': the documentation of this version of KT."""
+
+import re
+from dataclasses import dataclass
+from functools import lru_cache
+from math import log
+from pathlib import Path
+
+import kohakuterrarium
+from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.studio.identity.ui_prefs import load_prefs
+from kohakuterrarium.studio.setup.texts import system_language
+
+ENGLISH = "en"
+PARTS = {
+    "guides": "How to do and set things",
+    "concepts": "How KT works",
+    "reference": "Exact fields, commands and signatures",
+    "tutorials": "First steps, one after the other",
+}
+# The heading of the table that says where a thing is set, by language.
+WHERE = {
+    "en": "Where to set it",
+    "zh-TW": "在哪裡設定",
+    "zh-CN": "在哪里设置",
+}
+PAGE_CHARS = 16000
+FOUND = 8
+SNIPPET = 160
+_HEADING = re.compile(r"^(#{1,4})\s+(.+?)\s*$")
+_FIELD = re.compile(r"^(title|summary):[ \t]*(.+?)[ \t]*$", re.MULTILINE)
+_TERM = re.compile(r"[a-z0-9][a-z0-9_.+-]*|[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+")
+# Words of a question that say nothing about its subject.
+_ASKING = frozenset(
+    "an and are at be can do doe for from have how in is it kt me my of or that the "
+    "there this thi to use using want what when where which why with you".split()
+)
+
+
+@dataclass(frozen=True)
+class Page:
+    """One page; ``path`` is ``guides/packages``, the same in every language."""
+
+    path: str
+    title: str
+    summary: str
+    text: str
+
+    @property
+    def name(self) -> str:
+        """The shortest word for it: a guide is called by its file name alone."""
+        return self.path.removeprefix("guides/")
+
+
+@dataclass(frozen=True)
+class Section:
+    """What stands under one heading of a page."""
+
+    page: Page
+    heading: str
+    text: str
+
+
+def docs_root() -> Path | None:
+    """The folder with a sub-folder per language: of the checkout, or of the build."""
+    package = Path(kohakuterrarium.__file__).resolve().parent
+    checkout = package.parents[1] / "docs"
+    for root in (checkout, package / "bundled_docs"):
+        if (root / ENGLISH / "guides").is_dir():
+            return root
+    return None
+
+
+def language_of_user(user_id: int | None) -> str:
+    """The language the user reads KT in, as far as the documentation has it."""
+    chosen = load_prefs(user_id).get("kt-locale") or system_language()
+    return chosen if chosen in WHERE else ENGLISH
+
+
+def pages(language: str) -> dict[str, Page]:
+    """Every page in ``language``, and in English what has no translation. Blocks."""
+    root = docs_root()
+    if root is None:
+        raise NotFoundError("This installation of KT came without its documentation")
+    found = _read(root, ENGLISH, _changed(root, ENGLISH))
+    if language != ENGLISH:
+        found = found | _read(root, language, _changed(root, language))
+    return found
+
+
+def contents(language: str, part: str = "") -> str:
+    """The guides by title and summary, and the other parts; or all of one part."""
+    known = pages(language)
+    lines = [
+        "Read one with at='guide/NAME', search with at='guide' and search='words'."
+    ]
+    for each, about in PARTS.items():
+        if part and part != each:
+            continue
+        inside = [page for page in known.values() if page.path.startswith(each + "/")]
+        lines.append(f"\n{each}: {about}")
+        if part or each == "guides":
+            lines += [f"- {p.name}: {p.title}. {p.summary}" for p in inside]
+        else:
+            lines.append(", ".join(p.name for p in inside))
+            lines.append(f"(with summaries: at='guide/{each}')")
+    return "\n".join(lines)
+
+
+def read(language: str, name: str) -> str:
+    """One page, or one section of it for ``page#heading``."""
+    if name.strip("/") in PARTS:
+        return contents(language, name.strip("/"))
+    name, _, heading = name.partition("#")
+    page = find(language, name)
+    sections = sections_of(page)
+    if heading:
+        return _of_heading(page, sections, heading)
+    if len(page.text) <= PAGE_CHARS:
+        return page.text
+    shown, rest = "", list(sections)
+    while rest and (not shown or len(shown) + len(rest[0].text) <= PAGE_CHARS):
+        shown += rest.pop(0).text + "\n"
+    more = "\n".join(f"- {section.heading}" for section in rest)
+    return (
+        f"{shown.rstrip()}\n\n(The page goes on. Read on with "
+        f"at='guide/{page.name}#HEADING':\n{more})"
+    )
+
+
+def find(language: str, name: str) -> Page:
+    """The page of a name, a path or a link between pages."""
+    known = pages(language)
+    path = name.strip().strip("/").removesuffix(".md")
+    while path.startswith(("../", "./")):
+        path = path.split("/", 1)[1]
+    for part in ("", *(f"{part}/" for part in PARTS)):
+        if part + path in known:
+            return known[part + path]
+    for page in known.values():
+        if page.path.endswith("/" + path):
+            return page
+    raise NotFoundError(
+        f"No page is called {name!r}. at='guide' lists them, with search='words' "
+        "it finds them"
+    )
+
+
+def where_to_set(language: str, name: str) -> str:
+    """The table of a guide that says where its things are set."""
+    page = find(language, name)
+    for section in sections_of(page):
+        if section.heading in WHERE.values():
+            rows = [row for row in section.text.splitlines() if row.startswith("|")]
+            return "\n".join(rows)
+    return ""
+
+
+def search(language: str, words: str) -> str:
+    """The sections that fit best, each under the name it is read by."""
+    terms = _terms(words)
+    terms = [term for term in terms if term not in _ASKING] or terms
+    best: dict[str, tuple[float, Section]] = {}
+    for each in dict.fromkeys((language, ENGLISH)):
+        for score, section in _ranked(each, terms):
+            path = section.page.path
+            if path not in best or score > best[path][0]:
+                best[path] = (score, section)
+    found = sorted(best.values(), key=lambda one: -one[0])[:FOUND]
+    if not found:
+        return "No page has these words. at='guide' lists all of them."
+    lines = ["Read one with at='guide/NAME'."]
+    for _, section in found:
+        page = section.page
+        name = page.name + (f"#{section.heading}" if section.heading else "")
+        lines.append(f"- {name}: {page.title}. {_snippet(section, terms)}")
+    return "\n".join(lines)
+
+
+def sections_of(page: Page) -> list[Section]:
+    """A page cut at its headings; a heading inside a code block is none."""
+    sections, heading, lines, in_code = [], "", [], False
+    for line in page.text.splitlines():
+        if line.lstrip().startswith("```"):
+            in_code = not in_code
+        match = None if in_code else _HEADING.match(line)
+        if match and len(match[1]) > 1:
+            sections.append(Section(page, heading, "\n".join(lines)))
+            heading, lines = _plain(match[2]), []
+        lines.append(line)
+    sections.append(Section(page, heading, "\n".join(lines)))
+    return [section for section in sections if section.text.strip()]
+
+
+def _of_heading(page: Page, sections: list[Section], heading: str) -> str:
+    wanted = _slug(heading)
+    for fits in (lambda s: s == wanted, lambda s: wanted in s):
+        for at, section in enumerate(sections):
+            if section.heading and fits(_slug(section.heading)):
+                return "\n".join(s.text for s in _with_lower(sections, at))[:PAGE_CHARS]
+    there = ", ".join(s.heading for s in sections if s.heading)
+    raise NotFoundError(f"{page.name} has no heading {heading!r}; it has: {there}")
+
+
+def _with_lower(sections: list[Section], at: int) -> list[Section]:
+    level = _level(sections[at])
+    taken = [sections[at]]
+    for section in sections[at + 1 :]:
+        if _level(section) <= level:
+            break
+        taken.append(section)
+    return taken
+
+
+def _level(section: Section) -> int:
+    match = _HEADING.match(section.text.splitlines()[0])
+    return len(match[1]) if match else 1
+
+
+def _changed(root: Path, language: str) -> int:
+    files = (f for part in PARTS for f in (root / language / part).rglob("*.md"))
+    return max((file.stat().st_mtime_ns for file in files), default=0)
+
+
+@lru_cache(maxsize=4)
+def _read(root: Path, language: str, changed: int) -> dict[str, Page]:
+    found = {}
+    for part in PARTS:
+        for file in sorted((root / language / part).rglob("*.md")):
+            path = file.relative_to(root / language).with_suffix("").as_posix()
+            found[path] = _page(path, file.read_text(encoding="utf-8"))
+    return found
+
+
+def _page(path: str, text: str) -> Page:
+    about: dict[str, str] = {}
+    if text.startswith("---\n") and "\n---" in text[4:]:
+        head, _, text = text[4:].partition("\n---")
+        about = {key: value.strip("\"'") for key, value in _FIELD.findall(head)}
+    text = text.strip()
+    first = _HEADING.match(text.splitlines()[0]) if text else None
+    title = about.get("title") or (first[2] if first else path)
+    return Page(path, title, about.get("summary", ""), text)
+
+
+@lru_cache(maxsize=4)
+def _indexed(root: Path, language: str, changed: int) -> list[tuple[Section, dict]]:
+    """Every section with the weight of its words."""
+    found = []
+    for page in _read(root, language, changed).values():
+        if page.path.endswith("README"):
+            continue
+        about = _terms(f"{page.title} {page.name}"), _terms(page.summary)
+        for section in sections_of(page):
+            weights: dict[str, float] = {}
+            for terms, weight in (
+                (about[0], 4.0),
+                (about[1], 2.0),
+                (_terms(section.heading), 4.0),
+            ):
+                for term in set(terms):
+                    weights[term] = weights.get(term, 0) + weight
+            body = _terms(section.text)
+            for term in set(body):
+                often = min(body.count(term), 4) / 4
+                weights[term] = weights.get(term, 0) + 1 + often
+            found.append((section, weights))
+    return found
+
+
+def _ranked(language: str, terms: list[str]) -> list[tuple[float, Section]]:
+    root = docs_root()
+    if root is None:
+        raise NotFoundError("This installation of KT came without its documentation")
+    indexed = _indexed(root, language, _changed(root, language))
+    wanted = set(terms)
+    rare = {
+        term: log(len(indexed) / (1 + sum(term in w for _, w in indexed)))
+        for term in wanted
+    }
+    ranked = []
+    for section, weights in indexed:
+        hit = [term for term in wanted if term in weights]
+        if hit:
+            score = sum(max(rare[term], 0.4) * weights[term] for term in hit)
+            if section.page.path.startswith("guides/"):
+                score *= 1.3
+            if not section.heading or section.heading in WHERE.values():
+                score *= 1.5
+            ranked.append((score * len(hit) / len(wanted), section))
+    return ranked
+
+
+def _terms(text: str) -> list[str]:
+    """Words, with a plural counted as its singular, and pairs of CJK characters."""
+    terms = []
+    for word in _TERM.findall(text.lower()):
+        if word[0] > "\u3000":
+            pairs = [word[i : i + 2] for i in range(len(word) - 1)]
+            terms += pairs or [word]
+        elif len(word) > 1:
+            word = word.strip(".-+_")
+            plural = len(word) > 3 and word.endswith("s") and not word.endswith("ss")
+            terms.append(word[:-1] if plural else word)
+    return terms
+
+
+def _snippet(section: Section, terms: list[str]) -> str:
+    wanted = set(terms)
+    lines = [
+        line
+        for line in section.text.splitlines()
+        if line.strip() and not line.startswith(("#", "```", "|--", "| --"))
+    ]
+    best = max(lines, key=lambda one: len(wanted & set(_terms(one))), default="")
+    line = " ".join(best.split())
+    return line if len(line) <= SNIPPET else line[: SNIPPET - 1] + "…"
+
+
+def _plain(heading: str) -> str:
+    return re.sub(r"[`*]|\{#[^}]*\}", "", heading).strip()
+
+
+def _slug(heading: str) -> str:
+    return re.sub(r"[^\w\u3040-\uffff]+", "-", heading.lower()).strip("-")
+
+
+__all__ = [
+    "PARTS",
+    "WHERE",
+    "contents",
+    "docs_root",
+    "find",
+    "language_of_user",
+    "pages",
+    "read",
+    "search",
+    "sections_of",
+    "where_to_set",
+]

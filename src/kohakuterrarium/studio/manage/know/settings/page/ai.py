@@ -1,0 +1,173 @@
+"""Providers, models and MCP servers."""
+
+from collections import defaultdict
+from typing import Any
+from urllib.parse import urlsplit
+
+from kohakuterrarium.llm.profiles.resolve import list_all
+from kohakuterrarium.studio.identity.api_keys import key_provider_names
+from kohakuterrarium.studio.identity.llm.backends import list_backends
+from kohakuterrarium.studio.identity.llm.default import get_default
+from kohakuterrarium.studio.identity.mcp.servers import load_servers
+from kohakuterrarium.studio.manage.know.settings.entry import (
+    Here,
+    counted,
+    is_set,
+    setting,
+)
+
+
+def _signs_in(provider: dict[str, Any]) -> bool:
+    """Whether a provider is used with the login of a subscription."""
+    kind = provider["backend_type"]
+    return kind == "grok-subscription" or (
+        kind == "codex" and not provider["api_key_env"]
+    )
+
+
+def _subscriptions(here: Here) -> str:
+    rows = [row for row in list_backends() if _signs_in(row)]
+    return ", ".join(
+        f"{row['name']} {'signed in' if row['available'] else 'not signed in'}"
+        for row in rows
+    )
+
+
+def _keys(here: Here) -> str:
+    known = {row["name"]: row for row in list_backends()}
+    have = [
+        name
+        for name in key_provider_names()
+        if name in known and known[name]["has_token"]
+    ]
+    missing = [name for name in key_provider_names() if name not in have]
+    return f"{is_set(True)} for {counted(have) or 'none'}; {is_set(False)} for " + (
+        counted(missing) or "none"
+    )
+
+
+def _of_packages(here: Here) -> str:
+    rows = [row for row in list_backends() if row["source"] == "package"]
+    return counted([f"{r['name']} (from {r['package']})" for r in rows]) or "none"
+
+
+def _own_providers(here: Here) -> str:
+    rows = [row for row in list_backends() if row["source"] == "user"]
+    return counted([_provider(row) for row in rows]) or "none"
+
+
+def _provider(row: dict[str, Any]) -> str:
+    key = is_set(row["has_token"])
+    return f"{row['name']} at {host_of(row['base_url'])}, key {key}"
+
+
+def host_of(url: str) -> str:
+    """Where an address leads, without anything it may carry."""
+    parts = urlsplit(url or "")
+    host = parts.hostname or "its usual address"
+    return f"{host}:{parts.port}" if parts.port else host
+
+
+def _models(here: Here) -> str:
+    rows = list_all()
+    default = get_default() or "none"
+    works = sum(row["available"] for row in rows)
+    own = sum(row["source"] == "user" for row in rows)
+    state = next(
+        (
+            ("usable" if r["available"] else _why_not(r))
+            for r in rows
+            if r["is_default"]
+        ),
+        "no preset has this name" if default != "none" else "",
+    )
+    default += f" ({state})" if state else ""
+    return f"default {default}; {works} of {len(rows)} usable, {own} saved by the user"
+
+
+def _why_not(row: dict[str, Any]) -> str:
+    if row.get("provider_missing"):
+        return f"not usable: provider {row['provider']} does not exist"
+    if row["backend_type"] in ("codex", "grok-subscription"):
+        return f"not usable: not signed in to {row['provider']}"
+    return f"not usable: no key for {row['provider']}"
+
+
+def _models_by_provider(here: Here) -> list[str]:
+    groups: dict[tuple[str, str], list[str]] = defaultdict(list)
+    for row in list_all():
+        state = "usable" if row["available"] else _why_not(row)
+        mark = " (saved by the user)" if row["source"] == "user" else ""
+        groups[row["provider"], state].append(row["name"] + mark)
+    order = sorted(groups.items(), key=lambda one: (one[0][1] != "usable", one[0]))
+    return [f"{who}, {state}: {counted(names, 40)}" for (who, state), names in order]
+
+
+def _mcp(here: Here) -> str:
+    return counted([server["name"] for server in load_servers()]) or "none"
+
+
+def _mcp_servers(here: Here) -> list[str]:
+    lines = []
+    for server in load_servers():
+        by = server.get("transport") or "stdio"
+        where = f" at {host_of(server['url'])}" if server.get("url") else ""
+        secrets = len(server.get("env") or {}) + len(server.get("headers") or {})
+        more = f", {secrets} variables or headers set" if secrets else ""
+        lines.append(f"{server['name']}: {by}{where}{more}")
+    return lines
+
+
+ENTRIES = (
+    setting(
+        "providers",
+        "subscriptions",
+        "Sign in with a ChatGPT (Codex) or Grok subscription instead of a key.",
+        _subscriptions,
+        "models-and-keys",
+        words=("login", "chatgpt", "oauth"),
+    ),
+    setting(
+        "providers",
+        "keys",
+        "API keys of the providers KT knows.",
+        _keys,
+        "models-and-keys",
+        words=("api key", "openai", "anthropic", "gemini"),
+    ),
+    setting(
+        "providers",
+        "package-providers",
+        "Providers that came with an installed package.",
+        _of_packages,
+        "models-and-keys",
+    ),
+    setting(
+        "providers",
+        "own-providers",
+        "Any other server with an OpenAI or Anthropic compatible API, also a local one.",
+        _own_providers,
+        "models-and-keys",
+        words=("ollama", "vllm", "custom", "local model"),
+    ),
+    setting(
+        "models",
+        "models",
+        "The model new creatures use, and the presets to choose from.",
+        _models,
+        "models-and-keys",
+        more=_models_by_provider,
+        words=("default model", "preset", "add a model"),
+    ),
+    setting(
+        "mcp",
+        "mcp",
+        "MCP servers every creature can use.",
+        _mcp,
+        "mcp",
+        more=_mcp_servers,
+        words=("tools", "connect"),
+    ),
+)
+
+__all__ = ["ENTRIES", "host_of"]

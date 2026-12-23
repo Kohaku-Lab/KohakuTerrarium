@@ -1,0 +1,79 @@
+/**
+ * Places of the app that a link names: `/?open=settings/models`,
+ * `/?open=settings/setup/approvals`, `/?open=library/installed`.
+ *
+ * A click on such a link in the app goes there without loading the page again; opened in
+ * a new window the app starts there. The managers of a KT write these links
+ * (`studio/manage/know/settings`). An unknown place opens nothing.
+ */
+
+import { useGemsStore } from "@/features/gems/store/gems"
+import { openSettingsPage, openSettingsSection } from "@/features/settings/store/settingsNav"
+import { setAppMode } from "@/features/shell/rail/useAppMode"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+
+const PARAM = "open"
+const PLAIN = /^[a-z0-9-]{1,64}$/
+const LIBRARY = ["browse", "installed", "modules", "pearls"]
+
+/** The place a link of this page names, as its parts; null for every other link. */
+export function placeOf(href, base = window.location.href) {
+  let url
+  try {
+    url = new URL(href, base)
+  } catch {
+    return null
+  }
+  if (url.origin !== new URL(base).origin || url.pathname !== "/") return null
+  const parts = (url.searchParams.get(PARAM) || "").split("/")
+  return parts.every((part) => PLAIN.test(part)) ? parts : null
+}
+
+/** Go to a place; false when there is none like it. */
+export function openPlace([place, ...rest]) {
+  if (!Object.hasOwn(PLACES, place)) return false
+  setAppMode(place === "studio" ? "studio" : "terrarium")
+  PLACES[place](useTabsStore(), ...rest)
+  return true
+}
+
+const PLACES = {
+  settings: (_tabs, section, card = "") =>
+    section ? openSettingsSection(section, { anchor: card }) : openSettingsPage(),
+  library: (tabs, view) =>
+    tabs.openTab({ kind: "catalog", id: "catalog", view: LIBRARY.includes(view) ? view : "" }),
+  history: (tabs) => tabs.openTab({ kind: "saved-sessions", id: "saved-sessions" }),
+  gems: (tabs) => {
+    const [gem] = useGemsStore().gems
+    tabs.openTab(
+      gem ? { kind: "gem", id: `gem:${gem.id}`, name: gem.name } : { kind: "gem", id: "gem" },
+    )
+  },
+  admin: (tabs) => tabs.openTab({ kind: "admin", id: "admin" }),
+  studio: () => {},
+}
+
+/** The place in the page's own address, which then no longer shows it; null without one. */
+export function takePlace() {
+  const place = placeOf(window.location.href)
+  if (!place) return null
+  const url = new URL(window.location.href)
+  url.searchParams.delete(PARAM)
+  window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash)
+  return place
+}
+
+/** Have clicks on links to a place open it here. Returns what ends that. */
+export function installPlaceLinks(root = document) {
+  const onClick = (event) => {
+    if (event.defaultPrevented || event.button !== 0) return
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    const href = event.target?.closest?.("a[href]")?.getAttribute("href")
+    const place = href && placeOf(href)
+    if (!place) return
+    event.preventDefault()
+    openPlace(place)
+  }
+  root.addEventListener("click", onClick, true)
+  return () => root.removeEventListener("click", onClick, true)
+}

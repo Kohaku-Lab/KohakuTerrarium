@@ -1,7 +1,7 @@
 <template>
   <SectionShell :title="t('settings.section.desktop')" :hint="t('settings.desc.desktop')" bare>
     <div v-if="showTerminal || showAutostart || showKeychain || showTray || showSummon || showUpdate || backend.status.value" id="desktop-app-settings" class="flex flex-col gap-6" data-desktop-app-settings>
-      <SettingsGroup v-if="showTray || showRestore || showKeepAwake" :title="t('settings.desktop.sectionWindow')" data-section="window">
+      <SettingsGroup data-place="tray" v-if="showTray || showRestore || showKeepAwake" :title="t('settings.desktop.sectionWindow')" data-section="window">
         <SettingsRow v-if="showTray" data-setting="close-to-tray" :title="t('settings.desktop.trayTitle')" :hint="t('settings.desktop.trayHint')" inline>
           <template v-if="shell.settings.value?.gemLives" #detail>
             <div class="mt-1 text-[12px] text-iolite dark:text-iolite-light" data-tray-gem>{{ t("settings.desktop.trayGem") }}</div>
@@ -28,7 +28,7 @@
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup v-if="showAutostart" :title="t('settings.desktop.sectionStartup')" data-section="startup">
+      <SettingsGroup data-place="startup" v-if="showAutostart" :title="t('settings.desktop.sectionStartup')" data-section="startup">
         <SettingsRow data-setting="autostart" :title="t('settings.desktop.autostartTitle')" :hint="t('settings.desktop.autostartHint')" inline>
           <el-switch :model-value="autostart" @change="setLogin" />
         </SettingsRow>
@@ -37,7 +37,7 @@
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup v-if="showSummon" :title="t('settings.desktop.sectionShortcuts')" data-section="shortcuts">
+      <SettingsGroup data-place="shortcuts" v-if="showSummon" :title="t('settings.desktop.sectionShortcuts')" data-section="shortcuts">
         <SettingsRow data-setting="summon-shortcut" :title="t('settings.desktop.summonTitle')" :hint="t('settings.desktop.summonHint')">
           <template #detail>
             <div v-if="summonError" class="mt-1 text-[12px] text-coral" data-summon-error>{{ t("settings.desktop.summonUnavailable") }}</div>
@@ -47,7 +47,7 @@
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup v-if="showUpdate" :title="t('settings.desktop.sectionUpdates')" data-section="updates">
+      <SettingsGroup data-place="app-updates" v-if="showUpdate" :title="t('settings.desktop.sectionUpdates')" data-section="updates">
         <SettingsRow data-setting="shell-update" :title="t('settings.desktop.updateTitle')" :hint="t('settings.desktop.updateHint')">
           <template #detail>
             <div v-if="updateStatus === 'current'" class="mt-1 text-[12px] text-warm-500" data-update-status>{{ t("settings.desktop.updateCurrent") }}</div>
@@ -60,7 +60,7 @@
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup v-if="backend.status.value" :title="t('settings.desktop.sectionBackend')" data-section="backend">
+      <SettingsGroup data-place="backend" v-if="backend.status.value" :title="t('settings.desktop.sectionBackend')" data-section="backend">
         <SettingsRow data-setting="backend" :title="t('settings.desktop.backendTitle')">
           <template #detail>
             <div class="mt-0.5 text-[12px] text-warm-500" data-backend-summary>{{ backendSummary }}</div>
@@ -84,7 +84,7 @@
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup v-if="explorerVerbs !== null || showTerminal || showKeychain" :title="t('settings.desktop.sectionIntegration')" data-section="integration">
+      <SettingsGroup data-place="integration" v-if="explorerVerbs !== null || showTerminal || showKeychain" :title="t('settings.desktop.sectionIntegration')" data-section="integration">
         <SettingsRow v-if="explorerVerbs !== null" data-setting="explorer-verbs" :title="t('settings.desktop.explorerTitle')" :hint="t('settings.desktop.explorerHint')" inline>
           <el-switch :model-value="explorerVerbs" @change="setExplorer" />
         </SettingsRow>

@@ -13,17 +13,22 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
     {
         "name": "kt_look",
         "description": (
-            "See what is going on in KT. Use it before you answer about work, start "
-            "work or change a session. Without arguments it lists what runs."
+            "See what goes on in KT, how KT works and how it is set. Use it before you "
+            "answer about work or about KT, start work or change a session."
         ),
         "parameters": {
             "type": "object",
             "properties": {
                 "at": _text(
                     "A session, session/creature or project; or 'waiting', 'recent', "
-                    "'catalog', 'projects'. Empty: all running sessions."
+                    "'catalog', 'projects', 'machines'; 'guide' (the documentation, "
+                    "a page is 'guide/NAME'); 'settings' (all with their values, one "
+                    "is 'settings/NAME'). Empty: all running sessions."
                 ),
-                "search": _text("Words to find in saved and running sessions."),
+                "search": _text(
+                    "Words to find in saved and running sessions; with at='guide' or "
+                    "'settings' in these."
+                ),
                 "last": {
                     "type": "integer",
                     "description": "How many exchanges of a session to read (3).",

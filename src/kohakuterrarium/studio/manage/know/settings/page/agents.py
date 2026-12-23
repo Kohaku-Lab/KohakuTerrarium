@@ -1,0 +1,159 @@
+"""How creatures run, what they start with, and where they work at a screen."""
+
+from kohakuterrarium.computer import settings as computer
+from kohakuterrarium.laboratory.node import settings as node
+from kohakuterrarium.llm.codex.image.budget import global_image_count
+from kohakuterrarium.studio.identity import session_summary
+from kohakuterrarium.studio.identity.drive_settings.settings import settings_status
+from kohakuterrarium.studio.identity.module_defaults import (
+    list_defaults,
+    load_defaults,
+)
+from kohakuterrarium.studio.manage.know.settings.entry import (
+    Here,
+    counted,
+    on_off,
+    setting,
+)
+from kohakuterrarium.terrarium.spawn import settings as spawn
+
+LINE = 160
+
+
+def _summaries(here: Here) -> str:
+    chosen = session_summary.load_settings()
+    model = f", model {chosen.model}" if chosen.model else ""
+    return f"written by {chosen.source}, every {chosen.every_n_turns} turns{model}"
+
+
+def _images(here: Here) -> str:
+    return f"{global_image_count()} pictures"
+
+
+def _spawn(here: Here) -> str:
+    return f"by generation: {spawn.load_settings().in_words}"
+
+
+def _process(here: Here) -> str:
+    where = "a process of their own" if node.runs_separate() else "the server's process"
+    by = " (chosen by the environment)" if node.process_from_environment() else ""
+    return f"creatures run in {where}{by}"
+
+
+def _drives(here: Here) -> str:
+    status = settings_status()
+    if status["parse_error"]:
+        return f"the settings file cannot be read: {status['parse_error']}"
+    rows = status["registrations"]
+    enabled = [row["name"] for row in rows if row.get("enabled")]
+    return f"on: {counted(enabled) or 'none'}; {len(rows)} there"
+
+
+def _modules(here: Here) -> str:
+    plugins = [m["name"] for m in list_defaults() if m.get("enabled")]
+    changed = [
+        name
+        for kind, entries in load_defaults(watched=True).items()
+        if isinstance(entries, dict)
+        for name, entry in entries.items()
+        if kind != "plugin" and entry.get("options")
+    ]
+    return f"plugins on: {counted(plugins, 30) or 'none'}" + (
+        f"; tools with options of their own: {counted(changed)}" if changed else ""
+    )
+
+
+def _all_modules(here: Here) -> list[str]:
+    lines = []
+    for module in list_defaults():
+        about = " ".join(str(module.get("description") or "").split())
+        is_plugin = module["type"] == "plugin"
+        state = f" ({on_off(module['enabled'])})" if is_plugin else ""
+        lines.append(f"{module['type']} {module['name']}{state}: {about[:LINE]}")
+    return lines
+
+
+def _computer(here: Here) -> str:
+    chosen = computer.load_settings()
+    if not chosen.places:
+        return "no place chosen, so no creature has a screen"
+    return (
+        f"{', '.join(chosen.places)}; new desktops: network {on_off(chosen.network)}, "
+        f"folder of the project {on_off(chosen.project_folder)}"
+    )
+
+
+async def _places(here: Here) -> list[str]:
+    service = here.service
+    found = await service.node_call("computer.settings", {}, node=service.node_id)
+    lines = []
+    for place in found["known"]:
+        chosen = "chosen" if place["chosen"] else "not chosen"
+        detail = f" ({place['detail']})" if place["detail"] else ""
+        lines.append(f"{place['id']}: {chosen}, {place['status']}{detail}")
+    return lines
+
+
+ENTRIES = (
+    setting(
+        "runtime",
+        "session-summary",
+        "Who writes the one-line summaries of sessions, and how often.",
+        _summaries,
+        "sessions",
+        words=("cost", "title"),
+    ),
+    setting(
+        "runtime",
+        "image-context",
+        "How many pictures of a conversation a Codex model gets again.",
+        _images,
+        "settings",
+    ),
+    setting(
+        "runtime",
+        "spawn",
+        "How many creatures a creature may have below it, by generation.",
+        _spawn,
+        "terrariums",
+        words=("team", "limit"),
+    ),
+    setting(
+        "runtime",
+        "node",
+        "Whether creatures run in a process of their own.",
+        _process,
+        "serving",
+        words=("crash", "restart", "process"),
+    ),
+    setting(
+        "runtime",
+        "drives",
+        "What keeps a creature at a task over many turns, such as goals.",
+        _drives,
+        "goal",
+        words=("goal", "drive"),
+    ),
+    setting(
+        "modules",
+        "modules",
+        "Tools and plugins, and their options, for every new session.",
+        _modules,
+        "plugins",
+        more=_all_modules,
+        words=("tool off", "plugin", "permgate", "budget", "search"),
+    ),
+    setting(
+        "computer",
+        "computer-places",
+        "Where creatures work with mouse and keyboard at a screen of their own, and "
+        "what a new desktop reaches.",
+        _computer,
+        "computer-use",
+        more=_places,
+        words=("desktop", "mouse", "docker", "wsl", "computer use"),
+        cards=("computer-new", "computer-desks"),
+    ),
+)
+
+__all__ = ["ENTRIES"]

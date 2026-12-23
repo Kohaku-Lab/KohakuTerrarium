@@ -1,0 +1,258 @@
+"""The account, connected machines, the software and its files."""
+
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+from kohakuterrarium import __version__
+from kohakuterrarium.launcher import settings as launcher
+from kohakuterrarium.launcher.migration import is_launcher_install
+from kohakuterrarium.studio.identity.llm.default import get_default
+from kohakuterrarium.studio.manage.know.settings.entry import (
+    NOT_KNOWN,
+    Here,
+    counted,
+    setting,
+)
+from kohakuterrarium.studio.setup import approvals, readiness, state
+from kohakuterrarium.utils import log_files
+from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.logging import log_dir
+
+
+def _account(here: Here) -> str:
+    accounts = here.server.get("accounts")
+    if accounts is None:
+        return NOT_KNOWN
+    if not accounts["on"]:
+        return "accounts are off; whoever reaches this KT uses it"
+    kind = "administrator" if here.runs_host else "user"
+    return f"{accounts['name']}, {kind}"
+
+
+def _machines(here: Here) -> str:
+    lab = here.server.get("machines")
+    if lab is None:
+        return NOT_KNOWN
+    if not lab["takes"]:
+        return "only this computer; the server does not take in others"
+    names = [row["name"] for row in lab["connected"]]
+    away = f"; away: {counted(lab['away'])}" if lab["away"] else ""
+    return f"this computer and {counted(names) or 'no other'}{away}"
+
+
+def machines(here: Here) -> list[str]:
+    """This computer and every other one, a line each."""
+    lab = here.server.get("machines")
+    if lab is None:
+        return [f"This computer. Others: {NOT_KNOWN}."]
+    lines = [f"This computer: KT {__version__}"]
+    for row in lab["connected"]:
+        private = "" if row["private"] else ", connection not encrypted"
+        lines.append(f"{row['name']}: connected, KT {row['version']}{private}")
+    lines += [f"{name}: away" for name in lab["away"]]
+    if not lab["takes"]:
+        lines.append(
+            "Other machines can join once the server runs with --mode lab-host "
+            "(guide/laboratory)."
+        )
+    return lines
+
+
+def _version(here: Here) -> str:
+    seen = launcher.load().runtime
+    if not is_launcher_install():
+        return f"{__version__}, installed as a Python package or from source"
+    checked = f", looked for updates {seen.last_check_at}" if seen.last_check_at else ""
+    return f"{__version__}{checked}"
+
+
+def _updates(here: Here) -> str:
+    if not is_launcher_install():
+        return "this installation is updated with pip or git, not from the page"
+    chosen = launcher.load()
+    feed = chosen.feed
+    source = urlsplit(feed.url).hostname if feed.url else feed.kind
+    pinned = f", stays on {chosen.pinned_version}" if chosen.pinned_version else ""
+    return (
+        f"at start: {chosen.update.mode}, channel {chosen.channel}, "
+        f"from {source}{pinned}"
+    )
+
+
+def _logs(here: Here) -> str:
+    days = log_files.load_settings().keep_days
+    return f"deleted after {days} days" if days else "all are kept"
+
+
+def _folders(here: Here) -> str:
+    return (
+        f"settings in {config_path()}, sessions in {here.reach.session_dir}, "
+        f"log files in {log_dir()}"
+    )
+
+
+def _first_model(here: Here) -> str:
+    seen = state.load()
+    own = readiness.own_creature(seen)
+    if own:
+        return f"connected: {own}"
+    model = readiness.usable_model()
+    if model:
+        return f"works, with {model}"
+    return f"nothing answers yet (default model: {get_default() or 'none'})"
+
+
+def _asks(here: Here) -> str:
+    if approvals.asks():
+        return "creatures ask before they run a command or change something"
+    return "creatures do not ask"
+
+
+def _tutorial(here: Here) -> str:
+    seen = state.load()
+    done = counted(list(seen.lessons_done))
+    return f"lessons done: {done or 'none'}"
+
+
+def _files(here: Here) -> str:
+    return f"in {config_path()}"
+
+
+def _config_files(here: Here) -> list[str]:
+    found = sorted(p for p in Path(config_path()).glob("*") if p.is_file())
+    kinds = (".json", ".yaml", ".yml", ".toml")
+    return [
+        f"{p.name}, changed {datetime.fromtimestamp(p.stat().st_mtime):%Y-%m-%d %H:%M}"
+        for p in found
+        if p.suffix in kinds
+    ]
+
+
+async def _findings(here: Here) -> list[dict[str, Any]]:
+    service = here.service
+    own = await service.node_call("audit.look", {}, node=service.node_id)
+    return [*here.server.get("logins", ()), *own]
+
+
+async def _audit(here: Here) -> str:
+    found = await _findings(here)
+    others = sum(one["level"] == "others" for one in found)
+    return f"{len(found)} things are open, {others} of them to other people"
+
+
+async def _audit_lines(here: Here) -> list[str]:
+    return [f"{one['title']}: {one['meaning']}" for one in await _findings(here)]
+
+
+ENTRIES = (
+    setting(
+        "account",
+        "account",
+        "Your account on this KT: password, logins.",
+        _account,
+        "authentication",
+        host=False,
+        words=("password", "log out"),
+    ),
+    setting(
+        "account",
+        "usage",
+        "What is left of a Codex or Grok subscription.",
+        lambda here: "the page asks the provider",
+        "cost",
+        host=False,
+        words=("quota", "limit", "cost"),
+    ),
+    setting(
+        "sites",
+        "machines",
+        "Other computers that joined this KT, and joining one.",
+        _machines,
+        "laboratory",
+        more=machines,
+        host=False,
+        there=lambda here: here.server.get("machines", {}).get("takes", False),
+        words=("second machine", "worker", "node", "cluster", "laboratory"),
+    ),
+    setting(
+        "software",
+        "version",
+        "The version of KT, updating it and going back.",
+        _version,
+        "app-update",
+        host=False,
+        words=("update", "rollback"),
+    ),
+    setting(
+        "software",
+        "updates",
+        "Whether KT looks for updates by itself, from which channel or mirror.",
+        _updates,
+        "app-update",
+        words=("automatic", "beta", "mirror"),
+        cards=("update-source",),
+    ),
+    setting(
+        "software",
+        "logs",
+        "After how many days KT deletes its log files.",
+        _logs,
+        "settings",
+        words=("log", "disk"),
+    ),
+    setting(
+        "software",
+        "details",
+        "Where KT keeps its files, and what it runs on.",
+        _folders,
+        "settings",
+        words=("folder", "path", "where are my sessions"),
+    ),
+    setting(
+        "setup",
+        "first-model",
+        "The guided way to connect a first model.",
+        _first_model,
+        "models-and-keys",
+        words=("begin", "start", "first run"),
+    ),
+    setting(
+        "setup",
+        "approvals",
+        "Whether creatures ask before they run a command or change a file.",
+        _asks,
+        "asking-before-changes",
+        words=("ask", "approval", "permission", "allow", "permgate", "every change"),
+    ),
+    setting(
+        "setup",
+        "learn",
+        "The tutorial and the demo that needs no key.",
+        _tutorial,
+        "settings",
+        host=False,
+        words=("lesson", "demo"),
+    ),
+    setting(
+        "storage",
+        "config-files",
+        "The settings files themselves, to edit them as text.",
+        _files,
+        "settings",
+        more=_config_files,
+        words=("yaml", "json"),
+    ),
+    setting(
+        "audit",
+        "audit",
+        "Everything that is open here, with a button to close each.",
+        _audit,
+        "settings",
+        more=_audit_lines,
+        words=("security", "safe"),
+    ),
+)
+
+__all__ = ["ENTRIES", "machines"]

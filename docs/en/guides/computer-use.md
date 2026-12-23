@@ -16,6 +16,16 @@ mix, play, or try the application it builds.
 A creature works at a desktop of its own. Your screen, your mouse, your keyboard
 and the window you are in are not used.
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line, files |
+|---|---|---|---|
+| Turn a place on; network and project folder of new desktops | Settings → **Computer use** | | |
+| Give one creature its own place | **Studio** → the creature | | `computer` under `plugins:` in its config |
+| Watch the screen, take over | The screen button of the tool card, or **More** → **Screen** | | |
+| Start the desktop of a creature afresh | `/computer reset` in the chat | `/computer reset` | |
+| Delete kept desktops | Settings → **Computer use** | | |
+
 ## Choose a place
 
 Open **Settings > Computer use** and turn a place on. That is all: every creature

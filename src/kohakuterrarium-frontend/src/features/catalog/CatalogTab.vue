@@ -128,13 +128,18 @@ import { packagesAPI, registryAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { relativeTime } from "@/platform/time/relativeTime"
 
-const props = defineProps({ initialTab: { type: String, default: "browse" } })
+// ``tabRequest`` counts how often ``initialTab`` was asked for again.
+const props = defineProps({ initialTab: { type: String, default: "browse" }, tabRequest: { type: Number, default: 0 } })
 
 const { t, locale } = useI18n()
 const auth = useAuthStore()
 const marketplace = useMarketplaceStore()
 
 const activeTab = ref(["browse", "installed", "modules", "pearls"].includes(props.initialTab) ? props.initialTab : "browse")
+watch(
+  () => props.tabRequest,
+  () => (activeTab.value = props.initialTab),
+)
 const modulesEl = ref(null)
 const moduleCount = ref(null)
 const pearlsEl = ref(null)
