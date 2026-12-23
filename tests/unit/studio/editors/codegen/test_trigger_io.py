@@ -5,7 +5,7 @@ import pytest
 from kohakuterrarium.studio.editors.codegen import io
 from kohakuterrarium.studio.editors.codegen import pending
 from kohakuterrarium.studio.editors.codegen import trigger as trig
-from kohakuterrarium.studio.editors.codegen.common import RoundTripError
+from kohakuterrarium.studio.editors.codegen.contract import RoundTripError
 
 # ── codegen_trigger.render_new ──────────────────────────────
 

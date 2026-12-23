@@ -23,7 +23,7 @@
     <!-- Search -->
     <div class="flex items-center gap-1">
       <div class="i-carbon-search text-warm-400" />
-      <input :value="modelValue.search" type="text" class="w-44 px-1.5 py-0.5 rounded border border-warm-300 dark:border-warm-700 bg-transparent text-[11px] outline-none focus:border-iolite" :placeholder="t('sessionViewer.trace.filters.search')" @input="onSearchInput" />
+      <input :value="modelValue.search" type="text" class="w-44 px-1.5 py-0.5 rounded border border-solid border-warm-300 dark:border-warm-700 bg-transparent text-[11px] text-warm-800 dark:text-warm-100 placeholder-warm-400 outline-none focus:border-iolite" :placeholder="t('sessionViewer.trace.filters.search')" @input="onSearchInput" />
       <button v-if="modelValue.search" class="i-carbon-close text-warm-400 hover:text-coral" @click="clearSearch" />
     </div>
 

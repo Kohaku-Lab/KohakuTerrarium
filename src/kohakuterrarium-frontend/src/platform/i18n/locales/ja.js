@@ -266,6 +266,12 @@ export default {
   "settings.desktop.trayTitle": "トレイで実行を続ける",
   "settings.desktop.trayGem":
     "ここには Gem が住んでいるので、これをオフにしても KT はトレイに残ります。",
+  "settings.desktop.stayTitle": "ここには Gem が住んでいます",
+  "settings.desktop.stayHint":
+    "ウィンドウを閉じても KT は動き続けます。KT を終了すると、次に開くまで Gem も含めてすべて止まります。",
+  "settings.desktop.stayQuit": "KT を終了",
+  "settings.desktop.stayAsk":
+    "KT は終了し、次に KT を開くまでここの Gem は眠ります。終了しますか？",
   "settings.desktop.trayHint":
     "ウィンドウを閉じても終了せず非表示になるので、クリーチャーは動き続けます。トレイアイコンに待機中の項目が表示されます。終了はトレイのメニューから行います。",
   "settings.desktop.updateTitle": "アプリの更新",
@@ -523,6 +529,11 @@ export default {
   "app.open": "開く",
   "app.cancel": "キャンセル",
   "chat.processingWaitingBg": "KohakUwUing... (バックグラウンド{n}件を待機中)",
+  "chat.row.serverRestarted": "サーバーが再起動しました。クリーチャーは続きから作業します。",
+  "chat.unsent": "未送信",
+  "chat.unsentHint":
+    "このメッセージが処理される前に KT が停止しました。送信するか、取り消してください。",
+  "chat.unsentSend": "このメッセージを送信",
   "chat.queued": "待機中",
   "chat.waitingResult": "{name} の結果",
   "chat.waitingTrigger": "トリガー",

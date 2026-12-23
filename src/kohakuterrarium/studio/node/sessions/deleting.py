@@ -3,6 +3,7 @@
 import asyncio
 import shutil
 from collections.abc import Sequence
+from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import Any
 
@@ -37,10 +38,13 @@ async def delete_saved(
             files.add(Path(store.path))
         if has_session(engine, session_id):
             await stop_session(service, session_id=session_id, end_conversation=True)
-    files |= await asyncio.to_thread(files_of, engine, session_ids)
-    if artifacts:
-        await delete_desks_of(session_ids)
-    return {"files": await asyncio.to_thread(_delete, files, artifacts)}
+    async with AsyncExitStack() as unread:
+        for session_id in session_ids:
+            await unread.enter_async_context(engine._deleting_ended(session_id))
+        files |= await asyncio.to_thread(files_of, engine, session_ids)
+        if artifacts:
+            await delete_desks_of(session_ids)
+        return {"files": await asyncio.to_thread(_delete, files, artifacts)}
 
 
 @node_op("sessions.saved_files")

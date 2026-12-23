@@ -277,6 +277,12 @@ export default {
   "settings.desktop.trayTitle": "Im Infobereich weiterlaufen",
   "settings.desktop.trayGem":
     "Hier lebt ein Gem, deshalb bleibt KT auch ohne diesen Schalter im Infobereich.",
+  "settings.desktop.stayTitle": "Hier lebt ein Gem",
+  "settings.desktop.stayHint":
+    "KT läuft weiter, wenn du das Fenster schließt. Beenden hält alles an, auch das Gem, bis du KT wieder öffnest.",
+  "settings.desktop.stayQuit": "KT beenden",
+  "settings.desktop.stayAsk":
+    "KT wird beendet und das Gem hier schläft, bis du KT wieder öffnest. Beenden?",
   "settings.desktop.trayHint":
     "Beim Schließen wird das Fenster nur ausgeblendet, damit die Kreaturen weiterarbeiten. Das Symbol zeigt, was auf dich wartet; beende die App über sein Menü.",
   "settings.desktop.updateTitle": "App-Updates",
@@ -958,6 +964,11 @@ export default {
   "app.open": "Öffnen",
   "app.cancel": "Abbrechen",
   "chat.processingWaitingBg": "KohakUwUing... (wartet auf {n} im Hintergrund)",
+  "chat.row.serverRestarted": "Der Server wurde neu gestartet. Die Kreatur macht dort weiter.",
+  "chat.unsent": "nicht gesendet",
+  "chat.unsentHint":
+    "KT hielt an, bevor diese Nachricht bearbeitet wurde. Sende sie oder nimm sie zurück.",
+  "chat.unsentSend": "Diese Nachricht senden",
   "chat.queued": "wartet",
   "chat.waitingResult": "Ergebnis von {name}",
   "chat.waitingTrigger": "Auslöser",

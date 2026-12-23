@@ -20,7 +20,7 @@ logger = get_logger(__name__)
 operations.load()
 
 # How long a list waits for a node process whose sessions it knows, and otherwise.
-KNOWN_SECONDS = 0.1
+KNOWN_SECONDS = 0.02
 NEW_SECONDS = 3.0
 
 
@@ -65,9 +65,12 @@ async def live_facts(service: Any) -> dict[str, dict[str, Any]]:
     if directory is None:
         return await service.node_call("sessions.live_facts", node=node)
     last = _last_facts.setdefault(service, _LastFacts())
+    known = directory.graphs.keys() <= last.facts.keys()
     if last.asking is None or last.asking.done():
         last.asking = asyncio.create_task(_ask_for_facts(service, node, last))
-    known = directory.graphs.keys() <= last.facts.keys()
+    elif known:
+        # It has not answered the last one who asked.
+        return last.facts
     await asyncio.wait({last.asking}, timeout=KNOWN_SECONDS if known else NEW_SECONDS)
     return last.facts
 

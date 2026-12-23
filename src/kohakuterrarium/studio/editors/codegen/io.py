@@ -6,7 +6,6 @@ other source; unsupported shapes fall back to raw mode.
 """
 
 from kohakuterrarium.studio.editors.codegen.common import (
-    RoundTripError,
     find_class,
     first_class,
     parse,
@@ -14,6 +13,7 @@ from kohakuterrarium.studio.editors.codegen.common import (
     replace_class_in_module,
     replace_method_body,
 )
+from kohakuterrarium.studio.editors.codegen.contract import RoundTripError
 from kohakuterrarium.studio.editors.templates import import_block, render
 
 _BASE_IMPORTS = {

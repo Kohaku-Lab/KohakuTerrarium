@@ -239,7 +239,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `enter` | send; while a turn runs: queue |
 | `ctrl+s` | send now, ahead of the running turn (ctrl+enter) |
 | `shift+enter` | new line (alt+enter, or \ then enter) |
-| `ctrl+x` | cancel the last queued message |
+| `ctrl+x` | cancel the last queued message; one that was not sent goes back into the input |
 | `/` | commands (in an empty input) |
 | `@` | name a file (it is attached) or a creature |
 | `!` | run a shell command in the creature's folder |

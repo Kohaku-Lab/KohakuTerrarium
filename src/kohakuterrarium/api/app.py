@@ -445,7 +445,7 @@ def create_app(
     app.add_middleware(PublicRequestMiddleware, requests=public_requests)
 
     # Desktop shells set a per-launch token, checked before everything above.
-    launch_gate = LaunchGate.from_env()
+    app.state.launch_gate = launch_gate = LaunchGate.from_env()
     if launch_gate is not None:
         app.add_middleware(LaunchTokenMiddleware, gate=launch_gate)
         app.state.remote_access.pages.reachable = False

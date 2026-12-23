@@ -6,6 +6,7 @@ model is scripted in both processes: in the other one by ``KT_TEST_LLM_SCRIPT``.
 
 import json
 import time
+from functools import partial
 
 import psutil
 import pytest
@@ -14,17 +15,19 @@ from starlette.websockets import WebSocketDisconnect
 
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.at_work import sessions_at_work
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.node.parts import NodeParts
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.terrarium import Terrarium
 from tests.helpers.lab_sockets import join
 from tests.helpers.waiting import wait_until
 
-pytestmark = pytest.mark.timeout(100)
+pytestmark = pytest.mark.timeout(130)
 
 SLOW = {"response": "word " * 400, "delay_per_chunk": 0.1, "chunk_size": 5}
 CREATURE = """name: {name}
@@ -127,6 +130,9 @@ class TestNodeProcessIntegration:
             url = f"/api/sessions/active/terrariums/{sid}/rename"
             assert client.post(url, json={"name": "Walk"}).status_code == 200
             assert get("/api/sessions/active")[0]["name"] == "Walk"
+            # The list of saved sessions does not take it for one that was cut off.
+            (saved_row,) = get("/api/sessions")["sessions"]
+            assert saved_row["stop_reason"] is None
 
             # A Gem lives there too.
             made = client.post("/api/gems", json={"name": "Ruby"})
@@ -171,10 +177,13 @@ class TestNodeProcessIntegration:
             assert keeper.status.pid != first_pid and not psutil.pid_exists(first_pid)
             assert get("/api/node")["crashes"] == 0
             _until(lambda: turn_of(sid).get("state") is not None)
+            at_work = partial(client.portal.call, sessions_at_work, client.app.state)
+            _until(lambda: not at_work())
             with client.websocket_connect(chat) as ws:
                 ws.send_json({"type": "input", "content": "a long story"})
                 for _ in range(3):
                     _read_until(ws, "text")
+                assert at_work()
                 world("back again")
                 psutil.Process(keeper.status.pid).kill()
                 with pytest.raises(WebSocketDisconnect) as closed:
@@ -193,22 +202,67 @@ class TestNodeProcessIntegration:
             _until(lambda: "back again" in json.dumps(get(f"{creature}/history")))
             _until(lambda: not turn_of(sid).get("cut_off"))
             assert client.post(f"{creature}/go-on").json() == {"going": False}
+            # What was typed behind a running turn comes back with the process, once.
+            world(SLOW)
+            assert client.post("/api/node/restart").status_code == 200
+            _until(lambda: turn_of(sid).get("state") not in (None, "running"))
+            with client.websocket_connect(chat) as ws:
+                ws.send_json({"type": "input", "content": "another story"})
+                _read_until(ws, "text")
+                ws.send_json({"type": "input", "content": "and then", "event_id": "p7"})
+                _read_until(ws, "input_queued")
+                world("the end")
+                psutil.Process(keeper.status.pid).kill()
+                with pytest.raises(WebSocketDisconnect):
+                    while True:
+                        ws.receive_json()
+            _until(lambda: "the end" in json.dumps(get(f"{creature}/history")))
+            _until(lambda: turn_of(sid).get("state") not in (None, "running"))
+            events = get(f"{creature}/history")["events"]
+            kinds = [e["type"] for e in events if e.get("pending_id") == "p7"]
+            assert kinds.count("user_input") == 1 and "user_input_injected" not in kinds
             _until(lambda: [g["id"] for g in get("/api/gems")] == ["ruby"])
+            # The server ends with one more message behind a running turn.
+            world(SLOW)
+            assert client.post("/api/node/restart").status_code == 200
+            _until(lambda: turn_of(sid).get("state") not in (None, "running"))
+            with client.websocket_connect(chat) as ws:
+                ws.send_json({"type": "input", "content": "the last story"})
+                _read_until(ws, "text")
+                ws.send_json({"type": "input", "content": "p.s.", "event_id": "p8"})
+                _read_until(ws, "input_queued")
             last_pid = keeper.status.pid
+            world("your p.s. came")
         _until(lambda: not psutil.pid_exists(last_pid))
 
-        # The server comes back, and its sessions with it.
+        # The server comes back. The user opens the session, and sends the message.
+        file = tmp_path / "sessions" / f"{saved}.kohakutr"
+        assert live_sessions().remove(file)
         deps.set_service(None)
         with TestClient(create_app()) as client:
-            _until(lambda: client.get("/api/sessions/active").json())
-            history = client.get(f"{creature}/history").json()
-            assert "back again" in json.dumps(history)
+            _until(lambda: client.get("/api/node").json()["state"] == "ready")
+            opened = client.post(f"/api/sessions/{saved}/resume", json={})
+            assert opened.status_code == 200, opened.text
+            sid = opened.json()["instance_id"]
+            (one,) = client.get(f"/api/sessions/active/{sid}").json()["creatures"]
+            creature = f"/api/sessions/{sid}/creatures/{one['creature_id']}"
+            chat = f"/ws/sessions/{sid}/creatures/{one['creature_id']}/chat"
+            with client.websocket_connect(chat) as ws:
+                info = _read_until(ws, "activity")[-1]
+                (unsent,) = info["waiting"]
+                assert unsent["unsent"] and unsent["preview"] == "p.s."
+                history = client.get(f"{creature}/history").json()
+                assert "p.s." not in json.dumps(history["events"])
+                ws.send_json({"type": "input_send", "event_id": "p8"})
+                assert _read_until(ws, "user_input")[-1]["event_id"] == "p8"
+                _read_until(ws, "processing_end")
+            history = json.dumps(client.get(f"{creature}/history").json())
+            assert "your p.s. came" in history and "back again" in history
             _until(lambda: client.get("/api/gems").json())
             _until(lambda: _keepers(client).count(None) == 1)
             assert client.delete("/api/gems/ruby").json() == {"status": "removed"}
             _until(lambda: not any(_keepers(client)))
             # A session that runs over there ends before its files are deleted.
-            file = tmp_path / "sessions" / f"{saved}.kohakutr"
             assert file.exists()
             gone = client.delete(f"/api/sessions/{saved}")
             assert gone.status_code == 200, gone.text

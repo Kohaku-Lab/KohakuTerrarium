@@ -12,6 +12,7 @@ union on graph merge, session-store copy on graph split).
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Iterator
+from contextlib import AbstractAsyncContextManager, nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -166,6 +167,10 @@ class Terrarium:
         self._ended_session: Callable[[str], Path | None] = lambda _sid: None
         # Waits until the host has every record of a session that ended here.
         self._records_sent: Callable[[str], Awaitable[None]] | None = None
+        # Keeps the sender away from a session that ended here while it is deleted.
+        self._deleting_ended: Callable[[str], AbstractAsyncContextManager] = (
+            lambda _sid: nullcontext()
+        )
         self._workspace_move_stop_hook: (
             Callable[[Terrarium, str], Awaitable[None]] | None
         ) = None
@@ -174,6 +179,8 @@ class Terrarium:
         # graph_ids whose stores THIS engine minted (closed on shutdown).
         self._owned_sessions: set[str] = set()
         self._subscribers: list[_observability.Subscriber] = []
+        # Each says whether it takes the questions of a creature that nobody sees.
+        self._answerers: list[Callable[[Creature], bool]] = []
         self._running = True
         self._shutting_down = False
         # Live runtime-graph prompt block — refreshed reactively when the

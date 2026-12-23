@@ -29,6 +29,23 @@ async def session_path(service: Any, *, name: str) -> str:
     return str(require_open_store(service.engine, name)[1].path)
 
 
+@node_op("sessions.at_work")
+async def sessions_at_work(service: Any) -> bool:
+    """Whether any creature is in a turn or has a job that runs."""
+    engine = service.engine
+    agents = [
+        engine.get_creature(creature_id).agent
+        for graph in engine.list_graphs()
+        for creature_id in graph.creature_ids
+        if creature_id in engine
+    ]
+    return any(
+        getattr(agent, "is_processing", False) or agent_live_job_ids(agent)
+        for agent in agents
+        if agent is not None
+    )
+
+
 @node_op("sessions.conversation_id")
 async def session_conversation_id(service: Any, *, name: str) -> str:
     """The id that a conversation keeps over restarts; empty when it has none."""

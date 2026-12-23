@@ -57,3 +57,25 @@ async def test_an_attached_session_tells_the_server():
     for turn in turns:
         await turn
     assert calls == [("interrupt", None), ("interrupt", {"send_now": True})]
+
+
+def test_ctrl_x_puts_a_message_that_was_not_sent_back_into_the_input():
+    unsent = [{"id": "p1", "preview": "are you there"}]
+    cancelled, typed, said = [], [], []
+    entry = SimpleNamespace(
+        view=SimpleNamespace(
+            unqueue_last=lambda: None,
+            take_unsent=lambda: unsent.pop() if unsent else None,
+        ),
+        agent=SimpleNamespace(cancel_pending=lambda pid: cancelled.append(pid) or True),
+    )
+    shell = SimpleNamespace(
+        focused=entry,
+        app=SimpleNamespace(notify=lambda text, tone: said.append(text)),
+        composing=SimpleNamespace(replace=typed.append),
+        refresh=lambda: None,
+    )
+    ShellInput._unqueue(shell)
+    ShellInput._unqueue(shell)
+    assert cancelled == ["p1"] and typed == ["are you there"]
+    assert said == ["nothing queued"]

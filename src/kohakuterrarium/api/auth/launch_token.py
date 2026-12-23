@@ -9,6 +9,9 @@ other HTTP request and WebSocket handshake must carry that cookie, except those 
 cross-site access to the loopback port. A request that the entrance for paired devices
 let in passes: it was checked there. With no token configured the middleware is not
 installed.
+
+A server that goes on without its window is shut: no token and no cookie opens it. The
+next window gets a token of its own, which works once like the first.
 """
 
 import os
@@ -20,7 +23,12 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api.auth.entrance_mark import device_of
 from kohakuterrarium.api.auth.link_paths import LINK_PATHS
-from kohakuterrarium.utils.desktop_launch import COOKIE_NAME, LAUNCH_ENV, QUERY_PARAM
+from kohakuterrarium.utils.desktop_launch import (
+    COOKIE_NAME,
+    LAUNCH_ENV,
+    QUERY_PARAM,
+    new_launch_token,
+)
 
 _LOOPBACK_NAMES = frozenset({"127.0.0.1", "localhost", "[::1]", "::1"})
 _UNGATED_PATHS = frozenset({"/healthz", "/readyz", *LINK_PATHS})
@@ -30,9 +38,8 @@ class LaunchGate:
     """Hold the one-time launch token and the session secret it is exchanged for."""
 
     def __init__(self, token: str):
-        self._token = token
+        self._token: str | None = token
         self._session = secrets.token_urlsafe(32)
-        self._exchanged = False
 
     @classmethod
     def from_env(cls) -> "LaunchGate | None":
@@ -42,12 +49,24 @@ class LaunchGate:
 
     def exchange(self, supplied: str) -> str | None:
         """Return the session secret for a correct, unused launch token."""
-        if self._exchanged or not secrets.compare_digest(
-            supplied.encode("utf-8"), self._token.encode("utf-8")
+        token = self._token
+        if token is None or not secrets.compare_digest(
+            supplied.encode("utf-8"), token.encode("utf-8")
         ):
             return None
-        self._exchanged = True
+        self._token = None
         return self._session
+
+    def shut(self) -> None:
+        """Let nobody in any more, with whatever they were given before."""
+        self._token = None
+        self._session = secrets.token_urlsafe(32)
+
+    def new_token(self) -> str:
+        """A token for the next window; everything given out before is void."""
+        self.shut()
+        self._token = token = new_launch_token()
+        return token
 
     def accepts_cookie(self, value: str) -> bool:
         return secrets.compare_digest(

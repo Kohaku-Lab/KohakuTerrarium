@@ -75,5 +75,6 @@ def test_missing_native_capability_degrades_safely(monkeypatch):
         "surface": "desktop",
         "protocol": 1,
         "nativeAttention": False,
+        "staysForGem": True,
     }
     assert attention.request_desktop_attention(window) is False

@@ -243,7 +243,7 @@ class _PendingCreature:
 
 
 class TestHandlePendingOp:
-    def test_edit_commits_and_acks(self):
+    async def test_edit_commits_and_acks(self):
         creature = _PendingCreature("alice", edit_ok=True)
         q = asyncio.Queue()
         chat_mod._handle_pending_op(
@@ -273,7 +273,7 @@ class TestHandlePendingOp:
         )
         assert q.get_nowait()["status"] == "already_sent"
 
-    def test_cancel_commits_and_acks(self):
+    async def test_cancel_commits_and_acks(self):
         creature = _PendingCreature("alice", cancel_ok=True)
         q = asyncio.Queue()
         chat_mod._handle_pending_op(

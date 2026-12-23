@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, expect, it } from "vitest"
 
 import MessageRow from "./MessageRow.vue"
 import { _replayEvents } from "@/features/chat/store/chat"
-import { WakeWords } from "@/features/gems/lazy"
+import { WakeWords } from "@/features/gems/diary/lazyWakeWords"
 import { loadView } from "@/platform/pageVersion/lazyView"
 
 beforeAll(() => loadView(WakeWords), 60_000)

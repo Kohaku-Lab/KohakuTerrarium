@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.replay import replay
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_inbound import WAITING_ROWS, Inbound
+from kohakuterrarium.session.history.inbound import RESTARTED
 
 
 @pytest.fixture
@@ -211,3 +212,20 @@ def test_a_resumed_history_shows_taken_events_at_the_same_place(app):
     seen = _until(app.history, lambda s: "resume complete" in s)
     words = ("round one", "2 messages · alice ×1, carol ×1", "news", "delivered")
     assert _order(seen, "round two", *words) == [*words, "round two"]
+
+
+def test_a_message_that_was_not_sent_says_so_and_can_be_taken_back(app, monkeypatch):
+    monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
+    view = CreatureView(app, "bob", "bob")
+    view.wait_for(
+        [
+            _waiting("user", "p1", "are you there", unsent=True),
+            _waiting("trigger", "e1", "[The server ...]", **{"from": RESTARTED}),
+        ]
+    )
+    seen = _until(app.screen, lambda s: "The server restarted" in s)
+    assert "not sent · are you there" in seen and "[The server" not in seen
+    assert view.cancellable == 1
+    assert view.take_unsent()["id"] == "p1" and view.take_unsent() is None
+    _until(app.screen, lambda s: "are you there" not in s)
+    assert view.cancellable == 0 and view.queued_count == 1

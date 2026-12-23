@@ -210,6 +210,19 @@ ignored.
 
 On Windows 11 the title bar and window border take the page's colours.
 
+## `kt app` and a Gem
+
+`kt app` has no tray icon. While a [Gem](gems.md) lives in it, closing the window
+leaves KT running without one, and the closing question says so. The next `kt app`
+opens a window on the same KT, with the sessions as they are. After an update of KT it
+ends the old one first and starts the new one.
+
+Such a KT ends when its last Gem is gone and no session is working any more. To end it
+yourself, use **Quit KT** in the settings of the Gem or in **Settings → Desktop**, or
+run `kt app --quit`. Your other sessions keep working after the window closes too, and
+a device paired with this KT reaches it as long as it runs. After a restart of the
+computer, open KT once and the Gem wakes again.
+
 ## How the local server is protected
 
 The window talks to a server on `127.0.0.1`. Each launch generates a one-time
@@ -218,6 +231,10 @@ window alone holds, and refuses every request without it, including requests fro
 web pages in your browser and from other programs. Requests whose `Host` or
 `Origin` is not the local address are refused too. `kt serve` and `kt web` are
 unchanged.
+
+A KT that `kt app` left running without a window lets nobody new in. When you open a
+window again it makes a new one-time token for it, in a file of the KT folder that
+only your account may read; the token is removed from there at once and works once.
 
 ## First run on an unsigned build
 

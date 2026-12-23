@@ -29,7 +29,7 @@
         <div class="text-[10px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.child") }}</div>
         <button v-for="c in children" :key="c.id" class="text-left text-[12px] px-2 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800 flex flex-col gap-0.5 text-warm-700 dark:text-warm-300" @click="goTo(c.id)">
           <span class="font-mono truncate">{{ c.label || c.id }}</span>
-          <span v-if="c.fork_point != null" class="text-[10px] text-warm-400">{{ t("sessionViewer.tree.atTurn", { n: c.fork_point }) }}</span>
+          <span v-if="c.fork_turn != null" class="text-[10px] text-warm-400">{{ t("sessionViewer.tree.atTurn", { n: c.fork_turn }) }}</span>
         </button>
       </div>
 

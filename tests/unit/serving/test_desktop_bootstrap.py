@@ -3,12 +3,14 @@ import ctypes
 import os
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.serving.desktop import desktop
+from kohakuterrarium.serving.desktop import desktop, shell_process
 from kohakuterrarium.serving.desktop.palette import BACKGROUND, FOREGROUND
 from kohakuterrarium.utils.desktop_launch import LAUNCH_ENV, launch_url
 from kohakuterrarium.utils.process_identity import Match
@@ -18,7 +20,8 @@ SRC = ROOT / "src"
 
 
 @pytest.fixture(autouse=True)
-def _isolate_native_dpi(monkeypatch):
+def _isolate_native_dpi(monkeypatch, tmp_path):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "kt"))
     monkeypatch.setattr(
         "kohakuterrarium.serving.desktop.chrome._enable_per_monitor_dpi", lambda: None
     )
@@ -130,6 +133,7 @@ class _Events:
         self.before_load = _Event()
         self.loaded = _Event()
         self.shown = _Event()
+        self.closing = _Event()
         self.closed = _Event()
 
 
@@ -453,6 +457,8 @@ def test_server_start_overlaps_loading_window_startup(monkeypatch):
         "get_desktop_capabilities",
         "request_desktop_attention",
         "open_external",
+        "set_closing_question",
+        "quit_app",
     ]
     if sys.platform == "win32":
         expected.append("set_desktop_theme")
@@ -638,6 +644,83 @@ def test_close_during_start_stops_late_server(monkeypatch):
     assert not webview.window.loaded
 
 
+@pytest.mark.parametrize("quits", [False, True])
+def test_a_waiting_server_is_opened_with_its_token_and_left_again(
+    monkeypatch, tmp_path, quits
+):
+    stopped, left = [], []
+    webview = _Webview([])
+    found = SimpleNamespace(pid=42)
+    path = tmp_path / "waiting.json"
+    state = {"status": "ready", "port": 8005, "token": "fresh"}
+    monkeypatch.setattr(desktop, "configure_utf8_stdio", lambda **_kwargs: None)
+    monkeypatch.setattr(desktop.threading, "Thread", _ImmediateThread)
+    monkeypatch.setattr(desktop, "_load_webview", lambda: webview)
+    monkeypatch.setattr(desktop, "join_server", lambda: (found, path, state))
+    monkeypatch.setattr(
+        desktop, "_start_server", lambda **_kwargs: pytest.fail("a second server")
+    )
+    monkeypatch.setattr(
+        desktop, "leave_server", lambda *args: left.append(args[:2]) or True
+    )
+    monkeypatch.setattr(
+        desktop, "_stop_server_child", lambda *args: stopped.append(args)
+    )
+    if quits:
+        webview.window.destroy = lambda: None
+        page = webview.window.exposed
+        webview.window.events.shown += lambda: next(
+            function for function in page if function.__name__ == "quit_app"
+        )()
+
+    desktop.run_desktop_app(port=8001, log_level="ERROR")
+
+    assert webview.window.loaded == [launch_url(8005, "fresh")]
+    assert (left, stopped) == (
+        ([], [(found, path)]) if quits else ([(found, path)], [])
+    )
+
+
+def test_the_process_of_the_window_waits_until_its_server_is_parted_from(
+    monkeypatch, tmp_path
+):
+    """pywebview tells of the end on a daemon thread, which dies with the process."""
+    entered, done = threading.Event(), []
+
+    def leave(*_args):
+        entered.set()
+        time.sleep(0.3)
+        done.append(True)
+        return True
+
+    def close():
+        threading.Thread(
+            target=lambda: [handler() for handler in handlers], daemon=True
+        ).start()
+        assert entered.wait(5)
+
+    webview = _Webview([])
+    handlers = webview.window.events.closed.handlers
+    webview.window.events.closed.fire = close
+    state = {"status": "ready", "port": 8005, "token": "fresh"}
+    found = (SimpleNamespace(pid=42), tmp_path / "waiting.json", state)
+    monkeypatch.setattr(desktop, "configure_utf8_stdio", lambda **_kwargs: None)
+    monkeypatch.setattr(desktop, "_load_webview", lambda: webview)
+    monkeypatch.setattr(desktop, "join_server", lambda: found)
+    monkeypatch.setattr(desktop, "leave_server", leave)
+    webview.window.events.shown += lambda: _until_loaded(webview.window)
+
+    desktop.run_desktop_app(port=8001, log_level="ERROR")
+
+    assert done == [True]
+
+
+def _until_loaded(window):
+    deadline = time.monotonic() + 5
+    while not window.loaded and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+
 def test_window_close_stops_server_child(monkeypatch):
     stopped = []
     webview = _Webview([])
@@ -740,7 +823,7 @@ def test_server_child_exits_when_ui_parent_dies(monkeypatch, tmp_path):
         "start_desktop_server",
         lambda _port, _level, *, source=False: (server, 8002),
     )
-    monkeypatch.setattr(desktop_server, "match", lambda *_args: Match.GONE)
+    monkeypatch.setattr(shell_process, "match", lambda *_args: Match.GONE)
 
     assert desktop_server.run_server_child(8001, "ERROR", state, parent_pid=42) == 0
     assert server.should_exit is True

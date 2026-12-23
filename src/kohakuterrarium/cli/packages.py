@@ -7,6 +7,7 @@ so the HTTP API and the CLI cannot drift.
 
 from pathlib import Path
 
+from kohakuterrarium.packages.locations import is_local_project, shown_name
 from kohakuterrarium.studio.catalog.packages.packages import (
     install_package_op,
     list_installed_packages,
@@ -31,8 +32,9 @@ def list_cli(agents_path: str = "agents") -> int:
         print("Installed packages:")
         print("=" * 50)
         for pkg in packages:
-            editable_tag = " (editable)" if pkg["editable"] else ""
-            print(f"  {pkg['name']} v{pkg['version']}{editable_tag}")
+            linked = pkg["editable"] and not is_local_project(pkg["name"])
+            editable_tag = " (editable)" if linked else ""
+            print(f"  {shown_name(pkg['name'])} v{pkg['version']}{editable_tag}")
             print(f"    {pkg['path']}")
             if pkg["description"]:
                 print(f"    {pkg['description']}")

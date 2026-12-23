@@ -38,13 +38,25 @@ def test_a_reachable_server_is_open_until_every_request_needs_a_login(host):
     assert _ids(AuthConfig(admin_token="a"), host) == ["reach.no_login"]
     assert _ids(AuthConfig(multi_user="optional"), host) == ["reach.no_login"]
     assert _ids(AuthConfig(multi_user="required"), host) == []
-    assert _ids(AuthConfig(host_token="t"), host) == []
+    assert "reach.no_login" not in _ids(AuthConfig(host_token="t"), host)
 
 
-def test_answering_the_internet_without_a_login_is_open_unless_one_is_needed():
+def test_what_the_user_protects_is_stated_without_a_warning():
     off = {"refuse_public_without_login": False}
-    assert _ids(AuthConfig(**off), "127.0.0.1") == ["reach.public_allowed"]
-    assert _ids(AuthConfig(host_token="t", **off), "127.0.0.1") == []
+    (found,) = login_findings(AuthConfig(**off), "127.0.0.1")
+    assert (found.id, found.level) == ("reach.public_allowed", "chosen")
+    meaning = found.as_dict()["meaning"]
+    assert "website" in meaning and "tunnel" in meaning
+    assert _ids(AuthConfig(multi_user="required", **off), "127.0.0.1") == []
+
+
+def test_a_token_this_computer_is_not_asked_for_is_stated_without_a_warning():
+    (found,) = login_findings(AuthConfig(host_token="t"), "0.0.0.0")
+    assert (found.id, found.level, found.fix) == ("reach.token_local", "chosen", "")
+    assert "website" in found.as_dict()["meaning"]
+    asked = AuthConfig(host_token="t", loopback_bypass=False)
+    assert _ids(asked, "0.0.0.0") == []
+    assert _ids(AuthConfig(host_token="t", multi_user="required"), "0.0.0.0") == []
 
 
 @pytest.mark.parametrize(

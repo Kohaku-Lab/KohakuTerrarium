@@ -145,6 +145,7 @@ async def add_creature(
     _channels.register_engine_handle(graph_env, engine)
     engine._creatures[creature.creature_id] = creature
     _share_attendance(engine, creature)
+    _share_answerers(engine, creature)
     _wiring.install_output_wiring_resolver(engine)
 
     minted = None
@@ -217,6 +218,15 @@ def _share_attendance(engine: "Terrarium", creature: Creature) -> None:
         router.note_answer()
     else:
         router.look_nearby(watched)
+
+
+def _share_answerers(engine: "Terrarium", creature: Creature) -> None:
+    """Whoever answers for the engine's creatures takes the questions of this one."""
+    router = getattr(creature.agent, "output_router", None)
+    if isinstance(router, OutputRouter):
+        router.ask_from_afar(
+            lambda: any(answers(creature) for answers in tuple(engine._answerers))
+        )
 
 
 def _prepare_creature(
