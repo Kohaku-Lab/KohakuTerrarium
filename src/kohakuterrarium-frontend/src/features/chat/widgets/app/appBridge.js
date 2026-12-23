@@ -16,6 +16,7 @@ export function createAppBridge({
   host,
   getInit,
   onError,
+  onUnsent,
   onResize,
   onPointed,
   openLink,
@@ -86,7 +87,11 @@ export function createAppBridge({
         }
         const data =
           params.data && typeof params.data === "object" ? params.data : { value: params.data }
-        host.send(name, data, "app")
+        if (host.send(name, data, "app") === false) {
+          reply(msg.id, null, "not sent: the agent cannot be reached now")
+          onUnsent?.()
+          break
+        }
         reply(msg.id, { ok: true })
         break
       }

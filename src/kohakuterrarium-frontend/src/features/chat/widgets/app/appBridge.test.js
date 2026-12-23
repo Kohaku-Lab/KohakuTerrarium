@@ -7,6 +7,7 @@ import { APP_ERROR, createAppBridge, INTERACTION_WINDOW_MS } from "./appBridge.j
 function setup({
   widget = { awaiting: false },
   host = undefined,
+  hooks: more = {},
   init = () => ({ widgetId: "w_1", data: { a: 1 } }),
 } = {}) {
   const frameWin = { postMessage: vi.fn((message) => structuredClone(message)) }
@@ -14,7 +15,7 @@ function setup({
   Object.defineProperty(frame, "contentWindow", { value: frameWin })
   document.body.appendChild(frame)
   let clock = 1_000_000
-  const hooks = { onError: vi.fn(), onResize: vi.fn(), openLink: vi.fn() }
+  const hooks = { onError: vi.fn(), onResize: vi.fn(), openLink: vi.fn(), ...more }
   const realHost = host === null ? null : host || { send: vi.fn(), setState: vi.fn() }
   const bridge = createAppBridge({
     getFrame: () => frame,
@@ -98,6 +99,19 @@ describe("kt.app host bridge", () => {
     t.tick(INTERACTION_WINDOW_MS + 1)
     t.send("kt/send", { name: "again", data: {} })
     expect(t.host.send).toHaveBeenCalledTimes(1)
+  })
+
+  it("tells the app that a message to an agent that is away was not sent", () => {
+    const onUnsent = vi.fn()
+    const host = { send: vi.fn(() => false), setState: vi.fn() }
+    const t = setup({ host, hooks: { onUnsent } })
+    t.bridge.noteInteraction()
+    t.send("kt/send", { name: "done", data: {} })
+    expect(t.lastReply().error.message).toContain("not sent")
+    expect(onUnsent).toHaveBeenCalledTimes(1)
+    host.send.mockReturnValue(true)
+    t.send("kt/send", { name: "done", data: {} })
+    expect(t.lastReply().result).toEqual({ ok: true })
   })
 
   it("focus plus hover counts as ongoing interaction", () => {

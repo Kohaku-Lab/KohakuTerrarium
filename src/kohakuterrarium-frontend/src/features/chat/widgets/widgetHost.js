@@ -2,7 +2,8 @@
  * The ``host`` object a widget renderer receives: messages and state go to
  * the creature that opened the widget through the chat store, ``theme`` is
  * the dashboard's live tokens, and ``openInCanvas`` moves the widget to the
- * canvas of the same scope.
+ * canvas of the same scope. ``awayAt`` is the machine of that creature while it is
+ * away and gets no message, else "".
  */
 
 import { widgetTheme } from "./widgetTheme.js"
@@ -31,6 +32,9 @@ export function makeWidgetHost({ store, tab, eventId, canvas = null, extra = {} 
       if (!found || !canvas) return
       found.message.surfaceOverride = "canvas"
       canvas.pinWidget(found.message)
+    },
+    get awayAt() {
+      return store.machineAwayAt?.(resolveTab()) || ""
     },
     theme: widgetTheme(),
     ...extra,
