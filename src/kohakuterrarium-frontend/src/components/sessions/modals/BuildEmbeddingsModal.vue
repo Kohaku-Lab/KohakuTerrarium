@@ -112,8 +112,9 @@ watch(visible, (v) => {
 async function start() {
   resetState()
   running.value = true
+  let build
   try {
-    await sessionAPI.buildIndex(props.sessionName, {
+    build = await sessionAPI.buildIndex(props.sessionName, {
       embedder: form.embedder,
       model: form.model || null,
       dimensions: form.dimensions || null,
@@ -125,7 +126,7 @@ async function start() {
     error.value = e?.response?.data?.detail || e.message || "build request failed"
     return
   }
-  ws = sessionAPI.openIndexBuildStream(props.sessionName, {
+  ws = sessionAPI.openIndexBuildStream(build.websocket, {
     embedder: form.embedder,
     model: form.model || null,
     dimensions: form.dimensions || null,

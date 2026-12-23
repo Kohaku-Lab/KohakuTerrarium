@@ -6,6 +6,7 @@ The ``/memory/`` paths are the former names of the ``/search/`` paths.
 """
 
 from typing import Any, Literal
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -72,7 +73,7 @@ async def post_index_build(
     if path is None:
         raise HTTPException(404, f"Session not found: {session_name}")
     return {
-        "websocket": f"/ws/sessions/{session_name}/search/build",
+        "websocket": f"/ws/sessions/{quote(session_name, safe='')}/search/build",
         "request": body.model_dump(),
     }
 

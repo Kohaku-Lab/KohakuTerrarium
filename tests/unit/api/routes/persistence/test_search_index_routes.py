@@ -153,6 +153,20 @@ class TestBuildAck:
         body = resp.json()
         assert body["websocket"].endswith("/ws/sessions/alice/search/build")
         assert body["request"]["embedder"] == "auto"
+
+    def test_the_ws_url_of_an_awkward_name_leads_to_the_session(self, client, tmp_path):
+        _real_session(tmp_path).rename(tmp_path / "a b#1.kohakutr")
+        ack = client.post("/api/sessions/a%20b%231/search/build", json={})
+        path = ack.json()["websocket"]
+        assert path == "/ws/sessions/a%20b%231/search/build"
+        with client.websocket_connect(path) as ws:
+            while "status" not in (frame := json.loads(ws.receive_text())):
+                pass
+        assert "not found" not in (frame.get("error") or "").lower()
+
+    def test_build_options_are_echoed(self, client, tmp_path):
+        _real_session(tmp_path)
+        body = client.post("/api/sessions/alice/search/build", json={}).json()
         assert body["request"]["force"] is False
 
     def test_post_unknown_session_404(self, client):
