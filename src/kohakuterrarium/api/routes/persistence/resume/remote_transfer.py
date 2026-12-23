@@ -30,13 +30,14 @@ async def push_and_resume_member(
     """Transfer one saved store and return its adopted worker identity.
 
     The worker's graph takes the saved session's name, so what it records next
-    is mirrored into the same saved file. ``taken_ids`` are creature ids in use
-    on other workers, which this one then does not give out.
+    is mirrored into the same saved file, and only from that worker. ``taken_ids``
+    are creature ids in use on other workers, which this one then does not give out.
     """
     saved_id = normalize_session_stem(path)
     mirror = getattr(request.app.state, "session_mirror", None)
     if mirror is not None:
         mirror.continue_in(saved_id, path)
+        mirror.hand_over(saved_id, on_node, by=request)
 
     resume_token = uuid4().hex
     rel = f"resume/{resume_token}-{path.name}"

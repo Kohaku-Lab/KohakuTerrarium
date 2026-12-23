@@ -311,7 +311,7 @@ The programmatic entry points (see `examples/code/`):
 **The controller's role is to dispatch tasks, not to do heavy work itself.**
 
 - Controller outputs should be SHORT: tool calls, sub-agent dispatches, status updates
-- Long outputs (user-facing content) should come from **output sub-agents**
+- Long work goes to sub-agents; their results come back to the controller, which gives the user the answer
 - This keeps controller lightweight, fast, and focused on decision-making
 
 ### Five Major Systems
@@ -333,8 +333,7 @@ Stackable events can be batched when occurring simultaneously.
 
 ### Key Concepts
 - **Sub-agents**: Nested agents with own controller + tools
-  - Default: output to parent controller only
-  - **Output sub-agent**: `output_to: external` - can stream directly to user
+  - Their result goes to the parent controller, never directly to the user
 - **Skills**: Procedural knowledge ("how to do something")
 - **Tools**: Executable functions with documentation ("how to call, what happens")
 - **First-citizen memory**: Folder with txt/md files, read-write (some can be protected)
@@ -451,7 +450,7 @@ src/kohakuterrarium/
 │   │                         # send_message, stop_task, search_memory, skill, show_card, …
 │   │                         #: group_* terrarium tools live in terrarium/tools/
 │   ├── subagents/            # Built-in sub-agent configs
-│   │                         # (critic, explore, fork, response, summarize,
+│   │                         # (critic, explore, fork, summarize,
 │   │                         #  memory_read, memory_write)
 │   ├── plugins/              # Built-in plugins (sandbox, budget, permgate, compact, persistent, ...)
 │   ├── inputs/               # cli, none

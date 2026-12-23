@@ -1107,9 +1107,12 @@ class TestStudioIdentityAdapter:
             try:
                 await _wait_joined(host, "w-id")
 
+                # The host manages the identity records of the worker.
+                StudioIdentityAdapter(client)
+
                 async def call(verb, body):
-                    return await client.request(
-                        to_node="_host",
+                    return await host.request(
+                        to_node="w-id",
                         namespace="studio.identity",
                         type=verb,
                         body=body,
