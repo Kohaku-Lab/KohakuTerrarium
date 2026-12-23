@@ -18,6 +18,7 @@ from kohakuterrarium.core.slips.model import (
     Slip,
     slip_from_info,
 )
+from kohakuterrarium.core.slips.saved import saved_rows, slip_row, slips_key
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -42,14 +43,15 @@ class AgentSlipsMixin:
         in_summary: bool = False,
         meta: dict[str, Any] | None = None,
         lasting: bool = False,
+        any_branch: bool = False,
     ) -> str:
         """Give the model ``text`` with its next request; return the slip's id.
 
         It stands before a user message that is not answered yet, else behind the
         newest tool results. It starts no turn: without a request it waits for the
         next message. A waiting slip of the same ``source`` and ``key`` is
-        replaced, and one written on a branch that is left is dropped. A
-        ``lasting`` one waits in the session also while the agent is not running.
+        replaced, and one written on a branch that is left is dropped, unless it
+        counts on ``any_branch``. A ``lasting`` one waits in the session also while the agent is not running.
         """
         slip = Slip(
             text=text.strip("\n"),
@@ -57,7 +59,7 @@ class AgentSlipsMixin:
             key=key,
             in_summary=in_summary,
             meta=dict(meta or {}),
-            pair=self._slip_pair(),
+            pair=None if any_branch else self._slip_pair(),
             lasting=lasting,
         )
         self._waiting_slips = [
@@ -84,32 +86,21 @@ class AgentSlipsMixin:
         self._save_waiting_slips()
         return found
 
-    def _slips_key(self) -> str:
-        return f"{self.config.name}:waiting_slips"
-
     def _save_waiting_slips(self) -> None:
         """Keep the lasting slips that wait in the session."""
         store = getattr(self, "session_store", None)
-        rows = [
-            {**slip.payload(), "pair": list(slip.pair) if slip.pair else None}
-            for slip in self._waiting_slips
-            if slip.lasting
-        ]
+        rows = [slip_row(slip) for slip in self._waiting_slips if slip.lasting]
         if store is None or rows == self._saved_slips:
             return
         try:
-            store.state[self._slips_key()] = rows
+            store.state[slips_key(self.config.name)] = rows
             self._saved_slips = rows
         except Exception as e:  # noqa: BLE001 - it still reaches a running agent
             logger.warning("Waiting slips not saved", error=str(e))
 
     def load_waiting_slips(self) -> None:
         """Let the slips wait again that ``session_store`` holds."""
-        try:
-            rows = self.session_store.state.get(self._slips_key()) or []
-        except KeyError:
-            rows = []
-        self._saved_slips = [row for row in rows if isinstance(row, dict)]
+        self._saved_slips = saved_rows(self.session_store, self.config.name)
         known = {slip.id for slip in self._waiting_slips}
         for row in self._saved_slips:
             slip = replace(

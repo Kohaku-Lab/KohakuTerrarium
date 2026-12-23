@@ -36,7 +36,10 @@ function card(props, host = {}) {
       if (host)
         providePearlHost({
           creatureOf: (tab) => (tab === "root" ? "lead" : tab),
-          store: { find: (creature, id) => (creature === "lead" && id === "w1" ? pearl : null) },
+          store: {
+            find: (creature, id) => (creature === "lead" && id === "w1" ? pearl : null),
+            isDeleted: (creature, id) => creature === "lead" && id === "gone",
+          },
           open,
           ...host,
         })
@@ -66,6 +69,16 @@ describe("PearlCard", () => {
     const early = card({ pearlId: "w7", versionId: "v9", title: "New", change: { kind: "data" } })
     expect(early.wrapper.text()).toContain("New data")
     expect(early.wrapper.text()).not.toContain("Version")
+  })
+
+  it("says that its pearl was deleted, and opens nothing", async () => {
+    const gone = { pearlId: "gone", versionId: "v7", title: "Map", kind: "image" }
+    const { wrapper, open } = card(gone)
+    expect(wrapper.text()).toBe("MapDeleted")
+    expect(wrapper.find(".pearl-card-picture").exists()).toBe(false)
+    await wrapper.find("[data-test='pearl-card']").trigger("click")
+    expect(open).not.toHaveBeenCalled()
+    expect(card({ ...gone, pearlId: "new" }).wrapper.text()).not.toContain("Deleted")
   })
 
   it("is not drawn for the first version of an app shown in the chat, or without a canvas", () => {

@@ -18,6 +18,15 @@
     <div v-else-if="!admin.users.length" class="text-[12px] text-warm-400 italic py-3">
       {{ t("admin.users.none") }}
     </div>
+    <div v-else-if="compact" class="border-0 border-t border-solid border-warm-200 dark:border-warm-700" data-test="user-rows">
+      <AccountRow v-for="user in admin.users" :key="user.id" :account="user" :name="user.username" :under="said('admin.users.lastLogin', user.last_login_at)" :data-test="`user-row-${user.username}`" @more="chosenId = user.id">
+        <template #name>
+          <span class="font-mono">{{ user.username }}</span>
+          <el-tag v-if="user.id === selfId" size="small" effect="plain">{{ t("admin.users.you") }}</el-tag>
+        </template>
+        <el-switch :model-value="user.is_active" :aria-label="`${t('admin.users.active')}: ${user.username}`" @change="(v) => onActive(user, v)" />
+      </AccountRow>
+    </div>
     <el-table v-else :data="admin.users" size="small" stripe>
       <el-table-column :label="t('admin.users.username')" min-width="140">
         <template #default="{ row }">
@@ -96,6 +105,7 @@
     </el-dialog>
 
     <KindDialog :account="edited" @close="edited = null" />
+    <UserSheet v-if="chosen" :user="chosen" :about="[said('admin.users.created', chosen.created_at), said('admin.users.lastLogin', chosen.last_login_at)]" @close="chosenId = null" @role="(role) => onRole(chosen, role)" @access="leaveSheet((user) => (edited = user))" @delete="leaveSheet(onDelete)" />
   </div>
 </template>
 
@@ -107,15 +117,23 @@ import KindChoice from "@/features/accounts/admin/KindChoice.vue"
 import KindDialog from "@/features/accounts/admin/KindDialog.vue"
 import KindLabel from "@/features/accounts/admin/KindLabel.vue"
 import { kindForm, kindRequest } from "@/features/accounts/admin/accountKind"
+import AccountRow from "@/features/accounts/admin/touch/AccountRow.vue"
+import UserSheet from "@/features/accounts/admin/touch/UserSheet.vue"
 import { useAdminStore } from "@/features/accounts/store/admin"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
-import { apiErrorDetail } from "@/platform/api/apiErrors"
+import "@/platform/i18n/accountsTexts"
+import { refusalText } from "@/features/accounts/refusal"
 import { dateText } from "@/platform/time/dateText"
 
 const admin = useAdminStore()
 const auth = useAuthStore()
 const { t } = useI18n()
+
+const { compact } = useShellKind()
+const chosenId = ref(null)
+const chosen = computed(() => admin.users.find((user) => user.id === chosenId.value))
 
 const selfId = computed(() => auth.currentUser?.id)
 
@@ -148,7 +166,7 @@ async function onCreate() {
     createOpen.value = false
     ElMessage.success(t("admin.users.createdOk"))
   } catch (e) {
-    createError.value = apiErrorDetail(e)
+    createError.value = refusalText(e, t)
   } finally {
     createBusy.value = false
   }
@@ -159,7 +177,7 @@ async function onRole(row, role) {
   try {
     await admin.patchUser(row.id, { role })
   } catch (e) {
-    ElMessage.error(apiErrorDetail(e))
+    ElMessage.error(refusalText(e, t))
     await admin.fetchUsers() // revert optimistic select
   }
 }
@@ -168,7 +186,7 @@ async function onActive(row, isActive) {
   try {
     await admin.patchUser(row.id, { isActive })
   } catch (e) {
-    ElMessage.error(apiErrorDetail(e))
+    ElMessage.error(refusalText(e, t))
     await admin.fetchUsers() // revert optimistic switch
   }
 }
@@ -183,7 +201,7 @@ async function onDelete(row) {
     await admin.deleteUser(row.id)
     ElMessage.success(t("admin.users.deleted"))
   } catch (e) {
-    ElMessage.error(apiErrorDetail(e))
+    ElMessage.error(refusalText(e, t))
   }
 }
 
@@ -191,8 +209,17 @@ async function reload() {
   try {
     await admin.fetchUsers()
   } catch (e) {
-    ElMessage.error(apiErrorDetail(e))
+    ElMessage.error(refusalText(e, t))
   }
+}
+
+const said = (label, value) => `${t(label)}: ${formatTs(value)}`
+
+/** Closes the sheet and goes on with its account. */
+function leaveSheet(next) {
+  const user = chosen.value
+  chosenId.value = null
+  next(user)
 }
 
 function formatTs(value) {

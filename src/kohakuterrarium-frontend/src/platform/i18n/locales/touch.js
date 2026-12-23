@@ -44,6 +44,8 @@ export default {
     "touch.new.usePath": "Use this path",
     "touch.new.nobody": "Nobody by that name.",
     "touch.new.pickSite": "Choose the machine it runs on first.",
+    "touch.new.askForInstall":
+      "Nothing here yet. Ask the person who runs this server to install creatures.",
     "touch.new.none": "None installed here yet. A path or @package works too.",
     "touch.new.recipes": "Recipes",
     "touch.new.up": "One folder up",
@@ -258,6 +260,7 @@ export default {
     "touch.session.waitsBelow": "Waiting for you: answer below",
     "touch.lab.pick": "Pick a session on the left, or start one.",
     "touch.session.gone": "This session is not running any more.",
+    "touch.session.deleted": "This session was deleted.",
     "touch.session.loading": "Loading…",
   },
   "zh-TW": {
@@ -304,6 +307,7 @@ export default {
     "touch.new.usePath": "用這個路徑",
     "touch.new.nobody": "找不到這個名字。",
     "touch.new.pickSite": "請先選擇要在哪台機器上執行。",
+    "touch.new.askForInstall": "這裡還沒有東西。請管理這台伺服器的人安裝生物。",
     "touch.new.none": "這裡還沒有安裝。也可以輸入路徑或 @套件。",
     "touch.new.recipes": "配方",
     "touch.new.up": "上一層資料夾",
@@ -510,6 +514,7 @@ export default {
     "touch.session.waitsBelow": "等你決定：請在下方回答",
     "touch.lab.pick": "從左邊選一個工作階段，或開始新的。",
     "touch.session.gone": "這個工作階段已經不在執行了。",
+    "touch.session.deleted": "這個工作階段已刪除。",
     "touch.session.loading": "載入中…",
   },
   "zh-CN": {
@@ -556,6 +561,7 @@ export default {
     "touch.new.usePath": "用这个路径",
     "touch.new.nobody": "找不到这个名字。",
     "touch.new.pickSite": "请先选择要在哪台机器上运行。",
+    "touch.new.askForInstall": "这里还没有东西。请管理这台服务器的人安装生物。",
     "touch.new.none": "这里还没有安装。也可以输入路径或 @包。",
     "touch.new.recipes": "配方",
     "touch.new.up": "上一层文件夹",
@@ -762,6 +768,7 @@ export default {
     "touch.session.waitsBelow": "等你决定：请在下方回答",
     "touch.lab.pick": "从左边选一个会话，或开始新的。",
     "touch.session.gone": "这个会话已经不在运行了。",
+    "touch.session.deleted": "这个会话已删除。",
     "touch.session.loading": "加载中…",
   },
   ja: {
@@ -809,6 +816,8 @@ export default {
     "touch.new.usePath": "このパスを使う",
     "touch.new.nobody": "その名前は見つかりません。",
     "touch.new.pickSite": "先に実行するマシンを選んでください。",
+    "touch.new.askForInstall":
+      "まだ何もありません。このサーバーの管理者にクリーチャーのインストールを頼んでください。",
     "touch.new.none": "まだ何も入っていません。パスか @パッケージも使えます。",
     "touch.new.recipes": "レシピ",
     "touch.new.up": "一つ上のフォルダー",
@@ -1020,6 +1029,7 @@ export default {
     "touch.session.waitsBelow": "判断待ち：下で答えてください",
     "touch.lab.pick": "左からセッションを選ぶか、新しく始めます。",
     "touch.session.gone": "このセッションはもう動いていません。",
+    "touch.session.deleted": "このセッションは削除されました。",
     "touch.session.loading": "読み込み中…",
   },
   ko: {
@@ -1067,6 +1077,8 @@ export default {
     "touch.new.usePath": "이 경로 사용",
     "touch.new.nobody": "그 이름을 찾을 수 없습니다.",
     "touch.new.pickSite": "먼저 실행할 컴퓨터를 고르세요.",
+    "touch.new.askForInstall":
+      "아직 아무것도 없습니다. 이 서버를 운영하는 사람에게 크리처 설치를 부탁하세요.",
     "touch.new.none": "아직 설치된 것이 없습니다. 경로나 @패키지도 쓸 수 있습니다.",
     "touch.new.recipes": "레시피",
     "touch.new.up": "상위 폴더",
@@ -1275,6 +1287,7 @@ export default {
     "touch.session.waitsBelow": "결정 대기: 아래에서 답하세요",
     "touch.lab.pick": "왼쪽에서 세션을 고르거나 새로 시작하세요.",
     "touch.session.gone": "이 세션은 더 이상 실행 중이 아닙니다.",
+    "touch.session.deleted": "이 세션은 삭제되었습니다.",
     "touch.session.loading": "불러오는 중…",
   },
   de: {
@@ -1322,6 +1335,8 @@ export default {
     "touch.new.usePath": "Diesen Pfad verwenden",
     "touch.new.nobody": "Niemand mit diesem Namen.",
     "touch.new.pickSite": "Zuerst den Rechner wählen, auf dem sie läuft.",
+    "touch.new.askForInstall":
+      "Hier ist noch nichts. Bitte die Person, die diesen Server betreibt, Kreaturen zu installieren.",
     "touch.new.none": "Hier ist noch nichts installiert. Ein Pfad oder @Paket geht auch.",
     "touch.new.recipes": "Rezepte",
     "touch.new.up": "Einen Ordner höher",
@@ -1538,6 +1553,7 @@ export default {
     "touch.session.waitsBelow": "Wartet auf dich: unten antworten",
     "touch.lab.pick": "Links eine Sitzung wählen oder eine neue starten.",
     "touch.session.gone": "Diese Sitzung läuft nicht mehr.",
+    "touch.session.deleted": "Diese Sitzung wurde gelöscht.",
     "touch.session.loading": "Wird geladen…",
   },
 }

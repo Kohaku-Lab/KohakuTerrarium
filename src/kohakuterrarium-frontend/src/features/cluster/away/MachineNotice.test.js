@@ -5,20 +5,28 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 vi.mock("@/platform/api/api", () => ({
   attachAPI: {},
   nodesAPI: { labStatus: vi.fn() },
-  sessionAPI: {},
+  sessionAPI: { keepActive: vi.fn() },
   terrariumAPI: { waitingInputs: vi.fn(), withdrawInput: vi.fn() },
 }))
 vi.mock("element-plus", () => ({ ElMessage: { error: vi.fn() } }))
+vi.mock("@/features/canvas/store/pearlsApi", () => ({ pearlsAPI: { saved: vi.fn() } }))
+vi.mock("@/features/chat/widgets/app/AppFrame.vue", () => ({
+  __esModule: true,
+  default: { props: ["html"], template: "<div data-test='frame'>{{ html }}</div>" },
+}))
 
 import { ElMessage } from "element-plus"
 
 import MachineNotice from "./MachineNotice.vue"
 import { momentLabel } from "./useMachineTexts"
+import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
+import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
+import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { terrariumAPI } from "@/platform/api/api"
+import { sessionAPI, terrariumAPI } from "@/platform/api/api"
 
 const DESK = { nodeId: "desk", since: Date.now(), sessions: ["g1"] }
 const at = (w, name) => w.find(`[data-test='machine-${name}']`)
@@ -53,6 +61,23 @@ describe("MachineNotice", () => {
       expect.objectContaining({ kind: "resume", sessionName: "g1", onNode: "lab-pc" }),
     )
     expect(useClusterStore().refreshAway).toHaveBeenCalled()
+  })
+
+  it.each([
+    ["stop_session", "This session stops once desk is back."],
+    ["end_session", "This session ends once desk is back."],
+  ])("says that the session is to %s, and takes it back", async (action, said) => {
+    const cluster = useClusterStore()
+    cluster.away = [{ ...DESK, stopping: { g1: action } }]
+    const w = notice([])
+    cluster.refreshAway.mockImplementation(async () => {
+      cluster.away = [{ ...DESK, stopping: {} }]
+    })
+    expect(at(w, "stops").text()).toContain(said)
+    await at(w, "keep").trigger("click")
+    await flushPromises()
+    expect(sessionAPI.keepActive).toHaveBeenCalledWith("g1")
+    expect(at(w, "stops").exists()).toBe(false)
   })
 
   it("lists what was typed for the session, and takes it back", async () => {
@@ -102,6 +127,29 @@ describe("MachineNotice", () => {
     expect(at(w, "hint").text()).toContain("No other machine is connected")
     await at(w, "read").trigger("click")
     expect(useTabsStore().activeTab).toMatchObject({ kind: "session-viewer", name: "g1" })
+  })
+
+  it("shows the pearl the user came for from the saved copy, and the conversation from there", async () => {
+    useWantedPearl().want("g1", { pearlId: "w1", creature: "alice" })
+    const made = { pearl_id: "w1", title: "Plan", kind: "page", number: 3, html: "<p>noon</p>" }
+    pearlsAPI.saved.mockResolvedValue(made)
+    const w = notice([], { sessionId: "g1" })
+    const read = async () => {
+      await at(w, "read").trigger("click")
+      await vi.dynamicImportSettled()
+      await flushPromises()
+    }
+    await read()
+    const asked = { session: "g1", creature: "alice", pearl_id: "w1" }
+    expect(pearlsAPI.saved).toHaveBeenCalledWith(asked)
+    expect(w.text()).toContain("Version 3")
+    expect(w.get("[data-test='frame']").text()).toBe("<p>noon</p>")
+    await w.get("[data-test='saved-pearl-back']").trigger("click")
+    expect(at(w, "sentence").text()).toContain("desk is away")
+    await read()
+    await w.get("[data-test='saved-pearl-conversation']").trigger("click")
+    expect(useTabsStore().activeTab).toMatchObject({ kind: "session-viewer", name: "g1" })
+    expect(useSessionDetailStore("g1").activeTab).toBe("conv")
   })
 
   it("a silent machine is still connected: it is named, and nothing is moved", () => {

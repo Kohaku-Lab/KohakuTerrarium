@@ -35,16 +35,23 @@ export const openCount = (items) =>
 /**
  * Everything that waits: the questions of `targets` (`[{scope, tab}]`, read
  * from `chatOf(scope)`), then who waits in the other sessions of `rows`.
+ * What a creature asks whose machine is away can be answered only later, and is left out.
  * An item without its `message` has what the server says of it as `asked`.
  * A row read before `settledAt(waiterKey)` is out of date for that creature.
  */
 export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
   const items = []
+  const later = []
   const askedBy = (sessionId, who) =>
     rows.find((row) => row.runtime_id === sessionId)?.asks?.find((ask) => ask.creature === who) ||
     null
   for (const { scope, tab } of targets) {
     const chat = chatOf(scope)
+    if (chat?.machineAwayAt?.(tab)) {
+      const who = creatureNameFor(tab, chat._rootSourceName)
+      later.push(waiterKey(chat._instanceGraphId || scope, who))
+      continue
+    }
     const prompts = promptsOf(chat, scope, tab)
     if (prompts.length) items.push(...prompts)
     else {
@@ -55,7 +62,7 @@ export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
       items.push({ key, sessionId, scope, tab, who, message: null, asked })
     }
   }
-  const known = new Set(items.map((item) => waiterKey(item.sessionId, item.who)))
+  const known = new Set([...later, ...items.map((item) => waiterKey(item.sessionId, item.who))])
   for (const row of rows) {
     for (const who of row.waiting || []) {
       const key = waiterKey(row.runtime_id, who)

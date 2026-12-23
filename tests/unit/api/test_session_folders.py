@@ -42,6 +42,7 @@ ROUNDS = 4
 ANN, BEN, BOSS = 1, 2, 3
 PREFIX_RE = re.compile(r"^/(?:api|ws)/.*?\{session_name\}")
 
+_PEARL = "/{creature}/{pearl_id}"
 # What each route needs besides the name. ``{project}`` is a project of the caller.
 ROUTES: dict[tuple[str, str], dict] = {
     ("GET", "/artifacts/{filepath:path}"): {"path": "/artifacts/a.png"},
@@ -83,9 +84,16 @@ ROUTES: dict[tuple[str, str], dict] = {
     ("POST", "/fork"): {},
     ("GET", "/deletion"): {},
     ("DELETE", ""): {},
+    ("GET", _PEARL): {"path": "/alice/p1"},
+    ("DELETE", _PEARL): {"path": "/alice/p1"},
 }
 # The sessions of this test lack what these need, so their own answer is an error.
-INCOMPLETE = {"/history/{target}/detail", "/subagents/conversation", "/project"}
+INCOMPLETE = {
+    "/history/{target}/detail",
+    "/subagents/conversation",
+    "/project",
+    _PEARL,
+}
 # Reads the caller's own running sessions and opens no file.
 LIVE_ONLY = {("WS", "/events")}
 

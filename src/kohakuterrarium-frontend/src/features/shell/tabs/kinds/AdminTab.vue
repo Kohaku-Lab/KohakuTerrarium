@@ -37,6 +37,7 @@ import UsersPane from "@/features/accounts/admin/UsersPane.vue"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/accountsTexts"
 
 // Accept the tab spec TabContent passes so the registry mount is clean,
 // even though this tab needs no per-tab params.

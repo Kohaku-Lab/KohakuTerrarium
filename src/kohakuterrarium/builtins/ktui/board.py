@@ -154,8 +154,8 @@ class Board:
         queued = shell.focused.view.queued_count
         if queued:
             segments.append({"label": f"⋯ {queued} queued", "value": "queued"})
-        if shell.interactions.count:
-            label = f"! {shell.interactions.count} waiting · F2"
+        if waiting := shell.interactions.answerable:
+            label = f"! {waiting} waiting · F2"
             segments.append({"label": label, "value": "approvals"})
         return segments
 

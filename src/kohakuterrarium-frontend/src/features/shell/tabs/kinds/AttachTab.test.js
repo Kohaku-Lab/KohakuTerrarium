@@ -38,6 +38,10 @@ vi.mock("@/features/cluster/away/MachineNotice.vue", () => ({
   __esModule: true,
   default: { props: ["machine"], template: "<div data-test='notice'>{{ machine.nodeId }}</div>" },
 }))
+vi.mock("@/platform/api/api", async (original) => {
+  const real = await original()
+  return { ...real, sessionAPI: { ...real.sessionAPI, describeDeletion: vi.fn() } }
+})
 vi.mock("@/features/canvas/store/useArtifactDetector", () => ({ useArtifactDetector: vi.fn() }))
 vi.mock("@/platform/time/useVisibilityInterval", () => ({
   createVisibilityInterval: () => ({ start: pending.start, stop: vi.fn() }),
@@ -64,6 +68,7 @@ import { follow, followedReturns } from "@/features/setup/state"
 import { _resetDensityForTests, useDensity } from "@/platform/device/useDensity"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const t = (key) => useI18n().t(key)
@@ -73,6 +78,7 @@ beforeEach(() => {
   pending.load = undefined
   pending.away = ""
   pending.review.mockClear()
+  sessionAPI.describeDeletion.mockReset()
   pending.init.mockClear()
   pending.start.mockClear()
   _resetDensityForTests()
@@ -128,6 +134,29 @@ describe("AttachTab", () => {
     await flushPromises()
     expect(w.text()).toContain(t("touch.session.gone"))
     follow(null)
+    w.unmount()
+  })
+
+  it("says that a session was deleted, also when that happens later, and offers no way to it", async () => {
+    pending.load = null
+    const conversations = useConversationsStore()
+    conversations.rows = [{ id: "c", saved_name: "sid", is_live: false }]
+    sessionAPI.describeDeletion.mockResolvedValue({ files: 0 })
+    const w = mount(AttachTab, { props: { tab: { id: "attach:sid", target: "sid" } } })
+    await flushPromises()
+    expect(w.find("[data-test='attach-resume']").exists()).toBe(true)
+
+    // The server that cannot be asked says nothing about it.
+    sessionAPI.describeDeletion.mockRejectedValueOnce(new Error("offline"))
+    conversations.rows = []
+    await flushPromises()
+    expect(w.text()).toContain(t("touch.session.gone"))
+    const gone = Object.assign(new Error("404"), { response: { status: 404 } })
+    sessionAPI.describeDeletion.mockRejectedValue(gone)
+    await w.get("[data-test='attach-retry']").trigger("click")
+    await flushPromises()
+    expect(w.text()).toBe(t("touch.session.deleted"))
+    expect(w.find("button").exists()).toBe(false)
     w.unmount()
   })
 })

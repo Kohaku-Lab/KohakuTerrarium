@@ -6,7 +6,8 @@
 /**
  * `{awaySince, held, silent}` of a creature row from the server, or null for one
  * that is there. `awaySince` is in ms, null when unknown; `held` is what its
- * machine does to it once it is back: "stop", "kill", "pause" or "".
+ * machine does to it once it is back: "stop", "kill", "pause", with its whole session
+ * "stop_session" or "end_session", or "".
  */
 export function absenceOf(raw) {
   if (!raw || (raw.away_since == null && !raw.silent)) return null
@@ -18,7 +19,8 @@ export function absenceOf(raw) {
 }
 
 /** Whether a stop of it is only noted for its machine. */
-const stopWaits = (creature) => creature.held === "stop" || creature.held === "kill"
+const stopWaits = (creature) =>
+  ["stop", "kill", "stop_session", "end_session"].includes(creature.held)
 
 /**
  * "start", "stop" or "" for a creature with this `status`. One whose machine is

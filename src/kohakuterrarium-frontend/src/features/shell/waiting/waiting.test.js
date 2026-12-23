@@ -157,6 +157,14 @@ describe("what waits", () => {
     expect([item.asked.text, item.scope, more.length]).toEqual(["Which?", "s", 0])
   })
 
+  it("leaves out who can be answered only once their machine is back", () => {
+    const away = { ...chat, machineAwayAt: (tab) => (tab === "root" ? "desk" : "") }
+    const targets = [{ scope: "s", tab: "root" }]
+    const rows = [row("g1", ["lead", "coder"])]
+    const items = waitingItems({ targets, rows, chatOf: () => away })
+    expect(items.map((i) => i.who)).toEqual(["coder"])
+  })
+
   it("drops a creature from a list that is older than its answer", () => {
     const at = (time) =>
       waitingItems({ targets: [], rows: [row("g1", ["lead"], time)], chatOf, settledAt: () => 10 })

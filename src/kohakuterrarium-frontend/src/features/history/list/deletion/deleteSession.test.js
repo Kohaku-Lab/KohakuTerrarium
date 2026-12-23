@@ -86,10 +86,13 @@ describe("deleting a session", () => {
     await ask({ files: 2, shown_elsewhere: true, pearls: 1 }, (question) => {
       expect(part(question, "files").exists()).toBe(false)
       expect(part(question, "files-shared").text()).toContain("stay on the disk")
-      expect(part(question, "pearls").text()).toContain("A fork keeps its own")
+      expect(part(question, "pearls").text()).toContain("Its pearl goes")
+    })
+    await ask({ pearls: 12 }, (question) => {
+      expect(part(question, "pearls").text()).toContain("12 pearls")
     })
     await ask(null, (question) => expect(part(question, "files").exists()).toBe(false))
-    expect(api.delete).toHaveBeenCalledTimes(3)
+    expect(api.delete).toHaveBeenCalledTimes(4)
   })
 
   it("names the desktops in the same box, and alone when the files must stay", async () => {

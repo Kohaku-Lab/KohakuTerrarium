@@ -6,6 +6,7 @@ from typing import Any
 
 from kohakuterrarium.session.store.records.artifacts import (
     artifacts_dir_for,
+    delete_artifact_file,
     write_artifact_bytes,
 )
 from kohakuterrarium.session.store.events.counters import persist_event_counter
@@ -119,9 +120,16 @@ class StoreHandleMixin:
     def write_artifact(self, filename: str, data: bytes) -> Path:
         """Write raw bytes to ``artifacts_dir/<filename>``. Traversal-safe."""
         path = write_artifact_bytes(self.artifacts_dir, filename, data)
+        self._tell_artifact(path)
+        return path
+
+    def delete_artifact(self, filename: str) -> None:
+        """Delete ``artifacts_dir/<filename>``; an empty mark says that it is gone."""
+        self._tell_artifact(delete_artifact_file(self.artifacts_dir, filename))
+
+    def _tell_artifact(self, path: Path) -> None:
         for told in tuple(self._artifact_subscribers):
             told(path.relative_to(self.artifacts_dir).as_posix())
-        return path
 
     def subscribe_artifacts(self, callback: Callable[[str], None]) -> None:
         """Have ``callback`` told the name of each artifact written from now on."""

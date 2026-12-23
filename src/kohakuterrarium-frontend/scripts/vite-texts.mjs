@@ -13,6 +13,8 @@
  *   virtual:kt-texts/session/<language>  the topics of the session shell
  *   virtual:kt-texts/settings/<language> the topics that only Settings shows
  *   virtual:kt-texts/gems/<language>     the topics that only Gems show
+ *   virtual:kt-texts/accounts/<language> the topics that only the pages about accounts show
+ *   virtual:kt-texts/deletion/<language> the topics that only the question before a deletion shows
  *   virtual:kt-texts/loaders             language → loader of all of them and Element Plus's own texts, without English
  *   virtual:kt-texts/app-all             language → texts of the app, for a host with one file
  *
@@ -34,9 +36,11 @@ const TOPICS = {
   session: source("features/session/model/strings"),
   settings: `${LOCALES}/settings`,
   gems: `${LOCALES}/gems`,
+  accounts: `${LOCALES}/accounts`,
+  deletion: `${LOCALES}/deletion`,
 }
 /** Topics whose English comes with their page; another language has them from its start. */
-const LATER = ["settings", "gems"]
+const LATER = ["settings", "gems", "accounts", "deletion"]
 
 const PREFIX = "virtual:kt-texts/"
 const PART = /\?(?:.*&)?texts=([\w-]+)/

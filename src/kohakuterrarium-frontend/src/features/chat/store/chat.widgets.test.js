@@ -80,6 +80,12 @@ describe("chat store: pearl versions", () => {
       ["w1", "v2", "edited"],
     ])
     expect(chat.pearlRevisionByTab.main).toBe(3)
+    const deletion = made("v3", { change: { kind: "deleted" } })
+    chat._onMessage(deletion)
+    expect(chat.messagesByTab.main.filter((m) => m.role === "pearl")).toHaveLength(2)
+    expect(chat.pearlRevisionByTab.main).toBe(4)
+    const history = [made("v1"), deletion].map((event, i) => ({ ...event, event_id: i + 1 }))
+    expect(_replayEvents([], history).messages.map((m) => m.versionId)).toEqual(["v1"])
   })
 
   it("adds no card for a branch that is not on view, but still re-reads the list", () => {

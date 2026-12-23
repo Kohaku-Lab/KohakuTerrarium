@@ -290,7 +290,8 @@ export const useConversationsStore = defineStore("conversations", {
       if (this._endPromises[key]) return this._endPromises[key]
       let task
       task = (async () => {
-        await sessionAPI.endConversation(row.conversation_id || row.id)
+        const ended = await sessionAPI.endConversation(row.conversation_id || row.id)
+        if (ended?.waiting?.length) await useClusterStore().refreshAway()
         this._syncHostScope()
         if (scopeGeneration !== this._scopeGeneration || endScope !== this._hostScope) {
           throw new Error("Conversation host changed while ending")
@@ -301,6 +302,7 @@ export const useConversationsStore = defineStore("conversations", {
         if (scopeGeneration !== this._scopeGeneration || endScope !== this._hostScope) {
           throw new Error("Conversation host changed while ending")
         }
+        return ended
       })().finally(() => {
         if (this._endPromises[key] === task) delete this._endPromises[key]
       })

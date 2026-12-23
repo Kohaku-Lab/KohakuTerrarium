@@ -5,6 +5,8 @@ import { beforeAll, describe, expect, it } from "vitest"
 import { LANGUAGES } from "@/platform/i18n/languages"
 import { loadLocale, messages, sessionMessages } from "@/platform/i18n/locales"
 import english from "virtual:kt-texts/session/en"
+import accountsEnglish from "virtual:kt-texts/accounts/en"
+import deletionEnglish from "virtual:kt-texts/deletion/en"
 import gemsEnglish from "virtual:kt-texts/gems/en"
 import settingsEnglish from "virtual:kt-texts/settings/en"
 
@@ -97,4 +99,18 @@ it("shows the texts of Gems only in parts that load them", () => {
   expect(early).toContain("/src/features/gems/lazy.js")
   expect(early).not.toContain("/src/features/gems/page/GemPage.vue")
   expect(usesOf(Object.keys(gemsEnglish), early)).toEqual([])
+})
+
+it("shows the texts about accounts only in parts that load them", () => {
+  const early = reachedWithout("/src/features/accounts/", "i18n/accountsTexts")
+  expect(early).toContain("/src/features/accounts/auth/AuthGate.vue")
+  expect(early).not.toContain("/src/features/accounts/admin/UsersPane.vue")
+  expect(usesOf(Object.keys(accountsEnglish), early)).toEqual([])
+})
+
+it("shows the texts of a deletion only in parts that load them", () => {
+  const early = reachedWithout("/src/features/history/list/deletion/", "i18n/deletionTexts")
+  for (const path of Object.keys(SOURCES))
+    if (path.startsWith("/src/features/canvas/deletion/")) early.delete(path)
+  expect(usesOf(Object.keys(deletionEnglish), early)).toEqual([])
 })
