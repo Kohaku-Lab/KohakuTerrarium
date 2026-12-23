@@ -3,8 +3,9 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/components/session-v2/model/useSessionDrives", () => ({
-  useSessionDrives: () => ({ store: { order: ["d1"] } }),
+  useSessionDrives: () => ({ store: drives }),
 }))
+const drives = vi.hoisted(() => ({ order: ["d1"], loaded: true }))
 vi.mock("@/components/shell/touch/waiting/useWaiting", () => ({
   useWaiting: () => ({ items: { value: [{ key: "1", sessionId: "g1", who: "worker" }] } }),
 }))
@@ -60,6 +61,20 @@ describe("InsideSheet", () => {
     const { at } = open({ chat })
     expect(at("inside-tile-jobs").text()).toContain("1")
     expect(at("inside-tile-drives").text()).toContain("1")
+  })
+
+  it("says that it loads, with no number that is not known yet", () => {
+    const instance = { id: "g1", creatures: [], creature_count: 10, channels: [] }
+    drives.loaded = false
+    drives.order = []
+    const { at, wrapper } = open({ instance })
+    drives.loaded = true
+    drives.order = ["d1"]
+    expect(at("inside-loading").text()).toBe("Loading…")
+    expect(at("inside-tile-drives").text()).toContain("–")
+    expect(at("inside-tile-jobs").text()).toContain("–")
+    expect(wrapper.text()).toMatch(/Creatures 10/)
+    expect(wrapper.text()).not.toMatch(/(Creatures|Channels) 0/)
   })
 
   it("compacts through the open conversation, which must be loaded, and asks to stop the session", async () => {

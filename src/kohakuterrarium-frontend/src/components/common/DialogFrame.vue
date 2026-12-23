@@ -5,6 +5,9 @@
 </template>
 
 <script setup>
+import { useWindowBack } from "@/nav/windowBack"
+
 /** What stands in for a dialog that is still loading or could not load. */
-defineEmits(["close"])
+const emit = defineEmits(["close"])
+useWindowBack(() => emit("close"))
 </script>

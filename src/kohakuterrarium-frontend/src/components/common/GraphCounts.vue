@@ -25,7 +25,7 @@ const props = defineProps({
   compact: { type: Boolean, default: false },
 })
 
-const creatureCount = computed(() => props.instance?.creatures?.length || 0)
+const creatureCount = computed(() => props.instance?.creatures?.length || props.instance?.creature_count || 0)
 const channelCount = computed(() => props.instance?.channels?.length || 0)
 const wireCount = computed(() => {
   const cs = props.instance?.creatures || []
@@ -36,8 +36,11 @@ const wireCount = computed(() => {
   return n
 })
 
-const showChannels = computed(() => !props.compact || channelCount.value > 0)
-const showWires = computed(() => !props.compact || wireCount.value > 0)
+// The list of sessions tells only how many creatures there are.
+const known = computed(() => !!props.instance?.creatures?.length || !creatureCount.value)
+const showChannels = computed(() => known.value && (!props.compact || channelCount.value > 0))
+const showWires = computed(() => known.value && (!props.compact || wireCount.value > 0))
 
-const title = computed(() => `${creatureCount.value} creature${creatureCount.value === 1 ? "" : "s"} · ` + `${channelCount.value} channel${channelCount.value === 1 ? "" : "s"} · ` + `${wireCount.value} wire${wireCount.value === 1 ? "" : "s"}`)
+const counted = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`
+const title = computed(() => [counted(creatureCount.value, "creature"), ...(known.value ? [counted(channelCount.value, "channel"), counted(wireCount.value, "wire")] : [])].join(" · "))
 </script>

@@ -70,6 +70,7 @@ from kohakuterrarium.laboratory.adapters import (
     StudioDeployAdapter,
     TerrariumBroadcastAdapter,
     TerrariumFilesAdapter,
+    TerrariumNodeAdapter,
     TerrariumOutputWireAdapter,
     TerrariumRuntimeAdapter,
     TerrariumSessionAdapter,
@@ -616,6 +617,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
         engine = Terrarium(session_dir=folder) if autosession else Terrarium()
         attacher = WorkerSessionAttacher(engine, client, session_dir=folder)
         TerrariumRuntimeAdapter(engine, client, session_attacher=attacher)
+        TerrariumNodeAdapter(engine, client)
         sessions_of[name] = TerrariumSessionAdapter(
             engine, client, session_attacher=attacher
         )
@@ -896,7 +898,8 @@ class TestWorkerSessionResume:
 
             async def answer_late(**message):
                 answer = await ask(**message)
-                if message["type"].startswith("resume"):
+                job = answer.get("job") if isinstance(answer, dict) else None
+                if job and job["state"] == "done":
                     assert workers[node][1].get_creature(alpha).is_running
                     listed.append(await service.list_creatures())
                     await wait_until(lambda: not service._retiring, timeout=10)

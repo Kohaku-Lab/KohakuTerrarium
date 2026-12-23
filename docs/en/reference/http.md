@@ -525,6 +525,27 @@ Each result: `{content, round, block, agent, block_type, score, ts, tool_name, c
 Side effects: unindexed events get indexed (idempotent); uses the live
 embedder when the agent is running, otherwise loads from config.
 
+### `WS /ws/sessions/{session_name}/search/build`
+
+Build the search index of a session and send the progress. Query params:
+`embedder`, `model`, `dimensions`, `force`. A session takes one build at a time.
+Each frame is `{"phase", "percent", "blocks_indexed", "blocks_total", "agent",
+"job_id"}`; the last one is `{"status": "ok"|"failed"|"cancelled", "error",
+"stats", "job_id"}`. The build goes on when the socket closes.
+
+### `GET /api/jobs/{job_id}`
+
+The state of long work, such as an index build: `{"job_id", "operation",
+"state", "version", "progress", "started_at", "finished_at", "error",
+"result"}`. `state` is `running`, `done`, `failed` or `cancelled`; `result` is
+there when it is `done`. With `wait` (seconds, 20 at most) the answer comes when
+the job is newer than version `seen`. A finished job stays readable for ten
+minutes; an unknown one is a `404`.
+
+### `DELETE /api/jobs/{job_id}`
+
+Stop a running job. Returns its last state.
+
 ### `GET /api/sessions/{session_name}/artifacts/{filepath}`
 
 Serve a binary artifact stored under the session's sibling
@@ -642,6 +663,7 @@ Every change is a version, kept in the session. The base path is
 | `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`, oldest version first. `recorded` is `false` for a creature without a session. Query `branch_view`: a JSON object `{"<turn>": <branch>}`; without it the creature's selected branch. |
 | `GET {base}/{pearl_id}/versions/{version_id}` | One version. A page carries `html`, `data`, `allowed_hosts` and `state`. |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | The content file. It never changes, so it may be cached. |
+| `GET /api/sessions/{session_id}/pearls` | The lists of all creatures of the session at once: `{"creatures": {"<creature_id>": <as GET {base}>}}`. A creature that cannot be read within a few seconds is left out. |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | Append that version as the newest one; returns the updated list. `409` when it already is the newest. |
 
 A version has `version_id`, `number`, `title`, `media_type`, `size`, `made_by`
@@ -1569,7 +1591,9 @@ and `ts` (Unix seconds).
     it), `round`, `summary`, `messages_compacted`,
     `session_id`, `model`, `agent_name`, `max_context`,
     `compact_threshold`, `error_type`, `error`, `messages_cleared`,
-    `background`, `subagent`, `tool`, `interrupted`, `final_state`.
+    `background`, `subagent`, `tool`, `interrupted`, `final_state`
+    (`error`, `interrupted`, `cancelled` or `not_started`), `waiting_for`,
+    `waiting_for_tool`, `waiting_for_about`.
 - `processing_start`, `processing_end`.
 - `user_input`: `content: str | list[dict]`.
 - `channel_message`: `channel`, `sender`, `content`, `message_id`,

@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.sessions.creature.state`."""
+"""Unit tests for :mod:`kohakuterrarium.studio.node.creature.state`."""
 
 import os
 from datetime import datetime
@@ -8,7 +8,7 @@ import pytest
 
 from kohakuterrarium.core.memory.model import CREATURE
 from kohakuterrarium.core.scratchpad import Scratchpad
-from kohakuterrarium.studio.sessions.creature import state as state_mod
+from kohakuterrarium.studio.node.creature import state as state_mod
 
 # ── _redacted_env ──────────────────────────────────────────────
 

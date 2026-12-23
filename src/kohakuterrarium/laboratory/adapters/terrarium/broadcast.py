@@ -69,6 +69,18 @@ class TerrariumBroadcastAdapter:
     def peers_for(self, graph_id: str, channel: str) -> set[str]:
         return self._subs.get((graph_id, channel), set())
 
+    def links_of(self, graph_id: str) -> dict[str, set[str]]:
+        """The machines a local graph shares channels with, and which channels."""
+        links: dict[str, set[str]] = {}
+        for (own_graph, channel), peers in self._subs.items():
+            for peer in peers if own_graph == graph_id else ():
+                links.setdefault(peer, set()).add(channel)
+        members = self._members(graph_id)
+        for (peer, _graph, channel), targets in self._targets.items():
+            if graph_id in targets or any(m & members for m in targets.values()):
+                links.setdefault(peer, set()).add(channel)
+        return links
+
     async def forward_send(
         self,
         graph_id: str,

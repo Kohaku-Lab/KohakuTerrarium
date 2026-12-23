@@ -11,6 +11,7 @@ from kohakuterrarium.errors import (
     SessionLockedError,
     SessionNotResumableError,
 )
+from kohakuterrarium.terrarium.service.node.link import NodeLostError
 
 
 @pytest.mark.parametrize(
@@ -22,6 +23,7 @@ from kohakuterrarium.errors import (
         (SessionLockedError("held by another writer", holder_pid=4242), 409),
         (SessionNotResumableError("bad metadata"), 400),
         (SessionError("plain session failure"), 500),
+        (NodeLostError("w1 left"), 502),
         (KTError("anything else"), 500),
     ],
 )

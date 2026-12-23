@@ -156,7 +156,9 @@ Automatic wake changes status; registration **readiness** decides whether an
 active Drive earns a delivery afterward. The scanner does not call readiness
 on waiting records. Its `ready`, initial-grant, budget, and continuation rules
 are unchanged. A Drive its own assignee resumes still observes readiness; one
-that anybody else resumes or wakes gets a turn at once.
+that anybody else resumes or wakes gets a turn at once. A Drive that is stopped
+while its turn still waits in the creature's queue loses that turn; one that has
+begun goes on.
 
 The assignee, a creature above it in the team, a privileged creature and the
 user can all make a `waiting`, `blocked`, `paused` or `cancelled` Drive run

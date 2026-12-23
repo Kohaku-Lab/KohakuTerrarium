@@ -112,6 +112,13 @@ def resolve_group_target(gctx: GroupContext, identifier: str) -> "Creature":
     return gctx.engine._creatures[resolved.target_id]
 
 
+def machine_links(engine: "Terrarium", graph_id: str) -> dict[str, list[str]]:
+    """Other machines that hold a part of the graph, with the channels between."""
+    adapter = getattr(engine, "_broadcast_adapter", None)
+    links = adapter.links_of(graph_id) if adapter is not None else {}
+    return {machine: sorted(links[machine]) for machine in sorted(links)}
+
+
 def engine_is_in_cluster(engine: "Terrarium") -> bool:
     """Heuristic: is this engine part of a Lab cluster?
 

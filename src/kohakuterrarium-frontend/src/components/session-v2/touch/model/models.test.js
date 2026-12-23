@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { asksOf, dockAsk, waitersOf } from "./asks"
 import { sessionState, stateLine } from "./inside"
 import { createLayers } from "./layers"
-import { hiddenMarks, newestJob, stripTabs } from "./strip"
+import { hiddenMarks, shownJob, stripTabs } from "./strip"
 
 const approval = {
   uiEventType: "confirm",
@@ -66,11 +66,16 @@ describe("strip", () => {
     ])
   })
 
-  it("picks the newest job", () => {
-    expect(newestJob({ x: { name: "x", startedAt: 1 }, y: { name: "y", startedAt: 5 } }).id).toBe(
+  it("shows the job that holds others up, else the newest", () => {
+    const held = { waitingFor: { id: "x" } }
+    const jobs = { x: { startedAt: 1 }, y: { startedAt: 5 }, z: { startedAt: 9, ...held } }
+    expect(shownJob(jobs).id).toBe("x")
+    delete jobs.x
+    expect(shownJob(jobs).id).toBe("z")
+    expect(shownJob({ x: { name: "x", startedAt: 1 }, y: { name: "y", startedAt: 5 } }).id).toBe(
       "y",
     )
-    expect(newestJob({})).toBeNull()
+    expect(shownJob({})).toBeNull()
   })
 })
 

@@ -20,7 +20,7 @@ import pytest
 
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
-from kohakuterrarium.studio.sessions.creature import plugins as plug_mod
+from kohakuterrarium.studio.node.creature import plugins as plug_mod
 
 
 def _agent_with_real_manager() -> SimpleNamespace:

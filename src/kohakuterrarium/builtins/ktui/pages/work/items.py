@@ -22,7 +22,12 @@ FINISHED_SHOWN = 20
 # of one conversation
 MEDIA_SHOWN = 12
 MEDIA_ICON = {"image": "▣", "video": "▶", "audio": "♪"}
-STATUS_TONE = {"ok": "success", "error": "error", "interrupted": "muted"}
+STATUS_TONE = {
+    "ok": "success",
+    "error": "error",
+    "interrupted": "muted",
+    "not_started": "muted",
+}
 
 Groups = list[tuple[str, list[Entry]]]
 NOTHING: Groups = [

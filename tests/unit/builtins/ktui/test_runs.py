@@ -65,3 +65,14 @@ class TestToolRuns:
         seen = _until(app, "listed")
         assert "tool calls" not in seen
         assert all(f"echo  {job}" in seen for job in "abc")
+
+    def test_a_folded_run_says_how_many_calls_never_started(self, app):
+        view = CreatureView(app, "solo", "solo")
+        _call(view, "a")
+        for job in ("b", "c"):
+            view.render("tool_start", job, "echo", job, False)
+            ended = ("", "Not started. The lock is held.", 60.0, None, "not_started")
+            view.render("tool_end", job, "echo", *ended)
+        view.render("text", "after them")
+        seen = _until(app, "after them")
+        assert "3 tool calls, 2 not started" in seen, seen

@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
+from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.terrarium.graph.topology import TopologyState
 
 GraphTargetMatch = Literal["runtime_id", "name"]
@@ -53,7 +54,7 @@ class UnknownCallerError(GraphIdentityError):
         )
 
 
-class GraphNameConflictError(ValueError):
+class GraphNameConflictError(ConflictError, ValueError):
     """Raised when a graph already contains the proposed creature name."""
 
     def __init__(
