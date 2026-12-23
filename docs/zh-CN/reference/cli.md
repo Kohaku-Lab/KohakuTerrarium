@@ -139,7 +139,7 @@ kt info <agent_path>
 
 ### `kt ui`、`kt cli`、`kt tui`
 
-在终端前端 ktui 里与 Agent 协作。与 `kt-ui`、`kt-cli`、`kt-tui` 指令相同：`kt ui` 用上次记住的布局开启，`kt cli` 为行内或混合，`kt tui` 为全屏。见[终端指令](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/terminal-commands.md)（英文）。
+在终端前端 ktui 里与 Agent 协作。与 `kt-ui`、`kt-cli`、`kt-tui` 指令相同：`kt ui` 用上次记住的布局开启，`kt cli` 为行内或混合，`kt tui` 为全屏。见[终端指令](../guides/terminal-commands.md)。
 
 ```
 kt ui [creature or recipe] [flags]

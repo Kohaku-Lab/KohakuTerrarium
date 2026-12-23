@@ -31,7 +31,7 @@ curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manif
 irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
-装完会接着打开 `kt setup`，帮你接上模型并开始第一次对话。之后如果找不到 `kt`，请打开一个新的终端。用 `kt self-update` 更新，用 `kt self-uninstall` 卸载；细节见[终端命令（英文）](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/terminal-commands.md)。
+装完会接着打开 `kt setup`，帮你接上模型并开始第一次对话。之后如果找不到 `kt`，请打开一个新的终端。用 `kt self-update` 更新，用 `kt self-uninstall` 卸载；细节见[终端命令](terminal-commands.md)。
 
 目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 芯片的 macOS、Windows x64。其他平台请用 pip。
 

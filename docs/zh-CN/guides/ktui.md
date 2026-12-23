@@ -10,7 +10,7 @@ tags:
 # 终端界面
 
 ktui 是终端里的 KT：一只生物、一个生态瓶，或是在 KT 服务器里运行的会话，都用同一个界面。用 `kt-ui`
-打开；用 `pip` 安装时加上 `ktui` 这个可选依赖：`pip install "kohakuterrarium[ktui]"`。
+打开，所有启动方式见[终端命令](terminal-commands.md)；用 `pip` 安装时加上 `ktui` 这个可选依赖：`pip install "kohakuterrarium[ktui]"`。
 
 ```sh
 kt-ui                                  # 启动画面

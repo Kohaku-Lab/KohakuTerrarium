@@ -1,8 +1,18 @@
+---
+title: Chat widgets
+summary: Inline UI in replies, instant apps, what the canvas shows, and widget renderers for packages.
+tags:
+  - guides
+  - frontend
+  - plugins
+---
+
 # Chat widgets
 
 A **widget** is interactive UI an agent puts into the conversation: an app in
 the canvas, a card in the chat, a form in the side panel. Widgets are drawn by
-**renderers** in the web UI and talk back to the agent with messages.
+**renderers** in the web interface, and partly in the terminal, and talk back
+to the agent with messages.
 
 Two optional builtin plugins let the agent answer with more than text:
 
@@ -33,8 +43,8 @@ form that serves the user best.", then one part per plugin, then "Plain
 Markdown is for short answers and prose."
 
 - `ui.declarative` adds the inline-components part while a client reports
-  `kt.ui`: when to use each component, the markup, every component's props
-  and one example.
+  `kt.ui`: when to use each component, the markup, the props of the common
+  components and one example. `info("ui:<name>")` gives the rest.
 - `ui.apps` adds the full-page part while `show_app` is visible (a client
   reports `kt.app`).
 
@@ -51,8 +61,9 @@ plugins:
   - name: ui.declarative
 ```
 
-The web UI reports `kt.ui` in its `client_hello`; the Rich CLI and the TUI
-report it too and print blocks as text (see [In the terminal](#in-the-terminal)).
+The web interface and ktui report `kt.ui` and draw blocks you can use. The Rich
+CLI and the TUI report it too and print blocks as text (see
+[In the terminal](#in-the-terminal)).
 Headless runs and package outputs such as chat bots do not; there the section
 is not in the prompt and the model writes plain Markdown.
 
@@ -98,9 +109,11 @@ one conformance file, `tests/fixtures/kt_ui_markup.json`.
 | Group | Types |
 |---|---|
 | Layout | `stack`, `grid`, `card`, `section`, `tabs` / `tab`, `accordion`, `divider` |
-| Content | `text` (Markdown), `heading`, `badge`, `stat`, `kv`, `list`, `table`, `image`, `code` |
-| Data | `chart` (`bar`, `line`, `area`, `pie`, `scatter`), `diagram` (Mermaid source) |
-| Input | `number`, `slider`, `text_input`, `select`, `radio`, `toggle`, `checkbox`, `date` |
+| Content | `text` (Markdown), `heading`, `badge`, `callout`, `quote`, `stat`, `progress`, `kv`, `list`, `steps`, `timeline`, `tree`, `table`, `code` |
+| Pictures and links | `image`, `gallery`, `compare`, `icon`, `link`, `copy` |
+| Data | `chart` (`bar`, `stacked`, `line`, `area`, `pie`, `scatter`, `radar`, `heatmap`, `gauge`), `diagram` (Mermaid source), `math` (LaTeX), `html` (a small sandboxed page) |
+| Learning and time | `quiz`, `timer` |
+| Input | `number`, `slider`, `text_input`, `select`, `radio`, `toggle`, `checkbox`, `date`, `rating` |
 | Action | `button` (`set` changes state, `send` posts a message), `form` (`send` with the values its inputs bind) |
 | Repeat | `each` (`items` expression, `as` name; adds `index`) |
 
@@ -148,7 +161,7 @@ An `items` attribute is not supported on `accordion`; entries such as
 - Remote URLs, `file:` URLs, network shares, files outside the working
   directory (through `..` or a symlink too) and files of other sessions are
   refused. A block cannot load a remote tracking pixel.
-- Files of a creature that runs on another node are not shown.
+- Files are read on the machine that runs the creature.
 - Terminals draw images and print the file name of a `table` or `chart`.
 
 ### Expressions
@@ -173,10 +186,16 @@ the model receives guidance for its next reply, not an automatic rewrite.
 
 ### In the terminal
 
-The Rich CLI (`kt run`) and the TUI print each closed block as its text form
-(stats, tables, lists, a chart as its series, buttons as `[label]`) in a text
-block. While a block streams they show a short "building UI" placeholder, not
-the raw tags. `show_app` is not offered in terminals.
+[ktui](ktui.md) draws blocks with controls: `tab` goes into the newest one, and
+the last line of the screen names the keys. `←` `→` change a value, `enter`
+presses a button, `esc` leaves the block. In the inline layout a block keeps
+its last values and takes no more input once the conversation goes on.
+
+The Rich CLI (`kt run --mode cli`) and the TUI print each closed block as its
+text form: stats, tables, lists, a chart as its series, buttons as `[label]`.
+
+While a block streams, terminals show "building UI" instead of the raw tags.
+`show_app` is not offered in terminals.
 
 ## Instant apps (`show_app`)
 
@@ -307,8 +326,7 @@ text are shown too; they are deprecated.
     widget, frame included; `bare(widget)` returning `true` makes it draw
     only the component, without the buttons and the "closed" note.
 
-  The first three do not run for widgets rebuilt from history, and a
-  renderer that sets none of the options behaves as before. Package `kind: widget`
+  The first three do not run for widgets rebuilt from history. Package `kind: widget`
   contributions do not take these options.
 - **Compaction.** A tool can shorten its own old calls by overriding
   `BaseTool.compact_arguments(args)`; the default keeps arguments unchanged.

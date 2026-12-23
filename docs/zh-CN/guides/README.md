@@ -16,6 +16,7 @@ tags:
 ## 入门
 
 - [快速开始指南](getting-started.md)：安装框架、安装 kt-biome、启动一个 agent。
+- [终端命令](terminal-commands.md)：一行命令安装、`kt-ui` 与它的启动画面、关掉终端后仍继续的会话。
 - [终端界面](ktui.md)：ktui 的页面、按键与命令。
 
 ## 编写
@@ -48,6 +49,7 @@ tags:
 
 ## 发布与部署
 
+- [聊天小工具](chat-widgets.md)：即时应用（`show_app`）、画布显示什么，以及包的小工具渲染器。
 - [UI 扩展](ui-extensions.md)：在网页界面加入自己的标签页、面板与渲染器（英文）。
 - [包指南](packages.md)：通过 `kt install` 安装、`kohaku.yaml` manifest、`@pkg/` 参照、发布你自己的包。
 - [服务部署指南](serving.md)：`kt serve` 提供的 HTTP API + WebSocket + Web Dashboard、`kt app` 提供桌面版。

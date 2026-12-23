@@ -16,6 +16,7 @@ tags:
 ## 入門
 
 - [快速開始](getting-started.md)：安裝框架、安裝 kt-biome、跑起一個 agent。
+- [終端機指令](terminal-commands.md)：一行指令安裝、`kt-ui` 與它的啟動畫面、關掉終端機後仍繼續的工作階段。
 - [終端機介面](ktui.md)：ktui 的頁面、按鍵與指令。
 
 ## 撰寫
@@ -48,6 +49,7 @@ tags:
 
 ## 發佈與部署
 
+- [聊天小工具](chat-widgets.md)：即時應用（`show_app`）、畫布顯示什麼，以及套件的小工具渲染器。
 - [UI 擴充](ui-extensions.md)：在網頁介面加入自己的分頁、面板與渲染器（英文）。
 - [套件](packages.md)：透過 `kt install` 安裝、`kohaku.yaml` manifest、`@pkg/` 參照、發佈自己的套件。
 - [Serving](serving.md)：`kt serve` 提供的 HTTP API + WebSocket + 網頁 dashboard、`kt app` 提供桌面版。
