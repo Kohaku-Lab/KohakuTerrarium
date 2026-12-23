@@ -163,6 +163,8 @@ class Terrarium:
         self._split_dir: Path | None = None
         # Finds the file of a session that ended here and is still being sent.
         self._ended_session: Callable[[str], Path | None] = lambda _sid: None
+        # Waits until the host has every record of a session that ended here.
+        self._records_sent: Callable[[str], Awaitable[None]] | None = None
         self._workspace_move_stop_hook: (
             Callable[[Terrarium, str], Awaitable[None]] | None
         ) = None

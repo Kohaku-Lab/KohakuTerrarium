@@ -52,7 +52,7 @@ Task-oriented docs: "how do I do X".
 - [MCP](guides/mcp.md): Model Context Protocol servers.
 - [Packages](guides/packages.md): `kohaku.yaml`, install modes, publishing.
 - [Serving](guides/serving.md): `kt web`, `kt app`, `kt serve` daemon.
-- [Frontend Layout](guides/frontend-layout.md): dashboard panels and presets.
+- [Frontend Layout](guides/frontend-layout.md): the pages of a session in the dashboard.
 - [Examples](guides/examples.md): tour of the `examples/` tree.
 
 ### Concepts

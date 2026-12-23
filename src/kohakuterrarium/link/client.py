@@ -27,8 +27,13 @@ POLL_SECONDS = 25
 _AGENT_SESSIONS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID")
 # A command that waits gives up when KT is away for this long.
 _GIVES_UP = 3600.0
+_NO_TEXT = 'The text is missing: kt-link send NAME "text"'
 _READ_PAUSE = 2.0
 _WAKE_AGAIN = 600.0
+# The turn that starts the waker goes on for a while and may read by itself.
+_FIRST_TURN = 20.0
+# Without any waiting, the whole KT also returns events that wake nobody.
+_LOOK = 0.1
 
 SKILL = """\
 ---
@@ -50,8 +55,9 @@ person watches it in KT and can write to you there.
 - Hear messages while you work: keep one `kt-link wait` running in the background.
   It ends when a message arrives; read it, act, and start the next one. In a tool
   that cannot wake you, look now and then with `kt-link wait --for 0`.
-- In Codex start `kt-link wait --wake codex` once in the background; it stays and
-  sends you a prompt when there is something to read.
+- In Codex run `kt-link wait --wake codex` once, as a plain command. It keeps running
+  after your turn ends and sends you a prompt when there is something to read. Write
+  each call plainly, or Codex blocks it: no pipe, no `$`, no Start-Process.
 - Nothing is kept for you while you are away. Use `kt-link read --after TIME`.
 - Long text: leave the text out and pass it on standard input.
 - `kt-link tools` lists what you may do to the group, `kt-link call TOOL JSON` does
@@ -65,8 +71,8 @@ If you were invited to the whole KT, you sit in no session and manage all of the
     kt-link read SESSION --last 3     what was said in a session, running or saved
     kt-link send SESSION/CREATURE "text"    or SESSION, 'SESSION/#channel', user, the
                                       id of a question, or somebody `who` names
-    kt-link spawn CONFIG "task"       start a session; --name is its title, --project
-                                      its folder
+    kt-link spawn CONFIG "task"       start a session with a creature: its folder or
+                                      name; --name is the title, --project where it works
     kt-link listen SESSION            hear from it each time; mute ends that
     kt-link allow SESSION/CREATURE    let its waiting tool call run; deny refuses it
 
@@ -265,11 +271,15 @@ def _note(text: str) -> None:
     print(text, file=sys.stderr, flush=True)
 
 
-def _text(args: argparse.Namespace) -> str:
-    given = args.text
-    if given in (None, "-"):
-        return sys.stdin.buffer.read().decode("utf-8")
-    return given
+def _text(args: argparse.Namespace, missing: str = "") -> str:
+    """The text of a command; without one it is refused with the words ``missing``."""
+    text = args.text or ""
+    # An agent's shell may be a terminal, where nobody types anything.
+    if text == "-" or (args.text is None and not sys.stdin.isatty()):
+        text = sys.stdin.buffer.read().decode("utf-8")
+    if missing and not text.strip():
+        raise LinkError(missing)
+    return text
 
 
 # ── Commands ──────────────────────────────────────────────────────
@@ -335,7 +345,7 @@ def _show_whole_kt(here: dict[str, Any]) -> None:
 
 
 def send_cmd(args: argparse.Namespace) -> None:
-    sent = my_place(args.as_name).ask("send", to=args.to, text=_text(args))
+    sent = my_place(args.as_name).ask("send", to=args.to, text=_text(args, _NO_TEXT))
     said = sent.get("text") or f"Sent to {sent['to']}."
     print(json.dumps(sent) if args.json else said)
 
@@ -420,17 +430,31 @@ def _wake_forever(place: Place, only: list[str]) -> None:
     hint = (
         f"kt-link has new messages. Read them: kt-link --as {place.label} wait --for 0"
     )
-    cursor = place.load()["cursor"]
+    cursor, first_turn = place.load()["cursor"], time.time() + _FIRST_TURN
     while True:
         news = _next(place, cursor, None)
         cursor = news["cursor"]
         if not any(_wakes(m, only) for m in news["messages"]):
+            continue
+        if (left := first_turn - time.time()) > 0:
+            time.sleep(left)
+        if not _has_unread(place, only):
             continue
         before = place.load()["cursor"]
         _prompt_codex(codex, thread, hint)
         again = time.time() + _WAKE_AGAIN
         while time.time() < again and place.load()["cursor"] == before:
             time.sleep(_READ_PAUSE)
+
+
+def _has_unread(place: Place, only: list[str]) -> bool:
+    """Whether the agent has still not read something that wakes it."""
+    data = place.load()
+    news = _patiently(
+        lambda: place.ask("wait", cursor=data["cursor"], timeout=_LOOK), None
+    )
+    seen = data.get("seen", [])
+    return any(_wakes(m, only) for m in news["messages"] if m["id"] not in seen)
 
 
 def _codex_with_queue() -> str:
@@ -460,7 +484,7 @@ def ask_cmd(args: argparse.Namespace) -> None:
     place = my_place(args.as_name)
     data = place.load()
     until = time.time() + args.seconds
-    asked = place.ask("send", to=args.to, text=_text(args), ask=True)["id"]
+    asked = place.ask("send", to=args.to, text=_text(args, _NO_TEXT), ask=True)["id"]
     cursor, others = data["cursor"], 0
     while time.time() < until:
         news = _next(place, cursor, until)
@@ -538,15 +562,17 @@ def _run_tool(args: argparse.Namespace, tool: str, values: dict) -> None:
 
 
 def call_cmd(args: argparse.Namespace) -> None:
+    text = _text(args).strip() or "{}"
     try:
-        values = json.loads(_text(args))
+        values = json.loads(text)
     except ValueError as exc:
-        raise LinkError(f"The arguments are not JSON: {exc}") from exc
+        lost = "" if '"' in text else ' Your shell removed the quotes: write \\" for ".'
+        raise LinkError(f"The arguments are not JSON: {exc}.{lost}") from exc
     _run_tool(args, args.tool, values)
 
 
 def spawn_cmd(args: argparse.Namespace) -> None:
-    task = _text(args)
+    task = _text(args, 'The task is missing: kt-link spawn CONFIG "task"')
     if my_place(args.as_name).load().get("whole_kt"):
         title = args.name or " ".join(task.split())[:60]
         values = {"with": args.config, "task": task, "title": title}

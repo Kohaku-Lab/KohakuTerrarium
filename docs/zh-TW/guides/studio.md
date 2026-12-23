@@ -335,6 +335,8 @@ session = await studio.persistence.resume("alice")
 deleted_paths = studio.persistence.delete("alice")
 ```
 
+加上 `artifacts=True` 時，圖片、影片與其他檔案也會刪除，除非另一個已儲存的工作階段可能還要顯示它們；`describe_deletion("alice")` 會告訴你有多少。
+
 Viewer 輔助方法產生網頁工作階段檢視器用的 payload：
 
 ```python

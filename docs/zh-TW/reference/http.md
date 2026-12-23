@@ -419,7 +419,13 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 
 ### `DELETE /api/sessions/{session_name}`
 
-刪掉一個工作階段檔。Response：`{"status": "deleted", "name"}`。接受 stem 或完整檔名。
+刪掉一個工作階段。接受 stem 或完整檔名。加上 `?artifacts=true` 時，圖片、影片與其他檔案也會刪除，除非另一個已儲存的工作階段可能還要顯示它們；預設保留。執行過該工作階段的機器上的副本也會刪除，其檔案遵循同一規則：立即刪除，或在該機器回來後刪除。
+
+Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits"}`。`artifacts` 是 `none`（沒有這類檔案）、`kept` 或 `deleted`；`node` 是有副本的機器名稱（沒有則為空），`node_waits` 表示它尚未刪除。
+
+### `GET /api/sessions/{session_name}/deletion`
+
+刪除工作階段會涉及什麼，用於刪除前的確認：`files` 與 `bytes`（圖片、影片與其他檔案）、`shown_elsewhere`（另一個已儲存的工作階段可能還要顯示它們，因此會保留）、`pearls`、`node` 與 `node_away`。
 
 ### `POST /api/sessions/{session_name}/resume`
 

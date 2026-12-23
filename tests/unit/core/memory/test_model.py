@@ -32,6 +32,7 @@ def test_a_change_read_from_its_event_is_the_same_change(text):
         secret="maybe",
         after_web=True,
         at=12.5,
+        edited=text is not None,
     )
     event = {**change.payload(), "turn_index": 3, "branch_id": 2, "ts": 12.5}
     assert NoteChange.from_event(event) == change

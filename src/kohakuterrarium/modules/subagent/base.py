@@ -28,7 +28,7 @@ from kohakuterrarium.core.tools.output import (
     normalize_tool_output,
     render_content_text,
 )
-from kohakuterrarium.core.tools.text_arguments import decode_tool_call
+from kohakuterrarium.core.tools.text_arguments import body_arguments, decode_tool_call
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
 from kohakuterrarium.llm.stream.closing import closed_after
@@ -141,6 +141,7 @@ class SubAgent:
         self._parser_config = ParserConfig(
             known_tools=self.registry.callable_names(),
             tool_format=parser_tool_format,
+            content_arg_map=body_arguments(self.registry),
         )
         self._parser = StreamParser(self._parser_config)
 

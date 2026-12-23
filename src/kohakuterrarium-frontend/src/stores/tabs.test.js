@@ -321,21 +321,6 @@ describe("tabs store — close protections", () => {
   })
 })
 
-describe("tabs store — layout migration", () => {
-  it("migrates legacy preset keys idempotently", () => {
-    localStorage.setItem("kt.layout.preset.agent_1", "chat-focus")
-    localStorage.setItem("kt.layout.preset.agent_2", "workspace")
-    const tabs = useTabsStore()
-    tabs.migrateLayoutPresetKeys()
-    expect(localStorage.getItem("kt.attach.agent_1.preset")).toBe("chat-focus")
-    expect(localStorage.getItem("kt.attach.agent_2.preset")).toBe("workspace")
-    expect(localStorage.getItem("kt.tabs.migrationV1")).toBe("true")
-    // Second run is no-op
-    localStorage.removeItem("kt.attach.agent_1.preset")
-    tabs.migrateLayoutPresetKeys()
-    expect(localStorage.getItem("kt.attach.agent_1.preset")).toBeNull()
-  })
-})
 describe("live surface metadata", () => {
   it("refreshes existing titles without moving or recreating tabs", async () => {
     const tabs = useTabsStore()

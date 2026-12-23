@@ -311,6 +311,8 @@ async def exercise_memory(root: Path, tool_format: str) -> None:
         native = tool_format == "native"
         assert ("NOTE-ONE" in summary) == native == ("NOTE-TWO" not in summary)
         assert KEY not in summary and "SHORT" in summary
+        age = "3 turns before the last one" if native else "in the last turn"
+        assert f"## plan (written {age} summarized)\nNOTE-" in summary
 
         # Turn 5 again: the note of the replaced turn is gone, the rest holds.
         await service.edit_message(

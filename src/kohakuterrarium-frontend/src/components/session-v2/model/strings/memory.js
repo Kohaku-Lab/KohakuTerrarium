@@ -1,7 +1,6 @@
 /** Words of a creature's memory: its panel and the notes in it, in every supported locale. */
 export default {
   en: {
-    "memory.title": "Memory",
     "memory.empty": "Nothing in memory yet",
     "memory.emptyHint":
       "Notes that {name} or you keep here stay word for word, also when older messages are summarized.",
@@ -49,7 +48,6 @@ export default {
     "memory.takeTheirs": "Keep this one",
   },
   "zh-TW": {
-    "memory.title": "記憶",
     "memory.empty": "記憶裡還沒有內容",
     "memory.emptyHint": "{name} 或你記在這裡的筆記會逐字保留，較早的訊息被摘要後也一樣。",
     "memory.noCreature": "選擇一個生物來查看它的記憶。",
@@ -94,7 +92,6 @@ export default {
     "memory.takeTheirs": "保留這個",
   },
   "zh-CN": {
-    "memory.title": "记忆",
     "memory.empty": "记忆里还没有内容",
     "memory.emptyHint": "{name} 或你记在这里的笔记会逐字保留，较早的消息被摘要后也一样。",
     "memory.noCreature": "选择一个生物来查看它的记忆。",
@@ -139,7 +136,6 @@ export default {
     "memory.takeTheirs": "保留这个",
   },
   ja: {
-    "memory.title": "メモリ",
     "memory.empty": "メモリはまだ空です",
     "memory.emptyHint":
       "{name} やあなたがここに残したノートは、古いメッセージが要約されても一字一句そのまま残ります。",
@@ -189,7 +185,6 @@ export default {
     "memory.takeTheirs": "こちらを残す",
   },
   ko: {
-    "memory.title": "메모리",
     "memory.empty": "메모리가 아직 비어 있습니다",
     "memory.emptyHint":
       "{name} 또는 내가 여기에 남긴 노트는 오래된 메시지가 요약된 뒤에도 그대로 남습니다.",
@@ -236,7 +231,6 @@ export default {
     "memory.takeTheirs": "이 내용 유지",
   },
   de: {
-    "memory.title": "Gedächtnis",
     "memory.empty": "Noch nichts im Gedächtnis",
     "memory.emptyHint":
       "Was {name} oder du hier notierst, bleibt Wort für Wort erhalten, auch wenn ältere Nachrichten zusammengefasst werden.",

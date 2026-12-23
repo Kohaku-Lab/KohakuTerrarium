@@ -77,6 +77,7 @@ Exact quotes from the conversation that should be preserved verbatim.
 Rules:
 - Preserve decision rationale ("X because Y", not just "decided X")
 - Keep exact file paths, line numbers, error codes verbatim
+- When a value or decision was changed, give the new one and say that, and when, it replaced the old one
 - Use relative temporal markers ("early in session", "after fixing X")
 - Do NOT include raw tool output (it's searchable in session history)
 - Focus on what the agent needs to CONTINUE working, not a narrative

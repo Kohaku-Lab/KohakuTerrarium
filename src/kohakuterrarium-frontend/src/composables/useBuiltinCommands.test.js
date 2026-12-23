@@ -1,36 +1,21 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeEach, expect, it } from "vitest"
+import { expect, it } from "vitest"
 import { nextTick } from "vue"
 
 import { useBuiltinCommands } from "./useBuiltinCommands"
-import { useUiVersion } from "@/components/session-v2/model/useUiVersion"
-import { useLayoutStore } from "@/stores/layout"
+import { useLocaleStore } from "@/stores/locale"
 import { usePaletteStore } from "@/stores/palette"
+import { loadLocale } from "@/utils/i18n/locales"
 
-const { setUiVersion } = useUiVersion()
-beforeEach(() => setActivePinia(createPinia()))
-afterEach(() => setUiVersion("v2"))
-
-it("offers the workbench commands only while v1 is the session shell", async () => {
-  setUiVersion("v2")
-  useLayoutStore().registerBuiltinPreset({
-    id: "workspace",
-    label: "Workspace",
-    zones: {},
-    slots: [],
-  })
+it("offers the HUD in the language of the page", async () => {
+  setActivePinia(createPinia())
+  await loadLocale("de")
   mount({ setup: () => (useBuiltinCommands(), () => null) })
   const palette = usePaletteStore()
-  const ids = () => palette.commands.map((c) => c.id)
-  expect(ids()).toEqual(["hud:toggle", "symbionts:invite"])
-
-  setUiVersion("v1")
+  const english = palette.commands[0].label
+  useLocaleStore().setLocale("de")
   await nextTick()
-  expect(ids()).toEqual(expect.arrayContaining(["hud:toggle", "layout:edit", "debug:open-logs"]))
-  expect(ids().some((id) => id.startsWith("mode:"))).toBe(true)
-
-  setUiVersion("v2")
-  await nextTick()
-  expect(ids()).toEqual(["hud:toggle", "symbionts:invite"])
+  expect(palette.commands.map((c) => c.id)).toEqual(["hud:toggle", "symbionts:invite"])
+  expect(palette.commands[0].label).not.toBe(english)
 })

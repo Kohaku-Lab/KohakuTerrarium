@@ -121,8 +121,7 @@
 </template>
 
 <script setup>
-import { computed, inject, onMounted, ref, watch } from "vue"
-import { useRoute } from "vue-router"
+import { computed, onMounted, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
 import KButton from "@/components/studio/common/KButton.vue"
@@ -130,24 +129,20 @@ import NewCreatureDialog from "@/components/studio/dashboard/NewCreatureDialog.v
 import NewModuleDialog from "@/components/studio/dashboard/NewModuleDialog.vue"
 import { useStudioWorkspaceStore } from "@/stores/studio/workspace"
 import { creatureAPI, manifestAPI } from "@/utils/studio/api"
-import { useStudioNav, STUDIO_NAV_INJECT_KEY } from "@/composables/useStudioNav"
+import { useStudioNav } from "@/composables/useStudioNav"
 import { useI18n } from "@/utils/i18n"
 
-// Optional embed prop — v2's StudioEditorTab passes the workspace path
-// directly because route.params is not populated when this page is
-// mounted as a tab. Falls back to route.params.path in v1.
 const props = defineProps({
-  workspacePathProp: { type: String, default: null },
+  workspacePathProp: { type: String, required: true },
 })
 
 const { t } = useI18n()
-const route = useRoute()
 const studioNav = useStudioNav()
 const ws = useStudioWorkspaceStore()
 
 const moduleKinds = ["tools", "subagents", "triggers", "plugins", "inputs", "outputs"]
 
-const urlPath = computed(() => props.workspacePathProp ?? decodeURIComponent(String(route.params.path || "")))
+const urlPath = computed(() => props.workspacePathProp)
 
 const resolvedRoot = computed(() => ws.root || urlPath.value)
 
@@ -156,18 +151,10 @@ const newModuleOpen = ref(false)
 
 const existingCreatureNames = computed(() => ws.creatures.map((c) => c.name))
 
-// v2 inhibits the openHome side-effect — see studio/index.vue for
-// reasoning. The tab carries its workspace path via prop so a fresh
-// mount with empty target only happens for a corrupted tab id.
-const isEmbed = inject(STUDIO_NAV_INJECT_KEY, null) !== null
-
 async function ensureOpen() {
   await ws.hydrate()
   const target = urlPath.value
-  if (!target) {
-    if (!isEmbed) studioNav.openHome()
-    return
-  }
+  if (!target) return
   if (ws.root !== target) {
     try {
       await ws.open(target)

@@ -18,11 +18,14 @@ from kohakuterrarium.terrarium.multi_node.replication import (
     subscribe,
     unsubscribe,
 )
+from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
         MultiNodeTerrariumService,
     )
+
+logger = get_logger(__name__)
 
 Part = dict[str, Any]
 
@@ -54,11 +57,26 @@ async def settle(
     _cut_links(service, settled)
     forget_graphs(service, known - {part["graph_id"] for part in parts})
     for group in settled.groups:
-        for one, other in combinations(filter(is_there, group), 2):
-            _link(service, one, other)
-        for hearer, sender in permutations(filter(is_there, group), 2):
-            settled.failures += await _hear(service, hearer, sender)
+        settled.failures += await _join(service, group)
     return settled
+
+
+async def join_channels(
+    service: "MultiNodeTerrariumService", graph_ids: Iterable[str]
+) -> None:
+    """Pass the channels that members of one saved team share between them again."""
+    for failure in await _join(service, await gather_parts(service, graph_ids)):
+        logger.warning("a channel of a resumed team is not heard", reason=failure)
+
+
+async def _join(service: "MultiNodeTerrariumService", group: list[Part]) -> list[str]:
+    """Link the parts of a team by the channels they share; what could not be done."""
+    there, failures = [part for part in group if is_there(part)], []
+    for one, other in combinations(there, 2):
+        _link(service, one, other)
+    for hearer, sender in permutations(there, 2):
+        failures += await _hear(service, hearer, sender)
+    return failures
 
 
 def _groups(parts: list[Part], held: dict[str, str]) -> list[list[Part]]:
@@ -152,4 +170,4 @@ def _having(parts: Iterable[Part], channel: str) -> list[Part]:
     return [part for part in parts if channel in _used(part)]
 
 
-__all__ = ["Settled", "settle"]
+__all__ = ["Settled", "join_channels", "settle"]

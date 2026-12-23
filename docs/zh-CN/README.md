@@ -50,7 +50,7 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 - [MCP](guides/mcp.md)：Model Context Protocol 服务器。
 - [包](guides/packages.md)：`kohaku.yaml`、安装模式与发布。
 - [服务部署](guides/serving.md)：`kt web`、`kt app`、`kt serve` 守护进程。
-- [前端布局](guides/frontend-layout.md)：仪表板面板与预设配置。
+- [前端布局](guides/frontend-layout.md)：仪表板中会话的各个页面。
 - [示例](guides/examples.md)：`examples/` 目录导览。
 
 ### Concepts

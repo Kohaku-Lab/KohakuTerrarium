@@ -98,7 +98,7 @@ Legend:
 
 ## See also
 
-- [Frontend layout](frontend-layout.md): how the dashboard's panes and presets work.
+- [Frontend layout](frontend-layout.md): the pages of a session and what opens beside the chat.
 - [App update](app-update.md): full update flow internals.
 - [Serving guide](serving.md): how the daemon is wired.
 - [`kt --help`](../reference/cli.md): terminal-side reference.

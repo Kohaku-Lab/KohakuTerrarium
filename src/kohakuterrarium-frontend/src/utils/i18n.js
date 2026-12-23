@@ -3,55 +3,6 @@ import { computed } from "vue"
 import { useLocaleStore } from "@/stores/locale"
 import { messages } from "@/utils/i18n/locales"
 
-const panelLabelKeys = {
-  chat: "layout.panel.chat",
-  "status-dashboard": "layout.panel.overview",
-  "file-tree": "layout.panel.fileTree",
-  "monaco-editor": "layout.panel.editor",
-  "editor-status": "layout.panel.editorStatus",
-  files: "layout.panel.files",
-  activity: "layout.panel.jobs",
-  settings: "layout.panel.settings",
-  state: "layout.panel.creatureState",
-  creatures: "layout.panel.creatures",
-  graph: "layout.panel.graph",
-  canvas: "layout.panel.canvas",
-  debug: "layout.panel.debug",
-  terminal: "layout.panel.terminal",
-  "status-tab": "layout.panel.statusDashboard",
-  modules: "layout.panel.modules",
-  drives: "layout.panel.drives",
-}
-
-const panelDescriptionKeys = {
-  chat: "layout.panelDesc.chat",
-  "status-dashboard": "layout.panelDesc.overview",
-  "status-tab": "layout.panelDesc.status",
-  "monaco-editor": "layout.panelDesc.editor",
-  files: "layout.panelDesc.files",
-  activity: "layout.panelDesc.jobs",
-  settings: "layout.panelDesc.settings",
-  state: "layout.panelDesc.creatureState",
-  creatures: "layout.panelDesc.creatures",
-  graph: "layout.panelDesc.graph",
-  canvas: "layout.panelDesc.canvas",
-  debug: "layout.panelDesc.debug",
-  terminal: "layout.panelDesc.terminal",
-  modules: "layout.panelDesc.modules",
-  drives: "layout.panelDesc.drives",
-}
-
-const presetLabelKeys = {
-  "chat-focus": "layout.preset.chatFocus",
-  workspace: "layout.preset.workspace",
-  "multi-creature": "layout.preset.multiCreature",
-  team: "layout.preset.team",
-  canvas: "layout.preset.canvas",
-  debug: "layout.preset.debug",
-  settings: "layout.preset.settings",
-  "chat-terminal": "layout.preset.chatTerminal",
-}
-
 function interpolate(text, params = {}) {
   return String(text).replace(/\{(\w+)\}/g, (_, name) => String(params[name] ?? `{${name}}`))
 }
@@ -72,30 +23,6 @@ export function translate(locale, key, params = {}) {
 export function conflictCodeText(locale, code) {
   const key = `chat.conflict.${code}`
   return key in messages.en ? translate(locale, key) : null
-}
-
-export function translatePanelLabel(locale, panelId, fallback = panelId) {
-  const key = panelLabelKeys[panelId]
-  if (!key) return fallback
-  const message = resolveMessage(locale, key)
-  if (message == null) return fallback
-  return typeof message === "function" ? message({ panelId }) : message
-}
-
-export function translatePanelDescription(locale, panelId, fallback = "") {
-  const key = panelDescriptionKeys[panelId]
-  if (!key) return fallback
-  const message = resolveMessage(locale, key)
-  if (message == null) return fallback
-  return typeof message === "function" ? message({ panelId }) : message
-}
-
-export function translatePresetLabel(locale, presetId, fallback = presetId) {
-  const key = presetLabelKeys[presetId]
-  if (!key) return fallback
-  const message = resolveMessage(locale, key)
-  if (message == null) return fallback
-  return typeof message === "function" ? message({ presetId }) : message
 }
 
 export function translateStatusValue(locale, value, fallback = value) {
@@ -148,12 +75,6 @@ export function useI18n() {
   return {
     locale: computed(() => localeStore.locale),
     t: (key, params = {}) => translate(localeStore.locale, key, params),
-    panelLabel: (panelId, fallback = panelId) =>
-      translatePanelLabel(localeStore.locale, panelId, fallback),
-    panelDescription: (panelId, fallback = "") =>
-      translatePanelDescription(localeStore.locale, panelId, fallback),
-    presetLabel: (presetId, fallback = presetId) =>
-      translatePresetLabel(localeStore.locale, presetId, fallback),
     statusLabel: (value, fallback = value) =>
       translateStatusValue(localeStore.locale, value, fallback),
     starterText: (kind, id, field, fallback = "") =>

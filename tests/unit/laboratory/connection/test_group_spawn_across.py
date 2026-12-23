@@ -17,6 +17,9 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.graph.manifest import capture_manifest
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_context
+from kohakuterrarium.terrarium.multi_node.record import awaited_graphs
+from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
+from kohakuterrarium.terrarium.multi_node.routing import may_return
 from kohakuterrarium.terrarium.runtime_prompt import build_runtime_graph_section
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.spawn.budget import Place, spawn_limit
@@ -197,6 +200,27 @@ async def test_all_machines_count_for_one_limit(scout):
         await use(lead, ADD, config_path=scout, name="d")
 
 
+async def test_a_child_that_is_still_starting_elsewhere_counts(scout, monkeypatch):
+    async with lead_on_w1() as (service, _engines, lead):
+        lead.is_privileged = False
+        lead.spawn = SpawnConfig(limit=1)
+        spawns, begun, go_on = service.group.spawns, asyncio.Event(), asyncio.Event()
+        start = spawns._start
+
+        async def start_later(*args):
+            begun.set()
+            await go_on.wait()
+            return await start(*args)
+
+        monkeypatch.setattr(spawns, "_start", start_later)
+        far = asyncio.create_task(run(lead, ADD, config_path=scout, machine="w2"))
+        await asyncio.wait_for(begun.wait(), 20)
+        why = await refusal(lead, ADD, config_path=scout, name="near")
+        assert "You have 1 of 1 creatures below you" in why
+        go_on.set()
+        assert (await far).error is None
+
+
 async def test_a_grandchild_counts_and_comes_back_to_the_first_machine(scout):
     async with lead_on_w1() as (service, engines, lead):
         middle = await child_of(engines, lead, "w2", scout, name="middle")
@@ -314,6 +338,111 @@ async def test_a_worker_that_was_started_again_joins_the_team_on_resume(scout):
         assert service._cluster_link_refs[link] == counted
         await use(lead, GroupRemoveNodeTool(), creature_id="far")
         assert not service._cluster_links and w1.list_creatures() == []
+
+
+async def settled(service):
+    await service.list_creatures()
+    await service.group.kin.settled()
+
+
+async def end_process_of_w1(service, engines):
+    """w1 comes back as another process, which runs nothing yet."""
+    await service.leave()
+    for one in list(engines["w1"].list_creatures()):
+        await engines["w1"].remove_creature(one.creature_id)
+    service._record.processes["w1"] = "the one before"
+    await service.come_back()
+    await settled(service)
+
+
+async def resume_on_w1(engines, old, parent_id):
+    """What a resume of the session of ``old`` brings back."""
+    engines["w1"]._create_restore_graph(old.graph_id)
+    return await engines["w1"].add_creature(
+        AgentConfig(name=old.name),
+        graph=old.graph_id,
+        creature_id=old.creature_id,
+        parent_creature_id=parent_id,
+        start=False,
+    )
+
+
+@pytest.mark.parametrize("end", ["resumed", "deleted"])
+async def test_a_team_waits_for_a_child_of_a_worker_that_was_started_again(scout, end):
+    async with two_workers() as (service, engines, _w1, _w2):
+        info = await service.add_creature(
+            AgentConfig(name="lead"), on_node="w2", is_privileged=True
+        )
+        lead = engines["w2"].get_creature(info.creature_id)
+        child = await child_of(engines, lead, "w1", scout, name="far")
+        [link] = service._cluster_links
+        await end_process_of_w1(service, engines)
+        for _ in range(2):
+            await settled(service)
+            assert link in service._record.links and not service._cluster_links
+            assert machine_links(engines["w2"], lead.graph_id) == {"w1": []}
+            assert "## Your team" in build_runtime_graph_section(engines["w2"], lead)
+            assert may_return(service, lead.graph_id)
+        assert "Creatures below you: 0" in (await run(lead, GroupStatusTool())).output
+
+        if end == "deleted":
+            forget_graphs(service, awaited_graphs(service))
+            await settled(service)
+            assert machine_links(engines["w2"], lead.graph_id) == {}
+            assert not may_return(service, lead.graph_id)
+            return
+        back = await resume_on_w1(engines, child, lead.creature_id)
+        await settled(service)
+        assert service._cluster_links == {link} and not service._record.links
+        assert machine_links(engines["w1"], back.graph_id) == {"w2": []}
+        await use(lead, GroupRemoveNodeTool(), creature_id="far")
+        assert not service._cluster_links
+
+
+async def test_a_child_waits_for_its_creator_of_a_worker_that_was_started_again(scout):
+    async with lead_on_w1() as (service, engines, lead):
+        child = await child_of(engines, lead, "w2", scout, name="far")
+        [link] = service._cluster_links
+        await end_process_of_w1(service, engines)
+        assert machine_links(engines["w2"], child.graph_id) == {"w1": []}
+        assert child.parent_creature_id == lead.creature_id
+        await resume_on_w1(engines, lead, None)
+        await settled(service)
+        assert service._cluster_links == {link}
+
+
+@pytest.mark.parametrize("ended", [False, True])
+async def test_a_child_out_of_reach_goes_to_the_creator_above_later(scout, ended):
+    async with lead_on_host() as (service, engines, lead):
+        above = await child_of(engines, lead, "w2", scout, name="above")
+        middle = await child_of(engines, above, "w2", scout, name="middle")
+        last = await child_of(engines, middle, "w1", scout, name="last")
+        if ended:
+            await end_process_of_w1(service, engines)
+        else:
+            await service.leave()
+        await use(lead, GroupRemoveNodeTool(), creature_id="middle")
+        await service.remove_creature(above.creature_id)
+        assert last.parent_creature_id == middle.creature_id
+        if ended:
+            last = await resume_on_w1(engines, last, middle.creature_id)
+        else:
+            await service.come_back()
+        await settled(service)
+        assert last.parent_creature_id == lead.creature_id
+        assert service._cluster_links == {
+            frozenset({("_host", lead.graph_id), ("w1", last.graph_id)})
+        }
+        assert "Creatures below you: 1." in (await run(lead, GroupStatusTool())).output
+        await use(lead, GroupRemoveNodeTool(), creature_id="last")
+
+        # Without a creator above, the child has none.
+        alone = await child_of(engines, lead, "w1", scout, name="alone")
+        await service.leave()
+        await service.remove_creature(lead.creature_id)
+        await service.come_back()
+        await settled(service)
+        assert alone.parent_creature_id is None and not service._cluster_links
 
 
 async def test_a_creator_elsewhere_is_saved_and_comes_back_on_resume(tmp_path):

@@ -54,7 +54,12 @@ Codex needs two things. Its sandbox has no network, so let the command out with 
 prefix_rule(pattern = ["kt-link"], decision = "allow")
 ```
 
-And only a version with `codex queue` can be woken; `kt-link wait --wake codex` says when yours has none.
+The rule holds for plain `kt-link` commands. On Windows, Codex blocks one with a pipe, a `$` or
+`Start-Process` around it.
+
+And only a version with `codex queue` (0.149.0 or newer) can be woken; `kt-link wait --wake codex`
+says when yours has none. The Codex session has to stay open: `codex exec` ends with its answer, so
+nothing can wake it.
 
 ## Normal and privileged
 

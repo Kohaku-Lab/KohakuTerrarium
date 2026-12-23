@@ -26,7 +26,7 @@ Each section names the milestone that added it and the surface to look at.
 
 ## Finding the desktop settings (M4)
 - First start of a fresh install: a card "Set up the desktop app" appears bottom right with close-to-tray and start-at-login switches; "Done" removes it for good, "All desktop settings" opens Settings scrolled to the desktop section.
-- Inside a session, the status bar shows a "Desktop" chip with a dot until the card was dismissed; hovering lists the current values; clicking opens the desktop section.
+- Beside Settings at the bottom of the rail, a screen icon has a dot until the card was dismissed, and is a cup while the computer is kept awake; hovering lists the current values; clicking opens the desktop section.
 - Settings -> Desktop app is grouped under Window, Startup, Shortcuts, Updates and Integration, and "Reopen session windows" is there.
 
 ## Backend control, repair and diagnostics (M5, M6)
@@ -49,7 +49,7 @@ Each section names the milestone that added it and the surface to look at.
 - Windows 11: the title bar and window border take the colour at the top of the page (warm beige in light mode, dark brown in dark mode) and change when the theme is switched; the title text stays readable. On Windows 10 the frame stays the system one.
 
 - Right-click a tab: the operating system's own menu opens (refresh, move to new window, the close commands, then extension actions); Close left/right/others are greyed when nothing applies; Escape closes it without doing anything. In a browser the in-page menu still appears.
-- Ctrl+P (or "Desktop: print this conversation" in the palette): the print preview shows the conversation without the tab strip, rail, status bar and message box, and long chats continue onto further pages.
+- Ctrl+P (or "Desktop: print this conversation" in the palette): the print preview shows the conversation without the tab strip, rail and message box, and long chats continue onto further pages.
 
 - Right-click a session in the left rail: the operating system's menu opens (open or close chat, open or close inspector, open in new window, detach all tabs, end conversation, then extension actions); Detach is greyed while nothing is open for the session.
 - Right-click a saved session's row under its project in the left rail: the menu offers Delete; confirming removes the session data (generated artifacts retained) and the row disappears at once without a manual refresh. On a remote node's project no menu opens. In a browser the in-page menu appears.

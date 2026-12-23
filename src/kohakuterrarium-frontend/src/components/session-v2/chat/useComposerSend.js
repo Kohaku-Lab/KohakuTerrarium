@@ -1,6 +1,6 @@
 /**
  * Composer state and actions of the v2 chat column: the draft (persisted
- * per conversation under the same key as the v1 chat panel), attachments,
+ * per conversation under the same key as `ChatPanel`), attachments,
  * the slash-command menu, and sending — slash commands, inline command
  * results, compact, clear and confirm flows — through the chat store.
  *
@@ -31,7 +31,7 @@ import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 import { useI18n } from "@/utils/i18n"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/utils/projectMove"
 
-/** The draft key shared with the v1 chat panel, or "" without a session or conversation. */
+/** The draft key shared with `ChatPanel`, or "" without a session or conversation. */
 export function draftKeyFor(instanceId, tab) {
   return instanceId && tab ? `kt.chat.draft.${instanceId}.${tab}` : ""
 }
@@ -59,9 +59,12 @@ export function useComposerSend({
 
   const instanceKey = () => instance.value?.id || chat._instanceId || ""
   const draftKey = () => draftKeyFor(instanceKey(), tabKey.value)
-  function restoreDraft() {
-    const key = draftKey()
-    inputText.value = key ? readLocalPref(key) || "" : ""
+  // What was typed while the session was still loading goes on in the conversation that opens.
+  function restoreDraft([key, session], [before, sessionBefore] = []) {
+    const early = !before && (!sessionBefore || sessionBefore === session) ? inputText.value : ""
+    const saved = (key && readLocalPref(key)) || ""
+    inputText.value = saved && early ? `${saved}\n${early}` : saved || early
+    if (early) persistDraft()
     nextTick(() => composerEl.value?.resize?.())
   }
   function persistDraft() {
@@ -73,8 +76,9 @@ export function useComposerSend({
     composerRevision.value += 1
     persistDraft()
   }
-  watch(() => draftKey(), restoreDraft, { immediate: true })
-  watch(inputText, persistDraft)
+  watch([draftKey, instanceKey], restoreDraft, { immediate: true })
+  // At once, so that text never lands in the draft of a conversation that opens in the same moment.
+  watch(inputText, persistDraft, { flush: "sync" })
 
   const processing = computed(() => {
     if (!tabKey.value?.startsWith("ch:") && _parseSlashCommand(inputText.value)?.command === "btw")

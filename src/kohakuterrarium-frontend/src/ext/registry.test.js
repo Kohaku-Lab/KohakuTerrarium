@@ -10,9 +10,9 @@ import {
   registeredContributionKeys,
   unregisterAllContributions,
 } from "@/ext/registry"
+import { dockPanels } from "@/ext/dockPanels"
 import { toolRenderers, triggerRenderers } from "@/ext/renderers"
 import { contributionComponents, extState, parseContributionKey } from "@/ext/state"
-import { useLayoutStore } from "@/stores/layout"
 import { settingsSections, visibleSettingsSections } from "@/stores/settingsSectionRegistry"
 import { railGroups, tabKinds } from "@/stores/tabKindRegistry"
 import { useTabsStore } from "@/stores/tabs"
@@ -50,7 +50,7 @@ describe("extension registry", () => {
     extState.packages = [rec]
     registerPackageContributions(rec)
     expect(tabKinds.has("ext:alpha/t")).toBe(true)
-    expect(useLayoutStore().getPanel("ext:alpha/p").label).toBe("Panel")
+    expect(dockPanels.get("ext:alpha/p").label).toBe("Panel")
     expect(railGroups.get("ext:alpha/r").order).toBe(5)
     expect(settingsSections.get("ext:alpha/s").label).toBe("Sect")
     expect(settingsSections.get("ext:alpha/s").description).toBe("What it sets")
@@ -71,7 +71,7 @@ describe("extension registry", () => {
 
     unregisterAllContributions()
     expect(tabKinds.has("ext:alpha/t")).toBe(false)
-    expect(useLayoutStore().getPanel("ext:alpha/p")).toBeNull()
+    expect(dockPanels.has("ext:alpha/p")).toBe(false)
     expect(railGroups.has("ext:alpha/r") || settingsSections.has("ext:alpha/s")).toBe(false)
     expect(toolRenderers.size + triggerRenderers.size).toBe(0)
   })
@@ -113,7 +113,7 @@ describe("extension registry", () => {
     ).toThrow(/options.owner/)
     provideContributionComponent("alpha", "panel", "dyn", C, { owner: "plugin:x", label: "Dyn" })
     provideContributionComponent("alpha", "settings", "auto", C)
-    expect(useLayoutStore().getPanel("ext:alpha/dyn").label).toBe("Dyn")
+    expect(dockPanels.get("ext:alpha/dyn").label).toBe("Dyn")
     expect(rec.contributes.find((c) => c.id === "auto").owner).toBe("package:alpha")
     expect(contributionComponents.has("ext:alpha/dyn")).toBe(true)
   })
