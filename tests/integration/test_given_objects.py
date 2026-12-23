@@ -82,8 +82,8 @@ async def test_a_team_given_objects_opens_again(tmp_path, inline, saved_by):
         assert team["ann"].send_channels == ["news"]
         assert team["bob"].listen_channels == ["news"]
         assert "add" not in team["bob"].agent.registry.list_tools()
-        # What it was told of the group then is not taken for its own prompt.
-        assert GROUP not in team["bob"].agent.get_system_prompt()
+        # It is told of the group as that is now; what it was told then is not kept too.
+        assert team["bob"].agent.get_system_prompt().count(GROUP) == 1
     text = str(told[0].message)
     assert "bob" in text
     if saved_by == "this KT":
@@ -92,11 +92,18 @@ async def test_a_team_given_objects_opens_again(tmp_path, inline, saved_by):
     # What was missing was said; the caller may give a model again.
     with warnings.catch_warnings():
         warnings.simplefilter("error", NotRestoredWarning)
-        engine = await Terrarium.resume(path, llm=ScriptedLLM(["ann again"]))
-    async with engine:
+        model = ScriptedLLM(["ann again"])
+        engine = await Terrarium.resume(path, llm=model)
+    try:
         ann = _team(engine)["ann"]
         assert (await ann.run("once more")).text == "ann again"
         assert _asked(ann) == ["hello ann", "once more"]
+        # The model knows the group in the first turn, and what changes in it later.
+        assert GROUP in str(model.call_log[0][0])
+        await engine.connect(ann, _team(engine)["bob"], channel="later")
+        await wait_until(lambda: "`later`" in ann.agent.get_system_prompt(), timeout=5)
+    finally:
+        await engine.shutdown()
 
     with pytest.warns(NotRestoredWarning, match="model"):
         engine = await Terrarium.resume(path)

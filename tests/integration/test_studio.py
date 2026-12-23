@@ -1799,6 +1799,10 @@ class TestStudioIntegration:
                 # this graph exists in the session dir.
                 session_dir = isolated_paths["session_dir"]
                 assert (session_dir / f"{sid2}.kohakutr").exists()
+                # Its creatures know their group from the start.
+                for row in studio2.sessions.list_creatures(sid2):
+                    one = studio2.sessions.find_creature(sid2, row["creature_id"])
+                    assert "ops-net" in one.agent.get_system_prompt()
                 # Instance-scoped state: the FIRST studio must not see
                 # the second studio's session (and vice versa) — two
                 # engines in one process no longer share bookkeeping.
