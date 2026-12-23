@@ -100,24 +100,30 @@ async def open_file(
     return await file_in_parts(ask, pace_from(service, found))
 
 
-async def save_attachment(
+async def save_new_file(
     service: "TerrariumService",
     session_id: str,
     creature_id: str,
     name: str,
     chunks: AsyncIterator[bytes],
     *,
+    folder: str,
     private_closed: bool = True,
     here: "CallerPlaces | None" = None,
 ) -> dict[str, Any]:
-    """Save a file attached to a message in the creature's working directory.
+    """Save a file under a new name in ``folder`` of the creature's working directory.
 
     The answer carries the ``path`` on the machine that runs the creature.
     """
     service, found, is_here = await _addressed(service, session_id, creature_id)
-    args = {"creature_id": found, "name": name, "private_closed": private_closed}
+    args = {
+        "creature_id": found,
+        "name": name,
+        "folder": folder,
+        "private_closed": private_closed,
+    }
     if is_here:
         args["here"] = here
     return await send_upload(
-        service, "files.creature_attachment", args, chunks, creature=found
+        service, "files.creature_save", args, chunks, creature=found
     )

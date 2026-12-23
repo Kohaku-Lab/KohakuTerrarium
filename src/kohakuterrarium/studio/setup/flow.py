@@ -38,6 +38,13 @@ class SetupFlow:
         known = state.load()
         return known.begun and not known.first_answer
 
+    def first_start(self) -> bool:
+        """Whether a terminal shows setup for the very first time; true only once."""
+        if not self.fresh() or state.load().started:
+            return False
+        state.update(started=True)
+        return True
+
     def answers(self) -> bool:
         """Whether sessions of this KT have something that answers."""
         known = state.load()

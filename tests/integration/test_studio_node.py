@@ -283,6 +283,10 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     )
     await ask("sessions.move", **move, pwd=str(root / "not there"))
     await ask("sessions.clear_move_error", name=sid)
+    chosen = {"creature_id": alice, "pwd": str(root / "elsewhere")}
+    set_to = await ask("sessions.set_folder", **chosen, with_unused=True)
+    assert Path(set_to["pwd"]) == root / "elsewhere"
+    assert set_to["creatures"] == ["Greeting"]
     copy = await ask(
         "sessions.fork", name=sid, at_event_id=asked["event_id"], fork_name="copy"
     )

@@ -307,7 +307,6 @@ export default {
   "settings.models.storageHint":
     "カスタムモデルの設定は ~/.kohakuterrarium/llm_profiles.yaml に保存されます",
   "settings.models.deleteConfirm": "このプロファイルを削除しますか？",
-  "settings.models.backToList": "一覧に戻る",
 
   "settings.models.update": "更新",
   "settings.models.saved": "プロファイル「{name}」を保存しました",
@@ -378,8 +377,7 @@ export default {
   "settings.account.balance": "残高: {value}",
   "settings.account.noCredits": "クレジットなし",
   "settings.account.overageLimitReached": "超過上限に達しました",
-  "settings.account.notLoggedIn":
-    "Codex にログインしていません。`kt login codex` を実行してください。",
+  "settings.account.notLoggedIn": "Codex にログインしていません。",
   "settings.account.noDataYet":
     "使用量データはまだありません。Codex プロバイダーでチャットターンを1回送信してください — データは応答ヘッダーに乗って届きます（専用エンドポイントはありません）。",
   "settings.account.defaultLimit": "デフォルト制限",
@@ -1909,10 +1907,10 @@ export default {
   "lab.hero.hint":
     "1 体のクリーチャーでも、チャンネルで話し合うチームでも始められます。クリーチャーはあとから自分のチームを増やせます。",
   "lab.stats.open": "統計を開く",
-  "lab.stats.saved": "保存済み",
-  "lab.stats.disk": "ディスク使用",
-  "lab.stats.p95": "モデル p95",
-  "lab.stats.errors": "エラー / 5 分",
+  "lab.stats.saved": "保存済み {n} 件",
+  "lab.stats.disk": "ディスク {n}",
+  "lab.stats.p95": "{n} 秒以内に返答",
+  "lab.stats.errors": "5 分間のエラー {n} 件",
   "studioApp.nav.overview": "概要",
   "studioApp.nav.new": "新規",
   "studioApp.nav.creatures": "クリーチャー",

@@ -1,7 +1,8 @@
 <template>
-  <div class="flex flex-col items-center gap-2 text-center select-none">
+  <div class="flex flex-col items-center gap-2 text-center select-none max-w-full">
     <BrandMark class="w-10 h-10 rounded-full opacity-90" />
     <h2 class="text-xl font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h2>
+    <WorkFolder :tab-key="tabKey" />
     <p v-if="!isCompact" class="text-xs text-warm-500">{{ t("hero.hint") }}</p>
   </div>
 </template>
@@ -12,10 +13,11 @@ import { computed } from "vue"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
+import WorkFolder from "@/features/session/chat/WorkFolder.vue"
 import BrandMark from "@/features/shell/macro/BrandMark.vue"
 import { useDensity } from "@/platform/device/useDensity"
 
-/** The greeting above the centered composer of an empty conversation, naming the creature; the keyboard hint is left out on phones. */
+/** The greeting above the centered composer of an empty conversation, naming the creature and its folder; the keyboard hint is left out on phones. */
 const props = defineProps({
   tabKey: { type: String, default: null },
 })

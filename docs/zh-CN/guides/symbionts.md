@@ -60,7 +60,7 @@ Agent 用的是下载的程序时，pattern 写成 `["python", "kt-link.py"]`。
 
 这条规则只对单纯的 `kt-link` 命令有效。在 Windows 上，命令里有管道、`$` 或 `Start-Process`，或文字里有弯引号、长破折号（`’`、`“`、`—`）时，Codex 会挡下来。
 
-另外，只有带 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本没有时，`kt-link wait --wake codex` 会直接说。
+另外，只有带 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本没有时，`kt-link wait --wake codex` 会直接说；缺了上面那一行时也会说。
 Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 
 在共生者的聊天里，输入框下面那一行会写它现在听不听得到（“正在等消息”），或上次在是什么时候。它没有在等时，你的消息要等它来看才会读到。

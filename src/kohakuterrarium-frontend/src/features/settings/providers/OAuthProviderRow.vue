@@ -1,6 +1,6 @@
 <template>
   <ProviderRow :name="displayName" :identifier="backend.name" :status="t(`settings.oauth.${state}`)" :tone="tone" :subtitle="source">
-    <p v-if="detail" class="mt-2 text-xs leading-relaxed" :class="error ? 'text-coral' : 'text-warm-400'" :role="error ? 'alert' : undefined">{{ detail }}</p>
+    <p v-if="detail" class="mt-2 kt-text-caption leading-relaxed" :class="error ? 'text-coral' : 'text-warm-400'" :role="error ? 'alert' : undefined">{{ detail }}</p>
     <template #actions>
       <el-button v-if="kind === 'codex'" size="small" :type="backend.available ? 'default' : 'primary'" @click="$emit('login')">{{ t(backend.available ? "settings.oauth.relogin" : "settings.oauth.login") }}</el-button>
       <el-button v-else size="small" :loading="busy" @click="load">{{ t("settings.oauth.check") }}</el-button>

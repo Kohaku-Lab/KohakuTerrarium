@@ -27,5 +27,9 @@ class ScreenError(ComputerError, RuntimeError):
     """The screen refused one operation; the text says why."""
 
 
+class StepUnsureError(ScreenError):
+    """The connection broke off during a step; nobody knows whether it was done."""
+
+
 class ScreenLostError(ScreenError):
     """The connection to the screen ended."""

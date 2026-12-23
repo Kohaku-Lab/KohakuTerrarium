@@ -9,12 +9,12 @@ from kohakuterrarium.llm.message import (
     content_parts_to_dicts,
     normalize_content_parts,
 )
-from kohakuterrarium.studio.node.attach.kept_inputs import (
-    KeptInput,
-    NoClient,
-    run_detached,
-)
 from kohakuterrarium.studio.node.find import find_addressed
+from kohakuterrarium.terrarium.creature.kept_inputs import (
+    KeptInput,
+    run_detached,
+    run_kept,
+)
 from kohakuterrarium.terrarium.creature.typed_input import typed_text
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
 from kohakuterrarium.utils.logging import get_logger
@@ -23,8 +23,6 @@ logger = get_logger(__name__)
 
 # In the setup of a chat stream: it confirms inputs; in an input: the id to confirm.
 CONFIRMS_INPUT = "confirm"
-# What an input is put back with after a crash.
-KEPT_FIELDS = ("content", "branch_view", "viewing")
 # The frame that confirms an input to the host.
 INPUT_TAKEN = "input_taken"
 
@@ -205,30 +203,14 @@ def put_back(creature: Any, inputs: list[dict[str, Any]], *, send: bool) -> None
 
     Without ``send`` they stand in its chat as not sent, like those that already did.
     """
-
-    async def one(entry: dict[str, Any]) -> None:
-        kept = KeptInput(creature, entry["id"])
-        kept.entry = {key: entry.get(key) for key in KEPT_FIELDS if key in entry}
-        if not send or entry.get("unsent"):
-            creature.agent.hold_unsent({"id": entry["id"], "content": entry["content"]})
-            await kept.leave_unsent()
-            return
-        await kept.take()
-        ran = await _process_input(
-            creature.agent,
-            entry["content"],
-            NoClient(),
-            creature.name,
-            entry["id"],
-            branch_view=entry.get("branch_view"),
-            viewing=entry.get("viewing"),
-            wake=creature.wait_restoration_ready,
-        )
-        if ran:
-            await kept.settle()
-
+    run = [entry for entry in inputs if send and not entry.get("unsent")]
+    if run:
+        run_detached(run_kept(creature, run, creature.wait_restoration_ready))
     for entry in inputs:
-        run_detached(one(entry))
+        if entry in run:
+            continue
+        creature.agent.hold_unsent({"id": entry["id"], "content": entry["content"]})
+        run_detached(KeptInput.of(creature, entry).leave_unsent())
 
 
 def _release_client(agent: Any, queue: asyncio.Queue, source_name: str) -> None:

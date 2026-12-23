@@ -20,15 +20,16 @@
           <KButton size="sm" variant="ghost" icon="i-carbon-subtract" :aria-label="t('settings.appearance.zoomOut')" @click="setZoom(zoom - ZOOM_STEP)" />
           <input type="range" :value="zoom" :min="MIN_UI_ZOOM" :max="MAX_UI_ZOOM" :step="ZOOM_STEP" class="w-28 accent-iolite" :aria-label="t('settings.prefs.desktopZoom')" @input="setZoom(parseFloat($event.target.value))" />
           <KButton size="sm" variant="ghost" icon="i-carbon-add" :aria-label="t('settings.appearance.zoomIn')" @click="setZoom(zoom + ZOOM_STEP)" />
-          <span class="w-10 text-right font-mono text-xs text-warm-500">{{ Math.round(zoom * 100) }}%</span>
-          <KButton size="sm" variant="ghost" @click="setZoom(defaultZoom)">{{ t("common.reset") }}</KButton>
+          <span class="w-10 text-right font-mono kt-text-caption text-warm-500">{{ Math.round(zoom * 100) }}%</span>
+          <KButton v-if="isCompact" size="sm" variant="ghost" icon="i-carbon-reset" :aria-label="t('common.reset')" @click="setZoom(defaultZoom)" />
+          <KButton v-else size="sm" variant="ghost" @click="setZoom(defaultZoom)">{{ t("common.reset") }}</KButton>
         </SettingsRow>
         <SettingsRow :title="t('settings.prefs.readingSize')" :hint="t('settings.prefs.readingSizeHint')">
           <el-segmented :model-value="theme.readingSize" :options="readingSizeOptions" size="small" @change="theme.setReadingSize" />
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup :title="t('settings.workspace.title')">
+      <SettingsGroup data-place="open-file" :title="t('settings.workspace.title')">
         <SettingsRow data-test="settings-open-file" :title="t('settings.workspace.openFile')" :hint="t('settings.workspace.openFileHint')" inline>
           <el-switch :model-value="tellsOpenFile" @change="tellsOpenFile = $event" />
         </SettingsRow>

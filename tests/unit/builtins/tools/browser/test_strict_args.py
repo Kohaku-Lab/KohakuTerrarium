@@ -8,7 +8,8 @@ here, and a property without a declared neutral value fails the test.
 
 import pytest
 
-from kohakuterrarium.browser.actions import ACTION_NEUTRALS, parse_actions
+from kohakuterrarium.browser.actions.kinds import ACTION_NEUTRALS
+from kohakuterrarium.browser.actions.parse import parse_actions
 from kohakuterrarium.builtins.tools.browser.act import BrowserActTool
 from kohakuterrarium.builtins.tools.browser.common import ArgumentError
 from kohakuterrarium.builtins.tools.browser.eval import BrowserEvalTool
@@ -84,6 +85,17 @@ MINIMAL_ACTIONS = [
     {"kind": "drag", "ref": "e1", "to": "e2"},
     {"kind": "drag", "x": 1, "y": 2, "to_x": 3, "to_y": 4},
     {"kind": "upload", "ref": "e1", "files": [0]},
+    {"kind": "click", "role": "button", "name": "Next"},
+    {"kind": "click", "name": "Next", "nth": 2},
+    {"kind": "scroll", "role": "heading", "name": "Prices"},
+    {"kind": "wait", "until": {"text": "Done"}, "timeout": 30},
+    {"kind": "wait", "until": {"control_gone": {"role": "button", "name": "Next"}}},
+    {"kind": "repeat", "steps": [{"kind": "press", "key": "End"}], "times": 3},
+    {
+        "kind": "repeat",
+        "steps": [{"kind": "click", "name": "Next"}],
+        "until": {"control_gone": {"name": "Next"}},
+    },
     {"kind": "wait", "text": "Done"},
     {"kind": "wait", "text_gone": "Loading"},
     {"kind": "wait", "seconds": 2},
@@ -193,8 +205,14 @@ class TestPrecedence:
     def test_a_ref_wins_over_coordinates(self):
         action = self.one(kind="click", ref="e1", x=30, y=40)
         assert (action.ref, action.x, action.y) == ("e1", None, None)
+        action = self.one(kind="click", ref="e1", role="link", name="Next", nth=2)
+        assert (action.ref, action.control) == ("e1", None)
         drag = self.one(kind="drag", ref="e1", x=3, y=4, to="e2", to_x=5, to_y=6)
         assert (drag.ref, drag.to, drag.x, drag.to_x) == ("e1", "e2", None, None)
+
+    def test_a_name_wins_over_coordinates(self):
+        action = self.one(kind="click", role="link", name="Next", x=30, y=40)
+        assert (str(action.control), action.x, action.y) == ('link "Next"', None, None)
 
     def test_coordinates_need_both_values_and_zero_is_a_real_coordinate(self):
         action = self.one(kind="click", ref="", x=0, y=40)
@@ -206,10 +224,13 @@ class TestPrecedence:
         cleared = self.one(kind="type", ref="e1", text="", secret="")
         assert (cleared.secret, cleared.text) == (None, "")
 
-    def test_wait_takes_text_then_text_gone_then_seconds(self):
-        assert self.one(kind="wait", text="a", text_gone="b", seconds=2).text == "a"
+    def test_wait_takes_until_then_text_then_text_gone_then_seconds(self):
+        until = self.one(kind="wait", until={"text_gone": "c"}, text="a").until
+        assert (until.text, until.gone) == ("c", True)
+        until = self.one(kind="wait", text="a", text_gone="b", seconds=2).until
+        assert (until.text, until.gone) == ("a", False)
         gone = self.one(kind="wait", text="", text_gone="b", seconds=2)
-        assert (gone.text, gone.text_gone, gone.seconds) == (None, "b", None)
+        assert (gone.until.text, gone.until.gone, gone.seconds) == ("b", True, None)
         with pytest.raises(Exception, match="'text', 'text_gone' or 'seconds' above 0"):
             self.one(kind="wait", text="", text_gone="", seconds=0)
 

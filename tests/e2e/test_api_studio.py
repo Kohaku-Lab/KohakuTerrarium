@@ -43,7 +43,8 @@ from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.studio.catalog.packages import packages as _catalog_packages_ops
 from kohakuterrarium.studio.node.attach.pty import posix as pty_posix
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
-from kohakuterrarium.session.vault.io import FIRST_READ_CHUNK
+from kohakuterrarium.session.readonly import live as live_reader
+from kohakuterrarium.session.vault import io as vault_io
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -833,6 +834,10 @@ class TestApiStudioJourney:
 
             with monkeypatch.context() as counters:
                 counters.setattr(KVault, "get_many", read_event_values)
+                # Smaller than the session, so that a read of everything shows.
+                for reader in (vault_io, live_reader):
+                    counters.setattr(reader, "FIRST_READ_CHUNK", 4)
+                assert len(expected) > 8
                 cursor = None
                 for index in range(2):
                     reads.clear()
@@ -845,7 +850,7 @@ class TestApiStudioJourney:
                     assert page["events"] == expected[index : index + 1]
                     cursor = expected[index]["event_id"]
                     assert page["next_cursor"] == cursor
-                    assert len(reads) == min(len(expected), FIRST_READ_CHUNK)
+                    assert len(reads) == 4
                 reads.clear()
                 response = client.get(url, params={"types": "not-present", "limit": 1})
                 assert response.status_code == 200

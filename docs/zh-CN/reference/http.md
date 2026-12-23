@@ -195,7 +195,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | 方法 + 路径 | 用途 |
 |---|---|
 | `POST {creature}/model` | 切换模型：`{model}`。 |
-| `GET \| PUT {creature}/working-dir` | 工作目录：`{path}`。 |
+| `GET \| PUT {creature}/working-dir` | 工作目录：`{path, with_unused}`。 `with_unused` 让旁边在同一文件夹、还没开始工作的生物一起换。 |
 | `GET {creature}/plugins`、`POST {creature}/plugins/{plugin_name}/toggle` | 插件，以及打开或关闭其中一个：`{enabled}`。[模块](#运行中生物的模块)同时涵盖插件与工具。 |
 | `GET \| PUT {creature}/native-tool-options` | 由提供者运行的工具的选项：`{tool, values}`。 |
 | `GET {creature}/triggers` | 作用中的触发器：`trigger_id`、`trigger_type`、`running`、`created_at`。 |
@@ -721,8 +721,9 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 - Query 参数：`path` (必填)、`replace` (默认 `false`)。
 - Response：`{"success": true, "size"}`。
-- 带 `session` 和 `creature` 时，文件是消息的附件，大小不限：`path` 是文件名，存进该生物工作目录的
-  `attachments/`，在运行该生物的机器上，不会覆盖同名文件，响应里的 `path` 是那里的完整路径。
+- 带 `session` 和 `creature` 时，文件存进该生物的工作目录，在运行该生物的机器上，大小不限：`path` 是文件名，
+  `folder` 是目录里的文件夹 (默认 `attachments`，`.` 是工作目录本身)。不会覆盖同名文件，响应里的 `path`
+  是那里的完整路径。`folder` 在工作目录之外时会被拒绝。
 - 错误：`path` 已存在且没有设置 `replace` → `409`。没有大小限制；
   磁盘写满时返回 `507`，不留下任何部分文件。
 

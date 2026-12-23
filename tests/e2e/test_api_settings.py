@@ -932,7 +932,8 @@ class TestApiSettingsJourney:
         # Now the backend deletes cleanly.
         resp = client.delete("/api/settings/backends/acme")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "deleted", "name": "acme"}
+        deleted = resp.json()
+        assert (deleted["status"], deleted["name"]) == ("deleted", "acme")
         resp = client.get("/api/settings/backends")
         assert "acme" not in {b["name"] for b in resp.json()["backends"]}
         # Deleting it again is a hard 404.

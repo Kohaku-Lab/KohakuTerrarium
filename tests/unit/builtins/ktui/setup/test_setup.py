@@ -22,7 +22,7 @@ from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.llm.message import TextPart
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.typed_inputs import left_waiting
-from kohakuterrarium.studio.node.attach import kept_inputs
+from kohakuterrarium.terrarium.creature import kept_inputs
 from kohakuterrarium.studio.setup import approvals, state
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.start import practice_folder
@@ -54,9 +54,11 @@ class _Shell:
         self.next_creature = None
         self.draft = ""
         self.left = False
+        self.opened, self.dialogs, self.has_draft = [], 0, False
 
-    async def ask(self, title, options, *, about, question_id):
+    async def ask(self, title, options, *, about, question_id, opened=False):
         self.notices.append(title)
+        self.opened.append(opened)
         return await self.asked.get()
 
     async def panel(self, spec, on_open=None):
@@ -174,6 +176,31 @@ async def test_the_offer_names_a_reason_only_when_a_model_was_chosen(view):
     _, task = await _offered(shell)
     assert shell.notices == ["Connect a model"]
     task.cancel()
+
+
+@pytest.mark.parametrize("begun_to_type", [False, True])
+async def test_the_offer_opens_by_itself_only_at_the_very_first_start(
+    view, begun_to_type
+):
+    state.update(begun=True)
+    for first in (True, False):
+        shell = _Shell()
+        shell.has_draft = begun_to_type
+        _, task = await _offered(shell)
+        assert shell.opened == [first and not begun_to_type]
+        task.cancel()
+
+
+async def test_the_model_of_setup_is_taken_without_a_command_in_the_chat():
+    shell = _Shell()
+    used = []
+
+    async def use_model(entry, model, *, quiet=False):
+        used.append((entry, model, quiet))
+
+    shell.use_model = use_model
+    await mod.Setup(shell)._use("server/m")
+    assert used == [(shell, "server/m", True)]
 
 
 @pytest.mark.parametrize("draft", ["", "mine"])

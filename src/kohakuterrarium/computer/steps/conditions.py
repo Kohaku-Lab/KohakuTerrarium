@@ -12,6 +12,10 @@ CHANGED_FROM = 0.002
 STILL_BELOW = 0.0008
 ASK_EVERY_S = 0.15
 SHOWN_TEXT = 300
+# What cannot be read must stay so for this long, as a reading may miss it once.
+STILL_GONE_S = 0.3
+# The same at the end of a repeat, where a button is often hidden while it works.
+ENDED_S = 1.5
 
 
 class Judge:
@@ -42,7 +46,13 @@ class Judge:
                 return holds, seen
             await asyncio.sleep(ASK_EVERY_S)
 
-    async def holds(self, condition: dict[str, Any]) -> tuple[bool, str]:
+    async def ends(self, condition: dict[str, Any]) -> tuple[bool, str]:
+        """Whether a repeat has reached its condition; what is gone is watched longer."""
+        return await self.holds(condition, ENDED_S)
+
+    async def holds(
+        self, condition: dict[str, Any], gone_for: float = STILL_GONE_S
+    ) -> tuple[bool, str]:
         region: Region | None = condition.get("region")
         if "window" in condition or "window_gone" in condition:
             titles = [window.title for window in await self._screen.windows()]
@@ -51,10 +61,15 @@ class Judge:
             seen = "open windows: " + ("; ".join(titles) or "none")
             return there == ("window" in condition), seen
         if "text" in condition:
-            words = await self._screen.words(region)
-            text = " ".join(line.text for line in words)
-            holds = _plain(condition["text"]) in _plain(text)
-            return holds, f"text read: {text[:SHOWN_TEXT] or 'none'}"
+            return await self._reads(condition["text"], region)
+        if "text_gone" in condition:
+            until = time.monotonic() + gone_for
+            while True:
+                last = time.monotonic() >= until
+                there, seen = await self._reads(condition["text_gone"], region)
+                if there or last:
+                    return not there, seen
+                await asyncio.sleep(ASK_EVERY_S)
         if "file" in condition:
             holds = await self._screen.exists(condition["file"])
             return holds, "" if holds else f"{condition['file']} does not exist"
@@ -68,6 +83,14 @@ class Judge:
         share = await self._difference(self._before, region, region)
         seen = f"{share:.2%} of the picture differs from before"
         return (share > CHANGED_FROM) == condition["changed"], seen
+
+    async def _reads(self, wanted: str, region: Region | None) -> tuple[bool, str]:
+        words = await self._screen.words(region)
+        text = " ".join(line.text for line in words)
+        return (
+            _plain(wanted) in _plain(text),
+            f"text read: {text[:SHOWN_TEXT] or 'none'}",
+        )
 
     async def _difference(
         self, before: bytes, crop: Region | None, region: Region | None

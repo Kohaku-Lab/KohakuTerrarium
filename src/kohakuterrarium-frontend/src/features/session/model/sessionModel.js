@@ -79,6 +79,11 @@ export function hasCreatureTab(instance, key, rootName = null) {
   return (instance?.creatures || []).some((c) => tabKeyFor(c.name, rootName) === key)
 }
 
+/** The creature chat tab `key` belongs to, or null. */
+export function creatureOfTab(instance, key, rootName = null) {
+  return (instance?.creatures || []).find((c) => tabKeyFor(c.name, rootName) === key) || null
+}
+
 /** The agent outside KT that chat tab `key` belongs to, or null; it has no model of its own here. */
 export function guestOfTab(instance, key, rootName = null) {
   const guests = (instance?.creatures || []).filter((c) => c.guest)

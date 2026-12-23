@@ -88,6 +88,9 @@ When a creature asks before a change, or has a question, a notice stands above t
 opens it, whichever creature it comes from, and `alt+j` shows the next one. The first row declines,
 and `esc` keeps the question waiting. The Work page shows the whole question, such as a long command.
 
+Only at the very first start does a question open by itself: how to connect a model. `esc` leaves it
+waiting like the others.
+
 ## Several creatures
 
 Every creature has a conversation, a draft and a queue of its own.

@@ -184,10 +184,14 @@ export function reduceAttentionEdge(state, event, target = {}) {
   return { state: next, edge }
 }
 
-/** Report something of its own words: `{kind: "told", title, body, open}`; `open` shows where it stands. */
-export function tellAttention({ title, body, open }) {
-  const edge = { kind: "told", title, body, open }
+/** Report an edge that no stream of this window carries; `edge.open` shows where it stands. */
+export function raiseAttention(edge) {
   for (const listener of [...edgeListeners]) listener(edge)
+}
+
+/** Report something of its own words: `{kind: "told", title, body, open}`. */
+export function tellAttention({ title, body, open }) {
+  raiseAttention({ kind: "told", title, body, open })
 }
 
 export function subscribeAttentionEdges(listener) {

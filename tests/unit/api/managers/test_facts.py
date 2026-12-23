@@ -15,6 +15,7 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.managers.facts import server_facts
+from kohakuterrarium.serving.tunnel import installed
 
 HOST, ADMIN = "host-Zebra4711", "admin-Quagga4711"
 
@@ -50,6 +51,21 @@ def test_a_server_without_accounts_tells_everything_but_no_secret(folder):
     assert facts["remote"]["state"] and facts["remote"]["devices"] == []
     told = json.dumps(facts)
     assert not any(part in told for part in ("Zebra", "Quagga", "4711"))
+
+
+def test_no_program_is_searched_for_until_the_page_from_outside_asks(
+    folder, monkeypatch
+):
+    asked = []
+    monkeypatch.setattr(installed, "_answers", {})
+    monkeypatch.setattr(installed, "_search", lambda name, path: asked.append(name))
+    with TestClient(create_app()) as client:
+        # The keepers of the server look by themselves, too.
+        assert server_facts(client.app, None, None)["remote"]["state"] == "closed"
+        assert asked == []
+        ways = client.get("/api/remote-access").json()["ways"]
+    assert {"cloudflared", "ngrok"} <= set(asked)
+    assert {way["id"]: way["missing"] for way in ways}["ngrok"] == "ngrok_missing"
 
 
 def test_an_account_is_told_what_it_may_see(folder):

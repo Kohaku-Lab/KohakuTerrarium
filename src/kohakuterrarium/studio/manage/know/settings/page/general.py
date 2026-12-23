@@ -30,6 +30,10 @@ def _display(here: Here) -> str:
     return zoom + (f", text size {size}" if size else "")
 
 
+def _open_file(here: Here) -> str:
+    return on_off(here.prefs.get("kt.workspace.tellOpenFile", "1") != "0")
+
+
 def _attention(here: Here) -> str:
     def chosen(name: str) -> bool:
         return bool(here.prefs.get(f"kt.attention.{name}"))
@@ -97,6 +101,16 @@ ENTRIES = (
         "settings",
         host=False,
         words=("font", "bigger", "smaller", "compact"),
+    ),
+    setting(
+        "appearance",
+        "open-file",
+        "Whether a message tells the creature which file and marked lines are open "
+        "beside the chat.",
+        _open_file,
+        "settings",
+        host=False,
+        words=("workspace", "editor", "selection", "lines"),
     ),
     setting(
         "notifications",

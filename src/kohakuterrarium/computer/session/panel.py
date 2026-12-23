@@ -1,7 +1,8 @@
 """The user's part of a screen: the live picture, and mouse and keyboard on request.
 
 Frames to the panel are ``{"type": "state", …}`` and ``{"type": "frame",
-"jpeg": bytes}``. The panel sends ``start``, ``take``, ``give_back``, ``keep``
+"jpeg": bytes}``, and ``{"type": "missed", "sent": bool}`` when an input of the
+user did not reach the screen, or may not have. The panel sends ``start``, ``take``, ``give_back``, ``keep``
 and ``{"type": "input", "step": {…}}``.
 """
 
@@ -9,7 +10,12 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from kohakuterrarium.computer.errors import ComputerError, ScreenError, StepListError
+from kohakuterrarium.computer.errors import (
+    ComputerError,
+    ScreenError,
+    StepListError,
+    StepUnsureError,
+)
 from kohakuterrarium.computer.places.protocol import Screen
 from kohakuterrarium.computer.session.control import USER
 from kohakuterrarium.computer.session.session import ComputerSession
@@ -20,6 +26,8 @@ logger = get_logger(__name__)
 
 WATCH_EVERY_S = 0.2
 WORK_EVERY_S = 0.1
+# An input waits this long for a connection that is being made again.
+HOLD_S = 2.0
 INPUTS = frozenset({"click", "move", "down", "up", "drag", "scroll", "key", "type"})
 
 Send = Callable[[dict[str, Any]], Awaitable[None]]
@@ -36,6 +44,7 @@ class Panel:
         self._viewer: Screen | None = None
         self._connecting = asyncio.Lock()
         self._told: dict[str, Any] | None = None
+        self._missing = False
 
     async def run(self) -> None:
         """Serve the panel until its connection ends."""
@@ -102,10 +111,37 @@ class Panel:
         viewer = await self._connected()
         try:
             for one in checked_steps(step, viewer.size, INPUTS):
-                await viewer.perform(one)
+                await self._perform(viewer, one)
+        except StepUnsureError:
+            await self._send({"type": "missed", "sent": True})
         except (StepListError, ScreenError) as exc:
             # a pointer beyond the edge or an unknown key of the user's keyboard
             logger.debug("An input of the user was left out", error=str(exc))
+
+    async def _perform(self, viewer: Screen, step: dict[str, Any]) -> None:
+        """Do an input, unless the connection stays away; then the panel hears it.
+
+        After one input that waited in vain, the next ones do not wait: the screen
+        may look different by the time they would arrive.
+        """
+        self._missing = self._missing and viewer.away
+        if not self._missing:
+            sent = not viewer.away
+            doing = asyncio.create_task(viewer.perform(step))
+            try:
+                while not doing.done():
+                    was_away = viewer.away
+                    await asyncio.wait({doing}, timeout=HOLD_S)
+                    if not doing.done() and was_away and viewer.away:
+                        break
+                else:
+                    return doing.result()
+            finally:
+                doing.cancel()
+            self._missing = True
+            await self._send({"type": "missed", "sent": sent})
+        else:
+            await self._send({"type": "missed", "sent": False})
 
     async def _let_go(self) -> None:
         if self._viewer is not None:

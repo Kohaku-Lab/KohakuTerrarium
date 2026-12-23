@@ -321,7 +321,6 @@ export default {
   "settings.models.storageHint":
     "Benutzerdefinierte Modellprofile werden in ~/.kohakuterrarium/llm_profiles.yaml gespeichert",
   "settings.models.deleteConfirm": "Diese Vorgabe löschen?",
-  "settings.models.backToList": "Zurück zur Liste",
 
   "settings.models.update": "Aktualisieren",
   "settings.models.saved": "Vorgabe „{name}“ gespeichert",
@@ -392,7 +391,7 @@ export default {
   "settings.account.balance": "Kontostand: {value}",
   "settings.account.noCredits": "Kein Guthaben",
   "settings.account.overageLimitReached": "Überziehungsgrenze erreicht",
-  "settings.account.notLoggedIn": "Nicht bei Codex angemeldet. Führe `kt login codex` aus.",
+  "settings.account.notLoggedIn": "Nicht bei Codex angemeldet.",
   "settings.account.noDataYet":
     "Noch keine Nutzungsdaten. Sende eine Codex-Anfrage — die Daten kommen aus Response-Headern, nicht aus einem separaten Endpunkt.",
   "settings.account.defaultLimit": "Standard-Limit",
@@ -1960,10 +1959,10 @@ export default {
   "lab.hero.hint":
     "Eine Kreatur oder ein Team, das über Kanäle miteinander spricht. Eine Kreatur kann später ihr eigenes Team aufbauen.",
   "lab.stats.open": "Statistik öffnen",
-  "lab.stats.saved": "gespeichert",
-  "lab.stats.disk": "auf der Platte",
-  "lab.stats.p95": "Modell p95",
-  "lab.stats.errors": "Fehler / 5 Min.",
+  "lab.stats.saved": "{n} gespeichert",
+  "lab.stats.disk": "{n} auf der Platte",
+  "lab.stats.p95": "Antworten in höchstens {n} s",
+  "lab.stats.errors": "{n} Fehler in 5 Min.",
   "studioApp.nav.overview": "Übersicht",
   "studioApp.nav.new": "Neu",
   "studioApp.nav.creatures": "Kreaturen",

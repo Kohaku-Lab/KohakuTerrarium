@@ -35,6 +35,7 @@ from kohakuterrarium.builtins.user_commands.stop import StopCommand
 from kohakuterrarium.builtins.user_commands.system_prompt import SystemPromptCommand
 from kohakuterrarium.builtins.user_commands.tool_options import ToolOptionsCommand
 from kohakuterrarium.builtins.user_commands.triggers import TriggersCommand
+from kohakuterrarium.builtins.user_commands.unsent import UnsentCommand
 from kohakuterrarium.builtins.user_commands.workspace import WorkspaceCommand
 
 __all__ = [
@@ -68,5 +69,6 @@ __all__ = [
     "SystemPromptCommand",
     "ToolOptionsCommand",
     "TriggersCommand",
+    "UnsentCommand",
     "WorkspaceCommand",
 ]

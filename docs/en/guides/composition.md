@@ -222,7 +222,8 @@ long-running terrarium uses.
   context manager; keep all calls inside `async with`.
 - **Pipeline returns a tuple unexpectedly.** You used `&` somewhere;
   the result is a tuple. Add `>> (lambda results: ...)` to collapse.
-- **Retry doesn't retry.** `* N` triggers on exceptions. Use
+- **Retry doesn't retry.** `* N` triggers on exceptions, and an agent
+  step raises `TurnError` when its turn fails. Use
   `.fails_when(pred)` to convert a bad-looking success into an
   exception.
 - **Type mismatch between steps.** Each step's output is the next
