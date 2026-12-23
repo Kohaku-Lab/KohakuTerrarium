@@ -1,7 +1,7 @@
 /**
  * Pearls of one session view: the lists the server keeps per creature, and
- * which canvas entry is open at which version. The open entry is remembered on
- * this device, so a reload shows it again.
+ * which canvas entry is open at which version. The open entry and what the user
+ * writes are remembered on this device, so a reload shows them again.
  *
  * An entry key is `pearl:<creature>:<pearl id>`, `draft:<creature>` (what it writes
  * now) or `local:<source id>` (what the open conversation put on the canvas without a
@@ -19,6 +19,9 @@ export const pearlKey = (creature, pearlId) => `pearl:${creature}:${pearlId}`
 export const draftKey = (creature) => `draft:${creature}`
 export const localKey = (sourceId) => `local:${sourceId}`
 
+const isDraft = (draft) =>
+  [draft?.basedOn, draft?.title, draft?.content].every((part) => typeof part === "string")
+
 function setupPearlStore(scope) {
   return () => {
     const prefKey = `kt.v2.canvas.${scope || "default"}`
@@ -30,7 +33,8 @@ function setupPearlStore(scope) {
     const activeVersion = ref(typeof saved.version === "string" ? saved.version : "")
     const open = ref(saved.open === true)
     // What the user is writing, by entry key: `{basedOn, title, content}`, kept until saved or dropped.
-    const drafts = ref({})
+    const draftsPrefKey = `kt.v2.canvas.drafts.${scope || "default"}`
+    const drafts = ref(readDrafts())
     const requests = new Map()
 
     const pearls = computed(() =>
@@ -44,6 +48,16 @@ function setupPearlStore(scope) {
         })),
       ),
     )
+
+    function readDrafts() {
+      const kept = Object.entries(readLocalJsonPref(draftsPrefKey, null) || {})
+      return Object.fromEntries(kept.filter(([, draft]) => isDraft(draft)))
+    }
+
+    /** Whether this device holds everything the user is writing. */
+    function draftsAreKept() {
+      return JSON.stringify(readDrafts()) === JSON.stringify(drafts.value)
+    }
 
     function remember() {
       writeLocalJsonPref(prefKey, {
@@ -146,6 +160,7 @@ function setupPearlStore(scope) {
     function setDraft(key, patch) {
       const { [key]: before, ...others } = drafts.value
       drafts.value = patch ? { ...others, [key]: { ...before, ...patch } } : others
+      writeLocalJsonPref(draftsPrefKey, Object.keys(drafts.value).length ? drafts.value : null)
     }
 
     /** Whether a version came after the one the draft of `pearl` started from. */
@@ -200,6 +215,7 @@ function setupPearlStore(scope) {
       restore,
       make,
       drafts,
+      draftsAreKept,
       setDraft,
       isBehind,
       saveDraft,

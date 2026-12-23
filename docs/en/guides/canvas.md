@@ -93,7 +93,8 @@ Restoring needs a running session. An earlier page runs on its own: using it cha
 
 The pencil opens the title and the text of a page, a document or code while the session runs. Saving adds
 a version of yours. If the creature made one meanwhile, nothing is overwritten: **Compare** shows both, and
-you take **Use the new one** or **Keep mine**. An image has no text to change.
+you take **Use the new one** or **Keep mine**. What you have not saved yet stays in this browser, also after
+a reload. An image has no text to change.
 
 The creature learns of your change with your next message; the change alone does not wake it. Its own
 next change is made on your version. Where the two touch the same place, it gets your version and repeats
