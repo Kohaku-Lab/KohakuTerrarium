@@ -84,6 +84,15 @@ def command_list(entry: Any, remote: bool = False) -> list[dict[str, str]]:
     return listed
 
 
+def help_text(entry: Any, remote: bool = False) -> str:
+    """``/help``: every command, and where the keys are listed."""
+    lines = [
+        f"- `/{c['name']}{' ' + c['args'] if c.get('args') else ''}` {c['desc']}"
+        for c in command_list(entry, remote)
+    ]
+    return "\n".join(["F1 lists every key.", "", *lines])
+
+
 async def stop_remote(shell: Any) -> None:
     """``/stop`` attached to a server: the session stops there (it stays saved), then ktui
     leaves; ``/exit`` would leave it running."""
@@ -138,6 +147,10 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "attach":
             shell.composing.attach(args)
+            return
+        case "help" | "h" | "?":
+            shown = help_text(entry, remote)
+            view.render("markdown_notice", "/help", shown, False)
             return
         case "keys":
             shell.spawn(shell.show_help())
