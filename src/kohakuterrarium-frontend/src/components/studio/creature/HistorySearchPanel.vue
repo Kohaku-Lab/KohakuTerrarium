@@ -39,12 +39,12 @@ import FoldOut from "./FoldOut.vue"
 const { t } = useI18n()
 
 const props = defineProps({
-  memory: { type: Object, default: () => ({}) },
+  history: { type: Object, default: () => ({}) },
 })
 
 const emit = defineEmits(["patch"])
 
-const embedding = computed(() => props.memory?.embedding ?? {})
+const embedding = computed(() => props.history?.embedding ?? {})
 const provider = computed(() => embedding.value?.provider ?? "")
 const model = computed(() => embedding.value?.model ?? "")
 const dimensions = computed(() => embedding.value?.dimensions)

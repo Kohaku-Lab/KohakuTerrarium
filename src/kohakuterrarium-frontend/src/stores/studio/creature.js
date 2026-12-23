@@ -196,8 +196,8 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
    * objects. Pass `undefined` to delete the key.
    *
    * On delete, any ancestor objects that become empty as a result
-   * are also dropped — so clearing e.g. ``memory.embedding.provider``
-   * doesn't leave ``memory: {embedding: {}}`` littering the YAML.
+   * are also dropped — so clearing e.g. ``history.embedding.provider``
+   * doesn't leave ``history: {embedding: {}}`` littering the YAML.
    * Ancestor arrays and non-empty objects are left alone.
    */
   function patch(path, value) {

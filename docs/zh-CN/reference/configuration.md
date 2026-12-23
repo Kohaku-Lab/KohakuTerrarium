@@ -381,7 +381,7 @@ Provider 选项：
 - `model2vec` (默认，不用 torch)。
 - `sentence-transformer` (torch，质量较高)。
 
-写在 `memory:` 下的 `embedding` 是这个区块的旧位置，读法相同；两处都写时以 `history:` 为准。
+写在 `memory:` 下的 `embedding` 是这个区块的旧位置，读法相同；同一个配置两处都写时以 `history:` 为准；无论写在哪一处，creature 自己的配置都优先于它继承的配置。
 
 Preset 别名：`@tiny`、`@base`、`@retrieval`、`@best`、`@multilingual`、`@multilingual-best`、`@science`、`@nomic`、`@gemma`。
 

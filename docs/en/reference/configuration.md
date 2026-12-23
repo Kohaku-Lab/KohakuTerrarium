@@ -682,7 +682,8 @@ Provider options:
 - `sentence-transformer` (torch-based, higher quality).
 
 `embedding` under `memory:` is the former place of this block and is read the
-same way; `history:` wins where both are given.
+same way; `history:` wins where one config gives both, and a creature's own
+config wins over its base in either place.
 
 Preset aliases: `@tiny`, `@base`, `@retrieval`, `@best`,
 `@multilingual`, `@multilingual-best`, `@science`, `@nomic`, `@gemma`.

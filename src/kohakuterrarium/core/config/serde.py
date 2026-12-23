@@ -9,6 +9,7 @@ from dataclasses import asdict, fields
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.config.history import move_former_embedding
 from kohakuterrarium.core.config.types import (
     AgentConfig,
     InputConfig,
@@ -52,6 +53,10 @@ def unpack_agent_config(d: dict[str, Any]) -> AgentConfig:
     payload = dict(d)
     known = {f.name for f in fields(AgentConfig)}
     payload = {k: v for k, v in payload.items() if k in known}
+    for block in ("memory", "history"):
+        if isinstance(payload.get(block), dict):
+            payload[block] = dict(payload[block])
+    move_former_embedding(payload)
 
     if "input" in payload and isinstance(payload["input"], dict):
         payload["input"] = InputConfig(**payload["input"])
