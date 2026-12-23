@@ -244,6 +244,36 @@ class TestEveryKind:
                 assert watching == names
 
 
+class TestRemoteAccess:
+    def test_only_a_page_at_the_computer_hears_of_the_switch(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+        monkeypatch.setattr(changes_mod, "BEAT_SECONDS", 0.05)
+        monkeypatch.setattr(changes_mod, "ALIVE_SECONDS", 0.4)
+        app = create_app()
+        with TestClient(app, client=("127.0.0.1", 5000)) as client:
+            here = {"Host": "127.0.0.1:8001"}
+            foreign = {**here, "Origin": "http://192.168.1.9"}
+            with (
+                client.websocket_connect(URL, headers=here) as page,
+                client.websocket_connect(URL, headers=foreign) as other,
+            ):
+                _watch(page, "remote_access")
+                _watch(other, "remote_access")
+                client.portal.call(app.state.remote_access.close)
+                changed = {"type": "changed", "kinds": ["remote_access"]}
+                assert page.receive_json() == changed
+                assert other.receive_json() == {"type": "alive"}
+
+
+@pytest.fixture
+def every_first_reading(monkeypatch):
+    """An answer waits for every list, however busy the machine is."""
+    monkeypatch.setattr(changes_mod, "SETTLE_SECONDS", 30.0)
+
+
+@pytest.mark.usefixtures("every_first_reading")
 class TestAccounts:
     def test_an_account_hears_only_about_its_own_lists(self, accounts, tmp_path):
         creature = _creature(tmp_path)

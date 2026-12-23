@@ -596,14 +596,16 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
     app.dependency_overrides[get_service_factory] = lambda: lambda: service
     app.dependency_overrides[resolve_request_session_dir] = lambda: sessions
     app.include_router(persistence_resume.router, prefix="/sessions")
-    workers = {}
+    workers, sessions_of = {}, {}
     for name in names:
         client = await _start_client(name, port=3)
         folder = str(tmp_path / name)
         engine = Terrarium(session_dir=folder) if autosession else Terrarium()
         attacher = WorkerSessionAttacher(engine, client, session_dir=folder)
         TerrariumRuntimeAdapter(engine, client, session_attacher=attacher)
-        TerrariumSessionAdapter(engine, client, session_attacher=attacher)
+        sessions_of[name] = TerrariumSessionAdapter(
+            engine, client, session_attacher=attacher
+        )
         files = TerrariumFilesAdapter(engine, client)
         StudioDeployAdapter(engine, client, files_adapter=files)
         TerrariumBroadcastAdapter(engine, client)
@@ -613,7 +615,12 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
     TerrariumBroadcastAdapter(coordination, host)
     try:
         yield SimpleNamespace(
-            host=host, service=service, app=app, sessions=sessions, workers=workers
+            host=host,
+            service=service,
+            app=app,
+            sessions=sessions,
+            workers=workers,
+            sessions_of=sessions_of,
         )
     finally:
         for client, engine, attacher in workers.values():
@@ -759,6 +766,103 @@ class TestWorkerSessionResume:
         """No creature id is used on two workers, so each request finds its own."""
         async with _worker_cluster(tmp_path, monkeypatch, "w1", "w2") as cluster:
             await self._same_recipe_twice(cluster, tmp_path, monkeypatch)
+
+    async def test_a_session_taken_over_while_its_worker_is_away(
+        self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
+    ):
+        async with _worker_cluster(
+            tmp_path, monkeypatch, "w1", "w2", "w3", autosession=False
+        ) as cluster:
+            await self._take_over(cluster)
+
+    async def _take_over(self, cluster):
+        service, workers = cluster.service, cluster.workers
+        mirror = cluster.app.state.session_mirror
+        asked, prepare = [], cluster.sessions_of["w2"]
+
+        async def note_model(selector):
+            asked.append((selector, bool(workers["w2"][1].list_graphs())))
+
+        prepare._prepare_model = note_model
+        moved, stays = [
+            await lifecycle.start_creature(
+                service, config=AgentConfig(name=name, llm_profile=llm), on_node=node
+            )
+            for name, llm, node in (("alpha", "openai/m", "w1"), ("bravo", "", "w3"))
+        ]
+        graph_id = moved.session_id
+        [alpha], [bravo] = [
+            [one["creature_id"] for one in session.creatures]
+            for session in (moved, stays)
+        ]
+        await service.connect(alpha, bravo, channel="team")
+        team = cluster_groups(service)
+
+        def told(store):
+            return _users(store.get_events("alpha"))
+
+        async def say(node, text):
+            creature = workers[node][1].get_creature(alpha)
+            assert (await creature.run(text, timeout=5)).ok
+            return creature.agent.session_store
+
+        store = await say("w1", "first")
+        await wait_until(
+            lambda: mirror.store_for(graph_id).event_ends() == store.event_ends(),
+            timeout=5,
+        )
+
+        # A short absence changes nothing, for the team neither.
+        service.drop_remote("w1")
+        assert cluster_groups(service) == {}
+        service.add_remote("w1")
+        await service.list_creatures()
+        assert cluster_groups(service) == team
+
+        # Its worker is away and works on; the user goes on elsewhere.
+        service.drop_remote("w1")
+        transport = httpx.ASGITransport(app=cluster.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
+            resumed = await http.post(
+                f"/sessions/{graph_id}/resume", json={"on_node": "w2"}
+            )
+        assert resumed.status_code == 200, resumed.text
+        assert asked == [("openai/m", False)]
+        assert service._home[alpha] == "w2"
+        await say("w1", "said to the old one")
+        await say("w2", "second")
+
+        # Back again it stops, and what it did alone is a session of its own.
+        service.add_remote("w1")
+        await service.list_creatures()
+        await wait_until(lambda: not workers["w1"][1].list_graphs(), timeout=10)
+        await wait_until(lambda: not service._retiring, timeout=10)
+        assert workers["w2"][1].get_creature(alpha).is_running
+        assert service._home[alpha] == "w2"
+        assert cluster_groups(service) == {}
+        [copy] = [
+            path
+            for path in cluster.sessions.rglob("*.kohakutr")
+            if path.stem not in (graph_id, stays.session_id)
+        ]
+        await wait_until(
+            lambda: told(mirror.store_for(copy.stem))
+            == ["first", "said to the old one"],
+            timeout=10,
+        )
+        assert told(mirror.store_for(graph_id)) == ["first", "second"]
+
+        # That session can be resumed like any other.
+        async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
+            resumed = await http.post(
+                f"/sessions/{copy.stem}/resume", json={"on_node": "w3"}
+            )
+        assert resumed.status_code == 200, resumed.text
+        [creature] = resumed.json()["session"]["creatures"]
+        assert creature["creature_id"] != alpha
+        live = workers["w3"][1].get_creature(creature["creature_id"])
+        assert told(live.agent.session_store) == ["first", "said to the old one"]
+        assert service._home[alpha] == "w2"
 
     async def _same_recipe_twice(self, cluster, tmp_path, monkeypatch):
         service, workers = cluster.service, cluster.workers

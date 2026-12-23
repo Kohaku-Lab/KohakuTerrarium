@@ -445,7 +445,7 @@ Resume 時，`_resume_terrarium_into_engine` 先重建 recipe 描
 | 3+ worker 的 cluster | ⚠ 未測試（機制相同，只是 member 多） |
 | 每個 worker 有多隻生物的 cluster | ⚠ 未測試但應該可動：每個 worker 的 resume 各自獨立重建自己的圖 |
 | Recipe 檔案內每隻生物標 `on_node` | ❌ 不支援：recipe schema 沒有 node 欄位。請透過個別的 `add_creature(on_node=…)` + `service.connect` 手動組裝 |
-| 目標 worker 離線時 resume | ❌ 回 404 並附上缺席 worker 的名稱，操作員必須先重連 |
+| 目標 worker 離線時 resume | ❌ 回 404 並附上缺席 worker 的名稱，重連它或指定另一個 worker |
 
 ## Identity：local-first
 

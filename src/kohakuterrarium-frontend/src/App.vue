@@ -7,6 +7,7 @@
   <div class="kt-app overflow-hidden bg-warm-50 dark:bg-warm-950" :class="{ 'kt-app--phone': isCompact }">
     <AuthGate>
       <MacroShell />
+      <DeviceRequest />
     </AuthGate>
     <CommandPalette />
     <ShortcutHelp />
@@ -35,6 +36,7 @@ import DesktopFirstRun from "@/components/chrome/DesktopFirstRun.vue"
 import ShortcutHelp from "@/components/chrome/ShortcutHelp.vue"
 import UpdateBar from "@/components/chrome/update/UpdateBar.vue"
 import ToastCenter from "@/components/chrome/ToastCenter.vue"
+import DeviceRequest from "@/components/settings/remote/DeviceRequest.vue"
 import DeepLinkInstallDialog from "@/components/shell/DeepLinkInstallDialog.vue"
 import DesktopOpenHost from "@/components/shell/DesktopOpenHost.vue"
 import MacroShell from "@/components/shell/MacroShell.vue"

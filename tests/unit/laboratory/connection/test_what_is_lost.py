@@ -14,6 +14,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
+from kohakuterrarium.laboratory.adapters.delivery import held
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.studio.sessions.remote_meta import (
@@ -71,8 +72,11 @@ async def test_the_copy_gets_what_was_under_way_when_the_connection_died(tmp_pat
             await engine.shutdown()
 
 
-async def test_a_sender_learns_which_machine_did_not_get_a_channel_message():
-    async with laboratory("w1", "w2") as (host, w1, w2):
+async def test_a_channel_message_waits_for_a_machine_that_is_away(monkeypatch):
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
+    monkeypatch.setattr(TerrariumBroadcastAdapter, "REQUEST_TIMEOUT", 2.0)
+    async with laboratory("w1") as (host, w1), Wire(host) as wire:
+        w2 = await join(host, "w2", over=wire)
         service = MultiNodeTerrariumService(host=host, coordination_engine=Terrarium())
         TerrariumBroadcastAdapter(service._coordination_engine, host)
         engines = {}
@@ -93,14 +97,36 @@ async def test_a_sender_learns_which_machine_did_not_get_a_channel_message():
                 await shared.get("news").send(message)
                 return await asyncio.wait_for(nodes_not_reached(message), 5)
 
-            assert await send("one") == []
-            assert [m.content for m in there.get("news").history] == ["one"]
-            await w2.stop()
-            await wait_until(lambda: host.alive_clients() == {"w1"})
-            assert await send("two") == ["w2"]
-            # The subscription outlasts the absence.
-            assert await send("three") == ["w2"]
+            assert await send("one") == {}
+            news = there.get("news")
+            assert [m.content for m in news.history] == ["one"]
+
+            # What was sent but not confirmed is sent again, and counts once.
+            take_in = news.send
+
+            async def drop_the_answer(message):
+                await take_in(message)
+                wire.go_dead()
+
+            news.send = drop_the_answer
+            sending = asyncio.create_task(send("two"))
+            await wait_until(lambda: len(news.history) == 2)
+            news.send = take_in
+            wire.cut_at_worker()
+            service.drop_remote("w2")
+            assert await sending == {"held": ["w2"]}
+            assert await send("three") == {"held": ["w2"]}
+            assert await send("four") == {"held": ["w2"]}
+            assert len(news.history) == 2
+
+            wire.repair()
+            await wait_until(lambda: len(news.history) >= 4, timeout=15)
+            await asyncio.sleep(0.5)
+            assert [m.content for m in news.history] == ["one", "two", "three", "four"]
+            assert len({m.message_id for m in news.history}) == 4
+            assert await send("five") == {}
         finally:
+            await w2.stop()
             for engine in (*engines.values(), service._coordination_engine):
                 await engine.shutdown()
 

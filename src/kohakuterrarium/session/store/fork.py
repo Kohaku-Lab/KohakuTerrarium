@@ -249,7 +249,7 @@ def _collect_copy_range(
     return in_range, fork_point
 
 
-def _child_session_id(parent_session_id: str) -> str:
+def new_child_id(parent_session_id: str) -> str:
     """Build a child session identifier from its parent and a short UUID."""
     short = uuid.uuid4().hex[:8]
     return f"{parent_session_id}-fork-{short}"
@@ -396,7 +396,7 @@ def perform_fork(
         for key, value in read_prefix(source.meta, what="parent meta key")
     }
     parent_session_id = str(parent_meta.get("session_id") or Path(source.path).stem)
-    child_session_id = _child_session_id(parent_session_id)
+    child_session_id = new_child_id(parent_session_id)
     child_name = name or child_session_id
 
     dest = type(source)(str(target))

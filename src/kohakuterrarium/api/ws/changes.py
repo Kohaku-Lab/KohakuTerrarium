@@ -29,6 +29,7 @@ from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
+from kohakuterrarium.api.remote_access.routes import is_at_the_computer
 from kohakuterrarium.api.routes.metrics import read_metrics
 from kohakuterrarium.api.routes.persistence.open_sessions import open_session_rows
 from kohakuterrarium.api.routes.persistence.projects import project_rows
@@ -109,6 +110,13 @@ async def _projects(caller: Caller, _: str) -> Any:
     )
 
 
+async def _remote_access(caller: Caller, _: str) -> Any:
+    """What the switch for other devices shows; it is shown at the computer only."""
+    if not is_at_the_computer(caller.websocket):
+        return None
+    return caller.websocket.app.state.remote_access.version
+
+
 @dataclass(frozen=True)
 class Kind:
     """How to read one kind of list, every how many beats, and whether it names a session."""
@@ -126,6 +134,7 @@ KINDS: dict[str, Kind] = {
     "drives": Kind(_drives, beats=2, of_session=True),
     "metrics": Kind(_metrics, beats=2),
     "projects": Kind(_projects, beats=7),
+    "remote_access": Kind(_remote_access),
 }
 
 
