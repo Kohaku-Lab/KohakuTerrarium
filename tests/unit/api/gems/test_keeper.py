@@ -18,6 +18,7 @@ from kohakuterrarium.api.auth.host_paths import creature_limits
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user, set_folders
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from tests.helpers.gem_life import CREATURE
 
@@ -162,7 +163,7 @@ def test_the_gem_of_a_limited_account_stays_in_its_folders(accounts):
         entries = _until(
             lambda: client.get(f"{GEMS}/agate/diary", headers=cat).json()["entries"]
         )
-        assert entries[0]["outcome"] == "done", entries[0]
+        assert entries[0]["outcome"] == "done", entries[0]["error"]
         host = app.state.gem_keeper._hosts["3"]
         (gem,) = host.living()
         agent = gem.session.creature.agent
@@ -170,6 +171,11 @@ def test_the_gem_of_a_limited_account_stays_in_its_folders(accounts):
         assert agent.registry.get_tool("bash") is None
         assert agent.registry.get_tool("kt_look") is not None
         assert host._reach.refuses(str(outside))
+        # What KT itself ships for a Gem can be read, never changed.
+        scope = agent.limits.scope
+        assert not scope.refusal(OWN_KIND / "config.yaml")
+        assert scope.refusal(OWN_KIND / "config.yaml", "write")
+        assert scope.refusal(OWN_KIND.parent / "view.py")
         # Its administrator opens the folder: it holds without a restart.
         with connection() as conn:
             set_folders(conn, 3, [str(outside)])

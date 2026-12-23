@@ -2,6 +2,8 @@
 
 import asyncio
 
+from tests.helpers.waiting import wait_until
+
 
 async def _wakes_after(life, start, seconds=60):
     await life.pass_time(seconds)
@@ -55,6 +57,10 @@ async def test_what_the_user_interrupts_is_no_reason(life, ruby):
     path = str(life.engine._session_stores[creature.graph_id].path)
     ruby.watcher.follow(path, always=True)
     task = asyncio.create_task(creature.agent.run("[direct from me] ask first"))
+    await wait_until(
+        lambda: (creature.turn_status() or {}).get("state") == "waiting",
+        what="the question",
+    )
     await life.settled()
     start = life.clock.now() + 1
     await life.pass_time(60)
