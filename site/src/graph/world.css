@@ -122,6 +122,7 @@
 }
 
 button.w-name {
+  min-width: 44px;
   pointer-events: auto;
 }
 

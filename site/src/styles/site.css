@@ -95,6 +95,11 @@
 }
 
 @media (pointer: coarse) {
+  .site :is(.next li, .more dt) > a {
+    display: inline-block;
+    padding-block: 12px;
+  }
+
   .site .button {
     min-height: 44px;
   }
