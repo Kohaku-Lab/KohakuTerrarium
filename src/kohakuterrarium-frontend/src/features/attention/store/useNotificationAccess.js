@@ -15,17 +15,20 @@ function readPermission() {
 /**
  * `permission` is what the browser says, or `desktop`. `mode` is what can be done here:
  * `request` asks the browser, `switch` turns them on or off, `none` leaves nothing to do.
- * `available` says whether they are on and shown.
+ * `available` says whether they are on and shown. `marks` says whether the desktop app
+ * marks its window instead.
  */
 export function useNotificationAccess() {
   const prefs = useAttentionPrefs()
   const desktop = ref(hasDesktopHost())
   const hostShows = ref(false)
+  const hostMarks = ref(false)
   const permission = ref(readPermission())
   const asking = ref(false)
 
   const allowed = computed(() => (desktop.value ? hostShows.value : permission.value === "granted"))
   const available = computed(() => prefs.state.systemNotifications && allowed.value)
+  const marks = computed(() => hostMarks.value && prefs.state.desktopAttention)
   const mode = computed(() => {
     if (allowed.value) return "switch"
     return !desktop.value && permission.value === "default" ? "request" : "none"
@@ -46,12 +49,14 @@ export function useNotificationAccess() {
     if (!hasDesktopHost()) return
     desktop.value = true
     permission.value = "desktop"
-    hostShows.value = (await desktopCapabilities())?.notifications === true
+    const host = await desktopCapabilities()
+    hostShows.value = host?.notifications === true
+    hostMarks.value = host?.nativeAttention === true
   }
 
   let stopHostReady = () => {}
   onMounted(() => (stopHostReady = onHostReady(detectDesktop)))
   onBeforeUnmount(() => stopHostReady())
 
-  return { desktop, hostShows, permission, asking, available, mode, request }
+  return { desktop, hostShows, permission, asking, available, marks, mode, request }
 }
