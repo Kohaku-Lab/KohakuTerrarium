@@ -1397,6 +1397,25 @@ class TestNativeCompletion:
             "tool",
         ]
 
+    @pytest.mark.parametrize("native", [True, False])
+    async def test_a_call_of_a_renamed_tool_carries_its_current_name(self, native):
+        from kohakuterrarium.parsing import ToolCallEvent
+
+        class Renamed(_DummyEchoTool):
+            tool_name = "search_history"
+
+        text, calls = "[/search_memory]\n@@query=x\n[search_memory/]", []
+        if native:
+            text = "Searching."
+            calls = [_NativeToolCall("c1", "search_memory", '{"query": "x"}')]
+        env = TestAgentBuilder().with_llm(_NativeScriptedLLM([(text, calls)])).build()
+        env.controller.config.tool_format = "native" if native else "bracket"
+        env.registry.register_tool(Renamed())
+        await env.controller.push_event(create_user_input_event("go"))
+        events = [event async for event in env.controller.run_once()]
+        (call,) = [event for event in events if isinstance(event, ToolCallEvent)]
+        assert call.name == "search_history" and call.args["query"] == "x"
+
     async def test_native_subagent_call_emitted(self):
         llm = _NativeScriptedLLM(
             [

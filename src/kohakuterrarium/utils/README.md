@@ -15,6 +15,7 @@ for timeouts, retries, concurrency limiting, and thread offloading.
 | `async_utils.py` | `run_with_timeout`, `gather_with_concurrency`, `retry_async`, `collect_async_iterator`, `first_result`, `AsyncQueue`, `to_thread`, `start_in_daemon_thread` |
 | `file/ignore.py` | Per-search directory-scoped `.gitignore` rules, ancestor inheritance and excluded-parent caching |
 | `file/walk.py` | Bounded file/directory iteration and glob filtering for built-in search tools |
+| `tool_names.py` | `RENAMED_TOOLS`, `current_tool_name(s)`: former names of renamed tools |
 | `gitview/` | What changed in a working tree since its last commit, read without running anything the repository names (see `gitview/README.md`) |
 | `file/private.py` | `write_private_text`, `restrict_to_owner`, `ensure_private_file`: secret files only their owner can read (POSIX) |
 | `process_identity.py` | Whether a recorded process id still names the process it was recorded for (`identity`, `match`): ids are reused |

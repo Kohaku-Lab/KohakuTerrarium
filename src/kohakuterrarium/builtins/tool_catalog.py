@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Callable, TypeVar
 from kohakuterrarium.builtins.tool_manifest import TOOL_MODULES
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import is_mobile_profile
+from kohakuterrarium.utils.tool_names import current_tool_name
 
 if TYPE_CHECKING:
     from kohakuterrarium.modules.tool.base import BaseTool, ToolConfig
@@ -118,6 +119,8 @@ def _lookup_tool(name: str) -> type["BaseTool"] | None:
         _load_default_tool(name)
         _run_deferred_loaders()
         tool_cls = _BUILTIN_TOOLS.get(name)
+    if tool_cls is None and (current := current_tool_name(name)) != name:
+        return _lookup_tool(current)
     return tool_cls
 
 

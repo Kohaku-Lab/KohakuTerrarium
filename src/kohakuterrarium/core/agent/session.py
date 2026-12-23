@@ -82,7 +82,7 @@ class AgentSessionMixin:
                 selected_llm_name
             )
 
-        # Save embedding config to session state for search_memory tool and resume
+        # Save embedding config to session state for search_history tool and resume
         if self.session_store:
             memory_cfg = getattr(self.config, "memory", None)
             embed_cfg = (

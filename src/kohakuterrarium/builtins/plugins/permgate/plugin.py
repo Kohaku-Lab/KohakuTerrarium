@@ -21,6 +21,7 @@ from kohakuterrarium.modules.plugin.base import (
     PluginContext,
 )
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.tool_names import current_tool_name, current_tool_names
 
 logger = get_logger(__name__)
 
@@ -130,8 +131,8 @@ class PermGatePlugin(BasePlugin):
 
     def refresh_options(self) -> None:
         """Re-derive cached fields from :attr:`options`."""
-        self._gated = list(self.options.get("gated_tools") or [])
-        self._allowlist = set(self.options.get("allowlist") or [])
+        self._gated = current_tool_names(self.options.get("gated_tools") or [])
+        self._allowlist = set(current_tool_names(self.options.get("allowlist") or []))
         ts = self.options.get("timeout_s")
         self._timeout_s = float(ts) if ts is not None else None
         surface = self.options.get("surface", "modal")
@@ -150,6 +151,7 @@ class PermGatePlugin(BasePlugin):
 
     def _gates_tool(self, tool_name: str) -> bool:
         """Return whether a tool requires interactive approval."""
+        tool_name = current_tool_name(tool_name)
         if tool_name in self._allowlist:
             return False
         if not self._gated:

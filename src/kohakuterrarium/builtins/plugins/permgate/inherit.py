@@ -2,11 +2,13 @@
 
 from typing import Any
 
+from kohakuterrarium.utils.tool_names import current_tool_names
+
 
 def _asks_about(options: dict[str, Any]) -> tuple[set[str] | None, set[str]]:
     """``(gated, allowed)``: tools asked about, ``None`` for all but ``allowed``."""
-    gated = set(options.get("gated_tools") or [])
-    allowed = set(options.get("allowlist") or [])
+    gated = set(current_tool_names(options.get("gated_tools") or []))
+    allowed = set(current_tool_names(options.get("allowlist") or []))
     return (None if not gated or "*" in gated else gated - allowed), allowed
 
 
@@ -37,7 +39,9 @@ def child_options(
         allowed = their_allowed - ours
     else:
         # Never empty: an empty ``gated_tools`` asks about every tool.
-        listed = {*parent["gated_tools"], *configured["gated_tools"]}
+        listed = set(
+            current_tool_names([*parent["gated_tools"], *configured["gated_tools"]])
+        )
         gated, allowed = sorted(listed), listed - ours - theirs
     options["gated_tools"] = gated
     options["allowlist"] = sorted(allowed)

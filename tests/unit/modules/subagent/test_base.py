@@ -372,6 +372,35 @@ class _NativeLLM:
             yield "native run complete"
 
 
+class TestRenamedTool:
+    @pytest.mark.parametrize("mode", ["native", "bracket"])
+    async def test_the_former_name_works_in_a_config_and_in_a_call(self, mode):
+        class Renamed(_EchoTool):
+            tool_name = "search_history"
+
+        class Calling(ScriptedLLM):
+            async def chat(self, messages, **kwargs):
+                first = self.call_count == 0 and mode == "native"
+                self.last_tool_calls = (
+                    [_NativeToolCall("c1", "search_memory", '{"text": "hi"}')]
+                    if first
+                    else []
+                )
+                async for chunk in super().chat(messages, **kwargs):
+                    yield chunk
+
+        tool = Renamed()
+        text = "" if mode == "native" else _bracket_call("search_memory", text="hi")
+        result = await SubAgent(
+            SubAgentConfig(name="x", tools=["search_memory"], max_turns=3),
+            _registry(tool),
+            Calling([text, "finished"]),
+            tool_format=mode,
+        ).run("task")
+        assert result.success and result.output == "finished"
+        assert [call["text"] for call in tool.calls] == ["hi"]
+
+
 class TestNativeMode:
     @pytest.mark.parametrize("mode", ["native", "bracket"])
     @pytest.mark.parametrize(
