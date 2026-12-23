@@ -70,6 +70,7 @@ FOR_USERS = {
     "/api/auth/logout": "own account",
     "/api/auth/register": "own account",
     "/api/auth/me/password": "own account",
+    "/api/auth/socket-ticket": "own account",
     "/api/auth/tokens": "own account",
     "/api/auth/tokens/": "own account",
     "/api/settings/ui-prefs": "own preferences",

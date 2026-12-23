@@ -18,11 +18,16 @@ from kohakuterrarium.api.auth import router as auth_router
 from kohakuterrarium.api.auth.asset_token import new_asset_secret
 from kohakuterrarium.api.boot_restore import auto_resume_enabled, restore_on_boot
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
+from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY
 from kohakuterrarium.api.auth.engine_pool import EnginePool, user_is_admin
 from kohakuterrarium.api.auth.host_paths import HostPathMiddleware
 from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
 from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
+from kohakuterrarium.api.auth.socket_ticket import (
+    SocketTicketMiddleware,
+    SocketTickets,
+)
 from kohakuterrarium.api.deps import _session_dir, get_engine, set_service
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
 from kohakuterrarium.api.ext import routes as ext_ui_routes
@@ -593,6 +598,14 @@ def create_app(
     # Authorization headers; the browser sends the real request only
     # after preflight succeeds).
     app.add_middleware(HostTokenMiddleware)
+
+    # Logs in a socket that brings a ticket, so it runs before every login check.
+    app.state.socket_tickets = SocketTickets()
+    app.add_middleware(
+        SocketTicketMiddleware,
+        tickets=app.state.socket_tickets,
+        user_scope_key=USER_SCOPE_KEY,
+    )
 
     # Desktop shells set a per-launch token; outermost so nothing runs before it.
     launch_gate = LaunchGate.from_env()
