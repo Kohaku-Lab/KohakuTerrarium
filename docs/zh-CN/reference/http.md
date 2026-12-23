@@ -59,7 +59,7 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 
 从 config 路径建一个Terrarium并启动。
 
-- Body：`TerrariumCreate` (`config_path`、选用 `llm`、`pwd`)。
+- Body：`TerrariumCreate` (`config_path`、选用 `llm`、`pwd`、`watched`)。
 - Response：`{"terrarium_id": str, "status": "running"}`。
 - 状态：`200`、`400`。
 - Side effect：生出 Terrarium、初始化特权 `root:` 节点、启动 Creature、设了就开 session store。
@@ -194,7 +194,7 @@ Creature名称到状态 dict 的 map。
 
 在任何Terrarium之外建一个代理并启动。
 
-- Body：`AgentCreate` (`config_path`、选用 `llm`、`pwd`)。
+- Body：`AgentCreate` (`config_path`、选用 `llm`、`pwd`、`watched`)。
 - Response：`{"agent_id", "status": "running"}`。
 
 ### `GET /api/agents`
@@ -1022,6 +1022,7 @@ Request / response 用到的 Pydantic 模型。
 | `config_path` | str | 是 | |
 | `llm` | str \| None | 否 | |
 | `pwd` | str \| None | 否 | |
+| `watched` | bool | 否 | 有人看着，可以询问。 |
 
 ### `TerrariumStatus`
 
@@ -1041,6 +1042,7 @@ Request / response 用到的 Pydantic 模型。
 | `config_path` | str | 是 | |
 | `listen_channels` | list[str] | 否 | `[]` |
 | `send_channels` | list[str] | 否 | `[]` |
+| `watched` | bool | 否 | 有人看着，可以询问。 |
 
 ### `ChannelAdd`
 
@@ -1071,6 +1073,7 @@ Request / response 用到的 Pydantic 模型。
 | `config_path` | str | 是 | |
 | `llm` | str \| None | 否 | |
 | `pwd` | str \| None | 否 | |
+| `watched` | bool | 否 | 有人看着，可以询问。 |
 
 ### `AgentChat`
 

@@ -76,7 +76,7 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 
 Create and start a terrarium from a config path.
 
-- Body: `TerrariumCreate` (`config_path`, optional `llm`, `pwd`).
+- Body: `TerrariumCreate` (`config_path`, optional `llm`, `pwd`, `watched`).
 - Response: `{"terrarium_id": str, "status": "running"}`.
 - Status: `200`, `400`.
 - Side effects: terrarium spawned; privileged `root:` node initialised; creatures
@@ -228,7 +228,7 @@ Add a listen or send binding to a channel.
 
 Create and start an agent outside of any terrarium.
 
-- Body: `AgentCreate` (`config_path`, optional `llm`, `pwd`).
+- Body: `AgentCreate` (`config_path`, optional `llm`, `pwd`, `watched`).
 - Response: `{"agent_id", "status": "running"}`.
 
 ### `GET /api/agents`
@@ -1173,6 +1173,7 @@ Pydantic models used in request and response bodies.
 | `config_path` | str | yes | |
 | `llm` | str \| None | no | |
 | `pwd` | str \| None | no | |
+| `watched` | bool | no | A person sees the session and can be asked. |
 
 ### `TerrariumStatus`
 
@@ -1192,6 +1193,7 @@ Pydantic models used in request and response bodies.
 | `config_path` | str | yes | |
 | `listen_channels` | list[str] | no | `[]` |
 | `send_channels` | list[str] | no | `[]` |
+| `watched` | bool | no | A person sees the session and can be asked. |
 
 ### `ChannelAdd`
 
@@ -1222,6 +1224,7 @@ Pydantic models used in request and response bodies.
 | `config_path` | str | yes | |
 | `llm` | str \| None | no | |
 | `pwd` | str \| None | no | |
+| `watched` | bool | no | A person sees the session and can be asked. |
 
 ### `AgentChat`
 

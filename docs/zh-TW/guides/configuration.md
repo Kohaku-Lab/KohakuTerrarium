@@ -163,6 +163,18 @@ tools:
 
 協定請看 [自訂模組](custom-modules.md)。
 
+### 改東西前先詢問
+
+新安裝的 KohakuTerrarium 裡，有人看著的工作階段會在工具執行命令或改動內容之前先詢問：
+`kt run` 的 `--mode cli`、`tui`、`ktui`，網頁、桌面應用程式和 VS Code 擴充功能。讀取、搜尋、
+記筆記和隊內訊息不需要回答。`kt run --task`、使用自己設定的輸入輸出的生物，以及
+Python API 不會因此詢問。
+
+它就是上面所說新工作階段預設值裡的 [`permgate`](../reference/builtin-plugins.md#permgate) 一項，只決定
+一次。已經有儲存的工作階段、或已經設過 `permgate` 預設值的安裝保持原樣。要開關它，或調整
+哪些工具不需要詢問，請到 **Tools & Plugins**。自己的設定裡寫了 `permgate` 的生物以它
+自己的設定為準。
+
 ## 怎麼加子代理？
 
 ```yaml

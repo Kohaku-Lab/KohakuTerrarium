@@ -462,6 +462,8 @@ Interactive user approval for tool calls. The agent emits a
 confirmation event on the output bus, waits for the user's reply,
 and either proceeds or aborts based on the answer.
 Implementation: `src/kohakuterrarium/builtins/plugins/permgate/plugin.py`.
+New installs turn it on for sessions a person watches; see
+[Asking before changes](../guides/configuration.md#asking-before-changes).
 
 ### Options
 

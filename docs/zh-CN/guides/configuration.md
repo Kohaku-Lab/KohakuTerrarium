@@ -163,6 +163,18 @@ tools:
 
 协定请看 [自定义模块指南](custom-modules.md)。
 
+### 改东西前先询问
+
+新安装的 KohakuTerrarium 里，有人看着的会话会在工具执行命令或改动内容之前先询问：
+`kt run` 的 `--mode cli`、`tui`、`ktui`，网页、桌面应用和 VS Code 扩展。读取、搜索、
+记笔记和队内消息不需要回答。`kt run --task`、使用自己配置的输入输出的生物，以及
+Python API 不会因此询问。
+
+它就是上面所说新会话默认值里的 [`permgate`](../reference/builtin-plugins.md#permgate) 一项，只决定
+一次。已经有保存的会话、或已经设过 `permgate` 默认值的安装保持原样。要开关它，或调整
+哪些工具不需要询问，请到 **Tools & Plugins**。自己的配置里写了 `permgate` 的生物以它
+自己的设置为准。
+
 ## 怎么加子代理？
 
 ```yaml

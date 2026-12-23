@@ -45,6 +45,7 @@ from kohakuterrarium.terrarium.engine.cli.terminal_input import (
 logger = get_logger(__name__)
 
 if TYPE_CHECKING:
+    from kohakuterrarium.cli.approvals import TerminalApprovals
     from kohakuterrarium.session.store import SessionStore
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
@@ -258,6 +259,7 @@ async def _run(
     task_timeout: float | None = None,
     task_foreground: bool = False,
 ) -> int:
+    from kohakuterrarium.cli.approvals import TerminalApprovals
     from kohakuterrarium.session.store import SessionStore
     from kohakuterrarium.studio.identity.drive_settings import (
         settings as drive_settings,
@@ -268,6 +270,8 @@ async def _run(
     register_group_hooks()
     pwd = str(Path.cwd())
     is_recipe = _looks_like_recipe(agent_path)
+    on_screen = io_mode in ("cli", "tui", "ktui")
+    approvals = TerminalApprovals(io_mode)
 
     # Resolve node-local Drive settings once; absent or disabled settings keep
     # the engine Drive-free.
@@ -290,7 +294,7 @@ async def _run(
                 pwd=pwd,
                 llm=llm,
                 strict=False,
-                start=not talk,
+                start=not (talk or on_screen),
                 created_ids=member_ids,
             )
             focus_creature_id = _pick_focus_creature(engine, graph.graph_id)
@@ -299,8 +303,6 @@ async def _run(
                 members = [engine.get_creature(member) for member in member_ids]
                 focus = engine.get_creature(focus_creature_id)
                 let_person_talk(members, focus)
-                for member in members:
-                    await engine.start(member)
             if session is not None:
                 store = await _attach_session_store(
                     engine,
@@ -325,7 +327,7 @@ async def _run(
                 # Terminal-owning surfaces must replace CLIInput before startup;
                 # otherwise both consumers race for stdin. Configured I/O modes
                 # require the creature to start immediately.
-                start=(io_mode not in ("cli", "tui", "ktui")),
+                start=not on_screen,
                 # A task is the only input and its reply is printed once at the
                 # end: the configured input and default output stay unmounted.
                 io="headless" if task is not None else "config",
@@ -347,6 +349,11 @@ async def _run(
                     config_type="agent",
                 )
 
+        await approvals.apply_to_graph(engine, graph_id)
+        if is_recipe and (talk or on_screen):
+            for member in member_ids:
+                await engine.start(member)
+
         await _apply_cli_topology(
             engine,
             graph_id=graph_id,
@@ -354,6 +361,7 @@ async def _run(
             llm=llm,
             extra_creatures=extra_creatures,
             extra_channels=extra_channels,
+            approvals=approvals,
         )
 
         try:
@@ -425,6 +433,7 @@ async def _apply_cli_topology(
     llm: str | None,
     extra_creatures: list[str],
     extra_channels: list[str],
+    approvals: "TerminalApprovals | None" = None,
 ) -> None:
     """Compose the on-the-fly team described by ``--add`` / ``--channel``.
 
@@ -454,6 +463,8 @@ async def _apply_cli_topology(
             )
             if reads_terminal(added.agent.input):
                 replace_input(added.agent)
+            if approvals is not None:
+                await approvals.apply(engine, [added.creature_id])
             await engine.start(added)
         except Exception as exc:
             logger.warning(

@@ -16,7 +16,7 @@ from kohakuterrarium.llm.model_registry import is_local_endpoint
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key, trial_key
 from kohakuterrarium.llm.profiles.resolve import adopt_model, model_trial
-from kohakuterrarium.studio.setup import providers, state
+from kohakuterrarium.studio.setup import approvals, providers, state
 from kohakuterrarium.studio.setup.connect import address, check, openrouter
 from kohakuterrarium.studio.setup.programs import (
     PROGRAMS,
@@ -132,6 +132,7 @@ class Attempt:
             raise program_problem(program, error) from error
         self._check("program", "ok", program=program.name)
         await asyncio.to_thread(state.update, creature=program.creature)
+        await asyncio.to_thread(approvals.decide)
         self._emit(
             "done",
             model="",
@@ -176,6 +177,7 @@ class Attempt:
             choice, room = await check.fitted(target, choice)
         await asyncio.to_thread(_save, target, choice)
         await asyncio.to_thread(state.update, creature="")
+        await asyncio.to_thread(approvals.decide)
         if 0 < room < check.SMALL_CONTEXT:
             self._say("note", "note.small_context", model=model, tokens=f"{room:,}")
         self._emit(

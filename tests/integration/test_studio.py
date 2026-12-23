@@ -57,6 +57,7 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.session import job_reaper, run_state
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.packages.locations import ensure_local_project
+from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence import store as _persistence_store_mod
 from kohakuterrarium.studio.studio import Studio
@@ -79,6 +80,7 @@ from kohakuterrarium.studio.catalog.packages.scan import scan_creatures_in_dirs
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
 from kohakuterrarium.studio.sessions.live.run_classes import CONTINUE_NUDGE
+from kohakuterrarium.studio.setup.approvals import choose
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.detect import local_servers
 
@@ -1368,7 +1370,9 @@ class TestStudioIntegration:
             assert await restore_live_sessions(lambda _dir: studio.service) == []
 
     @pytest.mark.timeout(120)
-    async def test_runtime_session_mutation(self, scripted_llm, isolated_paths):
+    async def test_runtime_session_mutation(
+        self, scripted_llm, isolated_paths, monkeypatch
+    ):
         """Drive the per-creature runtime mutation surface end-to-end.
 
         sessions.start_creature
@@ -1718,6 +1722,39 @@ class TestStudioIntegration:
 
             await studio.sessions.stop(team_sid)
             assert studio.sessions.list() == []
+
+            # --- a session that a person watches asks before it changes ---
+            choose(True)
+            writer = isolated_paths["tmp_path"] / "writer"
+            writer.mkdir()
+            (writer / "config.yaml").write_text(
+                "name: writer\ntool_format: bracket\nsystem_prompt: You write.\n"
+                "tools:\n  - name: write\n    type: builtin\n"
+            )
+            scripted_llm["script"] = [
+                "[/write]\n@@path=note.txt\nhello\n[write/]",
+                "Done.",
+            ]
+            for watched in (True, False):
+                folder = isolated_paths["tmp_path"] / f"watched_{watched}"
+                folder.mkdir()
+                asking = await studio.sessions.start_creature(
+                    str(writer), pwd=str(folder), watched=watched
+                )
+                sid, who = asking.session_id, asking.creatures[0]["creature_id"]
+                router = studio.sessions.find_creature(sid, who).agent.output_router
+                asked = []
+
+                async def refuse(event, timeout_s=None):
+                    asked.append(event.payload["tool"])
+                    return UIReply(event_id=event.id, action_id="deny")
+
+                monkeypatch.setattr(router, "emit_and_wait", refuse)
+                out = await _drain_chat(studio, sid, who, "write a note")
+                assert out.endswith("Done.")
+                assert asked == (["write"] if watched else [])
+                assert (folder / "note.txt").exists() is not watched
+                await studio.sessions.stop(sid)
 
     async def test_identity_and_catalog_surface(
         self, scripted_llm, isolated_paths, monkeypatch

@@ -62,7 +62,7 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 
 從 config 路徑建一個生態瓶並啟動。
 
-- Body：`TerrariumCreate` (`config_path`、選用 `llm`、`pwd`)。
+- Body：`TerrariumCreate` (`config_path`、選用 `llm`、`pwd`、`watched`)。
 - Response：`{"terrarium_id": str, "status": "running"}`。
 - 狀態：`200`、`400`。
 - Side effect：生出生態瓶、初始化特權 `root:` 節點、啟動生物、設了就開 session store。
@@ -197,7 +197,7 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 
 在任何生態瓶之外建一個代理並啟動。
 
-- Body：`AgentCreate` (`config_path`、選用 `llm`、`pwd`)。
+- Body：`AgentCreate` (`config_path`、選用 `llm`、`pwd`、`watched`)。
 - Response：`{"agent_id", "status": "running"}`。
 
 ### `GET /api/agents`
@@ -1020,6 +1020,7 @@ Request / response 用到的 Pydantic 模型。
 | `config_path` | str | 是 | |
 | `llm` | str \| None | 否 | |
 | `pwd` | str \| None | 否 | |
+| `watched` | bool | 否 | 有人看著，可以詢問。 |
 
 ### `TerrariumStatus`
 
@@ -1039,6 +1040,7 @@ Request / response 用到的 Pydantic 模型。
 | `config_path` | str | 是 | |
 | `listen_channels` | list[str] | 否 | `[]` |
 | `send_channels` | list[str] | 否 | `[]` |
+| `watched` | bool | 否 | 有人看著，可以詢問。 |
 
 ### `ChannelAdd`
 
@@ -1069,6 +1071,7 @@ Request / response 用到的 Pydantic 模型。
 | `config_path` | str | 是 | |
 | `llm` | str \| None | 否 | |
 | `pwd` | str \| None | 否 | |
+| `watched` | bool | 否 | 有人看著，可以詢問。 |
 
 ### `AgentChat`
 

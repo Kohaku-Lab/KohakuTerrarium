@@ -4,7 +4,7 @@ import platform
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.studio.setup import readiness, start
+from kohakuterrarium.studio.setup import approvals, readiness, start
 from kohakuterrarium.studio.setup.detect import Sources
 from kohakuterrarium.studio.setup.state import SetupState
 from kohakuterrarium.studio.setup.texts import language, message
@@ -23,6 +23,7 @@ def build(
     folder = start.start_folder(here)
     host = platform.node() or "localhost"
     practice = folder == start.practice_folder()
+    ask = "ask" if approvals.asks() else "free"
     return {
         "audience": "owner",
         "language": language(lang),
@@ -39,6 +40,8 @@ def build(
             "creature": creature,
             "folder": str(folder),
             "practice": practice,
+            "approvals": ask,
+            "approvals_text": message(f"default.approvals.{ask}", lang),
             "creature_text": message("default.creature", lang, name=_name(creature)),
             "folder_text": message(
                 "default.folder.practice" if practice else "default.folder",
