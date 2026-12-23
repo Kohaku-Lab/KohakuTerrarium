@@ -10,13 +10,12 @@ from kohakuterrarium.studio.identity.module_defaults import (
     load_defaults,
 )
 from kohakuterrarium.studio.manage.know.settings.entry import (
-    ON_THE_PAGE,
     Here,
     counted,
     on_off,
     setting,
 )
-from kohakuterrarium.studio.manage.know.settings.write import modules, running
+from kohakuterrarium.studio.manage.know.settings.write import modules, running, system
 from kohakuterrarium.terrarium.spawn import settings as spawn
 
 LINE = 160
@@ -135,7 +134,7 @@ ENTRIES = (
         _process,
         "serving",
         words=("crash", "restart", "process"),
-        by_user=ON_THE_PAGE,
+        write=system.NODE,
     ),
     setting(
         "runtime",
@@ -143,8 +142,9 @@ ENTRIES = (
         "What keeps a creature at a task over many turns, such as goals.",
         _drives,
         "goal",
+        more=system.drive_lines,
         words=("goal", "drive"),
-        by_user=ON_THE_PAGE,
+        write=system.DRIVES,
     ),
     setting(
         "modules",
@@ -167,7 +167,7 @@ ENTRIES = (
         more=_places,
         words=("desktop", "mouse", "docker", "wsl", "computer use"),
         cards=("computer-new", "computer-desks"),
-        by_user=ON_THE_PAGE,
+        write=system.COMPUTER,
     ),
 )
 

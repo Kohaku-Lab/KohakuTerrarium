@@ -99,6 +99,7 @@ from kohakuterrarium.testing.llm_seam import (  # noqa: E402
 )
 from kohakuterrarium.serving.at_login import entries as login_entries  # noqa: E402
 from kohakuterrarium.utils import user_path  # noqa: E402
+from kohakuterrarium.utils.logging import disable_stderr_logging
 from kohakuterrarium.utils.process_job import join_own_job  # noqa: E402
 from tests.helpers import resume_shadow, windows_runs  # noqa: E402
 from tests.helpers.browser_site import enforce_browser  # noqa: E402
@@ -354,6 +355,16 @@ def pytest_configure(config):
     config.addinivalue_line(
         "markers", "allow_network: lift the non-loopback network block"
     )
+
+
+@pytest.fixture(autouse=True)
+def _no_stderr_logging_left_on():
+    """Take off the log handler of a test that ran a command.
+
+    It holds the error stream of that test, which is closed for the next one.
+    """
+    yield
+    disable_stderr_logging()
 
 
 @pytest.fixture(autouse=True)

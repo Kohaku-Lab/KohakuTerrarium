@@ -4,7 +4,6 @@ from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.studio.manage.know.settings.entry import (
     ACCESS,
     NOT_KNOWN,
-    ON_THE_PAGE,
     Here,
     counted,
     on_off,
@@ -34,7 +33,7 @@ def _display(here: Here) -> str:
 
 
 def _open_file(here: Here) -> str:
-    return on_off(here.prefs.get("kt.workspace.tellOpenFile", "1") != "0")
+    return on_off(here.prefs.get(page.OPEN_FILE_KEY, "1") != "0")
 
 
 def _attention(here: Here) -> str:
@@ -58,7 +57,16 @@ def _attention(here: Here) -> str:
 
 def _desktop(here: Here) -> str:
     place = "system keychain" if secret_store.active() else "key file"
-    return f"API keys are in the {place}; the rest shows only on the page of the app"
+    told = any(key.startswith(page.DESKTOP_KEY) for key in here.prefs)
+    rest = "the app has told its values" if told else "the app has not told its values"
+    return f"API keys are in the {place}; {rest}"
+
+
+def _desktop_values(here: Here) -> list[str]:
+    return [
+        "Where API keys are kept is set by the user on the page. For `kt` in a terminal: "
+        "`kt shims install`, `kt shims uninstall`."
+    ]
 
 
 def _outside(here: Here) -> str:
@@ -118,7 +126,8 @@ ENTRIES = (
         "settings",
         host=False,
         words=("workspace", "editor", "selection", "lines"),
-        by_user=ON_THE_PAGE,
+        write=page.OPEN_FILE,
+        own=True,
     ),
     setting(
         "notifications",
@@ -142,8 +151,10 @@ ENTRIES = (
         "desktop-app",
         host=False,
         words=("autostart", "hotkey", "shortcut", "keychain", "awake"),
+        more=_desktop_values,
         cards=("startup", "shortcuts", "app-updates", "backend", "integration"),
-        by_user=ON_THE_PAGE,
+        write=page.DESKTOP,
+        own=True,
     ),
     setting(
         "remote",
