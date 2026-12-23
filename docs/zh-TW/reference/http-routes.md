@@ -114,7 +114,7 @@ tags:
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/scratchpad` |  |  |
 | `PATCH /api/sessions/{session_id}/creatures/{creature_id}/scratchpad` |  | `{updates*}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/start` |  |  |
-| `POST /api/sessions/{session_id}/creatures/{creature_id}/stop` |  |  |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/stop` | Stop a creature; `waiting` names it when its machine is away: it stops then. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/subagents/conversation` | Return a live or persisted sub-agent conversation. | `?job_id, name, run` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/subagents/{name}/send` | Send a user message to a running sub-agent. | `{content, message, job_id}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/system-prompt` |  |  |
