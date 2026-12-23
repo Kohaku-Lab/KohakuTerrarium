@@ -487,7 +487,7 @@ server shows the types.
 |---|---|---|
 | `GET /api/lab/clients/blocklist` | Return the blocked client IDs. | `?account` |
 | `DELETE /api/lab/clients/blocklist/{node_id}` | Remove `node_id` from the blocklist. | `?account` |
-| `POST /api/lab/clients/{node_id}/block` | Block future handshakes for `node_id` and evict it if connected. | `?account` `{reason}` |
+| `POST /api/lab/clients/{node_id}/block` | Keep out the worker name `node_id` until it is unblocked; evict it if connected. | `?account` `{reason}` |
 | `POST /api/lab/clients/{node_id}/disconnect` | Evict a connected client without preventing a later reconnect. | `?account` |
 | `POST /api/lab/pairing-tokens/rotate` | Install a fresh token for new joins, for the caller or for `account`. | `?account` |
 | `GET /api/lab/status` | Return lab mode, bind address, and the workers of the caller or `account`. | `?account` |

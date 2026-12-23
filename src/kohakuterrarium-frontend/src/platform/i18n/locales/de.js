@@ -905,6 +905,9 @@ export default {
   "cluster.settings.blockConfirm":
     "{node} sperren? Bis du die Sperre aufhebst, kann er nicht wieder beitreten.",
   "cluster.settings.blocked": "{node} gesperrt",
+  "cluster.settings.isBlocked": "Gesperrt",
+  "cluster.settings.unblock": "Entsperren",
+  "cluster.settings.unblocked": "{node} entsperrt",
   "cluster.settings.spawnClient": "Client starten…",
   "cluster.settings.rotateToken": "Kopplungs-Token erneuern",
   "cluster.settings.rotateConfirm":

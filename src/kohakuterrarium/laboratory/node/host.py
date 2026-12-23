@@ -137,6 +137,7 @@ class HostNode:
             self._membership = asyncio.create_task(
                 follow_workers(self.service, events, self._on_join)
             )
+            self.laboratory.blocked.keep_on(self._shelf.line("blocked"))
             await self.laboratory.start(listen=False)
             self.service.messages.restore()
             self.record.deleted_channels.keep_on(self._shelf.line("channels"))

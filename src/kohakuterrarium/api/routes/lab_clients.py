@@ -1,9 +1,8 @@
-"""Control the workers of an account, its transient blocklist and worker tokens.
+"""Control the workers of an account, its blocked worker names and worker tokens.
 
-These routes are available only while workers may connect. Blocking rejects future
-handshakes and evicts an active client, but the blocklist is intentionally
-process-local; rotating the token is the durable way to invalidate access after a
-restart.
+These routes are available only while workers may connect. Blocking evicts a
+connected worker and keeps out its name until it is unblocked. Rotating the token
+keeps out everybody who has the old one, whatever the name.
 """
 
 from typing import Any, Literal
@@ -96,10 +95,10 @@ async def disconnect_client(
 async def block_client(
     node_id: str, body: BlockReason, host: HostEngine = Depends(workers_host)
 ) -> dict[str, Any]:
-    """Block future handshakes for ``node_id`` and evict it if connected.
+    """Keep out the worker name ``node_id`` until it is unblocked; evict it if connected.
 
-    The block is process-local; rotating the pairing token is required to
-    invalidate credentials across host restarts.
+    A worker with the token can join under another name; rotating the token
+    prevents that.
     """
     host.block_client_id(node_id)
     # A block must take effect immediately, not only on the next handshake.

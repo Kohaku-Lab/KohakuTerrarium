@@ -4,6 +4,7 @@ import asyncio
 
 import pytest
 
+from kohakuterrarium.laboratory._internal.client import BlockedError
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.node.host import HostNode
@@ -92,6 +93,36 @@ async def test_every_part_stops_whatever_fails(tmp_path, monkeypatch):
     assert node._membership.cancelled() or node._membership.done()
     with pytest.raises(RuntimeError, match="stopped"):
         await node.open()
+
+
+async def test_a_blocked_name_stays_out_until_it_is_unblocked(tmp_path):
+    """Also after a restart of the host."""
+
+    async def try_to_join(change=lambda laboratory: None):
+        """Start the host anew, and return whether ``mallory`` can join it."""
+        node = _node(tmp_path)
+
+        async def host_of(_token):
+            return await node.open()
+
+        door = Door(WebSocketTransport(), host_of)
+        await door.open("127.0.0.1", 0)
+        try:
+            change(await node.open())
+            await (await join(door, "friend")).stop()
+            await (await join(door, "mallory")).stop()
+        except BlockedError:
+            return False
+        finally:
+            await door.close()
+            await node.stop()
+        return True
+
+    assert await try_to_join()
+    assert not await try_to_join(lambda host: host.block_client_id("mallory"))
+    assert not await try_to_join(lambda host: host.block_client_id("mallory"))
+    assert await try_to_join(lambda host: host.unblock_client_id("mallory"))
+    assert await try_to_join()
 
 
 async def test_a_worker_is_greeted_until_it_leaves(tmp_path):

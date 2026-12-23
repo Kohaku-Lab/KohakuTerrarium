@@ -73,6 +73,10 @@ class NameConflictError(ClientError):
     """Raised when the host rejects with ``reason='name_conflict'``."""
 
 
+class BlockedError(ClientError):
+    """Raised when the host rejects with ``reason='blocked'``."""
+
+
 class RequestTimeoutError(TimeoutError):
     """Raised by :meth:`ClientConnector.request` when no response arrives."""
 
@@ -432,6 +436,7 @@ class ClientConnector:
                     )
                 except (
                     AuthFailedError,
+                    BlockedError,
                     InvalidNameError,
                     NameConflictError,
                     ProtocolMismatchError,
@@ -549,6 +554,11 @@ class ClientConnector:
                         )
                     case "invalid_name":
                         raise InvalidNameError(reject.detail or "invalid name")
+                    case "blocked":
+                        raise BlockedError(
+                            "this machine is blocked on the host; it can be "
+                            f"unblocked in Settings, Sites ({reject.detail})"
+                        )
                     case "name_conflict":
                         raise NameConflictError(reject.detail or "name conflict")
                     case _:
@@ -763,6 +773,7 @@ class ClientConnector:
 
 __all__ = [
     "AuthFailedError",
+    "BlockedError",
     "ClientConnector",
     "ClientError",
     "InvalidNameError",

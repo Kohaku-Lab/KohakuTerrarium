@@ -1338,6 +1338,9 @@ export default {
   "cluster.settings.blockConfirm":
     "{node}을(를) 차단할까요? 차단을 풀기 전에는 다시 참여할 수 없습니다.",
   "cluster.settings.blocked": "{node}을(를) 차단했습니다",
+  "cluster.settings.isBlocked": "차단됨",
+  "cluster.settings.unblock": "차단 해제",
+  "cluster.settings.unblocked": "{node}의 차단을 해제했습니다",
   "cluster.settings.spawnClient": "클라이언트 시작…",
   "cluster.settings.rotateToken": "페어링 토큰 교체",
   "cluster.settings.rotateConfirm":

@@ -46,6 +46,7 @@ from kohakuterrarium.laboratory._internal.backpressure import (
     BackpressureError,
     BoundedSendBuffer,
 )
+from kohakuterrarium.laboratory._internal.blocked import BlockedNames
 from kohakuterrarium.laboratory._internal.control import (
     ControlError,
     parse_control,
@@ -134,7 +135,7 @@ class HostEngine:
         self._transport = transport
         self._framework_version = framework_version
         self._auth = TokenAuth(config.token)
-        self._blocked_clients: set[str] = set()
+        self.blocked = BlockedNames()
         self._membership = Membership(
             heartbeat_timeout_seconds=config.heartbeat_timeout_seconds
         )
@@ -297,13 +298,13 @@ class HostEngine:
         )
 
     def block_client_id(self, client_id: str) -> None:
-        self._blocked_clients.add(client_id)
+        self.blocked.add(client_id)
 
     def unblock_client_id(self, client_id: str) -> None:
-        self._blocked_clients.discard(client_id)
+        self.blocked.remove(client_id)
 
     def blocked_clients(self) -> set[str]:
-        return set(self._blocked_clients)
+        return self.blocked.names()
 
     @property
     def addressing(self) -> AddressDirectory:
@@ -601,7 +602,7 @@ class HostEngine:
                 ),
             )
             return False
-        if client_id in self._blocked_clients:
+        if client_id in self.blocked:
             _log.warning("rejecting client: blocked", client_name=client_id)
             await refuse(
                 conn,

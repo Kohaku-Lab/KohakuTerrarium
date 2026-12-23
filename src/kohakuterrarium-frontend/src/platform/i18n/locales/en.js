@@ -1390,6 +1390,9 @@ export default {
   "cluster.settings.blockConfirm": ({ node }) =>
     `Block ${node}? It will not be able to rejoin until you unblock it.`,
   "cluster.settings.blocked": ({ node }) => `Blocked ${node}`,
+  "cluster.settings.isBlocked": "Blocked",
+  "cluster.settings.unblock": "Unblock",
+  "cluster.settings.unblocked": ({ node }) => `Unblocked ${node}`,
   "cluster.settings.spawnClient": "Spawn client…",
   "cluster.settings.rotateToken": "Rotate pairing token",
   "cluster.settings.rotateConfirm":
