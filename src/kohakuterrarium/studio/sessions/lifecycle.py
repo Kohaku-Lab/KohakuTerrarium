@@ -508,7 +508,7 @@ async def rename_creature(
 ) -> dict:
     """Rename a creature and return its status; a solo one's session goes with it.
 
-    The name gets a number when a teammate on another machine has it already.
+    The name of its machine follows when a teammate on another one has it already.
     """
     if is_creature_here(service, creature_id):
         name = free_in_team(service, creature_id, (name or "").strip())

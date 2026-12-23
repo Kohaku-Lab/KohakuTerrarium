@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.studio.sessions.remote_meta import own_name
+from kohakuterrarium.terrarium.creature.ids import name_with_machine
 from kohakuterrarium.terrarium.creature.naming import (
     rename_creature as _rename_live_creature,
 )
@@ -104,8 +105,12 @@ def of_team(
 
 
 def free_in_team(service: "TerrariumService", creature_id: str, name: str) -> str:
-    """``name``, numbered when a teammate on another machine is called that already."""
-    teammates = _teammates(service, _graph_of(service, creature_id))
+    """``name``, with its machine when a teammate on another one is called that already.
+
+    A number follows when that is taken too.
+    """
+    graph_id = _graph_of(service, creature_id)
+    teammates = _teammates(service, graph_id)
     if not teammates:
         return name
     names, record = service.names, record_of(service)
@@ -114,7 +119,11 @@ def free_in_team(service: "TerrariumService", creature_id: str, name: str) -> st
         places = {*names.get(called), *record.names.get(called, ())}
         return any(place[0] in teammates for place in places)
 
-    free, number = name, 2
+    if not is_taken(name):
+        return name
+    node = next(place[1] for place in names.get(creature_id) if place[0] == graph_id)
+    name = free = name_with_machine(name, node)
+    number = 2
     while is_taken(free):
         free, number = f"{name}_{number}", number + 1
     return free
