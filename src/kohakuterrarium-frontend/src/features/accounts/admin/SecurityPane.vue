@@ -57,7 +57,8 @@ import AccountReach from "@/features/accounts/admin/AccountReach.vue"
 import { useAdminStore } from "@/features/accounts/store/admin"
 import { copyText } from "@/platform/clipboard/clipboard"
 import { useI18n } from "@/platform/i18n/i18n"
-import { apiErrorDetail } from "@/platform/api/apiErrors"
+import "@/platform/i18n/accountsTexts"
+import { refusalText } from "@/features/accounts/refusal"
 
 const admin = useAdminStore()
 const { t } = useI18n()
@@ -91,7 +92,7 @@ async function rotate(which) {
     rotated.value = res.token || ""
     ElMessage.success(t(renews ? "admin.security.rotated" : "admin.security.turnedOn"))
   } catch (e) {
-    ElMessage.error(apiErrorDetail(e))
+    ElMessage.error(refusalText(e, t))
   }
 }
 
@@ -109,7 +110,7 @@ async function load() {
   try {
     await admin.fetchTokenStatus()
   } catch (e) {
-    loadError.value = apiErrorDetail(e)
+    loadError.value = refusalText(e, t)
   }
 }
 

@@ -26,6 +26,7 @@
 import { computed, onMounted, ref } from "vue"
 
 import { ERROR, HINT, INPUT, LABEL, LINK, PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
+import { refusalText } from "@/features/accounts/refusal"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -70,8 +71,7 @@ function problem(err) {
   const answer = err?.response
   if (!answer) return t("hosts.login.noAnswer")
   if (answer.status === 401) return t("hosts.login.wrong")
-  const detail = answer.data?.detail
-  return (typeof detail === "string" ? detail : detail?.message || detail?.error) || t("hosts.login.failed")
+  return refusalText({ response: answer }, t, t("hosts.login.failed"))
 }
 
 async function submit() {
