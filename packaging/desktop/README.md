@@ -194,7 +194,8 @@ by hand with the app's own interpreter still writes into the app.
 
 ### Trying it
 
-A release run with `dry_run` publishes nothing. Without the secrets it also signs the
+A release run started by hand is a dry run and publishes nothing, unless it gets
+`dry_run=false`. Without the secrets a dry run also signs the
 installed app ad hoc with the hardened runtime and the entitlements above and runs the
 self-check again, which shows whether they are sufficient. With the secrets it shows the whole
 way, including Gatekeeper's answer.

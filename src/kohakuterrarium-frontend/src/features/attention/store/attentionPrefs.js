@@ -1,5 +1,6 @@
 import { reactive } from "vue"
 
+import { inEditor } from "@/platform/desktop/vscode/editor"
 import { ensureUIPrefsLoaded, getHybridPrefSync, setHybridPref } from "@/platform/prefs/uiPrefs"
 
 export const ATTENTION_PREF_KEYS = {
@@ -32,12 +33,19 @@ export const attentionPrefDefaults = {
   desktopAttention: true,
 }
 
+// Messages of VS Code ask for no permission, so they have a switch of their own that is on.
+const EDITOR_NOTIFICATIONS = "kt.attention.editorNotifications"
+
+const isEditors = (name) => name === "systemNotifications" && inEditor()
+const keyOf = (name) => (isEditors(name) ? EDITOR_NOTIFICATIONS : ATTENTION_PREF_KEYS[name])
+const defaultOf = (name) => isEditors(name) || attentionPrefDefaults[name]
+
 const state = reactive({ ...attentionPrefDefaults })
 
 /** Read the choices again from where this browser keeps them. */
 export function hydrateAttentionPrefs() {
-  for (const [name, key] of Object.entries(ATTENTION_PREF_KEYS)) {
-    state[name] = !!getHybridPrefSync(key, attentionPrefDefaults[name], { json: true })
+  for (const name of Object.keys(ATTENTION_PREF_KEYS)) {
+    state[name] = !!getHybridPrefSync(keyOf(name), defaultOf(name), { json: true })
   }
 }
 
@@ -50,7 +58,7 @@ export function useAttentionPrefs() {
   function set(name, value) {
     if (!(name in ATTENTION_PREF_KEYS)) return
     state[name] = !!value
-    setHybridPref(ATTENTION_PREF_KEYS[name], state[name], { json: true })
+    setHybridPref(keyOf(name), state[name], { json: true })
   }
 
   return { state, set }

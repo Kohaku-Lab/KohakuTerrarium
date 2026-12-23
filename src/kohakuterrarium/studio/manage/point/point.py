@@ -42,7 +42,8 @@ _SHOW = (
     "page, across parts of it too. Then one sentence that it is there is enough."
 )
 _SHOWN = (
-    "It is shown now in the page the user has open. Tell them so in one sentence and do "
+    "It is shown now in the page the user has open, which went to the right part by "
+    "itself: they open nothing first. Tell them so in one sentence and do "
     "not repeat the steps; when they speak from ktui or a chat app, name them in a few "
     "words. kt_look(at='page') says how far they are."
 )

@@ -13,6 +13,7 @@ from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import model as am
 from kohakuterrarium.core.agent import model_name
 from kohakuterrarium import Agent, Terrarium
+from kohakuterrarium.core.compact.manager import CompactConfig
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.agent.history.compact import AgentCompactMixin
 from kohakuterrarium.core.agent.history.selection import (
@@ -214,10 +215,7 @@ def _build_agent(
     if has_compact:
         a.compact_manager = types.SimpleNamespace(
             _llm=a.llm,
-            config=types.SimpleNamespace(
-                threshold=0.8,
-                max_tokens=8000,
-            ),
+            config=CompactConfig(max_tokens=8000, threshold=0.8),
         )
     else:
         a.compact_manager = None

@@ -1,6 +1,6 @@
 // Strings for the Studio app (``studioApp.*``): the rail navigator, the
-// overview page and the create flows. One table merged into each locale by
-// ``./index.js``; English is the fallback elsewhere.
+// overview page and the create flows. Its English comes with Studio
+// (``@/platform/i18n/studioTexts.js``).
 export default {
   en: {
     "studioApp.ws.project": "Local project",
@@ -13,11 +13,12 @@ export default {
     "studioApp.package.stop": "While it has changes, the package cannot be updated.",
     "studioApp.package.copy": "Make a copy of my own",
     "studioApp.package.copied": "{name} is yours now and open.",
+    "studioApp.package.copyShared": "Make a copy to change",
+    "studioApp.package.copiedShared":
+      "{name} is in the project of this server now, and open. The other accounts see it too.",
     "studioApp.ws.openFolder": "Open a folder…",
     "studioApp.ws.opening": "Opening…",
-    "studioApp.ws.failed": "Could not open {path}: {message}",
     "studioApp.nav.overview": "Overview",
-    "studioApp.nav.new": "New",
     "studioApp.nav.creatures": "Creatures",
     "studioApp.nav.modules": "Modules",
     "studioApp.nav.noCreatures": "No creatures yet.",
@@ -126,11 +127,12 @@ export default {
     "studioApp.package.stop": "有變更的時候，這個套件不能更新。",
     "studioApp.package.copy": "做一份我自己的",
     "studioApp.package.copied": "{name} 現在是你自己的，已經打開。",
+    "studioApp.package.copyShared": "做一份來修改",
+    "studioApp.package.copiedShared":
+      "{name} 現在在這台伺服器的專案裡，已經打開。其他帳戶也看得到它。",
     "studioApp.ws.openFolder": "開啟資料夾…",
     "studioApp.ws.opening": "開啟中…",
-    "studioApp.ws.failed": "無法開啟 {path}：{message}",
     "studioApp.nav.overview": "總覽",
-    "studioApp.nav.new": "新增",
     "studioApp.nav.creatures": "生物",
     "studioApp.nav.modules": "模組",
     "studioApp.nav.noCreatures": "還沒有生物。",
@@ -228,11 +230,12 @@ export default {
     "studioApp.package.stop": "有更改的时候，这个包不能更新。",
     "studioApp.package.copy": "做一份我自己的",
     "studioApp.package.copied": "{name} 现在是你自己的，已经打开。",
+    "studioApp.package.copyShared": "做一份来修改",
+    "studioApp.package.copiedShared":
+      "{name} 现在在这台服务器的项目里，已经打开。其他账户也看得到它。",
     "studioApp.ws.openFolder": "打开文件夹…",
     "studioApp.ws.opening": "打开中…",
-    "studioApp.ws.failed": "无法打开 {path}：{message}",
     "studioApp.nav.overview": "总览",
-    "studioApp.nav.new": "新建",
     "studioApp.nav.creatures": "生物",
     "studioApp.nav.modules": "模块",
     "studioApp.nav.noCreatures": "还没有生物。",
@@ -330,9 +333,11 @@ export default {
     "studioApp.package.stop": "変更がある間は、このパッケージを更新できません。",
     "studioApp.package.copy": "自分用のコピーを作る",
     "studioApp.package.copied": "{name} はあなたのコピーです。開きました。",
+    "studioApp.package.copyShared": "変更用のコピーを作る",
+    "studioApp.package.copiedShared":
+      "{name} はこのサーバーのプロジェクトに入り、開きました。ほかのアカウントにも見えます。",
     "studioApp.ws.openFolder": "フォルダーを開く…",
     "studioApp.ws.opening": "開いています…",
-    "studioApp.ws.failed": "{path} を開けませんでした: {message}",
     "studioApp.overview.make": "作る",
     "studioApp.overview.makeHint": "どれも、すでに動くものから始まります。",
     "studioApp.overview.creature": "クリーチャー",
@@ -439,9 +444,11 @@ export default {
     "studioApp.package.stop": "변경한 내용이 있는 동안에는 이 패키지를 업데이트할 수 없습니다.",
     "studioApp.package.copy": "내 사본 만들기",
     "studioApp.package.copied": "{name}은(는) 이제 내 사본이며 열려 있습니다.",
+    "studioApp.package.copyShared": "수정할 사본 만들기",
+    "studioApp.package.copiedShared":
+      "{name}은(는) 이제 이 서버의 프로젝트에 있으며 열려 있습니다. 다른 계정에도 보입니다.",
     "studioApp.ws.openFolder": "폴더 열기…",
     "studioApp.ws.opening": "여는 중…",
-    "studioApp.ws.failed": "{path}을(를) 열지 못했습니다: {message}",
     "studioApp.overview.make": "만들기",
     "studioApp.overview.makeHint": "무엇이든 이미 실행되는 것에서 시작합니다.",
     "studioApp.overview.creature": "크리처",
@@ -544,9 +551,11 @@ export default {
       "Solange es Änderungen hat, lässt sich das Paket nicht aktualisieren.",
     "studioApp.package.copy": "Eigene Kopie machen",
     "studioApp.package.copied": "{name} gehört jetzt dir und ist offen.",
+    "studioApp.package.copyShared": "Kopie zum Ändern machen",
+    "studioApp.package.copiedShared":
+      "{name} liegt jetzt im Projekt dieses Servers und ist offen. Die anderen Konten sehen es auch.",
     "studioApp.ws.openFolder": "Ordner öffnen…",
     "studioApp.ws.opening": "Wird geöffnet…",
-    "studioApp.ws.failed": "{path} ließ sich nicht öffnen: {message}",
     "studioApp.overview.make": "Etwas bauen",
     "studioApp.overview.makeHint": "Jedes neue Teil beginnt mit etwas, das schon läuft.",
     "studioApp.overview.creature": "Eine Kreatur",

@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.packages.install import note_on_change
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
 from kohakuterrarium.studio.editors.yaml.creature import (
@@ -162,6 +163,7 @@ def _write_creature(here: Any, given: dict[str, Any]) -> list[Changed]:
             "in a folder of the user is theirs to change."
         )
     config, changes = load_creature_file(file), []
+    packaged = note_on_change(file)
     for path, value in patch.items():
         was = _at(config, list(path))
         if was == value:
@@ -171,7 +173,9 @@ def _write_creature(here: Any, given: dict[str, Any]) -> list[Changed]:
         for step in reversed(path):
             inside = {step: inside}
         back = None if shown else {"creature": name, "config": inside}
-        note = "What was there held a key and is not told here." if shown else ""
+        notes = ["What was there held a key and is not told here."] if shown else []
+        notes += [packaged] if packaged else []
+        note = " ".join(notes)
         changes.append(
             Changed(f"{name} {told}", _told(told, was), _told(told, value), back, note)
         )
@@ -197,8 +201,7 @@ def _plain(value: Any) -> Any:
 CREATURES = Writer(
     lambda here: _CREATURE_TAKES,
     _write_creature,
-    "New sessions start it so; one that runs keeps what it started with. A creature of "
-    "an installed package gets the file of the package back with its next update.",
+    "New sessions start it so; one that runs keeps what it started with.",
 )
 
 

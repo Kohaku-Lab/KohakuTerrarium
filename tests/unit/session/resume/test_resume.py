@@ -1880,14 +1880,8 @@ class _ElideConfig:
     elide_tool_results = True
 
 
-class _FakeCompactConfig:
-    enabled = True
-    max_tokens = 256_000
-    threshold = 0.8
-
-
 class _FakeCompactManager:
-    config = _FakeCompactConfig()
+    config = CompactConfig()
 
 
 class _FakeAgentForInject:

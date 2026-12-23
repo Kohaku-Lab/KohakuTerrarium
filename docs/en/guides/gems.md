@@ -242,6 +242,7 @@ Places, who is heard and `kt gem chat` work as in Discord. What differs:
 | `app_notices` | `on` | `off`: results ring in no app, only in the chat apps. |
 | `quiet_from`, `quiet_to` | `22:00`, `08:00` | Results do not ring in this time. The same time twice: no quiet hours. |
 | `unanswered_minutes` | 30 | When an open question closes; 0 leaves it open. |
+| `compact_at` | 100000 | Its conversation is compacted at this many tokens, because every wake reads all of it again. 0: only when its model needs it. |
 | `collect_seconds` | 10 | How long news of a session is collected before it wakes. |
 | `calm_wakes_per_hour` | 6 | From this many wakes by one session on, the pause doubles each time, |
 | `longest_collect_seconds` | 300 | up to this one. |

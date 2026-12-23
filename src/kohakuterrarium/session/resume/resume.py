@@ -481,16 +481,12 @@ def _apply_restore_elision(agent: Any) -> None:
     if config is None or not getattr(config, "elide_tool_results", False):
         return
     compact = getattr(agent, "compact_manager", None)
-    compact_max = (
-        compact.config.max_tokens
-        if compact is not None
-        and compact.config.enabled
-        and getattr(compact.config, "max_tokens", 0)
+    starts_at = (
+        compact.config.starts_at
+        if compact is not None and compact.config.enabled
         else 0
     )
-    if compact_max and estimate_tokens(controller.conversation) >= int(
-        compact_max * compact.config.threshold
-    ):
+    if starts_at and estimate_tokens(controller.conversation) >= starts_at:
         read_known_files(agent)
         elide_stale_tool_results(controller.conversation)
 

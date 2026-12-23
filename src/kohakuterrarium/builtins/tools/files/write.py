@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.files.missing import other_files
+from kohakuterrarium.builtins.tools.files.packaged import package_note
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -126,8 +127,10 @@ class WriteTool(BaseTool):
                 )
 
             said = f"{action} {file_path} ({lines} lines, {bytes_written} bytes)"
+            if not exists:
+                said += other_files(path, file_path, context)
             return ToolResult(
-                output=said + ("" if exists else other_files(path, file_path, context)),
+                output=said + package_note(file_path),
                 exit_code=0,
                 metadata={"change": change},
             )

@@ -49,6 +49,7 @@ import { CREATURE_ICON, MODULE_KINDS, TERRARIUM_ICON, workspaceModules } from "@
 import { goStudio, useStudioRoute } from "@/features/studio/app/useStudioRoute"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/studioTexts"
 
 /** The rail in Studio mode: the workspace, New, the overview, and every creature and module of the workspace. */
 const HEAD = "mt-3 px-3 pb-1 flex items-center gap-1 text-[10px] uppercase tracking-wider text-warm-500"

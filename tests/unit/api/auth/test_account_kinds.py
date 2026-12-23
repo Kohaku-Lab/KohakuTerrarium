@@ -472,6 +472,40 @@ class TestStudio:
         assert "mine" in changed
         assert (helper / "config.yaml").read_text("utf-8") == CONFIG
 
+    def test_a_module_and_what_is_beside_it_are_copied(self, host):
+        package = host.root / "packages" / "crew"
+        tools = package / "crew_code"
+        tools.mkdir(parents=True)
+        (package / "kohaku.yaml").write_text(
+            "name: crew\nversion: 1.0.0\ntools:\n"
+            "  - name: knock\n    module: crew_code.knocking\n    class: Knock\n",
+            "utf-8",
+        )
+        (tools / "knocking.py").write_text("class Knock:\n    pass\n", "utf-8")
+        (tools / "knocking.md").write_text("How to knock.\n", "utf-8")
+        (tools / "knocking_twice.py").write_text("", "utf-8")
+        ann = _as(_app(), ANN)
+        parts = ann.get("/api/registry/crew/parts").json()
+        assert parts["package"]["writable"] is False
+        found = {"kind": "tools", "name": "knock", "path": "crew_code/knocking.py"}
+        assert parts["parts"] == [found]
+
+        assert ann.post(self.OPEN, json={"path": "@crew"}).is_success
+        assert ann.get("/api/studio/modules/tools/knock").is_success
+        first = ann.post("/api/studio/modules/tools/knock/copy").json()
+        body = {"kind": "tools", "name": "knock"}
+        second = ann.post("/api/registry/crew/copy", json=body).json()
+        assert (first["name"], second["path"]) == ("knock", "modules/tools/knock-2.py")
+        mine = host.root / "users" / "1" / "project" / "modules" / "tools"
+        assert sorted(p.name for p in mine.iterdir()) == [
+            "knock-2.md",
+            "knock-2.py",
+            "knock.md",
+            "knock.py",
+        ]
+        body = {"kind": "tools", "name": "../../closed"}
+        assert ann.post("/api/registry/crew/copy", json=body).status_code == 400
+
     def test_without_accounts_there_is_one(self, host):
         app = _app("off")
         assert _as(app, None).post(self.OPEN, json={"path": "@"}).is_success

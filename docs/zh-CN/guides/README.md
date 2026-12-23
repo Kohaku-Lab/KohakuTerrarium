@@ -67,6 +67,7 @@ tags:
 - [systemd 部署](deployment-systemd.md)：通过 `kt service install` 安装为加固后的 systemd 服务。
 - [反向代理部署](deployment-reverse-proxy.md)：TLS 终止的 nginx 与 Cloudflare Tunnel 配置。
 - [桌面应用](desktop-app.md)：已安装的应用与 `kt app`、终端命令、本地服务如何受保护、首次运行的放行。
+- [VS Code](vscode.md)：在代码旁边和生物一起工作，从编辑器安装与启动。
 - [应用更新](app-update.md)：桌面 app 通过托管 venv 自我更新（不必重下安装器）。
 - [前端布局](frontend-layout.md)：网页界面里一个会话的各个页面。
 - [同时看两个对话](multi-chat.md)：在第一个对话旁边打开第二个。

@@ -831,7 +831,7 @@ class TestApiCreatureJourney:
         #    (what the frontend shows after a page reload) contains it.
         resp = client.delete(f"/api/sessions/active/{session_id}")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "stopped"}
+        assert not resp.json()["waiting"]
         assert client.get("/api/sessions/active").json() == []
 
         session_dir = creature_dir.parent / "sessions"

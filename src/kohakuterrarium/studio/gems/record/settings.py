@@ -43,6 +43,8 @@ class GemSettings:
     unopened_results: int = 3
     keep_done_days: float = 14
     quote_chars: int = 600
+    # Its conversation is compacted at this many tokens; 0 leaves it to its model.
+    compact_at: int = 100_000
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -80,6 +82,11 @@ def _number(low: float, high: float) -> Callable[[Any], bool]:
         )
 
     return check
+
+
+def _whole(low: int, high: int) -> Callable[[Any], bool]:
+    fits = _number(low, high)
+    return lambda value: fits(value) and value == int(value)
 
 
 def _one_of(choices: tuple[str, ...]) -> Callable[[Any], bool]:
@@ -121,6 +128,7 @@ _CHECKS: dict[str, Callable[[Any], bool]] = {
     "unopened_results": _number(1, 100000),
     "keep_done_days": _number(0, 100000),
     "quote_chars": _number(50, 100000),
+    "compact_at": _whole(0, 100_000_000),
 }
 assert set(_CHECKS) == {f.name for f in fields(GemSettings)}
 

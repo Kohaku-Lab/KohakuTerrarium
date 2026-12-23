@@ -77,6 +77,18 @@ test('bounded probe continues within a batch after a false identity match', asyn
   assert.deepEqual(verified, ['http://127.0.0.1:8001', 'http://127.0.0.1:8002'])
 })
 
+test('a KT that runs elsewhere is shown only when none runs here', async () => {
+  const search = (here) =>
+    discoverLocalKt({
+      readState: async () => null,
+      ports: [8001, 8002, 8003],
+      probe: async () => bypassCapabilities,
+      verifyProbe: async (endpoint) => ({ here: endpoint.endsWith(here) }),
+    })
+  assert.equal((await search(':8003')).endpoint, 'http://127.0.0.1:8003')
+  assert.equal((await search('none')).endpoint, 'http://127.0.0.1:8001')
+})
+
 test('bounded probe defers strict identity verification until credentials are available', async () => {
   const strictCapabilities = {
     schema: 1,
