@@ -77,6 +77,6 @@ async def rescue_overflow(manager: Any, host: Any) -> list[dict[str, Any]] | Non
     await manager.wait_for_current()
     if host is None:
         return None
-    messages = host.conversation.to_messages(model_notes=True)
+    messages = host.conversation.to_messages(slips=True)
     pins = getattr(host, "pinned", None)
     return pins.apply(messages) if pins is not None else messages
