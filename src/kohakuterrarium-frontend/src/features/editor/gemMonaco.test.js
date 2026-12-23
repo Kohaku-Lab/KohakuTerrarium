@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest"
 import { GEM_TOKENS } from "@/features/chat/message/gemTokens"
 
 const defineTheme = vi.hoisted(() => vi.fn())
-vi.mock("monaco-editor", () => ({ editor: { defineTheme } }))
+vi.mock("monaco-editor", () => ({ editor: { defineTheme }, languages: {} }))
 
 import { gemMonacoData, gemMonacoTheme, loadMonaco } from "./gemMonaco"
 

@@ -14,6 +14,8 @@ const props = defineProps({
   modified: { type: String, default: "" },
   language: { type: String, default: "plaintext" },
   wrap: { type: Boolean, default: false },
+  // The bar at the edge that marks the changes of the whole text.
+  overview: { type: Boolean, default: true },
 })
 
 const containerEl = ref(null)
@@ -42,6 +44,7 @@ onMounted(async () => {
     renderSideBySide: true,
     wordWrap: props.wrap ? "on" : "off",
     minimap: { enabled: false },
+    renderOverviewRuler: props.overview,
     fontSize: 13,
     scrollBeyondLastLine: false,
     theme: monacoTheme.value,

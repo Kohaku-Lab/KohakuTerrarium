@@ -186,7 +186,7 @@ services:
       - kt-worker-home-data:/home/kt/.kohakuterrarium
 ```
 
-跨公网必须使用 `wss://`（TLS-WebSocket）：共享 token 仅验证 worker 身份，不加密信道。
+跨公网请使用 `wss://`（TLS-WebSocket）。`ws://` 地址也能连上，但途中的其他人能读到 token、对话和模型登录信息：共享 token 仅验证 worker 身份，不加密信道。
 
 ## 健康检测
 

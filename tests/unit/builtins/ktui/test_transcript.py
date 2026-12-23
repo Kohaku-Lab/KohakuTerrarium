@@ -46,7 +46,7 @@ def _inline(app: App, doc: Transcript) -> str:
     app.set_mode("inline")
     end = time.monotonic() + 10
     while time.monotonic() < end:
-        text = "\n".join([*app.history(), *app.screen()])
+        text = "\n".join(app.history())
         if "the end" in text:
             return text
         time.sleep(0.02)
