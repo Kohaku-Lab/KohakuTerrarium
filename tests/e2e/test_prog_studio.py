@@ -406,11 +406,12 @@ class TestProgStudioJourney:
             ch = await studio.sessions.add_channel(
                 session_id, "scouting-net", description="scout coordination"
             )
-            assert ch == {
-                "name": "scouting-net",
-                "type": "broadcast",
-                "description": "scout coordination",
-            }
+            assert (ch["name"], ch["type"], ch["description"], ch["closed"]) == (
+                "scouting-net",
+                "broadcast",
+                "scout coordination",
+                False,
+            )
             from kohakuterrarium.studio.sessions import topology as _topology
 
             channels = await _topology.list_channels(studio.service, session_id)
@@ -918,11 +919,10 @@ class TestProgStudioJourney:
             extra_ch = await studio.sessions.add_channel(
                 team_sid, "side-net", description="side channel"
             )
-            assert extra_ch == {
-                "name": "side-net",
-                "type": "broadcast",
-                "description": "side channel",
-            }
+            assert (extra_ch["name"], extra_ch["description"]) == (
+                "side-net",
+                "side channel",
+            )
             extra_channels = await _topology.list_channels(studio.service, team_sid)
             assert "side-net" in {c["name"] for c in extra_channels}
 

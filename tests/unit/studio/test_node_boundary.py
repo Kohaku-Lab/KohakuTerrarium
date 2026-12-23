@@ -56,6 +56,9 @@ def _reaches(node: ast.AST) -> bool:
             return _name(node.func) in ACQUIRE
         case ast.Attribute(value=ast.Name(id="self")):
             return False
+        # The browser a device asked with, not a creature's agent.
+        case ast.Attribute(value=ast.Name(id="request"), attr="agent"):
+            return False
         case ast.Attribute():
             of_service = node.attr == "engine" and _name(node.value) in SERVICES
             return of_service or node.attr in INTERNALS or node.attr == "agent"
@@ -91,5 +94,10 @@ def test_the_check_sees_each_way_in():
         "getattr(creature, 'agent', None)",
     ):
         assert any(_reaches(n) for n in ast.walk(ast.parse(code))), code
-    for code in ("self.engine", "service.list_creatures()", "request.engine"):
+    for code in (
+        "self.engine",
+        "service.list_creatures()",
+        "request.engine",
+        "request.agent",
+    ):
         assert not any(_reaches(n) for n in ast.walk(ast.parse(code))), code
