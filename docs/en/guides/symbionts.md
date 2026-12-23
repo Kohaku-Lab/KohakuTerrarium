@@ -66,8 +66,8 @@ KT's settings or files beyond what its own program can already reach.
 | Command | |
 |---|---|
 | `kt-link who` | who is here and which channels exist |
-| `kt-link send @name "text"` | a message to one creature; `'#channel'` and `@user` work too |
-| `kt-link ask @name "text"` | the same, and wait for the answer |
+| `kt-link send NAME "text"` | a message to one creature; `'#channel'` and `user` work too |
+| `kt-link ask NAME "text"` | the same, and wait for the answer |
 | `kt-link wait` | end when somebody writes to it, and print the message |
 | `kt-link read --last 20`, `--after 14:30` | what was said, also while it was away |
 | `kt-link listen '#name'`, `mute '#name'` | hear a channel or not |

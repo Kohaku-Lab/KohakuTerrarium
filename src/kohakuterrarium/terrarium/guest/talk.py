@@ -51,7 +51,7 @@ async def send(
     if name == TO_USER:
         message_id = _record(guest, TO_USER, text)
         await guest.agent._process_event(guest_says(text))
-        return {"id": message_id, "to": "@user"}
+        return {"id": message_id, "to": "user"}
     return await _to_creature(engine, guest, name, text, ask=ask)
 
 
@@ -111,7 +111,7 @@ async def _to_creature(
 ) -> dict[str, Any]:
     target = _find(engine, guest, name)
     if not target.is_running:
-        raise InvalidRequestError(f"@{target.name} is stopped.")
+        raise InvalidRequestError(f"{target.name} is stopped.")
     message_id = _record(guest, target.name, text)
     reply = ReplyCapture() if ask else None
     delivery = deliver_direct(guest, target, text, "group_send", reply=reply)
@@ -123,7 +123,7 @@ async def _to_creature(
         _awaited.add(answer)
         answer.add_done_callback(_awaited.discard)
     await _show(guest, f"@{target.name}", text)
-    return {"id": message_id, "to": f"@{target.name}"}
+    return {"id": message_id, "to": target.name}
 
 
 def _find(engine: "Terrarium", guest: "Creature", name: str) -> "Creature":
@@ -136,8 +136,8 @@ def _find(engine: "Terrarium", guest: "Creature", name: str) -> "Creature":
         )
     except GraphIdentityError as exc:
         members = graph_members(engine, guest.graph_id)
-        names = ", ".join(f"@{c.name}" for c in members if c is not guest)
-        raise NotFoundError(f"There is no creature @{name}. Here: {names}") from exc
+        names = ", ".join(c.name for c in members if c is not guest)
+        raise NotFoundError(f"There is no creature {name}. Here: {names}") from exc
     if found.target_id == guest.creature_id:
         raise InvalidRequestError("This is your own name.")
     return engine._creatures[found.target_id]

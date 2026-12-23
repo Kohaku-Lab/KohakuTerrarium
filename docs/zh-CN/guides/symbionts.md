@@ -63,8 +63,8 @@ python kt-link.py join k3f9-w2mc-7hqd-p5ta --at http://my-machine:8001
 | 命令 | |
 |---|---|
 | `kt-link who` | 谁在这里、有哪些频道 |
-| `kt-link send @name "text"` | 写给一只 Creature；也可以写 `'#channel'` 和 `@user` |
-| `kt-link ask @name "text"` | 同上，并等它回答 |
+| `kt-link send NAME "text"` | 写给一只 Creature；也可以写 `'#channel'` 和 `user` |
+| `kt-link ask NAME "text"` | 同上，并等它回答 |
 | `kt-link wait` | 有人写给它时结束，并打印消息 |
 | `kt-link read --last 20`、`--after 14:30` | 读说过的话，不在时的也读得到 |
 | `kt-link listen '#name'`、`mute '#name'` | 听或不听某个频道 |

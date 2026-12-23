@@ -81,7 +81,7 @@ class TestSeats:
         monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "two")
         main(["join", "b"])
         assert "--as claude_2" in capsys.readouterr().out
-        kt.answers["send"] = [{"to": "@x"}] * 3
+        kt.answers["send"] = [{"to": "x"}] * 3
         seats = []
         real = client.post
 
@@ -90,14 +90,14 @@ class TestSeats:
             return real(url, path, payload, key)
 
         monkeypatch.setattr(client, "post", note)
-        main(["send", "@x", "hi"])
+        main(["send", "x", "hi"])
         monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "one")
-        main(["send", "@x", "hi"])
-        main(["--as", "claude_2", "send", "@x", "hi"])
+        main(["send", "x", "hi"])
+        main(["--as", "claude_2", "send", "x", "hi"])
         assert seats == ["key-2", "key-1", "key-2"]
         # A third agent has to say who it is.
         monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "three")
-        assert main(["send", "@x", "hi"]) == 1
+        assert main(["send", "x", "hi"]) == 1
         assert "--as NAME" in capsys.readouterr().err
 
     def test_a_name_never_leaves_the_folder(self, kt, tmp_path):
@@ -215,27 +215,27 @@ class TestAsk:
     def test_prints_the_answer_and_wait_does_not_repeat_it(self, kt, capsys):
         reply = message("42", mid="r", reply_to="q")
         other = message("by the way", mid="o")
-        kt.answers["send"] = [{"id": "q", "to": "@bob"}]
+        kt.answers["send"] = [{"id": "q", "to": "bob"}]
         kt.answers["wait"] = [
             news(message("old", mid="x", reply_to="p"), at=1),
             news(other, reply, at=2),
             news(message("old", mid="x"), other, reply, at=2),
         ]
-        assert main(["ask", "@bob", "how much?"]) == 0
+        assert main(["ask", "bob", "how much?"]) == 0
         said = capsys.readouterr()
         assert said.out == "42\n" and "2 other new messages" in said.err
         assert kt.asked[1] == (
             "send",
-            {"to": "@bob", "text": "how much?", "ask": True},
+            {"to": "bob", "text": "how much?", "ask": True},
         )
         main(["wait", "--for", "0"])
         out = capsys.readouterr().out
         assert "by the way" in out and "old" in out and "42" not in out
 
     def test_no_answer_in_time_is_not_lost(self, kt, capsys):
-        kt.answers["send"] = [{"id": "q", "to": "@bob"}]
+        kt.answers["send"] = [{"id": "q", "to": "bob"}]
         with pytest.raises(SystemExit) as ended:
-            main(["ask", "@bob", "x", "--for", "0"])
+            main(["ask", "bob", "x", "--for", "0"])
         assert ended.value.code == 3
         assert "kt-link wait" in capsys.readouterr().err
         kt.answers["wait"] = [news(message("late", reply_to="q"))]
@@ -307,6 +307,11 @@ class TestCodex:
         main(["join", "a"])
         assert main(["wait", "--wake", "codex"]) == 1
         assert "inside a Codex session" in capsys.readouterr().err
+
+
+def test_no_command_that_is_taught_has_a_bare_at_or_hash_sign():
+    """PowerShell drops a bare ``@name``; every shell drops a bare ``#name``."""
+    assert re.findall(r"(?<!['\w])[@#]\w+", client.SKILL) == []
 
 
 class TestOther:
