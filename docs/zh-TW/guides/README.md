@@ -30,7 +30,7 @@ tags:
 ## 存續
 
 - [工作階段與恢復](sessions.md)：`.kohakutr` 檔案怎麼運作、如何恢復生物、怎麼重播對話歷史。
-- [記憶](memory.md)：工作階段上的 FTS5 + vector 搜尋、embedding 提供者、檢索模式。
+- [歷史搜尋](history-search.md)：工作階段上的 FTS5 + vector 搜尋、embedding 提供者、檢索模式。
 
 ## 擴充
 

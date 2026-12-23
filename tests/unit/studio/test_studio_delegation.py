@@ -120,12 +120,12 @@ class TestSessionsCtlForward:
         assert result is False
 
 
-# ── sessions.search_memory — async forwarder ───────────────────
+# ── sessions.search_history — async forwarder ───────────────────
 
 
-class TestSessionsSearchMemoryForward:
-    async def test_search_memory_is_awaitable_and_yields_a_payload(self, tmp_path):
-        # Regression guard for B-studio-3: search_memory must be an
+class TestSessionsSearchHistoryForward:
+    async def test_search_history_is_awaitable_and_yields_a_payload(self, tmp_path):
+        # Regression guard for B-studio-3: search_history must be an
         # awaitable that resolves to the documented dict payload — not a
         # sync method handing back a bare coroutine.
         from kohakuterrarium.session.store import SessionStore
@@ -139,7 +139,7 @@ class TestSessionsSearchMemoryForward:
 
         s = Studio()
         try:
-            result = await s.sessions.search_memory(
+            result = await s.sessions.search_history(
                 path,
                 "nothing-matches-this-query",
                 mode="fts",
@@ -152,6 +152,8 @@ class TestSessionsSearchMemoryForward:
             assert isinstance(result, dict)
             assert result["count"] == 0
             assert result["query"] == "nothing-matches-this-query"
+            by_former_name = await s.sessions.search_memory(path, "later", mode="fts")
+            assert by_former_name["count"] == 1
         finally:
             await s.shutdown()
 

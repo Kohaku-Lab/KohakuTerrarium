@@ -139,7 +139,7 @@ import { useI18n } from "@/utils/i18n"
  * history or resume it (on the machine it last ran on unless another is
  * picked), or open it when it runs already. Each row shows the name, status, one-line summary and shape; its
  * chevron quotes the latest exchanges. Also renames, edits or regenerates the
- * summary, builds memory embeddings and deletes. A project filter and a
+ * summary, builds search indexes and deletes. A project filter and a
  * grouping by project live on the tab, so the sidebar's "Show all" lands
  * filtered and a reload keeps both.
  */

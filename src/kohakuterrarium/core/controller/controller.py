@@ -275,7 +275,7 @@ class Controller:
 
     def _get_parser(self) -> StreamParser:
         """Build a parser from the registry's current callable surface."""
-        known_tools = set(self.registry.list_tools())
+        known_tools = self.registry.callable_names()
         known_subagents = set(self.registry.list_subagents())
 
         # Resolve tool format for parser
@@ -508,7 +508,11 @@ class Controller:
                     )
                 else:
                     pending_native_events.append(
-                        ToolCallEvent(name=tc.name, args=call_args, raw=tc.arguments)
+                        ToolCallEvent(
+                            name=self.registry.current_name(tc.name),
+                            args=call_args,
+                            raw=tc.arguments,
+                        )
                     )
             append_kwargs["tool_calls"] = tool_calls_data
 

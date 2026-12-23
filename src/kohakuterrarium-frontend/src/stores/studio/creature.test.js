@@ -100,34 +100,34 @@ describe("creature store — load + derived", () => {
     creatureAPI.load.mockResolvedValueOnce(FIXTURE)
     const s = useStudioCreatureStore()
     await s.load("alpha")
-    s.patch("memory.embedding.provider", "model2vec")
-    s.patch("memory.embedding.model", "@retrieval")
-    expect(s.draft.config.memory.embedding.provider).toBe("model2vec")
-    expect(s.draft.config.memory.embedding.model).toBe("@retrieval")
+    s.patch("history.embedding.provider", "model2vec")
+    s.patch("history.embedding.model", "@retrieval")
+    expect(s.draft.config.history.embedding.provider).toBe("model2vec")
+    expect(s.draft.config.history.embedding.model).toBe("@retrieval")
   })
 
   it("patch(undefined) on a nested leaf cascade-deletes empty ancestors", async () => {
     creatureAPI.load.mockResolvedValueOnce(FIXTURE)
     const s = useStudioCreatureStore()
     await s.load("alpha")
-    // Start with a nested memory config
-    s.patch("memory.embedding.provider", "model2vec")
-    expect(s.draft.config.memory?.embedding?.provider).toBe("model2vec")
-    // Clearing the only leaf should drop embedding AND memory entirely
-    s.patch("memory.embedding.provider", undefined)
-    expect(s.draft.config.memory).toBeUndefined()
+    // Start with a nested history config
+    s.patch("history.embedding.provider", "model2vec")
+    expect(s.draft.config.history?.embedding?.provider).toBe("model2vec")
+    // Clearing the only leaf should drop embedding AND history entirely
+    s.patch("history.embedding.provider", undefined)
+    expect(s.draft.config.history).toBeUndefined()
   })
 
   it("cascade-delete stops at the first non-empty ancestor", async () => {
     creatureAPI.load.mockResolvedValueOnce(FIXTURE)
     const s = useStudioCreatureStore()
     await s.load("alpha")
-    s.patch("memory.embedding.provider", "model2vec")
-    s.patch("memory.other_setting", "keep")
-    s.patch("memory.embedding.provider", undefined)
-    // `memory.embedding` was empty after provider went → dropped.
-    // `memory` still has other_setting → kept.
-    expect(s.draft.config.memory).toEqual({ other_setting: "keep" })
+    s.patch("history.embedding.provider", "model2vec")
+    s.patch("history.other_setting", "keep")
+    s.patch("history.embedding.provider", undefined)
+    // `history.embedding` was empty after provider went → dropped.
+    // `history` still has other_setting → kept.
+    expect(s.draft.config.history).toEqual({ other_setting: "keep" })
   })
 })
 

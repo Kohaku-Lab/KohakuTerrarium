@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from kohakuterrarium.session.memory.index import SessionMemory
+from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.store import SessionStore
 
 
@@ -86,7 +86,7 @@ def test_first_index_does_not_rewrite_pages_per_row(tmp_path):
                 branch_id=1,
             )
         store.checkpoint()
-        memory = SessionMemory(store.path, store=store)
+        memory = HistoryIndex(store.path, store=store)
         indexed = []
         frames = _frames_of(
             store,
