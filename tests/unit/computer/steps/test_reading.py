@@ -114,6 +114,8 @@ async def test_a_line_that_cannot_be_read_says_no_text(desktop, until, goes_on):
     assert goes_on or f"Save {UNREAD} Close" in report.stopped
     report = await go(desktop, on("read"))
     assert clicked(desktop) == [] and "longer line" not in report.stopped
+    await go(desktop, on("  "))
+    assert clicked(desktop) == []
 
 
 @pytest.mark.parametrize("text", ["File Edit", "Two lines of one text"])

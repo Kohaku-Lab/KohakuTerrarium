@@ -61,7 +61,8 @@ def places_of(text: str, lines: list[Words]) -> Found:
     count only when there is no such line. Where one box holds more than the words
     asked for, their place in it is not known.
     """
-    wanted = _tokens(text)
+    if not (wanted := _tokens(text)):
+        return Found([], [])
     lines = in_reading_order(lines)
     just_these = [Spot(_box([line])) for line in lines if _tokens(line.text) == wanted]
     if just_these:

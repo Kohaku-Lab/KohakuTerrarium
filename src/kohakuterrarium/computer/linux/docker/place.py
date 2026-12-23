@@ -34,8 +34,7 @@ SHARED_MEMORY = "1g"
 START_S = 60.0
 STOP_S = 30.0
 SIZE_S = 120.0
-IMAGE_MB = 2100
-READER_MB = 100
+IMAGE_MB, READER_MB = 2200, 60
 HAND_COMMAND = ("sh", "/opt/kt-system/hand.sh")
 
 

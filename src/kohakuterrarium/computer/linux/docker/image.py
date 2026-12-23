@@ -13,6 +13,8 @@ REPOSITORY = "kohakuterrarium-desktop"
 _STAGE = re.compile(r"^#\d+ \[(?:[\w-]+ +)?(\d+)/(\d+)\]")
 # The step after which only the good reader of words is missing.
 _READER = re.compile(r"^#\d+ \[.+\] RUN .*reader\.sh")
+# What a step wrote, after the seconds since it began.
+_SAID = re.compile(r"^#\d+ \d+\.\d+ (.+)")
 
 
 class DesktopImage:
@@ -56,10 +58,13 @@ class DesktopImage:
         return [name for name in listed.split() if not name.endswith(":<none>")]
 
     async def _build(self, report: Report) -> None:
-        only_the_reader = False
+        only_the_reader, said = False, ""
 
         def note(line: str) -> None:
-            nonlocal only_the_reader
+            nonlocal only_the_reader, said
+            if line.startswith("#") and " ERROR: " not in line:
+                wrote = _SAID.match(line)
+                said = wrote[1] if wrote else ""
             only_the_reader = only_the_reader or bool(_READER.match(line))
             if found := _STAGE.match(line):
                 report(f"step {found[1]} of {found[2]}")
@@ -67,14 +72,16 @@ class DesktopImage:
         try:
             await self._make(self.name, "reading", note)
         except DockerError as exc:
+            # docker itself only says that the step failed
+            cause = said or exc
             if not only_the_reader:
                 raise PlaceUnavailableError(
-                    f"the desktop could not be built: {exc}"
+                    f"the desktop could not be built: {cause}"
                 ) from exc
             if self.plain not in await self._listed():
                 await self._make(self.plain, "desktop", note)
             raise PlaceUnavailableError(
-                f"the desktop works, but its good reader of words is missing: {exc}"
+                f"the desktop works, but its good reader of words is missing: {cause}"
             ) from exc
 
     async def _make(self, name: str, stage: str, note: Callable[[str], None]) -> None:

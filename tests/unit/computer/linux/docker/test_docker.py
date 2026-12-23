@@ -64,7 +64,9 @@ class FakeDocker:
                 if "reading" in args:
                     on_line("#9 [reading 2/2] RUN sh /opt/kt-system/reader.sh")
                     if self.reader_fails:
-                        raise DockerError("docker build: could not resolve host")
+                        on_line("#9 0.410 curl: (6) could not resolve host")
+                        on_line('#9 ERROR: process "/bin/sh" did not complete')
+                        raise DockerError("docker build: failed to solve")
                 self.images.insert(0, args[args.index("--tag") + 1])
             case "ps":
                 wanted = next((a for a in args if a.startswith("name=")), None)
