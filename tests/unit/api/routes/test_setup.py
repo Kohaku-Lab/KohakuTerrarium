@@ -33,6 +33,7 @@ CHANGES = (
     "answered",
     "dismiss",
     "reopen",
+    "tutorial",
 )
 
 
@@ -174,8 +175,31 @@ def test_the_approvals_question_is_answered_for_the_whole_kt(host):
     assert client.get("/api/setup").json()["approvals"]["chosen"] == "ask"
 
 
+@pytest.mark.real_llm_provider
+def test_the_tutorial_opens_a_practice_session_and_ends(host):
+    client = host()
+
+    def do(action, **more):
+        answer = client.post("/api/setup/tutorial", json={"action": action, **more})
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+    with client:
+        view = do("start", demo=True)
+        assert view["lesson"]["id"] == "creature" and view["session_id"]
+        assert client.get("/api/setup").json()["step"] == "tutorial"
+        assert do("act")["todo"]["send"] == "What is in this folder?"
+        assert do("done", lesson="creature")["lesson"]["done"]
+        assert do("next")["lesson"]["number"] == 2
+        assert do("leave")["lesson"] is None
+        assert client.get("/api/setup/tutorial").json()["session_id"]
+        assert not do("remove")["session_id"]
+
+
 def test_wrong_choices_are_refused(host):
     client = host()
+    body = {"action": "x"}
+    assert client.post("/api/setup/tutorial", json=body).status_code == 400
     assert client.post("/api/setup/approvals", json={"choice": "x"}).status_code == 400
     assert client.post("/api/setup/connect", json={"kind": "x"}).status_code == 400
     assert client.post("/api/setup/start", json={"choice": "x"}).status_code == 400

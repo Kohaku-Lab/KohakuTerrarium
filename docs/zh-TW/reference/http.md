@@ -53,6 +53,8 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 | `POST /api/setup/code` | 交出登入頁面顯示的代碼：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | creature 改東西之前是否先詢問：`{choice}` 為 `ask` 或 `free`。`free` 對正在執行的 creature 也生效。 |
 | `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`。回傳 `{creature, folder, message}`。 |
+| `GET /api/setup/tutorial` | 練習用的工作階段與目前這一課：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
+| `POST /api/setup/tutorial` | 教學的一步：`{action, demo?, lesson?}`。`start` 開啟練習的工作階段，`act` 做這一課的動作，`done` 標記 `lesson` 完成，`next` 到下一課，`leave` 結束，`remove` 刪除練習資料夾。回傳同樣的內容；`act` 之後 `todo` 是 `{session_id, send, open}`：要送給生物的訊息，或要顯示的東西。 |
 | `POST /api/setup/answered` | 第一個問題已得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供設定。 |
 | `POST /api/setup/withdraw` | 不再使用另一個程式的登入：`{source}`。 |

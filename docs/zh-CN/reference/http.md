@@ -50,6 +50,8 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 | `POST /api/setup/code` | 交出登录页面显示的代码：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | creature 改东西之前是否先询问：`{choice}` 为 `ask` 或 `free`。`free` 对正在运行的 creature 也生效。 |
 | `POST /api/setup/start` | 准备第一只生物：`{choice}` 为 `ready` 或 `own`。返回 `{creature, folder, message}`。 |
+| `GET /api/setup/tutorial` | 练习用的会话与当前这一课：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
+| `POST /api/setup/tutorial` | 教学的一步：`{action, demo?, lesson?}`。`start` 打开练习会话，`act` 做这一课的动作，`done` 标记 `lesson` 完成，`next` 到下一课，`leave` 结束，`remove` 删除练习文件夹。返回同样的内容；`act` 之后 `todo` 是 `{session_id, send, open}`：要发给生物的消息，或要显示的东西。 |
 | `POST /api/setup/answered` | 第一个问题已得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供设置。 |
 | `POST /api/setup/withdraw` | 不再使用另一个程序的登录：`{source}`。 |

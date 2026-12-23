@@ -1,0 +1,99 @@
+"""Demo mode: the script in each language, and what it is not."""
+
+import json
+
+import pytest
+
+from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
+from kohakuterrarium.llm.demo.profile import demo_profile, demo_selector, is_demo
+from kohakuterrarium.llm.demo.provider import DemoProvider
+from kohakuterrarium.llm.demo.script import CHECK_DONE, script
+from kohakuterrarium.llm.message import Message
+from kohakuterrarium.llm.profiles.resolve import (
+    get_default_model,
+    list_all,
+    set_default_model,
+)
+
+pytestmark = pytest.mark.real_llm_provider
+
+LANGS = ("en", "zh-CN", "zh-TW")
+
+
+@pytest.fixture(autouse=True)
+def quick(monkeypatch):
+    monkeypatch.setattr(DemoProvider, "chunk_seconds", 0)
+
+
+async def _reply(provider, *messages):
+    text = "".join([part async for part in provider.chat(list(messages))])
+    calls = [
+        (call.name, json.loads(call.arguments)) for call in provider.last_tool_calls
+    ]
+    return text, calls
+
+
+def _user(text):
+    return {"role": "user", "content": text}
+
+
+CALLED = {"role": "assistant", "content": ""}
+
+
+@pytest.mark.parametrize("lang", LANGS)
+async def test_every_message_of_the_user_has_its_own_answer(lang):
+    words = script(lang)
+    provider = DemoProvider(lang)
+    answers = {
+        name: await _reply(provider, _user(said)) for name, said in words.send.items()
+    }
+    assert set(answers) == {"look", "list", "review", "check", "meanwhile"}
+    assert all(text or calls for text, calls in answers.values())
+    assert words.free not in {text for text, _ in answers.values()}
+    notes = next(iter(words.files))
+    look = _user(words.send["look"])
+    assert (await _reply(provider, look, CALLED))[1] == [("read", {"path": notes})]
+    text, calls = await _reply(provider, look, CALLED, CALLED)
+    assert calls == [] and all(name in text for name in words.files)
+    assert answers["list"][1][0][1]["path"] == words.list_file
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_no_message_is_taken_for_another_one(lang):
+    parts = script(lang).parts
+    for part in parts:
+        others = [other for other in parts if other is not part]
+        assert not any(other.answers in part.answers for other in others)
+
+
+async def test_what_is_outside_the_script_gets_one_fixed_line():
+    provider = DemoProvider("en")
+    assert await _reply(provider, _user("What is 2+2?")) == (script("en").free, [])
+    done = Message(role="user", content=f"[Tool x completed]\n{CHECK_DONE}")
+    assert "in the background is done" in (await _reply(provider, done))[0]
+    complete = await provider.chat_complete([_user("hello")])
+    assert complete.content == script("en").free
+
+
+async def test_a_refused_file_becomes_text():
+    provider = DemoProvider("en")
+    asked = _user(script("en").send["list"])
+    for said, starts in (
+        ("Created list.md", "Done."),
+        ("ERROR: permgate: tool", "All"),
+    ):
+        result = {"role": "tool", "content": said}
+        text, _ = await _reply(provider, asked, CALLED, result)
+        assert text.startswith(starts)
+
+
+def test_the_demo_is_found_by_name_only():
+    selector = demo_selector("zh-TW")
+    provider = create_llm_from_profile_name(selector)
+    assert isinstance(provider, DemoProvider) and provider.script_language == "zh-TW"
+    assert demo_profile(demo_selector("fr")).name == demo_selector("en")
+    assert is_demo(selector) and not is_demo("openai/demo")
+    assert "demo" not in {entry["provider"] for entry in list_all()}
+    with pytest.raises(ValueError, match="demo"):
+        set_default_model(selector)
+    assert not is_demo(get_default_model())

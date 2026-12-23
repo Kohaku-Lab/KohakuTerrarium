@@ -8,10 +8,12 @@ import pytest
 import kohakuterrarium.builtins.ktui.setup.attempt as attempt_mod
 import kohakuterrarium.builtins.ktui.setup.setup as mod
 from kohakuterrarium.builtins.ktui.setup.attempt import AttemptCard
-from kohakuterrarium.builtins.ktui.setup.steps import Steps
+from kohakuterrarium.builtins.ktui.setup.steps import DEMO, Steps
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
+from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.studio.setup import approvals, state
 from kohakuterrarium.studio.setup.flow import SetupFlow
+from kohakuterrarium.studio.setup.start import practice_folder
 
 CODEX = {
     "id": "login",
@@ -28,7 +30,7 @@ class _Shell:
     def __init__(self, *answers):
         self.answers = list(answers)
         self.panels, self.sent, self.notices, self.queued = [], [], [], []
-        self.engine = SimpleNamespace()
+        self.engine = SimpleNamespace(list_creatures=list)
         self.creature = SimpleNamespace(creature_id="c")
         self.agent = SimpleNamespace(llm=DeferredLLMProvider("no key. Do this."))
         self.focused = self.view = self.interactions = self.app = self
@@ -82,7 +84,8 @@ def view(monkeypatch):
     ]
     question = {"title": {"text": "Ask?"}, "options": options}
     shown["approvals"] = {**question, "answered": True}
-    shown["texts"] = {"found": {"text": "Found"}, "other": {"text": "Other"}}
+    names = ("found", "other", "demo", "demo_title", "tutorial", "tutorial_title")
+    shown["texts"] = {name: {"text": name} for name in names}
 
     async def look(self, lang, **_):
         return shown
@@ -184,14 +187,32 @@ async def test_a_creature_of_its_own_starts_in_a_new_session(view, monkeypatch):
     assert following.notices == ["one"] and following.draft == ""
 
 
+@pytest.mark.parametrize("path", ["list", "problem"])
+async def test_the_demo_opens_in_the_practice_folder(view, monkeypatch, path):
+    async def connect(self, source):
+        return DEMO
+
+    monkeypatch.setattr(Steps, "connect", connect)
+    shell = _Shell()
+    _, task = await _offered(shell)
+    shell.asked.put_nowait(mod.LESSONS if path == "list" else "login")
+    await asyncio.wait_for(task, 5)
+    assert shell.left and shell.next_folder == str(practice_folder())
+    assert shell.next_creature.endswith("guide")
+    assert state.load().lesson == "creature"
+
+
+@pytest.mark.real_llm_provider
 async def test_only_an_answer_counts_as_the_first_one():
     shell = _Shell()
     shell.spawn = asyncio.ensure_future
     setup = mod.Setup(shell)
-    setup.turn_finished(SimpleNamespace(_last_turn_text=[]))
+    demo = DemoProvider("en")
+    setup.turn_finished(SimpleNamespace(llm=object(), _last_turn_text=[]))
+    setup.turn_finished(SimpleNamespace(llm=demo, _last_turn_text=["hi"]))
     await asyncio.sleep(0.05)
     assert not state.load().first_answer
-    setup.turn_finished(SimpleNamespace(_last_turn_text=["hi"]))
+    setup.turn_finished(SimpleNamespace(llm=object(), _last_turn_text=["hi"]))
     await asyncio.gather(*asyncio.all_tasks() - {asyncio.current_task()})
     assert state.load().first_answer
 

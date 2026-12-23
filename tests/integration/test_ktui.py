@@ -36,6 +36,7 @@ from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputCo
 from kohakuterrarium.core.jobs.job import JobState
 from kohakuterrarium.llm.codex import auth as codex_auth
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
+from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import load_presets, save_backend
 from kohakuterrarium.llm.profiles.types import LLMBackend
@@ -51,7 +52,10 @@ from kohakuterrarium.terrarium.engine.cli.ktui_remote import redraw
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.studio.setup import approvals
+from kohakuterrarium.studio.setup import state as setup_state
 from kohakuterrarium.studio.setup.detect import local_servers, logins
+from kohakuterrarium.studio.setup.start import practice_folder
+from kohakuterrarium.studio.setup.tutorial import run as tutorial
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from tests.helpers.fake_model_server import fake_model_server
@@ -439,6 +443,86 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             assert "who are you" in str(asked[-1])
             shell.exit()
             await asyncio.wait_for(run, 10)
+
+
+async def _lessons(monkeypatch, tmp_path) -> None:
+    """Without a model the tutorial plays its script: five lessons, one waiting question
+    each, the last one in the session that was closed and resumed."""
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "learner"))
+    monkeypatch.setenv("LC_ALL", "en")
+    monkeypatch.setattr(DemoProvider, "chunk_seconds", 0)
+    home = tutorial.begin("en")
+    app = App(backend="test", size=(120, 44), interrupt="event")
+
+    def screen() -> str:
+        return "\n".join(app.screen())
+
+    async def next_step(title: str, action: str) -> None:
+        await _until(lambda: title in screen(), title)
+        await asyncio.sleep(0.6)
+        app.inject({"key": "f2"})
+        await _until(lambda: action in screen(), action)
+        app.inject({"key": "enter"})
+
+    saved = tmp_path / "practice-sessions"
+    async with Terrarium(session_dir=str(saved)) as engine:
+        guide = await engine.add_creature(
+            str(home), pwd=str(practice_folder()), io="none"
+        )
+        shell = KtuiShell(
+            engine, guide.creature_id, KtuiConfig(renderer="fullscreen"), app=app
+        )
+        shell.attach(guide)
+        running = asyncio.create_task(shell.run())
+        await next_step("1/5  Creatures", "Ask what is in the folder")
+        await _until(lambda: "There are three files" in screen(), "the answer")
+        await next_step("1/5  Creatures", "See what guide has")
+        await _until(lambda: "practice_check" in screen(), "the card")
+        app.inject({"key": "enter"})
+        await next_step("1/5  Creatures", "Next lesson")
+
+        await next_step("2/5  Tools", "Ask it to write a file")
+        await _until(lambda: "[ ] Reply to Robin" in screen(), "what it would write")
+        assert not (practice_folder() / "list.md").exists()
+        await asyncio.sleep(0.6)
+        app.inject({"key": "f2"})
+        await _until(lambda: "Allow once" in screen(), "the answers")
+        app.inject({"key": "down"}, {"key": "enter"})
+        await _until(lambda: "Five tasks are in" in screen(), "the file")
+        assert (practice_folder() / "list.md").is_file()
+        await next_step("2/5  Tools", "Next lesson")
+
+        await next_step("3/5  Channels", "Add reviewer and ask it")
+        await _until(lambda: "found a task I missed" in screen(), "the reviewer")
+        await next_step("3/5  Channels", "Next lesson")
+
+        await next_step("4/5  Background", "Start a check")
+        await _until(lambda: "running in background" in screen(), "the job")
+        await next_step("4/5  Background", "Ask something else")
+        await _until(lambda: "Reply to Robin first" in screen(), "the answer meanwhile")
+        assert guide.agent.executor.get_running_jobs()
+        await next_step("4/5  Background", "Next lesson")
+
+        await next_step("5/5  Sessions", "Stop it and come back")
+        await asyncio.wait_for(running, 10)
+        assert Path(shell.next_session).is_file()
+    assert not setup_state.load().first_answer, "a demo is no answer"
+
+    app = App(backend="test", size=(120, 44), interrupt="event")
+    async with Terrarium(session_dir=str(saved)) as engine:
+        graph = await engine.adopt_session(shell.next_session)
+        guide = next(c for c in engine.list_creatures() if c.name == "guide")
+        assert guide.graph_id == graph
+        shell = KtuiShell(
+            engine, guide.creature_id, KtuiConfig(renderer="fullscreen"), app=app
+        )
+        shell.attach(guide)
+        running = asyncio.create_task(shell.run())
+        await next_step("5/5  Sessions", "Finish")
+        await _until(lambda: "Use KT from your phone" in screen(), "what comes next")
+        assert setup_state.load().lesson == ""
+        shell.exit()
+        await asyncio.wait_for(running, 10)
 
 
 async def _read_a_running_job(shell: KtuiShell, app: App, name: str) -> None:
@@ -1077,6 +1161,8 @@ class TestKtuiWorkflow:
                 creature.agent.output_router.default_output is not shell.focused.output
             )
         await _first_run(monkeypatch, tmp_path)
+        with real_llm_providers():
+            await _lessons(monkeypatch, tmp_path)
 
     @pytest.mark.timeout(120)
     async def test_second_creature_buffers_until_focused(self, monkeypatch, tmp_path):

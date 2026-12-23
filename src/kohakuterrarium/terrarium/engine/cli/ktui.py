@@ -77,7 +77,7 @@ async def run_engine_with_ktui(
         if shell.next_session:
             request_session(shell.next_session)
         if shell.next_creature:
-            request_creature(shell.next_creature, shell.draft)
+            request_creature(shell.next_creature, shell.draft, shell.next_folder)
     finally:
         shell.chrome.release()
         if store is not None:

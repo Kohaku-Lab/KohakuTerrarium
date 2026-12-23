@@ -1,0 +1,101 @@
+"""The practice folder and the place in the tutorial."""
+
+import pytest
+import yaml
+
+from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.llm.demo.script import CHECK_DONE, script
+from kohakuterrarium.studio.setup import readiness, state
+from kohakuterrarium.studio.setup.texts import LANGUAGES
+from kohakuterrarium.studio.setup.tutorial import practice, run
+from kohakuterrarium.studio.setup.tutorial.check import PracticeCheck
+from kohakuterrarium.studio.setup.tutorial.lessons import LESSONS
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+
+
+def _model_of(name):
+    config = practice.creature_folder(name) / "config.yaml"
+    return yaml.safe_load(config.read_text("utf-8")).get("controller", {}).get("llm")
+
+
+def test_the_practice_files_are_put_back_and_nothing_else_is_touched():
+    home = run.begin("zh_TW.UTF-8", demo=True)
+    folder, words = practice.practice_folder(), script("zh-TW")
+    assert load_agent_config(home).name == "guide"
+    (folder / words.list_file).write_text("old", encoding="utf-8")
+    (folder / next(iter(words.files))).write_text("changed", encoding="utf-8")
+    (folder / "mine.txt").write_text("mine", encoding="utf-8")
+    run.begin("zh-TW")
+    assert not (folder / words.list_file).exists()
+    assert (folder / "mine.txt").read_text("utf-8") == "mine"
+    for name, content in words.files.items():
+        assert (folder / name).read_text("utf-8") == content
+    practice.remove()
+    assert not folder.exists() and folder.parent.exists()
+
+
+@pytest.mark.parametrize("model", ["", "openai/gpt"])
+def test_without_a_model_it_is_the_demo(monkeypatch, model):
+    monkeypatch.setattr(readiness, "usable_model", lambda: model)
+    run.begin("en")
+    demo = None if model else "demo/demo-en"
+    assert [_model_of(name) for name in ("guide", "reviewer")] == [demo, demo]
+    run.begin("en", demo=True)
+    assert _model_of("guide") == "demo/demo-en"
+
+
+def test_lessons_are_skipped_finished_and_left():
+    run.begin("en")
+    run.finish("creature")
+    run.finish("creature")
+    assert state.load().lessons_done == ("creature",)
+    seen = [state.load().lesson]
+    while name := run.go_on():
+        seen.append(name)
+    assert seen == [item.id for item in LESSONS]
+    run.begin("en")
+    assert state.load().lessons_done == ()
+    run.leave()
+    assert state.load().lesson == "" and practice.practice_folder().is_dir()
+    with pytest.raises(InvalidRequestError):
+        run.finish("nothing")
+
+
+def test_every_step_has_a_text():
+    for texts in LANGUAGES.values():
+        for item in LESSONS:
+            assert texts[f"lesson.{item.id}.title"] and texts[f"lesson.{item.id}.say"]
+            assert all(texts[f"lesson.step.{step.name}"] for step in item.steps)
+    assert [message for _, message in run.outline("en")][0] == "What is in this folder?"
+
+
+async def test_without_a_practice_session_there_is_nothing_to_do():
+    async with Terrarium() as engine:
+        lessons = run.Tutorial(LocalTerrariumService(engine))
+        view = await lessons.view("en")
+        assert (view["session_id"], view["lesson"], view["demo"]) == ("", None, False)
+        with pytest.raises(NotFoundError):
+            await lessons.act("en")
+
+
+async def test_a_host_that_only_coordinates_has_no_tutorial():
+    class Host:
+        def connected_nodes(self):
+            return []
+
+    lessons = run.Tutorial(Host())
+    assert not (await lessons.view("en"))["available"]
+    with pytest.raises(InvalidRequestError):
+        await lessons.start("en")
+
+
+async def test_the_long_check_changes_nothing(monkeypatch, tmp_path):
+    monkeypatch.setattr(PracticeCheck, "seconds", 0)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "a.txt").write_text("a", encoding="utf-8")
+    tool = PracticeCheck()
+    assert tool.changes_nothing and tool.supports_background
+    result = await tool.execute({}, context=None)
+    assert result.output == f"{CHECK_DONE}\na.txt"

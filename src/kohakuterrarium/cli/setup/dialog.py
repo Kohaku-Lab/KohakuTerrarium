@@ -18,7 +18,7 @@ from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.utils.config_dir import config_path
 
-_HIDDEN = ("demo",)
+DEMO = {"type": "demo"}
 
 
 class Dialog:
@@ -30,9 +30,11 @@ class Dialog:
         self._lang = lang
 
     def connect(self) -> dict[str, Any]:
-        """Ask until something answers; returns the ``done`` event."""
+        """Ask until something answers; returns the ``done`` event, or ``DEMO``."""
         while True:
             request = self._choose_source()
+            if request is DEMO:
+                return DEMO
             while request is not None:
                 event = self._attempt(request)
                 match event["type"]:
@@ -45,6 +47,8 @@ class Dialog:
                         request = changed(request, "choose_model", models[picked])
                     case _:
                         request = self._after_problem(request, event["problem"])
+                        if request is DEMO:
+                            return DEMO
 
     def choose_approvals(self) -> None:
         """Ask once whether creatures ask before they change something."""
@@ -62,24 +66,29 @@ class Dialog:
         self._flow.choose_approvals(question["options"][picked]["id"])
 
     def choose_creature(self) -> str:
-        """Ask how to begin and return the creature to start with."""
+        """Ask how to begin; the creature to start with, empty for the tutorial."""
         view = asyncio.run(self._flow.view(self._lang))
         start = view["start"]
         options = [
             f"{option['title']['text']}\n     {option['detail']['text']}"
             for option in start["options"]
         ]
-        self._prompts.say()
-        picked = start["options"][self._prompts.pick(start["title"]["text"], options)][
-            "id"
+        lessons = [
+            view["texts"][name]["text"] for name in ("tutorial_title", "tutorial")
         ]
+        options.append("\n     ".join(lessons))
+        self._prompts.say()
+        number = self._prompts.pick(start["title"]["text"], options)
+        if number == len(start["options"]):
+            return ""
+        picked = start["options"][number]["id"]
         if picked == "ready" and not start["available"]:
             self._prompts.say(
                 self._prompts.text("cli.installing", package=start["package"])
             )
         return asyncio.run(self._flow.choose_start(picked))
 
-    def _choose_source(self) -> ConnectRequest | None:
+    def _choose_source(self) -> ConnectRequest | dict[str, Any] | None:
         view = asyncio.run(self._flow.view(self._lang, here=Path.cwd(), search=True))
         texts = view["texts"]
         say = self._prompts.say
@@ -94,7 +103,11 @@ class Dialog:
             say(f"  {number}. {source['title']['text']}")
             say(f"     {described(source)}")
         say()
-        return self._request(sources[self._prompts.choose(sources)])
+        say(f"  {len(sources) + 1}. {texts['demo_title']['text']}")
+        say(f"     {texts['demo']['text']}")
+        say()
+        number = self._prompts.choose([*sources, DEMO])
+        return DEMO if number == len(sources) else self._request(sources[number])
 
     def _request(self, source: dict[str, Any]) -> ConnectRequest | None:
         """What to send for a picked source; None goes back to the list."""
@@ -120,11 +133,11 @@ class Dialog:
 
     def _after_problem(
         self, request: ConnectRequest, problem: dict[str, Any]
-    ) -> ConnectRequest | None:
+    ) -> ConnectRequest | dict[str, Any] | None:
         """Carry out an action; None goes back to the list of sources."""
         prompts = self._prompts
         print_problem(prompts, problem)
-        actions = [a for a in problem["actions"] if a["id"] not in _HIDDEN]
+        actions = problem["actions"]
         while True:
             labels = [action["label"] for action in actions]
             prompts.say()
@@ -132,6 +145,8 @@ class Dialog:
             match action["id"]:
                 case "retry" | "new_code":
                     return request
+                case "demo":
+                    return DEMO
                 case "edit_key":
                     key = prompts.secret(prompts.text("cli.key"))
                     return changed(request, "edit_key", key)
@@ -164,4 +179,4 @@ class Dialog:
         return models[self._prompts.pick(action["label"], models)]
 
 
-__all__ = ["Dialog"]
+__all__ = ["DEMO", "Dialog"]

@@ -57,6 +57,7 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.session import job_reaper, run_state
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.packages.locations import ensure_local_project
+from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence import store as _persistence_store_mod
@@ -83,6 +84,8 @@ from kohakuterrarium.studio.sessions.live.run_classes import CONTINUE_NUDGE
 from kohakuterrarium.studio.setup.approvals import choose
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.detect import local_servers
+from kohakuterrarium.studio.setup.start import practice_folder
+from kohakuterrarium.studio.setup.tutorial import run as lessons
 
 from tests.helpers.fake_model_server import fake_model_server
 from tests.helpers.kt_biome import find_kt_biome_source
@@ -190,6 +193,62 @@ async def _drain_chat(
     async for chunk in studio.sessions.chat.chat(session_id, creature_id, msg):
         chunks.append(chunk)
     return "".join(chunks)
+
+
+async def _take_the_tutorial(studio: Studio) -> None:
+    """Every lesson as a screen leads through it: its button until the session shows that
+    it happened, then the next one. The write is refused."""
+    tutorial = studio.tutorial
+    view = await tutorial.start("zh-TW", demo=True)
+    folder = practice_folder()
+    assert view["demo"] and (await studio.setup.view("en"))["step"] == "tutorial"
+    steps, sessions = [], {view["session_id"]}
+
+    async def refuse() -> None:
+        while True:
+            if (guide := tutorial.guide()) is not None:
+                router = guide.agent.output_router
+                for asked in list(router._pending_replies):
+                    router.submit_reply(UIReply(event_id=asked, action_id="deny"))
+            await asyncio.sleep(0.02)
+
+    person = asyncio.create_task(refuse())
+    try:
+        while (now := view["lesson"]) is not None:
+            if now["done"]:
+                lessons.go_on()
+            elif steps[-1:] == [now["step"]]:
+                await asyncio.sleep(0.05)
+            else:
+                steps.append(now["step"])
+                todo = await tutorial.act("en")
+                sessions.add(todo["session_id"])
+                if todo["send"]:
+                    said = await _drain_chat(
+                        studio, todo["session_id"], view["creature_id"], todo["send"]
+                    )
+                    assert said, "the script answers in the language it began in"
+                if todo["open"]:
+                    lessons.finish("creature")
+            view = await tutorial.view("zh-TW")
+    finally:
+        person.cancel()
+    assert steps == [
+        "look",
+        "creature",
+        "list",
+        "review",
+        "check",
+        "meanwhile",
+        "session",
+    ]
+    assert not (folder / "清單.md").exists() and (folder / "待辦.txt").is_file()
+    guide = tutorial.guide()
+    assert guide.graph_id == view["session_id"]
+    said = str(guide.agent.controller.conversation.get_messages())
+    assert "好，我不寫" in said and "先回信給小林" in said, "the resumed one"
+    await tutorial.remove()
+    assert not folder.exists() and tutorial.guide() is None
 
 
 def _scaffold_creature(studio: Studio, workspace_root: Path, name: str) -> Path:
@@ -1823,6 +1882,11 @@ class TestStudioIntegration:
                 studio.setup.first_answer()
                 assert (await studio.setup.view("en"))["step"] == "done"
                 await studio.sessions.stop(started.session_id)
+
+                # --- the tutorial, on the demo, through all five lessons ---
+                fresh.setattr(DemoProvider, "chunk_seconds", 0)
+                with real_llm_providers():
+                    await _take_the_tutorial(studio)
 
             # --- identity.keys ------------------------------------------
             studio.identity.keys.set("openai", "sk-key-one-2345")

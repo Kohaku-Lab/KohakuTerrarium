@@ -59,6 +59,10 @@ def build(
             "ready_title": message("view.ready.title", lang),
             "ready": message("view.ready.detail", lang, model=model or _name(creature)),
             "first_message": message("view.first_message", lang),
+            "demo_title": message("view.demo.title", lang),
+            "demo": message("view.demo.detail", lang),
+            "tutorial_title": message("view.tutorial.title", lang),
+            "tutorial": message("view.tutorial.detail", lang),
         },
     }
 
@@ -81,10 +85,10 @@ def build_guest(reason: str, *, lang: str, needed: bool) -> dict[str, Any]:
 
 
 def _step(state: SetupState) -> str:
-    if not readiness.connected(state):
-        return "model"
     if state.lesson:
         return "tutorial"
+    if not readiness.connected(state):
+        return "model"
     return "done" if state.first_answer else "ready"
 
 
