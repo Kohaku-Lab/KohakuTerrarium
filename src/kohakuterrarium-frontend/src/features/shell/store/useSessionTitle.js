@@ -39,8 +39,10 @@ export function useSessionTitle({ target = () => null, savedName = () => null, g
       "",
   )
   const canRename = computed(() => Boolean(saved.value))
+  /** The Gem or outside agent that lives in it. */
+  const keptBy = computed(() => row.value?.kept_by || null)
   async function rename(text) {
     if (!saved.value || !(await projects.renameSession(saved.value, text))) return false
   }
-  return { label, name: shown, canRename, rename }
+  return { label, name: shown, keptBy, canRename, rename }
 }

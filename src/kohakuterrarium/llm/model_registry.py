@@ -652,3 +652,10 @@ def lookup(index: dict[str, VendorModel], model_id: str) -> VendorModel | None:
         if entry is not None:
             return entry
     return None
+
+
+def known_model(model_id: str) -> VendorModel | None:
+    """What the saved catalog says about ``model_id``; never asks the network."""
+    if _cache.index is None:
+        _read_disk()
+    return lookup(_cached_or_empty(), model_id)

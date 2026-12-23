@@ -27,6 +27,15 @@ Concept primer: [plugins](../concepts/modules/plugin.md) and
 [tools](../concepts/modules/tool.md). The plugin owns the browser and
 contributes the tools; nothing about it is built into the framework core.
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line, files |
+|---|---|---|---|
+| Install what it needs | | | `pip install "kohakuterrarium[browser-use]"`, `playwright install chromium` |
+| Switch it on for a running creature, change its options | The session's **Settings** → **Tools & Plugins** → **Plugins** → `browser` | `/plugin` → `browser` | |
+| Default for every new session | Settings → **Tools & Plugins** → **Plugins** → `browser` | | |
+| Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+
 ## Install
 
 The browser is an optional extra. A framework install without it starts
@@ -65,7 +74,7 @@ creature starts.
 ### At runtime
 
 The plugin is discovered for every creature, so it can be switched on in a
-running session: `/plugin enable browser` from the chat, or the Plugins tab in
+running session: `/plugin enable browser` from the chat, or **Settings → Tools & Plugins** of the session in
 the web UI, which can also edit its options. Changed options take effect
 on the next browser call: the current browser closes, and a new one starts with
 the new options once the old one has finished closing (two browsers never run

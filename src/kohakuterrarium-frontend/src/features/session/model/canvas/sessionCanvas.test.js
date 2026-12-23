@@ -1,15 +1,17 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { defineComponent, reactive, ref } from "vue"
+import { defineComponent, h, reactive, ref } from "vue"
 
 vi.mock("@/features/canvas/store/pearlsApi", () => ({
-  pearlsAPI: { session: vi.fn(), list: vi.fn() },
+  pearlsAPI: { session: vi.fn(), list: vi.fn(), make: vi.fn() },
 }))
 
+import { useCodePin } from "@/features/chat/markdown/codePin"
 import { provideSessionCanvas } from "./sessionCanvas.js"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
+import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
 
 const pearl = (id, count = 1) => ({
   pearl_id: id,
@@ -59,12 +61,13 @@ async function open({ phone = false, creatures = [{ name: "lead", creature_id: "
     _browsedBranchByTab: {},
   })
   const instance = ref({ id: "g1", creatures })
-  let ctx, canvas
+  let ctx, canvas, pin
+  const Pin = { setup: () => ((pin = useCodePin()), () => null) }
   const Host = defineComponent({
     setup() {
       ctx = provideSessionV2(createSessionV2({ instance, instanceId: ref("g1"), chat }))
       canvas = provideSessionCanvas(ctx, { phone: ref(phone) })
-      return () => null
+      return () => h(Pin)
     },
   })
   wrapper = mount(Host)
@@ -75,10 +78,33 @@ async function open({ phone = false, creatures = [{ name: "lead", creature_id: "
     vi.advanceTimersByTime(200)
     await flushPromises()
   }
-  return { ctx, canvas, chat, instance, made }
+  return { ctx, canvas, chat, instance, made, pin }
 }
 
 describe("session canvas", () => {
+  it("shows the pearl chosen elsewhere once its lists are there, on a phone too", async () => {
+    const creatures = [
+      { name: "lead", creature_id: "c1" },
+      { name: "scout", creature_id: "c2" },
+    ]
+    listed = { c1: [pearl("img"), pearl("w1")], c2: [pearl("img")] }
+    const wanted = useWantedPearl()
+    wanted.want("g1", { pearlId: "img", creature: "scout" })
+    wanted.want("g2", { pearlId: "w1", creature: "lead" })
+    const { ctx, canvas } = await open({ phone: true, creatures })
+    expect(ctx.side.value.kind).toBe("canvas")
+    expect(canvas.active.value.key).toBe("pearl:scout:img")
+    expect(Object.keys(wanted.bySession)).toEqual(["g2"])
+
+    wanted.want("g1", { pearlId: "w1", creature: "renamed" })
+    await flushPromises()
+    expect(canvas.active.value.key).toBe("pearl:lead:w1")
+    wanted.want("g1", { pearlId: "gone", creature: "lead" })
+    await flushPromises()
+    expect(canvas.active.value.key).toBe("pearl:lead:w1")
+    expect(Object.keys(wanted.bySession)).toEqual(["g2"])
+  })
+
   it("opens for the first pearl only, and only while the side is free", async () => {
     const { ctx, canvas, made } = await open()
     expect(ctx.side.value).toBe(null)
@@ -190,12 +216,42 @@ describe("session canvas", () => {
     expect(canvas.entries.value).toEqual([])
   })
 
-  it("shows a block the user pins", async () => {
+  it("keeps a block the user opens as a pearl of the conversation it is in", async () => {
     listed.c1 = [pearl("w1")]
-    const { ctx, canvas } = await open()
-    canvas.locals.pinBlock({ content: "print(1)", lang: "py" })
+    const creatures = [
+      { name: "lead", creature_id: "c1" },
+      { name: "worker", creature_id: "c2" },
+    ]
+    const { ctx, canvas, chat, pin } = await open({ creatures })
+    const made = { ...pearl("p1"), kind: "code", title: "code.py" }
+    pearlsAPI.make.mockResolvedValue({ recorded: true, pearls: [made], pearl_id: "p1" })
+    ctx.secondFocused.value = true
+    chat.secondTab = "worker"
+    await pin({ content: "print(1)", lang: "py" })
+    expect(pearlsAPI.make.mock.calls).toEqual([
+      [
+        { session: "g1", creature: "c2" },
+        { kind: "code", title: "code.py", content: "print(1)" },
+      ],
+    ])
+    expect(ctx.side.value.kind).toBe("canvas")
+    expect(canvas.active.value.key).toBe("pearl:worker:p1")
+    expect(canvas.locals.artifacts).toEqual([])
+  })
+
+  it("shows a block only here when no session keeps it, or that fails", async () => {
+    const { ctx, canvas, pin } = await open()
+    pearlsAPI.make.mockRejectedValue(new Error("read-only"))
+    await pin({ content: "print(1)", lang: "py" })
     await flushPromises()
     expect(ctx.side.value.kind).toBe("canvas")
     expect(canvas.active.value.local.content).toBe("print(1)")
+
+    pearlsAPI.make.mockClear()
+    canvas.pearls.lists.lead.recorded = false
+    await pin({ content: "print(2)", lang: "py" })
+    await flushPromises()
+    expect(pearlsAPI.make).not.toHaveBeenCalled()
+    expect(canvas.active.value.local.content).toBe("print(2)")
   })
 })

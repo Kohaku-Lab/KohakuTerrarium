@@ -68,7 +68,7 @@ class TestSection:
         part = plugin.presentation_contribution(_context({"kt.ui": 1}))
         assert part == inline_ui_section(on_demand=False, html=False)
         assert part.startswith("### Inline components")
-        assert "show_app" not in part, "the full-page pointer belongs to ui.apps"
+        assert "canvas" not in part, "the full-page pointer belongs to ui.apps"
         assert plugin.presentation_contribution(PluginContext()) is None
         assert plugin.get_prompt_content(_context({"kt.ui": 1})) is None
 

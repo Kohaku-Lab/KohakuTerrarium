@@ -8,9 +8,8 @@ same way it reads an output-wire delivery.
 
 ``send_channel`` is the wired-channel broadcast equivalent: writes to
 the live :class:`ChannelRegistry`, so every listener gets it and
-channel history records it. The caller must be wired as a sender on
-the channel — we surface the available outgoing channels in the
-rejection message.
+channel history records it. An ordinary caller must be wired as a sender
+on the channel; a privileged one sends on every channel of its graph.
 """
 
 import uuid
@@ -26,16 +25,23 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
 )
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
+from kohakuterrarium.terrarium.graph.ownership import channel_users
 from kohakuterrarium.terrarium.tools.across import link_of
 from kohakuterrarium.terrarium.tools.common import (
+    HOST_SILENT,
     err,
     missing_channel_error,
     ok,
     resolve_or_error,
     resolve_target_or_error,
 )
+from kohakuterrarium.terrarium.tools.context import GroupContext
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
-from kohakuterrarium.terrarium.tools.permission import join_refusal, message_refusal
+from kohakuterrarium.terrarium.tools.permission import (
+    join_refusal,
+    message_refusal,
+    sendable_channels,
+)
 
 
 def _with_outside(gctx: Any, refusal: str) -> str:
@@ -117,6 +123,24 @@ class GroupSendTool(BaseTool):
         )
 
 
+async def _reach_elsewhere(gctx: GroupContext, channel: str) -> ToolResult | None:
+    """Bring a channel that only other machines use to a privileged caller's own.
+
+    Returns why it could not be done. None when it is there now, or when there was
+    nothing to do: messages pass once a creature of this machine uses the channel.
+    """
+    if not gctx.caller.is_privileged or channel_users(gctx.graph, channel):
+        return None
+    link = link_of(gctx)
+    if link is None:
+        return None
+    wire = {"action": "wire", "channel": channel, "direction": "send"}
+    done = await link.act(gctx.caller, "group_channel", wire)
+    if done is None:
+        return err(HOST_SILENT)
+    return done if done.error else None
+
+
 @register_builtin("send_channel")
 class SendChannelTool(BaseTool):
 
@@ -153,9 +177,6 @@ class SendChannelTool(BaseTool):
     async def _execute(
         self, args: dict[str, Any], context: ToolContext | None = None
     ) -> ToolResult:
-        # ``send_channel`` is registered on every engine creature; the
-        # send-edge requirement (below) gates calls per-channel rather
-        # than at resolver time.
         gctx, err_result = resolve_or_error(context)
         if err_result is not None:
             return err_result
@@ -163,9 +184,14 @@ class SendChannelTool(BaseTool):
         message = args.get("message")
         if not channel_name or message is None:
             return err("'channel' and 'message' are required")
+        unreached = await _reach_elsewhere(gctx, channel_name)
+        if unreached is None:
+            gctx, err_result = resolve_or_error(context)
+            if err_result is not None:
+                return err_result
         graph = gctx.graph
         if channel_name not in graph.channels:
-            missing = missing_channel_error(graph, channel_name)
+            missing = unreached or missing_channel_error(graph, channel_name)
             store = getattr(gctx.engine, "_session_stores", {}).get(graph.graph_id)
             records = store.load_meta().get("channel_renames", []) if store else []
             environment = gctx.engine._environments.get(graph.graph_id)
@@ -199,10 +225,9 @@ class SendChannelTool(BaseTool):
                     f"channel {channel_name!r} was renamed to {renamed!r}. {missing.error}"
                 )
             return missing
-        try:
-            sends = graph.send_edges[gctx.caller.creature_id]
-        except (AttributeError, KeyError, TypeError):
-            return err("could not verify caller channel permissions; send denied")
+        if unreached is not None:
+            return unreached
+        sends = sendable_channels(gctx)
         if channel_name not in sends:
             closed = join_refusal(gctx, (gctx.caller,), channel_name)
             return err(

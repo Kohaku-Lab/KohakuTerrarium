@@ -1,0 +1,16 @@
+#!/bin/sh
+# Install what a KohakuTerrarium desktop needs on Debian; run as root.
+set -e
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y --no-install-recommends \
+    xvfb x11-utils x11-xserver-utils openbox tint2 xterm pcmanfm chromium \
+    dbus-x11 iproute2 python3 python3-xlib python3-pil tesseract-ocr \
+    libgl1-mesa-dri libglx-mesa0 libegl-mesa0 ffmpeg \
+    fonts-dejavu fonts-noto-cjk \
+    ca-certificates curl sudo unzip zip xclip procps
+apt-get clean
+rm -rf /var/lib/apt/lists/*
+id kt >/dev/null 2>&1 || useradd --create-home --shell /bin/bash kt
+echo 'kt ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/kt
+chmod 440 /etc/sudoers.d/kt

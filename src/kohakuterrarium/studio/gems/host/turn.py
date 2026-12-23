@@ -4,9 +4,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
+from kohakuterrarium.studio.gems.talk.reasons import why
 from kohakuterrarium.studio.manage.look import cut, live_exchanges
 
 SAID_CHARS = 2000
+# Tools that change files; the tools of a Gem note themselves what they did.
+CHANGING = frozenset({"write", "edit", "multi_edit", "notebook_edit"})
 
 
 @dataclass
@@ -17,12 +20,15 @@ class TurnReport:
     error: str = ""
     said: str = ""
     calls: int = 0
+    changed: bool = False
     tokens_in: int = 0
     tokens_cached: int = 0
     tokens_out: int = 0
 
 
-async def run_turn(creature: Any, store: Any, text: str, title: str) -> TurnReport:
+async def run_turn(
+    creature: Any, store: Any, text: str, reasons: list[str]
+) -> TurnReport:
     """Give ``text`` to the creature as an event of a timer and wait for its turn."""
     report = TurnReport()
 
@@ -30,6 +36,7 @@ async def run_turn(creature: Any, store: Any, text: str, title: str) -> TurnRepo
         match event.get("type"):
             case "tool_call":
                 report.calls += 1
+                report.changed |= event.get("name") in CHANGING
             case "turn_token_usage":
                 report.tokens_in += event.get("prompt_tokens") or 0
                 report.tokens_cached += event.get("cached_tokens") or 0
@@ -48,8 +55,13 @@ async def run_turn(creature: Any, store: Any, text: str, title: str) -> TurnRepo
     )
     event.notice = EventNotice(
         "trigger_fired",
-        title,
-        {"trigger_id": "gem", "event_type": event.type, "content": text},
+        f"[gem] {reasons[0]}",
+        {
+            "trigger_id": "gem",
+            "event_type": event.type,
+            "content": text,
+            "why": [why(reason) for reason in reasons],
+        },
     )
     store.subscribe(count)
     try:

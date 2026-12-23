@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h } from "vue"
 
 import { provideFileLinks } from "@/features/chat/markdown/fileLinks.js"
+import { provideScreenLink } from "./screenLink.js"
 import { toolArgPieces } from "./toolArgs.js"
 import ToolCallBlock from "./ToolCallBlock.vue"
 
@@ -37,6 +38,8 @@ describe("toolArgPieces", () => {
       "title=Plan",
     )
     expect(text({ name: "show_app", args: '{"title": "Pl' })).toBe("")
+    const made = { action: "make", kind: "page", title: "Plan", content: html }
+    expect(text({ name: "canvas", args: made })).toBe("title=Plan")
     expect(text({ name: "canvas_image", args: { path: "a.png" } })).toBe("path=a.png")
   })
 
@@ -88,5 +91,37 @@ describe("tool header", () => {
     const w = block(null)
     expect(w.find("[data-testid=tool-file-link]").exists()).toBe(false)
     expect(w.text()).toContain("path=src/a.py")
+  })
+})
+
+describe("a call at a creature's screen", () => {
+  const steps = [
+    { do: "click", x: 1, y: 2 },
+    { do: "type", text: "hi" },
+  ]
+  const call = { name: "computer_do", args: { steps }, status: "done" }
+
+  it("says what the steps do, and shows other lists as JSON", () => {
+    expect(text(call).trim()).toBe("steps=click, type")
+    expect(text({ ...call, args: JSON.stringify({ steps }) }).trim()).toBe("steps=click, type")
+    expect(text({ name: "other", args: { region: [0, 60] } }).trim()).toBe("region=[0,60]")
+  })
+
+  it("leads to the screen where the host shows one", async () => {
+    const block = (open, tc) =>
+      mount(
+        defineComponent({
+          setup() {
+            provideScreenLink(open)
+            return () => h(ToolCallBlock, { tc })
+          },
+        }),
+      ).find("[data-testid=tool-screen]")
+    setActivePinia(createPinia())
+    const open = vi.fn()
+    await block(open, call).trigger("click")
+    expect(open).toHaveBeenCalledOnce()
+    expect(block(null, call).exists()).toBe(false)
+    expect(block(open, { ...call, name: "read" }).exists()).toBe(false)
   })
 })

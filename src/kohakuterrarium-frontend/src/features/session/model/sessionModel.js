@@ -169,6 +169,7 @@ export const MORE_ITEMS = [
   { id: "plugins", icon: "i-carbon-plug", target: "widget" },
   { id: "search", icon: "i-carbon-search", target: "widget" },
   { id: "terminal", icon: "i-carbon-terminal", target: "side" },
+  { id: "screen", icon: "i-carbon-screen", target: "side" },
   { id: "graph", icon: "i-carbon-network-3", target: "side" },
 ]
 

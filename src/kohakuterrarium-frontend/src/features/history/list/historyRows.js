@@ -1,11 +1,12 @@
 /**
  * Saved-session rows for the History page: what each row shows and where a
- * resume runs. Pure.
+ * resume runs.
  */
 
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { plainLine } from "@/features/chat/message/plainText"
 import { savedSessionLabel } from "@/features/shell/store/sessionLabels"
+import { dateText } from "@/platform/time/dateText"
 
 /** Last path segment of a config path or working directory ("" when absent). */
 export function baseName(path) {
@@ -111,10 +112,10 @@ export function whenLabel(value, t, now = new Date()) {
   if (Number.isNaN(d.getTime())) return ""
   const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
   const days = Math.round((startOf(now) - startOf(d)) / 86400000)
-  if (days <= 0) return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
+  if (days <= 0) return dateText(d, { hour: "2-digit", minute: "2-digit" })
   if (days === 1) return t("sessions.yesterday")
   if (days < 7) return t("sessions.daysAgo", { count: days })
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" })
+  return dateText(d, { month: "short", day: "numeric" })
 }
 
 /**

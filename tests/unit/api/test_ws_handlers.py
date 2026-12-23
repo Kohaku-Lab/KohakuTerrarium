@@ -38,29 +38,16 @@ class _FakeWebSocket:
 
 class TestTraceWs:
     async def test_delegates_to_studio_helper(self, monkeypatch):
-        from types import SimpleNamespace
-
         called = []
-        sentinel_store = object()
 
-        async def fake_run(ws, name, agent, stores=None):
-            called.append((name, agent, stores))
+        async def fake_run(ws, service, name, agent):
+            called.append((service, name, agent))
 
         monkeypatch.setattr(trace_mod, "run_trace_attach", fake_run)
-        svc = SimpleNamespace()
-        # The shell must hand the SERVICE's instance-scoped store
-        # registry MAPPING to the attach helper -- the live-session URL
-        # carries the graph id, which only the mapping KEY can resolve
-        # (P0 regression: an iterable of stores lost the key and every
-        # live session read as "not_live").
-        monkeypatch.setattr(
-            trace_mod,
-            "stores_for",
-            lambda service: {"graph-1": sentinel_store},
-        )
+        svc = object()
         ws = _FakeWebSocket()
         await trace_mod.session_events_stream(ws, "sess-1", agent="alice", service=svc)
-        assert called == [("sess-1", "alice", {"graph-1": sentinel_store})]
+        assert called == [(svc, "sess-1", "alice")]
 
 
 # ── observer WS ───────────────────────────────────────────────

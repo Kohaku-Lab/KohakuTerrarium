@@ -164,3 +164,10 @@ describe("palette guard", () => {
     }
   })
 })
+
+describe("Element Plus colours", () => {
+  it.each(["primary", "success", "warning", "danger", "error"])("%s is a gem", (name) => {
+    const css = readFileSync("src/style.css", "utf8")
+    expect(css).toMatch(new RegExp(`--el-color-${name}: var\\(--kg-mark-\\w+\\);`))
+  })
+})

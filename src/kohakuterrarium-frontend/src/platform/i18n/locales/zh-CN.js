@@ -40,7 +40,7 @@ export default {
   "settings.providers.more": "更多操作",
   "settings.providers.removeProvider": "移除提供者",
 
-  "common.agent": "生物配置",
+  "common.agent": "生物",
   "common.cached": "已缓存",
   "common.cancel": "取消",
   "resumeImages.title": "历史图片不可用",
@@ -123,41 +123,6 @@ export default {
   "sessions.deleteFailed": "删除失败：{message}",
   "sessions.buildEmbeddings": "构建嵌入向量",
   "sessions.rebuildEmbeddings": "重建嵌入向量",
-
-  "sessionViewer.find.noIndex": "该会话尚无向量索引。构建后可启用语义 / 混合搜索。",
-  "sessionViewer.find.buildEmbeddings": "构建嵌入向量",
-
-  "sessionViewer.trace.timeline.mode.sequence": "顺序",
-  "sessionViewer.trace.timeline.mode.duration": "时长",
-  "sessionViewer.trace.timeline.mode.time": "时间",
-  "sessionViewer.trace.timeline.mode.actual": "实际",
-  "sessionViewer.trace.timeline.modeHint.sequence":
-    "顺序：每个事件等宽，按操作先后紧密排列——不看时钟，只看发生了什么、顺序如何。",
-  "sessionViewer.trace.timeline.modeHint.duration":
-    "时长：按真实开始时间 + 实际耗时绘制，压缩事件间的空闲间隙——最适合发现耗时长的步骤。",
-  "sessionViewer.trace.timeline.modeHint.time":
-    "时间：按真实开始时间分布（压缩空闲），但每个事件等宽——看事件在时间上的密度，不被长耗时事件拉伸。",
-  "sessionViewer.trace.timeline.modeHint.actual":
-    "实际：完全真实的时钟时间线，保留所有空闲间隙——看会话在哪里等待、空跑。",
-  "sessionViewer.trace.timeline.lane.input": "输入",
-  "sessionViewer.trace.timeline.lane.model": "模型",
-  "sessionViewer.trace.timeline.lane.tools": "工具",
-  "sessionViewer.trace.timeline.lane.agents": "子智能体",
-  "sessionViewer.trace.timeline.empty": "无计时数据",
-  "sessionViewer.trace.timeline.hint": "拖拽聚焦时间区间 · 滚轮缩放 · 右键拖拽平移 · 双击重置",
-  "sessionViewer.trace.timeline.minimapHint": "全局全景 · 点击或拖拽移动缩放后的视口",
-  "sessionViewer.trace.timeline.truncated": "仅最近",
-  "sessionViewer.trace.timeline.truncatedHint": "会话事件数超出时间轴上限，仅显示最近的事件。",
-  "sessionViewer.trace.timeline.focusTurns": ({ n }) => `聚焦 ${n} 个 turn`,
-  "sessionViewer.trace.timeline.clearFocus": "清除区间聚焦",
-  "sessionViewer.trace.turn.expandAll": "全部展开",
-  "sessionViewer.trace.turn.collapseAll": "全部折叠",
-  "sessionViewer.trace.turn.loadMore": "加载更多事件",
-
-  "sessionViewer.trace.turn.loadEarlier": "加载更早的 turn",
-  "sessionViewer.detail.title": "事件详情",
-
-  "sessionViewer.trace.filters.search": "搜索事件…",
 
   "indexBuild.titleBuild": ({ name }) => `构建嵌入向量 — ${name}`,
   "indexBuild.titleRebuild": ({ name }) => `重建嵌入向量 — ${name}`,
@@ -388,6 +353,7 @@ export default {
   "settings.desktop.summonClear": "清除",
   "settings.desktop.summonUnavailable": "无法使用该快捷键，可能已被其他应用占用。",
   "settings.desktop.trayTitle": "在托盘中继续运行",
+  "settings.desktop.trayGem": "这里住着一只 Gem，所以就算关掉这个开关，KT 也会留在托盘。",
   "settings.desktop.trayHint":
     "关闭窗口时只隐藏而不退出，生物会继续工作。托盘图标会显示等待你处理的内容；请从托盘菜单退出。",
   "settings.desktop.updateTitle": "应用更新",
@@ -434,7 +400,6 @@ export default {
   "settings.backends.name": "提供者名称",
   "settings.backends.backendType": "后端类型",
   "settings.backends.baseUrl": "基础 URL",
-  "settings.backends.deleteConfirm": "要删除此提供者吗？",
   "settings.backends.providerName": "提供者标识",
   "settings.backends.providerNameHint":
     "提供者原生工具用来匹配的兼容键，默认为提供者名称。设为“codex”即可在自己的端点上使用 Codex 兼容工具。",
@@ -584,7 +549,7 @@ export default {
   "chat.processingRetryBg": "KohakUwUing... (等待重试… + {n} 个后台任务)",
   "chat.processingStreaming": "KohakUwUing...（生成中）",
   "chat.processingStreamingBg": "KohakUwUing...（生成中 + {n} 个后台任务）",
-  "chat.writingApp": "正在编写应用… {size}",
+  "chat.writingCanvas": "正在写画布上的内容… {size}",
   "chat.writingTool": "正在编写 {tool} 参数… {size}",
   "app.reload": "重新载入",
   "app.source": "查看源代码",
@@ -1148,6 +1113,7 @@ export default {
   "shell.tab.closeLeft": "关闭左侧标签页",
   "shell.tab.closeRight": "关闭右侧标签页",
   "shell.tab.dashboardLocked": "仪表盘标签页无法关闭",
+  "shell.tab.suffix.talk": "聊天",
   "shell.tab.suffix.watch": "观察",
   "shell.tab.suffix.creature": "生物",
   "shell.tab.suffix.module": "模块",
@@ -1212,8 +1178,12 @@ export default {
     `断开 ${node}？该 worker 可以使用有效令牌重新连接。`,
   "cluster.settings.disconnected": ({ node }) => `已断开 ${node}`,
   "cluster.settings.block": "封锁",
-  "cluster.settings.blockConfirm": ({ node }) => `封锁 ${node}？解除封锁前无法重新加入。`,
+  "cluster.settings.blockConfirm": ({ node }) =>
+    `封锁 ${node}？解除封锁前，这台机器换名字也无法重新加入。`,
   "cluster.settings.blocked": ({ node }) => `已封锁 ${node}`,
+  "cluster.settings.isBlocked": "已封锁",
+  "cluster.settings.unblock": "解除封锁",
+  "cluster.settings.unblocked": ({ node }) => `已解除封锁 ${node}`,
   "cluster.settings.spawnClient": "启动客户端…",
   "cluster.settings.rotateToken": "轮换配对令牌",
   "cluster.settings.rotateConfirm": "轮换配对令牌？新加入必须使用新令牌；现有连接不会被剔除。",

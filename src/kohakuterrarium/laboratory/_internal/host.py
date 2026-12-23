@@ -46,6 +46,7 @@ from kohakuterrarium.laboratory._internal.backpressure import (
     BackpressureError,
     BoundedSendBuffer,
 )
+from kohakuterrarium.laboratory._internal.blocked import BlockedMachines
 from kohakuterrarium.laboratory._internal.control import (
     ControlError,
     parse_control,
@@ -107,6 +108,8 @@ class ConnectedClient:
     is_disconnecting: bool = False
     # Random key of its process, or of this connection when it sent none.
     instance: str = field(default_factory=new_request_id)
+    # The id of its computer, empty when it sent none.
+    machine: str = ""
     # Its laboratory version, and its KohakuTerrarium version when it sent one.
     lab_version: str = ""
     kt_version: str = ""
@@ -134,7 +137,7 @@ class HostEngine:
         self._transport = transport
         self._framework_version = framework_version
         self._auth = TokenAuth(config.token)
-        self._blocked_clients: set[str] = set()
+        self.blocked = BlockedMachines()
         self._membership = Membership(
             heartbeat_timeout_seconds=config.heartbeat_timeout_seconds
         )
@@ -147,6 +150,10 @@ class HostEngine:
         # Notifications of the host to itself that are being handled.
         self._serving_self: set[asyncio.Task] = set()
         self.rights = WorkerRights()
+        # Waits for the node process of this computer, when it has one.
+        self._own_node_comes: Callable[[], Awaitable[None]] | None = None
+        self._own_node_joined = asyncio.Event()
+        self._own_node_closes: Callable[[], bool] = lambda: False
         self._server: Server | None = None
         self._accept_task: asyncio.Task | None = None
         self._reaper_task: asyncio.Task | None = None
@@ -292,14 +299,24 @@ class HostEngine:
             name for name, client in self._clients.items() if not client.is_private
         )
 
-    def block_client_id(self, client_id: str) -> None:
-        self._blocked_clients.add(client_id)
+    async def block_client(self, client_id: str) -> None:
+        """Part from the client ``client_id``, and keep its computer out."""
+        client = self._clients.get(client_id)
+        machine = client.machine if client else ""
+        self.blocked.add(client_id, machine)
+        out = [client] if client else []
+        for other in list(self._clients.values()):
+            if machine and other.machine == machine and other is not client:
+                self.blocked.add(other.client_id, machine)
+                out.append(other)
+        for one in out:
+            await self._disconnect_client(one, reason="operator-block")
 
-    def unblock_client_id(self, client_id: str) -> None:
-        self._blocked_clients.discard(client_id)
+    def unblock_client(self, client_id: str) -> None:
+        self.blocked.remove(client_id)
 
     def blocked_clients(self) -> set[str]:
-        return set(self._blocked_clients)
+        return self.blocked.names()
 
     @property
     def addressing(self) -> AddressDirectory:
@@ -337,6 +354,51 @@ class HostEngine:
         """Remove a registered CONTROL handler. Returns whether one existed."""
         return self._control_handlers.pop(control_type, None) is not None
 
+    @property
+    def has_own_node(self) -> bool:
+        """Whether the node process of this computer is connected."""
+        return HOST_NODE_ID in self._clients
+
+    def expect_own_node(
+        self,
+        comes: Callable[[], Awaitable[None]],
+        closes: Callable[[], bool] = lambda: False,
+    ) -> None:
+        """Pass on what the host does not serve to a node process of this computer.
+
+        ``comes`` waits until that process is connected, or raises when it will not
+        be. Requests of the host wait for it; for a worker it counts as not connected.
+        While ``closes`` says so, they wait although one is connected.
+        """
+        self._own_node_comes = comes
+        self._own_node_closes = closes
+
+    async def own_node_joined(self) -> None:
+        """Wait until the node process of this computer is connected."""
+        await self._own_node_joined.wait()
+
+    def silence_of_own_node(self) -> float:
+        """Seconds since the node process sent something; 0 while it is away."""
+        client = self._clients.get(HOST_NODE_ID)
+        if client is None or not client.connection.heard_at:
+            return 0.0
+        return time.monotonic() - client.connection.heard_at
+
+    def _is_served_here(self, to_node: str, namespace: str) -> bool:
+        """Whether this process answers, and not the node process of this computer."""
+        if to_node != HOST_NODE_ID:
+            return False
+        return namespace in self._app_extensions or self._own_node_comes is None
+
+    async def _own_node_is_there(self, within: float) -> None:
+        """Wait for the node process of this computer, which may be starting."""
+        try:
+            await asyncio.wait_for(self._own_node_comes(), within)
+        except asyncio.TimeoutError as exc:
+            raise RequestTimeoutError(
+                f"the node of this computer did not start within {within}s"
+            ) from exc
+
     def on_node_disconnect(self, callback: Callable[[str], None]) -> None:
         """Register a synchronous, best-effort client-disconnect callback."""
         self._disconnect_callbacks.append(callback)
@@ -348,9 +410,13 @@ class HostEngine:
         namespace: str,
         type: str,
         body: Any = None,
+        past_host: bool = False,
     ) -> None:
-        """Send an APP notification to a connected client, or to the host itself."""
-        if to_node == HOST_NODE_ID:
+        """Send an APP notification to a connected client, or to the host itself.
+
+        ``past_host`` is the one of :meth:`request`.
+        """
+        if not past_host and self._is_served_here(to_node, namespace):
             message = AppMessage(namespace, type, body, HOST_NODE_ID, None, None)
             serving = asyncio.create_task(self._serve_self(message))
             self._serving_self.add(serving)
@@ -375,13 +441,16 @@ class HostEngine:
         type: str,
         body: Any = None,
         timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
+        past_host: bool = False,
     ) -> Any:
         """Send a host-originated APP request and await its response.
 
         Raises as :meth:`ClientConnector.request` does, and ``KeyError`` for a
-        node that is not connected. A request to the host itself is served in place.
+        node that is not connected. A request to the host itself is served in place
+        when it has the namespace, else by the node process of this computer;
+        ``past_host`` asks that process in any case.
         """
-        if to_node == HOST_NODE_ID:
+        if not past_host and self._is_served_here(to_node, namespace):
             message = AppMessage(
                 namespace, type, body, HOST_NODE_ID, new_request_id(), None
             )
@@ -392,6 +461,10 @@ class HostEngine:
                     f"{namespace}/{type} took longer than {timeout}s"
                 ) from exc
             return checked_reply(reply, to_node=to_node, namespace=namespace, type=type)
+        if to_node == HOST_NODE_ID and (
+            not self.has_own_node or self._own_node_closes()
+        ):
+            await self._own_node_is_there(timeout)
         if to_node not in self._clients:
             raise KeyError(f"unknown client {to_node!r}")
         request_id = new_request_id()
@@ -501,6 +574,21 @@ class HostEngine:
         """Let a client join whose token was checked, or refuse its name."""
         if not await self._may_join(conn, hello):
             return
+        await self._let_in(conn, hello)
+
+    async def accept_own_node(self, conn: Connection, hello: HelloPayload) -> None:
+        """Let the node process of this computer in, whose token was checked.
+
+        It is no member of the laboratory: it has the name of the host, and being
+        busy never parts it from the host.
+        """
+        if hello.client_name != HOST_NODE_ID:
+            raise ValueError("the node of this computer has the name of the host")
+        if (old := self._clients.get(HOST_NODE_ID)) is not None:
+            await self._disconnect_client(old, reason="its process connected again")
+        await self._let_in(conn, hello)
+
+    async def _let_in(self, conn: Connection, hello: HelloPayload) -> None:
         self._joining.add(hello.client_name)
         try:
             await self._welcome(conn, hello)
@@ -526,13 +614,13 @@ class HostEngine:
                 ),
             )
             return False
-        if client_id in self._blocked_clients:
+        if self.blocked.blocks(client_id, hello.machine):
             _log.warning("rejecting client: blocked", client_name=client_id)
             await refuse(
                 conn,
                 hello,
                 reason="blocked",
-                detail=f"client name {client_id!r} is blocked by operator policy",
+                detail=f"the machine of {client_id!r} is blocked by operator policy",
             )
             return False
         # The process that has the name connects again: its old connection is dead.
@@ -586,11 +674,14 @@ class HostEngine:
             send_buffer=BoundedSendBuffer(
                 maxsize=self._config.backpressure_buffer_size
             ),
+            machine=hello.machine,
         )
         if hello.instance:
             client.instance = hello.instance
         self._clients[client.client_id] = client
-        is_new = self._membership.join(
+        if client_id == HOST_NODE_ID:
+            self._own_node_joined.set()
+        is_new = client_id != HOST_NODE_ID and self._membership.join(
             client.client_id,
             client.capabilities,
             now=time.monotonic(),
@@ -670,6 +761,8 @@ class HostEngine:
         self._addressing.evict_node(client.client_id)
         self._membership.leave(client.client_id)
         self._clients.pop(client.client_id, None)
+        if client.client_id == HOST_NODE_ID:
+            self._own_node_joined.clear()
         # Notify consumers before failing requests; callback faults must not stop cleanup.
         for cb in list(self._disconnect_callbacks):
             try:
@@ -783,9 +876,8 @@ class HostEngine:
                 exc,
             )
             return
-        for_host = env.to_node == HOST_NODE_ID
         if msg.in_reply_to is not None:
-            if for_host:
+            if self._waits_for(msg.in_reply_to, env.to_node):
                 self._take_reply(sender, msg)
             else:
                 await self._forward_reply(sender, env)
@@ -798,7 +890,8 @@ class HostEngine:
             open_requests=self.open_requests(sender.client_id),
         )
         # Refused before the target is looked up: the answer tells nothing of it.
-        if not self.rights.permits(ask):
+        is_own = sender.client_id == HOST_NODE_ID
+        if not is_own and not self.rights.permits(ask):
             _log.warning(
                 "refused a request of a client",
                 client_name=sender.client_id,
@@ -808,7 +901,9 @@ class HostEngine:
             )
             if msg.request_id is not None:
                 await self._answer_unserved(sender, msg.request_id, "not_allowed")
-        elif for_host:
+        elif env.to_node == HOST_NODE_ID and (
+            is_own or self._is_served_here(HOST_NODE_ID, msg.namespace)
+        ):
             self._serve_app(sender, msg)
         else:
             again = (msg.namespace, msg.type) in SENT_AGAIN
@@ -1003,6 +1098,13 @@ class HostEngine:
                         "registered CONTROL handler for %r raised",
                         control_type,
                     )
+
+    def _waits_for(self, request_id: str, to_node: str) -> bool:
+        """Whether a reply is for this process, not for a node that asked through it."""
+        if to_node != HOST_NODE_ID:
+            return False
+        own = self._clients.get(HOST_NODE_ID)
+        return own is None or request_id not in own.forwarded
 
     def _take_reply(self, sender: ConnectedClient, msg: AppMessage) -> None:
         """Complete the request of the host that ``sender`` was asked."""

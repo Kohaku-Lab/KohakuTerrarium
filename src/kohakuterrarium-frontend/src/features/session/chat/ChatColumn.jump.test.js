@@ -1,3 +1,4 @@
+import { createPinia, setActivePinia } from "pinia"
 import { flushPromises, shallowMount } from "@vue/test-utils"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { reactive, ref, shallowRef } from "vue"
@@ -59,7 +60,10 @@ function show({ nearBottom = false, messages = [{ id: 1 }], page = null } = {}) 
   })
 }
 
-beforeEach(() => (wrapper = null))
+beforeEach(() => {
+  setActivePinia(createPinia())
+  wrapper = null
+})
 afterEach(() => wrapper?.unmount())
 
 describe("ChatColumn jump to latest", () => {

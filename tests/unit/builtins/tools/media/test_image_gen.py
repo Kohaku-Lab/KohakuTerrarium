@@ -7,15 +7,19 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
+from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.builtins.tools.media.image_gen import ImageGenTool, _client_for
 from kohakuterrarium.builtins.tools.media.image_inputs import (
     ImageInputError,
     file_data_url,
-    recent_image_urls,
+    recent_image_references,
 )
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.llm.message import ImagePart, Message
 from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.session.pearls.read import list_pearls
+from kohakuterrarium.session.store import SessionStore
+from tests.helpers.pearl_agents import RecordedAgent
 
 PNG = "data:image/png;base64,iVBORw0KGgo="
 
@@ -25,14 +29,15 @@ class _Client:
 
     def __init__(self):
         self.calls = []
+        self.picture = PNG
 
     async def generate(self, prompt, **options):
         self.calls.append(("generate", prompt, options))
-        return [ImagePart(url=PNG)]
+        return [ImagePart(url=self.picture)]
 
     async def edit(self, prompt, images, **options):
         self.calls.append(("edit", prompt, images, options))
-        return [ImagePart(url=PNG)]
+        return [ImagePart(url=self.picture)]
 
 
 class _Conversation:
@@ -261,11 +266,11 @@ class TestInputs:
             Message(role="user", content=[ImagePart(url=old)]),
             Message(role="tool", content=[ImagePart(url=new)], tool_call_id="t"),
         ]
-        assert recent_image_urls(messages, 2) == [new, old]
+        assert recent_image_references(messages, 2) == [new, old]
 
     def test_no_images_without_a_hint_points_at_files_and_attachments(self):
         with pytest.raises(ImageInputError) as info:
-            recent_image_urls([Message(role="user", content="hi")], 1)
+            recent_image_references([Message(role="user", content="hi")], 1)
         assert str(info.value) == (
             "the conversation holds no images to edit (1 requested). Pass "
             "referenced_image_paths or ask the user to attach them."
@@ -273,7 +278,7 @@ class TestInputs:
 
     def test_no_images_uses_the_caller_hint(self):
         with pytest.raises(ImageInputError) as info:
-            recent_image_urls([], 2, none_hint="Do X.")
+            recent_image_references([], 2, none_hint="Do X.")
         assert str(info.value) == (
             "the conversation holds no images to edit (2 requested). Do X."
         )
@@ -297,3 +302,46 @@ class TestBackendSelection:
         context.agent.llm = object()
         client = _client_for(context)
         assert client.api_key is None and client.base_url.endswith("/backend-api/codex")
+
+
+class TestPearls:
+    async def test_a_picture_is_kept_and_its_edit_is_the_next_version(self, tmp_path):
+        store = SessionStore(tmp_path / "s.kohakutr")
+        try:
+            agent = RecordedAgent(store)
+            executor = Executor()
+            executor._agent = agent
+            executor._working_dir = tmp_path
+            client = _Client()
+            executor.register_tool(ImageGenTool(client=client))
+
+            async def call(**args):
+                job = await executor.submit(
+                    "image_gen", {"prompt": "a fox", **args}, is_direct=True
+                )
+                result = await executor.wait_for(job)
+                assert result.error is None
+                assert not [key for key in result.metadata if key.startswith("_made")]
+                await agent.recorder.drain()
+                return result, list_pearls(store, "alice")
+
+            result, (pearl,) = await call()
+            made = result.metadata["artifacts"][0]["relative_path"]
+            assert pearl["versions"][0]["artifact"] == made
+            assert pearl["title"] == "a fox"
+            # The scripted client answers with a picture that is no readable image,
+            # so the local file that is edited is a picture of the same pearl.
+            local = _png(tmp_path / "fox.png")
+            canvas = CanvasTool()
+            context = ToolContext(
+                agent_name="a", session=None, working_dir=tmp_path, agent=agent
+            )
+            edit = {"action": "edit", "pearl": pearl["pearl_id"], "version": 1}
+            assert (await canvas._execute({**edit, "path": "fox.png"}, context)).success
+            _, pearls = await call(referenced_image_paths=[str(local)])
+            assert [len(p["versions"]) for p in pearls] == [3]
+            client.picture = "data:image/png;base64,iVBORw0KGgoB"
+            _, pearls = await call(referenced_image_paths=[str(local), str(local)])
+            assert [len(p["versions"]) for p in pearls] == [3, 1], "made of two"
+        finally:
+            store.close()

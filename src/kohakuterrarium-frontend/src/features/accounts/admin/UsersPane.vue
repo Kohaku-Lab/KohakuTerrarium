@@ -110,6 +110,8 @@ import { kindForm, kindRequest } from "@/features/accounts/admin/accountKind"
 import { useAdminStore } from "@/features/accounts/store/admin"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { dateText } from "@/platform/time/dateText"
 
 const admin = useAdminStore()
 const auth = useAuthStore()
@@ -146,7 +148,7 @@ async function onCreate() {
     createOpen.value = false
     ElMessage.success(t("admin.users.createdOk"))
   } catch (e) {
-    createError.value = _errText(e)
+    createError.value = apiErrorDetail(e)
   } finally {
     createBusy.value = false
   }
@@ -157,7 +159,7 @@ async function onRole(row, role) {
   try {
     await admin.patchUser(row.id, { role })
   } catch (e) {
-    ElMessage.error(_errText(e))
+    ElMessage.error(apiErrorDetail(e))
     await admin.fetchUsers() // revert optimistic select
   }
 }
@@ -166,7 +168,7 @@ async function onActive(row, isActive) {
   try {
     await admin.patchUser(row.id, { isActive })
   } catch (e) {
-    ElMessage.error(_errText(e))
+    ElMessage.error(apiErrorDetail(e))
     await admin.fetchUsers() // revert optimistic switch
   }
 }
@@ -181,7 +183,7 @@ async function onDelete(row) {
     await admin.deleteUser(row.id)
     ElMessage.success(t("admin.users.deleted"))
   } catch (e) {
-    ElMessage.error(_errText(e))
+    ElMessage.error(apiErrorDetail(e))
   }
 }
 
@@ -189,24 +191,17 @@ async function reload() {
   try {
     await admin.fetchUsers()
   } catch (e) {
-    ElMessage.error(_errText(e))
+    ElMessage.error(apiErrorDetail(e))
   }
 }
 
 function formatTs(value) {
   if (!value) return t("auth.account.never")
   try {
-    return new Date(value).toLocaleString()
+    return dateText(new Date(value))
   } catch {
     return String(value)
   }
-}
-
-function _errText(e) {
-  const detail = e?.response?.data?.detail
-  if (typeof detail === "string") return detail
-  if (detail && typeof detail === "object") return detail.message || detail.error || JSON.stringify(detail)
-  return e?.message || String(e)
 }
 
 reload()

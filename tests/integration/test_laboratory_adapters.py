@@ -875,12 +875,26 @@ class TestWorkerSessionResume:
                 assert lifecycle.get_session(service, graph_id).name == "Other"
                 await lifecycle.stop_session(service, graph_id)
 
-            # Deleted, it leaves nothing on the worker, and the others stay.
+            # It goes on on the other worker and then here, and knows where it was.
+            for node, text in (("w2", "on w2"), ("_host", "")):
+                moved = await http.post(
+                    f"/sessions/{sid}/resume", json={"on_node": node}
+                )
+                assert moved.status_code == 200, moved.text
+                graph_id = moved.json()["session"]["session_id"]
+                if text:
+                    told.append(text)
+                    assert await say(node, graph_id, text) == told
+                await lifecycle.stop_session(service, graph_id)
+            kept = _saved_meta(sessions, sid)
+            assert (kept["on_node"], kept["former_nodes"]) == ("_host", ["w2", "w1"])
+
+            # Deleted, it leaves nothing on the workers, and the others stay.
             staged = tmp_path / "config" / "resume"
             sent = {path.stem for path in staged.glob("*/*.kohakutr")}
             assert sid in sent and set(saved()) == {*pair, sid}
             gone = await http.delete(f"/sessions/{sid}?artifacts=true")
-            assert (gone.json()["node"], gone.json()["node_waits"]) == ("w1", False)
+            assert (gone.json()["node"], gone.json()["node_waits"]) == ("w2, w1", False)
             left = {path.stem for path in staged.glob("*/*.kohakutr")}
             assert left == sent - {sid}
             assert set(saved()) == set(pair)

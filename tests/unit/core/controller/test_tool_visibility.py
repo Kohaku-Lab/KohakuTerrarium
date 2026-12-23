@@ -171,7 +171,7 @@ class _AppTool(_PlainTool):
 
     @property
     def tool_name(self) -> str:
-        return "show_app"
+        return "canvas"
 
 
 class _Router:
@@ -197,13 +197,13 @@ class TestRendererGate:
     def test_gated_tool_present_with_its_renderer(self):
         controller = self._controller({"kt.app": 1})
         names = [schema.name for schema in controller._get_native_tool_schemas()]
-        assert names == ["plain", "show_app", "worker"]
+        assert names == ["plain", "canvas", "worker"]
 
     def test_gate_follows_the_router_per_request(self):
         controller = self._controller({})
-        assert "show_app" not in [s.name for s in controller._get_native_tool_schemas()]
+        assert "canvas" not in [s.name for s in controller._get_native_tool_schemas()]
         controller.output_router.renderers = {"kt.app": 1}
-        assert "show_app" in [s.name for s in controller._get_native_tool_schemas()]
+        assert "canvas" in [s.name for s in controller._get_native_tool_schemas()]
 
     def test_gate_and_plugin_restriction_intersect(self):
         controller = self._controller({"kt.app": 1})
@@ -217,4 +217,4 @@ class TestRendererGate:
         controller = self._controller({})
         controller.output_router = object()
         names = [schema.name for schema in controller._get_native_tool_schemas()]
-        assert "show_app" not in names and "plain" in names
+        assert "canvas" not in names and "plain" in names

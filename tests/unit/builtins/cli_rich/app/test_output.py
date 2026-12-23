@@ -3,6 +3,7 @@
 from rich.text import Text
 
 from kohakuterrarium.builtins.cli_rich.app.output import AppOutputMixin
+from kohakuterrarium.builtins.cli_rich.live_region import LiveRegion
 
 HOSTILE_TEXT = "[/red] [done] [/etc/passwd] [] [b]x"
 
@@ -80,3 +81,28 @@ def test_dynamic_panel_fragments_are_literal_with_fixed_styles() -> None:
     assert card_body.plain.count(HOSTILE_TEXT) == 5
     assert any(span.style == "bold" for span in card_body.spans)
     assert any(span.style == "red" for span in card_body.spans)
+
+
+def test_a_compaction_is_told_only_when_no_answer_is_being_written() -> None:
+    host = _OutputHost()
+    host.live_region = LiveRegion()
+    host._commit_blank_line = lambda: None
+    host._commit_renderable = lambda _: host.committer.text("ANSWER")
+
+    host.on_compact_end(3)
+    assert "3 messages summarized" in host.committer.markup[-1]
+
+    host.live_region.start_message()
+    host.on_text_chunk("The answer is")
+    host.on_compact_skipped("too_short")
+    assert len(host.committer.markup) == 1
+    AppOutputMixin._flush_assistant_message(host)
+    assert host.committer.markup[1] == "ANSWER"
+    assert "nothing to summarize yet" in host.committer.markup[2]
+
+    host.live_region.start_message()
+    host.on_text_chunk("Next")
+    host.on_compact_end()
+    host.on_processing_end()
+    assert host.committer.markup[3] == "ANSWER"
+    assert host.committer.markup[4] == "[dim]context compacted[/dim]"

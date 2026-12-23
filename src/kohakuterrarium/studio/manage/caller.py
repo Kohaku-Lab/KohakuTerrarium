@@ -51,8 +51,11 @@ class Book(Protocol):
     def post(self, address: str, text: str, files: list[str]) -> Outcome | None:
         """Write to a chat app; ``None`` when no place there has this address."""
 
-    def follow(self, session_path: str, *, always: bool) -> None:
-        """Hear from this session: until its next end, or as long as it exists."""
+    def follow(self, session_path: str, *, always: bool) -> bool:
+        """Hear from this session: until its next end, or as long as it exists.
+
+        False when what it does next is no news to this manager.
+        """
 
     def unfollow(self, session_path: str) -> None:
         """Hear nothing more from it; the caller itself has stopped it."""

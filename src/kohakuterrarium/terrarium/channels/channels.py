@@ -25,6 +25,7 @@ from kohakuterrarium.core.channel import ChannelRegistry
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
+from kohakuterrarium.modules.trigger.channel_text import MESSAGE_PROMPT
 from kohakuterrarium.terrarium.creature.host_resources import TERRARIUM_ENGINE_KEY
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import (
@@ -244,7 +245,7 @@ def inject_channel_trigger(
     ``ignore_sender_id`` is the creature id whose own messages are skipped; it
     tells creatures of one name apart, which ``ignore_sender`` cannot.
     """
-    prompt = prompt or "[Channel '{channel}' from {sender}, id {short_id}]: {content}"
+    prompt = prompt or MESSAGE_PROMPT
     if ignore_sender_id is None:
         # ``install_output_wiring_resolver`` stamps ``_creature_id`` on
         # the agent at wiring time; fall back to that so we don't need

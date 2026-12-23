@@ -9,30 +9,38 @@ tags:
 
 # Chat widgets
 
-A **widget** is interactive UI an agent puts into the conversation: an app in
+A **widget** is interactive UI a creature puts into the conversation: an app in
 the canvas, a card in the chat, a form in the side panel. Widgets are drawn by
 **renderers** in the web interface, and partly in the terminal, and talk back
-to the agent with messages.
+to the creature with messages.
 
-Two optional builtin plugins let the agent answer with more than text:
+Two optional builtin plugins let the creature answer with more than text:
 
-| Plugin | How the agent uses it | Renderer | What the agent writes |
+| Plugin | How the creature uses it | Renderer | What the creature writes |
 |---|---|---|---|
 | `ui.declarative` | inline, in every reply | `kt.ui` | `<ui>` component tags mixed with Markdown |
-| `ui.apps` | the `show_app` tool | `kt.app` | one HTML document, run in a sandboxed frame |
+| `ui.apps` | the `canvas` tool | `kt.app` | pages (HTML run in a sandboxed frame), documents, code and images |
 
 Inline components are the everyday form: tables, charts, diagrams, stats and
-small calculators written straight into the reply. `show_app` is the
-full-page option for when inline UI is not enough: large interactions,
+small calculators written straight into the reply. A page made with `canvas`
+is the full-page option for when inline UI is not enough: large interactions,
 simulations, games and complex showcases.
 
 This guide covers:
 
 1. [Presenting your answer](#presenting-your-answer)
 2. [Inline UI](#inline-ui)
-3. [Instant apps (`show_app`)](#instant-apps-show_app)
+3. [The canvas (`canvas`)](#the-canvas-canvas)
 4. [What the canvas shows](#what-the-canvas-shows)
 5. [For package authors](#for-package-authors)
+
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Files |
+|---|---|---|---|
+| Switch inline UI or the canvas on for a running creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `ui.declarative`, `ui.apps` | `/plugin` | |
+| Default for every new session | Settings → **Tools & Plugins** | | |
+| Part of a creature | **Studio** → the creature | | `plugins:` in its config |
 
 ## Presenting your answer
 
@@ -45,7 +53,7 @@ Markdown is for short answers and prose."
 - `ui.declarative` adds the inline-components part while a client reports
   `kt.ui`: when to use each component, the markup, the props of the common
   components and one example. `info("ui:<name>")` gives the rest.
-- `ui.apps` adds the full-page part while `show_app` is visible (a client
+- `ui.apps` adds the full-page part while `canvas` is visible (a client
   reports `kt.app`).
 
 The section follows the attached clients: it changes when a browser connects
@@ -98,7 +106,7 @@ Here is the split:
   `diagram`.
 - `send="…"` on a button or form sends that text as the user's next message.
   Everything else (sliders, tabs, toggles) runs in the browser without
-  waking the agent.
+  waking the creature.
 
 The markup converts to the `kt.ui` v1 spec, so the same validator,
 expression language and components serve both. Python and the frontend run
@@ -195,9 +203,10 @@ The Rich CLI (`kt run --mode cli`) and the TUI print each closed block as its
 text form: stats, tables, lists, a chart as its series, buttons as `[label]`.
 
 While a block streams, terminals show "building UI" instead of the raw tags.
-`show_app` is not offered in terminals.
+Terminals draw no pages, so `ui.apps` does not offer `canvas` there; list
+`canvas` under `tools:` to have it in every client.
 
-## Instant apps (`show_app`)
+## The canvas (`canvas`)
 
 Enable the plugin on a creature:
 
@@ -213,25 +222,26 @@ plugins:
 The tool, its technical guidance and its part of
 [Presenting your answer](#presenting-your-answer) exist for the model only
 while a client that renders `kt.app` is attached (the web UI announces its
-renderers when it connects). A headless or CLI creature never sees
-`show_app`.
+renderers when it connects). With `canvas` listed under `tools:` it is offered
+in every client, and the options of the plugin still apply. What a creature
+makes while nobody looks, a page too, waits in the session.
 
-### What an app can do
+### What a page can do
 
-The app is one HTML document. Inside it, `window.kt` gives:
+A page is one HTML document. Inside it, `window.kt` gives:
 
 | Call | Meaning |
 |---|---|
 | `kt.data` | JSON the tool passed as `data` |
 | `kt.state.get()` / `kt.state.set(patch)` | state kept with the app across reloads and resume |
-| `kt.send(name, data)` | a message to the agent; needs a recent user click in the app |
+| `kt.send(name, data)` | a message to the creature; needs a recent user click in the app |
 | `kt.openLink(url)` | opens a link after the user confirms |
 | `kt.on("theme" \| "data" \| "state", fn)` | changes pushed by the host |
 
 Style apps with the dashboard tokens: `--kt-bg`, `--kt-fg`, `--kt-muted`,
 `--kt-card`, `--kt-border`, `--kt-accent`, `--kt-font`, `--kt-mono`.
 
-A message the tool is not waiting for reaches the agent as an ordinary
+A message the tool is not waiting for reaches the creature as an ordinary
 `widget_event` trigger, marked as untrusted content. With `wait_for`, the
 tool call returns the first matching message instead, or a script error the
 app hit while the call was waiting.
@@ -251,35 +261,53 @@ app hit while the call was waiting.
   public package, so the list widens which code can run, never where data
   can go.
 
-### Changing an app
+### Changing a pearl
 
-`show_app(update=<id>, html=...)` replaces the document;
-`show_app(update=<id>, patch=[{find, replace}])` edits it, each `find`
-matching exactly once. After context compaction old documents are shortened
-in the conversation, and a patch is refused until the agent calls
-`show_app(read=<id>)` again. With a session store, documents are kept as
-session artifacts (`apps/docs/<sha256>.html`), so `read` and `patch` work
-after a resume.
+`canvas(action="edit", pearl=<id>, edits=[{find, replace}])` changes the text,
+each `find` matching exactly once; `content` or `path` replaces it as a whole.
+Each change is a version. `version` names the one the change starts from;
+without it the last one the creature saw counts. When a newer one exists, by the
+creature or the user, `edits` that fall on places it left alone are applied to
+it, and the call says what had changed meanwhile. Any other change changes
+nothing: the call returns the newer version, so the creature repeats its change
+on it and nobody's words are lost.
+
+`canvas(action="read", pearl=<id>, version=<n>)` returns one version, by
+default the newest; without `pearl` it lists all pearls of the session. Other
+creatures of the session can read a pearl, its maker changes it. After context
+compaction the content in old calls is shortened; `read` returns it.
+
+### Former names
+
+`show_app` and `canvas_image` are former names of `canvas`. Configs, permission
+lists, saved sessions and calls with their arguments (`html`, `update`,
+`patch`, `read`, `path`) keep working. A config that lists any of the three has
+the one tool, in every client.
 
 ## What the canvas shows
 
-The canvas holds only:
+The canvas holds **pearls**, which a creature made and the session keeps with every version, and the
+chat widgets the user opens there with "Open in canvas". What the user can do with them is in
+[Canvas](canvas.md).
 
-- generated images (provider image output and `canvas_image`);
-- canvas-surface widgets such as `show_app`;
-- what the user pins: "Open in canvas" on a code block, or on a chat widget.
+| Kind | Made by |
+|---|---|
+| `page` | `canvas`: HTML that runs in a sandboxed frame |
+| `doc` | `canvas`: Markdown |
+| `code` | `canvas`: code or other plain text |
+| `image` | `canvas` with the `path` of a file, or image generation; an image generated from one that a pearl holds is that pearl's next version |
 
-Pages from `show_app` and images from `canvas_image` are **pearls**: things a
-creature made, kept in the session with every version. Each version has a card
-in the chat. The canvas header lists the versions; an earlier one can be
-compared with the latest, or restored, which adds it as a new version. The
-canvas opens by itself only for the first pearl and only when the side is free,
-and what was open is open again after a reload.
+Each version has a card in the chat, except pictures that the message shows itself. A code block becomes
+a pearl of its creature when the user opens it in the canvas: an HTML block a page, a Markdown block a
+document. The changes of `write`, `edit` and `multi_edit` show in the tool block.
 
-Code blocks stay in the chat, and the changes of `write`, `edit` and
-`multi_edit` show in the tool block. A pinned HTML block runs as an app with no
-bridge and no allowed hosts. `##canvas##` / `##artifact##` markers in assistant
-text are shown too; they are deprecated.
+A user's change of a pearl wakes nobody. With the user's next message the creature reads one line that says
+which pearl changed and how much, with the changed lines when they are short.
+
+The creature reads which pearl and version a place the user points at is in, where the element is in the page,
+its text, and the lines or the area in percent. What comes from the pearl is marked as untrusted.
+
+`##canvas##` / `##artifact##` markers in assistant text are shown too; they are deprecated.
 
 ## For package authors
 

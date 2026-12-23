@@ -40,14 +40,8 @@ _SRC = _ROOT / "src"
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
-# Module-import-time isolation: some framework modules instantiate a
-# logging FileHandler under ``config_dir() / "logs"`` the very first
-# time ``get_logger`` is called — which can happen during pytest's
-# test-module *collection*, BEFORE any fixture (autouse or otherwise)
-# runs.  We pin ``KT_CONFIG_DIR`` to a session-wide tmp dir here so
-# even those import-time writes land in tmp instead of the operator's
-# real ``~/.kohakuterrarium/``.  The autouse fixture below further
-# narrows this to a per-test ``tmp_path`` so tests don't share state.
+# What KT writes before a fixture runs (its modules are imported and may log
+# while pytest collects) goes to this folder; each test then gets its own.
 _SESSION_CONFIG_DIR = Path(tempfile.mkdtemp(prefix="kt-test-session-config-"))
 os.environ["KT_CONFIG_DIR"] = str(_SESSION_CONFIG_DIR)
 # The operator's home, captured before any fixture redirects HOME; read-only.
@@ -61,18 +55,26 @@ os.environ["COLORTERM"] = "truecolor"
 # LiteLLM reads its bundled cost map instead of retrying a blocked download.
 os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 
-if sys.platform == "win32":
-    # A detached parent has no console, so every console child (xdist workers,
-    # import-contract probes, git) would open its own window; hide them all.
-    _popen_init = subprocess.Popen.__init__
+from tests.helpers import real_config_guard  # noqa: E402
 
-    def _popen_init_hidden(self, *args, **kwargs):
+_popen_init = subprocess.Popen.__init__
+
+
+def _popen_init_apart(self, *args, **kwargs):
+    """Start a child that cannot find the operator's folders and opens no window."""
+    kwargs["env"] = real_config_guard.child_environment(
+        kwargs.get("env"), _SESSION_CONFIG_DIR
+    )
+    if sys.platform == "win32":
+        # A detached parent has no console, so every console child (xdist workers,
+        # import-contract probes, git) would open its own window.
         flags = kwargs.get("creationflags", 0)
         if not flags & (subprocess.CREATE_NEW_CONSOLE | subprocess.DETACHED_PROCESS):
             kwargs["creationflags"] = flags | subprocess.CREATE_NO_WINDOW
-        _popen_init(self, *args, **kwargs)
+    _popen_init(self, *args, **kwargs)
 
-    subprocess.Popen.__init__ = _popen_init_hidden
+
+subprocess.Popen.__init__ = _popen_init_apart
 
 from kohakuterrarium.llm.catalog_endpoints import CATALOG_KEY_ENVS  # noqa: E402
 from kohakuterrarium.llm.profiles.api_keys import PROVIDER_KEY_MAP  # noqa: E402
@@ -82,11 +84,7 @@ from kohakuterrarium.testing.llm_seam import (  # noqa: E402
 )
 from kohakuterrarium.utils import user_path  # noqa: E402
 from kohakuterrarium.utils.process_job import join_own_job  # noqa: E402
-from tests.helpers import (  # noqa: E402
-    real_config_guard,
-    resume_shadow,
-    windows_runs,
-)
+from tests.helpers import resume_shadow, windows_runs  # noqa: E402
 from tests.helpers.browser_site import enforce_browser  # noqa: E402
 
 if sys.platform == "win32":

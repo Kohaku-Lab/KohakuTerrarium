@@ -113,7 +113,4 @@ export function estimateCost(id, usage) {
 
 export { formatTokens } from "@/features/session/model/status/statusModel"
 
-/** Error text of an API failure. */
-export function errorText(err) {
-  return err?.response?.data?.detail || err?.message || String(err)
-}
+export { apiErrorDetail as errorText } from "@/platform/api/apiErrors"

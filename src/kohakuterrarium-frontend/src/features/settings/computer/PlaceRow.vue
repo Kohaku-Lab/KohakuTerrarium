@@ -1,0 +1,41 @@
+<template>
+  <SettingsRow :title="t(`computer.place.${place.id}`)" :hint="t(`computer.place.${place.id}.hint`)" :status="status" :tone="tone" :data-place="place.id">
+    <el-popconfirm v-if="place.status === 'ready' && place.walled" :title="t('computer.clear.confirm')" width="280" @confirm="$emit('clear')">
+      <template #reference>
+        <KButton size="sm" variant="ghost" :disabled="busy" data-action="clear">{{ t("computer.clear") }}</KButton>
+      </template>
+    </el-popconfirm>
+    <KButton v-if="place.status === 'can_set_up'" size="sm" variant="primary" :disabled="busy" data-action="set-up" @click="$emit('set-up')">{{ t("computer.setUp") }}</KButton>
+    <el-switch v-if="place.status === 'ready' || place.chosen" :model-value="place.chosen" :disabled="busy" :aria-label="t(`computer.place.${place.id}`)" @change="$emit('choose', $event)" />
+  </SettingsRow>
+</template>
+
+<script setup>
+import { computed } from "vue"
+
+import KButton from "@/design/ActionButton.vue"
+import SettingsRow from "@/design/settings/SettingsRow.vue"
+import { useI18n } from "@/platform/i18n/i18n"
+
+/** One place: what kind of computer it is, what it still needs, and its switch. */
+const props = defineProps({ place: { type: Object, required: true }, busy: { type: Boolean, default: false } })
+defineEmits(["choose", "set-up", "clear"])
+
+/** Reasons whose detail holds a command for the user. */
+const TELLS_HOW = new Set(["programs_missing", "xlib_missing"])
+
+const { t } = useI18n()
+const failed = computed(() => props.place.status === "can_set_up" && Boolean(props.place.detail))
+const status = computed(() => {
+  const { status: now, reason, detail, size_mb: size, walled } = props.place
+  if (now === "ready") return walled ? "" : t("computer.unwalled")
+  if (now === "setting_up") return [t("computer.settingUp"), detail].filter(Boolean).join(" ")
+  if (failed.value) return t("computer.failed", { detail })
+  const said = t(`computer.reason.${reason}`, { size: ((size || 0) / 1000).toFixed(1) })
+  return TELLS_HOW.has(reason) ? `${said} ${detail}` : said
+})
+const tone = computed(() => {
+  if (failed.value) return "error"
+  return props.place.status === "not_here" || (props.place.status === "ready" && !props.place.walled) ? "warn" : "muted"
+})
+</script>

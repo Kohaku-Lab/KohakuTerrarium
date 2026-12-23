@@ -407,8 +407,12 @@ class RichCLIOutput(BaseOutputModule):
             self.app.on_compact_start()
             return
 
-        if activity_type in ("compact_complete", "compact_done", "compact_skipped"):
-            self.app.on_compact_end()
+        if activity_type in ("compact_complete", "compact_done"):
+            self.app.on_compact_end(int(metadata.get("messages_compacted") or 0))
+            return
+
+        if activity_type == "compact_skipped":
+            self.app.on_compact_skipped(str(metadata.get("reason") or ""))
             return
 
         if activity_type == "processing_error":

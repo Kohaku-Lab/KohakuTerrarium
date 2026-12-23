@@ -17,6 +17,8 @@ class _Page:
 
 
 class _Index:
+    folders = ()
+
     def __init__(self, rows):
         self._rows = rows
 

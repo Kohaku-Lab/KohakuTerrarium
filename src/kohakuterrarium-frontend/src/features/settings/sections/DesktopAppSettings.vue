@@ -3,6 +3,9 @@
     <div v-if="showTerminal || showAutostart || showKeychain || showTray || showSummon || showUpdate || backend.status.value" id="desktop-app-settings" class="flex flex-col gap-6" data-desktop-app-settings>
       <SettingsGroup v-if="showTray || showRestore || showKeepAwake" :title="t('settings.desktop.sectionWindow')" data-section="window">
         <SettingsRow v-if="showTray" data-setting="close-to-tray" :title="t('settings.desktop.trayTitle')" :hint="t('settings.desktop.trayHint')" inline>
+          <template v-if="shell.settings.value?.gemLives" #detail>
+            <div class="mt-1 text-[12px] text-iolite dark:text-iolite-light" data-tray-gem>{{ t("settings.desktop.trayGem") }}</div>
+          </template>
           <el-switch :model-value="closeToTray" @change="setTray" />
         </SettingsRow>
         <SettingsRow v-if="showRestore" data-setting="restore-windows" :title="t('settings.desktop.restoreTitle')" :hint="t('settings.desktop.restoreHint')" inline>

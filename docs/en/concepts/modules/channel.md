@@ -77,7 +77,7 @@ watch traffic without participating in it.
 
 - **Terrarium wiring.** Every listen/send line in a terrarium config
   resolves to channel operations.
-- **Group-chat pattern.** `send_message` tool (by any creature) +
+- **Group-chat pattern.** `send_channel` tool (by any creature) +
   `ChannelTrigger` (on other creatures) = N-way group chat. No new
   primitive needed.
 - **Dead-letter / failure channels.** Route errors to a dedicated
@@ -93,7 +93,7 @@ watch traffic without participating in it.
 Channels aren't the only way creatures talk. A sibling mechanism,
 **output wiring**, emits a `creature_output` `TriggerEvent` straight
 into a target creature's event queue at the end of every turn, with
-no `send_message` call on either side. Which one to use:
+no `send_channel` call on either side. Which one to use:
 
 - **Channels**: conditional routes (approve vs. revise), group chat,
   status, late / optional traffic, observation. The creature chooses
@@ -108,8 +108,8 @@ A single terrarium freely mixes both. See
 
 ## Don't be bounded
 
-A standalone creature does not need channels: its tools do not
-`send_message`, its triggers do not listen. A channel is not a
+A standalone creature does not need channels: it has nobody to
+send to and nothing to listen to. A channel is not a
 first-class module in the derivation; it is a convention that the
 framework happens to provide as a primitive because so many multi-
 agent use cases reduce to it.

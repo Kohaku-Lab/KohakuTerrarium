@@ -194,7 +194,7 @@ kt setup --check [--json]
 - `--url`：相容 OpenAI 的伺服器位址。
 - `--model`：要用的模型。伺服器有好幾個模型時必填。
 - `--start`：`ready` 用 kt-biome 的生物開始，`own` 建立一隻你自己的簡單生物。
-- `--approvals`：`ask` 或 `free`，生物改東西之前是否先詢問；見[改東西前先詢問](../guides/configuration.md#改東西前先詢問)。
+- `--approvals`：`ask` 或 `free`，生物改東西之前是否先詢問；見[改東西前先詢問](../guides/asking-before-changes.md)。
 - `--tutorial`：在練習資料夾（設定資料夾裡的 `practice`）上五堂短課：生物、改東西前的詢問、頻道、背景工作，以及關掉再回來的工作階段。沒有模型時是示範，回答事先寫好，工具、檔案和詢問都是真的。
 - `--check`：只說明是否已接上模型。已接上時結束代碼為 `0`。
 - `--if-needed`：KT 已經設定過或用過時，什麼都不做。
@@ -484,6 +484,15 @@ kt config key delete <provider>
 
 ```
 kt config spawn {show | set first <數字|unlimited|default> | set ratio <0-1|default>}
+```
+
+### `kt config node`
+
+顯示或選擇伺服器的生物在哪裡執行（[節點程序](configuration.md#節點程序-nodejson)）。
+伺服器在啟動時讀取。
+
+```
+kt config node {show | set process <same|separate|default>}
 ```
 
 ### `kt config drive`
@@ -976,12 +985,14 @@ kt mcp logout <name> [--agent <path>]
 | `<PROVIDER>_API_KEY` | 每個 provider 的 `api_key_env` 指到的變數。 |
 | `KT_LOOP_STALL_MS` | 伺服器行程：事件迴圈超過這麼多毫秒沒有回應時，記錄它停在哪裡。預設 `500`，最小 `20`；設為 `0` 則關閉。見[服務部署](../guides/serving.md#伺服器停止回應時)。 |
 | `KT_LOOP_STALL_LOG_SECONDS` | 伺服器行程：兩筆此類記錄之間的最短間隔（秒）。預設 `10`。 |
+| `KT_NODE_PROCESS` | 伺服器行程：`separate` 讓生物在自己的程序裡執行，`same` 則在伺服器裡。優先於 `node.json`；見[節點程序](configuration.md#節點程序-nodejson)。 |
 | `KT_<SHELL>_PATH` | 覆寫指定 shell 的 executable（例如 `KT_BASH_PATH`）；優先於 `KT_SHELL_PATH`。 |
 | `KT_SHELL_PATH` | 在沒有指定 shell 專用覆寫時，覆寫 `bash` 工具使用的 shell executable。 |
 | `KT_CONFIG_DIR` | 設定、金鑰、工作階段、套件與 web daemon 狀態檔所在的目錄（預設 `~/.kohakuterrarium`）。 |
 | `KT_SESSION_DIR` | 覆寫 web API 的工作階段目錄 (預設 `~/.kohakuterrarium/sessions`)。 |
 | `KT_SWITCH_INTERVAL_MS` | 伺服器行程（`kt web`、`kt serve`、`kt app`、lab worker）：忙碌的 Python 執行緒佔用直譯器多久後讓給其他執行緒。預設 `0.1`；設為 `python` 則保留 Python 內建的 5 ms。數值越大，讀取長工作階段期間其他請求越慢。 |
 | `KT_GC_THRESHOLDS` | 伺服器行程：垃圾回收門檻，格式為 `gen0,gen1,gen2`。預設 `50000,20,10`；設為 `python` 則保留 Python 內建的值。一次完整回收會暫停所有執行緒，每百萬個物件約 0.1 秒。數值越大回收越少，互相參照成環的物件也會在記憶體中停留更久。 |
+| `KT_STARTUP_TRACE`、`KT_STARTUP_ORIGIN_NS` | 把啟動過程的各個時間點寫進檔案；見[測量啟動時間](../dev/testing.md#測量啟動時間)。 |
 
 ## Exit code
 

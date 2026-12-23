@@ -157,6 +157,20 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 - 參數：`expression`、`ref`。
 
 
+### Provider-native 媒體
+
+**`image_gen`**：以 Codex 訂閱的 Images 端點產生或編輯圖片（預設 `gpt-image-2.6-sunburst`，可用工具選項 `model` 更改；需要 `kt login codex`）。使用 Codex 的生物會自動加入，除非以 `disable_provider_tools: [image_gen]` 退出；列在 `tools:` 底下時，任何模型都能用。它是一般的工具：結果帶有圖片，session store 會把產生的檔案存進工作階段的 artifacts 目錄。
+
+- 參數：`prompt`；`transparent_background`；編輯時用 `referenced_image_paths`（最多 5 個本機檔案）或 `num_last_images_to_include`（對話中最近的 1 到 5 張圖片）；工具選項設了 `gif: true` 時另有 `gif`（`frame_count`、`frame_duration_ms`）。
+- 尺寸、品質與靜態圖片的格式由後端決定。
+- 有自己的 `base_url` / `api_key` 的 Codex 後端（私有或企業部署）會在 `{base_url}/images/generations` 與 `/images/edits` 收到帶有該金鑰的請求；它必須提供這些 Codex Images 端點。
+
+### Canvas
+
+**`canvas`**：製作、修改和讀取珍珠：聊天旁邊 canvas 上的網頁（可執行的 HTML）、Markdown 文件、程式碼和圖片，版本保存在工作階段裡。`show_app` 和 `canvas_image` 是它的舊名，在設定與呼叫中仍然有效。連接 Web UI 時由 `ui.apps` 外掛提供；寫進 `tools:` 則在所有用戶端都有。改動時若已有更新的版本（例如使用者改過），互不相碰的修改會合在一起；有衝突時不改動任何內容，而是回傳那個版本。
+
+- 參數：`action`（make、edit、read）；`kind`、`title`、`content` 或 `path`；`pearl`、`version`、`edits`；網頁另有 `data`、`surface`、`wait_for`、`timeout_s`。
+
 ### 互動與記憶
 
 **`ask_user`**：在使用者打開的介面裡提出一個自由回答的問題，並等待回答。沒有介面連著時立刻返回。
@@ -233,7 +247,8 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 [特權節點](../concepts/multi-agent/privileged-node.md#誰可以做什麼)。其他機器上的成員
 也適用；離線的機器不會被變更。
 
-- **`send_channel`**：把訊息廣播到呼叫者已接線為 send 的頻道。
+- **`send_channel`**：把訊息廣播到呼叫者已接線為 send 的頻道。特權生物能在群組的每一條
+  頻道上發送，包括只有其他機器上的生物在用的頻道。
   參數：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
 - **`group_send`**：繞過頻道，直接送訊息給一隻生物：呼叫者的創建者、自己的團隊或
   特權節點，在其他機器上也可以。那台機器離線時訊息會等待（`held_for`）。
@@ -275,7 +290,11 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 
 內建的 `worker`、`plan`、`research`、`coordinator`、`response` 已移除：舊設定引用它們時，會記一則警告並跳過，嚴格啟動也一樣。請更新 kt-biome 或該設定；自訂子代理仍可使用。
 
-`explore`、`critic` 與 `fork` 用 `budget` 外掛提醒收尾：每 12 次模型呼叫、每 40 次工具呼叫一次，不會被強制停下，且不自動壓縮。其餘內建子代理載入 `auto-compact`，turn 限制 `40/60`、工具呼叫 `75/100`。
+`explore`、`critic` 與 `fork` 用 `budget` 外掛提醒收尾：每 12 次模型呼叫、每 40 次工具呼叫一次，不會被強制停下，且不自動壓縮。`explore` 與 `critic` 的上下文與 diff 由父代理提供；較大的工作交給圖裡的生物。
+
+`fork` 從父代理上下文的獨立快照開始，並透過隔離的 provider 沿用同一個模型；`fork()` 無法回傳不同實例的 provider 會被拒絕，不會共用。`fork_enabled: false` 會停用上下文 fork 與 `/btw`；啟用時，`subagents:` 裡名為 `fork` 的項目會取代預設。
+
+其餘內建子代理載入 `auto-compact`，turn 限制 `40/60`、工具呼叫 `75/100`。
 
 | 名稱 | 工具 | 用途 |
 |---|---|---|
@@ -375,10 +394,11 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 
 框架命令使用與工具呼叫**同一語法家族**：它們遵循生物設定的 `tool_format`（bracket / XML / native）。預設是帶有裸識別子 placeholder 的 bracket 形式：
 
-- `[/info]tool_or_subagent[info/]`：按需載入某個工具或子代理的完整文件。
+- `[/info]tool_or_subagent[info/]`：按需載入某個工具、子代理或程序性技能的文件。
 - `[/read_job]job_id[read_job/]`：讀取背景 job 的輸出。內文支援 `--lines N` 與 `--offset M`。
 - `[/jobs][jobs/]`：列出仍在執行中的 jobs 與其 ID。
 - `[/wait]job_id[wait/]`：阻塞目前這一輪，直到背景 job 完成。
+- `[/skill]skill_name [args][skill/]`：把程序性技能的內容交給模型，用於明確呼叫。
 
 命令名稱與工具名稱共用命名空間；為了避免與讀檔工具 `read` 衝突，讀取 job 輸出的命令命名為 `read_job`。定義於 `src/kohakuterrarium/commands/`。
 
@@ -390,10 +410,10 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 
 | Provider | Backend type | Transport | 說明 |
 |---|---|---|---|
-| `codex` | `codex` | Codex OAuth (ChatGPT 訂閱) | `kt login codex`；透過 `CodexOAuthProvider` 路由。 |
+| `codex` | `codex` | OpenAI Responses API | 透過 `CodexOAuthProvider` 路由。沒有 `base_url` 時用 ChatGPT 訂閱的 OAuth（`kt login codex`）；有 `base_url` 時用 API key 連到自訂的 OpenAI Responses 端點（不用 OAuth）。附帶 `image_gen` 等 provider-native 工具。 |
 | `openai` | `openai` | OpenAI `/chat/completions` | API-key 驗證 (`OPENAI_API_KEY`)。 |
 | `openrouter` | `openai` | 對 OpenRouter 的 OpenAI-compat | API-key 驗證 (`OPENROUTER_API_KEY`)；統一的 `reasoning` 參數。 |
-| `anthropic` | `anthropic` | Anthropic-compatible Messages API | API-key 驗證 (`ANTHROPIC_API_KEY`)。使用官方 `anthropic` SDK。Claude 專屬旋鈕走 `extra_body` (`thinking.*`、`output_config.*`)。 |
+| `anthropic` | `anthropic` | Anthropic-compatible Messages API | API-key 驗證 (`ANTHROPIC_API_KEY`)。使用官方 `anthropic` SDK。Claude 專屬旋鈕走 `extra_body` (`thinking.*`、`output_config.*`)。除非停用，會自動加上 prompt 快取標記。 |
 | `gemini` | `openai` | Google 的 OpenAI-compat endpoint | API-key 驗證 (`GEMINI_API_KEY`)。 |
 | `mimo` | `openai` | 小米 MiMo | `kt login mimo`。 |
 | `kimi-code` | `anthropic` | Kimi Code Anthropic-compatible endpoint | API-key 驗證 (`KIMI_CODE_API_KEY`)。 |
@@ -544,6 +564,17 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 - `glm-5-turbo`
 - `glm-4.7`
 - `glm-4.5-air`
+
+### xAI Grok（訂閱）
+
+以 `grok-subscription` 後端沿用本機 Grok CLI 的訂閱登入：
+
+- `grok-subscription/grok-4.7-subscription` → `grok-4.7`
+- `grok-subscription/grok-4.7-build-fast-subscription` → `grok-4.7-build-fast`
+- `grok-subscription/grok-4.6-subscription` → `grok-4.6`
+- `grok-subscription/grok-4.5-subscription` → `grok-4.5`
+
+這些 preset 的上下文上限是 500,000 token，輸出上限是 65,536 token。能用哪些模型取決於訂閱帳號。Fast 使用訂閱的 Fast 模型 ID，不會改走 OpenRouter 或 API key 的 provider。它們不會改變既有的預設模型。
 
 ### xAI Grok (OpenRouter)
 
@@ -718,7 +749,7 @@ Python 介面：`kohakuterrarium.mcp` 的 `MCPServerConfig`、`MCPClientManager`
 
 ## Extension
 
-套件的 `kohaku.yaml` 可以貢獻 `creatures`、`terrariums`、`tools`、`plugins`、`llm_presets`、`python_dependencies`。`kt extension list` 會做 inventory。Python 模組依 `module:class` 參照解析；config 透過 `@pkg/path` 解析。見 [configuration.md：Package manifest](configuration.md#套件-manifest-kohakuyaml)。
+套件的 `kohaku.yaml` 可以貢獻 `creatures`、`terrariums`、`tools`、`plugins`、`io`、`triggers`、`skills`、`commands`、`user_commands`、`prompts`、`framework_hints`、`llm_presets`、`python_dependencies`。`kt extension list` 會做 inventory。Python 模組依 `module:class` 參照解析；config 透過 `@pkg/path` 解析。見 [configuration.md：Package manifest](configuration.md#套件-manifest-kohakuyaml)。
 
 ---
 

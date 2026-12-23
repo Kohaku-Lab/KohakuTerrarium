@@ -18,7 +18,7 @@
           <WhoPart v-if="step === 0" v-model:draft="draft" v-bind="who" />
           <CarePart v-else-if="step === 1" v-model:draft="draft" :projects="choices.projects" />
           <DayPart v-else-if="step === 2" v-model:draft="draft" :slots="choices.slots" :standard="choices.standard" />
-          <TellPart v-else v-model:draft="draft" v-model:chat="wantsChat" asks-for-chat />
+          <TellPart v-else v-model:draft="draft" v-model:chat="wantsChat" v-model:with-computer="withComputer" asks-for-chat />
         </template>
         <button v-if="step === 0" type="button" class="kt-tap-around self-start text-left kt-text-caption text-iolite dark:text-iolite-light hover:underline" data-test="gem-invite-agent" @click="useTabsStore().openTab({ kind: 'symbiont', id: 'symbiont' })">{{ t("symbionts.invite") }}</button>
         <p v-if="error" class="m-0 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
@@ -55,6 +55,8 @@ import { useGemsStore } from "@/features/gems/store/gems"
 import TellPart from "@/features/gems/tell/TellPart.vue"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { setAutostart } from "@/platform/desktop/hostBridge"
+import { patchShellSetting } from "@/platform/desktop/useShellSettings"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** A new Gem in four small steps, each filled in already: it can start from any of them. */
@@ -77,6 +79,7 @@ const draft = ref(
   ),
 )
 const wantsChat = ref(false)
+const withComputer = ref(false)
 const starting = ref(false)
 const error = ref("")
 const who = computed(() => ({ creatures: choices.creatures, models: choices.models, standard: choices.standard }))
@@ -87,7 +90,9 @@ async function start() {
   starting.value = true
   error.value = ""
   try {
-    emit("made", await gemsAPI.create(draft.value), wantsChat.value)
+    const made = await gemsAPI.create(draft.value)
+    if (withComputer.value && (await setAutostart(true))) await patchShellSetting({ startHidden: true })
+    emit("made", made, wantsChat.value)
   } catch (err) {
     error.value = apiErrorDetail(err)
   } finally {

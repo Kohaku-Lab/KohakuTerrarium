@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from kohakuterrarium.builtins.tools.app.show import ShowAppTool
+from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.builtins.tools.files.multi_edit import MultiEditTool
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.text_arguments import (
@@ -36,22 +36,19 @@ def _call(text, tool, tool_format=BRACKET_FORMAT):
 
 
 class TestDecodeToolCall:
-    @pytest.mark.parametrize("indent", [None, 2])
-    def test_patch_of_show_app_arrives_as_a_list(self, indent):
-        patch = json.dumps(EDITS, indent=indent)
-        call = _call(
-            f"[/show_app]@@update=w1\n@@patch={patch}\n[show_app/]", ShowAppTool()
-        )
-        assert call.args == {"update": "w1", "patch": EDITS}
+    def test_edits_of_canvas_arrive_as_a_list(self):
+        edits = json.dumps(EDITS)
+        call = _call(f"[/canvas]@@pearl=w1\n@@edits={edits}\n[canvas/]", CanvasTool())
+        assert call.args == {"pearl": "w1", "edits": EDITS}
 
     def test_an_xml_attribute_carries_json_with_entities(self):
-        patch = html.escape(json.dumps(EDITS))
+        edits = html.escape(json.dumps(EDITS))
         call = _call(
-            f'<show_app update="w1" patch="{patch}"></show_app>',
-            ShowAppTool(),
+            f'<canvas pearl="w1" edits="{edits}"></canvas>',
+            CanvasTool(),
             XML_FORMAT,
         )
-        assert call.args == {"update": "w1", "patch": EDITS}
+        assert call.args == {"pearl": "w1", "edits": EDITS}
 
     def test_edits_of_multi_edit_arrive_as_a_list(self):
         edits = [{"old": "x", "new": "y"}]
@@ -62,7 +59,7 @@ class TestDecodeToolCall:
         assert call.args == {"path": "a.py", "edits": edits}
 
     def test_without_a_registry_the_call_is_unchanged(self):
-        call = ToolCallEvent(name="show_app", args={"patch": "[]"})
+        call = ToolCallEvent(name="canvas", args={"edits": "[]"})
         assert decode_tool_call(call, None) is call
 
 

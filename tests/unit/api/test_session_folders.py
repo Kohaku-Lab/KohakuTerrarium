@@ -30,6 +30,7 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.persistence.resume import resume as resume_mod
 from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.session.search.embedding import BaseEmbedder
+from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.owners import add_owners
 from kohakuterrarium.studio.persistence.session_index import close_session_index
@@ -367,6 +368,34 @@ class TestLists:
                 sorted([*everything, *mine]),
                 7,
             )
+
+    def test_pearls_are_those_of_the_listed_sessions(self, host):
+        owners = {"ann": [], "boss": [], "shared": [], "by-ann": [str(ANN)]}
+        for owner, started_by in owners.items():
+            folder = getattr(host, owner, host.shared)
+            path = _session(folder, f"pearl-{owner}", owner, started_by)
+            store = SessionStore(path)
+            rel = store.write_artifact("pearls/docs/x.md", b"text of-" + owner.encode())
+            rel = rel.relative_to(store.artifacts_dir).as_posix()
+            title, kind = f"Doc of-{owner}", "text/markdown"
+            version = new_version("p1", "doc", title, rel, media_type=kind)
+            store.append_event("alice", "pearl_version", version, turn_index=1)
+            store.close()
+
+        def seen(client, headers):
+            answer = client.get("/api/pearls?refresh=true", headers=headers)
+            assert answer.status_code == 200, answer.text
+            assert answer.json()["unread"] == 0
+            assert not re.search("owners", answer.text)
+            return sorted(set(re.findall(r"(?:Doc|text) of-([\w-]+)", answer.text)))
+
+        with TestClient(_app(lab_mode="lab-host")) as client:
+            assert seen(client, _bearer(ANN)) == ["ann", "by-ann"]
+            assert seen(client, _bearer(BEN)) == []
+            assert seen(client, _bearer(BOSS)) == ["boss", "by-ann", "shared"]
+        with TestClient(_app()) as client:
+            assert seen(client, _bearer(ANN)) == ["ann"]
+            assert client.get("/api/pearls").status_code == 401
 
     def test_no_row_count_or_snippet_of_another_user(self, host):
         lists = (

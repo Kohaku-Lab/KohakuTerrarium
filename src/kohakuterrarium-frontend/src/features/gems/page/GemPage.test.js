@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils"
-import ElementPlus from "element-plus"
+import ElementPlus, { ElMessageBox } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
@@ -17,6 +17,7 @@ import GemTab from "@/features/gems/page/GemTab.vue"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useLocaleStore } from "@/platform/i18n/locale"
 
 const HOUR = 3600
 const wake = (seq, ago, more = {}) => ({
@@ -59,11 +60,12 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
       files: ["D:\\code\\out\\report.pdf"],
     },
     { do: "stop", session: "s1", place: "s1/helper", at: 5 },
+    { do: "wrote", session: "helper_e66", title: "Notes", text: "Go on." },
   ]
   gems.diary.mockResolvedValue({
     entries: [
       wake(9, 1 * HOUR, { nothing: false, did: told }),
-      wake(8, 40 * 24 * HOUR),
+      wake(8, 40 * 24 * HOUR, { said: "All tests are green." }),
       wake(7, 40 * 24 * HOUR + 60),
     ],
     more: false,
@@ -75,8 +77,11 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
   expect(gems.opened).toHaveBeenCalledWith("ruby", "r1")
   expect(wrapper.findAll('[data-test="diary-quiet"]')).toHaveLength(1)
   expect(part("diary-quiet").text()).toContain("Looked around 2 times")
+  await part("diary-quiet-more").trigger("click")
+  expect(part("diary-quiet").text()).toContain("All tests are green.")
   await part("diary-more").trigger("click")
   expect(part("diary-wake").text()).toContain("stop s1/helper")
+  expect(part("diary-wake").text()).toContain("Wrote to Notes: Go on.")
   const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
   URL.createObjectURL = () => "blob:x"
   URL.revokeObjectURL = () => {}
@@ -104,6 +109,71 @@ it("wakes, rests and says so", async () => {
   expect(part("gem-state").text()).toMatch(/^Rests until/)
   await part("gem-end-rest").trigger("click")
   expect(gems.rest).toHaveBeenLastCalledWith("ruby", { end: true })
+})
+
+it("shows at once what the list knows of it, and an empty diary only when it is one", async () => {
+  useGemsStore().put(gemRow())
+  let answer
+  gems.diary.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+  await open()
+  expect(part("gem-state").text()).toMatch(/^Wakes/)
+  expect(part("gem-diary").text()).toBe("")
+  answer({ entries: [], more: false })
+  await flushPromises()
+  expect(part("gem-diary").text()).toBe("Nothing yet.")
+})
+
+it("says in the words of the page what stopped a wake, and that KT does not answer", async () => {
+  const cut = { error: "KT stopped in the middle of it", trouble: { kind: "cut", text: "" } }
+  gems.get.mockResolvedValue(gemRow({ failures: 1, ...cut }))
+  useLocaleStore().setLocale("zh-TW")
+  await open()
+  expect(part("gem-failed").text()).toContain("KT 在中途停止了")
+  const silent = Object.assign(new Error("Network Error"), { code: "ERR_NETWORK" })
+  gems.wake.mockRejectedValue(silent)
+  await part("gem-wake").trigger("click")
+  await flushPromises()
+  expect(wrapper.find('[role="alert"]').text()).toContain("KT 沒有回應")
+  useLocaleStore().setLocale("en")
+})
+
+it("closes when the Gem is removed, here or somewhere else, and asks no more", async () => {
+  const closeTab = vi.spyOn(useTabsStore(), "closeTab")
+  vi.spyOn(ElMessageBox, "confirm").mockResolvedValue()
+  await open()
+  let removed
+  gems.remove.mockReturnValue(new Promise((resolve) => (removed = resolve)))
+  await part("gem-view-settings").trigger("click")
+  await flushPromises()
+  await part("gem-remove").trigger("click")
+  await flushPromises()
+  const asked = gems.get.mock.calls.length
+  useGemsStore().put({ id: "ruby", state: "working" })
+  await flushPromises()
+  removed()
+  await flushPromises()
+  expect(closeTab).toHaveBeenCalledWith("gem:ruby")
+  expect(gems.get).toHaveBeenCalledTimes(asked)
+  wrapper.unmount()
+
+  closeTab.mockClear()
+  await open()
+  const missing = Object.assign(new Error("404"), { response: { status: 404, data: {} } })
+  gems.get.mockRejectedValue(missing)
+  gems.list.mockResolvedValue([])
+  await useGemsStore().load()
+  await flushPromises()
+  expect(closeTab).toHaveBeenCalledWith("gem:ruby")
+})
+
+it("opens each of its views at the top", async () => {
+  await open()
+  await part("gem-view-settings").trigger("click")
+  await flushPromises()
+  wrapper.get("main").element.scrollTop = 300
+  await part("gem-view-diary").trigger("click")
+  await flushPromises()
+  expect(wrapper.get("main").element.scrollTop).toBe(0)
 })
 
 it("saves quiet hours and notices with the settings", async () => {

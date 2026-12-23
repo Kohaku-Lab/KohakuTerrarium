@@ -79,8 +79,29 @@ Flow:
   for word, under `### Carried Over`. The list takes at most a quarter of the
   room of a summary, and newer text holds over it. A value that the first
   summary after it leaves out is not covered; notes are for those.
+- **What the summarizer reads.** A tool result of more than 500 characters is
+  shortened (`core/compact/excerpt.py`). In a repetitive text, such as a log,
+  the lines that differ from the rest are shown, in up to 1,000 characters; of
+  any other text the beginning and the end. A changed value in a line that
+  looks like all others is not seen. Behind the messages stands that the
+  conversation goes on, with the beginning of what the same turn says next, so
+  that an answered question is not called open.
 - **Opt-out per creature.** `compact.enabled: false` disables automatic
   triggers while leaving the explicit `/compact` command available.
+
+## Editing or rerunning after a compaction
+
+A user who edits or reruns a message that stands behind a summary keeps that
+summary, so the request begins with the same text as before the edit. The rule
+is chronological: every summary in front of the message must match one
+`compact_complete` record, by round, text and source, and that record must be
+older than the message. The messages up to the edited one are then taken from
+the conversation as it is.
+
+In every other case the framework rebuilds the messages from the last fitting
+checkpoint or from the event log: the message itself went into a summary, the
+record is missing or not unique, or the message is on another branch. A summary
+that contains the edited message is never kept.
 
 ## Cancellation and terminal events
 

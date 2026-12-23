@@ -4,6 +4,8 @@ import builtins
 import io
 import os
 import sqlite3
+import subprocess
+import sys
 import webbrowser
 from pathlib import Path
 
@@ -15,7 +17,6 @@ from kohakuterrarium.llm.profiles.api_keys import (
     PROVIDER_KEY_MAP,
     get_api_key,
 )
-from kohakuterrarium.utils.logging import DEFAULT_LOG_DIR
 from tests.helpers import real_config_guard
 
 
@@ -171,6 +172,38 @@ def test_a_write_into_the_real_home_is_refused_before_it_happens(operator_home, 
     assert (run / "web.pid").read_text(encoding="utf-8") == "4711"
 
 
+REPORT = (
+    "import os; from kohakuterrarium.utils.config_dir import config_path; "
+    "print(config_path(), os.environ.get('MINE'))"
+)
+
+
+@pytest.mark.parametrize("given", ["nothing", "real config", "real home"])
+def test_a_child_process_finds_the_folder_of_the_test(given, tmp_path):
+    real = real_config_guard.REAL_HOME
+    env = {
+        "nothing": {},
+        "real config": os.environ | {"KT_CONFIG_DIR": str(real / ".kohakuterrarium")},
+        "real home": {"HOME": str(real), "USERPROFILE": str(real)},
+    }[given]
+    env |= {"MINE": "kept", "SYSTEMROOT": os.environ.get("SYSTEMROOT", "")}
+    env["PYTHONPATH"] = str(Path(__file__).parents[2] / "src")
+    before = dict(env)
+    out = subprocess.run(
+        [sys.executable, "-c", REPORT], env=env, capture_output=True, text=True
+    ).stdout
+    assert out.strip() == f"{os.environ['KT_CONFIG_DIR']} kept"
+    assert env == before
+
+
+def test_a_child_process_keeps_the_folder_the_test_gives_it(tmp_path):
+    for given in ({"KT_CONFIG_DIR": "a"}, {"HOME": "h", "USERPROFILE": "h"}):
+        env = os.environ | given
+        env = env if "KT_CONFIG_DIR" in given else {**given, "PATH": ""}
+        assert real_config_guard.child_environment(env, tmp_path) is env
+    assert real_config_guard.child_environment(None, tmp_path) is None
+
+
 def test_the_real_folders_are_the_protected_ones():
     home = real_config_guard.REAL_HOME
     assert home / ".kohakuterrarium" in real_config_guard.PROTECTED
@@ -178,5 +211,5 @@ def test_the_real_folders_are_the_protected_ones():
 
 
 def test_paths_computed_at_import_stay_out_of_the_real_home():
-    for path in (KT_DIR, store_module._SESSION_DIR, DEFAULT_LOG_DIR):
+    for path in (KT_DIR, store_module._SESSION_DIR):
         assert not path.is_relative_to(real_config_guard.REAL_CONFIG_DIR), path

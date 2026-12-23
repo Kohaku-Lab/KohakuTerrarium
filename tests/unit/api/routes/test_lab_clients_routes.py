@@ -26,10 +26,12 @@ class _FakeHost:
         self.blocked = set()
         self.disconnect_calls = []
 
-    def block_client_id(self, node_id):
+    async def block_client(self, node_id):
         self.blocked.add(node_id)
+        if (client := self._clients.get(node_id)) is not None:
+            await self._disconnect_client(client, reason="operator-block")
 
-    def unblock_client_id(self, node_id):
+    def unblock_client(self, node_id):
         self.blocked.discard(node_id)
 
     def blocked_clients(self):

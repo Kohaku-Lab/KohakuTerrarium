@@ -10,6 +10,7 @@
  */
 
 import { parsePatch, replacementHunk } from "@/design/diff/diffLines"
+import { startsTurn } from "@/features/chat/message/answers"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { toolPath } from "@/features/session/model/workspace/touchedFiles"
 
@@ -87,9 +88,6 @@ export function writtenFiles(chat, instance) {
   }
   return files
 }
-
-const BOUNDARIES = new Set(["user", "trigger"])
-const startsTurn = (message) => BOUNDARIES.has(message?.role) && !message.injectedMidTurn
 
 /** Whether the message at `index` is the last answer of a turn that has ended. */
 export function endsTurn(messages, index, busy) {

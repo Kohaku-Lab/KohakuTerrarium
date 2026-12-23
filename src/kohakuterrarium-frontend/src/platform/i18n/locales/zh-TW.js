@@ -27,7 +27,7 @@ export default {
   "settings.providers.more": "更多操作",
   "settings.providers.removeProvider": "移除提供者",
 
-  "common.agent": "生物配置",
+  "common.agent": "生物",
   "common.cached": "已快取",
   "common.cancel": "取消",
   "resumeImages.title": "歷史圖片無法使用",
@@ -110,9 +110,6 @@ export default {
   "sessions.deleteFailed": "刪除失敗：{message}",
   "sessions.buildEmbeddings": "建立嵌入向量",
   "sessions.rebuildEmbeddings": "重建嵌入向量",
-
-  "sessionViewer.find.noIndex": "此工作階段還沒有向量索引。建立後即可啟用語意 / 混合搜尋。",
-  "sessionViewer.find.buildEmbeddings": "建立嵌入向量",
 
   "indexBuild.titleBuild": ({ name }) => `建立嵌入向量 — ${name}`,
   "indexBuild.titleRebuild": ({ name }) => `重建嵌入向量 — ${name}`,
@@ -357,6 +354,7 @@ export default {
   "settings.desktop.summonClear": "清除",
   "settings.desktop.summonUnavailable": "無法使用該快速鍵，可能已被其他應用程式佔用。",
   "settings.desktop.trayTitle": "在系統匣中持續執行",
+  "settings.desktop.trayGem": "這裡住著一隻 Gem，所以就算關掉這個開關，KT 也會留在系統匣。",
   "settings.desktop.trayHint":
     "關閉視窗時只會隱藏而不結束，生物會繼續工作。系統匣圖示會顯示等待你處理的項目；請從系統匣選單結束。",
   "settings.desktop.updateTitle": "應用程式更新",
@@ -403,7 +401,6 @@ export default {
   "settings.backends.name": "提供者名稱",
   "settings.backends.backendType": "後端類型",
   "settings.backends.baseUrl": "基底 URL",
-  "settings.backends.deleteConfirm": "要刪除此提供者嗎？",
   "settings.backends.providerName": "提供者識別名稱",
   "settings.backends.providerNameHint":
     "提供者原生工具用來比對的相容鍵，預設為提供者名稱。設為「codex」即可在自己的端點上使用 Codex 相容工具。",
@@ -553,7 +550,7 @@ export default {
   "chat.processingRetryBg": "KohakUwUing... (等待重試… + {n} 個背景任務)",
   "chat.processingStreaming": "KohakUwUing...（生成中）",
   "chat.processingStreamingBg": "KohakUwUing...（生成中 + {n} 個背景任務）",
-  "chat.writingApp": "正在撰寫應用程式… {size}",
+  "chat.writingCanvas": "正在寫畫布上的內容… {size}",
   "chat.writingTool": "正在撰寫 {tool} 參數… {size}",
   "app.reload": "重新載入",
   "app.source": "檢視原始碼",
@@ -1011,8 +1008,6 @@ export default {
   "studio.module.hooks.group.subagent": "子代理",
   "studio.module.hooks.group.event": "事件",
   "studio.module.hooks.group.other": "其他",
-  "sessionViewer.trace.turn.loadMore": "載入更多事件",
-  "sessionViewer.detail.title": "事件詳情",
 
   // ── v2 巨型外殼 (macro shell) ──────────────────────────────────
   "shell.rail.openChat": "開啟聊天",
@@ -1119,6 +1114,7 @@ export default {
   "shell.tab.closeLeft": "關閉左側分頁",
   "shell.tab.closeRight": "關閉右側分頁",
   "shell.tab.dashboardLocked": "儀表板分頁無法關閉",
+  "shell.tab.suffix.talk": "聊天",
   "shell.tab.suffix.watch": "觀察",
   "shell.tab.suffix.creature": "生物",
   "shell.tab.suffix.module": "模組",
@@ -1182,8 +1178,12 @@ export default {
   "cluster.settings.disconnectConfirm": "中斷 {node}？該工作節點可使用有效的權杖重新連線。",
   "cluster.settings.disconnected": ({ node }) => `已中斷 ${node}`,
   "cluster.settings.block": "封鎖",
-  "cluster.settings.blockConfirm": ({ node }) => `封鎖 ${node}？在解除封鎖前無法重新加入。`,
+  "cluster.settings.blockConfirm": ({ node }) =>
+    `封鎖 ${node}？在解除封鎖前，這台機器換名字也無法重新加入。`,
   "cluster.settings.blocked": ({ node }) => `已封鎖 ${node}`,
+  "cluster.settings.isBlocked": "已封鎖",
+  "cluster.settings.unblock": "解除封鎖",
+  "cluster.settings.unblocked": ({ node }) => `已解除封鎖 ${node}`,
   "cluster.settings.spawnClient": "啟動用戶端…",
   "cluster.settings.rotateToken": "輪換配對權杖",
   "cluster.settings.rotateConfirm": "輪換配對權杖？新加入必須使用新權杖；現有連線不會中斷。",

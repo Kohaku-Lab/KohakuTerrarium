@@ -169,5 +169,5 @@ export { registerWidgetRenderer } from "../../ext/kinds/widgets.js"
 export { default as AppUnavailable } from "../../features/chat/widgets/app/AppUnavailable.vue"
 // kt.app for a host that opens apps outside the page through the ``openApp`` message action.
 export { default as AppLauncher } from "../../features/chat/widgets/app/AppLauncher.vue"
-// Status-line text while a tool call's arguments stream ("Writing app… 12 KB").
+// Status-line text while a tool call's arguments stream ("Writing for the canvas… 12 KB").
 export { toolArgsProgressLabel } from "../../features/chat/tools/toolArgsProgress.js"

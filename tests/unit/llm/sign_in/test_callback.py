@@ -1,14 +1,13 @@
 """The local address a browser comes back to: what it accepts and what it answers."""
 
 import asyncio
-import socket
 import time
 
 import pytest
 
 from kohakuterrarium.llm.sign_in.callback import Callback
 from kohakuterrarium.llm.sign_in.failure import NoCallbackPort, SignInFailed
-from tests.helpers.fake_codex_issuer import free_port, visit
+from tests.helpers.fake_codex_issuer import free_port, free_ports, occupied, visit
 
 
 class _SignIn:
@@ -140,12 +139,12 @@ async def test_cancelling_frees_the_port():
     sign_in.task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await asyncio.wait_for(sign_in.task, 5)
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", port))
+    with occupied(port):
+        pass
 
 
 async def test_the_next_port_takes_over_and_none_left_is_said():
-    ports = (free_port(), free_port())
+    ports = free_ports(2)
     first = _SignIn(ports=ports)
     await first.visit("/other")
     second = _SignIn(ports=ports)

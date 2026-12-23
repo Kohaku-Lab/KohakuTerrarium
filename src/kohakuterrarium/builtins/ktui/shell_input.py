@@ -118,7 +118,7 @@ class ShellInput:
         if held or (callable(cancel) and cancel(pending_id)):
             self.app.notify("queued message cancelled", "info")
         else:
-            self.app.notify("too late: the agent already took it", "warning")
+            self.app.notify("too late: the creature already took it", "warning")
         self.refresh()
 
     def _by_name(self, name: str) -> "Entry | None":

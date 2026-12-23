@@ -63,6 +63,7 @@ from kohakuterrarium.api.routes.catalog import _deps as _catalog_deps
 from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
+from kohakuterrarium.core.pointing import POINTING_MIME
 from kohakuterrarium.core.agent import model as _agent_model
 from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.session.search.embedding import NullEmbedder
@@ -1138,6 +1139,53 @@ class TestApiIntegration:
         bad_view = client.get(f"{base}/pearls", params={"branch_view": "[1]"})
         assert bad_view.status_code == 400
 
+        # The user keeps a text as a pearl and changes it; a change that starts
+        # from an older version than the newest is refused and changes nothing.
+        note = {"kind": "doc", "title": "Plan", "content": "# Plan"}
+        kept = client.post(f"{base}/pearls", json=note).json()
+        plan_url = f"{base}/pearls/{kept['pearl_id']}/versions"
+        (plan,) = [p for p in kept["pearls"] if p["pearl_id"] == kept["pearl_id"]]
+        change = {
+            "based_on": plan["versions"][0]["version_id"],
+            "content": "# Our plan",
+        }
+        saved = client.post(plan_url, json=change).json()["pearls"][-1]
+        assert [v["made_by"] for v in saved["versions"]] == ["user", "user"]
+        assert client.post(plan_url, json=change).status_code == 409
+        newest = f"{plan_url}/{saved['versions'][-1]['version_id']}"
+        assert client.get(newest).json()["text"] == "# Our plan"
+        assert client.get(f"{newest}/content").text == "# Our plan"
+        for refused in ({**note, "content": ""}, {"kind": "image", "artifact": "../x"}):
+            assert client.post(f"{base}/pearls", json=refused).status_code == 400
+
+        # The creature reads of both changes with the next message, and only once.
+        # The second message points at a line of the plan.
+        place = {"lines": [1, 1], "text": "# Our plan"}
+        points = {"pearl_id": kept["pearl_id"], "title": "Plan", "kind": "doc"}
+        points |= {"version": 2, "place": place}
+        pointing = {
+            "name": "Plan · line 1",
+            "mime": POINTING_MIME,
+            "content": json.dumps(points),
+        }
+        then = [
+            {"type": "text", "text": "and then"},
+            {"type": "file", "file": pointing},
+        ]
+        for text in ({"message": "what now"}, {"content": then}):
+            said = client.post(f"{base}/chat", json=text)
+            assert said.status_code == 200, said.text
+        read = [str(m) for m in live.agent.llm.last_messages if m["role"] == "user"]
+        assert "[canvas] The user changed image i_1" in read[-2]
+        assert "version 1 -> version 2 (+1 -1 lines)" in read[-2]
+        assert "+# Our plan" in read[-2] and "what now" in read[-2]
+        assert "The user changed" not in read[-1] and "and then" in read[-1]
+        assert f"points at one place in doc {kept['pearl_id']}" in read[-1]
+        assert "lines: 1\\ntext: # Our plan" in read[-1]
+        said = client.get(f"{base}/history").json()["events"]
+        sent = [e for e in said if e.get("type") == "user_message"][-1]["content"]
+        assert pointing.items() <= sent[1]["file"].items()
+
         # Edit the first user message in place and re-run from there.
         # A stopped creature is started by the edit, as by a message.
         assert client.post(f"{base}/stop").status_code == 200
@@ -1150,8 +1198,8 @@ class TestApiIntegration:
         # The new branch of turn one never saw the picture; the old one still has it.
         assert client.get(f"{base}/pearls").json()["pearls"] == []
         old_branch = {"branch_view": json.dumps({"1": 1, "2": body["branch_id"]})}
-        (pearl,) = client.get(f"{base}/pearls", params=old_branch).json()["pearls"]
-        assert len(pearl["versions"]) == 3
+        listed = client.get(f"{base}/pearls", params=old_branch).json()["pearls"]
+        assert [len(p["versions"]) for p in listed] == [3, 2]
         # Editing a target that isn't a user message conflicts with the
         # selected conversation branch.
         resp = client.post(

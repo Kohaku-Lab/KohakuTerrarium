@@ -16,6 +16,10 @@ export const pearlsAPI = {
   async session(session) {
     return (await api.get(`/sessions/${encodeURIComponent(session)}/pearls`)).data.creatures
   },
+  /** The newest version of every pearl of all sessions: `{pearls, sessions, total, unread}`. */
+  async everywhere(params) {
+    return (await api.get("/pearls", { params })).data
+  },
   /** `{recorded, pearls}` on the branch `branchView` names, or the creature's own. */
   async list(scope, branchView = null) {
     const params = branchView ? { branch_view: JSON.stringify(branchView) } : {}
@@ -32,6 +36,14 @@ export const pearlsAPI = {
   /** A URL an `<img>` can load; revoke it when it is a `blob:` URL. */
   async image(scope, pearlId, versionId) {
     return imageUrl(await this.blob(scope, pearlId, versionId))
+  },
+  /** Keep `{kind, title, content}` as a new pearl; returns the updated list with its `pearl_id`. */
+  async make(scope, pearl) {
+    return (await api.post(base(scope), pearl)).data
+  },
+  /** Append `{based_on, content, title}` as the user's version; 409 when a newer one than `based_on` exists. */
+  async save(scope, pearlId, own) {
+    return (await api.post(`${base(scope)}/${encodeURIComponent(pearlId)}/versions`, own)).data
   },
   /** Append the version as the newest one; returns the updated list. */
   async restore(scope, pearlId, versionId) {

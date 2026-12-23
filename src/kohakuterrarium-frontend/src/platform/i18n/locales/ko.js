@@ -28,7 +28,7 @@ export default {
   "settings.providers.removeProvider": "제공자 제거",
 
   "lab.library.title": "라이브러리",
-  "common.agent": "에이전트",
+  "common.agent": "크리처",
   "common.cached": "캐시됨",
   "common.cancel": "취소",
   "common.back": "뒤로",
@@ -92,10 +92,6 @@ export default {
   "sessions.deleteFailed": "삭제 실패: {message}",
   "sessions.buildEmbeddings": "임베딩 빌드",
   "sessions.rebuildEmbeddings": "임베딩 다시 빌드",
-
-  "sessionViewer.find.noIndex":
-    "이 세션에는 벡터 인덱스가 없습니다. 시맨틱 / 하이브리드 검색을 사용하려면 인덱스를 빌드하세요.",
-  "sessionViewer.find.buildEmbeddings": "임베딩 빌드",
 
   "indexBuild.titleBuild": ({ name }) => `임베딩 빌드 — ${name}`,
   "indexBuild.titleRebuild": ({ name }) => `임베딩 다시 빌드 — ${name}`,
@@ -266,6 +262,7 @@ export default {
   "settings.desktop.summonUnavailable":
     "이 단축키를 사용할 수 없습니다. 다른 앱이 이미 사용 중일 수 있습니다.",
   "settings.desktop.trayTitle": "트레이에서 계속 실행",
+  "settings.desktop.trayGem": "여기에 Gem이 살고 있어서, 이 설정을 꺼도 KT는 트레이에 남습니다.",
   "settings.desktop.trayHint":
     "창을 닫아도 종료하지 않고 숨겨지므로 크리처가 계속 동작합니다. 트레이 아이콘에 대기 중인 항목이 표시되며, 종료는 트레이 메뉴에서 합니다.",
   "settings.desktop.updateTitle": "앱 업데이트",
@@ -316,7 +313,6 @@ export default {
   "settings.backends.name": "제공자 이름",
   "settings.backends.backendType": "백엔드 종류",
   "settings.backends.baseUrl": "기본 URL",
-  "settings.backends.deleteConfirm": "이 제공자를 삭제할까요?",
   "settings.backends.providerName": "제공자 식별 이름",
   "settings.backends.providerNameHint":
     "제공자 고유 도구가 대조하는 호환 키입니다. 기본값은 제공자 이름입니다. 'codex'로 설정하면 직접 운영하는 엔드포인트에서 Codex 호환 도구를 쓸 수 있습니다.",
@@ -473,7 +469,7 @@ export default {
   "chat.processingRetryBg": "KohakUwUing... (재시도 대기 중… + 백그라운드 {n}개)",
   "chat.processingStreaming": "KohakUwUing... (스트리밍 중)",
   "chat.processingStreamingBg": "KohakUwUing... (스트리밍 중 + 백그라운드 {n}개)",
-  "chat.writingApp": "앱 작성 중… {size}",
+  "chat.writingCanvas": "캔버스에 쓰는 중… {size}",
   "chat.writingTool": "{tool} 인수 작성 중… {size}",
   "app.reload": "새로고침",
   "app.source": "소스 보기",
@@ -1308,8 +1304,6 @@ export default {
   "studio.module.hooks.group.subagent": "하위 에이전트",
   "studio.module.hooks.group.event": "이벤트",
   "studio.module.hooks.group.other": "기타",
-  "sessionViewer.trace.turn.loadMore": "이벤트 더 불러오기",
-  "sessionViewer.detail.title": "이벤트 상세",
 
   // ─── Cluster (lab-host 다중 노드 UI) ─────────────────────────────
   "cluster.pill.hostOnly": "LAB · 호스트만",
@@ -1338,8 +1332,11 @@ export default {
   "cluster.settings.disconnected": "{node} 연결을 끊었습니다",
   "cluster.settings.block": "차단",
   "cluster.settings.blockConfirm":
-    "{node}을(를) 차단할까요? 차단을 풀기 전에는 다시 참여할 수 없습니다.",
+    "{node}을(를) 차단할까요? 차단을 풀기 전에는 이 머신이 다른 이름으로도 참여할 수 없습니다.",
   "cluster.settings.blocked": "{node}을(를) 차단했습니다",
+  "cluster.settings.isBlocked": "차단됨",
+  "cluster.settings.unblock": "차단 해제",
+  "cluster.settings.unblocked": "{node}의 차단을 해제했습니다",
   "cluster.settings.spawnClient": "클라이언트 시작…",
   "cluster.settings.rotateToken": "페어링 토큰 교체",
   "cluster.settings.rotateConfirm":
@@ -1511,6 +1508,7 @@ export default {
   "shell.tab.closeRight": "오른쪽 탭 닫기",
   "shell.tab.moveToWindow": "새 창으로 옮기기",
   "shell.tab.dashboardLocked": "대시보드 탭은 닫을 수 없습니다",
+  "shell.tab.suffix.talk": "대화",
   "shell.tab.suffix.watch": "관찰",
   "shell.tab.suffix.creature": "크리처",
   "shell.tab.suffix.module": "모듈",

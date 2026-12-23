@@ -40,7 +40,8 @@ export function createAppOpener(request, window) {
 }
 
 // English status text for a streaming tool call, like the view's other labels.
-const progressText = (key, { size, tool }) => (key === 'chat.writingApp' ? `Writing app… ${size}` : `Writing ${tool} arguments… ${size}`)
+const progressText = (key, { size, tool }) =>
+  key === 'chat.writingCanvas' ? `Writing for the canvas… ${size}` : `Writing ${tool} arguments… ${size}`
 
 /** The processing line while a tool call's arguments stream in ``tab``, or null. */
 export function processingLabel(chat, tab) {

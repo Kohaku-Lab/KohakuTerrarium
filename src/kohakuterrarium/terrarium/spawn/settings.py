@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from kohakuterrarium.core.config.load import check_spawn_value
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_dir, config_path
 
 # Generations ``by_generation`` lists at most.
 MOST_SHOWN = 12
@@ -61,7 +61,7 @@ _read: tuple[tuple[str, int, int], SpawnSettings] | None = None
 
 
 def settings_path() -> Path:
-    return config_dir() / "spawn.json"
+    return config_path() / "spawn.json"
 
 
 def load_settings() -> SpawnSettings:
@@ -85,7 +85,9 @@ def save_settings(values: dict[str, Any]) -> SpawnSettings:
     """
     global _read
     settings = _parse({**asdict(load_settings()), **values})
-    settings_path().write_text(json.dumps(asdict(settings), indent=2), "utf-8")
+    (config_dir() / "spawn.json").write_text(
+        json.dumps(asdict(settings), indent=2), "utf-8"
+    )
     _read = None
     for watcher in list(_watchers):
         watcher.spawn_settings_changed()

@@ -20,10 +20,10 @@ def _wait_seconds(text: str) -> float:
 
 def add_run(subparsers: Any) -> None:
     """``kt run``."""
-    run_parser = subparsers.add_parser("run", help="Run an agent")
+    run_parser = subparsers.add_parser("run", help="Run a creature")
     run_parser.add_argument(
         "agent_path",
-        help="Path to agent config folder (e.g., agents/swe-agent)",
+        help="Path to creature config folder (e.g., creatures/swe)",
     )
     run_parser.add_argument(
         "--log-level",

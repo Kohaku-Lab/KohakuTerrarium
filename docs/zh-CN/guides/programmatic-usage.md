@@ -76,6 +76,25 @@ asyncio.run(main())
 Agent，直到输入退出），`kt run` 用的就是它。脚本几乎总是应该用
 `run` / `run_stream`。
 
+## 并发的请求与取消
+
+同一个 agent 上并发的 `run()`、`run_event()` 与 `run_stream()` 请求，依先进先出的顺序各自成为一个回合，各有自己的结果。它们共享 agent 的对话历史。一般的交互输入与后台完成仍照平常的方式合并。
+
+取消调用方的 task 只会撤回它自己的请求。还在排队的请求不会运行；进行中的请求会中断它的控制器与前台 job。清理之后会重新抛出取消。明确放到后台的 job 不受影响。取消请求不会丢掉排队中无关的 Drive 送达，也不会报告为用户停止；那是 `agent.interrupt()` 的作用。
+
+进行中的超时或取消最多再等十秒做清理。provider 或输出 sink 需要更久时，agent 会保持忙碌直到它真正结束；后面的请求继续等待。已经发生的副作用与已接受的会话写入不会回滚。
+
+提早停止迭代时，请明确关闭你拥有的流。关闭 `creature.attach()` 得到的观察者，只会卸下那个观察者。
+
+```python
+from contextlib import aclosing
+
+async with aclosing(agent.run_stream("Inspect the project.")) as events:
+    async for event in events:
+        if should_stop(event):
+            break  # aclosing withdraws this stream's request
+```
+
 ## 什么时候抛错、抛什么
 
 编程接口默认严格：

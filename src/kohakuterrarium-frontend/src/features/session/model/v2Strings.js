@@ -3,7 +3,7 @@
  * `strings/`, in every language; the one the user chose is loaded with the
  * texts of the app. `useV2T()` returns t(key, params) for the current app
  * locale, falling back to English, then to the key. `{name}` placeholders
- * take params.
+ * take params; a text that changes with a number is a function of them.
  */
 
 import english from "virtual:kt-texts/session/en"
@@ -17,6 +17,7 @@ V2_STRINGS.en = english
 
 export function translate(locale, key, params = null) {
   const raw = V2_STRINGS[locale]?.[key] ?? V2_STRINGS.en[key] ?? key
+  if (typeof raw === "function") return raw(params ?? {})
   if (!params) return raw
   return raw.replace(/\{(\w+)\}/g, (m, name) => (name in params ? String(params[name]) : m))
 }

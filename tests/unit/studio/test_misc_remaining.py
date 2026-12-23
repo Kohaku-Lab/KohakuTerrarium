@@ -215,6 +215,7 @@ class TestRemoteFiles:
                     "conflicts": [],
                     "partial": True,
                     "remaining": ["b"],
+                    "error": "failed to commit 'b': disk full",
                 }
             }
         )
@@ -222,6 +223,7 @@ class TestRemoteFiles:
         out = await rf.push_bundle("recipe://", {"a": ("h", b"x")})
         assert out["partial"] is True
         assert out["remaining"] == ["b"]
+        assert out["error"] == "failed to commit 'b': disk full"
 
 
 class TestMaybeRaise:

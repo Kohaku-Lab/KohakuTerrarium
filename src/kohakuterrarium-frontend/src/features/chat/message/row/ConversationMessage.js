@@ -5,6 +5,7 @@ import TextPart from "./ConversationTextPart"
 
 import { triggerRenderers } from "@/ext/kinds/renderers.js"
 import { widgetHidden } from "@/ext/kinds/widgets.js"
+import { skippedReason } from "@/features/chat/message/compaction"
 import { deliverySummary } from "@/features/chat/message/backgroundResult.js"
 
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
@@ -31,7 +32,8 @@ function compactLabel(t, message) {
   if (message.status === "running") return t("chat.row.compacting")
   if (message.status === "away") return t("chat.row.compactAway")
   if (message.status === "skipped") {
-    return `${t("chat.row.compactSkipped")}${message.reason ? ` (${message.reason})` : ""}`
+    const reason = skippedReason(t, message.reason)
+    return `${t("chat.row.compactSkipped")}${reason ? ` (${reason})` : ""}`
   }
   return t("chat.row.compacted", { round: message.round || "?" })
 }
@@ -278,6 +280,13 @@ export default defineComponent({
         ])
       } else if (role === "compact") {
         const hasSummary = Boolean(message.summary)
+        const facts = [
+          message.messagesCompacted &&
+            t("chat.row.messagesCompacted", { count: message.messagesCompacted }),
+          message.withMemory && t("chat.row.memoryKept"),
+        ]
+          .filter(Boolean)
+          .join(" · ")
         content = h("section", { class: "kt-conversation-banner is-compact" }, [
           h(
             "button",
@@ -295,15 +304,10 @@ export default defineComponent({
               message.status === "running"
                 ? h("span", { class: "kt-conversation-compact__status", "aria-hidden": "true" })
                 : null,
-              h("strong", { class: "kt-conversation-compact__label" }, compactLabel(t, message)),
-              message.messagesCompacted
-                ? h(
-                    "span",
-                    { class: "kt-conversation-compact__metadata" },
-                    t("chat.row.messagesCompacted", { count: message.messagesCompacted }),
-                  )
-                : null,
-              h("span", { class: "kt-conversation-compact__spacer" }),
+              h("span", { class: "kt-conversation-compact__said" }, [
+                h("strong", { class: "kt-conversation-compact__label" }, compactLabel(t, message)),
+                facts ? h("span", { class: "kt-conversation-compact__metadata" }, facts) : null,
+              ]),
               hasSummary
                 ? h("span", {
                     class: [
@@ -316,11 +320,9 @@ export default defineComponent({
             ],
           ),
           hasSummary && compactExpanded.value
-            ? h(
-                "div",
-                { id: compactContentId, class: "kt-conversation-compact__summary" },
+            ? h("div", { id: compactContentId, class: "kt-conversation-compact__summary" }, [
                 renderedText(props.renderText, message.summary),
-              )
+              ])
             : null,
         ])
       } else if (role === "error") {
@@ -355,7 +357,12 @@ export default defineComponent({
           (message.triggerUiName && triggerRenderers.get(message.triggerUiName)) ||
           null
         content = h("section", { class: "kt-conversation-banner is-compact" }, [
-          h("strong", t("chat.row.triggeredBy", { name: message.content || "event" })),
+          h(
+            "strong",
+            message.content
+              ? t("chat.row.triggeredBy", { name: message.content })
+              : t("chat.row.triggered"),
+          ),
           renderer
             ? h(renderer.component, { event: message })
             : message.triggerContent

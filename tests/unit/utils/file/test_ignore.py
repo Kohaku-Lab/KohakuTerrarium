@@ -224,6 +224,7 @@ def _reference_match(lines, relative, is_dir):
     Kept as the oracle for the anchored fast path: last-match-wins
     scanning with the finditer/lastgroup/end acceptance predicate.
     """
+    from pathspec.patterns.gitignore.base import GitIgnorePatternError
     from pathspec.patterns.gitignore.spec import GitIgnoreSpecPattern
 
     patterns = []

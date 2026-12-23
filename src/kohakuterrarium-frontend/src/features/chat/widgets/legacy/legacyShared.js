@@ -6,6 +6,7 @@
 import { computed } from "vue"
 
 import "./legacy.css"
+import { confirmWords } from "@/features/shell/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The label of the option with this id, or the id when no option has it. */
@@ -70,7 +71,7 @@ export const LEGACY_CHROME = {
   },
   "kt.confirm": {
     icon: () => "i-carbon-warning-alt text-amber",
-    summary: (w, t) => w.spec?.prompt || t("chat.widget.confirm"),
+    summary: (w, t) => confirmWords(w.spec, t).prompt || t("chat.widget.confirm"),
   },
   "kt.selection": {
     icon: () => "i-carbon-list-checked text-iolite",

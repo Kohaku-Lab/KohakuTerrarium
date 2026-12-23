@@ -1,7 +1,8 @@
 /** What the side bar says of the audit page; its other words come with Settings. */
 export default {
   en: {
-    "audit.fresh": "{n} things were opened since you last looked",
+    "audit.fresh": ({ n }) =>
+      `${n === 1 ? "1 thing was" : `${n} things were`} opened since you last looked`,
   },
   "zh-TW": {
     "audit.fresh": "上次看過之後，多開放了 {n} 項",
@@ -16,6 +17,7 @@ export default {
     "audit.fresh": "마지막으로 본 뒤 {n}개가 새로 열렸습니다",
   },
   de: {
-    "audit.fresh": "{n} Dinge wurden seit dem letzten Blick geöffnet",
+    "audit.fresh": ({ n }) =>
+      `${n === 1 ? "1 Ding wurde" : `${n} Dinge wurden`} seit dem letzten Blick geöffnet`,
   },
 }

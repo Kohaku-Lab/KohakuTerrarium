@@ -449,7 +449,7 @@ src/kohakuterrarium/
 │   ├── tools/                # ~30 general tool classes, families as sub-packages:
 │   │                         # files/ (read, write, edit, multi_edit, glob, grep, tree),
 │   │                         # bash/, notebook/ (read, edit), web/ (fetch, search),
-│   │                         # media/ (image_gen, video_gen, canvas_*), app/ (show_app);
+│   │                         # media/ (image_gen, video_gen), canvas/ (pages, docs, code, images);
 │   │                         # singles: python, info, ask_user, scratchpad_tool,
 │   │                         # send_message, stop_task, search_history, skill, show_card, …
 │   │                         #: group_* terrarium tools live in terrarium/tools/
@@ -755,7 +755,7 @@ is worse than a missing one — it teaches the model something false.
 1. **Base prompt from system.md** — always. Personality and domain judgment only.
 1b. **`## Presenting your answer`** — only when a plugin returns a part from
    `BasePlugin.presentation_contribution()` (inline UI while a client draws
-   `kt.ui`, full-page apps while `show_app` is visible). Framework opening
+   `kt.ui`, pages, documents and images while `canvas` is visible). Framework opening
    and closing lines around the parts; `prompt_renderers` refreshes it.
 2. **`## Available Functions`** — only when `tool_format != "native"` or
    `tool_doc_mode == "full"`. Native providers already carry the inventory.

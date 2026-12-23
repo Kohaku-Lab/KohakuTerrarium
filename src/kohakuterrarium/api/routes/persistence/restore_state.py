@@ -12,15 +12,13 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.session import run_state
-from kohakuterrarium.api.boot_restore import (
-    auto_resume_enabled,
-    folder_refusal,
-    service_resolver,
-)
+from kohakuterrarium.api.boot_restore import folder_refusal, service_resolver
+from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     detachable,
     resume_coordinator,
 )
+from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
 from kohakuterrarium.studio.sessions.live import live_sessions, path_key
 from kohakuterrarium.studio.sessions.live.restore import restore_row
 
@@ -36,7 +34,7 @@ def _row_view(row: dict) -> dict:
         "path": row.get("path"),
         "session_id": row.get("session_id"),
         "failed": row.get("failed"),
-        "restored_this_boot": row.get("claimed_by") == run_state.BOOT_ID
+        "restored_this_boot": run_state.is_this_boot(row.get("claimed_by"))
         and not row.get("failed"),
         "added_at": row.get("added_at"),
     }
@@ -82,9 +80,12 @@ async def _retry_restore(target: RestoreTarget, request: Request) -> dict:
         raise HTTPException(
             status_code=409, detail="this server does not host that session"
         )
-    outcome = await restore_row(
-        service, row, refusal_for=partial(folder_refusal, request.app)
-    )
+    if directory_of(service) is not None:
+        outcome = await ask_here(service, "sessions.bring_one_back", path=target.path)
+    else:
+        outcome = await restore_row(
+            service, row, refusal_for=partial(folder_refusal, request.app)
+        )
     outcomes = [
         o
         for o in getattr(request.app.state, "restore_outcomes", []) or []

@@ -52,6 +52,7 @@ import { useHostsStore } from "@/platform/hosts/hosts"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { guestsAPI, isLoopback } from "@/features/guests/guestsApi"
 import { useI18n } from "@/platform/i18n/i18n"
+import { CLOCK, dateText } from "@/platform/time/dateText"
 
 /**
  * Invite an agent outside KT (a Symbiont) into the session `sessionId`, or to
@@ -87,7 +88,7 @@ const invited = computed(() => guests.value.filter((guest) => !symbionts.forgott
 const openInvitations = ref(0)
 
 const address = computed(() => hosts.activeBaseURL || window.location.origin)
-const expires = computed(() => new Date((made.value?.expires_at || 0) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))
+const expires = computed(() => dateText(new Date((made.value?.expires_at || 0) * 1000), CLOCK))
 
 const errorText = (err) => err?.response?.data?.detail || err?.message || String(err)
 

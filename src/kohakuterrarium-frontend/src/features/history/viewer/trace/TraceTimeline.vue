@@ -8,7 +8,7 @@
       <span v-if="truncated" class="px-1 py-0 rounded bg-amber/15 text-amber font-mono" :title="t('sessionViewer.trace.timeline.truncatedHint')">{{ t("sessionViewer.trace.timeline.truncated") }}</span>
       <span class="ml-auto font-mono">
         <template v-if="range">{{ selectionLabel }}</template>
-        <template v-else-if="model">{{ model.spans.length }} events</template>
+        <template v-else-if="model">{{ t("sessionViewer.trace.timeline.events", { n: model.spans.length }) }}</template>
       </span>
     </div>
 
@@ -65,6 +65,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { TIMELINE_LANES, TIMELINE_MODES, formatTimelineDuration, rasterizeTimelineGeometry, rasterizeTurnBoundaries, summarizeTimelineColumn } from "@/features/history/viewer/trace/traceTimeline"
 import { useI18n } from "@/platform/i18n/i18n"
+import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
 
 const MIN_DRAG_PX = 3
 const LANE_HEIGHT_PX = 18
@@ -311,7 +312,7 @@ function bucketStyle(b) {
 
 function formatClock(ms) {
   try {
-    return new Date(ms).toLocaleTimeString(undefined, { hour12: false })
+    return dateText(new Date(ms), { ...CLOCK_SECONDS, hourCycle: "h23" })
   } catch {
     return ""
   }
@@ -319,7 +320,7 @@ function formatClock(ms) {
 
 function bucketTitle(summary) {
   if (!summary) return ""
-  const parts = [`${summary.count} event${summary.count === 1 ? "" : "s"}`]
+  const parts = [t("sessionViewer.trace.timeline.events", { n: summary.count })]
   if (props.mode !== "sequence") {
     parts.push(`${formatClock(summary.minStart)} → ${formatClock(summary.maxEnd)}`)
     if (summary.count === 1) {
@@ -351,7 +352,7 @@ const selectionLabel = computed(() => {
   const r = props.range
   if (!r) return ""
   const width = Math.abs(r.end - r.start)
-  if (props.mode === "sequence") return `${Math.max(1, Math.round(width))} events`
+  if (props.mode === "sequence") return t("sessionViewer.trace.timeline.events", { n: Math.max(1, Math.round(width)) })
   return formatTimelineDuration(width)
 })
 

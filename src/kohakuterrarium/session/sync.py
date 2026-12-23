@@ -26,6 +26,7 @@ from kohakuterrarium.laboratory.protocols import (
 )
 from kohakuterrarium.session.artifact_sync.receive import ArtifactReceiver
 from kohakuterrarium.session.artifact_sync.send import ArtifactTee
+from kohakuterrarium.session.machines import MACHINE_KEYS, ends_left_by
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, stop_reason
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -738,15 +739,22 @@ class SessionMirrorWriter:
         """The name the user gave a session, empty when it has none here."""
         return self._saved(session_id, "name") if _is_file_name(session_id) else ""
 
+    def ends_left_by(self, session_id: str, node: str) -> dict[str, int] | None:
+        """What a session had when another machine took it from ``node``, if known."""
+        if not _is_file_name(session_id):
+            return None
+        return ends_left_by(self._meta_of(session_id, MACHINE_KEYS), node)
+
     def _saved(self, session_id: str, key: str) -> str:
         """What the file of a session says under ``key``, empty without a file."""
+        return str(self._meta_of(session_id, (key,)).get(key) or "")
+
+    def _meta_of(self, session_id: str, keys: tuple[str, ...]) -> Mapping[str, Any]:
+        """The metadata of a session with at least ``keys``, empty without a file."""
         if session_id in self._stores:
-            meta = self.store_for(session_id).meta
-        elif (path := self.path_of(session_id)).exists():
-            meta = read_session_meta(path, keys=(key,))
-        else:
-            return ""
-        return str(meta.get(key) or "")
+            return self.store_for(session_id).meta
+        path = self.path_of(session_id)
+        return read_session_meta(path, keys=keys) if path.exists() else {}
 
     def _may_write(self, session_id: str, sender: str) -> bool:
         """Whether ``sender`` has the session, or is the first to send it."""
@@ -856,7 +864,7 @@ class SessionMirrorWriter:
         meta = body.get("meta")
         if not isinstance(meta, dict):
             return None
-        meta = {key: value for key, value in meta.items() if key != "on_node"}
+        meta = {key: value for key, value in meta.items() if key not in MACHINE_KEYS}
         # The end of a session whose copy was deleted does not bring it back.
         if body.get("last") and not self.path_of(session_id).exists():
             return None

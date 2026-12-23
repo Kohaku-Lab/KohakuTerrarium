@@ -26,11 +26,13 @@ from kohakuterrarium.builtins.tui.widgets.ui_event_modals import (
     BusConfirmModal,
     BusSelectionModal,
 )
+from kohakuterrarium.core.compact.shown import shown_summary, skipped_words
 from kohakuterrarium.core.jobs.label import delivery_labels, delivery_summary
 from kohakuterrarium.core.session import get_session
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.widgets.legacy import render_widget_as_legacy
+from kohakuterrarium.utils.counted import counted
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -519,7 +521,7 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
             case "context_cleared":
                 msgs_cleared = metadata.get("messages_cleared", 0)
                 self._tui.add_system_notice(
-                    f"Context cleared ({msgs_cleared} messages removed)",
+                    f"Context cleared ({counted(msgs_cleared, 'message')} removed)",
                     command="Clear",
                     target=t,
                 )
@@ -687,9 +689,9 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         else:
             round_num = metadata.get("round", 0)
             if activity_type == "compact_skipped":
-                summary = f"(skipped: {metadata.get('reason', 'skipped')})"
+                summary = f"(skipped: {skipped_words(metadata.get('reason', ''))})"
             else:
-                summary = metadata.get("summary", "")
+                summary = shown_summary(metadata)
             self._tui.update_compact_summary(round_num, summary, target=t)
             self._tui.update_running("compact", "", remove=True)
 

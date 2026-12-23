@@ -13,7 +13,7 @@ import kohakuterrarium as kt
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent.tools.gate import one_prompt_refresh
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
-from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.plugin.base import BasePlugin, ToolVisibility
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -23,7 +23,7 @@ class _ShowApp(BaseTool):
 
     @property
     def tool_name(self) -> str:
-        return "show_app"
+        return "canvas"
 
     @property
     def description(self) -> str:
@@ -85,6 +85,21 @@ class _BoardPrompt(BasePlugin):
         return "BOARD-SECTION" if "pkg.board" in router.ui_renderers() else None
 
 
+class _Switched(BasePlugin):
+    """A plugin that hides a tool and its prompt section until something is chosen."""
+
+    name = "switched"
+    chosen = False
+
+    def get_tool_visibility(self, context):
+        if self.chosen:
+            return None
+        return ToolVisibility(hidden_tools=frozenset({"canvas"}))
+
+    def get_prompt_content(self, context):
+        return "SWITCHED-SECTION" if self.chosen else None
+
+
 async def _agent(tmp_path, responses=("ok",), plugins=()):
     agent = await kt.Agent.build(
         _cfg(tmp_path),
@@ -114,7 +129,7 @@ class TestInitialPrompt:
     async def test_gated_tool_absent_from_the_initial_prompt(self, tmp_path):
         agent, _ = await _agent(tmp_path)
         prompt = agent.get_system_prompt()
-        assert "show_app" not in prompt
+        assert "canvas" not in prompt
         assert "APP-GUIDANCE-MARKER" not in prompt
 
 
@@ -123,13 +138,13 @@ class TestRendererChanges:
         agent, feed = await _agent(tmp_path)
         feed.set({"kt.app": 1})
         prompt = agent.get_system_prompt()
-        assert "`show_app`" in prompt and "APP-GUIDANCE-MARKER" in prompt
+        assert "`canvas`" in prompt and "APP-GUIDANCE-MARKER" in prompt
 
     async def test_detach_removes_the_tool_again(self, tmp_path):
         agent, feed = await _agent(tmp_path)
         feed.set({"kt.app": 1})
         feed.set({})
-        assert "show_app" not in agent.get_system_prompt()
+        assert "canvas" not in agent.get_system_prompt()
 
     async def test_unrelated_renderer_change_does_not_refresh(self, tmp_path):
         agent, feed = await _agent(tmp_path)
@@ -150,9 +165,9 @@ class TestRendererChanges:
         await agent._processing_lock.acquire()
         try:
             feed.set({"kt.app": 1})
-            assert "show_app" not in agent.get_system_prompt()
+            assert "canvas" not in agent.get_system_prompt()
             assert agent.apply_pending_prompt_refresh() is True
-            assert "`show_app`" in agent.get_system_prompt()
+            assert "`canvas`" in agent.get_system_prompt()
             assert agent.apply_pending_prompt_refresh() is False
         finally:
             agent._processing_lock.release()
@@ -178,11 +193,11 @@ class TestRendererChanges:
         agent._processing_lock.release()
         await agent.start()
         try:
-            assert "show_app" not in agent.get_system_prompt()
+            assert "canvas" not in agent.get_system_prompt()
             await agent.run("hi")
         finally:
             await agent.stop()
-        assert "`show_app`" in agent.get_system_prompt()
+        assert "`canvas`" in agent.get_system_prompt()
         assert agent._prompt_refresh_pending is False
 
     async def test_plugin_prompt_renderer_refreshes_both_ways(self, tmp_path):
@@ -217,7 +232,7 @@ class TestRendererChanges:
             pwd=str(tmp_path),
         )
         agent.watch_renderers()
-        assert "show_app" not in agent.get_system_prompt()
+        assert "canvas" not in agent.get_system_prompt()
         assert agent.apply_pending_prompt_refresh() is False
 
 
@@ -293,3 +308,25 @@ class TestOnePromptRefresh:
         with one_prompt_refresh(object()):
             ran.append(1)
         assert ran == [1]
+
+
+class TestPluginVisibilityChanges:
+    async def test_the_prompt_follows_at_the_next_request_both_ways(self, tmp_path):
+        plugin = _Switched()
+        agent, feed = await _agent(tmp_path, responses=["a"] * 4, plugins=[plugin])
+        feed.set({"kt.app": 1})
+        await agent.start()
+        try:
+            await agent.run("hi")
+            calls = _count_refreshes(agent)
+            await agent.run("hi")
+            assert calls == [], "nothing changed"
+            plugin.chosen = True
+            await agent.run("hi")
+            assert "SWITCHED-SECTION" in agent.llm.call_log[-1][0]["content"]
+            plugin.chosen = False
+            await agent.run("hi")
+            assert "SWITCHED-SECTION" not in agent.llm.call_log[-1][0]["content"]
+            assert calls == [1, 1]
+        finally:
+            await agent.stop()

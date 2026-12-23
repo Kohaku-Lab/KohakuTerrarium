@@ -1,0 +1,71 @@
+---
+name: canvas
+description: 'Put a page (HTML app), document, code or image on the canvas. Use it for what the user will keep, use or change. Not for project files - use write.'
+category: builtin
+tags: [interaction, ui, media]
+---
+
+# canvas
+
+Makes, changes and reads pearls: what is on the canvas beside the chat. Every
+change is a version the user can go back to.
+
+## Arguments
+
+| Arg | Type | Req | Description |
+| --- | --- | --- | --- |
+| action | string | yes | `make`, `edit` or `read` |
+| kind | string | no | To make: `page`, `doc`, `code`, `image` |
+| title | string | no | To make: the name the user sees |
+| content | string | no | The whole text |
+| path | string | no | Local file instead; an image needs it |
+| pearl | string | no | Id `make` returned |
+| version | integer | no | What your edit starts from; what to read |
+| edits | array | no | `{find, replace}`; each `find` matches once |
+| data | object | no | Page: JSON it reads as `kt.data` |
+| surface | string | no | Page: `canvas` or `chat` |
+| wait_for | array | no | Page: message names to wait for |
+| timeout_s | number | no | Bound the wait |
+
+## Behavior
+
+- When a newer version exists, `edits` that still fit are applied to it.
+  Otherwise nothing changes and you get it: repeat the change on that one.
+- A page made while nobody looks waits in the session.
+- `read` without `pearl` lists what there is.
+- `wait_for` returns the first matching `kt.send` message or a script error;
+  with `edit` it may stand alone.
+
+## Limits
+
+- A page loads only scripts, styles and fonts of the allowed hosts.
+- Only its maker edits a pearl.
+
+## Reference
+
+### Images
+
+`path` is a PNG, JPEG, GIF or WEBP file up to 20 MB, copied into the session.
+The same file again is the next version of its pearl.
+
+### Bridge (inside a page)
+
+| Call | Meaning |
+| --- | --- |
+| `kt.data` | the `data` passed by the tool |
+| `kt.state.get()` / `kt.state.set(patch)` | state kept with the page across reloads |
+| `kt.send(name, data)` | a message to you; needs a recent user click in the page |
+| `kt.openLink(url)` | open a link after the user confirms |
+| `kt.viewport` | `{width, height, mode}`; mode is `chat`, `canvas`, `fullscreen` or `tab` |
+| `kt.on(name, fn)` | `theme`, `data`, `state` and `viewport` changes from the host |
+
+Theme variables: `--kt-bg`, `--kt-fg`, `--kt-muted`, `--kt-accent`,
+`--kt-border`, `--kt-card`, `--kt-font`, `--kt-mono`.
+
+Messages from a page reach you as `widget_event` input marked untrusted when no
+call is waiting for them.
+
+### A place the user points at
+
+A message can say at what the user points: the pearl and version, and the element
+with its text, the lines, or the area in percent. Its text comes from the pearl.

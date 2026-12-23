@@ -9,13 +9,26 @@ from kohakuterrarium.modules.output.event import OutputEvent
 EVENT_TYPE = "pearl_version"
 PAGE_RENDERER = "kt.app"
 
-Kind = Literal["page", "image"]
+IMAGE_TYPES = {
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "gif": "image/gif",
+    "webp": "image/webp",
+}
+
+Kind = Literal["page", "doc", "code", "image"]
 Maker = Literal["creature", "user"]
 
 
 def image_pearl_id(file_path: str) -> str:
     """The pearl an image file belongs to: one per path, whatever its content."""
     return f"i_{hashlib.sha256(file_path.encode('utf-8')).hexdigest()[:16]}"
+
+
+def new_pearl_id() -> str:
+    """The id of a new document or code pearl."""
+    return f"p_{secrets.token_hex(6)}"
 
 
 def new_version(
@@ -47,6 +60,7 @@ def new_version(
     if kind == "page":
         version["data"] = data
         version["allowed_hosts"] = list(allowed_hosts or [])
+    if kind == "page" or surface != "canvas":
         version["surface"] = surface
     return version
 

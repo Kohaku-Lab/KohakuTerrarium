@@ -26,8 +26,16 @@ def test_heuristic_is_the_cleaned_first_real_prompt():
     assert sources.first_prompt(MESSAGES).startswith("Refactor")
     assert sources.heuristic_text(MESSAGES) == "Refactor the parser module"
     assert sources.heuristic_text([]) == ""
+    heading = "[Channel 'design' from human, id ae2b5f]: "
+    wake = [{"role": "user", "content": heading + "Draw a map."}]
+    assert sources.first_prompt(wake) == "Draw a map."
     long = [{"role": "user", "content": "word " * 40}]
     assert len(sources.heuristic_text(long)) <= sources.HEURISTIC_LIMIT
+
+
+def test_who_sent_the_first_prompt_is_not_what_it_is_about():
+    asked = [{"role": "user", "content": "[direct from Opal] Tidy the notes"}]
+    assert sources.heuristic_text(asked) == "Tidy the notes"
 
 
 def test_compaction_text_takes_the_first_sentence():
@@ -61,3 +69,12 @@ async def test_llm_text_skips_the_call_without_a_prompt():
     assert await sources.llm_text(llm, [{"role": "assistant", "content": "hi"}]) == ""
     assert llm.call_count == 0
     assert await sources.llm_text(ScriptedLLM(["   "]), MESSAGES) == ""
+
+
+def test_the_line_of_a_compaction_is_what_stands_under_its_first_heading():
+    summary = (
+        "### Current Goal\nPlan the pond\nfor the fish\n\n### Progress\n- [DONE] x"
+    )
+    assert sources.compaction_text(summary) == "Plan the pond for the fish"
+    assert sources.compaction_text("### Goal\n\n- Dig. Then fill.\n") == "Dig."
+    assert sources.compaction_text("### Goal\n### Progress\n") == "Goal"

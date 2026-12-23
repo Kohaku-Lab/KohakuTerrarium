@@ -57,6 +57,8 @@ const LOOKAHEAD_VIEWS = 2
 const LOOKAHEAD_MIN_PX = 800
 // The first fill leaves at least this many view heights of conversation, when there are that many.
 const FILL_VIEWS = 3
+// How often in a row an older page may be refused before a search for a message gives up.
+const READ_BACK_RETRIES = 3
 
 export function useTranscriptViewport({ chat, tabKey, instanceId, positions = new Map() }) {
   const viewportEl = ref(null)
@@ -616,6 +618,25 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     if (node?.scrollIntoView) node.scrollIntoView({ behavior: "smooth", block: "center" })
   }
 
+  /**
+   * The row `find()` returns, reading older pages until there is one. Null when
+   * the conversation has none, or another one is shown meanwhile.
+   */
+  async function readBackTo(find) {
+    const context = scrollKey()
+    let refused = 0
+    for (;;) {
+      const row = find()
+      if (row || !hasOlderHistory.value || refused > READ_BACK_RETRIES) return row || null
+      const tab = tabKey.value
+      const page = await chat.prefetchOlderHistory(tab)
+      if (disposed || scrollKey() !== context) return null
+      const keep = () => enterHistoryAt(windowStart.value)
+      if (page?.discarded || !chat.materializeOlderHistory(tab, keep)?.applied) refused += 1
+      else refused = 0
+    }
+  }
+
   async function reloadHistory() {
     historyExpander.cancelInitialFill(true)
     if (chat.historyPageByTab[tabKey.value]?.hasNewer) await chat.refreshHistoryHead(tabKey.value)
@@ -668,6 +689,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     scheduleScrollToBottom,
     followAfterSend,
     scrollToMessage,
+    readBackTo,
     earlierState,
     loadEarlier,
     reloadHistory,

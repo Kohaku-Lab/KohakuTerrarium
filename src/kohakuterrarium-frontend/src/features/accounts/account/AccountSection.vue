@@ -104,6 +104,8 @@ import { copyText } from "@/platform/clipboard/clipboard"
 import { authApi } from "@/features/accounts/store/authApi"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { dateText } from "@/platform/time/dateText"
 
 const auth = useAuthStore()
 const { t } = useI18n()
@@ -135,7 +137,7 @@ async function onChangePassword() {
     if (e?.response?.status === 401) {
       pwError.value = t("auth.account.passwordWrong")
     } else {
-      pwError.value = t("auth.account.passwordFailed", { error: _errText(e) })
+      pwError.value = t("auth.account.passwordFailed", { error: apiErrorDetail(e) })
     }
   } finally {
     pwBusy.value = false
@@ -154,7 +156,7 @@ async function loadTokens() {
   try {
     tokens.value = await authApi.listTokens()
   } catch (e) {
-    ElMessage.error(_errText(e))
+    ElMessage.error(apiErrorDetail(e))
   } finally {
     loading.value = false
   }
@@ -170,7 +172,7 @@ async function onCreateToken() {
     newName.value = ""
     await loadTokens()
   } catch (e) {
-    ElMessage.error(_errText(e))
+    ElMessage.error(apiErrorDetail(e))
   } finally {
     createBusy.value = false
   }
@@ -190,7 +192,7 @@ async function onRevoke(tok) {
     await loadTokens()
     ElMessage.success(t("auth.account.revoked"))
   } catch (e) {
-    ElMessage.error(_errText(e))
+    ElMessage.error(apiErrorDetail(e))
   }
 }
 
@@ -211,17 +213,10 @@ async function copy(text) {
 function formatTs(value) {
   if (!value) return t("auth.account.never")
   try {
-    return new Date(value).toLocaleString()
+    return dateText(new Date(value))
   } catch {
     return String(value)
   }
-}
-
-function _errText(e) {
-  const detail = e?.response?.data?.detail
-  if (typeof detail === "string") return detail
-  if (detail && typeof detail === "object") return detail.message || detail.error || JSON.stringify(detail)
-  return e?.message || String(e)
 }
 
 loadTokens()

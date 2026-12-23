@@ -29,6 +29,7 @@ from kohakuterrarium.builtins.cli_rich.theme import (
     ICON_SUBAGENT,
     fmt_elapsed_compact,
 )
+from kohakuterrarium.utils.counted import counted
 
 # Preview limits preserve conversational scrollback without discarding agent context.
 LIVE_PREVIEW_LINES = 5
@@ -184,7 +185,7 @@ class ToolCallBlock:
         parts: list[str] = []
         tools_called = len(self.children)
         if tools_called:
-            parts.append(f"{tools_called} tools")
+            parts.append(counted(tools_called, "tool"))
         if self.running_total_tokens:
             parts.append(
                 f"{self.running_prompt_tokens}↑ {self.running_completion_tokens}↓"
@@ -377,7 +378,7 @@ class ToolCallBlock:
         if self.status == "done":
             meta_parts = []
             if self.turns:
-                meta_parts.append(f"{self.turns} turns")
+                meta_parts.append(counted(self.turns, "turn"))
             if self.tools_used:
                 meta_parts.append(f"tools: {', '.join(self.tools_used[:5])}")
             if self.prompt_tokens or self.completion_tokens:

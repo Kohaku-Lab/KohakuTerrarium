@@ -13,6 +13,10 @@
 import { computed } from "vue"
 
 import { extractTextPreview } from "@/features/chat/message/multimodal"
+import { useI18n } from "@/platform/i18n/i18n"
+import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
+
+const { t } = useI18n()
 
 const props = defineProps({
   event: { type: Object, required: true },
@@ -103,9 +107,8 @@ const tokenStr = computed(() => {
   const tout = Number(e.completion_tokens ?? e.tokens_out ?? 0)
   const cached = Number(e.cached_tokens ?? e.tokens_cached ?? 0)
   if (!tin && !tout && !cached) return ""
-  const parts = [`${formatTokens(tin)} in`, `${formatTokens(tout)} out`]
-  if (cached) parts.push(`${formatTokens(cached)} cache`)
-  return parts.join(" / ")
+  const shown = { in: formatTokens(tin), out: formatTokens(tout), cached: formatTokens(cached) }
+  return t(cached ? "sessionViewer.tokens.inOutCached" : "sessionViewer.tokens.inOut", shown)
 })
 
 const durationMs = computed(() => {
@@ -120,7 +123,7 @@ function formatTime(ts) {
   if (!ts) return "—"
   try {
     const d = new Date(Number(ts) * 1000)
-    return d.toLocaleTimeString(undefined, { hour12: false })
+    return dateText(d, { ...CLOCK_SECONDS, hourCycle: "h23" })
   } catch {
     return String(ts)
   }

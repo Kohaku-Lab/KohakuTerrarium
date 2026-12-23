@@ -32,12 +32,12 @@ from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.models import saved_models
+from kohakuterrarium.studio.node.sessions.here import ask_here, paths_here
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.cluster.members import saved_member
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.lifecycle import now_iso, register_session_meta
 from kohakuterrarium.studio.sessions.naming import name_in_meta
-from kohakuterrarium.studio.sessions.registry import stores_for
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim, choose_for_saved
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
@@ -416,10 +416,10 @@ async def resume_cluster(
                     ).get(member.sid),
                     member_id=member.sid,
                 )
-                saved_here = stores_for(service)[session.session_id]
+                saved_here = paths_here(service)[session.session_id]
                 resumed[member.sid] = (
                     session.session_id,
-                    await saved_here.run(saved_here.load_meta),
+                    await asyncio.to_thread(read_session_meta, saved_here),
                     HOST_NODE,
                 )
                 saved_before.append(before)
@@ -482,9 +482,11 @@ async def resume_cluster(
                 continue
             if node == HOST_NODE:
                 if member.sid == primary_member.sid:
-                    saved_here = stores_for(service)[new_sid]
-                    await saved_here.run(
-                        saved_here.meta.update, {"cluster_members": durable_members}
+                    await ask_here(
+                        service,
+                        "sessions.note_team",
+                        name=new_sid,
+                        members=durable_members,
                     )
                 continue
             snapshot = await asyncio.to_thread(
@@ -495,6 +497,7 @@ async def resume_cluster(
                 cluster_members=(
                     durable_members if member.sid == primary_member.sid else None
                 ),
+                ends=known.get(member.sid),
             )
             mirror_snapshots.append(snapshot)
     except BaseException as exc:

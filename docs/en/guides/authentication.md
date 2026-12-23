@@ -1,6 +1,6 @@
 ---
 title: Authentication
-summary: Four optional auth layers (host token, admin password, user accounts) stack at the API server boundary.  Configure per deployment shape; defaults are everything off (current behaviour).
+summary: Four optional auth layers (host token, admin password, user accounts) stack at the API server boundary.  Configure per deployment shape; defaults are everything off.
 tags:
   - guides
   - deployment
@@ -15,6 +15,19 @@ For everything else (LAN host, family server, internet-exposed
 deployment) four optional auth layers stack at the API server.
 Each is opt-in via the ``[auth]`` config section; defaults preserve
 single-user open-host behaviour.
+
+## Where to set it
+
+| To do | Web page, desktop app | Command line, files |
+|---|---|---|
+| Set or replace the host token | **Admin** → **Security** | `kt admin set-host-token`, `kt admin rotate-host-token` |
+| Set or replace the admin token | **Admin** → **Security** | `kt admin set-admin-token` |
+| Switch accounts on | | `multi_user` in `config.toml` |
+| Add an account, choose what it may do | **Admin** → **Users** | `kt admin users add`, `trust`, `limit` |
+| Let people make their own account | **Admin** → **Invitations** | `kt admin invitations create` |
+| Connect the app to another server | The server name in the sidebar → **Add a server** | |
+
+**Admin** is there for administrators when accounts are on. ktui sets none of this.
 
 ## The four layers
 

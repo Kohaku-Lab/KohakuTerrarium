@@ -9,7 +9,6 @@ from fastapi import APIRouter, Depends, WebSocket
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.studio.attach.trace import run_trace_attach
-from kohakuterrarium.studio.sessions.registry import stores_for
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
@@ -22,5 +21,5 @@ async def session_events_stream(
     agent: str | None = None,
     service: TerrariumService = Depends(get_service),
 ):
-    """Stream session events using the request service's live-store registry."""
-    await run_trace_attach(websocket, session_name, agent, stores=stores_for(service))
+    """Stream the new events of a session of the caller's account."""
+    await run_trace_attach(websocket, service, session_name, agent)

@@ -73,6 +73,8 @@ FOR_USERS = {
     "/api/jobs/": "session",
     "/ws/sessions/": "session",
     # The caller's own account, preferences, package state and Gems.
+    "/api/node/start": "own creatures",
+    "/api/node/restart": "own creatures",
     "/api/gems": "own Gems",
     "/api/gems/": "own Gems",
     "/api/symbionts/": "own Symbionts",
