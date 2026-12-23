@@ -473,6 +473,7 @@ creature you are talking to. Plugins and packages add more, such as
 | `/clear` | | Clear the conversation. The session log keeps the history. |
 | `/compact` | | Compact the context now. |
 | `/regen` | `/regenerate`, `/retry` | Answer the last turn again, as a new branch. |
+| `/unsent [send\|drop] [number]` | | List the messages that were not sent, send them or drop them. Without a number it is all of them. |
 | `/edit <message_index> <new content>` | | Edit a past user message and run again from there, as a new branch. |
 | `/branch [<turn> <branch_id>\|latest]` | `/br` | List the branches of a turn or choose one. New messages and a resumed session go on from the chosen branch. |
 | `/fork [event_id] [--name name]` | | Copy the session into a new `.kohakutr` file. The current one does not change. |

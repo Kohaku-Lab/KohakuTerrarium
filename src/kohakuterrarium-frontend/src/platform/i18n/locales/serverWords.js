@@ -37,6 +37,7 @@ export default {
     "chat.slash.command.tool_options.description":
       "檢視或覆寫本工作階段的提供者原生工具選項（例如 /tool_options <tool> <option>=<value>）",
     "chat.slash.command.triggers.description": "列出作用中的觸發器（唯讀）。",
+    "chat.slash.command.unsent.description": "列出未傳送的訊息，或用 send／drop 傳送或捨棄",
     "chat.slash.command.workspace.description": "顯示或切換生物的工作目錄：/workspace [<path>]",
     "settings.drive.registration.generic.description": "不透明規格的驅動，需手動提交終態提議。",
     "settings.drive.registration.goal.description": "持久目標推進策略。",
@@ -120,6 +121,7 @@ export default {
     "chat.slash.command.tool_options.description":
       "查看或覆盖本会话的提供者原生工具选项（例如 /tool_options <tool> <option>=<value>）",
     "chat.slash.command.triggers.description": "列出生效中的触发器（只读）。",
+    "chat.slash.command.unsent.description": "列出未发送的消息，或用 send／drop 发送或丢弃",
     "chat.slash.command.workspace.description": "显示或切换生物的工作目录：/workspace [<path>]",
     "settings.drive.registration.generic.description": "不透明规格的驱动，需手动提交终态提议。",
     "settings.drive.registration.goal.description": "持久目标推进策略。",
@@ -210,6 +212,7 @@ export default {
     "chat.slash.command.tool_options.description":
       "このセッションのプロバイダー標準ツールの設定を確認・上書き（例：/tool_options <tool> <option>=<value>）",
     "chat.slash.command.triggers.description": "有効なトリガーを一覧（読み取り専用）。",
+    "chat.slash.command.unsent.description": "未送信メッセージを一覧。send / drop で送信または破棄",
     "chat.slash.command.workspace.description":
       "クリーチャーの作業ディレクトリを表示・切り替え：/workspace [<path>]",
     "settings.drive.registration.generic.description":
@@ -313,6 +316,8 @@ export default {
     "chat.slash.command.tool_options.description":
       "Optionen der Anbieter-Werkzeuge für diese Sitzung ansehen oder überschreiben (z. B. /tool_options <tool> <option>=<value>)",
     "chat.slash.command.triggers.description": "Aktive Trigger auflisten (nur lesen).",
+    "chat.slash.command.unsent.description":
+      "Nicht gesendete Nachrichten auflisten; mit send / drop senden oder verwerfen",
     "chat.slash.command.workspace.description":
       "Arbeitsordner der Kreatur anzeigen oder wechseln: /workspace [<path>]",
     "settings.drive.registration.generic.description":
@@ -407,6 +412,8 @@ export default {
     "chat.slash.command.tool_options.description":
       "이 세션의 제공자 기본 도구 옵션 확인 또는 재정의(예: /tool_options <tool> <option>=<value>)",
     "chat.slash.command.triggers.description": "활성 트리거 나열(읽기 전용).",
+    "chat.slash.command.unsent.description":
+      "보내지 않은 메시지 나열, send / drop으로 보내거나 버리기",
     "chat.slash.command.workspace.description":
       "크리처의 작업 디렉터리 표시 또는 전환: /workspace [<path>]",
     "settings.drive.registration.generic.description":

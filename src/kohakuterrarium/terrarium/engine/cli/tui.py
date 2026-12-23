@@ -21,6 +21,7 @@ from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.tui.input import TUIInput
 from kohakuterrarium.builtins.tui.output import TUIOutput
 from kohakuterrarium.builtins.tui.session import TUISession
+from kohakuterrarium.builtins.user_commands.unsent import unsent_note
 from kohakuterrarium.core.conversation.continuation import selected_history
 from kohakuterrarium.core.session import get_session
 from kohakuterrarium.builtins.user_commands import (
@@ -293,6 +294,9 @@ async def run_engine_with_tui(
             )
         except Exception as exc:
             logger.warning("TUI session replay failed", error=str(exc), exc_info=True)
+    for creature in graph_creatures:
+        if note := unsent_note(creature.agent):
+            tui.add_system_notice(note, command="/unsent", target=creature.creature_id)
 
     _update_session_info(tui, focus_creature, store)
     _seed_tab_models(tui, graph_creatures)

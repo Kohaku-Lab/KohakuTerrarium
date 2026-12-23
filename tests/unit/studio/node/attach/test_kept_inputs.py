@@ -1,4 +1,4 @@
-"""Unit tests for ``studio/node/attach/kept_inputs.py`` and what uses it."""
+"""Unit tests for ``terrarium/creature/kept_inputs.py`` and what uses it."""
 
 import asyncio
 

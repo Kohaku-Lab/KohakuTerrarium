@@ -218,6 +218,7 @@ describe("i18n helpers", () => {
       "system_prompt",
       "tool_options",
       "triggers",
+      "unsent",
       "workspace",
     ]
     for (const locale of ["zh-CN", "zh-TW"]) {

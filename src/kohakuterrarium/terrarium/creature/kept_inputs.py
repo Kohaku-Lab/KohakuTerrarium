@@ -1,7 +1,8 @@
 """An input on disk while it waits for its turn, so that a crash does not lose it."""
 
 import asyncio
-from collections.abc import Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine
+from functools import partial
 from typing import Any
 
 import kohakuterrarium.session.typed_inputs as typed_inputs
@@ -45,6 +46,13 @@ class KeptInput:
         self.entry: dict[str, Any] | None = None
         self._creature = creature
 
+    @classmethod
+    def of(cls, creature: Any, entry: dict[str, Any]) -> "KeptInput":
+        """The record of an ``entry`` that was read from a session file."""
+        kept = cls(creature, entry["id"])
+        kept.entry = {key: entry.get(key) for key in ("content", "branch_view")}
+        return kept
+
     async def take(self) -> bool:
         """Write it down; False when the input sent under this id was here before."""
         entry = None if self.entry is None else {"id": self.input_id, **self.entry}
@@ -81,4 +89,64 @@ class KeptInput:
             return None
 
 
-__all__ = ["KeptInput", "NoClient", "run_detached"]
+async def run_kept(
+    creature: Any, entries: list[dict[str, Any]], wake: Callable[[], Awaitable[Any]]
+) -> None:
+    """Give inputs to a creature without a client, in their order.
+
+    They leave the file afterwards; when the creature cannot start, they are left unsent.
+    """
+    inputs = [(KeptInput.of(creature, entry), entry) for entry in entries]
+    for kept, _ in inputs:
+        await kept.take()
+    try:
+        await wake()
+    except Exception as exc:
+        logger.warning("inputs not sent", reason=str(exc))
+        for kept, entry in inputs:
+            creature.agent.hold_unsent({"id": entry["id"], "content": entry["content"]})
+            await kept.leave_unsent()
+        return
+    # The tasks of gather begin in the order of the inputs, and so do their turns.
+    await asyncio.gather(*(_inject(creature, *one) for one in inputs))
+
+
+async def _inject(creature: Any, kept: KeptInput, entry: dict[str, Any]) -> None:
+    view = entry.get("branch_view")
+    options = {} if view is None else {"branch_view": view}
+    try:
+        ran = await creature.agent.inject_input(
+            entry["content"], source="web", pending_id=entry["id"], **options
+        )
+    except Exception as exc:
+        logger.warning("input refused", reason=str(exc))
+        ran = True
+    if ran:
+        await kept.settle()
+
+
+def send_unsent(engine: Any, creature: Any, input_ids: list[str]) -> list[str]:
+    """Give messages that were not sent to their creature; the ids that were there."""
+    taken = [creature.agent.take_unsent(one) for one in input_ids]
+    entries = [entry for entry in taken if entry is not None]
+    if entries:
+        run_detached(run_kept(creature, entries, partial(engine.wake, creature)))
+    return [entry["id"] for entry in entries]
+
+
+def drop_unsent(creature: Any, input_id: str) -> bool:
+    """Discard a message that was not sent; False when it is there no more."""
+    if creature.agent.take_unsent(input_id) is None:
+        return False
+    run_detached(KeptInput(creature, input_id).settle())
+    return True
+
+
+__all__ = [
+    "KeptInput",
+    "NoClient",
+    "drop_unsent",
+    "run_detached",
+    "run_kept",
+    "send_unsent",
+]
