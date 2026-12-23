@@ -93,7 +93,7 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 往频道塞一则消息。
 
 - Body：`ChannelSend` (`content` 可以是 `str` 或 `list[ContentPartPayload]`、`sender` 默认 `"human"`)。
-- Response：`{"message_id": str, "status": "sent"}`。
+- Response：`{"message_id": str, "held_for"?: [str], "not_delivered_to"?: [str], "status": "sent"}`。`held_for` 是消息正在等待的机器，`not_delivered_to` 是没有送达的机器；没有时省略。
 - Side effect：消息写入历程、listener 触发 `on_send` callback。
 
 ### `POST /api/terrariums/{terrarium_id}/chat/{target}`

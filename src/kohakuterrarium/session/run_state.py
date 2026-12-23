@@ -12,6 +12,7 @@ rather than the teardown's ``idle`` / ``stopped``.
 
 import time
 import uuid
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,7 @@ STOPPED = "stopped"
 STOP_USER = "user"
 STOP_SHUTDOWN = "shutdown"
 STOP_CRASH = "crash"
+STOP_AWAY = "away"
 
 _frozen: set[str] = set()
 
@@ -154,6 +156,19 @@ def stop_reason(lifecycle: dict, boot_id: str | None = None) -> str | None:
     if lifecycle.get("boot_id") != (boot_id or BOOT_ID):
         return STOP_CRASH
     return None
+
+
+def saved_stop_reason(row: Mapping[str, Any]) -> str | None:
+    """:func:`stop_reason` for a listed session (``lifecycle``, ``status``, ``node_id``).
+
+    One last known to run on another machine is ``away``: only that machine can
+    tell what became of it.
+    """
+    lifecycle = row.get("lifecycle") or {}
+    reason = stop_reason(lifecycle)
+    if reason != STOP_CRASH or not lifecycle.get("live") or not row.get("node_id"):
+        return reason
+    return STOP_USER if row.get("status") == "completed" else STOP_AWAY
 
 
 def mark_shutdown(store: Any) -> None:

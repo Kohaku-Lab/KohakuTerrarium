@@ -1,9 +1,14 @@
 """Unit tests for the calls ktui makes to the server of an attached session."""
 
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
 import pytest
 
+from kohakuterrarium.builtins.ktui.channels import ChannelView
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.builtins.ktui.remote_parts import RemoteChannel
 from kohakuterrarium.builtins.ktui.remote_proxies import RemoteEngine
 from kohakuterrarium.terrarium.drive.requests import DrivePatch
 
@@ -48,3 +53,24 @@ async def test_a_goal_edit_sends_only_what_changed():
     path, body = session.calls[0]
     assert path.endswith("/drives/d1")
     assert body == {"title": "new", "expected_revision": 3}
+
+
+async def test_a_channel_message_names_the_machines_that_do_not_have_it():
+    answers = [
+        {"message_id": "m1", "held_for": ["desk"], "not_delivered_to": ["lab"]},
+        {"message_id": "m2"},
+    ]
+    session = SimpleNamespace(session_id="s1", post=AsyncMock(side_effect=answers))
+    channel, notify = RemoteChannel(session, "news", []), Mock()
+    view = SimpleNamespace(
+        _channel=lambda: channel, shell=SimpleNamespace(app=Mock(notify=notify))
+    )
+    await ChannelView.send(view, "hello")
+    path, body = session.post.await_args.args
+    assert path == "/api/sessions/topology/s1/channels/news/send"
+    assert body == {"content": "hello", "sender": "human"}
+    [(said, level)] = [call.args for call in notify.call_args_list]
+    assert "not on desk yet" in said and "not delivered to lab" in said
+    assert level == "warning"
+    await ChannelView.send(view, "again")
+    assert notify.call_count == 1

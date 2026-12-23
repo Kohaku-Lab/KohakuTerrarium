@@ -246,7 +246,7 @@ def contents(store):
     ]
 
 
-async def test_the_older_copy_stops_and_keeps_what_it_did_alone(tmp_path):
+async def test_the_older_copy_stops_and_keeps_what_it_did_alone(tmp_path, caplog):
     async with one_session_on_two_workers(tmp_path) as (
         service,
         engines,
@@ -279,6 +279,10 @@ async def test_the_older_copy_stops_and_keeps_what_it_did_alone(tmp_path):
         assert contents(original) == ["before"]
         assert meta["conversation_id"] != original.meta["conversation_id"]
         assert not meta["conversation_open"]
+        assert meta["lifecycle"]["live"] is False
+        assert meta["lifecycle"]["stop_reason"] == "user"
+        assert f"stopping session {graph_id} here" in caplog.text
+        assert "the user resumed it on machine w2" in caplog.text
         assert await service.list_creatures() == ()
 
 

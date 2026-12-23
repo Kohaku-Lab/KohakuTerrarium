@@ -83,6 +83,21 @@ def test_lifecycle_tells_user_stop_shutdown_and_crash_apart(store):
     assert rs.stop_reason({"live": False}) == rs.STOP_USER
 
 
+def test_only_its_machine_tells_what_became_of_a_session_that_ran_elsewhere():
+    elsewhere = {"live": True, "boot_id": "another", "stop_reason": None}
+
+    def reason(**row):
+        return rs.saved_stop_reason({"lifecycle": elsewhere, **row})
+
+    assert reason() == "crash"
+    assert reason(node_id="w1") == "away"
+    assert reason(node_id="w1", status="completed") == "user"
+    for told in ("crash", "shutdown", "user"):
+        ended = {**elsewhere, "live": False, "stop_reason": told}
+        assert reason(node_id="w1", lifecycle=ended) == told
+    assert reason(node_id="w1", lifecycle={}) is None
+
+
 def test_mark_shutdown_records_the_reason_and_freezes_the_records(store):
     rs.set_lifecycle(store, live=True)
     rs.write_run(store, "alice", rs.ACTIVE, now=1.0)

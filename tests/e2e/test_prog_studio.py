@@ -415,10 +415,10 @@ class TestProgStudioJourney:
 
             channels = await _topology.list_channels(studio.service, session_id)
             assert [c["name"] for c in channels] == ["scouting-net"]
-            msg_id = await _topology.send_to_channel(
+            sent = await _topology.send_to_channel(
                 studio.service, session_id, "scouting-net", "area clear", sender="human"
             )
-            assert msg_id
+            assert sent.message_id
             # Output-wiring starts empty for a freshly-scaffolded creature.
             assert studio.sessions.list_output_wiring(creature_id) == []
 

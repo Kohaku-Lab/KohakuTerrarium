@@ -24,6 +24,7 @@ from kohakuterrarium.session.history.replay import (
 )
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
+from kohakuterrarium.session.run_state import LIFECYCLE_KEY
 from kohakuterrarium.session.store.events.counters import (
     EXACT_EVENT_ID_KEY,
     MAX_EVENT_ID_KEY,
@@ -408,7 +409,7 @@ def perform_fork(
             [
                 (key, value)
                 for key, value in parent_meta.items()
-                if key not in ("forked_children", "resume_successor")
+                if key not in ("forked_children", "resume_successor", LIFECYCLE_KEY)
             ],
             what="child meta key",
         )

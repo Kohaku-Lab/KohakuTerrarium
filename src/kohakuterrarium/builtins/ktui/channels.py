@@ -14,6 +14,7 @@ from kohakutui.ui import Cell, Markdown, Text
 from kohakuterrarium.builtins.ktui.transcript import Transcript
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
+from kohakuterrarium.terrarium.service.dto import SentToChannel
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -33,6 +34,18 @@ def _text(content: Any) -> str:
         parts = [p.get("text", "") for p in content if isinstance(p, dict)]
         return "\n".join(p for p in parts if p) or str(content)
     return str(content)
+
+
+def _missing(sent: SentToChannel) -> str:
+    """One sentence per outcome for the machines a message did not reach."""
+    said = []
+    if sent.held_for:
+        where = ", ".join(sent.held_for)
+        said.append(f"not on {where} yet: the message arrives there once it is back")
+    if sent.not_delivered_to:
+        where = ", ".join(sent.not_delivered_to)
+        said.append(f"not delivered to {where}: nobody there hears this channel")
+    return " · ".join(said)
 
 
 def _clock(when: Any) -> str | None:
@@ -156,7 +169,9 @@ class ChannelView:
         if channel is None:
             self.shell.app.notify(f"#{self.name} is gone", "warning")
             return
-        await channel.send(ChannelMessage(sender=HUMAN, content=text))
+        sent = await channel.send(ChannelMessage(sender=HUMAN, content=text))
+        if missing := sent and _missing(sent):
+            self.shell.app.notify(missing, "warning")
 
     def shown(self, shown: bool) -> None:
         """The channel's document is on screen from now on, or no longer."""

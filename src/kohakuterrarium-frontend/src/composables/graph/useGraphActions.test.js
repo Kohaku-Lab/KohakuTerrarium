@@ -74,6 +74,15 @@ describe("graph actions", () => {
     expect(terrariumAPI.wireCreature).toHaveBeenCalledWith("g2", "a", "x", "listen")
   })
 
+  it("says which machines did not get a posted message", async () => {
+    terrariumAPI.sendToChannel.mockResolvedValue({ message_id: "m", held_for: ["desk"] })
+    const actions = useGraphActions(makeView())
+    expect(await actions.postToChannel(channel("x").channel, "hi")).toBeTruthy()
+    expect(useNotificationsStore().toasts.map((note) => note.title)).toEqual([
+      expect.stringContaining("Not on desk yet"),
+    ])
+  })
+
   it("wires within one session without merging", async () => {
     const actions = useGraphActions(makeView())
     await actions.connect("send", creature("a"), channel("x"))
