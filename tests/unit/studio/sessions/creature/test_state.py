@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.core.notes.model import CREATURE
+from kohakuterrarium.core.memory.model import CREATURE
 from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.studio.sessions.creature import state as state_mod
 

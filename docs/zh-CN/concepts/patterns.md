@@ -82,7 +82,7 @@ triggers:
 
 ## 5. Tool-as-state-bus
 
-**怎么组成：** 在同一个 terrarium 内合作的两只 creature，都把共享 environment 里像 scratchpad 一样的 channels 当作汇合点：一方写入 `tasks_done: 3` 这种记录；另一方轮询它。或者，它们用共享 session key 搭配 `scratchpad` tool。
+**怎么组成：** 在同一个 terrarium 内合作的两只 creature，都把共享 environment 里像 scratchpad 一样的 channels 当作汇合点：一方写入 `tasks_done: 3` 这种记录；另一方轮询它。或者，它们用共享 session key 搭配 `memory` tool。
 
 **为什么能这样用：** sessions 和 environments 本来就有 KV 存储。tools 只是把它们暴露给 LLM 使用。
 

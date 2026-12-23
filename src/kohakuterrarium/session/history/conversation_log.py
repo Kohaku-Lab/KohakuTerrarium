@@ -63,7 +63,7 @@ _READ_TYPES = frozenset(
         "subagent_call",
         "subagent_result",
         "slip",
-        "note_changed",
+        "memory_changed",
         "compact_replace",
         "compact_complete",
     }
@@ -217,7 +217,7 @@ class _Builder:
                     name=str(row.get("key") or ""),
                     source=str(row.get("source") or ""),
                 )
-            case "note_changed":
+            case "memory_changed":
                 self._put(
                     row,
                     "memory",

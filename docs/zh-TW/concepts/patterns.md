@@ -82,7 +82,7 @@ triggers:
 
 ## 5. Tool-as-state-bus
 
-**形狀。** 在同一個 terrarium 內合作的兩隻生物，都把共享 environment 裡像 scratchpad 一樣的 channels 當作會合點：一方寫入 `tasks_done: 3` 這種記錄；另一方輪詢它。或者，它們用共享 session key 搭配 `scratchpad` tool。
+**形狀。** 在同一個 terrarium 內合作的兩隻生物，都把共享 environment 裡像 scratchpad 一樣的 channels 當作會合點：一方寫入 `tasks_done: 3` 這種記錄；另一方輪詢它。或者，它們用共享 session key 搭配 `memory` tool。
 
 **為什麼可行。** Sessions 和 environments 本來就有 KV 儲存。tools 只是把它們暴露給 LLM 使用。
 

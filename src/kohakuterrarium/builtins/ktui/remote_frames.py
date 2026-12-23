@@ -5,7 +5,7 @@ questions, ``<ui>`` block state, channel messages and errors.
 
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.notes.model import CHANGED_EVENT
+from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 

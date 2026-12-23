@@ -40,4 +40,5 @@ Your memory does not: after each summary its notes stand behind it word for word
   is run again, changes made in the replaced turns no longer count.
 - Keys in a known format are masked when a note is saved. Note where a key is
   kept instead of the key.
-- Sub-agents that have this tool work on the same notes.
+- A sub-agent has this tool only when its own tool list names it, and then works
+  on the same notes. `explore`, `critic` and `fork` do not have it.

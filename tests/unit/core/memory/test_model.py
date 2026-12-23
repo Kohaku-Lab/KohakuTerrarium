@@ -1,8 +1,8 @@
-"""Unit tests for :mod:`kohakuterrarium.core.notes.model`."""
+"""Unit tests for :mod:`kohakuterrarium.core.memory.model`."""
 
 import pytest
 
-from kohakuterrarium.core.notes.model import (
+from kohakuterrarium.core.memory.model import (
     CREATURE,
     NoteChange,
     check_name,

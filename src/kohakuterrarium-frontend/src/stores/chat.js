@@ -4506,7 +4506,7 @@ const _chatStoreOptions = {
         this.tokenUsage[source] = { ...this.tokenUsage[source], lastPrompt: data.context_tokens }
       }
 
-      if (at === "note_changed") {
+      if (at === "memory_changed") {
         this.memoryRevision += 1
         return
       }

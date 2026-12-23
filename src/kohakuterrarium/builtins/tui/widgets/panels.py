@@ -124,7 +124,7 @@ class ScratchpadPanel(Static):
 
     def __init__(self, **kwargs):
         super().__init__("(empty)", **kwargs)
-        self.border_title = "Scratchpad"
+        self.border_title = "Memory"
 
     def update_data(self, data: dict) -> None:
         if not data:

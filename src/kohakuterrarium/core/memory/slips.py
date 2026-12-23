@@ -6,19 +6,19 @@ from typing import Any
 from kohakuterrarium.core.compact.window import request_tokens
 from kohakuterrarium.core.conversation.slips import placed_slips
 from kohakuterrarium.core.conversation.text_size import text_tokens
-from kohakuterrarium.core.notes.model import (
+from kohakuterrarium.core.memory.model import (
     FORMER_TOOL_NAME,
     TOOL_NAME,
     NoteChange,
 )
-from kohakuterrarium.core.notes.render import (
+from kohakuterrarium.core.memory.render import (
     PLAIN,
     author_name,
     block_budget,
     first_line,
     render_block,
 )
-from kohakuterrarium.core.notes.store import Notes, notes_of
+from kohakuterrarium.core.memory.store import Notes, notes_of
 from kohakuterrarium.core.slips.model import Slip
 
 NOTES_SOURCE = "memory"

@@ -1,16 +1,16 @@
-"""Unit tests for :mod:`kohakuterrarium.core.notes.compaction`."""
+"""Unit tests for :mod:`kohakuterrarium.core.memory.compaction`."""
 
 from types import SimpleNamespace
 
-from kohakuterrarium.core.notes.compaction import (
+from kohakuterrarium.core.memory.compaction import (
     NOTES_CHARS,
     NotedSummary,
     notes_reserve,
     with_notes,
     without_notes,
 )
-from kohakuterrarium.core.notes.model import CREATURE, USER, NoteChange
-from kohakuterrarium.core.notes.render import AFTER_SUMMARY, END
+from kohakuterrarium.core.memory.model import CREATURE, USER, NoteChange
+from kohakuterrarium.core.memory.render import AFTER_SUMMARY, END
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.llm.message import create_message
 

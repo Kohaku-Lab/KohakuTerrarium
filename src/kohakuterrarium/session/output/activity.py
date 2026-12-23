@@ -9,8 +9,8 @@ import json
 from typing import Any
 
 from kohakuterrarium.core.jobs.label import canonical_tool_name, make_job_label
-from kohakuterrarium.core.notes.compaction import NOTES_CHARS
-from kohakuterrarium.core.notes.model import CHANGED_EVENT
+from kohakuterrarium.core.memory.compaction import NOTES_CHARS
+from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
 from kohakuterrarium.utils.logging import get_logger
 
