@@ -99,14 +99,16 @@ class Inbox:
         self._writing[place.key] = self._clock.now() + seconds
         self._changed.set()
 
-    def correct(self, place: Place, message_id: str, text: str) -> bool:
+    def correct(
+        self, place: Place, message_id: str, text: str, symbols: list[dict[str, Any]]
+    ) -> bool:
         """Put a new text in the place of one that was not handed on yet."""
         for heard in self._record.heard:
             if heard.place != place.key or heard.handed or heard.begun:
                 continue
             for message in heard.messages:
                 if message["id"] == message_id:
-                    message["text"] = text
+                    message["text"], message["symbols"] = text, symbols
                     self._record.save()
                     return True
         return False

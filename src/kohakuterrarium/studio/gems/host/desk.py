@@ -113,6 +113,9 @@ class Desk:
     def post(self, address: str, text: str, files: list[str]) -> Outcome | None:
         return self.places.post(address, text, files)
 
+    def react(self, address: str, emoji: str) -> Outcome:
+        return self.places.react(address, emoji)
+
     def follow(self, path: str, *, always: bool) -> bool:
         """Hear from a session; one it only answers writes again when it wants more."""
         if path in self.wrote and not always:

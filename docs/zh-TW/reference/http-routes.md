@@ -222,6 +222,8 @@ tags:
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` |  |  |
 | `DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` |  |  |
 | `PATCH /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` |  | `{kind, everybody, people, collect_seconds, shows_typing}` |
+| `GET /api/gems/{gem_id}/chat/symbols` | The emoji and stickers of its chat apps: `token` in a text, `key`. |  |
+| `GET /api/gems/{gem_id}/chat/symbols/picture` |  | `?key*` |
 | `GET /api/gems/{gem_id}/diary` |  | `?limit, before` |
 | `POST /api/gems/{gem_id}/open` | The session to talk to it in, loaded if needed. |  |
 | `POST /api/gems/{gem_id}/rest` |  | `{until, end}` |

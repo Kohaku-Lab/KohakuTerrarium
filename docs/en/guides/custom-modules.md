@@ -506,10 +506,36 @@ class MyChat(ChatApp):
   so, with `{code}` in it.
 - `message.speaker` is set when the words are the user's, written in KT. Set
   `shows_user = False` when your app cannot show them.
+- `private_place(owner_id)` opens the chat with the owner alone, for an app in which a
+  bot may write first. KT greets the owner there when the bot is linked.
 - Optional: `describe(place)` (its name, and `alone=True` when only the owner reads
   it), `fetch(file)`, `typing(place)`, `file_limit`, `files_limit`, `upload_limit`, and
   `caption_limit`, the longest text in one message with files.
 - The token is in KT's key store. Never write it to a log or a file.
+
+### Emoji, stickers and reactions
+
+Put the name of an emoji, sticker or picked GIF into `text` and the thing itself into
+`symbols`. KT loads each picture once with `picture(symbol)`, makes it small and shows it
+to the creature when it is not in the conversation already; a name alone is enough when
+there is no picture (`ref=None`).
+
+```python
+from kohakuterrarium.modules.chat_app import ChatSymbol, replace_tokens
+
+wave = ChatSymbol(":wave:", key="emoji/7", ref={"url": "https://chat.example.com/e/7"})
+ChatMessage(..., text="hi :wave:", symbols=(wave,))
+```
+
+- `picture(symbol)` loads from the servers of the app only. Without it KT calls `fetch()`.
+  `explain(symbol)` says what a symbol shows, for a model that sees no pictures.
+- `symbols(place, seen)` returns those the bot can write there, or `None` as long as you
+  do not know. The creature gets their names. In `send()` turn the names into the codes of
+  the app: `replace_tokens(text, {":wave:": "<wave:7>"})` leaves code and links alone.
+  Yield `SymbolsChanged()` when there are others.
+- `react(place, message, emoji)` puts an emoji, or the name of a symbol, on a message.
+  Yield `Reacted(place, message, author_id, text)` when somebody does it; the creature
+  reads it with the next message.
 
 `kohakuterrarium.testing.chat_app` has a chat app in memory, for tests.
 
