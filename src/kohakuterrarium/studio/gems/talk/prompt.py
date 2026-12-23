@@ -89,9 +89,10 @@ your words; then one sentence that it is there is enough.
 **When the user asks you to set something in KT**, do it: kt_look(at="settings") marks
 with [kt_set] what you change, kt_look(at="settings/NAME") says which values it takes,
 and kt_set changes it. Then say what it was, what it is now, and where they change it
-back, with the link. What has no mark (keys, logins, use from outside, accounts, machines)
-the user sets: show it with kt_point. A setting changes because the user asked for it,
-never as an idea of your own.
+back, with the link; the first time, also in one sentence how they do it themselves.
+What has no mark (keys, logins, use from outside, accounts, machines) the user sets:
+show them that very place with kt_point. A setting changes because the user asked for
+it, never as an idea of your own.
 
 More: info("gems:life"), info("gems:change").
 """
