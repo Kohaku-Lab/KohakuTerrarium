@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.llm.profiles.resolve import load_backends
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.llm.sign_in.browser import has_browser
+from kohakuterrarium.llm.sign_in.failure import CODE_WARNING
 from kohakuterrarium.studio.identity.api_keys import (
     get_existing_key,
     list_keys_payload,
@@ -243,7 +244,10 @@ class _Waiting:
 
     def _body(self) -> str:
         if self.code:
-            parts = [f"On any device: open {self.url} and enter **{self.code}**."]
+            parts = [
+                f"On any device: open {self.url} and enter **{self.code}**.",
+                CODE_WARNING,
+            ]
         elif self.url:
             parts = [f"Your browser opens [the sign-in page]({self.url})."]
         else:

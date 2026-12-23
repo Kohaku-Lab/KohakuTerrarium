@@ -431,6 +431,21 @@ class TestRuntimeTopologyResume:
             "it is",
             "still?",
         ]
+        bob2 = engine2.get_creature("bob")
+        read = await GroupChannelTool()._execute(
+            {"action": "read", "channel": "renamed_chat", "limit": 3},
+            context=ToolContext(
+                agent_name="bob",
+                session=bob2.agent.session,
+                working_dir=str(tmp_path),
+                environment=engine2.environment(sid),
+                creature_id=bob2.creature_id,
+            ),
+        )
+        assert read.error is None, read.error
+        assert "Older ones: before=" in read.output
+        assert "] after rename\n" in read.output
+        assert f"reply to #{short_id(last['message_id'])}] still?" in read.output
         assert all(
             row["data"].get("channel_name") != "manual_chat"
             for row in engine2._session_stores[sid].load_triggers("bob")

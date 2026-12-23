@@ -1,15 +1,13 @@
 """Render a ``group_status`` snapshot as the text report the model reads."""
 
-import json
 from collections import Counter
 from datetime import datetime
 from typing import Any
 
-from kohakuterrarium.core.channel import short_id
 from kohakuterrarium.core.output_wiring import ROOT_TARGET
+from kohakuterrarium.terrarium.tools.messages_text import message_line
 
 NONE = "(none)"
-CONTINUATION = "  "
 
 
 def render_group_status(snapshot: dict[str, Any]) -> str:
@@ -188,21 +186,8 @@ def _messages(channels: list[dict[str, Any]]) -> str:
         lines.append(f"### {ch['name']} (last {len(history)} of {total})")
         if not history:
             lines.append(NONE)
-        for msg in history:
-            head = str(msg["sender"])
-            if msg["message_id"]:
-                head += f" #{short_id(msg['message_id'])}"
-            if msg.get("reply_to"):
-                head += f", reply to #{short_id(msg['reply_to'])}"
-            lines.append(f"[{head}] {_body(msg['content'])}")
+        lines += [message_line(msg) for msg in history]
     return "\n".join(lines)
-
-
-def _body(content: Any) -> str:
-    """Message content as text; later lines are indented under the first."""
-    if not isinstance(content, str):
-        content = json.dumps(content, ensure_ascii=False, default=str)
-    return content.replace("\n", "\n" + CONTINUATION)
 
 
 def _spawnable(entries: list[dict[str, Any]]) -> str:

@@ -52,7 +52,7 @@ def is_message(message_id: Any, wanted: str) -> bool:
     return wanted in (message_id, short_id(message_id))
 
 
-def _plain(content: Any) -> str:
+def plain_text(content: Any) -> str:
     """The text of a message, with pictures and files by name."""
     parts = normalize_content_parts(content)
     if parts is None or isinstance(parts, str):
@@ -81,7 +81,7 @@ def quote_of(message: Any) -> dict[str, Any]:
             return message.get(name)
         return getattr(message, name, None)
 
-    text = " ".join(_UI_BLOCK.sub("[inline UI]", _plain(read("content"))).split())
+    text = " ".join(_UI_BLOCK.sub("[inline UI]", plain_text(read("content"))).split())
     if len(text) > QUOTE_CHARS:
         text = text[:QUOTE_CHARS].rstrip() + "…"
     return {

@@ -15,6 +15,7 @@ from kohakuterrarium.llm.catalog_cache import invalidate_discovery
 from kohakuterrarium.llm.codex.auth import CodexTokens, refresh_tokens
 from kohakuterrarium.llm.codex.rate_limits import get_cached as _get_cached_usage
 from kohakuterrarium.llm.codex.sign_in.flow import oauth_login
+from kohakuterrarium.llm.sign_in.failure import CODE_WARNING
 from kohakuterrarium.studio.identity.codex.account import (
     consume_reset_credit,
     fetch_usage,
@@ -64,6 +65,7 @@ def _print_code(url: str, code: str, seconds: int) -> None:
     print(f"  1. Open  {url}")
     print(f"  2. Enter {code}  (valid for {seconds // 60} minutes)")
     print()
+    print(CODE_WARNING)
     print("Waiting for you to finish there (Ctrl+C cancels)...", flush=True)
 
 

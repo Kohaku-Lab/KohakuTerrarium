@@ -71,6 +71,7 @@ describe("CodexLoginModal", () => {
     const { signals, ways } = server({ lines: [PAGE], open: true }, { lines: [CODE], open: true })
     const modal = await open()
     expect(at(modal, "setup-sign-in-code").exists()).toBe(false)
+    expect(at(modal, "setup-code-warning").exists()).toBe(false)
     await at(modal, "setup-open-page").trigger("click")
     expect(openExternal).toHaveBeenCalledWith(PAGE.url)
 
@@ -79,6 +80,7 @@ describe("CodexLoginModal", () => {
     expect(signals[0].aborted).toBe(true)
     expect(at(modal, "setup-sign-in-code").text()).toBe("ABCD-1234")
     expect(at(modal, "setup-by-code").exists()).toBe(false)
+    expect(at(modal, "setup-code-warning").text()).toBe("setup.signIn.codeWarning")
     expect(modal.text()).toContain('"minutes":15')
     expect(ways()).toEqual([
       "/api/settings/codex-login-stream?way=browser",

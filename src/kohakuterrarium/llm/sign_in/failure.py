@@ -4,6 +4,11 @@ from kohakuterrarium.errors import KTError
 from kohakuterrarium.llm.sign_in.words import text
 
 DETAIL_LIMIT = 300
+# Shown wherever a code to enter is shown.
+CODE_WARNING = (
+    "Continue only if you started this sign-in in KohakuTerrarium. "
+    "If a website or another person gave you this code, cancel."
+)
 
 
 class NoCallbackPort(OSError):
@@ -23,4 +28,4 @@ class SignInFailed(KTError, RuntimeError):
         super().__init__(f"{cause} ({self.detail})" if self.detail else cause)
 
 
-__all__ = ["NoCallbackPort", "SignInFailed"]
+__all__ = ["CODE_WARNING", "NoCallbackPort", "SignInFailed"]
