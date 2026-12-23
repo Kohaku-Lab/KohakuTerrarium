@@ -77,7 +77,7 @@ class AgentSlipsMixin:
 
     async def before_model_request(self) -> None:
         """Bring the system prompt up to date and place what waits for the model."""
-        self.apply_pending_prompt_refresh()
+        self.follow_visible_tools()
         await self.refresh_kept_notes()
         self.place_slips()
 
