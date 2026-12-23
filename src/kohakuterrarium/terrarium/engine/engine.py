@@ -169,6 +169,8 @@ class Terrarium:
         self._ended_session: Callable[[str], Path | None] = lambda _sid: None
         # Waits until the host has every record of a session that ended here.
         self._records_sent: Callable[[str], Awaitable[None]] | None = None
+        # Sends the host what was added to the file of a session that ended here.
+        self._send_added: Callable[[str, Path], None] = lambda _sid, _path: None
         # Keeps the sender away from a session that ended here while it is deleted.
         self._deleting_ended: Callable[[str], AbstractAsyncContextManager] = (
             lambda _sid: nullcontext()

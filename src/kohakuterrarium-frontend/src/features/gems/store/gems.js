@@ -4,8 +4,12 @@ import { defineStore } from "pinia"
 
 import { createVisibilityInterval } from "@/platform/time/visibilityInterval"
 import { gemsAPI } from "@/features/gems/api"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 const LOOK_MS = 15000
+
+/** In `beginChat`: the setup of a new Gem begins with a chat app chosen. */
+export const NEW_GEM = "new"
 
 let watchers = 0
 let interval = null
@@ -17,8 +21,10 @@ export const useGemsStore = defineStore("gems", {
     loaded: false,
     // This server has no Gems: a laboratory host, or an older KT.
     missing: false,
-    // The Gem whose page opens at connecting a chat app.
+    // The Gem whose page opens at connecting a chat app, or `NEW_GEM`.
     beginChat: "",
+    // What is filled in for a new Gem, until it starts: `{ host, step, draft, … }`.
+    begun: null,
   }),
   getters: {
     byId: (state) => (id) => state.gems.find((gem) => gem.id === id) || null,
@@ -39,6 +45,15 @@ export const useGemsStore = defineStore("gems", {
       const at = this.gems.findIndex((one) => one.id === gem.id)
       if (at < 0) this.gems.push(gem)
       else this.gems[at] = { ...this.gems[at], ...gem }
+    },
+    /** Open the first Gem, or the setup of one; `chat` begins at connecting a chat app. */
+    async openFirst({ chat = false } = {}) {
+      // Of a page that has just begun nobody knows yet whether there is a Gem.
+      if (!this.loaded) await this.load()
+      const [gem] = this.gems
+      if (chat) this.beginChat = gem ? gem.id : NEW_GEM
+      const tab = gem ? { id: `gem:${gem.id}`, name: gem.name } : { id: "gem" }
+      useTabsStore().openTab({ kind: "gem", ...tab })
     },
     drop(id) {
       this.gems = this.gems.filter((gem) => gem.id !== id)

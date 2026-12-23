@@ -146,7 +146,8 @@ Then it is gone with all its versions and their files, and cannot be brought bac
 - The creature learns of it with your next message. It can no longer read the pearl or change it.
 - A picture that a message shows stays in that message; it only leaves the canvas and the Library.
 - A fork keeps its own copy.
-- While the machine that may still run the session is away, nothing is deleted; do it once it is back.
+- When another machine has a copy of the session and is away, the pearl goes from this computer at once. That
+  machine deletes it once it is back, together with what was changed there meanwhile.
 
 ## On a phone
 

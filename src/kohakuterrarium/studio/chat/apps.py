@@ -13,16 +13,26 @@ logger = get_logger(__name__)
 
 
 def chat_apps() -> list[dict[str, Any]]:
-    """Every app that can be chosen: ``name``, ``title``, ``package``, ``steps``."""
+    """Every app that can be chosen: ``name``, ``title``, ``package``, ``steps``,
+    ``steps_i18n``."""
     rows = []
     for name, (package, entry) in sorted(_entries().items()):
         try:
-            steps = list(_load(package, entry).steps)
+            app = _load(package, entry)
         except ConfigError as exc:
             logger.warning("A chat app cannot be used", error=str(exc))
             continue
-        title = app_title(entry)
-        rows.append({"name": name, "title": title, "package": package, "steps": steps})
+        rows.append(
+            {
+                "name": name,
+                "title": app_title(entry),
+                "package": package,
+                "steps": list(app.steps),
+                "steps_i18n": {
+                    lang: list(said) for lang, said in app.steps_i18n.items()
+                },
+            }
+        )
     return rows
 
 

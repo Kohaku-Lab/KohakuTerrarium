@@ -8,9 +8,9 @@ import "@/platform/i18n/deletionTexts"
 
 /**
  * Ask, then call `remove`. Resolves to whether the pearl is gone; says itself how it went.
- * `session` is what the user knows its session by, unless it is on screen; `machine` the one it ran on last.
+ * `session` is what the user knows its session by, unless it is on screen.
  */
-export async function deletePearl(t, pearl, { session = "", machine = "", remove }) {
+export async function deletePearl(t, pearl, { session = "", remove }) {
   const { title, creature, in_chat: inChat } = pearl
   try {
     await ElMessageBox.confirm(
@@ -25,19 +25,19 @@ export async function deletePearl(t, pearl, { session = "", machine = "", remove
   } catch {
     return false
   }
+  let done
   try {
-    await remove()
+    done = await remove()
   } catch (error) {
     const { status, data } = error?.response || {}
     // Somebody deleted it, or its session, meanwhile.
     if (status === 404) return true
-    if (status === 409 && machine) ElMessage.warning(t("pearl.delete.away", { machine }))
-    else {
-      const text = data?.detail || error?.message || String(error)
-      ElMessage.error(t("pearl.delete.failed", { error: text }))
-    }
+    const text = data?.detail || error?.message || String(error)
+    ElMessage.error(t("pearl.delete.failed", { error: text }))
     return false
   }
-  ElMessage.success(t("pearl.delete.done"))
+  const said = [t("pearl.delete.done")]
+  if (done?.node_waits) said.push(t("sessionDelete.machineWaits", { machine: done.node }))
+  ElMessage.success(said.join(" · "))
   return true
 }

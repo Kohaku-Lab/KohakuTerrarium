@@ -167,23 +167,25 @@ async def read_pearl(
     return await run_in_persistence_executor(pearl_of_file, path, creature, pearl_id)
 
 
-@router.delete(_PEARL, status_code=204)
+@router.delete(_PEARL)
 async def delete_pearl(
     session_name: str,
     creature: str,
     pearl_id: str,
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
-) -> None:
+) -> dict[str, Any]:
     """Delete a pearl with every version, by the names its row in the list has.
 
-    ``409`` while the machine that may still run the session is away.
+    With ``node_waits``, the machines in ``node`` delete it from their copies of the
+    session once they are back.
     """
     path, folder = await asyncio.to_thread(folders.locate, session_name)
     if path is None:
         raise HTTPException(404, f"Session not found: {session_name}")
     try:
-        await delete_pearl_of(service, path, folder, creature, pearl_id)
+        waiting = await delete_pearl_of(service, path, folder, creature, pearl_id)
     except KeyError as exc:
         # A pearl missing on another machine is reported this way.
         raise HTTPException(404, "This pearl is not in the session.") from exc
+    return {"node": ", ".join(waiting), "node_waits": bool(waiting)}

@@ -1,7 +1,9 @@
 """The user deletes pearls: in the open session and, once it is saved, in the Library."""
 
+import asyncio
 import json
 import re
+import shutil
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
@@ -15,14 +17,19 @@ from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.errors import add_error_handlers
 from kohakuterrarium.api.routes.persistence import pearls
+from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.bootstrap import agent_init, llm as bootstrap_llm
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.media.reference import DELETED_PICTURE
+from kohakuterrarium.session.pearls.record import new_version
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.node.sessions.stopping import stop_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.llm import ScriptedLLM
-from tests.helpers.host_and_worker import host_and_worker
+from tests.helpers.host_and_worker import another_worker, host_and_worker
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
@@ -155,7 +162,7 @@ def test_a_deleted_pearl_is_gone_everywhere_and_the_creature_learns_of_it(
         place = f"{row['session']}/{row['creature']}/{row['pearl_id']}"
         return client.delete(f"/api/pearls/{place}").status_code
 
-    assert delete_in_library("Plan") == 204
+    assert delete_in_library("Plan") == 200
     assert sorted(titles()) == ["Clock", "chart.png", "map.png"]
     assert client.delete(f"/api/sessions/active/{session}").status_code == 200
     row = library()["Clock"]
@@ -165,7 +172,7 @@ def test_a_deleted_pearl_is_gone_everywhere_and_the_creature_learns_of_it(
     assert client.delete(f"/api/pearls/{place}/{plan}").status_code == 404
     assert client.delete("/api/pearls/nowhere/alice/x").status_code == 404
     for title in ("map.png", "Clock"):
-        assert delete_in_library(title) == 204
+        assert delete_in_library(title) == 200
     assert list(library()) == ["chart.png"]
     assert client.get(f"/api/pearls/{place}/{clock}").status_code == 404
 
@@ -183,15 +190,39 @@ def test_a_deleted_pearl_is_gone_everywhere_and_the_creature_learns_of_it(
 
 @asynccontextmanager
 async def _library(one):
-    """The Library's routes of the server ``one``."""
+    """The routes of the Library and of a resume, of the server ``one``."""
     app = FastAPI()
     add_error_handlers(app)
     app.dependency_overrides[deps.get_service] = lambda: one.service
     app.dependency_overrides[deps.resolve_request_session_dir] = lambda: one.sessions
     app.include_router(pearls.router, prefix="/api/pearls")
+    app.include_router(resume.router, prefix="/api/sessions")
     transport = httpx.ASGITransport(app=app)
+    deps.set_service(one.service)
     async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
-        yield http
+        try:
+            yield http
+        finally:
+            deps.set_service(None)
+
+
+def texts(folder: Path) -> set[str]:
+    """What the documents below ``folder`` say."""
+    found = set()
+    for file in folder.rglob("*.md"):
+        # Windows lends no file that is being put in its place.
+        with suppress(OSError):
+            found.add(file.read_text("utf-8"))
+    return found
+
+
+async def wait_until_true(ask, expected, tries=100) -> None:
+    """Return once ``ask()`` answers ``expected``."""
+    for _ in range(tries):
+        if await ask() == expected:
+            return
+        await asyncio.sleep(0.05)
+    assert await ask() == expected
 
 
 async def test_a_pearl_of_another_machine_is_deleted_there_and_in_the_copy_here(
@@ -211,14 +242,6 @@ async def test_a_pearl_of_another_machine_is_deleted_there_and_in_the_copy_here(
         copy = one.sessions / "mirror" / f"{there.session_id}.artifacts"
         folders = [far.agent.session_store.artifacts_dir, copy]
 
-        def texts(folder: Path) -> set[str]:
-            found = set()
-            for file in folder.rglob("*.md"):
-                # Windows lends no file that is being put in its place.
-                with suppress(OSError):
-                    found.add(file.read_text("utf-8"))
-            return found
-
         def place(title: str) -> str:
             return f"/api/pearls/{there.session_id}/far/{ids[title]}"
 
@@ -228,23 +251,210 @@ async def test_a_pearl_of_another_machine_is_deleted_there_and_in_the_copy_here(
 
         everything = {"# First", "# Second", "# Third"}
         await wait_until(lambda: texts(copy) == everything)
-        assert (await http.delete(place("First"))).status_code == 204
+        assert (await http.delete(place("First"))).status_code == 200
         left = {"# Second", "# Third"}
         await wait_until(lambda: [texts(one) for one in folders] == [left, left])
         assert ids["First"] in far.agent.waiting_slip("canvas", ids["First"]).text
         assert await titles() == {"Second", "Third"}
 
-        # While its machine is away it can be read here, and not deleted.
+        # While its machine is away it goes from here at once, also for good.
         await one.leave()
         read = await http.get(place("Second"))
         assert read.json()["text"] == "# Second"
-        assert (await http.delete(place("Second"))).status_code == 409
-        assert texts(copy) == left
-
-        # Once the session is closed, the copy here is the session.
-        await one.come_back()
-        await one.service.list_creatures()
-        await lifecycle.stop_session(one.service, there.session_id)
-        assert (await http.delete(place("Second"))).status_code == 204
-        assert texts(copy) == {"# Third"}
+        gone = await http.delete(place("Second"))
+        assert gone.json() == {"node": "w1", "node_waits": True}
+        assert (texts(copy), await titles()) == ({"# Third"}, {"Third"})
+        assert (await http.get(place("Second"))).status_code == 404
+        # There it is changed meanwhile, and something new is made.
+        away = LocalTerrariumService(one.engine)
+        second = (await away.list_pearls(far.creature_id))["pearls"][0]["versions"][0]
+        changed = {"based_on": second["version_id"], "content": "# Second, again"}
+        await away.save_pearl(far.creature_id, pearl_id=ids["Second"], **changed)
+        made = await away.make_pearl(
+            far.creature_id, kind="doc", title="Fourth", content="# Fourth"
+        )
+        ids["Fourth"] = made["pearl_id"]
+        await one.restart_host()
         assert await titles() == {"Third"}
+        # Back, it deletes the pearl with what was changed, and nothing else.
+        await one.come_back()
+        left = {"# Third", "# Fourth"}
+        await wait_until(lambda: [texts(one) for one in folders] == [left, left])
+        assert ids["Second"] in far.agent.waiting_slip("canvas", ids["Second"]).text
+        await one.service.list_creatures()
+        await wait_until_true(titles, {"Third", "Fourth"})
+        # A picture made again has the same id: that one is not deleted.
+        store = far.agent.session_store
+        store.write_artifact("pearls/again.md", b"# Again")
+        again = new_version(
+            ids["Second"], "doc", "Again", "pearls/again.md", media_type="text/markdown"
+        )
+        store.append_event("far", "pearl_version", again)
+        await wait_until_true(titles, {"Third", "Fourth", "Again"})
+        assert (await http.delete(place("Second"))).status_code == 200
+
+        # The same once the session was closed: no copy keeps it.
+        await lifecycle.stop_session(one.service, there.session_id)
+        gone = await http.delete(place("Third"))
+        assert gone.json() == {"node": "", "node_waits": False}
+        assert [texts(one) for one in folders] == [{"# Fourth"}] * 2
+        assert await titles() == {"Fourth"}
+
+
+async def test_a_deleted_pearl_stays_away_wherever_its_session_goes_on(
+    tmp_path, monkeypatch, llm
+):
+    """Its machine ended it, lost its file, or a session goes on here meanwhile."""
+    async with host_and_worker(tmp_path, monkeypatch) as one, _library(one) as http:
+        away = LocalTerrariumService(one.engine)
+
+        async def start(name: str) -> tuple[str, str, Path]:
+            """A session on the worker with the pearls Old and Kept."""
+            made = await lifecycle.start_creature(
+                one.service, config=AgentConfig(name=name), on_node="w1"
+            )
+            far = made.creatures[0]["creature_id"]
+            for title in ("Old", "Kept"):
+                await one.service.make_pearl(
+                    far, kind="doc", title=title, content=f"# {title} of {name}"
+                )
+            path = Path(one.engine.get_creature(far).agent.session_store.path)
+            return made.session_id, far, path
+
+        async def titles() -> dict[str, set[str]]:
+            found = await http.get("/api/pearls", params={"refresh": True})
+            shown: dict[str, set[str]] = {}
+            for row in found.json()["pearls"]:
+                shown.setdefault(row["creature"], set()).add(row["title"])
+            return shown
+
+        ended, lost, moved = [await start(name) for name in ("ended", "lost", "moved")]
+        both = {"Old", "Kept"}
+        await wait_until_true(titles, dict.fromkeys(("ended", "lost", "moved"), both))
+        await one.leave()
+        # What the host has not heard of yet is not lost with the deletion.
+        await away.make_pearl(ended[1], kind="doc", title="Late", content="# Late")
+        rows = (await http.get("/api/pearls")).json()["pearls"]
+        for row in rows:
+            if row["title"] == "Old":
+                place = f"{row['session']}/{row['creature']}/{row['pearl_id']}"
+                assert (await http.delete(f"/api/pearls/{place}")).json()["node_waits"]
+        assert await titles() == dict.fromkeys(("ended", "lost", "moved"), {"Kept"})
+        for session_id, _far, path in (ended, lost):
+            await stop_session(away, session_id=session_id)
+        for file in lost[2].parent.glob(f"{lost[2].name}*"):
+            file.unlink()
+        shutil.rmtree(lost[2].with_suffix(".artifacts"))
+
+        # Here the session goes on, and its creature may use the same name again.
+        asked = {"pwd": str(tmp_path)}
+        here = await http.post(f"/api/sessions/{moved[0]}/resume", json=asked)
+        assert here.status_code == 200, here.text
+        (creature,) = one.node.engine.list_creatures()
+        found = await one.service.list_pearls(creature.creature_id)
+        assert [pearl["title"] for pearl in found["pearls"]] == ["Kept"]
+        agent = creature.agent
+        (deleted,) = found["deleted"]
+        assert deleted in agent.waiting_slip("canvas", deleted).text
+
+        await one.come_back()
+        await wait_until_true(
+            titles, {"ended": {"Kept", "Late"}, "lost": {"Kept"}, "moved": {"Kept"}}
+        )
+        here, there = one.sessions / "mirror", ended[2].parent
+
+        kept = {f"# Kept of {name}" for name in ("ended", "lost", "moved")}
+        await wait_until(
+            lambda: texts(here) | texts(there) == {"# Late", *kept}, timeout=10
+        )
+
+
+def recorded(path: Path) -> list[tuple]:
+    """What a session file records, in order."""
+    store = SessionStore.open_readonly(path)
+    try:
+        return [
+            (event["type"], event.get("version_id"), event.get("content"))
+            for event in store.get_events("far")
+        ]
+    finally:
+        store.close(update_status=False)
+
+
+async def same_records(one: Path, other: Path) -> None:
+    """Return once both files record the same; fail with the difference."""
+    with suppress(TimeoutError, AssertionError):
+        await wait_until(lambda: recorded(one) == recorded(other), timeout=10)
+    assert recorded(one) == recorded(other)
+
+
+async def test_what_a_machine_did_meanwhile_arrives_though_its_session_was_not_resumed(
+    tmp_path, monkeypatch, llm
+):
+    """A deletion that waits, then a resume that fails here and on another machine."""
+    async with (
+        host_and_worker(tmp_path, monkeypatch) as one,
+        _library(one) as http,
+        another_worker(one, "w2", tmp_path / "w2") as second,
+    ):
+        made = await lifecycle.start_creature(
+            one.service, config=AgentConfig(name="far"), on_node="w1"
+        )
+        session, far = made.session_id, made.creatures[0]["creature_id"]
+        for title in ("Old", "Kept"):
+            await one.service.make_pearl(far, kind="doc", title=title, content=title)
+        there = Path(one.engine.get_creature(far).agent.session_store.path)
+        here = one.sessions / "mirror" / there.name
+
+        async def titles() -> list[str]:
+            found = await http.get("/api/pearls", params={"refresh": True})
+            return sorted(row["title"] for row in found.json()["pearls"])
+
+        async def delete(title: str) -> None:
+            rows = (await http.get("/api/pearls")).json()["pearls"]
+            (row,) = [row for row in rows if row["title"] == title]
+            place = f"{session}/far/{row['pearl_id']}"
+            assert (await http.delete(f"/api/pearls/{place}")).json()["node_waits"]
+
+        async def resume(node: str) -> httpx.Response:
+            asked = {"pwd": str(tmp_path), "on_node": node}
+            return await http.post(f"/api/sessions/{session}/resume", json=asked)
+
+        await wait_until_true(titles, ["Kept", "Old"])
+        await one.leave()
+        await delete("Old")
+        with monkeypatch.context() as broken:
+            broken.setattr(Creature, "start", _does_not_start)
+            with pytest.raises(RuntimeError, match="does not start"):
+                await resume("_host")
+            assert "does not start" in (await resume("w2")).json()["detail"]
+        assert await titles() == ["Kept"]
+        away = LocalTerrariumService(one.engine)
+        await away.make_pearl(far, kind="doc", title="Late", content="Late")
+        await one.restart_worker()
+        await wait_until_true(titles, ["Kept", "Late"])
+        await same_records(here, there)
+
+        # Moved for good, the creature there knows of the deletion, and so does this copy.
+        await one.leave()
+        await delete("Kept")
+        moved = await resume("w2")
+        assert moved.status_code == 200, moved.text
+        (creature,) = second.list_creatures()
+        found = await one.service.list_pearls(creature.creature_id)
+        assert [pearl["title"] for pearl in found["pearls"]] == ["Late"]
+        waiting = [
+            creature.agent.waiting_slip("canvas", pearl_id)
+            for pearl_id in found["deleted"]
+        ]
+        assert ["Kept" in slip.text for slip in waiting if slip] == [True]
+        await one.service.make_pearl(
+            creature.creature_id, kind="doc", title="Later", content="Later"
+        )
+        await wait_until_true(titles, ["Late", "Later"])
+        path = Path(creature.agent.session_store.path)
+        await same_records(here, path)
+
+
+async def _does_not_start(_creature):
+    raise RuntimeError("it does not start today")
