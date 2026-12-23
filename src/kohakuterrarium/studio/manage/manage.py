@@ -8,6 +8,7 @@ from kohakuterrarium.studio.manage.adjust import adjust
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.change import change
 from kohakuterrarium.studio.manage.look import look
+from kohakuterrarium.studio.manage.point.point import point
 from kohakuterrarium.studio.manage.send import send
 from kohakuterrarium.studio.manage.start import start
 from kohakuterrarium.studio.manage.targets import Targets
@@ -84,6 +85,8 @@ class Manage:
                 return await change(service, reach, caller, book, targets, args)
             case "kt_set":
                 return await adjust(service, reach, args)
+            case "kt_point":
+                return await point(service, reach, args)
             case "kt_work":
                 return book.work(args)
         return Outcome(f"There is no operation {name!r}", failed=True)

@@ -96,6 +96,7 @@ async def _way(here: Here, entry: Entry) -> str:
     table = await asyncio.to_thread(where, language, entry.guide)
     address = entry.address(here)
     link = f"Give them the link: [words]({address})" if address else "Say it in words."
+    link += " You can also show it: kt_look(at='page'), then kt_point."
     return f"{link}\n\n{table}"
 
 

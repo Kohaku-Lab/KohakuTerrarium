@@ -24,7 +24,8 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                     "'waiting', 'recent', 'catalog', 'projects', 'machines'; "
                     "'guide' (documentation; a page: 'guide/NAME'); 'settings' "
                     "(one: 'settings/NAME'); 'usage' (tokens, cost, "
-                    "subscriptions; 'usage/30': 30 days). Empty: what runs."
+                    "subscriptions; 'usage/30': 30 days); 'page' (the open page "
+                    "and its controls). Empty: what runs."
                 ),
                 "search": _text(
                     "Words to find in all sessions; with at='guide' or "
@@ -129,6 +130,30 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                 },
             },
             "required": ["setting", "values"],
+        },
+    },
+    {
+        "name": "kt_point",
+        "description": (
+            "Show the user where to click: frames controls of the open page, one after "
+            "the other. Use it when they ask how or where to do something."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "steps": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "control": _text("A name from kt_look at='page'."),
+                            "text": _text("What to do there."),
+                        },
+                        "required": ["control", "text"],
+                    },
+                },
+            },
+            "required": ["steps"],
         },
     },
     {

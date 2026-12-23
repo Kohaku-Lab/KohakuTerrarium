@@ -1127,6 +1127,17 @@ Response：`{"status": "removed", "name"}`。
   `{type: "changed", kinds}`，最多每 4 秒一次；20 秒沒有其他訊框時傳送 `{type: "alive"}`。
 - 清單以連線使用者的身分讀取，存取範圍與各路由相同。
 
+### `WS /ws/page`
+
+打開著的頁面告訴該帳號的管理者（Gem、外部代理）使用者在哪裡，並顯示它們用 `kt_point` 指出的地方。不含使用者輸入的內容。
+
+- 送入：其中一項改變時 `{type: "here", place, layout, language, visible}`；
+  `{type: "answer", ask, controls}` 或 `{type: "answer", ask, shown}`；使用者每走一步
+  `{type: "guide", guide, at, ended}`（`ended` 為空、`done` 或 `closed`）；連結 `/?open=PLACE&point=ID` 的指引用
+  `{type: "take", guide}` 取得。
+- 送出：`{type: "look", ask}` 詢問畫面上有哪些有名稱的控制項；`{type: "point", ask?, guide, steps}`，步驟為
+  `{control, text, done, unless?}`。回應 `take` 時沒有 `ask`；指引已不存在時沒有步驟。
+
 ### `WS /ws/logs`
 
 伺服器的記錄行；生物[在自己的程序裡](configuration.md#節點程序-nodejson)執行時，也包含呼叫者的節點程序，依時間排序。

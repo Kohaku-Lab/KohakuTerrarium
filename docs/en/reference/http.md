@@ -1328,6 +1328,19 @@ route again instead of polling it. No content is sent.
   after 20 seconds without another frame.
 - The lists are read as the connected user, with the same access as the routes.
 
+### `WS /ws/page`
+
+An open page tells the managers of the account (Gems, outside agents) where the user is,
+and shows what they point at with `kt_point`. What the user types is not in it.
+
+- Inbound: `{type: "here", place, layout, language, visible}` when one of them changes;
+  `{type: "answer", ask, controls}` or `{type: "answer", ask, shown}`;
+  `{type: "guide", guide, at, ended}` as the user goes on (`ended` is empty, `done` or
+  `closed`); `{type: "take", guide}` for the guide of a link `/?open=PLACE&point=ID`.
+- Outbound: `{type: "look", ask}` asks for the named controls in view;
+  `{type: "point", ask?, guide, steps}` with steps `{control, text, done, unless?}`. After
+  `take` it has no `ask`, and no steps when the guide is gone.
+
 ### `WS /ws/logs`
 
 Log lines of the server and, with creatures [in a process of their

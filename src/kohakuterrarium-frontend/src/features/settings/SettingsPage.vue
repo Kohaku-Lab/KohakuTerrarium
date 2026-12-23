@@ -41,12 +41,12 @@
             <section class="kt-v2-card p-4 provider-section" data-place="own-providers" data-provider-section="custom">
               <div class="flex items-center justify-between gap-3">
                 <h3 class="provider-section-title">{{ t("settings.providers.customTitle") }}</h3>
-                <el-button size="small" @click="toggleBackendForm">{{ showBackendForm ? t("common.cancel") : t("settings.providers.addCustom") }}</el-button>
+                <el-button size="small" data-control="provider.add" @click="toggleBackendForm">{{ showBackendForm ? t("common.cancel") : t("settings.providers.addCustom") }}</el-button>
               </div>
               <p class="provider-section-hint">{{ t("settings.providers.customHint") }}</p>
               <p v-if="!customBackends.length && !showBackendForm" class="kt-text-caption text-warm-400 py-4">{{ t("settings.providers.noCustom") }}</p>
               <div v-for="backend in customBackends" :key="backend.name" class="custom-provider-entry">
-                <component :is="isOAuthBackend(backend) ? OAuthProviderRow : ProviderKeyRow" v-model="keyInput" :backend="backend" :node="providerNode" :editing="editingKey === backend.name" @login="runCodexLogin" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)">
+                <component :is="isOAuthBackend(backend) ? OAuthProviderRow : ProviderKeyRow" v-model="keyInput" :backend="backend" :is-new="backend.name === justSaved" :node="providerNode" :editing="editingKey === backend.name" @login="runCodexLogin" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)">
                   <template #actions>
                     <el-button size="small" @click="startEditBackend(backend)">{{ t("common.edit") }}</el-button>
                     <el-button size="small" :aria-label="t('settings.providers.removeProvider')" @click="deleteBackend(backend.name)"><span class="i-carbon-trash-can" /></el-button>
@@ -102,30 +102,30 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.name") }}</label>
-                  <el-input v-model="mcpForm.name" size="small" placeholder="my-server" />
+                  <el-input v-model="mcpForm.name" data-control="mcp.name" size="small" placeholder="my-server" />
                 </div>
                 <div>
                   <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.transport") }}</label>
-                  <el-select v-model="mcpForm.transport" size="small" class="w-full">
+                  <el-select v-model="mcpForm.transport" data-control="mcp.transport" size="small" class="w-full">
                     <el-option v-for="option in MCP_TRANSPORT_OPTIONS" :key="option.value" :value="option.value" :label="t(option.labelKey)" />
                   </el-select>
                   <p class="kt-text-caption text-warm-500 mt-1" data-test="mcp-add-transport-hint">{{ t(transportOption(mcpForm.transport).hintKey) }}</p>
                 </div>
                 <div v-if="mcpForm.transport === 'stdio'">
                   <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.command") }}</label>
-                  <el-input v-model="mcpForm.command" size="small" placeholder="npx" />
+                  <el-input v-model="mcpForm.command" data-control="mcp.command" size="small" placeholder="npx" />
                 </div>
                 <div v-if="mcpForm.transport === 'stdio'">
                   <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.args") }}</label>
-                  <el-input v-model="mcpForm.argsStr" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
+                  <el-input v-model="mcpForm.argsStr" data-control="mcp.args" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
                 </div>
                 <div v-if="mcpForm.transport !== 'stdio'" class="sm:col-span-2" data-test="mcp-add-url">
                   <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.url") }}</label>
-                  <el-input v-model="mcpForm.url" size="small" placeholder="https://mcp.example.com/mcp" />
+                  <el-input v-model="mcpForm.url" data-control="mcp.url" size="small" placeholder="https://mcp.example.com/mcp" />
                 </div>
               </div>
               <div class="flex gap-2 mt-3">
-                <el-button type="primary" size="small" :disabled="!mcpForm.name || (mcpForm.transport === 'stdio' ? !mcpForm.command : !mcpForm.url)" @click="addMCPServer">
+                <el-button type="primary" size="small" :disabled="!mcpForm.name || (mcpForm.transport === 'stdio' ? !mcpForm.command : !mcpForm.url)" data-control="mcp.add" @click="addMCPServer">
                   {{ t("settings.mcp.addServerButton") }}
                 </el-button>
               </div>
@@ -409,6 +409,7 @@ watch(providerNode, () => {
 // ───────── Backends / providers ─────────
 
 const backends = ref([])
+const justSaved = ref("")
 const showBackendForm = ref(false)
 const editingBackendName = ref("")
 const backendForm = reactive({
@@ -541,6 +542,7 @@ async function saveBackend() {
       ...(backendForm.backend_type === "openai" ? { api_dialect: backendForm.api_dialect } : savedBackend?.backend_type === "openai" ? { api_dialect: null } : {}),
     })
     ElMessage.success(t("settings.provider.saved", { name: backendName }))
+    if (!editingBackendName.value) justSaved.value = backendName
     closeBackendForm()
     await loadBackends()
     await loadKeys()

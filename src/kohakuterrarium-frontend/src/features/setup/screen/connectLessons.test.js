@@ -60,6 +60,8 @@ const control = (name) => document.querySelector(`[data-control="${name}"]`)
 /** Let the screen and the guide catch up; the step it stands at, once its control is framed. */
 async function now() {
   for (let i = 0; i < 4; i += 1) {
+    // The guide goes on after the event, in a timer.
+    await new Promise((resolve) => setTimeout(resolve))
     await flushPromises()
     beat()
   }
