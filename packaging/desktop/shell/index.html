@@ -115,7 +115,6 @@
 
         function progress(payload) {
           if (!payload) return
-          if (payload.phase) title.textContent = payload.phase
           if (typeof payload.percent === "number") {
             bar.style.visibility = "visible"
             fill.style.width = Math.max(0, Math.min(100, payload.percent)) + "%"
