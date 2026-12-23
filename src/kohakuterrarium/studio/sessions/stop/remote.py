@@ -14,6 +14,7 @@ from kohakuterrarium.studio.node.sessions.here import (
     stores_here,
 )
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
+from kohakuterrarium.studio.sessions.remote_meta import is_away
 from kohakuterrarium.studio.sessions.stop import marks
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
@@ -214,10 +215,16 @@ async def stop_session(
         paths_here(service),
     )
     team = _cluster_session_ids(service, session_id)
-    absent = absent_sessions(
-        service, {*team, *record_of(service).team_of(service, session_id)}
-    )
-    team = [one for one in team if one not in absent]
+    beside = record_of(service).team_of(service, session_id)
+    team += sorted(beside.difference(team))
+    absent = absent_sessions(service, team)
+    if session_id not in absent and is_away(service, meta.get(session_id) or {}):
+        raise KeyError(f"machine {meta[session_id]['on_node']!r} is not connected")
+    team = [
+        one
+        for one in team
+        if one not in absent and not is_away(service, meta.get(one) or {})
+    ]
     own = sessions_here(service, team)
     entry = meta.get(session_id) or {}
     if session_id not in own and "on_node" not in entry and team == [session_id]:
@@ -231,13 +238,24 @@ async def stop_session(
         mirror_dir=mirror_dir,
         end_conversation=end_conversation,
     )
-    for graph_id, node in absent.items():
-        stop_later(service, graph_id, node, end=end_conversation)
     logger.info(
         "Session ended" if end_conversation else "Session stopped",
         session_id=session_id,
         waits_for=sorted(set(absent.values())),
     )
+    return stop_absent(service, absent, meta, end_conversation=end_conversation)
+
+
+def stop_absent(
+    service: Any,
+    absent: dict[str, str],
+    meta: dict[str, dict[str, Any]],
+    *,
+    end_conversation: bool,
+) -> list[dict[str, str]]:
+    """Have these sessions stop once their machines are back; returns as a stop does."""
+    for graph_id, node in absent.items():
+        stop_later(service, graph_id, node, end=end_conversation)
     return [
         {"name": _name_of(service, graph_id, meta), "machine": node}
         for graph_id, node in sorted(absent.items())

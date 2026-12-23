@@ -18,10 +18,17 @@ END = "end_session"
 def absent_sessions(
     service: "MultiNodeTerrariumService", graph_ids: Collection[str]
 ) -> dict[str, str]:
-    """Those of these graphs whose machine is away, each with that machine."""
+    """Those of these graphs whose machine is away, each with that machine.
+
+    One whose creatures are all to be removed is none of them.
+    """
     record = record_of(service)
-    held = {graph_id: record.holder(graph_id) for graph_id in graph_ids}
-    return {graph: node for graph, node in held.items() if node in record.left}
+    return {
+        one.graph_id: node
+        for node in record.left
+        for one in record.creatures.get(node, ())
+        if one.graph_id in graph_ids and record.holder(one.graph_id) == node
+    }
 
 
 def stop_later(

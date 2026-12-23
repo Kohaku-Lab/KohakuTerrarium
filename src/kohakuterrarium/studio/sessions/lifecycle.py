@@ -553,6 +553,19 @@ async def end_session(
     return await _stop_session(service, session_id, end_conversation=True)
 
 
+def end_absent_part(
+    service: "TerrariumService", session_id: str
+) -> list[dict[str, str]]:
+    """End a session of a machine that is away, without the rest of its team.
+
+    Returns as a stop does, and nothing where the session is not on such a machine.
+    """
+    if not isinstance(service, MultiNodeTerrariumService):
+        return []
+    absent = absent_sessions(service, {session_id})
+    return _stop.stop_absent(service, absent, meta_for(service), end_conversation=True)
+
+
 def keep_session(service: "TerrariumService", session_id: str) -> bool:
     """Take back that a session stops or ends once its machine is back."""
     if not isinstance(service, MultiNodeTerrariumService):

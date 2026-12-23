@@ -305,7 +305,7 @@ class HostRecord:
 
     def team_of(self, service: "MultiNodeTerrariumService", graph_id: str) -> set[str]:
         """The graphs of one team, those of absent workers included."""
-        links = {*service._cluster_links, *self.links}
+        links = {*getattr(service, "_cluster_links", ()), *self.links}
         for members in groups_of(links).values():
             if graph_id in members:
                 return members

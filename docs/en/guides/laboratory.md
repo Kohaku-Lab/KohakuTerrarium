@@ -522,6 +522,11 @@ again by itself. Until then the host remembers what it runs:
   you made privileged meanwhile is left alone when another creature had asked for it,
   and one whose session was resumed since is not stopped. Starting takes back a stop
   that waits for the machine, and resuming a pause; otherwise both need the machine.
+- Its sessions can be stopped or ended as a whole. What a session has on other machines
+  stops at once; the part on this one does when it is back, also after a restart of the
+  host. Until then the session shows `stops once it is back` or `ends once it is back`;
+  **Keep it running**, starting one of its creatures or resuming it on another machine
+  takes that back.
 - In a team that goes on without it, and in the graph, its creatures stay visible in
   grey with `away since` and what waits for them. Stop, start and remove are there as
   for any other creature. The graph does not show which outputs they are wired to.

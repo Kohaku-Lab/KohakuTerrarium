@@ -70,7 +70,8 @@ async def carry_out(service: "MultiNodeTerrariumService") -> bool:
         await service.list_creatures()
         due = {
             note: found
-            for note in notes.everything()
+            # What is removed must be gone from a session before it stops.
+            for note in sorted(notes.everything(), key=lambda n: n.is_session_stop)
             if (found := _find(service, note)) or _is_over(service, note)
         }
         notes.under_way = {note.key for note in due}

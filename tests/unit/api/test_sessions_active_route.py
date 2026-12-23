@@ -373,13 +373,13 @@ class TestStopRoutes:
 
         async def fake_stop(svc, sid):
             stopped.append(sid)
-            return None
+            return [{"name": "far", "machine": "w1"}]
 
         monkeypatch.setattr(active_mod.lifecycle, "stop_session", fake_stop)
         client = TestClient(self._app())
         resp = client.delete("/active/agents/cid-1")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "stopped"}
+        assert resp.json()["waiting"] == [{"name": "far", "machine": "w1"}]
         # The creature id was resolved to its session, which was stopped.
         assert stopped == ["g1"]
 
@@ -388,13 +388,13 @@ class TestStopRoutes:
 
         async def fake_stop(svc, sid):
             stopped.append(sid)
-            return None
+            return [{"name": "far", "machine": "w1"}]
 
         monkeypatch.setattr(active_mod.lifecycle, "stop_session", fake_stop)
         client = TestClient(self._app())
         resp = client.delete("/active/terrariums/g1")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "stopped"}
+        assert resp.json()["waiting"] == [{"name": "far", "machine": "w1"}]
         assert stopped == ["g1"]
 
     def test_stop_terrarium_missing(self, monkeypatch):
@@ -426,13 +426,13 @@ class TestStopRoutes:
 
         async def fake_stop(svc, sid):
             stopped.append(sid)
-            return None
+            return [{"name": "far", "machine": "w1"}]
 
         monkeypatch.setattr(active_mod.lifecycle, "stop_session", fake_stop)
         client = TestClient(self._app())
         resp = client.delete("/active/some-id")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "stopped"}
+        assert resp.json()["waiting"] == [{"name": "far", "machine": "w1"}]
         assert stopped == ["some-id"]
 
     def test_stop_session_unified_missing(self, monkeypatch):

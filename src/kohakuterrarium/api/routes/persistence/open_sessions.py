@@ -39,7 +39,6 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
-from kohakuterrarium.terrarium.multi_node.stopped_sessions import absent_sessions
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.file.look import file_key, is_dir, one_look
 from kohakuterrarium.utils.logging import get_logger
@@ -349,13 +348,12 @@ async def end_open_conversation(
     )
 
     async def _end() -> dict[str, Any]:
-        # A session of a machine that is away is saved under the id it runs by there.
-        runtime_id = row.get("runtime_id") or next(
-            iter(absent_sessions(service, {saved_name})), None
-        )
         ended = {"status": "ended", "conversation_id": conversation_id, "waiting": []}
-        if runtime_id:
-            waiting = await lifecycle.end_session(service, str(runtime_id))
+        if row.get("runtime_id"):
+            waiting = await lifecycle.end_session(service, str(row["runtime_id"]))
+            return {**ended, "waiting": waiting}
+        # A session of a machine that is away is saved under the id it runs by there.
+        if waiting := lifecycle.end_absent_part(service, saved_name):
             return {**ended, "waiting": waiting}
 
         path = resolve_session_path_in(saved_name, session_dir=session_dir)

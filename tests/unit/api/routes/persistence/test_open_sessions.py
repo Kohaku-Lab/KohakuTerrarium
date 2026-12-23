@@ -463,6 +463,7 @@ class TestOpenSessions:
             assert response.json() == {
                 "status": "ended",
                 "conversation_id": "conversation-dormant",
+                "waiting": [],
             }
             store = SessionStore.open_readonly(path)
             try:
@@ -530,6 +531,7 @@ class TestOpenSessions:
 
         async def _end_session(_service, runtime_id):
             ended.append(runtime_id)
+            return []
 
         monkeypatch.setattr(open_sessions.lifecycle, "end_session", _end_session)
 
@@ -542,6 +544,7 @@ class TestOpenSessions:
         assert response == {
             "status": "ended",
             "conversation_id": "runtime-only",
+            "waiting": [],
         }
         assert ended == ["runtime-only"]
 
