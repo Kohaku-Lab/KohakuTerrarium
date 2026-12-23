@@ -46,7 +46,9 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from starlette.testclient import WebSocketDenialResponse
 
+import kohakuterrarium
 import kohakuterrarium.api.routes.persistence.preflight_metadata as _preflight_metadata
 import kohakuterrarium.api.routes.persistence.resume.cluster as _resume_cluster
 from kohakuterrarium import tool
@@ -282,6 +284,19 @@ class TestApiIntegration:
         version = resp.json()
         assert version["mode"] == "standalone"
         assert version["node_count"] == 1
+
+        # A page of another version learns that a part is missing here, and
+        # tells it from a thing of its own that was not found.
+        resp = client.post("/api/a-part-of-another-version", json={})
+        assert resp.status_code == 404
+        assert resp.headers["X-KT-Unknown-Route"] == kohakuterrarium.__version__
+        with pytest.raises(WebSocketDenialResponse) as refused:
+            with client.websocket_connect("/ws/a-part-of-another-version"):
+                pass
+        assert refused.value.headers["X-KT-Unknown-Route"]
+        resp = client.get("/api/sessions/active/never-there")
+        assert resp.status_code == 404
+        assert "X-KT-Unknown-Route" not in resp.headers
 
         # Catalog: server-info, commands, builtin models, registry.
         resp = client.get("/api/configs/server-info")

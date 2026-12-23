@@ -47,6 +47,8 @@ directory:
 - Status codes: `200` success, `400` bad input, `404` missing resource,
   `409` conflict, `500` server error. Forking a session and making a creature
   or a module answer `201`, closing the workspace `204`.
+- A `404` with the header `X-KT-Unknown-Route: <version>` says that this
+  version of KT has no such route. A `404` without it is about the thing asked for.
 - Payloads are JSON unless otherwise noted.
 - Error bodies are `{"detail": "<message>"}`. The Studio layer raises
   typed `kohakuterrarium.errors` exceptions; a single adapter in
