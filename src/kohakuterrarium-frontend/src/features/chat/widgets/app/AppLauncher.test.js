@@ -80,8 +80,6 @@ describe("AppLauncher", () => {
     )
     expect(host.send).toHaveBeenCalledWith("pick", { v: 1 }, "app")
     expect(posted.at(-1)).toMatchObject({ id: 3, result: { ok: true } })
-    await flushPromises()
-    expect(w.text()).toContain("App sent: pick")
 
     handlers.onClose()
     await flushPromises()

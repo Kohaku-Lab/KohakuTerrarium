@@ -594,7 +594,6 @@ export default {
   "app.errorAtLine": "第 {line} 行：{message}",
   "app.errorTold": "生物也會看到這個錯誤。",
   "app.dismiss": "關閉",
-  "app.sent": "應用程式已送出：{name}",
   "app.openLinkTitle": "開啟應用程式中的連結？",
   "app.open": "開啟",
   "app.cancel": "取消",

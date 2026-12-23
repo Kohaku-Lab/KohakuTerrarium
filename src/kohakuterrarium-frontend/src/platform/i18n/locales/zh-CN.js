@@ -592,7 +592,6 @@ export default {
   "app.errorAtLine": "第 {line} 行：{message}",
   "app.errorTold": "生物也会看到这个错误。",
   "app.dismiss": "关闭",
-  "app.sent": "应用已发送：{name}",
   "app.openLinkTitle": "打开应用中的链接？",
   "app.open": "打开",
   "app.cancel": "取消",

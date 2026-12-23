@@ -962,7 +962,6 @@ export default {
   "app.errorAtLine": "Zeile {line}: {message}",
   "app.errorTold": "Die Kreatur erfährt davon.",
   "app.dismiss": "Ausblenden",
-  "app.sent": "App hat gesendet: {name}",
   "app.openLinkTitle": "Link aus der App öffnen?",
   "app.open": "Öffnen",
   "app.cancel": "Abbrechen",
