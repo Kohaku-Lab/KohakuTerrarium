@@ -25,7 +25,8 @@ def _file_of(part: Any, store: "SessionStore") -> Path | None:
     if isinstance(part, FilePart):
         path = Path(part.path) if part.path else None
     else:
-        kept = materialize_image_part(part, store, subdir=FOLDER)
+        stem = Path(part.source_name).stem if part.source_name else None
+        kept = materialize_image_part(part, store, subdir=FOLDER, stem_hint=stem)
         try:
             path = session_media_path(kept.url, session_path=Path(store.path))
         except (KTError, ValueError):
