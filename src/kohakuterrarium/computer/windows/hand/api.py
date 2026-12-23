@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ctypes import wintypes
 
 SHOW_NOT_ACTIVE = 4
+MINIMISE = 6
 BOTTOM = 1
 _KEEP_SIZE, _KEEP_PLACE, _KEEP_ACTIVE = 0x1, 0x2, 0x10
 _OWNER = 4
@@ -16,7 +17,11 @@ _AWARE_OF_EACH_MONITOR = -4
 _MOST_PROCESSES = 4096
 _ROOT_OWNER = 3
 _EXTENDED_STYLE, _TOOL_WINDOW = -20, 0x80
-_CLOSE = 0x10
+_CLOSE, _COMMAND = 0x10, 0x111
+_DIALOG, _BUTTON = "#32770", "Button"
+_STYLE, _KIND_OF_BUTTON = -16, 0xF
+# the plain and the default one; boxes, choices and frames are buttons too
+_PUSH_BUTTONS = (0, 1)
 _FLASH_UNTIL_SEEN = 0x2 | 0xC
 _ALL_PROCESSES = 0x2
 _NO_HANDLE = 2**64 - 1
@@ -95,6 +100,7 @@ class WindowsApi:
         user.GetForegroundWindow.restype = wintypes.HWND
         user.GetAncestor.restype = wintypes.HWND
         user.GetShellWindow.restype = wintypes.HWND
+        user.GetParent.restype = wintypes.HWND
         kernel.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
         for one in (kernel.Process32FirstW, kernel.Process32NextW):
             one.argtypes = [wintypes.HANDLE, ctypes.POINTER(_Process)]
@@ -215,6 +221,27 @@ class WindowsApi:
         """What the X of the window does: the program may ask about unsaved work."""
         self._user.PostMessageW(window, _CLOSE, 0, 0)
 
+    def button_at(self, window: int, x: float, y: float) -> int:
+        """The push button of a dialog of Windows at a point of the monitor, or 0."""
+        if self._class_of(window) != _DIALOG:
+            return 0
+        found: list[int] = []
+        kind = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+
+        def take(child: int, _: int) -> bool:
+            if self._is_push_button(child) and self._covers(child, x, y):
+                found.append(child)
+            return True
+
+        self._user.EnumChildWindows(window, kind(take), 0)
+        return found[0] if found else 0
+
+    def press(self, button: int) -> bool:
+        """Tell the dialog that its button was pressed; ``False`` if it cannot be told."""
+        number = self._user.GetDlgCtrlID(button) & 0xFFFF
+        dialog = self._user.GetParent(button)
+        return bool(self._user.PostMessageW(dialog, _COMMAND, number, button))
+
     def flash(self, window: int) -> None:
         """Let the button in the task bar blink until the user goes there."""
         about = _Flash(ctypes.sizeof(_Flash), window, _FLASH_UNTIL_SEEN)
@@ -225,6 +252,10 @@ class WindowsApi:
 
     def is_minimised(self, window: int) -> bool:
         return bool(self._user.IsIconic(window))
+
+    def minimise(self, window: int) -> None:
+        """Minimise a window; the one behind it gets the front."""
+        self._user.ShowWindowAsync(window, MINIMISE)
 
     def show_behind(self, window: int) -> None:
         """Show a window under all others, without giving it the keyboard."""
@@ -265,6 +296,25 @@ class WindowsApi:
     def button_is_down(self) -> bool:
         """Whether the user holds a mouse button."""
         return any(self._user.GetAsyncKeyState(key) & 0x8000 for key in _BUTTONS)
+
+    def _class_of(self, window: int) -> str:
+        name = ctypes.create_unicode_buffer(256)
+        self._user.GetClassNameW(window, name, len(name))
+        return name.value
+
+    def _is_push_button(self, window: int) -> bool:
+        kind = self._user.GetWindowLongW(window, _STYLE) & _KIND_OF_BUTTON
+        return (
+            self._class_of(window) == _BUTTON
+            and kind in _PUSH_BUTTONS
+            and bool(self._user.IsWindowVisible(window))
+            and self.is_enabled(window)
+        )
+
+    def _covers(self, window: int, x: float, y: float) -> bool:
+        box = wintypes.RECT()
+        self._user.GetWindowRect(window, ctypes.byref(box))
+        return box.left <= x < box.right and box.top <= y < box.bottom
 
     def _limit(self, flags: int) -> None:
         limits = _Limits()

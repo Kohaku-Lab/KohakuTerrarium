@@ -168,6 +168,12 @@ class Hand:
         if step.get("with"):
             values["modifier"] = _split(step["with"])[0]
         self._choose(window)
+        if button == "left" and count == 1 and "modifier" not in values:
+            self._begin(window)
+            # a dialog that is not in front ignores a click, and the driver calls it sent
+            if self._desk.press(window, x, y):
+                self._fresh.clear()
+                return
         await self._act("click", "click", window, **values)
 
     async def _release(self, step: dict[str, Any]) -> None:
@@ -223,10 +229,13 @@ class Hand:
                 raise HandError("stopped")
             await self._act("key", "press_key", self._active(), **values)
 
-    async def _act(self, kind: str, tool: str, window: DeskWindow, **values) -> None:
+    def _begin(self, window: DeskWindow) -> None:
         if self._user.works_in(window.id):
             raise UserWorksError(window.title)
         self._at_work = window
+
+    async def _act(self, kind: str, tool: str, window: DeskWindow, **values) -> None:
+        self._begin(window)
         before = self._shape()
         shown = self._pictures.get(window.id) if window.id in self._fresh else None
         self._fresh.clear()

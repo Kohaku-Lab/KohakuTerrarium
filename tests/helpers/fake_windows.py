@@ -26,6 +26,8 @@ class FakeWindow:
     # asks about unsaved work instead of closing
     unsaved: bool = False
     furniture: bool = False
+    # a push button of a dialog of Windows, on the monitor; pressing it closes the dialog
+    button: tuple[int, int, int, int] | None = None
 
 
 @dataclass
@@ -36,6 +38,8 @@ class FakeApi:
     there: dict[int, FakeWindow] = field(default_factory=dict)
     order: list[int] = field(default_factory=list)
     front_window: int = 0
+    # Windows lets a process that is not in front set the front once
+    may_set_front: int = 1
     idle: int = 60_000
     pointer_at: tuple[int, int] = (0, 0)
     button: bool = False
@@ -77,6 +81,14 @@ class FakeApi:
             self.open(window + 900, "Save changes?", (0, 0, 9, 9), owner=window)
         else:
             self.close(window)
+
+    def button_at(self, window, x, y):
+        left, top, width, height = self.there[window].button or (0, 0, 0, 0)
+        return window if left <= x < left + width and top <= y < top + height else 0
+
+    def press(self, button):
+        self.close(button)
+        return True
 
     def flash(self, window):
         self.flashed.append(window)
@@ -126,8 +138,17 @@ class FakeApi:
         return self.front_window
 
     def bring_front(self, window):
+        if not self.may_set_front:
+            return False
+        self.may_set_front -= 1
         self.front_window = window
         return True
+
+    def minimise(self, window):
+        self.there[window].minimised = True
+        if self.front_window == window:
+            left = [w for w in self.order if not self.there[w].minimised]
+            self.front_window = left[0] if left else 0
 
     def idle_ms(self):
         return self.idle

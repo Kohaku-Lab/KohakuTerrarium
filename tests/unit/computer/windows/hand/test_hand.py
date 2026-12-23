@@ -118,6 +118,30 @@ async def test_a_lost_click_with_nothing_to_see_is_told_as_it_is(hand, api, driv
         await step(hand, do="click", x=60, y=40)
 
 
+async def test_a_button_of_a_dialog_behind_is_pressed_by_the_dialog(hand, api, driver):
+    """The driver says "sent" for a click such a dialog ignores."""
+
+    def ask():
+        api.open(3, "Delete?", (200, 100, 200, 100), button=(300, 160, 60, 20))
+
+    ask()
+    # beside the button, and what is no plain click, is left to the driver
+    await step(hand, do="click", x=110, y=60)
+    await step(hand, do="click", x=210, y=115, button="right")
+    assert [told[1] for told in driver.told] == [3, 3] and 3 in api.there
+    said = await hand.answer(
+        {"op": "step", "step": {"do": "click", "x": 210, "y": 115}}
+    )
+    assert said["window"]["title"] == "Delete?"
+    assert 3 not in api.there and len(driver.told) == 2
+    ask()
+    api.front_window, api.idle = 3, 5
+    hand.user.look()
+    with pytest.raises(UserWorksError):
+        await step(hand, do="click", x=210, y=115)
+    assert 3 in api.there
+
+
 @pytest.mark.parametrize(
     ("tool", "wanted", "words"),
     [

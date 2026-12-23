@@ -102,16 +102,25 @@ picture is put together from the windows of the desk alone.
 - **Which is on top** for the creature is kept in `hand/desk.py`; on the monitor all of
   them lie behind the user's.
 - **The front.** `FrontGuard` looks 60 times a second and gives the front back when a
-  program of the desk took it without an input of the user.
+  program of the desk took it without an input of the user. Windows lets a process do
+  that once; from then on the window itself is minimised, which passes the front on to
+  the one behind it, and is opened again behind all others. That takes about 90 ms. A
+  window of the user is never minimised, so a dialog the creature opens in one can keep
+  the front.
 - **The driver** is cua-driver (MIT) in one fixed version, fetched with its checksum. It
   is only told to work in the background, its telemetry and update check are off, and its
   settings are never saved, as they lie in the home folder.
 - **Honest results.** An action the driver refused is told with what to use instead. One
   it lost, such as a click that opens a dialog, counts as done when the windows or the
   picture changed; otherwise the creature is told that nobody knows.
-- **Not tried with real windows** through this code. The driver was tried with Krita and
-  Notepad on Windows 11; the hand, the job and the driver together were run without any
-  program that opens a window.
+- **Buttons of dialogs.** A message box or file dialog of Windows that is not in front
+  ignores a click on its buttons, while the driver calls it sent. A plain click on a push
+  button there is therefore told to the dialog itself (`WM_COMMAND`), as the dialog
+  hears it from its own button. Everything else in a dialog goes through the driver.
+- **Tried** on Windows 11 with the classic Notepad as the creature's program, Krita as
+  the user's and a game in front: clicks, typing and drags reach both while the pointer,
+  the clipboard and the time of the last input stay as they are, and a step waits while
+  the user draws. A text typed without a pause arrives whole while two programs open.
 
 ## The program beside a Linux screen
 
