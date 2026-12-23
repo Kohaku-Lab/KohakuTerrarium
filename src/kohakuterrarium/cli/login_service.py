@@ -1,4 +1,4 @@
-"""``kt service --client`` on Windows and macOS: workers that start at login."""
+"""``kt service --client`` of a user: workers that start at login."""
 
 import argparse
 import os
@@ -27,6 +27,11 @@ def login_service_cli(args: argparse.Namespace) -> int:
     except OSError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
+
+
+def starts_at_login(name: str | None) -> bool:
+    """Whether this user has a worker of that name, or any, that starts at login."""
+    return bool(_named(name))
 
 
 def _named(name: str | None) -> list[LoginStart]:
@@ -71,6 +76,11 @@ def _install(args: argparse.Namespace) -> int:
     print(f"Worker {args.name!r} runs now, and again whenever you log in.")
     print(f"  settings: {start.home / SETTINGS}")
     print(f"  log:      {start.log}")
+    if command := start.entries.to_outlive_logout():
+        print(
+            "  It ends when you log out. To let it run on, and start with the computer:"
+        )
+        print(f"            {command}")
     print("  If it is still open in a terminal, end it there: one of a name can join.")
     print(f"  undo:     kt service uninstall --client --name {args.name}")
     return 0
@@ -113,7 +123,7 @@ def _describe(start: LoginStart) -> str:
             f"points to nothing, {gone} is not there any more. "
             f"Install it again: kt service install --client --name {start.worker}"
         )
-    starts = "starts at login" if start.is_on() else "switched off in Windows' settings"
+    starts = "starts at login" if start.is_on() else start.entries.SWITCHED_OFF
     pid = start.running()
     return f"{starts}, running now (process {pid})" if pid else f"{starts}, not running"
 
@@ -147,4 +157,4 @@ def login_note(name: str) -> str:
     )
 
 
-__all__ = ["login_note", "login_service_cli"]
+__all__ = ["login_note", "login_service_cli", "starts_at_login"]

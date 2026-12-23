@@ -97,7 +97,7 @@ Legend:
 
 | `kt` verb | UI surface | Status |
 |---|---|---|
-| `kt service install/uninstall/status/edit` | Settings → **Sites**, the switch of a worker (Windows, macOS) | 🔧 The rest by design: systemd unit installation runs as root on a server. Operators use the CLI or Ansible / Docker. |
+| `kt service install/uninstall/status/edit` | Settings → **Sites**, the switch of a worker | 🔧 The rest by design: systemd unit installation runs as root on a server. Operators use the CLI or Ansible / Docker. |
 
 ## See also
 
