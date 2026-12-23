@@ -482,8 +482,14 @@ async def add_session_creature(
 @router.post("/{session_id}/recipes")
 @detachable
 async def apply_session_recipe(
-    session_id: str, req: RecipeApply, service: TerrariumService = Depends(get_service)
+    session_id: str,
+    req: RecipeApply,
+    service: TerrariumService = Depends(get_service),
+    paths: HostPaths = Depends(get_host_paths),
 ):
+    pwd = session_pwd(service, session_id)
+    named = {"config_path": req.config_path}
+    await asyncio.to_thread(paths.check_values, named, base=Path(pwd) if pwd else None)
     try:
         created = await apply_recipe_to_session(
             service, session_id, config_path=req.config_path

@@ -39,6 +39,7 @@ composition; unit tier covers each cell independently.
 
 import asyncio
 import base64
+import os
 import time
 from functools import partial
 from pathlib import Path
@@ -158,7 +159,9 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
     engine = app.state.engine_pool.get_or_create(me)
     agent = _FakeAgent("mine")
     agent.executor = SimpleNamespace(_working_dir=str(code.root))
-    creature = Creature(creature_id="mine", name="mine", agent=agent)
+    creature = Creature(
+        creature_id="mine", name="mine", agent=agent, build_pwd=str(code.root)
+    )
     client.portal.call(engine.add_creature, creature)
     sid = creature.graph_id
     at = f"/api/sessions/{sid}/creatures/mine"
@@ -207,7 +210,9 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
     refused("POST", f"{active}/{sid}/creatures", json=added)
     inline = {"name": "x", "config_yaml": f"base_config: '{source}'\n"}
     refused("POST", f"{active}/{sid}/creatures", json=inline)
-    refused("POST", f"{active}/{sid}/recipes", json={"config_path": source})
+    beside = os.path.relpath(source, code.root)
+    for named in (source, beside, f"@x/../{beside}"):
+        refused("POST", f"{active}/{sid}/recipes", json={"config_path": named})
     refused("PUT", f"{at}/working-dir", json={"path": folder})
     refused("POST", f"{at}/command", json={"command": "workspace", "args": folder})
     refused("GET", f"{at}/changes", params={"root": folder})
@@ -218,6 +223,12 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
         refused("POST", f"{base}/s{me}/resume/preflight", json=moves)
     refused("POST", "/api/projects", json={"path": folder})
     refused("POST", "/api/studio/workspace/open", json={"path": folder})
+    opened = ask("POST", "/api/studio/workspace/open", json={"path": str(mine)})
+    assert opened.is_success, opened.text
+    beside = os.path.relpath(theirs / "agent" / "tool.py", mine)
+    module = {"kind": "tools", "type": "custom", "module": beside}
+    refused("POST", "/api/studio/module_schema", json=module)
+    assert ask("POST", "/api/studio/workspace/close").status_code == 204
     refused("POST", "/api/app/open-session", json={"path": folder})
     row = str(theirs / "sessions" / f"s{other}.kohakutr.v2")
     for action in ("retry", "dismiss"):
