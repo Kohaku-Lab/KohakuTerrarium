@@ -16,10 +16,10 @@ tags:
 
 代理的「system prompt」不是单一字串，而是由下列内容组合而成：
 
-- Creature的人格／角色，
+- 生物的人格／角色，
 - 可用工具清单（名称 + 描述），
-- 在这个Creature所选格式中，实际上该如何调用工具，
-- 任何频道拓扑资讯（在Terrarium中），
+- 在这只生物所选格式中，实际上该如何调用工具，
+- 任何频道拓扑资讯（在生态瓶中），
 - 对具名输出的说明（让 LLM 知道何时该送到
   Discord、何时该送到 stdout），
 - 由插件贡献的区段（专案规则、环境资讯等），
@@ -37,7 +37,7 @@ tags:
   就可能有数万 tokens。
 - **按需加载文件**。 只提供名称；需要时再让代理透过 `info`
   framework command 拉取完整文件。
-- **可配置**。 每个 Creature自行选择取舍：`tool_doc_mode:
+- **可配置**。 每只生物自行选择取舍：`tool_doc_mode:
   dynamic` 或 `tool_doc_mode: full`。这就是实际采用的方案。
 
 ## 我们实际怎么做
@@ -45,25 +45,25 @@ tags:
 `prompt/aggregator.py:aggregate_system_prompt(...)` 会依照以下顺序
 串接各个区段：
 
-1.**基础 prompt**。 使用 Jinja2 渲染（safe-undefined fallback）；
-  内容包含Creature的人格，以及宣告在 `prompt_context_files`
+1. **基础 prompt**。 使用 Jinja2 渲染（safe-undefined fallback）；
+  内容包含生物的人格，以及宣告在 `prompt_context_files`
   底下的任何专案上下文文件。
-2.**工具区段**。
+2. **工具区段**。
   - `tool_doc_mode: standard` → 工具*索引*：每个工具提供名称 +
   一行描述。代理会在需要时透过 `info` framework command
   加载完整文件。
   - `tool_doc_mode: full` → 直接内嵌每个工具的完整文件。
-3. **频道拓扑区段**（仅限Terrarium中的 Creature）。描述
+3. **频道拓扑区段**（仅限生态瓶中的生物）。描述
   「你会监听 X、Y；你可以传送到 Z；另一端是谁。」
   由 `terrarium/config.py:build_channel_topology_prompt`
   产生。
-4.**框架提示**。 说明如何用这个Creature的格式调用工具
+4. **框架提示**。 说明如何用这只生物的格式调用工具
   （bracket / XML / native）、如何使用内嵌 framework commands
   （`read_job`、`info`、`jobs`、`wait`），以及输出协定
   长什么样子。
-5.**具名输出区段**。 对每个 `named_outputs.<name>`，简短说明
+5. **具名输出区段**。 对每个 `named_outputs.<name>`，简短说明
   何时该把文字路由到该处。
-6.**插件贡献区段**。 每个已启用的 plugin 通过
+6. **插件贡献区段**。 每个已启用的 plugin 通过
   `get_prompt_content` 返回的内容（依优先级排序，由低到高）。
 
 当 MCP 工具已连线时，还会额外插入一个名为

@@ -1,0 +1,171 @@
+import { flushPromises, mount } from "@vue/test-utils"
+import ElementPlus from "element-plus"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+
+const { gems } = vi.hoisted(() => ({ gems: {} }))
+vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
+
+import ChatApps from "@/features/gems/tell/chat/ChatApps.vue"
+import { stepParts } from "@/features/gems/tell/chat/steps"
+import { fakeGemsAPI } from "@/features/gems/testing"
+import { useLocaleStore } from "@/platform/i18n/locale"
+
+const APP = {
+  name: "discord",
+  title: "Discord",
+  package: "kt-biome",
+  steps: ["Open [its page](https://discord.com/developers).", "Press **Reset Token**."],
+}
+const BOT = {
+  id: "l1",
+  app: "discord",
+  name: "Rubybot",
+  owner: "ann",
+  invite_url: "https://discord.com/invite",
+  pair: null,
+  state: "connected",
+  problems: [],
+  places: [],
+}
+const PLACE = {
+  key: "k1",
+  id: "a/b",
+  address: "work",
+  where: "Office",
+  kind: "group",
+  everybody: false,
+  people: { ann: "Ann" },
+  collect_seconds: 10,
+  shows_typing: true,
+  passers_by: { eve: "Eve" },
+  problem: "",
+}
+
+let wrapper
+async function open(props = {}) {
+  wrapper = mount(ChatApps, { props: { id: "ruby", ...props }, global: { plugins: [ElementPlus] } })
+  await flushPromises()
+}
+const part = (name) => wrapper.find(`[data-test="${name}"]`)
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  setActivePinia(createPinia())
+  Object.assign(gems, fakeGemsAPI())
+})
+afterEach(() => {
+  wrapper.unmount()
+  vi.useRealTimers()
+})
+
+it("connects a bot, then looks soon for the place where somebody writes to it", async () => {
+  gems.chat.mockResolvedValue({ apps: [APP], links: [] })
+  useLocaleStore().locale = "ja"
+  await open()
+  await part("gem-chat-add").trigger("click")
+  const link = part("gem-chat-connect").find("a")
+  expect([link.text(), link.attributes("href")]).toEqual([
+    "its page",
+    "https://discord.com/developers",
+  ])
+  expect(part("gem-chat-token").attributes("type")).toBe("password")
+
+  gems.addBot.mockRejectedValueOnce({ response: { data: { detail: "Copy it again." } } })
+  await part("gem-chat-token").setValue(" wrong ")
+  await part("gem-chat-connect").trigger("submit")
+  await flushPromises()
+  expect(part("gem-chat-error").text()).toBe("Copy it again.")
+  expect(part("gem-chat-connect").exists()).toBe(true)
+
+  gems.chat.mockResolvedValue({ apps: [APP], links: [BOT] })
+  await part("gem-chat-token").setValue(" t0k ")
+  await part("gem-chat-connect").trigger("submit")
+  await flushPromises()
+  expect(gems.addBot).toHaveBeenLastCalledWith("ruby", {
+    app: "discord",
+    token: "t0k",
+    language: "ja",
+  })
+  expect(part("gem-chat-connect").exists()).toBe(false)
+  expect(part("gem-chat-error").exists()).toBe(false)
+  expect(part("gem-chat-write").text()).toContain("@Rubybot")
+
+  gems.chat.mockResolvedValue({ apps: [APP], links: [{ ...BOT, places: [PLACE] }] })
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(part("gem-chat-place-work").exists()).toBe(true)
+  expect(part("gem-chat-write").exists()).toBe(false)
+})
+
+it("shows the code its owner still has to send", async () => {
+  const pair = { code: "ruby-4711", url: "https://t.me/x", qr: { size: 9, path: "M1 1h1v1h-1z" } }
+  gems.chat.mockResolvedValue({ apps: [APP], links: [{ ...BOT, pair }] })
+  await open()
+  expect(part("gem-chat-pair").text()).toContain("ruby-4711")
+  expect(part("gem-chat-qr").find("path").attributes("d")).toBe("M1 1h1v1h-1z")
+  expect(part("gem-chat-write").exists()).toBe(false)
+})
+
+it("changes who is heard in a place, and what the place is for", async () => {
+  gems.chat.mockResolvedValue({ apps: [APP], links: [{ ...BOT, places: [PLACE] }] })
+  await open()
+  const sent = () => gems.changePlace.mock.calls.at(-1)
+  await part("gem-chat-hear-eve").trigger("click")
+  expect(sent()).toEqual(["ruby", "l1", "a/b", { people: { ann: "Ann", eve: "Eve" } }])
+  await part("gem-chat-unhear-ann").trigger("click")
+  expect(sent()[3]).toEqual({ people: {} })
+  await part("gem-chat-everybody").trigger("click")
+  expect(sent()[3]).toEqual({ everybody: true })
+  await part("gem-chat-collect").setValue("3")
+  expect(sent()[3]).toEqual({ collect_seconds: 3 })
+  await part("gem-chat-collect").setValue("")
+  expect(sent()[3]).toEqual({ collect_seconds: null })
+  expect(part("gem-chat-collect").element.value).toBe("10")
+  const calls = gems.changePlace.mock.calls.length
+  await part("gem-chat-group").trigger("click")
+  expect(gems.changePlace.mock.calls).toHaveLength(calls)
+  await part("gem-chat-mine").trigger("click")
+  expect(sent()[3]).toEqual({ kind: "mine" })
+  await part("gem-chat-forget").trigger("click")
+  expect(gems.removePlace).toHaveBeenCalledWith("ruby", "l1", "a/b")
+})
+
+it("shows nobody to listen to in a place that is only mine", async () => {
+  const mine = { ...PLACE, kind: "mine", people: {}, passers_by: {} }
+  gems.chat.mockResolvedValue({ apps: [APP], links: [{ ...BOT, places: [mine] }] })
+  await open()
+  expect(part("gem-chat-everybody").exists()).toBe(false)
+})
+
+it("says what is wrong with a bot, checks again and disconnects", async () => {
+  const problems = ["The token does not work any more."]
+  gems.chat.mockResolvedValue({ apps: [APP], links: [{ ...BOT, state: "problem", problems }] })
+  await open()
+  expect(part("gem-chat-bot-l1").text()).toContain(problems[0])
+  await part("gem-chat-check").trigger("click")
+  expect(gems.checkBot).toHaveBeenCalledWith("ruby", "l1")
+  await part("gem-chat-disconnect").trigger("click")
+  expect(gems.removeBot).toHaveBeenCalledWith("ruby", "l1")
+})
+
+it("names the package when no chat app is installed, and is gone where KT has none", async () => {
+  await open()
+  expect(part("gem-chat-none").text()).toContain("kt-biome")
+  wrapper.unmount()
+  gems.chat.mockRejectedValue({ response: { status: 404 } })
+  await open({ begin: true })
+  expect(part("gem-chat").exists()).toBe(false)
+  const asked = gems.chat.mock.calls.length
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(gems.chat.mock.calls).toHaveLength(asked)
+})
+
+it("draws only links and bold text of a step", () => {
+  expect(stepParts("Press **Copy** in [it](https://a.b/c), not [x](javascript:1)")).toEqual([
+    { text: "Press " },
+    { text: "Copy", bold: true },
+    { text: " in " },
+    { text: "it", href: "https://a.b/c" },
+    { text: ", not [x](javascript:1)" },
+  ])
+})

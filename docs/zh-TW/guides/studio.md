@@ -89,7 +89,7 @@ finally:
     await studio.shutdown()
 ```
 
-配方會建立一張圖 / 一個工作階段，內含 terrarium 設定宣告的所有
+配方會建立一張圖 / 一個工作階段，內含生態瓶設定宣告的所有
 生物。這個工作階段是完整註冊的：有自己的 session store、會以
 名稱出現在 `studio.sessions.list()`、之後也可以恢復，
 跟 `start_terrarium` 走同一條路。
@@ -115,7 +115,7 @@ async with Studio() as studio:
 ## 活動工作階段
 
 Studio 把一張活著的 `Terrarium` 圖叫做一個**工作階段 (session)**。
-單生物圖是 creature session；配方圖是 terrarium session。
+單生物圖是生物 session；配方圖是生態瓶 session。
 
 ```python
 async with Studio() as studio:

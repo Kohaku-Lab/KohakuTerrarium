@@ -42,7 +42,8 @@ TEXTS: dict[str, str] = {
     "check.service.running": "正在连接 {provider}",
     "check.answer.running": "等待 {model} 回答",
     "check.answer.loading": "等待 {model} 回答。模型如果要先加载，可能需要一分钟。",
-    "sign_in.code": "打开 {url}，输入代码 {code}。",
+    "sign_in.code": "打开 {url}，输入代码 {code}。"
+    "只有在你自己从 KohakuTerrarium 开始这次登录时才继续。如果这个代码是某个网站或别人给你的，请取消。",
     "sign_in.browser": "打开 {url}，在那里同意。",
     "sign_in.paste": "然后粘贴页面显示的代码。",
     "sign_in.waiting": "等你在浏览器里完成。",

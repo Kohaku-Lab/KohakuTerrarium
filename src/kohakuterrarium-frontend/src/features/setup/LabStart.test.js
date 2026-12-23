@@ -1,0 +1,69 @@
+import { flushPromises, mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { ownerView } from "./testing"
+
+const api = vi.hoisted(() => ({ view: vi.fn() }))
+vi.mock("@/features/setup/setupApi", () => ({ setupAPI: api }))
+vi.mock("./screen/SetupScreen.vue", () => ({
+  __esModule: true,
+  default: { template: "<div data-test='setup-screen' />" },
+}))
+
+import LabStart from "./LabStart.vue"
+import { setup } from "./state"
+import { activeSection } from "@/features/settings/store/settingsNav"
+
+const has = (start, name) => start.find(`[data-test="${name}"]`).exists()
+
+async function open(answer) {
+  if (answer instanceof Error) api.view.mockRejectedValue(answer)
+  else api.view.mockResolvedValue(answer)
+  const start = mount(LabStart, { props: { starts: [{ configPath: "/c", label: "c" }] } })
+  const before = has(start, "lab-empty")
+  await flushPromises()
+  await vi.dynamicImportSettled()
+  await flushPromises()
+  return { start, before }
+}
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  localStorage.clear()
+  Object.assign(setup, { view: null, failed: false })
+})
+
+describe("LabStart", () => {
+  it("shows setup until the first session has answered, and nothing before the host said so", async () => {
+    const { start, before } = await open(ownerView())
+    expect(before).toBe(false)
+    expect(has(start, "setup-screen")).toBe(true)
+    setup.view = ownerView({ needed: false, connected: true })
+    await flushPromises()
+    expect(has(start, "setup-screen")).toBe(true)
+    setup.view = ownerView({ needed: false, fresh: false, connected: true })
+    await flushPromises()
+    expect([has(start, "lab-empty"), has(start, "lab-setup")]).toEqual([true, false])
+  })
+
+  it("draws the start button at once where setup was over before", async () => {
+    const over = ownerView({ needed: false, fresh: false, connected: true })
+    await open(over)
+    setup.view = null
+    expect((await open(over)).before).toBe(true)
+  })
+
+  it("keeps a way to a model after setup was put off", async () => {
+    const { start } = await open(ownerView({ needed: false, fresh: false }))
+    await start.get('[data-test="lab-setup"]').trigger("click")
+    expect(activeSection.value).toBe("setup")
+  })
+
+  it("stays usable with a server that knows no setup", async () => {
+    const { start } = await open(new Error("404"))
+    expect([has(start, "lab-empty"), has(start, "lab-setup")]).toEqual([true, false])
+    await start.get('[data-test="lab-quick-c"]').trigger("click")
+    expect(start.emitted("new")).toEqual([[{ configPath: "/c", label: "c" }]])
+  })
+})

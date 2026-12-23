@@ -38,7 +38,7 @@ tags:
 
 在 hook 中讀取 `context.model_identity` 可取得宿主 Controller 目前選用的唯讀 `ModelIdentity`，包括只切換變體的情況。它包含 `provider`（設定識別碼）、`provider_name`（設定的名稱）、`preset`（預設名稱）、`model`（請求的模型名稱）和 `selected_variations`（正規化的變體選擇）。未知值為 `None`；空映射表示已知預設未選擇變體。切換後請重新讀取，先前取得的物件不會改變。此屬性不代表獨立子代理或壓縮請求所用的模型。
 
-沒有預設設定的用戶端可能只提供模型名稱。對於外部 Creature，即使外部執行器尚未確認切換，此屬性也會反映 KT 目前的選擇。若執行器拒絕切換，再次讀取時會得到還原後的選擇。
+沒有預設設定的用戶端可能只提供模型名稱。對於外部生物，即使外部執行器尚未確認切換，此屬性也會反映 KT 目前的選擇。若執行器拒絕切換，再次讀取時會得到還原後的選擇。
 
 ---
 
@@ -128,7 +128,7 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 
 `copied_to_subagents = False`（預設 `True`）讓父代理 `default_plugins` 裡的外掛不在每個子代理中再建一份。`permgate` 設了它，因為只有父代理有可以提問的輸出。
 
-用 `group_add_node` 衍生的 creature 有自己的外掛。`options_for_child(configured, working_dir, *, active) -> dict | None` 回傳它執行此外掛時必須使用的選項，在它啟動前套用並存進它的 session；`configured` 是子 creature 設定裡的項目，`active` 表示該設定是否啟用此外掛。預設的 `None` 不傳遞任何設定。`sandbox` 與 `permgate` 實作了它。
+用 `group_add_node` 衍生的生物有自己的外掛。`options_for_child(configured, working_dir, *, active) -> dict | None` 回傳它執行此外掛時必須使用的選項，在它啟動前套用並存進它的 session；`configured` 是子生物設定裡的項目，`active` 表示該設定是否啟用此外掛。預設的 `None` 不傳遞任何設定。`sandbox` 與 `permgate` 實作了它。
 
 ---
 
@@ -168,7 +168,7 @@ def presentation_contribution(self, context: PluginContext) -> str | None
 - `presentation_contribution(context) -> str | None`：回傳此外掛在 `## Presenting your answer` 中的部分，或 `None`。
 - `priority`：外掛貢獻之間的排序鍵。
 
-框架自己的區段請看 [builtins.md：Prompt 區段](builtins.md#prompt-區段)。自訂外掛一樣透過 creature config 的 `plugins` 欄位註冊。
+框架自己的區段請看 [builtins.md：Prompt 區段](builtins.md#prompt-區段)。自訂外掛一樣透過生物 config 的 `plugins` 欄位註冊。
 
 ---
 
@@ -186,7 +186,7 @@ class GuardPlugin(BasePlugin):
         return None  # 保持 args 不變
 ```
 
-在 creature config 中註冊：
+在生物 config 中註冊：
 
 ```yaml
 plugins:

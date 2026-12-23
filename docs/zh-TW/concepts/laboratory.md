@@ -252,8 +252,8 @@ Studio 永遠不需要知道一隻生物住在行程內還是遠端機器上。
 - 變更需要的節點離線時，什麼都不會變更，回答會說明它從何時起離線；之後也不會補做。
   `group_send` 訊息則會等待。
 - 移除一隻生物時，如果它某個孩子所在的節點離線，那個孩子會在節點回來時交給上一層的
-  創建者，除非主機在這期間重新啟動過。
-- 你自己刪除頻道時，在線的節點會立即刪除它；離線的節點回來後再刪除，除非圖裡那時已有同名的新頻道。主機若在這段期間重新啟動，就不再記得這次刪除。
+  創建者。主機把這件事記在它的 session 資料夾裡，所以期間重新啟動也沒關係。
+- 你自己刪除頻道時，在線的節點會立即刪除它；離線的節點回來後再刪除，除非圖裡那時已有同名的新頻道。主機的 session 資料夾裡會留一筆記錄等它回來，主機重新啟動後也有效。
 - 沒有主機時，生物仍然可以變更團隊中位於自己節點的部分。
 - 圖在某個節點上的部分斷開，但其他節點上的生物仍把它們連在一起時，仍然是同一個圖。
 - Drive 留在被指派生物所在的節點。
@@ -514,7 +514,7 @@ OAuth 流程，所以瀏覽器是在 worker 的機器上開啟、產生的 token
 
 每個 worker 在它自己的 `KT_CONFIG_DIR` 下擁有自己的 `drive-settings.yaml`。
 一個 worker 在啟動時從*它本地的* Studio 設定解析器建構它的 `Terrarium`；
-host 的設定只適用於 host 上的 creature。
+host 的設定只適用於 host 上的生物。
 一次設定讀/寫攜帶一個 **目標節點**：
 
 ```text
@@ -547,7 +547,7 @@ host 從不直接編輯 worker 的檔案，也從不假裝 host 安裝的註冊�
   的 payload 做串流讀寫；冪等的 atomic commit（被 adopt 的
   SessionStore 持有著開啟的目標檔案不會被重寫，見
   `_op_write_commit`）。
-- **`studio.deploy`**：`push_creature_bundle`：走訪 creature
+- **`studio.deploy`**：`push_creature_bundle`：走訪生物
   資料夾、計算每個檔案的 SHA、透過 `terrarium.files` 推送、
   atomic rename 到 `recipe://<name>/...`。重新推送透過 hash 檢查
   做冪等，所以已經有 recipe 的 worker 不會重新下載。

@@ -291,6 +291,7 @@ async def creature_history(
     after: str | None = None,
     history_id: str | None = None,
     shared_paths: bool = False,
+    around: str | None = None,
     service: TerrariumService = Depends(get_service),
 ):
     """Return one bounded history page for a creature or channel tab.
@@ -315,6 +316,7 @@ async def creature_history(
         after=after,
         history_id=history_id,
         options={"shared_paths": True} if shared_paths else {},
+        around=around,
     )
     return await json_response(page)
 
@@ -330,13 +332,15 @@ async def _paged_history(
     after: str | None,
     history_id: str | None,
     options: dict[str, Any],
+    around: str | None = None,
 ) -> dict[str, Any]:
     """Build a bounded paged history slice for the ``paged=true`` mode.
 
     Channel tabs route through the ``ch:`` prefix and are paged from the
     channel message log; channels are never given a numeric ``since_event_id``
-    cursor. Event/snapshot streams forward to the service so remote and
-    multi-node adapters page at the record's home node.
+    cursor, and ``around`` finds the page of one message id. Event/snapshot
+    streams forward to the service so remote and multi-node adapters page at the
+    record's home node.
     """
     if creature_id.startswith("ch:"):
         if stream not in ("events", "channel"):
@@ -349,6 +353,7 @@ async def _paged_history(
                 before=before,
                 after=after,
                 history_id=history_id,
+                **({"around": around} if around else {}),
             )
         except KeyError as exc:
             raise HTTPException(404, error_text(exc)) from exc

@@ -1,0 +1,53 @@
+<template>
+  <div v-if="gems.loaded && !gems.missing" data-test="gem-rows">
+    <button v-for="row in rows" :key="row.key" type="button" class="w-full flex items-center text-left transition-colors" :class="[touch ? TOUCH : RAIL, !touch && tabs.activeId === row.tab.id ? 'text-warm-800 dark:text-warm-200 bg-warm-300/50 dark:bg-warm-700/50 font-medium' : '']" :data-test="`gem-row-${row.key}`" @click="tabs.openTab(row.tab)">
+      <GemFace :state="row.state" :size="touch ? 34 : 20" part="head" :class="touch ? '' : '-mx-0.5'" />
+      <span class="min-w-0" :class="touch ? 'flex-1' : 'truncate'">
+        <span class="block truncate" :class="touch ? 'text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100' : ''">{{ row.name }}</span>
+        <span v-if="touch" class="block truncate text-[13px] leading-[18px]" :class="row.tone">{{ row.says }}</span>
+      </span>
+      <span v-if="!touch" class="ml-auto pl-2 shrink-0 kt-text-caption font-normal" :class="row.tone">{{ row.says }}</span>
+      <span v-else class="i-carbon-chevron-right text-warm-400 shrink-0" />
+    </button>
+  </div>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount } from "vue"
+
+import GemFace from "@/features/gems/face/GemFace.vue"
+import { whenNext } from "@/features/gems/model/times"
+import { useGemsStore } from "@/features/gems/store/gems"
+import { useLocaleStore } from "@/platform/i18n/locale"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/gemsTexts"
+
+/** The line of each Gem: what it does now or when it wakes next. Without one, the way to set one up. */
+const props = defineProps({ touch: { type: Boolean, default: false } })
+
+const RAIL = "gap-2 px-3 py-1.5 kt-text-body text-warm-600 dark:text-warm-400 hover:bg-warm-300/50 dark:hover:bg-warm-700/50 hover:text-warm-800 dark:hover:text-warm-200"
+const TOUCH = "kt-v2-line min-h-14 gap-3 px-4 py-2 border-x-0 border-t-0 border-b active:bg-warm-200/60 dark:active:bg-warm-800"
+const PLAIN = "text-warm-600 dark:text-warm-400"
+
+const gems = useGemsStore()
+const tabs = useTabsStore()
+const locale = useLocaleStore()
+const { t } = useI18n()
+
+const rows = computed(() => {
+  if (!gems.gems.length) return [{ key: "new", name: "Gem", state: "waiting", says: t("gems.row.setUp"), tone: PLAIN, tab: { kind: "gem", id: "gem" } }]
+  return gems.gems.map((gem) => ({ key: gem.id, name: gem.name, state: gem.state, ...saying(gem), tab: { kind: "gem", id: `gem:${gem.id}`, name: gem.name } }))
+})
+
+function saying(gem) {
+  if (gem.state === "elsewhere") return { says: t("gems.row.elsewhere"), tone: PLAIN }
+  if (gem.state === "working") return { says: t("gems.row.working"), tone: "text-aquamarine-shadow dark:text-aquamarine-light" }
+  if (gem.unopened_results) return { says: t("gems.row.results"), tone: "text-sage-ink" }
+  const when = whenNext(gem.next_wake.at, t, locale.locale)
+  if (gem.failures) return { says: props.touch ? t("gems.row.again", { when }) : when, tone: "text-coral-shadow dark:text-coral-light" }
+  return { says: props.touch ? t("gems.row.next", { when }) : when, tone: PLAIN }
+}
+
+onBeforeUnmount(gems.watch())
+</script>

@@ -14,12 +14,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SRC_ROOT = path.resolve(__dirname, "..")
 
 // Subtrees owned by studio — nothing outside of them may import from them.
-const STUDIO_DIRS = [
-  path.join(SRC_ROOT, "components", "studio"),
-  path.join(SRC_ROOT, "stores", "studio"),
-  path.join(SRC_ROOT, "composables", "studio"),
-  path.join(SRC_ROOT, "utils", "studio"),
-]
+const STUDIO_DIRS = [path.join(SRC_ROOT, "features", "studio")]
 
 // Files permitted to import from studio (touch points)
 const ALLOWLIST = new Set([
@@ -27,21 +22,17 @@ const ALLOWLIST = new Set([
   // StudioEditorTab is the v2 macro-shell embed for Studio (sanctioned
   // bridge per the v1/v2 paradigm — Studio pages still own the surface,
   // we just embed them as tabs).
-  path.join(SRC_ROOT, "components", "shell", "tabs", "StudioEditorTab.vue"),
+  path.join(SRC_ROOT, "features", "shell", "tabs", "kinds", "StudioEditorTab.vue"),
   // useOpenStudio is the shell's one bridge into the Studio app: the lazily loaded
   // Studio surface and rail navigator shown in Studio mode, and Studio's route setter.
-  path.join(SRC_ROOT, "components", "shell", "rail", "useOpenStudio.js"),
+  path.join(SRC_ROOT, "features", "shell", "rail", "useOpenStudio.js"),
+  // The headers are the same for every client, Studio's too.
+  path.join(SRC_ROOT, "platform", "api", "hostHeaders.test.js"),
 ])
 
 const STUDIO_IMPORT_PATTERNS = [
-  /from\s+["']@\/components\/studio\//,
-  /from\s+["']@\/stores\/studio\//,
-  /from\s+["']@\/composables\/studio\//,
-  /from\s+["']@\/utils\/studio\//,
-  /import\s+["']@\/components\/studio\//,
-  /import\s+["']@\/stores\/studio\//,
-  /import\s+["']@\/composables\/studio\//,
-  /import\s+["']@\/utils\/studio\//,
+  /from\s+["']@\/features\/studio\//,
+  /import\s+["']@\/features\/studio\//,
 ]
 
 function isInsideStudio(filePath) {

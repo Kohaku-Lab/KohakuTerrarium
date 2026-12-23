@@ -15,11 +15,11 @@
 <script setup>
 import { onBeforeUnmount } from "vue"
 
-import GuestMark from "@/components/common/GuestMark.vue"
+import GuestMark from "@/design/GuestMark.vue"
 import { presenceText } from "@/features/symbionts/model/presence"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
-import { useTabsStore } from "@/stores/tabs"
-import { useI18n } from "@/utils/i18n"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** The line of each outside agent that manages KT and was heard of lately; nothing when there is none. */
 defineProps({ touch: { type: Boolean, default: false } })

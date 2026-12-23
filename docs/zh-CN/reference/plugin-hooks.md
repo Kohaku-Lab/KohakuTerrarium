@@ -38,7 +38,7 @@ tags:
 
 在 Hook 中读取 `context.model_identity` 可获取宿主 Controller 当前选择的只读 `ModelIdentity`，包括仅切换变体的情况。它包含 `provider`（配置标识）、`provider_name`（配置的名称）、`preset`（预设名）、`model`（请求模型名）和 `selected_variations`（规范化的变体选择）。未知值为 `None`；空映射表示已知预设未选择变体。切换后请重新读取，之前取得的对象不会改变。此属性不代表独立子代理或压缩请求所用的模型。
 
-没有预设配置的客户端可能只提供模型名。对于外部 Creature，即使外部运行器尚未确认切换，此属性也反映 KT 当前的选择。若运行器拒绝切换，再次读取时会得到恢复后的选择。
+没有预设配置的客户端可能只提供模型名。对于外部生物，即使外部运行器尚未确认切换，此属性也反映 KT 当前的选择。若运行器拒绝切换，再次读取时会得到恢复后的选择。
 
 ---
 
@@ -63,7 +63,7 @@ tags:
 | `sender` | `user`、`creature` 或另一只生物的名字。不是谁写的（例如计时器）则为空。 |
 | `text` | 消息、工具的主要参数，或记忆条目的新内容。绝不含工具输出。 |
 | `name` | 工具、记忆条目，或 slip 的 key。 |
-| `source` | slip 是谁加的：插件或 KT 某部分的名字。记忆条目则是它的位置：`session`、`team`（整个 graph 共用的笔记）或 `kept`（以后的会话也有的笔记）；各处可以各有一条同名的。Creature 的记录里只有它自己或它的用户改过的团队笔记。用户的消息则是从哪里来：`chat`、`cli`、`mcp`、`programmatic`，或其他前端给的名字。没有记录的 session 为 `unknown`。 |
+| `source` | slip 是谁加的：插件或 KT 某部分的名字。记忆条目则是它的位置：`session`、`team`（整个 graph 共用的笔记）或 `kept`（以后的会话也有的笔记）；各处可以各有一条同名的。生物的记录里只有它自己或它的用户改过的团队笔记。用户的消息则是从哪里来：`chat`、`cli`、`mcp`、`programmatic`，或其他前端给的名字。没有记录的 session 为 `unknown`。 |
 | `ok` | 调用失败或被停止时为 `False`。 |
 | `visible` | 生物的上下文里是否还有它：没有被压缩掉，也没有被清除。 |
 
@@ -128,7 +128,7 @@ false）、`success` 与 `error`。被取消的调用不会通知。有外部新
 
 `copied_to_subagents = False`（默认 `True`）让父代理 `default_plugins` 里的插件不在每个子代理中再建一份。`permgate` 设了它，因为只有父代理有可以提问的输出。
 
-用 `group_add_node` 派生的 creature 有自己的插件。`options_for_child(configured, working_dir, *, active) -> dict | None` 返回它运行此插件时必须使用的选项，在它启动前套用并存进它的 session；`configured` 是子 creature 配置里的设置，`active` 表示该配置是否启用此插件。默认的 `None` 不传递任何设置。`sandbox` 与 `permgate` 实现了它。
+用 `group_add_node` 派生的生物有自己的插件。`options_for_child(configured, working_dir, *, active) -> dict | None` 返回它运行此插件时必须使用的选项，在它启动前套用并存进它的 session；`configured` 是子生物配置里的设置，`active` 表示该配置是否启用此插件。默认的 `None` 不传递任何设置。`sandbox` 与 `permgate` 实现了它。
 
 ---
 
@@ -168,7 +168,7 @@ def presentation_contribution(self, context: PluginContext) -> str | None
 - `presentation_contribution(context) -> str | None`：返回此插件在 `## Presenting your answer` 中的部分，或 `None`。
 - `priority`：插件贡献之间的排序键。
 
-框架自己的区段请参见 [内置模块参考](builtins.md#prompt-区段)。自定义插件同样通过 creature config 的 `plugins` 字段注册。
+框架自己的区段请参见 [内置模块参考](builtins.md#prompt-区段)。自定义插件同样通过生物 config 的 `plugins` 字段注册。
 
 ---
 
@@ -186,7 +186,7 @@ class GuardPlugin(BasePlugin):
         return None  # 保持 args 不变
 ```
 
-在 creature config 中注册：
+在生物 config 中注册：
 
 ```yaml
 plugins:

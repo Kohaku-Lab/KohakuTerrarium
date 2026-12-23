@@ -1,0 +1,171 @@
+.kc {
+  --kc-body: var(--kg-mark-amber, #d4920a);
+  --kc-deep: var(--kg-amber-shadow, #8b5e00);
+  --kc-pale: var(--kg-amber-light, #f5e6c8);
+  --kc-limb: color-mix(in oklab, var(--kc-body) 62%, var(--kc-deep));
+  --kc-new: var(--kg-mark-iolite, #5a4fcf);
+  overflow: visible;
+}
+
+.kc-is-working {
+  --kc-body: var(--kg-mark-aquamarine, #4c9989);
+  --kc-deep: var(--kg-aquamarine-shadow, #1b6b5a);
+  --kc-pale: var(--kg-aquamarine-light, #d4ede8);
+}
+
+.kc path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.kc .kc-skin {
+  fill: var(--kc-body);
+}
+
+.kc-leg,
+.kc-feeler,
+.kc-gill {
+  stroke: var(--kc-limb);
+}
+
+.kc .kc-fin {
+  fill: var(--kc-limb);
+}
+
+.kc .kc-coil {
+  fill: var(--kc-limb);
+}
+
+.kc-horn {
+  stroke: var(--kc-limb);
+}
+
+.kc :is(.kc-belly, .kc-muzzle) {
+  fill: color-mix(in oklab, var(--kc-body) 45%, var(--kc-pale));
+}
+
+.kc-is-working :is(.kc-belly, .kc-muzzle) {
+  fill: var(--kg-mark-amber, #d4920a);
+}
+
+.kc.kc-coat-pale {
+  --kc-sign: var(--kg-mark-amber, #d4920a);
+  --kc-body: #eef4fb;
+  --kc-deep: light-dark(#28567f, #6f9fca);
+  --kc-limb: var(--kc-deep);
+}
+
+.kc-coat-pale.kc-is-working {
+  --kc-sign: var(--kg-mark-aquamarine, #4c9989);
+}
+
+.kc-coat-pale .kc-skin:not(.kc-own) {
+  stroke: var(--kc-deep);
+  stroke-width: 2.4;
+}
+
+.kc.kc-coat-pale .kc-belly {
+  fill: var(--kc-sign);
+}
+
+.kc.kc-coat-pale .kc-muzzle {
+  fill: color-mix(in oklab, var(--kc-sign) 45%, var(--kc-body));
+}
+
+.kc.kc-coat-pale .kc-coil {
+  fill: var(--kc-sign);
+}
+
+.kc-coat-pale .kc-gill:not(.kc-own) {
+  stroke: var(--kc-sign);
+}
+
+.kc.kc-coat-plain {
+  --kc-body: light-dark(#cfc6bb, #6d645b);
+  --kc-deep: light-dark(#94897d, #a69c91);
+  --kc-pale: light-dark(#fffdfa, #3a342f);
+  --kc-limb: light-dark(#afa497, #8b8177);
+}
+
+.kc.kc-coat-plain :is(.kc-belly, .kc-muzzle) {
+  fill: light-dark(#ebe5dd, #8b8177);
+}
+
+.kc-spot {
+  fill: var(--kc-pale);
+  stroke: var(--kc-deep);
+  stroke-width: 1.6;
+}
+
+.kc-eye {
+  fill: #1a1816;
+}
+
+.kc-lid {
+  stroke: #1a1816;
+}
+
+.kc path.kc-own:not(.kc-skin, .kc-fin) {
+  stroke: var(--kc-new);
+}
+
+.kc .kc-own:is(.kc-skin, .kc-fin) {
+  fill: var(--kc-new);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kc-is-working:not(.kc-still) {
+    .kc-paddle {
+      animation: kc-step 0.9s ease-in-out infinite alternate;
+    }
+
+    .kc-tail {
+      animation: kc-beat 0.7s ease-in-out infinite alternate;
+    }
+
+    .kc-feel {
+      animation: kc-sway 0.8s ease-in-out infinite alternate;
+    }
+
+    .kc-body {
+      animation: kc-bob 1.32s ease-in-out infinite;
+    }
+  }
+
+  .kc-is-waiting:not(.kc-still) :is(.kc-reach, .kc-feel) {
+    animation: kc-ask 1.1s ease-in-out infinite alternate;
+  }
+
+  .kc-is-idle:not(.kc-still) .kc-body {
+    animation: kc-breathe 4.8s ease-in-out infinite;
+  }
+}
+
+@keyframes kc-step {
+  from { transform: rotate(-15deg); }
+  to { transform: rotate(15deg); }
+}
+
+@keyframes kc-beat {
+  from { transform: rotate(-9deg); }
+  to { transform: rotate(9deg); }
+}
+
+@keyframes kc-sway {
+  from { transform: rotate(-5deg); }
+  to { transform: rotate(6deg); }
+}
+
+@keyframes kc-bob {
+  50% { transform: translateY(-1.6px); }
+}
+
+@keyframes kc-ask {
+  from { transform: rotate(-7deg); }
+  to { transform: rotate(9deg); }
+}
+
+@keyframes kc-breathe {
+  50% { transform: scale(1.025); }
+}

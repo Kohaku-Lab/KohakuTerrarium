@@ -9,15 +9,15 @@ tags:
 
 # 第一次 Python 嵌入
 
-**问题：**你想在自己的 Python 应用里运行一个生物 (creature)：给它派
+**问题：** 你想在自己的 Python 应用里运行一只生物 (creature)：给它派
 活、观察它在干什么、留下记录、之后还能恢复。
 
-**目标状态：**一个最小脚本：用 `Agent.build` 构建 Agent，用
+**目标状态：** 一个最小脚本：用 `Agent.build` 构建 Agent，用
 `run` / `run_stream` 驱动带类型的轮次，用 `@kt.tool` 注入自定义工具，
 在 `Terrarium` 里托管生物并带会话文件，用 `SessionReader` 把会话读回
 来，最后恢复它。
 
-**前置条件：**[第一个生物](first-creature.md)。包要以能
+**前置条件：**[第一只生物](first-creature.md)。包要以能
 `import kohakuterrarium` 的方式安装好。
 
 这个框架里的 Agent 不是配置，它是 Python 对象。配置只是描述；
@@ -183,7 +183,7 @@ asyncio.run(main())
 引擎可以托管任意数量的生物
 （[批处理写法](../guides/programmatic-usage.md#批处理的范式写法)见
 [`examples/code/batch_grading.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/batch_grading.py)，
-在信号量限流下给每个提交文件夹跑一个生物）。离开 `async with` 块时，
+在信号量限流下给每个提交文件夹跑一只生物）。离开 `async with` 块时，
 所有生物停止、引擎创建的所有会话存储关闭。改用
 `Terrarium(session_dir="runs/")` 则会自动持久化每张图。
 

@@ -1,6 +1,6 @@
 ---
 title: 配置
-summary: Creature、Terrarium、LLM profile、MCP server、压缩、插件、输出接线的每一个字段。
+summary: 生物、生态瓶、LLM profile、MCP server、压缩、插件、输出接线的每一个字段。
 tags:
   - reference
   - config
@@ -8,9 +8,9 @@ tags:
 
 # 配置
 
-Creature、Terrarium、LLM profile、MCP server、套件 manifest 的所有字段。文件格式：YAML (建议)、JSON、TOML。所有文件都支持加载时的 `${VAR}` / `${VAR:default}` 环境变数插值。
+生物、生态瓶、LLM profile、MCP server、套件 manifest 的所有字段。文件格式：YAML (建议)、JSON、TOML。所有文件都支持加载时的 `${VAR}` / `${VAR:default}` 环境变数插值。
 
-关于 Creature 和 Terrarium 如何组合的心智模型，请参见 [边界概念](../concepts/boundaries.md)。实际操作示例请参见 [配置指南](../guides/configuration.md) 和 [Creature 指南](../guides/creatures.md)。
+关于生物和生态瓶如何组合的心智模型，请参见 [边界概念](../concepts/boundaries.md)。实际操作示例请参见 [配置指南](../guides/configuration.md) 和 [生物指南](../guides/creatures.md)。
 
 ## 路径解析
 
@@ -22,7 +22,7 @@ Config 中引用其他文件或套件的字段时，解析顺序如下：
 
 ---
 
-## Creature配置 (`config.yaml`)
+## 生物配置 (`config.yaml`)
 
 由 `kohakuterrarium.core.config.load.load_agent_config` 加载。文件查找顺序：`config.yaml` → `config.yml` → `config.json` → `config.toml`。
 
@@ -30,7 +30,7 @@ Config 中引用其他文件或套件的字段时，解析顺序如下：
 
 | 字段 | 型别 | 默认 | 必要 | 说明 |
 |---|---|---|---|---|
-| `name` | str | （无） | 是 | Creature名称。没设 `session_key` 时就拿来当默认 session key。 |
+| `name` | str | （无） | 是 | 生物名称。没设 `session_key` 时就拿来当默认 session key。 |
 | `version` | str | `"1.0"` | 否 | 资讯用。 |
 | `base_config` | str | `null` | 否 | 要继承的 parent config (`@package/path`、`creatures/<name>`、或相对路径)。 |
 | `controller` | dict | `{}` | 否 | LLM/控制器区块。见 [Controller](#controller-区块)。 |
@@ -56,13 +56,13 @@ Config 中引用其他文件或套件的字段时，解析顺序如下：
 | `sanitize_orphan_tool_calls` | bool | `true` | 否 | 发送历史给 provider 前，移除孤立的 tool-call / tool-result 片段。 |
 | `pwd_guard` | str | `"warn"` | 否 | 工作目录之外的文件访问：`warn` (放行；第一次用到某个路径时，结果会注明)、`block` (一律拒绝) 或 `off` (不检查)。工作目录只是默认位置，不是沙箱；需要真正的能力限制请用 `sandbox` 插件。 |
 | `tool_format` | str \| dict | `"bracket"` | 否 | `bracket`、`xml`、`native`，或自定义 dict 格式。`native` 需要所配置的 LLM provider 支持结构化 tool calling。 |
-| `mcp_servers` | list | `[]` | 否 | 每只代理的 MCP server。见 [MCP server](#creature-config-里的-mcp-server)。 |
+| `mcp_servers` | list | `[]` | 否 | 每只代理的 MCP server。见 [MCP server](#生物-config-里的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | Lifecycle 插件。见 [插件](#插件)。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成 **替换** 而非合并的 key。例如 `[tools, subagents]`。 |
-| `memory` | bool \| dict | `true` | 否 | `false` 不带 [`memory`](builtins.md) 工具；`{enabled: false}` 意思相同。`folder` 决定谁共用保留的笔记：`project`（默认，同一个项目文件夹的所有会话）、`creature`（这个 Creature 的所有会话），或一个文件夹的路径（相对于 Creature 的文件夹）。 |
+| `memory` | bool \| dict | `true` | 否 | `false` 不带 [`memory`](builtins.md) 工具；`{enabled: false}` 意思相同。`folder` 决定谁共用保留的笔记：`project`（默认，同一个项目文件夹的所有会话）、`creature`（这只生物的所有会话），或一个文件夹的路径（相对于生物的文件夹）。 |
 | `history` | dict | `{}` | 否 | 会话历史的搜索：`history.embedding.{provider,model}`。见 [历史搜索](#历史搜索)。 |
-| `spawn` | dict | `{}` | 否 | Creature 下面可以活着多少 Creature：`first`、`ratio`、`limit`。见 [生成上限](#生成上限)。 |
-| `output_wiring` | list | `[]` | 否 | 每只Creature的回合输出自动路由。见 [输出接线](#输出接线)。 |
+| `spawn` | dict | `{}` | 否 | 生物下面可以活着多少生物：`first`、`ratio`、`limit`。见 [生成上限](#生成上限)。 |
+| `output_wiring` | list | `[]` | 否 | 每只生物的回合输出自动路由。见 [输出接线](#输出接线)。 |
 
 ### Controller 区块
 
@@ -150,7 +150,7 @@ codex/gpt-6.1-sol@context=500000                # 同一个预算
 
 Anthropic-via-OpenRouter (`claude-*-or`) preset 出厂就带有 `extra_body.cache_control: {type: ephemeral}`；你写在 `controller.extra_body` 的行内设定会深度合并在它上面，可以关掉或替换。
 
-原生 Anthropic provider 默认请求五分钟的提示缓存。设置 `extra_body.prompt_cache_ttl: 1h`，或在直连 Anthropic 的 preset 上选择 `cache=1h`（例如 `claude-opus-5.6@cache=1h`），即可改为请求一小时的缓存。一小时缓存的写入计费比五分钟的高，所以适合经常闲置超过五分钟后才继续的 creature，不适合连续调用的 creature。
+原生 Anthropic provider 默认请求五分钟的提示缓存。设置 `extra_body.prompt_cache_ttl: 1h`，或在直连 Anthropic 的 preset 上选择 `cache=1h`（例如 `claude-opus-5.6@cache=1h`），即可改为请求一小时的缓存。一小时缓存的写入计费比五分钟的高，所以适合经常闲置超过五分钟后才继续的生物，不适合连续调用的生物。
 
 各个 Claude 模型接受的设置不同，原生 provider 会按模型调整请求：
 
@@ -227,8 +227,8 @@ tools:
 | `tools` | list[str] | preset 的值，否则 `[]` | 子代理被允许使用的工具。对内置子代理写 `[]` 表示没有工具。 |
 | `can_modify` | bool | preset 的值，否则 `false` | 在父代理的列表中标明这个子代理会改文件。它不限制任何东西，限制靠 `tools`。 |
 | `interactive` | bool | `false` | 没有作用。旧配置中写 `true` 仍可加载，会记录一条警告，子代理按普通子代理运行。 |
-| `output_to`、`output_module` | str | — | 没有作用。设置了它们的旧配置仍可加载，会记录一条警告；结果交给父 Creature。 |
-| `return_as_context` | bool | `false` | 没有作用。旧配置中写 `true` 仍可加载，会记录一条警告；结果总是交给父 Creature。 |
+| `output_to`、`output_module` | str | — | 没有作用。设置了它们的旧配置仍可加载，会记录一条警告；结果交给父生物。 |
+| `return_as_context` | bool | `false` | 没有作用。旧配置中写 `true` 仍可加载，会记录一条警告；结果总是交给父生物。 |
 | 其他内联字段 | 各异 | 各异 | `system_prompt`、`model`、`timeout`、`max_turns`、`plugins`、`notify_controller_on_background_complete` 等 `SubAgentConfig` 字段，直接写在条目上。 |
 | `options` | dict | `{}` | 内联字段的另一个位置。条目上直接写的字段优先。 |
 
@@ -242,7 +242,7 @@ subagents:
 
 对内置名称，以及带 `module` 与 `config` 的条目，写出的每个字段会取代 preset 或模块里的同一字段，其余保持不变。`system_prompt` 或 `prompt_file` 取代整段角色文字，`extra_prompt` 或 `extra_prompt_file` 加在它后面；`tools`、`plugins` 这类列表会取代整个列表。留空的字段不改变任何东西；`model:` 留空表示使用父代理的模型。
 
-没有意义的字段会在 Creature 加载时的警告、`kt doctor <creature>` 和 `ValidationReport.warnings` 里写明，包括未知的名称，以及没有任何地方读取的 `temperature`、`stateless: false`、`modifying_tools` 与 `context_mode`。
+没有意义的字段会在生物加载时的警告、`kt doctor <creature>` 和 `ValidationReport.warnings` 里写明，包括未知的名称，以及没有任何地方读取的 `temperature`、`stateless: false`、`modifying_tools` 与 `context_mode`。
 
 纯 YAML 内联配置：使用不带 `module`/`config` 的 `type: custom`；条目中未知字段会保留在 `SubAgentConfig.extra`。条目有自己的 prompt、module 或 tools 却没有 `type: custom` 时，严格模式会抛出 `ConfigError`：
 
@@ -301,13 +301,13 @@ subagents:
 
 ### 输出接线
 
-这是框架级路由条目列表。每回合结束时，框架都会构造一个 `creature_output` `TriggerEvent`，直接推送到每个目标 Creature 的事件队列中，完全绕过频道。讨论请参见 [Terrarium 指南的输出接线一节](../guides/terrariums.md#输出接线) 和 [模式概念](../concepts/patterns.md)；本节是配置参考。
+这是框架级路由条目列表。每回合结束时，框架都会构造一个 `creature_output` `TriggerEvent`，直接推送到每个目标生物的事件队列中，完全绕过频道。讨论请参见 [生态瓶指南的输出接线一节](../guides/terrariums.md#输出接线) 和 [模式概念](../concepts/patterns.md)；本节是配置参考。
 
 条目字段：
 
 | 字段 | 型别 | 默认 | 说明 |
 |---|---|---|---|
-| `to` | str | （无） | 目标 Creature 名称，或特殊字符串 `"root"`。 |
+| `to` | str | （无） | 目标生物名称，或特殊字符串 `"root"`。 |
 | `with_content` | bool | `true` | 设 `false` 时，事件 `content` 为空 (只是 metadata ping)。 |
 | `prompt` | str \| null | `null` | 接收端 prompt override 的模板。没设时依 `with_content` 用默认模板。 |
 | `prompt_format` | `simple` \| `jinja` | `"simple"` | `simple` 用 `str.format_map`；`jinja` 用 `prompt.template` 渲染 (支持条件式 / filter)。 |
@@ -331,8 +331,8 @@ output_wiring:
 
 注意：
 
-- 只有Creature跑在Terrarium里时才有意义。独立Creature设了 `output_wiring` 也不会发出任何东西 (resolver 是Terrarium runtime 挂上去的；独立代理拿到的是 空操作 resolver，只会 log 一次)。
-- 未知 / 停掉的目标会被记录日志后跳过；不会向源 Creature 的 turn finalisation 抛出异常。
+- 只有生物跑在生态瓶里时才有意义。独立生物设了 `output_wiring` 也不会发出任何东西 (resolver 是Terrarium runtime 挂上去的；独立代理拿到的是 空操作 resolver，只会 log 一次)。
+- 未知 / 停掉的目标会被记录日志后跳过；不会向源生物的 turn finalisation 抛出异常。
 - 源头的 `_finalize_processing` 会立刻跑完：事件会立刻排进每个目标的队列，不会因为某个接收者慢就把源头卡住。
 
 ### 终止
@@ -347,7 +347,7 @@ output_wiring:
 | `idle_timeout` | float | `0` | 无事件秒数。 |
 | `keywords` | list[str] | `[]` | 区分大小写的 substring 比对。 |
 
-### Creature config 里的 MCP server
+### 生物 config 里的 MCP server
 
 每只代理自己的 MCP server。代理启动时连线。位于 `~/.kohakuterrarium/mcp_servers.yaml` 的全域目录 (由 `kt config mcp` 管理) 使用相同的 schema；代理在各自 config 里宣告自己要用的。
 
@@ -387,7 +387,7 @@ Provider 选项：
 - `model2vec` (默认，不用 torch)。
 - `sentence-transformer` (torch，质量较高)。
 
-写在 `memory:` 下的 `embedding` 是这个区块的旧位置，读法相同；同一个配置两处都写时以 `history:` 为准；无论写在哪一处，creature 自己的配置都优先于它继承的配置。
+写在 `memory:` 下的 `embedding` 是这个区块的旧位置，读法相同；同一个配置两处都写时以 `history:` 为准；无论写在哪一处，生物自己的配置都优先于它继承的配置。
 
 Preset 别名：`@tiny`、`@base`、`@retrieval`、`@best`、`@multilingual`、`@multilingual-best`、`@science`、`@nomic`、`@gemma`。
 
@@ -397,7 +397,7 @@ Preset 别名：`@tiny`、`@base`、`@retrieval`、`@best`、`@multilingual`、`
 
 - **标量**：子层覆盖。
 - **Dict** (`controller`、`input`、`output`、`history`、`compact`…)：浅层合并；子层 key 在顶层覆盖父层。
-- **以 identity 为 key 的 list ** (`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`)：依 `name` 联集。撞名时 ** 子层胜出** 并原地替换 base 条目 (保留 base 顺序)。没 `name` 的项目会串接。
+- **以 identity 为 key 的 list** (`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`)：依 `name` 联集。撞名时 **子层胜出** 并原地替换 base 条目 (保留 base 顺序)。没 `name` 的项目会串接。
 - **其他 list**：子层替换父层。
 - **Prompt 档**：`system_prompt_file` 沿继承链串接；行内 `system_prompt` 最后附上。
 
@@ -457,26 +457,26 @@ spawn:
   limit: 4             # 从 0 起的整数，或 unlimited
 ```
 
-第 n 代的 Creature 下面可以有 `floor(first * ratio^(n-1))` 只活着的 Creature，孩子的孩子
-也算。特权 Creature 生成的是第 1 代。到 0 时该 Creature 没有 `group_add_node`。
+第 n 代的生物下面可以有 `floor(first * ratio^(n-1))` 只活着的生物，孩子的孩子
+也算。特权生物生成的是第 1 代。到 0 时该生物没有 `group_add_node`。
 
-- `first`、`ratio`：这只 Creature 下面整条线的规则。只看一条线最上面那只，也就是不由
-  其他 Creature 生成的那只。没写的就用整个 KT 的值。
-- `limit`：只给这只 Creature 的数字，取代规则。特权 Creature 没有上限，会忽略它。
+- `first`、`ratio`：这只生物下面整条线的规则。只看一条线最上面那只，也就是不由
+  其他生物生成的那只。没写的就用整个 KT 的值。
+- `limit`：只给这只生物的数字，取代规则。特权生物没有上限，会忽略它。
 
-整个 KT 的值在设置里 (网页的「智能体运行」、`kt ui` 的 Spawned creatures)，也可以用
+整个 KT 的值在设置里 (网页的「生物运行」、`kt ui` 的 Spawned creatures)，也可以用
 [`kt config spawn`](cli.md#kt-config-spawn) 改，存在 `~/.kohakuterrarium/spawn.json`：
 
 ```json
 { "first": 16, "ratio": 0.5 }
 ```
 
-被生成的 Creature，自己的配置只看 `limit`，而且只能降低规则给它的数字。见
+被生成的生物，自己的配置只看 `limit`，而且只能降低规则给它的数字。见
 [特权节点](../concepts/multi-agent/privileged-node.md#团队可以长多大)。
 
 ---
 
-## Terrarium配置 (`terrarium.yaml`)
+## 生态瓶配置 (`terrarium.yaml`)
 
 由 `kohakuterrarium.terrarium.config.load_terrarium_config` 加载。
 
@@ -508,35 +508,35 @@ terrarium:
 > 字段在引擎层被忽略，新 config 应该省略。
 
 > **recipe 不携带任何 Drive 字段。** 一个 `terrarium.yaml` recipe 只是
-> 图构建的粘合——creature、频道、接线。它从不配置 Drive 运行时、选择
+> 图构建的粘合——生物、频道、接线。它从不配置 Drive 运行时、选择
 > 注册项或播种 Drive 记录。Drive 运行时配置是一个显式的 `Terrarium(...)`
 > 构造函数参数（被托管的产品从
 > [`drive-settings.yaml`](#drive-设置-drive-settingsyaml) 解析它）。因此
 > 把同一个 recipe 应用到两个引擎上可能产生不同的 Drive 能力。所有既有
 > recipe 在零 Drive 感知下仍逐字节有效。
 
-Terrarium字段摘要：
+生态瓶字段摘要：
 
 | 字段 | 型别 | 默认 | 说明 |
 |---|---|---|---|
-| `name` | str | （无） | Terrarium名称。 |
-| `max_creatures` | int | `0` | 图里最多有多少只 Creature，超过就拒绝生成。`0`：不限。 |
+| `name` | str | （无） | 生态瓶名称。 |
+| `max_creatures` | int | `0` | 图里最多有多少只生物，超过就拒绝生成。`0`：不限。 |
 | `root` | object | `null` | 选用的内联 agent 配置，被提升为图中面向用户的特权节点，带标准的 `report_to_root` 接线。 |
-| `creatures` | list | `[]` | 跑在Terrarium里的Creature。 |
+| `creatures` | list | `[]` | 跑在生态瓶里的生物。 |
 | `channels` | dict | `{}` | 共享频道宣告。 |
 
-Creature条目字段 (也接受任何 AgentConfig 字段直接行内写，例如 `system_prompt_file`、`controller`、`output_wiring` 等等)：
+生物条目字段 (也接受任何 AgentConfig 字段直接行内写，例如 `system_prompt_file`、`controller`、`output_wiring` 等等)：
 
 | 字段 | 型别 | 默认 | 说明 |
 |---|---|---|---|
-| `name` | str | （无） | Creature名称。 |
+| `name` | str | （无） | 生物名称。 |
 | `base_config` (或 `config`) | str | （无） | Config 路径 (代理 config)。 |
-| `privileged` | bool | `false` | 让这个成员成为[特权节点](../concepts/multi-agent/privileged-node.md)。没有它，成员只能管理自己生成的 Creature。 |
-| `channels.listen` | list[str] | `[]` | Creature消费的频道。 |
-| `channels.can_send` | list[str] | `[]` | Creature能发布的频道。 |
-| `output_log` | bool | `false` | 为每个 Creature 捕获 stdout。 |
-| `output_log_size` | int | `100` | 每只Creature log buffer 最大行数。 |
-| `output_wiring` | list | `[]` | 框架层级把这只Creature回合结束的输出自动送给其他Creature。条目形状见 [输出接线](#输出接线)。 |
+| `privileged` | bool | `false` | 让这个成员成为[特权节点](../concepts/multi-agent/privileged-node.md)。没有它，成员只能管理自己生成的生物。 |
+| `channels.listen` | list[str] | `[]` | 生物消费的频道。 |
+| `channels.can_send` | list[str] | `[]` | 生物能发布的频道。 |
+| `output_log` | bool | `false` | 为每只生物捕获 stdout。 |
+| `output_log_size` | int | `100` | 每只生物的 log buffer 最大行数。 |
+| `output_wiring` | list | `[]` | 框架层级把这只生物回合结束的输出自动送给其他生物。条目形状见 [输出接线](#输出接线)。 |
 
 频道条目字段：
 
@@ -548,15 +548,15 @@ Creature条目字段 (也接受任何 AgentConfig 字段直接行内写，例如
 
 自动创建的频道：
 
-- 每只 Creature 一条以它名字命名的频道（DM 用，透过 `send_channel`）。
-- 设了 `root:` 时多一条 `report_to_root` 频道，并把图中其他每只 Creature
+- 每只生物一条以它名字命名的频道（DM 用，透过 `send_channel`）。
+- 设了 `root:` 时多一条 `report_to_root` 频道，并把图中其他每只生物
   接线为可送往该频道、只让 root 监听。
 
 Root（面向用户的特权节点）：
 
 - 特权：在整张图上使用[组工具](../concepts/glossary.md#group-tools--组工具)。
-- 自动 listen 每一条 Creature 频道、收 `report_to_root`。
-- 继承 / 合并规则跟 Creature 相同。
+- 自动 listen 每一条生物频道、收 `report_to_root`。
+- 继承 / 合并规则跟生物相同。
 
 ---
 
@@ -668,7 +668,7 @@ registrations:
 ### 节点定向的设置（Laboratory）
 
 设置作用范围是 **按执行节点 / config home** 的，不是按 recipe，也不是按
-Creature。在一个 Laboratory 部署里每个 worker 在它自己的 `KT_CONFIG_DIR`
+生物。在一个 Laboratory 部署里每个 worker 在它自己的 `KT_CONFIG_DIR`
 下有自己的 `drive-settings.yaml`，一次设置操作携带一个目标节点，好让它
 路由到将运行这些 Drive 的机器；host 也是其中之一。可用性是节点特定的，因为包安装是节点特定的。在 L4 多用户模式里
 operator 策略默认共享；每个按用户的引擎收到它的一份全新不可变解析，而它的
@@ -729,11 +729,11 @@ presets:
 
 内置 provider 名称 (`codex`、`openai`、`openrouter`、`anthropic`、`gemini`、`mimo`、`kimi-code`、`glm-coding`) 无法删除；它们的 base URL 与 `api_key_env` 是内置默认固定的。每只代理仍可通过 `controller.base_url` / `controller.api_key_env` 覆盖。
 
-`subagent_models` 允许用户不修改上游 creature 包，直接设置各 subagent 的默认模型。键会与最终的 `SubAgentConfig.name` 精确匹配。命中的用户配置会覆盖未设置的模型，以及 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接写在该 subagent 配置上的具体 selector 仍然优先；没有命中时继承父 LLM。该映射在创建 subagent 时读取，因此修改只影响之后创建的 job。Conversation 与 Inspector Trace 会记录每个新 job 实际绑定的模型，优先显示规范化 profile selector，缺失时回退到 raw model id。
+`subagent_models` 允许用户不修改上游生物包，直接设置各 subagent 的默认模型。键会与最终的 `SubAgentConfig.name` 精确匹配。命中的用户配置会覆盖未设置的模型，以及 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接写在该 subagent 配置上的具体 selector 仍然优先；没有命中时继承父 LLM。该映射在创建 subagent 时读取，因此修改只影响之后创建的 job。Conversation 与 Inspector Trace 会记录每个新 job 实际绑定的模型，优先显示规范化 profile selector，缺失时回退到 raw model id。
 
-`child_models` 为 `group_add_node` 提供同类的用户默认模型。它不影响 `kt run`、Studio、recipe 和直接 Python API。本次调用的 `llm` 参数优先。具名 `@pkg/...` 配置会覆盖具体模型，但表内 `default` 不会；它只用于未写模型或 `parent`、`inherit`、`default`。结果返回 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 和 `fallback_reason`。查表时按规范化的 `@pkg/...`，从当前 creature 到 `base_config` 祖先，由近到远使用第一个命中的键。键不匹配 `config.name`、spawn 的 `name` 或本地路径。表内 `default` 是全局 child 默认，和配置哨兵 `default` 不是同一个意思。表中的选择器不可用时，回退到调用者模型，再回退到 `default_model`。工具返回 `llm`、`llm_source` 和 `llm_fallback_from`。文件在 spawn 时读取，修改只影响之后的 spawn。
+`child_models` 为 `group_add_node` 提供同类的用户默认模型。它不影响 `kt run`、Studio、recipe 和直接 Python API。本次调用的 `llm` 参数优先。具名 `@pkg/...` 配置会覆盖具体模型，但表内 `default` 不会；它只用于未写模型或 `parent`、`inherit`、`default`。结果返回 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 和 `fallback_reason`。查表时按规范化的 `@pkg/...`，从当前生物到 `base_config` 祖先，由近到远使用第一个命中的键。键不匹配 `config.name`、spawn 的 `name` 或本地路径。表内 `default` 是全局 child 默认，和配置哨兵 `default` 不是同一个意思。表中的选择器不可用时，回退到调用者模型，再回退到 `default_model`。工具返回 `llm`、`llm_source` 和 `llm_fallback_from`。文件在 spawn 时读取，修改只影响之后的 spawn。
 
-### 为单个 Creature 覆盖模型配置
+### 为单只生物覆盖模型配置
 
 在**调用方**的 `config.yaml` 顶层配置任一映射表：
 
@@ -745,10 +745,10 @@ child_models:
   "@kt-biome/creatures/swe": strong
 ```
 
-键和模型选择器都必须是非空字符串。`base_config` 按键合并；局部条目只覆盖 `llm_profiles.yaml` 中的同名键。运行时创建的子 Creature 不会继承调用方的映射表来决定自己后续调用的模型。
+键和模型选择器都必须是非空字符串。`base_config` 按键合并；局部条目只覆盖 `llm_profiles.yaml` 中的同名键。运行时创建的子生物不会继承调用方的映射表来决定自己后续调用的模型。
 
 - `subagents[].model` 指定的具体模型优先。否则即使写了 `inherit`，也会先按 Subagent 名称查表，未命中才继承父模型。`subagent_models.default` 不是通用默认值。
-- 创建时显式传入的 `llm` 优先。合并后按从近到远的顺序匹配包引用，因此全局精确引用优先于局部祖先引用。子 Creature 自身的具体模型优先于 `child_models.default`。
+- 创建时显式传入的 `llm` 优先。合并后按从近到远的顺序匹配包引用，因此全局精确引用优先于局部祖先引用。子生物自身的具体模型优先于 `child_models.default`。
 
 ### 添加自定义 LLM backend provider
 
@@ -842,8 +842,8 @@ python_dependencies:
 | `name` | str | 套件名称；会装在 `~/.kohakuterrarium/packages/<name>/`。 |
 | `version` | str | Semver。 |
 | `description` | str | 自由格式。 |
-| `creatures` | list | `[{name}]`，`creatures/<name>/` 下的Creature config。 |
-| `terrariums` | list | `[{name}]`，`terrariums/<name>/` 下的Terrarium config。 |
+| `creatures` | list | `[{name}]`，`creatures/<name>/` 下的生物 config。 |
+| `terrariums` | list | `[{name}]`，`terrariums/<name>/` 下的生态瓶 config。 |
 | `tools` | list | `[{name, module, class}]`，提供的工具类别。 |
 | `plugins` | list | `[{name, module, class}]`，提供的插件。 |
 | `drive_registrations` | list | `[{name, kind, module, class, description?}]`，确定性的 [Drive](../concepts/multi-agent/drive.md) kind/策略注册项。在这里被发现但 **在 [`drive-settings.yaml`](#drive-设置-drive-settingsyaml) 里启用之前是惰性的**；目录扫描列出它们而不 import 模块。 |
@@ -879,5 +879,5 @@ Codex CLI 的登录（`~/.codex/auth.json`，或 `CODEX_HOME` 下）只有在你
 ## 延伸阅读
 
 - 概念：[边界概念](../concepts/boundaries.md)、[组合 Agent 概念](../concepts/foundations/composing-an-agent.md)、[多代理概念](../concepts/multi-agent/README.md)。
-- 指南：[配置指南](../guides/configuration.md)、[Creature 指南](../guides/creatures.md)、[Terrarium 指南](../guides/terrariums.md)。
+- 指南：[配置指南](../guides/configuration.md)、[生物指南](../guides/creatures.md)、[生态瓶指南](../guides/terrariums.md)。
 - 参考：[CLI 参考](cli.md)、[内置模块参考](builtins.md)、[Python API 参考](python.md)。

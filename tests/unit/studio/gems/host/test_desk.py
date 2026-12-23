@@ -95,3 +95,18 @@ async def test_letters_reach_only_the_gems_of_that_engine(life, ruby):
     await life.settled()
     assert len(life.wakes(start)) == 1
     assert '"Mine": Mine writes to you > "help"' in life.minds.read[-1]
+
+
+async def test_a_deed_keeps_its_time_and_the_place_it_was_done_at(life, ruby, tmp_path):
+    helper = await life.creature("helper", "My work")
+    where = life.file_of(helper)
+    ruby.desk.did = []
+    await ruby.desk.call("kt_change", {"action": "stop", "at": where})
+    (deed,) = ruby.desk.did
+    assert (deed["do"], deed["place"], deed["at"]) == ("stop", where, ruby.now())
+    note = tmp_path / "report.txt"
+    note.write_text("x", encoding="utf-8")
+    await ruby.desk.call(
+        "kt_send", {"to": "user", "text": "Done", "files": [str(note)]}
+    )
+    assert ruby.desk.did[-1]["files"] == [str(note)]

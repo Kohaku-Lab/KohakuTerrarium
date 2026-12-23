@@ -1,0 +1,150 @@
+/**
+ * What a new session is made of and the start of it, for the dialog and the
+ * phone's sheet: a creature or a recipe (`mode`, `configPath`), its name, the
+ * machine and the working directory, which starts as the one last used on that
+ * machine. `initial` may give `{ mode, config, pwd, name }`.
+ */
+
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+
+import { rememberConfig } from "@/features/shell/newSession/lastConfig"
+import { lastWorkdir, rememberWorkdir } from "@/features/shell/newSession/lastWorkdir"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { configAPI, projectsAPI } from "@/platform/api/api"
+import { randomNameFor } from "@/features/shell/newSession/randomName"
+
+const KINDS = ["creature", "terrarium"]
+
+export function useNewSession(initial = {}) {
+  const tabs = useTabsStore()
+
+  const mode = ref(KINDS.includes(initial.mode) ? initial.mode : KINDS[0])
+  const name = ref(initial.name || "")
+  const namePlaceholder = ref(randomNameFor(mode.value))
+  const onNode = ref("_host")
+  const pwd = ref(initial.pwd || "")
+  const pwdTouched = ref(Boolean(initial.pwd))
+  const projects = ref([])
+  const nodeProjects = computed(() => {
+    return projects.value.filter((p) => !p.hidden && (p.node || "_host") === onNode.value)
+  })
+  const configPath = ref(initial.config || "")
+  const starting = ref(false)
+  const error = ref("")
+  let pwdRequest = 0
+
+  const canSubmit = computed(
+    () => !starting.value && !!onNode.value && !!pwd.value.trim() && !!configPath.value.trim(),
+  )
+
+  function setMode(next) {
+    if (next === mode.value) return
+    mode.value = next
+    configPath.value = ""
+    error.value = ""
+    if (!name.value.trim()) namePlaceholder.value = randomNameFor(next)
+  }
+
+  function rerollName() {
+    namePlaceholder.value = randomNameFor(mode.value)
+    name.value = ""
+  }
+
+  /** Use this folder, also after the machine changes. */
+  function setPwd(path) {
+    pwd.value = path
+    pwdTouched.value = true
+  }
+
+  async function refreshPwd() {
+    const request = ++pwdRequest
+    if (!pwdTouched.value) {
+      pwd.value = lastWorkdir(onNode.value)
+      if (pwd.value) return
+    }
+    if (!onNode.value) return
+    try {
+      const info = await configAPI.getServerInfo({ onNode: onNode.value })
+      const folder = info?.workdir || info?.cwd
+      if (request === pwdRequest && folder && !pwdTouched.value) pwd.value = folder
+    } catch {
+      /* the field stays editable */
+    }
+  }
+
+  // Paths are machine-specific: a new machine clears the chosen config and re-reads its directory.
+  watch(
+    onNode,
+    () => {
+      configPath.value = ""
+      error.value = ""
+      refreshPwd()
+    },
+    { flush: "sync" },
+  )
+
+  /** Start this creature or recipe. */
+  function choose({ kind, configPath: path }) {
+    setMode(kind)
+    configPath.value = path
+    error.value = ""
+  }
+
+  /** Start it and open `openMode`; its id, or null with `error` set. */
+  async function start(openMode = "chat") {
+    if (!canSubmit.value) return null
+    starting.value = true
+    error.value = ""
+    try {
+      const workdir = pwd.value.trim()
+      const config = configPath.value.trim()
+      const id = await tabs.createSession({
+        kind: mode.value,
+        configPath: config,
+        pwd: workdir,
+        name: name.value.trim() || namePlaceholder.value,
+        attachMode: openMode,
+        onNode: onNode.value,
+      })
+      rememberWorkdir(onNode.value, workdir)
+      rememberConfig(onNode.value, { kind: mode.value, configPath: config })
+      return id
+    } catch (err) {
+      error.value = err?.response?.data?.detail || err?.message || String(err)
+      return null
+    } finally {
+      starting.value = false
+    }
+  }
+
+  onMounted(() => {
+    refreshPwd()
+    projectsAPI
+      .list()
+      .then(({ projects: rows }) => {
+        projects.value = rows ?? []
+      })
+      .catch(() => {})
+  })
+  onBeforeUnmount(() => {
+    pwdRequest += 1
+  })
+
+  return {
+    mode,
+    name,
+    namePlaceholder,
+    onNode,
+    pwd,
+    nodeProjects,
+    configPath,
+    starting,
+    error,
+    canSubmit,
+    setMode,
+    choose,
+    setPwd,
+    rerollName,
+    start,
+  }
+}

@@ -1,25 +1,25 @@
 ---
-title: 第一个 Creature
-summary: 编写 Creature 配置、在 CLI / TUI / Web 中运行，并自定义提示词与工具。
+title: 第一只生物
+summary: 编写生物配置、在 CLI / TUI / Web 中运行，并自定义提示词与工具。
 tags:
   - tutorials
   - creature
   - getting-started
 ---
 
-# 第一个 Creature
+# 第一只生物
 
-**问题** ： 你已经安装好 KohakuTerrarium，现在想从零开始做出一个可自定义、可运行，而且自己也能理解的 Creature。
+**问题** ： 你已经安装好 KohakuTerrarium，现在想从零开始做出一个可自定义、可运行，而且自己也能理解的生物。
 
-**完成状态** ： 你已经运行过一个现成的 Creature、恢复过工作会话、把 Creature fork 到自己的文件夹、修改了 system prompt、添加了一个工具，然后再次运行它。
+**完成状态** ： 你已经运行过一个现成的生物、恢复过工作会话、把生物 fork 到自己的文件夹、修改了 system prompt、添加了一个工具，然后再次运行它。
 
 **先决条件** ： `PATH` 中已有 `kt`（可通过仓库执行 `uv pip install -e .` 安装，或安装已发布版本），并且机器可以访问相应 API。
 
-Creature 是一个独立 Agent，包含 controller、input、output、tools，以及可选的 triggers、sub-agents、plugins。本教程会用最短路径带你接触这些核心组件。
+生物是一个独立 Agent，包含 controller、input、output、tools，以及可选的 triggers、sub-agents、plugins。本教程会用最短路径带你接触这些核心组件。
 
 ## 第 1 步：安装默认套件
 
-目标：把随附的 Creatures（general、swe、researcher）安装到本机，这样就可以通过 `@kt-biome/...` 引用它们。
+目标：把随附的生物（general、swe、researcher）安装到本机，这样就可以通过 `@kt-biome/...` 引用它们。
 
 ```bash
 kt install https://github.com/Kohaku-Lab/kt-biome.git
@@ -33,11 +33,11 @@ kt install https://github.com/Kohaku-Lab/kt-biome.git
 kt list
 ```
 
-你应该能看到 `kt-biome` 以及其中包含的 Creatures（`general`、`swe`、`researcher`）。
+你应该能看到 `kt-biome` 以及其中包含的生物（`general`、`swe`、`researcher`）。
 
 ## 第 2 步：验证 LLM
 
-目标：选择一个 provider 并完成登录。SWE Creature 使用默认模型，因此你需要配置对应凭证。
+目标：选择一个 provider 并完成登录。SWE 生物使用默认模型，因此你需要配置对应凭证。
 
 如果你有 ChatGPT 订阅并希望使用 OAuth：
 
@@ -58,9 +58,9 @@ kt model list
 kt model default codex/gpt-6-sol
 ```
 
-## 第 3 步：运行现成的 Creature
+## 第 3 步：运行现成的生物
 
-目标：在修改任何内容之前，先看看一个完整的 Creature 是如何工作的。
+目标：在修改任何内容之前，先看看一个完整的生物是如何工作的。
 
 ```bash
 kt run @kt-biome/creatures/swe --mode cli
@@ -84,9 +84,9 @@ kt resume --last
 
 这会恢复最近一次工作会话。你会回到同一段对话，并保留相同的草稿区、工具历史和模型。确认后再退出即可。
 
-## 第 5 步：把 Creature fork 到本地文件夹
+## 第 5 步：把生物 fork 到本地文件夹
 
-目标：得到一个属于你自己的 Creature，并在 SWE 的基础上叠加修改。
+目标：得到一个属于你自己的生物，并在 SWE 的基础上叠加修改。
 
 ```bash
 mkdir -p creatures/my-swe/prompts
@@ -115,7 +115,7 @@ House rules:
 - when unsure, ask rather than guess
 ```
 
-`base_config` 会继承 SWE Creature 中的全部内容，包括 LLM 默认配置、工具集、sub-agents，以及上游 system prompt。你的 `system.md` 会追加到继承来的 prompt 后面，形成完整的继承链。其他未设置的部分会继续沿用继承值。
+`base_config` 会继承 SWE 生物中的全部内容，包括 LLM 默认配置、工具集、sub-agents，以及上游 system prompt。你的 `system.md` 会追加到继承来的 prompt 后面，形成完整的继承链。其他未设置的部分会继续沿用继承值。
 
 ## 第 6 步：添加一个工具
 
@@ -136,7 +136,7 @@ tools:
 
 像 `tools:` 和 `subagents:` 这样的列表，除非你通过 `no_inherit:` 明确指定不继承，否则都会在继承列表基础上继续扩展，并按 `name` 去重。因此，这里会把 `web_search` 添加到 SWE 的工具集中，而不需要重新声明其他条目。
 
-## 第 7 步：运行你的 Creature
+## 第 7 步：运行你的生物
 
 ```bash
 kt run creatures/my-swe --mode cli
@@ -152,7 +152,7 @@ kt run creatures/my-swe --mode cli
 
 ## 你学到了什么
 
-- Creature 是 **一个带配置的文件夹**，而不只是一个 prompt。
+- 生物是 **一个带配置的文件夹**，而不只是一个 prompt。
 - `kt install` + `kt login` + `kt run` 构成了完整的开箱即用流程。
 - `kt resume` 会从磁盘恢复完整工作会话。
 - `base_config: "@pkg/creatures/<name>"` 会继承全部内容；标量字段会被覆盖，`tools:` / `subagents:` 列表则会扩展。
@@ -160,7 +160,7 @@ kt run creatures/my-swe --mode cli
 
 ## 接下来读什么
 
-- [Creatures 指南](../guides/creatures.md)：帮助你在上下文中理解各个配置字段。
+- [生物指南](../guides/creatures.md)：帮助你在上下文中理解各个配置字段。
 - [配置参考](../guides/configuration.md)：精确说明 schema 与继承规则。
 - [第一个自定义工具](first-custom-tool.md)：当 `builtin` 不够用时该怎么做。
 - [什么是 Agent](../concepts/foundations/what-is-an-agent.md)：帮助你理解这种配置形态背后的心智模型。

@@ -5,7 +5,8 @@ each machine which of its creatures have a creator or children elsewhere.
 """
 
 import asyncio
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
@@ -45,8 +46,6 @@ class KinAcrossMachines:
         self._telling: asyncio.Task[None] | None = None
         # The creatures that were counted last, by machine.
         self._counted: dict[str, list["CreatureInfo"]] = {}
-        # Removed creature -> who has its children now.
-        self._heirs: dict[str, str | None] = {}
         self._orphans: list[Orphan] = []
 
     def forget(self, node: str) -> None:
@@ -61,14 +60,37 @@ class KinAcrossMachines:
         self._counted = self._with_awaited(there | away)
         links, self._now = find_kin(self._counted)
         self._follow_links(links, there)
-        self._orphans = find_orphans(there, self._counted, self._heirs)
+        heirs = self._service._record.heirs
+        self._orphans = find_orphans(there, self._counted, heirs.known)
+        late = {one.child for one in self._orphans}
+        listed = [one for on in there.values() for one in on]
+        heirs.settle(
+            {one.graph_id for one in listed}
+            - {one.graph_id for one in listed if one.creature_id in late}
+        )
         behind = self._untold() or self._orphans
         if behind and (self._telling is None or self._telling.done()):
             self._telling = asyncio.create_task(self._tell())
 
-    def removed(self, ids: Iterable[str], heir: str | None) -> None:
-        """A creature is gone; children that cannot be reached now follow later."""
-        self._heirs |= dict.fromkeys(ids, heir)
+    def removed(
+        self, ids: Collection[str], heir: str | None, absent: Collection[str]
+    ) -> None:
+        """A creature is gone; its children in the ``absent`` graphs follow later.
+
+        They count as those of the heir from now on.
+        """
+        record = self._service._record
+        record.heirs.add(ids, heir, absent)
+        for known in (record.creatures, self._counted):
+            for node, listed in known.items():
+                known[node] = type(listed)(
+                    (
+                        replace(one, parent_creature_id=heir)
+                        if one.graph_id in absent and one.parent_creature_id in ids
+                        else one
+                    )
+                    for one in listed
+                )
 
     async def settled(self) -> None:
         """Return once the machines were told what is known now."""

@@ -54,7 +54,7 @@ triggers:
     - { to: root, with_content: false }   # lifecycle ping
 ```
 
-**對照。** Channels 需要 LLM 記得去送；wiring 不管 LLM 做什麼都一定會觸發。兩種機制可以在同一個 terrarium 裡自由共存：kt-biome 的 `auto_research` 就是用 wiring 來處理棘輪式邊（ideator → coder → runner → analyzer），再用 channels 處理 analyzer 的保留 / 丟棄決策，以及團隊聊天狀態。
+**對照。** Channels 需要 LLM 記得去送；wiring 不管 LLM 做什麼都一定會觸發。兩種機制可以在同一個生態瓶裡自由共存：kt-biome 的 `auto_research` 就是用 wiring 來處理棘輪式邊（ideator → coder → runner → analyzer），再用 channels 處理 analyzer 的保留 / 丟棄決策，以及團隊聊天狀態。
 
 ## 2. 用 agent-in-plugin 做智慧守門員
 
@@ -82,7 +82,7 @@ triggers:
 
 ## 5. Tool-as-state-bus
 
-**形狀。** 在同一個 terrarium 內合作的兩隻生物，都把共享 environment 裡像 scratchpad 一樣的 channels 當作會合點：一方寫入 `tasks_done: 3` 這種記錄；另一方輪詢它。或者，在 terrarium 之外，它們設定相同的 `session_key`，共用同一份 `memory`。
+**形狀。** 在同一個生態瓶內合作的兩隻生物，都把共享 environment 裡像 scratchpad 一樣的 channels 當作會合點：一方寫入 `tasks_done: 3` 這種記錄；另一方輪詢它。或者，在生態瓶之外，它們設定相同的 `session_key`，共用同一份 `memory`。
 
 **為什麼可行。** Sessions 和 environments 本來就有 KV 儲存。tools 只是把它們暴露給 LLM 使用。
 
@@ -90,9 +90,9 @@ triggers:
 
 ## 6. 混合軸多代理系統
 
-**形狀。** 一個 terrarium，它的 root（或其中的 creatures）本身又在內部使用 sub-agents。頂層是橫向；每一隻生物內部則是縱向。
+**形狀。** 一個生態瓶，它的 root（或其中的生物）本身又在內部使用 sub-agents。頂層是橫向；每一隻生物內部則是縱向。
 
-**為什麼可行。** Sub-agents 和 terrariums 是正交的。框架裡沒有任何地方禁止你兩者一起用。
+**為什麼可行。** Sub-agents 和生態瓶是正交的。框架裡沒有任何地方禁止你兩者一起用。
 
 **適合用在。** 團隊本身有角色分工，而某些角色內部又適合進一步拆解（規劃 → 實作 → 審查），但你不需要把那層拆解顯示成獨立生物。
 

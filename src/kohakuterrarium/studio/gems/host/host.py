@@ -82,6 +82,7 @@ class GemHost:
         self._elsewhere.pop(gem.id, None)
         living = LivingGem(self.service, folder, gem, self._reach, self._clock)
         self._living[gem.id] = living
+        living.session.claim()
         living.start()
         logger.info("A Gem lives", gem=gem.name)
         return living

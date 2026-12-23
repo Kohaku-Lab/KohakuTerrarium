@@ -13,10 +13,14 @@ Gem 是照看你整個 KohakuTerrarium 的生物，而不是只在一個工作�
 一整週只有兩三則訊息是正常的。
 
 ```bash
-kt gem new Ruby --for "整理我的專案" --folder ~/code/project
+kt gem new Ruby --for "整理我的專案"
 kt gem list
 kt gem open Ruby
 ```
+
+Gem 看得到你 KT 裡的每個工作階段和每個專案，以後新增的也是，這台電腦上任何地方的檔案牠都能讀，
+不需要指定資料夾。想讓牠先看某個地方，可以請牠特別留意：`--folder ~/code/project`，或牠頁面上的
+**特別留意**；其他的牠一樣看得到。啟用帳戶時，Gem 看得到的是自己帳戶的工作階段，以及那個帳戶能開的檔案。
 
 Gem 住在 KT server 裡（`kt serve`、`kt web` 或桌面應用程式）。server 停了它就停；再次啟動時
 它會繼續，中間錯過的時間合成一次醒來，並告訴它晚了多久。
@@ -35,7 +39,7 @@ Gem 住在 KT server 裡（`kt serve`、`kt web` 或桌面應用程式）。serv
 
 - 它開啟的、或選擇關注的工作階段結束回合、失敗或提問；
 - 清單上某一項到時間，或它自己選的時間到了；
-- 有生物寫訊息給它。每個生物都能在 `group_status` 看到 Gem，用 `group_send` 寫給它；
+- 有生物寫訊息給它。每隻生物都能在 `group_status` 看到 Gem，用 `group_send` 寫給它；
 - 你叫醒它。
 
 你自己開的工作階段不會叫醒它。醒來失敗時（例如連不上模型），會在 5、30、120 分鐘後再試，之後
@@ -54,6 +58,12 @@ Gem 的任何事都不會等你。它自己的工作階段與它開啟的工作�
 工作階段裡的批准仍由你決定：Gem 看不到，也不會回答。
 
 它自己想到的修改放在分支 `gem/<name>`。這是提示詞裡的指示，不是強制的限制。
+
+## 它怎麼告訴你
+
+Gem 得到的結果一定寫在日記裡。KT 開著或留在系統匣時，允許通知的每台裝置也會跳出通知，
+點一下就打開這隻 Gem。安靜時間內的結果等時間過了才通知。這兩項在設定的最後一步和 Gem 的
+設定裡，聊天軟體也在同一處。
 
 ## 在 Discord 裡
 
@@ -126,7 +136,7 @@ kt gem connect Ruby --app telegram
 
 ## 設定
 
-`kt gem set Ruby rhythm=patrol quiet_from=23:00`。除了 `name`、`purpose`、`looks_after`、
+`kt gem set Ruby rhythm=patrol quiet_from=23:00`。除了 `name`、`purpose`、`looks_after`（特別留意的資料夾）、
 `creature`、`model` 之外：
 
 | 設定 | 預設 | 意義 |
@@ -137,7 +147,8 @@ kt gem connect Ruby --app telegram
 | `steady_minutes` | 60 | `steady` 兩次醒來的間隔。 |
 | `own_ideas` | `branch` | `in_place`：自己想到的修改可以直接進專案。 |
 | `worker` | 通用生物 | 開啟工作階段而沒有指定生物時使用。 |
-| `quiet_from`、`quiet_to` | `22:00`、`08:00` | 這段時間結果不響鈴。 |
+| `app_notices` | `on` | `off`：不跳出應用程式的通知，只用聊天軟體。 |
+| `quiet_from`、`quiet_to` | `22:00`、`08:00` | 這段時間結果不響鈴。兩個時間相同就沒有安靜時間。 |
 | `unanswered_minutes` | 30 | 未回答的問題多久後關閉；0 表示一直開著。 |
 | `collect_seconds` | 10 | 收集一個工作階段的消息多久才醒來。 |
 | `calm_wakes_per_hour` | 6 | 同一個工作階段一小時內叫醒它達到這個次數後，間隔每次加倍， |
@@ -152,7 +163,7 @@ kt gem connect Ruby --app telegram
 ## 存在哪裡
 
 一個 Gem 是工作階段旁邊的資料夾 `gems/<id>/`：`gem.json`（描述、設定、狀態）、清單、結果與
-日記。它的對話是普通的工作階段。`kt gem remove` 刪除資料夾，所有工作階段都留著。
+日記。它的對話是普通的工作階段，在歷史裡帶有 Gem 的標記。`kt gem remove` 刪除資料夾，所有工作階段都留著。
 
 開啟帳號時，每個帳號有自己的 Gem。在 [laboratory](laboratory.md) 的 host 上，它們住在 host，
 照看那裡的工作階段，不照看 worker 的工作階段。

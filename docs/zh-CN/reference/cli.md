@@ -8,9 +8,9 @@ tags:
 
 # CLI 参考
 
-所有 `kt` 指令、子指令、旗标。CLI 是框架给操作者的接口：启动Creature、启动Terrarium、管理套件、配置 LLM、提供 web UI、搜索已存储的会话。
+所有 `kt` 指令、子指令、旗标。CLI 是框架给操作者的接口：启动生物、启动生态瓶、管理套件、配置 LLM、提供 web UI、搜索已存储的会话。
 
-Creature、Terrarium、特权节点的心智模型请参见 [边界概念](../concepts/boundaries.md)。任务导向的路径请参见 [快速开始指南](../guides/getting-started.md) 和 [Creature 指南](../guides/creatures.md)。
+生物、生态瓶、特权节点的心智模型请参见 [边界概念](../concepts/boundaries.md)。任务导向的路径请参见 [快速开始指南](../guides/getting-started.md) 和 [生物指南](../guides/creatures.md)。
 
 ## 入口
 
@@ -31,7 +31,7 @@ Creature、Terrarium、特权节点的心智模型请参见 [边界概念](../co
 
 ### `kt run`
 
-跑一只 Creature，或一份 Terrarium recipe。
+跑一只生物，或一份生态瓶 recipe。
 
 ```
 kt run <agent_path> [flags]
@@ -39,7 +39,7 @@ kt run <agent_path> [flags]
 
 Positional：
 
-- `agent_path`：Creature 目录 (要有 `config.yaml`)、Terrarium recipe (含 `terrarium.yaml` 的目录，或文件本身)，或套件参照，例如 `@kt-biome/creatures/swe`。
+- `agent_path`：生物目录 (要有 `config.yaml`)、生态瓶 recipe (含 `terrarium.yaml` 的目录，或文件本身)，或套件参照，例如 `@kt-biome/creatures/swe`。
 
 旗标：
 
@@ -49,13 +49,13 @@ Positional：
 | `--log-stderr` | `auto\|on\|off` | `auto` | 把 log 镜像到 stderr。`auto` = I/O 模式不是 cli/tui 时开启 (例如 `plain`、`stdout`、`custom`、`package`)；`off` = 永不开启；`on` = 永远开启。 |
 | `--session` | path | 自动 | 会话档；绝对路径或放在 `~/.kohakuterrarium/sessions/` 下的名字。 |
 | `--no-session` | flag | （无） | 完全不做持久化。 |
-| `--llm` | str | （无） | 覆盖 LLM profile，recipe 的每只 Creature 都适用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可以带 variation 选择器，见 [配置参考](configuration.md#variation-选择器)。 |
-| `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置的 I/O | `cli`：在滚动区里的 rich CLI。`tui`：全屏 TUI，recipe 的每只 Creature 与每条频道各有一个标签页。`ktui`：`kt ui` 的前端。不给这个旗标或给 `none` 时不挂任何界面，由 Creature 自己配置的输入与输出驱动，bot 与监听器需要这样。recipe 里的 Creature 同样使用自己配置的输入，读终端的输入除外。不给旗标、在终端里、且没有任何成员带触发器、启动提示或这样的输入时，由 root（或第一只 Creature）接收输入的文字，除非它自己的 `input` 不是终端类；要看整个团队就给模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行。`plain` 尚未提供，行为同不给旗标，并打印警告。 |
-| `--add` | 路径或套件参照 | （无） | 在同一个图里多加一只 Creature；和用户加入的其他 Creature 一样是特权。可重复。 |
-| `--channel` | str | （无） | 创建共享频道，图里每只 Creature 都监听也都能发送。可重复。 |
-| `--task` | str | （无） | 让一个 creature 处理这段输入，工作完成后退出。见下文。 |
+| `--llm` | str | （无） | 覆盖 LLM profile，recipe 的每只生物都适用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可以带 variation 选择器，见 [配置参考](configuration.md#variation-选择器)。 |
+| `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置的 I/O | `cli`：在滚动区里的 rich CLI。`tui`：全屏 TUI，recipe 的每只生物与每条频道各有一个标签页。`ktui`：`kt ui` 的前端。不给这个旗标或给 `none` 时不挂任何界面，由生物自己配置的输入与输出驱动，bot 与监听器需要这样。recipe 里的生物同样使用自己配置的输入，读终端的输入除外。不给旗标、在终端里、且没有任何成员带触发器、启动提示或这样的输入时，由 root（或第一只生物）接收输入的文字，除非它自己的 `input` 不是终端类；要看整个团队就给模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行。`plain` 尚未提供，行为同不给旗标，并打印警告。 |
+| `--add` | 路径或套件参照 | （无） | 在同一个图里多加一只生物；和用户加入的其他生物一样是特权。可重复。 |
+| `--channel` | str | （无） | 创建共享频道，图里每只生物都监听也都能发送。可重复。 |
+| `--task` | str | （无） | 让一只生物处理这段输入，工作完成后退出。见下文。 |
 | `--task-file` | path | （无） | 同 `--task`，从文件读取输入（`-` = stdin）。 |
-| `--task-foreground` | flag | （无） | 配合 `--task`：所有工具和子代理调用都在前台执行，不向模型提供后台执行。等同于在 creature 配置里写 `background_jobs: false`。 |
+| `--task-foreground` | flag | （无） | 配合 `--task`：所有工具和子代理调用都在前台执行，不向模型提供后台执行。等同于在生物配置里写 `background_jobs: false`。 |
 | `--task-timeout` | 秒 | （无） | 超过这个时间就放弃任务，后台作业及其后续回合也计入。没有人能回答的问题也计入时间。 |
 | `--task-background-wait` | 秒 | (无) | 只剩后台作业在运行的时间超过这个值就放弃。`0` 表示第一个回合结束后就退出。 |
 
@@ -73,22 +73,22 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   --no-session --task-file task.md > result.md
 ```
 
-- creature 把输入当作一个回合执行（包含工具和子代理）。仍在运行的后台作业会让
+- 生物把输入当作一个回合执行（包含工具和子代理）。仍在运行的后台作业会让
   进程继续等待：作业的结果会开启新的回合，没有这类作业后进程才退出。只剩后台
   作业在运行时，stderr 会列出它们的名字，之后每小时再列一次；自己不会结束的作业（例如开发服务器）
   会让进程一直等到你停下它，或给定的 `--task-background-wait` 到期。
-- stdout 只输出最后一段有内容的回复。日志、错误和会话提示输出到 stderr。creature 配置的输入和
+- stdout 只输出最后一段有内容的回复。日志、错误和会话提示输出到 stderr。生物配置的输入和
   默认输出不会挂载。
-- 退出码：`0` 运行完成；`1` 运行失败（或 creature 无法启动，包括模型没有凭证）；
+- 退出码：`0` 运行完成；`1` 运行失败（或生物无法启动，包括模型没有凭证）；
   `124` `--task-timeout` 或 `--task-background-wait` 超时；`130` 被中断；
   `2` 参数不可用。
-- 只运行单个 creature：不能与 recipe 或 `--mode cli|tui|ktui` 一起使用。
+- 只运行单只生物：不能与 recipe 或 `--mode cli|tui|ktui` 一起使用。
 - 超过时限时，或以 `--task-background-wait 0` 结束运行时，仍在运行的后台作业会
   随进程一起停止。
 
 ### `kt resume`
 
-恢复之前的会话。类型 (agent 或 terrarium) 从会话档自动检测。
+恢复之前的会话。类型 (agent 或生态瓶) 从会话档自动检测。
 
 ```
 kt resume [session] [flags]
@@ -129,7 +129,7 @@ kt list [--path agents]
 
 ### `kt info`
 
-印出Creature config 的名称、描述、模型、工具、子代理、文件。
+印出生物 config 的名称、描述、模型、工具、子代理、文件。
 
 ```
 kt info <agent_path>
@@ -139,7 +139,7 @@ kt info <agent_path>
 
 ### `kt ui`、`kt cli`、`kt tui`
 
-在终端前端 ktui 里与 Agent 协作。与 `kt-ui`、`kt-cli`、`kt-tui` 指令相同：`kt ui` 用上次记住的布局开启，`kt cli` 为行内或混合，`kt tui` 为全屏。见[终端指令](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/terminal-commands.md)（英文）。
+在终端前端 ktui 里与 Agent 协作。与 `kt-ui`、`kt-cli`、`kt-tui` 指令相同：`kt ui` 用上次记住的布局开启，`kt cli` 为行内或混合，`kt tui` 为全屏。见[终端指令](../guides/terminal-commands.md)。
 
 ```
 kt ui [creature or recipe] [flags]
@@ -147,7 +147,7 @@ kt ui resume [session] [flags]
 kt ui attach [session] [flags]
 ```
 
-不给 Creature 时会开启启动器。
+不给生物时会开启启动器。
 
 | 旗标 | 适用 | 说明 |
 |---|---|---|
@@ -156,7 +156,7 @@ kt ui attach [session] [flags]
 | `--daemon` | 启动 | 在后台的 KT server 里运行会话。`/exit` 只会离开，会话继续；用 `kt ui attach` 回来。 |
 | `--url` | 启动、`attach` | 要使用的 KT server。默认是 `kt serve` 运行的那个。 |
 | `--pwd`、`--last`、`--missing-images` | `resume` | 同 `kt resume`。 |
-| `--creature` | `attach` | 先聚焦的 Creature。 |
+| `--creature` | `attach` | 先聚焦的生物。 |
 | `--inline`、`--hybrid`、`--fullscreen` | 全部 | 这次运行的布局。 |
 
 ### `kt attach`
@@ -170,7 +170,7 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | 旗标 | 型别 | 默认 | 说明 |
 |---|---|---|---|
 | `--url` | str | `kt serve` 的 server | 要连接的 KT server。 |
-| `--creature` | str |（无）| 先聚焦的 Creature。 |
+| `--creature` | str |（无）| 先聚焦的生物。 |
 | `--mode` | `inline\|hybrid\|fullscreen` | 上次记住的 | 这次运行的布局。 |
 
 ### `kt setup`
@@ -194,7 +194,7 @@ kt setup --check [--json]
 - `--url`：兼容 OpenAI 的服务器地址。
 - `--model`：要用的模型。服务器有好几个模型时必填。
 - `--start`：`ready` 用 kt-biome 的生物开始，`own` 创建一只你自己的简单生物。
-- `--approvals`：`ask` 或 `free`，creature 改东西之前是否先询问；见[改东西前先询问](../guides/configuration.md#改东西前先询问)。
+- `--approvals`：`ask` 或 `free`，生物改东西之前是否先询问；见[改东西前先询问](../guides/configuration.md#改东西前先询问)。
 - `--tutorial`：在练习文件夹（配置文件夹里的 `practice`）上五堂短课：生物、改东西前的询问、频道、后台工作，以及关掉再回来的会话。没有模型时是演示，回答事先写好，工具、文件和询问都是真的。
 - `--check`：只说明是否已接上模型。已接上时退出码为 `0`。
 - `--if-needed`：KT 已经设置过或用过时，什么都不做。
@@ -212,7 +212,7 @@ kt setup --check [--json]
 kt doctor [target] [--llm NAME] [--ping]
 ```
 
-- `target`：要以严格检查构建的 Creature 目录或套件参照。没有意义的子代理字段以 `!` 列出，不算失败。
+- `target`：要以严格检查构建的生物目录或套件参照。没有意义的子代理字段以 `!` 列出，不算失败。
 - `--llm`：改检查这个模型，而不是默认模型。
 - `--ping`：另外进行一次真实（会计费）的模型调用。
 
@@ -237,7 +237,7 @@ kt link remove NAME [--session NAME | --kt] [--url URL]
 - `invite`：打印要交给 Agent 的那一行。代码只能用一次，10 分钟内有效。
 - `list`：邀请了谁，以及最后一次看到的时间。
 - `remove`：请 Agent 离开；它的密钥随即失效。
-- `--privileged`：Agent 可以改动整张图，和你自己加入的 Creature 相同。
+- `--privileged`：Agent 可以改动整张图，和你自己加入的生物相同。
 - `--at`：Agent 在另一台机器时，它连到这个服务器的地址。
 - `--session`：会话的 id 或名称；只开着一个时不必写。
 - `--kt`：不是一个会话，而是整个 KT：Agent 和 Gem 一样管理它。
@@ -304,7 +304,7 @@ kt update [target] [--all]
 
 ### `kt edit`
 
-用 `$EDITOR` (没有则 `$VISUAL`、最后 `nano`) 打开Creature或Terrarium config。
+用 `$EDITOR` (没有则 `$VISUAL`、最后 `nano`) 打开生物或生态瓶 config。
 
 ```
 kt edit <target>
@@ -477,8 +477,8 @@ kt config key delete <provider>
 
 ### `kt config spawn`
 
-显示或设置整个 KT 的[生成上限](configuration.md#生成上限)：由其他 Creature 生成的
-Creature，下面可以活着多少 Creature。运行中的 KT 从下一次生成起就按新的值。
+显示或设置整个 KT 的[生成上限](configuration.md#生成上限)：由其他生物生成的
+生物，下面可以活着多少生物。运行中的 KT 从下一次生成起就按新的值。
 
 ```
 kt config spawn {show | set first <数字|unlimited|default> | set ratio <0-1|default>}
@@ -617,7 +617,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 
 ## Gem：`kt gem`
 
-[Gem](../guides/gems.md) 是照看你整个 KT、会自己醒来的 Creature。Gem 住在 KT server
+[Gem](../guides/gems.md) 是照看你整个 KT、会自己醒来的生物。Gem 住在 KT server
 里：每个命令都向运行中的 server 发出，没有就在后台启动一个。
 
 ```
@@ -629,7 +629,7 @@ kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect
 | 子命令 | 形式 | 说明 |
 |---|---|---|
 | `list` | `list` | 所有 Gem 与各自下次醒来的时间。默认子命令。 |
-| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | 设置一个新的，它立刻醒来。`--folder` 可以给多次。 |
+| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | 设置一个新的，它立刻醒来。它看得到整个 KT；`--folder` 是请它特别留意的文件夹，可以给多次。 |
 | `show` | `show <gem>` | 状态与所有设置。 |
 | `open` | `open <gem>` | 在终端 UI 里和它说话。 |
 | `wake` | `wake <gem>` | 立刻叫醒，休息中也一样。 |
@@ -831,7 +831,7 @@ Web server 的访问 token、用户账号与邀请。见[认证](../guides/authe
 | `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | 默认角色：`user`。账户默认受信任：什么都能用，实际上能读取主机上的所有内容。加上 `--limited` 时只有自己的工作文件夹和每个 `--folder`，不能运行命令。`'<机器>: <路径>'` 表示已连接机器上的文件夹。 |
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把用户升为管理员，或把管理员降为用户。 |
 | `kt admin users trust <username>` | 这个账户什么都能用。 |
-| `kt admin users limit <username> [--folder PATH]` | 限制为自己的工作文件夹和每个 `--folder`，不能运行命令。正在运行的 creature 会停止。 |
+| `kt admin users limit <username> [--folder PATH]` | 限制为自己的工作文件夹和每个 `--folder`，不能运行命令。正在运行的生物会停止。 |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | 停用时也会吊销该用户的登录。 |
 | `kt admin users delete <username> [--yes]` | 一并删除该用户的登录会话与 API token。`--yes` 跳过确认。 |
 | `kt admin invitations list` | 未使用的邀请。 |
@@ -877,7 +877,7 @@ kt self-uninstall [--purge] [-y|--yes]
 
 ### `kt extension info`
 
-显示套件 metadata，加上它的Creature、Terrarium、工具、插件、LLM preset。
+显示套件 metadata，加上它的生物、生态瓶、工具、插件、LLM preset。
 
 ```
 kt extension info <name>
@@ -1011,5 +1011,5 @@ kt mcp logout <name> [--agent <path>]
 ## 延伸阅读
 
 - 概念：[边界概念](../concepts/boundaries.md)、[会话持久化概念](../concepts/impl-notes/session-persistence.md)。
-- 指南：[快速开始指南](../guides/getting-started.md)、[会话指南](../guides/sessions.md)、[Terrarium 指南](../guides/terrariums.md)。
+- 指南：[快速开始指南](../guides/getting-started.md)、[会话指南](../guides/sessions.md)、[生态瓶指南](../guides/terrariums.md)。
 - 参考：[配置参考](configuration.md)、[内置模块参考](builtins.md)、[HTTP API 参考](http.md)。

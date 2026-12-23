@@ -26,7 +26,7 @@ KohakuTerrarium 附带以下运行时插件。它们在框架里没有任何特�
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`、`on_load` | 互动式使用者批准工具呼叫。 |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出视图修改，由用户应用（渲染器 `kt.view`）。默认关闭。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六个 `browser_*` 工具驱动的交互式 Chromium。 |
-| `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gem](../guides/gems.md) 的工具（`kt_*`）与提示词。由 KT server 为 Gem 开启；在其他 Creature 里不增加任何东西。 |
+| `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gem](../guides/gems.md) 的工具（`kt_*`）与提示词。由 KT server 为 Gem 开启；在其他生物里不增加任何东西。 |
 
 `pre_*` hook 在低 priority 先跑。上面列的顺序是预设注册顺序。
 
@@ -60,7 +60,7 @@ plugins:
 | `fs_deny` | list[str] | 路径 | `[]` | 额外的路径黑名单（支持环境变数展开）。 |
 | `network_allowlist` | list[str] | 主机名 | `[]` | `network=allow` 时的允许清单。空清单 = 网络允许时全允许。 |
 | `os_enforce` | enum | `auto` / `require` / `off` | `auto` | 子进程的内核写入限制（macOS `sandbox-exec`、Linux Landlock）。`auto`＝支持时启用，`require`＝不支持时拒绝启动，`off`＝只做规则检查。 |
-| `host_api` | enum | `deny` / `allow` | `deny` | 本机上使用同一配置目录的 KohakuTerrarium API 服务器（包括托管该 creature 的服务器）是否可达。`deny` = 工具、`network_policy` 服务和子进程都不能连接这些服务器监听的端口，creature 因而无法通过 HTTP API 修改自己的沙箱或其他会话。子进程仅在 macOS 上由内核拦截；在 Linux 上 shell 命令仍可连接。 |
+| `host_api` | enum | `deny` / `allow` | `deny` | 本机上使用同一配置目录的 KohakuTerrarium API 服务器（包括托管该生物的服务器）是否可达。`deny` = 工具、`network_policy` 服务和子进程都不能连接这些服务器监听的端口，生物因而无法通过 HTTP API 修改自己的沙箱或其他会话。子进程仅在 macOS 上由内核拦截；在 Linux 上 shell 命令仍可连接。 |
 | `fs_write_allow` | list[str] | 路径 | `[]` | 你指定的例外：即使在 `fs_deny` 之内也可写（`fs_write=deny` 时除外）。 |
 | `locked` | bool | true / false | false | 拒绝运行时停用、修改选项与切换工作目录（HTTP 返回 409）。运行时只能开启不能关闭；以 `KT_SANDBOX_ALLOW_UNLOCK=1` 重启服务才能解锁。 |
 | `blocked_tools` | list[str] | 工具名 | `[]` | 不论参数都不允许呼叫的工具。 |
@@ -115,16 +115,16 @@ plugins:
   与 `fs_write_allow`。相对路径以 agent 当下的工作目录解析（切换工作
   目录后跟着变）；在没有 agent 的宿主（例如 MCP 工具服务器）里，以插件
   载入时的目录解析。audit 模式下记录后允许；每次呼叫都跟随插件当下的选项。
-- **派生的 creature**：由带沙箱的 creature 派生出来的 creature
+- **派生的生物**：由带沙箱的生物派生出来的生物
   （`group_add_node`）运行同一个沙箱。它以派生者的
   选项为起点（包括 `locked` 和 `fs_write_allow`），即使自身配置没有启用
-  沙箱也会被开启。子 creature 自身配置里的设置只能收紧：`fs_read`、
+  沙箱也会被开启。子生物自身配置里的设置只能收紧：`fs_read`、
   `fs_write`、`network`、`syscall`、`backend`、`os_enforce` 取两者中更严格
   的一方；`fs_deny` 和 `blocked_tools` 合并；两份 `network_allowlist` 只保留
-  共同的主机（没有共同主机则关闭网络）；子 creature 的 `fs_write_allow`
+  共同的主机（没有共同主机则关闭网络）；子生物的 `fs_write_allow`
   条目只有在派生者可写的位置才保留。派生者限制写入
-  （`fs_write=workspace`）时，工作目录位于其可写根目录之外的子 creature
-  会被拒绝。派生者的沙箱关闭时不传递任何设置。由用户启动的 creature 不受
+  （`fs_write=workspace`）时，工作目录位于其可写根目录之外的子生物
+  会被拒绝。派生者的沙箱关闭时不传递任何设置。由用户启动的生物不受
   影响。
 - **持有服务**：插件在整个生命周期内发布同一组 `network_policy` 与
   `write_policy` 对象，组件可以跨呼叫持有。选项变更立即作用在持有的对象
@@ -282,12 +282,12 @@ Persistent 模式：agent 会跨回合持续处理任务直到完成，而不是
 
 | 命令 | 作用 |
 |------|------|
-| `/persistent on` | 对当前聚焦的 creature 开启模式。 |
+| `/persistent on` | 对当前聚焦的生物开启模式。 |
 | `/persistent off` | 关闭模式，并清除所有待触发的唤醒。 |
 | `/persistent` 或 `/persistent status` | 显示是否开启、是否暂停，以及当前排了什么。 |
 
 模式没有选项，没有时间上限，也没有回合上限。只作用在收到命令的那个
-creature，并随 session 一起保存。
+生物，并随 session 一起保存。
 
 ### 行为
 
@@ -375,7 +375,7 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 `size`（整个值的字节数），`detail` 在那个值的最后一行写明，整份内容的
 `truncated` 也为 true。选项为 `allow_once`、
 `allow_session`（「Always allow」）、`deny` 与 `never_ask`（「Never ask again」）。
-`allow_session` 让整个会话不再询问该工具：会话里每只 creature 与子代理都算，恢复会话后也一样。
+`allow_session` 让整个会话不再询问该工具：会话里每只生物与子代理都算，恢复会话后也一样。
 `never_ask` 让[整个 KT](../guides/configuration.md#改东西前先询问) 不再询问。其他任何结果（拒绝、取消、
 `timeout_s` 内没有回应、bus 错误）都会抛 `PluginBlockError`，让 agent
 把它当成普通工具失败处理。
@@ -388,12 +388,12 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 父 agent 没有 output router 时会拒绝该调用。见
 [父代理的策略](../guides/sub-agents.md#父代理的策略)。
 
-由带 permgate 的 creature 派生出来的 creature（`group_add_node`）也运行 permgate，它再派生的也一样。它以派生当下派生者的
+由带 permgate 的生物派生出来的生物（`group_add_node`）也运行 permgate，它再派生的也一样。它以派生当下派生者的
 选项为起点，即使自身配置没有启用 permgate。自身配置只能更严格：只有两边都放行
 的工具才不询问，`timeout_s` 取较短的一方。「Always allow」属于会话，对它同样有效。问题出现在
-派生的 creature 自己的输出上，creature 列表会显示它在等待。没有人能回答时，调用
+派生的生物自己的输出上，生物列表会显示它在等待。没有人能回答时，调用
 会等到 `timeout_s` 到时为止。没有 permgate 的派生者不传递任何设置。由用户启动的
-creature 不受影响。
+生物不受影响。
 
 网页 UI 与 TUI 把批准渲染成输出流上的内联 prompt；CLI 也透过同一个
 output bus 出场，并经由 input loop 回覆。没有使用者介面的无头部署应该
@@ -426,7 +426,7 @@ plugins:
 ### 行为
 
 - 工具先列出窗口显示的视图（最多等 5 秒回答），再针对列出的 revision 提出一项绝对值修改。
-- 只有在当前回合发送过消息的窗口会在对应视图旁显示提议，带"应用"与"取消"。连接到同一个 creature 的其他窗口什么都不显示。
+- 只有在当前回合发送过消息的窗口会在对应视图旁显示提议，带"应用"与"取消"。连接到同一只生物的其他窗口什么都不显示。
 - 模型得到一个结果：`applied`（附视图现在的状态）、`unchanged`、`cancelled`、`stale`（列出之后视图已改变）、`unavailable`、`invalid`，或无人及时回答时的 `expired`。
 - 文本输出（Rich CLI、TUI）对一个提议打印一行，对列出视图不打印任何内容。
 
@@ -435,8 +435,8 @@ plugins:
 - 第一版只支持一个视图：Trace 页签的"只显示错误"筛选。Trace 视图只有在分屏布局、或用户切到 inspector 之后才会与聊天并排；没有打开 Trace 视图时列表为空。
 - 两个窗口的输入并入同一回合时，两个窗口都拥有该提议；先回答的生效。
 - 重新生成与编辑开启的回合没有新消息，工具在那里回答 `unavailable`。
-- creature 不会得知用户的"撤销"；它的下一个提议会以 `stale` 回答并附上当前状态。
-- 连接到同一个 creature 的窗口彼此信任。发起请求的窗口由客户端识别，服务器并不强制，所以其他已连接的客户端也可能回答列出或提议。
+- 生物不会得知用户的"撤销"；它的下一个提议会以 `stale` 回答并附上当前状态。
+- 连接到同一只生物的窗口彼此信任。发起请求的窗口由客户端识别，服务器并不强制，所以其他已连接的客户端也可能回答列出或提议。
 - 只要有任何已连接的客户端会绘制 `kt.view`，工具就会提供。从不绘制它的客户端（VS Code 聊天、终端）发出的消息，会在 5 秒的列出等待后得到 "no window answered"。
 - 列出、提议与回复像其他 widget 一样记录在 session 中。不保留的是之后再应用某个提议的方式：重放的提议会被隐藏，也无法回答。
 
@@ -451,10 +451,10 @@ plugins:
 
 ## `browser`
 
-每个 Creature 一个交互式 Chromium，由六个工具驱动（`browser_navigate`、
+每只生物一个交互式 Chromium，由六个工具驱动（`browser_navigate`、
 `browser_snapshot`、`browser_act`、`browser_screenshot`、`browser_tabs`、
 `browser_eval`；见[内建组件](builtins.md#browser)）。插件提供这些工具、持有浏览器
-会话（与 Creature 的子代理共用），并在 Creature 停止、插件卸载或运行时被停用时
+会话（与生物的子代理共用），并在生物停止、插件卸载或运行时被停用时
 关闭它。需要 `browser-use` extra 和 `playwright install chromium`。
 实现：`src/kohakuterrarium/builtins/plugins/browser/plugin.py`；
 运行时代码在 `src/kohakuterrarium/browser/`。

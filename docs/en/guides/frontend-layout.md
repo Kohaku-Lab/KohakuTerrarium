@@ -93,19 +93,11 @@ remain independent of this selector.
 
 ## Canvas
 
-Shows the pages and images a creature made, long code blocks (15+ lines) and `##canvas##` markers from
-assistant messages: code with line numbers, rendered markdown, or sandboxed HTML.
+Shows the pages and images a creature made, and what you put there with **Open in canvas**. See
+[What the canvas shows](chat-widgets.md#what-the-canvas-shows).
 
-Use the `canvas_image` tool to publish a local image file. Completed image
-publications appear even when the tool finishes in the background; older
-results can also be recovered from their image output when preview metadata
-is absent.
-
-Closing a file or tool preview with × remembers the dismissed publications in
-this browser for that session across refreshes. A new tool publication can
-show the file again, including when its image contents are unchanged. Saved
-dismissal records contain compact revision fingerprints rather than image data
-or document bodies.
+Closing an entry with × is remembered in this browser for the session. When the creature publishes it
+again, it comes back.
 
 ## See also
 

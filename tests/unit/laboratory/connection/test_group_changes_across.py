@@ -1,6 +1,7 @@
 """The group and Drive tools that change a graph which runs on two workers."""
 
 import json
+import re
 
 import pytest
 
@@ -198,6 +199,47 @@ async def test_a_machine_whose_part_falls_apart_stays_in_the_graph():
         await say(b, "plans", "again to x")
         await wait_until(lambda: "again to x" in read_by(x), timeout=10)
         assert read_by(x).count("again to x") == 1
+
+
+async def test_a_new_member_reads_what_another_machine_recorded():
+    channel = GroupChannelTool()
+
+    async def read(creature, **args):
+        result = await channel._execute(
+            {"action": "read", **args}, context=context_of(creature)
+        )
+        assert result.error is None, result.error
+        return result.output
+
+    async with two_workers() as (service, engines, _w1, _w2):
+        a, b = await team_of_two(service, engines)
+        await use(a, channel, action="create", channel="plans")
+        await use(a, channel, action="wire", channel="plans", direction="both")
+        for i in range(5):
+            await say(a, "plans", f"plan {i}")
+        # The machine of the new member has none of them.
+        await use(b, channel, action="wire", channel="plans", direction="both")
+        await say(a, "plans", "plan 5")
+        await wait_until(lambda: "plan 5" in read_by(b), timeout=10)
+        assert "The channel may have earlier messages; read them with" in read_by(b)
+        text = await read(b, channel="plans", limit=4)
+        assert [line[-6:] for line in text.splitlines()[2:]] == [
+            f"plan {i}" for i in range(2, 6)
+        ]
+        [before] = re.findall(r"before=(\w+)\.", text)
+        text = await read(b, channel="plans", before=before)
+        assert [line[-6:] for line in text.splitlines()[2:]] == ["plan 0", "plan 1"]
+
+        # What cannot be read now is said.
+        await service.list_creatures()
+        await service.leave()
+        text = await read(b, channel="plans")
+        assert "Some messages may be missing: machine 'w1' is away" in text
+        assert text.endswith("plan 5")
+        service._host.unregister_app_extension(NAMESPACE)
+        text = await read(b, channel="plans")
+        assert "missing: The host does not answer now" in text
+        assert text.endswith("plan 5")
 
 
 async def test_nothing_changes_while_a_machine_is_away_or_the_host_is():

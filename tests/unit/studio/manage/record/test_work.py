@@ -20,6 +20,17 @@ def test_entries_change_and_survive(tmp_path):
     ]
 
 
+def test_a_rule_has_no_times_before_it_was_given(tmp_path):
+    work = WorkList(tmp_path / "work.json")
+    rule = {"kind": "daily", "at": "09:00"}
+    item = work.add("look", now=5, by="user", wake=rule)
+    assert item.woken_until == 5
+    work.change(item.id, now=7, by="gem", note="x")
+    assert item.woken_until == 5
+    work.change(item.id, now=8, by="gem", wake=rule)
+    assert item.woken_until == 8
+
+
 def test_ids_are_not_used_twice(tmp_path):
     work = WorkList(tmp_path / "work.json")
     work.add("one", now=0, by="gem")

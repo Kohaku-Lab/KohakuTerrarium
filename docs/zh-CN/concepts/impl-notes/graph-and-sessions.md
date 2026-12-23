@@ -1,6 +1,6 @@
 ---
 title: 图与 session
-summary: terrarium 引擎如何计算连通分量、在 mutation 呼叫下变更拓扑，并在自动合并 / 自动分裂中保持 session store 的一致。
+summary: 生态瓶引擎如何计算连通分量、在 mutation 呼叫下变更拓扑，并在自动合并 / 自动分裂中保持 session store 的一致。
 tags:
   - concepts
   - impl-notes
@@ -12,13 +12,13 @@ tags:
 
 ## 这个问题要解决什么
 
-一个多创造物 terrarium 是一张可在运行时变化的图。三个特性必须同时成
+一个多生物生态瓶是一张可在运行时变化的图。三个特性必须同时成
 立：
 
 1. **反应式拓扑。** 运行时的心智模型（谁共享 environment、谁共享
    session）必须自动跟随连通性。如果使用者拔掉两半之间最后一条频
    道，那两半应该在不需要操作员介入的前提下变成独立的。
-2. **历史不丢。** 合并与分裂是资讯转换；一只 Creature 之前的对话应
+2. **历史不丢。** 合并与分裂是资讯转换；一只生物之前的对话应
    该仍然能从原图的任何后代里复原。
 3. **正在飞行的频道讯息不会因为换 environment 而错路由。** 当
    environment 因为合并或分裂而改变时，飞行中的频道触发器必须继续在
@@ -40,7 +40,7 @@ tags:
   可。
 - **套用，再 normalise。** 变更拓扑。每次变更后只在受影响的图内重算
   分量，并发出一个 `TopologyDelta` 描述发生了什么。引擎对 delta 反
-  应：重新分配 environment、复制 session store、重指向 Creature、
+  应：重新分配 environment、复制 session store、重指向生物、
   重新注入触发器、发事件。我们的做法。
 
 ## 我们实际怎么做
@@ -50,10 +50,10 @@ tags:
 拓扑活在一个朴素的 `TopologyState` 值里：
 
 - `state.graphs: dict[graph_id, GraphTopology]`：每个连通分量一笔。
-  每个 `GraphTopology` 装它的 creature id、频道宣告、二部
+  每个 `GraphTopology` 装它的生物 id、频道宣告、二部
   listen / send 边映射。
 - `state.creature_to_graph: dict[creature_id, graph_id]`：反向索
-  引，回答「这只 Creature 在哪个图？」。
+  引，回答「这只生物在哪个图？」。
 
 Mutation 是纯函数：`add_creature`、`remove_creature`、
 `add_channel`、`remove_channel`、`connect`、`disconnect`、
@@ -64,15 +64,15 @@ Mutation 是纯函数：`add_creature`、`remove_creature`、
 
 ### 连通分量（`find_components`、`_normalize_components`）
 
-连通性透过 BFS 在二部图（一边是 Creature、另一边是 channel）上算出。
-两只 Creature 同分量，若且唯若它们之间存在一条经由它们共享（监听或
+连通性透过 BFS 在二部图（一边是生物、另一边是 channel）上算出。
+两只生物同分量，若且唯若它们之间存在一条经由它们共享（监听或
 送出）的频道的路径。`find_components` 重建 per-creature ↔ per-channel
-邻接映射，并从每一只未访问的 Creature 跑 BFS。
+邻接映射，并从每一只未访问的生物跑 BFS。
 
 `_normalize_components` 在可能切断连通性的 mutation 之后跑。如果重算
 后的分量数 `<= 1`，delta 是 `kind="nothing"`。如果大于 1，最大分量保
 留原 graph id，其余分量铸造新 id；频道按它们实际触及的分量重新分配；
-delta 报告 `kind="split"` 与受影响的 Creature。
+delta 报告 `kind="split"` 与受影响的生物。
 
 ### 合并记账（`channels.connect_creatures`、`_merge_environment_into`、`session_coord.apply_merge`）
 
@@ -85,7 +85,7 @@ delta 报告 `kind="split"` 与受影响的 Creature。
    `ChannelRegistry`。每一个既存的监听触发器对着新 env 重新注入，让
    它的 `on_send` callback 继续指向正确的 registry 与正确的 session
    store。
-3. 把每一只受影响的 Creature 的 `graph_id` 重指向存活图（让后续拓扑
+3. 把每一只受影响的生物的 `graph_id` 重指向存活图（让后续拓扑
    查询落在正确的位置）。
 4. `session_coord.apply_merge(engine, delta)` 整合 session store。它
    呼叫 `merge_session_stores(old_stores, new_path)`，在存活图的路径
@@ -106,14 +106,14 @@ delta 报告 `kind="split"` 与受影响的 Creature。
 assistant 回合锚点、检查点水位与 context cutoff，以及已存消息的
 metadata。接着 `record_copy.RecordCopy` 复制 store 在事件之外保存的
 内容：agent、插件与运行状态，检查点与对话，频道消息，子代理运行，
-job，回合汇总与 artifact 文件。每只 Creature 的数据以它当时所在的
+job，回合汇总与 artifact 文件。每只生物的数据以它当时所在的
 store 为准，其他 store 里的旧副本只补空缺。`handoff.hand_off_agent`
 移动运行中的 agent：未结束的回合、压缩、子代理运行与附加的 agent
 都以新 id 在新 store 继续。
 
 新种类的记录不需要在这里登记：`state` 的每个键、`lifecycle/tables.TABLE_NAMES`
 中其他数据表的每一行，以及 artifact 文件夹中的每个文件都会复制。键的某个 `:` 分段
-是记录键时，它属于该 Creature；其他键或文件路径只补上空缺，因此必须在各 session
+是记录键时，它属于该生物；其他键或文件路径只补上空缺，因此必须在各 session
 之间唯一。只有描述 session 本身的 `meta` 是按名称复制的。
 
 ### 在变更之前先复制（`session/precopy.py`）
@@ -123,7 +123,7 @@ store 自己的线程上复制：
 
 1. 先在拓扑的副本上执行这次变更。只有合并或分裂才会继续，而且每个引擎一次只
    处理一个；下一个会等它完成后重新规划。
-2. `SessionCopy.warm` 以每块最多 256 行复制。期间 Creature 继续写入来源 store，
+2. `SessionCopy.warm` 以每块最多 256 行复制。期间生物继续写入来源 store，
    后续几轮会补上。新文件先以 `<graph_id>.kohakutr.copy.partial` 建立（任何 session
    列表都不会匹配它），复制完成后才改成正式名称。
 3. 上述合并或分裂步骤随后在事件循环的单一步骤内执行。`SessionCopy.finish`
@@ -137,19 +137,19 @@ store 自己的线程上复制：
 没有任何进程持有写入锁的 `.copy.partial` 文件。合并进保留图自己的文件时，会提早加入另一个 session
 的数据；重复合并时会认出它们，不会再加一次。
 
-两个图的 Creature 可能以同一个名称记录。合并 store 之前，除其中一只外，其余都改用
-自己的 `creature_id` 作为记录名称，事件与状态也复制到该名称之下。已离开的 Creature
+两个图的生物可能以同一个名称记录。合并 store 之前，除其中一只外，其余都改用
+自己的 `creature_id` 作为记录名称，事件与状态也复制到该名称之下。已离开的生物
 留下的数据若会与另一份历史混在一起，也会得到自己的名称。这些名称在提前
-复制开始前就已选定，并保留到合并完成：期间加入任一图的 Creature 会得到在两个图中
+复制开始前就已选定，并保留到合并完成：期间加入任一图的生物会得到在两个图中
 都未被占用的键。
 
 ### 名称（`terrarium/creature/naming.py`）
 
-每只 Creature 有固定的*记录键*（`agent.config.name`）与显示用的 `name`。session
+每只生物有固定的*记录键*（`agent.config.name`）与显示用的 `name`。session
 数据行、频道订阅者 id 与触发器 id 使用记录键；以名称建立的输出接线会解析到
-Creature 本身。为运行中的 Creature 改名只改变显示名称，图 manifest 将它存为
-`display_name`。在图中另一只 Creature 取用该名称之前，记录键与先前的名称仍然指向
-原来的 Creature。
+生物本身。为运行中的生物改名只改变显示名称，图 manifest 将它存为
+`display_name`。在图中另一只生物取用该名称之前，记录键与先前的名称仍然指向
+原来的生物。
 
 ### 分裂记账（`channel_lifecycle.apply_split_bookkeeping`、`session_coord.apply_split`）
 
@@ -157,7 +157,7 @@ Creature 本身。为运行中的 Creature 改名只改变显示名称，图 man
 
 1. 为每一个新分量分配新的 `Environment`，并把该分量的拓扑频道注册到
    它的 environment。
-2. 对每一只受影响的 Creature：把 `creature.graph_id` 指向它的新分
+2. 对每一只受影响的生物：把 `creature.graph_id` 指向它的新分
    量，把它的 agent 与 executor 绑到新 env，把每一个频道监听触发器
    对着新 env 的频道物件拆掉重注入。
 3. `session_coord.apply_split(engine, delta)` 呼叫
@@ -185,20 +185,20 @@ Creature 本身。为运行中的 Creature 改名只改变显示名称，图 man
 ### 触发器重注入（`channels.inject_channel_trigger`、`_teardown_existing_trigger`）
 
 `ChannelTrigger` 是订阅在某个特定频道物件上的 async task。在合并或分
-裂之后，撑住一只 Creature 监听边的频道物件可能改变身份（不同的
+裂之后，撑住一只生物监听边的频道物件可能改变身份（不同的
 `ChannelRegistry`、不同的 `Environment`）。`inject_channel_trigger` 是
 幂等的：它按 id（`channel_{subscriber_id}_{channel_name}`）拆掉任何
 既有触发器，从旧频道取消订阅，再对当下活动频道重新订阅。
 `apply_split_bookkeeping` 与 `_merge_environment_into` 路径会对每一对
-受影响的 Creature × channel 呼叫它。
+受影响的生物 × channel 呼叫它。
 
 ### Resume 时 recipe 是真理来源（`terrarium/resume/resume.py`、`terrarium/recipe/loader.py`）
 
 `resume_into_engine` **不会**把活动拓扑写到磁盘再播回。它会读
 `meta.config_path`（session 建立时记下的 recipe 路径），并在新的引擎
-上重新套用 recipe：宣告频道、加入 Creature、接 listen / send 边、注
+上重新套用 recipe：宣告频道、加入生物、接 listen / send 边、注
 册输出接线、若 recipe 宣告 root 则呼叫 `assign_root_to`。每一只重建
-的 Creature 之上接著由 `session.resume.async_flow.inject_saved_state_async` 注入保存的状态
+的生物之上接著由 `session.resume.async_flow.inject_saved_state_async` 注入保存的状态
 （对话、scratchpad、触发器）。
 
 一个推论：如果保存当下 session 处于*分裂状态*，resume 会从 recipe 重
@@ -208,10 +208,10 @@ Creature 本身。为运行中的 Creature 改名只改变显示名称，图 man
 
 ## 维持的不变条件
 
-- **连通性 ↔ graph id。** 两只 Creature 在同一个图中，若且唯若它们
+- **连通性 ↔ graph id。** 两只生物在同一个图中，若且唯若它们
   之间透过频道连通。永远如此。
 - **一图一 store。** 一个 graph id 至多对应一个 `SessionStore`。跨图
-  的 Creature 不共享 store。
+  的生物不共享 store。
 - **转换时历史保留。** 合并把历史联集到一个新 store 里；分裂把来源
   store 复制到每一个新 store。没有事件被丢、没有事件变得不可读。
 - **血缘被记下。** 每一次转换在新 store 的 meta 写入
@@ -258,4 +258,4 @@ Creature 本身。为运行中的 Creature 改名只改变显示名称，图 man
   心智模型。
 - [Session 持久化](session-persistence.md)：底层的 `.kohakutr` 文
   件格式与 per-creature resume。
-- [Terrarium](../multi-agent/terrarium.md)：引擎契约。
+- [生态瓶](../multi-agent/terrarium.md)：引擎契约。

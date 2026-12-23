@@ -1,7 +1,7 @@
 import { providePlatformLinkOpener } from '@kohakuterrarium/chat-ui'
 import { ElMessage } from 'element-plus'
 
-import { useI18n } from '@/utils/i18n'
+import { useI18n } from '@/platform/i18n/i18n'
 import { classifyFailure, isOpenReady } from './platformLinkPolicy.mjs'
 
 // Host platform link opener for the VS Code webview. The shared card/Markdown

@@ -4,7 +4,7 @@
 // and under the file-size guard.
 import { fileReferencePath, inConversation, mediaSourceUrl, provideMediaResolver } from '@kohakuterrarium/chat-ui'
 import { ref, watch } from 'vue'
-import { useI18n } from '@/utils/i18n'
+import { useI18n } from '@/platform/i18n/i18n'
 
 import { createHostMediaResolver } from './mediaResources.mjs'
 

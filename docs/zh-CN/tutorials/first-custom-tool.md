@@ -1,6 +1,6 @@
 ---
 title: 第一个自定义工具
-summary: 编写 Python 工具、注册它，并把它接入 Creature 配置。
+summary: 编写 Python 工具、注册它，并把它接入生物配置。
 tags:
   - tutorials
   - tool
@@ -11,15 +11,15 @@ tags:
 
 **问题** ： 你的 Agent 需要内置工具未提供的能力。你想为它增加一个可由 LLM 调用的新函数。
 
-**完成状态** ： 你将得到一个放在 Creature 目录中的 `BaseTool` 子类，并通过 `config.yaml` 接入配置，在运行时加载，并在收到请求时由 LLM 调用。
+**完成状态** ： 你将得到一个放在生物目录中的 `BaseTool` 子类，并通过 `config.yaml` 接入配置，在运行时加载，并在收到请求时由 LLM 调用。
 
-**前置条件** ： [第一个 Creature](first-creature.md)。你应该已经有一个属于自己的 Creature 目录。
+**前置条件** ： [第一只生物](first-creature.md)。你应该已经有一个属于自己的生物目录。
 
 这里的工具示例是一个非常简单的 `wordcount`，用于统计字符串中的单词数。重点在于结构，而不是逻辑本身。如果你想了解工具除了简单函数之外还 **可以** 是什么，请参阅 [工具概念](../concepts/modules/tool.md)。
 
 ## 第 1 步：选择目录
 
-创建一个包含该工具的 Creature 目录。这里将它命名为 `creatures/tutorial-creature/`。工具源码会和配置文件放在一起：
+创建一个包含该工具的生物目录。这里将它命名为 `creatures/tutorial-creature/`。工具源码会和配置文件放在一起：
 
 ```text
 creatures/tutorial-creature/
@@ -98,7 +98,7 @@ class WordCountTool(BaseTool):
 - `_execute` 是 async 函数，并且需要返回 `ToolResult`。`output` 可以是字符串，也可以是 `ContentPart` 列表，用于多模态结果。
 - 如果工具需要工作目录、会话或 scratchpad，请在类上设置 `needs_context = True`，并在 `_execute` 中接收 `context` 关键字参数。完整的 `ToolContext` 接口请参阅 [工具概念](../concepts/modules/tool.md)。
 
-## 第 3 步：把它接入 Creature 配置
+## 第 3 步：把它接入生物配置
 
 `creatures/tutorial-creature/config.yaml`：
 
@@ -189,7 +189,7 @@ async def test_wordcount() -> None:
 asyncio.run(test_wordcount())
 ```
 
-脚本中的工具调用语法取决于该 Creature 的 `tool_format`（`bracket` / `xml` / `native`）。如果是 native function calling，请使用对应 provider 的调用格式；如果是 `bracket`（SWE Creature 祖先的默认值），则使用 `[/name]{json}[name/]`。
+脚本中的工具调用语法取决于该生物的 `tool_format`（`bracket` / `xml` / `native`）。如果是 native function calling，请使用对应 provider 的调用格式；如果是 `bracket`（SWE 生物祖先的默认值），则使用 `[/name]{json}[name/]`。
 
 `OutputRecorder`、`EventRecorder` 和 `TestAgentBuilder` 可参考 `src/kohakuterrarium/testing/`。
 
