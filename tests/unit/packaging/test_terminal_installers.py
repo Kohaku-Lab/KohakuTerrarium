@@ -50,8 +50,8 @@ class TestInstallSh:
             path.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
             path.chmod(0o755)
 
-        def publish(content):
-            archive = release / "kt-runtime-linux-x64.tar.gz"
+        def publish(content, system="linux-x64"):
+            archive = release / f"kt-runtime-{system}.tar.gz"
             with tarfile.open(archive, "w:gz") as tar:
                 for name, text in {
                     "python/bin/python3": FAKE_PYTHON,
@@ -164,6 +164,32 @@ class TestInstallSh:
             assert path == f"{machine.home}/.local/bin:/bin"
         assert remove_from_path(machine.home) == [file]
         assert file.read_text().rstrip("\n") == "alias x=y"
+
+    @pytest.mark.parametrize(
+        ("there", "chosen"),
+        [
+            ((), ".bash_profile"),
+            ((".profile",), ".profile"),
+            ((".bash_login", ".profile"), ".bash_login"),
+            ((".bash_profile", ".profile"), ".bash_profile"),
+        ],
+    )
+    def test_bash_on_macos_keeps_reading_the_login_file_it_read(
+        self, machine, there, chosen
+    ):
+        machine.command(
+            "uname", 'case "$1" in -s) echo Darwin ;; -m) echo arm64 ;; esac'
+        )
+        machine.command("sw_vers", "echo 15.0")
+        machine.publish("one", "macos-arm64")
+        for name in there:
+            (machine.home / name).write_text("alias x=y\n")
+        out = machine()
+        assert out.returncode == 0, out.stderr
+        files = {path.name for path in machine.home.glob(".*") if path.is_file()}
+        assert files == {*there, chosen}
+        assert PATH_MARK in (machine.home / chosen).read_text()
+        assert remove_from_path(machine.home) == [machine.home / chosen]
 
     def test_the_start_file_is_left_alone_on_request(self, machine):
         out = machine(KT_NO_MODIFY_PATH="1").stdout
