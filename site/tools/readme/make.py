@@ -17,7 +17,7 @@ from PIL import Image
 from playwright.sync_api import Page, sync_playwright
 
 SITE = Path(__file__).parents[2]
-NAMES = ("story", "spawn", "join", "kin", "body", "pair")
+NAMES = ("story", "spawn", "join", "kin", "body", "pair", "lab")
 FORMS = ("wide", "tall")
 LANGUAGES = ("en", "zh")
 THEMES = ("dark", "light")

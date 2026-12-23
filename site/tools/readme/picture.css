@@ -51,6 +51,12 @@ body {
   stroke-width: 1.5;
 }
 
+.sheet .machine {
+  fill: none;
+  stroke: var(--kg-line-strong);
+  stroke-width: 1.5;
+}
+
 .sheet .arrow {
   fill: none;
   stroke: var(--kg-muted);
