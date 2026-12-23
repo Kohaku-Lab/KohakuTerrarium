@@ -98,6 +98,19 @@ For everybody:
 """
 
 
+# A command inside a text: indented, in backticks or behind a colon.
+_COMMAND = re.compile(r"(^ {4}|`|: )kt-link (?=\S)", re.MULTILINE)
+
+
+def as_typed(text: str) -> str:
+    """``text`` with its commands as they are typed where only the file is there."""
+    if not sys.argv[0].endswith(".py"):
+        return text
+    python, file = Path(sys.executable).stem, sys.argv[0]
+    program = f'{python} "{file}"' if " " in file else f"{python} {file}"
+    return _COMMAND.sub(lambda found: f"{found[1]}{program} ", text)
+
+
 class LinkError(Exception):
     """A request the server refused; ``status`` is its HTTP status.
 
@@ -139,7 +152,19 @@ def post(url: str, path: str, payload: dict, key: str = "") -> dict[str, Any]:
             text, code = _detail(exc.read(), exc.code)
             raise LinkError(text, exc.code, code) from exc
     except (OSError, ValueError) as exc:
-        raise Unreachable(f"KT does not answer at {url} ({exc}).") from exc
+        raise Unreachable(
+            f"KT does not answer at {url} ({exc}).{_no_network()}"
+        ) from exc
+
+
+def _no_network() -> str:
+    """What to add where the agent's own shell may be what keeps KT away."""
+    if not os.environ.get("CODEX_THREAD_ID"):
+        return ""
+    return (
+        " If KT runs, the sandbox of Codex has no network: run the same command again "
+        "outside the sandbox."
+    )
 
 
 def _detail(body: bytes, status: int) -> tuple[str, str]:
@@ -286,7 +311,7 @@ def _show(messages: list[dict], me: str, as_json: bool) -> None:
 
 
 def _note(text: str) -> None:
-    print(text, file=sys.stderr, flush=True)
+    print(as_typed(text), file=sys.stderr, flush=True)
 
 
 def _text(args: argparse.Namespace, missing: str = "") -> str:
@@ -325,7 +350,12 @@ def join_cmd(args: argparse.Namespace) -> None:
         print(f"You are {seat['name']} in the session {seat['session']} ({kind}).")
     if place.label != seat["name"]:
         print(f"On this machine use --as {place.label}.")
-    print("Run `kt-link who` to see who is here and `kt-link skill` for how it works.")
+    print(
+        as_typed(
+            "Now read `kt-link skill`: how to talk here and to be woken by an answer. "
+            "`kt-link who` shows who is here."
+        )
+    )
 
 
 def who_cmd(args: argparse.Namespace) -> None:
@@ -452,7 +482,7 @@ def _wake_forever(place: Place, only: list[str]) -> None:
     if not thread:
         raise LinkError("--wake codex works inside a Codex session only.")
     codex = _codex_with_queue()
-    hint = (
+    hint = as_typed(
         f"kt-link has new messages. Read them: kt-link --as {place.label} wait --for 0"
     )
     cursor, first_turn = place.load()["cursor"], time.time() + _FIRST_TURN
@@ -577,7 +607,7 @@ def tools_cmd(args: argparse.Namespace) -> None:
     for tool in tools:
         print(f"{tool['name']}: {tool['description']}")
         print(f"    {json.dumps(tool['parameters'].get('properties', {}))}")
-    print(f"Run one: {_CALL.format('TOOL')}")
+    print(as_typed(f"Run one: {_CALL.format('TOOL')}"))
 
 
 def _run_tool(args: argparse.Namespace, tool: str, values: dict) -> None:
@@ -671,10 +701,16 @@ def leave_cmd(args: argparse.Namespace) -> None:
 
 
 def skill_cmd(args: argparse.Namespace) -> None:
-    print(SKILL, end="")
+    print(as_typed(SKILL), end="")
 
 
 # ── Command line ──────────────────────────────────────────────────
+
+
+def _name(word: str) -> str:
+    """A name as it was meant: in cmd.exe single quotes stay part of the word."""
+    quoted = len(word) > 1 and word[0] == word[-1] == "'"
+    return word[1:-1] if quoted else word
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -705,17 +741,21 @@ def _parser() -> argparse.ArgumentParser:
         ("ask", ask_cmd, "Write to one creature and print its answer."),
     ):
         sub = add(name, run, about)
-        sub.add_argument("to")
+        sub.add_argument("to", type=_name)
         sub.add_argument("text", nargs="?", help="standard input when left out")
     sub.add_argument("--for", dest="seconds", type=float, default=100.0)
     commands.choices["send"].add_argument(
-        "--reply", metavar="ID", help="message of the '#channel' that this answers"
+        "--reply",
+        type=_name,
+        metavar="ID",
+        help="message of the '#channel' that this answers",
     )
     sub = add("wait", wait_cmd, "End when somebody writes to you, and print it.")
     sub.add_argument("--for", dest="seconds", type=float, help="seconds at most")
     sub.add_argument(
         "--only",
         action="append",
+        type=_name,
         default=[],
         help="wake for this name or '#channel' only",
     )
@@ -728,7 +768,7 @@ def _parser() -> argparse.ArgumentParser:
         ("listen", "Hear a channel, or in the whole KT a session."),
         ("mute", "Stop hearing it."),
     ):
-        add(name, listen_cmd, about).add_argument("channel", metavar="NAME")
+        add(name, listen_cmd, about).add_argument("channel", type=_name, metavar="NAME")
     for name, about in (
         ("allow", "In the whole KT: let the tool call run that a creature waits with."),
         ("deny", "In the whole KT: refuse that call."),

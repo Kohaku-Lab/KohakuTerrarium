@@ -99,10 +99,6 @@ export default {
   "sessions.buildEmbeddings": "Embeddings erstellen",
   "sessions.rebuildEmbeddings": "Embeddings neu erstellen",
 
-  "sessionViewer.find.noIndex":
-    "Diese Sitzung hat keinen Vektor-Index. Erstelle einen, um semantische / hybride Suche zu aktivieren.",
-  "sessionViewer.find.buildEmbeddings": "Embeddings erstellen",
-
   "indexBuild.titleBuild": ({ name }) => `Embeddings erstellen — ${name}`,
   "indexBuild.titleRebuild": ({ name }) => `Embeddings neu erstellen — ${name}`,
   "indexBuild.embedderLabel": "Embedding-Modell",
@@ -279,6 +275,8 @@ export default {
   "settings.desktop.summonUnavailable":
     "Dieses Tastenkürzel konnte nicht verwendet werden. Möglicherweise belegt es eine andere App.",
   "settings.desktop.trayTitle": "Im Infobereich weiterlaufen",
+  "settings.desktop.trayGem":
+    "Hier lebt ein Gem, deshalb bleibt KT auch ohne diesen Schalter im Infobereich.",
   "settings.desktop.trayHint":
     "Beim Schließen wird das Fenster nur ausgeblendet, damit die Kreaturen weiterarbeiten. Das Symbol zeigt, was auf dich wartet; beende die App über sein Menü.",
   "settings.desktop.updateTitle": "App-Updates",
@@ -871,8 +869,6 @@ export default {
   "studio.module.hooks.group.subagent": "Sub-Agent",
   "studio.module.hooks.group.event": "Ereignisse",
   "studio.module.hooks.group.other": "Sonstige",
-  "sessionViewer.trace.turn.loadMore": "Weitere Ereignisse laden",
-  "sessionViewer.detail.title": "Einzelheiten zum Ereignis",
 
   // ─── Cluster (lab-host Multi-Node-Oberfläche) ────────────────────
   "cluster.pill.hostOnly": "LAB · nur Host",
@@ -970,6 +966,7 @@ export default {
   "chat.sendToChannel": "In Kanal {channel} senden...",
 
   "chat.messagePlaceholder": "Nachricht ...",
+  "chat.creatureGone": "{name} ist nicht mehr in dieser Sitzung",
   "chat.closeTab": "Tab {tab} schließen",
   "chat.compactContext": "Kontext verdichten",
   "chat.clearContext": "Kontext leeren",

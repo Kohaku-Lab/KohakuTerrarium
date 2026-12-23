@@ -111,9 +111,6 @@ export default {
   "sessions.buildEmbeddings": "建立嵌入向量",
   "sessions.rebuildEmbeddings": "重建嵌入向量",
 
-  "sessionViewer.find.noIndex": "此工作階段還沒有向量索引。建立後即可啟用語意 / 混合搜尋。",
-  "sessionViewer.find.buildEmbeddings": "建立嵌入向量",
-
   "indexBuild.titleBuild": ({ name }) => `建立嵌入向量 — ${name}`,
   "indexBuild.titleRebuild": ({ name }) => `重建嵌入向量 — ${name}`,
   "indexBuild.embedderLabel": "嵌入器",
@@ -357,6 +354,7 @@ export default {
   "settings.desktop.summonClear": "清除",
   "settings.desktop.summonUnavailable": "無法使用該快速鍵，可能已被其他應用程式佔用。",
   "settings.desktop.trayTitle": "在系統匣中持續執行",
+  "settings.desktop.trayGem": "這裡住著一隻 Gem，所以就算關掉這個開關，KT 也會留在系統匣。",
   "settings.desktop.trayHint":
     "關閉視窗時只會隱藏而不結束，生物會繼續工作。系統匣圖示會顯示等待你處理的項目；請從系統匣選單結束。",
   "settings.desktop.updateTitle": "應用程式更新",
@@ -612,6 +610,7 @@ export default {
   "chat.selectTab": "請選擇分頁...",
   "chat.sendToChannel": "傳送到 {channel} 頻道...",
   "chat.messagePlaceholder": "輸入訊息...",
+  "chat.creatureGone": "{name} 已不在這個工作階段",
   "chat.closeTab": "關閉 {tab} 分頁",
   "chat.compactContext": "壓縮上下文",
   "chat.clearContext": "清除上下文",
@@ -1009,8 +1008,6 @@ export default {
   "studio.module.hooks.group.subagent": "子代理",
   "studio.module.hooks.group.event": "事件",
   "studio.module.hooks.group.other": "其他",
-  "sessionViewer.trace.turn.loadMore": "載入更多事件",
-  "sessionViewer.detail.title": "事件詳情",
 
   // ── v2 巨型外殼 (macro shell) ──────────────────────────────────
   "shell.rail.openChat": "開啟聊天",

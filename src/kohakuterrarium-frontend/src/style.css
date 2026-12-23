@@ -424,6 +424,39 @@ body {
   }
 }
 
+/* The controls of Element Plus at the size of a finger, on the pages for touch
+ * and in every dialog. A switch keeps its look and takes taps from around it. */
+@media (pointer: coarse) {
+  :is(.kt-tap, .el-dialog, .el-drawer)
+    :is(.el-select__wrapper, .el-radio, .el-checkbox, input[type="range"]) {
+    min-height: 44px;
+  }
+  :is(.kt-tap, .el-dialog, .el-drawer) :is(.el-segmented__item, .el-radio-button__inner) {
+    min-height: 40px;
+  }
+  :is(.kt-tap, .el-dialog, .el-drawer) .el-switch {
+    position: relative;
+  }
+  :is(.kt-tap, .el-dialog, .el-drawer) .el-switch::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, (100% - 44px) / 2) 0;
+  }
+  :is(.el-dialog, .el-drawer) .el-button:not(.is-link, .is-text) {
+    min-height: 40px;
+  }
+  :is(.el-dialog, .el-drawer) .el-input {
+    --el-input-height: 44px;
+  }
+  .el-select-dropdown__item {
+    height: auto;
+    padding-block: 5px;
+  }
+  .el-dropdown-menu__item {
+    min-height: 44px;
+  }
+}
+
 /* Safari on iPhone and iPad zooms into a field with smaller text. */
 @supports (-webkit-touch-callout: none) {
   .kt-tap :is(input, textarea, select) {

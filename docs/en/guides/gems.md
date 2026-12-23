@@ -56,6 +56,8 @@ It also wakes when
 
 - a session it started, or chose to watch, ends its turn, fails or asks something;
 - an entry of its list is due, or a time it chose itself;
+- you put something on its list: about a minute later, once for several entries. While it
+  rests, it reads them when the rest is over;
 - a creature writes to it. Every creature sees the Gems in `group_status` and
   reaches them with `group_send`;
 - you wake it.
@@ -90,6 +92,10 @@ What a Gem found out always stands in its diary. While KT is open or in the tray
 result also rings as a notification of the app on every device that allows them; a
 click opens the Gem. Quiet hours hold results back until they are over. Both are in the
 last step of the setup and in the settings of the Gem, and so are the chat apps.
+
+In the installed desktop app, closing the window leaves KT in the tray as long as a Gem
+lives there. The setup also offers to start KT with the computer; later that is
+**Start at login** in [Settings → Desktop](desktop-app.md#tray-and-attention).
 
 ## In Discord
 

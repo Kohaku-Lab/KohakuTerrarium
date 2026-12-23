@@ -15,6 +15,7 @@ import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useSessionRenameStore } from "@/features/shell/store/sessionRename"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { projectsAPI, sessionAPI } from "@/platform/api/api"
 import { translate } from "@/platform/i18n/i18n"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
@@ -56,10 +57,6 @@ export function projectNode(project) {
 
 function stampOf(project) {
   return `${project.session_count}|${project.running_count}|${project.last_active || ""}`
-}
-
-function errorText(err) {
-  return err?.response?.data?.detail || err?.message || String(err)
 }
 
 function sessionOrderFrom(data) {
@@ -164,7 +161,7 @@ export const useProjectsStore = defineStore("projects", {
           this._reconcileSessions()
           return true
         } catch (err) {
-          if (generation === this._generation) this.error = errorText(err)
+          if (generation === this._generation) this.error = apiErrorDetail(err)
           return false
         } finally {
           if (this._inflight === task) {
@@ -288,7 +285,7 @@ export const useProjectsStore = defineStore("projects", {
             const merged = new Map(current.rows.map((row) => [row.name, row]))
             for (const [name, row] of rows) merged.set(name, row)
             current.rows = [...merged.values()]
-            current.error = errorText(err)
+            current.error = apiErrorDetail(err)
           }
         } finally {
           const current = this.sessions[id]
@@ -468,7 +465,7 @@ export const useProjectsStore = defineStore("projects", {
         await this.load({ force: true })
         return project
       } catch (err) {
-        ElMessage.error(say("lab.rail.projects.addFailed", { message: errorText(err) }))
+        ElMessage.error(say("lab.rail.projects.addFailed", { message: apiErrorDetail(err) }))
         return null
       } finally {
         this._editing--
@@ -563,7 +560,7 @@ export const useProjectsStore = defineStore("projects", {
       } catch (err) {
         this._editing--
         this._restore(before, index)
-        ElMessage.error(say("lab.rail.projects.editFailed", { message: errorText(err) }))
+        ElMessage.error(say("lab.rail.projects.editFailed", { message: apiErrorDetail(err) }))
         return false
       }
       this._editing--
@@ -592,7 +589,7 @@ export const useProjectsStore = defineStore("projects", {
       } catch (err) {
         this._editing--
         this._restore(before, index)
-        ElMessage.error(say("lab.rail.projects.editFailed", { message: errorText(err) }))
+        ElMessage.error(say("lab.rail.projects.editFailed", { message: apiErrorDetail(err) }))
         return false
       }
       this._editing--

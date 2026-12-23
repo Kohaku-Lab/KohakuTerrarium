@@ -201,7 +201,12 @@ describe("ConversationMessage", () => {
   it("expands compact summaries with pointer and native keyboard activation", async () => {
     const wrapper = mount(ConversationMessage, {
       props: {
-        message: { id: "compact-2", role: "compact", summary: "summary markdown" },
+        message: {
+          id: "compact-2",
+          role: "compact",
+          summary: "summary markdown",
+          withMemory: true,
+        },
         renderText: (content) => h(TextRenderer, { content }),
       },
     })
@@ -213,6 +218,7 @@ describe("ConversationMessage", () => {
       disclosure.attributes("aria-controls"),
     )
     expect(wrapper.get(".test-markdown").text()).toBe("summary markdown")
+    expect(disclosure.text()).toContain("memory kept word for word")
 
     await disclosure.trigger("keydown", { key: " " })
     await disclosure.trigger("click")
@@ -223,6 +229,7 @@ describe("ConversationMessage", () => {
   it.each([
     [{ status: "running" }, "Compacting context..."],
     [{ status: "skipped", reason: "under threshold" }, "Compaction skipped (under threshold)"],
+    [{ status: "skipped", reason: "too_short" }, "Compaction skipped (nothing to summarize yet)"],
     [{ status: "skipped" }, "Compaction skipped"],
     [{}, "Context Compacted (round ?)"],
   ])("renders compact status metadata safely", (fields, label) => {

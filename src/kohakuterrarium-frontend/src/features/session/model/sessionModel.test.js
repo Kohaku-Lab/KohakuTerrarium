@@ -7,7 +7,7 @@ import {
   channelMembers,
   conversationOptions,
   dockItems,
-  isGuestTab,
+  guestOfTab,
 } from "./sessionModel"
 import { SIDE_KINDS, TAB_IDS, WIDGET_IDS } from "./registry"
 
@@ -69,9 +69,9 @@ describe("conversationOptions", () => {
       ],
     }
     expect(conversationOptions(instance).map((o) => o.guest)).toEqual([false, true])
-    expect(isGuestTab(instance, "claude", "ada")).toBe(true)
-    expect(isGuestTab(instance, "root", "ada")).toBe(false)
-    expect(isGuestTab(instance, "ch:claude")).toBe(false)
+    expect(guestOfTab(instance, "claude", "ada")?.name).toBe("claude")
+    expect(guestOfTab(instance, "root", "ada")).toBe(null)
+    expect(guestOfTab(instance, "ch:claude")).toBe(null)
   })
 
   it("does not treat a creature named root as privileged by name alone", () => {

@@ -28,6 +28,7 @@ import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { useSectionLoad, useSectionTarget } from "@/features/session/settings/useSectionTarget"
 import { terrariumAPI } from "@/platform/api/api"
+import { dateText } from "@/platform/time/dateText"
 
 /** A creature's active triggers, one row each. */
 const t = useV2T()
@@ -40,7 +41,7 @@ const error = ref("")
 function formatTs(ts) {
   if (!ts) return "—"
   const d = new Date(ts)
-  return Number.isNaN(d.getTime()) ? String(ts) : d.toLocaleString()
+  return Number.isNaN(d.getTime()) ? String(ts) : dateText(d)
 }
 
 async function load(isCurrent) {

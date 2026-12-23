@@ -63,6 +63,7 @@ export function createViewRenderers({
       isFirst: !!context.isFirst,
       messageIdx: context.absoluteIndex ?? null,
       isLastAssistant: !!context.isLastAssistant,
+      endsAnswer: context.endsAnswer ?? true,
       tabId: currentSession.value?.target || '',
     })
     const details = renderDetailControls(message)

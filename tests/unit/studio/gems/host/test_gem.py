@@ -8,6 +8,7 @@ import pytest
 from kohakuterrarium.core.tools.gate import visible_tool_names
 from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.gems.rhythm.plan import GIVEN
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.manage.unattended import started_by
@@ -21,7 +22,7 @@ from kohakuterrarium.terrarium.service.direct import question_of
 from kohakuterrarium.utils.file.scope import FolderScope
 from kohakuterrarium.utils.limits import Limits
 
-from tests.helpers.gem_life import HOUR, call
+from tests.helpers.gem_life import DAY, HOUR, call
 from tests.helpers.waiting import wait_until
 
 
@@ -90,6 +91,40 @@ async def test_rest_interrupts_and_only_the_user_wakes_it(life, ruby):
     await ruby.rest()
     await ruby.rest(end=True)
     assert ruby.state() == "waiting"
+
+
+async def test_what_the_user_gives_it_wakes_it_once_but_not_out_of_a_rest(life, ruby):
+    start = life.clock.now() + 1
+    await life.pass_time(30)
+    await ruby.set_work(None, {"what": "fix the typo"})
+    await life.pass_time(40)
+    dropped = await ruby.set_work(None, {"what": "never mind"})
+    await ruby.set_work(None, {"what": "name the pages"})
+    ruby.change(lambda: ruby.folder.work.remove(dropped.id))
+    await life.pass_time(50)
+    assert life.wakes(start) == []
+    await life.pass_time(HOUR)
+    (wake,) = life.wakes(start)
+    assert wake["reasons"] == [GIVEN]
+    assert "fix the typo" in life.minds.read[-1]
+    assert "name the pages" in life.minds.read[-1]
+
+    # During a wake, which has read the list before.
+    await _hang(life, ruby)
+    life.clock._now += 5
+    await ruby.set_work(None, {"what": "one more"})
+    before = life.clock.now()
+    life.minds.release()
+    await life.pass_time(2 * 60)
+    assert [w["reasons"] for w in life.wakes(before)] == [[GIVEN]]
+
+    await ruby.rest()
+    resting = life.clock.now()
+    await ruby.set_work(None, {"what": "for tomorrow"})
+    await life.pass_time(HOUR)
+    assert life.wakes(resting) == []
+    await life.pass_time(DAY)
+    assert GIVEN in life.wakes(resting)[0]["reasons"]
 
 
 @pytest.mark.parametrize("opening", ["not yet", "opening"])

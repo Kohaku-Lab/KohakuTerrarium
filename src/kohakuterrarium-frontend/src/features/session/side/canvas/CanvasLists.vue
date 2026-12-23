@@ -38,7 +38,7 @@ import { computed } from "vue"
 
 import { changeText } from "@/features/canvas/cards/pearlText"
 import { useI18n } from "@/platform/i18n/i18n"
-import { useLocaleStore } from "@/platform/i18n/locale"
+import { CLOCK, dateText } from "@/platform/time/dateText"
 
 /** The three lists behind the canvas header: what is on the canvas, the versions of one pearl, and more actions. */
 const props = defineProps({
@@ -51,7 +51,6 @@ const props = defineProps({
 defineEmits(["entry", "remove", "version", "action"])
 
 const { t } = useI18n()
-const locale = useLocaleStore()
 
 const groups = computed(() =>
   [
@@ -73,8 +72,7 @@ function madeAt(seconds) {
   if (!seconds) return ""
   const date = new Date(seconds * 1000)
   const today = date.toDateString() === new Date().toDateString()
-  const time = { hour: "2-digit", minute: "2-digit" }
-  return date.toLocaleString(locale.current || undefined, today ? time : { month: "short", day: "numeric", ...time })
+  return dateText(date, today ? CLOCK : { month: "short", day: "numeric", ...CLOCK })
 }
 
 function versionDetail(item) {

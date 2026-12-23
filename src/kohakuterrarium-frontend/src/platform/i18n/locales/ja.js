@@ -95,10 +95,6 @@ export default {
   "sessions.buildEmbeddings": "埋め込みを構築",
   "sessions.rebuildEmbeddings": "埋め込みを再構築",
 
-  "sessionViewer.find.noIndex":
-    "このセッションにはベクトルインデックスがありません。意味検索・ハイブリッド検索を有効にするにはインデックスを構築してください。",
-  "sessionViewer.find.buildEmbeddings": "埋め込みを構築",
-
   "indexBuild.titleBuild": ({ name }) => `埋め込みを構築 — ${name}`,
   "indexBuild.titleRebuild": ({ name }) => `埋め込みを再構築 — ${name}`,
   "indexBuild.embedderLabel": "エンベッダー",
@@ -268,6 +264,8 @@ export default {
   "settings.desktop.summonUnavailable":
     "このショートカットは使用できません。他のアプリが使用している可能性があります。",
   "settings.desktop.trayTitle": "トレイで実行を続ける",
+  "settings.desktop.trayGem":
+    "ここには Gem が住んでいるので、これをオフにしても KT はトレイに残ります。",
   "settings.desktop.trayHint":
     "ウィンドウを閉じても終了せず非表示になるので、クリーチャーは動き続けます。トレイアイコンに待機中の項目が表示されます。終了はトレイのメニューから行います。",
   "settings.desktop.updateTitle": "アプリの更新",
@@ -532,6 +530,7 @@ export default {
   "chat.selectTab": "タブを選択...",
   "chat.sendToChannel": "{channel} チャンネルに送信...",
   "chat.messagePlaceholder": "メッセージを入力...",
+  "chat.creatureGone": "{name} はもうこのセッションにいません",
   "chat.closeTab": "{tab} タブを閉じる",
   "chat.compactContext": "コンテキストを圧縮",
   "chat.clearContext": "コンテキストを消去",
@@ -1329,8 +1328,6 @@ export default {
   "studio.module.hooks.group.subagent": "サブエージェント",
   "studio.module.hooks.group.event": "イベント",
   "studio.module.hooks.group.other": "その他",
-  "sessionViewer.trace.turn.loadMore": "さらにイベントを読み込む",
-  "sessionViewer.detail.title": "イベントの詳細",
 
   // ─── Cluster (lab-host マルチノード UI) ──────────────────────────
   "cluster.pill.hostOnly": "LAB · ホストのみ",

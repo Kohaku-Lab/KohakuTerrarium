@@ -3,15 +3,12 @@ import { ElMessage } from "element-plus"
 
 import { useUpdateProgressStore } from "@/features/shell/update/store/updateProgress"
 import { appUpdateAPI } from "@/features/shell/update/appUpdateApi"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 
 export const UPDATE_CHANNELS = ["stable", "beta", "nightly"]
 export const UPDATE_MODES = ["manual", "notify-on-launch", "auto-on-launch"]
 const DEFAULT_REPO = "Kohaku-Lab/KohakuTerrarium"
-
-function errorText(err, fallback) {
-  return err?.response?.data?.detail || err?.message || fallback
-}
 
 /**
  * State and actions of the self-update surface: the active install, the update
@@ -86,7 +83,7 @@ export function useAppUpdate() {
       applyState(payload)
       applySettings(payload.settings || {})
     } catch (err) {
-      error.value = errorText(err, t("software.loadFailed"))
+      error.value = apiErrorDetail(err, t("software.loadFailed"))
     } finally {
       loaded.value = true
     }
@@ -107,7 +104,7 @@ export function useAppUpdate() {
       await probeFeed()
       await load()
     } catch (err) {
-      error.value = errorText(err, t("software.checkFailed"))
+      error.value = apiErrorDetail(err, t("software.checkFailed"))
     } finally {
       busy.value = false
     }
@@ -142,7 +139,7 @@ export function useAppUpdate() {
       applySettings(echoed)
       await probeFeed()
     } catch (err) {
-      error.value = errorText(err, t("software.saveFailed"))
+      error.value = apiErrorDetail(err, t("software.saveFailed"))
     } finally {
       busy.value = false
     }
@@ -154,7 +151,7 @@ export function useAppUpdate() {
     try {
       await appUpdateAPI.startUpdate()
     } catch (err) {
-      error.value = errorText(err, t("software.updateFailed"))
+      error.value = apiErrorDetail(err, t("software.updateFailed"))
       return
     }
     progress.follow(appUpdateAPI.openProgressStream)
@@ -182,7 +179,7 @@ export function useAppUpdate() {
       ElMessage.success(t("software.rolledBack", { version: result.version }))
       await load()
     } catch (err) {
-      error.value = errorText(err, t("software.rollbackFailed"))
+      error.value = apiErrorDetail(err, t("software.rollbackFailed"))
     } finally {
       busy.value = false
     }
@@ -194,7 +191,7 @@ export function useAppUpdate() {
     try {
       await probeFeed()
     } catch (err) {
-      error.value = errorText(err, t("software.checkFailed"))
+      error.value = apiErrorDetail(err, t("software.checkFailed"))
     }
   })
 

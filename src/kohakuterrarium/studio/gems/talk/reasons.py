@@ -21,6 +21,7 @@ _WHY = {
     plan.FLOOR: "day",
     plan.RETRY: "again",
     plan.STEADY: "list",
+    plan.GIVEN: "given",
     ASKED: "asked",
     NEWS: "news",
     LETTER: "letter",

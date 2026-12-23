@@ -30,7 +30,7 @@ async def test_attach_follows_the_file_of_the_logger_and_reads_no_folder(
     monkeypatch.setattr(root, "handlers", [])
     ktlog.enable_file_logging()
     own = ktlog.current_log_path()
-    logging.getLogger("kohakuterrarium.attach_test").warning("of this process")
+    ktlog.get_logger("kohakuterrarium.attach_test").warning("of this process")
     # Another file with this process's number, as a reused number leaves behind.
     other = own.with_name(f"2099-01-01_000000_pid{os.getpid()}_other.log")
     other.write_text("[00:00:00] [m] [INFO] of another process\n", encoding="utf-8")
@@ -73,7 +73,7 @@ async def test_the_page_waits_for_the_first_line_of_a_quiet_process(
     async def wait(_seconds):
         waits.append(ktlog.current_log_path().exists())
         if len(waits) == 30:
-            logging.getLogger("kohakuterrarium.attach_test").warning("the first")
+            ktlog.get_logger("kohakuterrarium.attach_test").warning("the first")
         if len(waits) > 31:
             raise WebSocketDisconnect()
 

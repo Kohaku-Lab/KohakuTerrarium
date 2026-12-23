@@ -573,7 +573,7 @@ assert env.output.all_text == "..."
 
 - **Module not found。** `module:` 路徑是相對於生物資料夾。如果會有歧義就用絕對路徑。
 - **工具沒出現在 prompt 裡。** 跑 `kt info path/to/creature`。八成是被默默拒絕了：確認 YAML 裡 `class:` 的值跟模組實際的 class 名稱有對上。(YAML key 是 `class`、不是 `class_name`；外掛為了向後相容也接 `class_name`，但 tool / input / output / trigger / 子代理都要用 `class`。)
-- **`needs_context=True` 但測試裡 `context` 是 `None`。** `TestAgentBuilder` 會提供 context；如果要用頻道或草稿區，確認你有呼叫 `.with_session(...)`。
+- **`needs_context=True` 但測試裡 `context` 是 `None`。** `TestAgentBuilder` 會提供 context；如果要用頻道或記憶，確認你有呼叫 `.with_session(...)`。
 - **觸發器不會 resume。** 在類別設 `resumable = True` 並實作 `to_resume_dict()`。
 
 ## 延伸閱讀

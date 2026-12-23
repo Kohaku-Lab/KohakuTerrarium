@@ -33,10 +33,13 @@ FLOOR = "a new day"
 FIRST = "your first wake-up"
 RETRY = "again, because the last wake did not finish"
 STEADY = "your list has open entries"
+GIVEN = "the user put something new on your list"
 NO_REASON = "no reason noted"
 CHOSEN = "you chose this time: "
 DUE = " is due: "
 SHORTEST_PAUSE_S = 60
+# So long after the last change, several entries wake it once.
+GIVEN_AFTER_S = 60
 
 
 @dataclass(frozen=True)
@@ -75,6 +78,10 @@ def causes(gem: Gem, items: Iterable[WorkItem], now: float) -> Iterator[Cause]:
     if state.chosen_at is not None:
         at = max(state.chosen_at, last_wake + SHORTEST_PAUSE_S)
         yield Cause(at, CHOSEN + (state.chosen_for or NO_REASON))
+    items = list(items)
+    given = [item.changed for item in items if _is_given(item, last_wake)]
+    if given:
+        yield Cause(max(given) + GIVEN_AFTER_S, GIVEN)
     steady = settings.rhythm == "steady"
     for item in items:
         if not item.is_open:
@@ -87,6 +94,12 @@ def causes(gem: Gem, items: Iterable[WorkItem], now: float) -> Iterator[Cause]:
         at = next_by_rule(item.wake, min(item.woken_until, latest), zone)
         if at is not None:
             yield Cause(at, item.id + DUE + item.what, item.id)
+
+
+def _is_given(item: WorkItem, last_wake: float) -> bool:
+    """Whether the user wrote it down since then, and nobody took it up yet."""
+    by_user = item.source == item.changed_by == "user"
+    return by_user and item.is_open and not item.wake and item.created > last_wake
 
 
 def next_wake(gem: Gem, items: Iterable[WorkItem], now: float) -> Cause:

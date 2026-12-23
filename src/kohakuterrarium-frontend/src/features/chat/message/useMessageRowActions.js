@@ -12,6 +12,7 @@ import {
   validateAttachment,
 } from "@/features/chat/composer/chatAttachments"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { answerText, rowText } from "./answers.js"
 import { snapshotContent } from "./contentSnapshot.js"
 import { useMessageActions } from "./messageActions.js"
 import { fitPicture, isPictureOver } from "./pictureFit.js"
@@ -144,17 +145,15 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
   }
 
   function copyAssistantText() {
-    // Real message copy body: text parts only, so tool cards / media never leak
-    // into the clipboard.
-    let text = ""
-    if (props.message.parts) {
-      for (const part of props.message.parts) {
-        if (part.type === "text" && part.content) text += part.content
-      }
-    } else if (props.message.content) {
-      text = props.message.content
-    }
-    return _writeClipboard(text)
+    return _writeClipboard(wholeAnswer())
+  }
+
+  /** What the answer that ends at this row says, or the row alone when its place is not known. */
+  function wholeAnswer() {
+    const rows = chat?.messagesByTab?.[messageTab.value]
+    const index = props.messageIdx
+    const known = rows?.[index] && logicalKey(rows[index]) === logicalKey(props.message)
+    return known ? answerText(rows, index) : rowText(props.message)
   }
 
   function startEdit() {
@@ -456,6 +455,7 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
     ownsBranchOperation,
     copyMessage,
     copyAssistantText,
+    wholeAnswer,
     startEdit,
     cancelEdit,
     onEditFileChange,

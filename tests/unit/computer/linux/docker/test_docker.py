@@ -1,6 +1,7 @@
 """The Docker place: its state in words, and the containers it makes and removes."""
 
 import asyncio
+import csv
 import json
 import re
 import sys
@@ -186,6 +187,16 @@ async def test_a_desk_without_folder_and_network_reaches_neither(fake):
     create = fake.last("create")
     assert "--mount" not in create
     assert create[create.index("--network") + 1] == "none"
+
+
+@pytest.mark.parametrize("folder", ["plain", "a, b", 'say "hi", twice'])
+async def test_the_project_folder_is_mounted_whatever_its_name(fake, folder):
+    path = Path("projects", folder)
+    await DockerPlace().open(Desk("s1", "alice", path))
+    create = fake.last("create")
+    # Docker reads the value of --mount as one line of CSV
+    (fields,) = csv.reader([create[create.index("--mount") + 1]])
+    assert fields == ["type=bind", f"source={path}", f"target={place.WORK_FOLDER}"]
 
 
 async def test_two_connections_at_once_create_one_container(fake):

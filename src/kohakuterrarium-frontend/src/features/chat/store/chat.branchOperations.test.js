@@ -99,6 +99,15 @@ describe("chat branch operation state", () => {
     expect(chat.branchOperationByTab).toEqual({})
   })
 
+  it("an error without an edit in flight is no failed edit of every message", () => {
+    const chat = useChatStore()
+    chat.tabs = ["main"]
+    chat.messagesByTab = { main: [{ id: "u1", role: "user", content: "hi" }] }
+    chat._onMessage({ type: "error", source: "main", content: "not found" })
+    expect(chat.messagesByTab.main.at(-1)).toMatchObject({ role: "error", content: "not found" })
+    expect(chat.branchOperationErrorByTab.main).toBeUndefined()
+  })
+
   it("keeps operations independent across creature tabs", () => {
     const chat = useChatStore()
     chat._setBranchOperation("alpha", { type: "edit", phase: "starting" })

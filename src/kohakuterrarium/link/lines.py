@@ -1,25 +1,17 @@
-"""The lines a user gives to an agent outside KT so that it can join."""
+"""The text a user pastes into the chat with an agent outside KT so that it joins."""
 
-from dataclasses import dataclass
+_TEXT = """\
+Join my KohakuTerrarium (KT) with this command, then do what it prints:
 
-from kohakuterrarium.link.client import DEFAULT_URL
+kt-link join {code} --at {at}
 
+If your shell has no kt-link command, get the program first and write "python kt-link.py" \
+wherever it says kt-link (python3 where there is no python):
 
-@dataclass(frozen=True)
-class JoinLines:
-    """``join`` is for a machine with KT; ``fetch`` then ``run`` for one with only Python."""
-
-    join: str
-    fetch: str
-    run: str
+python -c "import urllib.request as r; r.urlretrieve('{at}/api/link/kt-link.py', 'kt-link.py')"
+"""
 
 
-def join_lines(code: str, address: str) -> JoinLines:
-    """``address``: where the agent reaches the server; ``join`` leaves the usual one out."""
-    at = address.rstrip("/")
-    named = "" if at == DEFAULT_URL else f" --at {at}"
-    return JoinLines(
-        join=f"kt-link join {code}{named}",
-        fetch=f"curl -fsSO {at}/api/link/kt-link.py",
-        run=f"python kt-link.py join {code} --at {at}",
-    )
+def invitation_text(code: str, address: str) -> str:
+    """``address``: where the agent reaches the server."""
+    return _TEXT.format(code=code, at=address.rstrip("/"))

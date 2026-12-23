@@ -8,13 +8,13 @@ This is the user's side; the invited agent uses ``kt-link``.
 import argparse
 import os
 import sys
+import textwrap
 import time
 from typing import Any
 
 import httpx
 
 from kohakuterrarium.cli.serve import _current_runtime, loopback_url
-from kohakuterrarium.link.lines import join_lines
 
 
 class _Failed(Exception):
@@ -73,19 +73,17 @@ def _invite(url: str, session: str, args: argparse.Namespace) -> None:
         url,
         "POST",
         f"sessions/{session}/guests/invitations",
-        json={"privileged": args.privileged},
+        json={"privileged": args.privileged, "at": args.at or url},
     )
-    kind = "privileged" if made["privileged"] else "normal"
-    _give(made, (args.at or url).rstrip("/"), kind)
+    _give(made, "privileged" if made["privileged"] else "normal", args)
 
 
-def _give(made: dict[str, Any], address: str, kind: str) -> None:
-    lines = join_lines(made["code"], address)
-    print(f"Give this to the agent ({kind}, once, within 10 minutes):\n")
-    print(f"  {lines.join}\n")
-    print("On a machine without KT it first needs the program:\n")
-    print(f"  {lines.fetch}")
-    print(f"  {lines.run}")
+def _give(made: dict[str, Any], kind: str, args: argparse.Namespace) -> None:
+    print("Paste this into your chat with the agent, and add what you want from it")
+    print(f"({kind}, works once, within 10 minutes):\n")
+    print(textwrap.indent(made["text"], "  "))
+    if not args.at:
+        print("For an agent on another machine: --at http://ADDRESS:PORT")
 
 
 def _list(url: str, session: str, args: argparse.Namespace) -> None:
@@ -127,8 +125,8 @@ def _named(wanted: str, guests: list[dict[str, Any]], key: str) -> dict[str, Any
 
 
 def _invite_to_kt(url: str, args: argparse.Namespace) -> None:
-    made = _request(url, "POST", "symbionts/invitations")
-    _give(made, (args.at or url).rstrip("/"), "manages the whole KT")
+    made = _request(url, "POST", "symbionts/invitations", json={"at": args.at or url})
+    _give(made, "manages the whole KT", args)
 
 
 def _with_key(found: dict[str, Any]) -> list[dict[str, Any]]:
