@@ -5,8 +5,10 @@ from typing import Any
 from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     list_all,
+    missing_provider,
     profile_to_identifier,
     set_default_model,
+    unresolved_model,
 )
 from kohakuterrarium.studio.identity.llm.profiles import (
     get_profile_for_identifier,
@@ -36,6 +38,8 @@ def resolve_and_set_default(name: str) -> tuple[str, str | None]:
         profile = get_profile_for_identifier(name)
     except ValueError as e:
         return "", str(e)
+    if not profile and missing_provider(name):
+        return "", str(unresolved_model(name))
     if not profile:
         return "", f"Preset not found: {name}"
     # Round-trip the variation selections too; rebuilding "provider/name" by

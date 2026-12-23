@@ -955,8 +955,19 @@ Return metadata for every provider-native built-in tool:
 
 #### `DELETE /api/settings/backends/{name}`
 
-Response: `{"status": "deleted", "name"}`. Built-in backends cannot be
+Deletes a provider of the user and its key. Built-in backends cannot be
 deleted (`400`).
+
+- Query: `presets` (default `false`). With `true` the provider's presets are
+  deleted too, and with them the default model and the sub-agent and child
+  models that named one of them. Without it the presets stay in the list with
+  `provider_missing: true` and work again when a provider of that name is added.
+- Response: `{"status": "deleted", "name", "presets": [], "kept_presets": [], "without_model": []}`.
+  `presets` are the deleted ones and `kept_presets` those without a provider now,
+  as `provider/name`. `without_model` lists every setting that named one of them
+  and finds no model now, as `{"kind", "name", "model"}`; `kind` is `default`,
+  `subagent`, `child`, `summary`, `plugin`, `tool` or `gem`.
+- A running session keeps the model it has.
 
 ### Profiles
 

@@ -18,7 +18,10 @@ from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
-from kohakuterrarium.laboratory.identity_cache import IdentityCache
+from kohakuterrarium.laboratory.identity_cache import IdentityCache, IdentityNotFound
+from kohakuterrarium.llm.presets.store import clear_remote_presets
+from kohakuterrarium.llm.profiles.backends import clear_remote_backends
+from kohakuterrarium.llm.profiles.resolve import get_profile
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -601,6 +604,31 @@ class TestPrewarmIdentity:
             assert cache.names == ["qwen/shared", "qwen/shared"]
         finally:
             await engine.shutdown()
+
+    async def test_a_preset_the_host_deleted_is_forgotten(self):
+        """A worker that used it before does not go on with its old copy."""
+
+        class _Host(_RecordingIdentityCache):
+            async def get_profile(self, name):
+                if self._profile is None:
+                    raise IdentityNotFound(name)
+                return self._profile
+
+        cache = _Host({"model": "m", "provider": "acme", "backend_type": "openai"})
+        adapter = await _make_adapter()
+        adapter._identity_cache = cache
+        try:
+            for selector in ("acme/fast", "acme/big"):
+                await adapter._prewarm_profile_by_selector(selector)
+                assert get_profile(selector) is not None
+            cache._profile = None
+            await adapter._prewarm_profile_by_selector("acme/fast@effort=low")
+            assert get_profile("acme/fast") is None
+            assert get_profile("acme/big") is not None
+        finally:
+            clear_remote_presets()
+            clear_remote_backends()
+            await adapter._engine.shutdown()
 
     async def test_prewarm_falls_back_to_model_prefix(self):
         engine = await TestTerrariumBuilder().build()
