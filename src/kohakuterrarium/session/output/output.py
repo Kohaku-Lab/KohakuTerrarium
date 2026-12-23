@@ -474,6 +474,7 @@ class SessionOutput(
             self._persist_turn_snapshot(
                 messages, branch_tag, state_kwargs, saved_compact_state
             )
+        self._saving_turn_ended()
 
     def save_scratchpad(self) -> None:
         """Queue the current scratchpad snapshot for persistence.

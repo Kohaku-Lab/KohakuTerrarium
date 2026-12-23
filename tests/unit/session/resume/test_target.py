@@ -48,7 +48,7 @@ def test_a_noted_path_finds_the_file_in_use(tmp_path):
     store.close(update_status=False)
     assert current_file(old) == current_file(tmp_path / "a.kohakutr.v3") == old
     saved(new).close(update_status=False)
-    (tmp_path / "a.kohakutr.v99").touch()
+    (tmp_path / "a.kohakutr-v99").touch()
     (tmp_path / "a-fork.kohakutr-v4").touch()
     assert current_file(str(old)) == current_file(new) == new
     old.unlink()
@@ -112,7 +112,7 @@ def test_version_companions_prefer_latest_supported_explicit_file(tmp_path):
     stores = [
         saved(base),
         saved(tmp_path / "saved.kohakutr.v2"),
-        saved(tmp_path / "saved.kohakutr.v99"),
+        saved(tmp_path / "saved.kohakutr-v99"),
     ]
     try:
         stores[0].meta["format_version"] = 1

@@ -118,7 +118,13 @@ one from its readable rows and the file of the older format. `older.py` keeps wh
 an older KT wrote into the old file of a converted session as a session of its own.
 Each of these leaves a `file_note` event (`note.py`, texts in
 `session/file_note.py`), one line in every
-view of the history. Values that are cut short inside a text cannot be told from
+view of the history.
+
+Only SQLite's own words for damage count (`is_corruption`): a file that is locked,
+busy, not permitted or on a full disk is never repaired. A session opened to be
+continued is looked through as a whole (`PRAGMA quick_check`, about 0.2 seconds for
+200 MB); a file that is only read is not. A write that fails later is shown in the
+chat at once (`session/output/saving.py`). Values that are cut short inside a text cannot be told from
 whole ones.
 
 ## What a commit costs

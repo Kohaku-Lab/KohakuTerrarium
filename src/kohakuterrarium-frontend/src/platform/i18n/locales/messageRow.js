@@ -46,7 +46,8 @@ export default {
       "The file of this session was damaged. Everything that could still be read is here.",
     "chat.fileNote.damagedWithOld":
       "The file of this session was damaged. What could still be read, and what the older file has, is here.",
-    "chat.fileNote.notSaved": "This session could not be saved: {error}. What is said from here on may be missing when it is opened again.",
+    "chat.fileNote.notSaved":
+      "This session could not be saved: {error}. What is said from here on may be missing when it is opened again.",
     "chat.fileNote.unreadable": "Part of this session could not be read:",
     "chat.fileNote.entries": ({ count }) =>
       `${count} ${count === 1 ? "entry of the history" : "entries of the history"}`,
@@ -108,7 +109,8 @@ export default {
     "chat.fileNote.damaged": "這個工作階段的檔案損壞了。還能讀取的內容都在這裡。",
     "chat.fileNote.damagedWithOld":
       "這個工作階段的檔案損壞了。還能讀取的內容，加上舊檔案裡的內容，都在這裡。",
-    "chat.fileNote.notSaved": "這個工作階段無法儲存：{error}。從這裡開始的對話，下次開啟時可能不在。",
+    "chat.fileNote.notSaved":
+      "這個工作階段無法儲存：{error}。從這裡開始的對話，下次開啟時可能不在。",
     "chat.fileNote.unreadable": "這個工作階段有一部分無法讀取：",
     "chat.fileNote.entries": "{count} 筆歷史紀錄",
     "chat.fileNote.others": "{count} 筆其他紀錄",
@@ -228,7 +230,8 @@ export default {
       "このセッションのファイルは破損していました。読み取れた内容はすべてここにあります。",
     "chat.fileNote.damagedWithOld":
       "このセッションのファイルは破損していました。読み取れた内容と、古いファイルの内容がここにあります。",
-    "chat.fileNote.notSaved": "このセッションを保存できませんでした：{error}。ここから先の会話は、次に開いたときに残っていない可能性があります。",
+    "chat.fileNote.notSaved":
+      "このセッションを保存できませんでした：{error}。ここから先の会話は、次に開いたときに残っていない可能性があります。",
     "chat.fileNote.unreadable": "このセッションの一部を読み取れませんでした：",
     "chat.fileNote.entries": "履歴 {count} 件",
     "chat.fileNote.others": "その他の記録 {count} 件",
@@ -289,7 +292,8 @@ export default {
       "이 세션의 파일이 손상되었습니다. 읽을 수 있는 내용은 모두 여기에 있습니다.",
     "chat.fileNote.damagedWithOld":
       "이 세션의 파일이 손상되었습니다. 읽을 수 있는 내용과 이전 파일의 내용이 여기에 있습니다.",
-    "chat.fileNote.notSaved": "이 세션을 저장할 수 없습니다: {error}. 이후의 대화는 다음에 열 때 없을 수 있습니다.",
+    "chat.fileNote.notSaved":
+      "이 세션을 저장할 수 없습니다: {error}. 이후의 대화는 다음에 열 때 없을 수 있습니다.",
     "chat.fileNote.unreadable": "이 세션의 일부를 읽을 수 없습니다:",
     "chat.fileNote.entries": "기록 {count}개",
     "chat.fileNote.others": "기타 기록 {count}개",
@@ -353,7 +357,8 @@ export default {
       "Die Datei dieser Sitzung war beschädigt. Alles, was noch lesbar war, ist hier.",
     "chat.fileNote.damagedWithOld":
       "Die Datei dieser Sitzung war beschädigt. Was noch lesbar war und was die ältere Datei enthält, ist hier.",
-    "chat.fileNote.notSaved": "Diese Sitzung konnte nicht gespeichert werden: {error}. Was ab hier gesagt wird, fehlt vielleicht, wenn sie wieder geöffnet wird.",
+    "chat.fileNote.notSaved":
+      "Diese Sitzung konnte nicht gespeichert werden: {error}. Was ab hier gesagt wird, fehlt vielleicht, wenn sie wieder geöffnet wird.",
     "chat.fileNote.unreadable": "Ein Teil dieser Sitzung war nicht lesbar:",
     "chat.fileNote.entries": ({ count }) =>
       `${count} ${count === 1 ? "Eintrag des Verlaufs" : "Einträge des Verlaufs"}`,

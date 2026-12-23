@@ -346,7 +346,7 @@ def test_a_rebuild_gives_the_space_of_the_former_index_back(tmp_path):
 def test_original_archive_format_gate_allows_retry(tmp_path):
     path = tmp_path / "session.kohakutr"
     seed(path)
-    future = Path(f"{path}.v{FORMAT_VERSION + 1}")
+    future = Path(f"{path}-v{FORMAT_VERSION + 1}")
     future.write_bytes(b"future sentinel")
     before = digest(path)
     with pytest.raises(SessionFormatError, match=f"format v{FORMAT_VERSION + 1}"):
@@ -367,7 +367,7 @@ def test_symlink_archive_families_and_writer_locks(tmp_path):
         pytest.skip("file symlinks unavailable")
     original = events(path)
     for target in (alias, path):
-        future = Path(f"{target}.v{FORMAT_VERSION + 1}")
+        future = Path(f"{target}-v{FORMAT_VERSION + 1}")
         future.write_bytes(b"future sentinel")
         with pytest.raises(SessionFormatError, match=f"format v{FORMAT_VERSION + 1}"):
             rebuild_history_index(alias)

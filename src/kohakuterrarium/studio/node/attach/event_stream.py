@@ -485,6 +485,8 @@ _STREAM_METADATA_KEYS = (
     "page",
     # Why a Gem woke up.
     "why",
+    # A line about the session's own file.
+    "note",
     "drive_id",
     "drive_kind",
     "delivery_reason",

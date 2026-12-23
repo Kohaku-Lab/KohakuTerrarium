@@ -4996,7 +4996,7 @@ const _chatStoreOptions = {
       }
 
       if (at === "file_note") {
-        msgs.push({ id: "note_" + Date.now(), role: "file_note", note: data, timestamp: "" })
+        msgs.push({ id: "note_" + Date.now(), role: "file_note", note: data.note, timestamp: "" })
         return
       }
 

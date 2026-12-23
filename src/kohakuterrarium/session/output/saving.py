@@ -11,9 +11,10 @@ logger = get_logger(__name__)
 
 
 class SavingWatchMixin:
-    """Shows a line in the chat when a write to the session file fails, once a turn.
+    """Shows a line in the chat when writes to the session file begin to fail.
 
-    The line is a ``file_note``. It is recorded like others when the file takes it.
+    The line is a ``file_note``, recorded like others when the file takes it. The next
+    one comes only after a turn that was saved.
     """
 
     _agent: Any
@@ -21,6 +22,7 @@ class SavingWatchMixin:
 
     def _init_saving_watch(self) -> None:
         self._told_unsaved = False
+        self._failing = False
         self._loop: asyncio.AbstractEventLoop | None = None
         self._unwatch: Callable[[], None] | None = None
         self._watch_saving()
@@ -40,10 +42,14 @@ class SavingWatchMixin:
 
     def _saving_turn_started(self) -> None:
         self._loop = asyncio.get_running_loop()
-        self._told_unsaved = False
+
+    def _saving_turn_ended(self) -> None:
+        self._told_unsaved = self._told_unsaved and self._failing
+        self._failing = False
 
     def _not_saved(self, error: Exception) -> None:
         """Tell of a failed write; any thread may call it."""
+        self._failing = True
         if self._told_unsaved or self._loop is None:
             return
         self._told_unsaved = True
@@ -56,4 +62,6 @@ class SavingWatchMixin:
         router = getattr(self._agent, "output_router", None)
         if router is not None:
             note = {"kind": NOT_SAVED, "error": error}
-            router.notify_activity(FILE_NOTE, file_note_text(note), metadata=note)
+            router.notify_activity(
+                FILE_NOTE, file_note_text(note), metadata={"note": note}
+            )

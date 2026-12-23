@@ -199,7 +199,7 @@ class TestEnsureLatestVersion:
         assert out == v
 
     def test_all_files_too_new(self, tmp_path, monkeypatch):
-        future = tmp_path / "a.kohakutr.v999"
+        future = tmp_path / "a.kohakutr-v999"
         future.write_bytes(b"")
         with pytest.raises(ValueError):
             ensure_latest_version(future)

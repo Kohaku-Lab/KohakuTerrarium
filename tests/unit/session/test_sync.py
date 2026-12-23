@@ -767,6 +767,17 @@ class TestMirrorCatchesUp:
         assert mirror.store_for("s").meta["cluster_members"] == ["current"]
         tee.detach()
 
+    async def test_a_controller_that_knows_no_format_4_can_go_on(self, pair):
+        """It gives its copy the format it is told, and refuses one it does not know."""
+        store, _mirror, link = pair
+        link.open.set()
+        store.meta["format_version"] = 4
+        tee = SessionEventTee("s", store, link)
+        tee.attach()
+        await wait_until(lambda: link.metas, timeout=5, what="metadata")
+        assert link.metas[0]["format_version"] == 3
+        tee.detach()
+
     async def test_attached_agents_keep_their_own_namespace(self, pair):
         store, mirror, link = pair
         link.open.set()

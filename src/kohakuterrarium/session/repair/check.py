@@ -11,6 +11,7 @@ from kohakuterrarium.session.vault.read import wal_path
 
 _MAGIC = b"SQLite format 3\0"
 _HEADER = 100
+_READ_AT_ONCE = 1 << 20
 # SQLITE_CORRUPT and SQLITE_NOTADB, and their words where Python gives no number.
 _CORRUPT = frozenset({11, 26})
 _CORRUPT_WORDS = ("malformed", "not a database")
@@ -64,6 +65,17 @@ def looks_broken(path: Path) -> bool:
     return counted and size < pages * (0x10000 if page_size == 1 else page_size)
 
 
+def _bring_into_memory(path: Path) -> None:
+    """Have the system read ``path`` in one go; SQLite asks for one small page at a time."""
+    try:
+        with path.open("rb", buffering=0) as file:
+            while file.read(_READ_AT_ONCE):
+                pass
+    except OSError:
+        # SQLite says what is wrong with it.
+        pass
+
+
 def is_sound(path: Path) -> bool:
     """Whether SQLite finds the whole file in order.
 
@@ -73,6 +85,7 @@ def is_sound(path: Path) -> bool:
     key, mark = str(path), file_mark(path)
     if mark is not None and _sound.get(key) == mark:
         return True
+    _bring_into_memory(path)
     try:
         uri = f"{path.resolve().as_uri()}?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as db:

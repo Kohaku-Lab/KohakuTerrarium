@@ -153,7 +153,7 @@ command palette covers the same actions.
 
 ## Opening files and folders
 
-The installers register `.kohakutr` session files with the app. Opening one (double-click,
+The installers register `.kohakutr` and `.kohakutr-v4` session files with the app. Opening one (double-click,
 or `KohakuTerrarium <file>`) copies it into your saved sessions under a free name and
 shows its history; if the app is already running, that window handles it. Passing a
 folder (`KohakuTerrarium <folder>`) opens the new-session dialog with that folder as the

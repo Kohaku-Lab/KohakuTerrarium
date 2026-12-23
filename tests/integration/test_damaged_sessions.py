@@ -28,6 +28,7 @@ from kohakuterrarium.session.repair.salvage import salvage
 from kohakuterrarium.session.resume.open import open_store_with_migration
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.typed_inputs import left_waiting, take
+from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.studio.persistence.import_file import import_session_file
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
@@ -419,15 +420,20 @@ async def test_a_save_that_fails_is_told_at_once_and_tried_again(tmp_path):
                 "CREATE TRIGGER full BEFORE INSERT ON events "
                 "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"
             )
-            seen = [event async for event in creature.agent.run_stream("not saved")]
+            frames = asyncio.Queue()
+            page = StreamOutput("alice", frames, [], agent=creature.agent)
+            creature.agent.output_router.add_secondary(page)
+            for words in ("not saved", "nor this"):
+                assert (await creature.agent.run(words)).ok
             db.execute("DROP TRIGGER full")
-        notes = [e for e in seen if getattr(e, "kind", "") == "file_note"]
-        assert [note.metadata["kind"] for note in notes] == ["not_saved"]
-        assert "the disk is full" in notes[0].metadata["error"]
-        assert seen[-1].result.ok
+        sent = [frames.get_nowait() for _ in range(frames.qsize())]
+        notes = [f["note"] for f in sent if f.get("activity_type") == "file_note"]
+        assert [note["kind"] for note in notes] == ["not_saved"]
+        assert "the disk is full" in notes[0]["error"]
 
-    had, _ = await _write(path, "the last question")
-    assert had == [*FIRST, "not saved"]
+    had, notes = await _write(path, "the last question")
+    assert had == [*FIRST, "not saved", "nor this"]
+    assert [note["kind"] for note in notes] == ["not_saved"]
 
 
 async def test_what_is_written_during_the_conversion_arrives(tmp_path, monkeypatch):

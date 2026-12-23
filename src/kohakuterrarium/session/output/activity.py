@@ -76,7 +76,7 @@ class SessionActivityMixin:
             )
 
     def _handle_file_note(self, name: str, detail: str, metadata: dict) -> None:
-        self._record(FILE_NOTE, metadata, in_turn=False)
+        self._record(FILE_NOTE, metadata["note"], in_turn=False)
 
     def _skip_activity(self, name: str, detail: str, metadata: dict) -> None:
         """An activity that is only for whoever watches now."""
