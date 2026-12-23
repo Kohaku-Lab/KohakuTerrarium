@@ -332,7 +332,8 @@ whole graph, except on other privileged nodes. The full rules are in
 [privileged node](../concepts/multi-agent/privileged-node.md#who-may-do-what).
 They reach members on other machines too. While a machine is away its members can
 be removed, stopped, paused and killed and its channels removed, which it does when it
-is back; nothing else is changed there.
+is back; until then starting or resuming a member takes that back. Nothing else is
+changed there.
 
 - **`send_channel`**: Broadcast a message to a channel the caller is
   wired to send on. A privileged creature sends on every channel of its group,
