@@ -55,6 +55,7 @@ async function discoverLocalKt({
   isPidAlive = () => true,
   probe,
   verifyProbe = async () => true,
+  joinApp = async () => null,
   selectStrictCandidate = async (candidates) => candidates[0],
   ports = Array.from({ length: 50 }, (_, index) => 8001 + index),
   concurrency = 25,
@@ -90,6 +91,8 @@ async function discoverLocalKt({
       } catch {}
     }
   }
+  const app = await joinApp()
+  if (app) return app
   if (away) return away
   if (strictCandidates.length) {
     const selected = await selectStrictCandidate(strictCandidates)
