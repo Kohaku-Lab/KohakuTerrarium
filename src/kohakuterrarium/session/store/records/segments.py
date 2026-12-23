@@ -5,12 +5,12 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from copy import deepcopy
 from dataclasses import dataclass, field
+from functools import cache
 from hashlib import blake2b
 from typing import Any
 
-from kohakuvault import DataPacker
-
 from kohakuterrarium.session.vault.io import key_text, scan_keys
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -24,7 +24,7 @@ ATTEMPTS = 5
 _GONE = b""
 # Fields of a row that only this module uses.
 _OWN_FIELDS = frozenset({"parts", "at", "held", "count"})
-_PACK = DataPacker("msgpack")
+_new_packer = deferred("kohakuvault:DataPacker")
 
 # One stored piece: the name of a segment, or messages kept in the row itself.
 Part = str | list
@@ -34,10 +34,15 @@ class MissingSegmentError(ValueError):
     """A row names a segment that the file does not hold."""
 
 
+@cache
+def _packer() -> Any:
+    return _new_packer("msgpack")
+
+
 def _pack(messages: list[dict]) -> tuple[str, Any]:
     """The name of a segment and the value stored under it."""
     try:
-        value: Any = _PACK.pack(messages)
+        value: Any = _packer().pack(messages)
         data = value
     except ValueError:
         # Values msgpack has no form for are left to the table's own packing.
@@ -51,7 +56,7 @@ def _size(value: Any) -> int:
 
 
 def _unpack(value: Any) -> list[dict]:
-    return _PACK.unpack(value, 0) if isinstance(value, bytes) else value
+    return _packer().unpack(value, 0) if isinstance(value, bytes) else value
 
 
 @dataclass(slots=True)
