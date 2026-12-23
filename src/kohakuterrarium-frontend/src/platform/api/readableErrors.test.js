@@ -1,0 +1,38 @@
+import axios, { AxiosError } from "axios"
+import { afterEach, expect, it } from "vitest"
+
+import { sayWhyRequestsFail } from "@/platform/api/readableErrors"
+
+afterEach(() => document.documentElement.removeAttribute("lang"))
+
+async function failure(response, code = "ERR_BAD_REQUEST") {
+  const client = axios.create()
+  client.defaults.adapter = (config) =>
+    Promise.reject(
+      new AxiosError("Request failed with status code 500", code, config, null, response),
+    )
+  sayWhyRequestsFail(client)
+  return client.get("/x").catch((error) => error)
+}
+
+it.each([
+  [{ status: 409, data: { detail: "The name is taken" } }, "The name is taken"],
+  [{ status: 409, data: { detail: { code: "busy", message: "It is busy" } } }, "It is busy"],
+  [{ status: 422, data: { detail: [{ msg: "Field required" }] } }, "Field required"],
+  [{ status: 500, data: "<html>" }, "The server answered with error 500."],
+])("the message of %j is %j", async (response, text) => {
+  const error = await failure(response)
+  expect(error.message).toBe(text)
+  expect(error.response).toBe(response)
+})
+
+it("says in the page's language that nothing answered", async () => {
+  document.documentElement.lang = "zh-TW"
+  expect((await failure(undefined, "ERR_NETWORK")).message).toBe("連不到伺服器。")
+  expect((await failure(undefined, "ECONNABORTED")).message).toBe("伺服器太久沒有回應。")
+})
+
+it("leaves a cancelled request as it is", async () => {
+  const error = await failure(undefined, "ERR_CANCELED")
+  expect(error.message).toBe("Request failed with status code 500")
+})
