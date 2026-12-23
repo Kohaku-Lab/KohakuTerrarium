@@ -66,7 +66,7 @@ const { t } = useI18n()
 const room = useSessionRoom()
 const { back, alone } = useTouchBack()
 const { columns } = useShellKind()
-const title = useSessionTitle({ target: () => ctx.instanceId.value })
+const title = useSessionTitle({ target: () => ctx.instanceId.value, given: () => [ctx.instance.value?.config_name, ctx.instance.value?.creatures?.[0]?.name] })
 useSessionDrives(ctx, { poll: true })
 
 const askingKey = ref("")
@@ -75,6 +75,6 @@ const waiters = computed(() => waitersOf(asks.value))
 const rows = computed(() => conversationRows(ctx.instance.value, ctx.chat))
 const away = computed(() => ctx.instance.value?.status === "away")
 const state = computed(() => (away.value ? "away" : sessionState(rows.value)))
-const name = computed(() => title.label.value || ctx.instance.value?.config_name || ctx.instance.value?.creatures?.[0]?.name || ctx.instanceId.value)
+const name = title.name
 const line = computed(() => (asks.value.length ? waitLine(asks.value[0], name.value, t) : away.value ? t("machine.awayShort") : rosterPending(ctx.instance.value) ? t("touch.session.loading") : t(...stateLine(rows.value))))
 </script>

@@ -3,6 +3,7 @@
 import pytest
 
 from kohakuterrarium.cli.entry import ui
+from kohakuterrarium.studio.setup.start import OWN_CREATURE
 
 
 class _Terminal:
@@ -50,13 +51,21 @@ def test_yes_installs_the_starter_and_opens_the_launcher_again(monkeypatch, answ
     assert len(t.questions) == 1
 
 
-@pytest.mark.parametrize("answer", ["n", "what", EOFError(), KeyboardInterrupt()])
+@pytest.mark.parametrize(
+    "answer, runs",
+    [
+        ("n", [OWN_CREATURE]),
+        ("what", [OWN_CREATURE]),
+        (EOFError(), []),
+        (KeyboardInterrupt(), []),
+    ],
+)
 def test_anything_else_installs_nothing_and_leaves_the_command(
-    monkeypatch, capsys, answer
+    monkeypatch, capsys, answer, runs
 ):
     t = _Terminal(monkeypatch, [NOTHING], answer)
     assert ui.main([]) == 0
-    assert t.installs == [] and t.runs == []
+    assert t.installs == [] and t.runs == runs
     out = capsys.readouterr().out
     assert "Nothing to start yet" in out and "kt install @kt-biome" in out
 
