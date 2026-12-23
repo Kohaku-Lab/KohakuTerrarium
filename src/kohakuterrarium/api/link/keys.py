@@ -155,14 +155,17 @@ class LinkKeys:
         with self._open() as conn:
             conn.execute("DELETE FROM links WHERE guest_id = ?", (guest_id,))
 
-    def of_session(self, graph_id: str, session_name: str) -> list[Link]:
-        """The guests of a session and the invitations still open for it."""
+    def of_session(
+        self, graph_id: str, session_name: str, user_id: int | None = None
+    ) -> list[Link]:
+        """The guests ``user_id`` has in a session and the invitations still open."""
         with self._open() as conn:
             rows = conn.execute(
                 "SELECT * FROM links WHERE (graph_id = ? "
                 "OR (session_name != '' AND session_name = ?)) "
-                "AND (expires_at IS NULL OR expires_at > ?) ORDER BY rowid",
-                (graph_id, session_name, time.time()),
+                "AND user_id IS ? AND (expires_at IS NULL OR expires_at > ?) "
+                "ORDER BY rowid",
+                (graph_id, session_name, user_id, time.time()),
             ).fetchall()
         return [_link(row) for row in rows]
 

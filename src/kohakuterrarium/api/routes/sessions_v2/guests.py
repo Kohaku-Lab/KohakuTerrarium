@@ -59,12 +59,17 @@ async def invite_guest(
 
 @router.get("/{session_id}/guests")
 async def list_guests(
-    session_id: str, service: TerrariumService = Depends(get_service)
+    session_id: str,
+    service: TerrariumService = Depends(get_service),
+    user: User | None = Depends(get_optional_user),
 ) -> dict[str, Any]:
     """The agents that hold a key of this session, here or away, and open codes."""
     session = await _open(service, session_id)
     links = await asyncio.to_thread(
-        LinkKeys().of_session, session.graph_id, session.session_name
+        LinkKeys().of_session,
+        session.graph_id,
+        session.session_name,
+        user.id if user is not None else None,
     )
     seated = {g["creature_id"]: g for g in session.guests}
     return {
@@ -93,13 +98,19 @@ async def list_guests(
 
 @router.delete("/{session_id}/guests/{guest_id}")
 async def remove_guest(
-    session_id: str, guest_id: str, service: TerrariumService = Depends(get_service)
+    session_id: str,
+    guest_id: str,
+    service: TerrariumService = Depends(get_service),
+    user: User | None = Depends(get_optional_user),
 ) -> dict[str, Any]:
     """Take back an invitation or a key; a guest that is here leaves at once."""
     session = await _open(service, session_id)
     keys = LinkKeys()
     links = await asyncio.to_thread(
-        keys.of_session, session.graph_id, session.session_name
+        keys.of_session,
+        session.graph_id,
+        session.session_name,
+        user.id if user is not None else None,
     )
     seated = guest_id in {g["creature_id"] for g in session.guests}
     if not seated and guest_id not in {link.guest_id for link in links}:

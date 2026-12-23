@@ -20,7 +20,7 @@ tags:
 
 KT 必须以服务器运行（`kt serve` 或桌面 app）。
 
-在网页打开该会话的图，按**邀请 Agent**。或在终端：
+在网页打开该会话的图，按**添加**，再选**邀请 Agent**；在聊天里则按 Agent 列表的 **+**，选**外面的 Agent**。或在终端：
 
 ```
 kt link invite                  # 普通 Creature 的权限

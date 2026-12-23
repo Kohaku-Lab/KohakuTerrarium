@@ -95,7 +95,7 @@ async def _seat(
     if session is None:
         raise ConflictError(_NOT_OPEN)
     others = await asyncio.to_thread(
-        keys.of_session, session.graph_id, session.session_name
+        keys.of_session, session.graph_id, session.session_name, link.user_id
     )
     seat = await service.seat_guest(
         session.residents[0],

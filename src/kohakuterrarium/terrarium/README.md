@@ -83,6 +83,7 @@ terrarium/
 │   └── service.py  cluster.py  routing.py  replication.py  channels.py  runtime_options.py
 ├── wiring/                deterministic turn-output routing (wiring.py, output.py resolver)
 ├── drive/                 the Drive runtime resource
+├── guest/                 the seat of an agent outside KT: seat.py  record.py  talk.py  requests.py
 ├── events.py              EngineEvent, EventKind, EventFilter
 ├── root.py                assign_root privileged-node promotion
 ├── runtime_prompt.py      keeps each creature's prompt in sync with its group
