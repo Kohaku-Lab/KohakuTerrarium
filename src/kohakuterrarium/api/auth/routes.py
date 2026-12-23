@@ -19,6 +19,7 @@ import kohakuterrarium.api.auth.sessions as sessions_db
 import kohakuterrarium.api.auth.tokens as tokens_db
 import kohakuterrarium.api.auth.users as users_db
 from kohakuterrarium import __version__
+from kohakuterrarium.api.auth.account_changes import account_changes
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.config_write import write_auth_section
 from kohakuterrarium.api.auth.db import connection
@@ -29,14 +30,12 @@ from kohakuterrarium.api.auth.dependencies import (
     get_optional_user,
     holds_admin_token,
 )
-from kohakuterrarium.api.auth.engine_pool import EnginePool
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.auth.kinds import TRUSTED, Kind
 from kohakuterrarium.api.auth.invitations import Invitation
 from kohakuterrarium.api.auth.middleware import host_cookie, sends_host_token
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.named_folders import checked_folders, open_folders
-from kohakuterrarium.api.auth.open_sockets import open_sockets
 from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
 from kohakuterrarium.utils.logging import get_logger
 
@@ -588,13 +587,8 @@ def admin_patch_user(
                 # Disabled users must lose all existing session access immediately.
                 sessions_db.delete_user_sessions(conn, user_id)
         updated = users_db.get_user_by_id(conn, user_id)
-    pool: EnginePool | None = getattr(request.app.state, "engine_pool", None)
-    if pool is not None and pool.peek(user_id) is not None:
-        pool.get_or_create(
-            user_id, is_admin=updated.role == "admin", limited=updated.limited
-        )
     if updated != target:
-        open_sockets(request.app).end(user_id)
+        account_changes(request.app).apply(user_id, updated)
     return {"user": _user_public(updated)}  # type: ignore[arg-type]
 
 
@@ -613,7 +607,7 @@ def admin_delete_user(
                 {"error": "last_admin", "message": "cannot delete last active admin"},
             )
         users_db.delete_user(conn, user_id)
-    open_sockets(request.app).end(user_id)
+    account_changes(request.app).apply(user_id, None)
     return {"status": "deleted", "id": user_id}
 
 

@@ -20,6 +20,7 @@ from starlette.testclient import WebSocketDenialResponse
 from starlette.websockets import WebSocketDisconnect
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth import account_changes
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
@@ -43,10 +44,14 @@ from kohakuterrarium.api.auth.open_sockets import CLOSE_CODE, OpenSockets
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import (
     create_user,
+    delete_user,
     get_user_by_id,
+    list_users,
+    set_active,
     set_folders,
     set_kind,
     set_role,
+    touch_last_login,
 )
 from kohakuterrarium.api.boot_restore import folder_refusal
 from kohakuterrarium.api.deps import set_service
@@ -606,6 +611,82 @@ class TestSockets:
                 assert closed.value.code == CLOSE_CODE
                 assert ended.wait(10)
             assert self._status(tess, url) in (401, 403)
+
+    @pytest.mark.parametrize("change", ["limited", "disabled", "deleted"])
+    def test_it_also_ends_after_a_change_by_another_process(
+        self, host, monkeypatch, change
+    ):
+        """``kt admin`` writes the account database and tells the server nothing."""
+
+        async def pty_session(socket, cwd):
+            while True:
+                await socket.send_json({"type": "output", "data": "$ "})
+                await socket.receive_text()
+
+        monkeypatch.setattr(terminal, "pty_session", pty_session)
+        monkeypatch.setattr(account_changes, "LOOK_SECONDS", 0.02)
+        app = _app()
+        with TestClient(app):
+            tess = _as(app, TESS)
+            sid = _started(tess, host.closed, pwd=str(host.closed))
+            url = f"/ws/sessions/{sid}/creatures/probe/pty"
+            with tess.websocket_connect(url) as shell, connection() as conn:
+                assert shell.receive_json()["type"] == "output"
+                match change:
+                    case "limited":
+                        set_kind(conn, TESS, "limited")
+                    case "disabled":
+                        set_active(conn, TESS, False)
+                    case "deleted":
+                        delete_user(conn, TESS)
+                with pytest.raises(WebSocketDisconnect) as closed:
+                    shell.receive_json()
+                assert closed.value.code == CLOSE_CODE
+            assert self._status(tess, url) in (401, 403)
+
+    async def test_a_stopped_server_waits_for_the_look_under_way(
+        self, host, monkeypatch
+    ):
+        """The connection of the watcher is never closed under a reading thread."""
+        reading, go_on, told = threading.Event(), threading.Event(), []
+
+        class Slow(account_changes.AccountChanges):
+            def compare(self, conn):
+                reading.set()
+                go_on.wait(10)
+                told.append(len(list_users(conn)))
+
+        monkeypatch.setattr(account_changes, "LOOK_SECONDS", 0)
+        task = await account_changes.watch_accounts(Slow(_app()))
+        with connection() as conn:
+            set_kind(conn, TESS, "limited")
+        assert await asyncio.to_thread(reading.wait, 10)
+        task.cancel()
+        done, _ = await asyncio.wait({task}, timeout=0.1)
+        assert not done
+        go_on.set()
+        await asyncio.wait({task}, timeout=10)
+        assert task.cancelled() and told == [4]
+
+    def test_only_a_change_of_rights_ends_connections(self, host):
+        app = _app()
+        ended = []
+        app.state.open_sockets = SimpleNamespace(end=ended.append)
+        changes = account_changes.account_changes(app)
+        with connection() as conn:
+            changes.learn(list_users(conn))
+            touch_last_login(conn, TESS)
+            changes.compare(conn)
+            assert ended == []
+            set_folders(conn, ANN, [])
+            changes.apply(ANN, get_user_by_id(conn, ANN))
+            assert ended == [ANN]
+            changes.compare(conn)
+            assert ended == [ANN], "the change of a request is followed once"
+            set_role(conn, BEN, "admin")
+            changes.compare(conn)
+            changes.compare(conn)
+        assert ended == [ANN, BEN]
 
     async def test_an_ended_socket_that_only_sends_closes_once(self):
         sockets, passed = OpenSockets(), []

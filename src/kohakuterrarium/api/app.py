@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
+from kohakuterrarium.api.auth.account_changes import account_changes, watch_accounts
 from kohakuterrarium.api.auth import load_auth_config
 from kohakuterrarium.api.auth import router as auth_router
 from kohakuterrarium.api.auth.asset_token import new_asset_secret
@@ -323,9 +324,15 @@ async def lifespan(app: FastAPI):
     if multi_node_service is None and auto_resume_enabled():
         restore_task = asyncio.create_task(restore_on_boot(app))
     app.state.restore_task = restore_task
+    account_task = None
+    if app.state.auth_config.multi_user_enabled:
+        account_task = await watch_accounts(account_changes(app))
     try:
         yield
     finally:
+        if account_task is not None:
+            account_task.cancel()
+            await asyncio.gather(account_task, return_exceptions=True)
         await app.state.remote_access.shut_down()
         if restore_task is not None and not restore_task.done():
             restore_task.cancel()
