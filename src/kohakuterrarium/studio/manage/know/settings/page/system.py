@@ -268,7 +268,8 @@ ENTRIES = (
     setting(
         "storage",
         "left-files",
-        "Pictures and other files that stayed when their session was deleted.",
+        "Pictures and other files that stayed on the computer KT runs on when "
+        "their session was deleted.",
         _left_files,
         "sessions",
         host=False,

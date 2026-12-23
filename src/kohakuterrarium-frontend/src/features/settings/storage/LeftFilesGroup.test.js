@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
+import { ElButton, ElMessageBox } from "element-plus"
 import { beforeEach, expect, it, vi } from "vitest"
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
@@ -22,7 +23,7 @@ const row = (id, more = {}) => ({
 const listOf = (...items) => ({ items, files: items.length, bytes: 10 * items.length })
 let server
 const show = async () => {
-  const wrapper = mount(LeftFilesGroup)
+  const wrapper = mount(LeftFilesGroup, { global: { components: { ElButton } } })
   await flushPromises()
   return wrapper
 }
@@ -42,7 +43,11 @@ beforeEach(() => {
   })
 })
 
-it("deletes the files of one session, then of all that are listed", async () => {
+const deletable = (wrapper) =>
+  wrapper.findAll('[data-test="stored-one"]').map((button) => !button.element.disabled)
+
+it("deletes one session's files at once and in place, and asks before all of them", async () => {
+  const question = vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm")
   const wrapper = await show()
   expect(wrapper.find('[data-test="stored-all"]').exists()).toBe(false)
   await press(wrapper, "stored-list")
@@ -50,9 +55,20 @@ it("deletes the files of one session, then of all that are listed", async () => 
 
   await press(wrapper, "stored-one", 1)
   expect(server.map((item) => item.id)).toEqual(["0/one", "0/three"])
+  // The next row does not come under the pointer: a second click deletes nothing.
+  expect(deletable(wrapper)).toEqual([true, false, true])
+  await press(wrapper, "stored-one", 1)
+  expect(server.map((item) => item.id)).toEqual(["0/one", "0/three"])
+  expect(question).not.toHaveBeenCalled()
+  await press(wrapper, "stored-list")
+  await press(wrapper, "stored-list")
+  expect(deletable(wrapper)).toEqual([true, true])
 
   // One that came meanwhile is not in the list the user saw.
   server.push(row("0/new"))
+  question.mockRejectedValueOnce("cancel")
+  await press(wrapper, "stored-all")
+  expect(server).toHaveLength(3)
   await press(wrapper, "stored-all")
   expect(server.map((item) => item.id)).toEqual(["0/new"])
   expect(wrapper.findAll('[data-test="stored-item"]')).toHaveLength(1)
