@@ -145,6 +145,9 @@ class RemoteDrives:
         expected_revision: int,
         **_: Any,
     ) -> Any:
+        creature = self.session.creatures.get(assignee_creature_id)
+        if creature is not None:
+            assignee_graph_id = creature.home_graph
         body = {
             "assignee_creature_id": assignee_creature_id,
             "assignee_graph_id": assignee_graph_id,
