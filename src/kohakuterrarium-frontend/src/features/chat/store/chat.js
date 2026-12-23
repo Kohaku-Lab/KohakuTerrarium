@@ -79,7 +79,9 @@ const BRANCH_RESYNC_MAX_RETRIES = 40
 function _triggerMessage(data, id, timestamp) {
   const channel = data.channel || ""
   const sender = data.sender || ""
-  const label = channel ? `channel: ${channel}` : data.trigger_id || data.name || ""
+  const why = Array.isArray(data.why) && data.why.length ? data.why : null
+  const reason = why ? (data.detail || "").replace(/^\[gem\] /, "") : ""
+  const label = channel ? `channel: ${channel}` : reason || data.trigger_id || data.name || ""
   return {
     id,
     role: "trigger",
@@ -87,6 +89,7 @@ function _triggerMessage(data, id, timestamp) {
     triggerContent: extractTextPreview(data.content, Infinity),
     triggerName: data.trigger_id || "",
     triggerUiName: data.ui_name || "",
+    why,
     channel,
     sender,
     timestamp,

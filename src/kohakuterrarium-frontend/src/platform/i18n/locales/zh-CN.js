@@ -1146,6 +1146,7 @@ export default {
   "shell.tab.closeLeft": "关闭左侧标签页",
   "shell.tab.closeRight": "关闭右侧标签页",
   "shell.tab.dashboardLocked": "仪表盘标签页无法关闭",
+  "shell.tab.suffix.talk": "聊天",
   "shell.tab.suffix.watch": "观察",
   "shell.tab.suffix.creature": "生物",
   "shell.tab.suffix.module": "模块",

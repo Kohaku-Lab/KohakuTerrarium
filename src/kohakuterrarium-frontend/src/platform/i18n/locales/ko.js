@@ -1509,6 +1509,7 @@ export default {
   "shell.tab.closeRight": "오른쪽 탭 닫기",
   "shell.tab.moveToWindow": "새 창으로 옮기기",
   "shell.tab.dashboardLocked": "대시보드 탭은 닫을 수 없습니다",
+  "shell.tab.suffix.talk": "대화",
   "shell.tab.suffix.watch": "관찰",
   "shell.tab.suffix.creature": "크리처",
   "shell.tab.suffix.module": "모듈",

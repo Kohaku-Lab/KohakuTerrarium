@@ -1534,6 +1534,7 @@ export default {
   "shell.tab.closeRight": "右側のタブを閉じる",
   "shell.tab.moveToWindow": "新しいウィンドウに移す",
   "shell.tab.dashboardLocked": "ダッシュボードのタブは閉じられません",
+  "shell.tab.suffix.talk": "チャット",
   "shell.tab.suffix.watch": "監視",
   "shell.tab.suffix.creature": "クリーチャー",
   "shell.tab.suffix.module": "モジュール",
