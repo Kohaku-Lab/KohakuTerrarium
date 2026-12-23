@@ -121,9 +121,8 @@ describe("dual-form reasoning stream (persisted alternating segments)", () => {
     })
     expect(wrapper.findAll("details.reasoning-details")).toHaveLength(1)
     expect(wrapper.text()).toContain("Let me think about it")
-    expect(wrapper.get("details summary").text()).toContain(
-      "Thinking · reasoning_content + reasoning_details",
-    )
+    // The row names no field of a provider.
+    expect(wrapper.get("details summary").text()).toBe("ThinkingLet me think about it")
   })
 
   it("does not merge reasoning across a tool call", () => {
