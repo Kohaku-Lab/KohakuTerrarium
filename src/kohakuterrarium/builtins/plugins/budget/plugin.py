@@ -31,8 +31,8 @@ class BudgetPlugin(BasePlugin):
                 "type": "dict",
                 "default": None,
                 "doc": (
-                    "Turn budget as ``{soft: N, hard: M}`` (hard > 0 to "
-                    "enable). YAML may also use the list shape "
+                    "Turn budget as ``{soft: N, hard: M}``; without hard "
+                    "nothing is blocked, only reminded. YAML may also use the list shape "
                     "``[soft, hard]``; the UI uses the object form."
                 ),
             },
@@ -150,7 +150,7 @@ class BudgetPlugin(BasePlugin):
         bullets = [
             _format_axis_bullet(axis)
             for axis in (budgets.turn, budgets.walltime, budgets.tool_call)
-            if axis is not None and axis.hard > 0
+            if axis is not None
         ]
         if not bullets:
             return None
@@ -166,7 +166,11 @@ class BudgetPlugin(BasePlugin):
             "- Plan so you can wrap up by the soft wall.",
             "- Prefer fewer, more-targeted tool calls.",
             "- Soft-wall alarm: stop exploring and prepare the final report.",
-            "- Hard-wall alarm: tools will fail; reply with text only.",
+            *(
+                ["- Hard-wall alarm: tools will fail; reply with text only."]
+                if any("hard" in bullet for bullet in bullets)
+                else []
+            ),
             "- Output is consumed by another agent — be terse and structured.",
         ]
         return "\n".join(lines)
@@ -252,9 +256,9 @@ def _axis_from_option(name: str, value: Any) -> BudgetAxis | None:
         hard = float(value[1])
     else:
         return None
-    if hard <= 0:
+    if hard <= 0 and soft <= 0:
         return None
-    return BudgetAxis(name=name, soft=soft, hard=hard)
+    return BudgetAxis(name=name, soft=soft, hard=max(hard, 0.0))
 
 
 def _validate_budget_options(options: dict[str, Any]) -> None:
@@ -287,6 +291,8 @@ def _reject_non_finite_axis_values(name: str, value: Any) -> None:
 
 
 def _format_axis_bullet(axis: BudgetAxis) -> str:
+    if axis.hard <= 0:
+        return f"- `{axis.name}`: reminder every {axis.soft:g}."
     soft = f"soft {axis.soft:g}" if axis.soft > 0 else "no soft wall"
     return f"- `{axis.name}`: {soft}; hard {axis.hard:g}; crash {axis.hard * 1.5:g}."
 
@@ -296,6 +302,11 @@ def _format_alarm(axis_name: str, state: AlarmState, budgets: BudgetSet | None) 
     axis = snapshot.get(axis_name, {})
     used = axis.get("used", "?")
     hard = axis.get("hard", "?")
+    if not hard:
+        return (
+            f"[budget {state.value}] Axis `{axis_name}` is at {used:g}. Finish with a "
+            "report of what you have, unless one more step settles the task."
+        )
     match state:
         case AlarmState.SOFT:
             instruction = "Soft wall reached. Stop exploration and start wrapping up."

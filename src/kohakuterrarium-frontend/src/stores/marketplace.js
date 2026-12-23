@@ -1,5 +1,6 @@
 import { defineStore } from "pinia"
 
+import { useAuthStore } from "@/stores/auth"
 import { marketplaceAPI } from "@/utils/marketplaceApi"
 
 /**
@@ -66,7 +67,7 @@ export const useMarketplaceStore = defineStore("marketplace", {
       this.loading = true
       this.error = null
       try {
-        await marketplaceAPI.refresh()
+        if (useAuthStore().mayChangeHost) await marketplaceAPI.refresh()
         const data = await marketplaceAPI.listPackages()
         this.packages = data.packages || []
         this.sources = data.sources || []

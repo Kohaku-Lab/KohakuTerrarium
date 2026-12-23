@@ -31,7 +31,7 @@
         </LabCap>
         <SessionRow v-for="s in sessions" :key="s.id" :session="s" :digest="digests[s.id]" :row="rowOf(s.id)" :asks="asksOf(items, s.id)" :finished="waiting.finished.value[s.id] || 0" :current="columns === 2 && tabs.activeId === `attach:${s.id}`" @open="actions.openChat(s)" @more="moreId = s.id" />
       </template>
-      <div v-else-if="!bench.loading.value" class="py-10"><LabEmptyHero :starts="recent.starts.value" @new="$emit('new', $event)" /></div>
+      <div v-else-if="!bench.loading.value" class="py-6 flex"><LabStart :starts="recent.starts.value" @new="$emit('new', $event)" /></div>
 
       <LabCap :title="t('lab.recent')" :count="saved.length ? recent.total.value : null">
         <button type="button" :class="LINK" data-test="lab-all" @click="recent.openHistory()">{{ t("lab.history.openAll") }}</button>
@@ -76,11 +76,11 @@ import SitePopover from "@/components/cluster/SitePopover.vue"
 import AppSheet from "@/components/common/sheet/AppSheet.vue"
 import LabRestoreBanner from "@/components/lab/LabRestoreBanner.vue"
 import { recentHeadline, recentTitle } from "@/components/lab/model/recentRow"
-import LabEmptyHero from "@/components/lab/shared/LabEmptyHero.vue"
 import LabCap from "@/components/lab/touch/LabCap.vue"
 import SessionRow from "@/components/lab/touch/SessionRow.vue"
 import SessionSheet from "@/components/lab/touch/SessionSheet.vue"
 import { asksOf } from "@/components/session-v2/touch/model/asks"
+import LabStart from "@/components/setup/LabStart.vue"
 import BrandMark from "@/components/shell/BrandMark.vue"
 import { whenLabel } from "@/components/shell/history/historyRows"
 import RailProjects from "@/components/shell/rail/RailProjects.vue"

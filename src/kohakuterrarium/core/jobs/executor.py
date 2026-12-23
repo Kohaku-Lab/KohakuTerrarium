@@ -2,6 +2,8 @@
 
 import asyncio
 import math
+import time
+from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from typing import Any, Callable
@@ -21,17 +23,20 @@ from kohakuterrarium.core.jobs.job import (
     JobType,
     generate_job_id,
 )
+from kohakuterrarium.core.jobs.label import call_subject
+from kohakuterrarium.core.jobs.serial_lock import LockedCall, SerialLock
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
-from kohakuterrarium.core.tools.output import normalize_tool_result
+from kohakuterrarium.core.tools.output import normalize_tool_result, with_note
 from kohakuterrarium.llm.media.reference import store_media_scope
 from kohakuterrarium.modules.plugin.base import PluginBlockError
-from kohakuterrarium.modules.tool.base import BaseTool, Tool, ToolContext, ToolResult
+from kohakuterrarium.modules.tool.base import BaseTool, Tool, ToolResult
 from kohakuterrarium.parsing.events import ToolCallEvent
+from kohakuterrarium.utils.file.guard import noting_outside_paths
 from kohakuterrarium.utils.limits import current_limits, runs_code, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import default_workdir
 from kohakuterrarium.utils.timeouts import resolve_timeout_arg
-from kohakuterrarium.utils.work_clock import WaitGroup, WorkClock, counting, within
+from kohakuterrarium.utils.work_clock import WorkClock, counting, within
 
 logger = get_logger(__name__)
 
@@ -62,10 +67,13 @@ class Executor(ExecutorContextMixin):
         self._event_queue: asyncio.Queue[TriggerEvent] = asyncio.Queue()
 
         # Unsafe tools share one lock to protect mutable resources while safe
-        # tools remain parallel. Lazy creation permits construction off-loop.
-        self._serial_lock: asyncio.Lock | None = None
-        # Paused while the tool that holds the lock waits for a person.
-        self._lock_waits = WaitGroup()
+        # tools remain parallel.
+        self._serial_lock = SerialLock(self._show_lock_wait)
+        # Seconds a call without a time limit of its own waits for that lock.
+        self.lock_wait_seconds = 60.0
+        # Given a job id, returns what moves that job to the background, or
+        # ``None`` when the job has to end within its turn.
+        self.background_mover: Callable[[str], Callable[[], Any] | None] | None = None
 
         self._agent_name: str = ""
         self._creature_id: str = ""
@@ -153,60 +161,30 @@ class Executor(ExecutorContextMixin):
         if status is not None:
             status.output_file = path
 
-    async def _run_bash(
+    async def _run_locked(
         self,
-        tool: Tool,
+        call: LockedCall,
         args: dict[str, Any],
-        exec_fn: Callable[..., Any],
-        context: ToolContext,
-        needs_lock: bool,
-        allow_concurrent: bool,
+        execute: Callable[[dict[str, Any]], Any],
+        timeout: float | None,
     ) -> ToolResult:
-        """Run Bash with one timeout budget shared by lock and subprocess."""
-        timeout, timeout_error = resolve_timeout_arg(
-            args, tool.config.timeout if isinstance(tool, BaseTool) else 60.0
-        )
-        if timeout_error is not None:
-            return ToolResult(error=timeout_error)
+        """Run ``execute`` while ``call`` holds the serial lock.
 
-        loop = asyncio.get_running_loop()
-        clock = WorkClock()
-        execute_args = dict(args)
-        lock_acquired = False
-
-        async def take_lock() -> None:
-            nonlocal lock_acquired
-            await self._serial_lock.acquire()
-            lock_acquired = True
-
-        wait_start = loop.time()
+        ``timeout`` is one budget for the wait and the command (0 = none); without
+        one the wait ends after ``lock_wait_seconds``.
+        """
+        clock = None if timeout is None else WorkClock()
+        seconds = self.lock_wait_seconds if timeout is None else timeout
+        started = time.monotonic()
+        taken = await self._serial_lock.acquire(call, seconds, clock)
         try:
-            if needs_lock and not allow_concurrent:
-                if self._serial_lock is None:
-                    self._serial_lock = asyncio.Lock()
-                try:
-                    with self._lock_waits.followed(clock):
-                        if timeout > 0:
-                            await within(take_lock(), timeout, clock=clock)
-                        else:
-                            await take_lock()
-                except asyncio.TimeoutError:
-                    wait_ms = (loop.time() - wait_start) * 1000.0
-                    self._emit_tool_wait(tool.tool_name, wait_ms, "serial_lock")
-                    return ToolResult(
-                        error="Concurrency lock timeout; command not started; "
-                        "retry with allow_concurrent=true if safe.",
-                        metadata={
-                            "blocked": True,
-                            "blocked_by": "concurrency_lock",
-                            "command_started": False,
-                        },
-                    )
-                wait_ms = (loop.time() - wait_start) * 1000.0
-                if wait_ms >= 1.0:
-                    self._emit_tool_wait(tool.tool_name, wait_ms, "serial_lock")
-
-            if timeout > 0:
+            wait_ms = (time.monotonic() - started) * 1000.0
+            # Ignore sub-millisecond contention to avoid noisy telemetry.
+            if wait_ms >= 1.0:
+                self._emit_tool_wait(call.tool_name, wait_ms, "serial_lock")
+            if not taken:
+                return self._still_locked(call)
+            if timeout:
                 remaining = timeout - clock.spent
                 if remaining <= 0:
                     return ToolResult(
@@ -217,14 +195,98 @@ class Executor(ExecutorContextMixin):
                 # Tenths of a second, rounded up: approval cards show this number.
                 budget = math.ceil(remaining * 10) / 10
                 if budget < timeout:
-                    execute_args["timeout"] = budget
-            if not lock_acquired:
-                return await exec_fn(execute_args, context=context)
-            with counting(self._lock_waits):
-                return await exec_fn(execute_args, context=context)
+                    args = {**args, "timeout": budget}
+            with counting(self._serial_lock.waits):
+                return await execute(args)
         finally:
-            if lock_acquired:
-                self._serial_lock.release()
+            self._serial_lock.release(call)
+
+    def _still_locked(self, call: LockedCall) -> ToolResult:
+        """The answer to a call that waited for the lock in vain."""
+        holder = self._serial_lock.holder
+        metadata = {
+            "blocked": True,
+            "blocked_by": "concurrency_lock",
+            "command_started": False,
+        }
+        # Clients of a bound executor stop jobs themselves, and only bash shows them
+        # the argument that skips the lock.
+        stop_call = "job_cancel" if self.binding else "stop_task"
+        may_skip = self.binding is None or call.tool_name == "bash"
+        if holder is None:
+            who, stop = "Other calls hold", ""
+        else:
+            held = round(time.monotonic() - holder.since)
+            who = f"For {held} s job {holder} has held"
+            stop = f', stop it with {stop_call}(job_id="{holder.job_id}")'
+            metadata["waited_for"] = holder.job_id
+        skip = (
+            ", or repeat this call with allow_concurrent=true if the two do not "
+            "touch the same files"
+            if may_skip
+            else ""
+        )
+        return ToolResult(
+            error=f"Not started. {who} the lock that bash, write and edit calls "
+            f"share. Wait for its result{stop}{skip}.",
+            metadata=metadata,
+        )
+
+    def background_note(self, job_id: str) -> str:
+        """Where the output of a job that goes on is, and which calls wait for it."""
+        note = ""
+        status = self.job_store.get_status(job_id)
+        if status is not None and status.output_file is not None:
+            note += f" Its output so far: {status.output_file}."
+        holder = self._serial_lock.holder
+        if holder is not None and holder.job_id == job_id:
+            note += (
+                " Until it ends it holds the lock that bash, write and edit calls "
+                f'share: stop it with stop_task(job_id="{job_id}"), or pass '
+                "allow_concurrent=true to calls that do not touch the same files."
+            )
+        return note
+
+    def _show_lock_wait(self, call: LockedCall, holder: LockedCall | None) -> None:
+        """Tell the user interfaces whom ``call`` waits for, or that it goes on."""
+        status = self.job_store.get_status(call.job_id)
+        if status is not None:
+            status.waiting_for = holder.job_id if holder else ""
+        self._emit_waiting_for(call, holder)
+
+    @contextmanager
+    def _moving_to_background(self, move: Callable[[], Any] | None, seconds: float):
+        """Call ``move`` once the work inside the block has taken ``seconds``."""
+        if move is None:
+            yield
+            return
+        clock = WorkClock()
+
+        async def move_later() -> None:
+            try:
+                await within(asyncio.Event().wait(), seconds, clock=clock)
+            except asyncio.TimeoutError:
+                move()
+
+        mover = asyncio.create_task(move_later())
+        try:
+            with counting(clock):
+                yield
+        finally:
+            mover.cancel()
+
+    def _mover_of(
+        self, job_id: str, tool: Tool, args: dict[str, Any]
+    ) -> Callable[[], Any] | None:
+        """What moves this call to the background when it has no time limit of its own."""
+        if (
+            self.background_mover is None
+            or not isinstance(tool, BaseTool)
+            or not tool.moves_to_background
+            or tool.has_time_limit(args)
+        ):
+            return None
+        return self.background_mover(job_id)
 
     async def _run_tool(
         self,
@@ -270,35 +332,33 @@ class Executor(ExecutorContextMixin):
             )
             # Session images a tool reads are in the folder of the agent's own session.
             store = getattr(context.agent, "session_store", None)
-            with store_media_scope(store), under(self.limits):
-                if tool.tool_name == "bash":
-                    result = await self._run_bash(
-                        tool,
-                        args,
-                        exec_fn,
-                        context,
-                        needs_lock,
-                        allow_concurrent,
+            with (
+                store_media_scope(store),
+                under(self.limits),
+                noting_outside_paths() as notes,
+            ):
+                move = self._mover_of(job_id, tool, args)
+                context.open_ended = move is not None
+
+                async def execute(call_args: dict[str, Any]) -> ToolResult:
+                    seconds = tool.config.background_after if move else 0.0
+                    with self._moving_to_background(move, seconds):
+                        return await exec_fn(call_args, context=context)
+
+                timeout, timeout_error = None, None
+                if tool.tool_name == "bash" and not context.open_ended:
+                    timeout, timeout_error = resolve_timeout_arg(
+                        args, tool.config.timeout if isinstance(tool, BaseTool) else 60
                     )
+                if timeout_error is not None:
+                    result = ToolResult(error=timeout_error)
                 elif needs_lock and not allow_concurrent:
-                    if self._serial_lock is None:
-                        self._serial_lock = asyncio.Lock()
-                    wait_start = asyncio.get_event_loop().time()
-                    with self._lock_waits.followed():
-                        await self._serial_lock.acquire()
-                    try:
-                        # Ignore sub-millisecond contention to avoid noisy telemetry.
-                        wait_ms = (
-                            asyncio.get_event_loop().time() - wait_start
-                        ) * 1000.0
-                        if wait_ms >= 1.0:
-                            self._emit_tool_wait(tool.tool_name, wait_ms, "serial_lock")
-                        with counting(self._lock_waits):
-                            result = await exec_fn(args, context=context)
-                    finally:
-                        self._serial_lock.release()
+                    call = LockedCall(job_id, tool.tool_name, call_subject(args))
+                    result = await self._run_locked(call, args, execute, timeout)
                 else:
-                    result = await exec_fn(args, context=context)
+                    result = await execute(args)
+            if notes and result.success:
+                result.output = with_note(result.output, "\n".join(notes))
             max_output = tool.config.max_output if isinstance(tool, BaseTool) else 0
             normalized, metadata = normalize_tool_result(
                 tool,

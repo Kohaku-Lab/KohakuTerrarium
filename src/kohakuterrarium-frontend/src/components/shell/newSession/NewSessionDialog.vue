@@ -28,7 +28,7 @@
 
           <div class="flex flex-col gap-1 h-64 shrink-0">
             <span class="text-xs font-medium text-warm-600 dark:text-warm-300">{{ t(kind === "creature" ? "lab.new.config" : "lab.new.recipe") }}</span>
-            <ConfigPicker v-model="configPath" :kind="kind" :on-node="kind === 'creature' ? onNode : ''" :site-required="kind === 'creature'" class="flex-1" />
+            <ConfigPicker v-model="configPath" :kind="kind" :on-node="kind === 'creature' ? onNode : ''" :site-required="kind === 'creature'" class="flex-1" @left="$emit('close')" />
           </div>
           <LocalPathField v-model="configPath" :label="t(kind === 'creature' ? 'lab.new.localConfig' : 'lab.new.localRecipe')" :placeholder="kind === 'creature' ? '/path/to/creature-folder · @pkg/creatures/name' : '/path/to/terrarium-folder · @pkg/terrariums/name'" :browse-label="t('lab.new.browse')" test-id="new-config-path" />
 

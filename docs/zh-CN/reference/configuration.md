@@ -54,7 +54,7 @@ Config 中引用其他文件或套件的字段时，解析顺序如下：
 | `startup_trigger` | dict | `null` | 否 | 启动时触发一次的trigger。`{prompt: "..."}`。 |
 | `termination` | dict | `null` | 否 | 终止条件。见 [终止](#终止)。 |
 | `sanitize_orphan_tool_calls` | bool | `true` | 否 | 发送历史给 provider 前，移除孤立的 tool-call / tool-result 片段。 |
-| `pwd_guard` | str | `"warn"` | 否 | 工作目录之外的文件访问：`warn` (对某路径的第一次尝试会被拒绝并给出警告，重试则放行)、`block` (一律拒绝) 或 `off` (不检查)。工作目录只是默认位置，不是沙箱；需要真正的能力限制请用 `sandbox` 插件。 |
+| `pwd_guard` | str | `"warn"` | 否 | 工作目录之外的文件访问：`warn` (放行；第一次用到某个路径时，结果会注明)、`block` (一律拒绝) 或 `off` (不检查)。工作目录只是默认位置，不是沙箱；需要真正的能力限制请用 `sandbox` 插件。 |
 | `tool_format` | str \| dict | `"bracket"` | 否 | `bracket`、`xml`、`native`，或自定义 dict 格式。`native` 需要所配置的 LLM provider 支持结构化 tool calling。 |
 | `mcp_servers` | list | `[]` | 否 | 每只代理的 MCP server。见 [MCP server](#creature-config-里的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | Lifecycle 插件。见 [插件](#插件)。 |
@@ -197,7 +197,7 @@ Dict 字段：`{type, module?, class?, options?, ...型别专属 key}`。
 | `module` | str | （无） | 给 `custom` (例如 `./custom/tools/my_tool.py`) 或 `package` 用。 |
 | `class` | str | （无） | `custom`/`package` 时要 instantiate 的类别。YAML key 是 `class`；存在 dataclass 的 `class_name` 属性上。 |
 | `doc` | str | （无） | 覆盖 skill 文件档。 |
-| `options` | dict | `{}` | 工具专属选项。 |
+| `options` | dict | `{}` | 工具专属选项。`bash`、`python` 的 `background_after`（默认 60 秒，0 = 关闭）是没给 `timeout` 的命令转到后台的时间。 |
 
 工具 type：
 
@@ -719,6 +719,8 @@ presets:
 旧值 `codex-oauth` 仍然接受并在读取时正规化为 `codex`。
 
 `backend_type: openai` 的后端可用 `api_dialect` 指定网关实际接受的请求格式。预设中的同名字段优先于后端；两者都省略时，沿用原有的 URL 检测。`generic` 明确禁用厂商专用处理；`gemini` 省略会话缓存键、恢复工具调用的思考签名，并将工具返回的图片移到用户消息；`anthropic` 添加提示缓存标记；`opencode-go` 使用 Go 会话路由。它们不会更换客户端或凭据。同一网关服务多种模型时，可以只在 Gemini 预设中设置 `api_dialect: gemini`，其他预设继续继承后端设置。
+
+两个可选的标记说明插件可以怎么在生物旁边使用模型（[插件 hook](plugin-hooks.md)）：preset 上的 `background: true` 让它成为该供应商做这类工作的小模型，`background: false` 则排除它。backend 上的 `parallel: false` 表示它的服务器不该同时收到另一个请求；没写时，本机或私有网络上的服务器视为如此。
 
 内置 provider 名称 (`codex`、`openai`、`openrouter`、`anthropic`、`gemini`、`mimo`、`kimi-code`、`glm-coding`) 无法删除；它们的 base URL 与 `api_key_env` 是内置默认固定的。每只代理仍可通过 `controller.base_url` / `controller.api_key_env` 覆盖。
 

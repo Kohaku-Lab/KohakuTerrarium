@@ -25,10 +25,16 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 
 - 参数：`command`（必填）、`type`（shell，默认 `bash`）、`timeout`（秒）、
   `allow_concurrent`（不等一次一个的锁）。
+- 没给 `timeout` 时，执行超过 60 秒的命令会转到后台继续跑，结果在之后的回合送达；给了
+  `timeout` 则到时结束。子代理、`background_jobs: false`、外部 agent 与 `kt mcp-serve`
+  没有后台可转，这种命令在 60 秒后结束。
+- `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 一次只执行一个，在后台的命令也算。
+  没给 `timeout` 的调用等了 60 秒还轮不到就不会开始，并回答它在等哪个任务；Creature 可以继续等、用
+  `stop_task` 停掉它，或加上 `allow_concurrent=true` 重来。等待期间，网页与终端界面会显示在等哪个任务。
 
  **`python`**：执行 Python 子进程。在 Creature 的工作目录执行。直接执行。
 
-- 参数：`code`（必填）、`timeout`（秒）。
+- 参数：`code`（必填）、`timeout`（秒）。没给 `timeout` 时，和 shell 命令一样会转到后台，但不需要排队。
 
 ### 文件操作
 
@@ -258,7 +264,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 内置的 `worker`、`plan`、`research`、`coordinator`、`response` 已移除：旧配置引用它们时，会记一条警告并跳过，严格启动也一样。请更新 kt-biome 或该配置；自定义子代理仍可使用。
 
-`explore`、`critic` 与 `fork` 用 `budget` 插件限制：模型调用软/硬限制 `8/12`、工具调用 `24/40`，`max_turns: 14`，整次执行 `timeout: 600` 秒，且不自动压缩。其余内置子代理加载 `auto-compact`，turn 限制 `40/60`、工具调用 `75/100`。
+`explore`、`critic` 与 `fork` 用 `budget` 插件提醒收尾：每 12 次模型调用、每 40 次工具调用一次，不会被强制停下，且不自动压缩。其余内置子代理加载 `auto-compact`，turn 限制 `40/60`、工具调用 `75/100`。
 
 | 名称 | 工具 | 用途 |
 |---|---|---|

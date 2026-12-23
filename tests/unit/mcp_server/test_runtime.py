@@ -139,12 +139,8 @@ async def test_file_checks_plugins_and_isolated_jobs(tmp_path):
         outside = await first.call(
             "write", {"path": str(other / "outside.txt"), "content": "allowed"}
         )
-        assert not outside.success and "retry" in outside.error
-        assert not (other / "outside.txt").exists()
-        outside = await first.call(
-            "write", {"path": str(other / "outside.txt"), "content": "allowed"}
-        )
         assert outside.success and (other / "outside.txt").read_text() == "allowed"
+        assert outside.output.startswith("Note: ") and "outside.txt" in outside.output
         background = await first.call(
             "python",
             {

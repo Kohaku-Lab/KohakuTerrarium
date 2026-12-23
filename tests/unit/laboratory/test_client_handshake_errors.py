@@ -20,6 +20,8 @@ from kohakuterrarium.laboratory._internal.transport.base import (
 
 
 class _FakeConnection:
+    is_private = True
+
     def __init__(self, sent=None, to_recv=None, raise_send=None, raise_recv=None):
         self.sent = sent if sent is not None else []
         self.to_recv = list(to_recv or [])
@@ -133,7 +135,10 @@ class TestRejectParsing:
         )
         conn = _FakeConnection(to_recv=[env.encode()])
         c = _client(_FakeTransport(conn))
-        with pytest.raises(ProtocolMismatchError, match="host needs 2.0"):
+        with pytest.raises(
+            ProtocolMismatchError,
+            match=r"update KohakuTerrarium on the host \(host needs 2.0\)",
+        ):
             await c._connect_once()
 
     async def test_unknown_reject_reason_raises_generic_client_error(self):

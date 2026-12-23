@@ -1,0 +1,217 @@
+"""Find the session a guest was invited to, seat it there and pass its requests on."""
+
+import asyncio
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager, nullcontext
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+from fastapi import HTTPException
+from starlette.requests import HTTPConnection
+
+from kohakuterrarium.api.auth.db import connection
+from kohakuterrarium.api.auth.host_paths import host_paths_for
+from kohakuterrarium.api.auth.open_sockets import RightsChangedError, open_sockets
+from kohakuterrarium.api.auth.users import get_user_by_id
+from kohakuterrarium.api.caller_limits import limits_of_account
+from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.link.keys import Link, LinkKeys
+from kohakuterrarium.errors import ConflictError, NotFoundError
+
+if TYPE_CHECKING:
+    from kohakuterrarium.api.auth.models import User
+    from kohakuterrarium.terrarium.service.service import TerrariumService
+
+
+class GuestRefusedError(Exception):
+    """The code or key opens nothing; the text says what to do.
+
+    With ``void`` it never will again.
+    """
+
+    def __init__(self, text: str, *, void: bool = True) -> None:
+        super().__init__(text)
+        self.void = void
+
+
+_NO_KEY = "This key is not valid any more. Ask the user for a new invitation."
+_NO_CODE = "This code is not valid: it was used or is older than 10 minutes. Ask the user for a new one."
+_SENT_AWAY = "You were removed from this session. Ask the user for a new invitation."
+_NOT_OPEN = "The session is not open now. Try again when the user has opened it."
+_ACCOUNT_OFF = "The account that invited you is switched off."
+
+
+@dataclass(frozen=True)
+class OpenSession:
+    """A live graph as a guest needs to know it."""
+
+    graph_id: str
+    session_name: str
+    title: str
+    residents: tuple[str, ...]
+    guests: tuple[dict[str, Any], ...]
+
+
+async def open_sessions(service: "TerrariumService") -> list[OpenSession]:
+    """Every live graph the service hosts."""
+    snapshot = await service.runtime_graph_snapshot()
+    found = []
+    for graph in snapshot.get("graphs", []):
+        creatures = graph.get("creatures") or []
+        found.append(
+            OpenSession(
+                graph_id=graph["graph_id"],
+                session_name=graph.get("session_name") or "",
+                title=graph.get("name") or graph["graph_id"],
+                residents=tuple(
+                    c["creature_id"] for c in creatures if not c.get("guest")
+                ),
+                guests=tuple(c for c in creatures if c.get("guest")),
+            )
+        )
+    return found
+
+
+async def find_open(service: "TerrariumService", link: Link) -> OpenSession | None:
+    """The live graph of the session ``link`` belongs to, if it is open."""
+    sessions = [s for s in await open_sessions(service) if s.residents]
+    for session in sessions:
+        if any(g["creature_id"] == link.guest_id for g in session.guests):
+            return session
+    for session in sessions:
+        if session.graph_id == link.graph_id:
+            return session
+    return next(
+        (s for s in sessions if s.session_name and s.session_name == link.session_name),
+        None,
+    )
+
+
+def _owner(link: Link) -> "User | None":
+    """The account that invited the guest; without it the key is void."""
+    if link.user_id is None:
+        return None
+    with connection() as conn:
+        user = get_user_by_id(conn, link.user_id)
+    if user is None:
+        LinkKeys().forget(link.guest_id)
+        raise GuestRefusedError(_NO_KEY)
+    if not user.is_active:
+        raise GuestRefusedError(_ACCOUNT_OFF, void=False)
+    return user
+
+
+@asynccontextmanager
+async def _as_inviter(
+    conn: HTTPConnection, link: Link, named: Any = None
+) -> "AsyncIterator[TerrariumService]":
+    """The service of the account that invited the guest, with its limits in force.
+
+    Raises a 403 when a string in ``named`` is a path that account may not name.
+    """
+    owner = await asyncio.to_thread(_owner, link)
+    paths = host_paths_for(conn, owner)
+    refusal = await asyncio.to_thread(paths.names_refused_path, named)
+    if refusal:
+        raise HTTPException(403, paths.answer(refusal))
+    with limits_of_account(paths, owner):
+        yield get_service(conn, owner)
+
+
+async def _seat(
+    service: "TerrariumService", keys: LinkKeys, link: Link, name: str
+) -> dict[str, Any]:
+    session = await find_open(service, link)
+    if session is None:
+        raise ConflictError(_NOT_OPEN)
+    others = await asyncio.to_thread(
+        keys.of_session, session.graph_id, session.session_name, link.user_id
+    )
+    seat = await service.seat_guest(
+        session.residents[0],
+        guest_id=link.guest_id,
+        name=name,
+        privileged=link.privileged,
+        avoid=[o.name for o in others if o.name and o.guest_id != link.guest_id],
+    )
+    if seat.get("dismissed"):
+        await asyncio.to_thread(keys.forget, link.guest_id)
+        raise GuestRefusedError(_SENT_AWAY)
+    await asyncio.to_thread(
+        keys.seated,
+        link.guest_id,
+        name=seat["name"],
+        graph_id=seat["graph_id"],
+        session_name=session.session_name,
+    )
+    return {**seat, "session": session.title, "privileged": link.privileged}
+
+
+async def join(conn: HTTPConnection, code: str, name: str) -> dict[str, Any]:
+    """Accept an invitation; returns the guest's key and its place."""
+    keys = LinkKeys()
+    accepted = await asyncio.to_thread(keys.accept, code)
+    if accepted is None:
+        raise GuestRefusedError(_NO_CODE)
+    key, link = accepted
+    try:
+        async with _as_inviter(conn, link) as service:
+            seat = await _seat(service, keys, link, name)
+    except BaseException:
+        await asyncio.to_thread(keys.give_back, code, link)
+        raise
+    return {"key": key, **seat}
+
+
+async def _holder(keys: LinkKeys, key: str) -> Link:
+    link = await asyncio.to_thread(keys.find, key)
+    if link is None:
+        raise GuestRefusedError(_NO_KEY)
+    return link
+
+
+async def call(
+    conn: HTTPConnection,
+    key: str,
+    read: Callable[[], Awaitable[tuple[str, dict[str, Any]]]],
+) -> dict[str, Any]:
+    """Run one request of the guest who holds ``key``, seating it first if needed.
+
+    ``read`` gives the verb and its arguments; it is asked only for a good key.
+    ``leave`` also gives the key back.
+    """
+    keys = LinkKeys()
+    link = await _holder(keys, key)
+    verb, body = await read()
+    if verb == "leave":
+        await asyncio.to_thread(keys.forget, link.guest_id)
+    while True:
+        # Counted before the account is looked up, so that no change is missed.
+        with _connection_of(conn, link) as connected:
+            async with _as_inviter(
+                conn, link, body if verb == "call" else None
+            ) as service:
+                request = service.guest_request(link.guest_id, verb=verb, body=body)
+                try:
+                    if verb == "wait" and connected is not None:
+                        return await connected.unless_ended(request)
+                    return await request
+                except RightsChangedError:
+                    unseated = False
+                except (NotFoundError, KeyError):
+                    if await service.get_creature_info(link.guest_id) is not None:
+                        raise
+                    unseated = True
+                if verb == "leave":
+                    return {"left": True}
+                # The key may have been given back or taken away meanwhile.
+                link = await _holder(keys, key)
+                if unseated:
+                    await _seat(service, keys, link, link.name)
+
+
+def _connection_of(conn: HTTPConnection, link: Link) -> Any:
+    """Count the request among the account's connections, which end with its rights."""
+    if link.user_id is None:
+        return nullcontext()
+    return open_sockets(conn.app).of(link.user_id)

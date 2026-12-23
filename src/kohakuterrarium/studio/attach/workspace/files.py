@@ -406,7 +406,11 @@ async def make_directory(path: str):
 
 
 async def upload_file(
-    path: str, chunks: AsyncIterator[bytes], *, replace: bool = False
+    path: str,
+    chunks: AsyncIterator[bytes],
+    *,
+    replace: bool = False,
+    any_size: bool = False,
 ) -> dict:
     """Save bytes as they arrive; the file appears once it is complete."""
     target = _validate_path(path)
@@ -419,7 +423,7 @@ async def upload_file(
         with await asyncio.to_thread(partial.open, "xb") as out:
             async for chunk in chunks:
                 size += len(chunk)
-                if size > MAX_UPLOAD_BYTES:
+                if size > MAX_UPLOAD_BYTES and not any_size:
                     limit = MAX_UPLOAD_BYTES // (1024 * 1024)
                     raise HTTPException(413, f"A file may have at most {limit} MB")
                 await asyncio.to_thread(out.write, chunk)

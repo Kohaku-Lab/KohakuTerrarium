@@ -101,7 +101,7 @@ test('VS Code composer uses managed attachment conversion and preserves state un
   assert.match(webview, /attachments:\s*attachments\.value/)
   assert.match(webview, /onUpdate:attachments/)
   assert.match(webview, /maxAttachmentBytes:\s*10 \* 1024 \* 1024/)
-  assert.match(webview, /maxImageBytes:\s*5 \* 1024 \* 1024/)
+  assert.doesNotMatch(webview, /maxImageBytes/)
   assert.match(webview, /createHostAcceptedChat\(\{ BridgeWebSocket, chat \}\)/)
   assert.match(webview, /return slash\.send\(submittedText, assertCurrent, \(\) => hostAcceptedChat\.send\(content\)\)/)
   assert.match(webview, /hostAcceptedChat[\s\S]*\.submitUIReply\(tab\.value, message\.eventId/)

@@ -7,8 +7,8 @@ from kohakuterrarium.browser.options import BrowserOptions
 from kohakuterrarium.builtins.plugins.browser.gates import (
     CONFINEMENT_NETWORK_REFUSAL,
     SandboxLink,
-    bundled_only,
     host_resource_refusal,
+    restricted,
 )
 from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.modules.tool.base import ToolContext
@@ -87,15 +87,15 @@ class TestHostResources:
         context = ToolContext(agent_name="a", session=None, working_dir=tmp_path)
         options = BrowserOptions(headless=False, allow_loopback=True)
         assert host_resource_refusal(options, context) is None
-        assert not bundled_only(context)
+        assert not restricted(context)
 
     def test_a_restricted_creature_is_refused_each_host_option(self):
         engine = SimpleNamespace(host_resources=False)
         context = SimpleNamespace(environment={TERRARIUM_ENGINE_KEY: engine})
-        assert bundled_only(context)
+        assert restricted(context)
         assert host_resource_refusal(BrowserOptions(), context) is None
         refusal = host_resource_refusal(
-            BrowserOptions(headless=False, allow_private=True), context
+            BrowserOptions(headless=False, channel="chrome"), context
         )
         assert refusal is not None
-        assert refusal.endswith("refused options: headless: false, allow_private")
+        assert refusal.endswith("refused options: headless: false, channel")

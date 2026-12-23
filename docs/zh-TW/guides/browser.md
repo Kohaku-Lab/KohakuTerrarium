@@ -53,10 +53,10 @@ playwright install chromium
 plugins:
   - name: browser
     options:
-      allow_loopback: true      # 連到 localhost 上的開發伺服器
+      headless: false           # 顯示視窗
 ```
 
-不寫 `options` 就全部套用預設值，瀏覽器只能連到公開網站。瀏覽器是在第一次
+不寫 `options` 就全部套用預設值：瀏覽器可以連到公開網站、本機上的伺服器與區網。瀏覽器是在第一次
 瀏覽器呼叫時才啟動，不是在生物啟動時。
 
 ### 執行期間
@@ -81,7 +81,7 @@ from kohakuterrarium.builtins.plugins.browser.plugin import BrowserPlugin
 
 agent = await Agent.build(
     "path/to/creature",
-    plugins=[BrowserPlugin(options={"allow_loopback": True})],
+    plugins=[BrowserPlugin(options={"headless": False})],
 )
 ```
 
@@ -241,8 +241,9 @@ options，以及停用後再啟用外掛。它只認得這個行程啟動的瀏�
 | `profile_dir` | string | 無 | 持久化的設定檔目錄。不設定表示每次啟動都用全新、用完即丟的設定檔。 |
 | `allow_hosts` | list | `[]` | 非空時，頁面只能連到這些主機。 |
 | `block_hosts` | list | `[]` | 頁面永遠不能連到的主機。比 `allow_hosts` 先檢查。 |
-| `allow_loopback` | bool | `false` | 允許 `localhost` 與其他 loopback 位址（本機開發伺服器）。 |
-| `allow_private` | bool | `false` | 允許私有網路位址（10/8、172.16/12、192.168/16、電信級 NAT、IPv6 unique-local）。 |
+| `allow_loopback` | bool | `true` | 允許 `localhost` 與其他 loopback 位址（本機開發伺服器）。 |
+| `allow_private` | bool | `true` | 允許私有網路位址（10/8、172.16/12、192.168/16、電信級 NAT、IPv6 unique-local）。 |
+| `allow_host_api` | bool | `false` | 允許本機上的 KohakuTerrarium 伺服器：網頁介面與其 API、多節點埠、MCP 伺服器。 |
 | `secrets` | map | `{}` | 密鑰名稱，各自對應到 `{env: VAR_NAME, origins: [...]}`：存放它的環境變數，以及允許輸入它的網頁來源，供 `type` 動作使用。見[密鑰](#密鑰)。 |
 | `nav_timeout_s` | number | `30` | 導覽逾時秒數（大於 0，最多 3600）。 |
 | `action_timeout_s` | number | `5` | 每個動作與頁面讀取的逾時秒數（大於 0，最多 3600）。一整批 `browser_act` 最多 60 秒，若（此值 + 10 秒）的三倍更長則取後者。 |
@@ -268,8 +269,9 @@ Chromium。頁面一律使用固定的 viewport，device scale factor 為 1。
 1. 只接受 `http` 與 `https`；
 2. 拒絕 `block_hosts` 裡的主機，接著在 `allow_hosts` 非空時，拒絕不在其中的主機；
 3. sandbox 外掛啟用時詢問它（見下文）；
-4. 解析主機名稱並拒絕特殊位址：loopback 除非設了 `allow_loopback`；私有、電信級
-   NAT 與 IPv6 unique-local 除非設了 `allow_private`；而 link-local（包含雲端
+4. 解析主機名稱並拒絕特殊位址：關閉 `allow_loopback` 時的 loopback；關閉
+   `allow_private` 時的私有、電信級 NAT 與 IPv6 unique-local；本機上 KohakuTerrarium
+   自己的伺服器埠，除非設了 `allow_host_api`；而 link-local（包含雲端
    metadata 位址 `169.254.169.254`）、unspecified、multicast 與保留區段一律拒絕。
    包在 IPv6 位址裡的 IPv4 位址，以那個 IPv4 位址判斷；
 5. 連到它檢查過的那個位址，所以第二次 DNS 回應無法指向別處。
@@ -281,15 +283,14 @@ URL 與原因。`browser_act` 的某個動作導向被擋下的頁面（連結�
 `Navigation blocked` 以及頁面沒有載入。`browser_navigate` 也會一開始就拒絕非網頁的 scheme（`file:`、
 `javascript:`…）以及內嵌帳密的 URL。
 
-**本機開發伺服器。** loopback 預設是封鎖的。要測試本機應用程式，只差一個
-option：`allow_loopback: true`。若同時要把外部網際網路擋在外面，再加上
-`allow_hosts`：
+**本機開發伺服器。** 打開本機應用程式不需要任何 option。只有 KohakuTerrarium
+自己的伺服器保持關閉，讓網頁無法操控它們；要測試網頁介面本身，請設
+`allow_host_api: true`。若要把外部網際網路擋在外面，設定 `allow_hosts`：
 
 ```yaml
 plugins:
   - name: browser
     options:
-      allow_loopback: true
       allow_hosts: ["localhost", "127.0.0.1"]
 ```
 
@@ -443,9 +444,10 @@ plugins:
 
 在有使用者帳號的伺服器上，只有管理員的 engine 可以使用主機資源。對其他使用者
 （以及匿名名額）來說，瀏覽器只能以 headless 執行，搭配用完即丟的設定檔、內附的
-Chromium，只能連公開位址，也不能使用密鑰。若生物的 options 要求更多
-（`headless: false`、`profile_dir`、`executable_path`、`channel`、
-`allow_loopback`、`allow_private` 或 `secrets`），每次瀏覽器呼叫都會在啟動任何
+Chromium，只能連公開位址（不論 `allow_loopback` 與 `allow_private` 怎麼寫），也不能
+使用密鑰。若生物的 options 要求更多
+（`headless: false`、`profile_dir`、`executable_path`、`channel`
+或 `secrets`），每次瀏覽器呼叫都會在啟動任何
 瀏覽器之前得到一個列出被拒 option 的錯誤。這樣的生物絕不會改用已安裝的 Chrome
 或 Edge：沒有內附的 Chromium 時，錯誤會提示執行 `playwright install chromium`；
 限制生效前已啟動的瀏覽器會在下一次呼叫時被關閉。單人使用的
@@ -566,7 +568,7 @@ async def summarize_page(url: str, context) -> str:
 ## 範例
 
 [`examples/agent-apps/web_tester`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/agent-apps/web_tester)
-是一個檢查本機網頁應用程式的小型生物。它啟用瀏覽器並設定 `allow_loopback`，
+是一個檢查本機網頁應用程式的小型生物。它啟用瀏覽器，
 `allow_hosts` 只限 `localhost` 與 `127.0.0.1`；使用原生工具呼叫讓截圖能送到模型；
 提示詞要求它只回報頁面上真的出現的結果。
 
@@ -585,8 +587,8 @@ kt run examples/agent-apps/web_tester --llm <your preset>
   selector loop：最常見的是用 `--reload` 啟動的伺服器（在 Windows 上，uvicorn 會用
   selector loop 跑重新載入的應用程式），或設定了 `WindowsSelectorEventLoopPolicy`
   的程式碼。請不加 `--reload` 啟動伺服器，或移除那個 policy。
-- **導覽被擋下。** 錯誤訊息會指出 URL 與原因。本機伺服器請設
-  `allow_loopback: true`（區網內的機器還要 `allow_private: true`）；主機不在
+- **導覽被擋下。** 錯誤訊息會指出 URL 與原因。要連自己的 KohakuTerrarium
+  伺服器請設 `allow_host_api: true`；主機不在
   `allow_hosts` 裡就把它加進去；也檢查一下 sandbox 的 `network_allowlist`。
   link-local 位址無法放行。
 - **每次呼叫都是「dialog pending」。** 有一個 `confirm` 或 `prompt` 對話框開著。

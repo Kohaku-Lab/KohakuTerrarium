@@ -50,7 +50,7 @@ admin_token = ""                  # 空字串 = 關閉
 multi_user = "off"                # off | optional | required
 registration = "admin_only"       # open | invite_only | admin_only
 loopback_bypass = true            # 127.0.0.1 跳過 L2
-session_expire_hours = 168        # 7 天
+session_expire_hours = 2160       # 登入 90 天沒使用才失效
 session_idle_minutes = 0          # 0 = 不按閒置過期
 bcrypt_rounds = 12                # 密碼雜湊成本因子
 refuse_public_without_login = true  # 見「來自網際網路的請求」
@@ -179,7 +179,8 @@ kt admin set-admin-token
 密碼"和"需要登入"。
 
 這就是**家庭伺服器**模式：擁有主機權杖的人可以對話 / 讀取設定；
-只有持有管理員權杖的營運者可以修改 LLM 設定檔或安裝套件。
+只有持有管理員權杖的營運者可以修改 LLM 設定檔或安裝套件。啟用使用者帳戶（第 4 層）後，
+admin 角色的帳戶不需要管理員權杖。
 
 ## 第 4 層：使用者帳戶
 
@@ -206,8 +207,8 @@ UI 檔案。帶管理員權杖的請求存取大多數主機層級路由時不�
 **影響整個主機的變更只限營運者。** 啟用帳戶時（``required`` 或 ``optional``），沒有
 admin 角色的使用者會被拒絕：
 
-- 受管理員權杖保護的設定（LLM 密鑰和設定檔、MCP 伺服器、套件）：設定了管理員權杖時
-  需要該權杖，否則需要 admin 角色。
+- 受管理員權杖保護的設定（LLM 密鑰和設定檔、MCP 伺服器、套件）：需要 admin 角色
+  或管理員權杖。
 - 中斷、封鎖 worker 或向其部署，輪換配對權杖，變更或執行應用程式更新，以及啟用或停用
   skill：需要 admin 角色或管理員權杖。
 
@@ -216,8 +217,10 @@ admin 角色的使用者會被拒絕：
 | 模式 | 自助註冊 | 新使用者來自 |
 |---|---|---|
 | ``open`` | 是 | ``POST /api/auth/register``（任何人） |
-| ``invite_only`` | 是，需權杖 | 管理員透過 ``kt admin invitations create`` 產生一次性邀請 |
+| ``invite_only`` | 是，需權杖 | 管理員在管理頁面建立一次性連結，或用 ``kt admin invitations create`` 產生權杖 |
 | ``admin_only`` | 否 | 管理員執行 ``kt admin users add <username>`` |
+
+所有使用者共用的設定（金鑰、模型、套件、MCP 伺服器、更新）只顯示給有權修改的人。
 
 **身份驗證形態：**
 
@@ -331,8 +334,8 @@ kt admin invitations create --role user --expires-in-hours 168
 kt serve start --host 0.0.0.0
 ```
 
-透過你選擇的管道把邀請權杖發給每位家庭成員；他們使用權杖呼叫
-``POST /api/auth/register`` 建立帳戶。
+把連結 ``<KT 的位址>/#invite=<權杖>`` 傳給每位家庭成員，打開後就能取名字、設密碼。
+在管理頁面建立的邀請會直接顯示成這條連結。
 
 ## 把現有單一使用者主機遷移到多使用者
 
@@ -359,6 +362,8 @@ kt admin migrate --from-shared-state --to-user operator
 API 權杖和邀請由 CSPRNG 產生並以雜湊形式儲存，DB 洩漏無法被重放。
 
 ## 威脅模型
+
+**設定 → 檢查** 列出主機現在開放的事，例如別人不用登入就連得到的伺服器、開放的註冊，每一項都有一個按鈕。`kt doctor` 會印出同一份清單。
 
 | 威脅 | 防禦層 |
 |---|---|

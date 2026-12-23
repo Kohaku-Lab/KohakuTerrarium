@@ -344,7 +344,7 @@ kt marketplace reset                         # restore the default-only source l
 
 | 形式 | 解析为 |
 |---|---|
-| `@kt-biome` | 第一个列出它的源里最新的未撤回 (non-yanked) 版本 |
+| `@kt-biome` | 第一个列出它的源里最新的未撤回 (non-yanked) 版本，优先选作者标明支持你的 KohakuTerrarium 的版本；都没标明时安装最新的并提示 |
 | `@kt-biome@v1.2.0` | 精确版本锁定（为了可复现，允许已撤回的版本） |
 | `@myfork/kt-biome` | 限定从别名为 `myfork` 的源解析 `kt-biome` |
 
@@ -419,8 +419,9 @@ git 仓库，直接 URL 安装路径没有变。市场是叠在其上的发现�
 
 ### 版本管理
 
-让 `kohaku.yaml` 的 `version:` 和 git 标签保持同步。`kt update` 底层
-是 `git pull`；锁定到标签的使用者可以手动 checkout：
+让 `kohaku.yaml` 的 `version:` 和 git 标签保持同步。`kt update` 会把
+市场包换成上述规则选出的版本；普通 git 克隆则做 `git pull`；锁定到标签的使用者可以
+手动 checkout：
 
 ```bash
 cd ~/.kohakuterrarium/packages/my-pack

@@ -20,6 +20,7 @@
           <CreatureMark v-else :state="creatureState(row.status, row.busy)" />
           <span>{{ row.name }}</span>
           <span v-if="row.privileged" class="i-carbon-security text-[13px] text-iolite/80" />
+          <GuestMark v-if="row.guest" class="text-[13px]" />
           <span v-if="row.unread" class="px-1.5 rounded-full bg-amber-shadow text-white text-[11px] leading-[18px] font-bold">{{ row.unread }}</span>
         </button>
       </div>
@@ -34,6 +35,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 
 import CreatureMark from "@/components/common/CreatureMark.vue"
+import GuestMark from "@/components/common/GuestMark.vue"
 import SessionJar from "@/components/lab/touch/SessionJar.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { creatureState } from "@/components/session-v2/model/sessionModel"

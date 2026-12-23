@@ -390,6 +390,7 @@ class TestLlmProfiles:
                 "api_key_env": "K",
                 "max_context": 128000,
                 "context_window": 200000,
+                "background": None,
                 "max_output": 4096,
                 "temperature": 0.5,
                 "reasoning_effort": "medium",

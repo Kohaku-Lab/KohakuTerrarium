@@ -138,9 +138,10 @@ def spawn_refusal(engine: "Terrarium", parent: "Creature") -> str:
         return f"You may not have creatures below you. Ask {whom} for one."
     graph = engine.get_graph(parent.graph_id)
     cap = graph.max_creatures
-    if cap and len(graph.creature_ids) >= cap:
+    living = len(graph.resident_ids)
+    if cap and living >= cap:
         return (
-            f"The group has {len(graph.creature_ids)} of {cap} creatures: remove one "
+            f"The group has {living} of {cap} creatures: remove one "
             "whose work is done, or ask the user for more."
         )
     for holder, used, limit in _line(engine, parent):

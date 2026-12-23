@@ -1,6 +1,7 @@
 """A laboratory host and workers on this machine, connected by real WebSockets."""
 
 import asyncio
+import ssl
 from contextlib import asynccontextmanager
 
 from kohakuterrarium.laboratory._internal.client import ClientConnector
@@ -17,7 +18,12 @@ def address_of(host: HostEngine) -> str:
 
 
 async def join(
-    host: HostEngine, name: str, token: str = TOKEN, *, over: "Wire | None" = None
+    host: HostEngine,
+    name: str,
+    token: str = TOKEN,
+    *,
+    over: "Wire | None" = None,
+    kt_version: str = "",
 ) -> ClientConnector:
     """Connect a worker called ``name``, which beats as often as the host expects.
 
@@ -30,7 +36,7 @@ async def join(
         heartbeat_interval_seconds=host._config.heartbeat_interval_seconds,
         reconnect_initial_delay_seconds=0.1,
     )
-    client = ClientConnector(config, WebSocketTransport())
+    client = ClientConnector(config, WebSocketTransport(), framework_version=kt_version)
     await client.start()
     return client
 
@@ -61,7 +67,8 @@ async def laboratory(
 class Wire:
     """A line between one worker and the host that can go dead."""
 
-    def __init__(self, host: HostEngine) -> None:
+    def __init__(self, host: HostEngine, tls: ssl.SSLContext | None = None) -> None:
+        self._tls = tls
         self._port = host._server.local_addr[1]
         self._through = asyncio.Event()
         self._through.set()
@@ -71,8 +78,13 @@ class Wire:
         self._tasks: list[asyncio.Task] = []
 
     async def __aenter__(self) -> "Wire":
-        self._server = await asyncio.start_server(self._accept, "127.0.0.1", 0)
-        self.address = f"ws://127.0.0.1:{self._server.sockets[0].getsockname()[1]}/"
+        self._server = await asyncio.start_server(
+            self._accept, "127.0.0.1", 0, ssl=self._tls
+        )
+        scheme = "wss" if self._tls else "ws"
+        self.address = (
+            f"{scheme}://127.0.0.1:{self._server.sockets[0].getsockname()[1]}/"
+        )
         return self
 
     async def __aexit__(self, *_exc) -> None:

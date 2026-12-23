@@ -92,6 +92,10 @@ from kohakuterrarium.terrarium.service.history import (
     HistoryServiceProtocol,
     LocalHistoryServiceMixin,
 )
+from kohakuterrarium.terrarium.service.guests import (
+    GuestServiceProtocol,
+    LocalGuestServiceMixin,
+)
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.service.pearls import (
     LocalPearlServiceMixin,
@@ -119,6 +123,7 @@ _normalize_command_args = normalize_command_args
 class TerrariumService(
     HistoryServiceProtocol,
     PearlServiceProtocol,
+    GuestServiceProtocol,
     DriveServiceProtocol,
     SubagentServiceProtocol,
     NodeCallsProtocol,
@@ -551,6 +556,7 @@ class LocalTerrariumService(
     LocalNodeCallsMixin,
     LocalHistoryServiceMixin,
     LocalPearlServiceMixin,
+    LocalGuestServiceMixin,
     LocalCommandServiceMixin,
     LocalSubagentServiceMixin,
     DriveServiceMixin,

@@ -12,7 +12,7 @@ export const LOCALE_DISPLAY_NAMES = {
   de: "Deutsch",
   ko: "한국어",
 }
-const LOCALE_PREF_KEY = "kt-locale"
+export const LOCALE_PREF_KEY = "kt-locale"
 
 function normalizeLocale(value) {
   if (typeof value !== "string") return DEFAULT_LOCALE

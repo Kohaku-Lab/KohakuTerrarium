@@ -32,7 +32,7 @@ from kohakuterrarium.modules.plugin.base import (
     PluginContext,
     PluginLockedError,
 )
-from kohakuterrarium.modules.sandbox.host_api import ports as host_api_ports
+from kohakuterrarium.utils.host_api import ports as host_api_ports
 from kohakuterrarium.modules.sandbox.inherit import child_options
 from kohakuterrarium.modules.sandbox.parse import parse_profile
 from kohakuterrarium.modules.sandbox.presets import WORKSPACE
@@ -554,6 +554,12 @@ class SandboxPlugin(BasePlugin):
     def network_mode(self) -> str:
         """The network level in force: ``allow`` or ``deny``."""
         return self._profile.network if self._enabled else "allow"
+
+    def leaves_commands_free(self) -> bool:
+        """Whether this policy is on and yet no system rule holds back a command."""
+        if not self._enabled or self._audit or self._os_enforce == "require":
+            return False
+        return self._os_enforce == "off" or confinement_backend() is None
 
     def requires_os_confinement(self) -> bool:
         """Whether every spawned process must run under kernel confinement."""

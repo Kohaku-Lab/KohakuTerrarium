@@ -9,6 +9,7 @@
           <InlineName v-if="o.kind === 'creature'" :value="o.name" :disabled="!ctx.canRenameCreature?.(o.creature)" :rename="(name) => ctx.renameCreature(o.creature, name)" />
           <InlineName v-else :value="o.name" :disabled="!ctx.canRenameChannel?.(o.channel)" :rename="(name) => ctx.renameChannel(o.channel, name)" />
           <span v-if="o.privileged" class="i-carbon-security text-iolite/80" />
+          <GuestMark v-if="o.guest" />
           <span v-if="chat.unreadCounts[o.key] && o.key !== chat.activeTab" class="px-1.5 rounded-full bg-amber text-white text-[9px] leading-4 font-bold">{{ chat.unreadCounts[o.key] }}</span>
         </button>
       </template>
@@ -20,6 +21,7 @@
 import { computed } from "vue"
 
 import CreatureMark from "@/components/common/CreatureMark.vue"
+import GuestMark from "@/components/common/GuestMark.vue"
 import InlineName from "@/components/common/InlineName.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { conversationOptions, creatureState, isCreatureBusy } from "@/components/session-v2/model/sessionModel"

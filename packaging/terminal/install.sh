@@ -248,6 +248,7 @@ main() {
     esac
     unset PYTHONPATH PYTHONNOUSERSITE KT_PYTHON KT_BOOTSTRAP_DIR KT_LAUNCHER_TERMINAL
     if [ -z "${KT_NO_SETUP:-}" ] && at_terminal; then
+        say "Opening the setup; the first start takes a little longer."
         "$bin/kt" setup --if-needed < /dev/tty > /dev/tty 2>&1 || true  # leaving it is no failure
     fi
     say "Start with:  $start"
