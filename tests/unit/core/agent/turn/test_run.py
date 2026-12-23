@@ -819,6 +819,30 @@ async def test_the_jobs_waited_for_are_announced_once_per_change(tmp_path):
         await agent.stop()
 
 
+async def test_an_unchanged_wait_is_announced_again_at_the_interval(tmp_path):
+    agent = await _build(tmp_path, ScriptedLLM([BACKGROUND_CALL, "done"]))
+    tool = _BlockingTool()
+    agent.add_tool(tool)
+    told = []
+    settled = asyncio.create_task(
+        agent.run_until_settled("GO", on_wait=told.append, wait_notice_every=0.02)
+    )
+
+    async def three_times():
+        while len(told) < 3:
+            await asyncio.sleep(0.01)
+
+    try:
+        await asyncio.wait_for(three_times(), 10)
+        assert told[0] and told[0] == told[1] == told[2]
+        tool.release.set()
+        assert (await asyncio.wait_for(settled, 10)).ok
+    finally:
+        tool.release.set()
+        await asyncio.gather(settled, return_exceptions=True)
+        await agent.stop()
+
+
 async def test_idle_timeout_ends_the_wait_and_leaves_the_job_running(tmp_path):
     llm = ScriptedLLM([BACKGROUND_CALL, "unused"])
     agent = await _build(tmp_path, llm)

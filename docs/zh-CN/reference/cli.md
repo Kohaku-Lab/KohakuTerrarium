@@ -57,7 +57,7 @@ Positional：
 | `--task-file` | path | （无） | 同 `--task`，从文件读取输入（`-` = stdin）。 |
 | `--task-foreground` | flag | （无） | 配合 `--task`：所有工具和子代理调用都在前台执行，不向模型提供后台执行。等同于在 creature 配置里写 `background_jobs: false`。 |
 | `--task-timeout` | 秒 | （无） | 超过这个时间就放弃任务，后台作业及其后续回合也计入。没有人能回答的问题也计入时间。 |
-| `--task-background-wait` | 秒 | `3600` | 只剩后台作业在运行的时间超过这个值就放弃。`0` 表示第一个回合结束后就退出，`inf` 表示没有上限。 |
+| `--task-background-wait` | 秒 | (无) | 只剩后台作业在运行的时间超过这个值就放弃。`0` 表示第一个回合结束后就退出。 |
 
 行为：
 
@@ -75,8 +75,8 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
 
 - creature 把输入当作一个回合执行（包含工具和子代理）。仍在运行的后台作业会让
   进程继续等待：作业的结果会开启新的回合，没有这类作业后进程才退出。只剩后台
-  作业在运行时，stderr 会列出它们的名字；自己不会结束的作业（例如开发服务器）
-  会让进程一直等到 `--task-background-wait` 到期。
+  作业在运行时，stderr 会列出它们的名字，之后每小时再列一次；自己不会结束的作业（例如开发服务器）
+  会让进程一直等到你停下它，或给定的 `--task-background-wait` 到期。
 - stdout 只输出最后一段有内容的回复。日志、错误和会话提示输出到 stderr。creature 配置的输入和
   默认输出不会挂载。
 - 退出码：`0` 运行完成；`1` 运行失败（或 creature 无法启动，包括模型没有凭证）；

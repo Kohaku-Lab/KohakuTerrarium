@@ -101,7 +101,7 @@ class TestRunTask:
         [(600.0, 600.0, " for up to 600 s"), (float("inf"), None, "")],
     )
     async def test_the_task_runs_until_its_background_work_is_done(
-        self, capsys, background_wait, idle_timeout, limit
+        self, capsys, monkeypatch, background_wait, idle_timeout, limit
     ):
         agent = _Agent(TurnResult(status="ok", text="done"))
         assert await run._run_task(agent, "do it", 30.0, background_wait) == 0
@@ -111,6 +111,7 @@ class TestRunTask:
         assert options == {
             "timeout": 30.0,
             "idle_timeout": idle_timeout,
+            "wait_notice_every": 3600.0,
             "source": "task",
             "raise_on_error": False,
         }
@@ -122,17 +123,21 @@ class TestRunTask:
             f"Waiting{limit} for background work (--task-background-wait): "
             "bash[ab12cd] (npm run dev), explore[99]\n"
         )
+        now = run.time.monotonic()
+        monkeypatch.setattr(run.time, "monotonic", lambda: now + 2 * 3600)
+        on_wait(["explore[99]"])
+        assert capsys.readouterr().err.startswith(f"After 2 h: waiting{limit} for ")
 
-    def test_the_wait_has_a_limit_unless_it_is_lifted(self, capsys):
+    def test_the_wait_has_no_limit_unless_one_is_given(self, capsys):
         parser = cli_main._build_parser()
 
         def wait(*options):
             args = parser.parse_args(["run", "x", "--task", "t", *options])
             return args.task_background_wait
 
-        assert wait() == run.TASK_BACKGROUND_WAIT == 3600
+        assert wait() == run.TASK_BACKGROUND_WAIT == float("inf")
         assert wait("--task-background-wait", "0") == 0
-        assert wait("--task-background-wait", "inf") == float("inf")
+        assert wait("--task-background-wait", "90") == 90
         for bad in ("-1", "nan", "soon"):
             with pytest.raises(SystemExit):
                 wait(f"--task-background-wait={bad}")
@@ -277,7 +282,7 @@ class TestTaskArguments:
         assert cli_main._dispatch_run(args) == 0
         assert (seen["task"], seen["task_timeout"]) == ("go", 90.0)
         assert seen["session"] is None
-        assert seen["task_background_wait"] == 3600
+        assert seen["task_background_wait"] == float("inf")
         args = self._parse("--task", "go", "--task-background-wait", "45")
         assert cli_main._dispatch_run(args) == 0
         assert seen["task_background_wait"] == 45.0

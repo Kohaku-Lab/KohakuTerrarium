@@ -193,8 +193,7 @@ def _build_parser() -> argparse.ArgumentParser:
         metavar="SECONDS",
         help=(
             "Give up when only background jobs have been running for this "
-            f"long (default: {TASK_BACKGROUND_WAIT:g}; 0 = exit after the first "
-            "turn, inf = no limit)."
+            "long (default: no limit; 0 = exit after the first turn)."
         ),
     )
     run_parser.add_argument(
