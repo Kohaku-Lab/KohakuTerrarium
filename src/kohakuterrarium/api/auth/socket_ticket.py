@@ -3,7 +3,8 @@
 A browser cannot send login headers with a WebSocket, and a login in the URL would
 end up in logs. The page asks for a ticket with an ordinary request and opens the
 socket with it. A ticket is good for one socket path, one use and a few seconds, and
-gives the socket the rights of the request that asked for it.
+gives the socket the rights of the request that asked for it. A paired device's ticket
+is good for that device only, at the entrance it came through.
 """
 
 import secrets
@@ -15,6 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api.auth.db import connection
+from kohakuterrarium.api.auth.entrance_mark import PairedDevice, device_of
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.users import get_user_by_id
 
@@ -26,11 +28,12 @@ TICKET_SCOPE_KEY = "kohakuterrarium.socket_ticket"
 
 @dataclass(frozen=True)
 class SocketTicket:
-    """What one socket may do: its path, its user, and whether it has the admin token."""
+    """What one socket may do: its path, user and device, and whether as administrator."""
 
     path: str
     user_id: int | None
     admin_token: bool
+    device: PairedDevice | None
     expires_at: float
 
 
@@ -40,7 +43,14 @@ class SocketTickets:
     def __init__(self) -> None:
         self._waiting: dict[str, SocketTicket] = {}
 
-    def issue(self, path: str, user: User | None, *, admin_token: bool) -> str:
+    def issue(
+        self,
+        path: str,
+        user: User | None,
+        *,
+        admin_token: bool,
+        device: PairedDevice | None = None,
+    ) -> str:
         now = time.monotonic()
         for value, ticket in list(self._waiting.items()):
             if ticket.expires_at < now:
@@ -50,14 +60,17 @@ class SocketTickets:
             path=unquote(path.partition("?")[0]),
             user_id=user.id if user is not None else None,
             admin_token=admin_token,
+            device=device,
             expires_at=now + TICKET_SECONDS,
         )
         return value
 
-    def redeem(self, value: str, path: str) -> SocketTicket | None:
-        """Use up a ticket; None when it is unknown, too old or for another path."""
+    def redeem(
+        self, value: str, path: str, device: PairedDevice | None = None
+    ) -> SocketTicket | None:
+        """Use up a ticket; None when it is unknown, too old or meant for another use."""
         ticket = self._waiting.pop(value, None)
-        if ticket is None or ticket.path != path:
+        if ticket is None or ticket.path != path or ticket.device != device:
             return None
         return ticket if ticket.expires_at >= time.monotonic() else None
 
@@ -88,7 +101,9 @@ class SocketTicketMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         value = _take_ticket(scope) if scope["type"] == "websocket" else ""
         if value:
-            ticket = self._tickets.redeem(value, scope.get("path", ""))
+            ticket = self._tickets.redeem(
+                value, scope.get("path", ""), device_of(scope)
+            )
             user = None
             if ticket is not None and ticket.user_id is not None:
                 user = await run_in_threadpool(_active_user, ticket.user_id)
