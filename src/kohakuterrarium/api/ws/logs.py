@@ -11,8 +11,9 @@ discovery and tailing behavior live in the Studio attach layer.
 
 import os
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
+from kohakuterrarium.api.auth.host_paths import require_unlimited
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.studio.attach.log import (
     _find_current_process_log,
@@ -25,7 +26,7 @@ logger = get_logger(__name__)
 router = APIRouter()
 
 
-@router.websocket("/ws/logs")
+@router.websocket("/ws/logs", dependencies=[Depends(require_unlimited)])
 async def tail_logs(websocket: WebSocket):
     """Live tail of the current API server process log file."""
     await accept_with_auth_echo(websocket)

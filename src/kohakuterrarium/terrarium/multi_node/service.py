@@ -62,6 +62,7 @@ from kohakuterrarium.terrarium.multi_node.replication import (
 )
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim
+from kohakuterrarium.terrarium.multi_node.record import HostRecord
 from kohakuterrarium.terrarium.multi_node.runtime_options import (
     MultiNodeRuntimeOptionsMixin,
 )
@@ -134,6 +135,9 @@ class MultiNodeTerrariumService(
         self._unanswered: dict[str, str] = {}
         # (worker, id) of what a worker names although another one runs it.
         self._disputed: set[tuple[str, str]] = set()
+        self._record = HostRecord()
+        # (worker, graph) of the copies that are being stopped.
+        self._retiring: dict[tuple[str, str], asyncio.Task] = {}
         self._remotes: dict[str, RemoteTerrariumService] = {}
         self._membership_epoch = 0
         self._home: dict[str, str] = {}  # creature_id → node_id
@@ -724,7 +728,7 @@ class MultiNodeTerrariumService(
         args: dict[str, Any] | str | None = None,
         **kwargs: Any,
     ) -> dict[str, Any]:
-        # The trusted ``principal`` and ``is_operator`` context rides to the home worker.
+        # The rights of the caller ride to the home worker.
         return await self._route_per_creature(
             creature_id,
             lambda svc: svc.execute_command(creature_id, command, args, **kwargs),

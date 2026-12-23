@@ -671,6 +671,23 @@ kt serve logs [--follow] [--lines 80]
 | `--follow` | flag | （无） | Tail log。 |
 | `--lines` | int | `80` | 一开始印的行数。 |
 
+#### `kt serve tunnel`
+
+用手机使用运行中的服务器，见[在外面使用](../guides/use-from-outside.md)。不加动作时会打开网址、打印二维码，并询问是否允许设备。
+
+```
+kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way>]
+```
+
+| 参数 | 说明 |
+|---|---|
+| `status` | 网址与已配对的设备。 |
+| `close` | 关闭网址。在家庭网络配对的设备会留在列表中，临时网址的设备会移除。 |
+| `remove <id>` | 移除已配对的设备并断开它的连接。 |
+| `forget <way>` | 忘记 `cloudflare-fixed` 或 `ngrok` 的设置与它的设备。已经创建的东西会留在你在该公司的账号里。 |
+| `--way` | 设备如何连到这台电脑。`home`：家庭网络。`cloudflare-quick`：通过 Cloudflare 的临时网址（实验功能），下载 `cloudflared` 前会先询问。`cloudflare-fixed`：Cloudflare 上你自己域名的名称。`ngrok`：你的 ngrok 账号的网址。后两种第一次使用时会询问设置。 |
+| `--home-dir` | 服务器以 `--home-dir` 启动时，它的配置文件夹。 |
+
 ---
 
 ## 多台机器
@@ -750,12 +767,14 @@ Web server 的访问 token、用户账号与邀请。见[认证](../guides/authe
 | `kt admin show-host-qr [--url URL] --yes` | 让手机与这个 host 配对的 QR code。`--url` 是手机要用的地址（默认：这台机器的 LAN 地址）。 |
 | `kt admin set-admin-token` | 生成并保存 admin token。 |
 | `kt admin users list` | |
-| `kt admin users add <username> [--role user\|admin]` | 默认角色：`user`。 |
+| `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | 默认角色：`user`。账户默认受信任：什么都能用，实际上能读取主机上的所有内容。加上 `--limited` 时只有自己的工作文件夹和每个 `--folder`，不能运行命令。`'<机器>: <路径>'` 表示已连接机器上的文件夹。 |
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把用户升为管理员，或把管理员降为用户。 |
+| `kt admin users trust <username>` | 这个账户什么都能用。 |
+| `kt admin users limit <username> [--folder PATH]` | 限制为自己的工作文件夹和每个 `--folder`，不能运行命令。正在运行的 creature 会停止。 |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | 停用时也会吊销该用户的登录。 |
 | `kt admin users delete <username> [--yes]` | 一并删除该用户的登录会话与 API token。`--yes` 跳过确认。 |
 | `kt admin invitations list` | 未使用的邀请。 |
-| `kt admin invitations create [--role user\|admin] [--expires-in-hours N]` | 默认不会过期。 |
+| `kt admin invitations create [--role user\|admin] [--limited] [--folder PATH] [--expires-in-hours N]` | 默认不会过期。`--limited` 和 `--folder` 与 `users add` 相同。 |
 | `kt admin invitations revoke <id>` | |
 | `kt admin migrate --from-shared-state --to-user <username> [--dry-run]` | 把共用的 UI 偏好与会话移给某个用户。`--dry-run` 只打印会移动什么。 |
 

@@ -1,4 +1,5 @@
 import { useClusterStore } from "@/stores/cluster"
+import { useRemoteAccessStore } from "@/stores/remoteAccess"
 import { hasDesktopHost } from "@/utils/hostBridge"
 import { lazyView } from "@/utils/lazyView"
 
@@ -47,6 +48,16 @@ export const BUILTIN_SECTIONS = [
     order: 30,
     keywords: ["tray", "startup", "shortcut", "terminal", "keychain"],
     visible: () => hasDesktopHost(),
+  },
+  {
+    id: "remote",
+    labelKey: "settings.section.remote",
+    descriptionKey: "settings.desc.remote",
+    icon: "i-carbon-qr-code",
+    group: "general",
+    order: 40,
+    keywords: ["phone", "tablet", "qr", "tunnel", "device", "pair", "outside", "network"],
+    visible: () => useRemoteAccessStore().relevant,
   },
   {
     id: "providers",

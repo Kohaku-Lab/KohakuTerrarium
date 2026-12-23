@@ -25,6 +25,8 @@ Workflow exercised in one function:
     13. Each user's engine pool slot is distinct.
     13d. No route that takes a path opens another account's folder, the
         shared sessions or the server's settings; the user's own folder works.
+    13e. A limited account has its named folder and no commands; a trusted one has
+        everything; the administrator changes one into the other.
     14. Logout drops the session; subsequent /me → 401.
     15. Two signed-in users each subscribe to package:virtual-pet and
         only receive their own library pushes.
@@ -40,14 +42,18 @@ composition; unit tier covers each cell independently.
 import asyncio
 import base64
 import os
+import socket
 import time
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketDenialResponse
+from websockets.exceptions import ConnectionClosed, InvalidStatus
+from websockets.sync.client import connect
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth import engine_pool as engine_pool_module
@@ -60,6 +66,9 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.remote_access.ways.cloudflare.quick import CloudflareQuickWay
+from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
+from kohakuterrarium.api.remote_access.ways.home import HomeWay
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
 from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
@@ -87,6 +96,8 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.terrarium import _FakeAgent
 
+from tests.helpers.fake_internet import FakeInternet, name_known
+from tests.helpers.fake_tunnel_programs import about, launcher
 from tests.helpers.git_tree import Tree
 from tests.helpers.pet_archive import pet_archive
 
@@ -157,6 +168,81 @@ def _work_folder_of_an_account(client, headers, me, config):
     assert catalog_deps.open_workspace_of(me) is not None
     assert catalog_deps.open_workspace_of() is None
     assert ask("POST", f"{studio}/close").status_code == 204
+
+
+def _an_account_does_what_its_administrator_chose(client, host, admin, folders):
+    """Invite a limited account, use it beside a trusted one, and trust it later."""
+    open_dir, other = folders("guest-folder"), folders("elsewhere")
+    for folder in (open_dir, other):
+        (folder / "note.txt").write_text("note", encoding="utf-8")
+        (folder / "config.yaml").write_text(
+            "name: helper\nsystem_prompt: probe\ninput: {type: none}\n"
+            "output: {type: stdout}\ntools: [{name: read}, {name: bash}]\n",
+            encoding="utf-8",
+        )
+
+    def joined(name, **choice):
+        invited = client.post(
+            "/api/auth/invitations", json={"role": "user", **choice}, headers=admin
+        )
+        account = {"username": name, "password": "x"}
+        client.post(
+            "/api/auth/register",
+            json=account | {"invitation_token": invited.json()["token"]},
+            headers={"X-KT-Host-Token": host},
+        )
+        issued = client.post(
+            "/api/auth/tokens", json={"name": "t"}, headers={"X-KT-Host-Token": host}
+        )
+        client.cookies.clear()
+        token = issued.json()["token"]
+        return {"X-KT-Host-Token": host, "Authorization": f"Bearer {token}"}
+
+    def start(who, folder):
+        return client.post(
+            "/api/sessions/active/creature",
+            json={"config_path": str(folder), "pwd": str(folder)},
+            headers=who,
+        )
+
+    def tools(who, folder):
+        made = start(who, folder)
+        assert made.status_code == 200, made.text
+        (creature,) = made.json()["creatures"]
+        ended = client.delete(
+            f"/api/sessions/active/{made.json()['session_id']}", headers=who
+        )
+        assert ended.status_code == 200
+        return set(creature["tools"])
+
+    def read(who, folder):
+        query = {"path": str(folder / "note.txt")}
+        return client.get("/api/files/read", params=query, headers=who)
+
+    guest = joined("guest", kind="limited", folders=[str(open_dir)])
+    friend = joined("friend")
+    access = client.get("/api/auth/access", headers=guest).json()
+    assert access["limited"] is True
+    assert client.get("/api/auth/access", headers=friend).json()["limited"] is False
+
+    assert read(guest, open_dir).json()["content"] == "note"
+    for closed in (read(guest, other), start(guest, other)):
+        assert closed.status_code == 403
+        assert closed.json()["detail"]["error"] == "folder_not_open"
+    assert "read" in tools(guest, open_dir) and "bash" not in tools(guest, open_dir)
+    assert read(friend, other).json()["content"] == "note"
+    assert {"read", "bash"} <= tools(friend, other)
+
+    users = client.get("/api/auth/users", headers=admin).json()["users"]
+    kinds = {user["username"]: (user["id"], user["kind"]) for user in users}
+    assert kinds["guest"][1] == "limited"
+    assert {kinds[name][1] for name in ("friend", "alice", "carol")} == {"trusted"}
+    changed = client.patch(
+        f"/api/auth/users/{kinds['guest'][0]}", json={"kind": "trusted"}, headers=admin
+    )
+    assert changed.status_code == 200, changed.text
+    assert read(guest, other).json()["content"] == "note"
+    assert {"read", "bash"} <= tools(guest, other)
 
 
 def _paths_stay_inside_an_account(app, client, headers, me, other, config):
@@ -554,6 +640,12 @@ class TestAuthIntegration:
                     "/api/files/read", params=query, headers=operator_login
                 )
                 assert seen.json()["content"] == "secret"
+
+            # ── 13e. The administrator chose what an account may do ──
+            client2.cookies.clear()
+            _an_account_does_what_its_administrator_chose(
+                client2, new_token, operator_login, tmp_path_factory.mktemp
+            )
             client2.cookies.update(alice_cookies)
 
             # ── 15. Two libraries, one package, no foreign push ─────
@@ -937,6 +1029,121 @@ class TestEnginePoolRetention:
             assert [c.name for c in busy.list_creatures()] == ["waiter"]
 
 
+def _eventually(ask, seconds=20):
+    until = time.monotonic() + seconds
+    while not (answer := ask()):
+        assert time.monotonic() < until
+        time.sleep(0.05)
+    return answer
+
+
+def _a_phone_uses_this_computer(app, folder):
+    """Open the home network, pair, work, be removed, and close; over real sockets."""
+    base = "/api/remote-access"
+    remote = app.state.remote_access
+    remote._ways["home"] = HomeWay(folder / "remote-access", lambda: "127.0.0.1")
+    creature = folder / "probe"
+    creature.mkdir()
+    (creature / "config.yaml").write_text(
+        "name: probe\nsystem_prompt: hi\ninput: {type: none}\noutput: {type: stdout}\n"
+    )
+    here = {"base_url": "http://127.0.0.1:8001", "client": ("127.0.0.1", 5000)}
+    with TestClient(app, **here) as computer:
+
+        def status():
+            return computer.get(base).json()
+
+        assert computer.post(f"{base}/open", json={"way": "home"}).status_code == 200
+        link = _eventually(lambda: status()["code"])["link"]
+        address, _, code = link.partition("/#pair=")
+        with httpx.Client(base_url=address, trust_env=False, timeout=20) as phone:
+            assert phone.get("/api/sessions/active").status_code == 401
+            started = phone.post("/pair/start", json={"code": code}).json()
+            asked = status()["request"]
+            assert asked["number"] == started["number"]
+            answer = {"allow": True}
+            computer.post(f"{base}/requests/{asked['id']}", json=answer)
+            ticket = {"ticket": started["ticket"]}
+            assert phone.post("/pair/wait", json=ticket).json() == {"state": "allowed"}
+
+            made = phone.post(
+                "/api/sessions/active/creature",
+                json={"config_path": str(creature), "pwd": str(folder)},
+            )
+            assert made.status_code == 200, made.text
+            session = made.json()["session_id"]
+            assert session in computer.get("/api/sessions/active").text
+            for path in ("/api/settings/keys", "/api/setup/connect"):
+                kept = phone.post(path, json={"kind": "key", "provider": "x"})
+                assert kept.json()["detail"]["error"] == "only_at_computer"
+            assert phone.post(f"{base}/close").status_code == 403
+
+            name, secret = next(iter(phone.cookies.items()))
+            cookie = {"Cookie": f"{name}={secret}"}
+            url = address.replace("http", "ws", 1) + "/ws/changes"
+            with connect(url, additional_headers=cookie, proxy=None) as socket:
+                socket.send('{"watch": ["active_sessions"]}')
+                assert "watching" in socket.recv(timeout=20)
+                assert _eventually(lambda: status()["devices"][0]["connected"])
+                device = status()["devices"][0]["id"]
+                assert computer.delete(f"{base}/devices/{device}").status_code == 200
+                with pytest.raises(ConnectionClosed) as closed:
+                    socket.recv(timeout=20)
+                assert closed.value.rcvd.code == 4401
+            assert phone.get("/api/sessions/active").status_code == 401
+        # The creature keeps running for the computer.
+        assert session in computer.get("/api/sessions/active").text
+        computer.delete(f"/api/sessions/active/{session}")
+        assert computer.post(f"{base}/close").json()["state"] == "closed"
+        with pytest.raises(httpx.ConnectError):
+            httpx.get(address, trust_env=False)
+
+
+def _the_same_phone_through_a_tunnel(app, folder):
+    """A public address leads to the entrance only, and a paired phone works there."""
+    base, fake = "/api/remote-access", folder / "fake-tunnel"
+    program = SimpleNamespace(present=True, available=True)
+    program.path = lambda: launcher(fake, "cloudflared")
+    remote = app.state.remote_access
+    way = CloudflareQuickWay(folder, ProgramDownload(program), name_known)
+    remote._ways[way.id] = way
+    remote._check = FakeInternet(fake).check
+    here = {"base_url": "http://127.0.0.1:8001", "client": ("127.0.0.1", 5000)}
+    with TestClient(app, **here) as computer:
+        computer.post(f"{base}/open", json={"way": way.id})
+        link = _eventually(lambda: computer.get(base).json()["code"])["link"]
+        address, _, code = link.partition("/#pair=")
+        public = {"Host": address.removeprefix("https://")}
+        tunnel = f"http://127.0.0.1:{about(fake)['port']}"
+        with httpx.Client(base_url=tunnel, headers=public, trust_env=False) as phone:
+            assert phone.get("/api/sessions/active").status_code == 401
+            started = phone.post("/pair/start", json={"code": code}).json()
+            asked = computer.get(base).json()["request"]["id"]
+            computer.post(f"{base}/requests/{asked}", json={"allow": True})
+            allowed = phone.post("/pair/wait", json={"ticket": started["ticket"]})
+            cookie = {"Cookie": allowed.headers["set-cookie"].partition(";")[0]}
+            assert phone.get("/api/sessions/active", headers=cookie).status_code == 200
+            assert phone.get(base, headers=cookie).status_code == 403
+            url = f"ws://{public['Host']}/ws/changes"
+            port = about(fake)["port"]
+
+            def from_page(origin):
+                sock = socket.create_connection(("127.0.0.1", port), 20)
+                return connect(
+                    url, sock=sock, origin=origin, additional_headers=cookie, proxy=None
+                )
+
+            with from_page(address) as changes:
+                changes.send('{"watch": ["active_sessions"]}')
+                assert "watching" in changes.recv(timeout=20)
+            with pytest.raises(InvalidStatus):
+                from_page("https://evil.example")
+        closed = computer.post(f"{base}/close").json()
+        assert closed["state"] == "closed" and closed["devices"] == []
+        with pytest.raises(httpx.ConnectError):
+            httpx.get(tunnel, trust_env=False)
+
+
 class TestAuthIntegrationOffMode:
     """A second workflow — all auth off → behaviour preserves the
     pre-1.5.0 single-user open-host contract.  This pins the
@@ -968,6 +1175,13 @@ class TestAuthIntegrationOffMode:
                 assert client.get("/api/setup").json()["needed"] is True
                 assert client.post("/api/setup/dismiss").status_code == 200
                 assert client.get("/api/setup").json()["needed"] is False
+
+                # The internet is not the open host's network.
+                public = {"Host": "blue-cat-1.trycloudflare.com"}
+                refused = client.get("/api/auth/capabilities", headers=public)
+                assert refused.json()["detail"]["error"] == "public_without_login"
+            _a_phone_uses_this_computer(app, tmp_path)
+            _the_same_phone_through_a_tunnel(app, tmp_path)
         finally:
             set_service(None)
             _reset_migration_state_for_tests()

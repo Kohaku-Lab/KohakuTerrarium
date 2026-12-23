@@ -7,6 +7,12 @@ from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 
+async def machine_of(service: TerrariumService, creature_id: str) -> str:
+    """The machine a creature runs on; ``_host`` is this server."""
+    resolver = getattr(service, "_resolve_home", None)
+    return (await resolver(creature_id) if resolver else None) or "_host"
+
+
 async def resolve_connect_target_id(
     service: TerrariumService,
     name_or_id: str,
@@ -77,4 +83,4 @@ async def resolve_creature_id(
     raise HTTPException(404, f"creature {name_or_id!r} not found")
 
 
-__all__ = ["resolve_connect_target_id", "resolve_creature_id"]
+__all__ = ["machine_of", "resolve_connect_target_id", "resolve_creature_id"]

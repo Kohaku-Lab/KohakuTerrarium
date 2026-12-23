@@ -1,5 +1,6 @@
 """Expose a Terrarium engine through the ``terrarium.runtime`` namespace."""
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +31,7 @@ from kohakuterrarium.terrarium.creature.ops import (
 from kohakuterrarium.terrarium.graph.identity import GraphIdentityError
 from kohakuterrarium.terrarium.recipe.discard import discard_recipe_graph_shielded
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.service.pearls import pack_pearl_content
 from kohakuterrarium.terrarium.service.service import (
     LocalTerrariumService,
@@ -47,6 +49,7 @@ from kohakuterrarium.terrarium.service.wire import (
     unpack_content,
     unpack_creature_build_input,
 )
+from kohakuterrarium.terrarium.service.limited import received
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.errors import ConflictError, HistoryMutationConflictError
 
@@ -109,7 +112,8 @@ class TerrariumRuntimeAdapter:
 
     async def _dispatch(self, msg: AppMessage) -> dict[str, Any]:
         try:
-            return await self._handle(msg)
+            with received(msg.type, msg.body or {}) as type_:
+                return await self._handle(replace(msg, type=type_))
         except _NotHostedHere as e:
             # Catch the routing sentinel before its KeyError base class.
             return {"error": {"kind": "creature_not_hosted", "message": str(e)}}
@@ -183,6 +187,15 @@ class TerrariumRuntimeAdapter:
                 prov = model.split("/", 1)[0]
         if prov:
             await cache.prefetch_for_provider(prov)
+
+    async def prepare_model(self, selector: str) -> None:
+        """Get what building a model needs from the controller, if it has it."""
+        if self._identity_cache is None:
+            return
+        await self._prewarm_profile_by_selector(selector)
+        provider, sep, _name = selector.partition("/")
+        if sep:
+            await self._identity_cache.prefetch_for_provider(provider)
 
     async def _prewarm_profile_by_selector(self, selector: str) -> None:
         """Preload a selected host profile before switching a worker model."""
@@ -807,6 +820,7 @@ class TerrariumRuntimeAdapter:
                 creature = self._require_hosted(cid)
                 # Shared coercion keeps remote command arguments aligned with local calls.
                 args = _normalize_command_args(msg.body.get("args"))
+                folders = msg.body.get("folders")
                 return await agent_execute_command(
                     creature.agent,
                     msg.body["command"],
@@ -816,6 +830,9 @@ class TerrariumRuntimeAdapter:
                     creature_id=cid,
                     principal=msg.body.get("principal", "user:local"),
                     is_operator=msg.body.get("is_operator", False),
+                    folders=(
+                        OpenFolders.from_body(folders) if folders is not None else None
+                    ),
                 )
 
             case _:

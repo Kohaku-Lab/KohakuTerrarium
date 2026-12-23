@@ -18,20 +18,29 @@ from kohakuterrarium.api.auth.asset_token import new_asset_secret
 from kohakuterrarium.api.boot_restore import auto_resume_enabled, restore_on_boot
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY
-from kohakuterrarium.api.auth.engine_pool import EnginePool, user_is_admin
-from kohakuterrarium.api.auth.host_paths import HostPathMiddleware
+from kohakuterrarium.api.auth.engine_pool import (
+    EnginePool,
+    user_is_admin,
+    user_is_limited,
+)
+from kohakuterrarium.api.auth.host_paths import HostPathMiddleware, creature_limits
 from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
 from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
+from kohakuterrarium.api.auth.public_requests import PublicRequestMiddleware
 from kohakuterrarium.api.auth.socket_ticket import (
     SocketTicketMiddleware,
     SocketTickets,
 )
+from kohakuterrarium.api.caller_limits import CallerLimitsMiddleware
 from kohakuterrarium.api.compression import JsonCompressionMiddleware
 from kohakuterrarium.api.deps import _session_dir, get_engine, set_service
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
 from kohakuterrarium.api.ext import routes as ext_ui_routes
 from kohakuterrarium.api.ext.dispatcher import ExtensionDispatcher
+from kohakuterrarium.api.remote_access.control import ControlMiddleware
+from kohakuterrarium.api.remote_access.manager import RemoteAccess
+from kohakuterrarium.api.remote_access.routes import router as remote_access_router
 from kohakuterrarium.api.static_assets import HashedAssets
 from kohakuterrarium.errors import (
     ConflictError,
@@ -203,6 +212,8 @@ async def lifespan(app: FastAPI):
         raise
 
     engine_pool: EnginePool | None = getattr(app.state, "engine_pool", None)
+    if engine_pool is not None:
+        engine_pool.loop = asyncio.get_running_loop()
 
     lab_mode = getattr(app.state, "lab_mode", "standalone")
     host_engine = None
@@ -235,7 +246,6 @@ async def lifespan(app: FastAPI):
         from kohakuterrarium.studio.sessions.registry import get_session_meta
         from kohakuterrarium.terrarium import MultiNodeTerrariumService, Terrarium
         from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
-        from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 
         # Initialize shared mutable state before request tasks begin, avoiding
         # concurrent first-write handling in the lab-clients route.
@@ -281,18 +291,17 @@ async def lifespan(app: FastAPI):
             coordination_engine, host_engine
         )
         output_wire_adapter.set_name_cache(multi_node_service._creature_name_cache)
+        record = multi_node_service._record
         output_wire_adapter.set_cluster_members(
-            lambda graph_id: {
-                member_graph_id
-                for _node_id, member_graph_id in cluster_members_for(
-                    multi_node_service, graph_id
-                )
-            }
+            lambda graph_id: record.team_of(multi_node_service, graph_id)
         )
+        output_wire_adapter.set_is_away(record.is_away)
         # Mirror worker events under the host session directory so Studio reads
         # do not require a remote round trip.
         mirror_dir = Path(_session_dir()) / "mirror"
         mirror_writer = SessionMirrorWriter(host_engine, mirror_dir)
+        record.saved_owner = mirror_writer.owner_of
+        app.state.lab_record = record
         # Membership events are the source of truth for the service's remote registry.
         membership_task = asyncio.create_task(
             _watch_membership(host_engine, multi_node_service)
@@ -317,6 +326,7 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        await app.state.remote_access.shut_down()
         if restore_task is not None and not restore_task.done():
             restore_task.cancel()
             await asyncio.gather(restore_task, return_exceptions=True)
@@ -597,6 +607,8 @@ def create_app(
 
     app.add_middleware(JsonCompressionMiddleware)
 
+    app.add_middleware(CallerLimitsMiddleware)
+
     # Refuses paths of the host's own data (no-op without accounts). Inside, so
     # the login gate decides first whether the caller may ask at all.
     app.add_middleware(HostPathMiddleware)
@@ -608,6 +620,8 @@ def create_app(
         max_active=10,
         drive_resolver=_drive_settings.resolve_drive_kwargs,
         admin_resolver=user_is_admin,
+        limited_resolver=user_is_limited,
+        limits_resolver=partial(creature_limits, app),
     )
 
     # L4 — login gate (no-op unless accounts are ``required``). Both gates sit inside
@@ -633,12 +647,20 @@ def create_app(
         user_scope_key=USER_SCOPE_KEY,
     )
 
-    # Desktop shells set a per-launch token; outermost so nothing runs before it.
+    # Requests from the internet, while neither L2 nor L4 protects the server.
+    app.add_middleware(PublicRequestMiddleware)
+
+    # Desktop shells set a per-launch token, checked before everything above.
     launch_gate = LaunchGate.from_env()
     if launch_gate is not None:
         app.add_middleware(LaunchTokenMiddleware, gate=launch_gate)
 
+    # Use from other devices: closed until somebody at this computer opens it.
+    app.state.remote_access = RemoteAccess(app)
+    app.add_middleware(ControlMiddleware, remote_access=app.state.remote_access)
+
     # Configure config discovery directories on the new catalog scan routers.
+    app.state.config_roots = [*(creatures_dirs or []), *(terrariums_dirs or [])]
     if creatures_dirs or terrariums_dirs:
         catalog_creatures_scan.set_creatures_dirs(creatures_dirs or [])
         catalog_terrariums_scan.set_terrariums_dirs(terrariums_dirs or [])
@@ -646,6 +668,9 @@ def create_app(
     # Authentication endpoints share one namespace for capabilities, identity,
     # sessions, invitations, and API tokens.
     app.include_router(auth_router, prefix="/api/auth", tags=["auth"])
+    app.include_router(
+        remote_access_router, prefix="/api/remote-access", tags=["remote-access"]
+    )
 
     app.include_router(setup_route.router, prefix="/api/setup", tags=["setup"])
 

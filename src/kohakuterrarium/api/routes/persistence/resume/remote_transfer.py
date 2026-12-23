@@ -13,6 +13,7 @@ from kohakuterrarium.laboratory.file_transfer import (
     stream_write_path,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.terrarium.service.limited import addressed, require_limits_known
 
 
 async def push_and_resume_member(
@@ -26,12 +27,15 @@ async def push_and_resume_member(
     image_repair_confirmation: str | None = None,
     member_id: str | None = None,
     taken_ids: Collection[str] = (),
+    closed_members: Collection[str] = (),
+    models: Collection[str] = (),
 ) -> tuple[str, dict, bool | None, str, list[dict[str, Any]]]:
     """Transfer one saved store and return its adopted worker identity.
 
     The worker's graph takes the saved session's name, so what it records next
     is mirrored into the same saved file, and only from that worker. ``taken_ids``
     are creature ids in use on other workers, which this one then does not give out.
+    ``models`` are the selectors of its creatures, whose logins the worker may need.
     """
     saved_id = normalize_session_stem(path)
     mirror = getattr(request.app.state, "session_mirror", None)
@@ -75,11 +79,10 @@ async def push_and_resume_member(
             )
         worker_path = reported_path
 
-        worker_response = await host.request(
-            to_node=on_node,
-            namespace="terrarium.session",
-            type="resume",
-            body={
+        verb, resume_body = addressed(
+            on_node,
+            "resume",
+            {
                 "scope": "config://",
                 "rel": rel,
                 # Older workers consume the absolute path while updated workers
@@ -92,9 +95,18 @@ async def push_and_resume_member(
                 "resume_token": resume_token,
                 "graph_id": saved_id,
                 "taken_ids": sorted(taken_ids),
+                "closed_members": sorted(closed_members),
+                "models": list(models),
             },
+        )
+        worker_response = await host.request(
+            to_node=on_node,
+            namespace="terrarium.session",
+            type=verb,
+            body=resume_body,
             timeout=60.0,
         )
+        require_limits_known(on_node, verb, worker_response)
         if not isinstance(worker_response, dict):
             raise HTTPException(
                 status_code=502,

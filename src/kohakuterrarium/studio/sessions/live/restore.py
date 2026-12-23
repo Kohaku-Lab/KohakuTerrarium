@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.resume.target import resolve_resume_path
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.persistence.resume import resume_session
@@ -31,6 +32,8 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 ServiceForDir = Callable[[str], Any]
+# Why a session of this session dir may not come back from this file; empty when it may.
+RefusalFor = Callable[[str, Path], str]
 
 
 async def _target_of(path: str) -> Path:
@@ -38,7 +41,13 @@ async def _target_of(path: str) -> Path:
     return Path(await asyncio.to_thread(resolve_resume_path, path))
 
 
-async def restore_row(service: Any, row: dict, target: Path | None = None) -> dict:
+async def restore_row(
+    service: Any,
+    row: dict,
+    target: Path | None = None,
+    *,
+    refusal_for: RefusalFor | None = None,
+) -> dict:
     """Resume one live-session row; returns what happened to it."""
     registry = live_sessions()
     path = row["path"]
@@ -56,6 +65,11 @@ async def restore_row(service: Any, row: dict, target: Path | None = None) -> di
         return {"path": path, "status": "missing"}
     registry.update(path, claimed_by=run_state.BOOT_ID, failed=None)
     try:
+        if refusal_for is not None:
+            session_dir = row.get("session_dir") or ""
+            refusal = await asyncio.to_thread(refusal_for, session_dir, target)
+            if refusal:
+                raise SessionNotResumableError(refusal)
         classes = await asyncio.to_thread(read_run_classes, target)
         jobs = await asyncio.to_thread(read_killed_jobs, target)
         session = await resume_session(service, target, restore_runs=False)
@@ -113,7 +127,9 @@ def _held_elsewhere(path: str) -> bool:
     return False
 
 
-async def restore_live_sessions(service_for_dir: ServiceForDir) -> list[dict]:
+async def restore_live_sessions(
+    service_for_dir: ServiceForDir, refusal_for: RefusalFor | None = None
+) -> list[dict]:
     """Restore every row an earlier boot left; ``service_for_dir`` maps a row's session dir to its service."""
     outcomes = []
     seen: set[str] = set()
@@ -150,5 +166,7 @@ async def restore_live_sessions(service_for_dir: ServiceForDir) -> list[dict]:
             outcomes.append({"path": row["path"], "status": "skipped"})
             continue
         release_stale_store(service, row["path"])
-        outcomes.append(await restore_row(service, row, target))
+        outcomes.append(
+            await restore_row(service, row, target, refusal_for=refusal_for)
+        )
     return outcomes

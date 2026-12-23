@@ -23,6 +23,7 @@ from kohakuterrarium.laboratory.protocols import (
     LabSender,
 )
 from kohakuterrarium.session.path_list import PathList
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.logging import get_logger
@@ -545,6 +546,24 @@ async def complete_mirror(
         await asyncio.to_thread(store.close, update_status=False)
 
 
+async def announce_copy(
+    node: LabNotifier,
+    path: str | Path,
+    *,
+    session_id: str,
+    changes: Mapping[str, Any],
+) -> None:
+    """Start a mirror ``session_id`` of the session file at ``path``.
+
+    It gets the metadata of the file with ``changes``; :func:`complete_mirror`
+    sends the events.
+    """
+    meta = await asyncio.to_thread(read_session_meta, path)
+    meta.pop(SUCCESSOR_KEY, None)
+    body = {"session_id": session_id, "meta": _json_safe(meta | dict(changes))}
+    await node.notify(to_node="_host", namespace=NAMESPACE, type="meta", body=body)
+
+
 def _last_event(store: SessionStore, name: str, end: int) -> list[Any]:
     """The id and time of the last of the ``end`` first events of ``name``."""
     event = store.get_events_at_seqs(name, [end - 1]).get(end - 1) or {}
@@ -640,6 +659,8 @@ class SessionMirrorWriter:
 
     def owner_of(self, session_id: str) -> str:
         """The worker a session belongs to, empty when no worker has it."""
+        if not _is_file_name(session_id):
+            return ""
         if session_id in self._handed_to:
             return self._handed_to[session_id][0]
         if session_id not in self._stores and not self._path_of(session_id).exists():
@@ -937,6 +958,7 @@ __all__ = [
     "NAMESPACE",
     "SessionEventTee",
     "SessionMirrorWriter",
+    "announce_copy",
     "complete_mirror",
     "mirror_ends",
     "withdraw_session",
