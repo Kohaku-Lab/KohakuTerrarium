@@ -26,6 +26,7 @@ from kohakutui.ui import (
 )
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
+from kohakuterrarium.builtins.ktui.drawn import Drawn
 from kohakuterrarium.builtins.ktui.format import (
     duration,
     one_line,
@@ -147,6 +148,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self._turn: int | None = None
         # turn → (version shown, versions) when a turn has several (edits, retries)
         self.versions: dict[int, tuple[int, int]] = {}
+        # what stands in the document, to be compared with the history
+        self.drawn = Drawn()
 
     # -- jobs -----------------------------------------------------------
 
@@ -181,6 +184,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
                 self.on_change()
         if method in FREEZE_ON and self._lingering and self._inline():
             self.freeze_blocks()
+        self.drawn.note(method, args)
         getattr(self, "_" + method)(*args)
 
     def set_focused(self, focused: bool, note: str | None = None) -> None:
@@ -289,6 +293,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self._runs = ToolRuns(self.doc, self.batch_size)
         self.messages.clear()
         self.artifacts.clear()
+        self.drawn = Drawn()
         self._turn = None
 
     def _leave(self) -> None:
@@ -426,6 +431,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
     # -- queued input ---------------------------------------------------
 
     def queue(self, pending_id: str, text: str) -> None:
+        self._queue_remove(pending_id)
         self._queued[pending_id] = (text, None)
         if self.focused:
             self._queue_add(pending_id, text)
@@ -441,6 +447,9 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         _, node = self._queued.pop(pending_id, ("", None))
         if node is not None:
             node.remove()
+
+    def is_queued(self, pending_id: str) -> bool:
+        return pending_id in self._queued
 
     def unqueue(self, pending_id: str) -> None:
         """Forgets a queued message that is sent again or was taken back."""

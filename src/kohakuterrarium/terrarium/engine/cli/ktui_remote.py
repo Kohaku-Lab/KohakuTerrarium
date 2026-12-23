@@ -82,14 +82,12 @@ async def _attach_once(
         shell.attach(c)
     session.on_state = lambda level, text: shell.app.notify(text, level)
 
-    session.on_reconnect = lambda: redraw(session, shell)
+    session.on_refused = shell.give_back
+    session.on_connect = lambda: draw(session, shell)
     shell.chrome.capture()
     link = asyncio.get_running_loop().create_task(session.run())
     try:
-        for entry in shell.entries.values():
-            if entry is not shell.focused:
-                await entry.output.on_resume(await session.history(entry.creature))
-        await shell.run(resume_events=await session.history(focus) or None)
+        await shell.run()
     finally:
         shell.chrome.release()
         link.cancel()
@@ -97,14 +95,19 @@ async def _attach_once(
     return 0, session.session_id, shell.next_attach
 
 
-async def redraw(session: RemoteSession, shell: KtuiShell) -> None:
-    """Every transcript again from the server's history, after a lost connection."""
-    for entry in shell.entries.values():
-        entry.view.reset(shell.chrome.chatting)
-        entry.view.jobs.clear()
-        await entry.output.on_resume(await session.history(entry.creature))
-        entry.view.processing = entry.agent.processing
-    shell.splits.tell_again()
+async def draw(session: RemoteSession, shell: KtuiShell) -> None:
+    """Every transcript as the server's history has it, when the link is up (again)."""
+    await shell.mounted.wait()
+    again = False
+    for entry in list(shell.entries.values()):
+        anew = await entry.output.on_rejoin(await session.history(entry.creature))
+        if entry.agent.processing and not entry.view.processing:
+            await entry.output.on_processing_start()
+        elif entry.view.processing and not entry.agent.processing:
+            await entry.output.on_processing_end()
+        again |= anew and entry is shell.focused
+    if again:
+        shell.splits.tell_again()
     shell.refresh()
 
 

@@ -117,9 +117,10 @@ async def test_the_introduction_names_every_member_first(node):
 
 async def test_input_goes_to_the_named_member_or_is_refused(node):
     async with await _open(node) as stream:
-        await stream.send({"type": "input", "content": "x", "target": "ghost"})
+        lost = {"type": "input", "content": "x", "target": "ghost", "event_id": "e1"}
+        await stream.send(lost)
         refused = (await _until(stream, "error"))[-1]
-        assert refused["source"] == "ghost"
+        assert (refused["source"], refused["event_id"]) == ("ghost", "e1")
         await stream.send({"type": "input", "content": "/whoami", "target": "bea"})
         result = (await _until(stream, "command_result"))[-1]
         assert result["source"] == "bea"
