@@ -25,12 +25,14 @@ _configure_mcp_environment(sys.argv[1:])
 
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.interpreter import executable_is_stub
+from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import configure_utf8_stdio
 
 
 def main() -> int:
     configure_utf8_stdio(log=True)
     raise_fd_limit(log=True)
+    keep_log_folder_small()
     if executable_is_stub() and len(sys.argv) <= 1:
         from kohakuterrarium.__briefcase__ import main as briefcase_main
 

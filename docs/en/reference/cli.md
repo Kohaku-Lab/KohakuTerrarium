@@ -570,6 +570,15 @@ starts.
 kt config node {show | set process <same|separate|default>}
 ```
 
+### `kt config logs`
+
+Show or set after how many days KT deletes its own log files
+([Log files](configuration.md#log-files-logsjson)); `0` keeps all.
+
+```
+kt config logs {show | set keep_days <days|default>}
+```
+
 ### `kt config drive`
 
 Manage the [Drive runtime settings](configuration.md#drive-settings-drive-settingsyaml)

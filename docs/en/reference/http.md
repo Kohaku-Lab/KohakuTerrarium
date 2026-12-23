@@ -1040,6 +1040,12 @@ value of `KT_NODE_PROCESS`, which goes before the setting, or `null`. The body o
 is `{"process"}`; `null` brings the default back. The next server start reads it. `PUT`
 needs the admin token when one is set.
 
+#### `GET /api/settings/logs`, `PUT /api/settings/logs`
+
+After how many days KT deletes [its log files](configuration.md#log-files-logsjson):
+`{"keep_days": 30}`, `0` for never. In the body of `PUT`, `null` brings the default back;
+`400` for anything but a whole number from 0 on. `PUT` needs the admin token when one is set.
+
 #### `GET /api/settings/module-defaults`
 
 Returns `{"modules": [...]}`. Each entry includes `type`, `name`, `description`,

@@ -149,7 +149,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 - **十分钟内结束三次，而找不到这样的会话。** 它会停下来，直到你在页面上按**重新启动**，或重新启动 KT。已保存的会话仍在列表里。
 - **你重新启动它**：设置 → 生物运行 → 重新启动生物。页面不受影响，正在工作的生物会自己接着做，和服务器重新启动之后一样。
 
-进程结束时的退出码写在 `~/.kohakuterrarium/logs/kt.log`。
+进程结束时的退出码写在服务器自己的日志文件里，位于 `~/.kohakuterrarium/logs/`。旧的日志文件[在 30 天后删除](../reference/configuration.md#日志文件-logsjson)。
 
 ## 疑难排解
 
