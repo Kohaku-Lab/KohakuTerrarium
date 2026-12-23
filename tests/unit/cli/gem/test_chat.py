@@ -24,7 +24,7 @@ PLACE = {
     "everybody": False,
     "people": {"1": "Ann"},
     "passers_by": {"2": "Eve"},
-    "problem": "",
+    "problem": None,
 }
 LINK = {
     "id": "l1",
@@ -50,13 +50,16 @@ def test_connect_waits_for_the_first_word(server, typed, capsys):
     asked, answers = server
     looks = iter([[], [], [{**LINK, "places": [PLACE]}]])
     answers[CHAT] = lambda: (200, {"apps": [APP], "links": next(looks)})
-    answers[f"{CHAT}/links"] = (200, {**LINK, "problems": ["Click Save."]})
+    answers[f"{CHAT}/links"] = (
+        200,
+        {**LINK, "problems": [{"text": "Click [Save](https://s)."}]},
+    )
     assert run("connect", "ruby") == 0
     body = {"app": "discord", "token": "secret", "language": "zh-TW"}
     assert asked[1] == ("POST", f"{CHAT}/links", body)
     out, err = capsys.readouterr()
     assert "1. Open the page (https://x.y) and press New." in err
-    assert "! Click Save." in err and "https://invite" in err
+    assert "! Click Save (https://s)." in err and "https://invite" in err
     assert "press Start: https://t/start=c0de" in err
     assert "#work in Office  a group" in out
     assert "secret" not in out + err

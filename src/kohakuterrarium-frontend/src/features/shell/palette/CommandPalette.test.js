@@ -1,60 +1,134 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import ElementPlus from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest"
+
+const { list, gems } = vi.hoisted(() => ({ list: vi.fn(), gems: {} }))
+vi.mock("@/platform/api/api", async (original) => {
+  const api = await original()
+  return { ...api, sessionAPI: { ...api.sessionAPI, list } }
+})
+vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
+vi.mock("@/features/setup/setupApi", () => ({ setupAPI: { view: async () => ownerView() } }))
 
 import CommandPalette from "./CommandPalette.vue"
 import { ElementDialog } from "@/design/dialog/laterDialogs"
-import { usePaletteStore } from "@/features/shell/palette/palette"
+import { fakeGemsAPI } from "@/features/gems/testing"
+import { setup } from "@/features/setup/state"
+import { ownerView } from "@/features/setup/testing"
+import { FindDialog } from "@/features/shell/palette/lazyDialog"
 import { firePaletteOpen } from "@/features/shell/palette/layoutEvents"
+import { usePaletteStore } from "@/features/shell/palette/palette"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { loadView } from "@/platform/pageVersion/lazyView"
 
 let wrapper
 let palette
 
-beforeAll(() => loadView(ElementDialog))
+const page = (names, total = names.length) => ({
+  sessions: names.map((name) => ({ name, agents: ["ann"] })),
+  total,
+})
+const input = () => document.querySelector("[data-test=palette-input]")
+const rows = () => [...document.querySelectorAll("[data-find]")].map((row) => row.dataset.find)
+const row = (id) => document.querySelector(`[data-find="${id}"]`)
+
+/** Let the dialog mount, its focus trap place the focus, and a search be asked for. */
+async function settle(ms = 60) {
+  await flushPromises()
+  await new Promise((resolve) => setTimeout(resolve, ms))
+}
+async function type(text) {
+  input().value = text
+  input().dispatchEvent(new Event("input"))
+  await settle(260)
+}
+async function press(key) {
+  input().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }))
+  await settle()
+}
+
+beforeAll(() => Promise.all([loadView(ElementDialog), loadView(FindDialog)]))
 beforeEach(() => {
   setActivePinia(createPinia())
+  setup.view = null
+  Object.assign(gems, fakeGemsAPI())
+  list.mockReset().mockResolvedValue(page([]))
   palette = usePaletteStore()
   wrapper = mount(CommandPalette, { attachTo: document.body, global: { plugins: [ElementPlus] } })
 })
 afterEach(() => wrapper.unmount())
 
-const input = () => document.querySelector(".command-palette-dialog input")
+it("puts the cursor in the field at every opening", async () => {
+  firePaletteOpen()
+  await settle()
+  expect(document.activeElement).toBe(input())
+  palette.closePalette()
+  await settle()
+  document.body.focus()
+  firePaletteOpen()
+  await settle()
+  expect(document.activeElement).toBe(input())
+})
 
-/** Let the dialog mount and its focus trap finish placing focus. */
-async function settle() {
-  await flushPromises()
-  await new Promise((resolve) => setTimeout(resolve, 60))
-}
+it("shows how to begin where nothing happened yet, else the latest sessions", async () => {
+  palette.openPalette()
+  await settle()
+  expect(rows().slice(0, 4)).toEqual([
+    "step:connect",
+    "step:newSession",
+    "step:tutorial",
+    "place:gemNew",
+  ])
+  palette.closePalette()
+  await settle()
+  list.mockResolvedValue(page(["one", "two"]))
+  palette.openPalette()
+  await settle()
+  expect(rows().slice(0, 3)).toEqual(["step:connect", "session:one", "session:two"])
+})
 
-describe("CommandPalette", () => {
-  it("puts the cursor in the search field when opened by the shortcut", async () => {
-    firePaletteOpen()
-    await settle()
-    expect(input()).toBeTruthy()
-    expect(document.activeElement).toBe(input())
-  })
+it("runs what the arrows chose, and nothing when it is closed", async () => {
+  const run = { first: vi.fn(), second: vi.fn() }
+  for (const id of ["first", "second"])
+    palette.register({ id, label: `Do it ${id}`, handler: run[id] })
+  palette.openPalette(">do it")
+  await settle()
+  expect(rows()).toEqual(["first", "second"])
+  document.querySelector('[data-test="palette-close"]').click()
+  await settle()
+  expect(palette.open).toBe(false)
+  palette.openPalette(">do it")
+  await settle()
+  await press("ArrowDown")
+  await press("Enter")
+  expect([run.first.mock.calls.length, run.second.mock.calls.length]).toEqual([0, 1])
+  expect(palette.open).toBe(false)
+})
 
-  it("focuses the field again on a second opening", async () => {
-    palette.openPalette()
-    await settle()
-    palette.closePalette()
-    await settle()
-    document.body.focus()
-    palette.openPalette()
-    await settle()
-    expect(document.activeElement).toBe(input())
-  })
+it("finds sessions by what was said and hands the rest to History", async () => {
+  palette.openPalette()
+  await settle()
+  list.mockResolvedValue(page(["budget"], 30))
+  await type("the budget")
+  expect(list.mock.lastCall[0]).toMatchObject({ search: "the budget" })
+  row("session:all").click()
+  await settle()
+  const tabs = useTabsStore()
+  expect(tabs.activeId).toBe("saved-sessions")
+  expect(tabs.takeHistorySearch("saved-sessions")).toBe("the budget")
+})
 
-  it("closes with its close button and runs nothing", async () => {
-    const handler = vi.fn()
-    palette.register({ id: "x", label: "Do it", handler })
-    palette.openPalette()
-    await settle()
-    document.querySelector('[data-test="palette-close"]').click()
-    await settle()
-    expect(palette.open).toBe(false)
-    expect(handler).not.toHaveBeenCalled()
-  })
+it("does not show the answer to an older question under a newer one", async () => {
+  palette.openPalette()
+  await settle()
+  const answer = {}
+  list.mockImplementation(({ search }) => new Promise((resolve) => (answer[search] = resolve)))
+  await type("#old")
+  await type("#new")
+  answer.new(page(["new"]))
+  await settle()
+  answer.old(page(["old"]))
+  await settle()
+  expect(rows()).toEqual(["session:new"])
 })

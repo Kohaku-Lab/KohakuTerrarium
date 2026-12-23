@@ -1,6 +1,6 @@
 <template>
   <div class="kt-v2 settings-page">
-    <SettingsLayout :groups="groups" :model-value="activeTab" :reveal-request="revealRequest" device @update:model-value="selectSection">
+    <SettingsLayout :groups="groups" :model-value="activeTab" :reveal-request="revealRequest" :elsewhere="elsewhere" device @update:model-value="selectSection">
       <template v-for="section in activeSections" :key="section.id">
         <!-- ════════════════════════ Registered (non-inline) sections ════════════════════════ -->
         <SectionShell v-if="!section.inline" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
@@ -227,6 +227,8 @@ import NodeSettingsPanel from "@/features/settings/NodeSettingsPanel.vue"
 import SpawnSettingsPanel from "@/features/settings/SpawnSettingsPanel.vue"
 import SoftwareSection from "@/features/settings/software/SoftwareSection.vue"
 import { useDensity } from "@/platform/device/useDensity"
+import { LOOSE, score } from "@/features/shell/palette/find/match"
+import { usePlaces } from "@/features/shell/palette/find/places"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { activeSection, selectSection } from "@/features/settings/store/settingsNav"
 import { visibleSettingsGroups } from "@/features/settings/store/settingsSectionRegistry"
@@ -248,6 +250,14 @@ const props = defineProps({
 })
 
 registerBuiltinSettingsSections()
+const places = usePlaces()
+void places.load()
+const isSettings = (entry) => entry.id === "place:settings"
+/** Pages, Gems and the like that answer a search here. */
+function elsewhere(text) {
+  const entries = [...places.gems.value, ...places.pages.value, places.invite.value].filter((entry) => !isSettings(entry) && score(entry, text) > LOOSE)
+  return entries.sort((a, b) => score(b, text) - score(a, text))
+}
 const groups = computed(() => visibleSettingsGroups())
 const sections = computed(() => groups.value.flatMap((group) => group.sections))
 const currentSection = computed(() => sections.value.find((section) => section.id === activeSection.value) || sections.value[0] || null)

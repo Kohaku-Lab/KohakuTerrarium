@@ -3,7 +3,8 @@ import { computed } from "vue"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { loadLaterTexts, messages, textsComplete } from "@/platform/i18n/locales"
 
-function interpolate(text, params = {}) {
+/** `text` with `{name}` replaced by the value of that name. */
+export function interpolate(text, params = {}) {
   return String(text).replace(/\{(\w+)\}/g, (_, name) => String(params[name] ?? `{${name}}`))
 }
 
@@ -21,6 +22,10 @@ export function translate(locale, key, params = {}) {
   if (typeof message === "function") return message(params)
   return interpolate(message, params)
 }
+
+/** The words of `key` a user may type, in `locale` and in English; "" for a key without a text. */
+export const wordsOf = (locale, key) =>
+  [...new Set([locale, "en"])].flatMap((one) => messages[one]?.[key] ?? []).join(" ")
 
 /** The text of a "clear the way" 409 `code`, or null for one without a text. */
 export function conflictCodeText(locale, code) {

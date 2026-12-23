@@ -210,6 +210,17 @@ export const useTabsStore = defineStore("tabs", {
       this._dirty()
     },
 
+    /** What the History tab was opened to search for, given once. */
+    takeHistorySearch(id) {
+      const tab = this.byId[id]
+      const search = tab?.search || ""
+      if (search) {
+        tab.search = ""
+        this._dirty()
+      }
+      return search
+    },
+
     /** Remember which list of the Library is shown. */
     setLibraryView(id, view) {
       if (!this.byId[id]) return
@@ -229,6 +240,7 @@ export const useTabsStore = defineStore("tabs", {
           this.byId[spec.id].project = spec.project
           this.byId[spec.id].projectRequest = (this.byId[spec.id].projectRequest || 0) + 1
         }
+        if (spec.kind === "saved-sessions" && spec.search) this.byId[spec.id].search = spec.search
         if (spec.kind === "catalog" && spec.view) {
           this.byId[spec.id].view = spec.view
           this.byId[spec.id].viewRequest = (this.byId[spec.id].viewRequest || 0) + 1

@@ -1498,7 +1498,7 @@ export default {
   "shell.rail.endConversation": "대화 끝내기",
   "shell.rail.endConfirm": "이 대화를 끝낼까요? 저장된 기록은 남습니다.",
   "shell.rail.endError": "대화를 끝내지 못했습니다",
-  "shell.rail.commandPalette": "명령 팔레트 (Cmd/Ctrl+K)",
+  "shell.rail.commandPalette": "검색과 명령 (Cmd/Ctrl+K)",
   "shell.rail.themeToLight": "밝은 모드로 전환",
   "shell.rail.themeToDark": "어두운 모드로 전환",
   "shell.rail.cycleLocale": "언어 바꾸기",

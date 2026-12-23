@@ -14,6 +14,7 @@ import { initializeAttentionPrefs } from "@/features/attention/store/attentionPr
 import { ADDRESSES, isRetired } from "@/platform/navigation/addresses"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { installChatLabels } from "@/features/chat/message/chatLabels"
+import { meetBrowser } from "@/platform/i18n/browserLocale"
 import { loadPreferredLocale, useLocaleStore } from "@/platform/i18n/locale"
 import { loadLaterTexts } from "@/platform/i18n/locales"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -47,6 +48,7 @@ import "./style.css"
 import "./print.css"
 import "./features/session/surfaces.css"
 
+meetBrowser()
 const invitation = takeInvitation()
 takeConnectLink()
 const place = takePlace()

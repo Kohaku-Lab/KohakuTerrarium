@@ -35,7 +35,7 @@ def connect(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
     link = ask(server, "POST", f"/{args.gem}/chat/links", json=body)
     _tell(f"\n{link['name']} is connected.")
     for problem in link["problems"]:
-        _tell(f"! {problem}")
+        _tell(f"! {_plain(problem['text'])}")
     if pair := link["pair"]:
         if pair["url"]:
             _tell(f"Open this link and press Start: {pair['url']}")
@@ -90,7 +90,7 @@ def say_chat(answer: dict[str, Any]) -> str:
     lines = []
     for link in answer["links"]:
         lines.append(f"{link['name']} ({link['app']}): {link['state']}")
-        lines += [f"  ! {problem}" for problem in link["problems"]]
+        lines += [f"  ! {_plain(p['text'])}" for p in link["problems"]]
         for place in link["places"]:
             where = f" in {place['where']}" if place["where"] else ""
             lines.append(f"  {place['address']}{where}  {KINDS[place['kind']]}")
@@ -102,7 +102,7 @@ def say_chat(answer: dict[str, Any]) -> str:
                 names = ", ".join(place["passers_by"].values())
                 lines.append(f"    wrote there and is not heard: {names}")
             if place["problem"]:
-                lines.append(f"    ! {place['problem']}")
+                lines.append(f"    ! {_plain(place['problem']['text'])}")
     return "\n".join(lines) or "Not in a chat app yet: kt gem connect <name>"
 
 

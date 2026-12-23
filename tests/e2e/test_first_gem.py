@@ -1,10 +1,12 @@
 """E2E journey: a new user gets from the first start to a Gem in their chat app.
 
-A phone, a KT without a key or a package, a person who begins with the Gem. Its setup
-needs a model: they connect their own server, and are back at the setup with the name they
-had typed. They want a chat app, install the package that brings it from where they stand,
-read the steps in their language and connect a bot. The model server, the marketplace and
-the chat app are of the test.
+A phone, a KT without a key or a package, a person who comes by a link to a page of KT and
+reads it in their language. They look for "gem" in the search and get to the setup of a
+Gem. It needs a model: they connect their own server, and are back at the setup with the name
+they had typed, and nothing of the way there behind it. They want a chat app, install the
+package that brings it from where they stand, read the steps in their language, are told in it
+that they pasted a wrong token, and connect a bot. The model server, the marketplace and the
+chat app are of the test.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -61,9 +63,27 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
             def part(name):
                 return page.locator(f"[data-test={name}]:visible")
 
-            # The Gem comes first, and its setup sends them to get a model.
-            page.goto(server.url)
-            page.get_by_text("設定一隻", exact=True).tap()
+            # A link leads to Settings, whose search knows what is elsewhere.
+            page.goto(f"{server.url}/?open=settings")
+            search = page.locator("input[data-settings-search]:visible")
+            search.tap()
+            search.fill("discord")
+            page.locator("[data-elsewhere='place:gemChat']:visible").wait_for()
+            page.go_back()
+
+            # An empty search shows how to begin; what they look for leads to the Gem.
+            part("lab-search").tap()
+            part("find-first").wait_for()
+            part("palette-close").tap()
+
+            def look_for_a_gem():
+                part("lab-search").tap()
+                part("palette-input").fill("gem")
+                page.locator("[data-find='place:gemNew']").tap()
+
+            look_for_a_gem()
+
+            # Its setup sends them to get a model.
             name = page.locator("input:visible").first
             part("gem-name").first.wait_for()
             name.fill("Shiro")
@@ -85,6 +105,10 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
             # Back where they were, with what they had typed.
             part("gem-setup").wait_for()
             assert name.input_value() == "Shiro"
+            page.go_back()
+            part("lab-search").wait_for()
+            look_for_a_gem()
+            part("gem-setup").wait_for()
             for _ in range(3):
                 part("gem-next").tap()
             part("gem-wants-chat").tap()
@@ -96,6 +120,9 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
             steps = part("gem-chat-connect").locator("li")
             steps.first.wait_for()
             assert steps.all_inner_texts() == ["建立機器人。", "複製它的 token。"]
+            part("gem-chat-token").fill("no-token")
+            part("gem-chat-send").tap()
+            part("gem-chat-error").get_by_text("不認得這個 token").wait_for()
             part("gem-chat-token").fill("its-token")
             part("gem-chat-send").tap()
             part("gem-chat-connected").wait_for()

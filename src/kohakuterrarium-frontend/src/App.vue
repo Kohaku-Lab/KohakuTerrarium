@@ -64,6 +64,7 @@ import { useDesktopSummon } from "@/features/shell/desktop/useDesktopSummon"
 import { useDocumentAttention } from "@/features/attention/store/useDocumentAttention"
 import { useWaitingNotices } from "@/features/shell/waiting/notices"
 import { useOpenPage } from "@/features/pointing/openPage"
+import { useBrowserLanguage } from "@/features/setup/browserLanguage"
 import { step } from "@/features/pointing/pointing"
 import { useFollowSettings } from "@/features/settings/store/followSettings"
 import { useAttentionEffects } from "@/features/attention/store/useAttentionEffects"
@@ -131,6 +132,7 @@ watch(
 )
 
 useAccess()
+useBrowserLanguage()
 
 const instances = useInstancesStore()
 instances.fetchAll()

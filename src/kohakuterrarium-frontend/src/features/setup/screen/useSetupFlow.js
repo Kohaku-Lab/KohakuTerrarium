@@ -8,7 +8,14 @@ import { computed, onScopeDispose, ref, watch } from "vue"
 import { openFirstSession, openTutorial, errorOf } from "@/features/setup/sessions"
 import { changed, requestFor } from "@/features/setup/screen/requests"
 import { useAttempt } from "@/features/setup/screen/useAttempt"
-import { backToAsker, keepView, ownFolder, setup } from "@/features/setup/state"
+import {
+  backToAsker,
+  backToBefore,
+  keepView,
+  onwards,
+  ownFolder,
+  setup,
+} from "@/features/setup/state"
 import { useAuditStore } from "@/features/settings/audit/audit"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -133,18 +140,18 @@ export function useSetupFlow({ again = false } = {}) {
   const inFolder = (folder) => guarded(chosen || "start", () => begin(chosen, folder))
 
   async function begin(choice, folder) {
-    await openFirstSession(choice, folder)
+    await onwards(() => openFirstSession(choice, folder))
     // The package it brings is the one KT recommends.
     if (choice === "ready") void useAuditStore().accept("packages.full_access")
   }
 
-  const tutorial = (options) => guarded("tutorial", () => openTutorial(options))
+  const tutorial = (options) => guarded("tutorial", () => onwards(() => openTutorial(options)))
 
   const later = () =>
     guarded("later", async () => {
       await setupAPI.dismiss()
       keepView(await setupAPI.view())
-      if (again) backToAsker()
+      if (again) backToBefore()
     })
 
   /** The question how to begin, with the tutorial as a third answer. */

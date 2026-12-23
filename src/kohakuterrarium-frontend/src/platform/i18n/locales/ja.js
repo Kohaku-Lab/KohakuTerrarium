@@ -1524,7 +1524,7 @@ export default {
   "shell.rail.endConversation": "会話を終了",
   "shell.rail.endConfirm": "この会話を終了しますか？保存された履歴は残ります。",
   "shell.rail.endError": "会話を終了できませんでした",
-  "shell.rail.commandPalette": "コマンドパレット（Cmd/Ctrl+K）",
+  "shell.rail.commandPalette": "検索とコマンド（Cmd/Ctrl+K）",
   "shell.rail.themeToLight": "ライトモードに切り替え",
   "shell.rail.themeToDark": "ダークモードに切り替え",
   "shell.rail.cycleLocale": "言語を切り替え",
