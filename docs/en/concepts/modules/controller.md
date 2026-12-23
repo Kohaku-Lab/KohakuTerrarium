@@ -105,9 +105,10 @@ Key invariants:
   replaces the prompt before the next turn; the controller picks it up
   automatically.
 - **Regenerate a turn.** `regenerate_last_response()` tells the
-  controller to rerun the last LLM call with current state. Results that
-  background jobs delivered during the turn stay, in the conversation and on
-  the new branch of the log.
+  controller to rerun the last LLM call with current state. What came
+  before that answer in the turn stays, in the conversation and on the new
+  branch of the log: earlier answers with their tools, messages that joined,
+  and results that background jobs delivered.
 - **Inject events from anywhere.** Because everything flows through the
   event queue, a plugin, a tool, or external Python code can call
   `agent.inject_event(...)` and the controller will process it in

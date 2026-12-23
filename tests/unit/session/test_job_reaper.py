@@ -96,3 +96,9 @@ def test_describe_lists_kind_name_detail_and_age():
     ]
     assert job_reaper._duration(42) == "42s"
     assert job_reaper._duration(125) == "2m"
+
+
+def test_a_call_that_a_new_branch_repeats_did_not_start_again():
+    repeated = _ev("tool_call", 300, name="bash", call_id="old", carried=True)
+    jobs = job_reaper.unfinished_jobs([*EVENTS, repeated], since=100)
+    assert "old" not in [job["job_id"] for job in jobs]

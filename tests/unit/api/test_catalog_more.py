@@ -494,9 +494,7 @@ class TestValidateRoute:
     def test_validate_creature_minimal(self, _workspace):
         r = _client(validate_mod.router).post(PREFIX + "/creature", json={"config": {}})
         assert r.status_code == 200
-        body = r.json()
-        assert "ok" in body
-        assert "errors" in body
+        assert r.json() == {"ok": True, "errors": [], "warnings": []}
 
     def test_validate_creature_schema_error(self, _workspace):
         # Pass garbage that will trip pydantic.
