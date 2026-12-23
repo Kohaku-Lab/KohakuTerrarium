@@ -5,6 +5,7 @@ from functools import partial
 from typing import Any
 
 from kohakuterrarium.studio.gems.record.model import Gem
+from kohakuterrarium.studio.gems.rhythm.plan import LOOK, MORNING
 from kohakuterrarium.studio.gems.rhythm.times import local, say_rule, say_time, zone_of
 from kohakuterrarium.studio.manage.look import cut
 from kohakuterrarium.studio.manage.record.entries import work_lines
@@ -12,6 +13,8 @@ from kohakuterrarium.studio.manage.record.work import WorkItem
 
 LATE_S = 20 * 60
 NEWS_SHOWN = 20
+# Wakes for nothing in particular.
+_FREE = {MORNING, LOOK}
 _HAPPENED = {
     "asks": "{creature} asks, answer with kt_send to {question}",
     "ended": "{creature} has finished its turn",
@@ -55,10 +58,18 @@ def wake_text(
         lines += [_news_line(entry) for entry in news[-NEWS_SHOWN:]]
     lines.append("\nYour list:")
     lines += work_lines(items, states, partial(say_rule, zone=zone)) or ["- empty"]
-    lines.append(
-        "\nNow do what is useful, as your instructions say. If nothing is, end your "
-        "turn with one short sentence."
-    )
+    if not news and _FREE.issuperset(reasons):
+        lines.append(
+            "\nNothing has come in, so this time is your own. Look closely at one part of "
+            "a project you have not been through yet; your memory says which you have. "
+            "When there is none left and nothing changed, end your turn with one short "
+            "sentence."
+        )
+    else:
+        lines.append(
+            "\nNow do what is useful, as your instructions say. If nothing is, end your "
+            "turn with one short sentence."
+        )
     return "\n".join(lines)
 
 

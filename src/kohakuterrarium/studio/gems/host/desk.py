@@ -138,7 +138,11 @@ class Desk:
         else:
             item = list_.add(values.pop("what"), now=now, by="gem", **values)
         self._listen(item)
-        return Outcome(f"{item.id} is {item.state}.", did=noted(item))
+        text = f"{item.id} is {item.state}."
+        if item.wake and item.is_open:
+            zone = zone_of(self._gem.settings.timezone)
+            text += f" It wakes you {say_rule(item.wake, zone)}."
+        return Outcome(text, did=noted(item))
 
     def show(self) -> str:
         """The open entries as the Gem reads them."""
