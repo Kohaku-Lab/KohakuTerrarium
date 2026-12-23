@@ -33,6 +33,10 @@ export const pearlsAPI = {
   async image(scope, pearlId, versionId) {
     return imageUrl(await this.blob(scope, pearlId, versionId))
   },
+  /** Keep `{kind, title, content}` as a new pearl; returns the updated list with its `pearl_id`. */
+  async make(scope, pearl) {
+    return (await api.post(base(scope), pearl)).data
+  },
   /** Append the version as the newest one; returns the updated list. */
   async restore(scope, pearlId, versionId) {
     return (await api.post(`${one(scope, pearlId, versionId)}/restore`)).data

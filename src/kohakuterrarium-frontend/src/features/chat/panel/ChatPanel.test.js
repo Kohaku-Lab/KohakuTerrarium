@@ -200,14 +200,14 @@ describe("ChatPanel disconnected sends", () => {
     chat._onMessage({ type: "processing_start", ...at })
     chat._onMessage({
       type: "tool_args_progress",
-      name: "show_app",
+      name: "canvas",
       index: 0,
       chars: 12_800,
       ...at,
     })
     await flushPromises()
     const label = () => wrapper.find(".kt-transcript-processing").text()
-    expect(label()).toContain("Writing app… 12.5 KB")
+    expect(label()).toContain("Writing for the canvas… 12.5 KB")
     chat._onMessage({ type: "tool_args_progress", name: "write", index: 1, chars: 300, ...at })
     await flushPromises()
     expect(label()).toContain("Writing write arguments… 300 B")

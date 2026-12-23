@@ -1,5 +1,6 @@
 """Read one creature's pearls, their versions and their content from its session."""
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -115,11 +116,18 @@ def session_pearls(
 
 
 def pearl_with_content(
-    store: Any, agent: str, digest: str, branch_view: dict | None = None
+    store: Any,
+    agent: str,
+    digest: str,
+    branch_view: dict | None = None,
+    kind: str = "image",
 ) -> str:
-    """The id of ``agent``'s pearl with a version whose file has this content hash."""
+    """The id of ``agent``'s ``kind`` pearl with a version of this content hash."""
+    held = re.compile(rf"/{re.escape(digest)}[/.]")
     for pearl in reversed(list_pearls(store, agent, branch_view)):
-        if any(f"/{digest}/" in (v["artifact"] or "") for v in pearl["versions"]):
+        if pearl["kind"] == kind and any(
+            held.search(version["artifact"] or "") for version in pearl["versions"]
+        ):
             return pearl["pearl_id"]
     return ""
 

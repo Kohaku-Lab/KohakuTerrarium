@@ -565,7 +565,7 @@ export default {
   "chat.processingRetryBg": "KohakUwUing... (waiting to retry… + {n} background)",
   "chat.processingStreaming": "KohakUwUing... (streaming)",
   "chat.processingStreamingBg": "KohakUwUing... (streaming + {n} background)",
-  "chat.writingApp": "Writing app… {size}",
+  "chat.writingCanvas": "Writing for the canvas… {size}",
   "chat.writingTool": "Writing {tool} arguments… {size}",
   "app.reload": "Reload",
   "app.source": "View source",

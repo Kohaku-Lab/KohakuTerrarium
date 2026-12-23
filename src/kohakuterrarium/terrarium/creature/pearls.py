@@ -184,8 +184,8 @@ async def make_pearl(
 ) -> dict[str, Any]:
     """Keep text, or a picture of the session, as a new pearl of the user's making.
 
-    Returns the pearls with ``pearl_id``, the new one. A picture that a pearl
-    already holds makes no second one.
+    Returns the pearls with ``pearl_id``, the new one. What a pearl of the same
+    kind already holds makes no second one.
     """
     agent = creature.agent
     book, title = _own_book(creature), title.strip()
@@ -195,35 +195,37 @@ async def make_pearl(
             picture = await asyncio.to_thread(load_picture, file)
         except (OSError, ValueError) as exc:
             raise InvalidRequestError(str(exc)) from exc
-        digest = hashlib.sha256(picture.data).hexdigest()
-        view = selected_branch_view(agent)
-        pearl_id = await store.run(
-            pearl_with_content, store, book.creature, digest, view
-        )
-        raw, media_type, page = picture.data, picture.media_type, {}
-        if pearl_id:
-            return {**await creature_pearls(creature, store), "pearl_id": pearl_id}
-        pearl_id, title = image_pearl_id(artifact), title or file.name
+        raw, media_type = picture.data, picture.media_type
+        title = title or file.name
     elif kind in TEXT_TYPES:
         if not title or not (content or "").strip():
             raise InvalidRequestError("A new pearl needs a title and content.")
         raw, media_type = content.encode("utf-8"), TEXT_TYPES[kind]
-        artifact = keep_text(store, kind, content)
-        if not artifact:
-            raise OSError("The new pearl could not be written to the session.")
-        page = {}
-        pearl_id = new_pearl_id()
-        if kind == "page":
-            pearl_id = await _open_page(agent, store, title, content, artifact)
     else:
         raise InvalidRequestError(f"Unknown kind of pearl: {kind}")
-    version = {
-        "kind": kind,
-        "title": title,
-        "media_type": media_type,
-        "size": len(raw),
-    }
-    await book.add(_by_user(pearl_id, version, artifact, {"kind": "made"}, page), raw)
+    digest, view = hashlib.sha256(raw).hexdigest(), selected_branch_view(agent)
+    async with book.lock:
+        known = await store.run(
+            pearl_with_content, store, book.creature, digest, view, kind
+        )
+        if known:
+            return {**await creature_pearls(creature, store), "pearl_id": known}
+        if kind == "image":
+            pearl_id = image_pearl_id(artifact)
+        else:
+            artifact = keep_text(store, kind, content)
+            if not artifact:
+                raise OSError("The new pearl could not be written to the session.")
+            pearl_id = new_pearl_id()
+            if kind == "page":
+                pearl_id = await _open_page(agent, store, title, content, artifact)
+        version = {
+            "kind": kind,
+            "title": title,
+            "media_type": media_type,
+            "size": len(raw),
+        }
+        await book.add(_by_user(pearl_id, version, artifact, {"kind": "made"}, {}), raw)
     return {**await creature_pearls(creature, store), "pearl_id": pearl_id}
 
 

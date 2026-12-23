@@ -158,6 +158,11 @@ async def test_the_user_keeps_text_code_pages_and_pictures(creature, store, tmp_
     )
     assert detail["text"] == "print(1)\n" and "html" not in detail
 
+    same = await make_pearl(creature, store, "code", "b.py", "print(1)\n")
+    assert same["pearl_id"] == made["pearl_id"] and len(same["pearls"]) == 1
+    other = await make_pearl(creature, store, "doc", "b.md", "print(1)\n")
+    assert other["pearl_id"] != made["pearl_id"]
+
     page = await make_pearl(creature, store, "page", "Mine", "<h1>own</h1>")
     opened = creature.agent.page.widget_events[-2]
     assert opened.type == "widget" and opened.id == page["pearl_id"]
@@ -175,7 +180,7 @@ async def test_the_user_keeps_text_code_pages_and_pictures(creature, store, tmp_
     store.write_artifact(rel, body.getvalue())
     image = await make_pearl(creature, store, "image", "", artifact=rel)
     again = await make_pearl(creature, store, "image", "Red", artifact=rel)
-    assert again["pearl_id"] == image["pearl_id"] and len(again["pearls"]) == 3
+    assert again["pearl_id"] == image["pearl_id"] and len(again["pearls"]) == 4
     with pytest.raises(InvalidRequestError):
         image_version = image["pearls"][-1]["versions"][0]["version_id"]
         await save_pearl(creature, store, image["pearl_id"], image_version, "text")

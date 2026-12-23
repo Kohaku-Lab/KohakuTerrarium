@@ -36,7 +36,9 @@ export function useCanvasView() {
   )
   const hasSource = computed(
     () =>
-      (isPage.value || active.value?.local?.type === "markdown") &&
+      (isPage.value ||
+        active.value?.pearl?.kind === "doc" ||
+        active.value?.local?.type === "markdown") &&
       !(comparing.value && older.value),
   )
   const sourceLabel = computed(() => t(source.value ? "pearl.preview" : "pearl.source"))
