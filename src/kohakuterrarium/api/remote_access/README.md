@@ -12,7 +12,6 @@ device --> address --> entrance (own port) --> gate --> the app object, called d
 |---|---|
 | `manager.py` | `RemoteAccess`: opens one way, checks it, watches it, closes tunnel first and entrance second, opens a lost fixed address again |
 | `remembered.py` | the fixed address that was open, for the next start |
-| `caller.py` | whether somebody at this computer asks |
 | `entrance/gate.py` | every request: right address, paired device, own page; then the app |
 | `entrance/listener.py` | the socket; when it stops, the way closes |
 | `entrance/connections.py` | what a device has open, so removing it ends that |

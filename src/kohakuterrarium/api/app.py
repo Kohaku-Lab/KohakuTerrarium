@@ -23,6 +23,7 @@ from kohakuterrarium.api.auth.host_paths import HostPathMiddleware, creature_lim
 from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
 from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
+from kohakuterrarium.api.auth.program_pass import ProgramPasses
 from kohakuterrarium.api.auth.public_requests import (
     PublicRequestMiddleware,
     PublicRequests,
@@ -328,7 +329,11 @@ def create_app(
     # Desktop shells set a per-launch token, checked before everything above.
     app.state.launch_gate = launch_gate = LaunchGate.from_env()
     if launch_gate is not None:
-        app.add_middleware(LaunchTokenMiddleware, gate=launch_gate)
+        app.add_middleware(
+            LaunchTokenMiddleware,
+            gate=launch_gate,
+            programs=ProgramPasses(app.state.remote_access.folder),
+        )
         app.state.remote_access.pages.reachable = False
 
     # `kt serve tunnel` proves itself with a key file.

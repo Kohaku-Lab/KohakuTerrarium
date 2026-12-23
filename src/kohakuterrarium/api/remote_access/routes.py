@@ -23,7 +23,7 @@ from kohakuterrarium.api.auth.dependencies import (
 )
 from kohakuterrarium.api.auth.entrance_mark import device_of
 from kohakuterrarium.api.auth.page_mark import page_of
-from kohakuterrarium.api.remote_access.caller import is_at_the_computer
+from kohakuterrarium.api.auth.caller import is_at_the_computer
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.ways.base import WayError
 

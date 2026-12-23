@@ -1,0 +1,170 @@
+"""Integration suite for ``api/auth/program_pass``.
+
+One workflow: the server of the desktop app, a real process, and another program of the
+same user that joins it with the key file, as the VS Code extension does. The signature is
+written out here once more, so that both sides cannot change it together.
+"""
+
+import asyncio
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import subprocess
+import sys
+import time
+
+import httpx
+import pytest
+import websockets
+
+from kohakuterrarium.errors import SessionLockedError
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.utils.desktop_launch import LAUNCH_ENV
+
+pytestmark = pytest.mark.timeout(240)
+
+CREATURE = "name: worker\nsystem_prompt: You work.\ninput: {type: none}\noutput: {type: none}\n"
+
+
+def _signed(key, port, at=None):
+    at = int(time.time()) if at is None else at
+    nonce = secrets.token_urlsafe(18)
+    text = f"kt-join {port} {at} {nonce}"
+    digest = hmac.new(key.encode(), text.encode(), hashlib.sha256).hexdigest()
+    return {"X-KT-Join": f"{at}.{nonce}.{digest}"}
+
+
+class _App:
+    """The server of the desktop app, with the log it writes."""
+
+    def __init__(self, folder):
+        self._state = folder / "app.json"
+        self._state.unlink(missing_ok=True)
+        self._log = (folder / "app.log").open("w", encoding="utf-8")
+        self._process = subprocess.Popen(
+            [
+                *(sys.executable, "-m", "kohakuterrarium.serving.desktop.server"),
+                *("--source", "--port", "0", "--state-path", str(self._state)),
+            ],
+            env={**os.environ, LAUNCH_ENV: "launch"},
+            stdout=self._log,
+            stderr=self._log,
+        )
+        end = time.monotonic() + 120
+        while not self._state.exists():
+            assert self._process.poll() is None and time.monotonic() < end
+            time.sleep(0.05)
+        self.port = json.loads(self._state.read_text(encoding="utf-8"))["port"]
+        self.http = httpx.Client(
+            base_url=f"http://127.0.0.1:{self.port}", trust_env=False, timeout=60
+        )
+
+    def join(self, headers):
+        return self.http.post("/api/desktop/join", headers=headers)
+
+    def status(self, given, path="/api/auth/capabilities"):
+        return self.http.get(path, headers={"X-KT-Program-Pass": given}).status_code
+
+    def end(self):
+        self.http.close()
+        if self._process.poll() is None:
+            self._state.write_text('{"status": "shutdown"}', encoding="utf-8")
+            self._process.wait(60)
+        self._log.close()
+
+
+async def _hear(port, given):
+    """Whether a WebSocket of the app opens."""
+    try:
+        async with websockets.connect(
+            f"ws://127.0.0.1:{port}/ws/runtime/graph",
+            additional_headers={"X-KT-Program-Pass": given},
+            proxy=None,
+        ):
+            return True
+    except websockets.InvalidStatus:
+        return False
+
+
+class TestAppJoinedIntegration:
+    def test_a_program_of_this_user_joins_the_app(self, tmp_path, monkeypatch):
+        config = tmp_path / "kt"
+        monkeypatch.setenv("KT_CONFIG_DIR", str(config))
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+        monkeypatch.setenv("KT_SECRET_STORE", "file")
+        script = tmp_path / "script.json"
+        script.write_text(json.dumps({"script": ["fine"]}), encoding="utf-8")
+        monkeypatch.setenv("KT_TEST_LLM_SCRIPT", str(script))
+        monkeypatch.chdir(tmp_path)
+        (tmp_path / "worker").mkdir()
+        (tmp_path / "worker" / "config.yaml").write_text(CREATURE, encoding="utf-8")
+
+        app = _App(tmp_path)
+        try:
+            port = app.port
+            # It wrote down where it serves, and left the key for this user.
+            announced = [p.name for p in (config / "runtime" / "host-api").iterdir()]
+            assert any(name.endswith(f"-{port}") for name in announced)
+            key = (config / "remote-access" / "control.key").read_text("ascii").strip()
+
+            now = int(time.time())
+            signed = _signed(key, port)
+            refused = [
+                {},
+                _signed("k" * 43, port),
+                _signed(key, port + 1),
+                _signed(key, port, now - 120),
+                _signed(key, port, now + 120),
+                {**signed, "Host": f"192.168.1.5:{port}"},
+                {**signed, "Origin": "https://example.com"},
+                {**signed, "X-Forwarded-For": "203.0.113.7"},
+            ]
+            assert {app.join(one).status_code for one in refused} <= {401, 403}
+            assert app.status("") == 401
+
+            joined = app.join(signed)
+            assert joined.status_code == 200
+            given = joined.json()["pass"]
+            assert app.join(signed).status_code == 401
+
+            assert app.status(given) == 200
+            assert app.status(given[:-1]) == 401
+            elsewhere = {"X-KT-Program-Pass": given, "Host": "192.168.1.5"}
+            answer = app.http.get("/api/auth/capabilities", headers=elsewhere)
+            assert answer.status_code == 403
+            assert asyncio.run(_hear(port, given))
+            assert not asyncio.run(_hear(port, ""))
+            # What it starts there is the app's: another KT is told who has the session.
+            started = app.http.post(
+                "/api/sessions/active/agents",
+                json={"config_path": str(tmp_path / "worker"), "pwd": str(tmp_path)},
+                headers={"X-KT-Program-Pass": given},
+            )
+            assert started.status_code == 200, started.text
+            (lock,) = (tmp_path / "sessions").glob("*.lock")
+            with pytest.raises(SessionLockedError, match="the KohakuTerrarium app"):
+                SessionStore(lock.with_suffix(""), writer_lock=True)
+            # The pass is not the way of the window, which still comes in once.
+            assert app.http.get("/?kt_launch=launch").status_code == 302
+        finally:
+            app.end()
+
+        # The next start knows neither the pass nor a login that was not given.
+        (config / "config.toml").write_text(
+            '[auth]\nhost_token = "secret"\nloopback_bypass = false\n',
+            encoding="utf-8",
+        )
+        app = _App(tmp_path)
+        try:
+            assert app.status(given) == 401
+            given = app.join(_signed(key, app.port)).json()["pass"]
+            assert app.status(given, "/api/sessions") == 401
+            opened = app.http.get(
+                "/api/settings/ui-prefs",
+                headers={"X-KT-Program-Pass": given, "X-KT-Host-Token": "secret"},
+            )
+            assert opened.status_code == 200
+        finally:
+            app.end()
