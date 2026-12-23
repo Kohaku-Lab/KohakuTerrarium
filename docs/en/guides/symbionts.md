@@ -102,7 +102,8 @@ To take one out, use the list under **Invite an agent**, or `kt link list` and
 The code is the permission. With accounts on, a symbiont acts for the account that invited it,
 in that account's sessions only, and stops working when the account is disabled. The key it
 gets in exchange lies in `~/.kt-link/` on the machine of the agent; KT stores only a hash.
-Over a network, use HTTPS or a tunnel, as for the rest of KT.
+Over a network, use HTTPS. The address for using KT from outside admits paired devices only,
+so an agent cannot join through it.
 
 ## See also
 

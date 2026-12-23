@@ -26,6 +26,7 @@ PAIR_FIRST = {
 # What a paired device may change. A path ending in ``/`` covers everything below it.
 USUAL = {
     "/api/sessions/": "conversations",
+    "/api/link/": "conversations, with an invitation or key",
     "/api/persistence/": "conversations",
     "/api/projects": "conversations",
     "/api/projects/": "conversations",
