@@ -66,9 +66,6 @@ class TestResolveMissingPwd:
         monkeypatch.setattr(resume_mod, "configure_utf8_stdio", lambda **_k: None)
         monkeypatch.setattr(resume_mod, "set_level", lambda *_a, **_k: None)
         monkeypatch.setattr(resume_mod, "resolve_session", lambda *_a, **_k: path)
-        monkeypatch.setattr(
-            resume_mod, "announce_migration_if_needed", lambda *_a, **_k: None
-        )
         monkeypatch.setattr(resume_mod, "_resolve_missing_pwd", lambda *_a: False)
 
         async def forbidden_run(*_args, **_kwargs):
@@ -86,9 +83,6 @@ class TestResolveMissingPwd:
         monkeypatch.setattr(resume_mod, "configure_utf8_stdio", lambda **_k: None)
         monkeypatch.setattr(resume_mod, "set_level", lambda *_a, **_k: None)
         monkeypatch.setattr(resume_mod, "resolve_session", lambda *_a, **_k: path)
-        monkeypatch.setattr(
-            resume_mod, "announce_migration_if_needed", lambda *_a, **_k: None
-        )
         monkeypatch.setattr(resume_mod, "_resolve_missing_pwd", lambda *_a: None)
 
         async def failed_run(*_args, **_kwargs):
@@ -108,9 +102,6 @@ class TestResolveMissingPwd:
         monkeypatch.setattr(resume_mod, "configure_utf8_stdio", lambda **_k: None)
         monkeypatch.setattr(resume_mod, "set_level", lambda *_a, **_k: None)
         monkeypatch.setattr(resume_mod, "resolve_session", lambda *_a, **_k: path)
-        monkeypatch.setattr(
-            resume_mod, "announce_migration_if_needed", lambda *_a, **_k: None
-        )
         monkeypatch.setattr(resume_mod, "_resolve_missing_pwd", lambda *_a: None)
 
         async def successful_run(*_args, **_kwargs):

@@ -133,6 +133,9 @@ installations, which refuse to write a session that has a newer file.
 A session that is running, in this process or another one, keeps its format and
 is converted the next time it is opened.
 
+The web page and the terminal show the steps while a session is opened; the
+terminal shows them in one line, and only when it takes longer than a second.
+
 ### Search path
 
 The index is append-only and holds every branch. A block carries the number of

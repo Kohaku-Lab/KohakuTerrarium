@@ -12,6 +12,7 @@ import os
 import sys
 from typing import TYPE_CHECKING, Literal
 
+from kohakuterrarium.cli.resume_progress import progress_line
 from kohakuterrarium.cli.session_file import resolve_session, session_dir
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.utils.deferred import deferred, deferred_module
@@ -37,9 +38,6 @@ if TYPE_CHECKING:
 
 _engine = deferred_module("kohakuterrarium.terrarium.engine.engine")
 _images = deferred_module("kohakuterrarium.session.resume.images")
-announce_migration_if_needed = deferred(
-    "kohakuterrarium.session.resume.announce:announce_migration_if_needed"
-)
 read_session_meta = deferred(
     "kohakuterrarium.session.readonly.metadata:read_session_meta"
 )
@@ -116,7 +114,6 @@ def resume_cli(
     except Exception as exc:
         print(f"Error: {exc}")
         return 1
-    announce_migration_if_needed(path)
     mark_startup("session_found", surface=io_mode or "tui")
     resolved_pwd = _resolve_missing_pwd(path, pwd_override)
     if resolved_pwd is False:
@@ -197,14 +194,15 @@ async def _run(
     confirmation = None
     while True:
         try:
-            engine = await _engine.Terrarium.resume(
-                str(path),
-                pwd=pwd_override,
-                llm=llm,
-                missing_images=missing_images or "error",
-                image_repair_confirmation=confirmation,
-                **resolve_drive_kwargs(),
-            )
+            with progress_line(path):
+                engine = await _engine.Terrarium.resume(
+                    str(path),
+                    pwd=pwd_override,
+                    llm=llm,
+                    missing_images=missing_images or "error",
+                    image_repair_confirmation=confirmation,
+                    **resolve_drive_kwargs(),
+                )
             break
         except _images.MissingResumeImagesError as exc:
             report = exc.report
