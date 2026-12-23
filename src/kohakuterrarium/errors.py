@@ -41,6 +41,10 @@ class NotFoundError(KTError, KeyError):
         return Exception.__str__(self)
 
 
+class ArtifactDeletedError(NotFoundError):
+    """The user deleted this file of a session."""
+
+
 class InvalidRequestError(KTError, ValueError):
     """A request operation received unsupported arguments."""
 

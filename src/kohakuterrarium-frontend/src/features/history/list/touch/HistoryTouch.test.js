@@ -56,6 +56,7 @@ const many = (from, count) => Array.from({ length: count }, (_, i) => session(`s
 const body = (test) => document.body.querySelector(`[data-test="${test}"]`)
 const press = async (test) => {
   body(test).click()
+  await vi.dynamicImportSettled()
   await flushPromises()
 }
 
@@ -112,7 +113,7 @@ describe("a row of the History list", () => {
     api.list.mockResolvedValue({
       sessions: [
         session("one", { project: { id: "p-app", name: "app" } }),
-        session("bare", { summary: "", title: "brave-otter" }),
+        session("bare", { summary: "", title: "brave-otter", preview: "Plot the rain of May" }),
       ],
       total: 2,
     })
@@ -124,6 +125,9 @@ describe("a row of the History list", () => {
         .text()
         .match(/brave-otter/g),
     ).toHaveLength(1)
+    expect(row("bare").get('[data-test="history-headline"]').text()).toBe("brave-otter")
+    expect(row("bare").get('[data-test="history-asked"]').text()).toBe("Plot the rain of May")
+    expect(row("one").find('[data-test="history-asked"]').exists()).toBe(false)
     expect(row("one").text()).not.toContain("creature")
     expect(row("one").get('[role="img"]').attributes("aria-label")).toBe("1 creature")
   })

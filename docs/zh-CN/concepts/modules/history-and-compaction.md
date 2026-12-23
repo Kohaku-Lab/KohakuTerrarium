@@ -71,7 +71,9 @@ Agent 框架里，这等于「控制器卡住，等待 50k token 被浓缩成 2k
 （由谁摘要；没有写时用设置里的压缩模型，再没有就用生物自己的模型）。
 
 每回合结束时，如果 `prompt_tokens >= threshold * max_tokens`，
-compact manager 就会启动一个背景 task。
+compact manager 就会启动一个背景 task。`at_most` 是一个 token 数，可以让它
+比窗口的这个比例更早开始。如果压缩后剩下的仍超过 `at_most` 的三分之二，
+要等上下文再长一半才会有下一次。
 
 每次请求之前，compact manager 还会检查上下文是否放得进 `max_tokens`。
 编辑、重跑、切换分支、resume 或换用窗口更小的模型之后，重建的历史可能比

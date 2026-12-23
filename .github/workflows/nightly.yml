@@ -77,4 +77,5 @@ jobs:
             -R "${GITHUB_REPOSITORY}" \
             -f ref=main \
             -f version="${{ steps.compute.outputs.version }}" \
-            -f channel=nightly
+            -f channel=nightly \
+            -f dry_run=false

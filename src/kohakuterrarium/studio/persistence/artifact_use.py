@@ -6,7 +6,10 @@ from typing import Any
 
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.store.records.artifacts import (
+    DELETED_SUFFIX,
+    artifacts_folder,
+)
 from kohakuterrarium.studio.persistence.viewer.paths import (
     all_session_files,
     normalize_session_stem,
@@ -87,13 +90,15 @@ def is_shared(targets: list[Path]) -> bool:
 def count_files(folder: Path) -> tuple[int, int]:
     """How many files of a session its artifact folder holds, and their size.
 
-    The records KT keeps of the pages are not counted.
+    The records KT keeps of the pages, and marks of deleted files, are not counted.
     """
     count = size = 0
     for root, _folders, files in os.walk(folder):
         if Path(root) == folder / "apps" / "widgets":
             continue
         for name in files:
+            if name.endswith(DELETED_SUFFIX):
+                continue
             try:
                 size += os.path.getsize(os.path.join(root, name))
             except OSError:

@@ -492,10 +492,10 @@ class MultiNodeTerrariumService(
     async def start_creature(self, creature_id: str) -> None:
         if await self.group.start(creature_id):
             return
-        await self._route_per_creature(
-            creature_id, lambda svc: svc.start_creature(creature_id)
-        )
-        self._record.removed_creatures.withdraw(creature_id)
+        async with self._record.removed_creatures.set_aside(creature_id):
+            await self._route_per_creature(
+                creature_id, lambda svc: svc.start_creature(creature_id)
+            )
 
     async def stop_creature(self, creature_id: str) -> list[dict[str, str]]:
         waiting = await self.group.stop(creature_id)

@@ -6,6 +6,7 @@ Without accounts there is one for the whole server.
 from fastapi import Depends, HTTPException
 from starlette.requests import HTTPConnection
 
+from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.auth.models import User
@@ -43,6 +44,15 @@ def get_workspace_optional(
     if ws is not None and paths.limited and paths.refuses(ws.root):
         return None
     return ws
+
+
+def about_package(ws: Workspace, paths: HostPaths, auth: AuthConfig) -> dict | None:
+    """The package ``ws`` is, who else has it and whether the caller may change it."""
+    package = ws.package()  # type: ignore[attr-defined]
+    if package is None:
+        return None
+    writable = not (paths.limited and paths.refuses(ws.root, "write"))
+    return {**package, "shared": auth.multi_user_enabled, "writable": writable}
 
 
 def get_workspace_to_read(

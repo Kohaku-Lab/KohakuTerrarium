@@ -42,6 +42,7 @@ export function provideSessionCanvas(ctx, { phone }) {
       drafts: drafts.value,
       untitled: t("pearl.untitled"),
       pearls: pearls.pearls,
+      deleted: pearls.deleted,
       locals: locals.artifacts,
       recorded: pearls.recorded(creatureOf()),
       widget: (id) => findWidgetMessage(ctx.chat, id)?.message || null,

@@ -103,6 +103,7 @@ tags:
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/native-tool-options` |  | `{tool*, values}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/pearls` | The creature's pearls with their versions, on the given or selected branch. | `?branch_view` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/pearls` | Keep text or a picture as a pearl; returns the pearls and its `pearl_id`. | `{kind*, title, content, artifact}` |
+| `DELETE /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}` | Delete a pearl with every version; returns the pearls left. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions` | Append the user's own version; `409` when a newer one exists than theirs. | `{based_on*, content, title}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}` | One version; a page comes with its source, data and saved state. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}/content` | The version's content file. |  |
@@ -313,6 +314,7 @@ tags:
 | `GET /api/catalog/modules/{kind}/{name}` |  |  |
 | `PUT /api/catalog/modules/{kind}/{name}` |  | `{mode, form, execute_body, raw_source}` |
 | `POST /api/catalog/modules/{kind}/{name}/check` | Compile and load the saved module as a creature would; `{ok, errors, loaded}`. |  |
+| `POST /api/catalog/modules/{kind}/{name}/copy` | Copy a module of the open workspace into the caller's own project. |  |
 | `GET /api/catalog/modules/{kind}/{name}/doc` |  |  |
 | `PUT /api/catalog/modules/{kind}/{name}/doc` |  | `{content}` |
 | `POST /api/catalog/modules/{kind}/{name}/plug` | Wire the module into the named workspace creatures. | `{creatures*}` |
@@ -323,9 +325,11 @@ tags:
 | `POST /api/catalog/packages/install` | Install a package from a git URL. | `{url*, name}` |
 | `POST /api/catalog/packages/uninstall` | Uninstall a package by name. | `{name*}` |
 | `POST /api/catalog/packages/update-all` | Update every git-backed installed package; returns a summary. |  |
+| `POST /api/catalog/packages/{name}/copy` | Copy a creature or module of a package into the caller's own project. | `{kind*, name*}` |
 | `GET /api/catalog/packages/{name}/files` |  |  |
 | `GET /api/catalog/packages/{name}/files/{path}` |  |  |
 | `PUT /api/catalog/packages/{name}/files/{path}` |  | `{content*, sha256_expected}` |
+| `GET /api/catalog/packages/{name}/parts` | The creatures and modules of a package, and what a change of them means. |  |
 | `POST /api/catalog/packages/{name}/update` | Update one installed package and surface updater failures. |  |
 | `GET /api/catalog/registry` | List remote repositories declared in the bundled registry. |  |
 | `POST /api/catalog/schema` |  | `{kind*, name, type, module, class_name}` |
@@ -615,9 +619,11 @@ tags:
 | `GET /api/registry/remote` | List remote repositories declared in the bundled registry. |  |
 | `POST /api/registry/uninstall` | Uninstall a package by name. | `{name*}` |
 | `POST /api/registry/update-all` | Update every git-backed installed package; returns a summary. |  |
+| `POST /api/registry/{name}/copy` | Copy a creature or module of a package into the caller's own project. | `{kind*, name*}` |
 | `GET /api/registry/{name}/files` |  |  |
 | `GET /api/registry/{name}/files/{path}` |  |  |
 | `PUT /api/registry/{name}/files/{path}` |  | `{content*, sha256_expected}` |
+| `GET /api/registry/{name}/parts` | The creatures and modules of a package, and what a change of them means. |  |
 | `POST /api/registry/{name}/update` | Update one installed package and surface updater failures. |  |
 | `GET /api/studio/catalog/embedding_presets` | List embedding presets grouped by provider family. |  |
 | `GET /api/studio/catalog/inputs` |  |  |
@@ -645,6 +651,7 @@ tags:
 | `GET /api/studio/modules/{kind}/{name}` |  |  |
 | `PUT /api/studio/modules/{kind}/{name}` |  | `{mode, form, execute_body, raw_source}` |
 | `POST /api/studio/modules/{kind}/{name}/check` | Compile and load the saved module as a creature would; `{ok, errors, loaded}`. |  |
+| `POST /api/studio/modules/{kind}/{name}/copy` | Copy a module of the open workspace into the caller's own project. |  |
 | `GET /api/studio/modules/{kind}/{name}/doc` |  |  |
 | `PUT /api/studio/modules/{kind}/{name}/doc` |  | `{content}` |
 | `POST /api/studio/modules/{kind}/{name}/plug` | Wire the module into the named workspace creatures. | `{creatures*}` |
@@ -668,3 +675,5 @@ tags:
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/pearls` | The newest version of each pearl, those changed last first. | `?search, kind, limit, offset, refresh` |
+| `DELETE /api/pearls/{session_name}/{creature}/{pearl_id}` | Delete a pearl with every version, by the names its row in the list has. |  |
+| `GET /api/pearls/{session_name}/{creature}/{pearl_id}` | The newest version as this computer has it saved, by the names of its row. |  |

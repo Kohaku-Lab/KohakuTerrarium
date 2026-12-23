@@ -167,7 +167,7 @@ TEXTS: dict[str, str] = {
     "start.own.title": "처음부터 직접 만들기",
     "start.own.detail": "단순한 크리처 하나를 받아 직접 다듬습니다. kt-biome은 나중에 추가할 수 있습니다.",
     "approvals.title": "크리처가 무언가를 바꾸기 전에 물어볼까요?",
-    "approvals.detail": "앞으로 여는 모든 세션에 적용됩니다. 설정에서 언제든지 바꿀 수 있습니다.",
+    "approvals.detail": "명령 실행과 파일 변경 모두에, 앞으로 여는 모든 세션에 적용됩니다. 설정에서 언제든지 바꿀 수 있습니다.",
     "approvals.ask.title": "네, 먼저 물어보기(추천)",
     "approvals.ask.detail": "명령을 실행하거나 파일을 바꾸기 전에 내용을 보고 허용합니다. 읽기는 묻지 않습니다.",
     "approvals.free.title": "아니요, 묻지 않기",

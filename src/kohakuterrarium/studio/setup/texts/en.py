@@ -170,7 +170,7 @@ TEXTS: dict[str, str] = {
     "start.own.title": "Design my own from scratch",
     "start.own.detail": "You get one plain creature and shape it yourself. kt-biome can be added later.",
     "approvals.title": "Do creatures ask before they change something?",
-    "approvals.detail": "This holds for every session you open. You can change it in Settings at any time.",
+    "approvals.detail": "This covers commands and changes to files, in every session you open. You can change it in Settings at any time.",
     "approvals.ask.title": "Yes, ask me first (recommended)",
     "approvals.ask.detail": "Before a command runs or a file changes, you see it and allow it. Reading needs no answer.",
     "approvals.free.title": "No, never ask",

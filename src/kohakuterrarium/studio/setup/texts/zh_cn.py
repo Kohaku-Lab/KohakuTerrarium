@@ -160,7 +160,7 @@ TEXTS: dict[str, str] = {
     "start.own.title": "从零设计自己的生物",
     "start.own.detail": "先给你一只最简单的生物，由你慢慢改。之后随时可以再加 kt-biome。",
     "approvals.title": "生物改东西之前，要先问你吗？",
-    "approvals.detail": "你打开的每个会话都照这个回答。随时可以在设置里改。",
+    "approvals.detail": "执行命令和改文件都照这个回答，你打开的每个会话都一样。随时可以在设置里改。",
     "approvals.ask.title": "要，先问我（推荐）",
     "approvals.ask.detail": "执行命令或改文件之前，你先看到，再允许。只是读取不会问。",
     "approvals.free.title": "不用，永远不问",

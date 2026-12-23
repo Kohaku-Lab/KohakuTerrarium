@@ -20,7 +20,11 @@ from kohakuterrarium.studio.catalog.packages.scan import (
 )
 from kohakuterrarium.studio.editors import creatures_crud, modules_crud
 from kohakuterrarium.studio.editors.workspace import wiring as workspace_wiring
-from kohakuterrarium.studio.editors.utils_paths import ensure_in_root, sanitize_name
+from kohakuterrarium.studio.editors.utils_paths import (
+    ensure_in_root,
+    free_name,
+    sanitize_name,
+)
 from kohakuterrarium.studio.editors.workspace.manifest import (
     KNOWN_KINDS,
     compute_effective,
@@ -247,9 +251,8 @@ class LocalWorkspace:
     def take_copy(self, source: "LocalWorkspace", name: str) -> dict:
         """Copy the creature ``name`` of ``source`` in, under a name that is free here."""
         folder = source.load_creature(name)["path"]
-        return self.fork_creature(
-            creatures_crud.free_name(self.creatures_dir, name), folder
-        )
+        free = free_name(name, lambda new: (self.creatures_dir / new).exists())
+        return self.fork_creature(free, folder)
 
     def save_creature(self, name: str, body: dict) -> dict:
         creatures_crud.save_creature(self.creatures_dir, name, body)
@@ -343,6 +346,36 @@ class LocalWorkspace:
 
     def unplug_module(self, kind: str, name: str, creatures: list[str]) -> list[str]:
         return workspace_wiring.unplug_module(self, kind, name, creatures)
+
+    def take_module_copy(self, source: "LocalWorkspace", kind: str, name: str) -> dict:
+        """Copy the module ``kind/name`` of ``source`` in, under a name that is free here."""
+        path = source._find_module_file(kind, sanitize_name(name))
+        if path is None:
+            raise FileNotFoundError(f"{kind}/{name}")
+        free = free_name(
+            name, lambda new: self._find_module_file(kind, new) is not None
+        )
+        modules_crud.copy_module(path, self.module_kind_dir(kind), free)
+        invalidate_scan_caches()
+        return self.load_module(kind, free)
+
+    def parts(self) -> list[dict]:
+        """What of the workspace can be copied: ``{kind, name, path}``, creatures too."""
+        with package_snapshot():
+            creatures = [
+                {"kind": "creatures", "name": Path(c["path"]).name, "path": c["path"]}
+                for c in self.list_creatures()
+            ]
+            modules = [
+                {"kind": kind, "name": m["name"], "path": self.root_path / m["path"]}
+                for kind in KNOWN_KINDS
+                for m in modules_summary(self, kind, self.list_modules(kind))
+                if m.get("editable") and m.get("path")
+            ]
+        return [
+            {**p, "path": Path(p["path"]).relative_to(self.root_path).as_posix()}
+            for p in creatures + modules
+        ]
 
     def save_module(self, kind: str, name: str, data: dict) -> dict:
         kind_dir = self.module_kind_dir(kind)

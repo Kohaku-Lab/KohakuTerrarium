@@ -1,16 +1,18 @@
 """Pearls of all saved sessions: what the creatures made, whether they run or not.
 
-Mounted at ``/api/pearls``. It covers the sessions the caller's session list shows
-and opens a session file only to read it, once per change of that file.
+Mounted at ``/api/pearls``. The list covers the sessions the caller's session list
+shows and opens a session file only to read it, once per change of that file.
 """
 
+import asyncio
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 
 from kohakuterrarium.api.auth import User, get_optional_user
+from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
@@ -21,16 +23,23 @@ from kohakuterrarium.studio.persistence.session_index import (
 )
 from kohakuterrarium.studio.persistence.session_index.joined import JoinedIndex
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
+from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 
 if TYPE_CHECKING:
     from kohakuterrarium.studio.persistence.session_index.pearls import Shelf
 
+delete_pearl_of = deferred(
+    "kohakuterrarium.studio.sessions.pearl_deletion:delete_pearl_of"
+)
+pearl_of_file = deferred("kohakuterrarium.session.pearls.shelf:pearl_of_file")
 collect_pearls = deferred(
     "kohakuterrarium.studio.persistence.session_index.pearls:collect_pearls"
 )
 
 router = APIRouter()
+
+_PEARL = "/{session_name}/{creature}/{pearl_id}"
 
 MAX_LIST_LIMIT = 1000
 # How long one request reads session files before it answers with what it has.
@@ -142,3 +151,39 @@ async def list_all_pearls(
         refresh=refresh,
         user_id=user.id if user is not None else None,
     )
+
+
+@router.get(_PEARL)
+async def read_pearl(
+    session_name: str,
+    creature: str,
+    pearl_id: str,
+    folders: SessionFolders = Depends(get_session_folders),
+) -> dict[str, Any]:
+    """The newest version as this computer has it saved, by the names of its row."""
+    path = await asyncio.to_thread(folders.find, session_name)
+    if path is None:
+        raise HTTPException(404, f"Session not found: {session_name}")
+    return await run_in_persistence_executor(pearl_of_file, path, creature, pearl_id)
+
+
+@router.delete(_PEARL, status_code=204)
+async def delete_pearl(
+    session_name: str,
+    creature: str,
+    pearl_id: str,
+    service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
+) -> None:
+    """Delete a pearl with every version, by the names its row in the list has.
+
+    ``409`` while the machine that may still run the session is away.
+    """
+    path, folder = await asyncio.to_thread(folders.locate, session_name)
+    if path is None:
+        raise HTTPException(404, f"Session not found: {session_name}")
+    try:
+        await delete_pearl_of(service, path, folder, creature, pearl_id)
+    except KeyError as exc:
+        # A pearl missing on another machine is reported this way.
+        raise HTTPException(404, "This pearl is not in the session.") from exc

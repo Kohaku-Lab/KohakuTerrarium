@@ -4,10 +4,12 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
 import { requestNotificationPermission } from "@/features/attention/store/useAttentionEffects"
 import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
+import { inEditor } from "@/platform/desktop/vscode/editor"
 import { desktopCapabilities, hasDesktopHost, onHostReady } from "@/platform/desktop/hostBridge"
 
 function readPermission() {
   if (hasDesktopHost()) return "desktop"
+  if (inEditor()) return "granted"
   if (typeof Notification === "undefined" || window.isSecureContext === false) return "unsupported"
   return Notification.permission || "default"
 }

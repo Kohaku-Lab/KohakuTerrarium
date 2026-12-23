@@ -73,13 +73,11 @@ class ClusterChanges:
         notes = self._service._record.removed_creatures
         if not absence(self._part_of(creature_id)):
             try:
-                done = await self._on(creature_id, "control", action=action)
+                async with notes.set_aside(creature_id):
+                    return await self._on(creature_id, "control", action=action)
             except MachineLostError:
                 if action not in HOLDS:
                     raise
-            else:
-                notes.withdraw(creature_id)
-                return done
         noted = notes.held_back(member.graph_id).get(creature_id)
         if noted in SESSION_STOPS and action == "start":
             keep_running(self._service, member.graph_id)

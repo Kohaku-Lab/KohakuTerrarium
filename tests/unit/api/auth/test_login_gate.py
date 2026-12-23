@@ -66,6 +66,7 @@ FOR_USERS = {
     # A session, project or saved session the caller names.
     "/api/sessions/": "session",
     "/api/persistence/": "session",
+    "/api/pearls/": "session",
     "/api/projects": "session",
     "/api/projects/": "session",
     "/ws/files/": "session",
@@ -122,6 +123,8 @@ FOR_USERS = {
     "/api/catalog/manifest/sync": "files",
     "/api/catalog/modules/": "files",
     "/api/catalog/workspace/": "files",
+    "/api/registry/x/copy": "files",
+    "/api/catalog/packages/x/copy": "files",
     "/api/studio/creatures": "files",
     "/api/studio/creatures/": "files",
     "/api/studio/modules/": "files",

@@ -68,6 +68,10 @@ class Notes(Generic[N]):
             found.append(note)
         return found
 
+    def has(self, note: N) -> bool:
+        """Whether a note still holds: neither settled, taken back nor replaced."""
+        return any(one is note for one in self.everything() if one.key == note.key)
+
     def of(self, graph_ids: Collection[str]) -> list[N]:
         """The notes for these graphs."""
         if not any(note.graph_id in graph_ids for note, _n in self._notes.values()):

@@ -27,7 +27,7 @@ function setupPearlStore(scope) {
   return () => {
     const prefKey = `kt.v2.canvas.${scope || "default"}`
     const saved = readLocalJsonPref(prefKey, null) || {}
-    // Creature name -> {session, creature (id), recorded, pearls}.
+    // Creature name -> {session, creature (id), recorded, pearls, deleted: {pearl id: its artifacts}}.
     const lists = ref({})
     const activeKey = ref(typeof saved.key === "string" ? saved.key : "")
     // The version shown, or "" to follow the newest one.
@@ -85,10 +85,29 @@ function setupPearlStore(scope) {
       return lists.value[creature]?.recorded === true
     }
 
+    /** Whether the user deleted this pearl. */
+    function isDeleted(creature, pearlId) {
+      return pearlId in (lists.value[creature]?.deleted || {})
+    }
+
+    /** The ids of all deleted pearls, and the contents they had. */
+    const deleted = computed(() => {
+      const all = Object.values(lists.value).map((list) => list.deleted || {})
+      return {
+        ids: new Set(all.flatMap(Object.keys)),
+        artifacts: all.flatMap(Object.values).flat(),
+      }
+    })
+
     function setList(name, scopeOf, data) {
       lists.value = {
         ...lists.value,
-        [name]: { ...scopeOf, recorded: data?.recorded === true, pearls: data?.pearls || [] },
+        [name]: {
+          ...scopeOf,
+          recorded: data?.recorded === true,
+          pearls: data?.pearls || [],
+          deleted: data?.deleted || {},
+        },
       }
     }
 
@@ -155,6 +174,20 @@ function setupPearlStore(scope) {
       if (activeKey.value === pearl.key) select(pearl.key)
     }
 
+    /** Delete a pearl, and what the user was writing in it. */
+    async function remove(pearl) {
+      const current = begin(pearl.creature)
+      try {
+        const data = await pearlsAPI.remove(pearl.scope, pearl.pearl_id)
+        if (current()) setList(pearl.creature, pearl.scope, data)
+      } catch (error) {
+        // Deleted somewhere else meanwhile.
+        if (error?.response?.status !== 404) throw error
+        await load(pearl.creature, pearl.scope)
+      }
+      setDraft(pearl.key, null)
+    }
+
     /** Change what the user writes for the entry `key`; `null` drops it. */
     function setDraft(key, patch) {
       const { [key]: before, ...others } = drafts.value
@@ -211,7 +244,10 @@ function setupPearlStore(scope) {
       keepOnly,
       select,
       setOpen,
+      isDeleted,
+      deleted,
       restore,
+      remove,
       make,
       drafts,
       draftsAreKept,

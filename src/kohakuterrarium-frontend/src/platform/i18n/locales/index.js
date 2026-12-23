@@ -5,8 +5,8 @@
  * file in this folder, or in the session shell's `model/strings/`, needs no
  * registration (see `scripts/vite-texts.mjs`). A topic that only Settings shows
  * lies in `settings/`: its English comes with that page (`@/platform/i18n/settingsTexts.js`),
- * and so it is with `gems/` (`@/platform/i18n/gemsTexts.js`) and `accounts/`
- * (`@/platform/i18n/accountsTexts.js`).
+ * and so it is with `gems/` (`gemsTexts.js`), `accounts/` (`accountsTexts.js`),
+ * `studio/` (`studioTexts.js`) and `deletion/` (`deletionTexts.js`).
  */
 
 import english from "virtual:kt-texts/app/en"

@@ -1130,10 +1130,11 @@ class TestApiIntegration:
                 new_version("i_1", "image", "chart.png", rel, media_type="image/png"),
             )
 
-        assert client.get(f"{base}/pearls").json() == {"recorded": True, "pearls": []}
+        nothing = {"recorded": True, "pearls": [], "deleted": {}}
+        assert client.get(f"{base}/pearls").json() == nothing
         whole = f"{base.rsplit('/creatures/', 1)[0]}/pearls"
         (listed,) = client.get(whole).json()["creatures"].values()
-        assert listed == {"recorded": True, "pearls": []}
+        assert listed == nothing
         with client.websocket_connect(ws_url) as viewer:
             for picture in (b"first", b"second"):
                 client.portal.call(make_picture, picture)

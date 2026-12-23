@@ -3,13 +3,17 @@
 from difflib import SequenceMatcher
 from typing import Any
 
+from kohakuterrarium.core.slips.model import Slip
 from kohakuterrarium.session.pearls.book import KeptVersion, PearlBook
+from kohakuterrarium.session.pearls.failed import SOURCE as FAILURES
 from kohakuterrarium.session.pearls.failed import forget_failure
 from kohakuterrarium.session.pearls.texts import changes_between
 
 SOURCE = "canvas"
 # A longer change is only counted; the creature can read the new version.
 MAX_SHOWN_CHANGE = 1500
+# Whose waiting notes about a pearl its deletion replaces.
+NOTED_BY = frozenset({SOURCE, FAILURES})
 
 
 async def tell_change(
@@ -35,6 +39,35 @@ async def tell_change(
         key=now.pearl_id,
         in_summary=True,
         meta={"from": before.number, "to": now.number},
+        lasting=True,
+    )
+
+
+def tell_deletion(agent: Any, record: dict[str, Any]) -> None:
+    """Note that the user deleted a pearl, on whichever branch the chat goes on."""
+    slip = deletion_slip(record)
+    forget_failure(agent, slip.key)
+    agent.add_slip(
+        slip.text,
+        source=slip.source,
+        key=slip.key,
+        in_summary=True,
+        meta=slip.meta,
+        lasting=True,
+        any_branch=True,
+    )
+
+
+def deletion_slip(record: dict[str, Any]) -> Slip:
+    """What the creature reads about a deleted pearl."""
+    pearl_id = record["pearl_id"]
+    named = f'{record["kind"]} {pearl_id} "{record["title"]}"'
+    return Slip(
+        text=f"[canvas] The user deleted {named}",
+        source=SOURCE,
+        key=pearl_id,
+        in_summary=True,
+        meta={"deleted": True},
         lasting=True,
     )
 
@@ -74,4 +107,4 @@ def _line_counts(before: str, now: str) -> tuple[int, int]:
     return added, removed
 
 
-__all__ = ["change_note", "tell_change"]
+__all__ = ["NOTED_BY", "change_note", "deletion_slip", "tell_change", "tell_deletion"]
