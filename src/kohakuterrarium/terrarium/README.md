@@ -105,6 +105,13 @@ performs on a runtime. Three implementations:
   `creature_id -> home_node` registry that routes per-creature operations and
   fans out global reads.
 
+A team across machines is known by its links (`multi_node/record.py`). Studio keeps it
+in the host's copy of every member's session (`studio/sessions/cluster/saved_teams.py`),
+so a host that starts again knows it, those included whose machine is away
+(`multi_node/absent.py`). What a machine joined or parted while it was away is settled
+when its sessions run again; if the host restarts in between, the team is the one on
+file and that change is lost.
+
 ## The group tool surface
 
 Registered on every creature: `send_channel`, `group_send`, `group_status`,

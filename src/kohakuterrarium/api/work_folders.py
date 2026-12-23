@@ -12,14 +12,17 @@ from typing import Any
 from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.account_folder import get_account_folder, start_folder
+from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.dependencies import get_optional_user
 from kohakuterrarium.api.auth.host_paths import (
     HostPaths,
     get_host_paths,
     refusal_detail,
+    user_paths,
 )
 from kohakuterrarium.api.auth.kinds import folders_on, machines
 from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.packages.resolve import is_package_ref
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.open_folders import Judged, OpenFolders
@@ -151,6 +154,22 @@ class WorkFolders:
         parts = path.replace("\\", "/").split("/")
         if not is_package_ref(path) or ".." in parts:
             await self.check(path, service=service, node=node, base=base, access="read")
+
+
+def every_folder() -> WorkFolders:
+    """Those of a server without accounts."""
+    return WorkFolders(HostPaths(everything=True))
+
+
+def account_folders(app: Any, user_id: int | None) -> WorkFolders:
+    """Those of an account of ``app`` outside of a request (requires blocking)."""
+    user = None
+    if user_id is not None:
+        with connection() as conn:
+            user = get_user_by_id(conn, user_id)
+    if user is not None and user.role == "admin":
+        return WorkFolders(HostPaths(everything=True), user)
+    return WorkFolders(user_paths(app, user), user)
 
 
 def get_work_folders(

@@ -26,7 +26,7 @@ from kohakuterrarium.terrarium.events import (
 from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
-from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.record import record_of, teams_changed
 from kohakuterrarium.terrarium.multi_node.subscribing import SubscribesOthers
 from kohakuterrarium.utils.logging import get_logger
 
@@ -79,6 +79,7 @@ def record_cluster_link(
     sync = getattr(service, "team_sync", None)
     if sync is not None:
         sync.wake(min(graph_id for _node, graph_id in link))
+    teams_changed(service)
 
 
 def drop_cluster_link(
@@ -96,6 +97,7 @@ def drop_cluster_link(
     if current <= 1:
         refs.pop(link, None)
         service._cluster_links.discard(link)
+        teams_changed(service)
         return
     refs[link] = current - 1
 
@@ -167,6 +169,7 @@ def forget_graphs(service: Any, graph_ids: Iterable[str]) -> None:
     subs = getattr(service, "_cross_subs", None) or {}
     for key in [k for k in subs if k[2] in gone]:
         subs.pop(key)
+    teams_changed(service)
 
 
 async def _graph_aliases(remote: Any, graph_id: str) -> dict[str, set[str]]:

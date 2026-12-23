@@ -461,18 +461,22 @@ POST /api/sessions/{primary_sid}/resume
 }
 ```
 
-The route auto-discovers `members` from the primary's persisted
-`cluster_members` meta when you omit it, saved at `stop_session`
-time so cluster topology survives a complete restart.
+When you omit `members` the route reads them from the saved session. The host keeps
+the team in the file of every member while it runs, so a power cut loses nobody.
+Omit `on_node` too, and each member resumes on its own machine.
+
+Members whose machine is not connected do not hold up the others: these resume
+together, the answer names the missing creatures in `absent`, and each joins by
+itself when its machine is back. A member whose session you deleted is left out.
+A session you bring to another machine than its own comes back without its team.
 
 A session that runs already, here or on a worker, is not resumed again: the answer
 is the running session, with `"already_running": true` and its machine in
 `on_node`, whatever machine or folder the request names. Members of a team that
 still run stay as they are, and the others join them.
 
-> Resume requires every named worker to be connected. If one is
-> offline you get `404 not a connected lab node`; reconnect the
-> worker and retry, or name another worker.
+> A machine you name yourself must be connected. If it is offline you get
+> `404 not a connected lab node`; reconnect it and retry, or name another one.
 
 What actually happens on the wire (see the [concept doc](../concepts/laboratory.md)
 for the full mechanism): the host opens each member's mirror file,
@@ -510,8 +514,8 @@ again by itself. Until then the host remembers what it runs:
 
 - Its creatures, their ids and its sessions stay its own. Another worker
   that names one of them is ignored, and new creatures get other ids.
-- A team that spans it is a team again as soon as it is back. When its process was
-  started again, the team is back once you resume the sessions that ran there.
+- A team that spans it is a team again as soon as it is back. When its process
+  was started again, or the host too, the host resumes there what the running team misses.
 - What was recorded meanwhile is sent to the host's mirror.
 - `group_status` still lists its creatures, as they were known last and with
   the time it left. The other group tools change nothing that needs it, and say

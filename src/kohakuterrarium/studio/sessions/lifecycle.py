@@ -546,6 +546,8 @@ async def _stop_session(service, session_id: str, *, end_conversation: bool) -> 
     if runs_here(service) and all(
         not (meta_for(service).get(one) or {}).get("on_node") for one in team
     ):
+        if (teams := getattr(service, "saved_teams", None)) is not None:
+            await teams.settled()
         for one in sorted(team):
             await ask_here(
                 service,
@@ -553,6 +555,8 @@ async def _stop_session(service, session_id: str, *, end_conversation: bool) -> 
                 session_id=one,
                 end_conversation=end_conversation,
             )
+        if teams is not None:
+            teams.stopped(session_id, team)
         return
     await _stop.stop_session(
         service,

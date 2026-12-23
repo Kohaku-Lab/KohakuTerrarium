@@ -201,6 +201,9 @@ async def stop_session(
     Members on this computer stop too. The saved files are marked before the runtime
     goes: a failed mark leaves the session running, so the caller can try again.
     """
+    teams = getattr(service, "saved_teams", None)
+    if teams is not None:
+        await teams.settled()
     persist_cluster_members_to_mirror(
         service,
         session_id,
@@ -250,6 +253,8 @@ async def stop_session(
     await _unload_remote_sessions(service, cluster_session_ids, meta)
     for member_id in cluster_session_ids:
         meta.pop(member_id, None)
+    if teams is not None:
+        teams.stopped(session_id, team)
     forget_graphs(service, team)
     logger.info(
         "Session ended" if end_conversation else "Session stopped",

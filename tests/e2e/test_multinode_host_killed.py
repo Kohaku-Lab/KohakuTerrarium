@@ -1,10 +1,15 @@
-"""E2E journey: two machines keep working while their host is killed, twice.
+"""E2E journeys: machines whose host, or all of them, are ended at once.
 
-A host and two workers are real ``kt`` processes with homes of their own; the
-only seam is the model (``KT_TEST_LLM_SCRIPT``). A writer on one machine sends
+A host and its workers are real ``kt`` processes with homes of their own; the
+only seam is the model (``KT_TEST_LLM_SCRIPT``).
+
+Two machines keep working while their host is killed, twice. A writer on one machine sends
 pages to an editor on the other. The host is ended at once in the middle of it,
 and later once more while a message of the user waits for a machine that is off.
 Every page and every message arrives exactly once, in the order it was sent.
+
+A team of two creatures on the host and one on a worker is whole again after both
+machines were ended, also when the worker comes later.
 """
 
 import re
@@ -18,6 +23,7 @@ pytestmark = pytest.mark.timeout(300)
 
 PAGES = 8
 TOKEN = "for-this-test"
+OPTIONS = ("--dev", "--mode", "lab-host", "--lab-token", TOKEN, "--lab-bind")
 
 
 def _send(page: int) -> dict:
@@ -128,3 +134,162 @@ def test_messages_arrive_once_over_a_killed_host(tmp_path):
                 timeout=60,
             )
             assert heard(server) == [*pages, "Is it ready?"]
+
+
+def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
+    def speaks(*names: str) -> list:
+        """What each says in the room when it is asked to, as often as needed."""
+        return [
+            {
+                "match": f"Speak, {name}",
+                "response": "[/send_channel]\n@@channel=plan\n"
+                f"@@message={name} speaks\n[send_channel/]",
+            }
+            for name in names
+            for _ in range(4)
+        ] + ["Noted."] * 40
+
+    host = Kt(tmp_path / "host", speaks("mika", "otto"))
+    bay = Kt(tmp_path / "bay", speaks("ren"))
+    door = f"127.0.0.1:{free_port()}"
+    port = free_port()
+
+    def serve() -> Server:
+        return host.serve(*OPTIONS, door, port=port)
+
+    def join():
+        address = ("--host", f"ws://{door}", "--token", TOKEN)
+        return bay.start("lab-client", *address, "--name", "bay")
+
+    def add(server: Server, kt: Kt, name: str, node: str) -> tuple[str, str]:
+        body = {
+            "config_path": _creature(kt, name),
+            "pwd": str(kt.work),
+            "on_node": node,
+        }
+        made = server.post("/api/sessions/active/creature", body)
+        return made["session_id"], made["creatures"][0]["creature_id"]
+
+    def connect(server: Server, sender: tuple[str, str], receiver: tuple[str, str]):
+        body = {"sender": sender[1], "receiver": receiver[1], "channel": "plan"}
+        server.post(f"/api/sessions/topology/{sender[0]}/connect", body)
+
+    def room(server: Server) -> tuple[str, dict[str, dict]]:
+        """The one session that runs, and its creatures by name."""
+        for row in server.get("/api/sessions/active"):
+            session = server.http.get(f"/api/sessions/active/{row['session_id']}")
+            if session.status_code == 200:
+                found = {one["name"]: one for one in session.json()["creatures"]}
+                if "mika" in found:
+                    return row["session_id"], found
+        return "", {}
+
+    def together(server: Server) -> bool:
+        _id, found = room(server)
+        away = [name for name, one in found.items() if "away_since" in one]
+        return found.keys() == {"mika", "otto", "ren"} and not away
+
+    def heard(server: Server, name: str) -> str:
+        session_id, found = room(server)
+        path = f"/api/sessions/{session_id}/creatures/{found[name]['creature_id']}"
+        answer = server.http.get(f"{path}/history", params={"stream": "snapshot"})
+        if answer.status_code != 200:
+            return ""
+        said = [m["content"] for m in answer.json()["messages"] if m["role"] == "user"]
+        return "\n".join(map(str, said))
+
+    rounds = 0
+
+    def they_hear_each_other(server: Server) -> None:
+        nonlocal rounds
+        rounds += 1
+        session_id, found = room(server)
+        for speaker, listeners in {
+            "ren": ("mika", "otto"),
+            "mika": ("ren", "otto"),
+        }.items():
+            place = f"/api/sessions/{session_id}/creatures"
+            to = found[speaker]["creature_id"]
+            said = {
+                "content": f"Speak, {speaker}",
+                "event_id": f"{speaker}-{rounds}",
+            }
+            server.post(f"{place}/{to}/input", said)
+            for one in listeners:
+                wait_until_sync(
+                    lambda: heard(server, one).count(f"{speaker} speaks") == rounds,
+                    what=f"{one} to hear {speaker} in round {rounds}",
+                    timeout=30,
+                    interval=0.2,
+                )
+
+    def whole(server: Server) -> None:
+        wait_until_sync(
+            lambda: together(server), what="all three", timeout=60, interval=0.2
+        )
+        # Somebody opens it: the answer comes when the team is linked again.
+        answer = server.post(f"/api/sessions/{room(server)[0]}/resume", {})
+        assert answer["already_running"] and "absent" not in answer
+        they_hear_each_other(server)
+
+    with serve() as server, join():
+        wait_until_sync(
+            lambda: server.get("/api/lab/status")["clients"], what="bay", timeout=60
+        )
+        mika = add(server, host, "mika", "_host")
+        connect(server, mika, add(server, host, "otto", "_host"))
+        ren = add(server, bay, "ren", "bay")
+        connect(server, (room(server)[0], mika[1]), ren)
+        connect(server, ren, mika)
+        whole(server)
+
+    # Both were ended at once: nobody was asked to stop anything.
+    with serve() as server:
+        with join():
+            whole(server)
+        wait_until_sync(
+            lambda: "away_since" in room(server)[1]["ren"], what="ren away", timeout=30
+        )
+        # The process of one machine is another one, the team is the same.
+        with join():
+            whole(server)
+
+    with serve() as server:
+        wait_until_sync(
+            lambda: room(server)[1].keys() == {"mika", "otto", "ren"},
+            what="the team with the absent one",
+            timeout=60,
+        )
+        session_id, found = room(server)
+        assert found["ren"]["home_node"] == "bay"
+        assert found["ren"]["away_since"] == 0
+
+        # A stop and a resume without it lose it neither.
+        server.http.delete(f"/api/sessions/active/{session_id}").raise_for_status()
+        answer = server.post(f"/api/sessions/{session_id}/resume", {})
+        assert [one["name"] for one in answer["absent"]] == ["ren"]
+        with join():
+            whole(server)
+
+    # Deleted while its machine is away, a member is out of the team for good.
+    with serve() as server:
+        wait_until_sync(lambda: len(room(server)[1]) == 3, what="the team", timeout=60)
+        ren_session = room(server)[1]["ren"]["graph_id"]
+        server.http.delete(f"/api/sessions/{ren_session}").raise_for_status()
+        wait_until_sync(
+            lambda: room(server)[1].keys() == {"mika", "otto"},
+            what="the two that are left",
+            timeout=30,
+        )
+    with serve() as server, join():
+        wait_until_sync(
+            lambda: server.get("/api/lab/status")["clients"] and room(server)[1],
+            what="both machines",
+            timeout=60,
+        )
+        session_id, found = room(server)
+        assert found.keys() == {"mika", "otto"}
+        answer = server.post(f"/api/sessions/{session_id}/resume", {})
+        assert answer["already_running"] and "absent" not in answer
+        listed = server.get("/api/sessions")["sessions"]
+        assert ren_session not in {one["name"] for one in listed}
