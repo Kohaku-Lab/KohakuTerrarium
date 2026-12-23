@@ -194,6 +194,7 @@ async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
     app.inject({"text": ", and the rest"}, {"key": "enter"})
     await _until(lambda: "> half" not in screen(), "it sent: the input had the keys")
     # the rail had the keys: without it they are the input's again
+    await _until(lambda: "● helper" in screen(), "the rail")
     y = next(i for i, line in enumerate(app.screen()) if "● helper" in line)
     app.inject({"click": (8, y)})
     await asyncio.sleep(0.1)
@@ -855,8 +856,10 @@ class TestKtuiWorkflow:
             app.inject({"text": "half a thought"})
             await _until(lambda: "esc clear" in "\n".join(app.screen()), "the draft")
             app.inject({"key": "esc"})
-            await _until(lambda: "esc esc stop" in "\n".join(app.screen()), "cleared")
-            assert "half a thought" not in "\n".join(app.screen())
+            await _until(
+                lambda: "half a thought" not in "\n".join(app.screen()), "cleared"
+            )
+            await _until(lambda: "esc esc stop" in "\n".join(app.screen()), "the hint")
             app.inject({"key": "up"})
             await _until(
                 lambda: "half a thought" in "\n".join(app.screen()), "the draft again"
