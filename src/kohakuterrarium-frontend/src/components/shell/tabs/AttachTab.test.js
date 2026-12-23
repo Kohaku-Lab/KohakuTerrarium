@@ -30,17 +30,6 @@ vi.mock("@/stores/chat", () => ({
     markAttentionRead: vi.fn(),
   }),
 }))
-vi.mock("@/stores/editor", () => ({ useEditorStore: () => ({ openFile: vi.fn() }) }))
-vi.mock("@/stores/layout", () => ({
-  useLayoutStore: () => ({
-    allPresets: {},
-    activePresetId: null,
-    loadInstanceOverrides: vi.fn(),
-    getInstancePresetId: () => null,
-    switchPreset: vi.fn(),
-    rememberInstancePreset: vi.fn(),
-  }),
-}))
 vi.mock("@/stores/tabs", () => ({
   useTabsStore: () => ({ tabGroups: {}, focusedGroup: null, detach: vi.fn() }),
 }))
@@ -63,14 +52,6 @@ vi.mock("@/components/session-v2/touch/TouchSession.vue", () => ({
   __esModule: true,
   default: { template: "<div />" },
 }))
-vi.mock("@/components/shell/CompactWorkspaceShell.vue", () => ({
-  __esModule: true,
-  default: { template: "<div data-test='shell-phone' />" },
-}))
-vi.mock("@/components/layout/WorkspaceShell.vue", () => ({
-  __esModule: true,
-  default: { template: "<div data-test='shell-v1' />" },
-}))
 
 vi.mock("@/components/setup/lessons/SetupBar.vue", () => ({
   __esModule: true,
@@ -79,25 +60,12 @@ vi.mock("@/components/setup/lessons/SetupBar.vue", () => ({
 
 import AttachTab from "./AttachTab.vue"
 import { follow, followedReturns } from "@/components/setup/state"
-import { _resetUiVersionForTests, useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import { _resetDensityForTests, useDensity } from "@/composables/useDensity"
 import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
 import { useI18n } from "@/utils/i18n"
 
 const t = (key) => useI18n().t(key)
-
-async function shellShown() {
-  const w = mount(AttachTab, { props: { tab: { id: "attach:sid", target: "sid" } } })
-  await flushPromises()
-  await vi.dynamicImportSettled()
-  await flushPromises()
-  const shown = ["shell-phone", "shell-v2", "shell-v1"].filter((t) =>
-    w.find(`[data-test='${t}']`).exists(),
-  )
-  w.unmount()
-  return shown
-}
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -106,7 +74,6 @@ beforeEach(() => {
   pending.review.mockClear()
   pending.init.mockClear()
   pending.start.mockClear()
-  _resetUiVersionForTests()
   _resetDensityForTests()
 })
 
@@ -114,7 +81,7 @@ afterEach(() => {
   useDensity().setOverride("auto")
 })
 
-describe("AttachTab shell choice", () => {
+describe("AttachTab", () => {
   it("does not reattach or start polling after unmount during the initial fetch", async () => {
     let resolve
     pending.load = new Promise((done) => {
@@ -162,22 +129,6 @@ describe("AttachTab shell choice", () => {
     follow(null)
     w.unmount()
   })
-
-  it("on a phone shows v2 (with its own phone layout), or the classic phone shell under v1", async () => {
-    useDensity().setOverride("compact")
-    useUiVersion().setUiVersion("v2")
-    expect(await shellShown()).toEqual(["shell-v2"])
-    useUiVersion().setUiVersion("v1")
-    expect(await shellShown()).toEqual(["shell-phone"])
-  })
-
-  it("follows the desktop shell setting above phone width", async () => {
-    useDensity().setOverride("regular")
-    useUiVersion().setUiVersion("v2")
-    expect(await shellShown()).toEqual(["shell-v2"])
-    useUiVersion().setUiVersion("v1")
-    expect(await shellShown()).toEqual(["shell-v1"])
-  })
 })
 
 describe("AttachTab while the session's machine is away", () => {
@@ -190,7 +141,6 @@ describe("AttachTab while the session's machine is away", () => {
     cluster.connected = ["lab-pc"]
     vi.spyOn(cluster, "refreshAway").mockResolvedValue()
     useDensity().setOverride("regular")
-    useUiVersion().setUiVersion("v2")
   })
 
   async function open() {

@@ -1,9 +1,4 @@
 <template>
-  <!-- v2 macro shell only — handles every viewport size via density
-       auto-detect. The dedicated v1 NavRail and the /mobile/* page
-       tree both retired in this release; bookmarks to the old URLs
-       are caught by the router guard in main.js and rewritten to
-       canonical equivalents. -->
   <div class="kt-app overflow-hidden bg-warm-50 dark:bg-warm-950" :class="{ 'kt-app--phone': isCompact }">
     <AuthGate>
       <MacroShell />
@@ -47,8 +42,6 @@ import WorkspaceResumeDialog from "@/components/shell/modals/WorkspaceResumeDial
 import OverlayLayer from "@/ext/OverlayLayer.vue"
 import { useDesktopPublisher } from "@/ext/desktopContext"
 import { useWorkContext } from "@/ext/workContext"
-import { useArtifactDetector } from "@/composables/useArtifactDetector"
-import { useAutoTriggers } from "@/composables/useAutoTriggers"
 import { useBuiltinCommands } from "@/composables/useBuiltinCommands"
 import { useConnectIntent } from "@/composables/useConnectIntent"
 import { useDensity } from "@/composables/useDensity"
@@ -104,8 +97,7 @@ locale.init()
 
 // Theme keeps separate desktop/mobile zoom levels; sync the active
 // one off the density signal (compact = mobile zoom, otherwise =
-// desktop zoom). v1 used route-based detection; v2 derives it from
-// the same density composable the shell does.
+// desktop zoom).
 watch(isCompact, (compact) => theme.setMobileMode(compact), { immediate: true })
 
 const auth = useAuthStore()
@@ -133,8 +125,6 @@ useDesktopTrayMenu()
 useDocumentAttention()
 useAttentionEffects()
 useBuiltinCommands()
-useAutoTriggers()
-useArtifactDetector()
 provideCodePin((block) => useCanvasStore().pinBlock(block))
 
 // Host picker state — accessed by ``HostChip`` via a global

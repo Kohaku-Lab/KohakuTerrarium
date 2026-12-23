@@ -1,6 +1,6 @@
 /**
  * Composer state and actions of the v2 chat column: the draft (persisted
- * per conversation under the same key as the v1 chat panel), attachments,
+ * per conversation under the same key as `ChatPanel`), attachments,
  * the slash-command menu, and sending — slash commands, inline command
  * results, compact, clear and confirm flows — through the chat store.
  *
@@ -31,7 +31,7 @@ import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 import { useI18n } from "@/utils/i18n"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/utils/projectMove"
 
-/** The draft key shared with the v1 chat panel, or "" without a session or conversation. */
+/** The draft key shared with `ChatPanel`, or "" without a session or conversation. */
 export function draftKeyFor(instanceId, tab) {
   return instanceId && tab ? `kt.chat.draft.${instanceId}.${tab}` : ""
 }

@@ -442,7 +442,7 @@ kt.registerCommand("toggle-pet", () => kt.toggleOverlay("pet"))
 The palette entry exists before the package loads; running the command (or
 pressing its shortcut) loads the package, then calls the handler. A failing
 handler shows an error toast. `Ctrl` also matches `Cmd` on macOS. A shortcut
-that the app (`Ctrl+K`, `Ctrl+Shift+L`, `Ctrl+Shift+0`, `Ctrl+1`…`Ctrl+6`)
+that the app (`Ctrl+K`, `Ctrl+Shift+0`, `Ctrl+1`…`Ctrl+6`)
 or an earlier command already owns is ignored with a console warning. These
 shortcuts work while the app window has focus; system-wide shortcuts are a
 desktop-shell feature.

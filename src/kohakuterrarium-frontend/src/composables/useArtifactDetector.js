@@ -13,9 +13,7 @@
  * Vue 3's ``inject()`` does not see the caller's own ``provide()``,
  * so we can't rely on the in-composable ``useChatStore()``/``useCanvasStore()``
  * to auto-resolve when the caller is the same component that
- * provides scope. Calls without a ``scope`` argument fall through to
- * the default singletons — the v1 page-routed path that App.vue
- * still relies on.
+ * provides scope.
  */
 
 import { onMounted, onUnmounted, watch } from "vue"

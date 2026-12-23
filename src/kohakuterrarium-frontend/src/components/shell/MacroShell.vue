@@ -45,9 +45,6 @@ registerBuiltinTabKinds()
 useTabPersistence()
 
 onMounted(async () => {
-  // Migrate per-instance preset memory once. Idempotent.
-  tabs.migrateLayoutPresetKeys()
-
   // Default Dashboard tab is added by useTabPersistence after it
   // finishes hydrating from localStorage (so we know whether storage
   // had tabs first).

@@ -1,8 +1,7 @@
 /**
  * Persistent, resizable, collapsible rail for the macro shell.
  *
- * The rail's right edge gets a drag handle (per the LayoutNode pattern
- * used elsewhere in the app). Width is clamped to [MIN, MAX] and
+ * The rail's right edge gets a drag handle. Width is clamped to [MIN, MAX] and
  * persisted under ``kt.rail.width``; the collapsed state (a
  * COLLAPSED_RAIL_WIDTH icon strip) under ``kt.rail.collapsed``.
  */

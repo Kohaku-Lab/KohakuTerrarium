@@ -157,7 +157,7 @@ function onKey(ev) {
     return
   }
   // Ctrl+1..9 → focus Nth group in tree order. Only claimed while the chat
-  // is split, so a single group leaves the keys to the layout presets.
+  // is split, so a single group leaves the keys to the session.
   if (ev.ctrlKey && !ev.altKey && !ev.shiftKey && /^[1-9]$/.test(ev.key)) {
     const order = leafOrder()
     const idx = parseInt(ev.key, 10) - 1
