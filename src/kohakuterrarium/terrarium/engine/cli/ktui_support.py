@@ -2,8 +2,7 @@
 
 kohakutui comes with the ``ktui`` extra, the release trees and the one-line installers;
 plain ``pip install kohakuterrarium`` leaves it out, so KT runs without it. The check looks
-for the features ktui uses rather than a version, so a source checkout that still reports an
-older version passes, and kohakutui 0.2.0 from PyPI does not.
+for the features ktui uses rather than a version, so any source checkout that has them passes.
 """
 
 import importlib
@@ -11,10 +10,10 @@ from operator import attrgetter
 from pathlib import Path
 from types import ModuleType
 
-# what ktui needs beyond kohakutui 0.2.0; ``App.open_url`` came with the parts of the forms
+# what ktui needs that came with kohakutui 0.3.0
 REQUIRED = ("Matrix", "Frame", "Heatmap", "App.open_url")
 INSTALL = (
-    'ktui needs a kohakutui newer than 0.2.0: pip install -U "kohakuterrarium[ktui]", or '
+    'ktui needs kohakutui 0.3.0 or newer: pip install -U "kohakuterrarium[ktui]", or '
     "KohakuTUI from source: pip install -e <path to KohakuTUI>."
 )
 

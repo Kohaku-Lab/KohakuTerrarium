@@ -404,7 +404,9 @@ async def _read_a_running_job(shell: KtuiShell, app: App, name: str) -> None:
     app.inject({"text": "xyz"}, {"key": "enter"})
     app.inject({"key": "s"})
     await _until(lambda: "› ○ bash" in "\n".join(app.screen()), "it stopped")
-    assert any(line.startswith("stopped ") for line in lines())
+    await _until(
+        lambda: any(line.startswith("stopped ") for line in lines()), "said beside it"
+    )
     assert "late" in "".join(printed()), "and can still be read"
     app.inject({"key": "esc"})
     await _until(lambda: shell.chrome.page == "chat", "the conversation again")
