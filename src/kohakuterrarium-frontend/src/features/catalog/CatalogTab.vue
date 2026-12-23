@@ -9,7 +9,7 @@
         </button>
       </div>
 
-      <div class="relative flex-1 min-w-[12rem] max-sm:basis-full">
+      <div class="relative flex-1 min-w-[12rem]" :class="activeTab === 'pearls' ? '' : 'max-sm:basis-full'">
         <span class="absolute left-2 top-1/2 -translate-y-1/2 i-carbon-search text-[12px] text-warm-400 pointer-events-none" aria-hidden="true" />
         <input v-model="query" type="search" class="input-field !pl-7 !py-1 !text-[11px]" :placeholder="searchPlaceholder" />
       </div>
@@ -23,12 +23,12 @@
         {{ t("library.updateAll") }}
       </button>
 
-      <button v-if="auth.mayChangeHost" type="button" class="btn-secondary !py-1 !px-2 !text-[11px]" :title="t('library.fromSource.hint')" @click="installFromSourceOpen = true">
+      <button v-if="auth.mayChangeHost && activeTab !== 'pearls'" type="button" class="btn-secondary !py-1 !px-2 !text-[11px]" :title="t('library.fromSource.hint')" @click="installFromSourceOpen = true">
         <span class="i-carbon-add text-[10px] mr-1" />
         {{ t("library.fromSource") }}
       </button>
 
-      <button v-if="auth.mayChangeHost" type="button" class="btn-icon !w-7 !h-7" :title="t('library.sources')" @click="sourcesOpen = true">
+      <button v-if="auth.mayChangeHost && activeTab !== 'pearls'" type="button" class="btn-icon !w-7 !h-7" :title="t('library.sources')" @click="sourcesOpen = true">
         <span class="i-carbon-settings text-[13px]" />
       </button>
     </div>
@@ -49,6 +49,7 @@
     <!-- Content -->
     <div class="flex-1 overflow-y-auto p-3">
       <LibraryModules v-if="activeTab === 'modules'" ref="modulesEl" :query="query" @count="moduleCount = $event" />
+      <PearlLibrary v-else-if="activeTab === 'pearls'" ref="pearlsEl" :query="query" @count="pearlCount = $event" />
       <!-- Loading skeleton (only when truly empty) -->
       <div v-else-if="loading && currentList.length === 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
         <div v-for="i in 6" :key="i" class="card p-3 animate-pulse flex flex-col gap-2">
@@ -95,7 +96,7 @@
     </div>
 
     <!-- Status footer -->
-    <div v-if="activeTab !== 'modules'" class="flex items-center justify-between text-[10px] text-warm-500 dark:text-warm-400 px-3 py-2 shrink-0 border-t border-warm-200 dark:border-warm-700">
+    <div v-if="activeTab === 'browse' || activeTab === 'installed'" class="flex items-center justify-between text-[10px] text-warm-500 dark:text-warm-400 px-3 py-2 shrink-0 border-t border-warm-200 dark:border-warm-700">
       <span>
         {{ activeTab === "browse" ? t("library.shown.browse", { shown: currentList.length, total: marketplace.packages.length }) : t("library.shown.installed", { shown: currentList.length, total: installed.length }) }}
       </span>
@@ -113,6 +114,7 @@
 import { computed, onMounted, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import PearlLibrary from "@/features/canvas/library/PearlLibrary.vue"
 import CatalogCard from "@/features/catalog/CatalogCard.vue"
 import InstallConfirmModal from "@/features/catalog/InstallConfirmModal.vue"
 import InstallFromSourceModal from "@/features/catalog/InstallFromSourceModal.vue"
@@ -132,9 +134,11 @@ const { t, locale } = useI18n()
 const auth = useAuthStore()
 const marketplace = useMarketplaceStore()
 
-const activeTab = ref(["browse", "installed", "modules"].includes(props.initialTab) ? props.initialTab : "browse")
+const activeTab = ref(["browse", "installed", "modules", "pearls"].includes(props.initialTab) ? props.initialTab : "browse")
 const modulesEl = ref(null)
 const moduleCount = ref(null)
+const pearlsEl = ref(null)
+const pearlCount = ref(null)
 const query = ref("")
 const activeTag = ref(null)
 const sourcesOpen = ref(false)
@@ -160,6 +164,7 @@ const tabs = computed(() => [
   { id: "browse", label: t("library.tab.browse"), count: marketplace.packages.length || null },
   { id: "installed", label: t("library.tab.installed"), count: installed.value.length || null },
   { id: "modules", label: t("library.tab.modules"), count: moduleCount.value || null },
+  { id: "pearls", label: t("library.tab.pearls"), count: pearlCount.value || null },
 ])
 
 const loading = computed(() => (activeTab.value === "browse" ? marketplace.loading : installedLoading.value))
@@ -188,6 +193,7 @@ const installedNameSet = computed(() => {
 const gitInstalled = computed(() => installed.value.filter((p) => !p.editable))
 
 const searchPlaceholder = computed(() => {
+  if (activeTab.value === "pearls") return t("library.search.pearls")
   if (activeTab.value === "modules") return moduleCount.value ? t("library.search.modulesN", { n: moduleCount.value }) : t("library.search.modules")
   const n = activeTab.value === "browse" ? marketplace.packages.length : installed.value.length
   return n ? t(`library.search.${activeTab.value}N`, { n }) : t(`library.search.${activeTab.value}`)
@@ -258,6 +264,8 @@ async function loadInstalled() {
 async function onRefresh() {
   if (activeTab.value === "modules") {
     await modulesEl.value?.load()
+  } else if (activeTab.value === "pearls") {
+    await pearlsEl.value?.load(true)
   } else if (activeTab.value === "browse") {
     await marketplace.invalidate()
     // Browse-tab refresh may surface new updates → re-scan installed

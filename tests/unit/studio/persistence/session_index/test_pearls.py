@@ -86,6 +86,19 @@ def test_asking_again_goes_on_with_what_did_not_fit(shelf):
     ]
 
 
+def test_a_session_that_always_changes_does_not_hold_up_the_others(shelf):
+    shelf.keep("live", "0", "2026-01-09")
+    assert shelf.titles() == (["0"], 0)
+    for day, name in enumerate("ab", start=1):
+        shelf.keep(name, name.upper(), f"2026-01-0{day}")
+    reads = []
+    for turn in range(1, 4):
+        shelf.keep("live", str(turn), "2026-01-09")
+        shelf.titles(seconds=0)
+        reads += shelf.reads
+    assert reads == ["b", "a", "live"]
+
+
 def test_an_unreadable_file_keeps_its_known_pearls_and_is_tried_again(
     shelf, monkeypatch
 ):

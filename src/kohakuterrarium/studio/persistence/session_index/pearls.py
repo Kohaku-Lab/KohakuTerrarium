@@ -37,31 +37,36 @@ class Shelf:
 def collect_pearls(joined: JoinedIndex, *, seconds: float) -> Shelf:
     """The pearls of every session ``joined`` lists, those changed last first.
 
-    Session files that changed are read again, the most recent ones first, until
-    ``seconds`` are over; at least one is read, so asking again always gets further.
+    Session files never read go first, then those that changed, the most recent
+    before the others, until ``seconds`` are over. At least one is read, so asking
+    again always gets further.
     """
     placed = joined.placed()
     placed.sort(key=lambda one: one[1].get("last_active") or "", reverse=True)
     until = time.monotonic() + seconds
+    known: dict[int, dict[str, Any] | None] = {}
+    due: list[tuple[int, SessionIndex, Path, list[Any]]] = []
+    for at, (index, row) in enumerate(placed):
+        path = Path(index.path).parent / row["filename"]
+        known[at] = index.known_pearls(row["filename"])
+        stamp = _stamp(path)
+        if not _is_current(known[at], stamp):
+            due.append((at, index, path, stamp))
+    due.sort(key=lambda one: known[one[0]] is not None)
+    read = 0
+    for at, index, path, stamp in due:
+        if read and time.monotonic() >= until:
+            break
+        read += 1
+        known[at] = _read(index, path, stamp, known[at]) or known[at]
     pearls: list[dict[str, Any]] = []
     sessions: dict[str, dict[str, Any]] = {}
-    unread = read = 0
-    for index, row in placed:
-        path = Path(index.path).parent / row["filename"]
-        known = index.known_pearls(row["filename"])
-        stamp = _stamp(path)
-        if not _is_current(known, stamp):
-            if read and time.monotonic() >= until:
-                unread += 1
-            else:
-                read += 1
-                known = _read(index, path, stamp, known) or known
-        found = (known or {}).get("pearls") or []
-        if found:
+    for at, (_, row) in enumerate(placed):
+        if found := (known[at] or {}).get("pearls"):
             sessions[row["name"]] = row
             pearls += [{**pearl, "session": row["name"]} for pearl in found]
     pearls.sort(key=lambda pearl: pearl.get("made_at") or 0, reverse=True)
-    return Shelf(pearls, sessions, unread)
+    return Shelf(pearls, sessions, len(due) - read)
 
 
 def _stamp(path: Path) -> list[Any]:

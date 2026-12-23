@@ -16,6 +16,10 @@ export const pearlsAPI = {
   async session(session) {
     return (await api.get(`/sessions/${encodeURIComponent(session)}/pearls`)).data.creatures
   },
+  /** The newest version of every pearl of all sessions: `{pearls, sessions, total, unread}`. */
+  async everywhere(params) {
+    return (await api.get("/pearls", { params })).data
+  },
   /** `{recorded, pearls}` on the branch `branchView` names, or the creature's own. */
   async list(scope, branchView = null) {
     const params = branchView ? { branch_view: JSON.stringify(branchView) } : {}

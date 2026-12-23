@@ -28,7 +28,7 @@ from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_g
 
 router = APIRouter()
 
-MAX_LIST_LIMIT = 200
+MAX_LIST_LIMIT = 1000
 # How long one request reads session files before it answers with what it has.
 READ_SECONDS = 1.5
 _SESSION_FIELDS = (
