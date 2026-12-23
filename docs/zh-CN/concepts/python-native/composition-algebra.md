@@ -16,11 +16,11 @@ Agent 一旦成为 Python 值，你就会想把它们接起来。**组合代数
 异步可调用对象）当成可组合的单元：
 
 - `a >> b`：顺序（`a` 的输出变成 `b` 的输入）
-- `a & b`：并行（一起跑，返回 `[result_a, result_b]`）
+- `a & b`：并行（一起跑，返回元组 `(result_a, result_b)`）
 - `a | b`：回退（`a` 抛错就试 `b`）
-- `a * N`：重试（失败时最多再试 `N` 次）
-- `pipeline.iterate(stream)`：对异步可迭代对象的每个元素套用整条
-  流水线；想形成循环时也可以把输出回喂为输入
+- `a * N`：重试（总共最多试 `N` 次）
+- `pipeline.iterate(start)`：一次又一次运行整条流水线，每次的输出
+  就是下一次的输入；用 `async for` 运行，由你决定何时结束
 
 一切都返回 `BaseRunnable`，可以继续往下组。
 
@@ -44,16 +44,21 @@ Agent 一旦成为 Python 值，你就会想把它们接起来。**组合代数
 - `__rshift__` 把两侧包进 `Sequence`（自动展平嵌套的 sequence；
   右侧是 dict 则变成 `Router`）。
 - `__and__` 包进 `Product`；`run(x)` 对所有分支 `asyncio.gather`，
-  把 `x` 广播为共同输入。
+  把 `x` 广播为共同输入；首个失败会取消其他分支。
 - `__or__` 包进 `Fallback`；出异常时落到下一个。
-- `__mul__` 包进 `Retry`；出异常时最多重跑 N 次。
+- `__mul__` 包进 `Retry`；总共最多运行 N 次，直到没有异常。
+
+Agent 这一步的回合失败时会抛出异常：提供商出错（在提供商自己重试
+之后）、被插件结束，或生物正在暂停。只说到一半的答案不会往下传。
+取消整条流水线时，进行中的模型调用也会停下。
 
 外加组合子：
 
-- `Pure(value)`：包住一个普通值或可调用对象；忽略输入。
-- `Router(routes)`：输入 `{key: value}` 时派发到匹配的 runnable。
-- `.map(fn)`：前置变换输入（`contramap`）。
-- `.contramap(fn)`：后置变换输出。
+- `Pure(fn)`：包住一个同步或异步可调用对象；它会收到输入。
+- `Router(routes)`：输入 `(key, payload)` 时，用 `payload` 运行名为
+  `key` 的分支；其他输入则同时当成两者。
+- `.map(fn)`：变换输出。
+- `.contramap(fn)`：变换输入。
 - `.fails_when(pred)`：谓词命中时抛错；与 `|` 搭配很有用。
 
 Agent 工厂：
@@ -68,7 +73,7 @@ Agent 工厂：
 包成 runnable。
 
 Agent 工厂包装器处理生命周期样板：进入/离开时 start / stop 底层
-`Agent`，并通过 `inject_input` 转发输入、收集输出。
+生物，每次调用运行一个 `Creature.run` 的回合。
 
 ## 一个真实示例
 
@@ -113,8 +118,8 @@ asyncio.run(main())
   结果。
 - **回退链。** 先试便宜的提供商；失败再退到更强的。
 - **瞬时故障的重试。** 任何 runnable 都能用 `* N` 包起来。
-- **流式流水线。**`.iterate(async_generator)` 让每个元素走完整条
-  流水线。
+- **处理一份列表。**`[await pipeline(x) for x in items]`；想同时
+  运行，就用 `asyncio.gather` 包住这些调用。
 
 ## 不要被边界绑住
 

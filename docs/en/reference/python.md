@@ -148,7 +148,8 @@ Lifecycle:
 
 Turn drivers (see [Turn results & events](#turn-results--events)):
 
-- `await agent.run(content, *, timeout=None, source="programmatic", raise_on_error=True) -> TurnResult`
+- `await agent.run(content, *, timeout=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`:
+  `commands=True` reads text that starts with `/` as a slash command.
 - `agent.run_stream(content, *, timeout=None, source="programmatic") -> AsyncIterator[TurnEvent]`
 
 Runtime extension (each refreshes the live system prompt):
