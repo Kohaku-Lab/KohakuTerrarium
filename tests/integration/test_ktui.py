@@ -1563,9 +1563,29 @@ class TestKtuiWorkflow:
                 "late's answer",
             )
 
-            # and one that leaves the engine is let go
+            # and one that leaves the engine is let go, the one shown too, with what it asked
+            await _type(app, "/focus late")
+            await _until(lambda: shell.focused.creature is late, "late shown")
+            ask = OutputEvent(
+                type="confirm",
+                interactive=True,
+                id="late-asks",
+                payload={"prompt": "Shall I go on?"},
+            )
+            asked = asyncio.create_task(late.agent.output_router.emit_and_wait(ask))
+            await _until(
+                lambda: "Shall I go on?" in "\n".join(app.screen()), "its question"
+            )
             await engine.remove_creature(late)
             await _until(lambda: "late" not in shell.entries, "the late creature gone")
+            await _until(
+                lambda: "Shall I go on?" not in "\n".join(app.screen()),
+                "nor its question",
+            )
+            assert not run.done()
+            asked.cancel()
+            await _type(app, "@helper")
+            await _until(lambda: shell.focused.creature is helper, "back")
 
             # one whom only a channel held here goes on in a session of its own: told
             # with how to reach it, and reached by its name like before
@@ -1581,7 +1601,7 @@ class TestKtuiWorkflow:
             await _until(lambda: shell.focused.creature is scout, "the scout shown")
             await _type(app, "@helper")
             await _until(lambda: shell.focused.creature is helper, "back")
-            assert _seen(app).count("in a session of its own") == 1
+            assert _seen(app).count(told) == 1
             await engine.remove_creature(scout)
             await _until(lambda: "scout left" in _seen(app), "the scout gone")
 

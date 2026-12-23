@@ -23,6 +23,7 @@ from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.delivery.telling import absent_sender, tell_sender
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.modules.tool.base import ToolResult
+from kohakuterrarium.terrarium.multi_node.subscribing import GROUP_NAMESPACE
 from kohakuterrarium.terrarium.tools.across import (
     HOST_SILENT,
     DrivesElsewhere,
@@ -36,7 +37,7 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-NAMESPACE = "terrarium.group"
+NAMESPACE = GROUP_NAMESPACE
 _PARTS = "parts"
 _SEND = "send"
 _ACT = "act"
@@ -94,6 +95,8 @@ class TerrariumGroupHostAdapter:
                         tool=body["tool"],
                         args=body["args"],
                     )
+                case "is_awaited":
+                    return {"awaited": self._group.is_awaited(msg.sender_node, **body)}
                 case "machines" | "reserve" | "release" | "files" | "spawn":
                     return await self._spawning(msg.sender_node, msg.type, body)
         except PermissionError as exc:

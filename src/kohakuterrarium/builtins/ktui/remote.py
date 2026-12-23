@@ -13,6 +13,7 @@ again from the server's history and live frames go on (running jobs come back wi
 """
 
 import asyncio
+import contextlib
 import base64
 import json
 from collections import deque
@@ -24,7 +25,7 @@ from websockets.asyncio.client import connect as ws_connect
 from websockets.exceptions import ConnectionClosed, InvalidHandshake
 
 from kohakuterrarium.builtins.ktui.absence import absence_of
-from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.builtins.ktui.remote_errors import NotRunning, RemoteError
 from kohakuterrarium.builtins.ktui.remote_frames import FrameDispatch
 from kohakuterrarium.builtins.ktui.remote_proxies import (
     RemoteCreature,
@@ -79,6 +80,8 @@ class RemoteSession(FrameDispatch):
         # a drop asked for (new members): no "connection lost" for it
         self._rejoining = False
         self._rejoin_wanted = False
+        # whether the server runs the session
+        self.running = True
         # set by the launcher: told about connection changes and errors; draws the
         # conversations before the first frame of a connection
         self.on_state: Callable[[str, str], None] = lambda level, text: None
@@ -197,13 +200,28 @@ class RemoteSession(FrameDispatch):
         except RemoteError as exc:
             if exc.status != 404:
                 raise
-            there = await self.get(f"{path}/{self.session_id}") or {}
+            there = await self._merged_into(path)
             self.session_id = str(there.get("session_id") or self.session_id)
             return await self.get(f"{path}/{self.session_id}/creatures") or []
 
+    async def _merged_into(self, path: str) -> dict:
+        try:
+            return await self.get(f"{path}/{self.session_id}") or {}
+        except RemoteError as exc:
+            if exc.status != 404:
+                raise
+            raise NotRunning() from exc
+
     async def refresh_creatures(self, announce: bool = True) -> None:
         before = self.session_id
-        listed = await self._members()
+        try:
+            listed = await self._members()
+        except NotRunning as exc:
+            if announce and self.running:
+                self.running = False
+                self.on_state("warning", str(exc))
+            raise
+        self.running = True
         seen = set()
         changed = self.session_id != before
         for info in listed:
@@ -469,12 +487,16 @@ class RemoteSession(FrameDispatch):
                 return
             self._outbox.popleft()
 
+    async def _follow_members(self) -> None:
+        with contextlib.suppress(NotRunning):
+            await self.refresh_creatures()
+
     async def _poll(self) -> None:
         """Creatures joining or leaving, model and folder changes made elsewhere."""
         while not self._closed:
             await asyncio.sleep(POLL_SECONDS)
             if self.connected:
-                await self._quiet(self.refresh_creatures())
+                await self._quiet(self._follow_members())
                 await asyncio.gather(
                     *(c.agent.load_state() for c in self._present()),
                     return_exceptions=True,

@@ -415,19 +415,25 @@ class RemoteCreature:
         self.agent.update(info)
         self._wiring(info)
 
+    @property
+    def graph_id(self) -> str:
+        """The attached session, whose graph spans every machine of the team."""
+        return self._session.session_id
+
     def media_place(self) -> MediaPlace:
         """Where the pictures of this creature are, seen from this computer."""
         server = self._session.base_url
         here = is_loopback(urlsplit(server).hostname or "")
         return MediaPlace(
             server=server,
-            conversation=self.graph_id,
+            conversation=self.home_graph,
             speaker=self.creature_id,
             elsewhere=not here or self._home != HOST_NODE,
         )
 
     def _wiring(self, info: dict) -> None:
-        self.graph_id = str(info.get("graph_id") or self._session.session_id)
+        # the graph that its own machine has it in
+        self.home_graph = str(info.get("graph_id") or self._session.session_id)
         self.listen_channels = list(info.get("listen_channels") or [])
         self.send_channels = list(info.get("send_channels") or [])
         self.is_privileged = bool(info.get("is_privileged"))

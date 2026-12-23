@@ -393,6 +393,18 @@ describe("a session while its machine is away", () => {
     await flush()
     expect(read.mock.calls.map(([tab]) => tab)).toEqual(["bob"])
     expect(chat.historyPageByTab.bob.loadFailed).toBe(false)
+
+    // One that ended when its machine came back has nothing to read.
+    chat._noteAway(session("away"))
+    read.mockClear()
+    expect(chat.historyEditSupported("bob")).toBe(true)
+    chat._noteAway({ creatures: session("idle").creatures.slice(0, 1) })
+    await flush()
+    expect(read).not.toHaveBeenCalled()
+    // Nor can anything in its conversation be run again, until it is in the session again.
+    expect(["alice", "bob"].map(chat.historyEditSupported)).toEqual([true, false])
+    chat._noteAway(session("idle"))
+    expect(chat.historyEditSupported("bob")).toBe(true)
   })
 
   it("becomes an ordinary queued message when the creature is still at work", async () => {

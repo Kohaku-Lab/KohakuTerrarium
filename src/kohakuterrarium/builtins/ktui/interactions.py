@@ -140,6 +140,12 @@ class Interactions:
         self._drop(pending)
         pending.view.render("notice", f"{pending.title} · {say(reason)}", "muted", None)
 
+    def left(self, view: "CreatureView") -> None:
+        """Lets go what a creature asked that is no longer in the session."""
+        for pending in [p for p in self.items if p.view is view]:
+            if not isinstance(pending.router, LocalRouter):
+                self._drop(pending)
+
     def _drop(self, pending: Pending) -> None:
         if pending not in self.items:
             return

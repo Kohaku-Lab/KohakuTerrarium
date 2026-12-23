@@ -26,7 +26,7 @@ export const awayActions = {
     return this.awayMachine || this.awayByTab[tab] || ""
   },
 
-  /** Note which creatures of the session, as last read, are away; rest them, or ask what they got. */
+  /** Note which creatures of the session, as last read, are away or left; rest them, or ask what they got. */
   _noteAway(instance) {
     const away = {}
     const present = {}
@@ -36,6 +36,10 @@ export const awayActions = {
       else present[tab] = c.home_node || "_host"
     }
     const before = this.awayByTab
+    if (instance.creatures?.length) {
+      const known = [...this.tabsLeft, ...Object.keys({ ...before, ...this._machineByTab })]
+      this.tabsLeft = [...new Set(known)].filter((tab) => !away[tab] && !present[tab])
+    }
     this.awayByTab = away
     this._machineByTab = present
     // A machine that comes back is not on a connection from before.
@@ -46,7 +50,7 @@ export const awayActions = {
     if (left.length) this._restTabs(left)
     const back = Object.keys(before).filter((tab) => !away[tab])
     if (left.length || back.length) void this._reviewWaiting()
-    for (const tab of back) this._readAgain(tab)
+    for (const tab of back) if (present[tab]) this._readAgain(tab)
   },
 
   /** Note the machines that a connection opened now reaches; null: all of them. */

@@ -180,6 +180,20 @@ WORDS = {
         "in diesem Programm",
     ),
     "connected": ("已連線", "已连接", "接続中", "연결됨", "verbunden"),
+    "not running there": (
+        "沒有在那裡執行",
+        "没有在那里运行",
+        "そこでは動いていません",
+        "그곳에서 실행 중이 아님",
+        "läuft dort nicht",
+    ),
+    "this session does not run in the server now": (
+        "這個工作階段目前沒有在伺服器裡執行",
+        "这个会话目前没有在服务器里运行",
+        "このセッションは今サーバーで動いていません",
+        "이 세션은 지금 서버에서 실행되고 있지 않습니다",
+        "diese Sitzung läuft gerade nicht im Server",
+    ),
     "reconnecting…": (
         "重新連線中",
         "重新连接中",

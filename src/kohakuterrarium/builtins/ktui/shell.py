@@ -243,8 +243,10 @@ class KtuiShell(ShellInput):
             self.chrome.to_chat()
             self.chrome.leave_channel()
         gone = [c for c in self.entries if c not in alive]
+        left = []
         for cid in gone:
             entry = self.entries.pop(cid)
+            left.append(entry.view)
             # its rows leave the shared live region with it
             entry.view.set_focused(False)
             entry.view.doc.remove()
@@ -256,6 +258,8 @@ class KtuiShell(ShellInput):
             view = self.focused.view
             view.focused = False
             view.set_focused(True, f"── {view.name} ──")
+        for view in left:
+            self.interactions.left(view)
         self.splits.tell(gone)
         self.refresh()
 

@@ -91,6 +91,7 @@ _TABLE: dict[str, dict[str, dict[str, Rule]]] = {
                 "release",
                 "files",
                 "spawn",
+                "is_awaited",
             ),
             always,
         ),
