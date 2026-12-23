@@ -1,6 +1,6 @@
 ---
 title: 桌面應用程式
-summary: 已安裝的應用程式（Windows 與 macOS）與 `kt app`：各自包含什麼、本機服務如何受保護、終端機指令，以及首次執行的放行。
+summary: 已安裝的應用程式（Windows、macOS 與 Linux）與 `kt app`：各自包含什麼、本機服務如何受保護、終端機指令，以及首次執行的放行。
 tags:
   - guides
   - desktop
@@ -13,11 +13,11 @@ tags:
 
 | | 已安裝的應用程式 | `kt app` |
 |---|---|---|
-| 取得方式 | 發佈頁面的 `.msi` / `.exe`（Windows）、`.dmg`（macOS） | `pip install kohakuterrarium` |
+| 取得方式 | 發佈頁面的 `.msi` / `.exe`（Windows）、`.dmg`（macOS）、`.AppImage` / `.deb` / `.rpm`（Linux） | `pip install kohakuterrarium` |
 | 視窗 | Tauri（系統 webview） | pywebview |
 | Python | 隨應用程式打包 | 你自己的直譯器 |
 | 更新 | 透過啟動器的更新流程安裝新版本，無需重新安裝（[應用程式更新](app-update.md)） | `pip install -U` |
-| 平台 | Windows、macOS | Windows、macOS、Linux（盡力支援） |
+| 平台 | Windows、Apple 晶片的 macOS、Linux（x64、arm64） | Windows、macOS、Linux（盡力支援） |
 
 ## 在哪裡設定
 
