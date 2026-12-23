@@ -17,7 +17,7 @@
     </div>
     <div class="flex justify-end gap-2 pt-1">
       <button class="btn-secondary text-xs px-3 py-1" @click="$emit('cancel')">{{ t("graph.action.cancel") }}</button>
-      <button ref="confirmBtn" class="text-xs px-3 py-1 rounded bg-coral text-white hover:bg-coral-shadow disabled:opacity-50" :disabled="busy" data-test="confirm-run" @click="onConfirm">{{ request.confirmLabel }}</button>
+      <button ref="confirmBtn" class="text-xs px-3 py-1 rounded bg-[var(--kg-solid-coral)] text-white hover:bg-coral-shadow disabled:opacity-50" :disabled="busy" data-test="confirm-run" @click="onConfirm">{{ request.confirmLabel }}</button>
     </div>
   </div>
 </template>

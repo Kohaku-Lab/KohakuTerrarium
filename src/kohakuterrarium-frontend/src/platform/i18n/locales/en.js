@@ -609,6 +609,8 @@ export default {
   "chat.file.noData": "This file has no data to show.",
   "app.loading": "Loading app…",
   "app.scriptError": "The app hit an error: {error}",
+  "app.errorAtLine": "line {line}: {message}",
+  "app.errorTold": "The creature reads this too.",
   "app.dismiss": "Dismiss",
   "app.sent": "App sent: {name}",
   "app.openLinkTitle": "Open link from the app?",
@@ -1296,6 +1298,8 @@ export default {
   "cluster.wizard.copyFailed": "Clipboard not available — copy the command manually.",
   "cluster.wizard.runHint":
     "Run this on the worker. The worker keeps its own ~/.kohakuterrarium and connects when ready.",
+  "cluster.wizard.atLogin":
+    "To start the worker by itself whenever you log in on that computer, run the command once more with --at-login on at the end (Windows, macOS). On Linux, use kt service install --client.",
 
   // ── Auth — L4 user accounts ─────────────────────────────────────
   "auth.user.menuTitle": ({ username }) => `Logged in as ${username}`,

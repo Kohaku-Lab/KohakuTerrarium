@@ -3,7 +3,7 @@
     <div v-if="error" class="px-3 py-1 text-[11px] text-coral">{{ error }}</div>
     <div v-if="!rows.length" class="px-3 py-6 text-center text-xs text-warm-400">{{ t("widget.jobs.empty") }}</div>
     <div v-for="j in rows" :key="j.id" class="flex items-center gap-2.5 px-3 py-2 hover:bg-warm-100 dark:hover:bg-warm-800/60">
-      <span class="shrink-0 text-sm" :class="j.type === 'subagent' ? 'i-carbon-bot text-taaffeite' : 'i-carbon-tool-kit text-sapphire'" />
+      <span class="shrink-0 text-sm" :class="j.type === 'subagent' ? 'i-carbon-bot text-taaffeite' : 'i-carbon-tool-kit text-sapphire dark:text-sapphire-light'" />
       <div class="min-w-0 flex-1">
         <div class="text-[13px] text-warm-800 dark:text-warm-100 truncate font-medium">{{ j.name }}</div>
         <div class="text-[11px] text-warm-400 truncate">

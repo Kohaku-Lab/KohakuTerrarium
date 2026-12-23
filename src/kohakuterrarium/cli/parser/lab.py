@@ -49,6 +49,17 @@ def _worker_options(parser: argparse.ArgumentParser) -> None:
         default="",
         help=("override where session files live; defaults to " "<home-dir>/sessions"),
     )
+    parser.add_argument(
+        "--at-login",
+        nargs="?",
+        const="status",
+        choices=("on", "off", "status"),
+        help=(
+            "start this worker by itself whenever you log in (Windows, macOS): 'on' "
+            "keeps the settings in <home-dir>/client.yaml, 'off' removes the start, "
+            "no value says how it stands"
+        ),
+    )
 
 
 def add_lab_client_subparser(subparsers) -> None:
@@ -107,11 +118,7 @@ def add_host_alias(subparsers) -> None:
 
 
 def add_client_alias(subparsers) -> None:
-    """Register ``kt client`` as an alias for ``kt lab-client``.
-
-    Mirrors lab_client's parser surface — duplicating the flag set keeps
-    ``kt client --help`` self-contained without a second hop.
-    """
+    """Register ``kt client``, the short name of ``kt lab-client``."""
     parser = subparsers.add_parser(
         "client",
         help="Run a lab-client worker (alias for `kt lab-client`)",
@@ -120,38 +127,7 @@ def add_client_alias(subparsers) -> None:
             "schedules onto this node. Outbound-only — does NOT expose ports."
         ),
     )
-    parser.add_argument(
-        "--host",
-        required=True,
-        help="lab-host WebSocket URL, e.g. ws://127.0.0.1:8100",
-    )
-    parser.add_argument(
-        "--token", required=True, help="shared token (must match the lab-host's)"
-    )
-    parser.add_argument(
-        "--name", required=True, help="this worker's name (unique on the host)"
-    )
-    parser.add_argument(
-        "--log-level",
-        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
-        default="INFO",
-    )
-    parser.add_argument(
-        "--heartbeat-interval",
-        type=float,
-        default=5.0,
-        help="seconds between heartbeats (default 5.0)",
-    )
-    parser.add_argument(
-        "--home-dir",
-        default="",
-        help="config home (default ~/.kohakuterrarium; sets KT_CONFIG_DIR)",
-    )
-    parser.add_argument(
-        "--session-dir",
-        default="",
-        help="override session dir; default <home-dir>/sessions",
-    )
+    _worker_options(parser)
 
 
 def add_service_subparser(subparsers) -> None:

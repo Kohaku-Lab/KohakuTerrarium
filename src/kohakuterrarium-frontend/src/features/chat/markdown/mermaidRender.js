@@ -22,6 +22,30 @@ export function pageTheme(doc) {
   return doc?.documentElement?.classList.contains("dark") ? "dark" : "default"
 }
 
+const themeWatchers = new Set()
+let themeObserver = null
+
+/** Call ``fn`` whenever ``doc`` changes between light and dark; returns the way to stop. */
+export function watchPageTheme(doc, fn) {
+  if (!doc?.documentElement || typeof MutationObserver === "undefined") return () => {}
+  if (!themeObserver) {
+    let shown = pageTheme(doc)
+    themeObserver = new MutationObserver(() => {
+      if (pageTheme(doc) === shown) return
+      shown = pageTheme(doc)
+      for (const watcher of [...themeWatchers]) watcher()
+    })
+    themeObserver.observe(doc.documentElement, { attributeFilter: ["class"] })
+  }
+  themeWatchers.add(fn)
+  return () => {
+    themeWatchers.delete(fn)
+    if (themeWatchers.size) return
+    themeObserver?.disconnect()
+    themeObserver = null
+  }
+}
+
 /** Mark the ``<style>`` inside each SVG with ``nonce`` (a host whose CSP allows styles by nonce). */
 export function setMermaidStyleNonce(nonce) {
   styleNonce = typeof nonce === "string" && /^[A-Za-z0-9+/=_-]+$/.test(nonce) ? nonce : ""
@@ -109,4 +133,13 @@ export function hydrateMermaid(root) {
         if (el.isConnected) el.setAttribute("data-state", "error")
       })
   }
+}
+
+/** Draw every diagram under ``root`` again in the page's theme; the old one stays until then. */
+export function redrawMermaid(root) {
+  if (!root?.querySelectorAll) return
+  for (const el of root.querySelectorAll(".kt-mermaid[data-state]")) {
+    el.removeAttribute("data-state")
+  }
+  hydrateMermaid(root)
 }

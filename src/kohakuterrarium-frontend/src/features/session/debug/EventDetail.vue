@@ -57,7 +57,7 @@ defineEmits(["refresh"])
 
 const t = useV2T()
 const showDiff = ref(false)
-const DIFF_CLASS = { add: "bg-aquamarine/10 text-aquamarine", del: "bg-coral/10 text-coral", same: "text-warm-600 dark:text-warm-400" }
+const DIFF_CLASS = { add: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light", del: "bg-coral/10 text-coral-shadow dark:text-coral-light", same: "text-warm-600 dark:text-warm-400" }
 const DIFF_MARK = { add: "+", del: "-", same: " " }
 
 const json = computed(() => (props.row ? safeJson(rowPayload(props.row)) : ""))

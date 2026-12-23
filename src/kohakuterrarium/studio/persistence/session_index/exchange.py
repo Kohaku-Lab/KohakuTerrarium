@@ -11,6 +11,7 @@ import sys
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
+from kohakuterrarium.core.jobs.job import without_job_list
 from kohakuterrarium.modules.trigger.channel_text import said_in_channel
 
 QUOTE_LIMIT = 400
@@ -50,12 +51,13 @@ def flatten_text(content: Any, limit: int = 200) -> str:
 
 
 def prompt_text(content: Any, limit: int = 200) -> str:
-    """The bounded text of a prompt, without who sent it or where it came from."""
+    """The bounded text of a prompt, without who sent it, where it came from and
+    the running jobs listed before it."""
     return _said(flatten_text(content, sys.maxsize))[:limit]
 
 
 def _said(text: str) -> str:
-    return _SENDER.sub("", said_in_channel(text).strip())
+    return _SENDER.sub("", said_in_channel(without_job_list(text)).strip())
 
 
 def saved_summary(meta: dict) -> dict[str, str]:

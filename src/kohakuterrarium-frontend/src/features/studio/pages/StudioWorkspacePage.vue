@@ -24,7 +24,7 @@
     </header>
 
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-8">
-      <div v-if="ws.error" class="px-3 py-2 rounded bg-coral/10 text-coral text-sm border border-coral/20">
+      <div v-if="ws.error" class="px-3 py-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light text-sm border border-coral/20">
         {{ ws.error.message || String(ws.error) }}
       </div>
 

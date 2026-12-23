@@ -589,6 +589,8 @@ export default {
   "chat.file.noData": "这个文件没有可显示的数据。",
   "app.loading": "正在载入应用…",
   "app.scriptError": "应用出错：{error}",
+  "app.errorAtLine": "第 {line} 行：{message}",
+  "app.errorTold": "生物也会看到这个错误。",
   "app.dismiss": "关闭",
   "app.sent": "应用已发送：{name}",
   "app.openLinkTitle": "打开应用中的链接？",
@@ -1212,6 +1214,8 @@ export default {
   "cluster.wizard.copyFailed": "剪贴板不可用 — 请手动复制命令。",
   "cluster.wizard.runHint":
     "在 worker 上运行此命令。worker 保留自己的 ~/.kohakuterrarium 并在就绪时连接。",
+  "cluster.wizard.atLogin":
+    "想让这个 worker 在你登录那台电脑时自己启动，就把同一条命令再运行一次，最后加上 --at-login on（Windows、macOS）。Linux 请用 kt service install --client。",
 
   // ── Codex 登录模态 ───────────────────────────────────────────────
   "codexLogin.title": "登录 Codex",

@@ -523,6 +523,8 @@ export default {
   "chat.file.noData": "このファイルには表示するデータがありません。",
   "app.loading": "アプリを読み込み中…",
   "app.scriptError": "アプリでエラーが発生しました: {error}",
+  "app.errorAtLine": "{line} 行目: {message}",
+  "app.errorTold": "クリーチャーにも伝わります。",
   "app.dismiss": "閉じる",
   "app.sent": "アプリが送信: {name}",
   "app.openLinkTitle": "アプリのリンクを開きますか？",
@@ -1393,6 +1395,8 @@ export default {
   "cluster.wizard.copyFailed": "クリップボードを使えません。コマンドを手でコピーしてください。",
   "cluster.wizard.runHint":
     "ワーカーで実行してください。ワーカーは自分の ~/.kohakuterrarium を使い、準備ができると接続します。",
+  "cluster.wizard.atLogin":
+    "そのコンピューターにログインするたびにワーカーを自動で起動するには、同じコマンドの最後に --at-login on を付けてもう一度実行します（Windows、macOS）。Linux では kt service install --client を使います。",
 
   "common.back": "戻る",
   "resumeImages.title": "過去の画像を読み込めません",

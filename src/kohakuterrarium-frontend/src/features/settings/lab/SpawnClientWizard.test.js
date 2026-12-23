@@ -32,6 +32,7 @@ describe("SpawnClientWizard", () => {
     vi.spyOn(nodesAPI, "labStatus").mockResolvedValue({ lab_bind: "0.0.0.0:9100" })
     vi.spyOn(useHostsStore(), "activeHost", "get").mockReturnValue({ url: "https://kt.example" })
     expect(await openWizard()).toContain("--host ws://kt.example:9100 ")
+    expect(await openWizard()).toContain("--at-login on")
   })
 
   it("still gives an address when the laboratory cannot be asked", async () => {

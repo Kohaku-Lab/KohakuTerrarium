@@ -22,7 +22,7 @@
           <span v-if="layerDefs.length" class="text-warm-500 dark:text-warm-400 tabular-nums">{{ shownLayers }}/{{ layerDefs.length }}</span>
           <span :class="displayOpen ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" />
         </button>
-        <div v-if="displayOpen" role="menu" class="absolute left-0 top-full mt-1 z-30 min-w-60 rounded-lg border border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg p-1 flex flex-col" @keydown.escape.stop="displayOpen = false">
+        <div v-if="displayOpen" role="menu" class="absolute left-0 top-full mt-1 z-30 min-w-60 rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg p-1 flex flex-col" @keydown.escape.stop="displayOpen = false">
           <button v-for="layer in layerDefs" :key="layer.id" role="menuitemcheckbox" :aria-checked="!!view.layers[layer.id]" :data-layer="layer.id" class="kt-graph-menu-row" @click="view.toggleLayer(layer.id)">
             <span class="shrink-0" :class="view.layers[layer.id] ? CHECKED : 'i-carbon-checkbox text-warm-400'" />
             <svg width="24" height="10" class="shrink-0" aria-hidden="true">
@@ -62,7 +62,7 @@
         <button class="kt-graph-action" :title="t('graph.toolbar.fit')" @click="$emit('fit')"><span class="i-carbon-fit-to-screen" /></button>
         <div class="relative">
           <button class="kt-graph-action kt-graph-action--primary" :aria-expanded="addOpen" @click="addOpen = !addOpen"><span class="i-carbon-add" />{{ compact ? "" : t("graph.toolbar.add") }}</button>
-          <div v-if="addOpen" class="absolute right-0 top-full mt-1 z-30 min-w-44 rounded-lg border border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg py-1" @mouseleave="addOpen = false">
+          <div v-if="addOpen" class="absolute right-0 top-full mt-1 z-30 min-w-44 rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg py-1" @mouseleave="addOpen = false">
             <button v-for="item in addItems" :key="item.id" class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="item.disabled" @click="pickAdd(item.id)"><span :class="item.icon" />{{ item.label }}</button>
           </div>
         </div>

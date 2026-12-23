@@ -85,7 +85,7 @@ COMMANDS: dict[str, Command] = {
     "serve": Command("server:add_serve_subparser", "serve:serve_cli"),
     "lab-client": Command("lab:add_lab_client_subparser", "lab_client:lab_client_cli"),
     "host": Command("lab:add_host_alias", "_aliases:dispatch_host_alias"),
-    "client": Command("lab:add_client_alias", "_aliases:dispatch_client_alias"),
+    "client": Command("lab:add_client_alias", "lab_client:lab_client_cli"),
     "service": Command("lab:add_service_subparser", "service:service_cli"),
     "admin": Command("admin:add_admin_subparser", "admin.admin:admin_cli"),
     "self-update": Command(

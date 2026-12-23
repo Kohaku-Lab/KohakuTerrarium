@@ -931,6 +931,8 @@ export default {
   "cluster.wizard.copyFailed": "Zwischenablage nicht verfügbar – kopiere den Befehl von Hand.",
   "cluster.wizard.runHint":
     "Auf dem Worker ausführen. Er behält sein eigenes ~/.kohakuterrarium und verbindet sich, sobald er bereit ist.",
+  "cluster.wizard.atLogin":
+    "Damit der Worker bei jeder Anmeldung an diesem Computer von selbst startet, führe den Befehl noch einmal mit --at-login on am Ende aus (Windows, macOS). Unter Linux: kt service install --client.",
 
   "chat.file.outside":
     "Diese Datei liegt außerhalb des Arbeitsverzeichnisses der Kreatur und wird nicht angezeigt.",
@@ -957,6 +959,8 @@ export default {
   "chat.file.noData": "Diese Datei enthält keine Daten zum Anzeigen.",
   "app.loading": "App wird geladen…",
   "app.scriptError": "In der App ist ein Fehler aufgetreten: {error}",
+  "app.errorAtLine": "Zeile {line}: {message}",
+  "app.errorTold": "Die Kreatur erfährt davon.",
   "app.dismiss": "Ausblenden",
   "app.sent": "App hat gesendet: {name}",
   "app.openLinkTitle": "Link aus der App öffnen?",
