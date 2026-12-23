@@ -1,5 +1,5 @@
 <template>
-  <div ref="scroller" class="kt-graph-map kt-v2-canvas overflow-auto overscroll-contain" data-test="graph-map" @click.self="$emit('select', null)">
+  <div ref="scroller" class="kt-graph-map kt-v2-canvas overflow-auto overscroll-contain" data-test="graph-map" @wheel="wheelAlong" @click.self="$emit('select', null)">
     <div class="relative mx-auto" :style="{ width: `${width}px` }">
       <div class="kt-v2-canvas sticky top-0 z-2 flex px-[5px] pt-2">
         <button v-for="column in graph.columns" :key="column.id" type="button" class="kt-v2-line kt-v2-panel min-w-0 mx-[3px] h-16 px-0.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-opacity" :class="[column.dim ? 'opacity-35' : '', column.creature.status === 'away' ? 'border-dashed' : '', selected === column.id ? 'outline outline-2 outline-iolite' : '']" :style="{ width: `${step - 6}px` }" :aria-pressed="selected === column.id" :data-test="`graph-creature-${column.creature.name}`" @click="toggle(column.id)">
@@ -56,6 +56,7 @@ import { computed, ref } from "vue"
 
 import CreatureMark from "@/design/CreatureMark.vue"
 import GuestMark from "@/design/GuestMark.vue"
+import { wheelAlong } from "@/design/dom/wheelAlong"
 import { statusStyle } from "@/features/graph/graphTheme"
 import { lastRows } from "@/features/session/touch/graph/phoneGraph"
 import { useI18n } from "@/platform/i18n/i18n"
