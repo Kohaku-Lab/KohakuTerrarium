@@ -19,7 +19,11 @@ from kohakuterrarium.terrarium.multi_node.removed_creatures import RemovedCreatu
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
-from kohakuterrarium.terrarium.tools.changes import ChangeRefused, pick_messages
+from kohakuterrarium.terrarium.tools.changes import (
+    HOLDS,
+    ChangeRefused,
+    pick_messages,
+)
 from kohakuterrarium.terrarium.tools.context import GroupContext
 from kohakuterrarium.terrarium.tools.status_text import away_since
 
@@ -53,8 +57,35 @@ class ClusterChanges:
                     return f"{why}. Nothing was changed; try again when it is back."
         return ""
 
-    async def control(self, creature_id: str, action: str) -> dict[str, Any]:
-        return await self._on(creature_id, "control", action=action)
+    async def control(
+        self, creature_id: str, action: str, *, by_user: bool = False
+    ) -> dict[str, Any]:
+        """Start, stop, pause, resume or kill a creature.
+
+        A machine that is away does what :data:`HOLDS` names once it is back; the
+        creature is then ``waiting``. The other actions need the machine.
+        """
+        member = self._gctx.engine._creatures[creature_id]
+        notes = self._service._record.removed_creatures
+        if not absence(self._part_of(creature_id)):
+            try:
+                done = await self._on(creature_id, "control", action=action)
+            except MachineLostError:
+                if action not in HOLDS:
+                    raise
+            else:
+                notes.withdraw(creature_id)
+                return done
+        elif action not in HOLDS:
+            raise ChangeRefused(self.out_of_reach([member]))
+        noted = notes.held_back(member.graph_id).get(creature_id)
+        if noted in ("stop", "kill"):
+            raise ChangeRefused(f"creature {member.name!r} is not running")
+        if noted == action:
+            raise ChangeRefused(f"creature {member.name!r} is already paused")
+        self._note(member, action=action, by_user=by_user)
+        waiting = [{"name": member.name, "machine": member.machine}]
+        return {HOLDS[action]: creature_id, "waiting": waiting}
 
     async def remove(
         self, creature_id: str, *, subtree: bool = False, by_user: bool = False
@@ -66,7 +97,7 @@ class ClusterChanges:
             going = [*reversed(descendants(graph, creature_id)), creature_id]
             # So that it starts nothing new while its team goes.
             if not absence(self._part_of(creature_id)):
-                with suppress(ChangeRefused, MachineLostError):
+                with suppress(ChangeRefused):
                     await self.control(creature_id, "stop")
         changed: list[str] = []
         waiting: list[dict[str, str]] = []
@@ -78,7 +109,7 @@ class ClusterChanges:
                 member, heir = self._gctx.engine._creatures[one], self._heir_of(one)
                 left = await self._remove_there(one)
                 if left is None:
-                    self._note_removed(member, subtree=subtree, by_user=by_user)
+                    self._note(member, subtree=subtree, by_user=by_user)
                     waiting.append({"name": member.name, "machine": member.machine})
                     absent |= {member.graph_id}
                 changed += left or []
@@ -99,7 +130,8 @@ class ClusterChanges:
         except MachineLostError:
             return None
 
-    def _note_removed(self, member: Any, **how: bool) -> None:
+    def _note(self, member: Any, **how: Any) -> None:
+        """Have the machine of a creature do something to it once it is back."""
         record = self._service._record
         note = RemovedCreature(
             creature_id=member.creature_id,

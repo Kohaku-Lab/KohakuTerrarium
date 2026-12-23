@@ -205,7 +205,8 @@ class TestStartStopRoutes:
         client = _client(ctl_mod.router, svc)
         resp = client.post("/sess/creatures/cid-1/stop")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "stopped", "creature_id": "cid-1"}
+        stopped = {"status": "stopped", "creature_id": "cid-1", "waiting": []}
+        assert resp.json() == stopped
         assert svc.lifecycle_calls == [("stop", "cid-1")]
 
     def test_unknown_creature_is_404(self):

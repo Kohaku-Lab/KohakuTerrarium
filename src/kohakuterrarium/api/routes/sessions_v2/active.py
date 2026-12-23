@@ -559,7 +559,9 @@ async def remove_session_creature(
 
     ``waiting`` names those on a machine that is away: they go when it is back.
     """
-    cid = await resolve_creature_id(service, creature_id, session_id, by_id=True)
+    cid = await resolve_creature_id(
+        service, creature_id, session_id, by_id=True, or_absent=True
+    )
     info = await service.get_creature_info(cid)
     if info is not None and info.guest is not None:
         await asyncio.to_thread(LinkKeys().forget, cid)

@@ -8,7 +8,6 @@ from dataclasses import replace
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig, SpawnConfig
-from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.laboratory import bundle
 from kohakuterrarium.laboratory.adapters.terrarium import files
 from kohakuterrarium.laboratory.adapters.terrarium.group import NAMESPACE
@@ -267,13 +266,16 @@ async def test_the_user_removes_a_creator_or_a_whole_line(scout):
 
         far = await child_of(engines, lead, "w2", scout, name="far")
         await service.leave()
-        with pytest.raises((ConflictError, KeyError)):
-            await service.remove_creature(lead.creature_id, subtree=True)
+        waiting = await service.remove_creature(lead.creature_id, subtree=True)
+        assert {(one["name"], one["machine"]) for one in waiting} == {
+            ("lead", "w1"),
+            ("last", "w1"),
+        }
+        assert far.creature_id not in engines["w2"]._creatures
+        assert lead.creature_id in engines["w1"]._creatures
         await service.come_back()
         await service.list_creatures()
-        await service.remove_creature(lead.creature_id, subtree=True)
-        assert far.creature_id not in engines["w2"]._creatures
-        assert lead.creature_id not in engines["w1"]._creatures
+        await wait_until(lambda: not engines["w1"].list_creatures(), timeout=10)
 
 
 async def test_a_creature_of_the_host_has_children_on_workers(scout):
