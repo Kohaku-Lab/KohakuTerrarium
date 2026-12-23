@@ -186,7 +186,6 @@ class IdentityCache:
             await (self.get_api_key(name) if kind == "key" else self.get_codex_token())
         except (IdentityNotFound, RequestRefusedError) as exc:
             cache.pop(name, None)
-            changes.note()
             logger.warning("the host lends a login no more", login=name, error=str(exc))
         except Exception as exc:
             logger.debug("login not renewed", login=name, error=str(exc))
