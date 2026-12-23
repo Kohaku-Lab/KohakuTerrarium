@@ -18,6 +18,7 @@ class _Model:
         self.config = types.SimpleNamespace(max_tokens=None)
         self.last_usage: dict[str, int] = {}
         self.asked: list[str] = []
+        self.breaks = False
 
     async def chat(self, messages, *, max_tokens, **_):
         text = messages[1]["content"]
@@ -27,6 +28,8 @@ class _Model:
             raise RuntimeError("prompt is too long: 9 tokens > 5")
         self.last_usage = {"prompt_tokens": sent, "completion_tokens": 7}
         yield f"<{len(self.asked)}>"
+        if self.breaks:
+            raise ConnectionError("cut")
 
 
 @pytest.fixture
@@ -60,3 +63,16 @@ async def test_the_creatures_own_model_is_not_asked_twice(cheap):
     assert written.told()["failed_model"]["model"] == "acme/cheap"
     assert await SummaryWriting(own, 500, 1).write("a", "inherit") == "<2>"
     assert len(cheap.asked) == 2
+
+
+async def test_the_tokens_of_a_try_that_broke_off_are_counted_once(cheap):
+    cheap.breaks = True
+    own = _Model("big", 32_000)
+    written = SummaryWriting(own, 500, 32_000)
+    assert await written.write("a", "acme/cheap") == "<1>"
+    assert written.failed and written.used["completion_tokens"] == 14
+    # A refused request took nothing; the usage of the one before stays out.
+    cheap._profile_max_context = 1
+    refused = SummaryWriting(own, 500, 1)
+    assert await refused.write("a", "acme/cheap") == "<2>"
+    assert refused.failed and refused.used["completion_tokens"] == 7
