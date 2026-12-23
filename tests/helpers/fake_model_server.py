@@ -12,6 +12,10 @@ class FakeModelServer:
 
     def __init__(self) -> None:
         self.models: list[str] = ["test-model"]
+        # What each row of the list says besides its id.
+        self.row: dict[str, Any] = {}
+        # The whole answer, for a server that is something else.
+        self.page: Any = None
         self.list_error: tuple[int, dict[str, Any]] | None = None
         self.chat_error: tuple[int, dict[str, Any]] | None = None
         self.headers: dict[str, str] = {}
@@ -51,7 +55,10 @@ class FakeModelServer:
         if path == "/v1/models":
             if self.list_error:
                 return self.list_error
-            return 200, {"data": [{"id": name} for name in self.models]}
+            if self.page is not None:
+                return 200, self.page
+            rows = [{"id": name, "object": "model", **self.row} for name in self.models]
+            return 200, {"object": "list", "data": rows}
         if not path.endswith(("/completions", "/messages")):
             return 404, {"error": {"message": "not found"}}
         return self.chat_error or (200, None)
