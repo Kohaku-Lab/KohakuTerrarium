@@ -17,6 +17,8 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 _LISTENER_ATTR = "_kt_live_listener"
+# Metadata of a session that somebody else loads again after a restart: who.
+KEPT_BY = "kept_by"
 
 
 def _store_path(store: Any) -> str | None:
@@ -26,10 +28,17 @@ def _store_path(store: Any) -> str | None:
     return str(path) if path else None
 
 
+def _is_kept(store: Any) -> bool:
+    try:
+        return bool(store.meta.get(KEPT_BY))
+    except Exception:  # noqa: BLE001 - a closed store still gets its row
+        return False
+
+
 def mark_live(engine: Any, graph_id: str, store: Any) -> dict | None:
     """Record ``store`` as a live session of ``engine`` (requires blocking)."""
     path = _store_path(store)
-    if path is None:
+    if path is None or _is_kept(store):
         return None
     run_state.thaw(store)
     try:

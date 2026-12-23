@@ -1,0 +1,78 @@
+"""``studio/gems/host/desk.py`` and ``letters.py``."""
+
+from kohakuterrarium.studio.gems.host import letters
+from tests.helpers.gem_life import DAY, HOUR
+
+
+async def _work(ruby, **args):
+    return await ruby.desk.call("kt_work", args)
+
+
+async def test_the_list(life, ruby):
+    assert (await _work(ruby)).text == "Your list is empty."
+    done = await _work(ruby, what="fix the tests", wake="daily 08:30", note="flaky")
+    assert (done.text, done.did["do"]) == ("g1 is open.", "noted")
+    shown = (await _work(ruby)).text
+    assert shown == "- g1 [open] fix the tests | flaky | wakes you daily 08:30"
+    await _work(ruby, item="g1", wake="none")
+    assert "wakes you" not in (await _work(ruby)).text
+    done = await _work(ruby, item="g1", state="done")
+    assert done.did["do"] == "finished"
+    assert (await _work(ruby)).text == "Your list is empty."
+
+
+async def test_mistakes_are_said(life, ruby):
+    for args, words in (
+        ({"what": "x", "state": "stopped_by_user"}, "'state' is one of"),
+        ({"what": "x", "wake": "soon"}, "soon"),
+        ({"what": "x", "session": "nothing"}, "No running session"),
+        ({"what": "x", "session": "Ruby"}, "No running session"),
+        ({"item": "g9", "note": "x"}, "g9"),
+        ({"note": "x"}, "Name an 'item'"),
+        ({"wake": "daily 09:00"}, "one time"),
+    ):
+        done = await _work(ruby, **args)
+        assert done.failed and words in done.text, args
+    assert (await _work(ruby)).text == "Your list is empty."
+
+
+async def test_the_next_time_it_chooses(life, ruby):
+    now = life.clock.now()
+    assert "You wake at" in (await _work(ruby, wake="in 1h", note="look")).text
+    assert ruby.next().at == now + HOUR
+    assert ruby.next().reason == "you chose this time: look"
+    await _work(ruby, wake="none")
+    assert now + HOUR < ruby.next().at <= now + DAY
+
+
+async def test_an_entry_with_a_session_listens_to_it(life, ruby):
+    creature = await life.creature("helper", "Mine")
+    name = life.file_of(creature)
+    done = await _work(ruby, what="watch Mine", session="Mine", state="waiting")
+    assert not done.failed, done.text
+    item = ruby.folder.work.get("g1")
+    assert item.session == name
+    assert ruby.gem.state.follows == {item.session_path: "always"}
+    start = life.clock.now()
+    await creature.agent.run("hello")
+    await life.pass_time(60)
+    assert len(life.wakes(start)) == 1
+    assert f'{name} "Mine": Mine has finished its turn > "All done."' in (
+        life.minds.read[-1]
+    )
+    assert f"session {name}: Mine completed" in life.minds.read[-1]
+
+
+async def test_letters_reach_only_the_gems_of_that_engine(life, ruby):
+    creature = await life.creature("helper", "Mine")
+    assert letters.names(life.engine) == ["Ruby"]
+    assert not letters.deliver(life.engine, creature, "Opal", "x")
+    letters.unregister(life.engine)
+    assert letters.names(life.engine) == []
+    assert not letters.deliver(life.engine, creature, "Ruby", "x")
+    letters.register(life.engine, life.host)
+    start = life.clock.now()
+    assert letters.deliver(life.engine, creature, "ruby", "help")
+    await life.settled()
+    assert len(life.wakes(start)) == 1
+    assert '"Mine": Mine writes to you > "help"' in life.minds.read[-1]

@@ -1,0 +1,377 @@
+"""One living Gem: it waits for its next time, wakes up, and waits again."""
+
+import asyncio
+from typing import Any, Callable
+
+from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.gems.host.desk import Desk
+from kohakuterrarium.studio.gems.host.session import GemSession
+from kohakuterrarium.studio.gems.host.turn import TurnReport, run_turn
+from kohakuterrarium.studio.gems.record.folder import GemFolder
+from kohakuterrarium.studio.gems.record.model import Gem
+from kohakuterrarium.studio.gems.record.work import WorkItem
+from kohakuterrarium.studio.gems.rhythm.clock import Clock
+from kohakuterrarium.studio.gems.rhythm.plan import Cause, due, next_morning, next_wake
+from kohakuterrarium.studio.gems.talk.wake_text import wake_text
+from kohakuterrarium.studio.gems.watch.watcher import Watcher
+from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.studio.manage.look import creature_state
+from kohakuterrarium.studio.manage.manage import Manage
+from kohakuterrarium.studio.manage.targets import members, session_path
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+HOUR_S = 3600
+DAY_S = 86400
+AGAIN_AFTER_ERROR_S = 60
+BUSY_LOOK_S = 5
+STOP_PATIENCE_S = 60
+CUT = "KT stopped in the middle of it"
+TOO_LONG = "it took too long and was stopped"
+ASKED = "the user woke you"
+
+
+class LivingGem:
+    """A Gem in the one process that holds its lock."""
+
+    def __init__(
+        self, service: Any, folder: GemFolder, gem: Gem, reach: Reach, clock: Clock
+    ) -> None:
+        self.gem = gem
+        self.folder = folder
+        self._service = service
+        self._engine = as_engine(service)
+        self._clock = clock
+        self._changed = asyncio.Event()
+        self._asked = False
+        self._loop_task: asyncio.Task | None = None
+        self._wake_task: asyncio.Task | None = None
+        self._busy_since: float | None = None
+        # Whether the running wake was stopped for taking too long.
+        self._too_long = False
+        self.watcher = Watcher(service, self._engine, gem, clock.now, self._changed.set)
+        self.desk = Desk(
+            service,
+            folder,
+            gem,
+            Manage(service, reach),
+            self.watcher,
+            clock.now,
+            lambda: self.session.id,
+            self._changed.set,
+        )
+        self.session = GemSession(service, gem, self.desk, reach, folder.path / "home")
+
+    # Life
+
+    def start(self) -> None:
+        """Begin to live; a wake that a restart cut off is tried again."""
+        cut = self.gem.state.open_wake
+        if cut is not None:
+            self._note(cut["at"], cut["reasons"], TurnReport("failed", CUT), [])
+            self._failed(CUT, cut["reasons"])
+        self.save()
+        self.watcher.start()
+        self._loop_task = asyncio.create_task(self._live(), name=f"gem_{self.gem.id}")
+
+    async def stop(self) -> None:
+        """Stop living in this process; what is running counts as cut off."""
+        tasks = [t for t in (self._loop_task, self._wake_task) if t is not None]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        self.watcher.stop()
+        self.save()
+
+    async def _live(self) -> None:
+        if self.gem.state.last_wake is not None:
+            await self._load()
+        while True:
+            self._changed.clear()
+            try:
+                again = await self._round()
+            except Exception:  # noqa: BLE001 - whatever happens, it wakes again
+                logger.exception("A round of a Gem failed", gem=self.gem.name)
+                again = self._clock.now() + AGAIN_AFTER_ERROR_S
+            await self._clock.wait_until(again, self._changed)
+
+    async def _load(self) -> None:
+        """Have its session loaded, so the user can write to it at any time."""
+        try:
+            await self.session.ready()
+        except Exception as exc:  # noqa: BLE001 - the next wake tries it again
+            logger.warning(
+                "The session of a Gem is not loaded", gem=self.name, error=str(exc)
+            )
+
+    async def _round(self) -> float:
+        """Do what is due now; the time to look again at the latest."""
+        state = self.gem.state
+        if self._engine._shutting_down:
+            return self._clock.now() + AGAIN_AFTER_ERROR_S
+        for entry in await self.watcher.read():
+            self.hear(entry)
+        now = self._clock.now()
+        times = [self.watcher.next_due() or now + DAY_S]
+        if self._wake_task is not None and self._wake_task.done():
+            self._close_wake(self._wake_task)
+        if self._is_busy():
+            times.append(await self._watch_over(now))
+            return min(times)
+        self._busy_since = None
+        if state.rest_until is not None and not self._asked:
+            if now < state.rest_until:
+                return min(*times, state.rest_until)
+        cause = next_wake(self.gem, self.folder.work, now)
+        if self._asked or cause.at <= now or self._has_news():
+            self._begin_wake(now, cause)
+            return min(*times, now + self.gem.settings.longest_turn_hours * HOUR_S)
+        return min(*times, cause.at)
+
+    def _is_busy(self) -> bool:
+        """Whether a wake runs, or its creature is in a turn with the user."""
+        creature = self.session.creature
+        in_turn = creature is not None and creature.agent._processing_lock.locked()
+        return self._wake_task is not None or in_turn
+
+    async def _watch_over(self, now: float) -> float:
+        """Let a turn run, but not for ever; the time to look again."""
+        if self._busy_since is None:
+            self._busy_since = now
+        end = self._busy_since + self.gem.settings.longest_turn_hours * HOUR_S
+        if now < end:
+            look = end if self._wake_task is not None else now + BUSY_LOOK_S
+            return min(end, look)
+        self._busy_since, self._too_long = None, True
+        logger.warning("A turn of a Gem takes too long and is stopped", gem=self.name)
+        creature = self.session.creature
+        try:
+            if creature is not None:
+                await asyncio.wait_for(
+                    self._service.interrupt(creature.creature_id), STOP_PATIENCE_S
+                )
+            if creature is None or creature.agent._processing_lock.locked():
+                raise TimeoutError
+        except Exception:  # noqa: BLE001 - it hangs, so its session starts afresh
+            if self._wake_task is not None:
+                self._wake_task.cancel()
+            await asyncio.wait_for(self.session.reload(), STOP_PATIENCE_S)
+        return now + BUSY_LOOK_S
+
+    @property
+    def name(self) -> str:
+        return self.gem.name
+
+    # One wake
+
+    def _has_news(self) -> bool:
+        """Whether something happened that no wake was tried for."""
+        news = self.folder.news.after(self.gem.state.news_tried)
+        return any(entry["wake"] for entry in news)
+
+    def _begin_wake(self, now: float, cause: Cause) -> None:
+        """Use up every time until now, note the wake as open, and start its turn."""
+        state, merge = self.gem.state, self.gem.settings.merge_minutes * 60
+        found = due(self.gem, self.folder.work, now)
+        since = min((c.at for c in found if c.at <= now), default=None)
+        reasons = [ASKED] if self._asked else []
+        reasons += [c.reason for c in found] + state.unfinished
+        if self._has_news():
+            reasons.append("something happened, see below")
+        for one in found:
+            if one.item:
+                self.folder.work.woken(one.item, now + merge)
+        if state.chosen_at is not None and state.chosen_at <= now + merge:
+            state.chosen_at, state.chosen_for = None, ""
+        reasons = list(dict.fromkeys(reasons)) or [cause.reason]
+        state.rest_until = None
+        state.last_wake, state.used_until = now, now + merge
+        state.news_tried = self.folder.news.last_seq
+        state.open_wake = {"at": now, "reasons": reasons}
+        self._asked, self._busy_since, self._too_long = False, now, False
+        self.save()
+        self._wake_task = asyncio.create_task(
+            self._wake(now, reasons, since), name=f"gem_wake_{self.gem.id}"
+        )
+        self._wake_task.add_done_callback(lambda _done: self._changed.set())
+
+    async def _wake(self, now: float, reasons: list[str], since: float | None) -> None:
+        state, told = self.gem.state, self.folder.news.last_seq
+        news = self.folder.news.after(state.news_seen)
+        self.desk.did = []
+        replaced = ""
+        try:
+            creature = await self.session.ready()
+            replaced = self.session.take_replaced()
+            text = wake_text(
+                self.gem,
+                now=now,
+                reasons=reasons,
+                since=since,
+                news=news,
+                items=self.folder.work,
+                states=self._session_states(),
+            )
+            if replaced:
+                text += f"\n\nYour earlier conversation is lost: {replaced}."
+            store = self._engine._session_stores[self.session.id]
+            title = f"[gem] {reasons[0]}"
+            report = await run_turn(creature, store, text, title)
+        except Exception as exc:  # noqa: BLE001 - becomes a failed wake
+            logger.warning("A wake of a Gem failed", gem=self.name, error=str(exc))
+            report = TurnReport("failed", f"{type(exc).__name__}: {exc}")
+        if report.outcome == "interrupted" and self._too_long:
+            report.outcome, report.error = "failed", TOO_LONG
+        if report.outcome == "failed":
+            self._failed(report.error, reasons)
+        else:
+            state.failures, state.unfinished, state.error = 0, [], ""
+            state.news_seen = max(state.news_seen, told)
+        state.open_wake, state.last_end = None, self._clock.now()
+        self._note(now, reasons, report, self.desk.did, replaced)
+        self.folder.work.forget_finished(now - self.gem.settings.keep_done_days * DAY_S)
+        self.save()
+
+    def _close_wake(self, task: asyncio.Task) -> None:
+        """Take note of a wake that ended without a report: stopped from outside."""
+        self._wake_task = None
+        cut = self.gem.state.open_wake
+        if cut is None:
+            return
+        broken = None if task.cancelled() else task.exception()
+        error = str(broken) if broken else "its turn was stopped from outside"
+        self._failed(error, cut["reasons"])
+        self.save()
+        self._note(
+            cut["at"], cut["reasons"], TurnReport("failed", error), self.desk.did
+        )
+
+    def _failed(self, error: str, reasons: list[str]) -> None:
+        state = self.gem.state
+        state.failures += 1
+        state.unfinished, state.error = reasons, error
+        state.open_wake, state.last_end = None, self._clock.now()
+
+    def _note(
+        self,
+        started: float,
+        reasons: list[str],
+        report: TurnReport,
+        did: list[dict[str, Any]],
+        replaced: str = "",
+    ) -> None:
+        """One entry of the diary: why, what it did, what it said, what it cost."""
+        self.folder.diary.append(
+            {
+                "started": started,
+                "ended": self._clock.now(),
+                "reasons": reasons,
+                "outcome": report.outcome,
+                "error": report.error,
+                "did": did,
+                "said": report.said,
+                "nothing": report.outcome == "done" and not did,
+                "calls": report.calls,
+                "tokens": {
+                    "in": report.tokens_in,
+                    "cached": report.tokens_cached,
+                    "out": report.tokens_out,
+                },
+                **({"new_session": replaced} if replaced else {}),
+            }
+        )
+
+    def _session_states(self) -> dict[str, str]:
+        """What the sessions of the list do now, by their files."""
+        states = {}
+        for session_id in list(self._engine._session_stores):
+            words = (
+                f"{creature.name} {creature_state(creature)}"
+                for creature in members(self._service, session_id)
+            )
+            states[session_path(self._service, session_id)] = "; ".join(words)
+        return states
+
+    # From outside
+
+    def now(self) -> float:
+        return self._clock.now()
+
+    def state(self) -> str:
+        """What it does, in one word: working, resting or waiting."""
+        if self._is_busy():
+            return "working"
+        rest = self.gem.state.rest_until
+        return "resting" if rest is not None and rest > self.now() else "waiting"
+
+    async def set_work(self, item_id: str | None, values: dict[str, Any]) -> WorkItem:
+        """The user adds an entry, or changes one."""
+        list_, now = self.folder.work, self.now()
+        if item_id is None:
+            what = values.pop("what", "")
+            item = list_.add(what, now=now, by="user", **values)
+        else:
+            item = list_.change(item_id, now=now, by="user", **values)
+        self._changed.set()
+        return item
+
+    def hear(self, entry: dict[str, Any]) -> None:
+        """Keep one piece of news; it may wake the Gem in the next round."""
+        self.folder.news.append({"at": self._clock.now(), **entry})
+        if entry["kind"] == "stopped":
+            for item in self.folder.work.open():
+                if item.session_path == entry["path"]:
+                    self.folder.work.change(
+                        item.id,
+                        now=self._clock.now(),
+                        by="user",
+                        state="stopped_by_user",
+                    )
+        self.save()
+        self._changed.set()
+
+    def wake_now(self) -> None:
+        """The user wakes it, also out of a rest."""
+        self._asked = True
+        self._changed.set()
+
+    async def rest(self, until: float | None = None, *, end: bool = False) -> None:
+        """Rest until then, else until the next morning; ``end`` stops a rest."""
+        state, now = self.gem.state, self._clock.now()
+        if end:
+            state.rest_until = None
+        else:
+            state.rest_until = until or next_morning(self.gem.settings, now)
+            await self._stop_work()
+        self.save()
+        self._changed.set()
+
+    async def _stop_work(self) -> None:
+        """Interrupt its own turn and the sessions it has running."""
+        creatures = [self.session.creature] if self.session.creature else []
+        for session_id in self.watcher.own_sessions():
+            creatures += members(self._service, session_id)
+        busy = [
+            creature
+            for creature in creatures
+            if (creature.turn_status() or {}).get("state") in ("running", "waiting")
+        ]
+        calls = (self._service.interrupt(creature.creature_id) for creature in busy)
+        await asyncio.gather(*calls, return_exceptions=True)
+
+    def next(self) -> Cause:
+        """When it wakes next, and why."""
+        return next_wake(self.gem, self.folder.work, self._clock.now())
+
+    def change(self, change: Callable[[], None]) -> None:
+        """Change settings or list from outside and look at the times again."""
+        change()
+        self.save()
+        self._changed.set()
+
+    def save(self) -> None:
+        self.folder.save(self.gem)
+
+
+__all__ = ["LivingGem"]

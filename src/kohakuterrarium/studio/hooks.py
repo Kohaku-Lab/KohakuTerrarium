@@ -40,9 +40,22 @@ def resolve_workspace_hook(engine, creature):
         return None
 
 
+def outside_names_hook(engine):
+    from kohakuterrarium.studio.gems.host import letters
+
+    return letters.names(engine)
+
+
+def outside_deliver_hook(engine, sender, name, message):
+    from kohakuterrarium.studio.gems.host import letters
+
+    return letters.deliver(engine, sender, name, message)
+
+
 def register_group_hooks() -> None:
     group_hooks = importlib.import_module("kohakuterrarium.terrarium.tools.hooks")
     group_hooks.register_store_attach(store_attach_hook)
     group_hooks.register_name_apply(name_apply_hook)
     group_hooks.register_spawnable(spawnable_hook)
     group_hooks.register_workspace_resolver(resolve_workspace_hook)
+    group_hooks.register_outside(outside_names_hook, outside_deliver_hook)
