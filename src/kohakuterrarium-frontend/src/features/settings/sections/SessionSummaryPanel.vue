@@ -1,5 +1,5 @@
 <template>
-  <SettingsGroup :title="t('settings.sessionSummary.title')" :description="t('settings.sessionSummary.hint')" data-test="session-summary-settings">
+  <SettingsGroup data-place="session-summary" :title="t('settings.sessionSummary.title')" :description="t('settings.sessionSummary.hint')" data-test="session-summary-settings">
     <div v-if="override" class="px-4 py-3 kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" data-test="session-summary-override">{{ t("settings.sessionSummary.override", { value: override }) }}</div>
     <SettingsRow :title="t('settings.sessionSummary.source')">
       <el-select v-model="form.source" class="!w-72 max-lg:!w-56 !max-w-full" :aria-label="t('settings.sessionSummary.source')" data-test="session-summary-source" @change="save">

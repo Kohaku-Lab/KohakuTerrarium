@@ -148,15 +148,15 @@
         <!-- ════════════════════════ Agent runtime: sessions + drives ════════════════════════ -->
         <SectionShell v-if="section.id === 'runtime'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
           <div class="flex flex-col gap-6">
-            <SessionSummaryPanel data-place="session-summary" />
+            <SessionSummaryPanel />
             <SettingsGroup data-place="image-context">
               <SettingsRow :title="t('settings.imageContext.title')">
                 <el-input-number v-model="imageContext.count" :min="1" :max="Number.MAX_SAFE_INTEGER" :precision="0" :disabled="imageContext.busy" data-test="image-context-count" />
                 <KButton variant="primary" :disabled="imageContext.busy || !imageContext.ready || !Number.isSafeInteger(imageContext.count) || imageContext.count < 1" data-test="image-context-save" @click="updateImageContext({ write: true })">{{ t("common.save") }}</KButton>
               </SettingsRow>
             </SettingsGroup>
-            <SpawnSettingsPanel data-place="spawn" />
-            <NodeSettingsPanel data-place="node" />
+            <SpawnSettingsPanel />
+            <NodeSettingsPanel />
             <DriveSettingsPanel data-place="drives" @open-drives="onOpenDrives" />
           </div>
         </SectionShell>
