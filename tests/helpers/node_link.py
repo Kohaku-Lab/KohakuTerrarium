@@ -1,4 +1,4 @@
-"""One engine asked in both ways: by a direct service, and over a link as a worker."""
+"""One engine asked in every way: directly, over a link, and as a member of a cluster."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -10,14 +10,19 @@ from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.adapters import (
+    TerrariumEventsAdapter,
     TerrariumNodeAdapter,
     TerrariumRuntimeAdapter,
 )
 from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
 from kohakuterrarium.laboratory.streams import StreamDemux
+from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.service.remote import RemoteTerrariumService
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+
+operations.load()
 
 WAYS = ("local", "linked")
 WORKER = "w1"
@@ -43,7 +48,8 @@ class NodeUnderTest:
 async def node_under_test(engine: Terrarium, way: str) -> AsyncIterator[NodeUnderTest]:
     """``engine`` behind a service of the given way; the engine is shut down after.
 
-    ``socket`` is a link over a real connection of this machine.
+    ``linked`` is the service of one worker, ``cluster`` the one the API of a host
+    with that worker has; ``socket`` is ``linked`` over a real connection.
     """
     if way == "local":
         try:
@@ -75,18 +81,33 @@ async def node_under_test(engine: Terrarium, way: str) -> AsyncIterator[NodeUnde
     )
     adapter = TerrariumNodeAdapter(engine, client)
     TerrariumRuntimeAdapter(engine, client)
+    TerrariumEventsAdapter(engine, client)
     await client.start()
-    demux = StreamDemux(host)
-    try:
+    cluster = way == "cluster"
+    demux = None if cluster else StreamDemux(host)
+    if cluster:
+        service = MultiNodeTerrariumService(host=host)
+        service.add_remote(WORKER)
+    else:
         service = RemoteTerrariumService(host, WORKER, demux=demux)
+    try:
         yield NodeUnderTest(service, engine, WORKER, client, adapter, host)
     finally:
         await adapter.adetach()
-        demux.detach()
+        if demux is not None:
+            demux.detach()
         await client.stop()
         await host.stop()
         await engine.shutdown()
         InProcTransport._clear_registry()
 
 
-__all__ = ["NodeUnderTest", "WAYS", "WORKER", "node_under_test"]
+def remote_service(request: Any = None) -> MultiNodeTerrariumService:
+    """A host's service without a worker; ``request`` answers what it sends."""
+    host = HostEngine(HostConfig(), InProcTransport())
+    if request is not None:
+        host.request = request
+    return MultiNodeTerrariumService(host=host)
+
+
+__all__ = ["NodeUnderTest", "WAYS", "WORKER", "node_under_test", "remote_service"]

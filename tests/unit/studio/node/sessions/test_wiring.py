@@ -1,6 +1,6 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.sessions.wiring`."""
+"""Unit tests for :mod:`kohakuterrarium.studio.node.sessions.wiring`."""
 
-from kohakuterrarium.studio.sessions import wiring as wiring_mod
+from kohakuterrarium.studio.node.sessions import wiring as wiring_mod
 
 # ── _extract_target_name ──────────────────────────────────────
 

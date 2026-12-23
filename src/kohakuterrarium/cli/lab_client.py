@@ -50,6 +50,7 @@ from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
+from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
@@ -224,6 +225,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
     )
     TerrariumEventsAdapter(engine, client)
     # Preserve the host-local attach event shape across the Lab boundary.
+    operations.load()
     node_adapter = TerrariumNodeAdapter(engine, client)
     # The engine reference lets channel persistence find the cross-node
     # forwarder without importing Laboratory code into Terrarium channels.

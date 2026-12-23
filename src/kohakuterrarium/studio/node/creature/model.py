@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from kohakuterrarium.studio.sessions.lifecycle import find_creature
+from kohakuterrarium.studio.node.find import find_creature
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.studio._runtime import as_engine
 
