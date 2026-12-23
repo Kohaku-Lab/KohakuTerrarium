@@ -22,7 +22,7 @@ tags:
 搜尋會回傳 `SearchResult` 紀錄，包含：
 
 - `content`：命中的文字
-- `agent`：由哪個生物產生
+- `agent`：由哪隻生物產生
 - `block_type`：`user` / `text` / `tool_call` / `tool_result` / `trigger` / `channel` / `subagent`
 - `round_num`, `block_num`：在工作階段中的位置
 - `score`：命中品質

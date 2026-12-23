@@ -109,7 +109,7 @@ async with Terrarium(
 paused / waiting / blocked 的 Goal 繼續並給它一個回合；對一個活躍的 manual
 Goal 它就只是喚醒。加上 id，它也能把一個已取消的 Goal 連同原有的一切重新
 開始。在仍有其他存活 Goal 時設定新 Goal 會把那些 Goal 報告
-出來；每個生物的活躍 Goal 上限由執行期強制執行，到達上限時命令會提示你
+出來；每隻生物的活躍 Goal 上限由執行期強制執行，到達上限時命令會提示你
 先暫停或取消一個。
 
 暫停、卡住或取消的 Goal，不論是誰停下的，都可以由你、受派的生物、團隊裡在它
@@ -160,9 +160,9 @@ Goal 它就只是喚醒。加上 id，它也能把一個已取消的 Goal 連同
 
 | 建立路徑 | 預設 owner | 預設受指派者 | 誰可以完全管理它 |
 |---|---|---|---|
-| 人類 `/goal set ...` | 已認證使用者 | 聚焦的 creature | 使用者 / 管理員；受指派者可報告 + 提議 |
-| Web / TUI Goal 表單 | 已認證使用者 | 所選 creature | 使用者 / 管理員；受指派者可報告 + 提議 |
-| Creature 呼叫 `drive_create(kind="goal")` | 那隻 creature | 那隻 creature | 那隻 creature / 管理員 |
+| 人類 `/goal set ...` | 已認證使用者 | 聚焦的生物 | 使用者 / 管理員；受指派者可報告 + 提議 |
+| Web / TUI Goal 表單 | 已認證使用者 | 所選生物 | 使用者 / 管理員；受指派者可報告 + 提議 |
+| 生物呼叫 `drive_create(kind="goal")` | 那隻生物 | 那隻生物 | 那隻生物 / 管理員 |
 | 特權 `group_drive` 建立 | 圖或所選 actor | 所選圖成員 | 特權圖權限 / 管理員 |
 | 應用 Python / API | 提供的 service / user actor | 顯式 | owner / 能力策略 |
 

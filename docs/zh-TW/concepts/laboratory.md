@@ -514,7 +514,7 @@ OAuth 流程，所以瀏覽器是在 worker 的機器上開啟、產生的 token
 
 每個 worker 在它自己的 `KT_CONFIG_DIR` 下擁有自己的 `drive-settings.yaml`。
 一個 worker 在啟動時從*它本地的* Studio 設定解析器建構它的 `Terrarium`；
-host 的設定只適用於 host 上的 creature。
+host 的設定只適用於 host 上的生物。
 一次設定讀/寫攜帶一個 **目標節點**：
 
 ```text
@@ -547,7 +547,7 @@ host 從不直接編輯 worker 的檔案，也從不假裝 host 安裝的註冊�
   的 payload 做串流讀寫；冪等的 atomic commit（被 adopt 的
   SessionStore 持有著開啟的目標檔案不會被重寫，見
   `_op_write_commit`）。
-- **`studio.deploy`**：`push_creature_bundle`：走訪 creature
+- **`studio.deploy`**：`push_creature_bundle`：走訪生物
   資料夾、計算每個檔案的 SHA、透過 `terrarium.files` 推送、
   atomic rename 到 `recipe://<name>/...`。重新推送透過 hash 檢查
   做冪等，所以已經有 recipe 的 worker 不會重新下載。

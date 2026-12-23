@@ -1,6 +1,6 @@
 ---
 title: 組合一個 agent
-summary: 六個生物模組如何在執行期透過單一 TriggerEvent 信封互動。
+summary: 六隻生物模組如何在執行期透過單一 TriggerEvent 信封互動。
 tags:
   - concepts
   - foundations
@@ -96,7 +96,7 @@ tags:
 
 另外有兩個橫切性的部分，適合放在獨立章節，而不是壓在某一個模組上：
 
-- [Channel](../modules/channel.md)：工具、觸發器與 terrarium 共同分享的通訊基底。
+- [Channel](../modules/channel.md)：工具、觸發器與生態瓶共同分享的通訊基底。
 - [Session and environment](../modules/session-and-environment.md)：私有狀態與共享狀態的切分。
 
 ## 延伸閱讀

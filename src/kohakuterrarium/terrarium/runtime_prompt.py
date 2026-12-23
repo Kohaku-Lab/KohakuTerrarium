@@ -20,6 +20,7 @@ Block content per design.md Section 8:
 """
 
 import asyncio
+from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.prompt.framework_hints import (
@@ -68,7 +69,7 @@ class RuntimeGraphPrompt:
         self._attached = False
 
     def attach(self) -> None:
-        """Start the engine-event listener loop. Idempotent."""
+        """Listen to every engine event from now on. Idempotent."""
         if self._attached:
             return
         try:
@@ -76,7 +77,7 @@ class RuntimeGraphPrompt:
         except RuntimeError:
             return
         self._attached = True
-        self._task = loop.create_task(self._run())
+        self._task = loop.create_task(self._run(self._engine.subscribe()))
 
     def detach(self) -> None:
         """Stop the listener and cancel pending refreshes."""
@@ -88,9 +89,9 @@ class RuntimeGraphPrompt:
             handle.cancel()
         self._pending.clear()
 
-    async def _run(self) -> None:
+    async def _run(self, events: AsyncIterator[Any]) -> None:
         try:
-            async for ev in self._engine.subscribe():
+            async for ev in events:
                 if not self._attached:
                     break
                 if ev.kind not in _REFRESH_KINDS:

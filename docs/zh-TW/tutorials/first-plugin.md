@@ -9,14 +9,14 @@ tags:
 
 # 第一個外掛
 
-**問題：**你需要一種不屬於任何單一模組的行為，例如替每次 LLM 呼叫注入脈絡，或在所有地方攔截某種工具呼叫模式。這時新工具不是對的形狀，新 output 模組也不是對的形狀；外掛才是對的形狀。
+**問題：** 你需要一種不屬於任何單一模組的行為，例如替每次 LLM 呼叫注入脈絡，或在所有地方攔截某種工具呼叫模式。這時新工具不是對的形狀，新 output 模組也不是對的形狀；外掛才是對的形狀。
 
-**完成狀態：**你會透過 `config.yaml` 在一個生物中接上兩個可運作的外掛：
+**完成狀態：** 你會透過 `config.yaml` 在一隻生物中接上兩個可運作的外掛：
 
 1. 一個**脈絡注入器**，把目前 UTC 時間作為簡短的 system message 加到每次 LLM 呼叫中。
 2. 一個**工具守衛**，阻擋任何包含 `rm -rf` 的 `bash` 呼叫，並回傳模型可讀的說明性錯誤。
 
-**先決條件：**[第一個生物](first-creature.md)，最好也看過[第一個自訂工具](first-custom-tool.md)：你應該已經熟悉如何編輯生物的 `config.yaml`，以及把 Python 檔案放在它旁邊。
+**先決條件：**[第一隻生物](first-creature.md)，最好也看過[第一個自訂工具](first-custom-tool.md)：你應該已經熟悉如何編輯生物的 `config.yaml`，以及把 Python 檔案放在它旁邊。
 
 外掛修改的是**模組之間的連接**，不是模組本身。關於這條邊界為什麼存在，請參考[外掛概念](../concepts/modules/plugin.md)。
 
@@ -178,7 +178,7 @@ kt run creatures/tutorial-creature --mode cli
 > what time is it right now, in UTC, to the nearest minute?
 ```
 
-即使它本身沒有時鐘，這個生物也應該回答出接近*現在*的時間。（如果你的 log level 是 `DEBUG`，你會直接看到被注入的 system message。）
+即使它本身沒有時鐘，這隻生物也應該回答出接近*現在*的時間。（如果你的 log level 是 `DEBUG`，你會直接看到被注入的 system message。）
 
 ### 確認守衛
 

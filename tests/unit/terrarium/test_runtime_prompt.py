@@ -263,6 +263,20 @@ class TestRuntimeGraphPrompt:
         finally:
             await t.shutdown()
 
+    async def test_an_event_right_after_attach_is_not_missed(self):
+        """A recipe adds its creatures before the listener has had a turn."""
+        t = await TestTerrariumBuilder().with_creature("alice").build()
+        prompt = rp.RuntimeGraphPrompt(t)
+        try:
+            prompt.attach()
+            t._emit(EngineEvent(kind=EventKind.CREATURE_ADDED, creature_id="alice"))
+            for _ in range(3):
+                await asyncio.sleep(0)
+            assert "alice" in prompt._pending
+        finally:
+            prompt.detach()
+            await t.shutdown()
+
     async def test_attach_no_running_loop_silent(self):
         # No loop → attach is a no-op.
         t = await TestTerrariumBuilder().with_creature("alice").build()

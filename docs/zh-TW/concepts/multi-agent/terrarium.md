@@ -18,7 +18,7 @@ tags:
 以及拓樸變更時跟著走的記帳。每個行程一個引擎；同一個引擎裡可以共存
 多個互不相連的圖。
 
-獨立 agent 是引擎裡的 **1-creature 圖**。多生物團隊則是用頻道連起來的
+獨立 agent 是引擎裡的 **只有一隻生物的圖**。多生物團隊則是用頻道連起來的
 **連通圖**。你以前稱為「生態瓶」的設定檔，現在是一份 **recipe**：
 「加這些生物、宣告這些頻道、接這些邊」的序列，由引擎執行。引擎本身始
 終存在；recipe 只是把它填滿。
@@ -143,7 +143,7 @@ terrarium:
 - `terrarium/engine/engine.py`：`Terrarium` 類別。每個行程一個。擁有拓樸狀態、live 生物、environment、掛著的 session store、訂閱者列表。是 async context manager (`async with Terrarium() as t:`)，並附 classmethod factory (`from_recipe`、`with_creature`、`resume`，最後一個尚未實作)。
 - `terrarium/graph/topology.py`：純資料 graph 模型 (`TopologyState`、
   `GraphTopology`、`ChannelInfo`、`TopologyDelta`)。沒有 live agent 參
-  考；不需 asyncio 就能測。連通分量透過 BFS 在「creature ↔ channel」
+  考；不需 asyncio 就能測。連通分量透過 BFS 在「生物 ↔ channel」
   二部圖上算出；mutation 會回傳一個 delta 描述 `merge` /
   `split` / `nothing`。引擎在它上面疊 live state。
 - `terrarium/creature/host.py`：`Creature`，引擎對每隻生物的 wrapper。把以前獨立 agent 與頻道感知的兩個面合成同一個型別。

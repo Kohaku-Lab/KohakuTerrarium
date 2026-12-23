@@ -175,7 +175,7 @@ class TestReadsErrorPaths:
                 super().__init__(node_id=node_id)
                 self._hist = hist
 
-            async def channel_history(self, gid, name, *, limit=None):
+            async def channel_history(self, gid, name, *, limit=None, recorded=False):
                 rows = list(self._hist.get((gid, name), []))
                 if limit is not None and limit >= 0:
                     rows = rows[-limit:]

@@ -13,7 +13,7 @@ tags:
 
 **工具 (tool)** 是 Agent *做事* 的方式。它是一种向控制器注册的可执行能力，LLM 可以用名称加上参数来调用它。
 
-在多数人的心智模型里，工具就是「LLM 可以调用的函数」：`bash`、`read`、`write`、`grep`、`web_search`。这样说没错，但还不完整。工具也可以是通往另一个 Agent 的消息总线、状态机控制柄、嵌套Creature、权限闸门，或同时兼具这些身分。
+在多数人的心智模型里，工具就是「LLM 可以调用的函数」：`bash`、`read`、`write`、`grep`、`web_search`。这样说没错，但还不完整。工具也可以是通往另一个 Agent 的消息总线、状态机控制柄、嵌套生物、权限闸门，或同时兼具这些身分。
 
 ## 为什么它存在
 
@@ -27,7 +27,7 @@ tags:
 
 - 一个 **名称** 与简短描述（自动插入 system prompt）
 - 一份 **args schema**（`parameters`），相容于 JSON Schema
-- 一个非同步 **`execute(args, context)` → `ToolResult`**- 一种 ** 执行模式**：`direct`（预设）、`background` 或 `stateful`
+- 一个非同步 **`execute(args, context)` → `ToolResult`**- 一种 **执行模式**：`direct`（预设）、`background` 或 `stateful`
 - 可选的 **完整文件**（`get_full_documentation()`），透过 `info` 框架命令按需加载
 
 执行模式：
@@ -42,7 +42,7 @@ tags:
 
 每次工具执行都会收到一个 `ToolContext`，其中带有：
 
-- Creature的工作目录；
+- 生物的工作目录；
 - 会话（草稿区、私有频道）；
 - 环境（共享频道，如果有的话）；
 - 文件防护（先读后写、路径安全）；
@@ -50,19 +50,19 @@ tags:
 - Agent 名称；
 - job store（让 `wait` / `read_job` 框架命令能找到这个工具的作业）。
 
-内建工具包含 shell（`bash`）、Python（`python`）、文件操作（`read`、`write`、`edit`、`multi_edit`）、搜寻（`glob`、`grep`、`tree`）、Web（`web_fetch`、`web_search`）、通讯（`send_message`）、记忆（`memory`、`search_history`）、内省（`info`、`stop_task`），以及图管理（`group_add_node`、`group_channel`、`group_wire`、…；注册在 terrarium 的每只 Creature 上）。
+内建工具包含 shell（`bash`）、Python（`python`）、文件操作（`read`、`write`、`edit`、`multi_edit`）、搜寻（`glob`、`grep`、`tree`）、Web（`web_fetch`、`web_search`）、通讯（`send_message`）、记忆（`memory`、`search_history`）、内省（`info`、`stop_task`），以及图管理（`group_add_node`、`group_channel`、`group_wire`、…；注册在生态瓶的每只生物上）。
 
 ## 因此你可以做什么
 
-- **把工具当成消息总线**。 `send_message` 会写入某个频道；另一个 Creature上的 `ChannelTrigger` 会读取它。两个工具加上一个 trigger，就能重现群聊模式，而不需要新增任何原语。
+- **把工具当成消息总线**。 `send_message` 会写入某个频道；另一只生物上的 `ChannelTrigger` 会读取它。两个工具加上一个 trigger，就能重现群聊模式，而不需要新增任何原语。
 - **把工具当成状态控制柄**。 `context.session.scratchpad` 就是典型的 KV API；任何协作中的工具都可以透过它会合。
-- **会安装 trigger 的工具**。 任何通用 trigger 类别（预设为 `TimerTrigger`、`ChannelTrigger`、`SchedulerTrigger`）都能以工具形式暴露：在 `tools:` 下列出 `type: trigger`，就会让 `add_timer` / `watch_channel` / `add_schedule` 出现在工具清单中，而调用它就会把该 trigger 安装到活跃的 `TriggerManager` 上。`group_add_node` 则会把一只新的 Creature 生成到呼叫者的图里。
-- **包装子 Agent的工具**。 任何子 Agent调用本身就是工具形状，因为 LLM 仍然是用名称加参数去调用它。
+- **会安装 trigger 的工具**。 任何通用 trigger 类别（预设为 `TimerTrigger`、`ChannelTrigger`、`SchedulerTrigger`）都能以工具形式暴露：在 `tools:` 下列出 `type: trigger`，就会让 `add_timer` / `watch_channel` / `add_schedule` 出现在工具清单中，而调用它就会把该 trigger 安装到活跃的 `TriggerManager` 上。`group_add_node` 则会把一只新的生物生成到呼叫者的图里。
+- **包装子 Agent 的工具**。 任何子 Agent 调用本身就是工具形状，因为 LLM 仍然是用名称加参数去调用它。
 - **会执行 Agent 的工具**。 因为工具就是普通 Python，某个工具可以内含一个 Agent，例如先用一个小型判断 Agent 检查参数，再派发真正动作的 guard 工具。参见 [patterns](../patterns.md)。
 
 ## 不要被它框住
 
-工具不必是「纯函数」。它们可以改变状态、启动长时间工作、和其他Creature协调，或编排整个Terrarium。它们也不必很直观：一个唯一效果只是把会话标记成「准备好压缩了」的工具，也完全合理。抽象的重点只是「LLM 可以调用的某个东西」；至于调用背后发生什么，框架不会替你设限。
+工具不必是「纯函数」。它们可以改变状态、启动长时间工作、和其他生物协调，或编排整个生态瓶。它们也不必很直观：一个唯一效果只是把会话标记成「准备好压缩了」的工具，也完全合理。抽象的重点只是「LLM 可以调用的某个东西」；至于调用背后发生什么，框架不会替你设限。
 
 ## 另见
 

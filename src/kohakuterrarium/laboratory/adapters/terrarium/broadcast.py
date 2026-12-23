@@ -589,7 +589,10 @@ class TerrariumBroadcastAdapter:
         # Preserve the local message shape for listener filters. ChannelMessage
         # is not slotted, allowing the persistence hook's runtime marker.
         ts_raw = message.get("timestamp", "")
-        if isinstance(ts_raw, str) and ts_raw:
+        if isinstance(message.get("ts"), (int, float)):
+            # Seconds hold between machines of different time zones.
+            stamped = datetime.fromtimestamp(message["ts"])
+        elif isinstance(ts_raw, str) and ts_raw:
             try:
                 stamped = datetime.fromisoformat(ts_raw)
             except ValueError:

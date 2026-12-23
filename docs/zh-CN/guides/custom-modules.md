@@ -17,7 +17,7 @@ KohakuTerrarium 每个可扩展的介面都是一个 Python 协定。你实作�
 
 ## 自定义模块长什么样
 
-每个模块就是一支 Python 档 (放哪都可以，通常放在Creature目录里、或某个包里)。Config 用 `module: ./path/to/file.py` + `class: YourClass` 指过去。(每种模块的 YAML key 都是 `class`。插件另外为向后兼容接受 `class_name`；见 [插件指南](plugins.md)。)
+每个模块就是一支 Python 档 (放哪都可以，通常放在生物目录里、或某个包里)。Config 用 `module: ./path/to/file.py` + `class: YourClass` 指过去。(每种模块的 YAML key 都是 `class`。插件另外为向后兼容接受 `class_name`；见 [插件指南](plugins.md)。)
 
 五种模块接线方式都一样。差别只在实作哪个协定。
 
@@ -108,7 +108,7 @@ class MirrorTool(BaseTool):
 
 ### 受限账户的使用
 
-启用账户的服务器可以有[受限账户](authentication.md)，其 creature 不能运行命令。来自软件包的工具、
+启用账户的服务器可以有[受限账户](authentication.md)，其生物不能运行命令。来自软件包的工具、
 插件、触发器、输入、输出或命令对它们会被略去，除非其类声明自己不启动程序，也不运行传入的代码：
 
 ```python
@@ -328,11 +328,11 @@ triggers:
     prompt: "Check the dashboard."
 ```
 
-`universal: True` 标记这个类别可以由代理自己 setup。在类别上填 `setup_tool_name`、`setup_description`、`setup_param_schema`、(选用的) `setup_full_doc`；在Creature config 的 `tools:` 下放一笔 `type: trigger` + `name: <setup_tool_name>`。框架会把这个类别包成一个以 `setup_tool_name` 为名的工具，调用它时就通过代理的 `TriggerManager` 在背景装设触发器。
+`universal: True` 标记这个类别可以由代理自己 setup。在类别上填 `setup_tool_name`、`setup_description`、`setup_param_schema`、(选用的) `setup_full_doc`；在生物 config 的 `tools:` 下放一笔 `type: trigger` + `name: <setup_tool_name>`。框架会把这个类别包成一个以 `setup_tool_name` 为名的工具，调用它时就通过代理的 `TriggerManager` 在背景装设触发器。
 
 ## 聊天应用
 
-*3.0 新增。* 聊天应用让人从 KT 之外和 creature 说话：Discord、Telegram 或公司自己的聊天软件。
+*3.0 新增。* 聊天应用让人从 KT 之外和生物说话：Discord、Telegram 或公司自己的聊天软件。
 目前可以这样联系的是 [Gem](gems.md)。你的类只负责说该应用的协议，其余由 KT 处理：听谁的话、
 把相隔很近的消息合并、什么内容发到哪里，以及断线或 KT 重启时不丢失、不重复发送。
 
@@ -535,7 +535,7 @@ assert env.output.all_text == "..."
 
 ## 疑难排解
 
-- **Module not found**。 `module:` 路径是相对于Creature目录。如果会有歧义就用绝对路径。
+- **Module not found**。 `module:` 路径是相对于生物目录。如果会有歧义就用绝对路径。
 - **工具没有出现在 prompt 里**。 跑 `kt info path/to/creature`。八成是被默默拒绝了，请确认 YAML 的 `class:` 值有对上模组里实际的 class 名称。(YAML key 是 `class`，不是 `class_name`；只有插件为了向后兼容也接受 `class_name`，tools/inputs/outputs/triggers/sub-agents 都必须用 `class`。)
 - **`needs_context=True` 但测试里 `context` 是 `None`**。 `TestAgentBuilder` 会提供 context；如果要用频道或草稿区，确认你有调用 `.with_session(...)`。
 - **触发器不会 resume**。 在类别将 `resumable = True` 并实作 `to_resume_dict()`。

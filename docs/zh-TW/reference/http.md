@@ -51,7 +51,7 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 | `POST /api/setup/detect` | 在主機上尋找登入、key 與模型伺服器，再回傳同樣的內容。 |
 | `POST /api/setup/connect` | 檢查一個選擇，模型回答之後才儲存。內容：`{kind, provider?, key?, base_url?, model?, same_computer?}`。指定另一個應用程式的登入，就是允許 KT 讀取它。以 JSON 行串流：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最後是 `models`、`problem` 或 `done`。關閉連線即取消。 |
 | `POST /api/setup/code` | 交出登入頁面顯示的代碼：`{attempt, code}`。 |
-| `POST /api/setup/approvals` | creature 改東西之前是否先詢問：`{choice}` 為 `ask` 或 `free`。`free` 對正在執行的 creature 也生效。 |
+| `POST /api/setup/approvals` | 生物改東西之前是否先詢問：`{choice}` 為 `ask` 或 `free`。`free` 對正在執行的生物也生效。 |
 | `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`；不填就用設定時接上的那隻。回傳 `{creature, folder, message}`。 |
 | `GET /api/setup/tutorial` | 練習用的工作階段與目前這一課：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
 | `POST /api/setup/tutorial` | 教學的一步：`{action, demo?, lesson?}`。`start` 開啟練習的工作階段，`act` 做這一課的動作，`done` 標記 `lesson` 完成，`next` 到下一課，`leave` 結束，`remove` 刪除練習資料夾。回傳同樣的內容；`act` 之後 `todo` 是 `{session_id, send, open, card}`：要送給生物的訊息，或要顯示的東西，`card` 為 `{title, lines}`。 |
@@ -66,7 +66,7 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 | 路由 | |
 |---|---|
 | `GET /api/audit` | `{findings, silent}`。每一項是 `{id, level, values, items, fix, title, meaning, node}`：`level` 為 `others`（別人用得到）或 `owner`；`items` 指出是哪裡；`node` 是已連線的機器，主機本身為空。`silent` 列出沒有回應的機器。 |
-| `POST /api/audit/ask` | `{node?}` 上的新工作階段，在 creature 改東西之前先詢問。 |
+| `POST /api/audit/ask` | `{node?}` 上的新工作階段，在生物改東西之前先詢問。 |
 | `POST /api/audit/forget` | 工作階段對一個一律允許的工具再次詢問：`{node?, creature, tool}`。 |
 | `PUT /api/auth/admin/registration` | 誰能建立帳戶，存在 `config.toml`；需要管理員角色：`{mode}` 為 `open`、`invite_only` 或 `admin_only`。 |
 
@@ -481,10 +481,10 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 ---
 
-### 執行中 creature 的模組
+### 執行中生物的模組
 
-模組是執行中 creature 可在執行時設定的部分：外掛、provider 原生工具（`native_tool`）或一般工具（`tool`）。
-`{creature_id}` 接受 creature id、其顯示名稱，或該生物在工作階段恢復之前用過的 id。
+模組是執行中生物可在執行時設定的部分：外掛、provider 原生工具（`native_tool`）或一般工具（`tool`）。
+`{creature_id}` 接受生物 id、其顯示名稱，或該生物在工作階段恢復之前用過的 id。
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/modules`
 
@@ -510,7 +510,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 #### `POST /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/toggle`
 
-切換模組。外掛的回應為 `{"name", "enabled"}`。對 `tool` / `native_tool`，會為此 creature
+切換模組。外掛的回應為 `{"name", "enabled"}`。對 `tool` / `native_tool`，會為此生物
 關閉或開啟該工具（對模型隱藏、呼叫時拒絕、隨工作階段儲存），並回傳
 `{"name": "lab_query", "enabled": false, "warning": ""}`；關閉框架工具（`info`、`skill`、
 `send_channel`、`group_send`）時 `warning` 不為空。找不到該類型與名稱的模組時回傳 404
@@ -539,7 +539,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 變更它的上限：body 為 `limit`（這隻生物；特權生物回 400）、`first` 與／或 `ratio`（整條線）。數量是從 0 起的整數或 `"unlimited"`，`ratio` 為 0 到 1，`"default"` 清除設定。回傳 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 變更頻道：body 為 `description` 與／或 `closed`。回傳該頻道。 |
 
-### 執行中 creature 的 job
+### 執行中生物的 job
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output`
 
@@ -552,18 +552,18 @@ job 不存在時回傳 404。
 
 ---
 
-### 珍珠：creature 做出來的東西，帶版本
+### 珍珠：生物做出來的東西，帶版本
 
-珍珠是 creature 做的網頁（`show_app`）或圖片（`canvas_image`）。每次改動都是一個
+珍珠是生物做的網頁（`show_app`）或圖片（`canvas_image`）。每次改動都是一個
 版本，保存在工作階段裡。基礎路徑是
 `/api/sessions/{session_id}/creatures/{creature_id}/pearls`。
 
 | 方法 + 路徑 | 用途 |
 |---|---|
-| `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`，舊版本在前。creature 沒有工作階段時 `recorded` 為 `false`。Query `branch_view`：JSON 物件 `{"<turn>": <branch>}`；不給則用 creature 目前選取的分支。 |
+| `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`，舊版本在前。生物沒有工作階段時 `recorded` 為 `false`。Query `branch_view`：JSON 物件 `{"<turn>": <branch>}`；不給則用生物目前選取的分支。 |
 | `GET {base}/{pearl_id}/versions/{version_id}` | 一個版本。網頁帶有 `html`、`data`、`allowed_hosts` 和 `state`。 |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | 內容檔案。內容不會改變，可以快取。 |
-| `GET /api/sessions/{session_id}/pearls` | 一次取得工作階段中所有 creature 的清單：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。幾秒內讀不到的 creature 不會列出。 |
+| `GET /api/sessions/{session_id}/pearls` | 一次取得工作階段中所有生物的清單：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。幾秒內讀不到的生物不會列出。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把該版本追加為最新版本，回傳更新後的清單。已經是最新版本時回傳 `409`。 |
 
 版本包含 `version_id`、`number`、`title`、`media_type`、`size`、`made_by`
@@ -730,7 +730,7 @@ Drive sidecar（`<name>.kohakutr.drives`）讀取而不 resume 它。列是遮�
 | `422` | 註冊項被停用 / 不相容 / 未找到，或無效轉換 |
 | `404` | Drive / session 未找到 |
 | `400` | body 格式錯誤 |
-| `429` | 背壓（超出每圖 / 每 creature 限制） |
+| `429` | 背壓（超出每圖 / 每生物限制） |
 
 錯誤 body 和其他路由一樣是 `{"detail": "<message>"}`。
 
@@ -772,10 +772,10 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 - Query 參數：`path` (必填)、`session` 與 `creature` (選填，須一起提供)。
 - Response：`{"path", "content", "size", "modified", "language"}`。
 
-提供 `session` 與 `creature` 時，讀取範圍限於該 creature：`path` 可以相對於其工作目錄，
+提供 `session` 與 `creature` 時，讀取範圍限於該生物：`path` 可以相對於其工作目錄，
 也可以是該工作階段的 artifact URL；範圍外的路徑（經由 `..`、連結、網路共用或 URL）以 `outside` 拒絕，
-超過 2 MB 的文字以 `too_large` 拒絕。creature 只在發出請求的使用者自己的 engine 中尋找，
-檔案在執行該 creature 的機器上讀取。
+超過 2 MB 的文字以 `too_large` 拒絕。生物只在發出請求的使用者自己的 engine 中尋找，
+檔案在執行該生物的機器上讀取。
 
 ### `GET /api/files/raw`
 
@@ -834,8 +834,8 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 ### `GET /api/sessions/{session_id}/creatures/{creature_id}/changes`
 
-列出 creature 工作目錄中與最近一次提交不同的檔案，不論是否已暫存，也包含新檔案。
-在執行該 creature 的機器上讀取；不會改動儲存庫，也不會執行儲存庫設定裡指定的任何程式。
+列出生物工作目錄中與最近一次提交不同的檔案，不論是否已暫存，也包含新檔案。
+在執行該生物的機器上讀取；不會改動儲存庫，也不會執行儲存庫設定裡指定的任何程式。
 
 Query 參數：`root` (選用)：`repos` 中的另一個儲存庫。
 
@@ -857,7 +857,7 @@ Query 參數：`root` (選用)：`repos` 中的另一個儲存庫。
 - `repos` 也列出連結的 worktree、submodule 與巢狀儲存庫 (`kind`：`main`、`worktree`、`submodule`、`nested`)。
 - 沒有可比較的對象時，`base` 為 `null`，`reason` 為 `not_a_repository`、`no_git`、
   `no_working_dir`、`timeout`、`unsupported` 或 `failed`。
-- 錯誤：`root` 在工作區之外 → `400`；未知 creature → `404`。
+- 錯誤：`root` 在工作區之外 → `400`；未知生物 → `404`。
 
 ### `GET /api/sessions/{session_id}/creatures/{creature_id}/diff`
 
@@ -980,7 +980,7 @@ Response：`{"status": "deleted", "name"}`。
 
 - `values` 預設為 `{}`，只更新指定選項欄位，保留其他欄位和元件；巢狀物件按整個欄位取代。
 - `enabled` 選填，僅支援外掛。
-- 預設值只用於新建 Studio 工作階段；Creature 明確設定優先，既有工作階段不變。
+- 預設值只用於新建 Studio 工作階段；生物明確設定優先，既有工作階段不變。
 - 啟用管理員驗證時，需要 `X-Admin-Token` 請求標頭。
 
 傳回 `{"options": {...}, "enabled": true | false | null}`。無效選項在儲存前拒絕。

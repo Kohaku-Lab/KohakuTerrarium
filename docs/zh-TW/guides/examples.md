@@ -33,7 +33,7 @@ kt run examples/agent-apps/<name>
 | `compact_test` | 壓縮壓力測試 | 小型上下文 + 自動壓縮，用來驗證壓縮流程 |
 | `web_tester` | 瀏覽器 QA | `browser` 外掛限定只連 `localhost`，用來檢查本機網頁應用程式；見[瀏覽器](browser.md) |
 
-相關指南：[Creatures](creatures.md)、[Configuration](configuration.md)。
+相關指南：[生物](creatures.md)、[Configuration](configuration.md)。
 
 ## `examples/terrariums/`：多代理生態瓶設定
 
@@ -41,13 +41,13 @@ kt run examples/agent-apps/<name>
 kt run examples/terrariums/<name> --mode tui
 ```
 
-| Terrarium | 拓樸 | 生物 |
+| 生態瓶 | 拓樸 | 生物 |
 |---|---|---|
 | `novel_terrarium` | 帶回饋的管線 | brainstorm → planner → writer |
 | `code_review_team` | 帶關卡的迴圈 | developer、reviewer、tester |
 | `research_assistant` | 星狀加協調者 | coordinator + searcher + analyst |
 
-相關指南：[Terrariums](terrariums.md)。
+相關指南：[生態瓶](terrariums.md)。
 
 ## `examples/plugins/`：外掛 hooks
 

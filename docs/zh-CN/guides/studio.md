@@ -66,7 +66,7 @@ async with Studio() as studio:
 
 这会创建一个空引擎。用 `studio.sessions` 添加会话。
 
-### 单个生物
+### 单只生物
 
 ```python
 studio = await Studio.with_creature("@kt-biome/creatures/general")
@@ -91,7 +91,7 @@ finally:
     await studio.shutdown()
 ```
 
-配方创建一张图 / 一个会话，包含 terrarium 配置里声明的所有生物
+配方创建一张图 / 一个会话，包含生态瓶配置里声明的所有生物
 (creature)。该会话是完整注册的：有会话存储、能按名字出现在
 `studio.sessions.list()` 里、之后可恢复，和 `start_terrarium` 走的
 是同一条路。
@@ -116,7 +116,7 @@ async with Studio() as studio:
 ## 活动会话
 
 Studio 把一张活动的 `Terrarium` 图称为**会话**。单生物的图是
-creature 会话；配方图是 terrarium 会话。
+生物会话；配方图是生态瓶会话。
 
 ```python
 async with Studio() as studio:
@@ -156,7 +156,7 @@ for item in studio.sessions.list():
 handle = studio.sessions.get(session.session_id)
 ```
 
-在会话里找一个生物：
+在会话里找一只生物：
 
 ```python
 creature = studio.sessions.find_creature(session.session_id, "swe")
@@ -353,7 +353,7 @@ finally:
 
 ## 挂载策略
 
-询问某个生物或会话适合哪些挂载模式：
+询问某只生物或会话适合哪些挂载模式：
 
 ```python
 policies = studio.attach.policies_for_creature(cid)
@@ -440,13 +440,13 @@ async with Studio() as studio:
 
 ## 常见误区
 
-- **把 Studio 当成 Agent 用。**Studio 没有 LLM。它管理会话；跑 LLM
+- **把 Studio 当成 Agent 用。** Studio 没有 LLM。它管理会话；跑 LLM
   控制器的是引擎里的生物。
-- **忘了会话作用域。**生物级操作同时需要 `session_id` 和
+- **忘了会话作用域。** 生物级操作同时需要 `session_id` 和
   `creature_id`。
-- **脚本里一直开着 Studio 不关。**用 `async with Studio()`，或调用
+- **脚本里一直开着 Studio 不关。** 用 `async with Studio()`，或调用
   `await studio.shutdown()`。
-- **在 UI 里重新实现设置/包/会话逻辑。**调用 Studio 或委托给 Studio
+- **在 UI 里重新实现设置/包/会话逻辑。** 调用 Studio 或委托给 Studio
   的 HTTP 路由；不要复制那些策略。
 
 ## 另请参阅

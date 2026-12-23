@@ -639,8 +639,6 @@ async def _invite_an_outside_agent(shell: KtuiShell, app: App, url: str) -> None
         app.inject({"key": "i"})
         await _until(lambda: "enter: remove" in screen(), "who was invited")
         app.inject(*[{"key": "down"}] * 3, {"key": "enter"})
-        await _until(lambda: "Remove claude from the session?" in screen(), "the ask")
-        app.inject({"key": "y"})
         await _until(lambda: len(shell.entries) == 1, "the agent gone")
         await _until(lambda: "◇ claude" not in screen(), "and from the picture")
         call = {"name": "who", "arguments": {}}

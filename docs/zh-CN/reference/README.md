@@ -12,8 +12,8 @@ tags:
 
 ## 章节
 
-- [CLI 参考](cli.md)：`kt` 的所有子命令 (run、resume、login、install、list、info、model、embedding、search、terrarium、serve、app…)。
-- [配置参考](configuration.md)：Creature、Terrarium、LLM 配置、MCP 服务器、上下文压缩、插件、输出接线的所有字段。
+- [CLI 参考](cli.md)：`kt` 的所有子命令 (run、resume、login、install、list、info、model、embedding、search、生态瓶、serve、app…)。
+- [配置参考](configuration.md)：生物、生态瓶、LLM 配置、MCP 服务器、上下文压缩、插件、输出接线的所有字段。
 - [内置模块参考](builtins.md)：内置的工具、子代理、trigger、输入、输出的参数、行为与默认值。
 - [内建插件参考](builtin-plugins.md)：sandbox、budget、repeat_guard、permgate、compact.auto 的 hook、options、行为。
 - [Python API 参考](python.md)：`kohakuterrarium` 套件的公开接口：`Terrarium`、`Creature`、`Studio`、底层 `Agent`、`compose`、测试辅助工具。
