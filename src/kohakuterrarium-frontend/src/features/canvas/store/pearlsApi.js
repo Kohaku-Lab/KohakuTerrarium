@@ -37,6 +37,10 @@ export const pearlsAPI = {
   async make(scope, pearl) {
     return (await api.post(base(scope), pearl)).data
   },
+  /** Append `{based_on, content, title}` as the user's version; 409 when a newer one than `based_on` exists. */
+  async save(scope, pearlId, own) {
+    return (await api.post(`${base(scope)}/${encodeURIComponent(pearlId)}/versions`, own)).data
+  },
   /** Append the version as the newest one; returns the updated list. */
   async restore(scope, pearlId, versionId) {
     return (await api.post(`${one(scope, pearlId, versionId)}/restore`)).data

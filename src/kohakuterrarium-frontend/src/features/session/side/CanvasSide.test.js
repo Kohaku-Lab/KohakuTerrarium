@@ -11,6 +11,7 @@ vi.mock("@/features/canvas/store/pearlsApi", () => ({
     blob: vi.fn(),
     image: vi.fn(),
     restore: vi.fn(),
+    save: vi.fn(),
   },
 }))
 vi.mock("@/platform/clipboard/clipboardMedia", () => ({
@@ -48,6 +49,13 @@ const DiffView = {
 const CodeFileView = {
   props: ["text", "language"],
   template: "<pre data-test='code' :data-language='language'>{{ text }}</pre>",
+}
+
+const MonacoEditor = {
+  props: ["content", "language"],
+  emits: ["change", "save"],
+  template:
+    "<textarea data-test='monaco' :value='content' @input=\"$emit('change', $event.target.value)\" />",
 }
 
 let wrapper, canvas, ctx, chat
@@ -92,7 +100,7 @@ async function open(pearls, instance = {}) {
     },
   })
   wrapper = mount(Host, {
-    global: { stubs: { AppFrame, DiffView, CodeFileView, teleport: true } },
+    global: { stubs: { AppFrame, DiffView, CodeFileView, MonacoEditor, teleport: true } },
   })
   await flushPromises()
 }
@@ -162,6 +170,84 @@ describe("CanvasSide", () => {
     expect(at("code").text()).toBe("x = 1")
     expect(at("code").attributes("data-language")).toBe("python")
     expect(at("canvas-source").exists()).toBe(false)
+  })
+
+  describe("the user's own change", () => {
+    const doc = (...versions) => ({ ...page(...versions), kind: "doc" })
+    const pearlsNow = (...versions) => ({ recorded: true, pearls: [doc(...versions)] })
+    const text = { media_type: "text/markdown" }
+    const v1 = version(1, { kind: "made" }, text)
+    const v2 = version(2, { kind: "edited" }, { ...text, made_by: "user" })
+    beforeEach(() => {
+      pearlsAPI.version.mockImplementation(async (_scope, _pearl, id) => ({
+        text: `text of ${id}`,
+      }))
+    })
+
+    it("is saved as the next version, title too, and what is written stays until then", async () => {
+      await open([doc(v1)])
+      await click("canvas-edit")
+      expect(at("monaco").element.value).toBe("text of v1")
+      expect(at("canvas-edit").exists()).toBe(false)
+      expect(at("canvas-source").exists()).toBe(false)
+      await at("monaco").setValue("mine")
+      await at("pearl-edit-title").setValue("Our plan")
+      wrapper.unmount()
+      await open([doc(v1)])
+      expect(at("monaco").element.value).toBe("mine")
+
+      pearlsAPI.save.mockResolvedValue(pearlsNow(v1, v2))
+      await click("pearl-edit-save")
+      expect(pearlsAPI.save.mock.calls).toEqual([
+        [
+          { session: "g1", creature: "c1" },
+          "w1",
+          { based_on: "v1", content: "mine", title: "Our plan" },
+        ],
+      ])
+      expect(at("pearl-editor").exists()).toBe(false)
+      expect(at("pearl-doc").text()).toBe("text of v2")
+      await click("canvas-versions")
+      const mine = wrapper.findAll("[data-test='canvas-version']")[0]
+      expect(mine.find("b").text()).toBe("Changed")
+      expect(mine.text()).toContain("you")
+    })
+
+    it("asks which one to keep when the creature was faster", async () => {
+      await open([doc(v1)])
+      await click("canvas-edit")
+      await at("monaco").setValue("mine")
+      const theirs = version(2, { kind: "edited", edits: 1 }, text)
+      pearlsAPI.list.mockResolvedValue(pearlsNow(v1, theirs))
+      pearlsAPI.save.mockRejectedValueOnce({ response: { status: 409 } })
+      await click("pearl-edit-save")
+      expect(at("pearl-edit-behind").text()).toContain("alice made version 2")
+      expect(at("pearl-edit-save").attributes("disabled")).toBeDefined()
+      await click("pearl-edit-compare")
+      expect(at("diff").text()).toBe("text of v2|mine|markdown")
+      await click("pearl-edit-mine")
+      pearlsAPI.save.mockResolvedValue(pearlsNow(v1, theirs, version(3, { kind: "edited" }, text)))
+      await click("pearl-edit-save")
+      expect(pearlsAPI.save.mock.lastCall[2]).toMatchObject({ based_on: "v2", content: "mine" })
+      expect(at("canvas-versions").text()).toBe("Version 3")
+    })
+
+    it("can be dropped, and is not offered where nothing can be saved", async () => {
+      await open([doc(v1)], { state: "paused" })
+      expect(at("canvas-edit").exists()).toBe(false)
+      wrapper.unmount()
+      await open([doc(v1, v2)])
+      await click("canvas-edit")
+      await at("monaco").setValue("  ")
+      await click("pearl-edit-save")
+      expect(pearlsAPI.save).not.toHaveBeenCalled()
+      await click("pearl-edit-cancel")
+      expect(at("pearl-doc").text()).toBe("text of v2")
+      await click("canvas-versions")
+      await wrapper.findAll("[data-test='canvas-version']")[1].trigger("click")
+      await flushPromises()
+      expect(at("canvas-edit").exists()).toBe(false)
+    })
   })
 
   it("compares the data when two versions share one page", async () => {
