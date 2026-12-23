@@ -554,6 +554,29 @@ async def test_a_new_host_corrects_what_a_machine_was_told_before():
         assert machine_links(engines["w1"], info.graph_id) == {}
 
 
+async def test_a_machine_that_left_while_it_was_told_is_told_again(monkeypatch):
+    async with two_workers() as (service, engines, _w1, _w2):
+        info = await service.add_creature(AgentConfig(name="lead"), on_node="w1")
+        await service.group.kin.settled()
+        service.group.kin.forget("w1")
+        stale = {"machines": ["w2"], "creator": "", "has_team": True}
+        ask, restarts = service.node_call, ["w1"]
+
+        async def restarted_meanwhile(*args, node, **kwargs):
+            answer = await ask(*args, node=node, **kwargs)
+            if node in restarts:
+                restarts.remove(node)
+                engines[node]._kin_elsewhere = {info.creature_id: stale}
+                service.group.kin.forget(node)
+            return answer
+
+        monkeypatch.setattr(service, "node_call", restarted_meanwhile)
+        await service.list_creatures()
+        await service.group.kin.settled()
+        assert restarts == []
+        assert machine_links(engines["w1"], info.graph_id) == {}
+
+
 async def test_what_cannot_start_leaves_nothing(scout, tmp_path):
     async with lead_on_w1() as (service, engines, lead):
         why = await refusal(lead, ADD, config_path=scout, machine="w9")

@@ -50,7 +50,7 @@ class KinAcrossMachines:
         self._orphans: list[Orphan] = []
 
     def forget(self, node: str) -> None:
-        """A machine that left is told anew when it is back."""
+        """Tell a machine anew, also when it is being told at this moment."""
         self._told.pop(node, None)
 
     def follow(self) -> None:
@@ -200,7 +200,7 @@ class KinAcrossMachines:
             if not waiting:
                 return
             node, service = waiting[0], self._service
-            kin = self._now[node]
+            kin = self._told[node] = self._now[node]
             call = service.node_call(KIN, {"kin": kin}, node=node, timeout=TELL_SECONDS)
             try:
                 await while_heard(service._host, node, call)
@@ -209,8 +209,7 @@ class KinAcrossMachines:
             except Exception as exc:  # noqa: BLE001 - it is told after the next list
                 logger.info("machine not told of its kin", node=node, error=str(exc))
                 failed.add(node)
-                continue
-            self._told[node] = kin
+                self.forget(node)
 
     async def _hand_over(self, orphan: "Orphan") -> None:
         """Have the machine of a child give it to the heir of its creator."""
