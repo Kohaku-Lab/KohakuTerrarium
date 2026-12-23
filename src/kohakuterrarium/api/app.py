@@ -100,6 +100,7 @@ from kohakuterrarium.api.routes.catalog import (
 from kohakuterrarium.api.routes.catalog import validate as catalog_validate
 from kohakuterrarium.api.routes.catalog import workspace as catalog_workspace
 from kohakuterrarium.api.routes.identity import api_keys as identity_api_keys
+from kohakuterrarium.api.routes.identity import audit as identity_audit
 from kohakuterrarium.api.routes.identity import codex as identity_codex
 from kohakuterrarium.api.routes.identity import grok as identity_grok
 from kohakuterrarium.api.routes.identity import config_files as identity_config_files
@@ -885,6 +886,7 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     # Identity configuration remains under ``/api/settings`` to match the
     # frontend settings contract.
     app.include_router(identity_llm.router, prefix="/api/settings", tags=["identity"])
+    app.include_router(identity_audit.router, prefix="/api/audit", tags=["identity"])
     app.include_router(
         identity_module_defaults.router, prefix="/api/settings", tags=["identity"]
     )

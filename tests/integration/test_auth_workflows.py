@@ -67,6 +67,7 @@ from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAtt
 from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
 )
+from kohakuterrarium.laboratory.adapters.terrarium.node import TerrariumNodeAdapter
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
@@ -444,6 +445,37 @@ class TestAuthIntegration:
                     headers={**host_bearer, **extra},
                 )
                 assert r.status_code not in (401, 403)
+
+            # ── 9b. Open registration shows on the audit page, whose button ends it
+            def opened():
+                r = client.get("/api/audit", headers=host_bearer)
+                assert r.status_code == 200, r.text
+                return {finding["id"] for finding in r.json()["findings"]}
+
+            def registration(mode):
+                r = client.put(
+                    "/api/auth/admin/registration",
+                    json={"mode": mode},
+                    headers=host_bearer,
+                )
+                assert r.status_code == 200, r.text
+
+            assert "accounts.open_registration" not in opened()
+            registration("open")
+            assert "accounts.open_registration" in opened()
+            visitor = {"username": "visitor", "password": "x"}
+            for status in (200, 400):
+                r = client.post(
+                    "/api/auth/register",
+                    json=visitor,
+                    headers={**host_bearer, "Cookie": "kt_session=none"},
+                )
+                assert r.status_code == status, r.text
+                client.cookies.clear()
+                client.cookies["kt_session"] = operator_cookie
+                registration("invite_only")
+                visitor = {"username": "latecomer", "password": "x"}
+            assert "accounts.open_registration" not in opened()
 
             # ── 10. Rotate host token via admin route ────────────────
             r = client.post(
@@ -839,6 +871,7 @@ async def _run_creatures_on(worker, session_dir):
     engine = Terrarium()
     attacher = WorkerSessionAttacher(engine, worker, session_dir=session_dir)
     TerrariumRuntimeAdapter(engine, worker, session_attacher=attacher)
+    TerrariumNodeAdapter(engine, worker)
     TerrariumSessionAdapter(engine, worker)
     TerrariumBroadcastAdapter(engine, worker)
     return engine, attacher
@@ -911,6 +944,16 @@ def _lists_name_who_started(client, host, engine, config):
     eventually(people["alice"], [graph.graph_id])
     eventually(people["carol"], [graph.graph_id])
     eventually(people["operator"], [hers, theirs, f"{hers}-copy"])
+
+    # The operator reads which creatures of a machine never ask; other users do not.
+    refused = client.get("/api/audit", headers=people["alice"])
+    assert refused.headers["X-Auth-Required"] == "admin"
+    audit = client.get("/api/audit", headers=people["operator"]).json()
+    assert audit["silent"] == []
+    [free] = [f for f in audit["findings"] if f["id"] == "creatures.free"]
+    assert free["node"] == "w1"
+    assert {item["creature"] for item in free["items"]} == set(pair)
+    assert {item["session"] for item in free["items"]} == {graph.graph_id}
 
 
 class _FastSleepAsyncio:

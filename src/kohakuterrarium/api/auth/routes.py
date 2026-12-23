@@ -633,16 +633,14 @@ def admin_revoke_invitation(
 # Administrative host and admin token rotation.
 
 
-def _rotate_token_in_config(field: str, request_app) -> str:
-    """Persist a generated token and replace the live auth snapshot.
+def _change_auth(request_app, **changes: object) -> None:
+    """Persist auth settings and replace the live auth snapshot.
 
-    CLI and API rotation share one writer. Unsupported TOML shapes become an explicit
-    client error, and successful rotation affects the next middleware decision without
-    requiring process restart.
+    CLI and API share one writer. Unsupported TOML shapes become an explicit client
+    error, and the change affects the next middleware decision without a restart.
     """
-    new_token = secrets.token_hex(32)
     try:
-        write_auth_section({field: new_token})
+        write_auth_section(changes)
     except ValueError as e:
         raise HTTPException(
             status_code=400,
@@ -657,12 +655,15 @@ def _rotate_token_in_config(field: str, request_app) -> str:
                 "writer_error": str(e),
             },
         ) from e
-    # Replace only the rotated field while preserving the immutable policy snapshot.
     cached = getattr(request_app.state, "auth_config", None)
     if isinstance(cached, AuthConfig):
-        request_app.state.auth_config = dataclasses.replace(
-            cached, **{field: new_token}
-        )
+        request_app.state.auth_config = dataclasses.replace(cached, **changes)
+
+
+def _rotate_token_in_config(field: str, request_app) -> str:
+    """Store a generated token as ``field`` and require it from now on."""
+    new_token = secrets.token_hex(32)
+    _change_auth(request_app, **{field: new_token})
     return new_token
 
 
@@ -720,6 +721,25 @@ def admin_rotate_admin_token(
     new_token = _rotate_token_in_config("admin_token", request.app)
     logger.info("auth: admin_token rotated via API by admin")
     return {"token": new_token, "field": "admin_token"}
+
+
+class RegistrationRequest(BaseModel):
+    """How new accounts come about."""
+
+    mode: Literal["open", "invite_only", "admin_only"]
+
+
+@router.put("/admin/registration")
+def admin_set_registration(
+    req: RegistrationRequest,
+    request: Request,
+    actor: User = Depends(get_current_user),
+) -> dict[str, str]:
+    """Choose who may make an account, from the next request on."""
+    _require_admin(actor)
+    _change_auth(request.app, registration=req.mode)
+    logger.info("auth: registration changed", mode=req.mode)
+    return {"mode": req.mode}
 
 
 __all__ = ["router"]

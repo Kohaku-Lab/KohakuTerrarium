@@ -1,0 +1,47 @@
+"""The English words of each finding: a title, and what it means."""
+
+TEXTS: dict[str, tuple[str, str]] = {
+    "reach.no_login": (
+        "Other computers can open KohakuTerrarium without a login",
+        "It listens on {address}. Anyone who can reach this address can run "
+        "commands on this computer.",
+    ),
+    "accounts.open_registration": (
+        "Anyone who can open the page can make an account",
+        "Registration is open. With an invitation link you decide who joins.",
+    ),
+    "approvals.off": (
+        "New sessions do not ask before creatures change something",
+        "Files are changed and commands run without a question to you.",
+    ),
+    "creatures.free": (
+        "Running creatures that change things without asking",
+        "They change files and run commands without a question to you.",
+    ),
+    "approvals.remembered": (
+        "Tools you always allow",
+        "In these sessions the tool is no longer asked about.",
+    ),
+    "packages.full_access": (
+        "Installed packages can do everything KohakuTerrarium can",
+        "Their code runs without a limit, also with your keys and files. Keep only "
+        "the ones you trust.",
+    ),
+    "packages.untried": (
+        "Packages not tried with this version",
+        "Their authors have not tried them with this KohakuTerrarium. They may work "
+        "all the same; look for an update when something is wrong.",
+    ),
+    "sandbox.commands": (
+        "The sandbox does not hold back commands on this computer",
+        "Only macOS and newer Linux can confine a command. Here the sandbox checks "
+        "the file and web tools, but not what a shell command does.",
+    ),
+    "browser.own_servers": (
+        "Browsers that may open KohakuTerrarium itself",
+        "A web page the creature visits could then control KohakuTerrarium. Turn "
+        "allow_host_api off in the options of the browser plugin.",
+    ),
+}
+
+__all__ = ["TEXTS"]

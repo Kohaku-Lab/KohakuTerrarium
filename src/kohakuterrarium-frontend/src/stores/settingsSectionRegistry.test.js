@@ -7,7 +7,7 @@ import {
   visibleSettingsSections,
 } from "@/stores/settingsSectionRegistry"
 
-const SHARED = ["mcp", "models", "modules", "providers", "runtime", "storage"]
+const SHARED = ["audit", "mcp", "models", "modules", "providers", "runtime", "storage"]
 const shown = () => visibleSettingsSections().map((section) => section.id)
 
 beforeEach(() => {

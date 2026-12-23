@@ -326,6 +326,10 @@ so a DB leak cannot be replayed.
 
 ## Threat model
 
+**Settings → Check** lists what a host leaves open at the moment, such as a server
+others reach without a login or open registration, with a button for each.
+`kt doctor` prints the same list.
+
 | Threat | Defended by |
 |---|---|
 | LAN neighbour scanning a port and calling the API | L2 |

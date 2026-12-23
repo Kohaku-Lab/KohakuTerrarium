@@ -551,6 +551,12 @@ class SandboxPlugin(BasePlugin):
         """The network level in force: ``allow`` or ``deny``."""
         return self._profile.network if self._enabled else "allow"
 
+    def leaves_commands_free(self) -> bool:
+        """Whether this policy is on and yet no system rule holds back a command."""
+        if not self._enabled or self._audit or self._os_enforce == "require":
+            return False
+        return self._os_enforce == "off" or confinement_backend() is None
+
     def requires_os_confinement(self) -> bool:
         """Whether every spawned process must run under kernel confinement."""
         return self._enabled and not self._audit and self._os_enforce == "require"

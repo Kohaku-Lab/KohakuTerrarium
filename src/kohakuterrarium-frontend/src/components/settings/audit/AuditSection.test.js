@@ -1,0 +1,135 @@
+import { flushPromises, mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+vi.mock("@/utils/auditApi", () => ({
+  auditAPI: { read: vi.fn(), ask: vi.fn(), forget: vi.fn(), inviteOnly: vi.fn() },
+}))
+vi.mock("@/utils/externalLinks", async (original) => ({
+  ...(await original()),
+  openExternal: vi.fn(),
+}))
+
+import { useAuditStore } from "@/stores/audit"
+import { useAuthStore } from "@/stores/auth"
+import { useTabsStore } from "@/stores/tabs"
+import { auditAPI } from "@/utils/auditApi"
+import { openExternal } from "@/utils/externalLinks"
+import AuditSection from "./AuditSection.vue"
+
+const finding = (id, more = {}) => ({
+  id,
+  node: "",
+  level: "owner",
+  values: {},
+  items: [],
+  fix: "",
+  title: "host title",
+  meaning: "host meaning",
+  ...more,
+})
+const REACH = finding("reach.no_login", {
+  level: "others",
+  values: { address: "0.0.0.0" },
+  fix: "guide",
+})
+
+async function show(findings, silent = []) {
+  auditAPI.read.mockResolvedValue({ findings, silent })
+  const page = mount(AuditSection, { props: { title: "Check" } })
+  await flushPromises()
+  return page
+}
+const row = (page, id) => page.get(`[data-finding="${id}"]`)
+
+beforeEach(() => {
+  localStorage.clear()
+  setActivePinia(createPinia())
+  vi.clearAllMocks()
+  Object.values(auditAPI).forEach((call) => call.mockResolvedValue({}))
+})
+
+describe("AuditSection", () => {
+  it("says what each thing means, and uses the host's words for one it does not know", async () => {
+    const page = await show([REACH, finding("made.later", { node: "gpu" })], ["pi"])
+    expect(row(page, "reach.no_login").text()).toContain("0.0.0.0")
+    expect(row(page, "reach.no_login").text()).not.toContain("host title")
+    expect(row(page, "made.later").text()).toContain("host title")
+    expect(row(page, "made.later").text()).toContain("gpu")
+    expect(row(page, "made.later").find("button").exists()).toBe(false)
+    expect(page.find('[data-test="audit-none-others"]').exists()).toBe(false)
+    expect(page.get('[data-test="audit-silent"]').text()).toContain("pi")
+    await row(page, "reach.no_login").get("button").trigger("click")
+    expect(openExternal.mock.calls[0][0]).toMatch(/docs\/en\/guides\/authentication\.md$/)
+  })
+
+  it("says when nothing is open to others, and only once it knows", async () => {
+    auditAPI.read.mockRejectedValue(new Error("no route"))
+    const page = mount(AuditSection, { props: { title: "Check" } })
+    await flushPromises()
+    expect(page.find('[data-test="audit-none-others"]').exists()).toBe(false)
+    expect(page.get('[role="alert"]').text()).toContain("no route")
+    auditAPI.read.mockResolvedValue({ findings: [], silent: [] })
+    await page.get('[data-test="audit-reload"]').trigger("click")
+    await flushPromises()
+    expect(page.find('[data-test="audit-none-others"]').exists()).toBe(true)
+    expect(page.find('[role="alert"]').exists()).toBe(false)
+  })
+
+  it("closes one thing and looks again", async () => {
+    const page = await show([
+      finding("approvals.off", { fix: "ask", node: "gpu" }),
+      finding("accounts.open_registration", { fix: "invite_only", level: "others" }),
+      finding("approvals.remembered", {
+        fix: "forget",
+        items: [{ label: "bash", detail: "alice", tool: "bash", creature: "c1", session: "g1" }],
+      }),
+    ])
+    const check = vi.spyOn(useAuthStore(), "check").mockResolvedValue({})
+    const press = async (id) => {
+      await row(page, id).get("[data-fix]").trigger("click")
+      await flushPromises()
+    }
+    await press("approvals.off")
+    expect(auditAPI.ask).toHaveBeenCalledWith("gpu")
+    await press("accounts.open_registration")
+    expect(auditAPI.inviteOnly).toHaveBeenCalled()
+    expect(check).toHaveBeenCalled()
+    await press("approvals.remembered")
+    expect(auditAPI.forget).toHaveBeenCalledWith({ node: "", creature: "c1", tool: "bash" })
+    expect(auditAPI.read).toHaveBeenCalledTimes(4)
+  })
+
+  it("keeps the reason when closing failed", async () => {
+    const page = await show([finding("approvals.off", { fix: "ask" })])
+    auditAPI.ask.mockRejectedValue(new Error("disk full"))
+    await row(page, "approvals.off").get("[data-fix]").trigger("click")
+    await flushPromises()
+    expect(page.get('[role="alert"]').text()).toContain("disk full")
+    expect(page.find('[data-finding="approvals.off"]').exists()).toBe(true)
+  })
+
+  it("opens the session of a creature and the list of packages", async () => {
+    const items = [{ label: "alice", creature: "c1", session: "g1" }]
+    const packages = Array.from({ length: 8 }, (_, i) => ({ label: `p${i}` }))
+    const page = await show([
+      finding("creatures.free", { fix: "session", items }),
+      finding("packages.full_access", { fix: "library", items: packages }),
+    ])
+    const tabs = useTabsStore()
+    await row(page, "creatures.free").get("[data-fix]").trigger("click")
+    expect(tabs.activeId).toBe("attach:g1")
+    const list = row(page, "packages.full_access")
+    expect(list.findAll("li")).toHaveLength(6)
+    await list.get('[data-test="audit-more"]').trigger("click")
+    expect(list.findAll("li")).toHaveLength(8)
+    await list.get("[data-fix]").trigger("click")
+    expect(tabs.activeId).toBe("catalog")
+  })
+
+  it("counts as the look that clears the number", async () => {
+    await show([])
+    await show([REACH])
+    expect(useAuditStore().fresh).toEqual([])
+  })
+})

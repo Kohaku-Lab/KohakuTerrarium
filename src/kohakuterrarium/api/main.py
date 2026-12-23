@@ -36,8 +36,9 @@ if __name__ == "__main__":
     url, *notes = server_address_lines(app, args.host, args.port)
     print(f"KohakuTerrarium API server: {url}", *notes, sep="\n  ", flush=True)
     announce_host_api(args.port)
+    app.state.bound_host = args.host
     uvicorn.run(
-        "kohakuterrarium.api.main:app",
+        "kohakuterrarium.api.main:app" if args.reload else app,
         host=args.host,
         port=args.port,
         reload=args.reload,

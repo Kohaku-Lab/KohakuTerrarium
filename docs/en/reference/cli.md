@@ -239,7 +239,9 @@ comes back, nothing is changed. Exit codes: `0` connected, `1` failed or left,
 
 Check the setup: config folder, installed packages, terminal commands, desktop
 window support, and the default model. Exit code `0` only when every check
-passed.
+passed. After the checks it lists what is open: the same list as **Settings →
+Check**, read from the servers that run on this computer, or from the computer
+itself when none runs. The list never changes the exit code.
 
 ```
 kt doctor [target] [--llm NAME] [--ping]

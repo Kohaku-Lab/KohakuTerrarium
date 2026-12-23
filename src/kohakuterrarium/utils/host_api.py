@@ -96,6 +96,16 @@ def ports(*kinds: str) -> tuple[int, ...]:
     return tuple(sorted(found))
 
 
+def is_loopback(host: str) -> bool:
+    """Whether a server bound to ``host`` answers only this machine."""
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host.strip("[]")).is_loopback
+    except ValueError:
+        return False
+
+
 def is_own_server(address: IPAddress, port: int) -> bool:
     """Whether ``address:port`` is a KohakuTerrarium server on this machine."""
     return port in ports(API, LAB, MCP) and _is_this_machine(address)

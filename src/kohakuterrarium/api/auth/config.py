@@ -75,6 +75,11 @@ class AuthConfig:
     def multi_user_enabled(self) -> bool:
         return self.multi_user != "off"
 
+    @property
+    def guards_every_request(self) -> bool:
+        """Whether nobody gets past the page without a token or a login."""
+        return self.host_token_enabled or self.multi_user == "required"
+
     def as_capabilities_dict(self) -> dict[str, dict[str, object]]:
         """Return non-secret policy metadata for frontend authentication prompts."""
         return {

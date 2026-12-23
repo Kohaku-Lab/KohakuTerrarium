@@ -71,6 +71,18 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 | `POST /api/setup/dismiss`, `POST /api/setup/reopen` | Stop or start offering setup. |
 | `POST /api/setup/withdraw` | Stop using the login of another application: `{source}`. |
 
+## What is open
+
+The list of **Settings → Check**; with accounts it takes the admin role or the admin
+token. Nothing is refused because of a finding.
+
+| Route | |
+|---|---|
+| `GET /api/audit` | `{findings, silent}`. A finding is `{id, level, values, items, fix, title, meaning, node}`: `level` is `others` (other people can use it) or `owner`; `items` name where it holds; `node` is the connected machine, empty for the host. `silent` names machines that gave no answer. |
+| `POST /api/audit/ask` | New sessions of `{node?}` ask before creatures change something. |
+| `POST /api/audit/forget` | A session asks about a tool again that it always allows: `{node?, creature, tool}`. |
+| `PUT /api/auth/admin/registration` | Who may make an account, kept in `config.toml`; takes the admin role: `{mode}` is `open`, `invite_only` or `admin_only`. |
+
 ## Terrariums
 
 ### `POST /api/terrariums`

@@ -1,3 +1,4 @@
+import { useAuditStore } from "@/stores/audit"
 import { useAuthStore } from "@/stores/auth"
 import { useClusterStore } from "@/stores/cluster"
 import { hasDesktopHost } from "@/utils/hostBridge"
@@ -137,5 +138,16 @@ export const BUILTIN_SECTIONS = [
     keywords: ["config", "files", "paths", "yaml"],
     width: "wide",
     visible: mayChangeHost,
+  },
+  {
+    id: "audit",
+    labelKey: "audit.section",
+    descriptionKey: "audit.desc",
+    icon: "i-carbon-inspection",
+    group: "system",
+    order: 30,
+    keywords: ["audit", "security", "open", "permission", "approval", "login"],
+    visible: mayChangeHost,
+    badge: () => useAuditStore().fresh.length,
   },
 ]

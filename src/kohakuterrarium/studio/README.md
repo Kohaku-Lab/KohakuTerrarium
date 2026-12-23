@@ -55,6 +55,7 @@ studio/
 └── node/                      what runs where the creature lives (see below)
     ├── operations.py          the list of modules that offer operations
     ├── owners.py  find.py     plugin / tool / trigger pages; resolving an addressed creature
+    ├── audit.py               what a node leaves open, from `audit/` (one function per finding)
     └── attach/                chat, terminal, file_watch, input_ops, event_stream, pty/
 ```
 

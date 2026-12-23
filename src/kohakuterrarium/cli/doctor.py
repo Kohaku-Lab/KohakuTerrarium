@@ -2,7 +2,8 @@
 
 Thin CLI wrapper over :mod:`kohakuterrarium.validate`: same checks,
 raise-instead-of-warn semantics, rendered as a ✓/✗ report.  Exit code
-is 0 only when every executed check passed.
+is 0 only when every executed check passed; what is open is listed after
+the checks and changes nothing about it.
 """
 
 import asyncio
@@ -10,6 +11,7 @@ import importlib
 import importlib.util
 
 from kohakuterrarium import validate
+from kohakuterrarium.cli.open_things import open_things_lines
 from kohakuterrarium.cli.shims import shims_summary
 from kohakuterrarium.serving.desktop.webview_probe import (
     describe as describe_native_window,
@@ -160,6 +162,8 @@ def doctor_cli(
         print(line)
         all_ok = all_ok and ok
 
+    print()
+    print("\n".join(open_things_lines()))
     print()
     print("All checks passed." if all_ok else "Some checks FAILED — see above.")
     return 0 if all_ok else 1
