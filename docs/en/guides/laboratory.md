@@ -423,6 +423,10 @@ again by itself. Until then the host remembers what it runs:
   that names one of them is ignored, and new creatures get other ids.
 - A team that spans it is a team again as soon as it is back.
 - What was recorded meanwhile is sent to the host's mirror.
+- Channel messages and wired outputs for its creatures wait on the sender's
+  machine and arrive in order, each once, when it is back. After an hour they
+  are given up, and the sender of a channel message is told. They do not
+  outlive the sender's process.
 
 You need not wait for it: resume its session on another connected worker.
 The session belongs to that worker from then on. When the first one comes

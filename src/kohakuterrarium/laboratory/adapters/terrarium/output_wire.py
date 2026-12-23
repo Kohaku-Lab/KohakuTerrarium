@@ -9,8 +9,15 @@ import asyncio
 from collections.abc import Callable
 from typing import Any
 
+from kohakuterrarium.core.channel import generate_message_id
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
+from kohakuterrarium.laboratory._internal.client import (
+    RequestFailedError,
+    RequestRefusedError,
+)
+from kohakuterrarium.laboratory.adapters.delivery.held import Delivery, HeldMessages
+from kohakuterrarium.laboratory.adapters.delivery.seen import SeenMessages
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.utils.logging import get_logger
 
@@ -18,6 +25,9 @@ logger = get_logger(__name__)
 
 _NAMESPACE = "terrarium.output_wire"
 _MSG_INJECT = "inject"
+
+# The answer to an event whose target cannot be reached for now.
+_AWAY = {"delivered": False, "away": True}
 
 
 class TerrariumOutputWireAdapter:
@@ -30,11 +40,15 @@ class TerrariumOutputWireAdapter:
         *,
         name_cache: dict[str, set[tuple[str, str, str]]] | None = None,
         cluster_members: Callable[[str], set[str]] | None = None,
+        is_away: Callable[[str, set[str]], bool] | None = None,
     ) -> None:
         self._engine = engine
         self._messenger = messenger
         self._name_cache = name_cache if name_cache is not None else {}
         self._cluster_members = cluster_members or (lambda graph_id: {graph_id})
+        self._is_away = is_away or (lambda _name, _graph_ids: False)
+        self._held = HeldMessages(self._deliver, self._give_up)
+        self._seen = SeenMessages()
         register = getattr(messenger, "register_app_extension", None)
         if register is None:
             register = getattr(messenger, "register_handler", None)
@@ -44,6 +58,7 @@ class TerrariumOutputWireAdapter:
         engine._output_wire_adapter = self
 
     def detach(self) -> None:
+        self._held.close()
         if getattr(self._engine, "_output_wire_adapter", None) is self:
             self._engine._output_wire_adapter = None
         unregister = getattr(self._messenger, "unregister_app_extension", None)
@@ -67,6 +82,10 @@ class TerrariumOutputWireAdapter:
 
     def set_cluster_members(self, resolver: Callable[[str], set[str]]) -> None:
         self._cluster_members = resolver
+
+    def set_is_away(self, is_away: Callable[[str, set[str]], bool]) -> None:
+        """``is_away(name, graph_ids)``: whether an absent worker runs that creature."""
+        self._is_away = is_away
 
     def peer_for_target(
         self, target_name: str, *, graph_id: str | None = None
@@ -93,19 +112,38 @@ class TerrariumOutputWireAdapter:
         peer = self.peer_for_target(target_name, graph_id=source_graph_id)
         if peer is None or peer == self._node_id():
             return False
-        result = await self._request(
-            peer,
-            _MSG_INJECT,
-            {
-                "target_name": target_name,
-                "event": dict(event),
-                "source_creature_id": source_creature_id,
-                "source_graph_id": source_graph_id,
-                "hop": hop,
-                "peer": self._node_id(),
-            },
+        body = {
+            "target_name": target_name,
+            "event": dict(event),
+            "source_creature_id": source_creature_id,
+            "source_graph_id": source_graph_id,
+            "hop": hop,
+            "peer": self._node_id(),
+            "message_id": generate_message_id(),
+        }
+        outcome = await self._held.send((source_graph_id, target_name), (peer, body))
+        return outcome is Delivery.ARRIVED
+
+    async def _deliver(self, _target: Any, message: tuple[str, dict]) -> Delivery:
+        """Try once to hand an event to its target."""
+        peer, body = message
+        try:
+            result = await self._request(peer, _MSG_INJECT, body)
+        except (RequestRefusedError, RequestFailedError):
+            return Delivery.LOST
+        except Exception:
+            return Delivery.HELD
+        if result.get("delivered", False):
+            return Delivery.ARRIVED
+        return Delivery.HELD if result.get("away") else Delivery.LOST
+
+    def _give_up(self, _target: Any, message: tuple[str, dict]) -> None:
+        body = message[1]
+        logger.warning(
+            "output of a creature given up; its target stayed away",
+            source=body["source_creature_id"],
+            target=body["target_name"],
         )
-        return bool(result.get("delivered", False))
 
     async def _request(
         self, peer: str, msg_type: str, body: dict[str, Any]
@@ -156,7 +194,10 @@ class TerrariumOutputWireAdapter:
                 sender_node,
                 source_id,
             )
-            if source_identity not in self._name_cache.get(source_id, set()):
+            if not self._name_cache.get(source_id):
+                # Its worker is back and has not listed its creatures yet.
+                return _AWAY
+            if source_identity not in self._name_cache[source_id]:
                 return {"delivered": False, "error": "forged source identity"}
             event = body.get("event", {})
             event_source = event.get("source")
@@ -172,26 +213,34 @@ class TerrariumOutputWireAdapter:
                 for entry in self._name_cache.get(target_name, set())
                 if entry[0] in graph_ids
             }
+            if not entries and self._is_away(target_name, graph_ids):
+                return _AWAY
             if len(entries) != 1 or hop != 0:
                 return {
                     "delivered": False,
                     "error": "target not found or ambiguous",
                 }
             target_graph_id, peer, target_creature_id = next(iter(entries))
-            result = await self._request(
-                peer,
-                _MSG_INJECT,
-                {
-                    "target_name": target_name,
-                    "event": dict(body.get("event", {})),
-                    "source_creature_id": source_id,
-                    "source_graph_id": source_graph_id,
-                    "target_graph_id": target_graph_id,
-                    "target_creature_id": target_creature_id,
-                    "hop": 1,
-                    "peer": self._node_id(),
-                },
-            )
+            try:
+                result = await self._request(
+                    peer,
+                    _MSG_INJECT,
+                    {
+                        "target_name": target_name,
+                        "event": dict(body.get("event", {})),
+                        "source_creature_id": source_id,
+                        "source_graph_id": source_graph_id,
+                        "target_graph_id": target_graph_id,
+                        "target_creature_id": target_creature_id,
+                        "hop": 1,
+                        "peer": self._node_id(),
+                        "message_id": body.get("message_id", ""),
+                    },
+                )
+            except (RequestRefusedError, RequestFailedError):
+                raise
+            except Exception:
+                return _AWAY
             return {"delivered": bool(result.get("delivered", False))}
 
         if sender_node != "_host" or hop != 1:
@@ -202,6 +251,9 @@ class TerrariumOutputWireAdapter:
             target_graph_id, str
         ):
             return {"delivered": False, "error": "missing exact target identity"}
+        key = (source_graph_id, target_creature_id, body.get("message_id") or "")
+        if key[2] and key in self._seen:
+            return {"delivered": True}
         target_agent, local_graph_id = self._resolve_local_target(target_creature_id)
         if target_agent is None:
             return {"delivered": False, "error": "target not found locally"}
@@ -210,10 +262,11 @@ class TerrariumOutputWireAdapter:
         if not getattr(target_agent, "_running", False):
             return {"delivered": False, "error": "target not running"}
         event = _event_from_dict(dict(body.get("event", {})))
-        task = asyncio.create_task(
-            target_agent._process_event(event),
-            name=f"output-wire-{source_id}-to-{target_creature_id}",
-        )
+        with self._seen.taking(key):
+            task = asyncio.create_task(
+                target_agent._process_event(event),
+                name=f"output-wire-{source_id}-to-{target_creature_id}",
+            )
         task.add_done_callback(_log_delivery_error)
         return {"delivered": True}
 

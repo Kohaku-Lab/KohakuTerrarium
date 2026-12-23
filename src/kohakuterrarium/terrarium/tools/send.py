@@ -233,10 +233,13 @@ class SendChannelTool(BaseTool):
             "message_id": msg.message_id,
             "caller_graph_id": gctx.graph.graph_id,
         }
-        if missed := await nodes_not_reached(msg):
-            result["not_confirmed_by"] = missed
+        missed = await nodes_not_reached(msg)
+        if held := missed.get("held"):
+            result["held_for"] = held
             result["note"] = (
-                "The listeners on these machines may not have the message; "
-                "send it again when they are back."
+                "These machines are away. The message is delivered when they are "
+                "back; you are told if it is given up."
             )
+        if lost := missed.get("lost"):
+            result["not_delivered_to"] = lost
         return ok(result)

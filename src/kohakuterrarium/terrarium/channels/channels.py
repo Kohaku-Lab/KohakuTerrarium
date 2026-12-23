@@ -66,10 +66,18 @@ def register_drive_service(env: "Environment", service: Any) -> None:
     env.register(DRIVE_SERVICE_KEY, service)
 
 
-async def nodes_not_reached(message: Any) -> list[str]:
-    """The other nodes with listeners that did not confirm a sent channel message."""
+async def nodes_not_reached(message: Any) -> dict[str, list[str]]:
+    """The other machines with listeners that do not have a sent channel message yet.
+
+    Those it waits for are under ``held``, those that will not get it under ``lost``.
+    """
     forwarding = getattr(message, "_forwarding", None)
-    return [] if forwarding is None else await asyncio.shield(forwarding)
+    outcomes = {} if forwarding is None else await asyncio.shield(forwarding)
+    missed: dict[str, list[str]] = {}
+    for node, outcome in outcomes.items():
+        if outcome.value != "arrived":
+            missed.setdefault(outcome.value, []).append(node)
+    return missed
 
 
 def register_channel_in_environment(

@@ -16,6 +16,9 @@ router = APIRouter()
 async def lab_status(request: Request) -> dict[str, Any]:
     """Return lab mode, bind address, and the host's tracked client roster.
 
+    ``away`` lists the workers that were connected since the host started and are
+    not now, each with ``last_seen`` (seconds since the epoch) and its sessions.
+
     The route performs no worker round trips, so it is safe for frequent
     deployment-dashboard polling.
     """
@@ -27,7 +30,11 @@ async def lab_status(request: Request) -> dict[str, Any]:
             getattr(app.state, "lab_bind", None) if lab_mode != "standalone" else None
         ),
         "clients": [],
+        "away": [],
     }
+    record = getattr(app.state, "lab_record", None)
+    if record is not None:
+        out["away"] = record.absent_workers()
     host_engine = getattr(app.state, "lab_host_engine", None)
     if host_engine is None:
         return out
@@ -51,5 +58,6 @@ async def lab_status(request: Request) -> dict[str, Any]:
             roster[node_id] = {"node_id": node_id}
 
     out["clients"] = list(roster.values())
+    out["away"] = [one for one in out["away"] if one["node_id"] not in roster]
     out["client_count"] = len(roster)
     return out

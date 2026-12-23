@@ -5,9 +5,12 @@ back. A graph the user resumed on another worker belongs there from then on, als
 against the worker that ran it before.
 """
 
+import time
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
+
+from kohakuterrarium.terrarium.multi_node.cluster import groups_of
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
@@ -36,6 +39,10 @@ class HostRecord:
 
     # Creature or graph id -> (worker that is away, its graph).
     away: dict[str, tuple[str, str]] = field(default_factory=dict)
+    # Worker that is away -> when it left, in seconds since the epoch.
+    left: dict[str, float] = field(default_factory=dict)
+    # What the absent workers' creatures are called: name -> (graph, worker, creature).
+    names: dict[str, set[tuple[str, str, str]]] = field(default_factory=dict)
     resumed: dict[str, Resumed] = field(default_factory=dict)
     links: dict[Link, int] = field(default_factory=dict)
     subscriptions: dict[Subscription, int] = field(default_factory=dict)
@@ -44,10 +51,14 @@ class HostRecord:
 
     def leave(self, service: "MultiNodeTerrariumService", node_id: str) -> None:
         """Keep what the service knows of a worker that goes away."""
-        for entries in service._creature_name_cache.values():
-            for graph_id, node, creature_id in entries:
-                if node == node_id:
-                    self.away[creature_id] = self.away[graph_id] = (node, graph_id)
+        self.left[node_id] = time.time()
+        for name, entries in service._creature_name_cache.items():
+            here = {entry for entry in entries if entry[1] == node_id}
+            before = {e for e in self.names.pop(name, ()) if e[1] != node_id}
+            if here or before:
+                self.names[name] = here | before
+            for graph_id, node, creature_id in here:
+                self.away[creature_id] = self.away[graph_id] = (node, graph_id)
         refs = getattr(service, "_cluster_link_refs", {})
         for link in service._cluster_links:
             if any(node == node_id for node, _graph in link):
@@ -66,6 +77,8 @@ class HostRecord:
         Joins their teams again, and returns the worker of each graph that is back.
         """
         back = {}
+        for node in reports:
+            self.left.pop(node, None)
         for one, (node, graph) in list(self.away.items()):
             if node not in reports:
                 continue
@@ -96,6 +109,32 @@ class HostRecord:
     def holder(self, one: str) -> str | None:
         """The worker that is away with a creature or graph."""
         return self.away.get(one, (None,))[0]
+
+    def absent_workers(self) -> list[dict[str, Any]]:
+        """The workers that are away: when each was last seen, and its sessions."""
+        return [
+            {
+                "node_id": node,
+                "last_seen": at,
+                "sessions": sorted({g for n, g in self.away.values() if n == node}),
+            }
+            for node, at in sorted(self.left.items())
+        ]
+
+    def is_away(self, name: str, graph_ids: Collection[str]) -> bool:
+        """Whether an absent worker runs a creature called ``name`` in those graphs."""
+        return any(
+            graph in graph_ids and self.away.get(creature) == (node, graph)
+            for graph, node, creature in self.names.get(name, ())
+        )
+
+    def team_of(self, service: "MultiNodeTerrariumService", graph_id: str) -> set[str]:
+        """The graphs of one team, those of absent workers included."""
+        links = {*service._cluster_links, *self.links}
+        for members in groups_of(links).values():
+            if graph_id in members:
+                return members
+        return {graph_id}
 
     def is_elsewhere(self, graph_id: str, node_id: str) -> bool:
         """Whether the user resumed the graph on another worker than ``node_id``."""
