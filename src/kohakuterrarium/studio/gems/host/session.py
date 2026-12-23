@@ -48,6 +48,11 @@ class GemSession:
         return creature.graph_id if creature is not None else ""
 
     @property
+    def keeper(self) -> dict[str, str]:
+        """The Gem as the one who keeps the file of this session."""
+        return {"kind": "gem", "id": self._gem.id}
+
+    @property
     def creature(self) -> Any:
         """The creature of the Gem while its session is loaded."""
         return self._engine._creatures.get(self._gem.state.creature_id)
@@ -72,6 +77,11 @@ class GemSession:
             path = session_path(self._service, session_id) if session_id else ""
             if path and path != self._gem.state.session_path:
                 await self._keep(session_id)
+
+    def claim(self) -> None:
+        """Say whose file it is before the session is loaded."""
+        if self._gem.state.session_path:
+            keep(self._gem.state.session_path, self.keeper)
 
     def take_replaced(self) -> str:
         """Why it had to start a new session since the last call; mostly empty."""
@@ -105,7 +115,7 @@ class GemSession:
     async def _bring(self) -> None:
         path = self._gem.state.session_path
         if path and Path(path).exists():
-            await asyncio.to_thread(keep, path)
+            await asyncio.to_thread(keep, path, self.keeper)
             try:
                 session = await resume_session(self._service, path, restore_runs=False)
             except Exception as exc:  # noqa: BLE001 - a Gem goes on without its past
@@ -153,7 +163,7 @@ class GemSession:
         if path != state.session_path:
             release(state.session_path)
             state.session_path = path
-        await asyncio.to_thread(keep, path)
+        await asyncio.to_thread(keep, path, self.keeper)
 
     async def _equip(self, agent: Any) -> None:
         self._desk.agent = agent

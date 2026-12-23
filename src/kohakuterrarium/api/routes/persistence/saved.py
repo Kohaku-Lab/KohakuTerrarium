@@ -8,7 +8,8 @@ cost to one file open and one table scan instead of opening every
 Queries use FTS5 BM25 ranking. Exact-match facets such as ``status``,
 ``config_type``, ``node_id``, and ``project`` filter the FTS hit set without
 changing its relevance scores. Every row carries ``project`` (``{"id",
-"name"}`` or ``None``). The listing covers the folders the caller may open
+"name"}`` or ``None``) and ``kept_by`` (``{"kind", "id"}`` of the Gem whose own
+session it is, or ``None``). The listing covers the folders the caller may open
 sessions of (``SessionFolders``): an L4 user sees their own sessions, operators
 also the shared ones, and a user of a lab host those shared ones they started.
 
@@ -35,6 +36,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
+from kohakuterrarium.api.routes.persistence.kept import kept_names
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.persistence.worker_rows import judge_worker_rows
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
@@ -141,10 +143,14 @@ def _list_via_index(
     )
     result = page.to_dict()
     annotate_rows(view, result.get("sessions", []))
+    kept: dict[str, dict[str, str]] = {}
+    for session_dir, _owner in listed or [(_session_dir(), None)]:
+        kept |= kept_names(session_dir)
     # Only local working directories can be checked from this host. Remote
     # workers report their own ``pwd_exists`` value when resuming.
     for row in result.get("sessions", []):
         row.pop("owners", None)
+        row["kept_by"] = kept.get(row["name"])
         if row.get("node_id"):
             continue
         pwd = row.get("pwd") or ""

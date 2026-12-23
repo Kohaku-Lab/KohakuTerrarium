@@ -67,12 +67,14 @@ def row(living: LivingGem) -> dict[str, Any]:
         "failures": state.failures,
         "open_entries": len(living.folder.work.open()),
         "unopened_results": len(unopened),
+        "ringing": _ringing(living),
     }
 
 
 def elsewhere_row(gem: Gem) -> dict[str, Any]:
     """The line of a Gem that lives in another KT process."""
-    return {**_who(gem), "state": "elsewhere", "session_id": "", "next_wake": None}
+    nothing = {"session_id": "", "next_wake": None, "ringing": []}
+    return {**_who(gem), **nothing, "state": "elsewhere"}
 
 
 def whole(living: LivingGem) -> dict[str, Any]:
@@ -98,6 +100,14 @@ def options() -> dict[str, Any]:
         "wake_forms": WAKE_FORMS,
         "defaults": GemSettings().to_dict(),
     }
+
+
+def _ringing(living: LivingGem) -> list[dict[str, str]]:
+    """What an app may show a notification for; it remembers itself what it showed."""
+    if not living.gem.settings.app_notices:
+        return []
+    due = living.folder.results.ringing(living.now())
+    return [{"id": result["id"], "text": result["text"]} for result in due]
 
 
 def _who(gem: Gem) -> dict[str, Any]:

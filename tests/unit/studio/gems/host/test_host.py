@@ -9,6 +9,7 @@ from kohakuterrarium.errors import (
     InvalidRequestError,
     NotFoundError,
 )
+from kohakuterrarium.studio.gems import view
 from kohakuterrarium.studio.gems.host.host import GemHost
 from kohakuterrarium.studio.manage.caller import Reach
 
@@ -35,6 +36,15 @@ async def test_a_wrong_description_makes_nothing(life, ruby, tmp_path):
     assert ruby.gem.purpose == ""
     assert life.host.living() == [ruby]
     assert [p.name for p in ruby.folder.path.parent.iterdir()] == ["ruby"]
+
+
+async def test_a_result_rings_only_where_the_user_wants_it(life, ruby):
+    assert view.row(ruby)["ringing"] == []
+    ruby.folder.results.add("done", now=ruby.now(), settings=ruby.gem.settings)
+    assert view.row(ruby)["ringing"] == [{"id": "r1", "text": "done"}]
+    life.host.change("ruby", {"settings": {"app_notices": False}})
+    assert view.row(ruby)["ringing"] == []
+    assert view.row(ruby)["unopened_results"] == 1
 
 
 async def test_two_at_once_with_one_name(life):
