@@ -19,6 +19,10 @@ from kohakuterrarium.llm.deferred_provider import (
 )
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.demo.provider import DemoProvider
+from kohakuterrarium.llm.message import TextPart
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.typed_inputs import left_waiting
+from kohakuterrarium.studio.node.attach import kept_inputs
 from kohakuterrarium.studio.setup import approvals, state
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.start import practice_folder
@@ -38,9 +42,11 @@ class _Shell:
     def __init__(self, *answers):
         self.answers = list(answers)
         self.panels, self.sent, self.notices, self.queued = [], [], [], []
+        self.kept = []
         self.engine = SimpleNamespace(list_creatures=list)
-        self.creature = SimpleNamespace(creature_id="c")
-        self.agent = SimpleNamespace(llm=DeferredLLMProvider("no key. Do this."))
+        llm = DeferredLLMProvider("no key. Do this.")
+        self.agent = SimpleNamespace(llm=llm, session_store=None)
+        self.creature = SimpleNamespace(creature_id="c", name="c", agent=self.agent)
         self.focused = self.view = self.interactions = self.app = self
         self.settings = self.composing = self
         self.entries = {"c": self}
@@ -68,8 +74,9 @@ class _Shell:
     def unqueue(self, pending_id):
         self.queued.remove(pending_id)
 
-    def deliver(self, entry, text, content):
+    def deliver(self, entry, text, content, *, kept):
         self.sent.append(content)
+        self.kept.append(kept.input_id)
 
     def notify(self, text, level):
         self.notices.append(text)
@@ -79,6 +86,19 @@ class _Shell:
 
     def exit(self):
         self.left = True
+
+
+@pytest.fixture
+def store(tmp_path):
+    opened = SessionStore(tmp_path / "s.kohakutr")
+    yield opened
+    opened.close(update_status=False)
+
+
+async def _on_disk(store):
+    """The messages of the creature in its session file."""
+    await asyncio.gather(*kept_inputs._running)
+    return {one["id"]: one["content"] for one in left_waiting(store, "c")}
 
 
 @pytest.fixture
@@ -111,23 +131,41 @@ async def _offered(shell):
 
 
 @pytest.mark.parametrize("elsewhere", [True, False])
-async def test_held_messages_go_out_once_the_offer_ends(view, monkeypatch, elsewhere):
+async def test_held_messages_go_out_once_the_offer_ends(
+    view, monkeypatch, store, elsewhere
+):
     monkeypatch.setattr(mod, "CHECK_SECONDS", 0.01)
     shell = _Shell()
+    shell.agent.session_store = store
     setup, task = await _offered(shell)
     assert shell.notices == ["Connect a model · no key"]
     assert setup.hold(shell, "one") and setup.hold(shell, "two")
     assert setup.hold(shell, "three") and setup.forget(shell.queued.pop())
     assert not setup.forget("a queued one of the creature")
-    assert shell.sent == [] and setup.holds_messages
+    assert shell.sent == []
+    kept = await _on_disk(store)
+    assert kept == dict(zip(shell.queued, ["<one>", "<two>"]))
     if elsewhere:
         shell.agent.llm = object()
     else:
         shell.asked.put_nowait(mod.LATER)
     await asyncio.wait_for(task, 5)
     assert shell.sent == ["<one>", "<two>"] and shell.queued == []
-    assert not setup.holds_messages
+    assert shell.kept == list(kept)
+    assert await _on_disk(store) == kept, "until a turn had them"
     assert not setup.hold(shell, "four")
+
+
+async def test_a_held_message_stays_in_the_file_when_the_user_leaves(view, store):
+    shell = _Shell()
+    shell.agent.session_store = store
+    setup, task = await _offered(shell)
+    shell.content = lambda text, entry: [TextPart(text=text)]
+    assert setup.hold(shell, "one")
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    assert list((await _on_disk(store)).values()) == [[{"type": "text", "text": "one"}]]
+    assert shell.sent == []
 
 
 async def test_the_offer_names_a_reason_only_when_a_model_was_chosen(view):
@@ -312,20 +350,21 @@ async def test_the_approvals_question_comes_once_a_model_answers(
     assert approvals.asks() is asks and approvals.answered() is bool(answer)
 
 
-async def test_a_creature_of_its_own_starts_in_a_new_session(view, monkeypatch):
+async def test_a_creature_of_its_own_starts_in_a_new_session(view, monkeypatch, store):
     async def connect(self, source):
         creature = "@kt-claude-code/creatures/claude"
         return {"creature": creature, "model": "", "text": {"text": "Connected"}}
 
     monkeypatch.setattr(Steps, "connect", connect)
     shell = _Shell("start")
+    shell.agent.session_store = store
     setup, task = await _offered(shell)
     setup.hold(shell, "one")
     shell.asked.put_nowait("login")
     await asyncio.wait_for(task, 5)
     assert shell.next_creature == "@kt-claude-code/creatures/claude" and shell.left
     assert shell.sent == [] and shell.draft == "one"
-    assert not setup.holds_messages, "it goes along to the new session"
+    assert await _on_disk(store) == {}, "it goes along to the new session"
     following = _Shell()
     following.draft, following.agent.llm = shell.draft, object()
     following.set_text = following.notices.append
