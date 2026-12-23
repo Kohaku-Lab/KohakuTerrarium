@@ -4,10 +4,10 @@ import json
 from typing import Any
 
 from kohakuterrarium.core.tools.output import artifact_served_url
+from kohakuterrarium.modules.output.widgets.page_notice import PAGE_ERROR
 from kohakuterrarium.session.pearls.texts import text_digest
 
 RENDERER = "kt.app"
-PAGE_ERROR = "__error__"
 
 
 def page_fallback(title: str) -> str:

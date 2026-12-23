@@ -106,6 +106,18 @@ function _triggerMessage(data, id, timestamp) {
   }
 }
 
+/** The row of what a page of the canvas sent to the creature. */
+function _pageMessage(data, id, timestamp) {
+  return {
+    id,
+    role: "trigger",
+    fromPage: true,
+    content: data.page || "",
+    triggerContent: data.content || "",
+    timestamp,
+  }
+}
+
 /** Transcript marker for a turn that a Drive delivery started. */
 function _driveTurnMessage(data, id, timestamp) {
   const kind = data.drive_kind || "drive"
@@ -637,6 +649,7 @@ const LOGGED_ACTIVITIES = new Set([
   "background_result",
   "wire_inbound",
   "trigger_fired",
+  "page_message",
   "drive_turn",
   "context_cleared",
   "processing_error",
@@ -1848,6 +1861,9 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     } else if (t === "activity:drive_turn") {
       cur = null
       pushKeyed(_driveTurnMessage(evt, stableId("drv_"), ""), evt)
+    } else if (t === "activity:page_message") {
+      cur = null
+      pushKeyed(_pageMessage(evt, stableId("h_"), ""), evt)
     } else if (t === "activity:wire_inbound") {
       // Persisted output-wiring delivery — shows up on history reload
       // so the user sees the same "Inbound from X" accordion they had
@@ -4783,7 +4799,7 @@ const _chatStoreOptions = {
       }
 
       // A notice stands between two rounds: the text after it is a new reply.
-      if (["wire_inbound", "background_result", "trigger_fired"].includes(at)) {
+      if (["wire_inbound", "background_result", "trigger_fired", "page_message"].includes(at)) {
         this._closeStreamingAssistant(source)
       }
 
@@ -4914,6 +4930,11 @@ const _chatStoreOptions = {
 
       if (at === "drive_turn") {
         msgs.push(_driveTurnMessage(data, "drv_" + Date.now(), new Date().toISOString()))
+        return
+      }
+
+      if (at === "page_message") {
+        msgs.push(_pageMessage(data, "page_" + Date.now(), new Date().toISOString()))
         return
       }
 

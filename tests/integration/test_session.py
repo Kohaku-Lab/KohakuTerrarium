@@ -85,6 +85,7 @@ from kohakuterrarium.core.conversation.pinned import state_key as pinned_state_k
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.trigger.timer import TimerTrigger
 from kohakuterrarium.session.attach.service import get_attach_state
+from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.session.history.records import (
     history_detail,
@@ -576,6 +577,13 @@ class TestSessionIntegration:
             submit = WidgetMessage(widget_id, "submit", {"tip": 12})
             assert router.widgets.submit_message(submit) == "accepted"
             assert (await waiter).data == {"tip": 12}
+            # What a page sends is a line of the chat, also when a tool waited for it.
+            waiter = asyncio.create_task(handle.wait({"numbers"}, timeout_s=5))
+            await asyncio.sleep(0)
+            numbers = {"people": 2, "city": "Kyoto", "days": [1, 2]}
+            answer = WidgetMessage(widget_id, "numbers", numbers, origin="app")
+            assert router.widgets.submit_message(answer) == "accepted"
+            assert (await waiter).data == numbers
             unclaimed = WidgetMessage(widget_id, "share", {"tip": 12}, origin="app")
             assert router.widgets.submit_message(unclaimed) == "accepted"
             await router.widgets.drain()
@@ -597,7 +605,16 @@ class TestSessionIntegration:
                 for f in frames
                 if f["type"] == "widget" and "awaiting" in f.get("payload", {})
             ]
-            assert waits == [True, False], "the client sees the tool wait start and end"
+            assert waits == [True, False] * 2, "clients see a tool's wait start and end"
+            sent = [
+                (f["page"], f["content"])
+                for f in frames
+                if f.get("activity_type") == "page_message"
+            ]
+            assert sent == [
+                ("Tip · numbers", "people: 2, city: Kyoto, days: [1, 2]"),
+                ("Tip · share", "tip: 12"),
+            ]
             assert "widget_state" in web_types
 
             # Inline UI: a client moves the slider of the <ui> block in the
@@ -659,6 +676,13 @@ class TestSessionIntegration:
         finally:
             await agent.stop()
 
+        logged = [as_shown(e) for e in store.get_events("scribe")]
+        assert [
+            (e["page"], e["content"])
+            for e in logged
+            if e["type"] == "activity:page_message"
+        ] == sent, "the log holds each line once"
+
         inline_rows = [
             (e["ui_turn"], e["ui_branch"], e["block"], e["state"])
             for e in store.get_events("scribe")
@@ -674,6 +698,7 @@ class TestSessionIntegration:
         assert widget_rows == [
             ("widget", None, None),
             ("widget_message", "submit", "waiter"),
+            ("widget_message", "numbers", "waiter"),
             ("widget_message", "share", "agent"),
             ("widget_state", None, None),
         ]

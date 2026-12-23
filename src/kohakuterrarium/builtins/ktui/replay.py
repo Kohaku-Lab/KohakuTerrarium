@@ -11,6 +11,7 @@ from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     delivered_line,
     one_line,
+    page_line,
     trigger_line,
 )
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, child_stats
@@ -104,6 +105,7 @@ SPOKEN_KINDS = (
     "inbound_message",
     "trigger_fired",
     "activity:wire_inbound",
+    "activity:page_message",
 )
 # a resumed (or redrawn) history shows its last turns; the older ones load on demand
 RESUME_TURNS = 40
@@ -255,6 +257,9 @@ class _Replay:
                 self.flush_text()
                 line = trigger_line(data, str(data.get("trigger_id") or ""))
                 view.render("notice", line, "attention", None)
+            case "activity:page_message":
+                self.flush_text()
+                view.render("notice", page_line(data), "attention", None)
             case "activity:wire_inbound":
                 self.flush_text()
                 view.render("inbound", inbound_of(data))

@@ -72,7 +72,8 @@ The line at the top of the canvas holds:
 
 A page cannot reach the internet on its own, your files or the rest of KT. It loads scripts, styles and
 fonts from a [list of known hosts](chat-widgets.md#sandbox-and-network). What you do in it can reach the
-creature as a message, only after you click in the page.
+creature as a message, only after you click in the page. The chat then has a line with the name of the page
+and of the message; click it to see what was sent.
 
 When a page does not work, a line above it says so; click it for the errors. You need not copy them: the
 creature reads them with your next message.

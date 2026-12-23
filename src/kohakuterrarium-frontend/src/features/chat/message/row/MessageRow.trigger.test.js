@@ -1,4 +1,4 @@
-// What the bar of a fired trigger says: its name, why a Gem woke up, or only that it fired.
+// What the bar of a fired trigger says: its name, why a Gem woke up, what a page sent, or only that it fired.
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeAll, beforeEach, expect, it } from "vitest"
@@ -33,6 +33,29 @@ it.each([
   const [message, text] = shown(event)
   expect(text).toBe("Woke up: You woke it, A time it chose: look at CI")
   expect(message.content).toBe("you")
+})
+
+const sent = {
+  page: "Trip costs · numbers",
+  content: "people: 2, note: ![x](https://x.example/x.png)",
+}
+
+it.each([
+  { type: "activity:page_message", ...sent },
+  {
+    type: "inbound_message",
+    content: "<widget_event/>",
+    notice: { activity: "page_message", ...sent },
+  },
+])("names the page and what it sent, whose data is no Markdown", async (event) => {
+  const { messages } = _replayEvents([], [event])
+  const wrapper = mount(MessageRow, {
+    props: { message: messages[0], messageIdx: 0, tabId: "main" },
+  })
+  expect(wrapper.text().trim()).toBe(sent.page)
+  await wrapper.find("[role=button]").trigger("click")
+  expect(wrapper.text()).toContain(sent.content)
+  expect(wrapper.find("img").exists()).toBe(false)
 })
 
 it("names another trigger, and says that one without a name fired", () => {

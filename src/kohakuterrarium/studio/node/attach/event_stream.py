@@ -481,6 +481,8 @@ _STREAM_METADATA_KEYS = (
     "task",
     "trigger_id",
     "event_type",
+    # The page a message came from, and the message's name.
+    "page",
     # Why a Gem woke up.
     "why",
     "drive_id",
