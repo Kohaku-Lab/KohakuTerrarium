@@ -56,6 +56,16 @@ export async function readWorkspaceBlob(scope, path, { signal, type = "" } = {})
   }
 }
 
+/** The bytes of a file to keep, of any size. */
+export async function downloadWorkspaceFile(scope, path) {
+  const params = { ...query(scope, path), download: true }
+  try {
+    return (await api.get("/files/raw", { params, responseType: "blob", timeout: 0 })).data
+  } catch (error) {
+    throw await toFileError(error)
+  }
+}
+
 /** Read an image as a Blob; a file of any other type is refused. */
 export async function readWorkspaceImage(scope, path, options = {}) {
   const blob = await readWorkspaceBlob(scope, path, options)

@@ -168,6 +168,7 @@ class BlockUi:
         self.over = block.closed and not block.live
         # a tool's widget: buttons send named widget messages, not user messages
         self.widget = block.link is not None
+        self.line = block.line
         ctx = block.ctx
         # where a browser shows this session, when a server runs it
         self.web = ctx.web() if ctx is not None and ctx.web is not None else None
@@ -347,7 +348,7 @@ class BlockView:
         self._drop_listeners()
         self.settled = ""
         self.live = self.closed and not self.frozen and self.ctx is not None
-        if self.link is not None and not self.link.interactive:
+        if self.link is not None and not self.link.interactive and not self.line:
             self.live = False
         self._begin()
         root = self.validated.spec.get("root")
@@ -366,7 +367,14 @@ class BlockView:
         self.slot.finish()
         self.refresh_hint()
 
+    @property
+    def line(self) -> bool:
+        """One small, muted line beside the conversation (the ``line`` layout)."""
+        return self.validated is not None and self.validated.layout == "line"
+
     def _bare(self, root: dict) -> bool:
+        if self.line:
+            return True
         if self.link is not None or self.validated.spec.get("title"):
             return False
         parts = root.get("children") if root.get("type") == "stack" else [root]

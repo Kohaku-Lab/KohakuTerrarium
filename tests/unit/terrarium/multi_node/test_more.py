@@ -340,8 +340,8 @@ class TestRoutingDelegates:
         delta = await svc.remove_channel("g1", "chat")
         assert delta.kind == "nothing"
 
-    async def test_shutdown_is_noop(self):
-        # The host runs no agent engine — shutdown() is a no-op and
+    async def test_shutdown_leaves_the_workers_alone(self):
+        # The host runs no agent engine — shutdown() only stops sending and
         # never reaches into workers (separate-process lifecycles).
         svc = _make_service(remote_specs={"w1": []})
         await svc.shutdown()

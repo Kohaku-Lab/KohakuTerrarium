@@ -868,6 +868,8 @@ anthropic: sk-ant-...
 
 在 Linux 与 macOS 上，存放密钥的文件（`api_keys.yaml`、`codex-auth.json`、`mcp_servers.yaml`、`config.toml` 与 `auth.db`）只有所有者能读写（权限 `0600`）；已有文件若权限更宽，KT 下次读取时会收紧。在 Windows 上，它们沿用用户资料夹的访问规则。
 
+Codex CLI 的登录（`~/.codex/auth.json`，或 `CODEX_HOME` 下）只有在你选用后才会使用，KT 不会另存一份。它的 refresh token 只能用一次，所以 KT 会把更新后的登录写回该文件：其他内容与权限都不变；如果 CLI 先更新了，就直接用 CLI 的。文件无法写入时，KT 不会更新登录，并会说明原因。Grok CLI 与 OpenCode 的登录只会读取。
+
 ---
 
 ## 延伸阅读

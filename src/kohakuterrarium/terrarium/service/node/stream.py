@@ -6,6 +6,7 @@ caller; a failure is raised where the caller reads.
 """
 
 import asyncio
+import math
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -162,6 +163,12 @@ class NodeStream:
     """The caller's end of a stream; leave it with ``async with`` or :meth:`aclose`."""
 
     setup: dict[str, Any]
+    # The machine of the handler; empty when it is this one.
+    node = ""
+
+    def patience(self) -> float:
+        """Seconds until the handler's machine counts as silent; 0 or less: it is."""
+        return math.inf
 
     def __aiter__(self) -> "NodeStream":
         return self

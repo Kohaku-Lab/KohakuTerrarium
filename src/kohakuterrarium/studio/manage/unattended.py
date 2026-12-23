@@ -27,6 +27,11 @@ async def mark_started(store: Any, kind: str, manager: str, call: str) -> None:
     await store.run(store.meta.__setitem__, STARTED_BY, mark)
 
 
+async def clear_started(store: Any) -> None:
+    """Make the session of ``store`` one of the user."""
+    await store.run(store.meta.__setitem__, STARTED_BY, {})
+
+
 async def ungate(service: Any, session_id: str) -> None:
     """Switch the approval gate off, once per creature of a started session.
 
@@ -59,4 +64,4 @@ async def ungate(service: Any, session_id: str) -> None:
         await store.run(store.meta.__setitem__, STARTED_BY, {**mark, "seen": seen})
 
 
-__all__ = ["STARTED_BY", "mark_started", "started_by", "ungate"]
+__all__ = ["STARTED_BY", "clear_started", "mark_started", "started_by", "ungate"]

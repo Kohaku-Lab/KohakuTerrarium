@@ -49,13 +49,18 @@ class FileLock:
     lifetime of an owning object: call :meth:`acquire` once and
     :meth:`release` on teardown. It is also usable as a context manager.
     With ``keep_open`` the file stays open between uses, for a lock taken
-    many times a second; :meth:`close` then ends its use.
+    many times a second; :meth:`close` then ends its use. Without
+    ``note_holder`` the content of the file is left alone, for a lock file
+    that belongs to another program.
     """
 
-    def __init__(self, path: str | Path, *, keep_open: bool = False) -> None:
+    def __init__(
+        self, path: str | Path, *, keep_open: bool = False, note_holder: bool = True
+    ) -> None:
         self.path = Path(path)
         self._fh: IO[bytes] | None = None
         self._keep_open = keep_open
+        self._note_holder = note_holder
         # The open file of an unheld ``keep_open`` lock.
         self._idle: IO[bytes] | None = None
 
@@ -97,6 +102,12 @@ class FileLock:
         except BaseException:
             fh.close()
             raise
+        if self._note_holder:
+            self._write_holder(fh)
+        self._fh = fh
+
+    @staticmethod
+    def _write_holder(fh: IO[bytes]) -> None:
         # Record holder pid + acquisition time for diagnostics. Byte 0 is
         # a one-byte anchor (the locked byte); the pid line starts at
         # byte ``_PID_OFFSET`` so it stays readable while the lock is held.
@@ -108,7 +119,6 @@ class FileLock:
             fh.flush()
         except OSError:
             pass
-        self._fh = fh
 
     def release(self) -> None:
         """Release the lock if held. Idempotent.

@@ -609,7 +609,10 @@ class AgentEventLoopMixin:
         if primary.type.startswith("drive_"):
             self._notify_drive_turn(primary)
 
-        if any(env.withdrawn for env in getattr(self, "_active_event_run", None) or []):
+        # A stop that came while the turn was opening holds for its first round.
+        if primary.context.get("interrupted_by_user") or any(
+            env.withdrawn for env in getattr(self, "_active_event_run", None) or []
+        ):
             self._interrupt_active_turn()
         all_round_text: list[str] = []
         loop_task = asyncio.create_task(

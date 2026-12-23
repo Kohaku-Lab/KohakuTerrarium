@@ -13,7 +13,7 @@
     <ShortcutHelp />
     <OverlayLayer />
     <DesktopOpenHost />
-    <DesktopFirstRun />
+    <DesktopFirstRun v-if="desktop" />
     <DesktopBackendBanner />
     <UpdateBar />
     <DeepLinkInstallDialog />
@@ -32,7 +32,6 @@ import { onBeforeUnmount, ref, watch } from "vue"
 import AuthGate from "@/components/auth/AuthGate.vue"
 import CommandPalette from "@/components/chrome/CommandPalette.vue"
 import DesktopBackendBanner from "@/components/chrome/DesktopBackendBanner.vue"
-import DesktopFirstRun from "@/components/chrome/DesktopFirstRun.vue"
 import ShortcutHelp from "@/components/chrome/ShortcutHelp.vue"
 import UpdateBar from "@/components/chrome/update/UpdateBar.vue"
 import ToastCenter from "@/components/chrome/ToastCenter.vue"
@@ -71,11 +70,13 @@ import { useThemeStore } from "@/stores/theme"
 import { useTabsStore } from "@/stores/tabs"
 import { installDeepLinks } from "@/utils/deepLink"
 import { installExternalLinkGuard } from "@/utils/externalLinks"
+import { hasDesktopHost } from "@/utils/hostBridge"
 import { lazyView } from "@/utils/lazyView"
 
 const DeviceRequest = lazyView(() => import("@/components/settings/remote/DeviceRequest.vue"), { prefetch: false, quiet: true })
 const HostsSheet = lazyView(() => import("@/components/hosts/HostsSheet.vue"))
 const AdminTokenModal = lazyView(() => import("@/components/auth/AdminTokenModal.vue"))
+const DesktopFirstRun = lazyView(() => import("@/components/chrome/DesktopFirstRun.vue"), { prefetch: false })
 const LoginPromptModal = lazyView(() => import("@/components/auth/LoginPromptModal.vue"))
 
 useDesktopPublisher(
@@ -89,6 +90,7 @@ const openOverlaySettings = (event) => {
 window.addEventListener("kt:overlay-settings", openOverlaySettings)
 onBeforeUnmount(() => window.removeEventListener("kt:overlay-settings", openOverlaySettings))
 
+const desktop = hasDesktopHost()
 const theme = useThemeStore()
 const locale = useLocaleStore()
 const { isCompact } = useDensity()

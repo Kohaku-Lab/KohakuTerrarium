@@ -4,7 +4,10 @@ import asyncio
 import ipaddress
 import time
 
-from websockets.asyncio.client import connect as _ws_connect
+from websockets.asyncio.client import (
+    ClientConnection as _WSClientConnection,
+    connect as _ws_connect,
+)
 from websockets.asyncio.server import (
     ServerConnection as _WSServerConnection,
     serve as _ws_serve,
@@ -28,6 +31,11 @@ _log = get_logger(__name__)
 # Session transfer and deployment frames exceed the library's 1 MiB default;
 # retain a finite ceiling to bound malformed or pathological messages.
 LAB_WS_MAX_SIZE = 64 * 1024 * 1024
+
+# Each end pings this often, so that the other hears it while it sends nothing.
+PING_SECONDS = 20.0
+# An end that hears nothing at all for this long takes the connection for lost.
+SILENCE_SECONDS = 40.0
 
 
 def _parse_bind_addr(addr: str) -> tuple[str, int]:
@@ -53,14 +61,22 @@ def on_one_computer(local: str, peer: str) -> bool:
         return False
 
 
-class _HeardConnection(_WSServerConnection):
-    """A server's connection that notes when bytes arrive, also those of a part."""
+class _Heard:
+    """Notes when bytes arrive on a connection, also those of a part."""
 
     heard_at = 0.0
 
     def data_received(self, data: bytes) -> None:
         self.heard_at = time.monotonic()
         super().data_received(data)
+
+
+class _HeardByServer(_Heard, _WSServerConnection):
+    pass
+
+
+class _HeardByClient(_Heard, _WSClientConnection):
+    pass
 
 
 class WebSocketConnection:
@@ -77,7 +93,7 @@ class WebSocketConnection:
 
     @property
     def heard_at(self) -> float:
-        return getattr(self._ws, "heard_at", 0.0)
+        return self._ws.heard_at
 
     @property
     def is_private(self) -> bool:
@@ -99,13 +115,25 @@ class WebSocketConnection:
         if self._closed_event.is_set():
             raise ConnectionClosed(f"{self._name}: closed")
         try:
-            msg = await self._ws.recv()
+            msg = await self._next_message()
         except _WSConnectionClosed as exc:
             self._closed_event.set()
             raise ConnectionClosed(f"{self._name}: {exc}") from exc
         if isinstance(msg, str):
             return msg.encode("utf-8")
         return bytes(msg)
+
+    async def _next_message(self):
+        while True:
+            left = self.heard_at + SILENCE_SECONDS - time.monotonic()
+            # Messages that wait here are taken even after a long silence.
+            try:
+                return await asyncio.wait_for(self._ws.recv(), max(left, 1.0))
+            except asyncio.TimeoutError:
+                if self.heard_at + SILENCE_SECONDS <= time.monotonic():
+                    raise ConnectionClosed(
+                        f"{self._name}: nothing heard for {SILENCE_SECONDS:g} s"
+                    ) from None
 
     async def close(self) -> None:
         if self._closed_event.is_set():
@@ -205,7 +233,10 @@ class WebSocketTransport:
             host,
             port,
             max_size=LAB_WS_MAX_SIZE,
-            create_connection=_HeardConnection,
+            create_connection=_HeardByServer,
+            ping_interval=PING_SECONDS,
+            # The answer to a ping waits behind a long message; heard_at judges.
+            ping_timeout=None,
         )
         local = None
         try:
@@ -223,7 +254,13 @@ class WebSocketTransport:
 
     async def connect(self, addr: str) -> Connection:
         try:
-            ws = await _ws_connect(addr, max_size=LAB_WS_MAX_SIZE)
+            ws = await _ws_connect(
+                addr,
+                max_size=LAB_WS_MAX_SIZE,
+                create_connection=_HeardByClient,
+                ping_interval=PING_SECONDS,
+                ping_timeout=None,
+            )
         except (OSError, InvalidURI, InvalidHandshake) as exc:
             _log.debug("ws connect failed", addr=addr, error=str(exc))
             raise ConnectionRefused(f"could not connect to {addr}: {exc}") from exc

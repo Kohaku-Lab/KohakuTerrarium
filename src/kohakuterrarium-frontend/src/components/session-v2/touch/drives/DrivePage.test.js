@@ -24,6 +24,7 @@ const drive = (extra = {}) => ({
   title: "Keep it fast",
   kind: "goal",
   status: "active",
+  revision: 1,
   owner: "user:me",
   assignee_creature_id: "w1",
   allowed_actions: ALL,
@@ -63,6 +64,7 @@ describe("driveSteps", () => {
       "cancel",
     ])
     expect(ids(drive({ status: "draft" }))).not.toContain("pause")
+    expect(ids(drive({ status: "cancelled" }))).toEqual(["restart"])
     expect(ids(drive({ status: "completed" }))).toEqual([])
     expect(ids(drive({ allowed_actions: [] }))).toEqual([])
   })
@@ -124,17 +126,20 @@ describe("the drive screens", () => {
     expect(wrapper.find("[data-test='drive-note']").element.value).toBe("")
   })
 
-  it("cancels only at the second tap, and another step takes the first one back", async () => {
+  it("cancels at one tap and starts the cancelled drive again", async () => {
     const { wrapper } = mountInSession(DrivePage, {
       props: { payload: { driveId: "d1" } },
       instance: INSTANCE,
     })
     await flushPromises()
     await tap(wrapper, "drive-step-cancel")
-    await tap(wrapper, "drive-step-pause")
-    await tap(wrapper, "drive-step-cancel")
-    expect(store.transition.mock.calls.map((c) => c[1])).toEqual(["paused"])
-    await tap(wrapper, "drive-step-cancel")
-    expect(store.transition.mock.calls.map((c) => c[1])).toEqual(["paused", "cancelled"])
+    const change = { what: "cancelled", by: "user:local", at: new Date().toISOString() }
+    store.loadDetail = vi.fn()
+    store.records = { d1: drive({ status: "cancelled", status_change: change, revision: 2 }) }
+    await flushPromises()
+    expect(store.loadDetail).toHaveBeenCalledWith("d1")
+    expect(wrapper.find("[data-test='drive-change']").text()).toContain("Cancelled by you")
+    await tap(wrapper, "drive-step-restart")
+    expect(store.transition.mock.calls.map((c) => c[1])).toEqual(["cancelled", "active"])
   })
 })

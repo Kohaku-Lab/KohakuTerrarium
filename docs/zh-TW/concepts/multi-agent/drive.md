@@ -89,7 +89,7 @@ Drive 還需要生物本地模組拿不到的生命週期知識：生物的
 | `paused` | 否 | 顯式掛起，但未宣告失敗。 |
 | `completed` | 否 | 已接受的完成提議；終態。 |
 | `failed` | 否 | 已接受的不可復原失敗；終態。 |
-| `cancelled` | 否 | 顯式放棄；終態。 |
+| `cancelled` | 否 | 顯式停止；除非有人重新開始它，否則到此為止。 |
 | `retired` | 否 | 歷史墓碑 / 保留終態。 |
 
 通用轉換圖：
@@ -106,13 +106,26 @@ Drive 還需要生物本地模組拿不到的生命週期知識：生物的
                  +-----> failed
                  +-----> cancelled
 
+ cancelled ---> active
  completed / failed / cancelled ---> retired
 ```
 
-超出這張通用圖的任何東西都需要一個已啟用註冊項的策略。**預設禁止重開
-終態 Drive**；預期做法是建立一個帶 `metadata.parent_drive_id` 的後繼
-Drive。如果某個註冊項顯式允許重開，倉庫會遞增該 Drive 的 `lifecycle_epoch`
-（這會使先前的每次投遞失效）並寫一條稽核記錄。waiting 的 Drive 只攜帶
+超出這張通用圖的任何東西都需要一個已啟用註冊項的策略。`cancelled` 的
+Drive 可以重新開始：它是同一個 Drive，spec、受派者、進度、投遞與歷史都在。
+**`completed`、`failed` 或 `retired` 的 Drive 預設就維持那樣**；預期做法是建立
+一個帶 `metadata.parent_drive_id` 的後繼 Drive，或由某個註冊項顯式允許重開。
+
+每筆記錄都寫著是誰、在什麼時候給了它目前的狀態（`status_change`），稽核記錄
+保留先前的每一次變更。`drive_status` 告訴生物的就是使用者看到的那一行，例如
+「Paused by the user, 2026-12-23 10:32 UTC」。
+
+受派的生物、團隊裡在它上面的生物、特權生物與使用者，都可以讓 waiting、
+blocked、paused 或 cancelled 的 Drive 繼續，不論是誰停下的。沒有所有權也沒有
+特權的受派者，此外只能做 `active -> waiting` 與 `active`/`waiting -> blocked`；
+在它上面的生物則和 owner 一樣控制狀態。由受派者自己恢復的 Drive 仍看就緒；由
+其他人恢復或喚醒的會立刻得到一個回合。
+
+waiting 的 Drive 只攜帶
 確定性的喚醒條件——一個時間戳、一個依賴述詞、一個具名外部信號、一個註冊
 就緒函式，或一位被授權 actor 的手動喚醒。管理器絕不從自由文字推斷就緒。
 
@@ -144,7 +157,7 @@ revision 或 epoch 陳舊、指派已改變、或已被准入過的投遞。
 `user_interrupted` 為原因被確認，Drive 以相同的狀態原因移到 `paused`，
 並且沒有任何就緒掃描會重新武裝它。這個暫停持續到使用者回來為止：使用者在
 被指派的生物上開啟的下一個回合（新訊息、編輯或重新生成）會把 Drive 移回
-`active`，並在該回合之後以 `resume` 為原因重新投遞。被授權的 actor 顯式地
+`active`，並在該回合之後以 `resume` 為原因重新投遞。顯式的
 復原或喚醒也會結束暫停。其他原因的暫停（例如顯式暫停）不受影響。
 
 ### 復原對不確定性誠實

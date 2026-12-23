@@ -62,10 +62,15 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
             "type": "object",
             "properties": {
                 "to": _text(
-                    "session, session/creature, session/#channel, a question id, or "
-                    "'user'."
+                    "session, session/creature, session/#channel, a question id, "
+                    "a channel of a chat app, or 'user'."
                 ),
                 "text": _TEXT,
+                "files": {
+                    "type": "array",
+                    "items": _TEXT,
+                    "description": "Full paths; only to 'user' or a chat app.",
+                },
             },
             "required": ["to", "text"],
         },

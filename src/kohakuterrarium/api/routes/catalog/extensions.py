@@ -30,6 +30,7 @@ _EXTENSION_SLOTS: dict[str, str] = {
     "user_commands": "user-command",
     "prompts": "prompt",
     "drive_registrations": "drive-registration",
+    "chat_apps": "chat-app",
 }
 
 
@@ -44,6 +45,7 @@ ExtensionKind = Literal[
     "user-command",
     "prompt",
     "drive-registration",
+    "chat-app",
 ]
 
 

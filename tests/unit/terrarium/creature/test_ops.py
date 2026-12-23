@@ -720,6 +720,7 @@ class TestBuildRuntimeGraphSnapshot:
             ("/s/night_ab12.kohakutr.v2", "night_ab12"),
             ("/s/legacy_1.kt", "legacy_1"),
             ("/s/plain.db", "plain"),
+            (f"/w/resume/{'0' * 32}-night_ab12.kohakutr", "night_ab12"),
             ("", ""),
         ],
     )

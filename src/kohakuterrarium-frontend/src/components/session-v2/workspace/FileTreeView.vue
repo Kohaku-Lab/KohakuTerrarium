@@ -19,7 +19,7 @@
       </div>
     </div>
     <input ref="pickerEl" type="file" multiple class="hidden" data-test="v2-file-picker" @change="onPicked" @cancel="onPicked" />
-    <p v-if="files.uploading.value" class="kt-v2-panel sticky bottom-0 px-3 py-1.5 truncate text-warm-500" role="status">{{ t("ws.file.uploading", { name: files.uploading.value }) }}</p>
+    <p v-if="files.progress.value" class="kt-v2-panel sticky bottom-0 px-3 py-1.5 truncate text-warm-500" role="status">{{ files.progress.value }}</p>
     <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :title="menu.node.name" :items="menu.items" @pick="onMenuPick" @close="menu = null" />
   </div>
 </template>
@@ -41,11 +41,14 @@ import { useFileActions } from "@/components/session-v2/workspace/useFileActions
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useEditorStore } from "@/stores/editor"
 import { useHostsStore } from "@/stores/hosts"
+import { THIS_SERVER } from "@/utils/filesAt"
 import { fileDragOutSupported, startFileDrag } from "@/utils/hostBridge"
 
 /** The workspace file tree: lazy-expanding directories, only the rows in view rendered; expanded folders persist per root for the page's life. */
 const props = defineProps({
   root: { type: String, default: "" },
+  // The machine that holds the files.
+  node: { type: String, default: THIS_SERVER },
   // Whether the files can be changed from here.
   editable: { type: Boolean, default: false },
 })
@@ -58,25 +61,27 @@ const hosts = useHostsStore()
 const scrollEl = ref(null)
 const scrollTop = ref(0)
 const viewport = ref(480)
-const expanded = ref(new Set(EXPANDED_BY_ROOT.get(props.root) || []))
-watch(expanded, (set) => props.root && EXPANDED_BY_ROOT.set(props.root, set))
+const rootKey = () => `${props.node}\u0000${props.root}`
+const expanded = ref(new Set(EXPANDED_BY_ROOT.get(rootKey()) || []))
+watch(expanded, (set) => props.root && EXPANDED_BY_ROOT.set(rootKey(), set))
 const loading = ref(new Set())
 let frame = null
 let resizeObserver = null
 
-const tree = computed(() => (editor.treeRoot === props.root ? editor.treeData : null))
-const treeError = computed(() => (editor.treeRoot === props.root ? editor.treeError : ""))
+const shown = computed(() => editor.treeRoot === props.root && editor.node === props.node)
+const tree = computed(() => (shown.value ? editor.treeData : null))
+const treeError = computed(() => (shown.value ? editor.treeError : ""))
 const rows = computed(() => flattenTree(tree.value, expanded.value))
 const range = computed(() => visibleRange(rows.value.length, scrollTop.value, viewport.value, ROW))
 const slice = computed(() => rows.value.slice(range.value[0], range.value[1]))
 
 watch(
-  () => props.root,
-  (root, previous) => {
-    if (previous !== undefined) expanded.value = new Set(EXPANDED_BY_ROOT.get(root) || [])
-    if (!root) return
-    if (editor.treeRoot !== root) {
-      editor.setTreeRoot(root)
+  rootKey,
+  (key, previous) => {
+    if (previous !== undefined) expanded.value = new Set(EXPANDED_BY_ROOT.get(key) || [])
+    if (!props.root) return
+    if (!shown.value) {
+      editor.setTreeRoot(props.root, props.node)
       if (expanded.value.size) refresh()
     } else refresh()
   },
@@ -112,6 +117,7 @@ function onPicked() {
 }
 
 const files = useFileActions({
+  node: () => props.node,
   pickFiles,
   changed: (folder) => {
     if (folder !== props.root) setOpen(folder, true)
@@ -134,11 +140,11 @@ function onMenuPick(id) {
   menu.value = null
   if (!node) return
   if (files.handles(id)) return files.run(id, node)
-  runActionMenuId(id, { target: "file", path: node.path, name: node.name, isDirectory: node.type === "directory" })
+  runActionMenuId(id, { target: "file", path: node.path, name: node.name, isDirectory: node.type === "directory", node: props.node })
 }
 
 // A file row can be dragged to the desktop only when the tree lists this machine's own files.
-const dragsOut = computed(() => fileDragOutSupported() && !hosts.activeHost)
+const dragsOut = computed(() => fileDragOutSupported() && !hosts.activeHost && props.node === THIS_SERVER)
 
 function onRowDrag(event, node) {
   if (!dragsOut.value || node.type === "directory") return

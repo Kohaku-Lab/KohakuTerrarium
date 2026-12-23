@@ -24,6 +24,7 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveRegistrationNotFoundError,
 )
 from kohakuterrarium.terrarium.drive.models import ActorRef
+from kohakuterrarium.terrarium.drive.status_change import change_text, change_time
 
 _SUBCOMMANDS = frozenset(
     {"list", "show", "create", "pause", "resume", "wake", "cancel", "progress"}
@@ -313,10 +314,13 @@ def _json_flag(value: str, name: str) -> dict[str, Any]:
 
 
 def _panel(title: str, record: dict[str, Any]) -> UserCommandResult:
+    change = record.get("status_change")
+    changed = f"{change_text(change)}, {change_time(change)}" if change else "-"
     fields = [
         {"key": "id", "value": record.get("drive_id", "")},
         {"key": "title", "value": record.get("title", "")},
         {"key": "status", "value": record.get("status", "")},
+        {"key": "last change", "value": changed},
         {"key": "revision", "value": str(record.get("revision", ""))},
         {"key": "kind", "value": record.get("kind", "")},
         {"key": "owner", "value": record.get("owner", "")},

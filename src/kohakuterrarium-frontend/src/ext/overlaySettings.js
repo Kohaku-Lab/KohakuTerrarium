@@ -1,6 +1,10 @@
-import OverlaysSettings from "@/ext/OverlaysSettings.vue"
 import { overlays } from "@/ext/overlays"
 import { registerSettingsSection } from "@/stores/settingsSectionRegistry"
+import { lazyView } from "@/utils/lazyView"
+
+const OverlaysSettings = lazyView(() => import("@/ext/OverlaysSettings.vue"), {
+  prefetch: () => overlays.size > 0,
+})
 
 export const OVERLAY_SETTINGS_ID = "overlays"
 

@@ -235,7 +235,7 @@ class TestResumeIntoEngine:
 
         injects = []
 
-        async def _inject(agent, store, name):
+        async def _inject(agent, store, name, saved=None):
             injects.append(name)
 
         monkeypatch.setattr(resume_mod, "inject_saved_state_async", _inject)
@@ -370,7 +370,7 @@ class TestResumeIntoEngine:
             await t.add_creature(c, start=start)
             return t._topology.graphs[c.graph_id]
 
-        async def _inject(agent, store, name):
+        async def _inject(agent, store, name, saved=None):
             running_at_inject.append(agent.is_running)
 
         monkeypatch.setattr(resume_mod, "inject_saved_state_async", _inject)
@@ -543,7 +543,7 @@ class TestResumeIntoEngine:
                 created_ids.append(added.creature_id)
             return t._topology.graphs[c.graph_id]
 
-        async def _boom(agent, store, name):
+        async def _boom(agent, store, name, saved=None):
             raise RuntimeError("inject failed")
 
         monkeypatch.setattr(resume_mod, "inject_saved_state_async", _boom)
@@ -603,7 +603,7 @@ class TestResumeIntoEngine:
                 created_ids.append(added.creature_id)
             return t._topology.graphs[c.graph_id]
 
-        async def _boom_inject(agent, store, name):
+        async def _boom_inject(agent, store, name, saved=None):
             # Stand in for a concurrent task landing an unrelated creature
             # after this adoption's own creature was added.
             t = engine_holder["t"]
