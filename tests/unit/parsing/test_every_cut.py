@@ -15,7 +15,7 @@ from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT
 from kohakuterrarium.parsing.patterns import ParserConfig
 from kohakuterrarium.parsing.state_machine import StreamParser
 
-NAMES = ("bash", "edit", "read", "agent", "info", "output_tts")
+NAMES = ("bash", "edit", "read", "link", "agent", "info", "output_tts")
 
 LS = {"command": "ls"}
 BASH = ("[/bash]ls[bash/]", ("tool", "bash", LS))
@@ -39,6 +39,7 @@ BRACKET = {
     "unknown-at-once": ["[/ghost][/bash]ls[bash/][ghost/]", BASH],
     "unknown-in-line": ["see [/ghost] and [/ba] ", BASH, " [ghost/] [/output_x]hi ", BASH],
     "unknown-open": ["see\n[/ghost] and on [/output_x]hi[output_x/] it goes"],
+    "never-ends": ["[/br]\n", BASH, "\n[/hr]", BASH],
     "right-after": ["[", BASH, "] [/bash", BASH, " [/", BASH],
     "traps-inside": [
         (
@@ -74,6 +75,19 @@ XML = {
         " <bas> ",
         X_BASH,
     ],
+    "never-ends": [
+        "<br>\n",
+        X_BASH,
+        '\n  <img src="a/b.png" alt="x">\n<IMG src=c>',
+        X_BASH,
+        '\n<input type="text" />\n<hr>\n<re>\n<br>\n<bash>ls</bash>\n</re>\n<area>',
+        X_BASH,
+    ],
+    "never-ends-but-a-tool": [
+        ("<link>a <br> b</link>", ("tool", "link", {"content": "a <br> b"})),
+        "\n<base>",
+        X_BASH,
+    ],
     "smaller-than": ["if x <y and ", X_BASH, " or <br /> ", X_BASH],
     "after-a-call": [X_BASH, "<div>", X_BASH, "\n", X_BASH, " <div>", X_BASH, "</div>"],
     "right-after": ["<", X_BASH, "> <bash", X_BASH],
@@ -97,7 +111,7 @@ def _parser(fmt) -> StreamParser:
     return StreamParser(
         ParserConfig(
             tool_format=fmt,
-            known_tools={"bash", "edit", "read"},
+            known_tools={"bash", "edit", "read", "link"},
             known_commands={"info"},
             known_outputs={"tts"},
         )
