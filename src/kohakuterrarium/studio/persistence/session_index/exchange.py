@@ -6,6 +6,7 @@ feedback skipped), the last reply text after it, and the number of prompts.
 """
 
 import json
+import re
 import sys
 from typing import Any
 
@@ -13,6 +14,7 @@ from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
 from kohakuterrarium.modules.trigger.channel_text import said_in_channel
 
 QUOTE_LIMIT = 400
+_SENDER = re.compile(r"^\[direct from [^\]\n]*\]\s*")
 EMPTY_EXCHANGE = {"last_user": "", "last_reply": "", "turn_count": 0}
 
 
@@ -48,8 +50,9 @@ def flatten_text(content: Any, limit: int = 200) -> str:
 
 
 def prompt_text(content: Any, limit: int = 200) -> str:
-    """The bounded text of a prompt; of channel messages only what was said."""
-    return said_in_channel(flatten_text(content, sys.maxsize)).strip()[:limit]
+    """The bounded text of a prompt, without who sent it or where it came from."""
+    said = said_in_channel(flatten_text(content, sys.maxsize)).strip()
+    return _SENDER.sub("", said)[:limit]
 
 
 def saved_summary(meta: dict) -> dict[str, str]:

@@ -1117,6 +1117,7 @@ export default {
   "shell.tab.closeLeft": "關閉左側分頁",
   "shell.tab.closeRight": "關閉右側分頁",
   "shell.tab.dashboardLocked": "儀表板分頁無法關閉",
+  "shell.tab.suffix.talk": "聊天",
   "shell.tab.suffix.watch": "觀察",
   "shell.tab.suffix.creature": "生物",
   "shell.tab.suffix.module": "模組",

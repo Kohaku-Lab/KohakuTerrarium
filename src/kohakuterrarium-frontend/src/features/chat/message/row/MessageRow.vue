@@ -35,8 +35,12 @@
     <div :role="message.triggerContent ? 'button' : undefined" :tabindex="message.triggerContent ? 0 : undefined" :aria-expanded="message.triggerContent ? !!expandedTools['trig_' + message.id] : undefined" class="flex items-center gap-2 py-1.5 px-3" :class="message.triggerContent ? 'cursor-pointer select-none' : ''" @click="message.triggerContent && toggleTool('trig_' + message.id)" @keydown.enter="message.triggerContent && toggleTool('trig_' + message.id)" @keydown.space.prevent="message.triggerContent && toggleTool('trig_' + message.id)">
       <span class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" />
       <span class="text-xs text-amber-shadow dark:text-amber-light flex-1">
-        {{ triggerText.before }}<span class="font-semibold">{{ message.content }}</span
-        >{{ triggerText.after }}
+        <WakeWords v-if="message.why" :why="message.why" />
+        <template v-else-if="message.content"
+          >{{ triggerText.before }}<span class="font-semibold">{{ message.content }}</span
+          >{{ triggerText.after }}</template
+        >
+        <template v-else>{{ t("chat.row.triggered") }}</template>
       </span>
       <span v-if="message.triggerContent" class="i-carbon-chevron-down text-amber/50 text-[10px] transition-transform" :class="{ 'rotate-180': expandedTools['trig_' + message.id] }" />
     </div>
@@ -251,6 +255,7 @@ import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
 import PearlCard from "@/features/canvas/cards/PearlCard.vue"
 import PointingChip from "@/features/canvas/pointing/PointingChip.vue"
 import { isPointing } from "@/features/canvas/pointing/pointing"
+import { WakeWords } from "@/features/gems/lazy"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost.js"
 import WidgetBlock from "@/features/chat/widgets/WidgetBlock.vue"
 import { sayToChat } from "@/features/chat/widgets/ktui/sayMessage.js"

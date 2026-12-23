@@ -1318,6 +1318,7 @@ export default {
   "shell.tab.closeLeft": "Close tabs to the left",
   "shell.tab.closeRight": "Close tabs to the right",
   "shell.tab.dashboardLocked": "The Dashboard tab cannot be closed",
+  "shell.tab.suffix.talk": "chat",
   "shell.tab.suffix.watch": "watch",
   "shell.tab.suffix.creature": "creature",
   "shell.tab.suffix.module": "module",
