@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from kohakuterrarium.terrarium.creature.naming import as_member, root_id
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
+from kohakuterrarium.terrarium.multi_node.names import is_here
 from kohakuterrarium.terrarium.multi_node.routing import creatures_in
 
 if TYPE_CHECKING:
@@ -30,9 +31,10 @@ def pick_creature(
     The id of an earlier run counts only when ``creatures`` are ``one_session``.
 
     An id that was also its creature's name means the one creature now shown
-    under that name.
+    under that name. ``root`` goes by the order ``creatures`` are given in.
     """
-    roster = sorted(creatures, key=lambda info: info.creature_id)
+    joined = list(creatures)
+    roster = sorted(joined, key=lambda info: info.creature_id)
     shown = [info for info in roster if info.name == name_or_id]
     earlier = [info for info in roster if name_or_id in earlier_names(info)]
     for info in roster:
@@ -49,7 +51,7 @@ def pick_creature(
             return had[0]
     if name_or_id == "root":
         lead = root_id(
-            as_member(i) for i in roster if getattr(i, "guest", None) is None
+            as_member(i) for i in joined if getattr(i, "guest", None) is None
         )
         return next((info for info in roster if info.creature_id == lead), None)
     return None
@@ -67,7 +69,13 @@ async def find_session_creature(
         everywhere = await service.list_creatures()
         return pick_creature(everywhere, name_or_id, one_session=False)
     scope = session_scope(service, session_id)
-    return pick_creature(await creatures_in(service, scope), name_or_id)
+    # the order of the session's own list: this computer first, then graph by graph
+    here = {graph_id for graph_id in scope if is_here(service, graph_id=graph_id)}
+    found = sorted(
+        await creatures_in(service, scope),
+        key=lambda info: (info.graph_id not in here, info.graph_id),
+    )
+    return pick_creature(found, name_or_id)
 
 
 __all__ = [

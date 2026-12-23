@@ -249,7 +249,7 @@ function _mergeSession(data, previous) {
 
 /** Index of the creature the backend's "root" alias resolves to, or -1.
  * The backend marks it with ``is_root``; for one that does not, the same rule: the id or
- * name "root", then the first privileged creature by id.
+ * name "root", then the first privileged creature.
  */
 function _rootCreatureIndex(creatures) {
   const flagged = creatures.findIndex((c) => c?.is_root)
@@ -258,13 +258,7 @@ function _rootCreatureIndex(creatures) {
   if (byId >= 0) return byId
   const byName = creatures.findIndex((c) => c?.name === "root")
   if (byName >= 0) return byName
-  let best = -1
-  creatures.forEach((c, i) => {
-    if (!c?.is_privileged || c.guest) return
-    if (best < 0 || String(c.creature_id || "") < String(creatures[best].creature_id || ""))
-      best = i
-  })
-  return best
+  return creatures.findIndex((c) => c?.is_privileged && !c.guest)
 }
 
 /** Map Session details or SessionListing summaries to InstanceInfo.

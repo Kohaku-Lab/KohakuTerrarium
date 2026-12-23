@@ -179,13 +179,13 @@ async def _go_on_there(url: str, session_id: str) -> None:
 
 async def _begins_with_the_leader(url: str, folder: Path) -> None:
     """``kt attach`` without a creature's name opens a team on root, one without a root on its
-    privileged creature, wherever they stand in the list, and of several on the one the
-    server names, as the page does."""
+    privileged creature, wherever they stand in the list, and of several on the first
+    that joined, which the server names to the page too."""
     alone = (folder / "alice" / "config.yaml").read_text(encoding="utf-8")
     for lead, recipe in (
         ("root", "  root:\n    base_config: ./root\n"),
         ("chief", "    - {name: chief, base_config: ./chief, privileged: true}\n"),
-        ("boss", "    - {name: boss, base_config: ./boss, privileged: true}\n"),
+        ("zoe", "    - {name: zoe, base_config: ./zoe, privileged: true}\n"),
     ):
         team = folder / f"team-{lead}"
         for name in ("aide", lead):
@@ -193,11 +193,10 @@ async def _begins_with_the_leader(url: str, folder: Path) -> None:
             config = alone.replace("alice", name)
             (team / name / "config.yaml").write_text(config, encoding="utf-8")
         members = "  creatures:\n    - {name: aide, base_config: ./aide}\n"
-        if lead == "boss":
-            members = members.replace("}", ", privileged: true}").replace(
-                "aide", "zoe", 1
-            )
-        blocks = [recipe, members] if lead == "root" else [members, recipe]
+        if lead == "zoe":
+            members = "    - {name: aide, base_config: ./aide, privileged: true}\n"
+            recipe = "  creatures:\n" + recipe
+        blocks = [members, recipe] if lead == "chief" else [recipe, members]
         (team / "terrarium.yaml").write_text(
             f"terrarium:\n  name: {lead}s-team\n" + "".join(blocks), encoding="utf-8"
         )
@@ -224,7 +223,7 @@ async def _begins_with_the_leader(url: str, folder: Path) -> None:
                 lambda: apps and f"message {lead}" in "\n".join(apps[0].screen()),
                 f"{lead}'s chat",
             )
-            assert ("zoe" if lead == "boss" else "aide") in "\n".join(apps[0].screen())
+            assert "aide" in "\n".join(apps[0].screen())
             await _type(apps[0], "/exit")
             assert await asyncio.wait_for(run, 10) == 0
 
