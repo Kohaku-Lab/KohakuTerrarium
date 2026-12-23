@@ -102,6 +102,7 @@ import { ElMessage } from "element-plus"
 
 import { settingsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
+import { argsOf, argsText } from "@/features/settings/modules/commandArgs"
 import { MCP_TRANSPORT_OPTIONS, transportChoice, transportOption } from "@/features/settings/modules/mcpTransports"
 
 const props = defineProps({
@@ -175,7 +176,7 @@ function reset(srv) {
   if (!srv) return
   form.transport = transportChoice(srv.transport)
   form.command = srv.command || ""
-  form.argsStr = (srv.args || []).join(" ")
+  form.argsStr = argsText(srv.args)
   form.envStr = envObjectToStr(srv.env)
   form.headersStr = headersObjectToStr(srv.headers)
   form.url = srv.url || ""
@@ -204,7 +205,7 @@ async function save() {
     }
     if (form.transport === "stdio") {
       patch.command = form.command
-      patch.args = form.argsStr ? form.argsStr.split(/\s+/).filter(Boolean) : []
+      patch.args = argsOf(form.argsStr)
       patch.env = envStrToObject(form.envStr)
       patch.headers = {}
       patch.url = ""
