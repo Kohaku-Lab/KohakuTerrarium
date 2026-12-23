@@ -9,7 +9,7 @@ import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
-from kohakuterrarium.laboratory.adapters.delivery import held
+from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
 )
