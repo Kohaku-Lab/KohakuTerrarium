@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, expect, it, vi } from "vitest"
-import { reactive, ref } from "vue"
+import { ref } from "vue"
 
 const { session, prices, getSummary } = vi.hoisted(() => ({
   session: {},
@@ -15,6 +15,7 @@ vi.mock("@/platform/api/api", async (original) => ({
   sessionAPI: { getSummary },
 }))
 
+import { useChatStore } from "@/features/chat/store/chat"
 import CostSection from "@/features/session/settings/CostSection.vue"
 import { noCost } from "@/platform/cost/cost"
 import { clearModelPrices } from "@/platform/cost/modelPrice"
@@ -34,7 +35,8 @@ beforeEach(() => {
 })
 
 async function show(tokenUsage, models, subagentUsageByJob = {}) {
-  session.chat = reactive({
+  session.chat = useChatStore()
+  Object.assign(session.chat, {
     tokenUsage,
     subagentUsageByJob,
     modelByTab: Object.fromEntries(Object.entries(models).map(([k, v]) => [k, { llmName: v }])),
@@ -69,13 +71,13 @@ it("shows each conversation with its rates, who pays, and the sub-agents beside 
     .map((r) => r.text())
   expect(rest).toEqual([])
   expect(ann).toContain("codex/gpt-6-sol: $2 in, $0.2 cached, $10 out per million tokens")
-  expect(ann).toMatch(/Part of your subscription.*\$2\.0000 by API/s)
+  expect(ann).toMatch(/Part of your subscription.*\$2\.0000 if paid by API/s)
   expect(bob).toContain("local/mine: price unknown")
   expect(bob).toContain("Price unknown")
   expect(children).toMatch(/Sub-agents.*\$0\.7500/s)
   expect(wrapper.text()).toContain("read on 2026-12-23")
   const total = wrapper.find("[data-test='cost-total']").text()
-  expect(total).toMatch(/\$0\.7500.*part of your subscription.*No known price for 110 tokens/s)
+  expect(total).toMatch(/\$0\.7500.*Subscription: \$2\.0000.*No known price for 110 tokens/s)
 })
 
 it("takes the sub-agents of the whole session from the server, which saw more than this page", async () => {

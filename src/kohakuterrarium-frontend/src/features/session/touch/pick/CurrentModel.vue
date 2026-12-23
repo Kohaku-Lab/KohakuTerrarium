@@ -26,7 +26,7 @@
       <form v-else class="px-4 pt-3" data-test="model-context" @submit.prevent="setContext">
         <h4 :class="CAP">{{ t("touch.model.context") }}</h4>
         <div class="flex gap-2">
-          <input :value="draft.text.value" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" class="kt-v2-edge kt-v2-panel flex-1 min-w-0 h-11 px-3 rounded-xl border font-mono text-base text-warm-800 dark:text-warm-100 placeholder-warm-400 focus:outline-none focus:border-iolite" :placeholder="t('touch.model.contextDefault')" :aria-label="t('touch.model.context')" data-test="model-context-input" @input="draft.edit($event.target.value)" />
+          <input :value="draft.text.value" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" class="kt-v2-edge kt-v2-panel flex-1 min-w-0 h-11 px-3 rounded-xl border font-mono text-base text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite" :placeholder="t('touch.model.contextDefault')" :aria-label="t('touch.model.context')" data-test="model-context-input" @input="draft.edit($event.target.value)" />
           <button type="submit" class="h-11 px-5 shrink-0 rounded-xl bg-iolite text-white text-[15px] font-medium disabled:opacity-40" :disabled="busy || draft.invalid.value || !changed" data-test="model-context-set">{{ t("touch.model.set") }}</button>
         </div>
         <div class="flex flex-wrap gap-2 pt-2">

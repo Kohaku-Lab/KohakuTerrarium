@@ -4,7 +4,8 @@ import asyncio
 from collections.abc import Awaitable, Callable, Coroutine, Iterable
 from contextlib import suppress
 from dataclasses import dataclass
-from typing import Any, Literal
+from functools import cached_property
+from typing import TYPE_CHECKING, Any, Literal
 
 from starlette.datastructures import State as AppState
 from starlette.types import ASGIApp
@@ -26,12 +27,16 @@ from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk
 from kohakuterrarium.api.remote_access.pairing.devices import DeviceStore
 from kohakuterrarium.api.remote_access.pairing.qr import qr_path
 from kohakuterrarium.api.remote_access.remembered import RememberedWay
-from kohakuterrarium.api.remote_access.ways.all import all_ways
 from kohakuterrarium.api.remote_access.ways.base import Line, Way, WayError
-from kohakuterrarium.api.remote_access.ways.setup.base import WaySetup
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.api.remote_access.ways.setup.base import WaySetup
+
+all_ways = deferred("kohakuterrarium.api.remote_access.ways.all:all_ways")
 
 logger = get_logger(__name__)
 
@@ -84,10 +89,7 @@ class RemoteAccess:
         self.devices = DeviceStore(folder / "devices.json")
         self.connections = Connections(self._note_change)
         self._app = app
-        self._ways = {way.id: way for way in ways or all_ways(folder)}
-        for way in self._ways.values():
-            for part in filter(None, (way.download, way.setup)):
-                part.on_change = self._note_change
+        self._given_ways = ways
         self.public = public or PublicRequests(AppState({"auth_config": AuthConfig()}))
         self.public.on_change = self._note_change
         self.pages = ForeignPages(self.devices, self.public, self._note_change)
@@ -108,6 +110,15 @@ class RemoteAccess:
         self._qr: tuple[str, dict[str, Any]] | None = None
         # Counts what a page shows, so that it can tell when to ask again.
         self.version = 0
+
+    @cached_property
+    def _ways(self) -> dict[str, Way]:
+        """The ways by id, made when one is first asked for."""
+        ways = {way.id: way for way in self._given_ways or all_ways(self.folder)}
+        for way in ways.values():
+            for part in filter(None, (way.download, way.setup)):
+                part.on_change = self._note_change
+        return ways
 
     @property
     def is_open(self) -> bool:
@@ -131,7 +142,8 @@ class RemoteAccess:
 
     async def reopen(self) -> None:
         """After a start of the server: open the fixed address that was open before."""
-        way = self._ways.get(self._remembered.get() or "")
+        remembered = self._remembered.get()
+        way = self._ways.get(remembered) if remembered else None
         if way is None or not way.reopens:
             return
         async with self._lock:
@@ -180,7 +192,7 @@ class RemoteAccess:
         """Start the setup over; the address is closed and its devices are forgotten."""
         await self._to_its_end(self._forget_setup(way_id, self._setup_of(way_id)))
 
-    async def _forget_setup(self, way_id: str, setup: WaySetup) -> None:
+    async def _forget_setup(self, way_id: str, setup: "WaySetup") -> None:
         async with self._lock:
             if self._way == way_id:
                 self._remembered.forget()
@@ -204,7 +216,7 @@ class RemoteAccess:
         """End everything; the server stops, and may open the same address again."""
         async with self._lock:
             await self._stop()
-        for way in self._ways.values():
+        for way in self.__dict__.get("_ways", {}).values():
             if way.setup is not None:
                 await way.setup.stop()
 
@@ -288,7 +300,7 @@ class RemoteAccess:
             raise WayError("unknown_way", way_id)
         return way
 
-    def _setup_of(self, way_id: str) -> WaySetup:
+    def _setup_of(self, way_id: str) -> "WaySetup":
         setup = self._find_way(way_id).setup
         if setup is None:
             raise WayError("wrong_step", way_id)

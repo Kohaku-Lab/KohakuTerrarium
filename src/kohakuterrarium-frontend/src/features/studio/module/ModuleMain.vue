@@ -32,7 +32,7 @@
           <div class="text-sm">
             {{ t("studio.module.simpleNotAvailable", { kind }) }}
           </div>
-          <div class="text-xs opacity-70">
+          <div class="text-xs">
             {{ t("studio.module.simpleNotAvailableHint") }}
           </div>
         </div>

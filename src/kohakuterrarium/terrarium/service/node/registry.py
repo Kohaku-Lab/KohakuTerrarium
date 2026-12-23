@@ -6,7 +6,8 @@ keyword arguments after it. Arguments, answers and frames are plain data
 machine and over a link.
 """
 
-from collections.abc import Awaitable, Callable
+import importlib
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -28,6 +29,9 @@ class NodeOperation:
 
 _operations: dict[str, NodeOperation] = {}
 _streams: dict[str, Callable[..., Awaitable[None]]] = {}
+# The module that defines an operation or stream which is not loaded yet, by name.
+_later_operations: dict[str, str] = {}
+_later_streams: dict[str, str] = {}
 
 
 def _origin(handler: Callable[..., Any]) -> tuple[str, str]:
@@ -60,7 +64,17 @@ def node_stream(name: str) -> Callable[[Callable], Callable]:
     return register
 
 
+def offer_later(
+    module: str, *, operations: Iterable[str] = (), streams: Iterable[str] = ()
+) -> None:
+    """Offer what ``module`` defines; it is imported when one of the names is asked."""
+    _later_operations.update(dict.fromkeys(operations, module))
+    _later_streams.update(dict.fromkeys(streams, module))
+
+
 def operation(name: str) -> NodeOperation:
+    if name not in _operations and name in _later_operations:
+        importlib.import_module(_later_operations[name])
     found = _operations.get(name)
     if found is None:
         raise NodeOperationError(f"this node has no operation {name!r}")
@@ -68,6 +82,8 @@ def operation(name: str) -> NodeOperation:
 
 
 def stream_handler(name: str) -> Callable[..., Awaitable[None]]:
+    if name not in _streams and name in _later_streams:
+        importlib.import_module(_later_streams[name])
     found = _streams.get(name)
     if found is None:
         raise NodeOperationError(f"this node has no stream {name!r}")
@@ -75,11 +91,11 @@ def stream_handler(name: str) -> Callable[..., Awaitable[None]]:
 
 
 def operation_names() -> list[str]:
-    return sorted(_operations)
+    return sorted({*_operations, *_later_operations})
 
 
 def stream_names() -> list[str]:
-    return sorted(_streams)
+    return sorted({*_streams, *_later_streams})
 
 
 __all__ = [
@@ -87,6 +103,7 @@ __all__ = [
     "NodeOperationError",
     "node_op",
     "node_stream",
+    "offer_later",
     "operation",
     "operation_names",
     "stream_handler",

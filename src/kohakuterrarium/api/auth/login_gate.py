@@ -48,9 +48,7 @@ class UserLoginMiddleware:
             await self._app(scope, receive, send)
             return
         conn = HTTPConnection(scope)
-        user = await run_in_threadpool(
-            get_optional_user, conn, conn.headers.get("authorization")
-        )
+        user = await run_in_threadpool(get_optional_user, conn)
         if user is None and not holds_admin_token(conn):
             error = login_required_error()
             refusal = JSONResponse(

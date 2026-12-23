@@ -16,7 +16,8 @@ what was spent, knowing what spends it, and setting limits.
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Tokens and estimated cost of an open session | The session's Settings → **Cost** | In full screen (`ctrl+t`): Settings (`alt+5`) → **Cost** | |
+| Tokens and estimated cost of an open session | The session's Settings → **Cost**, or **Status** → **Usage** | In full screen (`ctrl+t`): Settings (`alt+5`) → **Cost** | |
+| Tokens and estimated cost by model, since KT started | **Lab** → **Open stats** → **Tokens** | | |
 | Tokens per turn of a saved session | **History** → **View** → **Cost** | | |
 | What is left of a Codex or Grok subscription | Settings → **Account** | | |
 | A cheaper model | [Models and keys](models-and-keys.md) | `/model` | `kt model default <name>` |
@@ -35,6 +36,10 @@ tiers. An endpoint that reports the dollars itself, such as OpenRouter, is belie
   what the same tokens would cost by API beside it. That amount is not charged.
 - **A model without a known price** is named as such, with its tokens. They are in no amount.
 - **Older sessions**, recorded without a cost, are estimated from their tokens.
+
+KT has no page that adds up all sessions. Ask a [Gem](gems.md), or an outside agent that manages this
+KT: it can tell what was used today and in the last days, by session, creature and model, and what is
+left of a Codex or Grok subscription.
 
 Sub-agents are counted: in the totals, and in a row of their own. Compactions are counted at the price of the
 model that wrote them. Pictures, videos and the one-line session summaries are not in the amounts. The bill of your provider is what counts.

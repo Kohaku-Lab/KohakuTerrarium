@@ -16,8 +16,8 @@ from kohakuterrarium.builtins.tools.media.grok_image_gen import GrokImageGenTool
 from kohakuterrarium.builtins.tools.media.image_gen import ImageGenTool
 from kohakuterrarium.builtins.tools.media.video_gen import VideoGenTool
 from kohakuterrarium.builtins.tools.web import deepseek as deepseek_web
+from kohakuterrarium.builtins.tools.web import ddgs_package
 from kohakuterrarium.builtins.tools.web import fetch as web_fetch
-from kohakuterrarium.builtins.tools.web import search_duckduckgo
 from kohakuterrarium.builtins.tools.web.fetch import WebFetchTool
 from kohakuterrarium.builtins.tools.web.search import WebSearchTool
 from kohakuterrarium.llm.codex.web_search import CodexSearchOperationalError
@@ -184,8 +184,7 @@ async def test_the_search_fallback_is_refused_with_the_host_to_allow(
     monkeypatch.setattr(
         "kohakuterrarium.builtins.tools.web.search.CodexSubscriptionSearchBackend", Down
     )
-    monkeypatch.setattr(search_duckduckgo, "DDGS", None)
-    monkeypatch.setattr("kohakuterrarium.builtins.tools.web.search.DDGS", None)
+    monkeypatch.setattr(ddgs_package, "DDGS", None)
     web.answer = lambda request: httpx.Response(200, text=DDG_PAGE)
     tool = WebSearchTool(
         ToolConfig(extra={"backend": "codex", "fallback": "duckduckgo"})
@@ -217,7 +216,7 @@ def ddgs_backends(monkeypatch):
             chosen.append(kwargs.get("backend"))
             return [{"title": "t", "href": "https://found.test/", "body": "b"}]
 
-    monkeypatch.setattr(search_duckduckgo, "DDGS", Recorder)
+    monkeypatch.setattr(ddgs_package, "DDGS", Recorder)
     return chosen
 
 
@@ -244,7 +243,7 @@ async def test_the_search_package_asks_only_allowed_engines(
 
 
 async def test_a_redirect_of_the_search_page_is_judged(web, tmp_path, monkeypatch):
-    monkeypatch.setattr("kohakuterrarium.builtins.tools.web.search.DDGS", None)
+    monkeypatch.setattr(ddgs_package, "DDGS", None)
     web.answer = lambda request: httpx.Response(
         302, headers={"Location": "https://other.test/"}
     )

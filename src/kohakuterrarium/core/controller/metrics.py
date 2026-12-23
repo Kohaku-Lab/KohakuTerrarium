@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from kohakuterrarium.core.metrics_hook import metrics
+from kohakuterrarium.llm.cost import call_cost
 
 
 class _LLMCallTimer:
@@ -71,6 +72,7 @@ def emit_token_metrics(llm: Any, provider: str, model: str) -> None:
                 or 0
             ),
             cache_write=int(usage.get("cache_creation_input_tokens", 0) or 0),
+            cost=call_cost(llm, usage),
         )
     except Exception:  # pragma: no cover - metrics must not fail the turn
         pass

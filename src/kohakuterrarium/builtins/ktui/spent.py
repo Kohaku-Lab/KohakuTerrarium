@@ -108,7 +108,7 @@ def money_in_short(cost: Mapping[str, float]) -> str:
     parts += ["subscription"] if cost["covered_tokens"] else []
     if cost["unpriced_tokens"]:
         parts.append("unknown" if parts else "price unknown")
-    return " + ".join(parts)
+    return " · ".join(parts)
 
 
 def money(cost: Mapping[str, float], digits: int = 4) -> str:
@@ -116,9 +116,13 @@ def money(cost: Mapping[str, float], digits: int = 4) -> str:
     parts = _to_pay(cost, digits)
     if cost["covered_tokens"]:
         by_api = cost["covered_usd"]
-        shown = f" (${by_api:.{digits}f} by API)" if by_api else ""
-        parts.append(f"part of your subscription{shown}")
+        shown = f"${by_api:.{digits}f} if paid by API" if by_api else ""
+        if parts:
+            parts.append(f"subscription: {shown or 'used too, API price unknown'}")
+        else:
+            known = f" ({shown})" if shown else ""
+            parts.append(f"part of your subscription{known}")
     if cost["unpriced_tokens"]:
         count = tokens(int(cost["unpriced_tokens"]))
         parts.append(f"price unknown for {count} tokens")
-    return " + ".join(parts)
+    return " · ".join(parts)

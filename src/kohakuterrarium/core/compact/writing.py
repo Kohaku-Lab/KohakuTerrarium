@@ -16,10 +16,12 @@ from kohakuterrarium.core.compact.text import (
 )
 from kohakuterrarium.core.conversation.slips import without_slip_text
 from kohakuterrarium.llm.cost import add_cost, call_cost, identity
-from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.llm.profiles.compact_model import compact_model_for
 from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+demo = deferred_module("kohakuterrarium.llm.demo.provider")
 
 logger = get_logger(__name__)
 
@@ -91,7 +93,7 @@ class SummaryWriting:
         Raises when the creature's own model fails.
         """
         chosen = ""
-        if not isinstance(self._own, DemoProvider):
+        if not isinstance(self._own, demo.DemoProvider):
             chosen = await compact_model_for(configured)
         if chosen:
             try:

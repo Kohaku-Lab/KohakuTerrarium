@@ -7,6 +7,7 @@ needed by framework operations such as WebSocket setup and identity reads.
 
 import asyncio
 import concurrent.futures
+import contextvars
 from functools import partial
 from typing import Any, Callable, TypeVar
 
@@ -33,15 +34,12 @@ def get_io_executor() -> concurrent.futures.ThreadPoolExecutor:
 async def run_in_io_executor(fn: Callable[..., _R], /, *args: Any, **kwargs: Any) -> _R:
     """Run a synchronous callable on the dedicated I/O pool.
 
-    Keyword arguments are bound with :func:`functools.partial` because
-    ``run_in_executor`` accepts only positional arguments for the callable.
+    It sees the caller's context variables, as with ``asyncio.to_thread``.
     """
     loop = asyncio.get_running_loop()
     executor = get_io_executor()
-    if kwargs:
-
-        return await loop.run_in_executor(executor, partial(fn, *args, **kwargs))
-    return await loop.run_in_executor(executor, fn, *args)
+    call = partial(contextvars.copy_context().run, fn, *args, **kwargs)
+    return await loop.run_in_executor(executor, call)
 
 
 __all__ = ["get_io_executor", "run_in_io_executor"]

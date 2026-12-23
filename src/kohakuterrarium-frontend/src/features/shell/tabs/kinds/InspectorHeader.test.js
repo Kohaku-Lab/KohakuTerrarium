@@ -45,7 +45,9 @@ describe("InspectorHeader — token total source (Bug 1)", () => {
     chat.tokenUsage = { root: { prompt: 100, completion: 50, cached: 0, total: 150 } }
 
     const detail = useSessionDetailStore("g1")
-    detail.summary = { totals: { tokens: { prompt: 300, completion: 150, cached: 0 } } }
+    detail.summary = {
+      totals: { tokens: { prompt: 300, completion: 150, cached: 0 }, cost_usd: 0.75 },
+    }
 
     const wrapper = mountHeader()
     const text = wrapper.text()
@@ -53,6 +55,7 @@ describe("InspectorHeader — token total source (Bug 1)", () => {
     // single restored creature the chat store knows about).
     expect(text).toContain("450 tok")
     expect(text).not.toContain("150 tok")
+    expect(wrapper.find("[data-test='watch-cost']").text()).toBe("$0.7500")
     wrapper.unmount()
   })
 
