@@ -25,6 +25,8 @@ logger = get_logger(__name__)
 
 OUTBOX_KEPT = 2000
 SOURCES_KEPT = 1000
+# The longest time a place may collect.
+LONGEST_WAIT_S = 3600
 
 
 class ChatDoor:
@@ -127,20 +129,32 @@ class ChatDoor:
             await asyncio.to_thread(save_api_key, link.token_name, "")
 
     def change_place(self, key: str, values: dict[str, Any]) -> Place:
-        """Change ``kind``, ``everybody`` or ``people`` (id: name), all or nothing."""
+        """Change ``kind``, ``everybody``, ``people`` (id: name), ``collect_seconds``
+        or ``shows_typing``, all or nothing."""
         place = self._place(key)
+        collect = values.get("collect_seconds", place.collect_seconds)
+        typing = values.get("shows_typing", place.shows_typing)
         kind = values.get("kind", place.kind)
         everybody = values.get("everybody", place.everybody)
         people = values.get("people", place.people)
         if kind not in KINDS:
             raise InvalidRequestError(f"A place is one of {', '.join(KINDS)}")
-        if not isinstance(everybody, bool):
-            raise InvalidRequestError("'everybody' is true or false")
+        if not isinstance(everybody, bool) or not isinstance(typing, bool):
+            raise InvalidRequestError(
+                "'everybody' and 'shows_typing' are true or false"
+            )
+        if collect is not None and not (
+            isinstance(collect, (int, float)) and 0 <= collect <= LONGEST_WAIT_S
+        ):
+            raise InvalidRequestError(
+                f"'collect_seconds' is a number from 0 to {LONGEST_WAIT_S}"
+            )
         if not isinstance(people, dict) or not all(
             isinstance(word, str) for pair in people.items() for word in pair
         ):
             raise InvalidRequestError("'people' holds a name for every id")
         place.kind, place.everybody, place.people = kind, everybody, dict(people)
+        place.collect_seconds, place.shows_typing = collect, typing
         self.record.save()
         return place
 
@@ -272,6 +286,8 @@ class ChatDoor:
             "kind": place.kind,
             "everybody": place.everybody,
             "people": place.people,
+            "collect_seconds": place.collects,
+            "shows_typing": place.shows_typing,
             "passers_by": {k: v for k, v in passed.items() if not place.hears(k)},
             "problem": self.problem_of(place),
         }

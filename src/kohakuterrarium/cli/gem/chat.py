@@ -29,6 +29,12 @@ def add_chat_commands(sub: Any) -> None:
     chat.add_argument("--place", help="Change this place, by the name that is shown")
     chat.add_argument("--kind", choices=KINDS, help="mine: only for you; or a group")
     chat.add_argument("--everybody", choices=("on", "off"), help="Hear all in a group")
+    chat.add_argument(
+        "--collect", type=float, metavar="SECONDS", help="Wait this long for more words"
+    )
+    chat.add_argument(
+        "--typing", choices=("on", "off"), help="Show that it writes an answer"
+    )
     chat.add_argument("--hear", metavar="NAME", help="Hear somebody who wrote there")
     chat.add_argument("--ignore", metavar="NAME", help="Hear somebody no longer")
     chat.add_argument("--forget", action="store_true", help="Leave the place")
@@ -136,6 +142,10 @@ def _change_of(args: argparse.Namespace) -> dict[str, Any]:
         change["kind"] = args.kind
     if args.everybody:
         change["everybody"] = args.everybody == "on"
+    if args.collect is not None:
+        change["collect_seconds"] = args.collect
+    if args.typing:
+        change["shows_typing"] = args.typing == "on"
     return change
 
 

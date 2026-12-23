@@ -45,6 +45,8 @@ class GemPlaces:
         self._gem = gem
         self._clock = clock
         self._reach = reach
+        # Groups where somebody has asked the Gem and it has not read that yet.
+        self._asked_from: set[str] = set()
         self.door = ChatDoor(gem.folder.path / "chat", self, clock)
         self._changed = asyncio.Event()
         self._task: asyncio.Task | None = None
@@ -226,14 +228,12 @@ class GemPlaces:
 
     # Hearing, for the door
 
-    @property
-    def collect_seconds(self) -> float:
-        return self._gem.gem.settings.collect_seconds
-
     async def hear(self, place: Place, heard: Heard) -> bool:
         """The user's own places are the chat with the Gem; a group writes letters."""
         if place.kind != MINE:
             self._letter(place, heard)
+            if any(message["to_bot"] for message in heard.messages):
+                self._asked_from.add(place.key)
             return False
         self._saw_results()
         creature = await self._gem.session.ready()
@@ -282,6 +282,13 @@ class GemPlaces:
                 "text": "\n".join(lines)[-LETTER_CHARS:],
             }
         )
+
+    def at_work(self) -> None:
+        """The Gem reads its letters now; who asked it something sees that."""
+        keys, self._asked_from = self._asked_from, set()
+        for key in keys:
+            if (place := self.door.record.place(key)) is not None:
+                self.door.inbox.show_typing(place, self._gem.is_busy)
 
     def _content(self, heard: Heard) -> str | list[dict[str, Any]]:
         """The user's messages as one, with pictures and files attached."""

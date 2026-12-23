@@ -8,6 +8,7 @@ from kohakuterrarium.modules.chat_app.base import (
     ChatMessage,
     ChatRefused,
     Connected,
+    Typing,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -16,7 +17,7 @@ logger = get_logger(__name__)
 FIRST_WAIT_S = 5.0
 LONGEST_WAIT_S = 300.0
 REFUSED_WAIT_S = 600.0
-Listener = Callable[[ChatMessage | Connected], None]
+Listener = Callable[[ChatMessage | Connected | Typing], None]
 
 
 class Connection:
@@ -62,7 +63,7 @@ class Connection:
                 pass
             wait = min(wait * 2, LONGEST_WAIT_S)
 
-    def _tell(self, event: ChatMessage | Connected) -> None:
+    def _tell(self, event: ChatMessage | Connected | Typing) -> None:
         for listener in list(self.listeners):
             try:
                 listener(event)

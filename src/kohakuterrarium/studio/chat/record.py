@@ -8,6 +8,8 @@ from kohakuterrarium.utils.file.atomic import read_json, write_json
 
 MINE, GROUP = "mine", "group"
 KINDS = (MINE, GROUP)
+# How long messages are collected before they are handed on, unless a place says it.
+COLLECT_S = {MINE: 2.0, GROUP: 10.0}
 T = TypeVar("T")
 
 
@@ -48,6 +50,10 @@ class Place:
     # In a group everybody is heard, not only ``people`` (id: name).
     everybody: bool = False
     people: dict[str, str] = field(default_factory=dict)
+    # Seconds; None is the usual time of its kind.
+    collect_seconds: float | None = None
+    # Whether people see that an answer is being written.
+    shows_typing: bool = True
     # The last message that was dealt with.
     seen: str = ""
     # The last entry of the outbox that was sent, and how many parts of the next one.
@@ -59,6 +65,11 @@ class Place:
     @property
     def key(self) -> str:
         return f"{self.link}/{self.id}"
+
+    @property
+    def collects(self) -> float:
+        own = self.collect_seconds
+        return COLLECT_S[self.kind] if own is None else own
 
     def hears(self, author_id: str) -> bool:
         return author_id in self.people or (self.everybody and self.kind == GROUP)
@@ -74,6 +85,7 @@ class Heard:
     key: str
     place: str
     since: float
+    last: float = 0.0
     messages: list[dict[str, Any]] = field(default_factory=list)
     # Given to the creature; ``begun`` when its session has it.
     handed: bool = False
@@ -138,4 +150,13 @@ def _all(kind: type[T], saved: Any) -> list[T]:
     return [kind(**{k: v for k, v in row.items() if k in known}) for row in rows]
 
 
-__all__ = ["GROUP", "KINDS", "MINE", "ChatRecord", "Heard", "Link", "Place"]
+__all__ = [
+    "COLLECT_S",
+    "GROUP",
+    "KINDS",
+    "MINE",
+    "ChatRecord",
+    "Heard",
+    "Link",
+    "Place",
+]

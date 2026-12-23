@@ -89,6 +89,16 @@ class Connected:
 
 
 @dataclass(frozen=True)
+class Typing:
+    """Somebody is writing in a place; what is collected there waits for it."""
+
+    place: str
+    author_id: str
+    # How long this holds unless a message or the next sign comes.
+    seconds: float = 10
+
+
+@dataclass(frozen=True)
 class PlaceInfo:
     """A private chat or a channel; ``alone`` when only the owner reads it."""
 
@@ -131,7 +141,7 @@ class ChatApp(ABC):
         """Whose token it is, and what is missing; raises :class:`ChatRefused`."""
 
     @abstractmethod
-    def receive(self) -> AsyncIterator[ChatMessage | Connected]:
+    def receive(self) -> AsyncIterator[ChatMessage | Connected | Typing]:
         """Connect and yield what is written; connects again by itself."""
 
     @abstractmethod
@@ -173,4 +183,5 @@ __all__ = [
     "NotNow",
     "Outgoing",
     "PlaceInfo",
+    "Typing",
 ]

@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from kohakuterrarium.studio.chat import connections, delivery
+from kohakuterrarium.studio.chat import connections, delivery, record
 from kohakuterrarium.studio.chat.door import ChatDoor
 from kohakuterrarium.studio.gems.rhythm.clock import Clock
 
@@ -14,8 +14,6 @@ from tests.helpers.fake_chat import install_fake_chat, until
 
 class Listener:
     """The creature: writes down what it hears; ``trouble`` is raised instead."""
-
-    collect_seconds = 0.05
 
     def __init__(self):
         self.heard = []
@@ -64,10 +62,18 @@ class House:
         self.door.inbox.ended(failed=failed)
 
 
+def collect(monkeypatch, seconds):
+    """Let every place without a time of its own collect that long."""
+    monkeypatch.setattr(
+        record, "COLLECT_S", {record.MINE: seconds, record.GROUP: seconds}
+    )
+
+
 @pytest.fixture
 def chat(monkeypatch):
     for module in (connections, delivery):
         monkeypatch.setattr(module, "FIRST_WAIT_S", 0.05)
+    collect(monkeypatch, 0.05)
     chat = install_fake_chat(monkeypatch)
     chat.bot("token-1", "Ruby", "ann")
     chat.place("dm", alone=True)

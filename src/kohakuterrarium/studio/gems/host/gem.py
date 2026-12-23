@@ -126,8 +126,9 @@ class LivingGem:
         times = [self.watcher.next_due() or now + DAY_S]
         if self._wake_task is not None and self._wake_task.done():
             self._close_wake(self._wake_task)
-        if self._is_busy():
+        if self.is_busy():
             self._hand_letters()
+            self.places.at_work()
             times.append(await self._watch_over(now))
             return min(times)
         self._busy_since = None
@@ -138,10 +139,11 @@ class LivingGem:
         cause = next_wake(self.gem, self.folder.work, now)
         if self._asked or cause.at <= now or self._has_news():
             self._begin_wake(now, cause)
+            self.places.at_work()
             return min(*times, now + self.gem.settings.longest_turn_hours * HOUR_S)
         return min(*times, cause.at)
 
-    def _is_busy(self) -> bool:
+    def is_busy(self) -> bool:
         """Whether a wake runs, or its creature is in a turn with the user."""
         creature = self.session.creature
         in_turn = creature is not None and creature.agent._processing_lock.locked()
@@ -343,7 +345,7 @@ class LivingGem:
 
     def state(self) -> str:
         """What it does, in one word: working, resting or waiting."""
-        if self._is_busy():
+        if self.is_busy():
             return "working"
         rest = self.gem.state.rest_until
         return "resting" if rest is not None and rest > self.now() else "waiting"

@@ -11,6 +11,7 @@ from kohakuterrarium.modules.chat_app.base import (
     NotNow,
     Outgoing,
     PlaceInfo,
+    Typing,
 )
 
 __all__ = [
@@ -24,4 +25,5 @@ __all__ = [
     "NotNow",
     "Outgoing",
     "PlaceInfo",
+    "Typing",
 ]

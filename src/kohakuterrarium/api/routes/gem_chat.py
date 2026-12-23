@@ -27,6 +27,9 @@ class PlaceBody(BaseModel):
     kind: str | None = None
     everybody: bool | None = None
     people: dict[str, str] | None = None
+    # How long messages are collected before the Gem reads them.
+    collect_seconds: float | None = None
+    shows_typing: bool | None = None
 
 
 @router.get("/{gem_id}/chat")

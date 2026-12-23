@@ -13,6 +13,7 @@ from kohakuterrarium.modules.chat_app.base import (
     ChatMessage,
     ChatRefused,
     Connected,
+    Typing,
 )
 from kohakuterrarium.studio.chat.connections import Connection, join, leave
 from kohakuterrarium.studio.chat.delivery import Delivery
@@ -53,7 +54,7 @@ class Wire:
         self._record = record
         self._outbox = outbox
         self._inbox = inbox
-        self._events: asyncio.Queue[ChatMessage | Connected] = asyncio.Queue()
+        self._events: asyncio.Queue[ChatMessage | Connected | Typing] = asyncio.Queue()
         # Messages that were dealt with, and the texts of those that were heard.
         self._known: deque[str] = deque(maxlen=KNOWN)
         self._texts: dict[str, str] = {}
@@ -113,6 +114,8 @@ class Wire:
             try:
                 if isinstance(event, Connected):
                     await self._catch_up()
+                elif isinstance(event, Typing):
+                    self._writes(event)
                 else:
                     await self._arrive(event)
             except Exception:  # noqa: BLE001 - the next message is heard all the same
@@ -176,6 +179,11 @@ class Wire:
         kept = _kept(message, message.id, message.text, files)
         self._inbox.add(place, kept, message.id)
         delivery.look()
+
+    def _writes(self, event: Typing) -> None:
+        place = self._record.place(f"{self.link.id}/{event.place}")
+        if place is not None and place.hears(event.author_id):
+            self._inbox.writing(place, event.seconds)
 
     async def _new_place(self, place_id: str) -> Place:
         """Link the place where the owner spoke to the bot; what it is can be changed."""

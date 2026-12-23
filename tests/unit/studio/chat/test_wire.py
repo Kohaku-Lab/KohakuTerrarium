@@ -4,6 +4,7 @@ from kohakuterrarium.studio.chat.wire import Wire
 from kohakuterrarium.testing.chat_app import FakeChatApp
 
 from tests.helpers.fake_chat import until
+from tests.unit.studio.chat.conftest import collect
 
 
 async def _linked(house, *places):
@@ -100,9 +101,9 @@ async def test_a_live_message_does_not_hide_what_was_missed(house, chat, monkeyp
     assert house.door.record.places[0].seen == last.id
 
 
-async def test_corrections(house, chat):
+async def test_corrections(house, chat, monkeypatch):
     await _linked(house, "dm")
-    house.listener.collect_seconds = 0.3
+    collect(monkeypatch, 0.3)
     message = house.write("dm", "ann", "teh")
     await until(lambda: house.door.record.heard)
     chat.edit(message, "the")

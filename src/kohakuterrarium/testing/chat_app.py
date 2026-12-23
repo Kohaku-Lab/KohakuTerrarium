@@ -14,6 +14,7 @@ from kohakuterrarium.modules.chat_app.base import (
     Connected,
     Outgoing,
     PlaceInfo,
+    Typing,
 )
 
 
@@ -85,6 +86,11 @@ class FakeChat:
         for app in self.online:
             app.events.put_nowait(app.seen(message))
 
+    def writes(self, place: str, author: str, seconds: float) -> None:
+        """Somebody is writing in a place."""
+        for app in self.online:
+            app.events.put_nowait(Typing(place, author, seconds))
+
     def cut(self) -> None:
         """Break every connection; the bots do not hear what comes until they are back."""
         for app in list(self.online):
@@ -142,7 +148,7 @@ class FakeChatApp(ChatApp):
             raise ChatRefused("The token is wrong.", "Copy it again.")
         return self.chat.bots[self.token]
 
-    async def receive(self) -> AsyncIterator[ChatMessage | Connected]:
+    async def receive(self) -> AsyncIterator[ChatMessage | Connected | Typing]:
         await self.check()
         self.events = asyncio.Queue()
         self.chat.online.append(self)

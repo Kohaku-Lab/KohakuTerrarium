@@ -72,7 +72,11 @@ def test_from_connecting_to_leaving(client, monkeypatch):
     changed = client.patch(where, json={"people": people, "everybody": True}).json()
     assert (changed["people"], changed["passers_by"]) == (people, {})
     assert changed["everybody"] and changed["kind"] == "group"
-    assert client.patch(where, json={"kind": "ours"}).status_code == 400
+    assert (changed["collect_seconds"], changed["shows_typing"]) == (10, True)
+    changed = client.patch(where, json={"collect_seconds": 3}).json()
+    assert changed["collect_seconds"] == 3 and changed["everybody"]
+    for wrong in ({"kind": "ours"}, {"collect_seconds": -1}):
+        assert client.patch(where, json=wrong).status_code == 400
     assert client.post(f"{CHAT}/links/{link['id']}/check").json()["places"]
     assert client.delete(where).json() == {"status": "removed"}
     assert client.delete(where).status_code == 404

@@ -88,6 +88,7 @@ async def test_a_letter_from_a_group(talk, life):  # noqa: F811
         '- #work "fake Office": bo, cy writes to you > "bo: lunch?\ncy (to you): yes!"'
     )
     assert line in talk.minds.read[-1]
+    assert "#work" in talk.chat.typed
     assert talk.places.door.record.heard == []
     assert len(talk.chat.messages["#work"]) == 3, "silence is an answer"
 

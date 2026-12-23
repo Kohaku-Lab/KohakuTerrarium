@@ -13,7 +13,10 @@ DAY_S = 86400
 # When a turn that failed is tried again; the last one repeats.
 RETRY_S = (300, 1800, 7200)
 NOT_TAKEN_S = 60
-TYPING_EVERY_S = 8
+# The sign that somebody writes lasts five seconds in some apps.
+TYPING_EVERY_S = 4.5
+# People who keep writing get their answer after this time at the latest.
+LONGEST_COLLECT_S = 60
 
 
 class Clock(Protocol):
@@ -24,10 +27,6 @@ class Clock(Protocol):
 
 class Resident(Protocol):
     """The creature behind a door."""
-
-    @property
-    def collect_seconds(self) -> float:
-        """Messages that come this close together are taken as one."""
 
     async def hear(self, place: Place, heard: Heard) -> bool:
         """Take what was heard; whether that opens a turn that is told about.
@@ -53,6 +52,8 @@ class Inbox:
         self._clock = clock
         self._typing = typing
         self._say = say
+        # Until when somebody is writing in a place.
+        self._writing: dict[str, float] = {}
         self._changed = asyncio.Event()
         self._loop_task: asyncio.Task | None = None
         self._tasks: set[asyncio.Task] = set()
@@ -86,11 +87,16 @@ class Inbox:
             key = f"chat:{place.key}/{message['id']}"
             heard = Heard(key=key, place=place.key, since=self._clock.now())
             self._record.heard.append(heard)
-            if place.kind == MINE:
-                self._start(self._show_typing(place, heard))
         heard.messages.append(message)
+        heard.last = self._clock.now()
+        self._writing.pop(place.key, None)
         place.seen = seen
         self._record.save()
+        self._changed.set()
+
+    def writing(self, place: Place, seconds: float) -> None:
+        """Somebody who is heard is writing on."""
+        self._writing[place.key] = self._clock.now() + seconds
         self._changed.set()
 
     def correct(self, place: Place, message_id: str, text: str) -> bool:
@@ -174,12 +180,26 @@ class Inbox:
             for heard in list(self._record.heard):
                 if heard.handed:
                     continue
-                due = heard.again_at or heard.since + self._resident.collect_seconds
+                due = heard.again_at or self._collected_at(heard)
                 if due <= now:
                     self._start(self._hand(heard))
                 else:
                     times.append(due)
             await self._clock.wait_until(min(times, default=now + DAY_S), self._changed)
+
+    def _collected_at(self, heard: Heard) -> float:
+        """When nothing more is waited for.
+
+        In a group that is a fixed time after the first message; in one's own place
+        a short one after the last, and after the other side has stopped writing.
+        """
+        place = self._record.place(heard.place)
+        if place is None:
+            return heard.since
+        if place.kind != MINE:
+            return heard.since + place.collects
+        quiet = max(heard.last + place.collects, self._writing.get(place.key, 0))
+        return min(quiet, heard.since + max(LONGEST_COLLECT_S, place.collects))
 
     async def _hand(self, heard: Heard) -> None:
         place = self._record.place(heard.place)
@@ -195,9 +215,18 @@ class Inbox:
             return
         if not opens_turn:
             self.done(heard)
+        else:
+            self.show_typing(
+                place, lambda: heard.handed and heard in self._record.heard
+            )
 
-    async def _show_typing(self, place: Place, heard: Heard) -> None:
-        while heard in self._record.heard and not heard.tries:
+    def show_typing(self, place: Place, working: Callable[[], bool]) -> None:
+        """Let the place see that an answer is written, as long as ``working``."""
+        if place.shows_typing:
+            self._start(self._show_typing(place, working))
+
+    async def _show_typing(self, place: Place, working: Callable[[], bool]) -> None:
+        while working():
             try:
                 await self._typing(place)
             except Exception as exc:  # noqa: BLE001 - only a nicety

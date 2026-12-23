@@ -83,6 +83,8 @@ def test_who_is_heard(server, capsys):
         (("--ignore", "Ann"), {"people": {}}),
         (("--kind", "mine"), {"kind": "mine"}),
         (("--everybody", "on"), {"everybody": True}),
+        (("--collect", "3"), {"collect_seconds": 3}),
+        (("--typing", "off"), {"shows_typing": False}),
     ]
     for words, body in changes:
         asked.clear()
