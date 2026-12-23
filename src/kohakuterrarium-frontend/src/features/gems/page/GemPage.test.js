@@ -55,7 +55,7 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
     { do: "started", session: "s1", title: "Fix the tests" },
     {
       do: "told",
-      text: "The tests pass again.",
+      text: "The tests pass again:\nrun `git merge gem/ruby`.",
       result: "r1",
       files: ["D:\\code\\out\\report.pdf"],
     },
@@ -73,7 +73,7 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
   gems.results.mockResolvedValue([{ id: "r1", text: "The tests pass again.", opened: null }])
   await open()
   expect(part("diary-wake").text()).toContain("New")
-  expect(part("diary-wake").text()).toContain("The tests pass again.")
+  expect(part("diary-told").text()).toContain("run git merge gem/ruby.")
   expect(gems.opened).toHaveBeenCalledWith("ruby", "r1")
   expect(wrapper.findAll('[data-test="diary-quiet"]')).toHaveLength(1)
   expect(part("diary-quiet").text()).toContain("Looked around 2 times")

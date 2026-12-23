@@ -263,7 +263,9 @@ def _of_gem(gem: Gem) -> dict[str, Any]:
 
 
 GEMS = Writer(
-    lambda here: _GEM_TAKES, _write_gem, "It holds from the next time it wakes."
+    lambda here: _GEM_TAKES,
+    _write_gem,
+    "New times and quiet hours hold at once, the rest from the next time it wakes.",
 )
 
 __all__ = ["CREATURES", "GEMS", "creature_lines", "gem_lines"]
