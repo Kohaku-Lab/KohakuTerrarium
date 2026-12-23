@@ -19,7 +19,7 @@ Concept primer: [what is a creature](../concepts/foundations/what-is-an-agent.md
 
 ### With one line (recommended)
 
-One line, for your user only, no administrator rights and no Python of your own needed (it downloads about 200 MB and uses about 800 MB on disk):
+One line, for your user only, no administrator rights and no Python of your own needed (it downloads about 150 MB and uses about 600 MB on disk):
 
 ```bash
 # Linux / macOS
