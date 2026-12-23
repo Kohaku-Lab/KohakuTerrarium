@@ -7,6 +7,9 @@ from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.terrarium.wiring.output import inbound_notice
 
+# The kind of the first task of a creature.
+SPAWN_KIND = "group_add_node"
+
 
 def deliver_direct(
     source: Any,

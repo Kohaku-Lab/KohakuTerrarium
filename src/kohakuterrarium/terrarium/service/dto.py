@@ -17,6 +17,7 @@ from kohakuterrarium.external.access import (
     normalize_capabilities,
 )
 from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.terrarium.spawn.budget import Place
 
 
 class _BranchExecutionResult(TypedDict, total=False):
@@ -155,6 +156,8 @@ class CreatureInfo:
     )
     # Contact with the outside agent when the creature is a guest's seat.
     guest: dict[str, Any] | None = field(default=None, compare=False)
+    # Its place in the line of creators; see ``spawn.budget.Place``.
+    place: dict[str, Any] | None = field(default=None, compare=False)
 
 
 def _channel_message_to_dict(m: Any) -> dict[str, Any]:
@@ -219,6 +222,7 @@ def creature_to_info(creature: CreatureLike) -> CreatureInfo:
         context_tokens=tokens["context_tokens"],
         capabilities=creature_capabilities(agent),
         guest=agent.presence() if is_guest(agent) else None,
+        place=Place.of(creature).to_dict() if hasattr(creature, "spawn") else None,
     )
 
 

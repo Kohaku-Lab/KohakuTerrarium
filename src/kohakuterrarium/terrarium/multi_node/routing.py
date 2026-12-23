@@ -258,6 +258,9 @@ async def list_creatures_fanout(
     # Preserve the live cache object held by adapters while replacing contents.
     service._creature_name_cache.clear()
     service._creature_name_cache.update(merged_cache)
+    group = getattr(service, "group", None)
+    if group is not None:
+        group.kin.follow()
     return tuple(results)
 
 

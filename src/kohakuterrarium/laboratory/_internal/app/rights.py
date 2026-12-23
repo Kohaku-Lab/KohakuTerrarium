@@ -72,7 +72,19 @@ _TABLE: dict[str, dict[str, dict[str, Rule]]] = {
             ("get_api_key", "get_profile", "get_codex_token"), always
         ),
         "terrarium.broadcast": _CHANNELS,
-        "terrarium.group": dict.fromkeys(("parts", "send", "act", "drives"), always),
+        "terrarium.group": dict.fromkeys(
+            (
+                "parts",
+                "send",
+                "act",
+                "drives",
+                "machines",
+                "reserve",
+                "release",
+                "spawn",
+            ),
+            always,
+        ),
         "terrarium.output_wire": {"inject": always},
         "terrarium.session.sync": dict.fromkeys(
             ("meta", "event", "withdraw", "ends"), always

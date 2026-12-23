@@ -55,6 +55,7 @@ from kohakuterrarium.api.auth.users import (
     touch_last_login,
 )
 from kohakuterrarium.api.boot_restore import folder_refusal
+from kohakuterrarium.api.caller_limits import authority_of
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
 from kohakuterrarium.api.work_folders import WorkFolders
@@ -870,3 +871,21 @@ def test_a_message_never_names_anothers_folder(host):
         "/api/files/read", params={"path": str(host.closed / "note.txt")}
     )
     assert re.search(r"users.2", answer.text) is None
+
+
+async def test_the_creatures_of_an_account_have_its_rights_of_now(host):
+    """What the host asks before a creature starts another one on some machine."""
+    app = _app()
+    ann = await authority_of(app, f"user:{ANN}")
+    assert ann.principal == f"user:{ANN}"
+    assert ann.on("w1").open_here.named == ()
+    _change(ANN, folders=["w1: /srv/ann"])
+    ann = await authority_of(app, f"user:{ANN}")
+    assert ann.on("w1").open_here.named == ("/srv/ann",)
+    assert ann.on("w2").open_here.named == ()
+    # Without limits for an account that has none, and nothing for no account.
+    assert (await authority_of(app, f"user:{TESS}")).folders is None
+    with connection() as conn:
+        set_active(conn, BEN, False)
+    for nobody in ("", "user:99", "user:x", "user:1;", f"user:{BEN}"):
+        assert await authority_of(app, nobody) is None

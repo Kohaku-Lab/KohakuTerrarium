@@ -15,6 +15,7 @@ from kohakuterrarium.terrarium.events import (
     ConnectionResult,
     DisconnectionResult,
 )
+from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
 from kohakuterrarium.terrarium.multi_node.record import HostRecord
 from kohakuterrarium.terrarium.multi_node.sending import MessagesToWorkers
 from kohakuterrarium.terrarium.multi_node.service import (
@@ -282,6 +283,7 @@ def _make_service(remote_specs=None) -> MultiNodeTerrariumService:
     svc._runtime_graph_meta_lookup = None
     svc._drive_routes = DriveRouteCache()
     svc.messages = MessagesToWorkers(svc._host, svc._remotes)
+    svc.group = GroupHost(svc)
     for node_id, creatures in (remote_specs or {}).items():
         svc._remotes[node_id] = _FakeService(node_id=node_id, creatures=creatures)
     return svc

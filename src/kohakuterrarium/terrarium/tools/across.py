@@ -68,6 +68,25 @@ class GroupLink(Protocol):
     ) -> DrivesElsewhere | None:
         """Use a Drive tool on the other machines; None when the host cannot be asked."""
 
+    async def machines(self, caller: Any) -> list[str]:
+        """The connected machines ``caller`` may start creatures on."""
+
+    async def reserve(
+        self, caller: Any, name: str, channels: list[str]
+    ) -> dict[str, Any] | None:
+        """Hold a place for a child that starts here: ``ticket`` and ``team_size``.
+
+        ``refused`` says why there is none; None when the host cannot be asked.
+        """
+
+    async def release(self, ticket: str) -> None:
+        """Give a place back once the child runs or was not started."""
+
+    async def spawn(
+        self, caller: Any, to: str, order: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        """Start a child on the machine ``to``; None when the host cannot be asked."""
+
 
 @dataclass(frozen=True)
 class WholeGroup:
@@ -80,11 +99,16 @@ class WholeGroup:
     unseen: dict[str, list[str]]
 
 
+def host_link(gctx: GroupContext) -> GroupLink | None:
+    """The way to the host, for any group of a machine that is connected to one."""
+    return getattr(gctx.engine, "_group_link", None)
+
+
 def link_of(gctx: GroupContext) -> GroupLink | None:
     """The way to the host, for a group that has a part on another machine."""
     if not machine_links(gctx.engine, gctx.graph.graph_id):
         return None
-    return getattr(gctx.engine, "_group_link", None)
+    return host_link(gctx)
 
 
 async def whole_group(gctx: GroupContext) -> WholeGroup:
@@ -117,6 +141,7 @@ __all__ = [
     "GroupLink",
     "SentDirect",
     "WholeGroup",
+    "host_link",
     "link_of",
     "whole_group",
 ]

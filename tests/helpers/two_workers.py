@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.adapters import (
+    StudioDeployAdapter,
     TerrariumBroadcastAdapter,
     TerrariumGroupAdapter,
     TerrariumGroupHostAdapter,
@@ -40,6 +41,7 @@ async def two_workers():
             TerrariumOutputWireAdapter(engine, node)
             TerrariumNodeAdapter(engine, node)
             TerrariumGroupAdapter(engine, node)
+            StudioDeployAdapter(engine, node)
             service.add_remote(node.client_id)
 
         async def leave():

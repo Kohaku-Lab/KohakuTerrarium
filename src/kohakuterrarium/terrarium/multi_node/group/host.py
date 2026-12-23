@@ -1,7 +1,9 @@
 """The host's side of the group tools: it alone sees a graph on several machines."""
 
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
@@ -9,6 +11,8 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.graph.ownership import descendants
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.group.changes import (
     ClusterChanges,
@@ -17,12 +21,14 @@ from kohakuterrarium.terrarium.multi_node.group.changes import (
     too_old,
 )
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_context
+from kohakuterrarium.terrarium.multi_node.group.kin import KinAcrossMachines
 from kohakuterrarium.terrarium.multi_node.group.node import DELIVER, DRIVES
 from kohakuterrarium.terrarium.multi_node.group.parts import (
     gather_parts,
     is_there,
     part_of,
 )
+from kohakuterrarium.terrarium.multi_node.group.spawns import HostSpawns
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
@@ -66,6 +72,12 @@ class GroupHost:
 
     def __init__(self, service: "MultiNodeTerrariumService") -> None:
         self.service = service
+        self.kin = KinAcrossMachines(service)
+        self.spawns = HostSpawns(self)
+        #: Set by the API server: the rights of an account by its principal, and
+        #: what enters the new session of a machine into the list of sessions.
+        self.rights: Callable[[str], Awaitable[CommandAuthority | None]] = _unknown
+        self.learn: Callable[[str], Awaitable[None]] = _unknown
 
     async def parts(self, machine: str, creature_id: str) -> list[dict[str, Any]]:
         """Every part of the graph a creature is in, its own one first.
@@ -152,6 +164,31 @@ class GroupHost:
             result = await _TOOLS[tool]()._run(gctx, args)
         return {"output": result.output, "error": result.error}
 
+    async def remove(self, creature_id: str, *, subtree: bool = False) -> bool:
+        """Remove a creature for the user; False when its graph is on one machine.
+
+        Its children and links on other machines follow. Raises
+        :class:`~kohakuterrarium.errors.ConflictError` when a creature that has to
+        go is on a machine that is away.
+        """
+        service, home = self.service, self.service.home_of(creature_id)
+        known = service._creature_name_cache.get(creature_id, ())
+        graph_id = next((g for g, node, _id in known if node == home), "")
+        if not graph_id or len(service._record.team_of(service, graph_id)) < 2:
+            return False
+        async with service._cluster_lock():
+            try:
+                parts, gctx = await self._joined(home, creature_id)
+            except (NodeOperationError, ServiceNotAvailableError):
+                return False
+            changes = ClusterChanges(self, parts, gctx)
+            going = descendants(gctx.graph, creature_id) if subtree else []
+            members = [gctx.engine.get_creature(c) for c in (creature_id, *going)]
+            if away := changes.out_of_reach(members):
+                raise ConflictError(away)
+            await changes.remove(creature_id, subtree=subtree)
+        return True
+
     async def drives(
         self, machine: str, *, creature_id: str, tool: str, args: dict[str, Any]
     ) -> dict[str, Any]:
@@ -207,6 +244,10 @@ class GroupHost:
         if gctx is None:
             raise UnknownAskerError(f"{creature_id!r} is in no graph")
         return parts, gctx
+
+
+async def _unknown(_which: str) -> None:
+    """Stands in for a hook that nobody set."""
 
 
 __all__ = ["GroupHost", "UnknownAskerError"]

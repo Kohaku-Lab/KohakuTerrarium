@@ -239,7 +239,8 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 - **`group_add_node`**：生成一只 Creature 作为呼叫者的孩子，可附上第一件任务。呼叫者
   下面不能有 Creature 时没有这个工具。配置文件中的 `group_spawn_child` 是同一个工具。
   参数：`config_path`（必填；路径或 `@pkg/creatures/<name>`）、`name`、`task`、
-  `channels`、`spawn_limit`、`llm`、`pwd`。
+  `channels`、`spawn_limit`、`llm`、`pwd`；主机连接多台机器时还有 `machine`：孩子在
+  那台机器上运行，它的文件夹会一起送去。
 - **`group_remove_node`**：移除一只 Creature。它的孩子与频道交给它的创建者，除非
   `subtree` 为 true。会把图切成两半的变更留给特权节点，此时图会
   [自动分裂](../concepts/glossary.md#auto-split--auto-merge--自动分裂--自动合并)。

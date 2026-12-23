@@ -38,6 +38,9 @@ def render_group_status(snapshot: dict[str, Any]) -> str:
         sections.append(f"## Outside the group, group_send reaches\n{names}")
     if "spawnable" in snapshot:
         sections.append(_spawnable(snapshot["spawnable"]))
+    if snapshot.get("spawn_on"):
+        machines = ", ".join(snapshot["spawn_on"])
+        sections.append(f"## Machines group_add_node can use\n{machines}")
     return "\n\n".join(sections)
 
 
@@ -53,8 +56,8 @@ def _elsewhere(snapshot: dict[str, Any]) -> str:
     unseen = snapshot.get("unseen") or {}
     if unseen:
         parts = [
-            f"{'the host' if name == '_host' else f'machine {name}'}"
-            f" (channels: {', '.join(channels)})"
+            ("the host" if name == "_host" else f"machine {name}")
+            + (f" (channels: {', '.join(channels)})" if channels else "")
             for name, channels in unseen.items()
         ]
         lines.append(
@@ -90,8 +93,7 @@ def away_since(at: float) -> str:
 def _room(snapshot: dict[str, Any]) -> str:
     """How many creatures the caller's line and the group hold, with the limits."""
     room = snapshot["team"]
-    team = f"{room.used} of {room.limit}" if room.limit is not None else str(room.used)
-    text = f"Creatures below you: {team}."
+    text = f"Creatures below you: {room.in_words}."
     if room.limit is not None and room.left < room.limit - room.used:
         text += f" Those above you leave room for {room.left} more."
     if snapshot["max_creatures"]:

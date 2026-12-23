@@ -38,7 +38,7 @@ from kohakuterrarium.api.auth.socket_ticket import (
     SocketTicketMiddleware,
     SocketTickets,
 )
-from kohakuterrarium.api.caller_limits import CallerLimitsMiddleware
+from kohakuterrarium.api.caller_limits import CallerLimitsMiddleware, authority_of
 from kohakuterrarium.api.compression import JsonCompressionMiddleware
 from kohakuterrarium.api.deps import _session_dir, get_engine, set_service
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
@@ -326,6 +326,8 @@ async def lifespan(app: FastAPI):
         output_wire_adapter.set_is_away(record.is_away)
         # The group tools of a graph on several workers ask the host for the whole.
         group_adapter = TerrariumGroupHostAdapter(multi_node_service.group, host_engine)
+        multi_node_service.group.rights = partial(authority_of, app)
+        multi_node_service.group.learn = partial(_learn_sessions, multi_node_service)
         # Mirror worker events under the host session directory so Studio reads
         # do not require a remote round trip.
         mirror_dir = Path(_session_dir()) / "mirror"

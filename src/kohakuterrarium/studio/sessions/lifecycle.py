@@ -57,6 +57,7 @@ from kohakuterrarium.studio.sessions.store_attach import session_dir as _session
 from kohakuterrarium.studio.setup.approvals import gate_defaults
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
+from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -690,12 +691,20 @@ async def remove_creature(
         raise KeyError(f"session {session_id!r} not found")
     try:
         creature = await service.get_creature_info(creature_id)
-        if creature is None or creature.graph_id != session_id:
+        if creature is None or creature.graph_id not in _graphs_of(service, session_id):
             return False
         await service.remove_creature(creature_id, subtree=subtree)
     except KeyError:
         return False
     return True
+
+
+def _graphs_of(service: "TerrariumService", session_id: str) -> set[str]:
+    """The graphs of a session: one on each machine it runs on."""
+    return {
+        session_id,
+        *(graph for _node, graph in cluster_members_for(service, session_id)),
+    }
 
 
 async def find_session_for_creature(

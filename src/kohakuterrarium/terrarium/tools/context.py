@@ -23,6 +23,7 @@ from kohakuterrarium.terrarium.graph.identity import (
     UnknownCallerError,
     resolve_local_graph_target,
 )
+from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.tools.changes import LocalChanges
 
 if TYPE_CHECKING:
@@ -52,6 +53,12 @@ class GroupContext:
             self.changes = LocalChanges(self.engine)
 
 
+def engine_of(environment: Any) -> "Terrarium | None":
+    """The live engine whose graph an environment belongs to."""
+    engine_ref = environment.get(TERRARIUM_ENGINE_KEY)
+    return engine_ref() if isinstance(engine_ref, weakref.ref) else engine_ref
+
+
 def resolve_group_context(
     ctx: ToolContext | None, *, require_privileged: bool = False
 ) -> GroupContext:
@@ -65,11 +72,7 @@ def resolve_group_context(
     """
     if ctx is None or ctx.environment is None:
         raise GroupToolError("group tools require a tool context with an environment")
-    engine_ref = ctx.environment.get(TERRARIUM_ENGINE_KEY)
-    if isinstance(engine_ref, weakref.ref):
-        engine = engine_ref()
-    else:
-        engine = engine_ref
+    engine = engine_of(ctx.environment)
     if engine is None:
         raise GroupToolError("group tools require a live terrarium engine")
     caller_id = getattr(ctx, "creature_id", None)
@@ -122,9 +125,16 @@ def resolve_group_target(gctx: GroupContext, identifier: str) -> "Creature":
 
 
 def machine_links(engine: "Terrarium", graph_id: str) -> dict[str, list[str]]:
-    """Other machines that hold a part of the graph, with the channels between."""
+    """Other machines that hold a part of the graph, with the channels between.
+
+    One that only has a creator or child of a member shares no channel.
+    """
     adapter = getattr(engine, "_broadcast_adapter", None)
-    links = adapter.links_of(graph_id) if adapter is not None else {}
+    links = dict(adapter.links_of(graph_id)) if adapter is not None else {}
+    graph = engine._topology.graphs.get(graph_id) if adapter is not None else None
+    for creature_id in graph.creature_ids if graph is not None else ():
+        for machine in kin_elsewhere(engine, creature_id).get("machines", ()):
+            links.setdefault(machine, ())
     return {machine: sorted(links[machine]) for machine in sorted(links)}
 
 

@@ -21,6 +21,7 @@ from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.tools.across import DrivesElsewhere, SentDirect
+from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -34,11 +35,17 @@ _PARTS = "parts"
 _SEND = "send"
 _ACT = "act"
 _DRIVES = "drives"
+_MACHINES = "machines"
+_RESERVE = "reserve"
+_RELEASE = "release"
+_SPAWN = "spawn"
 _NOT_THERE = "not_there"
 
 REQUEST_SECONDS = 15.0
 # A change may stop a creature on another machine and wait for a change before it.
 CHANGE_SECONDS = 120.0
+# A start may send a folder over, load a model and wait for a change before it.
+SPAWN_SECONDS = 240.0
 _QUOTED_CHARS = 200
 _UNSURE = (
     "the host stopped answering, so it is not known whether this was done; "
@@ -81,9 +88,36 @@ class TerrariumGroupHostAdapter:
                         tool=body["tool"],
                         args=body["args"],
                     )
+                case "machines" | "reserve" | "release" | "spawn":
+                    return await self._spawning(msg.sender_node, msg.type, body)
         except PermissionError as exc:
             return error_body(_NOT_THERE, str(exc))
         return error_body("unknown_type", f"unknown group request {msg.type!r}")
+
+    async def _spawning(
+        self, machine: str, type_: str, body: dict[str, Any]
+    ) -> dict[str, Any]:
+        spawns = self._group.spawns
+        match type_:
+            case "machines":
+                return {"machines": await spawns.machines(body["principal"])}
+            case "reserve":
+                return await spawns.reserve(
+                    machine,
+                    creature_id=body["creature_id"],
+                    name=body["name"],
+                    channels=body["channels"],
+                )
+            case "release":
+                spawns.release(machine, body["ticket"])
+                return {}
+        return await spawns.spawn(
+            machine,
+            creature_id=body["creature_id"],
+            to=body["to"],
+            order=body["order"],
+            principal=body["principal"],
+        )
 
 
 @dataclass(eq=False)
@@ -183,15 +217,62 @@ class TerrariumGroupAdapter:
         if not self._node.link:
             return None
         body = {"creature_id": caller.creature_id, "tool": tool, "args": args}
+        return await self._carry_out(type_, body, CHANGE_SECONDS)
+
+    async def machines(self, caller: Any) -> list[str]:
+        body = {"principal": _principal(caller)}
+        answer = await self._look_up(_MACHINES, body) or {}
+        return answer.get("machines", [])
+
+    async def reserve(
+        self, caller: Any, name: str, channels: list[str]
+    ) -> dict[str, Any] | None:
+        body = {"creature_id": caller.creature_id, "name": name, "channels": channels}
+        answer = await self._look_up(_RESERVE, body) or {}
+        return answer if "ticket" in answer or "refused" in answer else None
+
+    async def release(self, ticket: str) -> None:
+        await self._look_up(_RELEASE, {"ticket": ticket})
+
+    async def spawn(
+        self, caller: Any, to: str, order: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        if not self._node.link:
+            return None
+        body = {
+            "creature_id": caller.creature_id,
+            "to": to,
+            "order": order,
+            "principal": _principal(caller),
+        }
+        answer = await self._carry_out(_SPAWN, body, SPAWN_SECONDS)
+        if answer is None or not isinstance(answer.get("error"), dict):
+            return answer
+        return {"refused": answer["error"]["message"]}
+
+    async def _look_up(self, type_: str, body: dict[str, Any]) -> dict[str, Any] | None:
+        """An answer of the host; None when it gives none, whatever the reason."""
+        if not self._node.link:
+            return None
         try:
-            return await self._ask(type_, body, CHANGE_SECONDS)
+            return await self._ask(type_, body)
+        except Exception as exc:  # noqa: BLE001 - this machine goes on by itself
+            logger.info("no answer from the host", asked=type_, reason=str(exc))
+            return None
+
+    async def _carry_out(
+        self, type_: str, body: dict[str, Any], seconds: float
+    ) -> dict[str, Any] | None:
+        """Have the host change something; None when nothing can have been changed."""
+        try:
+            return await self._ask(type_, body, seconds)
         except (RequestRefusedError, ServiceNotAvailableError) as exc:
             logger.info("the host does not run group tools now", reason=str(exc))
             return None
         except RequestFailedError as exc:
             return error_body("failed", f"the host failed: {exc}")
         except RequestTimeoutError as exc:
-            logger.warning("no answer from the host", tool=tool, reason=str(exc))
+            logger.warning("no answer from the host", asked=type_, reason=str(exc))
             return error_body("no_answer", _UNSURE)
 
     async def _ask(
@@ -254,6 +335,12 @@ class TerrariumGroupAdapter:
             f"{reason}. The message was: {str(direct.content)[:_QUOTED_CHARS]}"
         )
         sender.agent.post_event(create_error_event("message_not_delivered", text))
+
+
+def _principal(caller: Any) -> str | None:
+    """The account whose limits a creature has; None for one without limits."""
+    limits = limits_of(caller)
+    return limits.principal if limits is not None else None
 
 
 __all__ = ["NAMESPACE", "TerrariumGroupAdapter", "TerrariumGroupHostAdapter"]

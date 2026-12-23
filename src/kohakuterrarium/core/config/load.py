@@ -156,6 +156,22 @@ def _resolve_base_config_path(base_config: str, child_dir: Path) -> Path | None:
     return None
 
 
+def config_folders(agent_path: str | Path) -> list[Path]:
+    """The folder of a config and of each it builds on, up to an installed package."""
+    path = resolve_any_path(agent_path)
+    config_file = path if path.is_file() else _find_config_file(path)
+    folders: list[Path] = []
+    while config_file is not None:
+        folder = config_file.parent.resolve()
+        if folder in folders or package_ref(folder) is not None:
+            break
+        folders.append(folder)
+        base = _expand(_load_config_file(config_file), folder).get("base_config")
+        base_path = _resolve_base_config_path(base, folder) if base else None
+        config_file = _find_config_file(base_path) if base_path is not None else None
+    return folders
+
+
 # The unified merge implementation lives in `core/config/merge.py`.
 # It is re-exported above as `_merge_configs` so existing imports keep working.
 

@@ -98,9 +98,10 @@ def received(type_: str, body: Mapping[str, Any]) -> Iterator[str]:
     folders = caller.open_here
     if folders is None:
         raise ValueError("a limited request names no folders")
-    # The host put the recipe there for this request.
-    recipe = [Path(body["recipe_path"]).parent] if body.get("recipe_path") else []
-    limits = Limits(lambda: folders.scope(readable=recipe))
+    # What the host put there for this request: a recipe, or a creature's folder.
+    sent = [Path(body["recipe_path"]).parent] if body.get("recipe_path") else []
+    sent += [Path(body["deployed"])] if body.get("deployed") else []
+    limits = Limits(lambda: folders.scope(readable=sent), caller.principal)
     with acting_as(lambda: caller, limits):
         yield unlimited_type(type_)
 

@@ -15,11 +15,12 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 | --- | --- | --- | --- |
 | config_path | string | yes | Creature folder or `@pkg/creatures/<name>` |
 | name | string | no | Runtime name; defaults to the config's |
-| task | string | no | First message, sent once it runs and is on its channels |
+| task | string | no | First message, sent once it is on its channels |
 | channels | array | no | Existing channels it listens and sends on |
-| spawn_limit | integer | no | Creatures it may have below it; 0 for none. Lowers what it would get, never raises it |
+| spawn_limit | integer | no | Creatures it may have below it; 0 for none. Only lowers its own |
 | llm | string | no | Model selector; defaults to the config's model, else yours |
 | pwd | string | no | Working directory; defaults to yours |
+| machine | string | no | Run it on this one; `group_status` lists them |
 
 ## Behavior
 
@@ -31,8 +32,8 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 - Refused when as many creatures live below you, or below one above you, as may,
   or when the group is full. Remove a finished member to make room, or ask your
   creator or the user for more and say how many you need.
-- The result says how many creatures live below you (`team_size`) and how many
-  may live below the new one (`spawn_limit`).
+- The result says how many live below you (`team_size`) and how many may live
+  below the new one (`spawn_limit`).
 
 ## Reference
 
@@ -43,3 +44,15 @@ creature has none. The creatures it spawns may have 16 each, theirs 8, then 4,
 `unlimited`, and `ratio`, from 0 to 1, for its whole line; the user sets them for
 every line in Settings. `limit` there is the number for one creature. The config
 of a spawned creature and `spawn_limit` only lower it; the user can raise it.
+
+`machine` exists only where KohakuTerrarium connects several. There:
+
+- The creature's folder and the ones it builds on are sent along, at most 32 MiB.
+  A `@pkg/...` config must be installed on that machine. Files outside the folder,
+  your working directory included, are not sent.
+- `pwd` is an absolute path on that machine. Without one it works in the machine's
+  own default folder, not in yours.
+- Your model choice and plugin policies go along; the machine uses its own keys.
+- It is a full member of your team, and counts in every limit.
+- While the machine is away or the host cannot be asked, nothing is started, and
+  it is not started later either. Call again when `group_status` lists it.
