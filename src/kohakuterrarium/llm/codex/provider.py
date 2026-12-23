@@ -253,7 +253,8 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             ):
                 try:
                     self._tokens = await refresh_tokens(self._tokens)
-                except Exception:
+                except Exception as exc:
+                    logger.warning("Token refresh failed", error=str(exc))
                     recovered = CodexTokens.load()
                     if recovered is None or recovered.access_token == previous_access:
                         return False

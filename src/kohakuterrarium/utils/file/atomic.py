@@ -1,7 +1,9 @@
 """Replace a file as a whole, so that a reader or a crash never meets half of it."""
 
+import ctypes
 import json
 import os
+import stat
 import tempfile
 import time
 from pathlib import Path
@@ -10,8 +12,12 @@ from typing import Any
 PATIENCE = 10
 
 
-def write_atomic(path: Path, data: bytes) -> None:
-    """Replace ``path`` with ``data`` (requires blocking)."""
+def write_atomic(path: Path, data: bytes, *, keep_access: bool = False) -> None:
+    """Replace ``path`` with ``data`` (requires blocking).
+
+    With ``keep_access`` the new file has the owner and the permissions of the
+    old one; otherwise only the current user may read it on POSIX.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, name = tempfile.mkstemp(
         dir=str(path.parent), prefix=path.name + ".", suffix=".kt-tmp"
@@ -21,7 +27,10 @@ def write_atomic(path: Path, data: bytes) -> None:
             file.write(data)
             file.flush()
             os.fsync(file.fileno())
-        _replace(name, path)
+        if keep_access and path.exists():
+            _replace_keeping_access(name, path)
+        else:
+            _replace(name, path)
     except BaseException:
         Path(name).unlink(missing_ok=True)
         raise
@@ -36,6 +45,25 @@ def _replace(source: str, target: Path) -> None:
         except PermissionError:
             time.sleep(0.02)
     os.replace(source, target)
+
+
+def _replace_keeping_access(source: str, target: Path) -> None:
+    if os.name == "nt":
+        # ReplaceFileW gives the new file the access list of the old one.
+        replaced = ctypes.windll.kernel32.ReplaceFileW(
+            ctypes.c_wchar_p(str(target)), ctypes.c_wchar_p(source), None, 0, None, None
+        )
+        if replaced:
+            return
+    else:
+        old, new = target.stat(), os.stat(source)
+        if (old.st_uid, old.st_gid) != (new.st_uid, new.st_gid):
+            try:
+                os.chown(source, old.st_uid, old.st_gid)
+            except PermissionError:
+                pass
+        os.chmod(source, stat.S_IMODE(old.st_mode))
+    _replace(source, target)
 
 
 def write_json(path: Path, value: Any) -> None:

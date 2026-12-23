@@ -10,7 +10,7 @@
         <SettingsRow :title="view.connected ? t('setup.connected') : t('setup.notConnected')" :hint="view.model || creatureName">
           <KButton data-test="setup-again" @click="connecting = true">{{ t(view.connected ? "setup.again" : "setup.connect") }}</KButton>
         </SettingsRow>
-        <SettingsRow v-for="login in view.logins" :key="login.source" :title="login.title.text" :hint="login.path">
+        <SettingsRow v-for="login in view.logins" :key="login.source" :title="login.title.text" :hint="login.source === 'codex-cli' ? `${login.path} · ${t('setup.loginKept')}` : login.path">
           <KButton :data-test="`setup-withdraw-${login.source}`" :disabled="busy" @click="run(() => setupAPI.withdraw(login.source))">{{ t("setup.withdraw") }}</KButton>
         </SettingsRow>
       </SettingsGroup>
