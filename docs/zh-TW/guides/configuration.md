@@ -190,8 +190,8 @@ Python API 不會因此詢問。
 
 ```yaml
 subagents:
-  - plan
-  - worker
+  - explore
+  - critic
   - name: my_critic
     type: custom
     module: ./subagents/critic.py

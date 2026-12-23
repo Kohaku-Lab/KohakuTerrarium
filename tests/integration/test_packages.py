@@ -120,6 +120,7 @@ from kohakuterrarium.terrarium.drive.registration.registration import (
     resolve_registration,
 )
 from kohakuterrarium.utils.config_dir import config_dir
+from tests.helpers.fake_chat import until
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -777,6 +778,8 @@ class TestPackagesIntegration:
                 await update_controller(
                     ControllerRequest(client="page-two", operation="claim"), service
                 )
+            # Its tool runs in the background, so it speaks once more after that.
+            await until(lambda: companion_llm.call_count == 2)
             calls = companion_llm.call_count
             replacement = (
                 await update_controller(

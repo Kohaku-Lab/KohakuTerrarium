@@ -77,8 +77,8 @@ async def test_a_channel_message_waits_for_a_machine_that_is_away(monkeypatch):
     monkeypatch.setattr(TerrariumBroadcastAdapter, "REQUEST_TIMEOUT", 2.0)
     async with laboratory("w1") as (host, w1), Wire(host) as wire:
         w2 = await join(host, "w2", over=wire)
-        service = MultiNodeTerrariumService(host=host, coordination_engine=Terrarium())
-        TerrariumBroadcastAdapter(service._coordination_engine, host)
+        service = MultiNodeTerrariumService(host=host, engine=Terrarium())
+        TerrariumBroadcastAdapter(service.engine, host)
         engines = {}
         for name, node in (("w1", w1), ("w2", w2)):
             engines[name] = Terrarium()
@@ -137,7 +137,7 @@ async def test_a_channel_message_waits_for_a_machine_that_is_away(monkeypatch):
             assert await send("seven") == {}
         finally:
             await w2.stop()
-            for engine in (*engines.values(), service._coordination_engine):
+            for engine in (*engines.values(), service.engine):
                 await engine.shutdown()
 
 

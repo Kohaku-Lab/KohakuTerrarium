@@ -5,18 +5,18 @@ from typing import Any
 import kohakuterrarium.terrarium.tools.hooks as group_hooks
 from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.modules.tool.base import ToolResult
+from kohakuterrarium.terrarium.graph.part import join_parts
 from kohakuterrarium.terrarium.spawn.budget import (
     may_spawn,
     room_below,
-    spawn_limit,
 )
+from kohakuterrarium.terrarium.tools.across import whole_group
 from kohakuterrarium.terrarium.tools.base import GroupTool
 from kohakuterrarium.terrarium.tools.common import serialize_channel_history
 from kohakuterrarium.terrarium.tools.context import (
     GroupContext,
-    compute_group,
     engine_is_in_cluster,
-    machine_links,
+    waiting_messages,
 )
 from kohakuterrarium.terrarium.tools.permission import readable_channels
 from kohakuterrarium.terrarium.tools.status_text import render_group_status
@@ -65,60 +65,15 @@ class GroupStatusTool(GroupTool):
         env = engine._environments.get(graph.graph_id)
         registry = getattr(env, "shared_channels", None) if env is not None else None
 
-        group = compute_group(gctx)
-        creatures: list[dict[str, Any]] = []
-        for cid, c in group.items():
-            creatures.append(
-                {
-                    "creature_id": cid,
-                    "name": c.name,
-                    "status": c.status,
-                    "paused": getattr(c, "paused", False),
-                    "killed": getattr(c, "killed", False),
-                    "is_privileged": c.is_privileged,
-                    "in_my_graph": cid in graph.creature_ids,
-                    "parent_id": c.parent_creature_id,
-                    "spawn_limit": spawn_limit(c),
-                    "graph_id": c.graph_id,
-                    "listen_channels": list(c.listen_channels),
-                    "send_channels": list(c.send_channels),
-                }
-            )
-
+        group = await whole_group(gctx)
+        whole = join_parts(group.parts)
         readable = readable_channels(gctx)
-        channels: list[dict[str, Any]] = []
-        for name in sorted(graph.channels):
-            info = graph.channels[name]
+        for entry in whole["channels"] if include_history else ():
+            name = entry["name"]
             ch = registry.get(name) if registry is not None else None
-            entry: dict[str, Any] = {
-                "name": name,
-                "description": info.description,
-                "creator": info.creator,
-                "closed": info.closed,
-                "listeners": sorted(
-                    cid
-                    for cid, listens in graph.listen_edges.items()
-                    if name in listens
-                ),
-                "senders": sorted(
-                    cid for cid, sends in graph.send_edges.items() if name in sends
-                ),
-            }
-            if include_history and ch is not None and name in readable:
+            if ch is not None and name in readable:
                 entry["history"] = serialize_channel_history(ch, history_limit)
                 entry["history_total"] = len(getattr(ch, "history", []) or [])
-            channels.append(entry)
-
-        output_edges: list[dict[str, Any]] = []
-        for cid in graph.creature_ids:
-            try:
-                edges = engine.list_output_wiring(cid)
-            except Exception:
-                edges = []
-            for edge in edges:
-                ed = dict(edge)
-                ed["from"] = cid
-                output_edges.append(ed)
 
         result: dict[str, Any] = {
             "graph_id": graph.graph_id,
@@ -127,14 +82,14 @@ class GroupStatusTool(GroupTool):
                 "name": gctx.caller.name,
                 "is_privileged": gctx.caller.is_privileged,
             },
-            "creatures": creatures,
-            "channels": channels,
-            "output_edges": output_edges,
-            "machines": machine_links(engine, graph.graph_id),
+            **whole,
+            "machines": group.parts,
+            "unseen": group.unseen,
             "in_cluster": engine_is_in_cluster(engine),
             "team": room_below(engine, gctx.caller),
             "max_creatures": graph.max_creatures,
             "outside": group_hooks.outside_names(engine),
+            "waiting": waiting_messages(engine, gctx.caller.creature_id),
         }
 
         if include_spawnable:

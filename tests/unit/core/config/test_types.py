@@ -65,8 +65,7 @@ class TestDataclassDefaults:
 
     def test_subagent_config_defaults(self):
         c = SubAgentConfigItem(name="explore")
-        assert c.tools == []
-        assert c.can_modify is False
+        assert (c.description, c.tools, c.can_modify) == (None, None, None)
         assert c.interactive is False
 
     def test_output_config_defaults(self):

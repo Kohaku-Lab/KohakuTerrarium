@@ -43,12 +43,16 @@ from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.controller.context import (
     format_events_for_context,
     message_origin_metadata,
+    message_slips,
+    split_results,
     tool_feedback_metadata,
 )
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.controller.inline_upload import materialize_upload
 from kohakuterrarium.core.jobs.job import JobResult, JobStatus, JobStore
 from kohakuterrarium.core.conversation.pinned import PinnedContext
+from kohakuterrarium.core.conversation.sanitize import _is_empty_content
+from kohakuterrarium.core.conversation.slips import slips_metadata
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_catalog
 from kohakuterrarium.core.tools.output import materialize_image_part
@@ -245,7 +249,7 @@ class Controller:
         # consumers observe a coherent assistant turn.
         self.output_router: Any = None
         # Called before each LLM request so deferred prompt refreshes land between calls.
-        self.before_llm_request: Callable[[], Any] | None = None
+        self.before_llm_request: Callable[[], Awaitable[None]] | None = None
         # Awaited before each LLM request so a context over the window is compacted.
         self.fit_context: Callable[[], Awaitable[None]] | None = None
         self._measured_prompt: Any = None
@@ -878,7 +882,7 @@ class Controller:
             return
 
         if self.before_llm_request is not None:
-            self.before_llm_request()
+            await self.before_llm_request()
         if self.fit_context is not None:
             await self.fit_context()
         prompt_head = context_head(self.conversation)
@@ -964,7 +968,13 @@ class Controller:
         logger.debug("Processing events", count=len(events))
 
         origin = message_origin_metadata(self)
-        user_content, combined_text = self._build_turn_context(events)
+        results, others = split_results(events)
+        # Results that came with something else are a message of their own.
+        said = self._format_events_for_context(others) if results and others else ""
+        apart = not _is_empty_content(said)
+        user_content, combined_text = self._build_turn_context(
+            results if apart else events
+        )
         # Tool continuations and unedited regeneration reuse existing context;
         # appending an empty user message would corrupt provider turn ordering.
         skip_empty = (
@@ -977,15 +987,25 @@ class Controller:
             and not e.context.get("edited")
             for e in events
         )
-        if not skip_empty:
-            msg = self.conversation.append("user", user_content)
-            # Pure tool-feedback rounds are tagged so their results can
-            # be elided once the round is no longer the latest; a batch
-            # carrying any real user input is never tagged (and never
-            # elided).
-            if events and all(e.type == EventType.TOOL_COMPLETE for e in events):
-                msg.metadata.update(tool_feedback_metadata(events))
-            msg.metadata.update(origin)
+        if skip_empty:
+            return True
+        if apart:
+            self.conversation.append(
+                "user",
+                user_content,
+                metadata={"origin_known": False, **tool_feedback_metadata(results)},
+            )
+            events, user_content = others, said
+        msg = self.conversation.append(
+            "user",
+            user_content,
+            metadata=slips_metadata(message_slips(events, user_content)),
+        )
+        # Pure tool-feedback rounds are tagged so their results can
+        # be elided once the round is no longer the latest.
+        if all(e.type == EventType.TOOL_COMPLETE for e in events):
+            msg.metadata.update(tool_feedback_metadata(events))
+        msg.metadata.update(origin)
         return True
 
     def register_command(

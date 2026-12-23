@@ -15,8 +15,11 @@ from kohakuterrarium.core.agent.history.beside import (
     look_up_beside,
     prepare_beside,
 )
+from kohakuterrarium.core.agent.history.carry import carry_turn
 from kohakuterrarium.core.agent.history.last_answer import (
+    held_turn,
     prepare_before_last_answer,
+    prepare_recorded_turn,
     summary_tells_answer,
 )
 from kohakuterrarium.core.agent.history.message_history import (
@@ -32,7 +35,6 @@ from kohakuterrarium.core.agent.history.raw_history import (
     prepare_raw_prefix_for_target,
     raw_target_content,
 )
-from kohakuterrarium.core.agent.turn.inbound import carry_joined_messages
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.conversation.continuation import (
     live_branch_path,
@@ -49,12 +51,14 @@ from kohakuterrarium.core.compact.branch import (
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.conversation.locator import (
     INBOUND_KIND,
+    feedback_jobs,
     is_answerable_message,
     is_user_turn_message,
-    opens_reply,
+    joined_answer,
     place_in_turn,
 )
 from kohakuterrarium.core.event_inbox import EventEnvelope
+from kohakuterrarium.core.conversation.slips import bound_slips
 from kohakuterrarium.core.conversation.source import (
     PreparedHistorySource,
     prepare_branch_source,
@@ -131,97 +135,44 @@ class AgentMessagesMixin:
         target: UserMessageSelector | None = None,
         on_busy: str = "reject",
     ) -> None:
-        """Regenerate an assistant response.
+        """Answer a turn again, on a new branch, with the current model and settings.
 
-        With ``turn_index=None`` (default): re-runs the conversation
-        tail's last turn. With ``turn_index`` set: re-runs that
-        specific turn (creates a new branch under the current
-        viewing subtree). The latter is the path "click retry on an
-        old assistant message" — without a turn_index parameter the
-        backend always defaults to the tail and the click silently
-        targets the wrong message.
+        The new answer starts where the turn's last answer began: the question,
+        what joined the turn and its earlier answers stay. Without a named turn
+        it is the newest one; ``turn_index`` or ``target`` name another.
 
-        ``branch_view`` lets a caller retry on a NON-LATEST branch.
-        Without it the agent's in-memory conversation reflects the
-        last run (latest subtree) and a retry on an older branch
-        would target the wrong message. Frontend passes the user's
-        current ``branchViewByTab`` selection through.
-
-        Uses current model/settings — which may differ from when the
-        original response was generated. Opens a new ``branch_id`` for
-        the resolved ``turn_index`` so the original branch is preserved
-        and addressable via the ``<x/N>`` navigator.
+        ``branch_view`` says which branches the caller looks at; without it an
+        older turn is taken from the live history, or else its latest branch.
 
         ``on_busy="clear"`` interrupts the active turn and reruns as soon
-        as the agent settles (see :mod:`core.agent.history.clear_way`);
-        jobs from retained turns keep running and deliver their results
-        as separate messages (PR3).
+        as the agent settles (see :mod:`core.agent.history.clear_way`).
         """
         self._validate_busy_options(on_busy)
         self._rerun_branch = None
         if target is not None:
-            await self.edit_and_rerun(
-                message_idx=-1,
-                new_content=raw_target_content(self, target, branch_view=branch_view),
-                turn_index=target.turn_index,
-                branch_view=branch_view,
-                request_id=request_id,
-                target=target,
-                on_busy=on_busy,
-            )
+            raw_target_content(self, target, branch_view=branch_view)
+            turn_index = target.turn_index
+        elif (
+            turn_index is not None
+            and self.session_store is not None
+            and self._user_message_content_for_turn(turn_index, branch_view=branch_view)
+            is None
+        ):
+            logger.warning("Cannot find user_message for turn", turn=turn_index)
             return
-
-        if turn_index is not None:
-            # Reusing the selected branch's content gives regeneration the same
-            # branching semantics as an edit without changing the message.
-            prev_content = self._user_message_content_for_turn(
-                turn_index, branch_view=branch_view
-            )
-            if prev_content is None:
-                logger.warning(
-                    "Cannot find user_message for turn",
-                    turn=turn_index,
-                )
-                return
-            user_position = self._user_position_for_turn_index(
-                turn_index, branch_view=branch_view
-            )
-            if user_position is None:
-                logger.warning(
-                    "Cannot resolve user_position for turn",
-                    turn=turn_index,
-                )
-                return
-            await self.edit_and_rerun(
-                message_idx=-1,
-                new_content=prev_content,
-                turn_index=turn_index,
-                user_position=user_position,
-                branch_view=branch_view,
-                request_id=request_id,
-                on_busy=on_busy,
-            )
-            return
-
-        if on_busy == "clear":
-            await self._clear_and_regenerate_tail(request_id=request_id)
-            return
+        clear = on_busy == "clear"
         async with self._get_message_mutation_lock():
+            if clear:
+                await self._clear_the_way(
+                    target_turn_index=turn_index or self._turn_index
+                )
             staged = await self._queue_rerun(
-                self._regenerate_tail_response(request_id=request_id)
-            )
-        await self._finish_rerun(staged)
-
-    async def _clear_and_regenerate_tail(self, *, request_id: str | None) -> None:
-        """Regenerate the tail via the clear flow: interrupt, mutate, rerun.
-
-        The discarded window is the tail turn itself — jobs it spawned are
-        cancelled; queued events re-run after the rerun envelope."""
-        async with self._get_message_mutation_lock():
-            await self._clear_the_way(target_turn_index=self._turn_index)
-            staged = await self._queue_rerun(
-                self._regenerate_tail_response(
-                    request_id=request_id, tolerate_queued_input=True
+                self._regenerate_locked(
+                    turn_index,
+                    branch_view,
+                    target,
+                    request_id=request_id,
+                    tolerate_queued_input=clear,
                 )
             )
         await self._finish_rerun(staged)
@@ -325,28 +276,61 @@ class AgentMessagesMixin:
             source=source,
         )
 
-    async def _regenerate_tail_response(
-        self, *, request_id: str | None, tolerate_queued_input: bool = False
+    async def _regenerate_locked(
+        self,
+        turn_index: int | None = None,
+        branch_view: dict[int, int] | None = None,
+        target: UserMessageSelector | None = None,
+        *,
+        request_id: str | None,
+        tolerate_queued_input: bool = False,
     ) -> bool:
-        """Commit a sibling branch of the current tail, then return whether to rerun."""
+        """Open a sibling branch of the turn, then return whether to rerun."""
         await self._admit_history_mutation(tolerate_queued_input=tolerate_queued_input)
         return await self._on_steady_history(
-            partial(self._branch_from_tail, request_id=request_id)
+            partial(
+                self._branch_from_last_answer,
+                turn_index,
+                branch_view,
+                target,
+                request_id=request_id,
+            )
         )
 
-    async def _branch_from_tail(
-        self, *, request_id: str | None, in_place: bool
+    async def _branch_from_last_answer(
+        self,
+        turn_index: int | None,
+        branch_view: dict[int, int] | None,
+        target: UserMessageSelector | None,
+        *,
+        request_id: str | None,
+        in_place: bool,
     ) -> bool:
-        captured = PreparedHistorySource.capture(self)
-        source = captured
-        last_user = source.conversation.find_last_user_index()
-        if summary_tells_answer(
-            source.conversation.get_messages(), last_user, source.turn_index
+        captured = source = PreparedHistorySource.capture(self)
+        if turn_index is not None:
+            source = held_turn(captured, turn_index, branch_view, target)
+        if source is None and self.session_store is not None:
+            source = await self._prepare(
+                captured,
+                in_place,
+                prepare_recorded_turn,
+                captured,
+                turn_index,
+                branch_view,
+                target,
+            )
+        elif source is not None and summary_tells_answer(
+            source.conversation.get_messages(),
+            source.conversation.find_last_user_index(),
+            source.turn_index,
         ):
             source = await self._prepare(
                 captured, in_place, prepare_before_last_answer, source
             )
-            last_user = source.conversation.find_last_user_index()
+        if source is None:
+            logger.warning("Cannot find the turn to answer again", turn=turn_index)
+            return False
+        last_user = source.conversation.find_last_user_index()
         if last_user < 0:
             logger.warning("No user message to regenerate from")
             return False
@@ -358,7 +342,7 @@ class AgentMessagesMixin:
         conv = source.adopt(self, copy=False)
         removed = conv.truncate_from(last_user + 1)
         for message in removed:
-            if is_answerable_message(message) and not opens_reply(message):
+            if joined_answer(message):
                 conv.append_message(message)
         self._branch_id = next_branch
         question = self._move_turn_to_branch(
@@ -389,20 +373,28 @@ class AgentMessagesMixin:
                 question.metadata["event_id"] = event_id
         opening = self._carry_opening_slips(conv.get_messages())
         turn = conv.get_messages()[opening:]
+        kept_slips = self._keep_slips(turn[1:])
+        jobs = feedback_jobs(conv.get_messages())
         if self.session_store is not None and (
-            turn[0].metadata.get("kind") == INBOUND_KIND
-            or any(is_answerable_message(message) for message in turn[1:])
+            jobs
+            or len(turn) > 1
+            or turn[0].metadata.get("kind") == INBOUND_KIND
+            or bound_slips(turn[0].metadata)
         ):
             await self.session_store.run(
-                carry_joined_messages,
-                self.session_store,
-                self.config.name,
-                self._turn_index,
-                (source.branch_id, self._branch_id),
-                [tuple(p) for p in getattr(self, "_parent_branch_path", [])],
+                partial(
+                    carry_turn,
+                    self.session_store,
+                    self.config.name,
+                    self._turn_index,
+                    (source.branch_id, self._branch_id),
+                    [tuple(p) for p in getattr(self, "_parent_branch_path", [])],
+                    jobs=jobs,
+                    slips=kept_slips,
+                )
             )
-        for message in turn[1:]:
-            self._carry_slips(message)
+            if (inline_ui := self.output_router.inline_ui) is not None:
+                inline_ui.look_again()
         persist_branch_view(
             self.session_store, self.config.name, live_branch_path(self)
         )
@@ -1029,18 +1021,6 @@ class AgentMessagesMixin:
             branch_view=branch_view,
         )
 
-    def _user_position_for_turn_index(
-        self,
-        turn_index: int,
-        *,
-        branch_view: dict[int, int] | None = None,
-    ) -> int | None:
-        """Return the visible user-position for a live turn_index."""
-        for pos, candidate in enumerate(self._live_user_turns(branch_view=branch_view)):
-            if candidate == turn_index:
-                return pos
-        return None
-
     def _live_user_turns(
         self,
         *,
@@ -1051,8 +1031,7 @@ class AgentMessagesMixin:
         "Live" must match what the user actually SEES — the freshest
         subtree of the branch tree. Older subtrees that have been
         orphaned by a higher-up edit/retry must NOT contribute (their
-        turns inflate positions and make ``_user_position_for_turn_index``
-        resolve to the wrong message).
+        turns inflate positions).
 
         Defers to ``select_live_event_ids`` from ``session/history/replay.py``
         so this stays in lock-step with the replay logic.
@@ -1091,12 +1070,8 @@ class AgentMessagesMixin:
         """Return the ``user_message`` content recorded at the chosen
         branch of ``turn_index`` under ``branch_view``, or ``None``.
 
-        Used by ``regenerate_last_response(turn_index=…)`` so retry
-        clicks on a non-tail turn carry the same content forward into
-        the new branch — semantically equivalent to "edit to identical
-        content." When ``branch_view`` is given the lookup respects
-        the user's current subtree (otherwise it picks the latest
-        branch globally).
+        A new answer to the turn carries it to the new branch. Without
+        ``branch_view`` it is the latest branch globally.
         """
         return _user_message_content_for_turn(
             self,

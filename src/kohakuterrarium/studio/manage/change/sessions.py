@@ -28,7 +28,7 @@ async def end(service: Any, reach: Reach, target: Target, args: dict[str, Any]) 
 async def rename(
     service: Any, reach: Reach, target: Target, args: dict[str, Any]
 ) -> str:
-    session = lifecycle.rename_session(
+    session = await lifecycle.rename_session(
         service, target.session_id, text_of(args, "name")
     )
     return f'{target.name} is now called "{session.name}".'

@@ -9,7 +9,7 @@ from kohakuterrarium.core.memory.compaction import (
     with_notes,
     without_notes,
 )
-from kohakuterrarium.core.memory.model import CREATURE, USER, NoteChange
+from kohakuterrarium.core.memory.model import CREATURE, KEPT, USER, NoteChange
 from kohakuterrarium.core.memory.render import AFTER_SUMMARY, END
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.llm.message import create_message
@@ -60,7 +60,24 @@ def test_a_note_shown_by_its_name_is_not_seen():
     noted = with_notes(agent, "S", None, WINDOW)
     noted.mark_seen(agent)
     assert "- wish: " in noted.text
-    assert [c.name for c in agent.session.scratchpad.notes.unseen()] == ["wish"]
+    (wish,) = agent.session.scratchpad.notes.unseen()
+    assert wish.name == "wish" and agent.session.scratchpad.notes.was_told(wish)
+
+
+def test_kept_notes_stand_behind_those_of_the_session():
+    agent = _agent(_change("plan", "one", 1))
+    kept = {
+        name: NoteChange(name=name, text=text, by="creature:b", where=KEPT, at=1e9)
+        for name, text in {"long": "x" * 9000, "build": "uv"}.items()
+    }
+    agent.kept_notes = SimpleNamespace(place_name=KEPT, current=lambda: kept)
+    noted = with_notes(agent, "S", [[1, 1]], WINDOW)
+    assert "## plan\none\n\n## build (kept since 2001-09-09, last changed by b)" in (
+        noted.text
+    )
+    assert [c.name for c in noted.whole] == ["plan", "build"]
+    assert [c.name for c in noted.named] == ["long"]
+    assert notes_reserve(agent, WINDOW) > 1000
 
 
 def test_without_notes_or_session_the_summary_is_unchanged():

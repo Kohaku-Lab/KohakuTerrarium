@@ -20,6 +20,8 @@
           <p class="m-0 text-xs leading-[18px] text-warm-500 dark:text-warm-400" :class="strip ? 'min-w-0 flex-1 basis-44' : 'max-w-72 text-center sm:text-left'" data-test="machine-on-return">{{ onReturn(machine) }}</p>
         </div>
 
+        <WaitingMessages v-if="!strip && sessionId" :session-id="sessionId" />
+
         <button v-if="!strip && sessionName" type="button" class="kt-tap-around mt-1 border-none bg-transparent text-[13px] text-iolite dark:text-iolite-light hover:underline" data-test="machine-read" @click="read">{{ t("machine.readSaved") }}</button>
       </div>
     </div>
@@ -31,6 +33,7 @@ import { computed } from "vue"
 
 import { useMachineTexts } from "@/components/cluster/away/useMachineTexts"
 import { useTakeover } from "@/components/cluster/away/useTakeover"
+import WaitingMessages from "@/components/cluster/away/WaitingMessages.vue"
 import { useTabsStore } from "@/stores/tabs"
 import { useI18n } from "@/utils/i18n"
 import { resumeLabel } from "@/utils/resumeProgress"
@@ -42,6 +45,7 @@ import { resumeLabel } from "@/utils/resumeProgress"
  */
 const props = defineProps({
   machine: { type: Object, required: true }, // {nodeId, since, silent}
+  sessionId: { type: String, default: "" },
   sessionName: { type: String, default: "" },
   title: { type: String, default: "" },
   strip: { type: Boolean, default: false },

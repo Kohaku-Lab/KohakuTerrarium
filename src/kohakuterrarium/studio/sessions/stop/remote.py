@@ -1,8 +1,15 @@
-"""Stop sessions that run on other machines and mark every saved copy of them."""
+"""Stop sessions that run on other machines and mark every saved copy of them.
 
+A team can have members on this computer as well; they stop with the others.
+"""
+
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+import kohakuterrarium.studio.node.sessions.stopping as _here
+from kohakuterrarium.studio._runtime import local_service
+from kohakuterrarium.studio.node.sessions.here import sessions_here, stores_here
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.remote_meta import is_away
 from kohakuterrarium.studio.sessions.stop import marks
@@ -13,16 +20,23 @@ logger = get_logger(__name__)
 
 
 def persist_cluster_members_to_mirror(
-    service, session_id: str, mirror_dir: Path, meta: dict[str, dict[str, Any]]
+    service,
+    session_id: str,
+    mirror_dir: Path,
+    meta: dict[str, dict[str, Any]],
+    stores: Mapping[str, Any] | None = None,
 ) -> None:
-    """Persist cluster membership before live service links disappear."""
+    """Persist cluster membership before live service links disappear.
+
+    ``stores`` are the open files of the members on this computer.
+    """
     saved_paths = {
         sid: Path(entry["resumed_from"])
         for sid, entry in meta.items()
         if entry.get("resumed_from") and entry.get("remote_session_path")
     }
     cluster_fold.persist_cluster_members_to_mirror(
-        service, session_id, mirror_dir, saved_paths
+        service, session_id, mirror_dir, saved_paths, stores
     )
 
 
@@ -179,15 +193,17 @@ async def stop_session(
 ) -> None:
     """Stop a session that runs on other machines, or end its conversation.
 
-    The saved files are marked before the runtime goes: a failed mark leaves the
-    session running, so the caller can try again.
+    Members on this computer stop too. The saved files are marked before the runtime
+    goes: a failed mark leaves the session running, so the caller can try again.
     """
-    persist_cluster_members_to_mirror(service, session_id, mirror_dir, meta)
-    cluster_session_ids = _cluster_session_ids(service, session_id)
-    entry = meta.get(session_id)
-    if entry is None or (
-        "on_node" not in entry and cluster_session_ids == [session_id]
-    ):
+    persist_cluster_members_to_mirror(
+        service, session_id, mirror_dir, meta, stores_here(service)
+    )
+    team = _cluster_session_ids(service, session_id)
+    own = sessions_here(service, team)
+    cluster_session_ids = [one for one in team if one not in own]
+    entry = meta.get(session_id) or {}
+    if session_id not in own and "on_node" not in entry and team == [session_id]:
         meta.pop(session_id, None)
         raise KeyError(f"session {session_id!r} not found")
     if is_away(service, entry):
@@ -212,12 +228,18 @@ async def stop_session(
         )
         raise
 
+    for member_id in own:
+        await _here.stop_session(
+            local_service(service),
+            session_id=member_id,
+            end_conversation=end_conversation,
+        )
     # A lost reply can mean the worker already unloaded the graph, so a failure
     # keeps the marks until a retry confirms that all members are stopped.
     await _unload_remote_sessions(service, cluster_session_ids, meta)
     for member_id in cluster_session_ids:
         meta.pop(member_id, None)
-    forget_graphs(service, cluster_session_ids)
+    forget_graphs(service, team)
     logger.info(
         "Session ended" if end_conversation else "Session stopped",
         session_id=session_id,

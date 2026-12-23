@@ -387,6 +387,11 @@ class TestPerCreatureControl:
     async def test_interrupt(self):
         svc = _make_service({"interrupt": {}})
         await svc.interrupt("cid")
+        await svc.interrupt("cid", send_now=True)
+        assert [body for _, _, body in svc._sender.calls] == [
+            {"creature_id": "cid"},
+            {"creature_id": "cid", "send_now": True},
+        ]
 
     async def test_list_jobs(self):
         svc = _make_service({"list_jobs": {"jobs": [{"id": "j1"}]}})

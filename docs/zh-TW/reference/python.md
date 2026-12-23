@@ -134,7 +134,7 @@ except kt.errors.KTError as e:
 - `await agent.run_forever()`：舊式的自主主迴圈
   (由輸入模組 + 觸發器驅動 agent，直到輸入結束)。
   `kt run` 走的就是這條路；一次性腳本請改用 `run`。
-- `agent.interrupt()`：取消進行中的輪次 (非阻塞)。
+- `agent.interrupt()`：取消進行中的輪次 (非阻塞)。加上 `send_now=True` 時，模型會隨使用者的下一則訊息得知哪些請求被打斷，以便回到那裡。
 
 輪次驅動 (見[輪次結果與事件](#輪次結果與事件))：
 
@@ -675,7 +675,7 @@ async with await agent("@kt-biome/creatures/swe", llm="fast") as swe:
 - `validate.creature(path, *, llm_binding=None) -> ValidationReport`：
   完整的 dry-run 建構 (`strict=True`、headless IO、不啟動)。
   `ValidationReport`：`name`、`config_path`、`model_identifier`、
-  `tools`、`plugins`、`subagents`。
+  `tools`、`plugins`、`subagents`、`warnings`（沒有意義的子代理欄位）。
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`：
   唯一會碰網路的驗證器：跑一次最小的 LLM
   來回；回傳回覆文字。

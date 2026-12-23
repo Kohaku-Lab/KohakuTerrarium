@@ -19,6 +19,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
+from kohakuterrarium.studio.sessions.naming import show_remote_session_as
 from kohakuterrarium.studio.sessions.summary.edit import (
     regenerate,
     reindex,
@@ -86,9 +87,12 @@ async def put_title(
     try:
         return await ask_live(service, "sessions.set_title", session_name, title=title)
     except SessionNotLiveError:
-        return await _edit_saved(
+        answer = await _edit_saved(
             folders, session_name, lambda store: set_title(store, title)
         )
+        if title:
+            show_remote_session_as(service, session_name, title)
+        return answer
 
 
 @router.post("/{session_name}/summary/refresh")

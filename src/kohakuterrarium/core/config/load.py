@@ -277,10 +277,14 @@ def _parse_output_config(data: dict[str, Any] | None) -> OutputConfig:
     )
 
 
-def _parse_subagent_config(data: dict[str, Any] | str) -> SubAgentConfigItem:
+def parse_subagent_config(data: dict[str, Any] | str) -> SubAgentConfigItem:
     """Parse sub-agent configuration."""
     if isinstance(data, str):
         return SubAgentConfigItem(name=data)
+    nested = data.get("options")
+    if nested is None or isinstance(nested, dict):
+        own = {k: v for k, v in data.items() if k != "options"}
+        data = {**(nested or {}), **own}
     reserved = {
         "name",
         "type",
@@ -298,8 +302,8 @@ def _parse_subagent_config(data: dict[str, Any] | str) -> SubAgentConfigItem:
         module=data.get("module"),
         config_name=data.get("config"),
         description=data.get("description"),
-        tools=data.get("tools", []),
-        can_modify=data.get("can_modify", False),
+        tools=data.get("tools"),
+        can_modify=data.get("can_modify"),
         interactive=data.get("interactive", False),
         options={k: v for k, v in data.items() if k not in reserved},
     )
@@ -522,7 +526,7 @@ def _construct_agent_config(
         input=_parse_input_config(config_data.get("input")),
         triggers=[_parse_trigger_config(t) for t in config_data.get("triggers", [])],
         tools=[_parse_tool_config(t) for t in config_data.get("tools", [])],
-        subagents=[_parse_subagent_config(s) for s in config_data.get("subagents", [])],
+        subagents=[parse_subagent_config(s) for s in config_data.get("subagents", [])],
         fork_enabled=config_data.get("fork_enabled", True),
         output=_parse_output_config(config_data.get("output")),
         compact=config_data.get("compact"),

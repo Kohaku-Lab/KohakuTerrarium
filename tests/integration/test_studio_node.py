@@ -128,6 +128,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.get", session_id=sid)
     await ask("sessions.list")
     await ask("sessions.live_facts")
+    assert await ask("sessions.bridges") == []
     await ask("sessions.path", name=sid)
     await ask("sessions.conversation_id", name=sid)
     await ask("creatures.require_input", creature_id=alice)
@@ -179,10 +180,13 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert text["content"] == "remember"
     found = await ask("files.creature_find", **where, limit=None)
     assert Path(found["path"]) == root / "work" / "notes.txt"
-    part = await ask("files.creature_part", **where, offset=2, limit=None)
+    part = await ask("files.creature_part", **where, offset=2, size=9000, limit=None)
     assert part["data"] == b"member"
     outside = {**where, "path": "../alice/config.yaml"}
     await ask("files.creature_text", **outside)
+
+    absent = {"session_id": sid, "name": "absent.png", "offset": 0, "size": 9000}
+    await ask("files.session_part", **absent)
 
     # The files of its machine.
     closed = {"private_closed": True}
@@ -190,7 +194,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("files.mkdir", path=folder, **closed)
     await ask("files.write", path=note, content="hello", **closed)
     await ask("files.read", path=note, **closed)
-    await ask("files.part", path=note, offset=1, **closed)
+    await ask("files.part", path=note, offset=1, size=9000, **closed)
     await ask("files.rename", old_path=note, new_path=note + "2", **closed)
     tree = await ask("files.tree", root=folder, depth=1, **closed)
     assert [entry["name"] for entry in tree["children"]] == ["a.txt2"]
@@ -223,6 +227,16 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("memory.write", **{**note, "text": "black"}, base="")
     kept = await ask("memory.read", creature_id=alice)
     assert [(n["name"], n["text"]) for n in kept["notes"]] == [("tea", "green")]
+    shared = {"note": "cup", "text": "blue", "by": "user", "ts": 1.0}
+    row = {**shared, "change_id": "team:c1:cup"}
+    assert await ask("memory.team_join", graph_id=sid, rows=[row]) is True
+    [held] = await ask("memory.team_read", graph_id=sid)
+    assert (held["text"], held["after"]) == ("blue", [])
+    found = (await ask("memory.read", creature_id=alice))["notes"]
+    assert [(n["name"], n["where"]) for n in found] == [
+        ("tea", "session"),
+        ("cup", "team"),
+    ]
 
     # Names and notes.
     await ask("sessions.set_title", name=sid, title="First talk")
@@ -268,6 +282,37 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         pwd=str(root / "work"),
         name="second",
     )
+    # What the group tools of another machine ask of this one.
+    member = team["creatures"][0]["creature_id"]
+    part = await ask("group.part", creature_id=member)
+    assert member in {creature["creature_id"] for creature in part["creatures"]}
+    assert await ask("group.part", graph_id="nowhere") is None
+    letter = {"sender": "ivy", "from_guest": False, "message": "hello"}
+    agent, posted = engine.get_creature(member).agent, []
+    take = agent.post_event
+    agent.post_event = lambda event, **rest: (posted.append(event), take(event, **rest))
+    for _ in range(2):
+        answer = await ask(
+            "group.deliver", creature_id=member, message_id=f"m1-{root.name}", **letter
+        )
+        assert answer == ""
+    assert [event.prompt_override for event in posted] == ["[direct from ivy] hello"]
+    await ask("group.deliver", creature_id="nobody", message_id="m2", **letter)
+    plan = {"graph_id": part["graph_id"], "name": "plan"}
+    made = await ask("group.change", change="create_channel", args=plan)
+    assert made == {"created": "plan"}
+    await ask("group.change", change="delete_channel", args=plan)
+    assert "plan" not in engine.get_graph(part["graph_id"]).channels
+    await ask("group.change", change="shutdown", args={})
+    listed = await ask(
+        "group.drives",
+        tool="group_drive",
+        args={"action": "list"},
+        caller_id=member,
+        graph_id=part["graph_id"],
+        parts=[{**part, "machine": "w1"}],
+    )
+    assert listed is None or listed["error"] is None
     await ask("sessions.stop", session_id=team["session_id"])
     await ask("sessions.stop", session_id=sid, end_conversation=True)
     await ask("sessions.stop", session_id=sid)

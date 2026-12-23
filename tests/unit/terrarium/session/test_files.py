@@ -7,9 +7,9 @@ import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.session.files import (
-    artifacts_path,
     partial_path,
     sweep_partials,
 )
@@ -22,7 +22,7 @@ def _leave(path, *, age=3600.0):
     for item in names:
         item.write_bytes(b"x")
         os.utime(item, (time.time() - age,) * 2)
-    folder = artifacts_path(path)
+    folder = artifacts_folder(path)
     folder.mkdir()
     (folder / "image.png").write_bytes(b"png")
     return {*names, folder}

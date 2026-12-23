@@ -16,6 +16,8 @@ from kohakuterrarium.terrarium.tools.permission import (
 
 @register_builtin("group_wire")
 class GroupWireTool(GroupTool):
+    across = True
+
     @property
     def tool_name(self) -> str:
         return "group_wire"
@@ -66,7 +68,9 @@ class GroupWireTool(GroupTool):
             to_creature, target_error = resolve_target_or_error(gctx, to_id)
             if target_error is not None:
                 return target_error
-            refusal = add_wire_refusal(gctx, from_creature, to_creature)
+            refusal = add_wire_refusal(
+                gctx, from_creature, to_creature
+            ) or gctx.changes.out_of_reach([from_creature])
             if refusal:
                 return err(refusal)
             target: dict[str, Any] = {
@@ -80,17 +84,15 @@ class GroupWireTool(GroupTool):
             if args.get("allow_self_trigger") is not None:
                 target["allow_self_trigger"] = bool(args["allow_self_trigger"])
             try:
-                edge_id = await gctx.engine.wire_output(
-                    from_creature.creature_id, target
-                )
+                done = await gctx.changes.wire_output(from_creature.creature_id, target)
             except Exception as exc:
                 return err(f"wire_output failed: {exc}")
             return ok(
                 {
-                    "edge_id": edge_id,
+                    **done,
                     "from": from_creature.creature_id,
                     "to": to_creature.creature_id,
-                    "caller_graph_id": gctx.graph.graph_id,
+                    "caller_graph_id": gctx.caller.graph_id,
                 }
             )
 
@@ -100,21 +102,21 @@ class GroupWireTool(GroupTool):
                 return err("'edge_id' is required for action='remove'")
             refusal = remove_wire_refusal(
                 gctx, from_creature, _wire_target(gctx, from_creature, edge_id)
-            )
+            ) or gctx.changes.out_of_reach([from_creature])
             if refusal:
                 return err(refusal)
             try:
-                removed = await gctx.engine.unwire_output(
+                done = await gctx.changes.unwire_output(
                     from_creature.creature_id, edge_id
                 )
             except Exception as exc:
                 return err(f"unwire_output failed: {exc}")
             return ok(
                 {
-                    "removed": removed,
+                    **done,
                     "edge_id": edge_id,
                     "from": from_creature.creature_id,
-                    "caller_graph_id": gctx.graph.graph_id,
+                    "caller_graph_id": gctx.caller.graph_id,
                 }
             )
 
@@ -123,7 +125,7 @@ class GroupWireTool(GroupTool):
 
 def _wire_target(gctx: GroupContext, source: Any, edge_id: str) -> str:
     """The id of the creature that ``source``'s wire ``edge_id`` goes to."""
-    for edge in gctx.engine.list_output_wiring(source.creature_id):
+    for edge in gctx.changes.output_wires(source.creature_id):
         if edge.get("id") == edge_id:
             named = str(edge.get("to") or "")
             members = graph_members(gctx.engine, gctx.graph.graph_id)

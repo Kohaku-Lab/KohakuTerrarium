@@ -67,13 +67,14 @@ def _active_run(agent):
 async def _start_turn_in_background(agent, text):
     """Feed a user input and return once the turn is mid-flight.
 
-    Waits for the user message to land in the conversation so the clear
-    flow's mutation has a tail to work on (``_active_event_run`` alone can
-    be observed before the append)."""
+    The user message has landed, so the clear flow's mutation has a tail to
+    work on, and the model has been called, so this turn has its own reply of
+    the script and a rerun gets the next one."""
+    calls = agent.llm.call_count
     task = asyncio.ensure_future(agent._process_event(create_user_input_event(text)))
     for _ in range(400):
         await asyncio.sleep(0.01)
-        if _active_run(agent) is not None and any(
+        if agent.llm.call_count > calls and any(
             m.role == "user" and m.get_text_content() == text
             for m in agent.controller.conversation.get_messages()
         ):
@@ -117,7 +118,7 @@ class TestRejectPath:
             agent._event_inbox.wake()
             await asyncio.sleep(0)
             with pytest.raises(HistoryMutationConflictError) as excinfo:
-                await agent._regenerate_tail_response(request_id=None)
+                await agent._regenerate_locked(request_id=None)
             assert excinfo.value.code == "input_queued"
         finally:
             agent._consumer_hold = None
@@ -436,7 +437,7 @@ class TestClearDuringGeneratingTurn:
             # The first turn is generating; the second waits in the inbox.
             for _ in range(400):
                 await asyncio.sleep(0.01)
-                if _active_run(agent) is not None and any(
+                if agent.llm.call_count and any(
                     m.role == "user" and m.get_text_content() == "first"
                     for m in agent.controller.conversation.get_messages()
                 ):
@@ -1161,14 +1162,14 @@ class TestRejectParity:
 
             agent.compact_manager = _FakeManager()
             with pytest.raises(HistoryMutationConflictError) as excinfo:
-                await agent._regenerate_tail_response(request_id=None)
+                await agent._regenerate_locked(request_id=None)
             assert excinfo.value.code == "compaction_running"
             with pytest.raises(HistoryMutationConflictError) as excinfo:
-                await agent._regenerate_tail_response(request_id=None)
+                await agent._regenerate_locked(request_id=None)
             assert excinfo.value.code == "compaction_running"
             agent.compact_manager = None
             with pytest.raises(HistoryMutationConflictError) as excinfo:
-                await agent._regenerate_tail_response(request_id=None)
+                await agent._regenerate_locked(request_id=None)
             assert excinfo.value.code == "input_queued"
             assert (
                 str(excinfo.value)

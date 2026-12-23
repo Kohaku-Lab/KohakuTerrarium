@@ -28,8 +28,8 @@ from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.engine_pool import (
-    EnginePool,
+from kohakuterrarium.api.auth.scopes import (
+    Scopes,
     user_is_admin,
     user_is_limited,
 )
@@ -57,6 +57,7 @@ from kohakuterrarium.api.auth.users import (
 from kohakuterrarium.api.boot_restore import folder_refusal
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
+from kohakuterrarium.api.typed_rights import rights_now
 from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.laboratory.adapters.terrarium.files import _judge_sync
 from kohakuterrarium.packages import locations
@@ -118,7 +119,7 @@ def host(tmp_path, monkeypatch):
 
 def _app(mode="required", **auth):
     app = create_app()
-    app.state.engine_pool = EnginePool(
+    app.state.scopes = Scopes(
         max_active=4,
         admin_resolver=user_is_admin,
         limited_resolver=user_is_limited,
@@ -512,12 +513,12 @@ class TestAdministration:
             boss, tess = _as(app, BOSS), _as(app, TESS)
             url = f"{self.USERS}/{TESS}"
             _started(tess, host.closed, pwd=str(host.closed))
-            free = app.state.engine_pool.peek(TESS)
+            free = app.state.scopes.peek(TESS).engine
             assert free.limits is None and len(free.list_creatures()) == 1
 
             body = {"kind": "limited", "folders": [str(host.open)]}
             self._user(boss.patch(url, json=body))
-            held = app.state.engine_pool.peek(TESS)
+            held = app.state.scopes.peek(TESS).engine
             assert held is not free and held.list_creatures() == []
             read = {"params": {"path": str(host.closed / "note.txt")}}
             assert _closed(tess.get("/api/files/read", **read))
@@ -527,12 +528,12 @@ class TestAdministration:
 
             # Folders follow at once, and the creatures run on.
             self._user(boss.patch(url, json={"folders": [str(host.closed)]}))
-            assert app.state.engine_pool.peek(TESS) is held
+            assert app.state.scopes.peek(TESS).engine is held
             assert not creature.agent.limits.refusal(host.closed)
             assert creature.agent.limits.refusal(host.open)
 
             self._user(boss.patch(url, json={"kind": "trusted"}))
-            assert app.state.engine_pool.peek(TESS) is held
+            assert app.state.scopes.peek(TESS).engine is held
             assert held.limits is None and len(held.list_creatures()) == 1
             assert tess.get("/api/files/read", **read).is_success
 
@@ -737,6 +738,8 @@ NO_FOLDER = {
     ("GET", "/diff", "root"): "a repository of the creature's folder",
     ("GET", "/diff", "path"): "relative to the repository",
     ("GET", "/diff", "old_path"): "relative to the repository",
+    ("GET", "/history", "shared_paths"): "yes or no",
+    ("GET", "/history/{target}", "shared_paths"): "yes or no",
 }
 
 
@@ -868,3 +871,30 @@ def test_a_message_never_names_anothers_folder(host):
         "/api/files/read", params={"path": str(host.closed / "note.txt")}
     )
     assert re.search(r"users.2", answer.text) is None
+
+
+def test_a_message_that_waited_has_the_rights_of_now(host):
+    app = _app()
+    admin = CommandAuthority("user:3", True)
+    assert rights_now(app, BOSS, admin) == admin
+    # What was typed without the rights of an operator does not gain them.
+    typed = CommandAuthority("user:3", False)
+    assert rights_now(app, BOSS, typed) == typed
+    with connection() as conn:
+        set_role(conn, BOSS, "user")
+        set_kind(conn, BOSS, "limited")
+        set_folders(conn, BOSS, [f"laptop: {host.open}"])
+    now = rights_now(app, BOSS, admin)
+    assert (now.principal, now.is_operator) == ("user:3", False)
+    assert now.folders["laptop"] == OpenFolders((str(host.open),))
+    # Nobody sends in the name of an account that is off or gone.
+    with connection() as conn:
+        set_active(conn, BOSS, False)
+        delete_user(conn, TESS)
+    assert rights_now(app, BOSS, admin) is None
+    assert rights_now(app, TESS, admin) is None
+    assert rights_now(app, None, admin) == CommandAuthority("user:anonymous", False)
+    # The node of an account asks for them.
+    node = create_app().state.scopes.get_or_create(ANN)
+    assert node.service.messages.renew(admin).folders is not None
+    asyncio.run(node.stop())

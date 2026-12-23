@@ -194,6 +194,7 @@ async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
     app.inject({"text": ", and the rest"}, {"key": "enter"})
     await _until(lambda: "> half" not in screen(), "it sent: the input had the keys")
     # the rail had the keys: without it they are the input's again
+    await _until(lambda: "● helper" in screen(), "the rail")
     y = next(i for i, line in enumerate(app.screen()) if "● helper" in line)
     app.inject({"click": (8, y)})
     await asyncio.sleep(0.1)
@@ -447,7 +448,7 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             await _type(app, server.base_url)
             await _until(lambda: "Do creatures ask before" in screen(), "the question")
             assert "queued · who are you" in screen()
-            app.inject({"key": "down"}, {"key": "enter"})
+            app.inject({"key": "right"}, {"key": "enter"})
             await _until(lambda: "hello from the server" in screen(), "the answer")
             assert not approvals.asks()
             assert "queued" not in screen() and "F2 to answer" not in screen()
@@ -603,7 +604,9 @@ async def _change_a_note(shell: KtuiShell, app: App) -> None:
     await _until(lambda: screen().count("LINE ONE MORE") >= 2, "listed and read as new")
     app.inject({"key": "enter"})
     await _until(lambda: "delete" in screen(), "what can be done with it")
-    app.inject({"key": "down"}, {"key": "enter"})
+    assert "keep it for later sessions" in screen()
+    assert "share it with the team" not in screen(), "it is alone in its graph"
+    app.inject({"text": "delete"}, {"key": "enter"})
     await _until(lambda: "≡ plan" not in screen(), "gone")
     app.inject({"key": "esc"}, {"key": "alt+1"})
     await _until(lambda: shell.chrome.page == "chat", "the conversation again")
@@ -853,8 +856,10 @@ class TestKtuiWorkflow:
             app.inject({"text": "half a thought"})
             await _until(lambda: "esc clear" in "\n".join(app.screen()), "the draft")
             app.inject({"key": "esc"})
-            await _until(lambda: "esc esc stop" in "\n".join(app.screen()), "cleared")
-            assert "half a thought" not in "\n".join(app.screen())
+            await _until(
+                lambda: "half a thought" not in "\n".join(app.screen()), "cleared"
+            )
+            await _until(lambda: "esc esc stop" in "\n".join(app.screen()), "the hint")
             app.inject({"key": "up"})
             await _until(
                 lambda: "half a thought" in "\n".join(app.screen()), "the draft again"
@@ -994,9 +999,7 @@ class TestKtuiWorkflow:
                 lambda: "Allow tool: write? · answered elsewhere" in _seen(app),
                 "the card closed by the other client",
             )
-            # (the closing line reaches scrollback on the frame that removes the notice, which
-            # the screen copy may not have caught yet)
-            await _until(lambda: "F2 to answer" not in screen(), "the notice gone")
+            assert "F2 to answer" not in screen(), "the notice goes with it"
             assert shell.interactions.count == 0
 
             # the job that asked was stopped: the card says so
@@ -1153,15 +1156,11 @@ class TestKtuiWorkflow:
             )
             app.inject({"key": "enter"})
             await _until(
-                lambda: "sub-agent trace" in "\n".join(app.screen()), "the trace"
-            )
-            # the body and its key hint can land a frame apart: wait for the whole view
-            await _until(
-                lambda: "e list calls" in "\n".join(app.screen()), "the trace's keys"
+                lambda: "3 tool calls" in "\n".join(app.screen()), "the trace's body"
             )
             screen = "\n".join(app.screen())
-            assert "find the flaky test" in screen and "3 tool calls" in screen, screen
-            assert "s stop" in screen
+            assert "sub-agent trace" in screen and "find the flaky test" in screen
+            assert "e list calls" in screen and "s stop" in screen
             app.inject({"text": "e"})
             await _until(
                 lambda: "e group calls" in "\n".join(app.screen()), "the calls listed"

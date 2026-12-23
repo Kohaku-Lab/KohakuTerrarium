@@ -9,20 +9,17 @@ from kohakuterrarium.cli.entry.first import enter_first_folder
 from kohakuterrarium.cli.entry.open import open_creature, open_lessons
 from kohakuterrarium.cli.setup import headless
 from kohakuterrarium.cli.setup.dialog import DEMO, Dialog
-from kohakuterrarium.cli.setup.prompts import Left, Prompts
+from kohakuterrarium.cli.setup.prompts import Left, Prompts, in_terminal
 from kohakuterrarium.errors import KTError
-from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.start import practice_folder
-from kohakuterrarium.studio.setup.texts import LANGUAGES, system_language
-from kohakuterrarium.studio.setup.tutorial import run
+from kohakuterrarium.studio.setup.texts import system_language
 from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
+from kohakuterrarium.utils.deferred import deferred
 
-
-def in_terminal() -> bool:
-    """Whether somebody can read the questions and answer them."""
-    # a program without a console has no streams at all
-    return all(stream and stream.isatty() for stream in (sys.stdin, sys.stdout))
+begin_tutorial = deferred("kohakuterrarium.studio.setup.tutorial.run:begin")
+tutorial_outline = deferred("kohakuterrarium.studio.setup.tutorial.run:outline")
+leave_tutorial = deferred("kohakuterrarium.studio.setup.tutorial.run:leave")
 
 
 def setup_cli(args: argparse.Namespace) -> int:
@@ -92,11 +89,11 @@ def _ask(flow: SetupFlow, prompts: Prompts, lang: str) -> int:
 
 def _lessons(prompts: Prompts, lang: str, *, demo: bool = False) -> int:
     """Open the tutorial. Where ktui is missing, say beforehand what to type."""
-    creature = run.begin(lang, demo=demo)
+    creature = begin_tutorial(lang, demo=demo)
     if ktui_unavailable():
-        for title, message in run.outline(lang):
+        for title, message in tutorial_outline(lang):
             prompts.say(f"  {title}: {message}")
-        run.leave()
+        leave_tutorial()
     return open_lessons(str(creature), str(practice_folder()))
 
 
@@ -115,55 +112,4 @@ def _start(flow: SetupFlow, prompts: Prompts, lang: str, creature: str) -> int:
     return open_creature(creature)
 
 
-def add_setup_subparser(subparsers) -> None:
-    parser = subparsers.add_parser(
-        "setup",
-        help="Connect a model: sign in, use a key or a local server, then start",
-        description="Connect a model. Asks in a terminal; with --source it asks nothing.",
-    )
-    parser.add_argument(
-        "--source", choices=headless.SOURCES, help="what to connect, without questions"
-    )
-    parser.add_argument("--provider", help="the company of the key, e.g. openai")
-    parser.add_argument(
-        "--key-env", metavar="NAME", help="environment variable that holds the key"
-    )
-    parser.add_argument("--url", help="address of a model server (--source server)")
-    parser.add_argument("--model", help="the model to use")
-    parser.add_argument(
-        "--start",
-        choices=("ready", "own"),
-        help="begin with the creatures of kt-biome, or with one of your own",
-    )
-    parser.add_argument(
-        "--approvals",
-        choices=("ask", "free"),
-        help="whether creatures ask before they change something; free: none ever asks",
-    )
-    parser.add_argument(
-        "--tutorial",
-        action="store_true",
-        help="five short lessons in a practice folder; a demo without a model",
-    )
-    parser.add_argument(
-        "--check", action="store_true", help="only say whether a model is connected"
-    )
-    parser.add_argument(
-        "--if-needed",
-        action="store_true",
-        help="do nothing when KT was set up or used before",
-    )
-    parser.add_argument(
-        "--json", action="store_true", help="print the result as JSON for programs"
-    )
-    parser.add_argument(
-        "--forget",
-        choices=tuple(login_consent.SOURCES),
-        help="stop using the login of another application",
-    )
-    parser.add_argument(
-        "--lang", choices=tuple(LANGUAGES), help="language of the texts"
-    )
-
-
-__all__ = ["add_setup_subparser", "setup_cli"]
+__all__ = ["setup_cli"]

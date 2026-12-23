@@ -47,6 +47,16 @@ export const useAuditStore = defineStore("audit", {
       }
     },
 
+    /** Count what the user has just chosen knowingly, findings with these `ids`, as looked at. */
+    async accept(...ids) {
+      await this.loadQuietly()
+      if (!this.host) return
+      const known = this._lasting().filter((key) => ids.some((id) => key === `${id}@`))
+      const seen = readLocalJsonPref(SEEN_KEY, {})[this.host] || []
+      this._keep([...new Set([...seen, ...known])])
+      this.fresh = this.fresh.filter((key) => !known.includes(key))
+    },
+
     markSeen() {
       this._keep(this._lasting())
       this.fresh = []

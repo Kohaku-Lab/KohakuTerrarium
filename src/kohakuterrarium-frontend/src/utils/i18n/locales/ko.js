@@ -533,6 +533,7 @@ export default {
   "chat.file.notImage": "표시할 수 있는 이미지가 아닙니다.",
   "chat.file.remote":
     "이 크리처가 있는 컴퓨터의 KohakuTerrarium이 너무 오래되어 파일을 표시할 수 없습니다. 그 컴퓨터에서 업데이트하세요.",
+  "chat.file.away": "이 파일이 있는 컴퓨터가 지금 연결되어 있지 않습니다.",
   "chat.file.notRunning": "작업 디렉터리의 파일을 읽으려면 이 세션을 시작하세요.",
   "chat.file.invalid": "올바른 파일 경로가 아닙니다.",
   "chat.file.failed": "파일을 읽을 수 없습니다: {error}",
@@ -1252,6 +1253,7 @@ export default {
   "studio.creature.detail.remove": "제거",
   "studio.creature.detail.wired": "연결됨",
 
+  "studio.creature.validation.warnings": ({ count }) => `효과가 없는 설정 ${count}개`,
   "studio.creature.validation.title": ({ count }) =>
     `${count}개의 검증 오류 — 저장하기 전에 수정하세요`,
 

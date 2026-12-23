@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Card, Picker, Prompt
 
+from kohakuterrarium.builtins.ktui.format import literal
 from kohakuterrarium.builtins.ktui.setup.attempt import AttemptCard
 from kohakuterrarium.cli.setup.attempt import has_browser
 from kohakuterrarium.studio.setup.connect.choice import (
@@ -69,7 +70,9 @@ class Steps:
     ) -> ConnectRequest | dict[str, Any] | None:
         said = [problem["cause"]["text"]]
         if problem["detail"]:
-            said.append(text("cli.details", self._lang, text=problem["detail"]))
+            said.append(
+                text("cli.details", self._lang, text=literal(problem["detail"]))
+            )
         actions = {action["id"]: action for action in problem["actions"]}
         while True:
             card = Card(
@@ -93,7 +96,7 @@ class Steps:
                 said.append(self._inform(actions[name]))
             elif name == "open_settings_file":
                 file = problem["title"]["values"]["file"]
-                said.append(str(config_path() / file))
+                said.append(literal(config_path() / file))
             elif name.startswith(("edit_", "choose_")):
                 if value := await self._value(name, actions[name], request):
                     return changed(request, name, value)

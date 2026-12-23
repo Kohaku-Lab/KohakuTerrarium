@@ -59,7 +59,9 @@ Partial or blocked reports must name missing
 context, unchecked scope, and the next useful check. Runtime success means the
 agent returned normally, not that its findings establish complete coverage.
 
-### Override limits or models
+### Override prompts, limits or models
+
+Every field given on the entry replaces that field of the preset; the rest stays.
 
 ```yaml
 subagents:
@@ -74,6 +76,19 @@ subagents:
           turn_budget: [10, 16]
           tool_call_budget: [30, 50]
 ```
+
+```yaml
+subagents:
+  - name: critic
+    type: builtin
+    extra_prompt: "End with PASS or FAIL."   # added after the preset's text
+  - name: explore
+    type: builtin
+    system_prompt: "Answer from the tests only."   # or prompt_file: replaces it
+    tools: [glob, grep, read]
+```
+
+`kt doctor <creature>` names a field that means nothing.
 
 The `plugins` list replaces the preset's list. With both a hard model-call budget and `max_turns`, keep
 a reporting allowance between them. `timeout` limits
@@ -196,8 +211,8 @@ subagents:
           tool_call_budget: [24, 40]
 ```
 
-Inline entries support `SubAgentConfig` fields such as prompts, tools, output
-routing, models, plugins, compaction, `max_turns`, and `timeout`. Runtime budget
+Inline entries support `SubAgentConfig` fields such as prompts, tools,
+models, plugins, compaction, `max_turns`, and `timeout`. Runtime budget
 axes live under the budget plugin's `options`, not directly on `SubAgentConfig`.
 Use module-backed configs when an application needs shared Python definitions.
 

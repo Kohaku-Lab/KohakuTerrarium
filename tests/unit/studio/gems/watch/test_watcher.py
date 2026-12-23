@@ -85,3 +85,15 @@ async def test_a_creature_that_moves_to_another_graph_is_followed(life, ruby):
     assert path in ruby.gem.state.follows
     await two.agent.run("hello")
     assert len(await _wakes_after(life, start)) == 1
+
+
+async def test_what_a_new_branch_repeats_is_no_news(life, ruby):
+    creature = await life.creature("helper", "Followed")
+    store = life.engine._session_stores[creature.graph_id]
+    ruby.watcher.follow(str(store.path), always=True)
+    touched = []
+    ruby.watcher._touch = touched.append
+    for carried in ({"carried": True}, {}):
+        store.append_event("helper", "processing_end", dict(carried))
+        await asyncio.sleep(0)
+        assert len(touched) == (0 if carried else 1)

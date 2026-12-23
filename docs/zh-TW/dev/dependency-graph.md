@@ -55,7 +55,7 @@ tags:
 2. **可測試性。** 如果 `core/` 永遠不匯入 `terrarium/`，你就能在不啟動多 Agent 執行期的情況下單元測試 controller。如果 `modules/` 只放協定，你就能很容易替換實作。
 3. **清楚的變更影響面。** 修改 `utils/` 時，所有東西都會重建。修改 `cli/` 時，其他部分都不會。分層讓你能預期變更的爆炸半徑。
 
-歷史註記：過去曾有一個循環 `builtins.tools.registry → terrarium.runtime → core.agent → builtins.tools.registry`。後來透過引入 catalog/helper 模組，並把 Terrarium root-tool 實作移到 `terrarium/` 底下拆解。`core/__init__.py` 仍使用模組層級 `__getattr__` 做延遲 public export；新的函式內匯入應透過 dep-graph allowlist 說明理由，而不是當成循環 workaround。
+歷史註記：過去曾有一個循環 `builtins.tools.registry → terrarium.runtime → core.agent → builtins.tools.registry`。後來透過引入 catalog/helper 模組，並把 Terrarium root-tool 實作移到 `terrarium/` 底下拆解。`core/__init__.py` 仍使用模組層級 `__getattr__` 做延遲 public export；新的函式內匯入應透過 dep-graph allowlist 說明理由，而不是當成循環 workaround。若模組只在某條路徑上需要較重的功能，請在檔案頂端用 `deferred("package.module:name")`（`utils/deferred.py`）寫出該函式：它在第一次呼叫時才匯入，而依賴圖與循環檢查仍會看到這條邊。
 
 ## 工具：`scripts/dep_graph.py`
 

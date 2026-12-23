@@ -11,6 +11,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
+from kohakuterrarium.session.store.events.carried import is_carried
 from kohakuterrarium.studio.manage.targets import running
 from kohakuterrarium.studio.manage.unattended import started_by, ungate
 from kohakuterrarium.studio.manage.watch.listener import Listener
@@ -126,6 +127,8 @@ class Watcher:
 
     def _event(self, path: str, _key: str, event: dict[str, Any]) -> None:
         kind = event.get("type")
+        if is_carried(event):
+            return
         if kind == "processing_start":
             self._call(self._begins, path)
         elif kind in _TOUCHES:

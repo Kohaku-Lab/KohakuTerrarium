@@ -142,7 +142,9 @@ Lifecycle:
 - `await agent.run_forever()`: the legacy autonomous main loop
   (input module + triggers drive the agent until the input exits).
   This is what `kt run` does; one-shot scripts use `run` instead.
-- `agent.interrupt()`: cancel the active turn (non-blocking).
+- `agent.interrupt()`: cancel the active turn (non-blocking). With
+  `send_now=True` the user's next message tells the model which requests that
+  cut off, so that it returns to them.
 
 Turn drivers (see [Turn results & events](#turn-results--events)):
 
@@ -756,7 +758,8 @@ on the first problem; `kt doctor` is the CLI wrapper.
 - `validate.creature(path, *, llm_binding=None) -> ValidationReport`:
   full dry-run build (`strict=True`, headless IO, never started).
   `ValidationReport`: `name`, `config_path`, `model_identifier`,
-  `tools`, `plugins`, `subagents`.
+  `tools`, `plugins`, `subagents`, `warnings` (sub-agent settings that mean
+  nothing).
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`:
   the only validator that touches the network. It makes one minimal
   LLM round-trip and returns the reply text.

@@ -14,6 +14,7 @@ from typing import Any
 
 from kohakuterrarium.session.history.replay import dedupe_adjacent_duplicate_events
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.events.carried import without_carried
 
 # Summary and rollup views must classify the same event types as errors.
 ERROR_EVENT_TYPES = frozenset({"tool_error", "subagent_error", "processing_error"})
@@ -203,7 +204,7 @@ def derive_own_turns_from_events(events: list[dict], agent: str) -> list[dict]:
     token_usage: dict[int, dict[str, Any]] = {}
     turn_usage: dict[int, dict[str, Any]] = {}
 
-    for evt in events:
+    for evt in without_carried(events):
         ti = _event_turn_index(evt)
         if ti is None:
             continue
@@ -255,7 +256,7 @@ def derive_subagent_turns_from_events(events: list[dict], parent: str) -> list[d
     pending_updates: dict[str, dict[str, Any]] = {}
     result_rows: list[dict[str, Any]] = []
     anonymous: list[dict[str, Any]] = []
-    for evt in events:
+    for evt in without_carried(events):
         if not _is_subagent_token_event(evt):
             continue
         ti = _event_turn_index(evt)

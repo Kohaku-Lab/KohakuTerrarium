@@ -2,8 +2,8 @@
 
 import pytest
 
-from kohakuterrarium.cli import _main
 from kohakuterrarium.cli import history as history_cli
+from kohakuterrarium.cli.commands import COMMANDS, build_parser
 from kohakuterrarium.session.store import SessionStore
 
 
@@ -64,8 +64,8 @@ class TestCommands:
             return 7
 
         monkeypatch.setattr(history_cli, action, record)
-        args = _main._build_parser().parse_args(argv)
-        assert _main.COMMANDS[args.command](args) == 7
+        args = build_parser().parse_args(argv)
+        assert COMMANDS[args.command](args) == 7
         return calls[0]
 
     def test_search_passes_every_filter(self, monkeypatch):
@@ -93,7 +93,7 @@ class TestCommands:
         assert now[1]["vectors"] == "drop" and now[1]["dry_run"] is True
         listed = [
             line.split()[0]
-            for line in _main._build_parser().format_help().splitlines()
+            for line in build_parser().format_help().splitlines()
             if line.startswith("    ") and line[4:5].isalpha()
         ]
         assert "history" in listed and "memory" not in listed

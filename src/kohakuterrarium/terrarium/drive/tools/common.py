@@ -1,13 +1,8 @@
-"""Shared helpers and base tool for the self-service Drive tools."""
+"""Shared helpers of the Drive tools."""
 
 from typing import Any
 
-from kohakuterrarium.modules.tool.base import (
-    BaseTool,
-    ExecutionMode,
-    ToolContext,
-    ToolResult,
-)
+from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
 from kohakuterrarium.terrarium.channels.channels import DRIVE_SERVICE_KEY
 from kohakuterrarium.terrarium.drive.errors import (
     DriveConflictError,
@@ -38,7 +33,7 @@ from kohakuterrarium.terrarium.tools.context import (
 from kohakuterrarium.terrarium.tools.permission import holds_drive_below
 
 
-class _DriveCall:
+class DriveCall:
     """Hold the trusted runtime context for one Drive tool invocation."""
 
     __slots__ = (
@@ -81,16 +76,18 @@ def _holders(record: DriveRecord, assignment: DriveAssignment | None) -> set[str
     return found
 
 
-def _resolve_call(ctx: ToolContext | None) -> _DriveCall:
+def resolve_call(
+    ctx: ToolContext | None, *, require_privileged: bool = False
+) -> DriveCall:
     """Resolve the caller, engine, and graph-scoped Drive manager."""
-    gctx = resolve_group_context(ctx, require_privileged=False)
+    gctx = resolve_group_context(ctx, require_privileged=require_privileged)
     runtime = ctx.environment.get(DRIVE_SERVICE_KEY) if ctx.environment else None
     if runtime is None:
         raise GroupToolError("the Drive runtime is not enabled on this terrarium")
     manager = runtime.manager_for(gctx.caller.graph_id)
     if manager is None:
         raise GroupToolError("no Drive manager is available for this graph")
-    return _DriveCall(manager, runtime, gctx)
+    return DriveCall(manager, runtime, gctx)
 
 
 def _err(message: str) -> ToolResult:
@@ -133,9 +130,10 @@ def _format_drive(summary: dict[str, Any]) -> str:
 def _format_payload(payload: dict[str, Any]) -> str:
     drives = payload.get("drives")
     if isinstance(drives, list):
-        if not drives:
-            return "No matching drives."
-        return "\n\n".join(_format_drive(item) for item in drives)
+        blocks = [_format_drive(item) for item in drives] or ["No matching drives."]
+        if payload.get("not_listed"):
+            blocks.append(f"Not listed: {'; '.join(payload['not_listed'])}")
+        return "\n\n".join(blocks)
     if {"drive_id", "title", "status", "kind"}.issubset(payload):
         return _format_drive(payload)
     if "progress_id" in payload:
@@ -193,7 +191,7 @@ def last_change(gctx: GroupContext, record: DriveRecord) -> str:
     return f"{text}, {change_time(change)}" if text else ""
 
 
-def _record_summary(call: _DriveCall, record: DriveRecord) -> dict[str, Any]:
+def _record_summary(call: DriveCall, record: DriveRecord) -> dict[str, Any]:
     """Build a bounded authorized summary without exposing the raw Drive spec."""
     return {
         "drive_id": record.drive_id,
@@ -212,9 +210,7 @@ def _record_summary(call: _DriveCall, record: DriveRecord) -> dict[str, Any]:
     }
 
 
-async def _summary_with_actions(
-    call: _DriveCall, record: DriveRecord
-) -> dict[str, Any]:
+async def _summary_with_actions(call: DriveCall, record: DriveRecord) -> dict[str, Any]:
     assignment = await call.manager.get_assignment(record.drive_id)
     summary = _record_summary(call, record)
     summary["assignee"] = (
@@ -230,19 +226,3 @@ async def _summary_with_actions(
         )
     )
     return summary
-
-
-class _BaseDriveTool(BaseTool):
-    needs_context = True
-
-    @property
-    def execution_mode(self) -> ExecutionMode:
-        return ExecutionMode.DIRECT
-
-    async def _resolve_or_error(
-        self, ctx: ToolContext | None
-    ) -> tuple[_DriveCall | None, ToolResult | None]:
-        try:
-            return _resolve_call(ctx), None
-        except GroupToolError as exc:
-            return None, _err(str(exc))

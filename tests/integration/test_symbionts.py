@@ -14,7 +14,7 @@ import uvicorn
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
-from kohakuterrarium.cli import _main as kt_cli
+from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.link import link_cli
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.studio.manage.unattended import started_by
@@ -65,7 +65,7 @@ class TestSymbionts:
         async def user(*words: str) -> str:
             """What the user types: ``kt link ... --kt``."""
             args = ["link", *words, "--kt", "--url", server.url]
-            await asyncio.to_thread(link_cli, kt_cli._build_parser().parse_args(args))
+            await asyncio.to_thread(link_cli, build_parser().parse_args(args))
             said = capsys.readouterr()
             return said.out + said.err
 

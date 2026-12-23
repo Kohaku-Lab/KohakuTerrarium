@@ -242,3 +242,17 @@ class TestPairDurations:
             assert [sp["type"] for sp in out["spans"]] == ["text_chunk"]
         finally:
             s.close()
+
+
+def test_what_a_new_branch_repeats_has_no_span(tmp_path):
+    store = _store(tmp_path)
+    try:
+        store.init_meta("sess", "agent", "/p", "/w", ["alice"])
+        for carried in ({}, {"carried": True}):
+            call = {"name": "bash", "call_id": "one", **carried}
+            store.append_event("alice", "tool_call", dict(call), turn_index=1)
+            store.append_event("alice", "tool_result", dict(call), turn_index=1)
+        out = build_timeline_payload(store, "sess", agent=None, limit=100)
+        assert [span["type"] for span in out["spans"]] == ["tool_call", "tool_result"]
+    finally:
+        store.close()

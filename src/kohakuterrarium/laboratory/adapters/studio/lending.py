@@ -1,6 +1,6 @@
 """Which logins of the host a worker gets for the creatures it runs.
 
-A login is lent while the host has a request open that makes the worker build a
+A login is first lent while the host has a request open that makes the worker build a
 creature or change its model, and only a login that request uses. What a creature
 needs is named by the request, or by a config that lies on the worker; the host
 cannot read the latter, so such a request gives out few logins, whichever they are.
@@ -20,9 +20,9 @@ logger = get_logger(__name__)
 
 CODEX = "codex"
 
-# How many logins one request with a config on the worker can give out: that of
-# the config's profile and that of its provider.
-MAX_UNNAMED_LOGINS = 2
+# How many logins one request with a config on the worker can give out: those of
+# the creature and of its sub-agents.
+MAX_UNNAMED_LOGINS = 8
 
 # How many worker processes are remembered with the logins lent to them.
 MAX_REMEMBERED_WORKERS = 256
@@ -96,16 +96,16 @@ class LoginLending:
         self._unnamed: dict[str, set[str]] = {}
         self._lent: OrderedDict[str, set[str]] = OrderedDict()
 
-    def check(self, node_id: str, provider: str, *, renewable: bool = False) -> None:
+    def check(self, node_id: str, provider: str) -> None:
         """Raise unless ``node_id`` gets the login of ``provider`` now.
 
-        A ``renewable`` login it has got before is given again at any time, as it
-        runs out while the creature works.
+        One it has got before is given again at any time: the creature works on, and
+        its sub-agents start with it later.
         """
         instance = self._host.client_instance(node_id)
         if instance is None:
             raise LoginNotLentError(f"{node_id!r} is not connected")
-        if renewable and provider in self._lent.get(instance, ()):
+        if provider in self._lent.get(instance, ()):
             return
         if not self._used(node_id, provider):
             logger.warning("login not lent", node=node_id, provider=provider)

@@ -305,16 +305,16 @@ class TestGraphScopeGuard:
             await _add(engine, "outsider", privileged=True)  # other graph
             tool = GroupDriveTool()
             created = await _create(tool, engine, root)
-            with pytest.raises(Exception, match="not a creature in caller"):
-                await tool._execute(
-                    {
-                        "action": "assign",
-                        "drive_id": created["drive_id"],
-                        "assignee": "outsider",
-                        "expected_revision": created["revision"],
-                    },
-                    context=_ctx(engine, root),
-                )
+            res = await tool._execute(
+                {
+                    "action": "assign",
+                    "drive_id": created["drive_id"],
+                    "assignee": "outsider",
+                    "expected_revision": created["revision"],
+                },
+                context=_ctx(engine, root),
+            )
+            assert "not a creature in caller" in res.error
         finally:
             await engine.shutdown()
 

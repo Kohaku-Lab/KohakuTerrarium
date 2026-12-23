@@ -234,7 +234,12 @@ gets the former tool (`action` `get` | `set` | `delete` | `list`, `key`,
 `value`) on the same notes.
 
 - Args: `action` (`write` | `edit` | `read` | `delete`), `name`, `content`,
-  `old` (for `edit`: the text to replace).
+  `old` (for `edit`: the text to replace), `where` (`session` | `team` | `kept`).
+- A kept note is there in later sessions too; `memory.folder` in the config
+  says in which. A team note is shared by all creatures of the graph; the place
+  is offered while there is more than one. Without `where` a note is looked for in
+  the session, then the team, then the kept ones, and a new one belongs to the
+  session.
 - Keys in a known format are masked when a note is saved.
 
 **`search_history`**: Search what the session said and did before. Each hit
@@ -304,16 +309,19 @@ on its own team: itself, the creatures it spawned, and the ones they spawned. A
 [privileged node](../concepts/glossary.md#privileged-node) uses them on the
 whole graph, except on other privileged nodes. The full rules are in
 [privileged node](../concepts/multi-agent/privileged-node.md#who-may-do-what).
+They reach members on other machines too; one that is away is not changed.
 
 - **`send_channel`**: Broadcast a message to a channel the caller is
   wired to send on.
   Args: `channel` (required), `message` (required), `reply_to`, `metadata`.
 - **`group_send`**: Message one creature directly, bypassing channels: the
-  caller's creator, its own team or a privileged node.
+  caller's creator, its own team or a privileged node, also on another
+  machine. While that machine is away the message waits (`held_for`).
   Args: `to` (required), `message` (required).
 - **`group_status`**: The members (status, who spawned them, how many
   may live below), channels (listeners, senders, who made them, closed), output wires,
-  room left to spawn, and the creatures that can be spawned.
+  room left to spawn, and the creatures that can be spawned. Lists the members
+  on every machine, and since when a machine is away.
   Args: `include_history`, `history_limit`, `include_spawnable`.
 - **`group_add_node`**: Spawn a creature as the caller's child, with an
   optional first task. Absent when the caller may have nobody below it.
@@ -370,8 +378,8 @@ kt-biome or the config; custom sub-agents remain supported.
 | `explore` | `glob`, `grep`, `read`, `tree` | Bounded workspace questions with evidence. |
 | `critic` | `read`, `glob`, `grep`, `tree` | Bounded independent review, no fixes or test suites. |
 | `fork` | `read`, `glob`, `grep`, `tree` | Bounded side task with a snapshot of parent context; default-on. No writes, shell, graph coordination, or recursive delegation. |
-| `memory_read` | `tree`, `read`, `grep` over the memory folder | Recall from agent memory. |
-| `memory_write` | `tree`, `read`, `write` | Persist findings into memory. |
+| `memory_read` | `tree`, `read`, `grep` over the memory folder | Recall facts from the files in the memory folder (`memory.path`). |
+| `memory_write` | `tree`, `read`, `write` | Write facts into those files. |
 | `summarize` | (no tools) | Condense conversation for handoff or reset. |
 
 ---

@@ -24,9 +24,6 @@ from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.file.private import restrict_to_owner
-from kohakuterrarium.utils.host_api import announce as announce_host_api
-from kohakuterrarium.utils.host_api import is_loopback
-from kohakuterrarium.utils.host_api import withdraw as withdraw_host_api
 from kohakuterrarium.utils.lan_address import lan_address as _lan_address
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
@@ -35,6 +32,9 @@ from kohakuterrarium.utils.logging import (
     set_level,
 )
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
+from kohakuterrarium.utils.host_api import announce as announce_host_api
+from kohakuterrarium.utils.host_api import is_loopback
+from kohakuterrarium.utils.host_api import withdraw as withdraw_host_api
 
 logger = get_logger(__name__)
 
@@ -467,11 +467,7 @@ def _exit_when_idle(
         # Paired devices arrive at a port of their own, which ``activity`` does not see.
         state = activity.app.state
         outside = state.remote_access.is_open
-        # Set once the app has started, which may be after the first look.
-        keepers = (
-            getattr(state, name, None) for name in ("gem_keeper", "symbiont_keeper")
-        )
-        managed = any(keeper is not None and keeper.has_any() for keeper in keepers)
+        managed = state.gem_keeper.has_any() or state.symbiont_keeper.has_any()
         if sessions or activity.open or outside or managed:
             quiet_since = now
             continue

@@ -138,124 +138,10 @@
     "reason": "Drive persistence is a Studio-only runtime path; deferring it keeps core Agent imports from pulling the full Studio session graph."
   },
   {
-    "file": "src/kohakuterrarium/cli/__init__.py",
-    "function": "_build_parser",
-    "target": "kohakuterrarium.cli._main",
-    "reason": "The compatibility parser builder is loaded only when callers explicitly request the complete command parser."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/__init__.py",
-    "function": "_dispatch_surface",
-    "target": "kohakuterrarium.serving.web",
-    "reason": "Web and desktop serving dependencies are loaded only after the selected surface is known."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/__init__.py",
-    "function": "_terminal_door",
-    "target": "kohakuterrarium.cli.entry.cli",
-    "reason": "The terminal front doors are loaded only for kt ui / cli / tui."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/__init__.py",
-    "function": "_terminal_door",
-    "target": "kohakuterrarium.cli.entry.tui",
-    "reason": "The terminal front doors are loaded only for kt ui / cli / tui."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/__init__.py",
-    "function": "_terminal_door",
-    "target": "kohakuterrarium.cli.entry.ui",
-    "reason": "The terminal front doors are loaded only for kt ui / cli / tui."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/__init__.py",
-    "function": "main",
-    "target": "kohakuterrarium.cli._main",
-    "reason": "The full admin/package/session command graph is deferred until a non-fast-path command is selected."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/__init__.py",
-    "function": "main",
-    "target": "kohakuterrarium.cli.version",
-    "reason": "Version reporting is isolated so kt --version does not import command runtimes."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/__init__.py",
-    "function": "main",
-    "target": "kohakuterrarium.link.client",
-    "reason": "The kt-link command is loaded only for kt link."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/_main.py",
-    "function": "_dispatch_attach",
-    "target": "kohakuterrarium.terrarium.engine.cli.ktui_remote",
-    "reason": "kohakutui is loaded only for kt attach, after checking it is installed."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/entry/ui.py",
-    "function": "attach_cli",
-    "target": "kohakuterrarium.terrarium.engine.cli.ktui_remote",
-    "reason": "kohakutui is loaded only after kt-ui checked it is installed."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/entry/ui.py",
-    "function": "launch",
-    "target": "kohakuterrarium.builtins.ktui.launcher",
-    "reason": "kohakutui is loaded only after kt-ui checked it is installed."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/entry/cli.py",
-    "function": "ui_main",
-    "target": "kohakuterrarium.cli.entry.ui",
-    "reason": "kt-cli opens ktui; its run/resume cores load only after the kohakutui check."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/entry/tui.py",
-    "function": "ui_main",
-    "target": "kohakuterrarium.cli.entry.ui",
-    "reason": "kt-tui opens ktui; its run/resume cores load only after the kohakutui check."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/entry/ui.py",
-    "function": "daemon_cli",
-    "target": "kohakuterrarium.cli.entry.daemon",
-    "reason": "The background-server client (httpx, serve) loads only for kt-ui --daemon."
-  },
-  {
     "file": "src/kohakuterrarium/cli/entry/daemon.py",
     "function": "attach_cli",
     "target": "kohakuterrarium.terrarium.engine.cli.ktui_remote",
     "reason": "kohakutui is loaded only after kt-ui checked it is installed."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/entry/ui.py",
-    "function": "remembered_renderer",
-    "target": "kohakuterrarium.builtins.ktui.config",
-    "reason": "kohakutui is loaded only after kt-ui checked it is installed."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/entry/cli.py",
-    "function": "resume_cli",
-    "target": "kohakuterrarium.cli.resume",
-    "reason": "Standalone CLI resume dependencies are loaded only when --resume is used."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/entry/cli.py",
-    "function": "resolve_then_run",
-    "target": "kohakuterrarium.cli.run",
-    "reason": "Standalone CLI runtime dependencies are loaded only after argument parsing."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/entry/tui.py",
-    "function": "resume_cli",
-    "target": "kohakuterrarium.cli.resume",
-    "reason": "Standalone TUI resume dependencies are loaded only when --resume is used."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/entry/tui.py",
-    "function": "resolve_then_run",
-    "target": "kohakuterrarium.cli.run",
-    "reason": "Standalone TUI runtime dependencies are loaded only after argument parsing."
   },
   {
     "file": "src/kohakuterrarium/cli/picker.py",
@@ -330,18 +216,6 @@
     "reason": "Workspace editor dependencies load only when a group tool requests workspace resolution."
   },
   {
-    "file": "src/kohakuterrarium/cli/__init__.py",
-    "function": "_dispatch_surface",
-    "target": "kohakuterrarium.serving.desktop.desktop",
-    "reason": "Desktop bootstrap stays out of web, terminal, and version paths until the app surface is selected."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/__init__.py",
-    "function": "main",
-    "target": "kohakuterrarium.cli.entry.start",
-    "reason": "The terminal UI and setup are loaded only when kt runs without arguments."
-  },
-  {
     "file": "src/kohakuterrarium/serving/desktop/desktop.py",
     "function": "_start_in_process_server",
     "target": "kohakuterrarium.serving.desktop.server",
@@ -364,78 +238,6 @@
     "function": "_set_icon_macos",
     "target": "PyObjCTools",
     "reason": "The Cocoa main-thread dispatcher is available only on macOS and loads when the macOS shown callback restores the Dock icon."
-  },
-  {
-    "file": "src/kohakuterrarium/api/app.py",
-    "function": "lifespan",
-    "target": "kohakuterrarium.laboratory",
-    "reason": "Laboratory host runtime is loaded only when lab-host mode is selected."
-  },
-  {
-    "file": "src/kohakuterrarium/api/app.py",
-    "function": "lifespan",
-    "target": "kohakuterrarium.laboratory._internal.host",
-    "reason": "Laboratory host engine is loaded only for the lab-host lifespan."
-  },
-  {
-    "file": "src/kohakuterrarium/api/app.py",
-    "function": "lifespan",
-    "target": "kohakuterrarium.laboratory._internal.transport.ws",
-    "reason": "Laboratory WebSocket transport is loaded only for the lab-host lifespan."
-  },
-  {
-    "file": "src/kohakuterrarium/api/app.py",
-    "function": "lifespan",
-    "target": "kohakuterrarium.laboratory.adapters",
-    "reason": "Laboratory adapters are loaded only for the lab-host lifespan."
-  },
-  {
-    "file": "src/kohakuterrarium/api/app.py",
-    "function": "lifespan",
-    "target": "kohakuterrarium.session.sync",
-    "reason": "Session mirroring is specific to lab-host mode."
-  },
-  {
-    "file": "src/kohakuterrarium/api/app.py",
-    "function": "lifespan",
-    "target": "kohakuterrarium.studio.sessions.registry",
-    "reason": "Lab-host session metadata lookup is loaded only in lab-host mode."
-  },
-  {
-    "file": "src/kohakuterrarium/api/app.py",
-    "function": "lifespan",
-    "target": "kohakuterrarium.terrarium",
-    "reason": "Terrarium host runtimes are loaded only when lab-host mode starts."
-  },
-  {
-    "file": "src/kohakuterrarium/api/app.py",
-    "function": "lifespan",
-    "target": "kohakuterrarium.terrarium.drive.config",
-    "reason": "Drive host configuration is loaded only in lab-host mode."
-  },
-  {
-    "file": "src/kohakuterrarium/api/auth/engine_pool.py",
-    "function": "get_or_create",
-    "target": "kohakuterrarium",
-    "reason": "Per-user Terrarium runtime is loaded only when an engine is first created."
-  },
-  {
-    "file": "src/kohakuterrarium/api/deps.py",
-    "function": "_host_drive_kwargs",
-    "target": "kohakuterrarium.studio.identity.drive_settings",
-    "reason": "Drive settings are loaded only when constructing a standalone engine."
-  },
-  {
-    "file": "src/kohakuterrarium/api/deps.py",
-    "function": "_runtime_types",
-    "target": "kohakuterrarium.studio.sessions.registry",
-    "reason": "Session registry runtime is loaded only when resolving a local service."
-  },
-  {
-    "file": "src/kohakuterrarium/api/deps.py",
-    "function": "_runtime_types",
-    "target": "kohakuterrarium.terrarium",
-    "reason": "Terrarium runtime classes are loaded only when a local service is requested."
   },
   {
     "file": "src/kohakuterrarium/api/routes/metrics.py",

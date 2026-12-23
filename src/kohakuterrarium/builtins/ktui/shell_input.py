@@ -85,7 +85,7 @@ class ShellInput:
         pending_id = None
         if self.is_busy(target):
             if now:
-                target.agent.interrupt()
+                target.agent.interrupt(send_now=True)
             pending_id = uuid.uuid4().hex
             target.view.queue(pending_id, text)
         cid = target.creature.creature_id

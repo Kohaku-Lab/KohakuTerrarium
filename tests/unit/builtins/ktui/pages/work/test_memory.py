@@ -5,13 +5,26 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.pages.work.items import MEMORY, groups
+from kohakuterrarium.builtins.ktui.pages.work.items import (
+    KEPT_MEMORY,
+    MEMORY,
+    TEAM_MEMORY,
+    groups,
+)
 from kohakuterrarium.builtins.ktui.pages.work.memory import Memory, NoteDetail
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.remote_proxies import RemoteAgent
-from kohakuterrarium.core.memory.model import CREATURE, USER, subagent_author
+from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
+from kohakuterrarium.core.memory.model import (
+    CREATURE,
+    KEPT,
+    TEAM,
+    USER,
+    subagent_author,
+)
 from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.terrarium.creature.memory import agent_change_memory, agent_memory
+from tests.helpers.team import join_team
 
 
 class _Server:
@@ -30,13 +43,21 @@ class _Server:
 
     async def put(self, path, body):
         assert path == "/api/sessions/s/creatures/c/memory"
-        return agent_change_memory(self.agent, **body)
+        return await agent_change_memory(self.agent, **body)
 
 
 @pytest.fixture(params=["here", "in a server"])
-async def page(request):
-    local = SimpleNamespace(scratchpad=Scratchpad(), session_store=None)
+async def page(request, tmp_path):
+    local = SimpleNamespace(
+        scratchpad=Scratchpad(),
+        session_store=None,
+        config=SimpleNamespace(name="coder", memory={}, agent_path=None),
+        executor=SimpleNamespace(_working_dir=tmp_path),
+    )
     notes = local.scratchpad.notes
+    quiet = KeptHost(changed=lambda *_: None, noticed=lambda *_: None)
+    local.kept_notes = KeptNotes(local, notes, quiet)
+    await local.kept_notes.refresh()
     notes.write("plan", "one\ntwo", CREATURE)
     notes.write("found: it", "42", subagent_author("explore"))
     agent, sync = local, None
@@ -71,7 +92,7 @@ async def page(request):
     )
     return SimpleNamespace(
         shell=shell, notes=notes, answers=answers, asked=asked, said=said, drawn=drawn,
-        memory=Memory(shell), agent=agent, sync=sync,
+        memory=Memory(shell), agent=agent, local=local, sync=sync, kept=local.kept_notes,
     )  # fmt: skip
 
 
@@ -121,10 +142,60 @@ async def test_a_note_changed_during_the_edit_is_shown_first(page, picked, kept)
     assert page.notes.get("plan").text == kept
 
 
+async def test_a_note_changed_by_the_user_elsewhere_is_named_so(page):
+    def write_meanwhile():
+        page.notes.write("plan", "NEW", USER)
+        return "MINE"
+
+    page.answers += [write_meanwhile, None]
+    await page.memory.edit("c", "plan")
+    assert "you changed it elsewhere meanwhile: NEW" in page.asked[1].title
+
+
+async def test_a_note_is_kept_for_later_sessions_and_has_its_own_group(page):
+    page.answers += [KEPT]
+    await page.memory.menu("c", "plan")
+    assert page.said == ["note kept for later sessions"]
+    assert (page.notes.get("plan"), page.kept.get("plan").text) == (None, "one\ntwo")
+    own, kept = groups(page.shell, [])
+    assert [e.name for e in own[1]] == ["found: it"]
+    assert (kept[0], [e.action for e in kept[1]]) == (KEPT_MEMORY, ["kept:c:plan"])
+    detail = NoteDetail(page.shell, page.memory, "c", "plan", KEPT)
+    assert detail.facts().startswith("kept · changed by you ")
+    assert f"a file in {page.kept.place.path}, yours to open" in detail.facts()
+
+    page.answers += ["edit", "three", "delete"]
+    await page.memory.menu("c", "plan", KEPT)
+    assert all(item["value"] != KEPT for item in page.asked[-2].items)
+    assert page.kept.get("plan").text == "three"
+    await page.memory.menu("c", "plan", KEPT)
+    assert page.kept.current() == {}
+
+
+async def test_a_note_is_shared_with_the_team_only_when_there_is_one(page):
+    page.answers += [None]
+    await page.memory.menu("c", "plan")
+    assert [item["value"] for item in page.asked[-1].items] == ["edit", KEPT, "delete"]
+    team = join_team(page.local, page.notes, page.local)
+    if page.sync:
+        await page.sync()
+    page.answers += [TEAM]
+    await page.memory.menu("c", "plan")
+    assert page.said == ["note shared with the team"]
+    assert (page.notes.get("plan"), team.get("plan").text) == (None, "one\ntwo")
+    own, shared = groups(page.shell, [])
+    assert (shared[0], [e.action for e in shared[1]]) == (TEAM_MEMORY, ["team:c:plan"])
+    detail = NoteDetail(page.shell, page.memory, "c", "plan", TEAM)
+    assert detail.facts().startswith("shared with the team · changed by you ")
+    page.answers += [KEPT]
+    await page.memory.menu("c", "plan", TEAM)
+    assert page.kept.get("plan").text == team.get("plan").text == "one\ntwo"
+
+
 async def test_a_server_without_a_memory_has_no_notes(page):
     if page.sync is None:
         return
-    before = page.agent.remote_notes
+    before = page.agent.remote_memory
     page.agent.session.error = RemoteError("not found", 404)
     await page.sync()
-    assert page.agent.remote_notes == before
+    assert page.agent.remote_memory == before

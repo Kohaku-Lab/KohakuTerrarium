@@ -43,8 +43,8 @@ class _FakeService:
     async def list_creatures(self):
         return tuple(self._creatures)
 
-    async def interrupt(self, cid):
-        self.calls.append(("interrupt", cid))
+    async def interrupt(self, cid, *, send_now=False):
+        self.calls.append(("interrupt", cid, send_now))
         if self._interrupt_raises is not None:
             raise self._interrupt_raises
 
@@ -103,7 +103,15 @@ class TestInterrupt:
         client = _client(svc)
         resp = client.post("/sess/creatures/alice/interrupt?send_now=true")
         assert resp.status_code == 200
-        assert svc.calls == [("interrupt", "cid-1")]
+        assert svc.calls == [("interrupt", "cid-1", False)]
+
+    def test_send_now_is_said_in_the_body(self):
+        svc = _FakeService()
+        client = _client(svc)
+        for body in (None, {}, {"send_now": False}, {"send_now": True}):
+            resp = client.post("/sess/creatures/alice/interrupt", json=body)
+            assert resp.status_code == 200
+        assert [call[2] for call in svc.calls] == [False, False, False, True]
 
     def test_unknown_creature(self):
         svc = _FakeService()

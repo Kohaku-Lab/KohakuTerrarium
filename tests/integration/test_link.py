@@ -14,7 +14,7 @@ import uvicorn
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
-from kohakuterrarium.cli import _main as kt_cli
+from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.link import link_cli
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
@@ -73,7 +73,7 @@ class TestLink:
 
         async def user(*words: str) -> tuple[int, str]:
             """What the user types: ``kt link ...``."""
-            parser = kt_cli._build_parser()
+            parser = build_parser()
             args = parser.parse_args(["link", *words, "--url", url])
             code = await asyncio.to_thread(link_cli, args)
             said = capsys.readouterr()

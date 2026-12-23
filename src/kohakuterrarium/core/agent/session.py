@@ -102,7 +102,7 @@ class AgentSessionMixin:
         model = (
             getattr(self.llm, "model", "")
             or getattr(getattr(self.llm, "config", None), "model", "")
-            or "(no model - backend)"
+            or "(no model)"
         )
         max_context, compact_at = context_window(self)
         # ``llm_name`` carries the canonical ``provider/name[@variations]``
@@ -175,6 +175,8 @@ class AgentSessionMixin:
             self._announced_store = None
             return
         sync_pinned_with_store(self, store)
+        if self.environment is not None:
+            self.environment.team_notes.bind(store)
         if self.compact_manager:
             restore_compact_state_from_session(
                 self.compact_manager, store, self.config.name

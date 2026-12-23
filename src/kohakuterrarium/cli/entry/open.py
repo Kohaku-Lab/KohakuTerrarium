@@ -2,11 +2,13 @@
 
 from kohakuterrarium.cli.entry.follow import run_and_follow
 from kohakuterrarium.cli.entry.ui import main as open_ui
-from kohakuterrarium.cli.run import resolve_then_run
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_unavailable,
     request_creature,
 )
+from kohakuterrarium.utils.deferred import deferred
+
+resolve_then_run = deferred("kohakuterrarium.cli.run:resolve_then_run")
 
 
 def open_lessons(creature: str, folder: str) -> int:

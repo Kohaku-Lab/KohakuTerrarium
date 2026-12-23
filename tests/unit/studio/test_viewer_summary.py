@@ -728,3 +728,9 @@ class TestSummaryReadReuse:
         result = build_summary_payload(store, "sample", None)
         assert all(ref() is None for ref in previous)
         assert result["totals"]["tool_calls"] == 2
+
+
+def test_what_a_new_branch_repeats_is_counted_once():
+    call = {"type": "tool_call", "turn_index": 1}
+    found = _scan_events_for_summary([call, {**call, "carried": True}])
+    assert found["tool_calls"] == 1

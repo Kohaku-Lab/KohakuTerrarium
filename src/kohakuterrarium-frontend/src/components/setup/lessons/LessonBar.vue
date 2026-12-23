@@ -29,7 +29,7 @@
         <li v-for="part in after" :key="part.id" class="kt-v2-card p-3 text-[13px] leading-5 text-warm-600 dark:text-warm-300">
           <strong class="block text-warm-800 dark:text-warm-100">{{ part.title.text }}</strong
           >{{ part.detail.text }}
-          <button v-if="WAYS[part.id]" type="button" :class="LINK" class="block -ml-1" :disabled="busy" :data-test="`lesson-after-${part.id}`" @click="WAYS[part.id].go()">{{ t(WAYS[part.id].label()) }}</button>
+          <button v-if="WAYS[part.id] && !WAYS[part.id].hidden?.()" type="button" :class="LINK" class="block -ml-1" :disabled="busy" :data-test="`lesson-after-${part.id}`" @click="WAYS[part.id].go()">{{ t(WAYS[part.id].label()) }}</button>
         </li>
       </ul>
       <div class="flex justify-end">
@@ -45,11 +45,12 @@ import { computed, onBeforeUnmount, ref, watch } from "vue"
 
 import { ERROR, LINK, PRIMARY, SECONDARY } from "@/components/hosts/fields/styles"
 import { errorOf, openFirstSession, showPractice } from "@/components/setup/sessions"
-import { follow, loadSetup, setup } from "@/components/setup/state"
+import { connectModel, follow, followedReturns, loadSetup, setup } from "@/components/setup/state"
 import { leaveFirstMessage } from "@/components/shell/newSession/firstMessage"
 import { useDensity } from "@/composables/useDensity"
 import { useVisibilityInterval } from "@/composables/useVisibilityInterval"
 import { useChatStore } from "@/stores/chat"
+import { useRemoteAccessStore } from "@/stores/remoteAccess"
 import { openSettingsSection } from "@/stores/settingsNav"
 import { useTabsStore } from "@/stores/tabs"
 import { useI18n } from "@/utils/i18n"
@@ -83,8 +84,9 @@ const connected = computed(() => setup.view?.connected && !view.value?.demo)
 const WAYS = {
   own_folder: {
     label: () => (connected.value ? "setup.begin" : "setup.connect"),
-    go: () => (connected.value ? run(() => openFirstSession("")) : openSettingsSection("setup")),
+    go: () => (connected.value ? run(() => openFirstSession("")) : connectModel()),
   },
+  phone: { label: () => "setup.outside", go: () => openSettingsSection("remote"), hidden: () => !useRemoteAccessStore().relevant },
   more: { label: () => "setup.library", go: () => tabs.openTab({ kind: "catalog", id: "catalog" }) },
 }
 let gone = false
@@ -133,8 +135,10 @@ const step = async (action, body) => {
 
 const act = () =>
   run(async () => {
-    const now = lesson.value.id
-    const { todo } = await step("act")
+    const { id: now, step: name } = lesson.value
+    // The step of the last lesson stops this session before the answer arrives.
+    followedReturns(name === "session")
+    const { todo } = await step("act").finally(() => followedReturns(false))
     if (todo.send) {
       leaveFirstMessage(todo.session_id, { text: todo.send })
       wait()

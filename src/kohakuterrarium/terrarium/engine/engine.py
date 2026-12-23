@@ -157,6 +157,8 @@ class Terrarium:
         self._session_dir_swept = False
         # Where splits put new session files when there is no session dir.
         self._split_dir: Path | None = None
+        # Finds the file of a session that ended here and is still being sent.
+        self._ended_session: Callable[[str], Path | None] = lambda _sid: None
         self._workspace_move_stop_hook: (
             Callable[[Terrarium, str], Awaitable[None]] | None
         ) = None
@@ -247,6 +249,7 @@ class Terrarium:
     ) -> str:
         """Adopt a saved session; ``io`` is the one of :meth:`add_creature`.
 
+        One that runs here already stays as it is, and its graph id is the answer.
         ``graph_id`` is the id the graph gets unless another live graph has it.
         ``closed_members`` are creatures that may not resume in their saved folder.
         """

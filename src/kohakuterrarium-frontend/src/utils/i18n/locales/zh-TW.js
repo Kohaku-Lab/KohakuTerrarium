@@ -612,6 +612,7 @@ export default {
   "chat.file.notImage": "這個檔案不是可顯示的圖片。",
   "chat.file.remote":
     "這個生物所在機器上的 KohakuTerrarium 版本太舊，無法在這裡顯示它的檔案。請在那台機器上更新。",
+  "chat.file.away": "這個檔案所在的機器現在沒有連線。",
   "chat.file.notRunning": "請先啟動這個工作階段，才能讀取工作目錄裡的檔案。",
   "chat.file.invalid": "這不是有效的檔案路徑。",
   "chat.file.failed": "無法讀取檔案：{error}",
@@ -973,6 +974,7 @@ export default {
   "studio.creature.detail.remove": "移除",
   "studio.creature.detail.wired": "已連結",
 
+  "studio.creature.validation.warnings": ({ count }) => `${count} 項設定沒有作用`,
   "studio.creature.validation.title": ({ count }) => `${count} 項驗證錯誤,請在儲存前修正`,
 
   "studio.creature.confirm.unsavedLeave": "有尚未儲存的變更,確定要離開嗎?",

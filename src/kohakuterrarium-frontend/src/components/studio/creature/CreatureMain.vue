@@ -2,6 +2,7 @@
   <MainPanel>
     <div class="max-w-3xl mx-auto px-5 py-5 flex flex-col gap-4">
       <ValidationBanner v-if="validationErrors.length" :errors="validationErrors" />
+      <ValidationBanner v-if="validationWarnings.length" :errors="validationWarnings" warning />
 
       <IdentitySection :config="config" :effective="effective" @patch="(path, value) => $emit('patch', path, value)" />
 
@@ -39,6 +40,7 @@ const props = defineProps({
   prompts: { type: Object, default: () => ({}) },
   effective: { type: Object, default: null },
   validationErrors: { type: Array, default: () => [] },
+  validationWarnings: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits(["patch", "remove", "patchEntry", "prompt", "override"])

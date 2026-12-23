@@ -10,7 +10,7 @@ from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.engine_pool import EnginePool, user_is_admin
+from kohakuterrarium.api.auth.scopes import Scopes, user_is_admin
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
@@ -87,7 +87,7 @@ def test_every_account_has_its_own(folder):
     ann, ben = ({"Authorization": f"Bearer {token}"} for token in tokens)
     app = create_app()
     with TestClient(app) as client:
-        app.state.engine_pool = EnginePool(max_active=4, admin_resolver=user_is_admin)
+        app.state.scopes = Scopes(max_active=4, admin_resolver=user_is_admin)
         app.state.auth_config = AuthConfig(multi_user="optional", bcrypt_rounds=4)
         assert client.get(URL).status_code == 401
         assert client.post(f"{URL}/invitations").status_code == 401
@@ -112,8 +112,12 @@ def test_every_account_has_its_own(folder):
         assert _ask(client, hers, "who").status_code == 200
 
 
-def test_a_laboratory_host_has_none(folder):
-    app = create_app()
-    app.state.symbiont_keeper = None
-    answer = TestClient(app).post(f"{URL}/invitations")
-    assert answer.status_code == 409 and "server of its own" in answer.text
+def test_a_laboratory_host_has_them_too(folder):
+    app = create_app(lab_mode="lab-host", lab_bind="127.0.0.1:0", lab_token="t")
+    with TestClient(app) as client:
+        seat = _join(client)
+        task = {"with": str(folder / "helper"), "task": "go", "title": "Here"}
+        started = _ask(client, seat, "call", tool="kt_start", args=task).json()
+        assert not started["failed"], started["text"]
+        (session,) = _ask(client, seat, "who").json()["sessions"]
+        assert session["title"] == "Here"

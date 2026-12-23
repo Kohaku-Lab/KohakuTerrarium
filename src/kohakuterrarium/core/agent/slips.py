@@ -6,12 +6,11 @@ from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.conversation.locator import turn_opening_index
 from kohakuterrarium.core.conversation.slips import placed_slips, put_slip
 from kohakuterrarium.core.memory.slips import (
-    NOTES_SOURCE,
     block_slip,
+    mark_slip,
     note_slips,
-    slip_changes,
 )
-from kohakuterrarium.core.memory.store import notes_of
+from kohakuterrarium.core.memory.kept.notes import kept_of
 from kohakuterrarium.core.slips.model import SLIP_EVENT, Pair, Slip
 
 
@@ -71,18 +70,28 @@ class AgentSlipsMixin:
         turn, branch, _ = output_turn(self, SLIP_EVENT)
         return (turn, branch) if turn and branch else None
 
-    def before_model_request(self) -> None:
+    def _live_pairs(self) -> set[Pair]:
+        """The turns and branches the current history consists of."""
+        live = {tuple(pair) for pair in self._parent_branch_path}
+        return live | {(self._turn_index, self._branch_id)}
+
+    async def before_model_request(self) -> None:
         """Bring the system prompt up to date and place what waits for the model."""
         self.apply_pending_prompt_refresh()
+        await self.refresh_kept_notes()
         self.place_slips()
+
+    async def refresh_kept_notes(self) -> None:
+        """Read what other sessions, or people, changed in the kept notes."""
+        if (kept := kept_of(self)) is not None:
+            await kept.refresh()
 
     def place_slips(self) -> list[Slip]:
         """Put the waiting slips and those of the notes beside the newest message."""
         messages = self.controller.conversation.get_messages()
         if not messages:
             return []
-        live = {tuple(pair) for pair in self._parent_branch_path}
-        live.add((self._turn_index, self._branch_id))
+        live = self._live_pairs()
         waiting = [s for s in self._waiting_slips if s.pair is None or s.pair in live]
         self._waiting_slips = []
         # The notes need to know a waiting block of theirs before they add changes.
@@ -92,23 +101,27 @@ class AgentSlipsMixin:
             self._record_slip(slip)
         return placed
 
-    def _carry_slips(self, message: Any) -> None:
-        """Record the slips of a message again for the branch it now opens."""
-        for slip in placed_slips(message.metadata):
-            self._record_slip(slip)
-
     def _carry_opening_slips(self, messages: list[Any]) -> int:
-        """Carry the slips of the message that opened the turn; return its index.
+        """Record the slips of the message that opened the turn again for its new branch.
 
-        Messages of others may follow it in the same turn.
+        Those of the user's messages go with the records of these messages. Messages
+        of others may follow it in the same turn. Returns its index.
         """
         opening = max(turn_opening_index(messages, self._turn_index), 0)
-        self._carry_slips(messages[opening])
+        for slip in placed_slips(messages[opening].metadata):
+            if slip.back is None:
+                self._record_slip(slip)
         return opening
+
+    def _keep_slips(self, messages: list[Any]) -> set[str]:
+        """Note the slips of messages the new branch keeps, and return their ids."""
+        slips = [slip for m in messages for slip in placed_slips(m.metadata)]
+        for slip in slips:
+            mark_slip(self, slip, self._slip_pair())
+        return {slip.id for slip in slips}
 
     def _record_slip(self, slip: Slip) -> None:
         output = getattr(self, "_session_output", None)
         if output is not None:
             output.record_slip(slip, *output_turn(self, SLIP_EVENT))
-        if slip.source == NOTES_SOURCE:
-            notes_of(self).mark_seen(slip_changes(self, slip), self._slip_pair())
+        mark_slip(self, slip, self._slip_pair())

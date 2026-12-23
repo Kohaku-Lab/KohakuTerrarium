@@ -16,7 +16,7 @@ class _LocalService:
 
 class _MultiService:
     def connected_nodes(self):
-        return ("_host", "w1", "w2")
+        return ("w1", "w2")
 
 
 # ── build_studio_router smoke ──────────────────────────────────
@@ -40,8 +40,9 @@ class TestBuildStudioRouter:
 
 
 class TestMetaRoutes:
-    def _client(self, service):
+    def _client(self, service, lab_mode="standalone"):
         app = FastAPI()
+        app.state.lab_mode = lab_mode
         app.dependency_overrides[get_service] = lambda: service
         app.include_router(meta_mod.router)
         return TestClient(app)
@@ -60,7 +61,7 @@ class TestMetaRoutes:
         assert body["studio"] == meta_mod.STUDIO_VERSION
 
     def test_version_lab_host(self):
-        client = self._client(_MultiService())
+        client = self._client(_MultiService(), "lab-host")
         body = client.get("/version").json()
         assert body["mode"] == "lab-host"
         assert body["node_count"] == 3

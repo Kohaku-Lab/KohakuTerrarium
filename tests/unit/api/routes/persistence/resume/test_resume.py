@@ -11,12 +11,14 @@ from httpx import ASGITransport, AsyncClient
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.api.deps import (
+    get_present_service,
     get_service_factory,
     resolve_request_session_dir,
 )
 from kohakuterrarium.api.routes.persistence.resume import (
     coordinator as coordinator_mod,
 )
+from kohakuterrarium.api.routes.persistence.resume import here as here_mod
 from kohakuterrarium.api.routes.persistence.resume import resume as resume_mod
 from kohakuterrarium.api.routes.persistence.resume.request import canonical_resume_path
 from kohakuterrarium.core.config.load import AgentConfig
@@ -40,12 +42,13 @@ from tests.unit.api.routes.persistence.resume.lookup import patch_session_lookup
 
 
 class _LocalService:
-    pass
+    mirror = None
+    _session_stores = {}
 
 
 @pytest.fixture(autouse=True)
 def _skip_real_resume_prepare(monkeypatch):
-    monkeypatch.setattr(resume_mod, "prepare_resume_workspace", lambda *a, **k: None)
+    monkeypatch.setattr(here_mod, "prepare_resume_workspace", lambda *a, **k: None)
     # These dispatcher tests separately stub path lookup and store opening.
     monkeypatch.setattr(resume_mod, "canonical_resume_path", lambda path, _root: path)
 
@@ -112,33 +115,6 @@ def _write_workspace_session(path: Path, valid_pwd: Path, missing_pwd: Path) -> 
 
 
 class TestHostResume:
-    def test_lab_host_target_rejected_before_path_resolution(
-        self, tmp_path, monkeypatch
-    ):
-        class _LabService:
-            def connected_nodes(self):
-                return ()
-
-        def unexpected_resolution(*args, **kwargs):
-            raise AssertionError("host-target rejection must happen before path lookup")
-
-        patch_session_lookup(
-            monkeypatch,
-            unexpected_resolution,
-        )
-        client = TestClient(
-            _app(
-                service=_LabService(),
-                session_dir=tmp_path,
-                lab_mode="lab-host",
-            )
-        )
-
-        response = client.post("/sessions/missing/resume")
-
-        assert response.status_code == 400
-        assert "runs no agents on the host" in response.json()["detail"]
-
     @pytest.mark.asyncio
     async def test_concurrent_requests_share_one_underlying_resume(
         self, tmp_path, monkeypatch
@@ -178,7 +154,7 @@ class TestHostResume:
             await release.wait()
             return _session()
 
-        monkeypatch.setattr(resume_mod, "studio_resume", fake_resume)
+        monkeypatch.setattr(here_mod, "studio_resume", fake_resume)
         patch_session_lookup(
             monkeypatch,
             lambda name, session_dir: alias if name == "alias" else path,
@@ -301,6 +277,31 @@ class TestHostResume:
         assert response.json() == {"instance_id": "sid-quick"}
 
     @pytest.mark.asyncio
+    async def test_a_session_that_runs_is_the_answer_as_it_is(
+        self, tmp_path, monkeypatch
+    ):
+        async with Terrarium(session_dir=str(tmp_path)) as engine:
+            service = LocalTerrariumService(engine)
+            session = await lifecycle.start_creature(
+                service, config=AgentConfig(name="alice")
+            )
+            path = Path(engine._session_stores[session.session_id].path)
+            patch_session_lookup(monkeypatch, lambda name, session_dir: path)
+            app = _app(service=service, session_dir=tmp_path)
+            app.dependency_overrides[get_present_service] = lambda: service
+            transport = ASGITransport(app=app)
+            async with AsyncClient(transport=transport, base_url="http://kt") as http:
+                # Another machine, folder or window asks for the same session.
+                for body in ({}, {"pwd": str(tmp_path / "other")}, {"on_node": "w1"}):
+                    answer = await http.post(f"/sessions/{path.stem}/resume", json=body)
+                    assert answer.status_code == 200, answer.text
+                    told = answer.json()
+                    assert told["already_running"] is True
+                    assert told["instance_id"] == session.session_id
+                    assert (told["type"], told["on_node"]) == ("agent", "_host")
+            assert engine.list_graphs()[0].graph_id == session.session_id
+            assert len(engine.list_graphs()) == 1
+
     async def test_conflicting_target_returns_409(self, tmp_path, monkeypatch):
         path = tmp_path / "shared.kohakutr"
         path.write_bytes(b"session")
@@ -376,7 +377,7 @@ class TestHostResume:
             resumed.append((service, path))
             return _session(sid=f"sess-{path.parent.name}")
 
-        monkeypatch.setattr(resume_mod, "studio_resume", fake_resume)
+        monkeypatch.setattr(here_mod, "studio_resume", fake_resume)
 
         user_a = TestClient(_app(service=user_a_service, session_dir=user_a_dir)).post(
             "/sessions/shared/resume"
@@ -479,7 +480,7 @@ class TestHostResume:
 
         patch_session_lookup(monkeypatch, lambda *_args: path)
         monkeypatch.setattr(
-            resume_mod,
+            here_mod,
             "prepare_resume_workspace",
             terrarium_resume_mod.prepare_resume_workspace,
         )
@@ -575,8 +576,8 @@ class TestHostResume:
             return _session()
 
         patch_session_lookup(monkeypatch, resolve)
-        monkeypatch.setattr(resume_mod, "prepare_resume_workspace", prepare)
-        monkeypatch.setattr(resume_mod, "studio_resume", fake_resume)
+        monkeypatch.setattr(here_mod, "prepare_resume_workspace", prepare)
+        monkeypatch.setattr(here_mod, "studio_resume", fake_resume)
         session_dir = tmp_path / "request-sessions"
         client = TestClient(_app(service_factory=factory, session_dir=session_dir))
 
@@ -628,8 +629,8 @@ class TestHostResume:
             calls.append("resume")
             return _session()
 
-        monkeypatch.setattr(resume_mod, "prepare_resume_workspace", unresolved)
-        monkeypatch.setattr(resume_mod, "studio_resume", forbidden_resume)
+        monkeypatch.setattr(here_mod, "prepare_resume_workspace", unresolved)
+        monkeypatch.setattr(here_mod, "studio_resume", forbidden_resume)
         client = TestClient(_app(service_factory=forbidden_factory))
 
         response = client.post("/sessions/saved/resume")
@@ -638,25 +639,32 @@ class TestHostResume:
         assert response.json()["detail"]["code"] == "unresolved"
         assert calls == ["preflight"]
 
-    def test_lab_host_rejected_before_path_resolution(self, monkeypatch):
-        calls = []
+    def test_a_server_with_workers_resumes_here_by_default(self, monkeypatch, tmp_path):
+        saved = tmp_path / "s.kohakutr"
+        store = SessionStore(saved)
+        store.init_meta("s", "agent", "", str(tmp_path), ["alice"])
+        store.close(update_status=False)
+        patch_session_lookup(monkeypatch, lambda name, folder: saved)
+        resumed = []
 
-        def forbidden_resolve(*_args):
-            calls.append("resolve")
-            return None
+        class _WithWorkers(_LocalService):
+            host = object()
 
-        def forbidden_factory():
-            calls.append("service")
-            return _LocalService()
+            def connected_nodes(self):
+                return ("w1",)
 
-        patch_session_lookup(monkeypatch, forbidden_resolve)
-        app = _app(service_factory=forbidden_factory)
-        app.state.lab_mode = "lab-host"
+        async def fake_resume(service, path, **_options):
+            resumed.append((service, path))
+            return _session()
 
-        response = TestClient(app).post("/sessions/ghost/resume")
+        monkeypatch.setattr(here_mod, "studio_resume", fake_resume)
+        service = _WithWorkers()
+        client = TestClient(
+            _app(service=service, session_dir=tmp_path, lab_mode="lab-host")
+        )
 
-        assert response.status_code == 400
-        assert calls == []
+        assert client.post("/sessions/s/resume").json()["instance_id"] == "sess-1"
+        assert resumed == [(service, saved)]
 
     def test_session_missing(self, monkeypatch):
         patch_session_lookup(monkeypatch, lambda n, _session_dir: None)
@@ -675,7 +683,7 @@ class TestHostResume:
         ):
             return _session()
 
-        monkeypatch.setattr(resume_mod, "studio_resume", fake_resume)
+        monkeypatch.setattr(here_mod, "studio_resume", fake_resume)
         client = TestClient(_app())
         resp = client.post("/sessions/sess/resume")
         assert resp.status_code == 200
@@ -699,7 +707,7 @@ class TestHostResume:
                 ]
             )
 
-        monkeypatch.setattr(resume_mod, "studio_resume", fake_resume)
+        monkeypatch.setattr(here_mod, "studio_resume", fake_resume)
         client = TestClient(_app())
         resp = client.post("/sessions/sess/resume")
         body = resp.json()
@@ -716,7 +724,7 @@ class TestHostResume:
         ):
             raise FileNotFoundError("no such file")
 
-        monkeypatch.setattr(resume_mod, "studio_resume", boom)
+        monkeypatch.setattr(here_mod, "studio_resume", boom)
         client = TestClient(_app())
         resp = client.post("/sessions/sess/resume")
         assert resp.status_code == 404
@@ -732,7 +740,7 @@ class TestHostResume:
         ):
             raise ValueError("bad payload")
 
-        monkeypatch.setattr(resume_mod, "studio_resume", boom)
+        monkeypatch.setattr(here_mod, "studio_resume", boom)
         client = TestClient(_app())
         resp = client.post("/sessions/sess/resume")
         assert resp.status_code == 400
@@ -752,7 +760,7 @@ class TestHostResume:
             called_with["pwd_override"] = pwd_override
             return _session()
 
-        monkeypatch.setattr(resume_mod, "studio_resume", fake_resume)
+        monkeypatch.setattr(here_mod, "studio_resume", fake_resume)
         client = TestClient(_app())
         # No body → defaults to _host.
         resp = client.post("/sessions/sess/resume")
@@ -776,7 +784,7 @@ class TestHostResume:
             called_with["pwd_override"] = pwd_override
             return _session()
 
-        monkeypatch.setattr(resume_mod, "studio_resume", fake_resume)
+        monkeypatch.setattr(here_mod, "studio_resume", fake_resume)
         client = TestClient(_app())
         resp = client.post("/sessions/sess/resume", json={"pwd": "/new/dir"})
         assert resp.status_code == 200
@@ -808,6 +816,9 @@ class TestRemoteResume:
 
             def connected_nodes(self):
                 return ("_host",)
+
+            async def list_creatures(self):
+                return ()
 
         client = TestClient(_app(service=_Svc()))
         resp = client.post("/sessions/sess/resume", json={"on_node": "w1"})

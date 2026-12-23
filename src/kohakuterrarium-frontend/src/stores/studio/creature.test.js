@@ -77,6 +77,23 @@ describe("creature store — load + derived", () => {
     expect(s.dirty).toBe(false)
   })
 
+  it("an entry that is only a name can be found, changed and removed", async () => {
+    const lists = { subagents: ["explore", { name: "critic" }], plugins: ["budget"] }
+    creatureAPI.load.mockResolvedValueOnce({
+      ...FIXTURE,
+      config: { ...FIXTURE.config, ...lists },
+    })
+    const s = useStudioCreatureStore()
+    await s.load("alpha")
+    expect(s.dirty).toBe(false)
+    expect(s.isWired("subagent", "explore")).toBe(true)
+    expect(s.isWired("plugin", "budget")).toBe(true)
+    s.patchEntry("subagent", "explore", "model", "m")
+    expect(s.subagents).toEqual([{ name: "explore", model: "m" }, { name: "critic" }])
+    s.removeModule("plugin", "budget")
+    expect(s.plugins).toEqual([])
+  })
+
   it("draft mutations do not alter saved", async () => {
     creatureAPI.load.mockResolvedValueOnce(FIXTURE)
     const s = useStudioCreatureStore()
@@ -217,11 +234,13 @@ describe("creature store — save / discard", () => {
       ...FIXTURE,
       config: { ...FIXTURE.config, ...models, description: "edited" },
     }
-    validateAPI.creature.mockResolvedValueOnce({ ok: true, errors: [] })
+    const warnings = [{ code: "unused_setting", field: "subagents[0]", message: "unused" }]
+    validateAPI.creature.mockResolvedValueOnce({ ok: true, errors: [], warnings })
     creatureAPI.save.mockResolvedValueOnce(freshCopy)
 
     const r = await s.save()
     expect(r.ok).toBe(true)
+    expect(s.validationWarnings).toEqual(warnings)
     expect(validateAPI.creature).toHaveBeenCalledOnce()
     expect(creatureAPI.save).toHaveBeenCalledOnce()
     expect(creatureAPI.save.mock.calls[0][1].config).toMatchObject(models)

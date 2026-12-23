@@ -14,6 +14,8 @@ from types import SimpleNamespace
 import pytest
 
 import kohakuterrarium.serving.web as web_mod
+from kohakuterrarium.api import lifespan
+from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.serving.web import (
     _publish_actual_port,
@@ -41,66 +43,41 @@ class _Switch:
 
 @pytest.mark.asyncio
 async def test_api_lifespan_records_ready_boundary(monkeypatch):
-    from kohakuterrarium.api import app as api_app
-
     milestones = []
-
-    async def _shutdown():
-        return None
-
-    engine = type(
-        "Engine",
-        (),
-        {
-            "_runtime_prompt": type(
-                "Prompt", (), {"attach": lambda self: None, "detach": lambda self: None}
-            )(),
-            "shutdown": staticmethod(_shutdown),
-        },
-    )()
-    monkeypatch.setattr(api_app, "get_aggregator", lambda: None)
-    monkeypatch.setattr(api_app, "ensure_auth_migrated", lambda: None)
-    monkeypatch.setattr(api_app, "get_engine", lambda: engine)
-    monkeypatch.setattr(api_app, "close_session_index", lambda: None)
     # Without accounts nothing looks at the account database.
-    monkeypatch.setattr(api_app, "watch_accounts", None)
+    monkeypatch.setattr(lifespan, "watch_accounts", None)
     monkeypatch.delenv("KT_STARTUP_SURFACE", raising=False)
     monkeypatch.setattr(
-        api_app,
+        lifespan,
         "mark_startup",
         lambda event, **fields: milestones.append((event, fields)),
-        raising=False,
     )
-    app = type(
-        "App",
-        (),
-        {
-            "state": SimpleNamespace(
-                lab_mode="standalone",
-                engine_pool=SimpleNamespace(evict_all_async=_shutdown),
-                remote_access=_Switch(),
-                auth_config=AuthConfig(),
-            )
-        },
-    )()
-
-    async with api_app.lifespan(app):
+    app = create_app()
+    app.state.remote_access = _Switch()
+    async with app.router.lifespan_context(app):
         assert milestones == [("api_lifespan_ready", {"surface": "web"})]
+        assert not app.state.remote_access.closed
     assert app.state.remote_access.closed
 
 
 @pytest.mark.parametrize(
-    "outside, gems, stops",
-    [(False, None, True), (False, False, True), (True, None, False)]
-    + [(False, True, False)],
+    "outside, who, managed, stops",
+    [
+        (False, "gem_keeper", False, True),
+        (True, "gem_keeper", False, False),
+        (False, "gem_keeper", True, False),
+        (False, "symbiont_keeper", True, False),
+    ],
 )
-def test_an_unused_server_stays_while_other_devices_or_a_gem_may_need_it(
-    monkeypatch, outside, gems, stops
+def test_an_unused_server_stays_while_other_devices_or_a_manager_may_need_it(
+    monkeypatch, outside, who, managed, stops
 ):
-    """Devices arrive at a port of their own, and a sleeping Gem wants to wake again."""
-    app = SimpleNamespace(state=SimpleNamespace(remote_access=_Switch(outside)))
-    if gems is not None:
-        app.state.gem_keeper = SimpleNamespace(has_any=lambda: gems)
+    """Devices arrive at a port of their own, and who manages KT goes on in it."""
+    nobody = SimpleNamespace(has_any=lambda: False)
+    keepers = {"gem_keeper": nobody, "symbiont_keeper": nobody}
+    keepers[who] = SimpleNamespace(has_any=lambda: managed)
+    state = SimpleNamespace(remote_access=_Switch(outside), **keepers)
+    app = SimpleNamespace(state=state)
     server = SimpleNamespace(should_exit=False)
     looks = []
 

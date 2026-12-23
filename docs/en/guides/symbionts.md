@@ -93,7 +93,8 @@ minutes without contact the row goes away and comes back with its next command. 
 its stay; what it did stays readable under **Invite an agent** until you delete the record.
 
 Invite an agent this way only if you would let it work on that computer yourself: it can have any
-command run through a session. In this mode, KT must run on its own, not as a laboratory host.
+command run through a session. On a
+[laboratory](laboratory.md) host it manages the sessions of the host, not those of the workers.
 
 ## What the agent does
 

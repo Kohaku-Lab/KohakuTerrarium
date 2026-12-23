@@ -6,7 +6,6 @@ The route returns the legacy instance fields plus a full ``Session`` handle.
 import asyncio
 from collections.abc import Callable
 from dataclasses import asdict
-from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -14,8 +13,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.deps import (
+    get_present_service,
     get_service_factory,
 )
+from kohakuterrarium.api.routes.persistence.resume.artifacts import bringing_pictures
 from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
     rollback_cluster_resume,
     snapshot_controller_state,
@@ -36,13 +37,22 @@ from kohakuterrarium.api.routes.persistence.resume.remote_transfer import (
 )
 from kohakuterrarium.api.routes.persistence.resume.cluster import (
     ClusterMember,
+    members_to_resume,
     read_saved_cluster_members as _read_saved_cluster_members,
     read_saved_session_id as _read_saved_session_id,
     resume_cluster as _resume_cluster_impl,
     validate_cluster_member_selection as _validate_cluster_member_selection,
+    with_saved_files,
+    workers_of,
+)
+from kohakuterrarium.api.routes.persistence.resume.here import (
+    check_here,
+    preflight_here,
+    resume_here,
 )
 from kohakuterrarium.api.routes.persistence.resume.limits import (
     HOST_NODE,
+    ResumeFolders,
     ask_for_legacy_folder,
     limit_resume,
 )
@@ -54,8 +64,14 @@ from kohakuterrarium.api.routes.persistence.resume.remote import (
 from kohakuterrarium.api.routes.persistence.resume.request import (
     canonical_resume_path,
     partial_dirty as _partial_dirty,
-    reject_lab_host_target as _reject_lab_host_target,
     resume_intent as _resume_intent,
+)
+from kohakuterrarium.api.routes.persistence.resume.running import (
+    Running,
+    answer_running,
+    is_together,
+    running_members,
+    still_to_resume,
 )
 from kohakuterrarium.api.routes.persistence.resume.response import (
     build_single_remote_response as _build_single_remote_response,
@@ -63,30 +79,16 @@ from kohakuterrarium.api.routes.persistence.resume.response import (
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.session.readonly.ends import saved_event_ends
-from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.models import saved_models
-from kohakuterrarium.session.resume.images import MissingResumeImagesError
-from kohakuterrarium.errors import SessionNotResumableError
-from kohakuterrarium.studio.persistence.resume import resume_session as studio_resume
-from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest
+from kohakuterrarium.terrarium.multi_node.bridges import hear_again
 from kohakuterrarium.terrarium.multi_node.claims import (
     IdClaim,
     choose_for_saved,
     claim_ids,
 )
 from kohakuterrarium.terrarium.multi_node.record import resumed_on
-from kohakuterrarium.terrarium.resume.workspace import (
-    WorkspaceResumeError,
-    plan_workspace_resume,
-    preflight_session_workspaces,
-    preflight_to_dict,
-    preflight_workspace_resume,
-)
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
-from kohakuterrarium.session.store.workspace_move import read_resume_workspace_meta
-from kohakuterrarium.terrarium.resume.workspace_move import preview_workspace_move
-from kohakuterrarium.terrarium.resume.resume import prepare_resume_workspace
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
@@ -153,6 +155,9 @@ async def preflight_resume(
         raise HTTPException(status_code=404, detail="Session not found")
     path = await read_local_preflight(canonical_resume_path, path, session_dir)
     requested_members = req.members if req is not None and req.members else None
+    on_node = (
+        req.on_node if req is not None and "on_node" in req.model_fields_set else None
+    )
     saved_members = await asyncio.to_thread(_read_saved_cluster_members, path)
     primary_sid = await asyncio.to_thread(
         _read_saved_session_id, path
@@ -161,13 +166,16 @@ async def preflight_resume(
         requested_members,
         saved_members,
         primary_sid=primary_sid,
-        primary_on_node=(
-            req.on_node
-            if req is not None and "on_node" in req.model_fields_set
-            else None
-        ),
+        primary_on_node=on_node if on_node != HOST_NODE else None,
     )
-    cluster_members = requested_members or saved_members
+    service = service_factory() if requested_members or saved_members else None
+    cluster_members = members_to_resume(
+        with_saved_files(requested_members, saved_members),
+        saved_members,
+        primary_sid=primary_sid,
+        on_node=on_node,
+        connected=workers_of(service),
+    )
     if cluster_members:
         if req is not None and req.workspace_overrides and len(cluster_members) > 1:
             raise HTTPException(
@@ -176,29 +184,26 @@ async def preflight_resume(
                     "Cluster workspace overrides must be scoped by member session ID"
                 ),
             )
-        service = service_factory()
-        host = getattr(service, "host", None)
-        if host is None:
-            raise HTTPException(status_code=503, detail="Lab host not configured")
         results = []
         for member in cluster_members:
-            member_path = await asyncio.to_thread(
-                resolve_session_path_in, member.sid, session_dir
+            saved_path = await asyncio.to_thread(
+                resolve_session_path_in, member.file or member.sid, session_dir
             )
-            if member_path is None:
+            if saved_path is None:
                 raise HTTPException(
                     status_code=404, detail=f"Session {member.sid!r} not found"
                 )
             replacements = (req.member_workspace_overrides or {}).get(member.sid)
             member_pwd = (req.member_pwd_overrides or {}).get(member.sid)
-            result = await _worker_preflight(
-                work,
-                service,
-                member_path,
-                member.on_node,
-                member_pwd or req.pwd,
-                replacements,
-            )
+            folder = member_pwd or req.pwd
+            if member.on_node == HOST_NODE:
+                result = await preflight_here(
+                    work, saved_path, pwd=folder, overrides=replacements
+                )
+            else:
+                result = await _worker_preflight(
+                    work, service, saved_path, member.on_node, folder, replacements
+                )
             results.append({"sid": member.sid, "on_node": member.on_node, **result})
         return {
             "legacy": False,
@@ -206,88 +211,17 @@ async def preflight_resume(
             "members": results,
             "gaps": [],
         }
-    on_node = req.on_node if req is not None else "_host"
-    if on_node != "_host":
-        service = service_factory()
-        host = getattr(service, "host", None)
-        if host is None:
-            raise HTTPException(status_code=503, detail="Lab host not configured")
+    if on_node not in (None, HOST_NODE):
         return await _worker_preflight(
-            work, service, path, on_node, req.pwd, req.workspace_overrides
+            work, service_factory(), path, on_node, req.pwd, req.workspace_overrides
         )
-    chosen = await limit_resume(
+    return await preflight_here(
         work,
         path,
-        service=None,
-        node=HOST_NODE,
         pwd=req.pwd if req else None,
         overrides=req.workspace_overrides if req else None,
-        choose=True,
+        metadata_reader=metadata_reader,
     )
-    reader = partial(
-        read_resume_workspace_meta,
-        preview=preview_workspace_move,
-        reader=metadata_reader or read_session_meta,
-    )
-    try:
-        preflight = await read_local_preflight(
-            preflight_session_workspaces, path, metadata_reader=reader
-        )
-    except WorkspaceResumeError as exc:
-        raise HTTPException(
-            status_code=409,
-            detail={"code": exc.code.value, "message": str(exc)},
-        ) from exc
-    if preflight is None:
-        meta = await read_local_preflight(reader, path)
-        saved_pwd = meta.get("pwd")
-        effective_pwd = chosen.pwd or saved_pwd
-        ready = bool(effective_pwd and Path(effective_pwd).is_dir())
-        result = {
-            "legacy": True,
-            "ready": ready,
-            "members": [],
-            "gaps": (
-                []
-                if ready
-                else [
-                    {
-                        "gap_id": "legacy",
-                        "saved_pwd": saved_pwd,
-                        "status": "invalid" if saved_pwd else "missing",
-                        "creature_ids": [],
-                    }
-                ]
-            ),
-        }
-        return ask_for_legacy_folder(result, chosen)
-    replacements = chosen.overrides
-    pwd_override = chosen.pwd
-    if pwd_override is not None:
-        replacements = {
-            member.creature_id: pwd_override for member in preflight.members
-        }
-    if replacements or chosen.closed:
-        raw_manifest = (await read_local_preflight(reader, path)).get(MANIFEST_KEY)
-        assert isinstance(raw_manifest, dict)
-        manifest = parse_manifest(raw_manifest)
-        if not replacements:
-            preflight = preflight_workspace_resume(manifest, chosen.closed)
-            return {"legacy": False, **preflight_to_dict(preflight)}
-        try:
-            plan = plan_workspace_resume(
-                manifest,
-                replacements,
-                allow_valid_targets=pwd_override is not None,
-                closed_members=chosen.closed,
-            )
-        except WorkspaceResumeError as exc:
-            raise HTTPException(
-                status_code=422,
-                detail={"code": exc.code.value, "message": str(exc)},
-            ) from exc
-        preflight = preflight_workspace_resume(plan.manifest)
-    return {"legacy": False, **preflight_to_dict(preflight)}
 
 
 class ResumeRequest(BaseModel):
@@ -321,9 +255,12 @@ async def resume_session(
     operation: str | None = None,
     folders: SessionFolders = Depends(get_session_folders),
     service_factory: Callable[[], TerrariumService] = Depends(get_service_factory),
+    present: TerrariumService | None = Depends(get_present_service),
     work: WorkFolders = Depends(get_work_folders),
 ):
     """Share one canonical in-flight resume and reject conflicting intents.
+
+    A session that runs already is the answer as it is, with ``already_running``.
 
     With ``wait=false`` the resume runs on after the response: a 202 carries
     the operation id and its progress, and the same request with
@@ -337,8 +274,6 @@ async def resume_session(
             status_code=422,
             detail="pwd and workspace_overrides are mutually exclusive",
         )
-    on_node = body.on_node or "_host"
-    _reject_lab_host_target(request, on_node)
     path, session_dir = await asyncio.to_thread(folders.locate, session_name)
     if path is None:
         raise HTTPException(
@@ -358,6 +293,7 @@ async def resume_session(
                 session_dir,
                 service_factory,
                 work,
+                present,
             ),
             intent=intent,
         )
@@ -378,11 +314,13 @@ async def _resume_session(
     session_dir: Path,
     service_factory: Callable[[], TerrariumService],
     work: WorkFolders,
+    present: TerrariumService | None = None,
 ):
     """Resume a saved session locally or on connected worker nodes.
 
     Local workspace validation finishes before the lazy service factory is
-    called, so invalid resumes cannot allocate an engine runtime.
+    called, so invalid resumes cannot allocate an engine runtime. ``present`` is the
+    service that exists without it.
     """
     on_node = req.on_node or "_host"
 
@@ -392,70 +330,40 @@ async def _resume_session(
             status_code=409, detail="Session successor changed; retry resume"
         )
 
-    if on_node == "_host":
-        chosen = await limit_resume(
-            work,
-            path,
-            service=None,
-            node=on_node,
-            pwd=req.pwd,
-            overrides=req.workspace_overrides,
-        )
-        try:
-            await asyncio.to_thread(
-                prepare_resume_workspace,
-                path,
-                pwd=chosen.pwd,
-                workspace_overrides=chosen.overrides,
-                closed_members=chosen.closed,
-            )
-        except WorkspaceResumeError as exc:
-            status = 409 if exc.code.value == "unresolved" else 422
-            raise HTTPException(
-                status_code=status,
-                detail={"code": exc.code.value, "message": str(exc)},
-            ) from exc
-        except SessionNotResumableError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
-        service = service_factory()
-        if getattr(service, "host", None) is not None or hasattr(
-            service, "connected_nodes"
-        ):
-            raise HTTPException(
-                status_code=400,
-                detail="Laboratory hosts cannot resume agents on _host; choose a worker",
-            )
-        try:
-            session = await studio_resume(
-                service,
-                path,
-                pwd_override=chosen.pwd,
-                workspace_overrides=chosen.overrides,
-                closed_members=chosen.closed,
-                missing_images="error",
-                image_repair_confirmation=req.image_repair_confirmation,
-            )
-        except MissingResumeImagesError as exc:
-            raise HTTPException(status_code=409, detail=exc.report.detail()) from exc
-        except FileNotFoundError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        instance_type = "terrarium" if len(session.creatures) > 1 else "agent"
-        return {
-            "instance_id": session.session_id,
-            "type": instance_type,
-            "session_name": session.name,
-            "session": asdict(session),
-        }
-
-    service = service_factory()
-    mirror = getattr(request.app.state, "session_mirror", None)
+    requested, saved, primary_sid = await _team_of(path, req, on_node)
+    alone_here = on_node == HOST_NODE and not requested and not saved
+    # A resume of one session here allocates no engine before its folders are checked.
+    service = None if alone_here else service_factory()
+    members = members_to_resume(
+        requested,
+        saved,
+        primary_sid=primary_sid,
+        on_node=on_node,
+        connected=workers_of(service),
+    )
+    running: Running = {}
+    asked = present if service is None else service
+    if asked is not None:
+        if len(members or ()) > 1:
+            running = await running_members(asked, members, session_dir)
+            members = still_to_resume(asked, members, running, primary_sid)
+        if is_together(asked, members, running):
+            answer = await answer_running(asked, path)
+            if answer is not None:
+                return answer
+        if primary_sid in running:
+            on_node = running[primary_sid][1]
     try:
+        if on_node == HOST_NODE and len(members or ()) < 2:
+            chosen = await _folders_here(work, path, req)
+            service = service_factory()
+            return await _resume_alone_here(service, request, req, path, chosen, work)
         with claim_ids(service) as claim:
-            return await _resume_on_workers(
+            answer = await _resume_with_workers(
                 service,
                 claim,
+                members,
+                primary_sid,
                 session_name,
                 request,
                 req,
@@ -463,15 +371,79 @@ async def _resume_session(
                 session_dir,
                 on_node,
                 work,
+                running,
             )
+            await hear_again(service)
+            return answer
     finally:
-        if mirror is not None:
+        # The files name their machines from now on.
+        if (mirror := getattr(service, "mirror", None)) is not None:
             mirror.settle(request)
 
 
-async def _resume_on_workers(
+async def _team_of(
+    path: Path, req: ResumeRequest, on_node: str
+) -> tuple[list[ClusterMember] | None, list[ClusterMember] | None, str]:
+    """The members a resume names, those the file names, and its own session id."""
+    requested = req.members or None
+    saved = await asyncio.to_thread(_read_saved_cluster_members, path)
+    primary_sid = await asyncio.to_thread(
+        _read_saved_session_id, path
+    ) or normalize_session_stem(path)
+    _validate_cluster_member_selection(
+        requested,
+        saved,
+        primary_sid=primary_sid,
+        primary_on_node=on_node if requested or on_node != HOST_NODE else None,
+    )
+    return with_saved_files(requested, saved), saved, primary_sid
+
+
+async def _folders_here(
+    work: WorkFolders, path: Path, req: ResumeRequest
+) -> ResumeFolders:
+    """The folders to resume in on this computer; raises when they do not do."""
+    chosen = await limit_resume(
+        work,
+        path,
+        service=None,
+        node=HOST_NODE,
+        pwd=req.pwd,
+        overrides=req.workspace_overrides,
+    )
+    await check_here(path, chosen)
+    return chosen
+
+
+async def _resume_alone_here(
+    service: TerrariumService,
+    request: Request,
+    req: ResumeRequest,
+    path: Path,
+    chosen: ResumeFolders,
+    work: WorkFolders,
+) -> dict[str, Any]:
+    session = await resume_here(
+        service,
+        request,
+        path,
+        chosen,
+        work=work,
+        image_repair_confirmation=req.image_repair_confirmation,
+    )
+    return {
+        "instance_id": session.session_id,
+        "type": "terrarium" if len(session.creatures) > 1 else "agent",
+        "session_name": session.name,
+        "session": asdict(session),
+    }
+
+
+async def _resume_with_workers(
     service: TerrariumService,
     claim: IdClaim,
+    cluster_members: list[ClusterMember] | None,
+    primary_sid: str,
     session_name: str,
     request: Request,
     req: ResumeRequest,
@@ -479,34 +451,19 @@ async def _resume_on_workers(
     session_dir: Path,
     on_node: str,
     work: WorkFolders,
+    running: Running,
 ) -> dict:
-    """Resume a saved session on ``on_node``, or each member on its own worker."""
+    """Resume a saved session on ``on_node``, or each member on its own machine."""
     # Remote adoption requires both the lab transport host and a currently
     # connected target node.
     host = getattr(service, "host", None)
-    connected = (
-        list(service.connected_nodes()) if hasattr(service, "connected_nodes") else []
-    )
+    connected = [HOST_NODE, *workers_of(service)]
     if host is None or on_node not in connected:
         raise HTTPException(
             status_code=404,
             detail=f"on_node={on_node!r} is not a connected lab node",
         )
 
-    # Persisted cluster membership prevents a multi-worker session from being
-    # resumed as an isolated singleton when the caller omits ``members``.
-    requested_members = req.members or None
-    saved_members = await asyncio.to_thread(_read_saved_cluster_members, path)
-    primary_sid = await asyncio.to_thread(
-        _read_saved_session_id, path
-    ) or normalize_session_stem(path)
-    _validate_cluster_member_selection(
-        requested_members,
-        saved_members,
-        primary_sid=primary_sid,
-        primary_on_node=on_node,
-    )
-    cluster_members = requested_members or saved_members
     if cluster_members and len(cluster_members) > 1:
         # Validate all targets before mutating workers to avoid a partially
         # resumed cluster.
@@ -537,6 +494,7 @@ async def _resume_on_workers(
             member_pwd_overrides=req.member_pwd_overrides,
             member_image_repair_confirmations=req.member_image_repair_confirmations,
             work=work,
+            running=running,
         )
 
     chosen = await limit_resume(
@@ -577,6 +535,8 @@ async def _resume_on_workers(
             on_node, choose, resumes=normalize_session_stem(path)
         ),
         models=models,
+        mirror=service.mirror,
+        bring=bringing_pictures(service, service.mirror, work, path, on_node),
     )
     try:
         mirror_snapshot = await asyncio.to_thread(

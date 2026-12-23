@@ -7,12 +7,11 @@ drives (``remote_drives.py``).
 """
 
 import asyncio
-import os
 from pathlib import Path
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
@@ -24,13 +23,18 @@ from kohakuterrarium.builtins.ktui.remote_parts import (
     RemoteTriggers,
     RemoteWidgets,
 )
+from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
 from kohakuterrarium.modules.user_command.base import ui_notify
+from kohakuterrarium.utils.host_api import is_loopback
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.remote import RemoteSession
 
 logger = get_logger(__name__)
+
+# What a server calls itself among the machines of its sessions.
+HOST_NODE = "_host"
 
 NOT_HERE = "not available while attached to a server (use the web UI)"
 
@@ -151,7 +155,7 @@ class RemoteAgent:
         self.remote_env: dict[str, str] | None = None
         self.system_prompt = ""
         # its memory as last read, the newest note first
-        self.remote_notes: list[dict[str, Any]] = []
+        self.remote_memory: dict[str, Any] = {"notes": [], "kept": None, "team": False}
         self._processing_task = _Running(self)
         # the turn the server is on (from its frames), for <ui> block state
         self._turn_index: int | None = None
@@ -185,8 +189,9 @@ class RemoteAgent:
             frame["event_id"] = pending_id
         self.session.send_frame(frame)
 
-    def interrupt(self) -> None:
-        self.session.spawn(self.session.post(self._path("interrupt")))
+    def interrupt(self, *, send_now: bool = False) -> None:
+        body = {"send_now": True} if send_now else None
+        self.session.spawn(self.session.post(self._path("interrupt"), body))
 
     def cancel_pending(self, pending_id: str) -> bool:
         self.session.send_frame({"type": "input_cancel", "event_id": pending_id})
@@ -285,14 +290,19 @@ class RemoteAgent:
         except RemoteError as exc:
             logger.debug("memory not read", creature=self.config.name, error=str(exc))
             return
-        self.remote_notes = list((body or {}).get("notes") or [])
+        self._take_memory(body or {})
 
-    async def change_note(self, name: str, text: str | None, base: str) -> dict | None:
-        """Save or delete a note; returns the newer one that stopped it."""
-        body = await self.session.put(
-            self._path("memory"), {"name": name, "text": text, "base": base}
-        )
-        self.remote_notes = list((body or {}).get("notes") or [])
+    def _take_memory(self, body: dict[str, Any]) -> None:
+        self.remote_memory = {
+            "notes": list(body.get("notes") or []),
+            "kept": body.get("kept"),
+            "team": bool(body.get("team")),
+        }
+
+    async def change_note(self, change: dict[str, Any]) -> dict | None:
+        """Save, move or delete a note; returns the newer one that stopped it."""
+        body = await self.session.put(self._path("memory"), change)
+        self._take_memory(body or {})
         return (body or {}).get("conflict")
 
     # -- commands -------------------------------------------------------
@@ -359,12 +369,25 @@ class RemoteCreature:
         self.creature_id = str(info.get("creature_id") or info.get("agent_id") or "")
         self.name = str(info.get("name", ""))
         self.graph_id = str(info.get("graph_id") or session.session_id)
+        self._session = session
+        self._home = str(info.get("home_node") or HOST_NODE)
         self.agent = RemoteAgent(session, info)
         self._wiring(info)
 
     def update(self, info: dict) -> None:
         self.agent.update(info)
         self._wiring(info)
+
+    def media_place(self) -> MediaPlace:
+        """Where the pictures of this creature are, seen from this computer."""
+        server = self._session.base_url
+        here = is_loopback(urlsplit(server).hostname or "")
+        return MediaPlace(
+            server=server,
+            conversation=self.graph_id,
+            speaker=self.creature_id,
+            elsewhere=not here or self._home != HOST_NODE,
+        )
 
     def _wiring(self, info: dict) -> None:
         self.listen_channels = list(info.get("listen_channels") or [])
@@ -584,8 +607,3 @@ def _raise_failed(body: Any) -> None:
     error = body.get("execution_error") if isinstance(body, dict) else None
     if error:
         raise RuntimeError(str(error))
-
-
-def server_token() -> str | None:
-    """A host token for a server that asks for one (``KT_HOST_TOKEN``)."""
-    return os.environ.get("KT_HOST_TOKEN") or None

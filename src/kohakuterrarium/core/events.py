@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from kohakuterrarium.core.slips.model import Slip
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import ContentPart, normalize_content_parts
 
@@ -25,6 +26,7 @@ class TriggerEvent:
 
     A ``stackable`` event joins the running turn at its next round boundary, or
     shares a new turn with the others that wait; any other opens its own turn.
+    ``slip`` is what the model reads before the content once a turn has taken it.
     """
 
     type: str
@@ -35,6 +37,7 @@ class TriggerEvent:
     prompt_override: str | None = None
     stackable: bool = True
     notice: EventNotice | None = field(default=None, compare=False)
+    slip: Slip | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         """Reject events without a routing type."""
@@ -61,6 +64,7 @@ class TriggerEvent:
             prompt_override=self.prompt_override,
             stackable=self.stackable,
             notice=self.notice,
+            slip=self.slip,
         )
 
     def __repr__(self) -> str:

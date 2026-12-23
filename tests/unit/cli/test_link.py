@@ -8,6 +8,7 @@ import pytest
 
 from kohakuterrarium import cli as fast
 from kohakuterrarium.cli import link as link_mod
+from kohakuterrarium.cli.parser.link import add_link_subparser
 from kohakuterrarium.link import client
 
 
@@ -59,7 +60,7 @@ def kt(monkeypatch, capsys):
 
     def run(*words):
         parser = argparse.ArgumentParser()
-        link_mod.add_link_subparser(parser.add_subparsers())
+        add_link_subparser(parser.add_subparsers())
         code = link_mod.link_cli(parser.parse_args(["link", *words]))
         said = capsys.readouterr()
         return code, said.out + said.err

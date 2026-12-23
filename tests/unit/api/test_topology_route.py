@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.terrarium.service.dto import SentToChannel
-from kohakuterrarium.api.deps import get_engine, get_service
+from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from kohakuterrarium.api.routes.sessions_v2 import topology as topology_mod
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -73,7 +73,6 @@ class _FakeEngine:
 
 def _app(engine=None, service=None):
     app = FastAPI()
-    app.dependency_overrides[get_engine] = lambda: engine or _FakeEngine()
     app.dependency_overrides[get_service] = lambda: service or _FakeService()
     app.include_router(topology_mod.router, prefix="/topology")
     return app
@@ -372,10 +371,7 @@ class TestSendChannel:
 class TestMergeSessions:
     # ``merge_sessions`` is now service-routed: it resolves both session
     # ids via ``service.get_graph`` (works for host-local AND
-    # worker-hosted graphs) and bridges via ``service.connect``.  The
-    # pre-fix route resolved against the host engine, which in lab-host
-    # mode is the agent-free coordination engine with NO graphs — so
-    # every cross-node merge 404'd.
+    # worker-hosted graphs) and bridges via ``service.connect``.
 
     def test_missing_ids(self):
         client = TestClient(_app())
@@ -429,10 +425,7 @@ class TestMergeSessions:
         assert svc.connect_calls == [("a", "b")]
 
     def test_cross_node_merge_routes_through_service(self):
-        # Regression: a multi-node service (lab-host) — both sessions
-        # live on workers.  The pre-fix route walked the empty host
-        # coordination engine and 404'd; it must resolve both worker
-        # graphs through the service and bridge them.
+        # Both sessions live on workers.
         from kohakuterrarium.terrarium.events import ConnectionResult
 
         svc = _FakeService(

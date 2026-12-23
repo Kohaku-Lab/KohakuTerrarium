@@ -18,7 +18,11 @@ from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
-from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.terrarium import (
+    LocalTerrariumService,
+    MultiNodeTerrariumService,
+    Terrarium,
+)
 from kohakuterrarium.utils.limits import current_limits
 
 from tests.helpers.one_loop_client import one_loop_client
@@ -235,14 +239,14 @@ class TestGates:
             token, _row = create_token(conn, user.id, "test")
         client, _engine, run, _session = server
         client.app.state.auth_config = AuthConfig(multi_user="required")
-        pool = client.app.state.engine_pool
+        pool = client.app.state.scopes
 
         async def running_loop():
             return asyncio.get_running_loop()
 
         # As the startup does, which this client leaves out.
         pool.loop = run(running_loop)
-        own = pool.get_or_create(user.id, is_admin=False)
+        own = pool.get_or_create(user.id, is_admin=False).engine
         ada = run(own.add_creature, _config("ada", tmp_path), pwd=str(tmp_path))
         yield {"Authorization": f"Bearer {token}"}, ada.graph_id, own
         run(pool.evict_all_async)
@@ -323,13 +327,13 @@ class TestGates:
         client = server[0]
         login, sid, _own = accounts
         in_force = []
-        served = LocalTerrariumService.guest_request
+        served = MultiNodeTerrariumService.guest_request
 
         async def watched(self, creature_id, **kwargs):
             in_force.append(current_limits())
             return await served(self, creature_id, **kwargs)
 
-        monkeypatch.setattr(LocalTerrariumService, "guest_request", watched)
+        monkeypatch.setattr(MultiNodeTerrariumService, "guest_request", watched)
         path = f"/api/sessions/{sid}/guests/invitations"
         code = client.post(path, json={}, headers=login).json()["code"]
         key = join(client, code).json()["key"]

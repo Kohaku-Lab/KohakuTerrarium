@@ -3,7 +3,13 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const INSTANCE = { id: "sid", graph_id: "sid", creatures: [{ name: "alice" }] }
-const pending = vi.hoisted(() => ({ load: undefined, init: vi.fn(), start: vi.fn() }))
+const pending = vi.hoisted(() => ({
+  load: undefined,
+  init: vi.fn(),
+  start: vi.fn(),
+  review: vi.fn(),
+  away: "",
+}))
 
 vi.mock("@/stores/instances", () => ({
   useInstancesStore: () => ({
@@ -17,6 +23,8 @@ vi.mock("@/stores/chat", () => ({
     _instanceId: null,
     activeTab: null,
     attentionByTab: {},
+    awayMachine: pending.away,
+    _reviewWaiting: pending.review,
     initForInstance: pending.init,
     resetForRouteSwitch: vi.fn(),
     markAttentionRead: vi.fn(),
@@ -70,11 +78,14 @@ vi.mock("@/components/setup/lessons/SetupBar.vue", () => ({
 }))
 
 import AttachTab from "./AttachTab.vue"
-import { follow } from "@/components/setup/state"
+import { follow, followedReturns } from "@/components/setup/state"
 import { _resetUiVersionForTests, useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import { _resetDensityForTests, useDensity } from "@/composables/useDensity"
 import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
+import { useI18n } from "@/utils/i18n"
+
+const t = (key) => useI18n().t(key)
 
 async function shellShown() {
   const w = mount(AttachTab, { props: { tab: { id: "attach:sid", target: "sid" } } })
@@ -91,6 +102,8 @@ async function shellShown() {
 beforeEach(() => {
   setActivePinia(createPinia())
   pending.load = undefined
+  pending.away = ""
+  pending.review.mockClear()
   pending.init.mockClear()
   pending.start.mockClear()
   _resetUiVersionForTests()
@@ -134,6 +147,20 @@ describe("AttachTab shell choice", () => {
     follow(null)
     pending.load = { ...INSTANCE, llm_name: "demo/demo-en" }
     expect(await bar()).toBe("demo")
+  })
+
+  it("waits for the session the tutorial brings back, and says when one is gone", async () => {
+    pending.load = null
+    follow("sid")
+    const w = mount(AttachTab, { props: { tab: { id: "attach:sid", target: "sid" } } })
+    followedReturns(true)
+    await flushPromises()
+    expect(w.text()).toBe(t("touch.session.loading"))
+    followedReturns(false)
+    await flushPromises()
+    expect(w.text()).toContain(t("touch.session.gone"))
+    follow(null)
+    w.unmount()
   })
 
   it("on a phone shows v2 (with its own phone layout), or the classic phone shell under v1", async () => {
@@ -204,6 +231,22 @@ describe("AttachTab while the session's machine is away", () => {
     await flushPromises()
     expect(w.find("[data-test='shell-v2']").exists()).toBe(false)
     w.unmount()
+  })
+
+  it("asks again what waits when the page is seen again, only while the machine is away", async () => {
+    const seen = () => document.dispatchEvent(new Event("visibilitychange"))
+    const running = await open()
+    seen()
+    expect(pending.review).not.toHaveBeenCalled()
+    running.unmount()
+
+    pending.away = "desk"
+    const w = await open()
+    seen()
+    expect(pending.review).toHaveBeenCalledTimes(1)
+    w.unmount()
+    seen()
+    expect(pending.review).toHaveBeenCalledTimes(1)
   })
 
   it("offers to start a stopped session again", async () => {

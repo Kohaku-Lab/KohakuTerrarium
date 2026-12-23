@@ -5,8 +5,10 @@ the read-side helpers there are the single source of truth shared
 with the studio catalog routes.
 """
 
+import argparse
 from pathlib import Path
 
+from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.extension.scaffold import scaffold_package, sdk_testing_dir
 from kohakuterrarium.studio.catalog.builtins import (
     extension_module_types,
@@ -104,4 +106,17 @@ def extension_new_cli(name: str, *, ui: bool = False, directory: str = ".") -> i
         print("Note: the SDK test double was not found (frontend not built);")
         print("      ui/test/kt-sdk/ is empty.")
     print(f"Next: kt install {root} -e  &&  kt serve")
+    return 0
+
+
+def extension_cli(args: argparse.Namespace) -> int:
+    """Run ``kt extension``; without an action, print its help."""
+    match args.extension_command:
+        case "list":
+            return extension_list_cli()
+        case "info":
+            return extension_info_cli(args.name)
+        case "new":
+            return extension_new_cli(args.name, ui=args.ui, directory=args.dir)
+    build_parser("extension").parse_args(["extension", "--help"])
     return 0

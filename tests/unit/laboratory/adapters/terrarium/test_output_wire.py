@@ -1,12 +1,18 @@
 """Graph-bound Laboratory output-wire routing tests."""
 
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
+
+import pytest
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.terrarium.output_wire import (
     TerrariumOutputWireAdapter,
 )
+from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
+from tests.helpers.waiting import wait_until
 
 
 class _Messenger:
@@ -82,15 +88,15 @@ class TestGraphScopedCache:
         messenger = _Messenger("_host")
         cache = {}
         adapter = TerrariumOutputWireAdapter(
-            SimpleNamespace(_creatures={}), messenger, name_cache=cache
+            SimpleNamespace(_creatures={}), messenger, names=cache
         )
         cache["worker"] = {("graph-a", "node-a", "id-a")}
-        assert adapter.peer_for_target("worker", graph_id="graph-a") == "node-a"
+        assert adapter.peer_for_target("worker", graph_id="graph-a") == "_host"
 
     def test_duplicate_name_is_not_last_writer(self):
         messenger = _Messenger("_host")
         adapter = TerrariumOutputWireAdapter(SimpleNamespace(_creatures={}), messenger)
-        adapter.set_name_cache(
+        adapter.set_names(
             {
                 "worker": {
                     ("graph-a", "node-a", "id-a"),
@@ -99,7 +105,7 @@ class TestGraphScopedCache:
             }
         )
         assert adapter.peer_for_target("worker") is None
-        assert adapter.peer_for_target("worker", graph_id="graph-a") == "node-a"
+        assert adapter.peer_for_target("worker", graph_id="graph-a") == "_host"
 
 
 class TestForwardEnvelope:
@@ -127,11 +133,66 @@ class TestForwardEnvelope:
         assert body["peer"] == "worker-a"
 
 
+class TestWaitingOutput:
+    async def test_it_goes_on_when_its_source_runs_again(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(held, "RETRY_SECONDS", 0.02)
+        source = SimpleNamespace(graph_id="graph-a", is_running=True, agent=Mock())
+
+        def process(response):
+            engine = SimpleNamespace(
+                _creatures={}, _topology=SimpleNamespace(graphs={})
+            )
+            messenger = _Messenger("worker-a", response=response)
+            adapter = TerrariumOutputWireAdapter(engine, messenger)
+            shelf = MessageShelf(tmp_path / "waiting.db")
+            adapter.keep_on(shelf)
+            return engine, messenger, adapter, shelf
+
+        engine, _messenger, adapter, shelf = process({"away": True})
+        engine._creatures["source-id"] = source
+        for text in ("one", "two"):
+            assert not await adapter.forward_event(
+                target_name="target",
+                event={"content": text},
+                source_creature_id="source-id",
+                source_graph_id="graph-a",
+            )
+        adapter.detach()
+        shelf.close()
+
+        engine, messenger, adapter, shelf = process({"may_return": True})
+        await asyncio.sleep(0.1)
+        messenger.request.assert_not_awaited()
+        # The session runs again, in a graph with another id.
+        source.graph_id = "graph-b"
+        engine._creatures["source-id"] = source
+        await wait_until(lambda: messenger.request.await_count > 1)
+        assert messenger.request.await_args.args[2]["source_graph_id"] == "graph-b"
+        assert len(shelf.line("output").everything()) == 2
+        messenger.request.return_value = {"delivered": False}
+        await wait_until(lambda: shelf.line("output").everything() == [])
+        told = [call.args[0].content for call in source.agent.post_event.call_args_list]
+        assert len(told) == 2
+        assert "'target', which no longer runs. It was: one" in told[0]
+        adapter.detach()
+        shelf.close()
+
+    @pytest.mark.parametrize("may_return", [True, False])
+    async def test_the_host_says_whether_a_target_may_come_back(self, may_return):
+        adapter = TerrariumOutputWireAdapter(
+            SimpleNamespace(_creatures={}), _Messenger("_host")
+        )
+        adapter.set_names({"source-id": {("graph-a", "worker-a", "source-id")}})
+        adapter.set_may_return(lambda graph_id: may_return and graph_id == "graph-a")
+        answer = await adapter._dispatch(_msg("worker-a", _body()))
+        assert (answer["delivered"], answer["may_return"]) == (False, may_return)
+
+
 class TestHostRelay:
     async def test_relay_propagates_receiver_failure(self):
         messenger = _Messenger("_host", response={"delivered": False})
         adapter = TerrariumOutputWireAdapter(SimpleNamespace(_creatures={}), messenger)
-        adapter.set_name_cache(
+        adapter.set_names(
             {
                 "source-id": {("graph-a", "worker-a", "source-id")},
                 "target-id": {("graph-a", "worker-b", "target-id")},
@@ -149,7 +210,7 @@ class TestHostRelay:
     async def test_forged_source_identity_fails_closed(self):
         messenger = _Messenger("_host")
         adapter = TerrariumOutputWireAdapter(SimpleNamespace(_creatures={}), messenger)
-        adapter.set_name_cache(
+        adapter.set_names(
             {
                 "source-id": {("graph-a", "worker-a", "source-id")},
                 "target-id": {("graph-a", "worker-b", "target-id")},
@@ -164,7 +225,7 @@ class TestHostRelay:
     async def test_forged_event_context_source_fails_closed(self):
         messenger = _Messenger("_host")
         adapter = TerrariumOutputWireAdapter(SimpleNamespace(_creatures={}), messenger)
-        adapter.set_name_cache(
+        adapter.set_names(
             {
                 "source-id": {("graph-a", "worker-a", "source-id")},
                 "target-id": {("graph-a", "worker-b", "target-id")},
@@ -182,7 +243,7 @@ class TestHostRelay:
     async def test_cross_worker_local_graph_ids_share_one_cluster(self):
         messenger = _Messenger("_host")
         adapter = TerrariumOutputWireAdapter(SimpleNamespace(_creatures={}), messenger)
-        adapter.set_name_cache(
+        adapter.set_names(
             {
                 "source-id": {("graph-a", "worker-a", "source-id")},
                 "target-id": {("graph-b", "worker-b", "target-id")},
@@ -196,7 +257,7 @@ class TestHostRelay:
     async def test_ambiguous_same_graph_target_fails_closed(self):
         messenger = _Messenger("_host")
         adapter = TerrariumOutputWireAdapter(SimpleNamespace(_creatures={}), messenger)
-        adapter.set_name_cache(
+        adapter.set_names(
             {
                 "source-id": {("graph-a", "worker-a", "source-id")},
                 "worker": {
@@ -212,7 +273,7 @@ class TestHostRelay:
     async def test_forged_peer_and_excess_hop_fail_closed(self):
         messenger = _Messenger("_host")
         adapter = TerrariumOutputWireAdapter(SimpleNamespace(_creatures={}), messenger)
-        adapter.set_name_cache({"source-id": {("graph-a", "worker-a", "source-id")}})
+        adapter.set_names({"source-id": {("graph-a", "worker-a", "source-id")}})
         forged = await adapter._dispatch(_msg("worker-a", _body(peer="worker-forged")))
         excess = await adapter._dispatch(_msg("worker-a", _body(hop=2)))
         assert forged["delivered"] is False

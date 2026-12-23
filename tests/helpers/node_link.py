@@ -49,7 +49,7 @@ async def node_under_test(engine: Terrarium, way: str) -> AsyncIterator[NodeUnde
     """``engine`` behind a service of the given way; the engine is shut down after.
 
     ``linked`` is the service of one worker, ``cluster`` the one the API of a host
-    with that worker has; ``socket`` is ``linked`` over a real connection.
+    with that worker has, whose own engine is empty; ``socket`` is ``linked`` over a real connection.
     """
     if way == "local":
         try:
@@ -85,8 +85,9 @@ async def node_under_test(engine: Terrarium, way: str) -> AsyncIterator[NodeUnde
     await client.start()
     cluster = way == "cluster"
     demux = None if cluster else StreamDemux(host)
+    own = Terrarium() if cluster else None
     if cluster:
-        service = MultiNodeTerrariumService(host=host)
+        service = MultiNodeTerrariumService(host=host, engine=own)
         service.add_remote(WORKER)
     else:
         service = RemoteTerrariumService(host, WORKER, demux=demux)
@@ -99,6 +100,8 @@ async def node_under_test(engine: Terrarium, way: str) -> AsyncIterator[NodeUnde
         await client.stop()
         await host.stop()
         await engine.shutdown()
+        if own is not None:
+            await own.shutdown()
         InProcTransport._clear_registry()
 
 
@@ -107,7 +110,7 @@ def remote_service(request: Any = None) -> MultiNodeTerrariumService:
     host = HostEngine(HostConfig(), InProcTransport())
     if request is not None:
         host.request = request
-    service = MultiNodeTerrariumService(host=host)
+    service = MultiNodeTerrariumService(host=host, engine=Terrarium())
     service.connected_nodes = lambda: ("worker-1",)
     return service
 

@@ -10,6 +10,8 @@ import { ElMessage } from "element-plus"
 
 import { pearlFileName } from "@/components/chat/pearls/pearlText"
 import { useSessionCanvas } from "@/components/session-v2/model/canvas/sessionCanvas"
+import { canvasPicture } from "@/components/session-v2/model/files/conversationFiles"
+import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { artifactFileName } from "@/components/session-v2/model/widgets/widgetData"
 import { copyImage, copyText, saveBlob } from "@/utils/clipboardMedia"
 import { useI18n } from "@/utils/i18n"
@@ -17,6 +19,7 @@ import { pearlsAPI } from "@/utils/pearlsApi"
 
 export function useCanvasView() {
   const canvas = useSessionCanvas()
+  const ctx = useSessionV2()
   const { t } = useI18n()
 
   const viewer = ref(null)
@@ -132,7 +135,7 @@ export function useCanvasView() {
       )
     const blob =
       local.type === "image"
-        ? await (await fetch(local.content)).blob()
+        ? await (await fetch(canvasPicture(ctx, local))).blob()
         : new Blob([local.content], { type: "text/plain" })
     saveBlob(blob, artifactFileName(local))
   }
@@ -142,7 +145,7 @@ export function useCanvasView() {
     if (pearl?.kind === "image") return copyImage(pearlBlob())
     if (pearl) return copyText(await (await pearlBlob()).text())
     if (local.type === "image")
-      return copyImage(fetch(local.content).then((response) => response.blob()))
+      return copyImage(fetch(canvasPicture(ctx, local)).then((response) => response.blob()))
     return copyText(local.content)
   }
 

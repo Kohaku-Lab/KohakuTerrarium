@@ -149,6 +149,52 @@ async def _exercise_slips(
     assert "WHILE" not in request and "NOTE-ONE" in request
 
 
+async def _exercise_kept(
+    agent: Any, creature: Any, llm: ScriptedLLM, call: Any, config: Path, folder: Path
+) -> None:
+    """What one session keeps, another in the same folder has; elsewhere nobody has it."""
+    _say(llm, call(action="write", name="build", content="USE-UV", where="kept"), "ok")
+    await creature.run("turn E", timeout=5)
+    assert _request(llm).count("Saved kept note") == 1
+    told = [r for r in await agent.conversation_records() if r.kind == "memory"]
+    assert (told[-1].name, told[-1].source) == ("build", "kept")
+    assert {r.source for r in told[:-1]} == {"session"}
+    # The answer is replaced, its note stays: the next one hears of it.
+    if call is _native:
+        _say(llm, "instead")
+        await agent.regenerate_last_response()
+        said = str(llm.last_messages[-1]["content"])
+        assert "An answer that was replaced changed your memory" in said
+    assert "build" not in _texts(agent)
+
+    other = NativeNotesLLM(
+        [
+            "hello",
+            call(action="edit", name="build", old="UV", content="UV-RUN"),
+            "done",
+        ]
+    )
+    async with Terrarium(session_dir=folder / "others") as engine:
+        guest = await engine.add_creature(str(config), llm=other, pwd=folder)
+        await guest.run("hi", timeout=5)
+        assert "## build (kept since " in _request(other)
+        assert "NOTE-ONE" not in _request(other) and "USE-UV" in _request(other)
+        await guest.run("improve", timeout=5)
+        assert guest.agent.kept_notes.get("build").text == "USE-UV-RUN"
+
+        away = folder / "elsewhere"
+        away.mkdir()
+        stranger = ScriptedLLM(["hello"])
+        third = await engine.add_creature(str(config), llm=stranger, pwd=away)
+        await third.run("hi", timeout=5)
+        assert "USE-UV" not in _request(stranger)
+
+    _say(llm, "I see")
+    await creature.run("turn F", timeout=5)
+    said = str(llm.last_messages[-1]["content"])
+    assert "Another session changed your memory. The kept note 'build' now" in said
+
+
 def _raw_types(store: SessionStore) -> set[str]:
     """The event types of the notes as the file holds them."""
     rows = [store.events.raw[key] for key in store.events.keys()]
@@ -289,6 +335,7 @@ async def exercise_memory(root: Path, tool_format: str) -> None:
         assert summary.count(AFTER_SUMMARY) == 1 and summary.count("NOTE-ONE") == 1
 
         await _exercise_slips(agent, creature, llm, call)
+        await _exercise_kept(agent, creature, llm, call, config, folder)
         kept = _texts(agent)
         path = Path(agent.session_store.path)
     await _exercise_former_names(path, folder / "former", config)
@@ -300,7 +347,9 @@ async def exercise_memory(root: Path, tool_format: str) -> None:
         request = _request(restored.agent.llm)
         assert AFTER_SUMMARY not in request and request.count(PLAIN) == 1
         assert request.count("AFTER-CLEAR") == 1 and "WHILE" not in request
-        await _compact(restored.agent, ScriptedLLM([SUMMARY] * 5))
+        assert request.count("USE-UV-RUN") == 1, "told before the resume, not again"
+        first = await _compact(restored.agent, ScriptedLLM([SUMMARY] * 5))
+        assert "USE-UV-RUN" in first
         # The notes behind a restored summary are recognized as such.
         await restored.run("and then?", timeout=5)
         again = ScriptedLLM([SUMMARY] * 5)

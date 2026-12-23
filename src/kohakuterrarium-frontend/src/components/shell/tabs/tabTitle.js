@@ -1,4 +1,8 @@
 import { extensionTabMeta } from "@/ext/registry"
+import { firstSessionName } from "@/utils/sessionName"
+
+/** The name a session tab keeps; its id only when it has none. */
+const kept = (tab) => firstSessionName([tab.config_name], tab.target) || tab.target
 
 /** What a tab is called: the app's own pages through `t`, sessions and files by their own names. */
 export function tabTitle(tab, t) {
@@ -6,9 +10,9 @@ export function tabTitle(tab, t) {
     case "dashboard":
       return t("lab.rail.lab")
     case "attach":
-      return tab.config_name ?? tab.target ?? "attach"
+      return kept(tab) ?? "attach"
     case "inspector":
-      return `${tab.config_name ?? tab.target ?? "agent"} · ${t("shell.tab.suffix.watch")}`
+      return `${kept(tab) ?? "agent"} · ${t("shell.tab.suffix.watch")}`
     case "session-viewer":
       return tab.config_name || tab.name || "session"
     case "saved-sessions":

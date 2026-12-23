@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[3]
 SRC = ROOT / "src"
 
@@ -48,18 +50,44 @@ def test_cli_package_import_does_not_load_command_runtimes():
     assert not any(name.startswith("prompt_toolkit") for name in loaded)
 
 
-def test_version_dispatch_does_not_load_command_runtimes():
+# What a command that only prints something has no use for.
+HEAVY = (
+    "PIL",
+    "fastapi",
+    "httpx",
+    "kohakutui",
+    "kohakuterrarium.core.agent",
+    "kohakuterrarium.laboratory",
+    "kohakuterrarium.studio.sessions",
+    "kohakuterrarium.terrarium.engine.engine",
+    "mcp",
+    "numpy",
+    "openai",
+    "prompt_toolkit",
+    "pydantic",
+    "rich",
+    "textual",
+)
+
+
+@pytest.mark.parametrize(
+    "argv", [["--help"], ["--version"], ["list"], ["run", "--help"], ["mcp", "--help"]]
+)
+def test_a_short_command_loads_no_heavy_module(tmp_path, monkeypatch, argv):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
     loaded = _loaded_modules(
         "import contextlib, io, json, sys; from kohakuterrarium import cli; "
-        "sys.argv = ['kt', '--version']; "
-        "\nwith contextlib.redirect_stdout(io.StringIO()):\n  cli.main()"
-        "\nprint(json.dumps(sorted(sys.modules)))"
+        f"sys.argv = ['kt', *{argv!r}]; said = io.StringIO()"
+        "\ntry:\n  with contextlib.redirect_stdout(said): cli.main()"
+        "\nexcept SystemExit: pass"
+        "\nassert said.getvalue(); print(json.dumps(sorted(sys.modules)))"
     )
-
-    assert "kohakuterrarium.cli._main" not in loaded
-    assert "kohakuterrarium.serving.web" not in loaded
-    assert not any(name.startswith("fastapi") for name in loaded)
-    assert not any(name.startswith("textual") for name in loaded)
+    found = [
+        name
+        for name in loaded
+        if any(name == heavy or name.startswith(f"{heavy}.") for heavy in HEAVY)
+    ]
+    assert found == []
 
 
 def test_the_packaged_app_opened_by_its_icon_shows_its_window():
@@ -85,7 +113,6 @@ def test_web_help_does_not_load_terminal_surfaces():
         "\nexcept SystemExit: pass\nprint(json.dumps(sorted(sys.modules)))"
     )
 
-    assert "kohakuterrarium.cli._main" not in loaded
     assert "kohakuterrarium.terrarium.engine.cli.tui" not in loaded
     assert "kohakuterrarium.terrarium.engine.cli.rich" not in loaded
     assert not any(name.startswith("textual") for name in loaded)

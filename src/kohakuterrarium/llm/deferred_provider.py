@@ -11,6 +11,9 @@ from typing import Any, AsyncIterator
 from kohakuterrarium.llm.base import ChatResponse, NativeToolCall
 from kohakuterrarium.llm.message import Message
 
+# the beginning of the reason when neither the creature nor the user chose a model
+NO_MODEL_CHOSEN = "No LLM model configured and no default model set"
+
 
 class DeferredLLMProvider:
     """Placeholder provider that postpones configuration errors until chat."""

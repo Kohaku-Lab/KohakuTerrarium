@@ -15,6 +15,7 @@ from kohakuterrarium.core.conversation.continuation import (
     load_persisted_branch_view,
     persist_branch_view,
 )
+from kohakuterrarium.core.conversation.slips import without_slip_text
 from kohakuterrarium.errors import AgentNotRunningError, HistoryMutationConflictError
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.history_preparation import (
@@ -124,7 +125,7 @@ async def test_what_is_sent_during_a_switch_follows_it(agent, monkeypatch):
     await asyncio.gather(*sent)
     assert preparation.beside == 1
     said = "\n".join(text for role, text in _said(agent) if role == "user")
-    assert said.split() == ["FIRST", "ON", "PLAIN", "SAME"]
+    assert without_slip_text(said).split() == ["FIRST", "ON", "PLAIN", "SAME"]
     assert ("assistant", "A") in _said(agent)
     assert ("assistant", "B") not in _said(agent)
 

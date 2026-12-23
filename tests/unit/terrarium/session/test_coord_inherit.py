@@ -10,8 +10,6 @@ config_path or config_snapshot in metadata".
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
-import pytest
-from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.core.config.load import build_agent_config
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -149,8 +147,12 @@ async def test_old_source_resume_reaches_latest_merged_conversation(
         )
         assert {c.creature_id for c in resumed.list_creatures()} == expected_ids
         live = next(iter(resumed._session_stores.values()))
-        with pytest.raises(SessionNotResumableError, match="already running"):
-            await resumed.adopt_session(live, pwd=str(tmp_path))
-        assert live._closed is False
-        assert await resumed.adopt_session(live) in resumed._session_stores
-        assert live._closed is False
+        # One that runs is the answer as it is, whatever settings are asked for.
+        folders = {c.agent.executor._working_dir for c in resumed.list_creatures()}
+        [graph_id] = resumed._session_stores
+        for wanted in ({}, {"pwd": str(tmp_path), "llm": ScriptedLLM(["other"])}):
+            assert await resumed.adopt_session(live, **wanted) == graph_id
+            assert live._closed is False
+        assert {c.agent.executor._working_dir for c in resumed.list_creatures()} == (
+            folders
+        )

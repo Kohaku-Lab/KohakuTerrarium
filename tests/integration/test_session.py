@@ -342,7 +342,9 @@ async def _answer_a_tool_turn_again(path, tool_format):
 
     by_tool = tool_format == "bracket"
     first = "[/echo]looked up[echo/]" if by_tool else "early"
-    agent, store = await reopen(first, "first try", "second try", "the end")
+    agent, store = await reopen(
+        first, "first try", "aside", "older try", "second try", "the end"
+    )
     try:
         agent.add_tool(_EchoTool())
         await agent.start()
@@ -352,9 +354,23 @@ async def _answer_a_tool_turn_again(path, tool_format):
                 TriggerEvent(type="creature_output", content="a note")
             )
         turn = agent._turn_index
+        # The turn is retried once it is an older one, and then as the newest.
+        await agent.run("an aside")
+        await agent.regenerate_last_response(turn_index=turn)
+        assert plain(agent)[-1][1] == "older try"
+        assert "an aside" not in [text for _, text in plain(agent)]
         await agent.regenerate_last_response()
         assert (await agent.run("go on")).text == "the end"
         spoken = plain(agent)
+        events = store.get_events("plain")
+        told = [m["content"] for m in replay_conversation(events)]
+        if not by_tool:
+            index = HistoryIndex(str(store.path), store=store)
+            try:
+                index.index_events("plain", events)
+                assert len(index.search("early", agent="plain")) == 1
+            finally:
+                index.close()
     finally:
         await agent.stop()
         store.close(update_status=False)
@@ -362,16 +378,18 @@ async def _answer_a_tool_turn_again(path, tool_format):
     if not by_tool:
         tail[1:1] = ["early", "[creature_output] a note"]
     assert [text for _, text in spoken][-len(tail) :] == tail
+    # The log alone tells the same, whichever answers were given again.
+    assert told[-len(tail) :] == tail
     assert await saved() == spoken
 
     results = {
         "role": "user",
         "content": "what the tool found",
-        "metadata": {"kind": "tool_results", "turn_index": turn, "branch_id": 2},
+        "metadata": {"kind": "tool_results", "turn_index": turn, "branch_id": 3},
     }
 
     def question_on_the_old_branch(record):
-        assert record["path"][-2:] == [[turn, 2], [turn + 1, 1]]
+        assert record["path"][-2:] == [[turn, 3], [turn + 1, 2]]
         messages = record["messages"]
         question = next(m for m in messages if m["content"] == "the question")
         question["metadata"]["branch_id"] = 1

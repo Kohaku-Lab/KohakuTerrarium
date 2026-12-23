@@ -44,7 +44,6 @@ import base64
 import os
 import socket
 import time
-from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -58,7 +57,7 @@ from websockets.exceptions import ConnectionClosed, InvalidStatus
 from websockets.sync.client import connect
 
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.api.auth import engine_pool as engine_pool_module
+from kohakuterrarium.api.auth import scopes as scopes_module
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     connection,
@@ -73,8 +72,6 @@ from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 from kohakuterrarium.api.remote_access.ways.home import HomeWay
 from kohakuterrarium.api.remote_access.ways.ngrok import NgrokWay
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
-from kohakuterrarium.laboratory._internal.client import ClientConnector
-from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
 from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
@@ -86,7 +83,6 @@ from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
 from kohakuterrarium.laboratory.adapters.terrarium.session import (
     TerrariumSessionAdapter,
 )
-from kohakuterrarium.laboratory.config import ClientConfig
 from kohakuterrarium.packages import locations as _pkg_locations
 from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.store import SessionStore
@@ -103,6 +99,7 @@ from kohakuterrarium.testing.terrarium import _FakeAgent
 from tests.helpers.fake_internet import FakeInternet, name_known
 from tests.helpers.fake_tunnel_programs import about, launcher
 from tests.helpers.git_tree import Tree
+from tests.helpers.lab_sockets import join
 from tests.helpers.pet_archive import pet_archive
 
 _TEST_ROUNDS = 4
@@ -308,7 +305,7 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
         assert answer.json()["detail"]["error"] == "host_path_refused", path
 
     before = snapshot()
-    engine = app.state.engine_pool.get_or_create(me)
+    engine = app.state.scopes.get_or_create(me).engine
     agent = _FakeAgent("mine")
     agent.executor = SimpleNamespace(_working_dir=str(code.root))
     creature = Creature(
@@ -322,7 +319,7 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
     stranger = Creature(creature_id="mine_2", name="lead", agent=_FakeAgent("lead"))
     stranger.former_ids = ("mine", "old")
     client.portal.call(
-        app.state.engine_pool.get_or_create(other).add_creature, stranger
+        app.state.scopes.get_or_create(other).engine.add_creature, stranger
     )
     for session, name in (
         (stranger.graph_id, "mine"),
@@ -542,7 +539,7 @@ class TestAuthIntegration:
 
             # ── 7b. The admin's engine may use host-wide resources ───
             client.get("/api/nodes", headers=host_bearer)
-            assert app.state.engine_pool.peek(operator.id).host_resources is True
+            assert app.state.scopes.peek(operator.id).engine.host_resources is True
 
             # ── 8. Config-mutation by nobody in particular → L3 rejects ──
             # ``/api/settings/keys`` is one of the L3-gated routes
@@ -652,7 +649,7 @@ class TestAuthIntegration:
             assert r.status_code == 200
             assert r.json()["username"] == "alice"
 
-            live = set(app.state.engine_pool.live_user_ids())
+            live = set(app.state.scopes.live_user_ids())
             assert None not in live
 
             # ── 13a. Setup belongs to the host, not to its users ─────
@@ -668,13 +665,13 @@ class TestAuthIntegration:
             # ── 13b. A non-admin user's engine gets no host resources ─
             alice_id = r.json()["id"]
             client2.get("/api/nodes", headers=new_bearer)
-            assert app.state.engine_pool.peek(alice_id).host_resources is False
+            assert app.state.scopes.peek(alice_id).engine.host_resources is False
 
             # ── 13c. One user cannot read what another's creature changed ─
             project = Tree(tmp_path / "operator-project")
             project.commit(**{"a.txt": "one\n"})
             project.write("a.txt", "private\n")
-            owner_engine = app.state.engine_pool.get_or_create(operator.id)
+            owner_engine = app.state.scopes.get_or_create(operator.id).engine
             agent = _FakeAgent("worker")
             agent.executor = SimpleNamespace(_working_dir=str(project.root))
             worker = Creature(creature_id="worker", name="worker", agent=agent)
@@ -872,7 +869,7 @@ class TestAuthIntegration:
             pearls = f"/api/sessions/{session_id}/creatures/{scope['creature']}/pearls"
             r = client2.get(pearls, headers=new_bearer)
             assert r.json() == {"recorded": True, "pearls": []}
-            live = app.state.engine_pool.get_or_create(alice_id).get_creature(
+            live = app.state.scopes.get_or_create(alice_id).engine.get_creature(
                 scope["creature"]
             )
 
@@ -927,23 +924,10 @@ class TestAuthIntegration:
         lab.state.auth_config = app.state.auth_config
         host = {"X-KT-Host-Token": new_token}
         with TestClient(lab) as anonymous:
-            # The worker joins with the lab token alone.
-            lab_host = lab.state.lab_host_engine
-            port = lab_host._server.local_addr[1]
-            worker = ClientConnector(
-                ClientConfig(
-                    client_name="w1",
-                    host_url=f"ws://127.0.0.1:{port}",
-                    token="LAB-TOKEN",
-                ),
-                WebSocketTransport(),
-            )
-            anonymous.portal.call(worker.start)
-            engine, attacher = anonymous.portal.call(
-                _run_creatures_on, worker, tmp_path / "w1"
-            )
+            # A worker with the token of the server is the first administrator's.
+            door = lab.state.lab_door
+            worker = anonymous.portal.call(join, door, "w1", "LAB-TOKEN")
             try:
-                assert "w1" in lab_host.alive_clients()
                 assert single_host_refusal.status_code == 401
                 assert single_host_refusal.headers["X-Auth-Required"] == "user"
                 for path in (
@@ -976,17 +960,15 @@ class TestAuthIntegration:
                 r = anonymous.post("/api/auth/login", json=login, headers=host)
                 assert r.status_code == 200
                 r = anonymous.get("/api/lab/status", headers=host)
-                assert [c["node_id"] for c in r.json()["clients"]] == ["w1"]
+                assert (r.json()["mode"], r.json()["clients"]) == ("lab-host", [])
                 assert anonymous.get("/api/sessions/active", headers=host).json() == []
 
-                # ── 17. Who started a session decides who has it listed ──
+                # ── 17. Each account has its own workers and sessions ──
                 cookies = dict(anonymous.cookies)
                 anonymous.cookies.clear()
-                _lists_name_who_started(anonymous, host, engine, tmp_path)
+                _accounts_share_nothing(anonymous, host, door, alice_id, tmp_path)
                 anonymous.cookies.update(cookies)
             finally:
-                anonymous.portal.call(engine.shutdown)
-                attacher.close_all()
                 anonymous.portal.call(worker.stop)
             with anonymous.websocket_connect(
                 f"/ws/runtime/graph?token={new_token}"
@@ -1005,8 +987,8 @@ async def _run_creatures_on(worker, session_dir):
     return engine, attacher
 
 
-def _lists_name_who_started(client, host, engine, config):
-    """Start, fork and merge sessions on the worker of ``engine`` as two users."""
+def _accounts_share_nothing(client, host, door, alice_id, config):
+    """Work here and on a worker as two users and the operator."""
     recipe = config.parent / f"{config.name}-creature"
     recipe.mkdir()
     (recipe / "config.yaml").write_text("name: solo\n", encoding="utf-8")
@@ -1019,69 +1001,117 @@ def _lists_name_who_started(client, host, engine, config):
         client.cookies.clear()
         return {**host, "Cookie": f"kt_session={cookie}"}
 
-    def listed(headers):
-        r = client.get("/api/sessions?refresh=true&limit=100", headers=headers)
-        assert r.status_code == 200, r.text
-        # The shared folder has other sessions from the steps before.
-        return {row["name"] for row in r.json()["sessions"]}
-
-    def eventually(headers, names, absent=()):
-        """The controller's copy of a worker session follows a moment later."""
-        deadline = time.monotonic() + 10
-        while not set(names) <= listed(headers) and time.monotonic() < deadline:
-            time.sleep(0.05)
-        found = listed(headers)
-        assert set(names) <= found and not set(absent) & found, found
-
     people = {
         "alice": login("alice", "x"),
         "carol": login("carol", "x"),
         "operator": login("operator", "ops-pw"),
     }
-    before = {name: listed(headers) for name, headers in people.items()}
-    started = {}
-    for name in ("alice", "carol"):
-        r = client.post(
-            "/api/sessions/active/creature",
-            json={"config_path": str(recipe), "on_node": "w1", "name": name},
-            headers=people[name],
-        )
+
+    def get(name, path):
+        r = client.get(path, headers=people[name])
         assert r.status_code == 200, r.text
-        sid = started[name] = r.json()["session_id"]
-        [creature] = [c for c in engine.list_creatures() if c.graph_id == sid]
-        client.portal.call(creature.run, "hello")
-    hers, theirs = started["alice"], started["carol"]
-    eventually(people["alice"], [hers], [theirs])
-    eventually(people["carol"], [theirs], [hers])
-    eventually(people["operator"], [hers, theirs])
-    opened = client.get(f"/api/sessions/{hers}/history", headers=people["carol"])
-    assert opened.status_code == 200, opened.text
+        return r.json()
 
-    forked = client.post(
-        f"/api/sessions/{hers}/fork",
-        json={"at_event_id": 1, "name": "copy"},
-        headers=people["carol"],
-    )
-    assert forked.status_code == 201, forked.text
-    eventually(people["alice"], [hers, f"{hers}-copy"])
-    assert listed(people["carol"]) - before["carol"] == {theirs}
+    def workers(name):
+        return [one["node_id"] for one in get(name, "/api/lab/status")["clients"]]
 
-    pair = [c.creature_id for c in engine.list_creatures()]
-    client.portal.call(partial(engine.connect, *pair, channel="team"))
-    [graph] = engine.list_graphs()
-    eventually(people["alice"], [graph.graph_id])
-    eventually(people["carol"], [graph.graph_id])
-    eventually(people["operator"], [hers, theirs, f"{hers}-copy"])
+    def listed(name):
+        rows = get(name, "/api/sessions?refresh=true&limit=100")["sessions"]
+        return {row["name"] for row in rows}
 
-    # The operator reads which creatures of a machine never ask; other users do not.
-    refused = client.get("/api/audit", headers=people["alice"])
+    # Only an administrator gives out tokens, and each names one account.
+    rotate = "/api/lab/pairing-tokens/rotate"
+    refused = client.post(rotate, headers=people["alice"])
     assert refused.headers["X-Auth-Required"] == "admin"
-    audit = client.get("/api/audit", headers=people["operator"]).json()
-    assert audit["silent"] == []
-    [free] = [f for f in audit["findings"] if f["id"] == "creatures.free"]
-    assert free["node"] == "w1"
-    assert {item["creature"] for item in free["items"]} == set(pair)
-    assert {item["session"] for item in free["items"]} == {graph.graph_id}
+    made = client.post(f"{rotate}?account={alice_id}", headers=people["operator"])
+    token = made.json()["token"]
+    with pytest.raises(Exception, match="(?i)token"):
+        client.portal.call(join, door, "w9", "a guess")
+    worker = client.portal.call(join, door, "w2", token)
+    engine, attacher = client.portal.call(_run_creatures_on, worker, config / "w2")
+    try:
+        assert [workers(name) for name in people] == [["w2"], [], ["w1"]]
+        # An operator reaches the workers of every account, also without a login.
+        alone = {**host, "X-Admin-Token": "ADMIN-TOKEN"}
+        for headers, query, status, nodes in (
+            (people["operator"], f"?account={alice_id}", 200, ["w2"]),
+            (people["operator"], "?account=999", 404, None),
+            (alone, "", 200, ["w1"]),
+            (alone, f"?account={alice_id}", 200, ["w2"]),
+            (people["carol"], f"?account={alice_id}", 401, None),
+        ):
+            r = client.get(f"/api/lab/status{query}", headers=headers)
+            assert r.status_code == status, (query, r.text)
+            if nodes is not None:
+                assert [one["node_id"] for one in r.json()["clients"]] == nodes
+        before = {name: listed(name) for name in people}
+
+        def start(name, node):
+            body = {"config_path": str(recipe), "on_node": node, "name": f"{name}x"}
+            return client.post(
+                "/api/sessions/active/creature", json=body, headers=people[name]
+            )
+
+        started = {
+            (name, node): start(name, node).json()["session_id"]
+            for name, node in (("alice", "_host"), ("alice", "w2"), ("carol", "_host"))
+        }
+        assert not start("carol", "w2").is_success
+        [creature] = engine.list_creatures()
+        client.portal.call(creature.run, "hello")
+        theirs = started["alice", "w2"]
+        running = {
+            name: {row["session_id"] for row in get(name, "/api/sessions/active")}
+            for name in people
+        }
+        assert running == {
+            "alice": {started["alice", "_host"], theirs},
+            "carol": {started["carol", "_host"]},
+            "operator": set(),
+        }
+
+        # The copy of what runs on the worker lands in the folder of its account.
+        deadline = time.monotonic() + 10
+        while theirs not in listed("alice") and time.monotonic() < deadline:
+            time.sleep(0.05)
+        new = {name: listed(name) - before[name] for name in people}
+        assert theirs in new["alice"] and len(new["alice"]) == 2
+        assert len(new["carol"]) == 1 and new["operator"] == set()
+        for name in ("carol", "operator"):
+            for method, path in (
+                ("GET", f"/api/sessions/{theirs}/history"),
+                ("GET", f"/api/sessions/active/{theirs}"),
+                ("POST", f"/api/sessions/{theirs}/fork"),
+                ("POST", f"/api/sessions/{theirs}/resume"),
+            ):
+                body = {"at_event_id": 1} if path.endswith("fork") else None
+                r = client.request(method, path, json=body, headers=people[name])
+                assert r.status_code == 404, (name, path, r.text)
+        forked = client.post(
+            f"/api/sessions/{theirs}/fork",
+            json={"at_event_id": 1, "name": "copy"},
+            headers=people["alice"],
+        )
+        assert forked.status_code == 201, forked.text
+        assert f"{theirs}-copy" in listed("alice")
+
+        # The audit names what runs in the node of the operator who reads it.
+        refused = client.get("/api/audit", headers=people["alice"])
+        assert refused.headers["X-Auth-Required"] == "admin"
+        own = start("operator", "_host").json()["session_id"]
+        audit = get("operator", "/api/audit")
+        [free] = [f for f in audit["findings"] if f["id"] == "creatures.free"]
+        assert [item["session"] for item in free["items"]] == [own]
+        for name, headers in people.items():
+            for row in get(name, "/api/sessions/active"):
+                r = client.delete(
+                    f"/api/sessions/active/{row['session_id']}", headers=headers
+                )
+                assert r.is_success, r.text
+    finally:
+        client.portal.call(engine.shutdown)
+        attacher.close_all()
+        client.portal.call(worker.stop)
 
 
 class _FastSleepAsyncio:
@@ -1095,18 +1125,18 @@ class _FastSleepAsyncio:
         await asyncio.sleep(0.005)
 
 
-class TestEnginePoolRetention:
+class TestScopesRetention:
     """Per-user engines that host agents stay alive through the app lifespan."""
 
     def test_running_agents_survive_idle_time_and_capacity_pressure(
         self, app, monkeypatch
     ):
-        monkeypatch.setattr(engine_pool_module, "asyncio", _FastSleepAsyncio())
+        monkeypatch.setattr(scopes_module, "asyncio", _FastSleepAsyncio())
         clock = [1000.0]
         with TestClient(app) as client:
-            pool = app.state.engine_pool
+            pool = app.state.scopes
             pool._monotonic = lambda: clock[0]
-            busy = pool.get_or_create(1)
+            busy = pool.get_or_create(1).engine
             creature = Creature(
                 creature_id="waiter", name="waiter", agent=_FakeAgent("waiter")
             )

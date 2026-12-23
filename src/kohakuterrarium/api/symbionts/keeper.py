@@ -3,7 +3,6 @@
 from pathlib import Path
 from typing import Any
 
-from fastapi import HTTPException
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.models import User
@@ -25,14 +24,7 @@ class SymbiontKeeper(Keeper[SymbiontHost]):
 
 async def symbionts_of(conn: HTTPConnection, user: User | None) -> SymbiontHost:
     """The Symbionts of an account."""
-    keeper = getattr(conn.app.state, "symbiont_keeper", None)
-    if keeper is None:
-        raise HTTPException(
-            409,
-            "The whole KT can be managed in a KT server of its own, not in a "
-            "laboratory host",
-        )
-    return await keeper.host(user)
+    return await conn.app.state.symbiont_keeper.host(user)
 
 
 __all__ = ["SymbiontKeeper", "symbionts_of"]

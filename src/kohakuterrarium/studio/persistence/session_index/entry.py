@@ -36,6 +36,12 @@ def _max_mtime_with_wal(path: Path, *, fallback: float | None = None) -> float:
     return best
 
 
+def _worker_of(meta: dict[str, Any]) -> str:
+    """The worker a session belongs to, empty for one of this computer."""
+    node = str(meta.get("on_node", "") or "")
+    return "" if node == "_host" else node
+
+
 # Bump for any stored or FTS schema change; the derived sidecar is rebuilt on
 # mismatch. Version 2 added terrarium/config search fields and WAL-aware
 # fingerprints. Version 3 added the persisted conversation-open marker;
@@ -159,7 +165,7 @@ class SessionIndexEntry:
             last_active=str(meta.get("last_active", "") or ""),
             created_at=str(meta.get("created_at", "") or ""),
             format_version=int(meta.get("format_version", 1) or 1),
-            node_id=str(meta.get("on_node", "") or ""),
+            node_id=_worker_of(meta),
             terrarium_name=str(meta.get("terrarium_name", "") or ""),
             conversation_open=bool(meta.get("conversation_open", False)),
             conversation_id=(

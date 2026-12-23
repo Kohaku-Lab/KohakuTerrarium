@@ -37,6 +37,7 @@ from typing import Any, Protocol, runtime_checkable
 from kohakuterrarium.core.channel import ChannelMessage as _ChannelMessage
 from kohakuterrarium.core.jobs.job import running_jobs
 from kohakuterrarium.session.history.raw import UserMessageSelector
+from kohakuterrarium.terrarium.creature.model_names import model_names_read
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.service.service import DriveServiceMixin
 from kohakuterrarium.terrarium.drive.service.protocol import DriveServiceProtocol
@@ -310,8 +311,11 @@ class TerrariumService(
 
     # === Per-creature control ===
 
-    async def interrupt(self, creature_id: str) -> None:
+    async def interrupt(self, creature_id: str, *, send_now: bool = False) -> None:
         """Interrupt the creature's current controller turn.
+
+        ``send_now`` makes way for a message of the user; the creature is told
+        which requests that cut off. Without it the turn is only stopped.
 
         Cancels every direct (non-promoted) job; promoted/background
         jobs keep running. Idempotent — a no-op if nothing is in
@@ -599,14 +603,16 @@ class LocalTerrariumService(
     # === Topology / status reads ===
 
     async def list_creatures(self) -> tuple[CreatureInfo, ...]:
-        return tuple(creature_to_info(c) for c in self._engine.list_creatures())
+        async with model_names_read(self._engine.list_creatures()):
+            return tuple(creature_to_info(c) for c in self._engine.list_creatures())
 
     async def get_creature_info(self, creature_id: str) -> CreatureInfo | None:
         try:
             creature = self._engine.get_creature(creature_id)
         except KeyError:
             return None
-        return creature_to_info(creature)
+        async with model_names_read([creature]):
+            return creature_to_info(creature)
 
     async def list_graphs(self) -> tuple[GraphTopology, ...]:
         return tuple(self._engine.list_graphs())
@@ -626,12 +632,14 @@ class LocalTerrariumService(
 
     async def creature_status(self, creature_id: str) -> dict[str, Any] | None:
         try:
-            return self._engine.status(creature_id)
+            async with model_names_read([self._engine.get_creature(creature_id)]):
+                return self._engine.status(creature_id)
         except KeyError:
             return None
 
     async def status_snapshot(self) -> dict[str, Any]:
-        return self._engine.status()
+        async with model_names_read(self._engine.list_creatures()):
+            return self._engine.status()
 
     # === Lifecycle ===
 
@@ -670,7 +678,8 @@ class LocalTerrariumService(
         )
         if enroll:
             await self._engine.enroll_members(creature.graph_id)
-        return creature_to_info(creature)
+        async with model_names_read([creature]):
+            return creature_to_info(creature)
 
     async def remove_creature(self, creature_id: str, *, subtree: bool = False) -> None:
         await self._engine.remove_creature(creature_id, subtree=subtree)
@@ -809,9 +818,9 @@ class LocalTerrariumService(
 
     # === Per-creature control ===
 
-    async def interrupt(self, creature_id: str) -> None:
+    async def interrupt(self, creature_id: str, *, send_now: bool = False) -> None:
         agent = self._engine.get_creature(creature_id).agent
-        await agent.interrupt_and_wait()
+        await agent.interrupt_and_wait(send_now=send_now)
 
     async def list_jobs(self, creature_id: str) -> list[dict[str, Any]]:
         agent = self._engine.get_creature(creature_id).agent
@@ -1118,7 +1127,8 @@ class LocalTerrariumService(
         # doesn't import studio.  Absent on remote services and tests
         # — the snapshot still works with default fields.
         meta_fn = getattr(self, "_meta_lookup", None)
-        snap = _build_runtime_graph_snapshot_for(self._engine, meta_lookup=meta_fn)
+        async with model_names_read(self._engine.list_creatures()):
+            snap = _build_runtime_graph_snapshot_for(self._engine, meta_lookup=meta_fn)
         for graph in snap.get("graphs", []):
             graph.setdefault("node_id", self._node_id)
         return snap

@@ -64,6 +64,43 @@ class QueuedTurns:
         self.send(content)
         await asyncio.wait_for(self.gate.started.wait(), 10)
 
+    async def join(self, content) -> None:
+        """Queue a message at the gate; the tool ends before the turn takes it.
+
+        The message moves the tool to the background, so both join together.
+        """
+        agent = self.agent
+        take = agent._drain_mid_turn_pending_inputs
+
+        async def take_both(controller):
+            self.gate.release.set()
+            await wait_until(
+                lambda: agent._event_inbox.has_event(
+                    lambda e: e.type == "tool_complete"
+                )
+            )
+            agent._drain_mid_turn_pending_inputs = take
+            return await take(controller)
+
+        agent._drain_mid_turn_pending_inputs = take_both
+        self.send(content)
+        await self.settle()
+
+    async def join_first(self, content) -> None:
+        """Queue a message at the gate; the tool ends once the turn is over."""
+        self.send(content)
+        await self.settle()
+        calls = self.llm.call_count
+        self.gate.release.set()
+        await wait_until(lambda: self.llm.call_count > calls, timeout=10)
+        await self.settle()
+
+    def background(self, work) -> asyncio.Task:
+        """Run ``work`` beside the test; :meth:`settle` waits for it too."""
+        task = asyncio.create_task(work)
+        self._turns.append(task)
+        return task
+
     async def settle(self) -> None:
         """Wait until every sent message has been taken and its turn has ended."""
         await asyncio.wait_for(asyncio.gather(*self._turns), 20)

@@ -1,10 +1,8 @@
-"""Transitional helper for the Studio → TerrariumService migration.
+"""Find the engine of this computer behind what a caller holds.
 
-Studio namespaces receive a :class:`TerrariumService`, while some lower-level
-Studio modules still require direct engine operations and some legacy callers
-still pass a raw :class:`Terrarium`. These helpers centralize that compatibility
-boundary and distinguish runtimes with a host-local agent engine from
-coordination-only multi-node hosts.
+Studio receives a :class:`TerrariumService`, and some callers pass a raw
+:class:`Terrarium`. The service of a server reaches many nodes; code that works on
+an engine gets the one of this computer from here.
 """
 
 from kohakuterrarium.terrarium import Terrarium
@@ -27,24 +25,21 @@ def as_engine(runtime) -> Terrarium:
 
 
 def host_engine_or_none(runtime) -> Terrarium | None:
-    """Return the host-local agent engine when one exists.
+    """Return the engine of this computer when there is one.
 
-    Multi-node coordination hosts expose ``connected_nodes`` but no local agent
-    engine, so callers with a valid remote path receive ``None``. Call
-    :func:`as_engine` instead when absence of a local engine must remain an error.
+    Call :func:`as_engine` instead when its absence must remain an error.
     """
-    if hasattr(runtime, "connected_nodes"):
-        return None
-    return as_engine(runtime)
+    here = local_service(runtime)
+    return None if here is None else here.engine
 
 
 def local_service(runtime) -> LocalTerrariumService | None:
     """The service whose engine runs in this process, for code in ``studio/node``.
 
-    ``None`` when the engines are on other nodes; a raw engine gets a service.
+    ``None`` when the service only reaches other nodes; a raw engine gets a service.
     """
     if hasattr(runtime, "connected_nodes"):
-        return None
+        return getattr(runtime, "local", None)
     if isinstance(runtime, TerrariumService):
         return runtime
     return LocalTerrariumService(runtime)

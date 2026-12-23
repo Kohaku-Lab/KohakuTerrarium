@@ -1,4 +1,4 @@
-"""Drive-runtime resolution in :class:`EnginePool` (design §8.4).
+"""Drive-runtime resolution in :class:`Scopes` (design §8.4).
 
 Each per-user engine must get a FRESH IMMUTABLE resolution of the shared operator
 policy — no registration/config instance may be shared across users — while its
@@ -6,9 +6,10 @@ Drive records/session repository stay per-user. A pool with no resolver inherits
 fresh default generic + goal runtimes from ``Terrarium``.
 """
 
+import asyncio
 import pytest
 
-from kohakuterrarium.api.auth.engine_pool import EnginePool
+from kohakuterrarium.api.auth.scopes import Scopes
 from kohakuterrarium.studio.identity.drive_settings import settings as ds
 from kohakuterrarium.studio.identity.drive_settings.settings import (
     DriveSettings,
@@ -27,16 +28,16 @@ def fresh_dirs(tmp_path, monkeypatch):
 
 
 def test_no_resolver_builds_default_drive_engines(fresh_dirs):
-    pool = EnginePool(max_active=4)
+    pool = Scopes(max_active=4)
     try:
-        runtime = pool.get_or_create(1).drives
+        runtime = pool.get_or_create(1).engine.drives
         assert runtime is not None
         assert [entry.descriptor.name for entry in runtime.snapshot.entries] == [
             "generic",
             "goal",
         ]
     finally:
-        pool.evict_all()
+        asyncio.run(pool.evict_all_async())
 
 
 def test_resolver_is_called_per_build_with_fresh_instances(fresh_dirs):
@@ -51,10 +52,10 @@ def test_resolver_is_called_per_build_with_fresh_instances(fresh_dirs):
             "drive_store": None,
         }
 
-    pool = EnginePool(max_active=4, drive_resolver=resolver)
+    pool = Scopes(max_active=4, drive_resolver=resolver)
     try:
-        e1 = pool.get_or_create(1)
-        e2 = pool.get_or_create(2)
+        e1 = pool.get_or_create(1).engine
+        e2 = pool.get_or_create(2).engine
         # Resolved once per engine, not once per pool.
         assert calls["n"] == 2
         assert e1.drives is not None and e2.drives is not None
@@ -63,10 +64,10 @@ def test_resolver_is_called_per_build_with_fresh_instances(fresh_dirs):
         reg2 = e2.drives.snapshot.entries[0].registration
         assert reg1 is not reg2
         # A cache hit does NOT re-resolve.
-        assert pool.get_or_create(1) is e1
+        assert pool.get_or_create(1).engine is e1
         assert calls["n"] == 2
     finally:
-        pool.evict_all()
+        asyncio.run(pool.evict_all_async())
 
 
 def test_real_studio_resolver_gives_per_user_immutable_runtime(fresh_dirs):
@@ -78,10 +79,10 @@ def test_real_studio_resolver_gives_per_user_immutable_runtime(fresh_dirs):
             registrations={"generic": RegistrationSetting(enabled=True)},
         )
     )
-    pool = EnginePool(max_active=4, drive_resolver=ds.resolve_drive_kwargs)
+    pool = Scopes(max_active=4, drive_resolver=ds.resolve_drive_kwargs)
     try:
-        e1 = pool.get_or_create(1)
-        e2 = pool.get_or_create(2)
+        e1 = pool.get_or_create(1).engine
+        e2 = pool.get_or_create(2).engine
         assert e1.drives is not None and e2.drives is not None
         assert (
             e1.drives.snapshot.entries[0].registration
@@ -90,4 +91,4 @@ def test_real_studio_resolver_gives_per_user_immutable_runtime(fresh_dirs):
         # config is a frozen (immutable) DTO — sharing its value is safe.
         assert e1.drives.config.enabled is True
     finally:
-        pool.evict_all()
+        asyncio.run(pool.evict_all_async())

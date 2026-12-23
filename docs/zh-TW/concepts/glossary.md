@@ -68,11 +68,11 @@ session 或圖的共用 environment 裡。一個 `send_message` 工具加上
 
 ## Memory / 記憶
 
-生物的筆記：用 `memory` 工具寫下、有名字的短文字。舊訊息被摘要之後，筆記會一字不差地跟在摘要後面。你可以在「記憶」面板或用 `/memory` 查看和修改。筆記屬於一個工作階段。完整說明：[歷史與壓縮](modules/history-and-compaction.md#生物的記憶)。
+生物的筆記：用 `memory` 工具寫下、有名字的短文字。舊訊息被摘要之後，筆記會一字不差地跟在摘要後面。你可以在「記憶」面板或用 `/memory` 查看和修改。筆記屬於一個工作階段；*團隊*筆記由一個 graph 的所有生物共用，*保留*的筆記在以後的工作階段也有，通常是同一個專案資料夾裡的。完整說明：[歷史與壓縮](modules/history-and-compaction.md#生物的記憶)。
 
 ## Slip / 紙條
 
-放在某則訊息旁邊、只給模型看的文字，你看到的對話裡不會出現。KT 用紙條告訴生物你改了哪則筆記；外掛用 `PluginContext.add_slip()` 加入。
+放在某則訊息旁邊、只給模型看的文字，你看到的對話裡不會出現。KT 用紙條告訴生物你改了哪則筆記、幾則訊息是分別傳送的，或「立即傳送」打斷了哪項工作；外掛用 `PluginContext.add_slip()` 加入。
 
 ## Plugin / 外掛
 
@@ -211,8 +211,8 @@ Model Context Protocol，一個把工具暴露給 LLM 的外部協定。KohakuTe
 ## Host / 主機
 
 執行 `kt serve start --mode lab-host` 的行程。擁有 Studio + HostEngine
-（Lab 的伺服器側）。接受 worker 連線；在 lab-host 模式下
-**預設不執行任何生物**（recipe 可以使用協調引擎）。
+（Lab 的伺服器側）。接受 worker 連線，自己也執行生物：它就是節點
+`_host`。其他伺服器也是主機，只是沒有供 worker 連線的位址。
 
 ## Worker / 工作節點
 

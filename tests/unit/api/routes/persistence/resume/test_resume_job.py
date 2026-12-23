@@ -54,7 +54,7 @@ async def slow_worker():
 
 
 def resume(host, path):
-    state = SimpleNamespace(session_mirror=None)
+    state = SimpleNamespace()
     return asyncio.create_task(
         transfer_mod.push_and_resume_member(
             host=host,
@@ -67,7 +67,7 @@ def resume(host, path):
 
 
 def transferred():
-    return list((config_dir() / "resume").glob("*.kohakutr"))
+    return list((config_dir() / "resume").rglob("*.kohakutr"))
 
 
 async def test_no_request_waits_for_the_resume_and_logins_stay_open(saved):
@@ -116,7 +116,7 @@ async def test_a_resume_nobody_waits_for_any_more_is_undone(
         [job] = jobs_of(engine).list()
         assert job.state == "cancelled"
         assert (engine.list_graphs(), engine.list_creatures()) == ([], [])
-        assert transferred() == []
+        assert list((config_dir() / "resume").iterdir()) == []
         assert host.open_requests("w1") == []
 
 
@@ -132,7 +132,7 @@ async def test_what_the_worker_refuses_reads_the_same_as_before(saved, monkeypat
             await resume(host, saved)
         assert refused.value.status_code == 400
         assert "resume failed: the recipe is gone" in refused.value.detail
-        assert transferred() == []
+        assert list((config_dir() / "resume").iterdir()) == []
 
 
 async def test_a_worker_without_the_job_answers_the_request_itself(saved, monkeypatch):

@@ -1,5 +1,6 @@
 """Remote-node resume path tests for :mod:`api.routes.persistence.resume`."""
 
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -100,12 +101,17 @@ class _FakeHost:
 
 
 class _Svc:
+    mirror = None
+
     def __init__(self, host, nodes=("w1",)):
         self.host = host
         self._nodes = nodes
 
     def connected_nodes(self):
         return tuple(self._nodes)
+
+    async def list_creatures(self):
+        return ()
 
 
 class TestRemoteWritePath:
@@ -278,7 +284,7 @@ class TestRemoteWritePath:
         assert resume_calls[0]["body"]["pwd_override"] == "/new/dir"
         assert resume_calls[0]["body"]["scope"] == "config://"
         body = resume_calls[0]["body"]
-        assert body["rel"] == f"resume/{body['resume_token']}-x.kohakutr"
+        assert body["rel"] == f"resume/{body['resume_token']}/x.kohakutr"
 
     def test_agent_response_preserves_legacy_type_name_and_fallback(
         self, monkeypatch, tmp_path
@@ -388,7 +394,7 @@ class TestRemoteWritePath:
                 "namespace": "terrarium.session",
                 "type": "rollback_resume",
                 "body": {
-                    "session_path": f"C:/worker-config/resume/{resume_token}-x.kohakutr",
+                    "session_path": f"C:/worker-config/resume/{resume_token}/x.kohakutr",
                     "resume_token": resume_token,
                 },
             }
@@ -461,7 +467,7 @@ class TestRemoteWritePath:
             call["namespace"] == "terrarium.files"
             and call["type"] == "delete"
             and call["body"]["scope"] == "config://"
-            and call["body"]["path"].endswith("-x.kohakutr")
+            and re.fullmatch(r"resume/[0-9a-f]{32}", call["body"]["path"])
             for call in host.calls
         )
 
@@ -850,7 +856,7 @@ class TestClusterResume:
                 "type": "rollback_resume",
                 "to": "w2",
                 "body": {
-                    "session_path": f"C:/worker-config/resume/{failed_resume_token}-sid-b.kohakutr",
+                    "session_path": f"C:/worker-config/resume/{failed_resume_token}/sid-b.kohakutr",
                     "resume_token": failed_resume_token,
                 },
             },
@@ -912,9 +918,7 @@ class TestClusterResume:
             _ci("cid-alpha", "alpha", "new-a"),
             _ci("cid-bravo", "bravo", "new-b"),
         ]
-        svc._cluster_links = {
-            frozenset({("w1", "new-a"), ("w2", "new-b")}),
-        }
+        svc._cluster_links = set()
 
         disconnect_calls: list[tuple[str, str, str | None]] = []
 

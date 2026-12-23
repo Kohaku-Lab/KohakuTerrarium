@@ -7,12 +7,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import verify_admin_token
+from kohakuterrarium.api.deps import resolve_request_session_dir
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.studio.persistence.import_file import (
     SessionImportError,
     import_session_file,
 )
-from kohakuterrarium.studio.persistence.store import _session_dir
 
 router = APIRouter()
 
@@ -23,11 +23,13 @@ class OpenSessionRequest(BaseModel):
 
 @router.post("/open-session", dependencies=[Depends(verify_admin_token)])
 @detachable
-async def open_session(body: OpenSessionRequest) -> dict[str, str]:
+async def open_session(
+    body: OpenSessionRequest, session_dir: Path = Depends(resolve_request_session_dir)
+) -> dict[str, str]:
     """Make a ``.kohakutr`` file of the server's machine available as a saved session."""
     try:
         name = await asyncio.to_thread(
-            import_session_file, Path(body.path), _session_dir()
+            import_session_file, Path(body.path), session_dir
         )
     except SessionImportError as exc:
         raise HTTPException(400, str(exc)) from exc

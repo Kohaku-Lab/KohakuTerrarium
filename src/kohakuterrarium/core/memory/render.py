@@ -7,6 +7,10 @@ from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.memory.model import (
     CREATURE,
     EARLIER,
+    KEPT,
+    OUTSIDE,
+    SESSION,
+    TEAM,
     USER,
     NoteChange,
 )
@@ -21,6 +25,7 @@ END = "[End of memory]"
 # Attached after a compaction: this many tokens, or this part of the window.
 BLOCK_TOKENS = 2000
 BLOCK_WINDOW_PART = 16
+KEPT_PART = 2
 MANY_NOTES = 100
 MAX_NAMED = 40
 _MIN_BEGINNING_TOKENS = 400
@@ -44,13 +49,21 @@ def author_name(by: str) -> str:
         return ""
     if by == USER:
         return "the user"
+    if by == OUTSIDE:
+        return "someone outside KT"
     if by.startswith("subagent:"):
         return f"sub-agent {by.partition(':')[2]}"
+    if by.startswith(f"{CREATURE}:"):
+        return by.partition(":")[2]
     return "a program"
 
 
 def _title(note: NoteChange) -> str:
     facts = []
+    if note.where == TEAM:
+        facts.append("shared with your team")
+    if note.where == KEPT:
+        facts.append(f"kept since {datetime.fromtimestamp(note.at):%Y-%m-%d}")
     if who := author_name(note.by):
         facts.append(f"last changed by {who}")
     if note.after_web:
@@ -72,17 +85,26 @@ def _beginning(text: str, tokens: int) -> str:
 
 
 def render_block(
-    notes: Iterable[NoteChange], budget: int, head: str
+    notes: Iterable[NoteChange],
+    budget: int,
+    head: str,
+    *,
+    team: Iterable[NoteChange] = (),
+    kept: Iterable[NoteChange] = (),
 ) -> tuple[str, list[NoteChange]]:
     """The notes to attach, the newest first, and those among them that are whole.
 
     Notes are whole while ``budget`` tokens last. The first that does not fit
-    comes by its beginning, the others by name and first line.
+    comes by its beginning, the others by name and first line. Those of the
+    ``team`` follow, and the ``kept`` ones come last and take half at most.
     """
     left, shown, named = budget, [], []
     whole = []
     count = 0
-    for note in reversed(list(notes)):
+    own, others = [*list(notes)[::-1], *list(team)[::-1]], list(kept)[::-1]
+    for note in [*own, *others]:
+        if count == len(own):
+            left = min(left, budget // KEPT_PART)
         count += 1
         text = note.text or ""
         size = text_tokens(text)
@@ -99,7 +121,8 @@ def render_block(
             left = 0
         else:
             left = 0
-            named.append(f"- {note.name}: {first_line(text)}")
+            place = "" if note.where == SESSION else f" ({note.where})"
+            named.append(f"- {note.name}{place}: {first_line(text)}")
     if not count:
         return "", []
     parts = [head, *shown]
@@ -118,7 +141,7 @@ def list_lines(notes: Iterable[NoteChange]) -> str:
     for note in reversed(list(notes)):
         changed = datetime.fromtimestamp(note.at).strftime("%Y-%m-%d %H:%M")
         text = note.text or ""
-        lines.append(
-            f"- {note.name} ({len(text)} characters, {changed}): {first_line(text)}"
-        )
+        place = "" if note.where == SESSION else f"{note.where}, "
+        size = f"{len(text)} characters"
+        lines.append(f"- {note.name} ({place}{size}, {changed}): {first_line(text)}")
     return "\n".join(lines)

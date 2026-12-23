@@ -4,7 +4,8 @@ import argparse
 
 import pytest
 
-from kohakuterrarium.cli.config.config import add_config_subparser, config_cli
+from kohakuterrarium.cli.config.config import config_cli
+from kohakuterrarium.cli.parser.config import add_config_subparser
 from kohakuterrarium.terrarium.spawn.settings import SpawnSettings, load_settings
 
 

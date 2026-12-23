@@ -53,7 +53,7 @@ from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.subagent.result import SubAgentResult
 from tests.helpers.response_stream import InterruptedResponseLLM
-from tests.helpers.waiting import wait_until
+from tests.helpers.waiting import DEFAULT_TIMEOUT, wait_until
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
@@ -4195,7 +4195,7 @@ class TestDispatchSubAgentEventDirect:
             assert agent._active_handles[jid] is handle
             with pytest.raises(ConflictError):
                 agent._ensure_rerun_available()
-            await asyncio.wait_for(admitted.wait(), 2)
+            await asyncio.wait_for(admitted.wait(), DEFAULT_TIMEOUT)
             assert agent._active_handles == {}
             assert jid not in agent._bg_controller_notify
             await agent.inject_input("after settlement")
@@ -6429,8 +6429,8 @@ class TestMidTurnBatchDrain:
                 for m in agent.controller.conversation.get_messages()
                 if getattr(m, "role", None) == "user"
             ]
-            combined = user_msgs[-1].content
-            assert "hello" in combined
+            assert user_msgs[-1].content == "hello"
+            combined = user_msgs[-2].content
             assert "[Tool bash_1 completed]\ntool out" in combined
             assert (
                 "[Tool bash_2 failed, exit 3]\nError: permission denied\npartial"

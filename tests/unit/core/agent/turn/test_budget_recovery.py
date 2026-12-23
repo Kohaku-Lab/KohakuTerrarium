@@ -11,8 +11,9 @@ from kohakuterrarium.core.agent.turn.budget_recovery import (
     repair_controller,
     sync_emergency_drop_conversation,
 )
+from kohakuterrarium.core.agent.turn.requests import attach_request_slips
 from kohakuterrarium.core.controller.context import (
-    folded_message_slips,
+    event_slips,
     format_events_for_context,
 )
 from kohakuterrarium.core.conversation.conversation import Conversation
@@ -291,13 +292,16 @@ def _file_folded_conversation():
     )
     user = create_user_input_event("TASK B", source="web")
     entries = [(tool, resolved), (user, "TASK B")]
-    content, _ = join_user_contents([normalize_content_parts(c) for _, c in entries])
+    attach_request_slips([tool, user], [user], working=True)
+    content, starts = join_user_contents(
+        [normalize_content_parts(c) for _, c in entries]
+    )
     conv.append(
         "user",
         content,
         metadata={
             "origin_known": False,
-            **slips_metadata(folded_message_slips(entries)),
+            **slips_metadata(event_slips([tool, user], starts)),
         },
     )
     return conv

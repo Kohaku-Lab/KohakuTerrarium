@@ -17,7 +17,7 @@ export const useSymbiontsStore = defineStore("symbionts", {
     /** @type {{guest_id: string, expires_at: number}[]} */
     invitations: [],
     loaded: false,
-    // Nobody can manage this KT from outside: a laboratory host, or an older server.
+    // Nobody can manage this KT from outside: an older server.
     missing: false,
   }),
   getters: {

@@ -154,7 +154,8 @@ kt gem connect Ruby --app telegram
 一个 Gem 是会话旁边的文件夹 `gems/<id>/`：`gem.json`（描述、设置、状态）、清单、结果与
 日记。它的对话是普通的会话。`kt gem remove` 删除文件夹，所有会话都留着。
 
-开启账号时，每个账号有自己的 Gem。laboratory host 目前还没有。
+开启账号时，每个账号有自己的 Gem。在 [laboratory](laboratory.md) 的 host 上，它们住在 host，
+照看那里的会话，不照看 worker 的会话。
 
 ## 另见
 

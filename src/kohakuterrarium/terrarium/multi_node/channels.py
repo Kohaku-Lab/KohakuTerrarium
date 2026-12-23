@@ -60,12 +60,11 @@ async def _ask_members(
     members: list[tuple[str, str]],
     ask: Callable[[Any, str], Awaitable[Any]],
 ) -> list[tuple[tuple[str, str], Any]]:
-    """Ask the connected workers of a cluster at once, each for its own graph."""
-    connected = set(service.connected_nodes())
+    """Ask the connected nodes of a cluster at once, each for its own graph."""
     return await ask_each(
         ((node_id, sid), ask(service.service_for(node_id), sid))
         for node_id, sid in members
-        if node_id in connected
+        if node_id in service._remotes
     )
 
 
