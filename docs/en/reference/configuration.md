@@ -862,7 +862,7 @@ Creature entry fields (also accepts any AgentConfig field inline, e.g.
 | `base_config` (or `config`) | str | (none) | Config path (agent config). |
 | `privileged` | bool | `false` | Make this member a [privileged node](../concepts/multi-agent/privileged-node.md). Without it the member manages only the creatures it spawns. |
 | `channels.listen` | list[str] | `[]` | Channels the creature consumes. |
-| `channels.can_send` | list[str] | `[]` | Channels the creature can publish to. |
+| `channels.can_send` | list[str] | `[]` | Channels the creature can publish to. A privileged creature can publish to every channel. |
 | `output_log` | bool | `false` | Capture stdout per creature. |
 | `output_log_size` | int | `100` | Max lines per creature's log buffer. |
 | `output_wiring` | list | `[]` | Framework-level auto-delivery of this creature's turn-end output to other creatures. See [Output wiring](#output-wiring) for the entry shape. |
@@ -889,6 +889,7 @@ Root (privileged user-facing node):
 - Privileged: uses the [group tools](../concepts/glossary.md#group-tools) on
   the whole graph.
 - Auto-listens to every creature channel; receives `report_to_root`.
+- Sends on every channel, without `can_send`.
 - Inheritance / merge rules are the same as for creatures.
 
 ---

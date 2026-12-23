@@ -319,7 +319,8 @@ whole graph, except on other privileged nodes. The full rules are in
 They reach members on other machines too; one that is away is not changed.
 
 - **`send_channel`**: Broadcast a message to a channel the caller is
-  wired to send on.
+  wired to send on. A privileged creature sends on every channel of its group,
+  also one that only creatures on another machine use.
   Args: `channel` (required), `message` (required), `reply_to`, `metadata`.
 - **`group_send`**: Message one creature directly, bypassing channels: the
   caller's creator, its own team or a privileged node, also on another
