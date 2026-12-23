@@ -6,10 +6,17 @@ import { ElMessage, ElMessageBox } from "element-plus"
 import DeleteSessionQuestion from "@/features/history/list/deletion/DeleteSessionQuestion.vue"
 import { sessionAPI } from "@/platform/api/api"
 
-/** Resolves to whether the session called `name` was deleted; says itself how it went. */
-export async function deleteSession(t, name) {
+/**
+ * Resolves to whether the session kept as `name` was deleted; says itself how it went.
+ * `label` is what the row that was pressed calls it.
+ */
+export async function deleteSession(t, name, label = name) {
   let artifacts = false
-  const question = h(DeleteSessionQuestion, { name, onArtifacts: (all) => (artifacts = all) })
+  const question = h(DeleteSessionQuestion, {
+    name,
+    label,
+    onArtifacts: (all) => (artifacts = all),
+  })
   try {
     await ElMessageBox.confirm(question, t("common.delete"), {
       type: "warning",

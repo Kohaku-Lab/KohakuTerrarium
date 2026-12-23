@@ -38,7 +38,7 @@
 
       <AwayRows :rows="recent.rows.value" />
 
-      <LabCap :title="t('lab.recent')" :count="saved.length ? recent.total.value : null">
+      <LabCap v-if="saved.length || !recent.rows.value.length" :title="t('lab.recent')" :count="saved.length ? recent.total.value : null">
         <button type="button" :class="LINK" data-test="lab-all" @click="recent.openHistory()">{{ t("lab.history.openAll") }}</button>
       </LabCap>
       <p v-if="!saved.length && !recent.rows.value.length" class="m-0 px-4 pb-4 text-[13px] text-warm-500">{{ recent.loading.value ? t("sessions.loading") : t("sessions.noSaved") }}</p>

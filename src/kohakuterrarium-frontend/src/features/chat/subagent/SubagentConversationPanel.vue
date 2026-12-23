@@ -72,6 +72,7 @@ import { computed, h, onMounted, onUnmounted, ref, watch } from "vue"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { sessionAPI, terrariumAPI } from "@/platform/api/api"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
+import { dateText } from "@/platform/time/dateText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
@@ -302,7 +303,7 @@ function identifier() {
 function formatTimestamp(value) {
   const millis = Number(value) < 10_000_000_000 ? Number(value) * 1000 : Number(value)
   const date = new Date(millis)
-  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString()
+  return Number.isNaN(date.getTime()) ? String(value) : dateText(date)
 }
 
 async function loadCandidates() {
