@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import kohakuterrarium.studio.sessions.summary.edit as _edit
+from kohakuterrarium.session.machines import TEAM_KEY
 from kohakuterrarium.session.store.owners import add_owners
 from kohakuterrarium.studio.node.sessions.members import rename_session
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
@@ -77,9 +78,12 @@ async def add_owner(service: Any, *, name: str, owner: str) -> None:
 
 @node_op("sessions.note_team")
 async def note_team(service: Any, *, name: str, members: list[Any]) -> None:
-    """Save which sessions, on which machines, are a team with this one."""
+    """Save which sessions, on which machines, are a team with this one; none if empty."""
     _, store = require_open_store(service.engine, name)
-    await store.run(store.meta.update, {"cluster_members": members})
+    if members:
+        await store.run(store.meta.update, {TEAM_KEY: members})
+    else:
+        await store.run(store.meta.pop, TEAM_KEY, None)
 
 
 @node_op("sessions.fork")

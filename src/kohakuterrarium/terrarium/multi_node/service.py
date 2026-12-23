@@ -69,7 +69,12 @@ from kohakuterrarium.terrarium.multi_node.claims import IdClaim
 from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
 from kohakuterrarium.terrarium.multi_node.group.settle import change_one_machine
 from kohakuterrarium.terrarium.multi_node.names import NodeNames
-from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, HostRecord
+from kohakuterrarium.terrarium.multi_node.record import (
+    HOST_NODE,
+    HostRecord,
+    TeamKeeper,
+    teams_changed,
+)
 from kohakuterrarium.terrarium.multi_node.runtime_options import (
     MultiNodeRuntimeOptionsMixin,
 )
@@ -167,6 +172,8 @@ class MultiNodeTerrariumService(
         self._demux = StreamDemux(host)
         # Writes the copies of the workers' sessions, when somebody keeps them.
         self.mirror: SessionMirrorWriter | None = None
+        # Set where the sessions are saved.
+        self.saved_teams: TeamKeeper | None = None
         # Per worker, why it did not answer the last creature list.
         self._unanswered: dict[str, str] = {}
         # (worker, id) of what a worker names although another one runs it.
@@ -331,7 +338,9 @@ class MultiNodeTerrariumService(
 
         Thin delegator to :func:`multi_node_routing.list_creatures_fanout`.
         """
-        return await list_creatures_fanout(self, nodes)
+        listed = await list_creatures_fanout(self, nodes)
+        teams_changed(self)
+        return listed
 
     async def list_graphs(self) -> tuple[GraphTopology, ...]:
         results: list[GraphTopology] = []
@@ -506,6 +515,8 @@ class MultiNodeTerrariumService(
         self.messages.close()
         await self.group.kin.close()
         await self.team_sync.close()
+        if (teams := getattr(self, "saved_teams", None)) is not None:
+            await teams.settled()
         if self.local is not None:
             await self.local.shutdown()
 

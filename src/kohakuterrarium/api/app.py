@@ -181,6 +181,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 from kohakuterrarium.api.routes.unknown import answer_unknown_routes
 from kohakuterrarium.api.studio import build_studio_router
 from kohakuterrarium.api.typed_rights import rights_now
+from kohakuterrarium.api.work_folders import account_folders
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.api.ws import daemon_logs as ws_daemon_logs
@@ -291,6 +292,7 @@ def create_app(
         limited_resolver=user_is_limited,
         limits_resolver=partial(creature_limits, app),
         rights_resolver=partial(rights_now, app),
+        folders_resolver=partial(account_folders, app),
     )
 
     app.state.gem_keeper = GemKeeper(app)

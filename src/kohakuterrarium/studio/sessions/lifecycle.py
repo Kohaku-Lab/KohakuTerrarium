@@ -69,6 +69,7 @@ from kohakuterrarium.terrarium.graph.topology import successor
 from kohakuterrarium.terrarium.multi_node.claims import ids_taken
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.routing import unheard_creature
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.multi_node.stopped_sessions import (
@@ -581,6 +582,9 @@ async def _stop_session(
         _is_partly_away(service, session_id)
         or any((meta_for(service).get(one) or {}).get("on_node") for one in team)
     ):
+        teams = getattr(service, "saved_teams", None)
+        if teams is not None:
+            await teams.settled()
         for one in sorted(team):
             await ask_here(
                 service,
@@ -588,6 +592,10 @@ async def _stop_session(
                 session_id=one,
                 end_conversation=end_conversation,
             )
+        if teams is not None:
+            teams.stopped(team)
+        if len(team) > 1:
+            forget_graphs(service, team)
         return []
     return await _stop.stop_session(
         service,
