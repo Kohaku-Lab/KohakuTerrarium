@@ -255,7 +255,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 `src/kohakuterrarium/builtins/subagents/`。在 creature 配置中的 `subagents:`
 下面，以名称引用即可。
 
-内置的 `worker`、`plan`、`research`、`coordinator` 已移除：旧配置引用它们时，会记一条警告并跳过，严格启动也一样。请更新 kt-biome 或该配置；自定义子代理仍可使用。
+内置的 `worker`、`plan`、`research`、`coordinator`、`response` 已移除：旧配置引用它们时，会记一条警告并跳过，严格启动也一样。请更新 kt-biome 或该配置；自定义子代理仍可使用。
 
 `explore`、`critic` 与 `fork` 用 `budget` 插件限制：模型调用软/硬限制 `8/12`、工具调用 `24/40`，`max_turns: 14`，整次执行 `timeout: 600` 秒，且不自动压缩。其余内置子代理加载 `auto-compact`，turn 限制 `40/60`、工具调用 `75/100`。
 
@@ -264,7 +264,6 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 | `explore` | `glob`, `grep`, `read`, `tree` | 范围有限的工作区查询，附上证据。 |
 | `critic` | `read`, `glob`, `grep`, `tree` | 范围有限的独立审查；不修改，也不跑测试套件。 |
 | `fork` | `read`, `glob`, `grep`, `tree` | 带着父代理上下文快照的小型支线任务，默认启用。不能写入、不能用 shell、不能协调图，也不能再往下委派。 |
-| `response` | `read` | 面向用户的文案产生器。通常设置为 `output_to: external`。 |
 | `memory_read` | 在 memory 目录上使用 `tree`、`read`、`grep` | 从 agent 记忆中回想内容。 |
 | `memory_write` | `tree`, `read`, `write` | 将发现持久化到记忆中。 |
 | `summarize` | （无工具） | 为交接或重置压缩对话。 |

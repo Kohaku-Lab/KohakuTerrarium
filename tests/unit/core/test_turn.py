@@ -32,8 +32,11 @@ from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.turn import (
     Activity,
     AgentEventStream,
+    FollowUpCapture,
     TextChunk,
+    TurnCapture,
     TurnEnded,
+    TurnResult,
 )
 from kohakuterrarium.llm.message import ImagePart, TextPart
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
@@ -445,3 +448,89 @@ class TestAcceptedBranchExecutionError:
         finally:
             await agent.stop()
             store.close()
+
+
+def _follow_up():
+    driven = TurnCapture()
+    driven.ended = True
+    return FollowUpCapture(driven)
+
+
+class TestFollowUpCapture:
+    async def _turn(self, capture, *chunks):
+        await capture.on_processing_start()
+        for chunk in chunks:
+            await capture.write_stream(chunk)
+        await capture.on_processing_end()
+
+    async def test_the_last_reply_that_says_something_is_the_text(self):
+        capture = _follow_up()
+        await self._turn(capture, "tests ", "passed")
+        await self._turn(capture, "  \n")
+        first = TurnResult(status="ok", text="started the tests", duration_s=1.5)
+        result = capture.fold_into(first, None)
+        assert (result.status, result.text) == ("ok", "tests passed")
+        assert capture.turns == 2
+        assert result.duration_s == 1.5
+
+    async def test_nothing_is_recorded_before_the_driven_turn_has_ended(self):
+        driven = TurnCapture()
+        capture = FollowUpCapture(driven)
+        await self._turn(capture, "the turn before")
+        await self._turn(driven, "the driven turn")
+        await self._turn(capture, "a follow-up")
+        assert (capture.turns, capture.replies) == (1, ["a follow-up"])
+        assert [a.kind for a in capture.activities] == [
+            "processing_start",
+            "processing_end",
+        ]
+
+    async def test_no_follow_up_turn_keeps_the_first_result(self):
+        tool_call = Activity(kind="tool_start", detail="bash")
+        first = TurnResult(
+            status="ok",
+            text="only reply",
+            tool_calls=[tool_call],
+            activities=[tool_call],
+            usage={"total_tokens": 7},
+            correlation_id="c1",
+        )
+        result = _follow_up().fold_into(first, None)
+        assert (result.status, result.text, result.error) == ("ok", "only reply", None)
+        assert result.tool_calls == [tool_call]
+        assert result.usage == {"total_tokens": 7}
+        assert result.correlation_id == "c1"
+
+    async def test_activities_of_every_turn_are_kept_in_order(self):
+        capture = _follow_up()
+        await capture.on_processing_start()
+        capture.on_activity_with_metadata("tool_done", "bash", {"total_tokens": 9})
+        early = Activity(kind="tool_start", detail="bash")
+        first = TurnResult(
+            status="ok", text="a", tool_calls=[early], activities=[early]
+        )
+        result = capture.fold_into(first, None)
+        assert [a.kind for a in result.activities] == [
+            "tool_start",
+            "processing_start",
+            "tool_done",
+        ]
+        assert [a.kind for a in result.tool_calls] == ["tool_start", "tool_done"]
+        assert result.usage == {"total_tokens": 9}
+
+    async def test_a_failing_follow_up_turn_fails_the_result(self):
+        capture = _follow_up()
+        await self._turn(capture, "half")
+        capture.on_activity("processing_error", "model went away")
+        result = capture.fold_into(TurnResult(status="ok", text="first"), None)
+        assert (result.status, result.error) == ("error", "model went away")
+        assert result.text == "half"
+
+    async def test_a_given_failure_is_a_timeout_with_that_message(self):
+        capture = _follow_up()
+        result = capture.fold_into(TurnResult(status="ok", text="first"), "too slow")
+        assert (result.status, result.error, result.text) == (
+            "timeout",
+            "too slow",
+            "first",
+        )

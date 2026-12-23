@@ -1,7 +1,7 @@
 """Typed turn results, streamed events, and non-destructive output capture."""
 
 import asyncio
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from kohakuterrarium.modules.output.base import BaseOutputModule
@@ -73,6 +73,7 @@ class TurnCapture(BaseOutputModule):
         self.activities: list[Activity] = []
         self.error: str | None = None
         self.stopped = False
+        self.ended = False
         self._queue = queue
 
     async def write(self, content: str) -> None:
@@ -100,6 +101,7 @@ class TurnCapture(BaseOutputModule):
 
     async def on_processing_end(self) -> None:
         self._record(Activity(kind="processing_end"))
+        self.ended = True
 
     def _record(self, activity: Activity) -> None:
         self.activities.append(activity)
@@ -131,6 +133,51 @@ class TurnCapture(BaseOutputModule):
             activities=list(self.activities),
             usage=usage,
             duration_s=duration_s,
+        )
+
+
+class FollowUpCapture(TurnCapture):
+    """Record the turns that follow a driven turn, one reply per turn.
+
+    Attach it before the driven turn: it records nothing until ``driven``, the
+    capture of that turn, has ended.
+    """
+
+    def __init__(self, driven: TurnCapture) -> None:
+        super().__init__()
+        self.driven = driven
+        self.turns = 0
+        self.replies: list[str] = []
+
+    async def on_processing_start(self) -> None:
+        if self.driven.ended:
+            self.turns += 1
+            self.replies.append("")
+        await super().on_processing_start()
+
+    async def write_stream(self, chunk: str) -> None:
+        if not self.driven.ended:
+            return
+        if chunk and self.replies:
+            self.replies[-1] += chunk
+        await super().write_stream(chunk)
+
+    def _record(self, activity: Activity) -> None:
+        if self.driven.ended:
+            super()._record(activity)
+
+    def fold_into(self, first: TurnResult, failure: str | None) -> TurnResult:
+        """``first`` extended by the recorded turns; ``failure`` = a timeout."""
+        later = self.build_result("timeout" if failure else "ok")
+        said = [text for text in (first.text, *self.replies) if text.strip()]
+        return replace(
+            first,
+            status=later.status,
+            text=said[-1] if said else "",
+            error=failure or later.error,
+            tool_calls=first.tool_calls + later.tool_calls,
+            activities=first.activities + later.activities,
+            usage=later.usage or first.usage,
         )
 
 

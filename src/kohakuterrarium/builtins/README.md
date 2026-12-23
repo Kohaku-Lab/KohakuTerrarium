@@ -52,7 +52,6 @@ see `../mcp/README.md`.
 | `coordinator`  | Coordinate multiple agents via channels                 |
 | `memory_read`  | Search and retrieve from memory                         |
 | `memory_write` | Store information to memory (can create files)          |
-| `response`     | Generate user-facing responses (output sub-agent)       |
 
 ## Inputs and Outputs
 

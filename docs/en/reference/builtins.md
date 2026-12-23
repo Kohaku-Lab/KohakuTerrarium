@@ -342,16 +342,15 @@ creatures own substantial work.
 Service presets retain their existing `auto-compact` opt-in and `40/60` turn,
 `75/100` tool-call budgets.
 
-Removed builtins `worker`, `plan`, `research`, and `coordinator` are warned about
-and skipped in older configs, even under strict startup. Update kt-biome or the
-config; custom sub-agents remain supported.
+Removed builtins `worker`, `plan`, `research`, `coordinator`, and `response` are
+warned about and skipped in older configs, even under strict startup. Update
+kt-biome or the config; custom sub-agents remain supported.
 
 | Name | Tools | Purpose |
 |---|---|---|
 | `explore` | `glob`, `grep`, `read`, `tree` | Bounded workspace questions with evidence. |
 | `critic` | `read`, `glob`, `grep`, `tree` | Bounded independent review, no fixes or test suites. |
 | `fork` | `read`, `glob`, `grep`, `tree` | Bounded side task with a snapshot of parent context; default-on. No writes, shell, graph coordination, or recursive delegation. |
-| `response` | `read` | User-facing copy generator. Typically `output_to: external`. |
 | `memory_read` | `tree`, `read`, `grep` over the memory folder | Recall from agent memory. |
 | `memory_write` | `tree`, `read`, `write` | Persist findings into memory. |
 | `summarize` | (no tools) | Condense conversation for handoff or reset. |

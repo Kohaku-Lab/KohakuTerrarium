@@ -1,10 +1,10 @@
 # RP Agent Configuration
-# A role-playing chatbot with memory and output sub-agent pattern
+# A role-playing chatbot that keeps its character and facts in memory
 
 name: rp_agent
 version: "1.0"
 
-# LLM Configuration - Controller (orchestration)
+# LLM Configuration
 controller:
   model: "${OPENROUTER_MODEL:google/gemini-4-argon}"
   temperature: 0.7
@@ -24,7 +24,7 @@ input:
   type: cli
   prompt: "User: "
 
-# Available tools (needed by controller and sub-agents)
+# Available tools (for the character and its sub-agents)
 tools:
   - name: tree
     type: builtin
@@ -39,7 +39,7 @@ tools:
   - name: glob
     type: builtin
 
-# Sub-agents - the core of the RP architecture
+# Sub-agents
 subagents:
   # Memory agents - background memory operations
   - name: memory_read
@@ -47,19 +47,9 @@ subagents:
   - name: memory_write
     type: builtin
 
-  # Output sub-agent - generates in-character responses
-  - name: output
-    type: custom
-    description: Generate in-character roleplay responses
-    prompt_file: prompts/output.md
-    output_to: external
-    tools: []
-    max_turns: 3
-
 # Output configuration
 output:
   type: stdout
-  controller_direct: false  # Output goes through sub-agent
 
 # Memory configuration
 memory:

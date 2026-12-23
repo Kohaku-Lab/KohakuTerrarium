@@ -62,10 +62,11 @@ Flags:
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run. `plain` is not available yet and behaves as without the flag, with a warning. |
 | `--add` | path or package ref | (none) | Spawn one more creature into the same graph, not privileged. Repeatable. |
 | `--channel` | str | (none) | Create a shared channel that every creature in the graph listens to and can send to. Repeatable. |
-| `--task` | str | (none) | Run one creature on this input for a single turn and exit. See below. |
+| `--task` | str | (none) | Run one creature on this input and exit when its work is done. See below. |
 | `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). |
 | `--task-foreground` | flag | (none) | With `--task`: run every tool and sub-agent call in the foreground; the model is not offered background execution. Same as `background_jobs: false` in the creature config. |
-| `--task-timeout` | seconds | (none) | Give up on the task after this long. A question nobody can answer counts too. |
+| `--task-timeout` | seconds | (none) | Give up on the task after this long, background jobs and their follow-up turns included. A question nobody can answer counts too. |
+| `--task-background-wait` | seconds | `3600` | Give up when only background jobs have been running for this long. `0` exits after the first turn, `inf` sets no limit. |
 
 Behaviour:
 
@@ -83,18 +84,23 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   --no-session --task-file task.md > result.md
 ```
 
-- The creature runs the input as one turn, tools and sub-agents included,
-  and the process exits when the turn ends.
-- The reply is the only thing written to stdout. Logs, errors and the
-  session hint go to stderr. The creature's configured input and default
+- The creature runs the input as one turn, tools and sub-agents included.
+  A background job that is still running keeps the process alive: its
+  result starts a further turn, and the process exits when no such job is
+  left. While only background jobs are running, their names are printed to
+  stderr; a job that never ends by itself, such as a development server,
+  keeps the process until `--task-background-wait` expires.
+- The last reply that says anything is the only thing written to stdout.
+  Logs, errors and the session hint go to stderr. The creature's configured input and default
   output are not mounted.
-- Exit code: `0` the turn completed, `1` it failed (or the creature could
+- Exit code: `0` the run completed, `1` it failed (or the creature could
   not start, including a model with no credentials), `124` `--task-timeout`
-  expired, `130` interrupted, `2` unusable arguments.
+  or `--task-background-wait` expired, `130` interrupted, `2` unusable
+  arguments.
 - Runs a single creature: not combinable with a recipe or with
   `--mode cli|tui|ktui`.
-- Background jobs still running when the turn ends are stopped with the
-  process.
+- Background jobs still running when a limit expires, or when the run
+  ends with `--task-background-wait 0`, are stopped with the process.
 
 ### `kt resume`
 

@@ -1636,7 +1636,6 @@ export default {
   "shell.rail.collapse": "사이드바 접기",
   "shell.rail.expand": "사이드바 펼치기",
   "shell.rail.openInWindow": "새 창에서 열기",
-  "popout.returnToMain": "기본 창으로 돌아가기",
 
   "shell.quick.studio": "Studio",
   "shell.quick.settings": "설정",

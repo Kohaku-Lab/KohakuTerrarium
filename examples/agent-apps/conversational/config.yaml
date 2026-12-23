@@ -40,7 +40,6 @@ output:
   type: custom
   module: ./custom/output.py
   class: StreamingTTS
-  controller_direct: false  # Output goes through sub-agent
 
 # Tools available to controller
 tools:
@@ -80,15 +79,6 @@ subagents:
   # Critic for reviewing responses
   - name: critic
     type: builtin
-
-  # Output sub-agent - generates streaming responses
-  - name: output
-    type: custom
-    description: Generate conversational responses
-    prompt_file: output.md
-    output_to: external
-    tools: []
-    max_turns: 3
 
   # Memory writer - handles long-term memory updates
   - name: memory_writer

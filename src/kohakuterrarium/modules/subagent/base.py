@@ -415,7 +415,7 @@ class SubAgent:
         if self.compact_manager is not None:
             await self.compact_manager.ensure_fits()
         prompt_head = context_head(self.conversation)
-        messages = self.conversation.to_messages()
+        messages = self.conversation.to_messages(model_notes=True)
         if self.plugins:
             messages = await self.plugins.run_pre_hooks(
                 "pre_llm_call",

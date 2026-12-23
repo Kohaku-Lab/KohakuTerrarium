@@ -1664,7 +1664,6 @@ export default {
   "shell.rail.collapse": "サイドバーを畳む",
   "shell.rail.expand": "サイドバーを開く",
   "shell.rail.openInWindow": "新しいウィンドウで開く",
-  "popout.returnToMain": "メインウィンドウに戻す",
 
   "shell.quick.studio": "Studio",
   "shell.quick.settings": "設定",

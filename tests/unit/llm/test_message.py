@@ -19,11 +19,13 @@ from kohakuterrarium.llm.message import (
     TextPart,
     ToolMessage,
     UserMessage,
+    coalesce_user_contents,
     content_display_text,
     content_part_from_dict,
     content_parts_to_dicts,
     create_message,
     dicts_to_messages,
+    join_user_contents,
     make_multimodal_content,
     messages_to_dicts,
     normalize_content_parts,
@@ -488,6 +490,30 @@ class TestConversionHelpers:
 # ---------------------------------------------------------------------------
 # content_display_text — replay-facing display normalization
 # ---------------------------------------------------------------------------
+
+
+class TestJoinUserContents:
+    def test_starts_point_at_each_entry_of_the_joined_text(self):
+        contents = ["", "alpha", "", "beta"]
+        body, starts = join_user_contents(contents)
+        assert body == coalesce_user_contents(contents) == "alpha\n\nbeta"
+        assert starts == [0, 0, 5, 7]
+
+    def test_starts_point_at_each_entry_of_the_joined_parts(self):
+        image = ImagePart(url="u")
+        contents = [[TextPart(text="look"), image], "beta", [image]]
+        body, starts = join_user_contents(contents)
+        assert body == coalesce_user_contents(contents)
+        assert [body[start] for start in starts] == [
+            {"type": "text", "text": "look"},
+            {"type": "text", "text": "beta"},
+            image.to_dict(),
+        ]
+
+    def test_single_entry_passes_through(self):
+        parts = [TextPart(text="look")]
+        assert join_user_contents([parts]) == (parts, [0])
+        assert join_user_contents([parts])[0] is parts
 
 
 class TestContentDisplayText:

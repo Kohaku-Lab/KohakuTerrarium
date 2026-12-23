@@ -5,8 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
   POPOUT_COMMAND_ID,
-  dragOutPosition,
-  endedOutsideWindow,
   focusedSession,
   moveTabToWindow,
   popOutFocusedSession,
@@ -16,13 +14,26 @@ import {
 import { useInstancesStore } from "@/stores/instances"
 import { usePaletteStore } from "@/stores/palette"
 import { useTabsStore } from "@/stores/tabs"
+import { _resetForTests, useSplitDrag } from "@/composables/useSplitDrag"
 import {
+  POPOUT_HOVER_EVENT,
   POPOUT_LABEL_PREFIX,
+  POPOUT_RELEASE_EVENT,
   POPOUT_RETURN_EVENT,
+  dragOutPosition,
   popOutSession,
   popoutLabel,
   popoutScopeFromSearch,
 } from "@/utils/popout"
+
+function fakePointAt(el) {
+  const before = document.elementFromPoint
+  document.elementFromPoint = () => el
+  return () => {
+    if (before) document.elementFromPoint = before
+    else delete document.elementFromPoint
+  }
+}
 
 function tauri() {
   const invoke = vi.fn(async () => true)
@@ -111,21 +122,6 @@ describe("moving sessions into windows", () => {
 
   it("places a dragged-out window under the pointer", () => {
     expect(dragOutPosition({ screenX: 500, screenY: 300 })).toEqual({ x: 380, y: 284 })
-  })
-
-  it("treats only an unaccepted drop beyond the page edge as dragging out", () => {
-    const view = { innerWidth: 1000, innerHeight: 800 }
-    const drag = (x, y, dropEffect = "none") => ({
-      clientX: x,
-      clientY: y,
-      dataTransfer: { dropEffect },
-    })
-    expect(endedOutsideWindow(drag(-5, 100), view)).toBe(true)
-    expect(endedOutsideWindow(drag(500, 900), view)).toBe(true)
-    expect(endedOutsideWindow(drag(1200, 100), view)).toBe(true)
-    expect(endedOutsideWindow(drag(500, 400), view)).toBe(false)
-    expect(endedOutsideWindow(drag(-5, 100, "move"), view)).toBe(false)
-    expect(endedOutsideWindow({ clientX: -9, clientY: 0 }, view)).toBe(true)
   })
 
   it("shows a session in the main window when its window hands it back", async () => {
@@ -226,6 +222,88 @@ describe("useDesktopPopout", () => {
     const wrapper = mount(Probe)
     await nextTick()
     expect(usePaletteStore().commands.some((c) => c.id === POPOUT_COMMAND_ID)).toBe(false)
+    wrapper.unmount()
+  })
+})
+
+describe("session windows dragged back to the main window", () => {
+  const Probe = defineComponent({
+    setup() {
+      useDesktopPopout()
+      return () => null
+    },
+  })
+
+  async function mountHover() {
+    const invoke = tauri()
+    const tabs = useTabsStore()
+    tabs.openTab({ kind: "code-editor", id: "code-editor:a", slug: "a" })
+    const g1 = tabs.focusedGroupId
+    const el = document.createElement("div")
+    el.setAttribute("data-tab-strip", g1)
+    document.body.append(el)
+    const drag = useSplitDrag()
+    drag.registerStrip(
+      g1,
+      () => [{ id: "code-editor:a", left: 0, width: 100 }],
+      () => ({ left: 0, right: 100, top: 0, height: 32, scrollLeft: 0 }),
+    )
+    const restorePoint = fakePointAt(el)
+    const wrapper = mount(Probe)
+    await nextTick()
+    const fire = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }))
+    const cleanup = () => {
+      wrapper.unmount()
+      restorePoint()
+      el.remove()
+      _resetForTests()
+    }
+    return { invoke, tabs, g1, drag, wrapper, fire, cleanup }
+  }
+
+  it("hands hover and release events over the strips to the split drag", async () => {
+    const { invoke, tabs, g1, drag, wrapper, fire, cleanup } = await mountHover()
+
+    fire(POPOUT_HOVER_EVENT, { scope: "graph-8", x: 90, y: 10 })
+    expect(drag.stripHover.value).toMatchObject({ groupId: g1, scope: "graph-8", index: 1 })
+    expect(invoke).toHaveBeenCalledWith("popout_ghost", { args: ["graph-8", true] })
+
+    fire(POPOUT_RELEASE_EVENT, { scope: "graph-8", x: 90, y: 10 })
+    expect(tabs.tabGroups[g1].tabIds).toEqual(["code-editor:a", "attach:graph-8"])
+    expect(tabs.tabGroups[g1].activeId).toBe("attach:graph-8")
+    expect(invoke).toHaveBeenCalledWith("popout_dock", { args: ["graph-8"] })
+
+    wrapper.unmount()
+    fire(POPOUT_HOVER_EVENT, { scope: "graph-9", x: 90, y: 10 })
+    expect(drag.stripHover.value).toBe(null)
+    cleanup()
+  })
+
+  it("clears a hovered strip when the session window closes before a release", async () => {
+    const { drag, fire, cleanup } = await mountHover()
+    fire(POPOUT_HOVER_EVENT, { scope: "graph-8", x: 90, y: 10 })
+    expect(drag.stripHover.value).not.toBe(null)
+    fire(POPOUT_RETURN_EVENT, { scope: "graph-8" })
+    expect(drag.stripHover.value).toBe(null)
+    cleanup()
+  })
+
+  it("shows the session once when its window closes, even with its tab already open", async () => {
+    tauri()
+    const tabs = useTabsStore()
+    tabs.openTab({ kind: "attach", id: "attach:graph-7", target: "graph-7" })
+    tabs.openTab({ kind: "code-editor", id: "code-editor:a", slug: "a" })
+    tabs.activateTab("code-editor:a")
+    const wrapper = mount(Probe)
+    await nextTick()
+
+    window.dispatchEvent(new CustomEvent(POPOUT_RETURN_EVENT, { detail: { scope: "graph-7" } }))
+    window.dispatchEvent(new CustomEvent(POPOUT_RETURN_EVENT, { detail: { scope: "graph-7" } }))
+    const ids = Object.values(tabs.tabGroups)
+      .flatMap((g) => g.tabIds)
+      .filter((id) => id === "attach:graph-7")
+    expect(ids).toHaveLength(1)
+    expect(tabs.tabGroups[tabs.focusedGroupId].activeId).toBe("attach:graph-7")
     wrapper.unmount()
   })
 })
