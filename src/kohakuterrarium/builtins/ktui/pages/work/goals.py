@@ -16,6 +16,7 @@ from kohakuterrarium.builtins.ktui.remote_drives import drive_service
 from kohakuterrarium.terrarium.drive.goal import build_goal_spec
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DrivePatch
+from kohakuterrarium.terrarium.drive.status_change import actor_text
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -24,10 +25,13 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 SHOWN = 12
+# What the pause key does, by what the goal accepts.
+RUN_ACTIONS = ("pause", "resume", "restart")
 USER = {"actor": ActorRef("user", "local"), "is_privileged": True}
 TARGETS = {
     "pause": DriveStatus.PAUSED,
     "resume": DriveStatus.ACTIVE,
+    "restart": DriveStatus.ACTIVE,
     "cancel": DriveStatus.CANCELLED,
 }
 
@@ -139,7 +143,7 @@ class Goals:
         known = {**USER, "expected_revision": record.revision}
         if action == "pause_resume":
             can = {a["id"] for a in enabled_actions(project_view(view))}
-            action = next((a for a in ("pause", "resume") if a in can), "")
+            action = next((a for a in RUN_ACTIONS if a in can), "")
             if not action:
                 raise ValueError("it can be neither paused nor resumed now")
         match action:
@@ -227,13 +231,15 @@ class GoalDetail(Detail):
             view = await service.get_drive(drive_id, **USER)
             progress = await service.list_drive_progress(drive_id, **USER)
             deliveries = await service.list_drive_deliveries(drive_id, **USER)
+            audit = await service.list_drive_audit(drive_id, **USER)
         except Exception as exc:
             self._draw([Text(f"goal not read: {exc}", tone="error")])
             return
         if view is None:
             self._draw([Text("this goal no longer exists", tone="muted")])
             return
-        self._draw(_body(view, progress, deliveries))
+        names = {cid: e.view.name for cid, e in self.shell.entries.items()}
+        self._draw(_body(view, progress, deliveries, _history(audit, names)))
 
     def _draw(self, parts: list) -> None:
         if parts == self._drawn:
@@ -245,7 +251,18 @@ class GoalDetail(Detail):
             self._nodes = [self.doc.add(part) for part in parts]
 
 
-def _body(view: Any, progress: list, deliveries: list) -> list:
+def _history(audit: list, names: dict[str, str]) -> list[str]:
+    """Every change of the status: when, from what to what, and by whom."""
+    changes = [a for a in audit if a.after_status not in (None, a.before_status)]
+    return [
+        f"{when(a.created_at)}  "
+        + (f"{a.before_status.value} → " if a.before_status else "")
+        + f"{a.after_status.value} · {actor_text(a.actor.format(), names)}"
+        for a in changes[-SHOWN:]
+    ]
+
+
+def _body(view: Any, progress: list, deliveries: list, history: list[str]) -> list:
     record = view.record
     spec = record.spec if isinstance(record.spec, dict) else {}
     parts: list[Any] = [Markdown(source=str(spec.get("objective") or record.title))]
@@ -268,7 +285,11 @@ def _body(view: Any, progress: list, deliveries: list) -> list:
         + (f" · {one_line(d.last_error, 60)}" if d.last_error else "")
         for d in deliveries[-SHOWN:]
     ]
-    for title, lines in (("Progress", notes), ("Deliveries", sent)):
+    for title, lines in (
+        ("Progress", notes),
+        ("Status", history),
+        ("Deliveries", sent),
+    ):
         if lines:
             parts.append(Text(title, bold=True))
             parts.append(Text("\n".join(reversed(lines))))

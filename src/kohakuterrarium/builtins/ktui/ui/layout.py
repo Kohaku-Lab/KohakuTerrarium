@@ -78,6 +78,9 @@ def _accordion(parent: Slot, node: dict, scope: dict) -> None:
     ui = parent.ui
     title = text(node.get("title"), scope)
     box = parent.add(Stack(gap=0))
+    if ui is not None and ui.line and ui.over:
+        box.add(Text(title, tone="muted"))
+        return
     if ui is None or ui.over:
         # open: what it holds could no longer be reached
         box.add(Text(spans=[{"text": "▾ ", "tone": "muted"}, *rich(title)]))
@@ -85,7 +88,8 @@ def _accordion(parent: Slot, node: dict, scope: dict) -> None:
         key = ui.key(node, scope)
         opened = ui.remembered(key, flag(node.get("open", False), scope))
         label = f"{'▾' if opened else '▸'} {title}"
-        head = box.add(Button(segments=[label], separator=" ", tone="text"))
+        tone = "muted" if ui.line else "text"
+        head = box.add(Button(segments=[label], separator=" ", tone=tone))
         ui.on_select(head.node, lambda _: ui.remember(key, not opened, draw=True))
         if not opened:
             return

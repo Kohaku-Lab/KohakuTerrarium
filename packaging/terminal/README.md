@@ -31,7 +31,7 @@ The one-line installers and what they download.
    installer's, whatever the user does in the setup.
 
 Afterwards `kt self-update` installs newer trees (and refreshes the launcher copy in
-`runtime/terminal/bootstrap`); `kt self-uninstall` removes the wrappers, the PATH line and the runtime.
+`runtime/terminal/bootstrap`); `kt self-uninstall` removes the wrappers, their PATH entry and the runtime.
 
 ## Releases
 

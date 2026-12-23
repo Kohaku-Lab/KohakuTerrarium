@@ -1,5 +1,5 @@
 <template>
-  <el-dialog :model-value="Boolean(report)" :title="t('resumeImages.title')" width="560px" :close-on-click-modal="false" :close-on-press-escape="false" :show-close="false">
+  <LaterDialog :model-value="Boolean(report)" :title="t('resumeImages.title')" width="560px" :close-on-click-modal="false" :close-on-press-escape="false" :show-close="false">
     <div v-if="report" class="space-y-3 text-sm text-warm-600 dark:text-warm-300">
       <p>{{ t("resumeImages.summary", report) }}</p>
       <p v-if="report.node">{{ t("resumeImages.worker", report) }}</p>
@@ -19,11 +19,12 @@
         <button v-if="canRepair" class="btn-primary" @click="finish('repair')">{{ t("resumeImages.replace") }}</button>
       </div>
     </template>
-  </el-dialog>
+  </LaterDialog>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+import LaterDialog from "@/components/common/dialog/LaterDialog.vue"
 import { useI18n } from "@/utils/i18n"
 import { installResumeImagesResolver } from "@/utils/resumeImages"
 

@@ -130,7 +130,8 @@ drive_id = view.record.drive_id
   传 `operator=True`，manager 把它当作一次显式的、经审计的提升——绝不当
   作 creature 特权。
 - 指派 **不是** 所有权。被指派了一个由别人拥有的 Drive 的 Creature 可以
-  读它、报告进度、并*提议*转换，但不能改写、取消、重新指派或退休它。
+  读它、报告进度、在它停下时让它继续、并*提议*完成，但不能改写、取消、
+  重新指派或退休它。
 
 ### 读、更新、转换
 
@@ -157,7 +158,7 @@ await service.transition_drive(
     drive_id, DriveStatus.PAUSED,
     expected_revision=view.record.revision, actor=operator,
 )
-await service.wake_drive(drive_id, actor=operator)     # 重新武装一个 waiting 的 Drive
+await service.wake_drive(drive_id, actor=operator)     # 立刻给一个回合；也会恢复或重新开始它
 
 # 仅追加的进度（不递增 revision）
 await service.report_drive_progress(
@@ -208,10 +209,10 @@ actor，并在每次调用上强制 owner / scope / ACL 与注册可用性，所
 | 工具 | 作用范围 | 它做什么 |
 |---|---|---|
 | `drive_create` | 每只 creature | 创建一个 **你拥有的** Drive，scope 到你并指派给你。 |
-| `drive_status` | 每只 creature | 列出你拥有 / 被指派的 Drive，或按 `drive_id` 取一个。 |
+| `drive_status` | 每只 creature | 列出你的与你底下 Creature 的 Drive，或按 `drive_id` 取一个。 |
 | `drive_update` | 每只 creature | CAS 更新一个你拥有的 Drive。 |
 | `drive_report` | 每只 creature | 向一个拥有或被指派的 Drive 追加进度 / 证据。 |
-| `drive_transition` | 每只 creature | 管理一个你拥有的 Drive，或对一个别人拥有、指派给你的 Drive 提议一次被允许的转换。 |
+| `drive_transition` | 每只 creature | 设置你的或你底下 Creature 的 Drive 的状态；让指派给你的 Drive 继续、等待或标为卡住；提议完成。 |
 | `group_drive` | 仅特权节点 | 创建图拥有的 Drive；在图内 assign / reassign / unassign、转移所有权、唤醒、退休、修复或重放死信。 |
 
 `group_drive` 是 [特权节点](../concepts/multi-agent/privileged-node.md)的

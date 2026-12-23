@@ -77,7 +77,7 @@ class Manage:
                     worker=worker,
                 )
             case "kt_send":
-                return await send(service, caller, book, targets, args)
+                return await send(service, reach, caller, book, targets, args)
             case "kt_change":
                 return await change(service, reach, caller, book, targets, args)
             case "kt_work":

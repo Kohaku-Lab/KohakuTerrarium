@@ -106,11 +106,16 @@ Creature。它从不从命令文本接受一个 actor 字符串，也不存自�
 `/goal resume` 唤醒下一个回合。传 `autonomy=continue_when_ready` 得到一个
 自行持续的 Goal。`/goal list` 列出聚焦 Creature 所在图里的所有存活 Goal
 并标出各自的受派者，所以派给其他 Creature 的 Goal 也看得见。
-`/goal resume` 重新激活一个 paused / waiting / blocked 的 Goal 然后唤醒它；
-对一个活跃的 manual Goal 它就只是唤醒。在仍有其他存活 Goal 时设置新 Goal
+`/goal resume` 让一个 paused / waiting / blocked 的 Goal 继续并给它一个回合；
+对一个活跃的 manual Goal 它就只是唤醒。加上 id，它也能把一个已取消的 Goal
+连同原有的一切重新开始。在仍有其他存活 Goal 时设置新 Goal
 会把那些 Goal 报告出来；每个 Creature 的活跃 Goal 上限由运行时强制执行，
-到达上限时命令会提示你先暂停或取消一个。特权 Creature 也可以恢复你暂停的
-Goal：这时你会在它的聊天里看到通知，它也会被告知要跟你说。
+到达上限时命令会提示你先暂停或取消一个。
+
+暂停、卡住或取消的 Goal，不论是谁停下的，都可以由你、受派的 Creature、团队里在
+它上面的 Creature，以及特权 Creature 让它继续。Goal 那一行会写出是谁、在什么
+时候做的，历史保留每一次变更，你也随时可以再暂停它。若是 Creature 让你停下的
+Goal 继续，它的聊天里会有一张卡片告诉你，系统也会请它说明原因。
 
 命令只是 UI。它调用 Python、HTTP、web 面板和通用 Drive 工具所调用的同一批
 `TerrariumService` 方法，所以一个通过 `/goal` 创建的 Goal 和用任何其他
@@ -144,7 +149,7 @@ Creature 的活。Creature 每回合收到的投影告诉它这是一份*持续�
 ### autonomy 驱动续跑（并没有 GoalRunner）
 
 - `manual` —— Goal 每次唤醒被推进一次然后等待；一个被授权的 actor 必须
-  再次唤醒它（`/goal resume`，或某个依赖变就绪）。
+  再次唤醒它（`/goal resume`、界面上的「继续」，或某个依赖变就绪）。
 - `continue_when_ready` —— 每次回合落定后注册项的就绪重新武装，于是通用
   Drive 分发器发出下一个普通 Drive 事件。续跑是分发器对就绪的反应，
   **而不是** 一个特殊的 agent 循环。
@@ -152,7 +157,7 @@ Creature 的活。Creature 每回合收到的投影告诉它这是一份*持续�
 ## 所有权
 
 谁拥有一个 Goal（以及谁可以完全管理它）取决于创建路径。所有权不是指派：
-受指派者推进工作；owner 控制记录。
+受指派者推进工作，也能让停下的 Goal 继续；owner 控制记录。
 
 | 创建路径 | 默认 owner | 默认受指派者 | 谁可以完全管理它 |
 |---|---|---|---|
@@ -205,8 +210,8 @@ Terrarium 从不判断目标是否真的达成。它只应用一个被授权、�
 
 这个暂停持续到你回来为止。你发给该生物的下一条消息（或一次编辑、重新
 生成）会恢复 Goal，并在该回合之后重新投递，所以停掉一次回复不会让 Goal
-悄悄终止。想让它保持停止，请自己用 `/goal pause` 暂停：显式暂停不会被
-自动恢复。`/goal resume`（或通用 Drive 界面上的唤醒）同样可以恢复它。
+悄悄终止。想让它保持停止，请自己用 `/goal pause` 暂停：你的下一条消息
+不会结束显式暂停。`/goal resume`（或通用 Drive 界面上的唤醒）同样可以恢复它。
 每个界面都会在对话记录里标出由 Drive 触发的回合的开始，带上
 Goal id 和投递原因，所以一个并非由用户输入开始的回合从不会悄无声息。
 

@@ -1,0 +1,29 @@
+# chat
+
+The door of one creature to chat apps. It knows no Gem; `studio/gems/places/` is the
+one who uses it now. The class of an app is a `ChatApp` (`modules/chat_app/base.py`)
+that a package declares under `chat_apps:`.
+
+```
+chat/
+├── apps.py          the apps that installed packages bring
+├── door.py          ChatDoor: links, places, `say`, what a setup shows
+├── wire.py          one live link: who is heard, new places, catching up, files
+├── inbox.py         messages become one turn; kept until it is answered; retries
+├── delivery.py      one place's share of the outbox, in order, each message once
+├── pieces.py        a long text as several messages or a file
+├── connections.py   one connection per bot in the process, shared
+├── conversation.py  what user and creature said, read from session events
+└── record.py        door.json
+```
+
+- A place is `mine` (it carries the whole conversation) or a `group` (only what is
+  sent there on purpose). Only the owner of the bot links a place, by a message to
+  the bot there.
+- In: a message is saved in `door.json` together with the position of its place, so a
+  crash finds either both or none. It stays there until its turn has ended. Its key is
+  the `pending_id` of the turn, which tells after a restart whether the session has it.
+- Out: `outbox.jsonl` holds each thing said once, by its `source`. Every place has its
+  own position in it. Before a message is sent, that is noted; when its fate is
+  unknown, `history()` is searched for it first.
+- The token is in the key store under `Link.token_name`, and nowhere else.

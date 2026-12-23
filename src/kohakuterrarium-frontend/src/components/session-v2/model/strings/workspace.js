@@ -48,6 +48,8 @@ export default {
     "ws.file.replace": "Replace",
     "ws.file.replaceText": "{name} exists already. Replace it?",
     "ws.file.uploading": "Uploading {name}…",
+    "ws.file.downloading": "Downloading {name}…",
+    "ws.file.lowSpace": "These files need {needed}, but the disk has only {free} left.",
     "ws.file.failed": "That did not work: {error}",
   },
   "zh-TW": {
@@ -98,6 +100,8 @@ export default {
     "ws.file.replace": "取代",
     "ws.file.replaceText": "{name} 已經存在。要取代嗎？",
     "ws.file.uploading": "正在上傳 {name}…",
+    "ws.file.downloading": "正在下載 {name}…",
+    "ws.file.lowSpace": "這些檔案需要 {needed}，但磁碟只剩 {free}。",
     "ws.file.failed": "操作失敗：{error}",
   },
   "zh-CN": {
@@ -148,6 +152,8 @@ export default {
     "ws.file.replace": "替换",
     "ws.file.replaceText": "{name} 已经存在。要替换吗？",
     "ws.file.uploading": "正在上传 {name}…",
+    "ws.file.downloading": "正在下载 {name}…",
+    "ws.file.lowSpace": "这些文件需要 {needed}，但磁盘只剩 {free}。",
     "ws.file.failed": "操作失败：{error}",
   },
   ja: {
@@ -200,6 +206,9 @@ export default {
     "ws.file.replace": "置き換える",
     "ws.file.replaceText": "{name} はすでにあります。置き換えますか？",
     "ws.file.uploading": "{name} をアップロード中…",
+    "ws.file.downloading": "{name} をダウンロードしています…",
+    "ws.file.lowSpace":
+      "これらのファイルには {needed} 必要ですが、ディスクの空きは {free} だけです。",
     "ws.file.failed": "うまくいきませんでした：{error}",
   },
   ko: {
@@ -250,6 +259,8 @@ export default {
     "ws.file.replace": "바꾸기",
     "ws.file.replaceText": "{name}이(가) 이미 있습니다. 바꿀까요?",
     "ws.file.uploading": "{name} 업로드 중…",
+    "ws.file.downloading": "{name} 다운로드 중…",
+    "ws.file.lowSpace": "이 파일들에는 {needed}가 필요하지만 디스크에 {free}만 남아 있습니다.",
     "ws.file.failed": "실패했습니다: {error}",
   },
   de: {
@@ -303,6 +314,9 @@ export default {
     "ws.file.replace": "Ersetzen",
     "ws.file.replaceText": "{name} gibt es schon. Ersetzen?",
     "ws.file.uploading": "{name} wird hochgeladen…",
+    "ws.file.downloading": "{name} wird heruntergeladen …",
+    "ws.file.lowSpace":
+      "Diese Dateien brauchen {needed}, auf dem Datenträger sind aber nur {free} frei.",
     "ws.file.failed": "Das hat nicht geklappt: {error}",
   },
 }
