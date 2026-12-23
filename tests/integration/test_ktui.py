@@ -7,6 +7,7 @@ real ``Agent`` on a ``ScriptedLLM`` inside a real ``Terrarium``.
 
 import asyncio
 import json
+import logging
 import re
 import socket
 import sys
@@ -134,8 +135,8 @@ def _printer(folder: Path) -> str:
 
 
 async def _go_on_there(url: str, session_id: str) -> None:
-    """Inline, a session shown after another one begins with the creature's name; the name
-    is not written again when the link comes back."""
+    """Inline, a session shown after another one begins with the creature's name. Nothing
+    was said in it yet: the name is all of it, also when the link comes back."""
     app = App(backend="test", size=(100, 30), interrupt="event", mode="inline")
     session = RemoteSession(url, session_id)
     await session.open()
@@ -160,8 +161,8 @@ async def _go_on_there(url: str, session_id: str) -> None:
         app.sync()
         shown = [line for line in app.history() if line.strip()]
         name = f"── {creature.name} ──"
-        assert name in shown[0], shown
-        assert sum(name in line for line in shown) == 1, shown
+        dividers = [line for line in shown if line.rstrip().endswith(" ──")]
+        assert len(dividers) == 1 and name in dividers[0] == shown[0], shown
     finally:
         shell.exit()
         await asyncio.wait_for(run, 10)
@@ -350,10 +351,13 @@ async def _read_records(shell: KtuiShell, app: App) -> None:
     assert "small record" not in "\n".join(app.screen()), "the calls only"
     app.inject({"key": "right"})
     await says("this terminal")
+    # a server is another process, whose lines are not among those of this terminal
+    logging.getLogger("kohakuterrarium").removeHandler(shell.chrome.logs)
+    shell.chrome.logs.add("12:00:00 W earlier: a line before it")
     shell.chrome.logs.add("12:00:00 W probe: one more line")
     await says("from   probe", "one more line")
     app.inject({"key": "up"})
-    await _until(lambda: "from   probe" not in "\n".join(app.screen()), "the one above")
+    await says("from   earlier")
     held = shell.chrome.pages.debug.record()
     shell.chrome.logs.add("12:00:01 W probe: and another")
     await says("warning probe: and")

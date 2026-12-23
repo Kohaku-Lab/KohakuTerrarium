@@ -16,7 +16,10 @@ from kohakuterrarium.terrarium.multi_node.record import (
     Link,
     record_of,
 )
-from kohakuterrarium.terrarium.multi_node.replication import local_broadcast_adapter
+from kohakuterrarium.terrarium.multi_node.replication import (
+    local_broadcast_adapter,
+    unsubscribe,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -65,10 +68,12 @@ async def learn_bridges(
 async def hear_again(service: "MultiNodeTerrariumService") -> None:
     """Pass channels on again between graphs that run again and the others.
 
-    What a graph heard, and who heard it, ends with the process it ran in. Channels
-    and creatures that were removed meanwhile go first.
+    What a graph heard, and who heard it, ends with the process it ran in; and one
+    that was away knows nothing of a team that changed. Channels and creatures that
+    were removed meanwhile go first.
     """
     await carry_out(service)
+    await _end_subscriptions(service)
     record = record_of(service)
     waiting = record.unheard
     adapter = await local_broadcast_adapter(service) if waiting else None
@@ -99,6 +104,17 @@ async def hear_again(service: "MultiNodeTerrariumService") -> None:
             logger.exception("a channel between nodes is not heard", bridge=str(bridge))
         else:
             waiting.discard(bridge)
+
+
+async def _end_subscriptions(service: "MultiNodeTerrariumService") -> None:
+    """End what machines that were away still hear of graphs of another team now."""
+    record = record_of(service)
+    for key, target_graph in list(record.unended.items()):
+        if not set(key[:2]) <= set(service.connected_nodes()):
+            continue
+        del record.unended[key]
+        if key not in service._cross_subs and key not in record.subscriptions:
+            await unsubscribe(service, key, target_graph)
 
 
 __all__ = ["Bridge", "hear_again", "learn_bridges"]

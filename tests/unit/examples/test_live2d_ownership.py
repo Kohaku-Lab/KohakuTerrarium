@@ -20,16 +20,19 @@ from examples.packages.live2d_pet.kt_live2d.ownership import (
 )
 from kohakuterrarium import Terrarium
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
 
-async def test_controller_transfer_expiry_and_stale_release_preserve_agent_work():
+async def test_controller_transfer_expiry_and_stale_release_preserve_agent_work(
+    pet_node,
+):
     async with Terrarium() as engine:
         creature = await engine.add_creature(
             AgentConfig(name="worker"), llm=ScriptedLLM([]), start=False
         )
-        service = LocalTerrariumService(engine)
+        service, node = LocalTerrariumService(engine), pet_node(engine)
         first = claim_controller(engine, "first", "claim")
         assert creature.agent.registry.get_tool("l2d") is None
         request = Binding(
@@ -39,12 +42,12 @@ async def test_controller_transfer_expiry_and_stale_release_preserve_agent_work(
             sessionId=creature.graph_id,
             creatureId=creature.creature_id,
         )
-        await bind(request, service)
+        await bind(request, node, service)
         original_tool = creature.agent.registry.get_tool("l2d")
         for operation in ("claim", "renew", "takeover"):
             with pytest.raises(HTTPException) as error:
                 await update_controller(
-                    ControllerRequest(client="second", operation=operation), service
+                    ControllerRequest(client="second", operation=operation), node
                 )
             assert error.value.status_code == 409
         second = claim_controller(engine, "second", "takeover", first["token"])
@@ -53,8 +56,8 @@ async def test_controller_transfer_expiry_and_stale_release_preserve_agent_work(
         assert (
             await original_tool.execute({"operation": "perform", "action": "nod"})
         ).error
-        with pytest.raises(HTTPException, match="Controller changed"):
-            await bind(request, service)
+        with pytest.raises(ConflictError, match="Controller changed"):
+            await bind(request, node, service)
         claim_controller(engine, "first", "release", first["token"])
         assert controller_view(engine) == second
         claim_controller(engine, "second", "renew", second["token"])
@@ -66,7 +69,7 @@ async def test_controller_transfer_expiry_and_stale_release_preserve_agent_work(
         assert creature.agent.llm.call_count == 0
 
 
-async def test_inflight_resolution_cannot_bind_after_controller_transfer():
+async def test_inflight_resolution_cannot_bind_after_controller_transfer(pet_node):
     entered, resume = asyncio.Event(), asyncio.Event()
 
     class DelayedService(LocalTerrariumService):
@@ -89,14 +92,15 @@ async def test_inflight_resolution_cannot_bind_after_controller_transfer():
                     sessionId=creature.graph_id,
                     creatureId=creature.creature_id,
                 ),
+                pet_node(engine),
                 DelayedService(engine),
             )
         )
         try:
-            await entered.wait()
+            await asyncio.wait_for(entered.wait(), 5)
             second = claim_controller(engine, "second", "takeover", first["token"])
             resume.set()
-            with pytest.raises(HTTPException, match="Controller changed"):
+            with pytest.raises(ConflictError, match="Controller changed"):
                 await task
             assert engine not in bindings
             assert creature.agent.registry.get_tool("l2d") is None

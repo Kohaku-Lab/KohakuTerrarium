@@ -52,6 +52,7 @@ class SessionActivityMixin:
         CHANGED_EVENT: "_handle_already_recorded",
         # Shown while it lasts; ``tool_wait`` keeps how long it took.
         "tool_waiting": "_skip_activity",
+        "tool_window": "_skip_activity",
         "event_queue": "_skip_activity",
     }
 

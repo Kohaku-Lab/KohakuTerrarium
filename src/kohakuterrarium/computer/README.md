@@ -17,6 +17,8 @@ chosen places, for every creature. Without a place no creature has the tools.
 | `desks.py` | the desks that are kept, whose they are now, and deleting those of a session |
 | `linux/` | the Linux screen; `hand/` runs beside it, `system/` is the recipe of the desktop; the places are `docker/`, `wsl/` and `direct/` |
 | `android/` | virtual phones; `sdk/` gets Google's programs, `phone/` starts, copies and reaches the phones, `hand/` has mouse and keyboard |
+| `windows/` | programs of the user's Windows behind their own windows; `hand/` holds them, `package.py` gets the driver |
+| `shared/` | getting files, and talking to a program beside a screen |
 | `settings.py`, `access.py` | the user's choice; how a tool finds the session |
 
 The package imports only `errors` and `utils` (`scripts/dep_graph.py`). The
@@ -79,6 +81,37 @@ A desk is a virtual phone in Google's emulator, without a window and without sou
 - **Acceleration** is looked for before anything is fetched: Windows Hypervisor Platform,
   or `/dev/kvm`. Tried on Windows x64 only; Linux and macOS are written after Google's
   lists and not tried.
+
+## Windows programs in the background
+
+`windows.background` has one process for each desk, `windows/hand/`. It speaks the same
+lines as the hand of a Linux screen. The screen is a part of the first monitor, and the
+picture is put together from the windows of the desk alone.
+
+- **Whose windows.** The hand is in a Windows job with everything it starts. A window
+  belongs to the desk when its process is in the job, or when it is one of the user's
+  that `computer_look` was asked for by title. The user's are never moved; they are drawn
+  on the desk, smaller when they do not fit.
+- **Beside the user.** `hand/user.py` tells typing and clicks from the time of the last
+  input, the pointer, the mouse button and the front window, without hooks and without
+  reading a key. A step for the window the user works in is not done; `steps/beside.py`
+  asks again until they have stopped for two seconds.
+- **The end.** `hand/leaving.py` asks its own windows to close. One that stays open, as
+  it asks about unsaved work, is let go of the job and its task bar button flashes; the
+  other programs end with the hand. It runs also when KT itself ends.
+- **Which is on top** for the creature is kept in `hand/desk.py`; on the monitor all of
+  them lie behind the user's.
+- **The front.** `FrontGuard` looks 60 times a second and gives the front back when a
+  program of the desk took it without an input of the user.
+- **The driver** is cua-driver (MIT) in one fixed version, fetched with its checksum. It
+  is only told to work in the background, its telemetry and update check are off, and its
+  settings are never saved, as they lie in the home folder.
+- **Honest results.** An action the driver refused is told with what to use instead. One
+  it lost, such as a click that opens a dialog, counts as done when the windows or the
+  picture changed; otherwise the creature is told that nobody knows.
+- **Not tried with real windows** through this code. The driver was tried with Krita and
+  Notepad on Windows 11; the hand, the job and the driver together were run without any
+  program that opens a window.
 
 ## The program beside a Linux screen
 

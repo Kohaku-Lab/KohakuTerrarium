@@ -54,9 +54,11 @@ def replay(
     ``branch_view`` (the latest of every turn without one). ``until`` = (turn, keep its
     messages) stops at that turn: an edit redraws up to the message it replaces, a retry up to
     and with the message it answers again and those that joined it. ``running``: the last turn
-    goes on, so its reply and its calls stay open."""
+    goes on, so its reply and its calls stay open. ``dividers`` frame what was said, if
+    anything was."""
     if not events:
         return
+    dividers = dividers and any(event.get("type") in SAID_KINDS for event in events)
     events = dedupe_adjacent_duplicate_events(events)
     live = select_live_event_ids(events, branch_view=branch_view)
     view.versions = _versions(events, branch_view)
@@ -105,6 +107,7 @@ SPOKEN_KINDS = (
     "trigger_fired",
     "activity:wire_inbound",
 )
+SAID_KINDS = (*SPOKEN_KINDS, "text", "text_chunk")
 # a resumed (or redrawn) history shows its last turns; the older ones load on demand
 RESUME_TURNS = 40
 
