@@ -255,3 +255,15 @@ it("stays with what was written when the server refuses", async () => {
   expect(wrapper.emitted("made")).toBeUndefined()
   expect(part("gem-name").element.value).toBe("Ruby")
 })
+
+it("says that KT has no model and leads to where it gets one", async () => {
+  config.model = ""
+  await open()
+  expect(part("gem-no-model").find("a").attributes("href")).toBe(
+    "/?open=settings/setup/first-model",
+  )
+  wrapper.unmount()
+  config.model = "claude/claude-opus-5-6"
+  await open()
+  expect(part("gem-no-model").exists()).toBe(false)
+})

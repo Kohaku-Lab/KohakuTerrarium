@@ -42,7 +42,9 @@ class GemTool(BaseTool):
         desk = self._plugin.desk()
         if desk is None:
             return ToolResult(error="This creature is not a Gem of a running KT server")
-        outcome = await desk.call(self.tool_name, dict(args or {}))
+        # The text formats add the body of a call under this name.
+        given = {key: value for key, value in (args or {}).items() if key != "content"}
+        outcome = await desk.call(self.tool_name, given)
         if outcome.failed:
             return ToolResult(error=outcome.text, exit_code=1)
         return ToolResult(output=outcome.text, exit_code=0)
