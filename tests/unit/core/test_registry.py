@@ -93,29 +93,6 @@ class TestToolsPrompt:
         assert "- b: beta" in out
 
 
-# ── Registry — commands ──────────────────────────────────────────
-
-
-class TestRegistryCommands:
-    def test_register_and_get(self):
-        r = Registry()
-
-        def handler():
-            return "ok"
-
-        r.register_command("read", handler)
-        assert r.get_command("read") is handler
-
-    def test_unknown_command_none(self):
-        assert Registry().get_command("nope") is None
-
-    def test_list_commands(self):
-        r = Registry()
-        r.register_command("a", lambda: 1)
-        r.register_command("b", lambda: 2)
-        assert set(r.list_commands()) == {"a", "b"}
-
-
 # ── Registry — subagents ─────────────────────────────────────────
 
 
@@ -207,11 +184,9 @@ class TestClear:
         r = Registry()
         r.register_tool(_FakeTool(name="t"), origin=ToolOrigin("runtime"))
         r.set_tool_enabled("t", False)
-        r.register_command("c", lambda: 1)
         r.register_subagent("s", object())
         r.clear()
         assert r.list_tools() == []
-        assert r.list_commands() == []
         assert r.list_subagents() == []
         assert r.get_origin("t") is None
         assert r.disabled_tools == frozenset()

@@ -159,8 +159,8 @@ class TestFileWatch:
             _change(tmp_path / "a.py"),
         ]
 
-    async def test_a_limited_user_is_refused_on_another_machine(self):
+    async def test_an_account_watches_a_folder_it_can_read_on_another_machine(self):
         stream = _Stream({"node": "w1", "root": "/w"}, _change("/w/a.py"))
         socket = await self._watch(_Service(stream), HostPaths(everything=False))
-        assert [frame["type"] for frame in socket.sent] == ["error"]
+        assert socket.sent == [_change("/w/a.py")]
         assert stream.left

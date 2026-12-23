@@ -1,6 +1,6 @@
 """Per-agent registration of tools, commands, and sub-agents."""
 
-from typing import Any, Callable, TypeVar
+from typing import Any, TypeVar
 
 from kohakuterrarium.modules.tool.base import Tool, ToolInfo
 from kohakuterrarium.modules.tool.origin import BUILTIN_ORIGIN, ToolOrigin
@@ -24,7 +24,6 @@ class Registry:
         self._tool_origins: dict[str, ToolOrigin] = {}
         self._disabled_tools: set[str] = set()
         self._subagents: dict[str, Any] = {}  # SubAgent type defined later
-        self._commands: dict[str, Any] = {}  # Command handlers
 
     def register_tool(self, tool: Tool, origin: ToolOrigin | None = None) -> None:
         """Register a tool instance; ``origin`` defaults to ``builtin``."""
@@ -88,23 +87,6 @@ class Registry:
             lines.append(info.to_prompt_line())
         return "\n".join(lines)
 
-    def register_command(
-        self,
-        command_name: str,
-        handler: Callable[..., Any],
-    ) -> None:
-        """Register a framework command handler."""
-        self._commands[command_name] = handler
-        logger.debug("Registered command", command_name=command_name)
-
-    def get_command(self, command_name: str) -> Callable[..., Any] | None:
-        """Get command handler by name."""
-        return self._commands.get(command_name)
-
-    def list_commands(self) -> list[str]:
-        """List all registered command names."""
-        return list(self._commands.keys())
-
     def register_subagent(self, subagent_name: str, subagent: Any) -> None:
         """Register a sub-agent."""
         self._subagents[subagent_name] = subagent
@@ -129,4 +111,3 @@ class Registry:
         self._tool_origins.clear()
         self._disabled_tools.clear()
         self._subagents.clear()
-        self._commands.clear()

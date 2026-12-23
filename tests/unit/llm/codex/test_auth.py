@@ -21,7 +21,6 @@ from kohakuterrarium.llm.codex.auth import (
     CodexTokens,
     _build_auth_url,
     _generate_pkce,
-    _is_headless,
 )
 
 
@@ -133,23 +132,6 @@ class TestBuildAuthURL:
         assert qs["response_type"] == ["code"]
         assert qs["scope"] == [SCOPE]
         assert "offline_access" in SCOPE
-
-
-class TestIsHeadless:
-    def test_ssh_client_env_means_headless(self, monkeypatch):
-        monkeypatch.setenv("SSH_CLIENT", "1.2.3.4 5678 22")
-        assert _is_headless() is True
-
-    def test_ssh_tty_env_means_headless(self, monkeypatch):
-        monkeypatch.delenv("SSH_CLIENT", raising=False)
-        monkeypatch.setenv("SSH_TTY", "/dev/pts/0")
-        assert _is_headless() is True
-
-    def test_display_present_means_not_headless(self, monkeypatch):
-        monkeypatch.delenv("SSH_CLIENT", raising=False)
-        monkeypatch.delenv("SSH_TTY", raising=False)
-        monkeypatch.setenv("DISPLAY", ":0")
-        assert _is_headless() is False
 
 
 # ── codex resolver hook (worker mode) ───────────────────────────────

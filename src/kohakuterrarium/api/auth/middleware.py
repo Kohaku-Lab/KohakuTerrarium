@@ -8,7 +8,6 @@ Loopback bypass affects only this host-token layer; admin and user checks still 
 import hashlib
 import hmac
 import secrets
-from typing import Any, Awaitable, Callable
 from urllib.parse import unquote
 
 from starlette.requests import HTTPConnection
@@ -286,15 +285,6 @@ async def _reject(scope: Scope, send: Send) -> None:
         await send(
             {"type": "websocket.close", "code": 4401, "reason": "host token required"}
         )
-
-
-# Keep ASGI typing aliases local to the auth adapter surface.
-_ASGIApp = ASGIApp
-_Receive = Receive
-_Send = Send
-_Awaitable = Awaitable
-_Callable = Callable
-_Any = Any
 
 
 __all__ = ["HostTokenMiddleware", "host_cookie", "sends_host_token"]

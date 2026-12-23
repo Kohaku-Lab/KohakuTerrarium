@@ -559,21 +559,6 @@ class Controller:
                 materialized.append(part)
         return materialized
 
-    def _persist_image_part(self, part: ImagePart) -> ImagePart:
-        """Persist a data-URL image and return a session-backed part.
-
-        Without a session store, or for an unrecognized URL, the original part
-        is retained so ephemeral agents do not lose generated content.
-        """
-        rewritten = materialize_image_part(
-            part,
-            getattr(self, "session_store", None),
-            subdir="generated_images",
-            stem_hint=part.source_name,
-            elide_without_store=False,
-        )
-        return rewritten if isinstance(rewritten, ImagePart) else part
-
     async def _run_text_completion(
         self, messages: list[dict]
     ) -> AsyncIterator[ParseEvent]:
