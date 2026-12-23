@@ -1,0 +1,121 @@
+"""Unit tests for ``session_index.pearls``: the pearls of many sessions."""
+
+import pytest
+
+from kohakuterrarium.session.pearls.record import new_version
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.session_index import pearls as pearls_mod
+from kohakuterrarium.studio.persistence.session_index.joined import JoinedIndex
+from kohakuterrarium.studio.persistence.session_index.pearls import collect_pearls
+from kohakuterrarium.studio.persistence.session_index.reconcile import reconcile
+from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
+
+
+@pytest.fixture
+def shelf(tmp_path, monkeypatch):
+    """A session folder with its index, and the names of the files that were read."""
+    index = SessionIndex(tmp_path / ".kt-index.kvault")
+    read = []
+    real = pearls_mod.pearls_of_file
+
+    def counted(path):
+        read.append(path.stem)
+        return real(path)
+
+    monkeypatch.setattr(pearls_mod, "pearls_of_file", counted)
+
+    class Folder:
+        reads = read
+
+        def keep(self, name, title, active):
+            store = SessionStore(tmp_path / f"{name}.kohakutr")
+            if not store.load_meta().get("session_id"):
+                store.init_meta(name, "agent", "", str(tmp_path), ["alice"])
+            rel = f"pearls/docs/{title}.md"
+            store.write_artifact(rel, title.encode())
+            version = new_version(
+                f"p-{name}", "doc", title, rel, media_type="text/markdown"
+            )
+            store.append_event("alice", "pearl_version", version, turn_index=1)
+            store.meta["last_active"] = active
+            store.close(update_status=False)
+
+        def titles(self, seconds=60.0):
+            read.clear()
+            reconcile(index, tmp_path)
+            found = collect_pearls(JoinedIndex((index, None)), seconds=seconds)
+            assert set(found.sessions) == {one["session"] for one in found.pearls}
+            return [one["title"] for one in found.pearls], found.unread
+
+        def remove(self, name):
+            (tmp_path / f"{name}.kohakutr").unlink()
+
+    folder = Folder()
+    folder.index = index
+    yield folder
+    index.close()
+
+
+def test_a_file_is_read_once_per_change_and_leaves_with_its_session(shelf):
+    shelf.keep("a", "One", "2026-01-01")
+    shelf.keep("b", "Two", "2026-01-02")
+    assert shelf.titles() == (["Two", "One"], 0)
+    assert shelf.reads == ["b", "a"]
+    assert shelf.titles() == (["Two", "One"], 0)
+    assert shelf.reads == []
+
+    shelf.keep("a", "One again", "2026-01-03")
+    assert shelf.titles() == (["One again", "Two"], 0)
+    assert shelf.reads == ["a"]
+
+    shelf.remove("a")
+    assert shelf.titles() == (["Two"], 0)
+    assert shelf.index.known_pearls("a.kohakutr") is None
+
+
+def test_asking_again_goes_on_with_what_did_not_fit(shelf):
+    for day, name in enumerate("abc", start=1):
+        shelf.keep(name, name.upper(), f"2026-01-0{day}")
+    seen = [shelf.titles(seconds=0) for _ in range(4)]
+    assert [unread for _, unread in seen] == [2, 1, 0, 0]
+    assert [sorted(titles) for titles, _ in seen] == [
+        ["C"],
+        ["B", "C"],
+        ["A", "B", "C"],
+        ["A", "B", "C"],
+    ]
+
+
+def test_a_session_that_always_changes_does_not_hold_up_the_others(shelf):
+    shelf.keep("live", "0", "2026-01-09")
+    assert shelf.titles() == (["0"], 0)
+    for day, name in enumerate("ab", start=1):
+        shelf.keep(name, name.upper(), f"2026-01-0{day}")
+    reads = []
+    for turn in range(1, 4):
+        shelf.keep("live", str(turn), "2026-01-09")
+        shelf.titles(seconds=0)
+        reads += shelf.reads
+    assert reads == ["b", "a", "live"]
+
+
+def test_an_unreadable_file_keeps_its_known_pearls_and_is_tried_again(
+    shelf, monkeypatch
+):
+    shelf.keep("a", "One", "2026-01-01")
+    assert shelf.titles() == (["One"], 0)
+    shelf.keep("a", "Two", "2026-01-02")
+    counted = pearls_mod.pearls_of_file
+
+    def broken(path):
+        shelf.reads.append(path.stem)
+        raise OSError("busy")
+
+    monkeypatch.setattr(pearls_mod, "pearls_of_file", broken)
+    assert (shelf.titles(), shelf.reads) == ((["One"], 0), ["a"])
+    assert (shelf.titles(), shelf.reads) == ((["One"], 0), [])
+    monkeypatch.setattr(pearls_mod, "pearls_of_file", counted)
+    monkeypatch.setattr(pearls_mod, "RETRY_SECONDS", 0)
+    later = pearls_mod.time.time() + 601
+    monkeypatch.setattr(pearls_mod.time, "time", lambda: later)
+    assert shelf.titles() == (["Two"], 0)

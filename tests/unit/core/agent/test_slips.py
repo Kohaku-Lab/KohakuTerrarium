@@ -68,6 +68,39 @@ async def test_a_slip_of_a_branch_that_is_left_is_dropped(agent, tmp_path):
     agent.session_store.close()
 
 
+async def test_a_lasting_slip_waits_while_the_session_is_closed(tmp_path):
+    def build(store):
+        agent = Agent(
+            AgentConfig(name="a", system_prompt="s"),
+            llm=ScriptedLLM(["ok"]),
+            input_module=NoneInput(),
+            output_module=OutputRecorder(),
+        )
+        agent.attach_session_store(store)
+        return agent
+
+    path = tmp_path / "s.kohakutr"
+    store = SessionStore(path)
+    before = build(store)
+    before.add_slip("gone with the program", source="memory", key="g")
+    before.add_slip("old", source="canvas", key="p", lasting=True)
+    kept = before.add_slip("changed", source="canvas", key="p", lasting=True)
+    store.close()
+
+    store = SessionStore(path)
+    after = build(store)
+    assert after.waiting_slip("canvas", "p").id == kept
+    after.attach_session_store(store)
+    async with after:
+        await after.run("hello")
+        assert _last(after) == "changed\n\nhello"
+    store.close()
+
+    store = SessionStore(path)
+    assert build(store).waiting_slip("canvas", "p") is None
+    store.close()
+
+
 async def test_a_plugin_adds_under_its_own_name(agent):
     context = PluginContext(_host_agent=agent, _plugin_name="recall")
     gone = context.add_slip("gone")
