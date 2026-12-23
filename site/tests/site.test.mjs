@@ -188,11 +188,11 @@ test('in the family tree each creature says what is its own', async () => {
   assert.equal(sheet('root').split('<dd>dropped').length - 1, 2)
 })
 
-test('the session page has the six moments, with screens in both themes', async () => {
+test('the session page has the seven moments, with screens in both themes', async () => {
   for (const code of LANGUAGES) {
     const page = await read(`${code}/examples/session.html`)
-    assert.equal(page.split('<article data-states=').length - 1, 6)
-    for (const name of ['graph', 'chat', 'gate']) for (const theme of ['light', 'dark']) {
+    assert.equal(page.split('<article data-states=').length - 1, 7)
+    for (const name of ['graph', 'graph-phone', 'workspace', 'workspace-phone', 'chat', 'chat-phone', 'canvas', 'canvas-phone', 'gate']) for (const theme of ['light', 'dark']) {
       const address = pick(page, new RegExp(`class="when-${theme}" src="/([^"]*${name}-${theme}[^"]*)"`))
       assert.ok(files.has(address), `${code} ${name} ${theme}`)
     }

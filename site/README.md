@@ -20,7 +20,7 @@ a page added to its sidebar also goes into the one here, which `npm test` checks
 | `src/data/replays.mjs` | what the examples play of the recordings: fewer steps, shorter sentences, the recorded order |
 | `src/data/family.mjs` | the family tree: what each creature has and what is its own |
 | `src/snippets/`, `src/data/printed.json` | the code on the build page, and what it prints |
-| `src/data/terminal.json`, `src/assets/` | recorded screens: terminal cells and pictures |
+| `src/data/terminal.json`, `src/assets/session/` | recorded screens: terminal cells, and pictures of a computer and a phone |
 | `src/client/`, `src/styles/` | browser scripts and styles, one of each for a page; `site.css` is shared |
 | `src/graph/` | the graph: creatures, channels and wires, the terrariums around them and the water in them |
 | `../art/creatures/` | draws the creatures; it knows nothing of this site |
@@ -51,7 +51,7 @@ release, so they never need a deploy.
   short, the first piece of code for a developer, the family tree and a creature that writes
   a creature.
 - `/{lang}/examples` has the six examples: a large picture of each, who is in it, how to start it.
-- `/{lang}/examples/session` is one session from start to end: a timeline of the same story, then six
+- `/{lang}/examples/session` is one session from start to end: a timeline of the same story, then seven
   recorded moments on terminal, browser and phone.
 - `/{lang}/build` is KT as a foundation: what stands on which layer, the body of a creature,
   code for eleven jobs, and the places that take one's own code.

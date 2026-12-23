@@ -13,34 +13,28 @@ const MOMENTS = [
   ['+13 s', 'idle waiting idle'],
   ['+30 s', 'working idle working'],
   ['', 'idle idle idle'],
+  ['', 'idle idle idle'],
 ]
-const DIFF = [
-  ['5', '', 'def to_csv(rows):'],
-  ['6', '', '    out = io.StringIO()'],
-  ['7', 'del', '    csv.writer(out).writerows(rows)'],
-  ['7', 'add', '    csv.writer(out, lineterminator="\\n").writerows(rows)'],
-  ['8', '', '    return out.getvalue()'],
-]
-
-/** The page with one session, in one language: the timeline, then six recorded moments on every screen. */
+/** The page with one session, in one language: the timeline, then seven recorded moments on every screen. */
 export function session({ code, asset }) {
   const t = wordsFor(code)
   const gap = code === 'en' ? ' ' : ''
-  /** The recordings exist in English and Traditional Chinese. */
-  const taken = code === 'en' ? 'en' : 'zh'
-  const picture = (name, width, height, className) => `<div class="shot ${className}">${['light', 'dark'].map((theme) => `<img class="when-${theme}" src="${asset(`./assets/${name}-${theme}-${taken}.webp`)}" alt="${plain(t(`alt.${name}`))}" width="${width}" height="${height}" loading="lazy" decoding="async">`).join('')}</div>`
+  const picture = (name, width, height, className) => `<div class="shot ${className}">${['light', 'dark'].map((theme) => `<img class="when-${theme}" src="${asset(`./assets/session/${name}-${theme}-${code}.webp`)}" alt="${plain(t(`alt.${name}`))}" width="${width}" height="${height}" loading="lazy" decoding="async">`).join('')}</div>`
+  /** One moment as the browser on a computer shows it, and for a narrow screen as a phone shows it. */
+  const both = (name, height = 850) => picture(name, 1360, height, 'broad') + picture(`${name}-phone`, 390, 844, 'phone slim')
   const screen = (name) => {
     const label = plain(t(`alt.tty.${name}`))
-    return terminal(screens[`${name}.${taken}`], label, 'wide') + terminal(screens[`${name}-n.${taken}`], label, 'slim')
+    return terminal(screens[`${name}.${code}`], label, 'wide') + terminal(screens[`${name}-n.${code}`], label, 'slim')
   }
   const review = recordings.swe_team[code].find(([, kind, , channel]) => kind === 'send' && channel === 'feedback')
   const parts = [
     `${command('kt-ui --daemon @kt-biome/terrariums/swe_team', t)}${screen('ask')}`,
-    `<figure>${picture('graph', 1360, 850, 'broad')}<figcaption>${t('ses.2.c')}</figcaption></figure>`,
-    `<div class="review"><blockquote><b>reviewer</b> <code>#feedback</code><p>${escape(review[4])}</p></blockquote><figure class="diff"><figcaption>orders/export.py</figcaption><pre tabindex="0">${DIFF.map(([line, kind, text]) => `<span${kind ? ` class="${kind}"` : ''} data-line="${line}">${escape(text)}</span>`).join('')}</pre></figure></div>`,
-    `<div class="pair"><figure>${picture('gate', 390, 844, 'phone')}<figcaption>${t('ses.4.a')}</figcaption></figure><figure>${terminal(screens[`gate.${taken}`], plain(t('ses.4.b')))}<figcaption>${t('ses.4.b')}</figcaption></figure></div>`,
-    `<figure>${picture('chat', 1360, 850, 'broad')}</figure>`,
+    `<figure>${both('graph', 700)}<figcaption>${t('ses.2.c')}</figcaption></figure>`,
+    `<div class="review"><blockquote><b>reviewer</b> <code>#feedback</code><p>${escape(review[4])}</p></blockquote><figure>${both('workspace')}<figcaption class="wide">${t('ses.3.c')}</figcaption><figcaption class="slim">${t('ses.3.d')}</figcaption></figure></div>`,
+    `<div class="pair"><figure>${picture('gate', 390, 844, 'phone')}<figcaption>${t('ses.4.a')}</figcaption></figure><figure>${terminal(screens[`gate.${code}`], plain(t('ses.4.b')))}<figcaption>${t('ses.4.b')}</figcaption></figure></div>`,
+    `<figure>${both('chat')}</figure>`,
     `${command('kt-ui resume --last', t)}${screen('back')}`,
+    `<figure>${both('canvas')}</figure>`,
   ]
   const moments = MOMENTS.map(([time, states], i) => `<article data-states="${states}"><header><time>${time || t('ses.later')}</time><h3>${t(`ses.${i + 1}`)}</h3><p>${t(`ses.${i + 1}.p`)}</p></header>${parts[i]}</article>`)
 

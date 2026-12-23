@@ -299,17 +299,17 @@ path.birth {
   text-decoration: none;
 }
 
-.tty.slim {
+.slim {
   display: none;
 }
 
 .review {
   display: grid;
   gap: 16px;
-  max-width: 54rem;
 }
 
 .review blockquote {
+  max-width: 54rem;
   padding: 14px 18px;
   border-radius: var(--kg-radius-card);
   background: var(--kg-card);
@@ -318,60 +318,6 @@ path.birth {
 .review blockquote p {
   margin-top: 4px;
   white-space: pre-line;
-}
-
-.diff {
-  overflow: hidden;
-  border: 1px solid var(--kg-line);
-  border-radius: var(--kg-radius-control);
-  background: var(--kg-card);
-}
-
-.diff figcaption {
-  margin: 0;
-  padding: 7px 12px;
-  border-bottom: 1px solid var(--kg-line);
-  font: var(--kg-fs-caption) var(--kg-font-mono);
-}
-
-.diff pre {
-  padding: 6px 0;
-  overflow-x: auto;
-  font-size: var(--kg-fs-body);
-}
-
-.diff span {
-  display: block;
-  min-width: max-content;
-  padding-inline-end: 12px;
-}
-
-.diff span::before {
-  content: attr(data-line) "  ";
-  display: inline-block;
-  width: 4.2em;
-  margin-inline-end: 8px;
-  color: var(--kg-muted);
-  text-align: end;
-  white-space: pre;
-}
-
-.diff .add {
-  background: var(--kg-wash-sage);
-}
-
-.diff .add::before {
-  content: attr(data-line) " +";
-  color: var(--kg-ink-sage);
-}
-
-.diff .del {
-  background: var(--kg-wash-removed);
-}
-
-.diff .del::before {
-  content: attr(data-line) " −";
-  color: var(--kg-ink-coral);
 }
 
 .pair {
@@ -387,18 +333,13 @@ path.birth {
 }
 
 @media (max-width: 719px) {
-  .tty.wide {
+  .wide,
+  .shot.broad {
     display: none;
   }
 
-  .tty.slim {
+  .slim {
     display: block;
-  }
-
-  .shot.broad img {
-    width: 190%;
-    max-width: none;
-    margin-inline-start: -45%;
   }
 }
 
