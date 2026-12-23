@@ -17,7 +17,7 @@ export const LATER = {
   "editor and library": /\/src\/features\/(?:catalog\/[^/]+\.vue|editor\/[^/]+$|chat\/subagent\/)/,
   "folder picker": /\/DirectoryPickerDialog\.vue/,
   "desktop and overlay settings": /\/(?:DesktopFirstRun|OverlaysSettings)\.vue/,
-  "other languages": /\/src\/platform\/i18n\/locales\/(?:.*[/=])?(?:zh-CN|zh-TW|ja|ko|de)\b/,
+  "other languages": /\/src\/platform\/i18n\/locales\/(?:.*[/=.])?(?:zh-CN|zh-TW|ja|ko|de)\b/,
   "Element Plus part": new RegExp(
     `/element-plus/es/components/(?:${parts("autocomplete checkbox collapse date-picker date-picker-panel dialog drawer dropdown input-number popover popper progress radio select select-v2 slider switch table tabs tag time-picker tooltip virtual-list")})/`,
   ),

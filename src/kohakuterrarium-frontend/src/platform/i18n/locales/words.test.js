@@ -55,7 +55,9 @@ it("has every text the code asks for", () => {
 
 /** The sources that files outside `folder` bring along, up to the parts that load its texts, `loader`. */
 function reachedWithout(folder, loader) {
-  const queue = Object.keys(SOURCES).filter((path) => !path.startsWith(folder))
+  const queue = Object.keys(SOURCES).filter(
+    (path) => !path.startsWith(folder) && !SOURCES[path].includes(loader),
+  )
   const seen = new Set(queue)
   for (const path of queue)
     for (const [, target] of SOURCES[path].matchAll(
