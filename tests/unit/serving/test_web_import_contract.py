@@ -34,17 +34,6 @@ def test_web_module_import_defers_api_application_graph():
     assert "kohakuterrarium.builtins.tools.web.fetch" not in loaded
 
 
-def test_engine_pool_import_defers_terrarium_runtime():
-    loaded = _loaded_modules(
-        "import json, sys; import kohakuterrarium.api.auth.engine_pool; "
-        "print(json.dumps(sorted(sys.modules)))"
-    )
-
-    assert "kohakuterrarium.terrarium.engine.engine" not in loaded
-    assert "kohakuterrarium.core.agent" not in loaded
-    assert "kohakuterrarium.llm.anthropic.provider" not in loaded
-
-
 def test_api_app_import_defers_provider_and_tool_implementations():
     loaded = _loaded_modules(
         "import json, sys; import kohakuterrarium.api.app; "

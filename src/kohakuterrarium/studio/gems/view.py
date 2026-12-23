@@ -9,10 +9,10 @@ from kohakuterrarium.studio.gems.record.settings import (
     RHYTHMS,
     GemSettings,
 )
-from kohakuterrarium.studio.gems.record.work import WorkItem
 from kohakuterrarium.studio.gems.rhythm import plan
 from kohakuterrarium.studio.gems.rhythm.times import WAKE_FORMS, say_rule, zone_of
 from kohakuterrarium.studio.gems.talk.prompt import RHYTHM
+from kohakuterrarium.studio.manage.record.work import WorkItem
 
 # What the words for a reason are about, for a client that says it in its own words.
 WHY = {

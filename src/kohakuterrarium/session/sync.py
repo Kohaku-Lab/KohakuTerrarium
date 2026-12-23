@@ -8,12 +8,14 @@ eventually consistent for local Studio reads.
 import asyncio
 import base64
 import json
+import shutil
 from collections import deque
 from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
 
+from kohakuterrarium.core.memory.team.board import keep_from_events
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.client import LinkLostError
 from kohakuterrarium.laboratory.protocols import (
@@ -22,11 +24,14 @@ from kohakuterrarium.laboratory.protocols import (
     LabRegistrar,
     LabSender,
 )
+from kohakuterrarium.session.artifact_sync.receive import ArtifactReceiver
+from kohakuterrarium.session.artifact_sync.send import ArtifactTee
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, stop_reason
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -54,7 +59,8 @@ class SessionEventTee:
     Transient notification failures retain and retry the current event, and
     events the queue has no room for are read from the store later. After a lost
     connection the mirror is asked what it has, and gets the rest of the store
-    before anything newer.
+    before anything newer. The artifacts follow on their own, so that events never
+    wait for a large file.
 
     ``held`` is how many events of each namespace the mirror already has; the
     rest is sent first. None means it has everything recorded so far.
@@ -103,6 +109,7 @@ class SessionEventTee:
         # The event ends and metadata of the store when it was finished.
         self._final: tuple[dict[str, int], dict[str, Any]] | None = None
         self._last_meta: dict[str, Any] | None = None
+        self._artifacts: ArtifactTee | None = None
         # What the metadata said of the session's run before it ran here.
         self.lifecycle_before: dict[str, Any] = {}
 
@@ -131,7 +138,22 @@ class SessionEventTee:
             self._enqueue(("missed", {}), "missed")
         self._store.subscribe(self._on_event)
         self._pump_task = self._loop.create_task(self._pump())
+        if self._link is not None:
+            self._artifacts = self._send_artifacts()
+            self._store.subscribe_artifacts(self._artifacts.note)
         self._attached = True
+
+    def _send_artifacts(self) -> ArtifactTee:
+        folder = artifacts_folder(Path(self._store.path))
+        return ArtifactTee(
+            self._session_id, folder, self._node, NAMESPACE, self._target
+        )
+
+    def _follow_no_more(self) -> None:
+        self._attached = False
+        self._store.unsubscribe(self._on_event)
+        if self._artifacts is not None:
+            self._store.unsubscribe_artifacts(self._artifacts.note)
 
     def send_meta(self) -> None:
         """Queue the metadata that changed since it was last queued."""
@@ -164,13 +186,12 @@ class SessionEventTee:
     def finish(self) -> asyncio.Task | None:
         """Follow the store no longer, and return the pump.
 
-        The pump ends once the mirror was sent all events and the last metadata,
-        and raises when they cannot be read. A store finished before it closes
+        The pump ends once the mirror was sent all events, the last metadata and the
+        artifacts, and raises when they cannot be read. A store finished before it closes
         is only read again for events the queue had no room for.
         """
         if self._attached:
-            self._attached = False
-            self._store.unsubscribe(self._on_event)
+            self._follow_no_more()
             if not self._store._closed:
                 self._final = self._store.event_ends(), self._store.load_meta()
             # Behind the events that other threads handed to the loop.
@@ -180,8 +201,9 @@ class SessionEventTee:
     def detach(self) -> None:
         """Idempotently unsubscribe from the store and stop the outbound pump."""
         if self._attached:
-            self._attached = False
-            self._store.unsubscribe(self._on_event)
+            self._follow_no_more()
+        if self._artifacts is not None:
+            self._artifacts.stop()
         if self._pump_task is not None and not self._pump_task.done():
             self._pump_task.cancel()
 
@@ -241,6 +263,8 @@ class SessionEventTee:
                 except LinkLostError:
                     await self._continue_over_new_link()
             if wire_type == "end":
+                if self._artifacts is not None:
+                    await self._artifacts.finish()
                 return
 
     async def _send_item(self, wire_type: str, body: dict[str, Any]) -> None:
@@ -365,6 +389,12 @@ class SessionEventTee:
         if reason := stop_reason(lifecycle):
             ended = {LIFECYCLE_KEY: lifecycle | {"live": False, "stop_reason": reason}}
         await self._send_last_meta(self._retirement(meta) | ended)
+        if self._link is not None:
+            artifacts = self._send_artifacts()
+            try:
+                await artifacts.finish()
+            finally:
+                artifacts.stop()
 
     async def undo(self) -> None:
         """Give a mirror that is no longer fed its ``lifecycle_before`` back."""
@@ -622,10 +652,12 @@ class SessionMirrorWriter:
         mirror_dir: str | Path,
         *,
         max_open_stores: int = DEFAULT_MIRROR_MAX_OPEN_STORES,
+        is_here: Callable[[str], bool] = lambda _session_id: False,
     ) -> None:
         self._node = lab_node
         self._mirror_dir = Path(mirror_dir)
-        self._mirror_dir.mkdir(parents=True, exist_ok=True)
+        # Whether a session runs on this computer, whose file the mirror leaves alone.
+        self._is_here = is_here
         self._stores: dict[str, SessionStore] = {}
         # Saved files outside ``mirror_dir`` that a worker continues.
         self._saved_paths = PathList(self._mirror_dir / _SAVED_PATHS_FILE)
@@ -636,6 +668,9 @@ class SessionMirrorWriter:
         self._max_open_stores = max(1, max_open_stores)
         # Per open store, the events that wait to be written, in order.
         self._waiting: WeakKeyDictionary[SessionStore, deque] = WeakKeyDictionary()
+        self._artifacts = ArtifactReceiver(
+            lambda session_id: artifacts_folder(self.path_of(session_id))
+        )
         lab_node.register_app_extension(NAMESPACE, self._dispatch)
 
     def close(self) -> None:
@@ -670,14 +705,28 @@ class SessionMirrorWriter:
             )
 
     def owner_of(self, session_id: str) -> str:
-        """The worker a session belongs to, empty when no worker has it."""
+        """The node a session belongs to, empty when nobody has it."""
         if not _is_file_name(session_id):
             return ""
         if session_id in self._handed_to:
             return self._handed_to[session_id][0]
-        if session_id not in self._stores and not self.path_of(session_id).exists():
+        if self._is_here(session_id):
+            return "_host"
+        return self._saved(session_id, "on_node")
+
+    def title_of(self, session_id: str) -> str:
+        """The name the user gave a session, empty when it has none here."""
+        return self._saved(session_id, "name") if _is_file_name(session_id) else ""
+
+    def _saved(self, session_id: str, key: str) -> str:
+        """What the file of a session says under ``key``, empty without a file."""
+        if session_id in self._stores:
+            meta = self.store_for(session_id).meta
+        elif (path := self.path_of(session_id)).exists():
+            meta = read_session_meta(path, keys=(key,))
+        else:
             return ""
-        return str(self.store_for(session_id).meta.get("on_node") or "")
+        return str(meta.get(key) or "")
 
     def _may_write(self, session_id: str, sender: str) -> bool:
         """Whether ``sender`` has the session, or is the first to send it."""
@@ -707,20 +756,25 @@ class SessionMirrorWriter:
             if handed[1] is not by
         }
 
+    def release(self, session_id: str) -> None:
+        """Close the mirror of a session, with everything written that came for it."""
+        store = self._stores.pop(session_id, None)
+        if store is None:
+            return
+        try:
+            store.close(update_status=False)
+        except Exception:  # pragma: no cover - mirroring must not affect the source
+            logger.exception(
+                "session-sync: failed to close mirror store %r", session_id
+            )
+
     def continue_in(self, session_id: str, path: str | Path) -> None:
         """Mirror ``session_id`` into the saved file at ``path`` from now on.
 
         Everything mirrored so far is flushed, and the file is opened again for
         the next event, so records another writer added meanwhile are kept.
         """
-        store = self._stores.pop(session_id, None)
-        if store is not None:
-            try:
-                store.close(update_status=False)
-            except Exception:  # pragma: no cover - mirroring must not affect the source
-                logger.exception(
-                    "session-sync: failed to close mirror store %r", session_id
-                )
+        self.release(session_id)
         self._saved_paths.add(session_id, path)
 
     def path_of(self, session_id: str) -> Path:
@@ -752,7 +806,9 @@ class SessionMirrorWriter:
                     "session-sync: failed to close evicted mirror store %r",
                     oldest_id,
                 )
-        store = SessionStore(str(self.path_of(session_id)))
+        path = self.path_of(session_id)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        store = SessionStore(str(path))
         self._stores[session_id] = store
         return store
 
@@ -864,12 +920,14 @@ class SessionMirrorWriter:
             store.close(update_status=False)
             for ending in ("", "-wal", "-shm"):
                 path.with_name(path.name + ending).unlink(missing_ok=True)
+            shutil.rmtree(artifacts_folder(path), ignore_errors=True)
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception("session-sync mirror: withdraw failed for %s", session_id)
 
     async def _dispatch(self, msg: AppMessage) -> dict[str, Any] | None:
         body = msg.body or {}
-        if msg.type not in ("meta", "event", "withdraw", "ends"):
+        artifacts = msg.type in ArtifactReceiver.TYPES
+        if not artifacts and msg.type not in ("meta", "event", "withdraw", "ends"):
             return {
                 "error": {
                     "kind": "unknown_type",
@@ -893,6 +951,12 @@ class SessionMirrorWriter:
             return self._apply_meta(session_id, body, msg.sender_node)
         if msg.type == "withdraw":
             return self._withdraw(session_id, body, msg.sender_node)
+        if artifacts:
+            if not self._is_from(session_id, msg.sender_node):
+                return {"missing": None, "taken": 0, "kept": False}
+            return await self._artifacts.handle(
+                msg.type, session_id, body, msg.sender_node
+            )
         if msg.type == "ends":
             return await self._ends(session_id, msg.sender_node)
         key = body.get("key")
@@ -922,7 +986,9 @@ def _write_waiting(store: SessionStore, waiting: deque) -> None:
     """Write what waits, up to a limit; every waiting event has a call of its own."""
     count = min(len(waiting), _WRITE_BATCH)
     if count:
-        store.append_together([waiting.popleft() for _ in range(count)])
+        events = [waiting.popleft() for _ in range(count)]
+        store.append_together(events)
+        keep_from_events(store, [{**data, "type": kind} for _, kind, data in events])
 
 
 def _is_file_name(session_id: Any) -> bool:

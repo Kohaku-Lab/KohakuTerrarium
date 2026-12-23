@@ -36,6 +36,12 @@ def _max_mtime_with_wal(path: Path, *, fallback: float | None = None) -> float:
     return best
 
 
+def _worker_of(meta: dict[str, Any]) -> str:
+    """The worker a session belongs to, empty for one of this computer."""
+    node = str(meta.get("on_node", "") or "")
+    return "" if node == "_host" else node
+
+
 # Bump for any stored or FTS schema change; the derived sidecar is rebuilt on
 # mismatch. Version 2 added terrarium/config search fields and WAL-aware
 # fingerprints. Version 3 added the persisted conversation-open marker;
@@ -43,6 +49,15 @@ def _max_mtime_with_wal(path: Path, *, fallback: float | None = None) -> float:
 # Version 5 refreshes listing previews from the saved active conversation.
 # Version 6 adds the title, summary, latest exchange and lifecycle.
 SCHEMA_VERSION = 6
+
+
+def starter_name(meta: dict[str, Any]) -> str:
+    """Who started the session of ``meta`` for the user; empty when the user did.
+
+    The session a Gem itself lives in is marked without a name.
+    """
+    mark = meta.get("started_by")
+    return str(mark.get("name") or "") if isinstance(mark, dict) else ""
 
 
 @dataclass
@@ -74,6 +89,8 @@ class SessionIndexEntry:
     parent_session_id: str | None = None
     fork_point: int | None = None
     forked_children: list[str] = field(default_factory=list)
+    # The machine whose own part this is, when the session went on elsewhere.
+    kept_from: str = ""
     migrated_from_version: int | None = None
     title: str = ""
     summary: str = ""
@@ -86,6 +103,8 @@ class SessionIndexEntry:
     pwd_change_error: dict | None = None
     # A row without it reads like a session without owners, so no rebuild is due.
     owners: list[str] = field(default_factory=list)
+    # The name of the Gem or Symbiont that started it; an older row has none.
+    started_by: str = ""
 
     _search_rowid: int = 0
 
@@ -146,7 +165,7 @@ class SessionIndexEntry:
             last_active=str(meta.get("last_active", "") or ""),
             created_at=str(meta.get("created_at", "") or ""),
             format_version=int(meta.get("format_version", 1) or 1),
-            node_id=str(meta.get("on_node", "") or ""),
+            node_id=_worker_of(meta),
             terrarium_name=str(meta.get("terrarium_name", "") or ""),
             conversation_open=bool(meta.get("conversation_open", False)),
             conversation_id=(
@@ -156,6 +175,7 @@ class SessionIndexEntry:
             parent_session_id=(fork or {}).get("parent_session_id") if fork else None,
             fork_point=(fork or {}).get("fork_point") if fork else None,
             forked_children=forked_children,
+            kept_from=str((fork or {}).get("kept_from") or ""),
             migrated_from_version=(
                 (migration or {}).get("source_version") if migration else None
             ),
@@ -169,6 +189,7 @@ class SessionIndexEntry:
             pwd_change_pending=bool(meta.get(PENDING_KEY)),
             pwd_change_error=meta.get(FAILURE_KEY),
             owners=owners_of(meta),
+            started_by=starter_name(meta),
         )
 
     @classmethod
@@ -205,6 +226,7 @@ class SessionIndexEntry:
             "parent_session_id",
             "fork_point",
             "forked_children",
+            "kept_from",
             "migrated_from_version",
             "title",
             "summary",
@@ -216,6 +238,7 @@ class SessionIndexEntry:
             "pwd_change_pending",
             "pwd_change_error",
             "owners",
+            "started_by",
             "_search_rowid",
         ):
             if f in d:

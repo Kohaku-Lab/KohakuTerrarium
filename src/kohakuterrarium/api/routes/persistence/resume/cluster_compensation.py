@@ -4,11 +4,17 @@ import asyncio
 from collections.abc import Iterable
 from copy import deepcopy
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.api.routes.persistence.resume.remote import (
+    RemoteMirrorSnapshot,
     rollback_remote_workspace_meta,
+    snapshot_mirror,
 )
+from kohakuterrarium.studio._runtime import local_service
+from kohakuterrarium.studio.node.sessions.stopping import stop_session as stop_here
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.record import (
@@ -16,6 +22,7 @@ from kohakuterrarium.terrarium.multi_node.record import (
     held_before,
     put_back,
 )
+from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 
 _MISSING = object()
 
@@ -53,6 +60,40 @@ def snapshot_controller_state(
     )
 
 
+@dataclass(frozen=True)
+class SavedBefore:
+    """A saved session, and what the record held of it, before it resumed here."""
+
+    file: RemoteMirrorSnapshot
+    held: GraphHeld
+
+
+def snapshot_saved(path: Path, service: Any) -> SavedBefore:
+    """Capture what a resume on this computer changes. Reads the file."""
+    return SavedBefore(
+        snapshot_mirror(path), held_before(service, normalize_session_stem(path))
+    )
+
+
+async def _undo_here(
+    service: Any, session_ids: Iterable[str], before: Iterable[SavedBefore]
+) -> list[str]:
+    """Stop what resumed on this computer, and have its files name their machines."""
+    errors: list[str] = []
+    for session_id in session_ids:
+        try:
+            await stop_here(local_service(service), session_id=session_id)
+        except BaseException as exc:
+            errors.append(f"rollback {session_id} on {HOST_NODE}: {exc}")
+    for saved in before:
+        try:
+            await asyncio.to_thread(rollback_remote_workspace_meta, saved.file)
+        except BaseException as exc:
+            errors.append(f"rollback {saved.file.path}: {exc}")
+        put_back(service, saved.held)
+    return errors
+
+
 async def rollback_cluster_resume(
     service,
     resumed: dict[str, tuple[str, dict, str]],
@@ -60,6 +101,7 @@ async def rollback_cluster_resume(
     connected_pairs: list[tuple[str, str]],
     mirror_snapshots: Iterable[Any] = (),
     controller_snapshots: Iterable[ControllerStateSnapshot] = (),
+    saved_before: Iterable[SavedBefore] = (),
 ) -> list[str]:
     """Best-effort cleanup in reverse side-effect order."""
     errors: list[str] = []
@@ -68,6 +110,9 @@ async def rollback_cluster_resume(
             await service.disconnect(left, right, channel="default")
         except BaseException as exc:
             errors.append(f"disconnect {left}/{right}: {exc}")
+
+    here = [sid for sid, _meta, node in resumed.values() if node == HOST_NODE]
+    errors += await _undo_here(service, here, saved_before)
 
     snapshots = tuple(controller_snapshots)
     registry = lifecycle.meta_for(service)
@@ -96,6 +141,8 @@ async def rollback_cluster_resume(
 
     host = getattr(service, "_host", None) or getattr(service, "host", None)
     for _original_sid, (new_sid, _new_meta, node) in reversed(list(resumed.items())):
+        if node == HOST_NODE:
+            continue
         try:
             if host is None:
                 raise RuntimeError("multi-node service host is unavailable")
@@ -125,6 +172,8 @@ async def rollback_cluster_resume(
 
 __all__ = [
     "ControllerStateSnapshot",
+    "SavedBefore",
     "rollback_cluster_resume",
     "snapshot_controller_state",
+    "snapshot_saved",
 ]

@@ -13,19 +13,19 @@ from typing import TYPE_CHECKING, Any, AsyncIterator
 from kohakuterrarium.errors import SessionNotFoundError
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.studio._runtime import host_engine_or_none
+from kohakuterrarium.studio.node.creature import command as _session_command
+from kohakuterrarium.studio.node.creature import model as _session_model
+from kohakuterrarium.studio.node.creature import plugins as _session_plugins
+from kohakuterrarium.studio.node.creature import state as _session_state
+from kohakuterrarium.studio.node.sessions import wiring as _session_wiring
 from kohakuterrarium.studio.persistence import store as _persistence_store
 from kohakuterrarium.studio.sessions import (
     handles as _session_handles,
     lifecycle as _session_lifecycle,
     topology as _session_topology,
-    wiring as _session_wiring,
 )
 from kohakuterrarium.studio.sessions.creature import chat as _session_chat
-from kohakuterrarium.studio.sessions.creature import command as _session_command
 from kohakuterrarium.studio.sessions.creature import ctl as _session_ctl
-from kohakuterrarium.studio.sessions.creature import model as _session_model
-from kohakuterrarium.studio.sessions.creature import plugins as _session_plugins
-from kohakuterrarium.studio.sessions.creature import state as _session_state
 from kohakuterrarium.studio.sessions.drives import drives as _session_drives
 from kohakuterrarium.studio.sessions.search import search as _session_search
 from kohakuterrarium.terrarium.drive.models import ActorRef
@@ -339,8 +339,12 @@ class _SessionsCtl:
     def __init__(self, studio: "Studio") -> None:
         self._studio = studio
 
-    async def interrupt(self, session_id: str, creature_id: str) -> None:
-        await _session_ctl.interrupt(self._studio._service, session_id, creature_id)
+    async def interrupt(
+        self, session_id: str, creature_id: str, *, send_now: bool = False
+    ) -> None:
+        await _session_ctl.interrupt(
+            self._studio._service, session_id, creature_id, send_now=send_now
+        )
 
     async def list_jobs(self, session_id: str, creature_id: str) -> list[dict]:
         return await _session_ctl.list_jobs(

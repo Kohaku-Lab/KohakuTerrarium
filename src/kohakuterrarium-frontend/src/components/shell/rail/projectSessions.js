@@ -6,7 +6,8 @@ export function sessionSavedName(row) {
   return row.session?.name || row.open?.saved_name || null
 }
 
-export function projectRowsFromCache(projectId, entries, conversations) {
+/** The sessions of one project; `isAway(name)` tells the ones whose machine is away. */
+export function projectRowsFromCache(projectId, entries, conversations, isAway = () => false) {
   const entry = entries[projectId]
   const indexed = Object.values(entries).flatMap(({ rows }) => rows)
   return projectSessionRows(
@@ -15,6 +16,7 @@ export function projectRowsFromCache(projectId, entries, conversations) {
     conversations,
     indexed,
     entry?.session_order,
+    isAway,
   )
 }
 
@@ -64,10 +66,18 @@ export function sessionOrderAtDrop(rows, stored = [], source, anchor, placement)
 }
 
 /**
- * Merge indexed sessions with open conversations, including live sessions not yet
- * indexed. The sessions a Gem lives in are left out.
+ * Merge indexed sessions with open conversations, including live sessions not
+ * yet indexed. A session whose machine is away keeps its place among the live
+ * ones; the sessions a Gem lives in are left out.
  */
-export function projectSessionRows(projectId, saved, conversations, indexed = saved, order = []) {
+export function projectSessionRows(
+  projectId,
+  saved,
+  conversations,
+  indexed = saved,
+  order = [],
+  isAway = () => false,
+) {
   const byName = new Map()
   const byId = new Map()
 
@@ -122,8 +132,8 @@ export function projectSessionRows(projectId, saved, conversations, indexed = sa
 
   const positions = new Map(order.map((name, index) => [name, index]))
   const position = (row) => positions.get(sessionSavedName(row)) ?? -1
+  const first = (row) => Number(row.live || Boolean(isAway(sessionSavedName(row))))
   return rows.sort(
-    (a, b) =>
-      Number(b.live) - Number(a.live) || position(a) - position(b) || b.activity - a.activity,
+    (a, b) => first(b) - first(a) || position(a) - position(b) || b.activity - a.activity,
   )
 }

@@ -1,5 +1,5 @@
 <template>
-  <CreatureMemory :session="routingId" :creature="target" :revision="chat.memoryRevision" data-test="v2-widget-memory" />
+  <CreatureMemory :session="routingId" :creature="target" :revision="revision" data-test="v2-widget-memory" />
 </template>
 
 <script setup>
@@ -16,4 +16,6 @@ const ctx = useSessionV2()
 const { chat } = ctx
 const routingId = computed(() => ctx.instance.value?.id || ctx.sessionId.value || "")
 const target = computed(() => focusedCreature(ctx.instance.value, chat.activeTab, chat._rootSourceName) || "")
+// Who else is in the graph decides whether there is a team to share a note with.
+const revision = computed(() => `${chat.memoryRevision}:${ctx.instance.value?.creatures?.length || 0}`)
 </script>

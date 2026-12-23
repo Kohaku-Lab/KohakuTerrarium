@@ -47,6 +47,7 @@ import pytest
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.cli import serve
+from kohakuterrarium.cli.parser.server import add_serve_subparser
 from kohakuterrarium.core import metrics_hook as _metrics_hook_mod
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import (
@@ -754,7 +755,7 @@ class TestServingIntegration:
         monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
         parser = argparse.ArgumentParser()
-        serve.add_serve_subparser(parser.add_subparsers(dest="command"))
+        add_serve_subparser(parser.add_subparsers(dest="command"))
         # A port of its own: a second run on this machine counts up from the same start.
         with socket.socket() as free:
             free.bind(("127.0.0.1", 0))

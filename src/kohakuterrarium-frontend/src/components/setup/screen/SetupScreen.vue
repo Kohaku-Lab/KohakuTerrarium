@@ -15,7 +15,7 @@
       </header>
       <SourceList v-if="view.searched" :view="view" @pick="pick" />
       <p v-else-if="searching" class="m-0 flex items-center gap-2 text-sm text-warm-500"><span class="i-carbon-circle-dash animate-spin" />{{ t("setup.searching") }}</p>
-      <button v-if="canStart" type="button" class="kt-v2-card w-full min-h-14 px-4 py-3 flex items-start gap-3 text-left enabled:hover:bg-warm-100 dark:enabled:hover:bg-warm-800/60" :disabled="!!busy" data-test="setup-demo" @click="tutorial({ demo: !view.connected })">
+      <button type="button" class="kt-v2-card w-full min-h-14 px-4 py-3 flex items-start gap-3 text-left enabled:hover:bg-warm-100 dark:enabled:hover:bg-warm-800/60" :disabled="!!busy" data-test="setup-demo" @click="tutorial({ demo: !view.connected })">
         <span :class="busy === 'tutorial' ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-education'" class="mt-0.5 shrink-0 text-lg text-iolite" aria-hidden="true" />
         <span class="flex-1 min-w-0"
           ><span class="block text-sm font-medium text-warm-800 dark:text-warm-100">{{ view.texts[view.connected ? "tutorial_title" : "demo_title"].text }}</span
@@ -33,7 +33,7 @@
       <ChoiceList v-if="stage === 'approvals'" :question="view.approvals" :busy="busy" test-id="setup-approvals" @pick="answer" />
       <ChoiceList v-else-if="stage === 'start'" :question="beginning" :busy="busy" test-id="setup-start" @pick="start" />
       <div v-else class="flex flex-wrap items-center gap-3" data-test="setup-done">
-        <button v-if="canStart" type="button" :class="PRIMARY" :disabled="!!busy" data-test="setup-begin" @click="start('')"><span v-if="busy" class="i-carbon-circle-dash animate-spin" />{{ t("setup.begin") }}</button>
+        <button type="button" :class="PRIMARY" :disabled="!!busy" data-test="setup-begin" @click="start('')"><span v-if="busy" class="i-carbon-circle-dash animate-spin" />{{ t("setup.begin") }}</button>
         <button v-if="view.fresh" type="button" :class="LINK" :disabled="!!busy" data-test="setup-close" @click="later">{{ t("common.close") }}</button>
       </div>
     </template>
@@ -62,5 +62,5 @@ const props = defineProps({ again: { type: Boolean, default: false } })
 const TITLE = "m-0 text-lg font-semibold text-warm-800 dark:text-warm-100"
 
 const { t } = useI18n()
-const { view, guest, stage, connected, busy, error, searching, remote, attempt, beginning, canStart, open, search, pick, act, attemptOver, byCode, sendCode, answer, start, tutorial, later } = useSetupFlow({ again: props.again })
+const { view, guest, stage, connected, busy, error, searching, remote, attempt, beginning, open, search, pick, act, attemptOver, byCode, sendCode, answer, start, tutorial, later } = useSetupFlow({ again: props.again })
 </script>

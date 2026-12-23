@@ -49,7 +49,7 @@ describe("ChatComposerBar", () => {
 
     await wrapper.find("button[title='Send now (stops the current reply)']").trigger("click")
 
-    expect(chat.interrupt).toHaveBeenCalledWith("alice")
+    expect(chat.interrupt).toHaveBeenCalledWith("alice", { sendNow: true })
     expect(chat.cancelQueuedMessage).not.toHaveBeenCalled()
     expect(
       wrapper.find("button[title='Send now (stops the current reply)']").attributes("aria-label"),
@@ -83,6 +83,40 @@ describe("ChatComposerBar", () => {
     const text = wrapper.text()
     expect(text.indexOf("look here")).toBeLessThan(text.indexOf("hi"))
     expect(wrapper.findAll("button[title='Send now (stops the current reply)']")).toHaveLength(1)
+  })
+
+  it("names the machine a message waits for, and lets it only be taken back", async () => {
+    const waits = {
+      id: "u_1",
+      eventId: "c_1",
+      content: "hi",
+      waitsFor: "desk",
+      waitsSince: Date.now(),
+    }
+    const chat = reactive({
+      awayMachine: "desk",
+      queuedMessagesByTab: {
+        alice: [waits, { ...waits, id: "u_2", eventId: "c_2", undelivered: true }],
+        bob: [{ id: "u_3", eventId: "c_3", content: "queued at the creature" }],
+      },
+      messagesByTab: {},
+      cancelQueuedMessage: vi.fn(async () => true),
+    })
+    const wrapper = shallowMount(ChatComposerBar, {
+      props: { composer: makeComposer(), chat, tabKey: "alice" },
+    })
+    expect(wrapper.find("[data-test='queue-waits']").text()).toMatch(/^waits for desk since .*\d/)
+    expect(wrapper.find("[data-test='queue-undelivered']").text()).toBe("not delivered")
+    const titles = () => wrapper.findAll("button[title]").map((b) => b.attributes("title"))
+    const back = "Take the message back"
+    expect(titles().filter((title) => title !== back)).toEqual([])
+    await wrapper.findAll(`button[title='${back}']`)[0].trigger("click")
+    expect(chat.cancelQueuedMessage).toHaveBeenCalledWith("alice", "c_1")
+
+    await wrapper.setProps({ tabKey: "bob" })
+    expect(wrapper.text()).toContain("queued at the creature")
+    expect(titles()).toEqual([])
+    wrapper.unmount()
   })
 
   it("does not send a message while its cancellation is pending", async () => {

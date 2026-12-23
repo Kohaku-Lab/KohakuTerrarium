@@ -1,0 +1,288 @@
+"""Stop sessions that run on other machines and mark every saved copy of them.
+
+A team can have members on this computer as well; they stop with the others.
+"""
+
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+import kohakuterrarium.studio.node.sessions.stopping as _here
+from kohakuterrarium.studio._runtime import local_service
+from kohakuterrarium.studio.node.sessions.here import sessions_here, stores_here
+from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
+from kohakuterrarium.studio.sessions.remote_meta import is_away
+from kohakuterrarium.studio.sessions.stop import marks
+from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+
+def persist_cluster_members_to_mirror(
+    service,
+    session_id: str,
+    mirror_dir: Path,
+    meta: dict[str, dict[str, Any]],
+    stores: Mapping[str, Any] | None = None,
+) -> None:
+    """Persist cluster membership before live service links disappear.
+
+    ``stores`` are the open files of the members on this computer.
+    """
+    saved_paths = {
+        sid: Path(entry["resumed_from"])
+        for sid, entry in meta.items()
+        if entry.get("resumed_from") and entry.get("remote_session_path")
+    }
+    cluster_fold.persist_cluster_members_to_mirror(
+        service, session_id, mirror_dir, saved_paths, stores
+    )
+
+
+async def _update_remote_lifecycle(
+    service,
+    session_id: str,
+    entry: dict[str, Any],
+    *,
+    end_conversation: bool,
+    status_override: str | None = None,
+) -> None:
+    node_id = str(entry.get("on_node") or "")
+    session_path = str(entry.get("remote_session_path") or "")
+    host = getattr(service, "_host", None)
+    if not node_id or not session_path or host is None:
+        if not entry.get("conversation_id"):
+            return
+        raise RuntimeError(
+            f"remote session {session_id!r} has no lifecycle synchronization target"
+        )
+    response = await host.request(
+        to_node=node_id,
+        namespace="terrarium.session",
+        type="set_lifecycle",
+        body={
+            "session_path": session_path,
+            "conversation_open": not end_conversation,
+            "status": status_override
+            or ("completed" if end_conversation else "paused"),
+        },
+        timeout=60.0,
+    )
+    if not isinstance(response, dict) or response.get("ok") is not True:
+        raise RuntimeError(f"remote lifecycle update failed: {response!r}")
+
+
+def _cluster_session_ids(service, session_id: str) -> list[str]:
+    groups = cluster_fold.cluster_groups(service)
+    for primary, members in groups.items():
+        if session_id == primary or session_id in members:
+            return [primary, *sorted(member for member in members if member != primary)]
+    return [session_id]
+
+
+async def _update_remote_cluster_lifecycle(
+    service,
+    session_ids: list[str],
+    meta: dict[str, dict[str, Any]],
+    *,
+    end_conversation: bool,
+    status_override: str | None = None,
+) -> None:
+    updated: list[tuple[str, dict[str, Any]]] = []
+    try:
+        for member_id in session_ids:
+            entry = meta.get(member_id)
+            if entry is None:
+                raise KeyError(f"cluster member {member_id!r} metadata is missing")
+            await _update_remote_lifecycle(
+                service,
+                member_id,
+                entry,
+                end_conversation=end_conversation,
+                status_override=status_override,
+            )
+            updated.append((member_id, entry))
+    except Exception:
+        for member_id, entry in reversed(updated):
+            try:
+                await _update_remote_lifecycle(
+                    service,
+                    member_id,
+                    entry,
+                    end_conversation=False,
+                    status_override="running",
+                )
+            except Exception as rollback_error:
+                logger.error(
+                    "Failed to roll back remote lifecycle marker",
+                    session_id=member_id,
+                    error=str(rollback_error),
+                    exc_info=True,
+                )
+        raise
+
+
+async def _remote_creature_ids(
+    service,
+    session_ids: list[str],
+    meta: dict[str, dict[str, Any]],
+) -> list[str]:
+    """Resolve every creature in the remote member graphs before teardown."""
+    by_session: dict[str, list[str]] = {session_id: [] for session_id in session_ids}
+    list_creatures = getattr(service, "list_creatures", None)
+    if callable(list_creatures):
+        try:
+            roster = await list_creatures()
+        except Exception as exc:  # noqa: BLE001 - metadata remains a safe fallback
+            logger.warning(
+                "Failed to enumerate remote session creatures",
+                error=str(exc),
+                exc_info=True,
+            )
+            roster = ()
+        for info in roster or ():
+            graph_id = getattr(info, "graph_id", None) or (
+                info.get("graph_id") if isinstance(info, dict) else None
+            )
+            creature_id = getattr(info, "creature_id", None) or (
+                info.get("creature_id") if isinstance(info, dict) else None
+            )
+            if graph_id in by_session and creature_id:
+                by_session[graph_id].append(str(creature_id))
+
+    resolved: list[str] = []
+    seen: set[str] = set()
+    missing: list[str] = []
+    for session_id in session_ids:
+        candidates = by_session[session_id]
+        entry = meta.get(session_id) or {}
+        fallback_ids = entry.get("creature_ids")
+        if isinstance(fallback_ids, list):
+            candidates.extend(
+                str(creature_id)
+                for creature_id in fallback_ids
+                if isinstance(creature_id, str) and creature_id
+            )
+        fallback = str(entry.get("creature_id") or "")
+        if fallback and fallback not in candidates:
+            candidates.append(fallback)
+        if not candidates:
+            missing.append(session_id)
+            continue
+        for creature_id in candidates:
+            if creature_id in seen:
+                continue
+            seen.add(creature_id)
+            resolved.append(creature_id)
+    if missing:
+        raise RuntimeError(
+            "remote session members have no creature teardown target: "
+            + ", ".join(sorted(missing))
+        )
+    return resolved
+
+
+async def stop_session(
+    service,
+    session_id: str,
+    *,
+    meta: dict[str, dict[str, Any]],
+    mirror_dir: Path,
+    end_conversation: bool = False,
+) -> None:
+    """Stop a session that runs on other machines, or end its conversation.
+
+    Members on this computer stop too. The saved files are marked before the runtime
+    goes: a failed mark leaves the session running, so the caller can try again.
+    """
+    persist_cluster_members_to_mirror(
+        service, session_id, mirror_dir, meta, stores_here(service)
+    )
+    team = _cluster_session_ids(service, session_id)
+    own = sessions_here(service, team)
+    cluster_session_ids = [one for one in team if one not in own]
+    entry = meta.get(session_id) or {}
+    if session_id not in own and "on_node" not in entry and team == [session_id]:
+        meta.pop(session_id, None)
+        raise KeyError(f"session {session_id!r} not found")
+    if is_away(service, entry):
+        raise KeyError(f"machine {entry['on_node']!r} is not connected")
+    _remote_unload_targets(cluster_session_ids, meta)
+    await _remote_creature_ids(service, cluster_session_ids, meta)
+    await _update_remote_cluster_lifecycle(
+        service, cluster_session_ids, meta, end_conversation=end_conversation
+    )
+    try:
+        marks.mark_copies(
+            marks.host_copies(cluster_session_ids, meta, mirror_dir),
+            marks.stopped_mark(end_conversation=end_conversation),
+        )
+    except Exception:
+        await _update_remote_cluster_lifecycle(
+            service,
+            cluster_session_ids,
+            meta,
+            end_conversation=False,
+            status_override="running",
+        )
+        raise
+
+    for member_id in own:
+        await _here.stop_session(
+            local_service(service),
+            session_id=member_id,
+            end_conversation=end_conversation,
+        )
+    # A lost reply can mean the worker already unloaded the graph, so a failure
+    # keeps the marks until a retry confirms that all members are stopped.
+    await _unload_remote_sessions(service, cluster_session_ids, meta)
+    for member_id in cluster_session_ids:
+        meta.pop(member_id, None)
+    forget_graphs(service, team)
+    logger.info(
+        "Session ended" if end_conversation else "Session stopped",
+        session_id=session_id,
+    )
+
+
+def _remote_unload_targets(session_ids, meta) -> list[tuple[str, str, str]]:
+    """Validate every member before changing lifecycle markers or sending RPCs."""
+    targets = []
+    for session_id in session_ids:
+        entry = meta.get(session_id)
+        if entry is None:
+            raise RuntimeError(f"remote session {session_id!r} metadata is missing")
+        node = entry.get("on_node")
+        if not isinstance(node, str) or not node.strip():
+            raise RuntimeError(f"remote session {session_id!r} has no worker node")
+        targets.append((session_id, node, entry.get("remote_session_path", "")))
+    return targets
+
+
+async def _unload_remote_sessions(service, session_ids, meta) -> None:
+    """Unload worker graphs through the session adapter, preserving saved state."""
+    for session_id, node, session_path in _remote_unload_targets(session_ids, meta):
+        response = await service._host.request(
+            to_node=node,
+            namespace="terrarium.session",
+            type="unload",
+            body={
+                "graph_id": session_id,
+                "session_path": session_path,
+            },
+            timeout=60.0,
+        )
+        if not isinstance(response, dict) or response.get("ok") is not True:
+            raise RuntimeError(f"remote session unload failed: {response!r}")
+        removed = set(response.get("removed", ()))
+        home = getattr(service, "_home", {})
+        for creature_id in removed:
+            home.pop(creature_id, None)
+        cache = getattr(service, "_creature_name_cache", {})
+        for key, entries in list(cache.items()):
+            remaining = {entry for entry in entries if entry[2] not in removed}
+            if remaining:
+                cache[key] = remaining
+            else:
+                cache.pop(key, None)

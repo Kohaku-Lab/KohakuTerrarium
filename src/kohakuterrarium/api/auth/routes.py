@@ -35,6 +35,7 @@ from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.auth.invitations import Invitation
 from kohakuterrarium.api.auth.kinds import TRUSTED, Kind
 from kohakuterrarium.api.auth.middleware import host_cookie, sends_host_token
+from kohakuterrarium.api.auth.page_mark import page_of
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.named_folders import checked_folders, open_folders
 from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
@@ -523,6 +524,7 @@ def create_socket_ticket(
         user,
         admin_token=holds_admin_token(request),
         device=device_of(request.scope),
+        page=page_of(request.scope),
     )
     return {"ticket": ticket, "expires_in": TICKET_SECONDS}
 

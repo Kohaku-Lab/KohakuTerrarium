@@ -1,179 +1,145 @@
-"""Memory build progress teardown and worker ownership."""
+"""The progress socket of an index build, and the job behind it."""
 
-import asyncio
 import json
 import threading
-from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
+import time
 
 import pytest
-from starlette.websockets import WebSocket, WebSocketDisconnect
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
-from kohakuterrarium.api.session_folders import SessionFolders
-from kohakuterrarium.api.ws import search_build as mod
-
-FOLDERS = SessionFolders(Path("sessions"))
-
-
-def socket(frames, send_hook=None):
-    async def receive():
-        return {"type": "websocket.connect"}
-
-    async def send(message):
-        if message["type"] == "websocket.send":
-            frame = json.loads(message["text"])
-            if send_hook:
-                await send_hook(frame)
-            frames.append(frame)
-
-    return WebSocket(
-        {"type": "websocket", "headers": [], "query_string": b""}, receive, send
-    )
+from kohakuterrarium.api.app import kt_error_handler
+from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes import jobs
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.api.ws import search_build
+from kohakuterrarium.errors import KTError
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.node.sessions import searching
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from tests.helpers.node_link import remote_service
 
 
-async def test_disconnected_sender_with_full_queue_releases_guard(monkeypatch):
-    disconnected = threading.Event()
-    finished = threading.Event()
+class _Build:
+    """Stands in for the build of an index and stops where the test says."""
 
-    async def disconnect(frame):
-        disconnected.set()
-        raise WebSocketDisconnect()
+    def __init__(self):
+        self.calls = []
+        self.started = threading.Event()
+        self.go_on = threading.Event()
+        self.error = None
 
-    def build(*args, progress, **kwargs):
-        try:
-            progress({"percent": 0})
-            assert disconnected.wait(3)
-            for i in range(200):
-                progress({"percent": i})
-            return {"stats": {"blocks": 1}}
-        finally:
-            finished.set()
-
-    monkeypatch.setattr(mod, "run_build_sync", build)
-    task = asyncio.create_task(
-        mod.ws_search_build(socket([], disconnect), "full-queue", FOLDERS)
-    )
-    try:
-        assert await asyncio.to_thread(finished.wait, 3)
-        done, _ = await asyncio.wait({task}, timeout=1)
-        assert task in done, "finished worker must not strand the handler"
-        await task
-        assert (FOLDERS.own, "full-queue") not in mod._INFLIGHT_BUILDS
-    finally:
-        task.cancel()
-        await asyncio.gather(task, return_exceptions=True)
-
-
-async def test_cancellation_keeps_guard_until_worker_really_finishes(monkeypatch):
-    started = threading.Event()
-    release = threading.Event()
-    finished = threading.Event()
-    calls = []
-
-    def build(*args, progress, **kwargs):
-        calls.append(1)
-        started.set()
-        try:
-            assert release.wait(5)
-            progress({"percent": 100})
-            return {"stats": {}}
-        finally:
-            finished.set()
-
-    monkeypatch.setattr(mod, "run_build_sync", build)
-    task = asyncio.create_task(
-        mod.ws_search_build(socket([]), "cancelled-build", FOLDERS)
-    )
-    try:
-        assert await asyncio.to_thread(started.wait, 3)
-        task.cancel()
-        await asyncio.wait_for(task, 1)
-        assert (FOLDERS.own, "cancelled-build") in mod._INFLIGHT_BUILDS
-        frames = []
-        await mod.ws_search_build(socket(frames), "cancelled-build", FOLDERS)
-        assert "already running" in frames[-1]["error"]
-        assert len(calls) == 1
-    finally:
-        release.set()
-        assert await asyncio.to_thread(finished.wait, 3)
-        task.cancel()
-        await asyncio.gather(task, return_exceptions=True)
-    for _ in range(100):
-        if (FOLDERS.own, "cancelled-build") not in mod._INFLIGHT_BUILDS:
-            break
-        await asyncio.sleep(0.01)
-    assert (FOLDERS.own, "cancelled-build") not in mod._INFLIGHT_BUILDS
-    frames = []
-    await mod.ws_search_build(socket(frames), "cancelled-build", FOLDERS)
-    assert frames[-1]["status"] == "ok"
-    assert len(calls) == 2
-
-
-@pytest.mark.parametrize(
-    "error", [None, LookupError("missing session"), RuntimeError("failed build")]
-)
-async def test_progress_precedes_terminal_and_failure_releases_guard(
-    monkeypatch, error
-):
-    def build(*args, progress, **kwargs):
+    def __call__(self, path, *, progress, **options):
+        self.calls.append((path.name, options))
         progress({"phase": "scan", "percent": 0})
+        self.started.set()
+        assert self.go_on.wait(10)
         progress({"phase": "write", "percent": 100})
-        if error:
-            raise error
-        return {"stats": {"blocks": 1}}
+        if self.error is not None:
+            raise self.error
+        return {"stats": {"blocks": 1}, "indexed_per_agent": {"alice": {"blocks": 1}}}
 
-    monkeypatch.setattr(mod, "run_build_sync", build)
+
+@pytest.fixture
+def build(monkeypatch):
+    found = _Build()
+    found.go_on.set()
+    monkeypatch.setattr(searching, "build_index", found)
+    return found
+
+
+@pytest.fixture(params=["local", "host"])
+def client(request, tmp_path):
+    """A server with its own engine, or a host with a worker."""
+    for name in ("alice", "bob"):
+        store = SessionStore(tmp_path / f"{name}.kohakutr")
+        store.init_meta(name, "agent", "", "", [name])
+        store.close()
+    local = request.param == "local"
+    service = LocalTerrariumService(Terrarium()) if local else remote_service()
+    app = FastAPI()
+    app.add_exception_handler(KTError, kt_error_handler)
+    app.include_router(search_build.router)
+    app.include_router(jobs.router, prefix="/api/jobs")
+    app.dependency_overrides[get_service] = lambda: service
+    app.dependency_overrides[get_session_folders] = lambda: SessionFolders(tmp_path)
+    with TestClient(app) as found:
+        yield found
+
+
+def _frames(client, name="alice", query=""):
+    """Every frame up to the one with a ``status``."""
     frames = []
-    await mod.ws_search_build(socket(frames), "terminal-build", FOLDERS)
-    assert [frame["percent"] for frame in frames[:-1]] == [0, 100]
-    assert frames[-1]["status"] == ("failed" if error else "ok")
-    assert (FOLDERS.own, "terminal-build") not in mod._INFLIGHT_BUILDS
+    with client.websocket_connect(f"/ws/sessions/{name}/search/build{query}") as ws:
+        while not frames or "status" not in frames[-1]:
+            frames.append(ws.receive_json())
+        with pytest.raises(WebSocketDisconnect):
+            ws.receive_text()
+    return frames
 
 
-@pytest.mark.parametrize("error_type", [LookupError, RuntimeError])
-async def test_completed_worker_failure_drains_scheduled_progress(
-    monkeypatch, error_type
-):
-    loop = asyncio.get_running_loop()
-
-    def build(*args, progress, **kwargs):
-        progress({"phase": "scan", "percent": 0})
-        progress({"phase": "write", "percent": 100})
-        raise error_type("build failed")
-
-    def completed_worker(executor, callback):
-        # Model a worker result ready before its queued progress callbacks run.
-        future = loop.create_future()
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            worker = pool.submit(callback)
-            try:
-                future.set_result(worker.result(timeout=3))
-            except error_type as error:
-                future.set_exception(error)
-        return future
-
-    monkeypatch.setattr(mod, "run_build_sync", build)
-    monkeypatch.setattr(loop, "run_in_executor", completed_worker)
-    frames = []
-    await mod.ws_search_build(socket(frames), "completed-worker", FOLDERS)
-    assert [frame["percent"] for frame in frames[:-1]] == [0, 100]
-    assert frames[-1]["status"] == "failed"
-    assert (FOLDERS.own, "completed-worker") not in mod._INFLIGHT_BUILDS
+def test_progress_comes_before_the_result(client, build):
+    query = "?embedder=model2vec&model=m&dimensions=64&force=true"
+    frames = _frames(client, query=query)
+    assert frames[-2]["percent"] == 100
+    job_id = frames[-1].pop("job_id")
+    assert frames[-1] == {
+        "status": "ok",
+        "error": None,
+        "stats": {"blocks": 1},
+        "indexed_per_agent": {"alice": {"blocks": 1}},
+    }
+    options = {"provider": "model2vec", "model": "m", "dimensions": 64, "force": True}
+    assert build.calls == [("alice.kohakutr", options)]
+    job = client.get(f"/api/jobs/{job_id}").json()
+    assert (job["state"], job["result"]["stats"]) == ("done", {"blocks": 1})
+    assert job["progress"] == {"phase": "write", "percent": 100}
 
 
-async def test_a_build_blocks_the_name_only_in_its_own_folder(monkeypatch):
-    seen = []
+def test_a_failure_names_its_cause_and_the_session_may_be_built_again(client, build):
+    build.error = RuntimeError("no such model")
+    failed = _frames(client)[-1]
+    assert (failed["status"], failed["error"]) == ("failed", "no such model")
+    job = client.get(f"/api/jobs/{failed['job_id']}").json()
+    assert (job["state"], job["error"]) == ("failed", "no such model")
+    build.error = None
+    assert _frames(client)[-1]["status"] == "ok"
+    assert _frames(client, "ghost")[-1]["error"] == "Session not found: ghost"
 
-    def build(name, folders, **_options):
-        seen.append((name, folders.own))
-        return {"stats": {}}
 
-    monkeypatch.setattr(mod, "run_build_sync", build)
-    monkeypatch.setattr(mod, "_INFLIGHT_BUILDS", {(FOLDERS.own, "same")})
-    other = SessionFolders(Path("other"))
-    for folders, status in ((FOLDERS, "failed"), (other, "ok")):
-        frames = []
-        await mod.ws_search_build(socket(frames), "same", folders)
-        assert frames[-1]["status"] == status
-    await mod.ws_search_build(socket([]), "..\\same", other)
-    assert seen == [("same", other.own), ("..\\same", other.own)]
+def test_a_build_goes_on_without_its_reader_and_keeps_others_out(client, build):
+    build.go_on.clear()
+    with client.websocket_connect("/ws/sessions/alice/search/build") as ws:
+        first = json.loads(ws.receive_text())
+        assert (first["phase"], first["percent"]) == ("scan", 0)
+    second = _frames(client)[-1]
+    assert second["status"] == "failed" and "already running" in second["error"]
+    build.go_on.set()
+    assert _frames(client, "bob")[-1]["status"] == "ok"
+    job = client.get(f"/api/jobs/{first['job_id']}?seen={99}&wait=5").json()
+    assert (job["state"], job["result"]["stats"]) == ("done", {"blocks": 1})
+    assert _frames(client)[-1]["status"] == "ok"
+    assert [name for name, _ in build.calls].count("alice.kohakutr") == 2
+
+
+def test_a_cancelled_build_stops_and_frees_the_session(client, build):
+    build.go_on.clear()
+    with client.websocket_connect("/ws/sessions/alice/search/build") as ws:
+        job_id = ws.receive_json()["job_id"]
+        assert client.delete(f"/api/jobs/{job_id}").json()["state"] == "cancelled"
+        assert ws.receive_json()["status"] == "cancelled"
+    # The thread is still at work, so its file is not free yet.
+    assert "already running" in _frames(client)[-1]["error"]
+    build.go_on.set()
+    deadline = time.monotonic() + 5
+    while (last := _frames(client)[-1])["status"] != "ok":
+        assert time.monotonic() < deadline, last
+    assert client.get(f"/api/jobs/{job_id}").json()["state"] == "cancelled"
+
+
+def test_an_unknown_job_is_not_found(client):
+    for job_id in ("_host.nothing", "w9.nothing", "nothing"):
+        assert client.get(f"/api/jobs/{job_id}").status_code == 404
+        assert client.delete(f"/api/jobs/{job_id}").status_code == 404

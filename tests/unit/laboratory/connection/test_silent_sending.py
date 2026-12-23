@@ -6,22 +6,33 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
-from fastapi import WebSocketDisconnect
+from fastapi import HTTPException, WebSocketDisconnect
 
-from kohakuterrarium.api.app import _watch_membership
+from kohakuterrarium.api.routes.sessions_v2.creatures.waiting import (
+    TypedInput,
+    list_waiting_input,
+    send_input,
+    take_input_back,
+)
 from kohakuterrarium.api.routes.sessions_v2.topology import send_session_channel
 from kohakuterrarium.api.schemas import ChannelSend
+from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
 from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
+from kohakuterrarium.laboratory.node.host import follow_workers
 from kohakuterrarium.laboratory.adapters.terrarium.node import TerrariumNodeAdapter
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
 from kohakuterrarium.studio.attach.io import attach_io
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.channels.channels import send_and_confirm
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from tests.helpers.lab_sockets import Wire, join, laboratory
+from tests.helpers.two_workers import read_by, team_of_two, two_workers
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
@@ -72,8 +83,8 @@ async def _creature_far_away(monkeypatch):
     monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
     async with laboratory(beat=BEAT) as (host,), Wire(host) as wire:
         service = MultiNodeTerrariumService(host=host)
-        watching = asyncio.create_task(_watch_membership(host, service))
-        await asyncio.sleep(0)
+        events = host.membership.subscribe()
+        watching = asyncio.create_task(follow_workers(service, events))
         worker = await join(host, "w1", over=wire)
         engine = Terrarium()
         TerrariumRuntimeAdapter(engine, worker)
@@ -216,3 +227,152 @@ async def test_what_is_typed_arrives_although_the_page_is_closed(monkeypatch):
         await wait_until(lambda: "two" in far.heard(), timeout=15)
         await asyncio.sleep(0.5)
         assert far.heard() == ["one", "two"]
+
+
+async def test_what_is_typed_is_on_disk_until_its_machine_has_it(monkeypatch, tmp_path):
+    async with _creature_far_away(monkeypatch) as far:
+        shelf = MessageShelf(tmp_path / "waiting.db").line("typed")
+        far.service.messages.keep_on(shelf)
+
+        def on_disk():
+            return [
+                (one.message["body"]["frame"]["content"], one.message["node"])
+                for one in shelf.everything()
+            ]
+
+        page = _Page(far.service, far.info)
+        await wait_until(lambda: page.frames, timeout=5)
+        page.type("zero", "e0")
+        await wait_until(lambda: far.heard() == ["zero"], timeout=5)
+        await wait_until(
+            lambda: shelf.shelf.path.exists() and on_disk() == [], timeout=5
+        )
+
+        # The machine is silent and the page still open: only the disk has it.
+        far.wire.go_dead()
+        for text, event_id in (("one", "e1"), ("two", "e2"), ("never", "e3")):
+            page.type(text, event_id)
+        page._typed.put_nowait(
+            {"type": "input_edit", "event_id": "e2", "content": "second"}
+        )
+        page.cancel("e3")
+        wanted = [("one", "w1"), ("second", "w1")]
+        await wait_until(lambda: on_disk() == wanted, timeout=5)
+        await page.leave()
+        assert on_disk() == wanted
+        await far.come_back()
+        await wait_until(lambda: len(far.heard()) == 3, timeout=15)
+        assert far.heard() == ["zero", "one", "second"]
+        await wait_until(lambda: on_disk() == [], timeout=5)
+
+
+async def test_what_is_typed_waits_for_a_machine_that_is_away(monkeypatch):
+    async with _creature_far_away(monkeypatch) as far:
+        here = (far.info.graph_id, "alice")
+        you = CommandAuthority()
+
+        async def type_(text, event_id):
+            typed = TypedInput(content=text, event_id=event_id)
+            return (await send_input(*here, typed, far.service, you))["waiting"]
+
+        async def waiting():
+            answer = await list_waiting_input(*here, far.service)
+            return [(one["event_id"], one["content"]) for one in answer["inputs"]]
+
+        # A creature that is there has it at once.
+        assert await type_("zero", "e0") is None
+        await wait_until(lambda: far.heard() == ["zero"], timeout=5)
+
+        far.wire.cut()
+        await wait_until(lambda: far.service.connected_nodes() == ())
+        began = time.time()
+        one = await type_("one", "e1")
+        assert (one["machine"], one["event_id"]) == ("w1", "e1")
+        assert began - 1 <= one["typed_at"] <= time.time()
+        assert (await type_("one", "e1"))["typed_at"] == one["typed_at"]
+        parts = [{"type": "text", "text": "two"}]
+        assert await type_(parts, "e2")
+        assert await type_("never", "e3")
+        assert await waiting() == [("e1", "one"), ("e2", parts), ("e3", "never")]
+        back = await take_input_back(*here, "e3", far.service)
+        assert back == {"withdrawn": True}
+        back = await take_input_back(*here, "e3", far.service)
+        assert back == {"withdrawn": False}
+        said = ChannelSend(content="to all")
+        answer = await send_session_channel(here[0], "news", said, far.service)
+        assert answer["held_for"] == ["w1"]
+        for session, name in ((here[0], "bob"), ("graph_other", "alice")):
+            with pytest.raises(HTTPException) as failure:
+                await list_waiting_input(session, name, far.service)
+            assert failure.value.status_code == 404
+
+        far.wire.repair()
+        await wait_until(lambda: len(far.heard()) >= 3, timeout=15)
+        await asyncio.sleep(0.5)
+        assert far.heard()[0] == "zero"
+        assert [_words(text) for text in far.heard()] == ["zero", "one", "two"]
+        await wait_until(lambda: far.news.history, timeout=15)
+        assert [m.content for m in far.news.history] == ["to all"]
+        assert await waiting() == []
+
+
+def _words(content) -> str:
+    return content if isinstance(content, str) else content[0]["text"]
+
+
+async def test_a_creature_does_not_wait_for_a_silent_machine(monkeypatch):
+    """Both creatures run on workers, and the machine of the one written to hangs."""
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
+    async with two_workers(beat=BEAT) as (service, engines, _w1, _w2):
+        a, b = await team_of_two(service, engines)
+        await service.list_creatures()
+        news = b.agent.environment.shared_channels.get("news")
+
+        async def on_channel(text):
+            message = ChannelMessage(sender="b", sender_id=b.creature_id, content=text)
+            return (await send_and_confirm(news, message)).held_for == ()
+
+        async def as_output(text):
+            return await engines["w2"]._output_wire_adapter.forward_event(
+                target_name="a",
+                event={"content": text, "context": {"source": b.creature_id}},
+                source_creature_id=b.creature_id,
+                source_graph_id=b.graph_id,
+            )
+
+        assert await on_channel("channel one") and await as_output("output one")
+        service.wire.go_dead()
+        # At first nobody can know that it hangs; later messages wait for nothing.
+        for number, seconds in (("two", 3), ("three", 0.5)):
+            for send, kind in ((on_channel, "channel"), (as_output, "output")):
+                began = time.monotonic()
+                assert not await send(f"{kind} {number}")
+                assert time.monotonic() - began < seconds
+
+        await service.leave()
+        await service.come_back()
+        texts = [f"{k} {n}" for k in ("channel", "output") for n in ("two", "three")]
+        await wait_until(lambda: all(t in read_by(a) for t in texts), timeout=15)
+        await asyncio.sleep(0.5)
+        told = read_by(a)
+        assert [told.count(text) for text in texts] == [1, 1, 1, 1]
+        assert told.index("channel two") < told.index("channel three")
+        assert told.index("output two") < told.index("output three")
+
+
+async def test_a_slow_answer_of_a_living_machine_is_waited_for():
+    async with two_workers(beat=BEAT) as (service, engines, w1, _w2):
+        _a, b = await team_of_two(service, engines)
+        adapter = engines["w1"]._broadcast_adapter
+
+        async def slowly(message):
+            await asyncio.sleep(4 * BEAT)
+            return await adapter._dispatch(message)
+
+        w1.unregister_app_extension(adapter.NAMESPACE)
+        w1.register_app_extension(adapter.NAMESPACE, slowly)
+        news = b.agent.environment.shared_channels.get("news")
+        began = time.monotonic()
+        message = ChannelMessage(sender="b", content="take your time")
+        assert (await send_and_confirm(news, message)).held_for == ()
+        assert time.monotonic() - began >= 4 * BEAT

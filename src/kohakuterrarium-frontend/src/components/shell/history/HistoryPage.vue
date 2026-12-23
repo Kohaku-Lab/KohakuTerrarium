@@ -61,8 +61,10 @@
                 <span class="history-label text-[13px] font-medium text-warm-800 dark:text-warm-100" :title="r.label" data-test="history-label">{{ r.label }}</span>
                 <span v-if="r.status" class="shrink-0 text-[10px] px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[r.status]" :title="r.status === 'running' ? '' : t(`lab.history.status.${r.status}Hint`)" :data-test="`history-status-${r.status}`"><span class="w-1.5 h-1.5 rounded-full bg-current" />{{ t(`lab.history.status.${r.status}`) }}</span>
                 <span v-if="r.gemId" class="shrink-0 text-[10px] px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" data-test="history-gem">Gem</span>
+                <span v-if="r.startedBy" class="shrink-0 max-w-40 truncate text-[10px] px-1.5 rounded bg-taaffeite/10 text-taaffeite dark:text-taaffeite-light" data-test="history-started-by">{{ t("symbionts.startedBy", { name: r.startedBy }) }}</span>
                 <span v-if="r.labelFrom !== 'recipe' && r.recipe" class="history-recipe kt-v2-edge max-w-40 truncate text-[10px] px-1.5 rounded border font-mono text-warm-500" :title="r.recipe">{{ r.recipe }}</span>
-                <span v-if="r.forkedFrom" class="shrink-0 text-[10px] px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" :title="r.forkedFrom">{{ t("lab.history.fork") }}</span>
+                <KeptFromChip v-if="r.keptFrom" :machine="r.keptFrom" />
+                <span v-else-if="r.forkedFrom" class="shrink-0 text-[10px] px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" :title="r.forkedFrom">{{ t("lab.history.fork") }}</span>
                 <span v-if="r.forks" class="shrink-0 text-[10px] px-1.5 rounded bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light">{{ t("lab.history.forks", { n: r.forks }) }}</span>
                 <span v-if="r.migratedFrom" class="shrink-0 text-[10px] px-1.5 rounded bg-amber/10 text-amber-shadow dark:text-amber-light">{{ t("lab.history.migrated", { v: r.migratedFrom }) }}</span>
               </div>
@@ -78,6 +80,7 @@
                 </button>
                 <span v-else-if="r.pwdName" class="font-mono truncate" :title="r.pwd">{{ r.config || r.agents || r.turns ? "· " : "" }}{{ r.pwdName }}</span>
               </div>
+              <p v-if="takeoverOf(r)" class="m-0 mt-1 text-xs text-warm-500 dark:text-warm-400" data-test="history-takeover">{{ takeoverOf(r) }}</p>
             </div>
             <span class="history-when text-[11px] text-warm-500 tabular-nums" data-test="history-when" :title="r.lastActive">{{ whenLabel(r.lastActive, t) }}</span>
             <div class="history-actions flex items-center gap-1.5">
@@ -123,7 +126,9 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
 import BuildEmbeddingsModal from "@/components/sessions/modals/BuildEmbeddingsModal.vue"
+import { useMachineTexts } from "@/components/cluster/away/useMachineTexts"
 import HistoryQuote from "@/components/shell/history/HistoryQuote.vue"
+import KeptFromChip from "@/components/shell/history/KeptFromChip.vue"
 import { groupByProject, historyRow, resumeNode, whenLabel } from "@/components/shell/history/historyRows"
 import { editSummary, regenerateSummary, renameSession } from "@/components/shell/history/sessionLabelActions"
 import { useDensity } from "@/composables/useDensity"
@@ -159,6 +164,7 @@ const SORTS = [
 ]
 
 const { t } = useI18n()
+const { awaySentence, onReturn } = useMachineTexts()
 const { isCompact } = useDensity()
 const tabs = useTabsStore()
 const instances = useInstancesStore()
@@ -201,6 +207,13 @@ const projectOptions = computed(() => {
 })
 const byKey = computed(() => new Map(sessions.value.map((s) => [s.name, s])))
 
+/** What resuming this row on the picked machine means while its own is away, or "". */
+function takeoverOf(r) {
+  const machine = cluster.awayOf(r.key, r.status === "away" ? r.node : "")
+  if (!machine || !resumeOn.value || resumeOn.value === machine.nodeId) return ""
+  return `${awaySentence(machine)} ${onReturn(machine)}`
+}
+
 async function fetchSessions(refresh = false) {
   const mine = ++generation
   clearTimeout(searchTimer)
@@ -212,6 +225,8 @@ async function fetchSessions(refresh = false) {
     if (mine !== generation) return
     sessions.value = data?.sessions || []
     total.value = data?.total || 0
+    // A session that came back with its machine can be running before the open list knows.
+    if (rows.value.some((row) => row.status === "running" && !row.live)) conversations.fetchAll()
   } catch (err) {
     if (mine === generation) error.value = err?.response?.data?.detail || err?.message || String(err)
   } finally {
@@ -236,6 +251,10 @@ watch(project, (value) => {
   if (props.tab?.id) tabs.setHistoryView(props.tab.id, { project: value })
   fetchSessions()
 })
+watch(
+  () => cluster.awayKey,
+  () => fetchSessions(true),
+)
 watch(grouped, (value) => {
   if (props.tab?.id) tabs.setHistoryView(props.tab.id, { groupByProject: value })
 })

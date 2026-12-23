@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/utils/api", () => ({ projectsAPI: {}, sessionAPI: {}, attachAPI: {} }))
 vi.mock("@/utils/i18n", () => ({
-  useI18n: () => ({ t: (key) => key }),
+  useI18n: () => ({ t: (key) => key, locale: { value: "en" } }),
   translate: (_l, key) => key,
 }))
 vi.mock("@/utils/nativeMenu", () => ({
@@ -17,7 +17,9 @@ vi.mock("element-plus", () => ({
 }))
 
 import RailRunning from "./RailRunning.vue"
+import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
+import { useTabsStore } from "@/stores/tabs"
 
 const OPEN = (id, extra = {}) => ({
   id,
@@ -75,6 +77,25 @@ describe("RailRunning", () => {
     expect(wrapper.text()).toContain("lab.rail.runningEmpty")
     expect(wrapper.text()).not.toContain("Ended")
     expect(wrapper.findAll('[data-test="project-session-running"]')).toHaveLength(0)
+    wrapper.unmount()
+  })
+
+  it("keeps a session whose machine is away in its place, and a click opens its tab", async () => {
+    const cluster = useClusterStore()
+    cluster.mode = "lab-host"
+    cluster.away = [{ nodeId: "desk", since: 1, sessions: ["s-two"] }]
+    useConversationsStore().rows = [
+      OPEN("one"),
+      OPEN("two", { saved_name: "s-two", runtime_id: null, is_live: false }),
+      OPEN("three"),
+      OPEN("four", { saved_name: "s-four", runtime_id: null, is_live: false }),
+    ]
+    const wrapper = mountList()
+    const names = wrapper.text().match(/Config (one|two|three|four)/g)
+    expect(names).toEqual(["Config one", "Config two", "Config three"])
+    expect(wrapper.findAll('[data-test="rail-away"]')).toHaveLength(1)
+    await wrapper.find('[data-test="rail-away"]').trigger("click")
+    expect(useTabsStore().activeTab).toMatchObject({ kind: "attach", target: "s-two" })
     wrapper.unmount()
   })
 })

@@ -6,10 +6,11 @@ import pytest
 
 import kohakuterrarium as kt
 from kohakuterrarium.errors import TurnError
+from kohakuterrarium.core.conversation.slips import WORKING_SLIP
 from kohakuterrarium.core.events import TriggerEvent
-from kohakuterrarium.core.notes.model import USER
-from kohakuterrarium.core.notes.render import PLAIN
-from kohakuterrarium.core.notes.store import notes_of
+from kohakuterrarium.core.memory.model import USER
+from kohakuterrarium.core.memory.render import PLAIN
+from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.external.turn import IMAGE_OMITTED
 from kohakuterrarium.modules.plugin.base import BasePlugin
@@ -154,7 +155,9 @@ class TestMidTurnInput:
             await until(lambda: creature.steered)
             creature.release()
             result = await turn
-        assert [i.text for i in creature.steered[0]] == ["more"]
+        assert [i.text for i in creature.steered[0]] == [f"{WORKING_SLIP}\n\nmore"]
+        mirrored = creature.controller.conversation.to_messages(slips=True)
+        assert f"{WORKING_SLIP}\n\nmore" in [m["content"] for m in mirrored]
         assert len(creature.received) == 1 and result.text == "done"
         injected = [e for e in events_of(store) if e["type"] == "user_input_injected"]
         assert [e["content"] for e in injected] == ["more"]

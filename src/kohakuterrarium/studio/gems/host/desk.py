@@ -1,27 +1,31 @@
 """What the plugin of a Gem works with: its words, its list, and the whole KT."""
 
+from functools import partial
 from typing import Any, Callable
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
-from kohakuterrarium.studio.gems.record.work import WorkItem
-from kohakuterrarium.studio.gems.rhythm.times import parse_wake, say_time, zone_of
+from kohakuterrarium.studio.gems.rhythm.times import (
+    parse_wake,
+    say_rule,
+    say_time,
+    zone_of,
+)
 from kohakuterrarium.studio.gems.talk.prompt import prompt
-from kohakuterrarium.studio.gems.talk.wake_text import work_lines
-from kohakuterrarium.studio.gems.watch.watcher import Watcher
 from kohakuterrarium.studio.manage.caller import Caller, Outcome
 from kohakuterrarium.studio.manage.manage import Manage
-from kohakuterrarium.studio.manage.targets import (
-    find_running,
-    session_name,
-    session_path,
+from kohakuterrarium.studio.manage.record.entries import (
+    given_values,
+    noted,
+    work_lines,
 )
+from kohakuterrarium.studio.manage.record.work import WorkItem
+from kohakuterrarium.studio.manage.watch.watcher import Watcher
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-GEM_STATES = ("idea", "open", "waiting", "done", "dropped")
 DID_KEPT = 200
 
 
@@ -112,15 +116,12 @@ class Desk:
         else:
             item = list_.add(values.pop("what"), now=now, by="gem", **values)
         self._listen(item)
-        did = {"do": "noted", "item": item.id, "state": item.state, "text": item.what}
-        if item.state == "done":
-            did["do"] = "finished"
-        return Outcome(f"{item.id} is {item.state}.", did=did)
+        return Outcome(f"{item.id} is {item.state}.", did=noted(item))
 
     def show(self) -> str:
         """The open entries as the Gem reads them."""
         zone = zone_of(self._gem.settings.timezone)
-        lines = work_lines(self._folder.work, {}, zone)
+        lines = work_lines(self._folder.work, {}, partial(say_rule, zone=zone))
         return "\n".join(lines) or "Your list is empty."
 
     def _choose_wake(self, given: dict[str, Any]) -> Outcome:
@@ -145,25 +146,10 @@ class Desk:
         return Outcome(f"You wake at {at}, or earlier when something happens.")
 
     def _values(self, given: dict[str, Any]) -> dict[str, Any]:
-        values: dict[str, Any] = {}
-        for key in ("what", "note"):
-            if key in given:
-                values[key] = str(given[key])
-        if "state" in given:
-            if given["state"] not in GEM_STATES:
-                raise InvalidRequestError(f"'state' is one of {', '.join(GEM_STATES)}")
-            values["state"] = given["state"]
+        values = given_values(self._service, given, self._home())
         if "wake" in given:
             values["wake"] = self._rule(given["wake"])
-        if "session" in given:
-            session_id = find_running(self._service, str(given["session"]).strip())
-            if session_id is None or session_id == self._home():
-                raise InvalidRequestError(
-                    f"No running session {given['session']!r}. A saved one runs again "
-                    "when you write to it"
-                )
-            values["session"] = session_name(self._service, session_id)
-            values["session_path"] = session_path(self._service, session_id)
+            values["woken_until"] = self._now()
         return values
 
     def _rule(self, text: Any) -> dict[str, Any] | None:

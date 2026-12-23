@@ -12,7 +12,7 @@ kt run examples/agent-apps/<name>
 | Agent | Pattern | Key Feature |
 |-------|---------|-------------|
 | discord_bot | Group chat bot | Custom Discord I/O, ephemeral, native tool calling |
-| planner_agent | Plan-execute-reflect | Scratchpad tracking, critic review |
+| planner_agent | Plan-execute-reflect | Memory tracking, critic review |
 | monitor_agent | Trigger-driven monitoring | No user input, timer triggers |
 | conversational | Streaming ASR/TTS | Whisper input, TTS output, memory |
 | rp_agent | Character roleplay | Memory-first, startup trigger |

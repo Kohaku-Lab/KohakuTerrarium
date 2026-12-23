@@ -1,23 +1,22 @@
 """The files of another machine, asked through the node that runs there."""
 
-import base64
 from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import WorkspaceFileError
-from kohakuterrarium.studio.attach.workspace.source import (
-    PART_BYTES,
-    FileSource,
-    file_in_parts,
-)
+from kohakuterrarium.laboratory.delivery.pace import Pace, pace_to
+from kohakuterrarium.studio.attach.workspace.pieces import send_in_pieces
+from kohakuterrarium.studio.attach.workspace.source import FileSource, file_in_parts
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium import TerrariumService
 
-# Bytes of an upload that may be on the way at once.
-_AHEAD_BYTES = 4 * PART_BYTES
+
+def pace_from(service: "TerrariumService", whom: str) -> Pace:
+    """The pace of files asked from ``whom``: a machine or one of its creatures."""
+    return pace_to(service, f"from {whom}")
 
 
 @contextmanager
@@ -31,18 +30,6 @@ def readable_refusals(where: str) -> Iterator[None]:
         ) from None
 
 
-async def _in_pieces(chunks: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
-    """The same bytes in pieces that each fit a message."""
-    waiting = bytearray()
-    async for chunk in chunks:
-        waiting += chunk
-        while len(waiting) >= PART_BYTES:
-            yield bytes(waiting[:PART_BYTES])
-            del waiting[:PART_BYTES]
-    if waiting:
-        yield bytes(waiting)
-
-
 async def send_upload(
     service: "TerrariumService",
     name: str,
@@ -52,29 +39,13 @@ async def send_upload(
     node: str | None = None,
     creature: str | None = None,
 ) -> dict[str, Any]:
-    """Send the bytes to the stream ``name`` as they arrive; returns its last answer.
-
-    They are never far ahead of the disk there.
-    """
+    """Send the bytes to the stream ``name`` as they arrive; returns its last answer."""
     where = node or "that machine"
-    unfinished = WorkspaceFileError("failed", f"{where} did not finish the upload")
     with readable_refusals(where):
         stream = await service.node_stream(name, args, node=node, creature=creature)
     async with stream:
-        ahead = 0
-        async for piece in _in_pieces(chunks):
-            await stream.send({"data": base64.b64encode(piece).decode("ascii")})
-            ahead += len(piece)
-            while ahead >= _AHEAD_BYTES:
-                frame = await anext(stream, None)
-                if frame is None:
-                    raise unfinished
-                ahead -= frame["taken"]
-        await stream.send({"end": True})
-        async for frame in stream:
-            if "size" in frame:
-                return frame
-    raise unfinished
+        pace = pace_to(service, f"to {node or creature}")
+        return await send_in_pieces(stream, chunks, pace, where)
 
 
 class NodeFiles:
@@ -100,7 +71,10 @@ class NodeFiles:
 
     async def open(self, path: str) -> FileSource:
         return await file_in_parts(
-            lambda offset: self._call("part", path=path, offset=offset)
+            lambda offset, size: self._call(
+                "part", path=path, offset=offset, size=size
+            ),
+            pace_from(self._service, self._node),
         )
 
     async def write(self, path: str, content: str) -> dict[str, Any]:
@@ -131,4 +105,4 @@ class NodeFiles:
         )
 
 
-__all__ = ["NodeFiles", "readable_refusals", "send_upload"]
+__all__ = ["NodeFiles", "pace_from", "readable_refusals", "send_upload"]

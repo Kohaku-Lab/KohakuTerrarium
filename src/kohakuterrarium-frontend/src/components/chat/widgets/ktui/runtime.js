@@ -129,20 +129,22 @@ export function tableColumns(columns) {
   })
 }
 
+/** A date (``YYYY-MM-DD`` or with a time) as ``locale`` writes it; other text as it is. */
+export function dateText(value, locale) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleDateString(locale, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: /T/.test(value) ? undefined : "UTC",
+  })
+}
+
 /** A cell as text in its column's ``format`` (number, percent, currency, date). */
 export function formatCell(value, column) {
   const format = column?.format || "text"
-  if (format === "date" && typeof value === "string" && value) {
-    const date = new Date(value)
-    return Number.isNaN(date.getTime())
-      ? value
-      : date.toLocaleDateString(undefined, {
-          year: "numeric",
-          month: "short",
-          day: "numeric",
-          timeZone: /T/.test(value) ? undefined : "UTC",
-        })
-  }
+  if (format === "date" && typeof value === "string" && value) return dateText(value)
   if (!NUMERIC_FORMATS.has(format) || typeof value !== "number" || !Number.isFinite(value))
     return toDisplay(value)
   const fallback = format === "currency" ? 2 : 0

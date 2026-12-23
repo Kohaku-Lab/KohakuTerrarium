@@ -1,0 +1,68 @@
+"""Which creatures run on every node, and under what names.
+
+Workers count with what they reported last, the engine of this computer with what
+it runs now.
+"""
+
+from collections.abc import Iterator
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from kohakuterrarium.terrarium.multi_node.service import (
+        MultiNodeTerrariumService,
+    )
+
+# A creature as (graph, node, creature id).
+Place = tuple[str, str, str]
+
+
+class NodeNames:
+    """Finds creatures by id, name or config name, for lookups that cannot wait."""
+
+    def __init__(self, service: "MultiNodeTerrariumService") -> None:
+        self._service = service
+
+    def get(self, name: str) -> set[Place]:
+        """The creatures called ``name``."""
+        service = self._service
+        reported = service._creature_name_cache.get(name, ())
+        found = {place for place in reported if place[1] != service.node_id}
+        return found | {
+            _place(service, creature)
+            for creature in _here(service)
+            if name in (creature.creature_id, creature.name, creature.config_name)
+        }
+
+
+def places(service: Any) -> Iterator[Place]:
+    """Every creature of the connected nodes; one may come more than once."""
+    here = getattr(service, "node_id", None)
+    cache = getattr(service, "_creature_name_cache", None) or {}
+    for entries in cache.values():
+        for place in entries:
+            if place[1] != here or getattr(service, "local", None) is None:
+                yield place
+    for creature in _here(service):
+        yield _place(service, creature)
+
+
+def is_here(service: Any, *, creature_id: str = "", graph_id: str = "") -> bool:
+    """Whether the engine of this computer has the creature or the graph."""
+    local = getattr(service, "local", None)
+    if local is None:
+        return False
+    if creature_id:
+        return creature_id in local.engine
+    return any(graph.graph_id == graph_id for graph in local.engine.list_graphs())
+
+
+def _here(service: Any) -> list[Any]:
+    local = getattr(service, "local", None)
+    return [] if local is None else local.engine.list_creatures()
+
+
+def _place(service: Any, creature: Any) -> Place:
+    return (creature.graph_id, service.node_id, creature.creature_id)
+
+
+__all__ = ["NodeNames", "Place", "is_here", "places"]

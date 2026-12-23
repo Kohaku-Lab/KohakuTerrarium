@@ -92,7 +92,7 @@ def test_raw_api_uses_the_per_user_engine_under_multi_user(ui_package, reset_ser
     with TestClient(app) as client:
         ui_extensions.set_enabled("alpha", True)
         assert client.get("/api/ext/alpha/hello").status_code == 200
-        assert None in set(app.state.engine_pool.live_user_ids())
+        assert None in set(app.state.scopes.live_user_ids())
 
 
 def test_raw_api_requires_a_user_when_accounts_are_required(ui_package, l4_users):

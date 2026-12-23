@@ -1,6 +1,7 @@
 """Short display strings for ktui: tool arguments, results, durations and token counts."""
 
 import json
+import re
 from typing import Any
 
 from kohakuterrarium.core.jobs.label import (
@@ -23,6 +24,14 @@ _KEY_ARGS: dict[str, tuple[str, ...]] = {
     "web_fetch": ("url",),
     "web_search": ("query",),
 }
+
+
+_MARKS = re.compile(r"([\\`*_\[\]<>~])")
+
+
+def literal(text: Any) -> str:
+    """``text`` for a Markdown body that shows it as it is, such as a path."""
+    return _MARKS.sub(r"\\\1", str(text or ""))
 
 
 # the noun of a tool-call group's header: "5 tool calls"
@@ -94,18 +103,10 @@ def waiting_line(item: dict) -> tuple[str, str]:
     return f"  waiting · {source}: {said}", "faint"
 
 
-def inbound_line(data: dict) -> str:
-    """The line of a message or output another creature sent to this one."""
-    said = one_line(data.get("content_preview", ""), 100)
-    return f"← {data.get('from', '')}: {said}"
-
-
 def trigger_line(data: dict, name: str = "") -> str:
-    """The line of a fired trigger or a channel message the creature took."""
+    """The line of a fired trigger."""
     said = one_line(content_display_text(data.get("content", "")), 100)
-    channel = data.get("channel", "")
-    source = f"#{channel} · {data.get('sender', '')}" if channel else name
-    return f"⚡ {source or 'trigger'}: {said}"
+    return f"⚡ {name or 'trigger'}: {said}"
 
 
 def delivered_line(data: dict) -> str:

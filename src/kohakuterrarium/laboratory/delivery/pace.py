@@ -1,0 +1,89 @@
+"""How much of a large file is on the way at once, so that other messages get through."""
+
+import asyncio
+import time
+from collections import deque
+from weakref import WeakKeyDictionary
+
+# One message on a connection; base64 and its envelope come on top.
+PIECE_BYTES = 256 * 1024
+_MOST_ON_THE_WAY = 4 * PIECE_BYTES
+_FEWEST_ON_THE_WAY = 32 * 1024
+_AT_FIRST = 128 * 1024
+
+# How long a piece may wait behind others on the line.
+_WAIT_SECONDS = 0.4
+
+
+class Pace:
+    """Shared by all files that go one way over one connection.
+
+    ``take`` waits for room and says how many bytes the next piece may have, which
+    is ``size`` when the caller needs just that; ``done`` follows with when it was
+    taken. The room grows while the answers come quickly and shrinks when pieces
+    queue up on a slow line.
+    """
+
+    def __init__(self) -> None:
+        self._room = _AT_FIRST
+        self._on_the_way = 0
+        self._quickest = float("inf")
+        self._waiting: deque[tuple[asyncio.Future[int], int]] = deque()
+
+    @property
+    def piece(self) -> int:
+        """Bytes of a piece that fits the line now."""
+        return min(PIECE_BYTES, self._room)
+
+    async def take(self, size: int = 0) -> int:
+        """Room for one piece, in bytes."""
+        turn = asyncio.get_running_loop().create_future()
+        self._waiting.append((turn, size))
+        self._let_in()
+        try:
+            return await turn
+        except asyncio.CancelledError:
+            if turn.done() and not turn.cancelled():
+                self.give_back(turn.result())
+            raise
+
+    def done(self, size: int, taken_at: float) -> None:
+        """Give back the room of a piece that was answered, or lost."""
+        took = time.monotonic() - taken_at
+        self._quickest = min(self._quickest, took)
+        waited = took - self._quickest
+        if waited > _WAIT_SECONDS:
+            self._room = max(_FEWEST_ON_THE_WAY, self._room * 3 // 4)
+        elif waited < _WAIT_SECONDS / 2:
+            self._room = min(_MOST_ON_THE_WAY, self._room + size)
+        self.give_back(size)
+
+    def give_back(self, size: int) -> None:
+        """Give back room that was not used."""
+        self._on_the_way -= size
+        self._let_in()
+
+    def _let_in(self) -> None:
+        """Give the first who wait their room, as far as there is any."""
+        while self._waiting:
+            size = self._waiting[0][1] or self.piece
+            if self._on_the_way and self._on_the_way + size > self._room:
+                return
+            turn, _ = self._waiting.popleft()
+            if not turn.cancelled():
+                self._on_the_way += size
+                turn.set_result(size)
+
+
+_PACES: WeakKeyDictionary[object, dict[str, Pace]] = WeakKeyDictionary()
+
+
+def pace_to(node: object, target: str) -> Pace:
+    """The pace of everything ``node`` sends to the machine ``target``.
+
+    Who asks another machine for files names that way by its own ``target``.
+    """
+    return _PACES.setdefault(node, {}).setdefault(target, Pace())
+
+
+__all__ = ["PIECE_BYTES", "Pace", "pace_to"]

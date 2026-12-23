@@ -34,12 +34,12 @@ default desktop turns nothing on.
 Auth lives entirely at the API server boundary (``api/auth/``).  The
 engine, Studio, terrarium runtime, and session store have **zero**
 knowledge of users, tokens, or hosts.  When L4 is enabled, per-user
-isolation is enforced by routing each authenticated request to a
-per-user ``Terrarium`` engine via an engine pool; the engine itself
-stays single-tenant.  The pool never stops an engine because it is idle,
-and never stops an engine that hosts creatures: past ten engines it removes
-only the least recently used engine that hosts no creatures, and otherwise
-keeps every engine.
+isolation is enforced by routing each authenticated request to the node
+of its account: a ``Terrarium`` engine, its workers and its session folder.
+The engine itself stays single-tenant.  A node is never stopped because it is
+idle, nor while it has creatures or workers: past ten nodes the server stops
+only the least recently used one that has neither, and otherwise keeps
+every node.
 
 This means the CLI (``kt run``, ``kt list``, ``kt resume``) and the
 embedded TUI work unchanged in every auth mode; only the FastAPI
@@ -100,6 +100,26 @@ the computer, or run `kt serve tunnel allow-public`. Both write this setting:
 [auth]
 refuse_public_without_login = false
 ```
+
+### Pages of other websites
+
+The browser on your computer reaches KT too, whatever website it shows. So under the same
+condition KT also refuses (403, `page_not_allowed`) requests and WebSockets of a page whose
+address (the `Origin` header) is a public name or address and is not the address the request
+went to, and of a page without an address (`Origin: null`). It answers requests without an
+`Origin` (programs), and pages at `localhost`, a home or VPN address, or a name such as
+``my-pc.local``.
+
+The page of another KT is let in with a code, see
+[Pages of another KohakuTerrarium](use-from-outside.md#pages-of-another-kohakuterrarium). It
+then sends its key in the ``X-KT-Page-Key`` header; KT stores only a hash of it. The key works
+for that website only.
+
+A reverse proxy that passes requests on with another ``Host`` than the one in the browser makes
+KT's own page look like another website. Let it keep the ``Host``, or, when it checks the
+visitors, use **I protect it myself**.
+
+### The host token behind a tunnel
 
 ``loopback_bypass`` does not apply to requests from the internet either: through a tunnel on
 the same machine, the host token is always asked for.
@@ -203,13 +223,6 @@ account with the admin role needs no admin token.
 
 Per-user accounts with isolated sessions, UI prefs, and API tokens.
 
-> **Lab-host mode does not isolate users.** On a host that runs creatures on
-> connected workers (``kt serve start --mode lab-host``), accounts only decide who may
-> log in. Every signed-in user can see, read, control and delete **all** sessions
-> on the host and its workers, and open terminals in them. Give accounts on such a
-> host only to people who may see each other's work. The server logs a warning at
-> start when accounts are on in this mode.
-
 ```toml
 [auth]
 multi_user = "required"           # require login on every /api/*
@@ -285,10 +298,22 @@ the local project of the server.
 
 **Session names.** A session name in a request means the user's own session.
 Operators can also open sessions of the shared session folder by name, after
-their own; users of a lab host can too, because its sessions are all kept there.
+their own; users of a lab host can too.
 The list of saved sessions shows operators all of these. A user of a lab host
 sees only the shared sessions they started, although a session's name still
 opens it. A merged session is listed for everyone who started a part of it.
+New sessions of a user are saved in the user's own folder in every mode.
+
+**Workers of an account.** On a host that takes workers
+(``kt serve start --mode lab-host``), a worker belongs to one account, and only
+that account sees it, its creatures and its sessions. The token the worker shows
+decides: the main one (``--lab-token``) belongs to the first active
+administrator. An administrator makes the token of another account with
+``POST /api/lab/pairing-tokens/rotate?account=<user_id>``; it is kept in
+``users/<user_id>/worker-token``. A new token does not disconnect workers that
+are connected. ``?account=<user_id>`` also works on ``GET /api/lab/status`` and
+``/api/lab/clients/…``, so that an administrator can see, disconnect and block
+the workers of every account.
 
 **Paths in requests.** With accounts on, a user without the admin role or the
 admin token cannot name a path in ``<config_dir>``, the session folder or the
@@ -342,10 +367,6 @@ folders open at once and commands work in sessions opened after that. Any
 change of an account also ends its open connections, terminals included, and the page
 connects again with the new rights. Changes made with ``kt admin`` reach a running
 server within a few seconds.
-
-On a lab host, where accounts share their sessions, a limited account can use a
-creature that a trusted account started, and that creature can run commands. Give
-limited accounts there only to people who may do so.
 
 ## Bootstrap recipe
 
@@ -411,7 +432,7 @@ others reach without a login or open registration, with a button for each.
 |---|---|
 | LAN neighbour scanning a port and calling the API | L2 |
 | Roommate using the shared host to swap your LLM profile | L3 or L4 |
-| Two family members' chat histories cross-contaminating | L4, but not in lab-host mode |
+| Two family members' chat histories cross-contaminating | L4 |
 | Token in URL leaking via referer / proxy logs | WS sub-protocol auth |
 
 What auth does **not** defend against:

@@ -14,6 +14,7 @@ import { lazyView } from "@/utils/lazyView"
 
 import HomeTab from "@/components/shell/tabs/HomeTab.vue"
 import { loadSessionShell } from "@/components/shell/touch/lazyParts"
+import { SymbiontTab } from "@/features/symbionts/lazy"
 
 const AttachTab = lazyView(async () => {
   // The tab always draws the session shell: ask for both at once.
@@ -73,4 +74,5 @@ export function registerBuiltinTabKinds() {
   // opens scoped to one session. `graph-editor` keeps persisted tabs alive.
   registerTabKind({ kind: "graph", component: GraphTab })
   registerTabKind({ kind: "graph-editor", component: GraphTab })
+  registerTabKind({ kind: "symbiont", component: SymbiontTab })
 }

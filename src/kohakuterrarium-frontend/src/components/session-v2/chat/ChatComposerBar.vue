@@ -12,15 +12,17 @@
           </template>
           <template v-else>
             <span class="text-warm-500 dark:text-warm-400 truncate flex-1">{{ qm.content }}</span>
-            <span class="text-warm-300 dark:text-warm-600 text-xs shrink-0">{{ it("chat.queued") }}</span>
-            <button class="i-carbon-send text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey)" />
-            <button v-if="!qm.locked" class="i-carbon-edit text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueEdit')" :disabled="qm.cancelling" @click="startEdit(qm)" />
-            <button class="i-carbon-close text-warm-400 hover:text-coral text-sm shrink-0" :title="it('chat.queueCancel')" :disabled="qm.cancelling" @click="cancelQueued(qm)" />
+            <span v-if="qm.undelivered" class="text-coral text-xs shrink-0" :title="it('machine.undeliveredHint', { machine: qm.waitsFor })" data-test="queue-undelivered">{{ it("machine.undelivered") }}</span>
+            <span v-else-if="qm.waitsFor" class="text-warm-500 dark:text-warm-400 text-xs shrink-0" :title="it('machine.waitsForHint', { machine: qm.waitsFor })" data-test="queue-waits">{{ it("machine.waitsFor", { machine: qm.waitsFor, time: momentLabel(qm.waitsSince, locale) }) }}</span>
+            <span v-else class="text-warm-300 dark:text-warm-600 text-xs shrink-0">{{ it("chat.queued") }}</span>
+            <button v-if="reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey, { sendNow: true })" />
+            <button v-if="!qm.locked && reachable(qm)" class="i-carbon-edit text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueEdit')" :disabled="qm.cancelling" @click="startEdit(qm)" />
+            <button v-if="qm.waitsFor || reachable(qm)" class="i-carbon-close text-warm-400 hover:text-coral text-sm shrink-0" :title="it(qm.waitsFor ? 'machine.takeBack' : 'chat.queueCancel')" :disabled="qm.cancelling" @click="cancelQueued(qm)" />
           </template>
         </div>
       </template>
       <button v-if="queue.length > QUEUE_VISIBLE" class="self-start text-xs text-amber-shadow dark:text-amber-light hover:underline" @click="queueExpanded = !queueExpanded">
-        {{ queueExpanded ? it("chat.queueCollapse") : it("chat.queueShowMore", { count: queue.length - QUEUE_VISIBLE }) }}
+        {{ queueExpanded ? it("chat.queueCollapse") : it("chat.queueShowMore", { count: waitingCount(queue.slice(QUEUE_VISIBLE)) }) }}
       </button>
     </div>
 
@@ -63,6 +65,7 @@ import { computed, nextTick, ref, useId } from "vue"
 import GuestMark from "@/components/common/GuestMark.vue"
 import SlashCommandMenu from "@/components/chat/SlashCommandMenu.vue"
 import WaitingEventRow from "@/components/chat/shared/WaitingEventRow.vue"
+import { momentLabel } from "@/components/cluster/away/useMachineTexts"
 import { isOpenQuestion } from "@/components/chat/widgets/widgetModel"
 import ComposerContextMeter from "@/components/session-v2/chat/ComposerContextMeter.vue"
 import ComposerModelPicker from "@/components/session-v2/chat/ComposerModelPicker.vue"
@@ -76,7 +79,7 @@ import { ChatComposer, handleSlashKeydown, shouldSendOnEnter } from "@kohakuterr
 import { clipboardFilePaths, hasDesktopHost } from "@/utils/hostBridge"
 import { useI18n } from "@/utils/i18n"
 import { PROJECT_MOVE_HINT } from "@/utils/projectMove"
-import { waitingRows } from "@/utils/waitingEvents"
+import { waitingCount, waitingRows } from "@/utils/waitingEvents"
 
 /**
  * The v2 composer: queued messages and other events that wait for the creature, the pending-question banner, and the
@@ -96,7 +99,7 @@ const props = defineProps({
 const emit = defineEmits(["show-pending", "pick-file"])
 
 const QUEUE_VISIBLE = 5
-const { t: it } = useI18n()
+const { t: it, locale } = useI18n()
 const t = useV2T()
 const { isCompact } = useDensity()
 const guest = computed(() => !!props.composer.guest?.value)
@@ -112,6 +115,9 @@ const pastedFilesText = hasDesktopHost() ? async () => formatDroppedPaths(await 
 
 const queue = computed(() => waitingRows(props.chat.queuedMessagesByTab[props.tabKey], props.chat.waitingByTab?.[props.tabKey]))
 const visibleQueue = computed(() => (queueExpanded.value ? queue.value : queue.value.slice(0, QUEUE_VISIBLE)))
+
+// A message that waits for its machine, or that a machine now away has queued, cannot be changed there.
+const reachable = (qm) => !qm.waitsFor && !props.chat.awayMachine
 
 const pending = computed(() => {
   const list = props.tabKey ? props.chat.messagesByTab?.[props.tabKey] || [] : []

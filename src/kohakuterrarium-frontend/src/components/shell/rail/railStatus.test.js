@@ -112,3 +112,13 @@ it("says that a turn was stopped in amber, apart from a failed one", () => {
   expect(shown("stopped")).toEqual(["Turn stopped1:05", "text-amber-shadow"])
   expect(shown("failed")).toEqual(["Turn failed1:05", "text-coral-shadow"])
 })
+
+it("keeps a session whose machine is away among the live ones", () => {
+  const session = (name, day) => ({ name, last_active: `2026-05-${day}T00:00:00Z` })
+  const saved = [session("ended", "12"), session("away", "03"), session("live", "02")]
+  const open = [{ id: "l", saved_name: "live", is_live: true }]
+  const names = (isAway) =>
+    projectSessionRows("p", saved, open, saved, [], isAway).map((row) => sessionSavedName(row))
+  expect(names((name) => name === "away")).toEqual(["away", "live", "ended"])
+  expect(names()).toEqual(["live", "ended", "away"])
+})

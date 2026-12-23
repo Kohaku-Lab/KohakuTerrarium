@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from kohakuterrarium.core.events import EventType
+from kohakuterrarium.core.memory.model import SESSION
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.history.assistant import project_assistant_rounds
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
@@ -63,7 +64,7 @@ _READ_TYPES = frozenset(
         "subagent_call",
         "subagent_result",
         "slip",
-        "note_changed",
+        "memory_changed",
         "compact_replace",
         "compact_complete",
     }
@@ -87,7 +88,9 @@ class ConversationRecord:
     tool, the entry or the key of the slip. ``source`` tells where a user's
     message came in (``chat``, ``cli``, ``mcp``, ``programmatic``), and is
     ``unknown`` in sessions that did not record it; of a slip it is the plugin or
-    part of KT that added it. ``visible`` tells whether the creature still has the
+    part of KT that added it, of a memory entry its place, ``session``, ``team``
+    or ``kept``.
+    ``visible`` tells whether the creature still has the
     event in its context.
     """
 
@@ -217,13 +220,14 @@ class _Builder:
                     name=str(row.get("key") or ""),
                     source=str(row.get("source") or ""),
                 )
-            case "note_changed":
+            case "memory_changed":
                 self._put(
                     row,
                     "memory",
                     sender=str(row.get("by") or CREATURE),
                     text=str(row.get("text") or ""),
                     name=str(row.get("note") or ""),
+                    source=str(row.get("where") or SESSION),
                 )
             case "compact_replace":
                 self._put(row, "compaction")

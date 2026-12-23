@@ -10,13 +10,14 @@ the loop, so an emitted event flows straight through.
 """
 
 import asyncio
-
+from contextlib import suppress
 
 from kohakuterrarium.api.ws import runtime_graph as ws_rg
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+from tests.helpers.node_link import node_under_test
 
 
 class _FakeWS:
@@ -38,17 +39,16 @@ class _FakeWS:
 
 
 class TestRuntimeGraphPump:
-    async def test_engine_event_flows_through_pump(self, monkeypatch):
+    async def test_engine_event_flows_through_pump(self):
         t = await (
             TestTerrariumBuilder().with_creature("alice").with_channel("chat").build()
         )
         svc = LocalTerrariumService(t)
-        monkeypatch.setattr(ws_rg, "get_service", lambda: svc)
         ws = _FakeWS()
         try:
             # Run the endpoint as a task so we can feed it an event
             # then cancel it.
-            task = asyncio.create_task(ws_rg.runtime_graph_stream(ws))
+            task = asyncio.create_task(ws_rg.runtime_graph_stream(ws, svc))
             # Give it a beat to send subscribed + snapshot + spawn pump.
             await asyncio.sleep(0.1)
             # Emit a real engine event — same loop, so the pump's
@@ -80,7 +80,7 @@ class TestRuntimeGraphPump:
         finally:
             await t.shutdown()
 
-    async def test_channel_message_flows_through_observer(self, monkeypatch):
+    async def test_channel_message_flows_through_observer(self):
         # Regression test for B-api-1 (fixed): the engine_events() pump
         # now skips CHANNEL_MESSAGE events, so a single channel send
         # produces exactly one channel_message frame — the richer flat
@@ -94,10 +94,9 @@ class TestRuntimeGraphPump:
             .build()
         )
         svc = LocalTerrariumService(t)
-        monkeypatch.setattr(ws_rg, "get_service", lambda: svc)
         ws = _FakeWS()
         try:
-            task = asyncio.create_task(ws_rg.runtime_graph_stream(ws))
+            task = asyncio.create_task(ws_rg.runtime_graph_stream(ws, svc))
             await asyncio.sleep(0.1)
             # Send a channel message — the client must observe it
             # exactly once.
@@ -130,7 +129,6 @@ class TestRuntimeGraphPump:
         # The service-routed snapshot raising → the except branch fires.
         t = await TestTerrariumBuilder().with_creature("alice").build()
         svc = LocalTerrariumService(t)
-        monkeypatch.setattr(ws_rg, "get_service", lambda: svc)
 
         async def _boom():
             raise RuntimeError("snapshot crashed")
@@ -138,20 +136,19 @@ class TestRuntimeGraphPump:
         monkeypatch.setattr(svc, "runtime_graph_snapshot", _boom)
         ws = _FakeWS()
         try:
-            await ws_rg.runtime_graph_stream(ws)
+            await ws_rg.runtime_graph_stream(ws, svc)
             # Error frame was sent + close called.
             assert any(m.get("type") == "error" for m in ws.sent)
             assert ws.closed
         finally:
             await t.shutdown()
 
-    async def test_websocket_disconnect_in_consume_loop_swallowed(self, monkeypatch):
+    async def test_websocket_disconnect_in_consume_loop_swallowed(self):
         # A WebSocketDisconnect raised by send_json while draining the
         # event queue must be swallowed — the endpoint returns cleanly
         # (no error frame, no re-raise), just like a normal close.
         t = await TestTerrariumBuilder().with_creature("alice").build()
         svc = LocalTerrariumService(t)
-        monkeypatch.setattr(ws_rg, "get_service", lambda: svc)
 
         class _DisconnectingWS(_FakeWS):
             async def send_json(self, data):
@@ -165,7 +162,7 @@ class TestRuntimeGraphPump:
 
         ws = _DisconnectingWS()
         try:
-            task = asyncio.create_task(ws_rg.runtime_graph_stream(ws))
+            task = asyncio.create_task(ws_rg.runtime_graph_stream(ws, svc))
             await asyncio.sleep(0.1)
             t._emit(
                 EngineEvent(
@@ -195,7 +192,6 @@ class TestRuntimeGraphPump:
         )
         t = await TestTerrariumBuilder().with_creature("alice").build()
         svc = LocalTerrariumService(t)
-        monkeypatch.setattr(ws_rg, "get_service", lambda: svc)
         gid = t.get_creature("alice").graph_id
 
         release = asyncio.Event()
@@ -211,7 +207,7 @@ class TestRuntimeGraphPump:
 
         ws = _StallingWS()
         try:
-            task = asyncio.create_task(ws_rg.runtime_graph_stream(ws))
+            task = asyncio.create_task(ws_rg.runtime_graph_stream(ws, svc))
             await asyncio.sleep(0.1)
             # Emit well past the 1-deep queue ceiling.
             for _ in range(20):
@@ -246,7 +242,6 @@ class TestRuntimeGraphPump:
             TestTerrariumBuilder().with_creature("alice").with_channel("chat").build()
         )
         svc = LocalTerrariumService(t)
-        monkeypatch.setattr(ws_rg, "get_service", lambda: svc)
         gid = t.get_creature("alice").graph_id
         registry = t._environments[gid].shared_channels
         real_list = registry.list_channels
@@ -258,7 +253,7 @@ class TestRuntimeGraphPump:
         monkeypatch.setattr(registry, "list_channels", _list_with_phantom)
         ws = _FakeWS()
         try:
-            task = asyncio.create_task(ws_rg.runtime_graph_stream(ws))
+            task = asyncio.create_task(ws_rg.runtime_graph_stream(ws, svc))
             await asyncio.sleep(0.1)
             task.cancel()
             try:
@@ -293,7 +288,6 @@ class TestRuntimeGraphPump:
             .build()
         )
         svc = LocalTerrariumService(t)
-        monkeypatch.setattr(ws_rg, "get_service", lambda: svc)
         gid = t.get_creature("alice").graph_id
 
         release = asyncio.Event()
@@ -307,7 +301,7 @@ class TestRuntimeGraphPump:
 
         ws = _StallingWS()
         try:
-            task = asyncio.create_task(ws_rg.runtime_graph_stream(ws))
+            task = asyncio.create_task(ws_rg.runtime_graph_stream(ws, svc))
             await asyncio.sleep(0.1)
             chan = t._environments[gid].shared_channels.get("chat")
             # Fill the depth-1 queue, then send again — the second send's
@@ -330,16 +324,8 @@ class TestRuntimeGraphPump:
             release.set()
             await t.shutdown()
 
-    async def test_channel_message_forwarded_in_lab_host_mode(self, monkeypatch):
-        """CF-8: in lab-host mode ``host_engine_or_none`` returns
-        ``None`` so ``sync_channel_observers`` registers no per-channel
-        callback. The endpoint MUST instead forward the service-routed
-        engine-event copy of CHANNEL_MESSAGE events (which is normally
-        filtered out to avoid a double-deliver in standalone). Without
-        this branch, lab-host cluster channel messages never reach the
-        graph editor.
-        """
-        t = await (
+    async def test_channel_message_of_a_worker_arrives_once(self):
+        engine = await (
             TestTerrariumBuilder()
             .with_creature("alice")
             .with_creature("bob")
@@ -347,49 +333,34 @@ class TestRuntimeGraphPump:
             .with_connection("alice", "bob", channel="chat")
             .build()
         )
-        svc = LocalTerrariumService(t)
-        monkeypatch.setattr(ws_rg, "get_service", lambda: svc)
-        # Force the lab-host code path: pretend there is no host engine
-        # so the endpoint's ``engine`` local is None and the dedupe
-        # filter must invert (the service-routed engine event becomes
-        # the ONLY source of the channel_message frame).
-        monkeypatch.setattr(ws_rg, "host_engine_or_none", lambda s: None)
-        ws = _FakeWS()
-        try:
-            task = asyncio.create_task(ws_rg.runtime_graph_stream(ws))
-            await asyncio.sleep(0.1)
-            gid = t.get_creature("alice").graph_id
-            env = t._environments[gid]
-            chan = env.shared_channels.get("chat")
-            await chan.send(ChannelMessage(sender="alice", content="hi-lab-host"))
-            await asyncio.sleep(0.1)
+        async with node_under_test(engine, "cluster") as node:
+            ws = _FakeWS()
+            task = asyncio.create_task(ws_rg.runtime_graph_stream(ws, node.service))
+            await asyncio.sleep(0.3)
+            env = engine._environments[engine.get_creature("alice").graph_id]
+            await env.shared_channels.get("chat").send(
+                ChannelMessage(sender="alice", content="hi from afar")
+            )
+            await asyncio.sleep(0.3)
             task.cancel()
-            try:
+            with suppress(asyncio.CancelledError):
                 await task
-            except asyncio.CancelledError:
-                pass
-            msgs = [m for m in ws.sent if m.get("type") == "channel_message"]
-            # Exactly one delivery — the service-routed copy. Without
-            # CF-8's fix the endpoint dropped this frame entirely.
-            assert len(msgs) == 1, ws.sent
-            assert msgs[0]["channel"] == "chat"
-            assert msgs[0]["sender"] == "alice"
-            assert msgs[0]["content"] == "hi-lab-host"
-        finally:
-            await t.shutdown()
+            got = [m for m in ws.sent if m.get("type") == "channel_message"]
+            assert [(m["channel"], m["sender"], m["content"]) for m in got] == [
+                ("chat", "alice", "hi from afar")
+            ]
 
-    async def test_graph_without_environment_skipped(self, monkeypatch):
+    async def test_graph_without_environment_skipped(self):
         # sync_channel_observers must tolerate a graph whose environment
         # entry is missing (no shared-channel registry) — it skips that
         # graph instead of crashing, and the snapshot still goes out.
         t = await TestTerrariumBuilder().with_creature("alice").build()
         svc = LocalTerrariumService(t)
-        monkeypatch.setattr(ws_rg, "get_service", lambda: svc)
         # Drop every environment so env is None for every listed graph.
         t._environments.clear()
         ws = _FakeWS()
         try:
-            task = asyncio.create_task(ws_rg.runtime_graph_stream(ws))
+            task = asyncio.create_task(ws_rg.runtime_graph_stream(ws, svc))
             await asyncio.sleep(0.1)
             task.cancel()
             try:

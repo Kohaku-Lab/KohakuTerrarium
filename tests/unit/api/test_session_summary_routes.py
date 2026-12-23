@@ -37,7 +37,7 @@ def client(tmp_path, monkeypatch):
     for router in (summary_edit.router, viewer.router):
         app.include_router(router, prefix="/api/sessions")
     app.include_router(settings_routes.router, prefix="/api/settings")
-    app.state.engine_pool = None
+    app.state.scopes = None
     app.state.auth_config = AuthConfig()
     return TestClient(app)
 

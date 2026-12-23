@@ -21,7 +21,7 @@ from kohakuterrarium.core.config.load import (
     _parse_input_config,
     _parse_output_config,
     _parse_output_config_item,
-    _parse_subagent_config,
+    parse_subagent_config,
     _parse_tool_config,
     _parse_trigger_config,
     _render_prompt_context,
@@ -32,6 +32,7 @@ from kohakuterrarium.core.config.load import (
 )
 from kohakuterrarium.core.config.serde import pack_agent_config, unpack_agent_config
 from kohakuterrarium.core.config.types import (
+    SubAgentConfigItem,
     AgentConfig,
     InputConfig,
     SpawnConfig,
@@ -305,12 +306,12 @@ class TestParseOutputConfig:
 
 class TestParseSubagentConfig:
     def test_string_shorthand(self):
-        c = _parse_subagent_config("explore")
+        c = parse_subagent_config("explore")
         assert c.name == "explore"
         assert c.type == "builtin"
 
     def test_dict_form(self):
-        c = _parse_subagent_config(
+        c = parse_subagent_config(
             {
                 "name": "custom",
                 "type": "custom",
@@ -836,6 +837,33 @@ class TestSpawnLimits:
         # Limits of a kind that is gone are not read.
         saved["spawn"] = {"generations": 1, "total": "unlimited"}
         assert unpack_agent_config(saved).spawn == SpawnConfig()
+
+
+def test_a_saved_sub_agent_entry_keeps_what_was_said_and_what_was_not():
+    entries = [
+        SubAgentConfigItem("explore"),
+        SubAgentConfigItem("critic", tools=[], can_modify=False),
+        SubAgentConfigItem("fork", tools=["read"], options={"model": None}),
+    ]
+    saved = pack_agent_config(AgentConfig(name="x", subagents=entries))
+    assert saved["subagents"][0].keys().isdisjoint({"tools", "can_modify"})
+    assert unpack_agent_config(saved).subagents == entries
+
+
+def test_an_older_saved_entry_with_empty_tools_says_nothing_about_them():
+    older = {"type": "builtin", "module": None, "config_name": None}
+    older |= {"description": None, "interactive": False, "options": {}}
+    saved = {
+        "name": "x",
+        "subagents": [
+            {"name": "explore", "tools": [], "can_modify": False, **older},
+            {"name": "critic", "tools": ["read"], "can_modify": True, **older},
+        ],
+    }
+    assert unpack_agent_config(saved).subagents == [
+        SubAgentConfigItem("explore"),
+        SubAgentConfigItem("critic", tools=["read"], can_modify=True),
+    ]
 
 
 @pytest.mark.parametrize(

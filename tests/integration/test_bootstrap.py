@@ -33,6 +33,7 @@ from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.bootstrap.io import create_input, create_output
 from kohakuterrarium.builtins.outputs import StdoutOutput
+from kohakuterrarium.builtins.subagent_catalog import get_builtin_subagent_config
 from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
 from kohakuterrarium.bootstrap.llm import (
     _create_from_inline,
@@ -277,6 +278,7 @@ def _write_rich_creature(root: Path) -> Path:
               - {name: coordinator, type: builtin}
               - name: explore
                 type: builtin
+                system_prompt: "You answer about one file."
               - name: critic
                 type: builtin
                 extra_prompt: "Be extra harsh."
@@ -672,6 +674,12 @@ class TestBootstrapIntegration:
             )
             result = agent.subagent_manager.get_result(job_id)
             assert result.success
+            told = str(agent.subagent_manager.llm.call_log[0][0]["content"])
+            if name == "explore":
+                assert told.startswith("You answer about one file.")
+            else:
+                assert get_builtin_subagent_config(name).system_prompt in told
+                assert "Be extra harsh." in told
             assert result.metadata["tools_used"] == ["read"]
             assert "Inspected system.md" in result.output
             assert agent.subagent_manager.get_status(job_id).state.value == "done"

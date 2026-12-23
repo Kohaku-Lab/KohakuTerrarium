@@ -13,6 +13,7 @@ import yaml
 from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
+from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.logging import get_logger
 
@@ -21,6 +22,9 @@ logger = get_logger(__name__)
 # Preserve display constants while live I/O resolves the current config root.
 KT_DIR = Path.home() / ".kohakuterrarium"
 KEYS_PATH = KT_DIR / "api_keys.yaml"
+
+
+_keys_file = ParsedFile(yaml.safe_load)
 
 
 def _keys_path() -> Path:
@@ -242,9 +246,8 @@ def _load_file_keys() -> dict[str, str]:
         return {}
     restrict_to_owner(path)
     try:
-        with open(path, encoding="utf-8") as f:
-            data = yaml.safe_load(f)
-            return data if isinstance(data, dict) else {}
+        data = _keys_file.read(path)
+        return data if isinstance(data, dict) else {}
     except Exception as e:
         logger.warning("Failed to load API keys file", error=str(e), exc_info=True)
         return {}

@@ -1,0 +1,139 @@
+"""What a server starts and stops: one path, with accounts or without, with workers or not."""
+
+import asyncio
+import os
+from collections.abc import Awaitable, Callable
+from contextlib import AsyncExitStack, asynccontextmanager
+from typing import Any
+
+from fastapi import FastAPI
+
+from kohakuterrarium.api.auth.account_changes import account_changes, watch_accounts
+from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
+from kohakuterrarium.api.auth.worker_tokens import UnknownTokenError, WorkerTokens
+from kohakuterrarium.api.boot_restore import auto_resume_enabled, restore_on_boot
+from kohakuterrarium.api.deps import keep_prompts, node_of, stop_shared
+from kohakuterrarium.laboratory._internal.door import Door
+from kohakuterrarium.laboratory._internal.host import HostEngine
+from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
+from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
+from kohakuterrarium.serving.process_metrics import get_aggregator
+from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.utils import host_api
+from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.startup_trace import mark as mark_startup
+
+logger = get_logger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Start the parts of a server in order, and stop them in the opposite order."""
+    async with AsyncExitStack() as stack:
+        await _start(app, _Parts(stack))
+        yield
+
+
+class _Parts:
+    """The parts that run; each is stopped, whatever happens to the others."""
+
+    def __init__(self, stack: AsyncExitStack) -> None:
+        self._stack = stack
+
+    def stops_with(self, name: str, stop: Callable[[], Any]) -> None:
+        """Call ``stop``, a function or a coroutine function, at the end."""
+
+        async def guarded() -> None:
+            try:
+                result = stop()
+                if isinstance(result, Awaitable):
+                    await result
+            except Exception:
+                logger.exception("a part of the server did not stop", part=name)
+
+        self._stack.push_async_callback(guarded)
+
+    def ends(self, name: str, task: asyncio.Task) -> None:
+        """Cancel ``task`` at the end, and wait for it."""
+
+        async def cancel() -> None:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+        self.stops_with(name, cancel)
+
+
+async def _start(app: FastAPI, parts: _Parts) -> None:
+    # The first event of the first turn counts too.
+    get_aggregator()
+    parts.stops_with("session index", close_session_index)
+    watchdog = LoopWatchdog()
+    watchdog.start()
+    parts.stops_with("watchdog", watchdog.stop)
+
+    # Accounts can be turned on while the server runs, so the database is always there.
+    try:
+        ensure_auth_migrated()
+    except Exception:  # pragma: no cover - startup failure path
+        logger.exception("auth: schema migration failed at startup")
+        raise
+
+    has_accounts = app.state.auth_config.multi_user_enabled
+    app.state.scopes.loop = asyncio.get_running_loop()
+    parts.stops_with("nodes of the accounts", app.state.scopes.evict_all_async)
+    if not has_accounts:
+        keep_prompts()
+        parts.stops_with("node", stop_shared)
+    if app.state.lab_mode == "lab-host":
+        await _open_door(app, parts)
+    mark_startup(
+        "api_lifespan_ready",
+        surface=os.environ.get("KT_STARTUP_SURFACE", "web"),
+    )
+
+    restore_task = None
+    app.state.restore_outcomes = []
+    keepers = {"gems": app.state.gem_keeper, "symbionts": app.state.symbiont_keeper}
+    for name, keeper in keepers.items():
+        parts.stops_with(name, keeper.stop)
+    if auto_resume_enabled():
+        restore_task = asyncio.create_task(restore_on_boot(app))
+        parts.ends("restore", restore_task)
+    app.state.restore_task = restore_task
+    parts.stops_with("remote access", app.state.remote_access.shut_down)
+    if has_accounts:
+        parts.ends("accounts", await watch_accounts(account_changes(app)))
+    await app.state.remote_access.reopen()
+    for keeper in keepers.values():
+        keeper.start(after=restore_task)
+
+
+async def _open_door(app: FastAPI, parts: _Parts) -> None:
+    """Let workers connect at the laboratory address of the app."""
+    tokens = WorkerTokens(app.state)
+
+    async def host_of(token: str) -> HostEngine | None:
+        try:
+            user = await asyncio.to_thread(tokens.account_of, token)
+        except UnknownTokenError:
+            return None
+        node = await asyncio.to_thread(node_of, app.state, user)
+        return await node.open()
+
+    host, port = parse_bind(app.state.lab_bind)
+    app.state.lab_door = door = Door(WebSocketTransport(), host_of)
+    await door.open(host, port)
+    parts.stops_with("door", door.close)
+    host_api.announce(port, host_api.LAB)
+    parts.stops_with("announcement", lambda: host_api.withdraw(port))
+
+
+def parse_bind(bind: str) -> tuple[str, int]:
+    """Parse ``host:port`` into a tuple; ``port == 0`` selects ephemeral."""
+    if ":" not in bind:
+        raise ValueError(f"invalid lab bind {bind!r}; expected host:port")
+    host, _, port_str = bind.rpartition(":")
+    return host, int(port_str)
+
+
+__all__ = ["lifespan", "parse_bind"]

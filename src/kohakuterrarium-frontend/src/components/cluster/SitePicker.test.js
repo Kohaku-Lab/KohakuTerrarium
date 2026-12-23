@@ -40,16 +40,31 @@ beforeEach(() => {
 })
 
 describe("SitePicker", () => {
-  it("shows and selects the sole worker for execution without a host entry", async () => {
-    nodesAPI.list.mockResolvedValueOnce({
-      nodes: [{ node_id: "worker-1", is_host: false, status: "online", creatures: 0 }],
-    })
+  it("offers this server for work, and keeps it chosen while workers come and go", async () => {
+    const host = { node_id: "_host", is_host: true, status: "online", creatures: 0 }
+    const worker = { node_id: "worker-1", is_host: false, status: "online", creatures: 0 }
+    nodesAPI.list.mockResolvedValueOnce({ nodes: [host, worker] })
     const cluster = useClusterStore()
     await cluster.hydrate()
     const w = mount(SitePicker, { props: { modelValue: "_host", executionTarget: true } })
-    expect(w.find("select").exists()).toBe(true)
-    expect(w.findAll("option").map((option) => option.element.value)).toContain("worker-1")
-    expect(w.emitted("update:modelValue")).toEqual([["worker-1"]])
+    expect(w.findAll("option").map((one) => one.element.value)).toEqual(["_host", "worker-1"])
+    nodesAPI.list.mockResolvedValueOnce({ nodes: [host] })
+    await cluster.hydrate()
+    expect(w.find("select").exists()).toBe(false)
+    expect(w.emitted("update:modelValue")).toBeUndefined()
+    w.unmount()
+  })
+
+  it("stays open with one machine left when the chosen one is gone", async () => {
+    nodesAPI.list.mockResolvedValueOnce({
+      nodes: [{ node_id: "_host", is_host: true, status: "online", creatures: 0 }],
+    })
+    const cluster = useClusterStore()
+    await cluster.hydrate()
+    const w = mount(SitePicker, { props: { modelValue: "worker-1", executionTarget: true } })
+    expect(w.emitted("update:modelValue")).toEqual([[""]])
+    await w.setProps({ modelValue: "" })
+    expect(w.findAll("option").map((one) => one.element.value)).toEqual(["", "_host"])
     w.unmount()
   })
 

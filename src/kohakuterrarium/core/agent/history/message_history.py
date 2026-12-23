@@ -95,19 +95,6 @@ def resolve_edit_message_index(
     return message_idx
 
 
-def user_position_for_turn_index(
-    agent: Any,
-    turn_index: int,
-    *,
-    branch_view: dict[int, int] | None = None,
-) -> int | None:
-    """Return the visible user-position for a live turn_index."""
-    for pos, candidate in enumerate(live_user_turns(agent, branch_view=branch_view)):
-        if candidate == turn_index:
-            return pos
-    return None
-
-
 def live_user_turns(
     agent: Any,
     *,

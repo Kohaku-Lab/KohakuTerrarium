@@ -164,7 +164,8 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
  **`memory`**：Creature 的记忆：有名字的笔记，旧消息被摘要之后一字不差地回来。除非配置写 `memory: false`，每个 Creature 都有。`scratchpad` 是它的旧名；列出 `scratchpad` 的配置会得到旧的工具（`action` 为 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份笔记。
 
-- 参数：`action`（`write` | `edit` | `read` | `delete`）、`name`、`content`、`old`（`edit` 用：要被替换的文本）。
+- 参数：`action`（`write` | `edit` | `read` | `delete`）、`name`、`content`、`old`（`edit` 用：要被替换的文本）、`where`（`session` | `team` | `kept`）。
+- 保留（`kept`）的笔记在以后的会话也有；是哪些由配置的 `memory.folder` 决定。团队（`team`）的笔记由这个 graph 的所有 Creature 共用，有一个以上的 Creature 时才提供。不写 `where` 时依次找会话、团队、保留的笔记，新的笔记属于会话。
 - 已知格式的密钥在保存笔记时会被遮住。
 
  **`search_history`**：搜索本会话之前说过、做过的事。每个命中都附带前后的事件；工具事件各占一行。`search_memory` 是它的旧名，在配置和调用中仍然有效。
@@ -223,15 +224,17 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 以及它们再生成的 Creature。
 [特权节点](../concepts/glossary.md#privileged-node--特权节点)则用在整张图上，其他特权
 节点除外。完整规则见
-[特权节点](../concepts/multi-agent/privileged-node.md#谁可以做什么)。
+[特权节点](../concepts/multi-agent/privileged-node.md#谁可以做什么)。其他机器上的成员
+也适用；离线的机器不会被变更。
 
 - **`send_channel`**：把消息广播到呼叫者已接线为 send 的频道。
   参数：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
 - **`group_send`**：绕过频道，直接送消息给一只 Creature：呼叫者的创建者、自己的团队
-  或特权节点。
+  或特权节点，在其他机器上也可以。那台机器离线时消息会等待（`held_for`）。
   参数：`to`（必填）、`message`（必填）。
 - **`group_status`**：成员（状态、由谁生成、下面可以有多少）、频道（监听者、发送者、由谁
-  建立、是否关闭）、输出接线、还能生成多少，以及可生成的 Creature。
+  建立、是否关闭）、输出接线、还能生成多少，以及可生成的 Creature。列出所有机器上
+  的成员，以及机器从何时起离线。
   参数：`include_history`、`history_limit`、`include_spawnable`。
 - **`group_add_node`**：生成一只 Creature 作为呼叫者的孩子，可附上第一件任务。呼叫者
   下面不能有 Creature 时没有这个工具。配置文件中的 `group_spawn_child` 是同一个工具。
@@ -272,8 +275,8 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 | `explore` | `glob`, `grep`, `read`, `tree` | 范围有限的工作区查询，附上证据。 |
 | `critic` | `read`, `glob`, `grep`, `tree` | 范围有限的独立审查；不修改，也不跑测试套件。 |
 | `fork` | `read`, `glob`, `grep`, `tree` | 带着父代理上下文快照的小型支线任务，默认启用。不能写入、不能用 shell、不能协调图，也不能再往下委派。 |
-| `memory_read` | 在 memory 目录上使用 `tree`、`read`、`grep` | 从 agent 记忆中回想内容。 |
-| `memory_write` | `tree`, `read`, `write` | 将发现持久化到记忆中。 |
+| `memory_read` | 在 memory 目录上使用 `tree`、`read`、`grep` | 从记忆文件夹（`memory.path`）的文件里找出事实。 |
+| `memory_write` | `tree`, `read`, `write` | 把事实写进那些文件。 |
 | `summarize` | （无工具） | 为交接或重置压缩对话。 |
 
 ---

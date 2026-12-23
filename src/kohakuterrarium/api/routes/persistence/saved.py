@@ -53,12 +53,12 @@ from kohakuterrarium.studio.persistence.session_index.refresh import (
     reconcile_guarded as _reconcile_guarded,
 )
 from kohakuterrarium.studio.persistence.store import (
-    _session_dir,
     all_versions_for_session,
     delete_session_files,
     disk_usage,
     resolve_session_path_in,
 )
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions.lifecycle import end_session
 from kohakuterrarium.studio.sessions.registry import release_stale_store
@@ -110,19 +110,18 @@ def _list_via_index(
     refresh: bool,
     full_rescan: bool,
     project: str | None = None,
-    listed: Sequence[tuple[Path, str | None]] = (),
+    listed: Sequence[tuple[Path, str | None]],
     user_id: int | None = None,
 ) -> dict:
     """List indexed sessions through one synchronous executor entrypoint.
 
-    ``listed`` is ``SessionFolders.listed()``; empty falls back to all of
-    ``_session_dir()``. ``project`` and ``user_id`` select project membership from
-    that user's saved projects.
+    ``listed`` is ``SessionFolders.listed()``. ``project`` and ``user_id`` select
+    project membership from that user's saved projects.
     """
     limit = max(1, min(limit, MAX_LIST_LIMIT))
     offset = max(0, offset)
     parts = []
-    for session_dir, owner in listed or [(_session_dir(), None)]:
+    for session_dir, owner in listed:
         index = get_session_index_default(session_dir)
         if refresh or full_rescan:
             _reconcile_guarded(session_dir, index, full_rescan=full_rescan)
@@ -201,7 +200,7 @@ async def list_sessions(
         listed=folders.listed(),
         user_id=user.id if user is not None else None,
     )
-    mirror = getattr(request.app.state, "session_mirror", None)
+    mirror = getattr(service, "mirror", None)
     judge_worker_rows(found.get("sessions", []), service, mirror)
     return found
 
@@ -279,6 +278,10 @@ async def delete_session(
     registry = _live.live_sessions()
     for path in deleted_paths:
         registry.remove(path)
+    messages = getattr(service, "messages", None)
+    if messages is not None:
+        names = {normalize_session_stem(Path(path)) for path in deleted_paths}
+        messages.forget(names | {session_name})
     # File deletion also removes the corresponding session-index entries.
     return {
         "status": "deleted",

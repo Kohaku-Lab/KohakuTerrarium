@@ -106,6 +106,30 @@ KT 關著時你寫的話，啟動後會讀到。模型連不上時，機器人�
 會跟著回答一起送出，檔案最大 10 MB。其他聊天應用可以由擴充套件加入，見
 [自訂模組](custom-modules.md#聊天應用)。
 
+## 在 Telegram 裡
+
+*3.0 新增。* Telegram 支援也由 `kt-biome` 提供。連線由你的電腦向外建立，不需要公開的位址。
+
+```
+kt gem connect Ruby --app telegram
+```
+
+1. 在 Telegram 開啟 [@BotFather](https://t.me/BotFather)，傳送 `/newbot`，回答它的兩個
+   問題：名字，以及以 `bot` 結尾的使用者名稱。
+2. 複製它給你的 token，貼進 KT。KT 會替機器人關閉「Group Privacy」，這樣它才讀得到你把它
+   加進去的群組。
+3. 開啟 KT 顯示的連結，按 **Start**。KT 由此知道機器人是你的，並連上你的私訊。
+4. 要用在群組裡，就開啟第二個連結並選擇群組。群組裡的每個主題是一個單獨的地點。
+
+地點、誰會被聽到、`kt gem chat` 都和 Discord 一樣。不同的是：
+
+- 你在 KT 裡寫給 Gem 的話，由機器人以引用的形式送出，上面是你的名字。
+- Telegram 不告訴機器人有人正在輸入，也不讓它回頭查看：送出回答時如果斷線，同一則可能會
+  出現兩次。
+- KT 關著時你寫的話，Telegram 會保留 24 小時。
+- Gem 可以送出最大 50 MB 的檔案，讀取最大 20 MB 的檔案。
+- 一個機器人只能有一個讀取者。請用沒有被其他程式使用的機器人。
+
 ## 設定
 
 `kt gem set Ruby rhythm=patrol quiet_from=23:00`。除了 `name`、`purpose`、`looks_after`、
@@ -137,7 +161,8 @@ KT 關著時你寫的話，啟動後會讀到。模型連不上時，機器人�
 一個 Gem 是工作階段旁邊的資料夾 `gems/<id>/`：`gem.json`（描述、設定、狀態）、清單、結果與
 日記。它的對話是普通的工作階段，在歷史裡帶有 Gem 的標記。`kt gem remove` 刪除資料夾，所有工作階段都留著。
 
-開啟帳號時，每個帳號有自己的 Gem。laboratory host 目前還沒有。
+開啟帳號時，每個帳號有自己的 Gem。在 [laboratory](laboratory.md) 的 host 上，它們住在 host，
+照看那裡的工作階段，不照看 worker 的工作階段。
 
 ## 另見
 

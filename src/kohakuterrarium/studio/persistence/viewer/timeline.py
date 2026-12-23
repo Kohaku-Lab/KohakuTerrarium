@@ -10,6 +10,7 @@ from typing import Any
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.history.replay import dedupe_adjacent_duplicate_events
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.events.carried import without_carried
 from kohakuterrarium.studio.persistence.viewer.rollups import (
     _event_failed,
     _event_turn_index,
@@ -152,7 +153,7 @@ def build_timeline_payload(
     rows = dedupe_adjacent_duplicate_events(store.get_events(agent))
     paired = [
         (evt, _span_from_event(evt))
-        for evt in rows
+        for evt in without_carried(rows)
         if evt.get("type") not in _NOISE_TYPES
     ]
     _pair_durations(paired)

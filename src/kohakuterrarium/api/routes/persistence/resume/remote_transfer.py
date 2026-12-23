@@ -1,20 +1,54 @@
 """Transfer and adopt saved session stores on Laboratory workers."""
 
 import asyncio
-from collections.abc import Collection
-from pathlib import Path
+from collections.abc import Awaitable, Callable, Collection
+from pathlib import Path, PurePosixPath
 from typing import Any
 from uuid import uuid4
 
 from fastapi import HTTPException
 
+from kohakuterrarium.api.routes.persistence.resume.artifacts import send_artifacts
 from kohakuterrarium.laboratory.file_transfer import (
     FileTransferSourceError,
     stream_write_path,
 )
 from kohakuterrarium.session.resume.staged import staged_path
+from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.limited import addressed, require_limits_known
+from kohakuterrarium.terrarium.service.node.calls import NodeLink, finish_job
+
+# After this the worker gets no more logins for a resume that still runs.
+LONGEST_RESUME_SECONDS = 3600.0
+
+
+async def _resume_on_worker(
+    host: Any, on_node: str, verb: str, body: dict[str, Any]
+) -> Any:
+    """Have ``on_node`` adopt a transferred session, however long that takes.
+
+    A worker without jobs for this answers the request itself. A caller that leaves
+    early undoes the resume by its token, which stops the job too.
+    """
+    # The worker may need logins of this host until the creatures are built.
+    building = host.expect(
+        on_node, "terrarium.session", "resume", body, within=LONGEST_RESUME_SECONDS
+    )
+    try:
+        answer = await host.request(
+            to_node=on_node,
+            namespace="terrarium.session",
+            type=verb,
+            body={**body, "as_job": True},
+            timeout=60.0,
+        )
+        if not isinstance(answer, dict) or "job" not in answer:
+            return answer
+        link = NodeLink(host, on_node)
+        return await finish_job(link, link.named(answer["job"]))
+    finally:
+        building.close()
 
 
 async def push_and_resume_member(
@@ -30,6 +64,8 @@ async def push_and_resume_member(
     taken_ids: Collection[str] = (),
     closed_members: Collection[str] = (),
     models: Collection[str] = (),
+    mirror: SessionMirrorWriter | None = None,
+    bring: Callable[[], Awaitable[None]] | None = None,
 ) -> tuple[str, dict, bool | None, str, list[dict[str, Any]]]:
     """Transfer one saved store and return its adopted worker identity.
 
@@ -37,9 +73,9 @@ async def push_and_resume_member(
     is mirrored into the same saved file, and only from that worker. ``taken_ids``
     are creature ids in use on other workers, which this one then does not give out.
     ``models`` are the selectors of its creatures, whose logins the worker may need.
+    ``bring`` puts pictures that the sent history names beside the saved store.
     """
     saved_id = normalize_session_stem(path)
-    mirror = getattr(request.app.state, "session_mirror", None)
     if mirror is not None:
         mirror.continue_in(saved_id, path)
         mirror.hand_over(saved_id, on_node, by=request)
@@ -52,6 +88,9 @@ async def push_and_resume_member(
     try:
         await stream_write_path(host, on_node, "config://", rel, path)
         transferred = True
+        if bring is not None:
+            await bring()
+        send_large = await send_artifacts(host, on_node, rel, path)
         target_path_resp = await host.request(
             to_node=on_node,
             namespace="terrarium.files",
@@ -100,13 +139,7 @@ async def push_and_resume_member(
                 "models": list(models),
             },
         )
-        worker_response = await host.request(
-            to_node=on_node,
-            namespace="terrarium.session",
-            type=verb,
-            body=resume_body,
-            timeout=60.0,
-        )
+        worker_response = await _resume_on_worker(host, on_node, verb, resume_body)
         require_limits_known(on_node, verb, worker_response)
         if not isinstance(worker_response, dict):
             raise HTTPException(
@@ -206,7 +239,7 @@ async def push_and_resume_member(
                     to_node=on_node,
                     namespace="terrarium.files",
                     type="delete",
-                    body={"scope": "config://", "path": rel},
+                    body={"scope": "config://", "path": str(PurePosixPath(rel).parent)},
                     timeout=30.0,
                 )
             except BaseException:
@@ -226,6 +259,7 @@ async def push_and_resume_member(
     worker_pwd_exists = worker_response.get("pwd_exists")
     if not isinstance(worker_pwd_exists, bool):
         worker_pwd_exists = None
+    send_large()
     remote_session_path = str(worker_response.get("session_path") or worker_path)
     return sid, meta, worker_pwd_exists, remote_session_path, worker_creatures
 

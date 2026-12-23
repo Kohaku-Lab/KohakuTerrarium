@@ -2,10 +2,10 @@
 
 from typing import TYPE_CHECKING
 
-from kohakuterrarium.session.store.owners import add_owners
-from kohakuterrarium.studio._runtime import host_engine_or_none
+from kohakuterrarium.studio._runtime import local_service
+from kohakuterrarium.studio.node.sessions.editing import add_owner
+from kohakuterrarium.studio.node.sessions.here import sessions_here
 from kohakuterrarium.studio.sessions.handles import Session
-from kohakuterrarium.studio.sessions.registry import get_session_store
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -25,12 +25,8 @@ async def record_owner(
         return
     sid = session.session_id
     try:
-        store = get_session_store(service, sid)
-        if store is None:
-            engine = host_engine_or_none(service)
-            store = getattr(engine, "_session_stores", {}).get(sid)
-        if store is not None:
-            await store.run(add_owners, store, [owner])
+        if sessions_here(service, [sid]):
+            await add_owner(local_service(service), name=sid, owner=owner)
             return
         response = await service._host.request(
             to_node=session.home_node,

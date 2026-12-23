@@ -1,9 +1,15 @@
 """ktui: KohakuTerrarium's terminal front end on kohakutui (inline, hybrid and full screen)."""
 
-from kohakuterrarium.builtins.ktui.config import KtuiConfig
-from kohakuterrarium.builtins.ktui.input import KtuiInput
-from kohakuterrarium.builtins.ktui.output import KtuiOutput
-from kohakuterrarium.builtins.ktui.shell import KtuiShell
-from kohakuterrarium.builtins.ktui.view import CreatureView
+from kohakuterrarium.utils.deferred import lazy_exports
 
-__all__ = ["CreatureView", "KtuiConfig", "KtuiInput", "KtuiOutput", "KtuiShell"]
+_EXPORTS = {
+    "KtuiConfig": "kohakuterrarium.builtins.ktui.config",
+    "KtuiInput": "kohakuterrarium.builtins.ktui.input",
+    "KtuiOutput": "kohakuterrarium.builtins.ktui.output",
+    "KtuiShell": "kohakuterrarium.builtins.ktui.shell",
+    "CreatureView": "kohakuterrarium.builtins.ktui.view",
+}
+
+__all__ = list(_EXPORTS)
+
+__getattr__, __dir__ = lazy_exports(__name__, _EXPORTS)

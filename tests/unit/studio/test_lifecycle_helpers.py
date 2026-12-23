@@ -11,62 +11,47 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.studio.node.sessions.start import normalize_pwd
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.handles import now_iso
 from kohakuterrarium.terrarium.creature.host import apply_creature_name
 
-# ── _normalize_pwd ────────────────────────────────────────────
+# ── normalize_pwd ────────────────────────────────────────────
 
 
 class TestNormalizePwd:
     def test_none_passthrough(self):
-        assert lifecycle._normalize_pwd(None) is None
+        assert normalize_pwd(None) is None
 
     def test_existing_dir(self, tmp_path):
-        out = lifecycle._normalize_pwd(str(tmp_path))
+        out = normalize_pwd(str(tmp_path))
         # Resolves and returns an absolute path.
         assert Path(out) == tmp_path.resolve()
 
     def test_missing_raises(self, tmp_path):
         with pytest.raises(ValueError, match="does not exist"):
-            lifecycle._normalize_pwd(str(tmp_path / "no-such"))
+            normalize_pwd(str(tmp_path / "no-such"))
 
     def test_not_dir_raises(self, tmp_path):
         f = tmp_path / "file.txt"
         f.write_text("x")
         with pytest.raises(ValueError, match="not a directory"):
-            lifecycle._normalize_pwd(str(f))
+            normalize_pwd(str(f))
 
 
-# ── _now_iso ───────────────────────────────────────────────────
+# ── now_iso ───────────────────────────────────────────────────
 
 
 class TestNowIso:
     def test_format(self):
         from datetime import datetime, timezone
 
-        out = lifecycle._now_iso()
+        out = now_iso()
         # Parses back to a tz-aware UTC datetime close to now.
         parsed = datetime.fromisoformat(out)
         assert parsed.tzinfo == timezone.utc
         delta = abs((datetime.now(timezone.utc) - parsed).total_seconds())
         assert delta < 5
-
-
-# ── _session_dir ───────────────────────────────────────────────
-
-
-class TestSessionDir:
-    def test_default(self, monkeypatch):
-        # Verify the HOME-derived fallback: clear BOTH env vars (the
-        # autouse fixture sets ``KT_CONFIG_DIR`` to a tmp).
-        monkeypatch.delenv("KT_SESSION_DIR", raising=False)
-        monkeypatch.delenv("KT_CONFIG_DIR", raising=False)
-        expected = str(Path.home() / ".kohakuterrarium" / "sessions")
-        assert lifecycle._session_dir() == expected
-
-    def test_env_override(self, monkeypatch):
-        monkeypatch.setenv("KT_SESSION_DIR", "/custom")
-        assert lifecycle._session_dir() == "/custom"
 
 
 # get_session_meta / get_session_store / list_session_stores moved to
@@ -138,7 +123,7 @@ class TestApplyCreatureName:
         assert c.name == "new"
 
 
-# ── rename_session / rename_creature ──────────────────────────
+# ── the engine stand-in of the lookups below ──────────────────
 
 
 class _FakeGraph:
@@ -188,60 +173,6 @@ def _LocalService(engine):
     doesn't structurally match TerrariumService (the engine itself).
     Wrap as a callable to keep call sites simple."""
     return engine
-
-
-class TestRenameSession:
-    def test_empty_name_raises(self):
-        eng = _FakeEngine([_FakeGraph("g1", ["c1"])])
-        with pytest.raises(ValueError, match="must not be empty"):
-            lifecycle.rename_session(_LocalService(eng), "g1", "")
-
-    def test_missing_session(self):
-        eng = _FakeEngine([])
-        with pytest.raises(KeyError):
-            lifecycle.rename_session(_LocalService(eng), "ghost", "new")
-
-    def test_solo_renames_creature(self, monkeypatch):
-        c = _FakeCreature()
-        c.graph_id = "g1"
-        eng = _FakeEngine([_FakeGraph("g1", ["c1"])], creatures={"c1": c})
-        # Need ``_build_session_handle`` to work — it calls
-        # ``env.shared_channels.get_channel_info``.  Patch
-        # ``_build_session_handle`` directly to a stub.
-        from kohakuterrarium.studio.sessions.handles import Session
-
-        monkeypatch.setattr(
-            lifecycle,
-            "_build_session_handle",
-            lambda eng, sid, meta_registry=None: Session(session_id=sid, name="new"),
-        )
-        out = lifecycle.rename_session(_LocalService(eng), "g1", "new")
-        # Creature was renamed; its records stay where they are.
-        assert c.name == "new"
-        assert c.agent.config.name == "old"
-        assert c.agent.trigger_manager._agent_name == "old"
-        assert out.name == "new"
-
-
-class TestRenameCreature:
-    def test_empty_name_raises(self):
-        eng = _FakeEngine()
-        with pytest.raises(ValueError):
-            lifecycle.rename_creature(_LocalService(eng), "c1", "")
-
-    def test_renames(self, monkeypatch):
-        c = _FakeCreature()
-        c.graph_id = "g1"
-        c.get_status = lambda: {"creature_id": "c1", "name": "new"}
-        eng = _FakeEngine(
-            [_FakeGraph("g1", ["c1"])],
-            creatures={"c1": c},
-        )
-        lifecycle.meta_for(eng)["g1"] = {"name": "old"}
-        out = lifecycle.rename_creature(_LocalService(eng), "c1", "new")
-        assert out == {"creature_id": "c1", "name": "new"}
-        # Meta name mirrored because solo creature.
-        assert lifecycle.meta_for(eng)["g1"]["name"] == "new"
 
 
 # ── find_session_for_creature / find_creature ─────────────────

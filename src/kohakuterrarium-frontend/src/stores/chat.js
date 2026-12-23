@@ -1,10 +1,11 @@
 import { ElMessage } from "element-plus"
-import { getCurrentInstance, markRaw, toRaw } from "vue"
+import { getCurrentInstance, markRaw, toRaw, watch } from "vue"
 import { snapshotContent } from "@/public/chat/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/utils/chatReasoning"
 import { reduceModelRecovery } from "./chatRecovery"
 import { inlineUiActions } from "./chatInlineUi"
 import { chatNameActions } from "./chatNames"
+import { awayActions } from "./chatAway"
 import { secondTabActions } from "./chatSecondTab"
 import {
   ackLiveWidget,
@@ -53,6 +54,7 @@ import { useStatusStore } from "@/stores/status"
 import { agentAPI, sessionAPI, terrariumAPI } from "@/utils/api"
 import { apiErrorDetail } from "@/utils/apiErrors"
 import { createHistoryPageController } from "@/stores/historyPageController"
+import { carriedEvents } from "@/stores/chatCarry"
 import { backgroundResultFields } from "@/utils/backgroundResult"
 import { conflictCodeText, translate } from "@/utils/i18n"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/utils/projectMove"
@@ -65,6 +67,9 @@ import { syncQueuedMessages } from "@/utils/waitingEvents"
 import { openSocket } from "@/utils/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
+const RECONNECT_MS = 500
+// A connection that stayed open this long, or brought a frame, works.
+const STEADY_MS = 5000
 // How often a held follow-up re-reads history to see whether its turn is still coming.
 const HELD_FOLLOW_UP_CHECK_MS = 2000
 const COMMAND_INVENTORY_TTL_MS = 30_000
@@ -360,6 +365,20 @@ function normalizeMessageContent(content) {
     content: typeof content === "string" ? content : extractTextContent(content),
     contentParts,
     rawContent,
+  }
+}
+
+/** A message of the user as a row; `at` is when it was typed, in milliseconds. */
+function inputRow(content, eventId, at) {
+  const normalized = normalizeMessageContent(content)
+  return {
+    id: "u_" + at,
+    role: "user",
+    content: normalized.content,
+    contentParts: normalized.contentParts,
+    rawContent: normalized.rawContent,
+    eventId,
+    timestamp: new Date(at).toISOString(),
   }
 }
 
@@ -1362,6 +1381,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       tc.resultMeta = payload.resultMeta
       const isInterrupted = opts?.interrupted || opts?.finalState === "interrupted"
       if (opts?.finalState === "cancelled") tc.stopped = true
+      if (opts?.finalState === "not_started") tc.notStarted = true
       if (isInterrupted) {
         tc.status = "interrupted"
       } else if (opts?.error) {
@@ -2558,7 +2578,15 @@ const _chatStoreOptions = {
     /** @type {number | null} Pending reconnect timer id */
     _reconnectTimer: null,
     /** @type {number} Current reconnect delay (exponential backoff) */
-    _reconnectDelay: 500,
+    _reconnectDelay: RECONNECT_MS,
+    /** @type {(() => void) | null} Ends the wait for the session's machine. */
+    _machineWatchStop: null,
+    /** Whether the creature's machine spoke over the present connection. */
+    _chatHeard: false,
+    /** @type {number | null} Timer that asks again for the messages that wait. */
+    _reviewTimer: null,
+    /** @type {boolean} The user was told that the machine left; until the next frame. */
+    _machineLeftTold: false,
     /** @type {boolean} Whether this host owns automatic reconnect policy. */
     _autoReconnect: true,
     /** Connection status for the single instance WS. Used by the UI to
@@ -2672,6 +2700,21 @@ const _chatStoreOptions = {
   }),
 
   getters: {
+    /** The machine of the session, while it is away and its chat says nothing; else "". */
+    awayMachine: (state) => {
+      const home = state.sessionInfo?.homeNode || "_host"
+      if (home === "_host" || state._chatHeard) return ""
+      const id = state._instanceGraphId || state._instanceId
+      return useClusterStore().awayOf(id, home)?.nodeId || ""
+    },
+    /** Whether the cluster store knows the session's machine as away or silent. */
+    machineMissing: (state) => {
+      const home = state.sessionInfo?.homeNode || "_host"
+      const cluster = useClusterStore()
+      if (home === "_host" || !cluster.isCluster) return false
+      const id = state._instanceGraphId || state._instanceId
+      return Boolean(cluster.awayOf(id, home) || cluster.isSilent(home))
+    },
     currentMessages: (state) => {
       if (!state.activeTab) return []
       return state.messagesByTab[state.activeTab] || []
@@ -2831,6 +2874,7 @@ const _chatStoreOptions = {
     ...inlineUiActions,
     ...chatNameActions,
     ...secondTabActions,
+    ...awayActions,
     isWorkspaceMovePending(runtimeId) {
       return useConversationsStore().isPwdChangePending(
         runtimeId,
@@ -3158,8 +3202,11 @@ const _chatStoreOptions = {
       this.ensureVisibleHistory(tab)
     },
 
-    /** Interrupt the active tab's agent. Also stops its streaming flag. */
-    async interrupt(tab) {
+    /**
+     * Interrupt the active tab's agent. Also stops its streaming flag.
+     * `sendNow` is for a waiting message: the agent is told what it cut off.
+     */
+    async interrupt(tab, { sendNow = false } = {}) {
       if (!this._instanceId) return
       const target = tab || this.activeTab
       if (!target || target.startsWith("ch:")) return
@@ -3174,7 +3221,7 @@ const _chatStoreOptions = {
           // Unified routing: every session has a session_id (graph_id)
           // and creatures keyed by name. ``interruptCreature`` works
           // for both solo (1-creature graph) and multi-creature.
-          await terrariumAPI.interruptCreature(this._instanceGraphId, target)
+          await terrariumAPI.interruptCreature(this._instanceGraphId, target, { sendNow })
           if (generation === this._instanceGeneration) {
             await this._resyncHistory(target, { generation })
             // The frames of this interrupt can outdate the read above.
@@ -3315,7 +3362,8 @@ const _chatStoreOptions = {
           return { handled: "command", result }
         }
       }
-      if (!tab.startsWith("ch:") && (!this._ws || this._ws.readyState !== WebSocket.OPEN)) {
+      const connected = this._ws?.readyState === WebSocket.OPEN
+      if (!tab.startsWith("ch:") && !connected && !this.machineMissing) {
         throw Error("Chat is not connected")
       }
 
@@ -3333,21 +3381,17 @@ const _chatStoreOptions = {
         )
         return
       }
-      const normalized = normalizeMessageContent(contentParts)
       // Client-minted stable id so a message that gets buffered mid-turn
       // can be edited / cancelled by id (UXI-08a). The backend echoes it
       // as the pending id; the ``input_queued`` ack confirms the slot.
       const eventId = `c_${now}_${Math.random().toString(36).slice(2, 8)}`
-      const msg = {
-        id: "u_" + now,
-        role: "user",
-        content: normalized.content,
-        contentParts: normalized.contentParts,
-        rawContent: normalized.rawContent,
-        eventId,
-        _inputEchoPending: true,
-        timestamp: new Date(now).toISOString(),
-      }
+      const msg = { ...inputRow(contentParts, eventId, now), _inputEchoPending: true }
+      const target = tab
+      const payload = { type: "input", target, content: contentParts, event_id: eventId }
+      const branchView = this.branchViewByTab[tab]
+      if (this._browsedBranchByTab[tab] && branchView && Object.keys(branchView).length)
+        payload.branch_view = { ...branchView }
+      if (!connected) return this._sendWithoutChat(tab, msg, payload)
 
       if (this.processingByTab[tab]) {
         // Don't put in main chat — hold in this tab's queue, shown
@@ -3361,11 +3405,6 @@ const _chatStoreOptions = {
         this._addMsg(tab, msg)
       }
 
-      const target = tab
-      const payload = { type: "input", target, content: contentParts, event_id: eventId }
-      const branchView = this.branchViewByTab[tab]
-      if (this._browsedBranchByTab[tab] && branchView && Object.keys(branchView).length)
-        payload.branch_view = { ...branchView }
       this._ws.send(JSON.stringify(payload))
       _rememberSentInput(this, eventId)
       this._capturePendingBranchPath(target, payload.branch_view)
@@ -3374,6 +3413,12 @@ const _chatStoreOptions = {
       // indicator and interrupt button appear immediately on the
       // correct tab even before the first chunk arrives.
       this.processingByTab[target] = true
+    },
+
+    /** The queue row of a message that waits and that this page did not send. */
+    _waitingRow(tab, waiting) {
+      const row = inputRow(waiting.content, waiting.event_id, waiting.typed_at * 1000)
+      return { ...row, id: "u_" + waiting.event_id, queued: true, queuedTab: tab }
     },
 
     _removeUnacceptedInput(tab, eventId) {
@@ -3496,10 +3541,8 @@ const _chatStoreOptions = {
       this._historyPositionByTab = {}
       // Frames sent while no socket was open are missing from every loaded tab.
       for (const page of Object.values(this.historyPageByTab)) page.stale = true
-      if (this._reconnectTimer) {
-        clearTimeout(this._reconnectTimer)
-        this._reconnectTimer = null
-      }
+      this._cancelReconnect()
+      let openedAt = 0
 
       const previousWs = this._ws
       const ws = markRaw(openSocket(path))
@@ -3510,7 +3553,7 @@ const _chatStoreOptions = {
       ws.onopen = () => {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
         this.wsStatus = "open"
-        this._reconnectDelay = 500
+        openedAt = Date.now()
         this._sendClientHello()
         if (!this._helloWatchStop) {
           this._helloWatchStop = markRaw(watchHelloRenderers(() => this._sendClientHello()))
@@ -3526,38 +3569,38 @@ const _chatStoreOptions = {
           console.warn("Failed to parse WS message:", err)
           return
         }
+        if (data.type !== "error") {
+          this._reconnectDelay = RECONNECT_MS
+          this._machineLeftTold = false
+          this._chatHeard = true
+        }
         const waiting = this._historyLoaded
           ? this._heldFramesByTab[this._tabForSource(data.source || "")]
           : this._wsBuffer
         if (waiting) waiting.push(data)
         else this._onMessage(data)
       }
-      ws.onclose = () => {
+      ws.onclose = (event) => {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
-        const wasOpen = this.wsStatus === "open"
         this.wsStatus = "reconnecting"
+        this._chatHeard = false
         this.modelRecoveryByTab = {}
         // The follow-up marker only describes frames on this connection.
         this._queuedFollowUpByTab = {}
         this.toolArgsProgressByTab = {}
         this._releaseBranchOperations()
-        // First disconnect (was-open → reconnecting): if this session
-        // is on a worker, surface a one-shot toast + mark the cluster
-        // site offline.  We only fire on the FIRST close — subsequent
-        // reconnect cycles don't re-spam.
-        if (wasOpen) {
-          this._notifyWorkerDisconnect()
-        }
+        if (event?.reason === "node lost") this._notifyWorkerDisconnect()
         if (!autoReconnect) {
           this.wsStatus = "closed"
           closeAllLiveWidgets(this)
           return
         }
-        // Exponential backoff, capped at 10s.
+        // Exponential backoff, capped at 10s; an open that is closed at once keeps it.
+        if (openedAt && Date.now() - openedAt >= STEADY_MS) this._reconnectDelay = RECONNECT_MS
         const delay = this._reconnectDelay
         this._reconnectDelay = Math.min(delay * 2, 10000)
-        this._reconnectTimer = setTimeout(() => {
-          this._reconnectTimer = null
+        const again = () => {
+          this._cancelReconnect()
           if (generation !== this._instanceGeneration || ws !== this._ws) return
           if (this._instanceHostId !== useHostsStore().activeHostId) {
             this._ws = null
@@ -3566,7 +3609,18 @@ const _chatStoreOptions = {
             return
           }
           reconnect()
-        }, delay)
+        }
+        this._reconnectTimer = setTimeout(again, delay)
+        if (this.awayMachine) this._restWhileAway()
+        this._machineWatchStop = markRaw(
+          watch(
+            () => [this.machineMissing, this.awayMachine],
+            ([missing, away]) => {
+              if (!missing) again()
+              else if (away) this._restWhileAway()
+            },
+          ),
+        )
       }
       ws.onerror = () => {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
@@ -3575,16 +3629,26 @@ const _chatStoreOptions = {
       }
     },
 
+    /** Drop a scheduled reconnect and the wait for the machine. */
+    _cancelReconnect() {
+      clearTimeout(this._reconnectTimer)
+      this._reconnectTimer = null
+      this._machineWatchStop?.()
+      this._machineWatchStop = null
+    },
+
     /**
      * Surface a one-shot toast when the WS drops for a worker-hosted
-     * session.  Only fires when the cluster store is in lab-host mode
+     * session, unless the page already shows its machine as missing.
+     * Only fires when the cluster store is in lab-host mode
      * and the home site is not the host itself.  No-op in standalone.
      */
     _notifyWorkerDisconnect() {
       const home = this.sessionInfo?.homeNode || "_host"
       if (home === "_host") return
       const cluster = useClusterStore()
-      if (!cluster.isCluster) return
+      if (!cluster.isCluster || this._machineLeftTold || this.machineMissing) return
+      this._machineLeftTold = true
       cluster.markSiteOffline(home)
       const locale = useLocaleStore()
       const lang = locale.current || "en"
@@ -3607,6 +3671,7 @@ const _chatStoreOptions = {
         }
         this._wsBuffer = []
       }
+      void this._reviewWaiting()
     },
 
     /**
@@ -3626,6 +3691,7 @@ const _chatStoreOptions = {
      * remove.
      */
     _reconcileRunningJobs(tab, pendingJobs, fetchedAt = null, liveJobIds = null) {
+      if (this.awayMachine) return
       const liveIds = Array.isArray(liveJobIds) ? new Set(liveJobIds) : null
       const pendingIds = new Set(
         Object.keys(pendingJobs).filter((id) => !liveIds || liveIds.has(id)),
@@ -3675,7 +3741,7 @@ const _chatStoreOptions = {
     /** Take in that the creature of `tab` works on `jobs` (`{id: {name, type,
      *  startedAt}}`), for a tab nothing was heard of since the chat opened. */
     noteWork(tab, jobs) {
-      if (tab in this.processingByTab) return
+      if (tab in this.processingByTab || this.awayMachine) return
       this.processingByTab[tab] = true
       this._reconcileRunningJobs(tab, jobs)
     },
@@ -4381,6 +4447,7 @@ const _chatStoreOptions = {
       const queue = this.queuedMessagesByTab[tab] || []
       const idx = queue.findIndex((m) => m.eventId === eventId)
       if (idx === -1) return Promise.resolve(false)
+      if (queue[idx].waitsFor) return this._takeWaitingBack(tab, eventId)
       if (this._ws?.readyState === WebSocket.OPEN) {
         queue[idx].cancelling = true
         this._ws.send(JSON.stringify({ type: "input_cancel", target: tab, event_id: eventId }))
@@ -4409,6 +4476,7 @@ const _chatStoreOptions = {
       if (idx === -1) return
       if (kind === "queued") {
         queue[idx].backendQueued = true
+        delete queue[idx].waitsFor
         return
       }
       // Edit committed — keep the (optimistically edited) entry for the
@@ -4425,6 +4493,9 @@ const _chatStoreOptions = {
       this.waitingByTab[source] = list
       const queue = this.queuedMessagesByTab[source] || []
       const rows = this.messagesByTab[source] || []
+      for (const row of queue) {
+        if (row.waitsFor && list.some((item) => item.id === row.eventId)) delete row.waitsFor
+      }
       const synced = syncQueuedMessages(queue, list, (id) => rows.some((row) => row.eventId === id))
       if (synced.length !== queue.length || synced.some((row, i) => row !== queue[i])) {
         this.queuedMessagesByTab[source] = synced
@@ -4523,7 +4594,7 @@ const _chatStoreOptions = {
         this.tokenUsage[source] = { ...this.tokenUsage[source], lastPrompt: data.context_tokens }
       }
 
-      if (at === "note_changed") {
+      if (at === "memory_changed") {
         this.memoryRevision += 1
         return
       }
@@ -4937,6 +5008,7 @@ const _chatStoreOptions = {
         }
         tc.status = data.interrupted || data.final_state === "interrupted" ? "interrupted" : "error"
         if (data.final_state === "cancelled") tc.stopped = true
+        if (data.final_state === "not_started") tc.notStarted = true
         if (at === "subagent_error") {
           tc.llm_name = data.llm_name || tc.llm_name || ""
           tc.model = data.model || tc.model || ""
@@ -5297,8 +5369,11 @@ const _chatStoreOptions = {
      * Returns ``true`` when the splice landed, ``false`` if turn /
      * branch metadata were missing (callers can still proceed; the
      * navigator will catch up on resync).
+     *
+     * ``carriedFrom`` names the branch whose earlier answers and joined
+     * messages (the user's and others') the new one keeps.
      */
-    _injectOptimisticBranch(tab, { turnIndex, branchId, content, requestId }) {
+    _injectOptimisticBranch(tab, { turnIndex, branchId, content, requestId, carriedFrom }) {
       if (!tab || typeof turnIndex !== "number" || typeof branchId !== "number") {
         return false
       }
@@ -5348,15 +5423,23 @@ const _chatStoreOptions = {
         parent_branch_path: parentPath,
         _optimistic: true,
       }
+      const carried = carriedEvents(events, turnIndex, carriedFrom).map((evt, index) => ({
+        ...evt,
+        event_id: baseId - 2 - index,
+        branch_id: branchId,
+        parent_branch_path: parentPath,
+        carried: true,
+        _optimistic: true,
+      }))
       const processingStart = {
         type: "processing_start",
-        event_id: baseId - 2,
+        event_id: baseId - 2 - carried.length,
         turn_index: turnIndex,
         branch_id: branchId,
         parent_branch_path: parentPath,
         _optimistic: true,
       }
-      this._setEvents(tab, [...events, userInput, userMessage, processingStart])
+      this._setEvents(tab, [...events, userInput, userMessage, ...carried, processingStart])
       this._historyMutationSeqByTab[tab] = (this._historyMutationSeqByTab[tab] || 0) + 1
       return true
     },
@@ -5623,10 +5706,12 @@ const _chatStoreOptions = {
       let targetUserMsg = null
       let resolvedTurnIndex = turnIndex
       if (turnIndex != null) {
-        targetUserMsg = msgs.find((m) => m?.role === "user" && m.turnIndex === turnIndex)
+        targetUserMsg = msgs.find(
+          (m) => m?.role === "user" && !m.injectedMidTurn && m.turnIndex === turnIndex,
+        )
       } else {
         for (let i = msgs.length - 1; i >= 0; i--) {
-          if (msgs[i]?.role === "user") {
+          if (msgs[i]?.role === "user" && !msgs[i].injectedMidTurn) {
             targetUserMsg = msgs[i]
             if (typeof targetUserMsg.turnIndex === "number") {
               resolvedTurnIndex = targetUserMsg.turnIndex
@@ -5689,6 +5774,7 @@ const _chatStoreOptions = {
           branchId: predictedBranch,
           content: originalContent,
           requestId: owner.requestId,
+          carriedFrom: targetUserMsg?.locator?.branchId ?? knownLatestBranch,
         })
         if (injected) {
           if (!this.branchViewByTab[tab]) this.branchViewByTab[tab] = {}
@@ -6701,10 +6787,13 @@ const _chatStoreOptions = {
       const rows = this.messagesByTab[source]
       const queue = this.queuedMessagesByTab[source] || []
       const queuedIndex = this._inputEchoMatch(queue, data, true)
-      if (queuedIndex >= 0) {
+      if (queuedIndex >= 0 && (!queue[queuedIndex].waitsFor || this.processingByTab[source])) {
         Object.assign(queue[queuedIndex], normalized, { _inputEchoConfirmed: true })
+        delete queue[queuedIndex].waitsFor
         return
       }
+      // What waited for a machine that is back starts a turn at once.
+      if (queuedIndex >= 0) queue.splice(queuedIndex, 1)
       const idx = this._inputEchoMatch(rows, data)
       const fields = {
         content: normalized.content,
@@ -6840,14 +6929,16 @@ const _chatStoreOptions = {
 
     /** Move queued messages for ``source`` from its hold queue into the
      *  main message list. Other tabs' queues are untouched — they each
-     *  flush on their own ``processing_start``. */
+     *  flush on their own ``processing_start``. What waits for a machine stays. */
     _promoteQueuedMessages(source) {
       if (!source) return
       const queue = this.queuedMessagesByTab[source]
       if (!queue || !queue.length) return
       const msgs = this.messagesByTab[source]
       if (!msgs) return
+      const waits = queue.filter((msg) => msg.waitsFor)
       for (const msg of queue) {
+        if (msg.waitsFor) continue
         delete msg.queued
         delete msg.queuedTab
         const existing = msg.eventId
@@ -6856,7 +6947,7 @@ const _chatStoreOptions = {
         if (existing) Object.assign(existing, msg)
         else msgs.push(msg)
       }
-      this.queuedMessagesByTab[source] = []
+      this.queuedMessagesByTab[source] = waits
     },
 
     _ensureAssistantMsg(msgs) {
@@ -7271,17 +7362,18 @@ const _chatStoreOptions = {
       this._branchRequestIdByTab = {}
       this._disposeHistoryPageControllers()
       this._clearBranchResyncTimers()
-      if (this._reconnectTimer) {
-        clearTimeout(this._reconnectTimer)
-        this._reconnectTimer = null
-      }
+      this._cancelReconnect()
+      clearTimeout(this._reviewTimer)
+      this._reviewTimer = null
+      this._chatHeard = false
+      this._machineLeftTold = false
       this._helloWatchStop?.()
       this._helloWatchStop = null
       closeAllLiveWidgets(this)
       for (const { timer } of this._widgetStateTimers?.values() || []) clearTimeout(timer)
       this._widgetStateTimers?.clear()
       this._clearInlineUiTimers()
-      this._reconnectDelay = 500
+      this._reconnectDelay = RECONNECT_MS
       this._autoReconnect = true
       this.wsStatus = "closed"
       if (this._ws) {
@@ -7779,6 +7871,8 @@ const _chatStoreOptions = {
     },
 
     _publishWorkSnapshot(tab, processing = this.processingByTab[tab]) {
+      // Whether a creature works is not known while its machine is away.
+      if (this.awayMachine) processing = this.processingByTab[tab] = false
       this.attentionByTab[tab] = {
         ...(this.attentionByTab[tab] || createAttentionState()),
         processing: processing === true,

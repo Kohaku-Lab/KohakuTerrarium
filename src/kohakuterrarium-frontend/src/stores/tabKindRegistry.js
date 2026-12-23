@@ -34,6 +34,7 @@ export const BUILTIN_KINDS = [
   "settings",
   "code-editor",
   "gem",
+  "symbiont",
 ]
 
 /**

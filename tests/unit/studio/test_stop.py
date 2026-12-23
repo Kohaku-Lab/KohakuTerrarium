@@ -1,11 +1,28 @@
 import asyncio
 from pathlib import Path
+
 import pytest
 
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.sessions import lifecycle, stop
+from kohakuterrarium.studio.node.sessions import stopping
+from kohakuterrarium.studio.sessions import index_hooks, lifecycle
+from kohakuterrarium.studio.sessions.stop import remote as stop
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+
+
+@pytest.fixture(autouse=True)
+def _session_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+
+
+class _Workers:
+    """A service whose sessions all run on workers."""
+
+    local = None
+
+    def connected_nodes(self):
+        return ("worker-1", "worker-2")
 
 
 class _CapturingHook:
@@ -35,17 +52,11 @@ async def _local_stop(tmp_path: Path, *, end_conversation: bool) -> dict:
         "name": "alice",
         "resumed_from": str(path),
     }
-    hook = _CapturingHook(store)
+    hook = index_hooks.registry()[session_id] = _CapturingHook(store)
 
     try:
-        await stop.stop_session(
-            service,
-            session_id,
-            meta=lifecycle.meta_for(service),
-            session_stores=lifecycle.stores_for(service),
-            mirror_dir=tmp_path / "mirror",
-            index_hooks={session_id: hook},
-            end_conversation=end_conversation,
+        await stopping.stop_session(
+            service, session_id=session_id, end_conversation=end_conversation
         )
         reopened = SessionStore.open_readonly(path)
         try:
@@ -88,27 +99,22 @@ async def test_teardown_failure_rolls_back_local_marker(tmp_path, error_type):
     engine._session_stores[session_id] = store
     lifecycle.stores_for(service)[session_id] = store
     lifecycle.meta_for(service)[session_id] = {"name": "alice"}
-    original_unload = stop.unload_session_graph
+    original_unload = stopping.unload_session_graph
 
     async def fail_unload(engine, graph_id):
         raise error_type("teardown failed")
 
-    stop.unload_session_graph = fail_unload
+    stopping.unload_session_graph = fail_unload
     try:
         with pytest.raises(error_type, match="teardown failed"):
-            await stop.stop_session(
-                service,
-                session_id,
-                meta=lifecycle.meta_for(service),
-                session_stores=lifecycle.stores_for(service),
-                mirror_dir=tmp_path / "mirror",
-                end_conversation=True,
+            await stopping.stop_session(
+                service, session_id=session_id, end_conversation=True
             )
         assert bool(store.meta["conversation_open"]) is True
         assert store.meta["status"] == "running"
         assert session_id in lifecycle.meta_for(service)
     finally:
-        stop.unload_session_graph = original_unload
+        stopping.unload_session_graph = original_unload
         await engine.shutdown()
 
 
@@ -131,21 +137,16 @@ async def test_teardown_failure_rolls_back_mirror_marker(tmp_path, error_type):
         "name": "alice",
         "resumed_from": str(mirror_path),
     }
-    original_unload = stop.unload_session_graph
+    original_unload = stopping.unload_session_graph
 
     async def fail_unload(engine, graph_id):
         raise error_type("teardown failed")
 
-    stop.unload_session_graph = fail_unload
+    stopping.unload_session_graph = fail_unload
     try:
         with pytest.raises(error_type, match="teardown failed"):
-            await stop.stop_session(
-                service,
-                session_id,
-                meta=lifecycle.meta_for(service),
-                session_stores=lifecycle.stores_for(service),
-                mirror_dir=tmp_path / "mirror",
-                end_conversation=True,
+            await stopping.stop_session(
+                service, session_id=session_id, end_conversation=True
             )
         reopened = SessionStore.open_readonly(mirror_path)
         try:
@@ -156,7 +157,7 @@ async def test_teardown_failure_rolls_back_mirror_marker(tmp_path, error_type):
         assert bool(live.meta["conversation_open"]) is True
         assert live.meta["status"] == "running"
     finally:
-        stop.unload_session_graph = original_unload
+        stopping.unload_session_graph = original_unload
         await engine.shutdown()
 
 
@@ -165,13 +166,10 @@ async def test_remote_lifecycle_failure_keeps_runtime_registered(tmp_path):
         async def request(self, **kwargs):
             raise RuntimeError("worker marker failed")
 
-    class _Service:
+    class _Service(_Workers):
         def __init__(self):
             self._host = _Host()
             self.removed: list[str] = []
-
-        def list_graphs(self):
-            return []
 
         async def remove_creature(self, creature_id: str):
             self.removed.append(creature_id)
@@ -191,7 +189,6 @@ async def test_remote_lifecycle_failure_keeps_runtime_registered(tmp_path):
             service,
             session_id,
             meta=meta,
-            session_stores={},
             mirror_dir=tmp_path,
         )
 
@@ -211,12 +208,9 @@ async def test_remote_teardown_failure_keeps_dormant_lifecycle(tmp_path, error_t
                 raise error_type("teardown failed")
             return {"ok": True}
 
-    class _Service:
+    class _Service(_Workers):
         def __init__(self):
             self._host = _Host()
-
-        def list_graphs(self):
-            return []
 
         async def remove_creature(self, _creature_id: str):
             raise error_type("teardown failed")
@@ -236,7 +230,6 @@ async def test_remote_teardown_failure_keeps_dormant_lifecycle(tmp_path, error_t
             service,
             session_id,
             meta=meta,
-            session_stores={},
             mirror_dir=tmp_path,
             end_conversation=True,
         )
@@ -260,13 +253,10 @@ async def test_remote_end_updates_host_mirror_before_runtime_removal(tmp_path):
             self.calls.append(kwargs)
             return {"ok": True}
 
-    class _Service:
+    class _Service(_Workers):
         def __init__(self):
             self._host = _Host()
             self.removed: list[str] = []
-
-        def list_graphs(self):
-            return []
 
         async def remove_creature(self, creature_id: str):
             self.removed.append(creature_id)
@@ -291,7 +281,6 @@ async def test_remote_end_updates_host_mirror_before_runtime_removal(tmp_path):
         service,
         session_id,
         meta=meta,
-        session_stores={},
         mirror_dir=mirror_dir,
         end_conversation=True,
     )
@@ -317,13 +306,10 @@ async def test_remote_stop_removes_every_creature_in_the_member_graph(tmp_path):
             self.calls.append(kwargs)
             return {"ok": True}
 
-    class _Service:
+    class _Service(_Workers):
         def __init__(self):
             self._host = _Host()
             self.removed: list[str] = []
-
-        def list_graphs(self):
-            return []
 
         async def list_creatures(self):
             return [
@@ -351,7 +337,6 @@ async def test_remote_stop_removes_every_creature_in_the_member_graph(tmp_path):
         service,
         "remote-session",
         meta=meta,
-        session_stores={},
         mirror_dir=tmp_path,
     )
 
@@ -370,13 +355,10 @@ async def test_remote_stop_uses_saved_roster_when_live_enumeration_fails(tmp_pat
             self.calls.append(kwargs)
             return {"ok": True}
 
-    class _Service:
+    class _Service(_Workers):
         def __init__(self):
             self._host = _Host()
             self.removed: list[str] = []
-
-        def list_graphs(self):
-            return []
 
         async def list_creatures(self):
             raise RuntimeError("worker roster unavailable")
@@ -398,7 +380,6 @@ async def test_remote_stop_uses_saved_roster_when_live_enumeration_fails(tmp_pat
         service,
         "remote-session",
         meta=meta,
-        session_stores={},
         mirror_dir=tmp_path,
     )
 
@@ -417,16 +398,13 @@ async def test_remote_cluster_stop_rejects_a_member_without_teardown_target(tmp_
             self.calls.append(kwargs)
             return {"ok": True}
 
-    class _Service:
+    class _Service(_Workers):
         def __init__(self):
             self._host = _Host()
             self._cluster_links = {
                 frozenset({("worker-1", "primary"), ("worker-2", "peer")})
             }
             self.removed: list[str] = []
-
-        def list_graphs(self):
-            return []
 
         async def list_creatures(self):
             return [
@@ -458,7 +436,6 @@ async def test_remote_cluster_stop_rejects_a_member_without_teardown_target(tmp_
             service,
             "primary",
             meta=meta,
-            session_stores={},
             mirror_dir=tmp_path,
         )
 
@@ -478,16 +455,13 @@ async def test_cluster_marker_failure_rolls_back_updated_members(tmp_path, monke
                 raise RuntimeError("second marker failed")
             return {"ok": True}
 
-    class _Service:
+    class _Service(_Workers):
         def __init__(self):
             self._host = _Host()
             self._cluster_links = {
                 frozenset({("worker-1", "z-primary"), ("worker-2", "member")})
             }
             self.removed: list[str] = []
-
-        def list_graphs(self):
-            return []
 
         async def remove_creature(self, creature_id: str):
             self.removed.append(creature_id)
@@ -516,7 +490,6 @@ async def test_cluster_marker_failure_rolls_back_updated_members(tmp_path, monke
             service,
             "z-primary",
             meta=meta,
-            session_stores={},
             mirror_dir=tmp_path,
             end_conversation=True,
         )
@@ -545,7 +518,7 @@ async def test_cluster_links_go_only_after_every_member_has_stopped(tmp_path):
     stopped = frozenset({("worker-1", "a"), ("worker-2", "b")})
     other = frozenset({("worker-1", "c"), ("worker-2", "d")})
 
-    class _Service:
+    class _Service(_Workers):
         _host = _Host()
         _cluster_links = {stopped, other}
         _cluster_link_refs = {stopped: 2, other: 1}
@@ -553,9 +526,6 @@ async def test_cluster_links_go_only_after_every_member_has_stopped(tmp_path):
             ("worker-2", "worker-1", "a", "chat"): 1,
             ("worker-2", "worker-1", "c", "chat"): 1,
         }
-
-        def list_graphs(self):
-            return []
 
     service = _Service()
     meta = {
@@ -568,9 +538,7 @@ async def test_cluster_links_go_only_after_every_member_has_stopped(tmp_path):
     }
 
     async def _stop():
-        await stop.stop_session(
-            service, "b", meta=meta, session_stores={}, mirror_dir=tmp_path
-        )
+        await stop.stop_session(service, "b", meta=meta, mirror_dir=tmp_path)
 
     # A retry after a half-finished stop still has to find both members.
     with pytest.raises(RuntimeError, match="worker-2 is gone"):

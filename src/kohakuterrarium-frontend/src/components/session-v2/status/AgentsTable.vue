@@ -1,5 +1,5 @@
 <template>
-  <StatusSection id="agents" :title="t('status.agents')" icon="i-carbon-bot" :count="rows.length" :empty="!rows.length" :empty-label="t('status.none.agents')">
+  <StatusSection id="agents" :title="t('status.agents')" icon="i-carbon-bot" :count="rows.length" :empty="!rows.length" :loading="rosterPending(ctx.instance.value)" :empty-label="t('status.none.agents')">
     <div v-if="error" class="px-4 py-2 text-xs text-coral">{{ error }}</div>
     <div v-if="isCompact" data-test="status-agents-phone">
       <button v-for="row in rows" :key="row.name" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 py-2 border-b last:border-b-0 text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`status-agent-${row.name}`" @click="ctx.openSheet('agent', { name: row.name })">
@@ -58,7 +58,7 @@
           </td>
           <td class="px-4 py-2">
             <div class="flex items-center justify-end gap-1.5">
-              <template v-if="row.guest" />
+              <template v-if="row.guest || row.status === 'away'" />
               <button v-else-if="row.status === 'running'" class="kt-v2-b px-2 py-0.5 rounded border border-coral/30 text-coral hover:bg-coral/10 disabled:opacity-50" :disabled="!!busy[row.name]" @click="lifecycle(row, 'stop')">{{ t("status.stop") }}</button>
               <button v-else class="kt-v2-b px-2 py-0.5 rounded border border-aquamarine/40 text-aquamarine-shadow dark:text-aquamarine-light hover:bg-aquamarine/10 disabled:opacity-50" :disabled="!!busy[row.name]" @click="lifecycle(row, 'start')">{{ t("status.start") }}</button>
               <button class="px-2 py-0.5 rounded border kt-v2-edge text-warm-700 dark:text-warm-200 hover:text-iolite hover:border-iolite/40" @click="openChat(row.key)">{{ t("status.openChat") }}</button>
@@ -77,6 +77,7 @@ import SiteChip from "@/components/cluster/SiteChip.vue"
 import CreatureMark from "@/components/common/CreatureMark.vue"
 import GuestMark from "@/components/common/GuestMark.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
+import { rosterPending } from "@/components/session-v2/model/sessionModel"
 import { agentRows, formatTokens, STATE_TONE } from "@/components/session-v2/model/status/statusModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import StatusSection from "@/components/session-v2/status/StatusSection.vue"

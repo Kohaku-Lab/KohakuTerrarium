@@ -6,6 +6,7 @@ worker staging file, hash-verified, and atomically committed.
 
 import base64
 import hashlib
+import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import AsyncExitStack
 from pathlib import Path
@@ -13,6 +14,7 @@ from typing import Any
 
 import aiofiles
 
+from kohakuterrarium.laboratory.delivery.pace import pace_to
 from kohakuterrarium.laboratory.file_limits import (
     FILES_NAMESPACE,
     STREAM_CHUNK_BYTES,
@@ -109,8 +111,12 @@ async def stream_write_path(
     expect_hash: str | None = None,
     chunk_size: int = STREAM_CHUNK_BYTES,
     timeout: float = 60.0,
+    modified: int | None = None,
 ) -> dict[str, Any]:
-    """Hash and transfer a local file in bounded chunks through one open handle."""
+    """Hash and transfer a local file in bounded chunks through one open handle.
+
+    ``modified`` is the time in nanoseconds the file gets on the other machine.
+    """
     async with AsyncExitStack() as resources:
         try:
             stream = await resources.enter_async_context(aiofiles.open(source, "rb"))
@@ -152,6 +158,7 @@ async def stream_write_path(
             expect_hash=expect_hash,
             chunk_size=chunk_size,
             timeout=timeout,
+            modified=modified,
         )
 
 
@@ -167,6 +174,7 @@ async def _stream_write(
     expect_hash: str | None,
     chunk_size: int,
     timeout: float,
+    modified: int | None = None,
 ) -> dict[str, Any]:
     """Negotiate bounded chunks, commit the stream and abort known failed transfers."""
     begin = await _stream_request(
@@ -179,6 +187,7 @@ async def _stream_write(
             "total_size": total_size,
             "sha256": checksum,
             "expect_hash": expect_hash,
+            "modified": modified,
         },
         timeout,
     )
@@ -191,18 +200,24 @@ async def _stream_write(
         if isinstance(server_chunk, int) and 0 < server_chunk < step:
             step = server_chunk
         seq = 0
+        pace = pace_to(sender, to_node)
         async for piece in chunks(step):
-            await _stream_request(
-                sender,
-                to_node,
-                "write_chunk",
-                {
-                    "transfer_id": transfer_id,
-                    "seq": seq,
-                    "bytes_b64": _b64encode(piece),
-                },
-                timeout,
-            )
+            await pace.take(len(piece))
+            taken_at = time.monotonic()
+            try:
+                await _stream_request(
+                    sender,
+                    to_node,
+                    "write_chunk",
+                    {
+                        "transfer_id": transfer_id,
+                        "seq": seq,
+                        "bytes_b64": _b64encode(piece),
+                    },
+                    timeout,
+                )
+            finally:
+                pace.done(len(piece), taken_at)
             seq += 1
         # Empty transfers have no chunks but still require commit.
         return await _stream_request(

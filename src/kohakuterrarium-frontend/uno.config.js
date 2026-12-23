@@ -26,7 +26,7 @@ export default defineConfig({
     pipeline: {
       include: [
         /\.(vue|svelte|[jt]sx|mdx?|astro|html)($|\?)/,
-        /[\\/]src[\\/]components[\\/].*(?<!\.test)\.js($|\?)/,
+        /[\\/]src[\\/](components|features)[\\/].*(?<!\.test)\.js($|\?)/,
         /[\\/]src[\\/](composables[\\/]use\w+Commands|ext[\\/]\w+|stores[\\/]settingsSectionRegistry|utils[\\/]driveStatus)\.js($|\?)/,
       ],
     },

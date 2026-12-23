@@ -33,3 +33,8 @@ Manages channels and which members listen or send on them.
 - Refused when it would cut the group in two, unless you are privileged.
 - With several members or `both`, the result lists each edge under `edges`.
   A failure stops the call and names the edges already applied.
+
+## Reference
+
+A channel reaches members on every machine. While one of its machines is away the
+channel is not changed; the answer says since when.

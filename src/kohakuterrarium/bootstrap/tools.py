@@ -17,7 +17,7 @@ from kohakuterrarium.core.loader import (
     ModuleLoader,
     ModuleLoadError,
 )
-from kohakuterrarium.core.notes.model import FORMER_TOOL_NAME, TOOL_NAME
+from kohakuterrarium.core.memory.model import FORMER_TOOL_NAME, TOOL_NAME
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.tool.base import BaseTool, ToolConfig
 from kohakuterrarium.modules.tool.origin import BUILTIN_ORIGIN, ToolOrigin

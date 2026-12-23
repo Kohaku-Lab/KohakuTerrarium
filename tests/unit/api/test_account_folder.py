@@ -15,7 +15,7 @@ from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.engine_pool import EnginePool, user_is_admin
+from kohakuterrarium.api.auth.scopes import Scopes, user_is_admin
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
@@ -65,7 +65,7 @@ def host(tmp_path, monkeypatch):
 
 def _app(mode="required"):
     app = create_app()
-    app.state.engine_pool = EnginePool(max_active=4, admin_resolver=user_is_admin)
+    app.state.scopes = Scopes(max_active=4, admin_resolver=user_is_admin)
     app.state.auth_config = AuthConfig(multi_user=mode, bcrypt_rounds=ROUNDS)
     return app
 

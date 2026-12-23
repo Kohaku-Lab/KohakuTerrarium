@@ -13,11 +13,13 @@ from typing import Any
 from fastapi import WebSocket
 
 from kohakuterrarium.studio.attach.bridge import NODE_LOST_CLOSE_CODE
-from kohakuterrarium.studio.attach.inputs import ChatPlace, TypedInputs
+from kohakuterrarium.studio.attach.held_inputs import ChatPlace
+from kohakuterrarium.studio.attach.inputs import TypedInputs
 from kohakuterrarium.studio.attach.session_creature import earlier_names, pick_creature
 from kohakuterrarium.studio.node.attach.widget_frames import WIDGET_CLIENT_FRAMES
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.multi_node.routing import creatures_in
 from kohakuterrarium.terrarium.service.limited import typing_as
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
@@ -151,7 +153,7 @@ async def attach_io_cluster(
         raise KeyError(primary_sid)
 
     graph_ids = {graph_id for _, graph_id in members}
-    roster = [i for i in await service.list_creatures() if i.graph_id in graph_ids]
+    roster = await creatures_in(service, graph_ids)
     bound = pick_creature(roster, bound_creature_id)
     if bound is None:
         raise KeyError(bound_creature_id)

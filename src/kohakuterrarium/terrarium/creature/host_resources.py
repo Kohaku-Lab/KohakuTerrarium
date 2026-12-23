@@ -3,8 +3,12 @@
 import weakref
 from typing import Any
 
-from kohakuterrarium.terrarium.channels.channels import TERRARIUM_ENGINE_KEY
 from kohakuterrarium.utils.limits import limits_of
+
+# Environment registration key for the live engine weakref. Group tools
+# read it via ``ToolContext.environment.get(TERRARIUM_ENGINE_KEY)`` to
+# resolve the engine without a global singleton.
+TERRARIUM_ENGINE_KEY = "terrarium_engine"
 
 
 def host_resources_allowed(source: Any) -> bool:

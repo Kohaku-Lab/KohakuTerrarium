@@ -46,7 +46,7 @@ async def test_only_a_worker_with_a_newer_laboratory_is_refused(monkeypatch, cap
 async def test_the_status_shows_both_versions_of_every_machine():
     app = create_app(lab_mode="lab-host", lab_bind="127.0.0.1:0", lab_token="t")
     async with app.router.lifespan_context(app):
-        worker = await join(app.state.lab_host_engine, "w1", "t", kt_version="9.8.7")
+        worker = await join(app.state.lab_door, "w1", "t", kt_version="9.8.7")
         try:
             transport = httpx.ASGITransport(app=app)
             async with httpx.AsyncClient(

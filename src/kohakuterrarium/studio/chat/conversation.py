@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.builtins.kt_ui.markup_lex import split_message
+from kohakuterrarium.session.store.events.carried import is_carried
 
 # Stands for a block that only KT can draw.
 SHOWN_IN_KT = "[→ KT]"
@@ -45,7 +46,8 @@ class Conversation:
     A turn is the creature's own unless something in it shows that it is for the
     user: a message of the user, from there on, or the end of a job that was started
     for the user. A message that waits for its answer keeps the turn for the user
-    when something else comes in between. One object reads a session on, call by call.
+    when something else comes in between. What a new branch repeats was said before.
+    One object reads a session on, call by call.
     """
 
     def __init__(self) -> None:
@@ -66,9 +68,11 @@ class Conversation:
 
     def read(self, events: Iterable[dict[str, Any]]) -> list[Said | TurnOver]:
         """What the next events of the session say."""
-        found: list[Said | TurnOver] = []
+        said: list[Said | TurnOver] = []
         for event in events:
             number = int(event.get("event_id") or 0)
+            carried = is_carried(event)
+            found = [] if carried else said
             match event.get("type"):
                 case "user_input" | "user_input_injected":
                     self._to_user, self._answered = True, False
@@ -93,9 +97,9 @@ class Conversation:
                     self._calls = True
                     if self._to_user:
                         self._jobs.add(str(event.get("job_id") or event.get("call_id")))
-                case "tool_result":
+                case "tool_result" if not carried:
                     self._made += made_by(event)
-                case "assistant_image":
+                case "assistant_image" if not carried:
                     self._made.append(str(event.get("url") or ""))
                 case "assistant_message":
                     text, files = pictures_of(shown_text("".join(self._words)))
@@ -124,7 +128,7 @@ class Conversation:
                     self._error = self._stop = False
                     self._to_user = self._asked = False
                     self.settled = {"event": number, "ts": event.get("ts") or 0}
-        return found
+        return said
 
 
 def user_words(content: Any) -> str:

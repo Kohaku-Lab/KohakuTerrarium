@@ -206,6 +206,10 @@ class BaseTool(UIOwnerMixin):
         """
         return {}
 
+    def shape_parameters(self, params: dict[str, Any]) -> dict[str, Any]:
+        """The parameter schema as it holds now; ``params`` is shared, so copy it."""
+        return params
+
     def runtime_option_schema(self) -> dict[str, dict[str, Any]]:
         """Declare runtime-mutable options for an ordinary local tool."""
         return {}

@@ -4,7 +4,7 @@ from kohakuterrarium.llm.profiles.api_keys import stored_key
 from kohakuterrarium.llm.profiles.backends import load_yaml_store
 from kohakuterrarium.llm.profiles.resolve import get_default_model, provider_available
 from kohakuterrarium.packages.locations import get_package_root
-from kohakuterrarium.studio.setup.programs import PROGRAMS
+from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.studio.setup.state import SetupState
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.saved_sessions import any_saved_session

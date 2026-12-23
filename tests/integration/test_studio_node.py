@@ -1,0 +1,346 @@
+"""Integration test for ``kohakuterrarium.studio.node`` — what a node does for Studio.
+
+One session goes through its whole life twice: asked of a service on the same
+machine, and asked over a link the way the API of a host asks a worker. The
+answers must be the same. Every operation a node offers takes part, so a new
+one that is not called here fails the test.
+"""
+
+import json
+import re
+from dataclasses import asdict
+from pathlib import Path
+
+import yaml
+
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.ui_owner import UICallContext
+from kohakuterrarium.session.history import paging
+from kohakuterrarium.studio.sessions import index_hooks
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.node.registry import operation_names
+from tests.helpers.node_link import node_under_test
+
+# A message too long for a page of the history, which then shows a part of it.
+_LONG = "hello there " + "and so on " * 4_000
+
+
+class _Counter(BasePlugin):
+    name = "counter"
+
+    def __init__(self):
+        super().__init__()
+        self.count = 0
+
+    def ui_state(self, context=None):
+        return {"count": self.count, "user": context.user_id}
+
+    def ui_call(self, action, args):
+        self.count += args["n"]
+        return self.count
+
+
+def _write_configs(root: Path) -> None:
+    creature = {
+        "name": "alice",
+        "system_prompt": "You are alice.",
+        "input": {"type": "none"},
+        "output": {"type": "none"},
+    }
+    recipe = {
+        "terrarium": {
+            "name": "team",
+            "channels": {"talk": {"description": "a channel"}},
+            "creatures": [{"name": "rex", "system_prompt": "You are rex."}],
+        }
+    }
+    for folder, name, data in (
+        ("alice", "config.yaml", creature),
+        ("team", "terrarium.yaml", recipe),
+    ):
+        (root / folder).mkdir(parents=True)
+        (root / folder / name).write_text(yaml.safe_dump(data), encoding="utf-8")
+    for folder in ("work", "elsewhere", "sessions"):
+        (root / folder).mkdir()
+    (root / "work" / "notes.txt").write_text("remember", encoding="utf-8")
+
+
+class _Script:
+    """Asks the node and keeps each answer, or the kind and text of the error."""
+
+    def __init__(self, service, root: Path) -> None:
+        self.service = service
+        self.root = root
+        self.answers: list[tuple[str, str]] = []
+        self.asked: set[str] = set()
+
+    async def ask(self, operation: str, /, **args):
+        """Ask as the API does: a creature by its id, all else of the one node."""
+        self.asked.add(operation)
+        creature = (
+            args.get("creature_id") if operation.startswith("creatures.") else None
+        )
+        where = {"creature": creature} if creature else {"node": self._node()}
+        try:
+            answer = await self.service.node_call(operation, args, **where)
+        except Exception as exc:  # noqa: BLE001 - errors are part of the comparison
+            self.answers.append(
+                (operation, f"{type(exc).__name__}: {self._plain(str(exc))}")
+            )
+            return None
+        self.answers.append((operation, self._plain(answer)))
+        return answer
+
+    def _node(self) -> str:
+        nodes = getattr(self.service, "connected_nodes", None)
+        return nodes()[0] if nodes else self.service.files_node
+
+    def _plain(self, answer) -> str:
+        """The answer without what differs between any two runs: ids, times, folders."""
+        text = json.dumps(answer, sort_keys=True, default=str, ensure_ascii=False)
+        for spelling in (json.dumps(str(self.root))[1:-1], self.root.as_posix()):
+            text = text.replace(spelling, "<root>")
+        text = re.sub(r'"(free|modified)": \d+', r'"\1": <number>', text)
+        text = re.sub(r"\d{4}-\d\d-\d\d[T ][\d:.]+(\+00:00|Z)?", "<time>", text)
+        text = re.sub(r"\b\d{9,}\.\d+\b|\b\d+\.\d+(e-\d+)?\b", "<number>", text)
+        text = re.sub(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "<id>", text)
+        text = re.sub(r'"[\w-]{60,}=*"', '"<cursor>"', text)
+        return re.sub(r"(?<![0-9a-z])[0-9a-f]{8,}(?![0-9a-z])", "<id>", text)
+
+
+async def _live_a_session(script: _Script, engine: Terrarium) -> None:
+    ask, root = script.ask, script.root
+    sessions = str(root / "sessions")
+    await ask("audit.ask")
+    started = await ask(
+        "sessions.start_creature",
+        config_path=str(root / "alice"),
+        pwd=str(root / "work"),
+        name="alice",
+    )
+    sid = started["session_id"]
+    alice = started["creatures"][0]["creature_id"]
+    engine.get_creature(alice).agent.plugins.register(_Counter())
+    assert [t async for t in script.service.chat(alice, _LONG)]
+    await engine._session_stores[sid].run(engine._session_stores[sid].flush)
+
+    # What is running, and where.
+    await ask("sessions.get", session_id=sid)
+    await ask("sessions.list")
+    await ask("sessions.live_facts")
+    assert await ask("sessions.bridges") == []
+    await ask("sessions.path", name=sid)
+    await ask("sessions.conversation_id", name=sid)
+    await ask("creatures.require_input", creature_id=alice)
+    await ask("creatures.mcp_connections")
+    await ask("creatures.reload_credentials")
+
+    # What it has said.
+    index = await ask("sessions.history_index", name=sid)
+    assert "alice" in index["targets"]
+    page = {"stream": "events", "limit": 50}
+    history = await ask("sessions.history_page", name=sid, target="alice", **page)
+    asked = next(e for e in history["events"] if e["type"] == "user_message")
+    assert asked["_history_truncated"]
+    event = await ask("creatures.event", creature_id=alice, event_id=asked["event_id"])
+    assert event["event"]["content"] == _LONG
+    await ask("creatures.event", creature_id=alice, event_id=10_000)
+    detail = await ask(
+        "sessions.history_detail",
+        name=sid,
+        target="alice",
+        stream="events",
+        ref=asked["_history_detail"],
+        history_id=history["history_page"]["history_id"],
+    )
+    assert detail["record"]["content"] == _LONG
+    for view, args in (
+        ("summary", {"agent": None}),
+        ("tree", {}),
+        ("export", {"format": "md", "agent": None}),
+        ("nothing", {}),
+    ):
+        await ask("sessions.view", name=sid, view=view, args=args)
+    messages = await ask("sessions.messages", name=sid, agent="alice")
+    assert "hello there" in str(messages[0])
+    query = {"q": "hello", "mode": "fts", "k": 5, "agent": None}
+    found = await ask(
+        "sessions.search_history", name=sid, **query, types=["user"], tool=None
+    )
+    assert found["count"] >= 1
+    status = await ask("sessions.search_status", name=sid)
+    assert status["fts_blocks"] >= 1 and status["indexed"] is False
+    path = await ask("sessions.path", name=sid)
+    built = await ask("sessions.build_search_index", path=path, provider="none")
+    assert built["agents"] == ["alice"]
+
+    # Its files, its sub-agents, its plugins.
+    where = {"creature_id": alice, "path": "notes.txt", "private_closed": True}
+    text = await ask("files.creature_text", **where)
+    assert text["content"] == "remember"
+    found = await ask("files.creature_find", **where, limit=None)
+    assert Path(found["path"]) == root / "work" / "notes.txt"
+    part = await ask("files.creature_part", **where, offset=2, size=9000, limit=None)
+    assert part["data"] == b"member"
+    outside = {**where, "path": "../alice/config.yaml"}
+    await ask("files.creature_text", **outside)
+
+    absent = {"session_id": sid, "name": "absent.png", "offset": 0, "size": 9000}
+    await ask("files.session_part", **absent)
+
+    # The files of its machine.
+    closed = {"private_closed": True}
+    folder, note = str(root / "work" / "new"), str(root / "work" / "new" / "a.txt")
+    await ask("files.mkdir", path=folder, **closed)
+    await ask("files.write", path=note, content="hello", **closed)
+    await ask("files.read", path=note, **closed)
+    await ask("files.part", path=note, offset=1, size=9000, **closed)
+    await ask("files.rename", old_path=note, new_path=note + "2", **closed)
+    tree = await ask("files.tree", root=folder, depth=1, **closed)
+    assert [entry["name"] for entry in tree["children"]] == ["a.txt2"]
+    assert (await ask("files.space", path=folder, **closed))["free"] > 0
+    await ask("files.delete", path=folder, **closed)
+    assert not Path(folder).exists()
+    await ask("files.read", path=note, **closed)
+    child = {"creature_id": alice, "name": "explore", "job_id": None}
+    await ask("creatures.read_subagent", **child, run=None)
+    await ask("creatures.message_subagent", **child, content="go on")
+    caller = asdict(UICallContext(7, "", "plugin:counter", alice, True, False))
+    await ask("owners.call", context=caller, action="add", args={"n": 3})
+    assert await ask("owners.state", context=caller) == {"count": 3, "user": 7}
+
+    # An input whose client is gone.
+    place = {"session_id": sid, "creature_id": alice, "called": "alice"}
+    asker = {"principal": "user:7", "is_operator": True}
+    gone = {"type": "input_cancel", "event_id": "never sent"}
+    await ask("attach.input", **place, authority=asker, frame=gone)
+
+    # What it leaves open.
+    left_open = await ask("audit.look")
+    free = next(found for found in left_open if found["id"] == "creatures.free")
+    assert [item["creature"] for item in free["items"]] == [alice]
+    assert await ask("audit.forget", creature_id=alice, tool="bash") is False
+
+    # What it remembers.
+    note = {"creature_id": alice, "name": "tea", "text": "green"}
+    await ask("memory.write", **note, base="")
+    await ask("memory.write", **{**note, "text": "black"}, base="")
+    kept = await ask("memory.read", creature_id=alice)
+    assert [(n["name"], n["text"]) for n in kept["notes"]] == [("tea", "green")]
+    shared = {"note": "cup", "text": "blue", "by": "user", "ts": 1.0}
+    row = {**shared, "change_id": "team:c1:cup"}
+    assert await ask("memory.team_join", graph_id=sid, rows=[row]) is True
+    [held] = await ask("memory.team_read", graph_id=sid)
+    assert (held["text"], held["after"]) == ("blue", [])
+    found = (await ask("memory.read", creature_id=alice))["notes"]
+    assert [(n["name"], n["where"]) for n in found] == [
+        ("tea", "session"),
+        ("cup", "team"),
+    ]
+
+    # Names and notes.
+    await ask("sessions.set_title", name=sid, title="First talk")
+    await ask("sessions.set_summary", name=sid, text="They said hello.")
+    await ask("sessions.refresh_summary", name=sid)
+    await ask("sessions.add_owner", name=sid, owner="7")
+    renamed = await ask("sessions.rename", session_id=sid, name="Greeting")
+    assert renamed["name"] == "Greeting"
+
+    # Who is in it.
+    config = {"name": "bob", "config_data": {"name": "bob", "system_prompt": "hi"}}
+    bob = await ask(
+        "sessions.add_creature",
+        session_id=sid,
+        config={**config, "base_dir": str(root)},
+    )
+    await ask("sessions.rename_creature", creature_id=bob, name="bobby")
+    await ask("sessions.rename_creature", creature_id=bob, name="Greeting")
+    joined = await ask(
+        "sessions.apply_recipe", session_id=sid, config_path=str(root / "team")
+    )
+    assert engine.get_creature(joined[0]).name == "rex"
+    assert await ask("sessions.remove_creature", session_id=sid, creature_id=bob)
+    assert (
+        await ask("sessions.remove_creature", session_id=sid, creature_id=bob) is False
+    )
+
+    # Another folder, a copy, another session, the end.
+    move = {"name": sid, "session_dir": sessions}
+    await ask("sessions.move", **move, pwd=str(root / "elsewhere"))
+    assert Path(engine.get_creature(alice).agent.executor._working_dir) == (
+        root / "elsewhere"
+    )
+    await ask("sessions.move", **move, pwd=str(root / "not there"))
+    await ask("sessions.clear_move_error", name=sid)
+    copy = await ask(
+        "sessions.fork", name=sid, at_event_id=asked["event_id"], fork_name="copy"
+    )
+    assert Path(copy["path"]).is_file()
+    team = await ask(
+        "sessions.start_terrarium",
+        config_path=str(root / "team"),
+        pwd=str(root / "work"),
+        name="second",
+    )
+    # What the group tools of another machine ask of this one.
+    member = team["creatures"][0]["creature_id"]
+    part = await ask("group.part", creature_id=member)
+    assert member in {creature["creature_id"] for creature in part["creatures"]}
+    assert await ask("group.part", graph_id="nowhere") is None
+    letter = {"sender": "ivy", "from_guest": False, "message": "hello"}
+    agent, posted = engine.get_creature(member).agent, []
+    take = agent.post_event
+    agent.post_event = lambda event, **rest: (posted.append(event), take(event, **rest))
+    for _ in range(2):
+        answer = await ask(
+            "group.deliver", creature_id=member, message_id=f"m1-{root.name}", **letter
+        )
+        assert answer == ""
+    assert [event.prompt_override for event in posted] == ["[direct from ivy] hello"]
+    await ask("group.deliver", creature_id="nobody", message_id="m2", **letter)
+    plan = {"graph_id": part["graph_id"], "name": "plan"}
+    made = await ask("group.change", change="create_channel", args=plan)
+    assert made == {"created": "plan"}
+    await ask("group.change", change="delete_channel", args=plan)
+    assert "plan" not in engine.get_graph(part["graph_id"]).channels
+    await ask("group.change", change="shutdown", args={})
+    listed = await ask(
+        "group.drives",
+        tool="group_drive",
+        args={"action": "list"},
+        caller_id=member,
+        graph_id=part["graph_id"],
+        parts=[{**part, "machine": "w1"}],
+    )
+    assert listed is None or listed["error"] is None
+    await ask("sessions.stop", session_id=team["session_id"])
+    await ask("sessions.stop", session_id=sid, end_conversation=True)
+    await ask("sessions.stop", session_id=sid)
+    await ask("sessions.path", name=sid)
+    assert engine.list_graphs() == []
+    assert index_hooks.registry().keys().isdisjoint({sid, team["session_id"]})
+
+
+class TestStudioNodeIntegration:
+    async def test_a_session_answers_the_same_here_and_over_a_link(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.setattr(paging, "MAX_PAGE_BYTES", 20_000)
+        scripts = {}
+        for way in ("local", "cluster"):
+            root = tmp_path / way
+            _write_configs(root)
+            monkeypatch.setenv("KT_SESSION_DIR", str(root / "sessions"))
+            engine = Terrarium(session_dir=str(root / "sessions"))
+            async with node_under_test(engine, way) as node:
+                scripts[way] = _Script(node.service, root)
+                await _live_a_session(scripts[way], engine)
+        here, linked = scripts["local"], scripts["cluster"]
+        assert here.asked == set(operation_names())
+        assert [
+            (name, mine, theirs)
+            for (name, mine), (_, theirs) in zip(
+                here.answers, linked.answers, strict=True
+            )
+            if mine != theirs
+        ] == []

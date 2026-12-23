@@ -12,6 +12,7 @@ failure, push detection down into a unit test FIRST, then fix.
 
 import asyncio
 import hashlib
+import json
 
 import pytest
 from fastapi import WebSocketDisconnect
@@ -42,6 +43,8 @@ from kohakuterrarium.laboratory.adapters import (
     TerrariumBroadcastAdapter,
     TerrariumEventsAdapter,
     TerrariumFilesAdapter,
+    TerrariumGroupAdapter,
+    TerrariumGroupHostAdapter,
     TerrariumNodeAdapter,
     TerrariumOutputWireAdapter,
     TerrariumRuntimeAdapter,
@@ -97,6 +100,7 @@ from tests.helpers.grok_usage_script import (
     write_cli_auth,
 )
 from tests.helpers.shared_paths import with_paths
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -243,6 +247,7 @@ def _attach_worker_stack(engine: Terrarium, client: ClientConnector, session_dir
     TerrariumNodeAdapter(engine, client)
     TerrariumBroadcastAdapter(engine, client)
     TerrariumOutputWireAdapter(engine, client)
+    TerrariumGroupAdapter(engine, client)
     files_adapter = TerrariumFilesAdapter(engine, client)
     StudioDeployAdapter(engine, client, files_adapter=files_adapter)
     TerrariumSessionAdapter(engine, client, session_attacher=session_attacher)
@@ -274,7 +279,7 @@ class TestLaboratoryMultiNodeService:
         install_package_op(str(package_source), editable=True, deps="never")
         cfg_bravo = _write_creature_config(tmp_path, "bravo")
 
-        # ── 1. Start the host (no local creatures) + the multi-node service ──
+        # ── 1. Start the host + the multi-node service ──
         host_cfg = HostConfig(
             bind_host="lab",
             bind_port=1,
@@ -286,9 +291,9 @@ class TestLaboratoryMultiNodeService:
         await host_engine_lab.start()
 
         host_terrarium = Terrarium(session_dir=str(tmp_path / "host-sessions"))
-        service = MultiNodeTerrariumService(
-            host=host_engine_lab, coordination_engine=host_terrarium
-        )
+        service = MultiNodeTerrariumService(host=host_engine_lab, engine=host_terrarium)
+        TerrariumBroadcastAdapter(host_terrarium, host_engine_lab)
+        TerrariumGroupHostAdapter(service.group, host_engine_lab)
 
         # ── 2. Start two clients and wire the full adapter stack ──
         async def start_worker(name: str, session_dir):
@@ -363,7 +368,10 @@ class TestLaboratoryMultiNodeService:
             assert (await there.space(str(work)))["free"] > 0
             await there.rename(str(work / "a.bin"), str(work / "sub" / "b.bin"))
             opened = await there.open(str(work / "sub" / "b.bin"))
-            assert b"".join([part async for part in opened.parts]) == payload
+            assert (
+                b"".join([part async for part in opened.read(0, opened.size)])
+                == payload
+            )
             await there.write(str(work / "note.md"), "hello")
             assert (await there.read(str(work / "note.md")))["content"] == "hello"
             with pytest.raises(WorkspaceFileError, match="exist"):
@@ -465,9 +473,9 @@ class TestLaboratoryMultiNodeService:
             # ── 3. node_id ──
             assert service.node_id == "_host"
 
-            # ── 4. list_creatures on empty cluster ──
+            # ── 4. list_creatures before a worker runs any ──
             creatures = await service.list_creatures()
-            assert len(creatures) == 0
+            assert {service.home_of(c.creature_id) for c in creatures} == {"_host"}
 
             # ── 5. add_creature on w1 (path-form via studio.deploy) ──
             from kohakuterrarium.core.config.load import load_agent_config
@@ -906,6 +914,71 @@ class TestLaboratoryMultiNodeService:
             await service.connect(
                 bravo_info.creature_id, alpha_info.creature_id, channel="ch2"
             )
+            # Each side's own tools see the other one, and write to it.
+            for engine, info, there, other, machine in (
+                (w1_engine, alpha_info, w2_engine, bravo_info, "w2"),
+                (w2_engine, bravo_info, w1_engine, alpha_info, "w1"),
+            ):
+                agent = engine.get_creature(info.creature_id).agent
+                told = await agent.registry.get_tool("group_status").execute(
+                    {}, context=agent.executor._build_tool_context()
+                )
+                assert f"{other.creature_id}]: idle, " in told.output
+                assert f", on {machine}\n" in told.output
+                assert "INCOMPLETE" not in told.output
+                sent = await agent.registry.get_tool("group_send").execute(
+                    {"to": other.name, "message": f"direct to {machine}"},
+                    context=agent.executor._build_tool_context(),
+                )
+                assert sent.error is None, sent.error
+                assert json.loads(sent.output)["to"] == other.creature_id
+                reader = there.get_creature(other.creature_id).agent
+                await wait_until(
+                    lambda: f"[direct from {info.name}] direct to {machine}"
+                    in str(reader.controller.conversation.to_messages())
+                )
+
+            # alpha sets up a channel, a wire and a Drive for bravo, and takes the
+            # channel away again; each worker carries out its part.
+            async def alpha_uses(name, **args):
+                agent = w1_engine.get_creature(alpha_info.creature_id).agent
+                done = await agent.registry.get_tool(name).execute(
+                    args, context=agent.executor._build_tool_context()
+                )
+                assert done.error is None, done.error
+                return done
+
+            bravo = w2_engine.get_creature(bravo_info.creature_id)
+            await alpha_uses("group_channel", action="create", channel="plan")
+            for one in ("alpha", "bravo"):
+                await alpha_uses(
+                    "group_channel",
+                    action="wire",
+                    channel="plan",
+                    creature_id=one,
+                    direction="both",
+                )
+            await alpha_uses("send_channel", channel="plan", message="step one")
+            await wait_until(
+                lambda: "step one"
+                in str(bravo.agent.controller.conversation.to_messages())
+            )
+            await alpha_uses(
+                "group_wire", action="add", **{"from": "bravo"}, to="alpha"
+            )
+            assert w2_engine.list_output_wiring(bravo)[-1]["to"] == (
+                alpha_info.creature_id
+            )
+            await alpha_uses(
+                "group_drive", action="create", title="keep the plan", assignee="bravo"
+            )
+            told = await alpha_uses("group_drive", action="list")
+            assert f"Assignee: {bravo_info.creature_id}" in told.output
+            await alpha_uses("group_channel", action="delete", channel="plan")
+            assert "plan" not in bravo.listen_channels
+            assert (
+                "ch2" in w1_engine.get_creature(alpha_info.creature_id).listen_channels
+            )
 
             # ── 19b. an unrelated session shares alpha's worker ──
             # The cluster's tab neither shows it nor reaches it, by id or by name.
@@ -1075,17 +1148,13 @@ class TestLaboratoryMultiNodeService:
         )
         host_engine_lab = HostEngine(host_cfg, InProcTransport())
         await host_engine_lab.start()
-        # The host coordination engine is Drive-free — it hosts channel objects,
-        # never agents, so it is built with Drive disabled and owns no
-        # DriveManager (design §8.5).
+        # The Drives of this workflow run on the workers.
         host_terrarium = Terrarium(
             session_dir=str(tmp_path / "host-sessions"),
             drive_config=DriveRuntimeConfig(enabled=False),
         )
         assert getattr(host_terrarium, "drives", None) is None
-        service = MultiNodeTerrariumService(
-            host=host_engine_lab, coordination_engine=host_terrarium
-        )
+        service = MultiNodeTerrariumService(host=host_engine_lab, engine=host_terrarium)
 
         async def start_drive_worker(name: str, session_dir):
             cfg = ClientConfig(
@@ -2028,7 +2097,7 @@ class TestLaboratoryAdapterDirect:
                 )
 
                 coord = Terrarium(session_dir=str(tmp_path / "coord"))
-                svc = MultiNodeTerrariumService(host=host, coordination_engine=coord)
+                svc = MultiNodeTerrariumService(host=host, engine=coord)
                 remote = svc.add_remote("evt-w1")
                 acfg = load_agent_config(str(cdir))
                 info = await remote.add_creature(acfg)

@@ -4,7 +4,8 @@
       <span class="w-1.5 h-1.5 rounded-full shrink-0 bg-warm-400" />
       <InlineName defer-click class="flex-1 min-w-0 truncate text-[12px] text-warm-700 dark:text-warm-300" :value="row.label" :rename="sessionTitle.rename" @activate="open" @editing="editingName = $event" />
       <span v-if="conversation?.pwd_change_pending" class="shrink-0 text-[10px] text-amber-shadow dark:text-amber-light" data-test="project-move-pending">{{ t("projectDrag.pendingBadge") }}</span>
-      <span class="shrink-0 text-[10px] text-warm-500 tabular-nums">{{ whenLabel(row.lastActive, t) }}</span>
+      <span v-if="away" class="shrink-0 text-[10px] text-warm-500" :title="awaySentence(away)" data-test="project-session-away">{{ t("lab.history.status.away") }}</span>
+      <span v-else class="shrink-0 text-[10px] text-warm-500 tabular-nums">{{ whenLabel(row.lastActive, t) }}</span>
     </button>
 
     <Teleport to="body">
@@ -22,11 +23,13 @@
 import { computed, ref } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import { useMachineTexts } from "@/components/cluster/away/useMachineTexts"
 import InlineName from "@/components/common/InlineName.vue"
 import { historyRow, resumeNode, whenLabel } from "@/components/shell/history/historyRows"
 import { sessionMenuItems } from "@/components/shell/rail/sessionMenu"
 import { contextMenuAnchor, useFloatingMenu } from "@/composables/useFloatingMenu"
 import { useSessionTitle } from "@/composables/useSessionTitle"
+import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
 import { useSessionDeleteStore } from "@/stores/sessionDelete"
 import { useTabsStore } from "@/stores/tabs"
@@ -54,6 +57,8 @@ const menuEl = ref(null)
 useFloatingMenu({ backdropEl, menuEl, anchor: () => menuAt.value, onClose: () => (menuAt.value = null) })
 
 const row = computed(() => historyRow(props.session))
+const { awaySentence } = useMachineTexts()
+const away = computed(() => useClusterStore().awayOf(props.session.name))
 const menuItems = computed(() => sessionMenuItems(t))
 
 async function open() {

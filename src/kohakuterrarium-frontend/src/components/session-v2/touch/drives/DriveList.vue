@@ -1,6 +1,7 @@
 <template>
   <div class="overflow-y-auto overscroll-contain pb-4" data-test="drive-list">
     <p v-if="store.error && !store.order.length" class="px-4 py-3 text-sm text-coral-shadow dark:text-coral-light" role="alert">{{ store.error }}</p>
+    <p v-else-if="!store.loaded" class="px-4 py-6 text-sm text-warm-600 dark:text-warm-400" role="status" data-test="drives-loading">{{ t("touch.session.loading") }}</p>
     <p v-else-if="!store.order.length" class="px-4 py-6 text-sm text-warm-600 dark:text-warm-400">{{ t("touch.drive.none") }} {{ t("touch.drive.about") }}</p>
     <div v-if="kinds" class="px-4 py-3">
       <button v-if="kinds.length" type="button" class="w-full min-h-12 kt-v2-b rounded-xl border border-iolite/50 flex items-center justify-center gap-2 text-base font-medium text-iolite dark:text-iolite-light active:bg-iolite/10" data-test="drive-new" @click="ctx.openSide('newDrive', { kinds })"><span class="i-carbon-add shrink-0" />{{ t("touch.drive.new") }}</button>

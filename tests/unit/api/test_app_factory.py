@@ -7,26 +7,28 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api import app as app_mod
+from kohakuterrarium.api import deps
+from kohakuterrarium.api.lifespan import parse_bind
 from kohakuterrarium.serving import loop_watchdog
 
-# ── _parse_bind ───────────────────────────────────────────────
+# ── parse_bind ───────────────────────────────────────────────
 
 
 class TestParseBind:
     def test_host_port(self):
-        host, port = app_mod._parse_bind("127.0.0.1:8100")
+        host, port = parse_bind("127.0.0.1:8100")
         assert host == "127.0.0.1"
         assert port == 8100
 
     def test_ipv6_form(self):
-        host, port = app_mod._parse_bind("[::1]:8200")
+        host, port = parse_bind("[::1]:8200")
         # rpartition splits on last ":", so host preserves brackets.
         assert port == 8200
         assert "::1" in host
 
     def test_missing_colon_raises(self):
         with pytest.raises(ValueError, match="invalid lab bind"):
-            app_mod._parse_bind("no-colon")
+            parse_bind("no-colon")
 
 
 # ── create_app ─────────────────────────────────────────────────
@@ -182,102 +184,20 @@ class TestLifespan:
                 thread.join(20)
         assert "kt-watchdog" not in {t.name for t in threading.enumerate()}
 
-    def test_lab_host_lifespan_starts_host_engine(self):
-
-        # lab-host mode boots a real HostEngine on an ephemeral port,
-        # wires the multi-node service + adapters, and stashes them on
-        # app.state — then tears the whole stack down cleanly on exit.
+    @pytest.mark.parametrize("lab_mode", ["standalone", "lab-host"])
+    def test_every_server_has_a_node_and_the_door_is_open_for_a_lab_host(
+        self, lab_mode
+    ):
         app = app_mod.create_app(
-            lab_mode="lab-host",
-            lab_bind="127.0.0.1:0",
-            lab_token="secret",
+            lab_mode=lab_mode, lab_bind="127.0.0.1:0", lab_token="secret"
         )
-        with TestClient(app):
-            # The lab-host branch stashes the host engine + adapters so
-            # admin routes / programmatic callers can reach them.
-            assert hasattr(app.state, "lab_host_engine")
-            assert hasattr(app.state, "identity_adapter")
-            assert hasattr(app.state, "session_mirror")
-        # Exiting the context ran the full teardown path (membership
-        # watcher cancel, mirror close, adapter detach, service +
-        # host shutdown) without raising.
-
-
-# ── _watch_membership ──────────────────────────────────────────
-
-
-class TestWatchMembership:
-    async def test_join_and_leave_update_the_service(self):
-
-        from kohakuterrarium.laboratory._internal.membership import (
-            MembershipEvent,
-        )
-
-        events = [
-            (MembershipEvent.JOINED, "worker-1"),
-            (MembershipEvent.JOINED, "worker-2"),
-            (MembershipEvent.LEFT, "worker-1"),
-            (MembershipEvent.LOST, "worker-2"),
-        ]
-
-        class _FakeMembership:
-            async def subscribe(self):
-                for e in events:
-                    yield e
-
-        class _FakeHost:
-            membership = _FakeMembership()
-
-        class _FakeService:
-            def __init__(self):
-                self.remotes: set[str] = set()
-
-            def add_remote(self, node_id):
-                self.remotes.add(node_id)
-
-            def drop_remote(self, node_id):
-                self.remotes.discard(node_id)
-
-        svc = _FakeService()
-        await app_mod._watch_membership(_FakeHost(), svc)
-        # JOINED added both, LEFT/LOST dropped both → empty at the end.
-        assert svc.remotes == set()
-
-    async def test_join_then_cancelled_propagates(self):
-        import asyncio
-
-        from kohakuterrarium.laboratory._internal.membership import (
-            MembershipEvent,
-        )
-
-        started = asyncio.Event()
-
-        class _FakeMembership:
-            async def subscribe(self):
-                yield (MembershipEvent.JOINED, "worker-1")
-                started.set()
-                # Block forever so the test can cancel the watcher.
-                await asyncio.Event().wait()
-
-        class _FakeHost:
-            membership = _FakeMembership()
-
-        class _FakeService:
-            def __init__(self):
-                self.remotes: set[str] = set()
-
-            def add_remote(self, node_id):
-                self.remotes.add(node_id)
-
-            def drop_remote(self, node_id):
-                self.remotes.discard(node_id)
-
-        svc = _FakeService()
-        task = asyncio.create_task(app_mod._watch_membership(_FakeHost(), svc))
-        await started.wait()
-        # The first JOINED was processed before the watcher blocked.
-        assert svc.remotes == {"worker-1"}
-        # Cancellation must propagate out (the watcher re-raises it).
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
+        with TestClient(app) as client:
+            node = deps.shared_node()
+            assert client.get("/readyz").json()["mode"] == lab_mode
+            assert client.get("/api/sessions/active").json() == []
+            door = getattr(app.state, "lab_door", None)
+            assert (door is not None and door.is_open) == (lab_mode == "lab-host")
+        assert door is None or not door.is_open
+        # The next start of an app in this process gets a node of its own.
+        assert deps.shared_node() is not node
+        deps.set_service(None)

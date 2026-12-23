@@ -212,7 +212,7 @@ kt setup --check [--json]
 kt doctor [target] [--llm NAME] [--ping]
 ```
 
-- `target`：要以严格检查构建的 Creature 目录或套件参照。
+- `target`：要以严格检查构建的 Creature 目录或套件参照。没有意义的子代理字段以 `!` 列出，不算失败。
 - `--llm`：改检查这个模型，而不是默认模型。
 - `--ping`：另外进行一次真实（会计费）的模型调用。
 
@@ -226,12 +226,12 @@ kt open <path>...
 
 ### `kt link`
 
-邀请在 KT 外面运行的 Agent（Claude Code、Codex 等）进入运行中服务器的一个会话。见[共生者](../guides/symbionts.md)。
+邀请在 KT 外面运行的 Agent（Claude Code、Codex 等）进入运行中服务器的一个会话，或管理整个 KT。见[共生者](../guides/symbionts.md)。
 
 ```
-kt link invite [--privileged] [--at URL] [--session NAME] [--url URL]
-kt link list [--session NAME] [--url URL]
-kt link remove NAME [--session NAME] [--url URL]
+kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL]
+kt link list [--session NAME | --kt] [--url URL]
+kt link remove NAME [--session NAME | --kt] [--url URL]
 ```
 
 - `invite`：打印要交给 Agent 的那一行。代码只能用一次，10 分钟内有效。
@@ -240,6 +240,7 @@ kt link remove NAME [--session NAME] [--url URL]
 - `--privileged`：Agent 可以改动整张图，和你自己加入的 Creature 相同。
 - `--at`：Agent 在另一台机器时，它连到这个服务器的地址。
 - `--session`：会话的 id 或名称；只开着一个时不必写。
+- `--kt`：不是一个会话，而是整个 KT：Agent 和 Gem 一样管理它。
 - `--url`：要询问的 KT 服务器；默认是这台机器上 `kt serve` 启动的那个。
 
 Agent 自己用的是 `kt-link`（`kt link` 后面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一个程序）；
@@ -734,15 +735,16 @@ kt serve logs [--follow] [--lines 80]
 用手机使用运行中的服务器，见[在外面使用](../guides/use-from-outside.md)。不加动作时会打开网址、打印二维码，并询问是否允许设备。
 
 ```
-kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way> | allow-public | refuse-public]
+kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public | refuse-public]
 ```
 
 | 参数 | 说明 |
 |---|---|
-| `status` | 网址与已配对的设备。 |
+| `status` | 网址、已配对的设备与网页，以及上次拒绝了什么。 |
 | `close` | 关闭网址。在家庭网络配对的设备会留在列表中，临时网址的设备会移除。 |
 | `remove <id>` | 移除已配对的设备并断开它的连接。 |
 | `forget <way>` | 忘记 `cloudflare-fixed` 或 `ngrok` 的设置与它的设备。已经创建的东西会留在你在该公司的账号里。 |
+| `page [<address>]` | 打印代码，让另一个 KT 的网页使用这个 KT，并询问是否允许。加上那个网页的网址时，还会打印已填好代码的链接。只用于没有登录的 KT。 |
 | `allow-public`、`refuse-public` | KT 没有登录时放行来自互联网的请求，因为你自己的隧道或代理会检查谁能进来；以及改回拒绝。 |
 | `--way` | 设备如何连到这台电脑。`home`：家庭网络。`cloudflare-quick`：通过 Cloudflare 的临时网址（实验功能），下载 `cloudflared` 前会先询问。`cloudflare-fixed`：Cloudflare 上你自己域名的名称。`ngrok`：你的 ngrok 账号的网址。后两种第一次使用时会询问设置。 |
 | `--home-dir` | 服务器以 `--home-dir` 启动时，它的配置文件夹。 |

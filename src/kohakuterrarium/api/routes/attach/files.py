@@ -10,13 +10,16 @@ from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request, Response
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi import APIRouter, Depends, Request
 
 from kohakuterrarium.api.account_folder import get_account_folder
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
-from kohakuterrarium.api.content_headers import untrusted_content_headers
+from kohakuterrarium.api.conversation_media import (
+    ConversationMedia,
+    get_conversation_media,
+)
 from kohakuterrarium.api.deps import get_service_factory
+from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.schemas import FileDelete, FileMkdir, FileRename, FileWrite
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.attach.workspace import files as workspace_files
@@ -163,49 +166,48 @@ async def read_file(
         session,
         creature,
         path,
-        check=paths.check,
         private_closed=not paths.everything,
-    )
-
-
-def _sent(source: FileSource) -> Response:
-    """The bytes of ``source`` as they are read."""
-    headers = untrusted_content_headers(source.media_type)
-    if source.path is not None:
-        return FileResponse(source.path, media_type=source.media_type, headers=headers)
-    headers["Content-Length"] = str(source.size)
-    return StreamingResponse(
-        source.parts, media_type=source.media_type, headers=headers
+        here=paths.places(),
     )
 
 
 @router.get("/raw")
 async def read_file_raw(
+    request: Request,
     path: str,
     session: str | None = None,
     creature: str | None = None,
     download: bool = False,
+    conversation: str | None = None,
+    speaker: str = "",
     service: Callable[[], TerrariumService] = Depends(get_service_factory),
     paths: HostPaths = Depends(get_host_paths),
     files: _FilesHere | NodeFiles = Depends(get_files),
+    media: ConversationMedia = Depends(get_conversation_media),
 ):
     """Serve a file's bytes with its media type; how ``file://`` media loads.
 
     ``session`` and ``creature`` confine the read as in :func:`read_file`; then only
-    a ``download`` may be larger than what a page shows.
+    a ``download`` may be larger than what a page shows. ``conversation`` and
+    ``speaker`` name the session and creature that show the file, so that it is read
+    on their machine.
     """
+    if conversation:
+        return file_answer(
+            await media.open(conversation, speaker, path), request.headers
+        )
     if not _is_scoped(session, creature):
-        return _sent(await files.open(path))
+        return file_answer(await files.open(path), request.headers)
     source = await scoped_files.open_file(
         service(),
         session,
         creature,
         path,
         limit=None if download else scoped_files.MAX_SHOWN_BYTES,
-        check=paths.check,
         private_closed=not paths.everything,
+        here=paths.places(),
     )
-    return _sent(source)
+    return file_answer(source, request.headers)
 
 
 @router.get("/space")
@@ -247,8 +249,8 @@ async def upload_file(
         creature,
         path,
         request.stream(),
-        check=lambda target: paths.check(target, "write"),
         private_closed=not paths.everything,
+        here=paths.places(),
     )
 
 

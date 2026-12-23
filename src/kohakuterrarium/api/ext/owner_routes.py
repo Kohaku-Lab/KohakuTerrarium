@@ -26,7 +26,7 @@ from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_auth_config
-from kohakuterrarium.api.auth.engine_pool import user_data_dir
+from kohakuterrarium.api.auth.scopes import user_data_dir
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.ext import (

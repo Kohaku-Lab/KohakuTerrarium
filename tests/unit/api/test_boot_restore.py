@@ -1,5 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.api.boot_restore` and the restore-state routes."""
 
+import asyncio
 from types import SimpleNamespace
 
 from fastapi import FastAPI
@@ -8,7 +9,7 @@ from fastapi.testclient import TestClient
 import kohakuterrarium.session.run_state as rs
 from kohakuterrarium.api import boot_restore
 from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.auth.engine_pool import EnginePool, _user_session_dir
+from kohakuterrarium.api.auth.scopes import Scopes, _user_session_dir
 from kohakuterrarium.api.deps import _session_dir, get_service_legacy
 from kohakuterrarium.api.routes.persistence import restore_state
 from kohakuterrarium.studio.sessions.live import live_sessions
@@ -26,9 +27,7 @@ def test_auto_resume_is_on_unless_turned_off(monkeypatch):
 
 def test_resolver_maps_the_shared_dir_and_rejects_others(monkeypatch, tmp_path):
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "shared"))
-    app = SimpleNamespace(
-        state=SimpleNamespace(engine_pool=None, auth_config=AuthConfig())
-    )
+    app = SimpleNamespace(state=SimpleNamespace(scopes=None, auth_config=AuthConfig()))
     resolve = boot_restore.service_resolver(app)
     assert resolve(_session_dir()) is get_service_legacy()
     assert resolve(str(tmp_path / "elsewhere")) is None
@@ -36,21 +35,21 @@ def test_resolver_maps_the_shared_dir_and_rejects_others(monkeypatch, tmp_path):
 
 
 def test_resolver_maps_user_dirs_to_pool_engines_under_isolation(tmp_path):
-    pool = EnginePool()
+    pool = Scopes()
     auth = AuthConfig(multi_user="optional")
-    app = SimpleNamespace(state=SimpleNamespace(engine_pool=pool, auth_config=auth))
+    app = SimpleNamespace(state=SimpleNamespace(scopes=pool, auth_config=auth))
     resolve = boot_restore.service_resolver(app)
     service = resolve(str(_user_session_dir(7)))
-    assert service.engine is pool.get_or_create(7)
-    assert resolve(str(_user_session_dir(None))).engine is pool.get_or_create(None)
+    assert service.engine is pool.get_or_create(7).engine
+    assert (
+        resolve(str(_user_session_dir(None))).engine is pool.get_or_create(None).engine
+    )
     assert resolve(str(tmp_path / "users" / "x" / "sessions")) is None
-    pool.evict_all()
+    asyncio.run(pool.evict_all_async())
 
 
 async def test_restore_on_boot_records_outcomes_and_survives_errors(monkeypatch):
-    app = SimpleNamespace(
-        state=SimpleNamespace(engine_pool=None, auth_config=AuthConfig())
-    )
+    app = SimpleNamespace(state=SimpleNamespace(scopes=None, auth_config=AuthConfig()))
 
     async def _boom(_resolver, _refusal_for):
         raise RuntimeError("restore exploded")
@@ -71,7 +70,7 @@ async def test_restore_on_boot_records_outcomes_and_survives_errors(monkeypatch)
 def _client(tmp_path):
     app = FastAPI()
     app.include_router(restore_state.router, prefix="/api/sessions")
-    app.state.engine_pool = None
+    app.state.scopes = None
     app.state.auth_config = AuthConfig()
     app.state.restore_outcomes = [
         {"path": str(tmp_path / "x.kohakutr"), "status": "failed"}

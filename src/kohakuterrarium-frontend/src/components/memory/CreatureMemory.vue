@@ -8,7 +8,18 @@
           <div class="text-warm-500 dark:text-warm-400">{{ t("memory.empty") }}</div>
           <div class="mt-1 text-[11px] leading-relaxed">{{ t("memory.emptyHint", { name: creature }) }}</div>
         </div>
-        <MemoryNote v-for="note in notes" :key="note.name" :note="note" :write="write" />
+        <MemoryNote v-for="note in own" :key="note.name" :note="note" :write="write" :can-share="hasTeam" :can-keep="!!keptFor" />
+        <template v-if="team.length">
+          <div class="mt-1.5 text-[10px] text-warm-500 dark:text-warm-400" :title="t('memory.team.hint')" data-test="memory-team">{{ t("memory.team.title") }}</div>
+          <MemoryNote v-for="note in team" :key="`team:${note.name}`" :note="note" :write="write" :can-keep="!!keptFor" />
+        </template>
+        <template v-if="kept.length">
+          <div class="mt-1.5 text-[10px] text-warm-500 dark:text-warm-400" :title="t('memory.kept.hint')" data-test="memory-kept">{{ keptTitle }}</div>
+          <MemoryNote v-for="note in kept" :key="`kept:${note.name}`" :note="note" :write="write" :can-share="hasTeam" />
+          <div v-if="keptFor?.path" class="text-[10px] leading-relaxed text-warm-500 dark:text-warm-400" data-test="memory-files">
+            {{ t("memory.kept.files") }} <span class="font-mono break-all select-all">{{ keptFor.path }}</span>
+          </div>
+        </template>
       </div>
       <div v-if="deleted" class="shrink-0 flex items-center gap-2 px-3 py-1.5 text-[11px] text-warm-500 dark:text-warm-400" role="status" data-test="memory-deleted">
         <span class="truncate">{{ t("memory.deleted", { name: deleted.name }) }}</span>
@@ -17,6 +28,9 @@
       <form v-if="adding" class="shrink-0 kt-v2-line border-t px-3 py-2 flex flex-col gap-1.5" data-test="memory-new" @submit.prevent="add" @keydown.esc.stop.prevent="stopAdding">
         <input ref="nameInput" v-model="name" :placeholder="t('memory.name')" :aria-label="t('memory.name')" class="kt-memory-field font-mono" maxlength="200" />
         <textarea v-model="text" rows="3" :placeholder="t('memory.text')" :aria-label="t('memory.text')" class="kt-memory-field" @keydown.ctrl.enter.prevent="add" @keydown.meta.enter.prevent="add" />
+        <div v-if="places.length > 1" class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-warm-600 dark:text-warm-300" role="radiogroup" :aria-label="t('memory.for')">
+          <label v-for="one in places" :key="one" class="flex items-center gap-1"><input v-model="place" type="radio" class="accent-iolite" :value="one" :data-test="`memory-for-${one}`" />{{ t(`memory.for.${one}`) }}</label>
+        </div>
         <MemoryConflict v-if="taken" :note="taken" exists @mine="add(taken)" @theirs="stopAdding" />
         <div v-else class="flex justify-end gap-1">
           <button type="button" class="h-6 px-2 rounded text-[11px] text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800" @click="stopAdding">{{ t("memory.cancel") }}</button>
@@ -48,6 +62,14 @@ const memory = useMemoryStore()
 
 const entry = computed(() => memory.getFor(props.session, props.creature))
 const notes = computed(() => entry.value?.notes || [])
+const own = computed(() => notes.value.filter((note) => note.where === "session"))
+const team = computed(() => notes.value.filter((note) => note.where === "team"))
+const kept = computed(() => notes.value.filter((note) => note.where === "kept"))
+// Whether others are in the graph, who would see a team note.
+const hasTeam = computed(() => !!entry.value?.team)
+// Whom kept notes are shared with; null where notes cannot be kept.
+const keptFor = computed(() => entry.value?.kept || null)
+const keptTitle = computed(() => (keptFor.value ? t(`memory.kept.${keptFor.value.kind}`, { name: keptFor.value.name }) : ""))
 const loading = computed(() => !!entry.value?.loading)
 const failed = ref("")
 // The note deleted last, until the next change.
@@ -57,7 +79,7 @@ const error = computed(() => failed.value || entry.value?.error || "")
 /** Save or delete a note: the newer one that stopped it, null when done, undefined on an error. */
 async function write(note) {
   failed.value = ""
-  const before = notes.value.find((known) => known.name === note.name)
+  const before = notes.value.find((known) => known.name === note.name && known.where === note.where)
   try {
     const newer = await memory.write(props.session, props.creature, note)
     if (!newer) deleted.value = note.text === null ? before : null
@@ -69,14 +91,16 @@ async function write(note) {
 }
 
 function undo() {
-  const { name, text } = deleted.value
+  const { name, text, where } = deleted.value
   deleted.value = null
-  return write({ name, text, base: "" })
+  return write({ name, text, base: "", where })
 }
 
 const adding = ref(false)
 const name = ref("")
 const text = ref("")
+const place = ref("session")
+const places = computed(() => ["session", ...(hasTeam.value ? ["team"] : []), ...(keptFor.value ? ["kept"] : [])])
 const taken = ref(null)
 const nameInput = ref(null)
 
@@ -89,6 +113,7 @@ async function startAdding() {
 function stopAdding() {
   adding.value = false
   name.value = text.value = ""
+  place.value = "session"
   taken.value = null
 }
 
@@ -98,12 +123,13 @@ async function add(over = null) {
     name: name.value.trim(),
     text: text.value,
     base: over?.change_id || "",
+    where: places.value.includes(place.value) ? place.value : "session",
   })
   if (newer) taken.value = newer
   else if (newer === null) stopAdding()
 }
 
-watch(name, () => (taken.value = null))
+watch([name, place], () => (taken.value = null))
 watch(
   () => [props.session, props.creature],
   () => {

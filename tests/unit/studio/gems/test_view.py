@@ -5,7 +5,7 @@ import pytest
 from kohakuterrarium.studio.gems.host.gem import ASKED
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import GemSettings
-from kohakuterrarium.studio.gems.record.work import WorkItem
+from kohakuterrarium.studio.manage.record.work import WorkItem
 from kohakuterrarium.studio.gems.rhythm.plan import causes
 from kohakuterrarium.studio.gems.view import why
 

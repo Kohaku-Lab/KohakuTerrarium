@@ -170,9 +170,9 @@ Creature名称到状态 dict 的 map。
 
 移除一只Creature。Response：`{"status": "removed"}`。
 
-### `POST /api/terrariums/{terrarium_id}/creatures/{name}/interrupt`
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/interrupt`
 
-打断Creature当前的 `agent.process()`，但不终止Creature本身。Response：`{"status": "interrupted", "creature": <name>}`。
+打断 Creature 当前的回合，但不终止 Creature 本身。可选 body：`{"send_now": true}` 表示这个回合为用户的消息让路，模型会得知哪些请求被打断；不带它时只是停止回合。Response：`{"status": "interrupted"}`。
 
 ### `GET /api/terrariums/{terrarium_id}/creatures/{name}/jobs`
 
@@ -229,7 +229,7 @@ Creature名称到状态 dict 的 map。
 
 ### `POST /api/agents/{agent_id}/regenerate`
 
-用目前 model/settings 重跑上一则 assistant 回应。Response：`{"status": "regenerating"}`。
+用目前 model/settings 重跑上一则 assistant 回应。新回应从旧回应开始的地方接续：提问、中途加入该回合的消息以及该回合较早的回应都会保留。可选 body 字段 `turn_index` 与 `target` 可指定较早的回合，规则相同，其后的回合不会进入新的 branch。Response：`{"status": "regenerating"}`。
 
 - 可选 body 字段 `on_busy`：`"reject"`（默认）或 `"clear"`，含义见下方编辑路由。
 
@@ -464,6 +464,18 @@ Response：`{"session_name", "query", "mode", "k", "count", "results"}`。每笔
 
 Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会用 live embedder，否则从 config 加载。
 
+### `WS /ws/sessions/{session_name}/search/build`
+
+建立会话的搜索索引并发送进度。Query 参数：`embedder`、`model`、`dimensions`、`force`。一个会话同时只能有一次建立。每个 frame 是 `{"phase", "percent", "blocks_indexed", "blocks_total", "agent", "job_id"}`，最后一个是 `{"status": "ok"|"failed"|"cancelled", "error", "stats", "job_id"}`。连接关闭后建立仍会继续。
+
+### `GET /api/jobs/{job_id}`
+
+长时间工作（例如建立索引）的状态：`{"job_id", "operation", "state", "version", "progress", "started_at", "finished_at", "error", "result"}`。`state` 为 `running`、`done`、`failed` 或 `cancelled`；`done` 时才有 `result`。加上 `wait`（秒，最多 20）时，要等到工作比版本 `seen` 更新才返回。结束的工作可读取十分钟；未知的编号返回 `404`。
+
+### `DELETE /api/jobs/{job_id}`
+
+停止执行中的工作，返回它最后的状态。
+
 ---
 
 ### 运行中 creature 的模块
@@ -507,9 +519,9 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
 
-Creature 记忆里的笔记，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或旧会话留下的 `earlier`；`secret` 是 `masked`（密钥已被遮住）或 `maybe`（文本里可能有密码），`after_web` 表示写下它之前读过网络内容。
+Creature 记忆里的笔记，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或旧会话留下的 `earlier`；团队与保留的笔记还可能是 `creature:<name>`，保留的文件被手动编辑过则是 `outside`；`secret` 是 `masked`（密钥已被遮住）或 `maybe`（文本里可能有密码），`after_web` 表示写下它之前读过网络内容。`where` 是 `session`、`team` 或 `kept`。笔记之外，`kept` 说明谁共用保留的笔记、放在哪个文件夹：`{"kind": "project" | "creature" | "folder", "name", "path"}`，不能保留时为 `null`；`team` 为 true 表示 graph 里有其他 Creature 会看到团队笔记。
 
-`PUT` 接受 `{"name", "text", "base"}` 并返回笔记；`text: null` 删除该笔记。带上 `base`（你编辑的那一版的 `change_id`，新笔记用 `""`）时，若笔记在那之后改过就不动它，并放在 `conflict` 返回；不带则一律保存。不能用的名字返回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
+`PUT` 接受 `{"name", "text", "base", "where"}` 并返回笔记；会话的笔记以 `"where": "team"` 或 `"kept"` 保存就会移过去；`text: null` 删除该笔记。带上 `base`（你编辑的那一版的 `change_id`，新笔记用 `""`）时，若笔记在那之后改过就不动它，并放在 `conflict` 返回；不带则一律保存。不能用的名字返回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
 
 #### 由谁建立，以及生成上限
 
@@ -548,6 +560,7 @@ job 不存在时返回 404。
 | `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`，旧版本在前。creature 没有会话时 `recorded` 为 `false`。Query `branch_view`：JSON 对象 `{"<turn>": <branch>}`；不给则用 creature 当前选中的分支。 |
 | `GET {base}/{pearl_id}/versions/{version_id}` | 一个版本。网页带有 `html`、`data`、`allowed_hosts` 和 `state`。 |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | 内容文件。内容不会改变，可以缓存。 |
+| `GET /api/sessions/{session_id}/pearls` | 一次取得会话中所有 creature 的列表：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。几秒内读不到的 creature 不会列出。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把该版本追加为最新版本，返回更新后的列表。已经是最新版本时返回 `409`。 |
 
 版本包含 `version_id`、`number`、`title`、`media_type`、`size`、`made_by`
@@ -613,7 +626,7 @@ job 不存在时返回 404。
 
 ## Gem
 
-调用者账号的 [Gem](../guides/gems.md)。开启账号时，未登录得到 401；laboratory host 回答 409。
+调用者账号的 [Gem](../guides/gems.md)。开启账号时，未登录得到 401。
 
 | Method + path | 用途 |
 |---|---|
@@ -629,10 +642,27 @@ job 不存在时返回 404。
 | `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | 修改或移除一项；空的 `wake` 取消它的时间。 |
 | `GET /api/gems/{gem_id}/results` | 它告诉用户的结果，最新的在前。 |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` | 标记为已读。 |
-| `GET /api/gems/{gem_id}/chat` | 已安装的聊天应用与设置步骤，以及这个 Gem 的机器人：状态、问题、地点、谁会被听到。 |
+| `GET /api/gems/{gem_id}/chat` | 已安装的聊天应用与设置步骤，以及这个 Gem 的机器人：状态、问题、地点、谁会被听到。所有者把代码发给机器人之前有 `pair`（`{code, url}`）。 |
 | `POST /api/gems/{gem_id}/chat/links` | 连接机器人：`app`、`token`、`language`。不行时是 400，并用一句话说明该按哪里。 |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再问一次应用并重新连接；或移除机器人与它的 token。 |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | 修改 `kind`（`mine`、`group`）、`everybody`、`people`（`{id: 名字}`）、`collect_seconds`（`null`：`mine` 为 2，`group` 为 10）、`shows_typing`；或忘掉这个地点。 |
+
+---
+
+## 共生者
+
+在 KT 外面管理调用者账号的整个 KT 的 Agent，见[共生者](../guides/symbionts.md#整个-kt)。账号和 laboratory host 的规则和 Gem 相同。
+
+| 方法与路径 | 用途 |
+|---|---|
+| `GET /api/symbionts` | `symbionts`：`id`、`name`、`here`、`waiting`、`last_seen`、`left`、`unread`、`open_work`，已离开的也在内；`invitations`：`guest_id`、`expires_at`。 |
+| `POST /api/symbionts/invitations` | 一次性的 `code`，只在这个响应里给，另有 `guest_id` 和 `expires_at`。 |
+| `DELETE /api/symbionts/{id}` | 请它离开，或收回邀请；记录保留。 |
+| `DELETE /api/symbionts/{id}/record` | 删除已离开的那一位的记录。 |
+| `GET /api/symbionts/{id}/timeline` | `entries`（新的在前）和 `more`。查询参数：`limit`、`before`（一个 `seq`）。 |
+| `GET /api/symbionts/{id}/work` | 它的清单。 |
+| `POST /api/symbionts/{id}/messages` | 用户写给它的话：`text`。 |
+| `POST /api/symbionts/{id}/read` | 用户已看过到 `seq` 为止的内容。 |
 
 ---
 
@@ -750,6 +780,11 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 带 `download=true` 时没有上限。
 响应带有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另带沙箱化的 `Content-Security-Policy`，
 限定范围时 HTML 以 `text/plain` 返回。
+
+- `conversation` 与 `speaker` 指出显示该文件的 session 和生物，文件便在该 session 所在的机器上
+  读取；那台机器没有连接时返回 `503`，code 为 `away`。
+- `Range` 与 `If-Range` 对本服务器和其他机器的文件都有效：返回 `206` 与所要的部分，文件没有该部分
+  时返回 `416`。对其他机器的文件一次要求多个范围时，返回整个文件。文件在传送途中改变时，响应会中断。
 
 ### `GET /api/files/space`
 
@@ -1373,7 +1408,7 @@ Request / response 用到的 Pydantic 模型。
 - `text`：流式文本 chunk。
   - `content: str`。
 - `activity`：多种类型，以 `activity_type` 区分，例如 `session_info`、`tool_call`、`tool_result`、`token_usage`、`job_update`、`job_completed`、`model_switch`、`interrupt`、`regenerate`、`edit`、`rewind`、`promote`、`background_result`、`memory_compact`、`memory_search`、`memory_save`。
-  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅当提供方上报时）、`round`、`summary`、`messages_compacted`、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`。
+  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅当提供方上报时）、`round`、`summary`、`messages_compacted`、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。
 - `channel_message`：`channel`、`sender`、`content`、`message_id`、`timestamp`。

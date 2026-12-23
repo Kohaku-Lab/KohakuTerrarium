@@ -206,10 +206,12 @@ Add a creature at runtime.
 
 Remove a creature. Response: `{"status": "removed"}`.
 
-### `POST /api/terrariums/{terrarium_id}/creatures/{name}/interrupt`
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/interrupt`
 
-Interrupt the creature's current `agent.process()` without terminating
-it. Response: `{"status": "interrupted", "creature": <name>}`.
+Interrupt the creature's current turn without terminating it. Optional body:
+`{"send_now": true}` says that the turn makes way for a message of the user, and
+the model is told which requests were cut off. Without it the turn is only
+stopped. Response: `{"status": "interrupted"}`.
 
 ### `GET /api/terrariums/{terrarium_id}/creatures/{name}/jobs`
 
@@ -266,7 +268,11 @@ Interrupt current processing.
 
 ### `POST /api/agents/{agent_id}/regenerate`
 
-Re-run the last assistant response using current model/settings.
+Re-run the last assistant response using current model/settings. The new answer
+starts where the old one began: the question, the messages that joined the turn
+and the turn's earlier answers stay. The optional body fields `turn_index` and
+`target` name an older turn; the same rule holds for it, and the turns after it
+are not part of the new branch.
 Response: `{"status": "regenerating"}`.
 
 - Optional body field `on_busy`: `"reject"` (default) or `"clear"`. See the edit route below.
@@ -527,6 +533,27 @@ Each result: `{content, round, block, agent, block_type, score, ts, tool_name, c
 Side effects: unindexed events get indexed (idempotent); uses the live
 embedder when the agent is running, otherwise loads from config.
 
+### `WS /ws/sessions/{session_name}/search/build`
+
+Build the search index of a session and send the progress. Query params:
+`embedder`, `model`, `dimensions`, `force`. A session takes one build at a time.
+Each frame is `{"phase", "percent", "blocks_indexed", "blocks_total", "agent",
+"job_id"}`; the last one is `{"status": "ok"|"failed"|"cancelled", "error",
+"stats", "job_id"}`. The build goes on when the socket closes.
+
+### `GET /api/jobs/{job_id}`
+
+The state of long work, such as an index build: `{"job_id", "operation",
+"state", "version", "progress", "started_at", "finished_at", "error",
+"result"}`. `state` is `running`, `done`, `failed` or `cancelled`; `result` is
+there when it is `done`. With `wait` (seconds, 20 at most) the answer comes when
+the job is newer than version `seen`. A finished job stays readable for ten
+minutes; an unknown one is a `404`.
+
+### `DELETE /api/jobs/{job_id}`
+
+Stop a running job. Returns its last state.
+
 ### `GET /api/sessions/{session_name}/artifacts/{filepath}`
 
 Serve a binary artifact stored under the session's sibling
@@ -536,7 +563,9 @@ Serve a binary artifact stored under the session's sibling
   `generated_images/cat.png`).
 - Absolute paths and traversal (`..`) are rejected with `400`.
 - Missing session artifacts or files return `404`.
-- Response is a `FileResponse` with MIME type guessed from the filename.
+- The MIME type is guessed from the filename; `Range` works as in
+  `GET /api/files/raw`.
+- An artifact of a session on another machine that is not copied yet is read there.
 
 This is the HTTP surface used to read generated images persisted by
 tools such as `image_gen`.
@@ -593,11 +622,17 @@ Read `{"type", "name", "schema", "options"}`, or apply
 
 The notes in a creature's memory, newest first: `{"notes": [{"name", "text",
 "where", "by", "at", "change_id", "secret", "after_web"}]}`. `by` is
-`creature`, `user`, or `earlier` for a note of an older session; `secret` is
+`creature`, `user`, or `earlier` for a note of an older session; for a team or kept
+note also `creature:<name>`, and `outside` when a kept note's file was edited by hand; `secret` is
 `masked` when a key was replaced and `maybe` when the text may hold a password; `after_web` says it was written after
-content from the web was read.
+content from the web was read. `where` is `session`, `team` or `kept`. Beside the
+notes, `kept` says who shares the kept ones and in which folder they lie:
+`{"kind": "project" | "creature" | "folder", "name", "path"}`, or `null` when
+nothing can be kept; `team` is true while others in the graph would see a team
+note.
 
-`PUT` takes `{"name", "text", "base"}` and returns the notes; `text: null`
+`PUT` takes `{"name", "text", "base", "where"}` and returns the notes; a note of
+the session saved with `"where": "team"` or `"kept"` moves there; `text: null`
 deletes the note. With `base`, the `change_id` you edited (`""` for a new
 note), a note that changed since is left as it is and comes back in `conflict`;
 without it the text is saved in any case. A name that cannot be used is a 400.
@@ -640,6 +675,7 @@ Every change is a version, kept in the session. The base path is
 | `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`, oldest version first. `recorded` is `false` for a creature without a session. Query `branch_view`: a JSON object `{"<turn>": <branch>}`; without it the creature's selected branch. |
 | `GET {base}/{pearl_id}/versions/{version_id}` | One version. A page carries `html`, `data`, `allowed_hosts` and `state`. |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | The content file. It never changes, so it may be cached. |
+| `GET /api/sessions/{session_id}/pearls` | The lists of all creatures of the session at once: `{"creatures": {"<creature_id>": <as GET {base}>}}`. A creature that cannot be read within a few seconds is left out. |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | Append that version as the newest one; returns the updated list. `409` when it already is the newest. |
 
 A version has `version_id`, `number`, `title`, `media_type`, `size`, `made_by`
@@ -713,7 +749,7 @@ token needed).
 ## Gems
 
 The [Gems](../guides/gems.md) of the caller's account. With accounts on, a caller who is not
-logged in gets 401; a laboratory host answers 409.
+logged in gets 401.
 
 | Method + path | Purpose |
 |---|---|
@@ -729,10 +765,28 @@ logged in gets 401; a laboratory host answers 409.
 | `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | Change or remove an entry; an empty `wake` ends its times. |
 | `GET /api/gems/{gem_id}/results` | What it told the user, newest first. |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` | Mark a result as read. |
-| `GET /api/gems/{gem_id}/chat` | The chat apps that are installed with their steps, and the bots of this Gem with state, problems, places and who is heard. |
+| `GET /api/gems/{gem_id}/chat` | The chat apps that are installed with their steps, and the bots of this Gem with state, problems, places and who is heard. `pair` (`{code, url}`) is set until the owner has sent the code to the bot. |
 | `POST /api/gems/{gem_id}/chat/links` | Connect a bot: `app`, `token`, `language`. 400 with a sentence that says what to click. |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | Ask the app again and reconnect; or remove the bot with its token. |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | Change `kind` (`mine`, `group`), `everybody`, `people` (`{id: name}`), `collect_seconds` (`null`: 2 in `mine`, 10 in `group`), `shows_typing`; or forget the place. |
+
+---
+
+## Symbionts
+
+Agents outside KT that manage the whole KT of the caller's account; see
+[Symbionts](../guides/symbionts.md#the-whole-kt). Accounts and laboratory hosts: as for Gems.
+
+| Method + path | Purpose |
+|---|---|
+| `GET /api/symbionts` | `symbionts`: `id`, `name`, `here`, `waiting`, `last_seen`, `left`, `unread`, `open_work`, those that left included; `invitations`: `guest_id`, `expires_at`. |
+| `POST /api/symbionts/invitations` | A one-time `code`, given only in this answer, with `guest_id` and `expires_at`. |
+| `DELETE /api/symbionts/{id}` | End its stay, or take back an invitation; the record is kept. |
+| `DELETE /api/symbionts/{id}/record` | Delete the record of one that has left. |
+| `GET /api/symbionts/{id}/timeline` | `entries`, newest first, and `more`. Query: `limit`, `before` (a `seq`). |
+| `GET /api/symbionts/{id}/work` | Its list. |
+| `POST /api/symbionts/{id}/messages` | Words of the user: `text`. |
+| `POST /api/symbionts/{id}/read` | The user has seen everything up to the entry `seq`. |
 
 ---
 
@@ -866,6 +920,14 @@ A file's bytes with its media type. Same query params, confinement and errors as
 `GET /api/files/read`, with a 32 MB limit when confined, unless `download=true`. Responses carry
 `X-Content-Type-Options: nosniff`; HTML, SVG and XML also carry a sandboxing
 `Content-Security-Policy`, and a confined read returns HTML as `text/plain`.
+
+- `conversation` and `speaker` name the session and creature that show the file. It
+  is then read on the machine of that session; `503` with the code `away` when that
+  machine is not connected.
+- `Range` and `If-Range` work for files of this server and of other machines: `206`
+  with the part, `416` when the file has none of it. A file of another machine
+  answers several ranges at once with the whole file. When it changes on the way,
+  the response breaks off.
 
 ### `GET /api/files/space`
 
@@ -1567,7 +1629,9 @@ and `ts` (Unix seconds).
     it), `round`, `summary`, `messages_compacted`,
     `session_id`, `model`, `agent_name`, `max_context`,
     `compact_threshold`, `error_type`, `error`, `messages_cleared`,
-    `background`, `subagent`, `tool`, `interrupted`, `final_state`.
+    `background`, `subagent`, `tool`, `interrupted`, `final_state`
+    (`error`, `interrupted`, `cancelled` or `not_started`), `waiting_for`,
+    `waiting_for_tool`, `waiting_for_about`.
 - `processing_start`, `processing_end`.
 - `user_input`: `content: str | list[dict]`.
 - `channel_message`: `channel`, `sender`, `content`, `message_id`,

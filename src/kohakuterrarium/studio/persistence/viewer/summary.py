@@ -9,6 +9,7 @@ from typing import Any
 
 from kohakuterrarium.session.history.replay import dedupe_adjacent_duplicate_events
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.events.carried import without_carried
 from kohakuterrarium.studio.persistence.viewer.agents import (
     viewer_agent_names as _agents_for_summary,
 )
@@ -90,7 +91,7 @@ def _scan_events_for_summary(events: list[dict]) -> dict[str, Any]:
     compacts: list[int] = []
     seen_error_turns: set[int] = set()
     seen_compact_turns: set[int] = set()
-    for e in events:
+    for e in without_carried(events):
         etype = e.get("type")
         ti = e.get("turn_index")
         if not isinstance(ti, int):

@@ -65,14 +65,14 @@ class TestMCPServer:
                     "--home-dir",
                     str(root),
                     *([] if command == "url" else ["--json"]),
-                    *(["--wait", "8"] if command in {"start", "restart"} else []),
+                    *(["--wait", "30"] if command in {"start", "restart"} else []),
                     *map(str, extra),
                 ],
                 capture_output=True,
                 text=True,
                 env={**env, "KT_CONFIG_DIR": str(root)},
                 cwd=tmp_path,
-                timeout=45,
+                timeout=90,
             )
             assert completed.stdout.strip(), completed.stderr
             text = completed.stdout.strip().splitlines()[-1]

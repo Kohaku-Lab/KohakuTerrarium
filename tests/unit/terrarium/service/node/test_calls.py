@@ -271,6 +271,23 @@ class TestLink:
             await asyncio.wait_for(anext(stream), 5)
         await asyncio.wait_for(ended.wait(), 5)
 
+    async def test_an_answer_cut_off_by_a_lost_node_is_an_error(
+        self, linked, monkeypatch
+    ):
+        alice = linked.engine.get_creature("alice")
+
+        async def answer_half(message, *, source="chat"):
+            for handler in alice.agent.output_handlers:
+                handler("half")
+            await asyncio.Event().wait()
+
+        monkeypatch.setattr(alice.agent, "inject_input", answer_half)
+        answer = linked.service.chat(alice.creature_id, "hi")
+        assert await asyncio.wait_for(anext(answer), 5) == "half"
+        await linked.client.stop()
+        with pytest.raises(NodeLostError, match="w1 left"):
+            await asyncio.wait_for(anext(answer), 5)
+
     async def test_one_frame_that_cannot_travel_is_left_out(self, linked):
         @registry.node_stream("t.mixed")
         async def mixed(service, port):

@@ -3,7 +3,7 @@
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from starlette.requests import HTTPConnection
 
@@ -47,12 +47,7 @@ async def get_gem_host(
 ) -> GemHost:
     """Dependency: the Gems of the caller's account."""
     refuse_anonymous(conn_info, user)
-    keeper = getattr(conn_info.app.state, "gem_keeper", None)
-    if keeper is None:
-        raise HTTPException(
-            409, "Gems live in a KT server of its own, not in a laboratory host"
-        )
-    return await keeper.host(user)
+    return await conn_info.app.state.gem_keeper.host(user)
 
 
 def get_gem(gem_id: str, host: GemHost = Depends(get_gem_host)) -> LivingGem:

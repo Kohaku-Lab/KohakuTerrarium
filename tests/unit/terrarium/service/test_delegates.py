@@ -260,8 +260,11 @@ class TestJobs:
         try:
             agent = engine.get_creature("alice").agent
             agent.is_processing = True
+            told = []
+            agent.interrupt = lambda *, send_now=False: told.append(send_now)
             await svc.interrupt("alice")
-            assert agent.is_processing is False
+            await svc.interrupt("alice", send_now=True)
+            assert told == [False, True]
         finally:
             await engine.shutdown()
 
@@ -523,10 +526,9 @@ class TestPoliciesAndSnapshot:
 
     async def test_session_attach_policies(self):
         svc, _ = _build_service()
-        # No graph in topology → returns baseline.
         svc._engine.get_graph = MagicMock(side_effect=KeyError("g"))
-        out = await svc.session_attach_policies("g")
-        assert "log" in out
+        with pytest.raises(KeyError):
+            await svc.session_attach_policies("g")
 
     async def test_runtime_graph_snapshot(self):
         svc, _ = _build_service()

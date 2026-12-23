@@ -3,8 +3,8 @@
  * finished in the conversations the chat store holds. Pure functions.
  *
  * A job is `{ id, name, sub, tab, state, startedAt, duration, cancelling, waitingFor, part }`:
- * `sub` marks a sub-agent, `state` is "running", "done", "error" or "stopped",
- * `part` is the call in its conversation, when that is loaded.
+ * `sub` marks a sub-agent, `state` is "running", "done", "error", "stopped"
+ * or "notStarted", `part` is the call in its conversation, when that is loaded.
  */
 
 import { callText } from "@/components/shell/touch/waiting/approval"
@@ -35,13 +35,19 @@ function callsOf(messages = []) {
   return { calls, delivered }
 }
 
+function endState(part) {
+  if (part.stopped) return "stopped"
+  if (part.notStarted) return "notStarted"
+  return STATES[part.status] || "done"
+}
+
 function finishedJob(part, tab) {
   return {
     id: part.jobId,
     name: part.name,
     sub: part.kind === "subagent",
     tab,
-    state: part.stopped ? "stopped" : STATES[part.status] || "done",
+    state: endState(part),
     startedAt: part.startedAt || 0,
     duration: part.duration ?? null,
     cancelling: false,

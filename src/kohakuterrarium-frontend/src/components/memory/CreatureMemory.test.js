@@ -10,6 +10,8 @@ import CreatureMemory from "@/components/memory/CreatureMemory.vue"
 import { memoryAPI } from "@/utils/memoryApi"
 
 let kept
+let team
+const project = { kind: "project", name: "kt", path: "C:/kt/memory/projects/kt-1" }
 const note = (name, text, id, more = {}) => ({
   name,
   text,
@@ -18,20 +20,26 @@ const note = (name, text, id, more = {}) => ({
   secret: "",
   after_web: false,
   change_id: id,
+  where: "session",
   ...more,
 })
 
 beforeEach(() => {
   setActivePinia(createPinia())
   kept = [note("plan", "one", "c1"), note("key", "x", "c2", { secret: "maybe", after_web: true })]
-  memoryAPI.read.mockReset().mockImplementation(async () => ({ notes: kept }))
+  memoryAPI.read.mockReset().mockImplementation(async () => ({ notes: kept, kept: project, team }))
+  team = false
   // The server's rule: a base that is not the newest change saves nothing.
-  memoryAPI.write.mockReset().mockImplementation(async (_s, _c, { name, text, base }) => {
-    const now = kept.find((known) => known.name === name)
-    if (now && now.change_id !== base) return { notes: kept, conflict: now }
-    const others = kept.filter((known) => known !== now)
-    kept = text === null ? others : [note(name, text, `${name}-new`, { by: "user" }), ...others]
-    return { notes: kept, conflict: null }
+  memoryAPI.write.mockReset().mockImplementation(async (_s, _c, { name, text, base, where }) => {
+    const own = kept.find(
+      (known) => known.name === name && known.where === "session" && known.change_id === base,
+    )
+    const now = kept.find((known) => known.name === name && known.where === where)
+    if (now && now.change_id !== base) return { notes: kept, kept: project, team, conflict: now }
+    const others = kept.filter((known) => known !== now && known !== own)
+    kept =
+      text === null ? others : [note(name, text, `${name}-new`, { by: "user", where }), ...others]
+    return { notes: kept, kept: project, team, conflict: null }
   })
 })
 
@@ -81,6 +89,118 @@ it("shows both texts when a note changed during the edit, and saves over it only
   await flushPromises()
   expect(kept[0].text).toBe("mine")
   expect(row(page, "plan").find("textarea").exists()).toBe(false)
+})
+
+it("says so when the user changed the note in another window", async () => {
+  const page = await open()
+  await row(page, "plan").find('[data-test="memory-edit"]').trigger("click")
+  await row(page, "plan").find("textarea").setValue("mine")
+  kept = [note("plan", "elsewhere", "c9", { by: "user" })]
+  await row(page, "plan").find('[data-test="memory-save"]').trigger("click")
+  await flushPromises()
+  expect(row(page, "plan").find('[data-test="memory-conflict"]').text()).toContain(
+    "in another window",
+  )
+})
+
+it("keeps a note for later sessions, under its own heading", async () => {
+  const page = await open()
+  expect(page.find('[data-test="memory-kept"]').exists()).toBe(false)
+  await row(page, "plan").find('[data-test="memory-keep"]').trigger("click")
+  await flushPromises()
+  expect(memoryAPI.write).toHaveBeenLastCalledWith("g", "ada", {
+    name: "plan",
+    text: "one",
+    base: "c1",
+    where: "kept",
+  })
+  expect(page.find('[data-test="memory-kept"]').text()).toContain("kt")
+  expect(page.find('[data-test="memory-files"]').text()).toContain(project.path)
+  expect(row(page, "plan").attributes("data-where")).toBe("kept")
+  expect(row(page, "plan").find('[data-test="memory-keep"]').exists()).toBe(false)
+
+  await row(page, "plan").find('[data-test="memory-delete"]').trigger("click")
+  await flushPromises()
+  await page.find('[data-test="memory-deleted"] button').trigger("click")
+  await flushPromises()
+  expect(row(page, "plan").attributes("data-where")).toBe("kept")
+})
+
+it("shares a note with the team only while there is one", async () => {
+  const page = await open()
+  expect(page.find('[data-test="memory-share"]').exists()).toBe(false)
+  await page.find('[data-test="memory-add"]').trigger("click")
+  expect(page.find('[data-test="memory-for-team"]').exists()).toBe(false)
+
+  team = true
+  await page.setProps({ revision: 1 })
+  await flushPromises()
+  const form = page.find('[data-test="memory-new"]')
+  await form.find('input:not([type="radio"])').setValue("api")
+  await form.find("textarea").setValue("v1")
+  await form.find('[data-test="memory-for-team"]').setValue()
+  await form.trigger("submit")
+  await flushPromises()
+  expect(kept[0]).toMatchObject({ name: "api", where: "team" })
+
+  await row(page, "plan").find('[data-test="memory-share"]').trigger("click")
+  await flushPromises()
+  expect(memoryAPI.write).toHaveBeenLastCalledWith("g", "ada", {
+    name: "plan",
+    text: "one",
+    base: "c1",
+    where: "team",
+  })
+  expect(page.find('[data-test="memory-team"]').exists()).toBe(true)
+  expect(row(page, "plan").attributes("data-where")).toBe("team")
+  expect(row(page, "plan").find('[data-test="memory-share"]').exists()).toBe(false)
+  expect(row(page, "plan").find('[data-test="memory-keep"]').exists()).toBe(true)
+
+  // Alone again: the notes stay to be read and changed.
+  team = false
+  await page.setProps({ revision: 2 })
+  await flushPromises()
+  expect(row(page, "plan").find('[data-test="memory-edit"]').exists()).toBe(true)
+  expect(row(page, "key").find('[data-test="memory-share"]').exists()).toBe(false)
+})
+
+it("keeps over a kept note of that name only when asked", async () => {
+  kept.push(note("plan", "older", "k1", { where: "kept" }))
+  const page = await open()
+  const own = () => page.find('[data-note="plan"][data-where="session"]')
+  await own().find('[data-test="memory-keep"]').trigger("click")
+  await flushPromises()
+  const conflict = own().find('[data-test="memory-conflict"]')
+  expect(conflict.text()).toContain("already exists")
+  expect(conflict.text()).toContain("older")
+  await conflict.findAll("button")[1].trigger("click")
+  await flushPromises()
+  expect(memoryAPI.write).toHaveBeenLastCalledWith("g", "ada", {
+    name: "plan",
+    text: "one",
+    base: "k1",
+    where: "kept",
+  })
+  expect(kept.find((known) => known.where === "kept").text).toBe("one")
+})
+
+it("adds a note for later sessions when asked, and offers it only where notes can be kept", async () => {
+  const page = await open()
+  await page.find('[data-test="memory-add"]').trigger("click")
+  const form = page.find('[data-test="memory-new"]')
+  await form.find('input:not([type="radio"])').setValue("rule")
+  await form.find("textarea").setValue("two")
+  await form.find('[data-test="memory-for-kept"]').setValue()
+  await form.trigger("submit")
+  await flushPromises()
+  expect(kept[0]).toMatchObject({ name: "rule", where: "kept" })
+
+  memoryAPI.read.mockImplementation(async () => ({ notes: kept, kept: null }))
+  await page.setProps({ revision: 7 })
+  await flushPromises()
+  expect(page.find('[data-test="memory-keep"]').exists()).toBe(false)
+  await page.find('[data-test="memory-add"]').trigger("click")
+  expect(page.find('[type="radio"]').exists()).toBe(false)
 })
 
 it("adds a note, but not over one that has the name", async () => {

@@ -48,6 +48,7 @@ from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.builtins.tools.app.show import ShowAppTool
 from kohakuterrarium.builtins.tools.stop_task import StopTaskTool
 from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.agent.turn.requests import cut_off_slip
 from kohakuterrarium.core.conversation.continuation import (
     live_branch_path,
     load_persisted_branch_view,
@@ -127,7 +128,7 @@ from tests.helpers.two_job_protocol import (
     exercise_two_job_trace,
 )
 from tests.helpers.response_stream import InterruptedResponseLLM
-from tests.helpers.notes_journey import exercise_notes
+from tests.helpers.memory_journey import exercise_memory
 from tests.helpers.stable_compact_history import exercise_compact_media_history
 
 # ---------------------------------------------------------------------------
@@ -2845,7 +2846,7 @@ class TestCoreIntegration:
                     and agent._active_event_run[0].event.content == "discard web input",
                     timeout=5,
                 )
-                agent.interrupt()
+                agent.interrupt(send_now=True)
                 await asyncio.wait_for(web, 5)
                 assert [frames.get_nowait()["type"] for _ in range(frames.qsize())] == [
                     "idle"
@@ -2866,6 +2867,9 @@ class TestCoreIntegration:
             out = await _drain_chat(creature, "are you ok")
             assert "recovered fine" in out
             assert agent.llm.call_count == 2
+            # Only what "Send now" cut off is named; the plain stops say nothing.
+            asked = agent.llm.call_log[-1][-1]["content"]
+            assert asked == f'{cut_off_slip(["discard web input"])}\n\nare you ok'
             assert (
                 sum(
                     "echoed:saved-before-interrupt" in str(message.get("content", ""))
@@ -3379,7 +3383,7 @@ class TestCoreIntegration:
             }
 
         serve = {"command": "echo ready; while true; do sleep 0.05; done"}
-        async with Terrarium() as engine:
+        async with Terrarium(session_dir=tmp_path / "saved") as engine:
             developer = await engine.add_creature(
                 AgentConfig(
                     name="developer",
@@ -3434,6 +3438,12 @@ class TestCoreIntegration:
                 assert "Not started." in early and f"job {server} (bash:" in early
                 assert "allow_concurrent=true" in early
                 assert "Not started." not in answers[f"again_{name}"]
+            ended = [
+                event.get("final_state")
+                for event in agent.session_store.get_events("developer")
+                if event["type"] == "tool_result"
+            ]
+            assert ended.count("not_started") == len(edits) and "error" not in ended
             assert at_the_fourth_request == [unchanged]
             assert contents() == dict.fromkeys(
                 ("a.txt", "b.txt", "c.txt", "d.txt"), "new"
@@ -3967,12 +3977,8 @@ class TestCoreIntegration:
 
             # --- regenerate_last_response(turn_index=2): retry an
             #     explicit turn ---------------------------------------
-            # Passing ``turn_index`` routes through ``edit_and_rerun``
-            # with the turn's recorded user content — the "click retry
-            # on a specific assistant message" path. It opens a new
-            # branch on turn 2 and exercises the branch-resolution
-            # helpers (_user_message_content_for_turn,
-            # _user_position_for_turn_index, _live_user_turns).
+            # The "click retry on a specific assistant message" path. It
+            # opens a new branch on turn 2 with the recorded user content.
             await agent.regenerate_last_response(turn_index=2)
             assert "turn2 regen reply" in _assistant_text(agent)
             assert agent._turn_index == 2
@@ -3988,6 +3994,12 @@ class TestCoreIntegration:
             roles = [m.role for m in agent.controller.conversation.get_messages()]
             # Only the system prompt survives a rewind to index 1.
             assert roles == ["system"]
+            # The log knows it too: a conversation rebuilt from it is empty.
+            rewound = store.get_events("solo")
+            assert rewound[-1]["type"] == "context_rewound"
+            assert [
+                m for m in replay_conversation(rewound) if m["role"] != "system"
+            ] == []
             # rewind does not invoke the LLM.
             assert agent.llm.call_count == 6
             assert [key for key, _ in agent.controller.pinned.pinned()] == ["persona"]
@@ -4258,7 +4270,7 @@ class TestCoreIntegration:
             await agent.remove_trigger("feed")
 
         for mode in ("native", "bracket"):
-            await exercise_notes(tmp_path / "notes", mode)
+            await exercise_memory(tmp_path / "notes", mode)
             folder = tmp_path / mode
             folder.mkdir()
             config = folder / "config.yaml"

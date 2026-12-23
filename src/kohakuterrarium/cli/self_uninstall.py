@@ -137,17 +137,4 @@ def self_uninstall_cli(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_self_uninstall_subparser(subparsers) -> None:
-    parser = subparsers.add_parser(
-        "self-uninstall",
-        help="Remove the kt commands and the launcher runtime the installer put here",
-    )
-    parser.add_argument(
-        "--purge",
-        action="store_true",
-        help="Also remove config, sessions and packages (all of ~/.kohakuterrarium).",
-    )
-    parser.add_argument("-y", "--yes", action="store_true", help="Do not ask.")
-
-
-__all__ = ["add_self_uninstall_subparser", "self_uninstall_cli"]
+__all__ = ["self_uninstall_cli"]

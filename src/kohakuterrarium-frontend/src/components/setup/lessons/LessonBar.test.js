@@ -21,6 +21,8 @@ vi.mock("@/composables/useVisibilityInterval", () => ({
 }))
 vi.mock("@/components/shell/newSession/firstMessage", () => ({ leaveFirstMessage: left }))
 vi.mock("@/stores/chat", () => ({ useChatStore: () => held.chat }))
+const remote = vi.hoisted(() => ({ relevant: false }))
+vi.mock("@/stores/remoteAccess", () => ({ useRemoteAccessStore: () => remote }))
 vi.mock("../sessions", () => ({
   openFirstSession: sessions.first,
   showPractice: sessions.show,
@@ -29,7 +31,8 @@ vi.mock("../sessions", () => ({
 
 import FirstAnswer from "./FirstAnswer.vue"
 import LessonBar from "./LessonBar.vue"
-import { follow, followed, setup } from "../state"
+import { connecting, follow, followed, setup } from "../state"
+import { activeSection } from "@/stores/settingsNav"
 
 const at = (bar, name) => bar.find(`[data-test="${name}"]`)
 const todo = (extra) => ({ session_id: "s1", send: "", open: "", card: null, ...extra })
@@ -119,7 +122,10 @@ describe("LessonBar", () => {
   it("moves to the session that came back", async () => {
     const bar = await open(lessonView({}, { id: "session", step: "session", last: true }))
     api.tutorialStep.mockResolvedValueOnce({ ...lessonView(), todo: todo({ session_id: "s2" }) })
-    await click(bar, "lesson-act")
+    const pressed = click(bar, "lesson-act")
+    expect(followed.value).toEqual({ id: "s1", kind: "lesson", returning: true })
+    await pressed
+    expect(followed.value.returning).toBe(false)
     expect(sessions.show).toHaveBeenCalledWith("s2", "s1")
   })
 
@@ -146,6 +152,12 @@ describe("LessonBar", () => {
     const bar = await open(lessonView({ lesson: null }))
     await click(bar, "lesson-after-own_folder")
     expect(sessions.first).not.toHaveBeenCalled()
+    expect([connecting.value, activeSection.value]).toEqual([true, "setup"])
+    expect(at(bar, "lesson-after-phone").exists()).toBe(false)
+    remote.relevant = true
+    const atComputer = await open(lessonView({ lesson: null }))
+    await click(atComputer, "lesson-after-phone")
+    expect(activeSection.value).toBe("remote")
     setup.view = ownerView({ connected: true })
     const real = await open(lessonView({ lesson: null, demo: false }))
     await click(real, "lesson-after-own_folder")

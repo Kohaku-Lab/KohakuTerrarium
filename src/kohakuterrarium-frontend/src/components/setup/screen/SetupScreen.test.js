@@ -26,6 +26,8 @@ vi.mock("@/utils/setupApi", () => ({
     for (const event of wire.scripts.shift() || []) yield await event
   },
 }))
+const accept = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock("@/stores/audit", () => ({ useAuditStore: () => ({ accept }) }))
 vi.mock("../sessions", () => ({
   openFirstSession: sessions.first,
   openTutorial: sessions.lessons,
@@ -34,7 +36,6 @@ vi.mock("../sessions", () => ({
 
 import SetupScreen from "./SetupScreen.vue"
 import { setup } from "../state"
-import { useClusterStore } from "@/stores/cluster"
 import { useLocaleStore } from "@/stores/locale"
 
 const at = (screen, name) => screen.find(`[data-test="${name}"]`)
@@ -93,6 +94,15 @@ describe("SetupScreen", () => {
     expect(at(screen, "setup-approvals").exists()).toBe(false)
     await click(screen, "setup-start-own")
     expect(sessions.first).toHaveBeenCalledWith("own")
+    expect(accept.mock.calls).toEqual([["approvals.off"]])
+  })
+
+  it("does not report the recommended package as something newly opened", async () => {
+    const answered = { ...ownerView().approvals, answered: true }
+    const screen = await open(ownerView({ connected: true, model: "m/x", approvals: answered }))
+    await click(screen, "setup-start-ready")
+    expect(sessions.first).toHaveBeenCalledWith("ready")
+    expect(accept.mock.calls).toEqual([["packages.full_access"]])
   })
 
   it("shows the request it is about to send while the answer is awaited", async () => {
@@ -206,17 +216,6 @@ describe("SetupScreen", () => {
     expect(at(screen, "setup-start").exists()).toBe(false)
     await click(screen, "setup-begin")
     expect(sessions.first).toHaveBeenCalledWith("")
-  })
-
-  it("starts no session where creatures run on other machines", async () => {
-    useClusterStore().mode = "lab-host"
-    const screen = await open(ownerView({ connected: true, needed: false, model: "m/x" }))
-    expect(at(screen, "setup-approvals").exists()).toBe(true)
-    api.approvals.mockResolvedValue({ ...ownerView().approvals, answered: true })
-    await click(screen, "setup-approvals-ask")
-    expect(at(screen, "setup-begin").exists()).toBe(false)
-    await click(screen, "setup-close")
-    expect(api.dismiss).toHaveBeenCalled()
   })
 
   it("plays the demo, or the tutorial once a model is connected", async () => {

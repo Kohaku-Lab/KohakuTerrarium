@@ -77,6 +77,18 @@ describe("ChatColumn jump to latest", () => {
     expect(wrapper.element.querySelector('[data-test="jump-to-latest"]')).toBeNull()
   })
 
+  it("says it reconnects, except while the notice above names a missing machine", async () => {
+    show()
+    const says = () =>
+      wrapper.findComponent({ name: "ChatTranscriptSection" }).props("reconnecting")
+    state.ctx.chat.wsStatus = "reconnecting"
+    await flushPromises()
+    expect(says()).toBe(true)
+    state.ctx.chat.machineMissing = true
+    await flushPromises()
+    expect(says()).toBe(false)
+  })
+
   it("is absent in an empty conversation", () => {
     show({ messages: [] })
     expect(button().exists()).toBe(false)

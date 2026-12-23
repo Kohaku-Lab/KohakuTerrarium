@@ -190,8 +190,8 @@ Python API 不会因此询问。
 
 ```yaml
 subagents:
-  - plan
-  - worker
+  - explore
+  - critic
   - name: my_critic
     type: custom
     module: ./subagents/critic.py
@@ -411,7 +411,7 @@ name: reviewer
 session_key: shared-workspace
 ```
 
-这两只Creature现在会共用 `Scratchpad` 与 `ChannelRegistry`。当多只Creature跑在同一个程序、又不想搭Terrarium时很方便。
+这两只Creature现在共用同一份记忆与同一组频道。当多只Creature跑在同一个程序、又不想搭Terrarium时很方便。
 
 ## 怎么设置历史搜索与 embedding？
 

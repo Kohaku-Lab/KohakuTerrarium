@@ -2,8 +2,9 @@
 
 * ``kt-ui`` opens the launcher: running sessions in a KT server to attach to, recent saved
   sessions (search, resume, rename, delete), installed creatures and terrariums to start.
-  With nothing to start yet it offers to install the starter package. On a new install the
-  first creature starts at once, and connecting a model is offered inside.
+  With nothing to start yet it offers to install the starter package, and starts a plain
+  creature without it. On a new install the first creature starts at once, and connecting a
+  model is offered inside.
 * ``kt-ui <creature>`` starts it (``--add`` / ``--channel`` as in ``kt-cli``); with
   ``--daemon`` it runs in the background KT server and outlives the terminal.
 * ``kt-ui resume [query|--last]`` resumes a saved session.
@@ -21,11 +22,7 @@ import os
 import sys
 from typing import Callable
 
-from kohakuterrarium.cli.entry.first import first_session
-from kohakuterrarium.cli.entry.follow import run_and_follow
-from kohakuterrarium.cli.packages import install_cli
-from kohakuterrarium.cli.resume import resume_cli
-from kohakuterrarium.cli.run import resolve_then_run
+from kohakuterrarium.cli.entry.first import first_session, plain_session
 from kohakuterrarium.cli.select.args import (
     add_attach_args,
     add_resume_like_args,
@@ -36,35 +33,25 @@ from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     RENDERER_ENV,
     ktui_unavailable,
 )
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import configure_utf8_stdio
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
 # kohakutui is optional for KT: what needs it is imported once it is known to be there
+attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
+load_config = deferred("kohakuterrarium.builtins.ktui.config:KtuiConfig.load")
+launch = deferred("kohakuterrarium.builtins.ktui.launcher:launch")
 
-
-def attach_cli(*args, **kwargs):
-    from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_cli as attach
-
-    return attach(*args, **kwargs)
+daemon_cli = deferred("kohakuterrarium.cli.entry.daemon:daemon_cli")
+install_cli = deferred("kohakuterrarium.cli.packages:install_cli")
+resolve_then_run = deferred("kohakuterrarium.cli.run:resolve_then_run")
+resume_cli = deferred("kohakuterrarium.cli.resume:resume_cli")
+run_and_follow = deferred("kohakuterrarium.cli.entry.follow:run_and_follow")
 
 
 def remembered_renderer() -> str:
-    from kohakuterrarium.builtins.ktui.config import KtuiConfig
-
-    return KtuiConfig.load().renderer
-
-
-def daemon_cli(*args, **kwargs):
-    from kohakuterrarium.cli.entry.daemon import daemon_cli as run
-
-    return run(*args, **kwargs)
-
-
-def launch(*args, **kwargs):
-    from kohakuterrarium.builtins.ktui.launcher import launch as run
-
-    return run(*args, **kwargs)
+    return load_config().renderer
 
 
 def _renderer_flags(parser: argparse.ArgumentParser) -> None:
@@ -145,15 +132,15 @@ def _run(ns: argparse.Namespace, ref: str) -> int:
     return run_and_follow(start, llm=llm, log_level=log_level, log_stderr=log_stderr)
 
 
-def _wants(package: str) -> bool:
-    """Asks whether to install ``package``, the terminal being ours again."""
+def _wants(package: str) -> bool | None:
+    """Asks whether to install ``package``, the terminal being ours again; None: leave."""
     print("Nothing to start yet: no creature or terrarium is installed.")
-    print(f"{package} brings ready ones (`kt install {package}` does the same later).")
+    print(f"{package} brings ready ones; without it you start with a plain creature.")
     try:
         answer = input(f"Install {package} now? [Y/n]: ")
     except (EOFError, KeyboardInterrupt):
         print()
-        return False
+        return None
     return answer.strip().lower() in {"", "y", "yes"}
 
 
@@ -197,8 +184,13 @@ def main(
         return _run(ns, creature)
     chosen = asyncio.run(launch(ns.url))
     if chosen is not None and chosen[0] == "install":
-        if not _wants(chosen[1]):
+        wants = _wants(chosen[1])
+        if not wants:
+            print(f"`kt install {chosen[1]}` adds it later.")
+        if wants is None:
             return 0
+        if not wants:
+            return _run(ns, plain_session(SetupFlow()))
         if code := install_cli(chosen[1]):
             return code
         if creature := first_session(SetupFlow()):

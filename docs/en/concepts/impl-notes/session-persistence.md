@@ -45,7 +45,10 @@ with tables:
 - `conversation`: one row per (agent, turn-boundary) snapshot of the
   message list (via msgpack, preserves tool-call structures).
 - `state`: the notes of the memory, for a quick start, and per-agent
-  counters. The log of `note_changed` events is what counts.
+  counters. The log of `memory_changed` events is what counts. Kept notes are
+  files outside the session; it only records which of them the creature read.
+  Team notes are one `team_note:<name>` row each, with the ids of the changes
+  each came after, so that two graphs can be joined in either order.
 - `channels`: channel message history.
 - `subagents`: conversation snapshots for spawned sub-agents, saved
   before destruction.
@@ -68,6 +71,14 @@ with tables:
 5. Replay events to the output module's `on_resume` → paints
    scrollback for TTY users.
 6. Load `subagents[parent:name:run]` → reattach sub-agent convos.
+
+### A turn that is answered again
+
+A retry opens a new branch of the turn, and a branch is read by itself. So the
+new one repeats in the log what the conversation keeps: the question, earlier
+answers with their tools, widgets and pearls, and messages that joined the turn.
+The repeated rows carry `carried: true` and no token counts. Token and tool
+counts, the timeline, linked chat apps and unfinished jobs pass over them.
 
 ### Branch paths on disk (format v3)
 

@@ -253,7 +253,8 @@ itself when none runs. The list never changes the exit code.
 kt doctor [target] [--llm NAME] [--ping]
 ```
 
-- `target`: a creature folder or package reference to build with strict checks.
+- `target`: a creature folder or package reference to build with strict checks. A
+  sub-agent setting that means nothing is listed with `!` and fails nothing.
 - `--llm`: check this model instead of the default one.
 - `--ping`: also make one real, billed model call.
 
@@ -269,12 +270,12 @@ kt open <path>...
 ### `kt link`
 
 Invite an agent that runs outside KT (Claude Code, Codex, ...) into a session of the running
-server. See [Symbionts](../guides/symbionts.md).
+server, or to manage the whole KT. See [Symbionts](../guides/symbionts.md).
 
 ```
-kt link invite [--privileged] [--at URL] [--session NAME] [--url URL]
-kt link list [--session NAME] [--url URL]
-kt link remove NAME [--session NAME] [--url URL]
+kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL]
+kt link list [--session NAME | --kt] [--url URL]
+kt link remove NAME [--session NAME | --kt] [--url URL]
 ```
 
 - `invite`: print the line to give to the agent. The code works once, for 10 minutes.
@@ -283,6 +284,7 @@ kt link remove NAME [--session NAME] [--url URL]
 - `--privileged`: the agent may change the whole graph, like a creature you add.
 - `--at`: the address the agent reaches this server at, when it is on another machine.
 - `--session`: id or name of the session; not needed when only one is open.
+- `--kt`: the whole KT instead of a session: the agent manages it, as a Gem does.
 - `--url`: the KT server to ask; default: the one `kt serve` started here.
 
 The agent itself uses `kt-link` (`kt link` followed by `join`, `who`, `send`, `ask`, `wait`,
@@ -827,15 +829,16 @@ Use the running server from a phone; see [Use from outside](../guides/use-from-o
 Without an action it opens the address, prints a QR code and asks whether to allow the device.
 
 ```
-kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way> | allow-public | refuse-public]
+kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public | refuse-public]
 ```
 
 | Argument | Description |
 |---|---|
-| `status` | Address and paired devices. |
+| `status` | Address, paired devices and pages, and what was refused last. |
 | `close` | Close the address. Devices paired at home stay in the list; those of a temporary address are removed. |
 | `remove <id>` | Remove a paired device and disconnect it. |
 | `forget <way>` | Forget the setup of `cloudflare-fixed` or `ngrok` and its devices. What was created in your account at the company stays there. |
+| `page [<address>]` | Print a code that lets the page of another KT use this one, and ask about it. With the address of that page, also a link that opens it with the code. Only for a KT without a login. |
 | `allow-public`, `refuse-public` | Let requests from the internet reach a KT without a login, because your own tunnel or proxy checks who gets in; and undo that. |
 | `--way` | How devices reach this computer. `home`: the home network. `cloudflare-quick`: a temporary address on the internet through Cloudflare (experimental); asks before it downloads `cloudflared`. `cloudflare-fixed`: a name of your own domain at Cloudflare. `ngrok`: the address of your ngrok account. The last two ask for their setup the first time. |
 | `--home-dir` | Config folder of the server, when it was started with `--home-dir`. |

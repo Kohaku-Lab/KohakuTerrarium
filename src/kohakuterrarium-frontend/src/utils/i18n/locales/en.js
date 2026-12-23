@@ -63,6 +63,7 @@ export default {
   "common.status.done": "Done",
   "common.status.error": "Error",
   "common.status.stopped": "Stopped",
+  "common.status.away": "Away",
 
   "common.channels": "Channels",
   "common.close": "Close",
@@ -267,7 +268,10 @@ export default {
   "software.rollbackFailed": "Could not roll back.",
   "software.rolledBack": "Reverted to {version}. Restart the app to use it.",
   "software.progress.starting": "Starting…",
-  "software.progress.working": "Working…",
+  "software.progress.background": "Continue in background",
+  "software.progress.line": "Updating KT, {percent}%",
+  "software.progress.lost":
+    "The connection was lost, so the progress no longer shows. Reload the page to see which version is installed.",
   "software.restart": "Quit and relaunch the app to use the new version.",
   "software.build": "build {id}",
   "software.status.current": "You're up to date",
@@ -621,6 +625,7 @@ export default {
   "chat.file.notImage": "This file is not an image that can be shown.",
   "chat.file.remote":
     "The KohakuTerrarium on the creature's machine is too old to show its files here. Update it there.",
+  "chat.file.away": "The machine this file is on is not connected right now.",
   "chat.file.notRunning": "Start this session to read files from its working directory.",
   "chat.file.invalid": "This is not a valid file path.",
   "chat.file.failed": "Could not read the file: {error}",
@@ -1001,6 +1006,8 @@ export default {
   "studio.creature.detail.remove": "Remove",
   "studio.creature.detail.wired": "wired",
 
+  "studio.creature.validation.warnings": ({ count }) =>
+    `${count} setting${count === 1 ? "" : "s"} without effect`,
   "studio.creature.validation.title": ({ count }) =>
     `${count} validation ${count === 1 ? "error" : "errors"} — fix before saving`,
 
@@ -1484,9 +1491,8 @@ export default {
   "cluster.site.creatureCount": ({ n }) => `${n} ${n === 1 ? "creature" : "creatures"}`,
   "cluster.chat.crossSiteBadge": "cross-site",
   "cluster.spawn.label": "Run on",
-  "cluster.disconnect.title": "Worker disconnected",
-  "cluster.disconnect.body": ({ site }) =>
-    `${site} is offline. Chat will resume when the worker reconnects.`,
+  "cluster.disconnect.title": "Machine away",
+  "cluster.disconnect.body": ({ site }) => `${site} is away. The chat goes on when it is back.`,
   "cluster.graphEditor.crossSiteEdge": "Cross-site channel forwarded via terrarium.broadcast",
   "cluster.settings.title": "Sites",
   "cluster.settings.empty": "Standalone mode — no cluster sites.",

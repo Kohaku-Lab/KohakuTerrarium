@@ -45,8 +45,10 @@ function unhear(id) {
   emit("change", { people: Object.fromEntries(Object.entries(props.place.people).filter(([one]) => one !== id)) })
 }
 
+/** An emptied field brings back the usual time of the place. */
 function collect(input) {
-  if (input.value === "") input.value = props.place.collect_seconds
-  else emit("change", { collect_seconds: Number(input.value) })
+  const seconds = input.value === "" ? null : Number(input.value)
+  if (seconds === null) input.value = props.place.collect_seconds
+  emit("change", { collect_seconds: seconds })
 }
 </script>

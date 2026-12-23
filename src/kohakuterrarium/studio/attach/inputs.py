@@ -4,13 +4,18 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from functools import partial
 from typing import Any
-from uuid import uuid4
 
 from kohakuterrarium.laboratory.delivery.held import Delivery
+from kohakuterrarium.studio.attach.held_inputs import (
+    ChatPlace,
+    confirmed_as,
+    input_message,
+)
 from kohakuterrarium.studio.node.attach.input_ops import CONFIRMS_INPUT, INPUT_TAKEN
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
-from kohakuterrarium.terrarium.service.limited import typing_as
+from kohakuterrarium.terrarium.multi_node.sending import Message
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
 from kohakuterrarium.utils.logging import get_logger
 
@@ -23,36 +28,22 @@ SayToClient = Callable[[dict[str, Any]], Awaitable[None]]
 
 
 @dataclass
-class ChatPlace:
-    """The arguments an ``attach.chat`` stream was opened with."""
-
-    session_id: str
-    creature_id: str
-    called: str
-
-    def to_args(self, authority: CommandAuthority) -> dict[str, Any]:
-        return {
-            "session_id": self.session_id,
-            "creature_id": self.creature_id,
-            "called": self.called,
-            "authority": authority.identity(),
-        }
-
-
-@dataclass
 class _Open:
     stream: NodeStream
-    place: ChatPlace
-    frame: dict[str, Any]
+    message: Message
     told: bool = False
+
+    @property
+    def frame(self) -> dict[str, Any]:
+        return self.message.body["frame"]
 
 
 class TypedInputs:
     """Sends the frames of one client and keeps each input until it is confirmed.
 
     The client hears when an input waits for a silent machine. An input that is not
-    confirmed when the client or the machine leaves is sent on without the client;
-    the machine takes it once.
+    confirmed when the client or the machine leaves is sent on without the client,
+    by the next server process if need be; the machine takes it once.
     """
 
     def __init__(
@@ -74,12 +65,14 @@ class TypedInputs:
             return
         kind = frame.get("type")
         if kind == "input":
-            sent_as = uuid4().hex
-            frame = {**frame, CONFIRMS_INPUT: sent_as}
-            one = _Open(stream, place, frame)
+            frame = confirmed_as(frame)
+            sent_as = frame[CONFIRMS_INPUT]
+            message = input_message(self._authority, place, stream.node, frame)
             if self._messages.has_waiting(place.creature_id):
-                self._send_on(one)
+                self._send_on(message)
                 return
+            self._messages.keep(message)
+            one = _Open(stream, message)
             self._open[sent_as] = one
             if self._watching is None or self._watching.done():
                 self._watching = asyncio.create_task(self._watch())
@@ -94,14 +87,18 @@ class TypedInputs:
                 continue
             if kind == "input_cancel":
                 del self._open[sent_as]
+                self._messages.settle(one.message)
             else:
-                one.frame = {**one.frame, "content": change.get("content")}
+                one.frame["content"] = change.get("content")
+                self._messages.keep(one.message)
 
     def came(self, frame: dict[str, Any]) -> bool:
         """Look at a frame of a machine; True when it is not for the client."""
         if frame.get("type") != INPUT_TAKEN:
             return False
-        self._open.pop(frame.get("id"), None)
+        one = self._open.pop(frame.get("id"), None)
+        if one is not None:
+            self._messages.settle(one.message)
         return True
 
     async def _watch(self) -> None:
@@ -122,42 +119,31 @@ class TypedInputs:
         if self._watching is not None:
             self._watching.cancel()
         for one in self._open.values():
-            self._send_on(one)
+            self._send_on(one.message)
         self._open.clear()
 
-    def _send_on(self, one: _Open) -> None:
-        node = one.stream.node
-        creature = one.place.creature_id
-        args = {**one.place.to_args(self._authority), "frame": one.frame}
-        with typing_as(self._authority):
-            message, sending = self._messages.put(
-                creature,
-                lambda worker: worker.node_call(
-                    "attach.input", args, creature=creature
-                ),
-                lambda: self._service.home_of(creature) or node,
-            )
+    def _send_on(self, message: Message) -> None:
+        self._messages.put(message).add_done_callback(partial(_note, message))
 
-        def note(done: asyncio.Future) -> None:
-            if not done.cancelled() and done.result() is Delivery.LOST:
-                logger.warning(
-                    "input not delivered",
-                    creature_id=creature,
-                    machine=node,
-                    reason=str(message.failure),
-                )
 
-        sending.add_done_callback(note)
+def _note(message: Message, sending: asyncio.Future[Delivery]) -> None:
+    if not sending.cancelled() and sending.result() is Delivery.LOST:
+        logger.warning(
+            "input not delivered",
+            creature_id=message.target,
+            machine=message.node,
+            reason=str(message.failure),
+        )
 
 
 def _waits(one: _Open) -> dict[str, Any]:
     return {
         "type": "input_waits",
-        "source": one.frame.get("target") or one.place.called,
+        "source": one.frame.get("target") or one.message.body["called"],
         "event_id": one.frame.get("event_id"),
         "machine": one.stream.node,
         "ts": time.time(),
     }
 
 
-__all__ = ["ChatPlace", "TypedInputs"]
+__all__ = ["TypedInputs"]

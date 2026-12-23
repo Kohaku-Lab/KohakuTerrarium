@@ -63,7 +63,7 @@ tags:
 | `sender` | `user`、`creature` 或另一只生物的名字。不是谁写的（例如计时器）则为空。 |
 | `text` | 消息、工具的主要参数，或记忆条目的新内容。绝不含工具输出。 |
 | `name` | 工具、记忆条目，或 slip 的 key。 |
-| `source` | slip 是谁加的：插件或 KT 某部分的名字。用户的消息则是从哪里来：`chat`、`cli`、`mcp`、`programmatic`，或其他前端给的名字。没有记录的 session 为 `unknown`。 |
+| `source` | slip 是谁加的：插件或 KT 某部分的名字。记忆条目则是它的位置：`session`、`team`（整个 graph 共用的笔记）或 `kept`（以后的会话也有的笔记）；各处可以各有一条同名的。Creature 的记录里只有它自己或它的用户改过的团队笔记。用户的消息则是从哪里来：`chat`、`cli`、`mcp`、`programmatic`，或其他前端给的名字。没有记录的 session 为 `unknown`。 |
 | `ok` | 调用失败或被停止时为 `False`。 |
 | `visible` | 生物的上下文里是否还有它：没有被压缩掉，也没有被清除。 |
 

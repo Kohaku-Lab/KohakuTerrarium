@@ -234,6 +234,7 @@ class AgentEventLoopMixin:
         completion = asyncio.get_running_loop().create_future()
         self._turn_completion = completion
         self._active_event_run = run
+        self._answered_events = 0
         self._active_event_captures = captures
         interrupted = False
         attached = False
@@ -283,9 +284,11 @@ class AgentEventLoopMixin:
                     if not keeps_own_turn(primary):
                         self._join_claimed(self._claim_foldable())
                     events = [env.event for env in run]
+                    begun = len(events)
                     await self._begin_batch(events)
                     if not keeps_own_turn(primary):
                         await self._take_late_arrivals(events)
+                    self._open_requests(events, begun)
                     await self._process_batch_with_controller(events, self.controller)
                     interrupted = bool(
                         primary.context.get("interrupted_by_user")
@@ -450,33 +453,6 @@ class AgentEventLoopMixin:
             self._branch_id,
             ppath,
         )
-
-    async def _record_folded_user_event(self, evt, *, opens_turn: bool = False) -> None:
-        """Record + notify one folded user_input/trigger event so the FE
-        pops its queued banner and replay shows it as its own bubble.
-
-        ``opens_turn``: the event is the turn opener, already recorded as the
-        turn's ``user_input`` pair, so only the frame is sent.
-        """
-        content = _to_serializable_content(self._resolve_injected_content(evt))
-        pending_id = pending_id_of(evt)
-        if not opens_turn:
-            await self._record_injected_input_event(
-                content, pending_id=pending_id, source=message_source(evt)
-            )
-        metadata = {
-            "content": content,
-            "turn_index": self._turn_index,
-            "branch_id": self._branch_id,
-        }
-        if pending_id:
-            metadata["pending_id"] = pending_id
-        self.output_router.notify_activity(
-            "user_input_injected",
-            "",
-            metadata=metadata,
-        )
-        await asyncio.sleep(0)
 
     def _emit_batch_background_banner(self, events: list) -> None:
         """Emit ONE ``background_result`` activity for every background

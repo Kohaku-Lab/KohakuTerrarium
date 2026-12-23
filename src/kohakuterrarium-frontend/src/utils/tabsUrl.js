@@ -21,6 +21,7 @@ const SINGLETONS = new Set([
   "stats",
   "graph",
   "gem",
+  "symbiont",
 ])
 
 /** Encode the tab list and active id into a query-string fragment. */
@@ -77,6 +78,9 @@ export function parseTabId(id) {
   }
   if (id.startsWith("gem:")) {
     return { kind: "gem", id }
+  }
+  if (id.startsWith("symbiont:")) {
+    return { kind: "symbiont", id }
   }
   if (id.startsWith("code-editor:")) {
     return { kind: "code-editor", id, slug: id.slice("code-editor:".length) }

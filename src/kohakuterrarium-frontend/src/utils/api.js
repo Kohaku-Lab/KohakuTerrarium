@@ -57,6 +57,7 @@ import {
   nodeProxiedTimeout,
 } from "@/utils/apiDeadlines"
 import { hostHeaders } from "@/utils/hostHeaders"
+import { PAGE_NOT_ALLOWED } from "@/utils/hosts/probe"
 import { withBranchPaths } from "@/utils/historyPagePaths"
 import { noteSaved } from "@/utils/pageVersion/unsavedWork"
 import { readRefusal } from "@/utils/remote/refusals"
@@ -175,7 +176,7 @@ const api = axios.create({
 
 /** The path a request was asked for, which a retry starts from again. */
 const PATH_KEY = "__kt_path"
-const LOGIN_HEADERS = ["X-KT-Host-Token", "X-Admin-Token", "Authorization"]
+const LOGIN_HEADERS = ["X-KT-Host-Token", "X-KT-Page-Key", "X-Admin-Token", "Authorization"]
 
 api.interceptors.request.use((config) => {
   // useHostsStore() is safe at request time because requests only
@@ -220,6 +221,7 @@ const RETRY_FLAG = "__kt_auth_retry"
 api.interceptors.response.use(noteSaved, async (error) => {
   const kind = _authRequiredKind(error)
   if (!kind) {
+    if (error.response?.data?.detail?.error === PAGE_NOT_ALLOWED) useAuthStore().notePageRefused()
     readRefusal(error)
     return Promise.reject(error)
   }
@@ -493,8 +495,10 @@ export const terrariumAPI = {
     return withBranchPaths(data)
   },
 
-  async interruptCreature(id, name) {
-    const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/interrupt`)
+  /** `sendNow`: the turn makes way for a waiting message, so the creature returns to it. */
+  async interruptCreature(id, name, { sendNow = false } = {}) {
+    const url = `/sessions/${id}/creatures/${encodeTarget(name)}/interrupt`
+    const { data } = await (sendNow ? api.post(url, { send_now: true }) : api.post(url))
     return data
   },
 
@@ -582,6 +586,32 @@ export const terrariumAPI = {
         command,
         args,
       },
+    )
+    return data
+  },
+
+  /** Give a creature an input without its chat; `waiting` is set while its machine is away. */
+  async sendInput(id, name, input) {
+    const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/input`, input)
+    return data
+  },
+
+  /** The inputs that wait until the creature's machine is back. */
+  async waitingInput(id, name) {
+    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/input`)
+    return data
+  },
+
+  /** The inputs that wait for a machine, for every creature of a session. */
+  async waitingInputs(id) {
+    const { data } = await api.get(`/sessions/${id}/input`)
+    return data
+  },
+
+  /** Take back an input that waits; `withdrawn` is false when it is on its way. */
+  async withdrawInput(id, name, eventId) {
+    const { data } = await api.delete(
+      `/sessions/${id}/creatures/${encodeTarget(name)}/input/${encodeTarget(eventId)}`,
     )
     return data
   },
@@ -967,9 +997,14 @@ export const sessionAPI = {
     return data
   },
 
-  /** Active sessions — list every running session. */
-  async listActive() {
-    const { data } = await api.get("/sessions/active")
+  /**
+   * Active sessions — list every running session. `onSilent` receives the
+   * machines whose sessions are listed as last known, since they do not answer.
+   */
+  async listActive({ onSilent } = {}) {
+    const { data, headers } = await api.get("/sessions/active")
+    const silent = headers?.["x-kt-unanswered-nodes"] || ""
+    onSilent?.(silent.split(",").filter(Boolean).map(decodeURIComponent))
     return data
   },
 

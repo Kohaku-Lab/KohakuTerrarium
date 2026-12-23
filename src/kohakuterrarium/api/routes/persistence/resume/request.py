@@ -3,7 +3,7 @@
 from typing import Any
 from pathlib import Path
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.resume.target import resolve_resume_path
 
@@ -64,20 +64,4 @@ def partial_dirty(exc: BaseException, failures: list[str]) -> HTTPException:
     )
 
 
-def reject_lab_host_target(request: Request, on_node: str) -> None:
-    """Reject host-local adoption before resolving any saved-session path."""
-    if (
-        on_node != "_host"
-        or getattr(request.app.state, "lab_mode", "standalone") != "lab-host"
-    ):
-        return
-    raise HTTPException(
-        status_code=400,
-        detail=(
-            "lab-host mode runs no agents on the host — resume on a "
-            "worker node (pass on_node=<worker name>)"
-        ),
-    )
-
-
-__all__ = ["partial_dirty", "reject_lab_host_target", "resume_intent"]
+__all__ = ["canonical_resume_path", "partial_dirty", "resume_intent"]

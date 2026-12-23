@@ -6,6 +6,7 @@
 import { reactive, ref } from "vue"
 
 import { useLocaleStore } from "@/stores/locale"
+import { openSettingsSection } from "@/stores/settingsNav"
 import { accountKey } from "@/utils/accountKey"
 import { setupAPI } from "@/utils/setupApi"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
@@ -18,6 +19,15 @@ export const setup = reactive({ view: null, failed: false })
 
 /** The session with a bar over it: the practice session, or the first one until it has answered. */
 export const followed = ref(readFollowed())
+
+/** Whether Settings shows the ways to connect a model in place of its setup section. */
+export const connecting = ref(false)
+
+/** Open Settings on the ways to connect a model. */
+export function connectModel() {
+  connecting.value = true
+  openSettingsSection("setup")
+}
 
 let asking = null
 
@@ -58,6 +68,11 @@ export const isDemo = (instance) => Boolean(instance?.llm_name?.startsWith(DEMO)
 export function follow(id, kind = "lesson") {
   followed.value = id ? { id, kind } : null
   writeLocalPref(FOLLOWED, id ? `${kind}:${id}` : null)
+}
+
+/** The followed session stops and comes back under another id. */
+export function followedReturns(returning) {
+  if (followed.value) followed.value = { ...followed.value, returning }
 }
 
 function readFollowed() {

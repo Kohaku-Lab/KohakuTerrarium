@@ -57,10 +57,11 @@ def _strip_descriptions(schema: Any) -> Any:
 def tool_parameters(registry: Registry, name: str) -> dict:
     """Resolve a tool's parameter schema from the builtin table or the tool."""
     params = _BUILTIN_SCHEMAS.get(name)
-    if params:
-        return params
-
     tool = registry.get_tool(name)
+    if params:
+        shape = getattr(tool, "shape_parameters", None)
+        return shape(params) if callable(shape) else params
+
     if tool and hasattr(tool, "get_parameters_schema"):
         try:
             params = tool.get_parameters_schema() or {}  # type: ignore

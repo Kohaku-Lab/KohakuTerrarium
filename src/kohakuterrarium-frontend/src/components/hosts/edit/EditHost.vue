@@ -15,6 +15,8 @@
       </div>
     </form>
 
+    <PageCode v-if="answer?.status === 'page' && id !== null" :url="host.url" @allowed="allowed" />
+
     <SavedToken v-if="host.token || answer?.status === 'token'" :label="t('hosts.token.label')" :hint="t('hosts.token.where')" :command="TOKEN_COMMAND" :saved="!!host.token" :wrong="answer?.status === 'token'" :test="saveToken" test-id="host-token" @forget="forget('token')" />
 
     <section v-if="caps?.multi_user?.enabled" class="flex flex-col gap-2" data-test="host-account">
@@ -45,11 +47,13 @@ import { computed, ref } from "vue"
 
 import LoginPane from "@/components/auth/LoginPane.vue"
 import SavedToken from "@/components/hosts/edit/SavedToken.vue"
+import PageCode from "@/components/hosts/fields/PageCode.vue"
 import { INPUT, LABEL, PRIMARY, SECONDARY, TOKEN_COMMAND } from "@/components/hosts/fields/styles"
 import { useHostWords } from "@/components/hosts/hostWords"
 import { useAuthStore } from "@/stores/auth"
 import { useHostsStore } from "@/stores/hosts"
 import { shownAddress } from "@/utils/hosts/address"
+import { forgetPage } from "@/utils/hosts/pairPage"
 import { probeHost } from "@/utils/hosts/probe"
 import { useI18n } from "@/utils/i18n"
 
@@ -81,6 +85,10 @@ function rename() {
   name.value = host.value.name
 }
 
+function allowed(pageKey) {
+  hosts.updateHost(props.id, { pageKey })
+  emit("changed")
+}
 async function saveToken(token) {
   const problem = hostProblem(await askWith({ token }))
   if (problem) return problem
@@ -108,6 +116,7 @@ async function logOut() {
   emit("changed")
 }
 function remove() {
+  forgetPage(host.value)
   hosts.removeHost(props.id)
   emit("removed")
 }

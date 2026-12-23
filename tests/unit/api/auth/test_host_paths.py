@@ -9,12 +9,13 @@ import ctypes
 import os
 import re
 import subprocess
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
 import fastapi.routing
 import pytest
-from fastapi import FastAPI, HTTPException, WebSocket, params
+from fastapi import FastAPI, HTTPException, Request, WebSocket, params
 from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketDenialResponse
 
@@ -36,8 +37,10 @@ from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.attach import files as files_routes
 from kohakuterrarium.api.ws.files import _AllowedChanges
+from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.packages import locations
-
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from tests.helpers.one_loop_client import one_loop_client
 
 ROUNDS = 4
@@ -413,25 +416,26 @@ class TestEveryRoute:
         assert _refused(client, *ask, {}, query) is (mode == "optional")
 
 
-async def test_a_creature_working_above_the_host_data_does_not_open_it(
-    host, monkeypatch
-):
+async def test_a_creature_working_above_the_host_data_does_not_open_it(host):
     (host.outside / "code" / "mine.txt").write_text("mine", encoding="utf-8")
-    agent = SimpleNamespace(
-        executor=SimpleNamespace(_working_dir=str(host.outside)), session_store=None
-    )
-    monkeypatch.setattr(
-        files_routes.scoped_files,
-        "_locate",
-        lambda *_: SimpleNamespace(agent=agent),
-    )
-    scope = {"session": "g", "creature": "c", "service": object, "files": None}
+    engine = await TestTerrariumBuilder().with_creature("c").build()
+    creature = engine.get_creature("c")
+    creature.agent.executor = SimpleNamespace(_working_dir=str(host.outside))
+    scope = {
+        "session": creature.graph_id,
+        "creature": "c",
+        "service": lambda: LocalTerrariumService(engine),
+        "files": None,
+    }
     secret = "host/config long name/users/2/sessions/s.kohakutr.v2"
-    for read in (files_routes.read_file, files_routes.read_file_raw):
-        with pytest.raises(HTTPException) as refused:
+    request = Request({"type": "http", "headers": []})
+    raw = partial(files_routes.read_file_raw, request, media=None)
+    for read in (files_routes.read_file, raw):
+        with pytest.raises(WorkspaceFileError) as refused:
             await read(path=secret, paths=HostPaths(ANN), **scope)
-        assert refused.value.status_code == 403
+        assert refused.value.code == "denied"
         await read(path=secret, paths=HostPaths(everything=True), **scope)
+        await read(path=secret, paths=HostPaths(BEN), **scope)
         await read(path="code/mine.txt", paths=HostPaths(ANN), **scope)
 
 

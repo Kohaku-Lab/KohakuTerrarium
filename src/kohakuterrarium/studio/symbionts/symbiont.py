@@ -1,0 +1,400 @@
+"""One Symbiont in the server that listens for it."""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from kohakuterrarium.core.turn import ReplyCapture
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.manage import letters
+from kohakuterrarium.studio.manage.caller import Caller, Outcome, Reach
+from kohakuterrarium.studio.manage.look import creature_state, cut
+from kohakuterrarium.studio.manage.manage import Manage
+from kohakuterrarium.studio.manage.send import speak
+from kohakuterrarium.studio.manage.targets import (
+    find_running,
+    members,
+    running,
+    saved_file,
+    session_name,
+    session_path,
+)
+from kohakuterrarium.studio.manage.watch.clock import Clock
+from kohakuterrarium.studio.manage.watch.watcher import Watcher
+from kohakuterrarium.studio.sessions.registry import session_pwd
+from kohakuterrarium.studio.symbionts.approvals import decide
+from kohakuterrarium.studio.symbionts.book import SymbiontBook
+from kohakuterrarium.studio.symbionts.messages import as_message, is_own
+from kohakuterrarium.studio.symbionts.record import Symbiont, SymbiontFolder
+from kohakuterrarium.studio.symbionts.tools import tools
+from kohakuterrarium.terrarium.guest.requests import WAIT_AT_MOST
+from kohakuterrarium.terrarium.guest.seat import LEAVES_AFTER as AWAY_AFTER
+from kohakuterrarium.terrarium.guest.talk import answer_text
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+DAY_S = 86400
+AGAIN_AFTER_ERROR_S = 60
+#: Contact is written to disk this often at most.
+_SAVE_EVERY_S = 60
+
+
+class SymbiontGoneError(Exception):
+    """It was sent away, or the engine it worked in was replaced."""
+
+
+class LivingSymbiont:
+    """Answers the requests of one outside agent and collects its news meanwhile."""
+
+    def __init__(
+        self,
+        service: Any,
+        folder: SymbiontFolder,
+        symbiont: Symbiont,
+        reach: Reach,
+        clock: Clock,
+    ) -> None:
+        self.symbiont = symbiont
+        self.folder = folder
+        self._service = service
+        self._engine = as_engine(service)
+        self._reach = reach
+        self._clock = clock
+        self._changed = asyncio.Event()
+        self._arrived = asyncio.Event()
+        self._gone = False
+        self._waiting = 0
+        self._saved_at = 0.0
+        self._loop_task: asyncio.Task | None = None
+        self._answers: set[asyncio.Task] = set()
+        # Answers it was handed: file, creature and text, as news would quote them.
+        self._answered: list[tuple[str, str, str]] = []
+        self._manage = Manage(service, reach)
+        self.watcher = Watcher(
+            service, self._engine, symbiont, clock.now, self._changed.set
+        )
+        self._book = SymbiontBook(service, folder, self.watcher, clock.now, self._add)
+
+    # Life
+
+    def start(self) -> None:
+        self.watcher.start()
+        self._loop_task = asyncio.create_task(
+            self._listen_on(), name=f"symbiont_{self.symbiont.id}"
+        )
+
+    async def stop(self) -> None:
+        """Stop listening in this process; whoever waits is told to come again."""
+        self._gone = True
+        self._announce()
+        tasks = [*self._answers, *([self._loop_task] if self._loop_task else [])]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        self.watcher.stop()
+        self.save()
+
+    async def _listen_on(self) -> None:
+        while True:
+            self._changed.clear()
+            now = self._clock.now()
+            try:
+                for entry in await self.watcher.read():
+                    self.hear(entry)
+                again = self.watcher.next_due() or now + DAY_S
+                if self._engine._shutting_down:
+                    again = now + AGAIN_AFTER_ERROR_S
+            except Exception:  # noqa: BLE001 - it goes on listening
+                logger.exception("News of a Symbiont failed", symbiont=self.name)
+                again = now + AGAIN_AFTER_ERROR_S
+            await self._clock.wait_until(again, self._changed)
+
+    # Who it is
+
+    @property
+    def name(self) -> str:
+        return self.symbiont.name
+
+    @property
+    def is_waiting(self) -> bool:
+        """Whether a message reaches it at once."""
+        return self._waiting > 0
+
+    @property
+    def is_here(self) -> bool:
+        """Whether it was heard of lately."""
+        silent = self._clock.now() - self.symbiont.state.last_seen
+        return self.is_waiting or silent <= AWAY_AFTER
+
+    def _seen(self) -> None:
+        now = self._clock.now()
+        self.symbiont.state.last_seen = now
+        if now - self._saved_at >= _SAVE_EVERY_S:
+            self.save()
+
+    def save(self) -> None:
+        self._saved_at = self._clock.now()
+        self.folder.save(self.symbiont)
+
+    # What comes in
+
+    def _add(self, entry: dict[str, Any]) -> dict[str, Any]:
+        entry = self.folder.timeline.append({"at": self._clock.now(), **entry})
+        self.save()
+        return entry
+
+    def _announce(self) -> None:
+        self._arrived.set()
+        self._arrived = asyncio.Event()
+
+    def hear(self, entry: dict[str, Any]) -> None:
+        """Take in one piece of news; one it had as an answer is left out."""
+        key = (entry.get("path"), entry.get("creature"), entry.get("text"))
+        if entry["kind"] == "ended" and key in self._answered:
+            self._answered.remove(key)
+            self.save()
+            return
+        self._add(entry)
+        if entry["kind"] == "stopped":
+            for item in self.folder.work.open():
+                if item.session_path == entry["path"]:
+                    self.folder.work.change(
+                        item.id,
+                        now=self._clock.now(),
+                        by="user",
+                        state="stopped_by_user",
+                    )
+        self._announce()
+
+    def user_says(self, text: str) -> dict[str, Any]:
+        """Words of the user from its page."""
+        if not text.strip():
+            raise InvalidRequestError("The message is empty.")
+        entry = self._add({"kind": "user", "wake": True, "text": text})
+        self.symbiont.state.read = max(self.symbiont.state.read, entry["seq"])
+        self._announce()
+        return entry
+
+    def user_read(self, seq: int) -> None:
+        """The user has looked at the timeline up to the entry ``seq``."""
+        last = min(seq, self.folder.timeline.last_seq)
+        if last > self.symbiont.state.read:
+            self.symbiont.state.read = last
+            self.save()
+
+    # What it asks for
+
+    async def handle(self, verb: str, body: dict[str, Any]) -> dict[str, Any]:
+        """Run one request; it counts as contact."""
+        handler = _VERBS.get(verb)
+        if handler is None:
+            raise InvalidRequestError(f"Unknown request {verb!r}.")
+        self._seen()
+        try:
+            return await handler(self, body)
+        finally:
+            self._seen()
+
+    def cursor(self) -> dict[str, int]:
+        """The point after everything that is in the timeline now."""
+        return {"seq": self.folder.timeline.last_seq}
+
+    async def _wait(self, body: dict[str, Any]) -> dict[str, Any]:
+        """What came after the cursor, as soon as something is worth waking for."""
+        cursor = body.get("cursor")
+        if not isinstance(cursor, dict):
+            raise InvalidRequestError("wait needs the point to read from.")
+        seq = int(cursor.get("seq") or 0)
+        timeout = min(float(body.get("timeout") or 0.0), WAIT_AT_MOST)
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout
+        self._waiting += 1
+        try:
+            while True:
+                arrived = self._arrived
+                if self._gone:
+                    raise SymbiontGoneError
+                found = [e for e in self.folder.timeline.after(seq) if not is_own(e)]
+                if any(e.get("wake") for e in found) or timeout <= 0:
+                    return {
+                        "messages": [as_message(e, self.name) for e in found],
+                        "cursor": self.cursor(),
+                    }
+                left = deadline - loop.time()
+                if left <= 0:
+                    # What wakes nobody stays unread for the next request.
+                    return {"messages": [], "cursor": cursor}
+                try:
+                    await asyncio.wait_for(arrived.wait(), left)
+                except asyncio.TimeoutError:
+                    continue
+        finally:
+            self._waiting -= 1
+
+    async def _read(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Its own timeline, or with ``at`` what was said in a session."""
+        last = body.get("last")
+        if at := str(body.get("at") or ""):
+            args = {"at": at, **({"last": last} if last else {})}
+            return _words(await self._run("kt_look", args))
+        entries, after = self.folder.timeline.after(0), body.get("after")
+        if after is not None:
+            entries = [e for e in entries if e["at"] > float(after)]
+        if last is not None:
+            entries = entries[-max(1, int(last)) :]
+        return {"messages": [as_message(e, self.name) for e in entries]}
+
+    async def _who(self, body: dict[str, Any]) -> dict[str, Any]:
+        service = self._service
+        sessions = [
+            {
+                "name": session_name(service, session_id),
+                "title": title,
+                "folder": session_pwd(service, session_id) or "",
+                "creatures": [
+                    {"name": c.name, "state": creature_state(c)}
+                    for c in members(service, session_id)
+                ],
+            }
+            for session_id, title in running(service).items()
+        ]
+        others = [n for n in letters.names(self._engine) if n != self.name]
+        return {
+            "you": {"name": self.name, "whole_kt": True},
+            "sessions": sessions,
+            "managers": others,
+        }
+
+    async def _send(self, body: dict[str, Any]) -> dict[str, Any]:
+        to, text = str(body.get("to") or "").strip(), str(body.get("text") or "")
+        if body.get("ask"):
+            return await self._ask(to, text)
+        outcome = await self._run("kt_send", {"to": to, "text": text})
+        return {**_words(outcome), "to": to}
+
+    async def _ask(self, to: str, text: str) -> dict[str, Any]:
+        """Write to one creature; its written answer comes back as a message."""
+        if not to or not text.strip():
+            raise InvalidRequestError("Say whom you ask, and what.")
+        target = await self._manage.targets.resolve(to)
+        creature = target.creature
+        if creature is None:
+            raise InvalidRequestError("Ask one creature, not a channel.")
+        reply = ReplyCapture()
+        await speak(self._engine, self._caller(), creature, text, reply)
+        asked = self._add(
+            {
+                "kind": "did",
+                "do": "asked",
+                "session": target.name,
+                "creature": creature.name,
+                "text": text,
+            }
+        )
+        task = asyncio.create_task(self._answer(target, reply, asked["seq"]))
+        self._answers.add(task)
+        task.add_done_callback(self._answers.discard)
+        return {"id": str(asked["seq"]), "to": f"{target.name}/{creature.name}"}
+
+    async def _answer(self, target: Any, reply: ReplyCapture, asked: int) -> None:
+        text = await answer_text(reply)
+        path = session_path(self._service, target.session_id)
+        name = target.creature.name
+        if path in self.symbiont.state.follows:
+            quoted = cut(text, self.symbiont.settings.quote_chars)
+            self._answered = [*self._answered, (path, name, quoted)][-20:]
+        self.hear(
+            {
+                "kind": "answer",
+                "wake": True,
+                "session": target.name,
+                "creature": name,
+                "text": text,
+                "reply_to": str(asked),
+            }
+        )
+
+    async def _listen(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Hear from a session, running or saved, or no more."""
+        name, on = str(body.get("channel") or "").strip(), bool(body.get("on"))
+        session_id = find_running(self._service, name)
+        path = session_path(self._service, session_id) if session_id else ""
+        if not path:
+            path = str(await saved_file(self._reach.session_dir, name) or "")
+        if not path:
+            raise NotFoundError(f"No session is called {name!r}.")
+        if on:
+            self.watcher.follow(path, always=True)
+        else:
+            self.watcher.unfollow(path)
+        self.save()
+        return {"session": name, "listening": on}
+
+    async def _decide(self, body: dict[str, Any]) -> dict[str, Any]:
+        to, allow = str(body.get("to") or ""), bool(body.get("allow"))
+        outcome = decide(self._service, self._caller(), to, allow)
+        self._note(outcome)
+        return _words(outcome)
+
+    async def _tools(self, body: dict[str, Any]) -> dict[str, Any]:
+        return {"tools": tools()}
+
+    async def _call(self, body: dict[str, Any]) -> dict[str, Any]:
+        args = body.get("args") or {}
+        if not isinstance(args, dict):
+            raise InvalidRequestError("The arguments of a tool are a JSON object.")
+        outcome = await self._run(str(body.get("tool") or ""), args)
+        return {"text": outcome.text, "failed": outcome.failed}
+
+    # How it acts
+
+    def _caller(self) -> Caller:
+        return Caller("symbiont", self.symbiont.id, self.name)
+
+    async def _run(self, tool: str, args: dict[str, Any]) -> Outcome:
+        if tool == "kt_send":
+            to, text = (str(args.get(key) or "").strip() for key in ("to", "text"))
+            if text and letters.write(self._engine, to, self.name, text):
+                outcome = Outcome(
+                    f"{to} has it.", did={"do": "wrote", "session": to, "text": text}
+                )
+                self._note(outcome)
+                return outcome
+        outcome = await self._manage.call(self._caller(), tool, args, book=self._book)
+        self._note(outcome)
+        return outcome
+
+    def _note(self, outcome: Outcome) -> None:
+        """Record what an operation changed; a change of a session in its words."""
+        if not outcome.did:
+            return
+        did = dict(outcome.did)
+        place = did.pop("at", "")
+        if place:
+            did |= {"place": place, "text": outcome.text}
+        self._add({"kind": "did", **did})
+
+
+def _words(outcome: Outcome) -> dict[str, Any]:
+    """The words of an operation that has a command of its own."""
+    if outcome.failed:
+        raise InvalidRequestError(outcome.text)
+    return {"text": outcome.text}
+
+
+_Handler = Callable[[LivingSymbiont, dict[str, Any]], Awaitable[dict[str, Any]]]
+_VERBS: dict[str, _Handler] = {
+    "who": LivingSymbiont._who,
+    "send": LivingSymbiont._send,
+    "wait": LivingSymbiont._wait,
+    "read": LivingSymbiont._read,
+    "listen": LivingSymbiont._listen,
+    "decide": LivingSymbiont._decide,
+    "tools": LivingSymbiont._tools,
+    "call": LivingSymbiont._call,
+}
+
+
+__all__ = ["AWAY_AFTER", "LivingSymbiont", "SymbiontGoneError"]

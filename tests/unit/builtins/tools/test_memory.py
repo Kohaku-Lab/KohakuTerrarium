@@ -1,14 +1,19 @@
-"""Unit tests for the ``notes`` tool and its former name ``scratchpad``."""
+"""Unit tests for the ``memory`` tool and its former name ``scratchpad``."""
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium.builtins.tools.memory import MemoryTool
 from kohakuterrarium.builtins.tools.scratchpad_tool import ScratchpadTool
-from kohakuterrarium.core.notes.model import CREATURE, USER
+from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
+from kohakuterrarium.core.memory.model import CREATURE, KEPT, TEAM, USER
 from kohakuterrarium.core.session import Session
+from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.llm.tools.build import tool_parameters
 from kohakuterrarium.modules.tool.base import ToolContext
+from tests.helpers.team import join_team
 
 
 @pytest.fixture
@@ -112,7 +117,9 @@ async def test_the_former_tool_works_on_the_same_notes(context, notes):
     assert await _call(tool, context, action="get", key="plan") == "x"
     assert await _call(tool, context, action="get", key="no") == "Key 'no' not found"
     assert await _call(tool, context, action="list") == "- plan"
-    assert "framework-private" in await _call(tool, context, action="get", key="__a__")
+    assert "kept for the framework" in await _call(
+        tool, context, action="get", key="__a__"
+    )
     assert "Key is required" in await _call(tool, context, action="set")
     assert "Unknown action" in await _call(tool, context, action="write")
     assert await _call(tool, context, action="delete", key="plan") == "Deleted 'plan'"
@@ -120,3 +127,97 @@ async def test_the_former_tool_works_on_the_same_notes(context, notes):
     await _call(tool, context, action="clear")
     assert len(notes) == 0
     assert context.session.scratchpad.get("skills.enabled") == "{}"
+
+
+@pytest.fixture
+def kept(context, notes, tmp_path):
+    agent = SimpleNamespace(
+        config=SimpleNamespace(name="a", memory={}, agent_path=None),
+        executor=SimpleNamespace(_working_dir=tmp_path),
+    )
+    quiet = KeptHost(changed=lambda *_: None, noticed=lambda *_: None)
+    agent.kept_notes = KeptNotes(agent, notes, quiet)
+    context.agent = agent
+    return agent.kept_notes
+
+
+async def test_a_note_is_kept_and_found_without_naming_the_place(context, notes, kept):
+    tool = MemoryTool()
+    keep = {"name": "build", "content": "uv", "where": "kept"}
+    said = await _call(tool, context, action="write", **keep)
+    assert said == "Saved kept note 'build'" and len(notes) == 0
+    said = await _call(tool, context, action="write", name="build", content="uv run")
+    assert said == "Saved kept note 'build'"
+    await _call(tool, context, action="edit", name="build", old="run", content="x")
+    assert await _call(tool, context, action="read", name="build") == "uv x"
+    await _call(tool, context, action="write", name="plan", content="one")
+    listed = await _call(tool, context, action="read")
+    assert "- build (kept, 4 characters" in listed and "- plan (3 char" in listed
+    assert "build" not in await _call(tool, context, action="read", where="session")
+    assert "plan" not in await _call(tool, context, action="read", where="kept")
+    said = await _call(tool, context, action="delete", name="build")
+    assert said == "Deleted kept note 'build'" and kept.current() == {}
+
+
+async def test_a_note_of_the_session_is_moved(context, notes, kept):
+    tool = MemoryTool()
+    await _call(tool, context, action="write", name="plan", content="one")
+    keep = {"name": "plan", "content": "two", "where": "kept"}
+    await _call(tool, context, action="write", **keep)
+    assert (notes.get("plan"), kept.get("plan").text) == (None, "two")
+
+
+async def test_a_kept_note_changed_by_someone_else_is_shown_first(context, kept):
+    tool = MemoryTool()
+    await kept.write("plan", "theirs", USER)
+    call = {"action": "write", "name": "plan", "content": "mine"}
+    said = await _call(tool, context, **call)
+    assert "the user changed kept note 'plan' after you last saw it" in said
+    assert "theirs" in said
+    assert await _call(tool, context, **call) == "Saved kept note 'plan'"
+
+
+async def test_a_place_that_is_not_there(context, notes):
+    tool = MemoryTool()
+    assert "Unknown place" in await _call(tool, context, action="read", where="x")
+    said = await _call(tool, context, action="read", where=KEPT)
+    assert "no kept notes here" in said
+    said = await _call(tool, context, action="write", name="a", content="x", where=TEAM)
+    assert said == "There is no team here. Use session"
+    context.agent = SimpleNamespace(config=SimpleNamespace(name="a"))
+    team = join_team(context.agent, notes)
+    said = await _call(tool, context, action="read", where="x")
+    assert not team.shared() and said == "Unknown place 'x'. Use session"
+
+
+async def test_a_team_note_is_found_before_a_kept_one(context, notes, kept):
+    team, tool = join_team(context.agent, notes, object()), MemoryTool()
+    await kept.write("plan", "kept", CREATURE)
+    notes.write("plan", "own", CREATURE)
+    share = {"name": "plan", "content": "shared", "where": TEAM}
+    assert await _call(tool, context, action="write", **share) == (
+        "Saved team note 'plan'"
+    )
+    assert (notes.get("plan"), kept.get("plan").text) == (None, "kept")
+    await _call(tool, context, action="edit", name="plan", old="shared", content="s")
+    assert await _call(tool, context, action="read", name="plan") == "s"
+    listed = await _call(tool, context, action="read")
+    assert "- plan (team, 1 char" in listed and "- plan (kept, 4 char" in listed
+    said = await _call(tool, context, action="delete", name="plan")
+    assert said == "Deleted team note 'plan'" and team.current() == {}
+
+
+def test_the_model_is_offered_a_team_only_while_it_has_one():
+    tool, registry = MemoryTool(), Registry()
+    registry.register_tool(tool)
+
+    def where():
+        return tool_parameters(registry, "memory")["properties"]["where"]
+
+    alone = where()
+    assert alone["enum"] == ["session", "kept"] and "team" not in str(alone)
+    tool.has_team = lambda: True
+    assert where()["enum"] == ["session", "team", "kept"]
+    assert "your team has the note too" in where()["description"]
+    tool.has_team = lambda: False
+    assert where() == alone

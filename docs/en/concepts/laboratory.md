@@ -22,10 +22,10 @@ node-targeted credentials) see the [Laboratory guide](../guides/laboratory.md).
 
 ## Two hierarchies, one mental model
 
-KohakuTerrarium runs in two modes; the layering is identical except
-for the network hop.
+Every server is the host of a laboratory. Whether it has workers makes no
+difference to the layering, except for the network hop.
 
-### Standalone
+### One computer
 
 ```
 user-facing UI (web / CLI / TUI / desktop)
@@ -35,16 +35,20 @@ user-facing UI (web / CLI / TUI / desktop)
    (catalog · identity · sessions · persistence · editors · attach)
       │
       ▼
+    MultiNodeTerrariumService   ← knows the nodes; here only `_host`
+      │
+      ▼
     Terrarium           ← runtime engine: graph, channels, hot-plug
       │
       ▼
     Creatures           ← the actual agents (LLM + tools + …)
 ```
 
-One process, no network, no Lab module imported. This is what
-`kt serve` boots by default.
+One process and no network: nothing listens for workers, and what a
+creature of this computer does waits for no other machine. This is what
+`kt serve` boots by default. `kt run` uses the engine directly.
 
-### Multi-node (lab-host + lab-clients)
+### With workers (`--mode lab-host` + lab-clients)
 
 ```
         ┌────────────────── HOST PROCESS ──────────────────┐
@@ -55,10 +59,11 @@ One process, no network, no Lab module imported. This is what
         │       │                                          │
         │       ▼                                          │
         │  MultiNodeTerrariumService                       │
-        │   (composes LocalTerrariumService + N remotes)   │
-        │       │                                          │
-        │       ▼                                          │
-        │  HostEngine (Lab L1–L4)                          │
+        │       │                     │                    │
+        │       ▼                     ▼                    │
+        │  node `_host`:        HostEngine (Lab L1–L4),    │
+        │  Terrarium,           one node per worker        │
+        │  Creatures                  │                    │
         └───────┬───────────────────────────────┬──────────┘
                 │ ws://host:8100                │
                 │                               │
@@ -86,12 +91,19 @@ Studio still calls one `TerrariumService` Protocol. Behind the
 Protocol, `MultiNodeTerrariumService` fans out and routes per-creature
 operations to the right node. Studio never imports the Lab.
 
-The host process can also run agents in a "coordination engine": a
-local Terrarium kept for cross-node channel routing and for hosting
-recipe-spawned creatures when no worker is targeted. Workers are
-identical processes (same `Terrarium` class, same adapters, same
-session store layout); their only configuration difference is that
-they connect outward instead of accepting connections.
+This computer is a node like the others, with the id `_host`: creatures
+run on it, and a team can span it and its workers. The service asks it
+directly instead of over the network. Workers run the same `Terrarium`
+class with the same session store layout; they connect outward instead of
+accepting connections.
+
+`laboratory/node/host.py:HostNode` holds what belongs to one host: the
+engine, the service, the connected workers and the copies of their
+sessions. A server without accounts has one. With
+[user accounts](../guides/authentication.md#layer-4-user-accounts) each
+account has its own, and two of them share nothing. `--mode lab-host` opens
+one address for the workers of all of them; the token a worker shows decides
+which host it joins.
 
 ## Why WebSocket
 
@@ -200,11 +212,12 @@ implementations satisfy it:
 - `RemoteTerrariumService`: packs the arguments into an APP request
   on `terrarium.runtime`, sends it, unpacks the response. One
   instance per connected worker.
-- `MultiNodeTerrariumService`: owns a `LocalTerrariumService` plus
-  one `RemoteTerrariumService` per worker, routes per-creature ops by
-  a `creature_id → home_node` registry, fans out global ops.
+- `MultiNodeTerrariumService`: owns a `LocalTerrariumService` for this
+  computer plus one `RemoteTerrariumService` per worker, routes
+  per-creature ops by a `creature_id → home_node` registry, fans out
+  global ops.
 
-In lab-host mode Studio holds the composite. Every Studio method that
+On a server Studio always holds the composite. Every Studio method that
 once called `engine.add_creature(...)` now calls
 `service.add_creature(..., on_node="worker-1")`. The hop disappears.
 
@@ -240,8 +253,20 @@ each worker keeps its own engine graph.
 
 Hot-plug works the same way: the service sends the new creature to the
 node it names. A creature spawned with `group_add_node` always runs on
-the node of the creature that spawned it, and the group tools change only
-the part of the graph on that node.
+the node of the creature that spawned it.
+
+The other group tools and the Drive tools cover the whole graph. A node knows
+only its own part, so it asks the host (`terrarium.group`). The host gathers the
+parts of the other nodes, applies the same rules as on one node, and has each
+node carry out its part. It answers a node only for the creatures that node runs.
+A graph on one node never asks the host.
+
+- While a node that a change needs is away, nothing changes and the answer says
+  since when. It is not carried out later either. A `group_send` message waits.
+- Without the host a creature still changes the part of its team on its own node.
+- When a node's part of a graph falls apart but creatures elsewhere still connect
+  the pieces, they stay one graph.
+- A Drive stays on the node of the creature it is assigned to.
 
 ## Sessions: mirrored by syncing events
 
@@ -473,7 +498,7 @@ Tested by `tests/integration/test_runtime_topology_resume.py`.
 | Scenario | Status |
 |----------|--------|
 | 1 creature on 1 worker | ✅ tested (journey 32d) |
-| Recipe-spawned multi-creature graph on coordination engine | ✅ uses standard `_resume_terrarium_into_engine` |
+| Recipe-spawned multi-creature graph on the host | ✅ uses standard `_resume_terrarium_into_engine` |
 | Cluster of N=2 workers, 1 creature each, cross-node bridged | ✅ tested (journey 32g / CF-6) |
 | Cluster of 3+ workers | ⚠ untested (same mechanism, just more members) |
 | Cluster with multiple creatures per worker | ⚠ untested but should work; each worker's resume rebuilds its own graph independently |
@@ -516,8 +541,8 @@ it follows the same "resolve on the node that runs it" rule as identity.
 
 Each worker owns its own `drive-settings.yaml` under its own
 `KT_CONFIG_DIR`. A worker constructs its `Terrarium` from *its local*
-Studio settings resolver at boot — the host's coordination engine is not
-the Drive home for worker creatures, and it stays Drive-disabled. A
+Studio settings resolver at boot; the host's settings hold for the
+creatures of the host only. A
 settings read/write carries a **target node**:
 
 ```text
@@ -560,10 +585,11 @@ Two invariants carry over from the rest of the Lab design:
   recipe doesn't redownload it.
 - **`terrarium.node`**: node operations. Studio asks them by name and
   they run on the node that hosts the creature, with the same code for
-  the local engine and for a worker: chat, terminal, file watching, and
-  the pages of plugins, tools and triggers. When a node is lost, the
-  WebSockets of its creatures close with code 1012 and the shells it ran
-  for the host end.
+  the local engine and for a worker: chat, terminal, reading and watching
+  files, sub-agent conversations, and the pages of plugins, tools and
+  triggers. When a node is lost, the WebSockets of its creatures close
+  with code 1012, a chat answer it was giving over HTTP ends with 503,
+  and the shells it ran for the host end.
 - Path-form `add_creature("./my-creature/")` is REJECTED if the
   worker's filesystem can't see the path. Use `studio.deploy` to
   push the bundle first, then spawn with the worker-side
@@ -590,7 +616,7 @@ fold happens in two places:
 | Term | Meaning |
 |------|---------|
 | **Lab / Laboratory** | the `kohakuterrarium.laboratory` package; the network layer. |
-| **Host** | the process running `kt serve start --mode lab-host`. Owns Studio + `HostEngine`. May also host agents via a coordination engine. |
+| **Host** | the process running `kt serve start --mode lab-host`. Owns Studio + `HostEngine`, and runs creatures itself as node `_host`. |
 | **Worker** | a process running `kt lab-client`. Hosts creatures, exposes them over Lab adapters. |
 | **Node** | a host or a worker; anyone speaking the Lab protocol. Addressed by `node_id` (`_host` or the client's `--name`). |
 | **Adapter** | a class implementing one or more APP namespaces (e.g. `TerrariumRuntimeAdapter` serves the `terrarium.runtime` namespace). |

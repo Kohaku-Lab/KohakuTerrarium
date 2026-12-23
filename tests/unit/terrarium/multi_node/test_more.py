@@ -3,8 +3,7 @@
 
 Reuses :class:`_FakeService` from the sibling ``test_multi_node_service``
 module by constructing the service via ``__new__`` and substituting
-fake *worker* services for ``_remotes``.  The lab-host runs no agents —
-there is no host-local service.
+fake *worker* services for ``_remotes``.
 """
 
 import asyncio
@@ -17,8 +16,7 @@ from kohakuterrarium.terrarium.multi_node import service as mns_mod
 from kohakuterrarium.terrarium.events import EventKind
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo, GraphTopology
 from kohakuterrarium.terrarium.multi_node.replication import (
-    drop_cross_sub,
-    find_channel_elsewhere,
+    graphs_with_channel,
     local_broadcast_adapter,
     record_cross_sub,
 )
@@ -26,6 +24,7 @@ from kohakuterrarium.terrarium.multi_node.replication import (
 # Re-import fakes from the sibling test module.
 from tests.unit.terrarium.multi_node.test_service import (
     _FakeService,
+    _give_adapter,
     _info,
     _make_service,
 )
@@ -341,8 +340,7 @@ class TestRoutingDelegates:
         assert delta.kind == "nothing"
 
     async def test_shutdown_leaves_the_workers_alone(self):
-        # The host runs no agent engine — shutdown() only stops sending and
-        # never reaches into workers (separate-process lifecycles).
+        # Workers end with the process they run in.
         svc = _make_service(remote_specs={"w1": []})
         await svc.shutdown()
         assert ("shutdown",) not in svc._remotes["w1"].calls
@@ -434,6 +432,39 @@ class TestRuntimeGraphSnapshot:
         out = await svc.runtime_graph_snapshot()
         assert out["graphs"][0]["name"] == "labelled"
         assert out["graphs"][0]["kind"] == "agent"
+
+    async def test_a_worker_graph_is_named_by_the_host_or_its_creature(self):
+        svc = _make_service()
+
+        def graph(graph_id, name, *creatures):
+            rows = [{"creature_id": n, "name": n, "is_root": r} for n, r in creatures]
+            return {"graph_id": graph_id, "name": name, "creatures": rows}
+
+        async def _snap():
+            return {
+                "version": 1,
+                "graphs": [
+                    graph("g1", "g1", ("a", True)),
+                    graph("g2", "g2", ("helper", False), ("lead", True)),
+                    graph("g3", "Own name", ("c", True)),
+                    graph("g4", "g4"),
+                ],
+            }
+
+        rem = _FakeService(node_id="w1")
+        rem.runtime_graph_snapshot = _snap
+        svc._remotes["w1"] = rem
+        svc.set_runtime_graph_meta_lookup(
+            lambda gid: {"name": "Meeting notes"} if gid == "g1" else {}
+        )
+        out = await svc.runtime_graph_snapshot()
+        names = {g["graph_id"]: g["name"] for g in out["graphs"]}
+        assert names == {
+            "g1": "Meeting notes",
+            "g2": "lead",
+            "g3": "Own name",
+            "g4": "g4",
+        }
 
 
 # ── chat + subscribe streaming ───────────────────────────────
@@ -569,40 +600,27 @@ class TestWireCreatureAndPolicies:
 
 
 class TestCrossSubBookkeeping:
-    def test_record_increments(self):
+    def test_a_subscription_is_recorded_once(self):
         svc = _make_service()
         record_cross_sub(svc, "a", "b", "g", "c")
         record_cross_sub(svc, "a", "b", "g", "c")
-        assert svc._cross_subs[("a", "b", "g", "c")] == 2
-
-    def test_drop_decrements_then_removes(self):
-        svc = _make_service()
-        record_cross_sub(svc, "a", "b", "g", "c")
-        record_cross_sub(svc, "a", "b", "g", "c")
-        drop_cross_sub(svc, "a", "b", "g", "c")
-        assert svc._cross_subs[("a", "b", "g", "c")] == 1
-        drop_cross_sub(svc, "a", "b", "g", "c")
-        assert ("a", "b", "g", "c") not in svc._cross_subs
-
-    def test_drop_missing_silent(self):
-        svc = _make_service()
-        drop_cross_sub(svc, "a", "b", "g", "c")  # no error
+        assert svc._cross_subs == {("a", "b", "g", "c"): 1}
 
 
 # ── local_broadcast_adapter ─────────────────────────────────
 
 
 class TestLocalBroadcastAdapter:
-    async def test_no_coordination_engine_returns_none(self):
-        # No coordination engine wired → no broadcast adapter.
+    async def test_without_an_engine_there_is_none(self):
+
         svc = _make_service()
-        assert svc._coordination_engine is None
+        assert svc.local is None
         out = await local_broadcast_adapter(svc)
         assert out is None
 
-    async def test_returns_adapter_from_coordination_engine(self):
+    async def test_returns_the_adapter_of_the_engine_here(self):
         svc = _make_service()
-        svc._coordination_engine = SimpleNamespace(_broadcast_adapter="adapter")
+        _give_adapter(svc, "adapter")
         out = await local_broadcast_adapter(svc)
         assert out == "adapter"
 
@@ -649,7 +667,7 @@ class TestCrossNodeChannelReplication:
             async def proxy_subscribe(self, **kw):
                 proxy_calls.append(kw)
 
-        svc._coordination_engine = SimpleNamespace(_broadcast_adapter=_FakeBcast())
+        _give_adapter(svc, _FakeBcast())
 
         await svc.wire_creature("g_b", "b", "my_channel", "listen")
 
@@ -691,7 +709,7 @@ class TestCrossNodeChannelReplication:
             async def proxy_subscribe(self, **kw):
                 proxy_calls.append(kw)
 
-        svc._coordination_engine = SimpleNamespace(_broadcast_adapter=_FakeBcast())
+        _give_adapter(svc, _FakeBcast())
 
         await svc.wire_creature("g_b", "b", "my_channel", "listen")
 
@@ -716,7 +734,7 @@ class TestCrossNodeChannelReplication:
         svc = _make_service()
         svc._remotes = {"w2": w2}
         svc._home = {"b": "w2"}
-        svc._coordination_engine = SimpleNamespace(_broadcast_adapter=object())
+        _give_adapter(svc, object())
 
         await svc.wire_creature("g_b", "b", "ghost", "listen")
 
@@ -754,7 +772,7 @@ class TestCrossNodeChannelReplication:
             async def proxy_subscribe(self, **kw):
                 proxy_calls.append(kw)
 
-        svc._coordination_engine = SimpleNamespace(_broadcast_adapter=_FakeBcast())
+        _give_adapter(svc, _FakeBcast())
 
         await svc.wire_creature("g_b", "b", "my_channel", "send")
 
@@ -767,7 +785,7 @@ class TestCrossNodeChannelReplication:
         assert sub["graph_id"] == "g_b"
         assert sub["channel"] == "my_channel"
 
-    async def test_find_channel_elsewhere_skips_excluded_node(self):
+    async def test_graphs_with_channel_skips_excluded_node(self):
         # Even if a worker hosts the channel, the helper must skip the
         # ``exclude`` node (the caller has already established absence
         # there).
@@ -780,14 +798,12 @@ class TestCrossNodeChannelReplication:
         svc = _make_service()
         svc._remotes = {"w1": w1}
         svc._cluster_links.add(frozenset({("w1", "g_a"), ("w2", "g_target")}))
-        out = await find_channel_elsewhere(svc, "X", exclude="w1", graph_id="g_target")
-        assert out is None
-        out2 = await find_channel_elsewhere(
-            svc, "X", exclude="other", graph_id="g_target"
-        )
-        assert out2 == ("w1", "g_a")
+        out = await graphs_with_channel(svc, "X", exclude="w1", graph_id="g_target")
+        assert out == []
+        out2 = await graphs_with_channel(svc, "X", exclude="other", graph_id="g_target")
+        assert out2 == [("w1", "g_a")]
 
-    async def test_find_channel_elsewhere_swallows_worker_failure(self):
+    async def test_graphs_with_channel_swallows_worker_failure(self):
         # A failed list_graphs / list_channels on one worker must not
         # break the search — keep looking on other workers.
         graph_a = GraphTopology(graph_id="g_a", creature_ids=set(), channels={})
@@ -805,10 +821,8 @@ class TestCrossNodeChannelReplication:
         svc = _make_service()
         svc._remotes = {"bad": broken, "w1": good}
         svc._cluster_links.add(frozenset({("w1", "g_a"), ("w2", "g_target")}))
-        out = await find_channel_elsewhere(
-            svc, "X", exclude="other", graph_id="g_target"
-        )
-        assert out == ("w1", "g_a")
+        out = await graphs_with_channel(svc, "X", exclude="other", graph_id="g_target")
+        assert out == [("w1", "g_a")]
 
 
 # ── cluster-graph view: cross-node connection = ONE graph in snapshot ─
@@ -949,10 +963,8 @@ class TestClusterGraphSnapshot:
         svc = _make_service()
         svc._remotes = {"w1": w1, "w2": w2}
         svc._home = {"a": "w1", "b": "w2"}
-        svc._coordination_engine = SimpleNamespace(
-            _broadcast_adapter=SimpleNamespace(
-                proxy_subscribe=AsyncMock(return_value=None)
-            )
+        _give_adapter(
+            svc, SimpleNamespace(proxy_subscribe=AsyncMock(return_value=None))
         )
 
         # Frontend passes the cluster's primary graph_id ("g_a") —
@@ -989,7 +1001,7 @@ class TestClusterGraphSnapshot:
             async def proxy_subscribe(self, **kw):
                 return None
 
-        svc._coordination_engine = SimpleNamespace(_broadcast_adapter=_FakeBcast())
+        _give_adapter(svc, _FakeBcast())
 
         await svc.wire_creature("g_b", "b", "my_channel", "listen")
 

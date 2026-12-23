@@ -13,58 +13,15 @@ from urllib.parse import quote
 
 import httpx
 
-from kohakuterrarium.cli.entry.ui import attach_cli
-from kohakuterrarium.cli.gem.chat import add_chat_commands, chat, connect, say_chat
+from kohakuterrarium.cli.gem.chat import chat, connect, say_chat
 from kohakuterrarium.cli.gem.server import Refused, as_json, ask, headers
 from kohakuterrarium.cli.serve_on_demand import ensure_server
-from kohakuterrarium.studio.gems.record.settings import RHYTHMS
+from kohakuterrarium.utils.deferred import deferred
+
+attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
 
 WAIT_S = 60
 _SWITCH = {"on": True, "true": True, "off": False, "false": False}
-
-
-def add_gem_subparser(subparsers: Any) -> None:
-    """Wire ``kt gem <subcommand>`` onto the top-level parser."""
-    parser = subparsers.add_parser(
-        "gem", help="Creatures that look after your whole KT and wake by themselves"
-    )
-    parser.add_argument(
-        "--json", action="store_true", help="Print what the server says"
-    )
-    sub = parser.add_subparsers(dest="gem_command")
-
-    sub.add_parser("list", help="All Gems, and when each wakes next")
-    new = sub.add_parser("new", help="Set up a Gem; it wakes at once")
-    new.add_argument("name")
-    new.add_argument("--for", dest="purpose", help="What it is for, in your words")
-    new.add_argument(
-        "--folder", action="append", dest="folders", help="A folder it looks after"
-    )
-    new.add_argument("--model", help="Model preset; default: your default model")
-    new.add_argument("--creature", help="Creature it is made from")
-    new.add_argument("--rhythm", choices=RHYTHMS, help="How its days run")
-
-    for name, about in (
-        ("show", "Its state and settings"),
-        ("open", "Talk to it in the terminal UI"),
-        ("wake", "Wake it now"),
-        ("remove", "Remove it, its list and its diary; sessions stay"),
-    ):
-        sub.add_parser(name, help=about).add_argument("gem")
-    rest = sub.add_parser("rest", help="Let it rest until the next morning")
-    rest.add_argument("gem")
-    rest.add_argument("--end", action="store_true", help="End the rest now")
-    diary = sub.add_parser("diary", help="What it did, newest first")
-    diary.add_argument("gem")
-    diary.add_argument("-n", type=int, default=10, help="How many entries")
-    work = sub.add_parser("work", help="Its list; with words: a new entry")
-    work.add_argument("gem")
-    work.add_argument("what", nargs="*")
-    work.add_argument("--wake", help="When, such as 'daily 08:30'")
-    add_chat_commands(sub)
-    change = sub.add_parser("set", help="Change a setting: key=value ...")
-    change.add_argument("gem")
-    change.add_argument("values", nargs="+", metavar="key=value")
 
 
 def gem_cli(args: argparse.Namespace) -> int:
@@ -255,4 +212,4 @@ _SAY = {
 }
 
 
-__all__ = ["add_gem_subparser", "gem_cli"]
+__all__ = ["gem_cli"]

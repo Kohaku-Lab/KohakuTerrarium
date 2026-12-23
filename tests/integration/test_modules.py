@@ -1449,15 +1449,17 @@ class TestModulesIntegration:
             assert agent.controller.conversation.get_image_count() == 0
 
             # ── SubAgentConfig data surface (real config objects) ──
-            # An explicit system_prompt is a full override — load_prompt
-            # returns it verbatim even when extra_prompt is also set.
+            # An explicit system_prompt replaces the default text; the extra
+            # instructions follow either of them.
             override_cfg = SubAgentConfig(
                 name="ovr",
                 system_prompt="EXPLICIT OVERRIDE PROMPT",
-                extra_prompt="should-not-append",
+                extra_prompt="ALSO THIS.",
             )
-            assert override_cfg.load_prompt() == "EXPLICIT OVERRIDE PROMPT"
-            # With no system_prompt, the base default + extra are composed.
+            assert override_cfg.load_prompt() == (
+                "EXPLICIT OVERRIDE PROMPT\n\n"
+                "## Additional Instructions\n\nALSO THIS."
+            )
             extra_cfg = SubAgentConfig(name="helper", extra_prompt="BE CONCISE.")
             composed = extra_cfg.load_prompt()
             assert composed.startswith("You are a helper sub-agent.")
@@ -3251,7 +3253,10 @@ class TestModulesIntegration:
             assert "root.items: unknown prop for accordion" in request
             assert "root.title: is required" in request
             repair = request.split("[inline UI]", 1)[1]
-            assert "- `accordion`: title*: text; open: bool; children" in repair
+            assert (
+                "- `accordion`: title*: text; open: bool; date: text; children"
+                in repair
+            )
             assert "<text>" in repair and "</accordion>" in repair
             assert "- `chart`" not in repair and "- `number`" not in repair
             assert "- block 1:" not in request

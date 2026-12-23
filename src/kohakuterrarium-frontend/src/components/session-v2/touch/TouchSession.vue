@@ -14,6 +14,7 @@
       </template>
       <template v-if="room.sideways.value" #actions><StripBar top :waiting="waiters" /></template>
     </TouchHeader>
+    <MachineNotice v-if="machine && !room.keyboard.value" strip :machine="machine" :session-name="sessionName" />
     <div class="flex-1 min-h-0 relative overflow-hidden">
       <ChatTab class="absolute inset-0">
         <template #above="{ atEnd, find }">
@@ -30,20 +31,22 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import MachineNotice from "@/components/cluster/away/MachineNotice.vue"
 import CreatureMark from "@/components/common/CreatureMark.vue"
 import ChatTab from "@/components/session-v2/chat/ChatTab.vue"
 import { conversationRows } from "@/components/session-v2/model/phone/phoneModel"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
+import { rosterPending } from "@/components/session-v2/model/sessionModel"
 import { useSessionDrives } from "@/components/session-v2/model/useSessionDrives"
+import { useSessionWaits } from "@/components/session-v2/model/useSessionWaits"
 import StripBar from "@/components/session-v2/touch/StripBar.vue"
 import TouchLayers from "@/components/session-v2/touch/TouchLayers.vue"
 import ApprovalDock from "@/components/session-v2/touch/ask/ApprovalDock.vue"
-import { asksOf, waitersOf } from "@/components/session-v2/touch/model/asks"
+import { waitersOf } from "@/components/session-v2/touch/model/asks"
 import { sessionState, stateLine } from "@/components/session-v2/touch/model/inside"
 import { useSessionRoom } from "@/components/session-v2/touch/useSessionRoom"
 import TouchHeader from "@/components/shell/touch/TouchHeader.vue"
 import { waitLine } from "@/components/shell/touch/waiting/approval"
-import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { useSessionTitle } from "@/composables/useSessionTitle"
 import { useShellKind } from "@/composables/useShellKind"
 import { useTouchBack } from "@/nav/useTouchBack"
@@ -55,22 +58,23 @@ import { useI18n } from "@/utils/i18n"
  * waits. The name and the jar open all that is inside the session; everything
  * opened from there lies over the chat, which stays as it is.
  */
+defineProps({ machine: { type: Object, default: null }, sessionName: { type: String, default: "" } })
 defineEmits(["stop"])
 
 const ctx = useSessionV2()
 const { t } = useI18n()
 const room = useSessionRoom()
-const waiting = useWaiting()
 const { back, alone } = useTouchBack()
 const { columns } = useShellKind()
-const title = useSessionTitle({ target: () => ctx.instanceId.value })
+const title = useSessionTitle({ target: () => ctx.instanceId.value, given: () => [ctx.instance.value?.config_name, ctx.instance.value?.creatures?.[0]?.name] })
 useSessionDrives(ctx, { poll: true })
 
 const askingKey = ref("")
-const asks = computed(() => asksOf(waiting.items.value, ctx.sessionId.value, ctx.instanceId.value))
+const { asks } = useSessionWaits(ctx)
 const waiters = computed(() => waitersOf(asks.value))
 const rows = computed(() => conversationRows(ctx.instance.value, ctx.chat))
-const state = computed(() => sessionState(rows.value))
-const name = computed(() => title.label.value || ctx.instance.value?.config_name || ctx.instance.value?.creatures?.[0]?.name || ctx.instanceId.value)
-const line = computed(() => (asks.value.length ? waitLine(asks.value[0], name.value, t) : t(...stateLine(rows.value))))
+const away = computed(() => ctx.instance.value?.status === "away")
+const state = computed(() => (away.value ? "away" : sessionState(rows.value)))
+const name = title.name
+const line = computed(() => (asks.value.length ? waitLine(asks.value[0], name.value, t) : away.value ? t("machine.awayShort") : rosterPending(ctx.instance.value) ? t("touch.session.loading") : t(...stateLine(rows.value))))
 </script>

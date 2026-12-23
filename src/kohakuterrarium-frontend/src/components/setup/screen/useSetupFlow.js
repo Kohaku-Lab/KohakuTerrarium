@@ -9,7 +9,7 @@ import { openFirstSession, openTutorial, errorOf } from "@/components/setup/sess
 import { changed, requestFor, sameComputer } from "@/components/setup/screen/requests"
 import { useAttempt } from "@/components/setup/screen/useAttempt"
 import { keepView, setup } from "@/components/setup/state"
-import { useClusterStore } from "@/stores/cluster"
+import { useAuditStore } from "@/stores/audit"
 import { useHostsStore } from "@/stores/hosts"
 import { useLocaleStore } from "@/stores/locale"
 import { openSettingsSection } from "@/stores/settingsNav"
@@ -18,7 +18,6 @@ import { setupAPI } from "@/utils/setupApi"
 
 /** `again` begins with the model although one is connected. */
 export function useSetupFlow({ again = false } = {}) {
-  const cluster = useClusterStore()
   const view = computed(() => setup.view)
   const guest = computed(() => view.value?.audience === "guest")
   const stage = ref("model")
@@ -89,8 +88,7 @@ export function useSetupFlow({ again = false } = {}) {
   }
 
   /** A creature that came with the connection is the one to begin with. */
-  const asksHowToBegin = () =>
-    view.value.fresh && view.value.model && !creature && !cluster.isCluster
+  const asksHowToBegin = () => view.value.fresh && view.value.model && !creature
 
   const pick = (source, value) => attempt.run(requestFor(source, { value, same }))
 
@@ -116,10 +114,17 @@ export function useSetupFlow({ again = false } = {}) {
       const approvals = await setupAPI.approvals(choice)
       keepView({ ...view.value, approvals })
       afterModel()
+      if (choice === "free") void useAuditStore().accept("approvals.off")
     })
 
   const start = (choice) =>
-    choice === "tutorial" ? tutorial() : guarded(choice || "start", () => openFirstSession(choice))
+    choice === "tutorial" ? tutorial() : guarded(choice || "start", () => begin(choice))
+
+  async function begin(choice) {
+    await openFirstSession(choice)
+    // The package it brings is the one KT recommends.
+    if (choice === "ready") void useAuditStore().accept("packages.full_access")
+  }
 
   const tutorial = (options) => guarded("tutorial", () => openTutorial(options))
 
@@ -153,7 +158,6 @@ export function useSetupFlow({ again = false } = {}) {
     remote,
     attempt,
     beginning,
-    canStart: computed(() => !cluster.isCluster),
     open,
     search,
     pick,

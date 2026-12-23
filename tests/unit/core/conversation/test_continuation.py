@@ -1435,10 +1435,10 @@ async def test_running_job_keeps_same_view_and_rejects_history_change(
             if cancelled
             else f"[Tool {job_id} completed]\nRESULT_reviewbg"
         )
-        assert completion == (
-            f"{feedback}\n\nsame view after completion"
-            if launch == "declared"
-            else f"same view after completion\n\n{feedback}"
+        assert completion == feedback
+        assert _non_system_prefix(provider.call_log[-1])[-1] == (
+            "user",
+            "same view after completion",
         )
         assert agent._active_handles == {}
         assert agent.executor.get_running_jobs() == []

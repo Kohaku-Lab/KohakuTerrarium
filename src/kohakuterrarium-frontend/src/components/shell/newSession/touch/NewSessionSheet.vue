@@ -16,7 +16,7 @@
 
     <ChipRow :title="t('touch.new.who')" :chips="who" :picked="configPath" :more="t('touch.new.all')" :empty="loading ? t('touch.session.loading') : t('touch.new.pickWho')" :disabled="starting" test-id="new-who" @pick="pickWho" @more="open('who')" />
     <ChipRow :title="t('touch.new.where')" :chips="folders" :picked="pwd" :more="t('touch.new.folder')" :empty="t('touch.session.loading')" :disabled="starting" test-id="new-where" @pick="(chip) => setPwd(chip.path)" @more="open('folder')" />
-    <SitePicker v-model="onNode" class="px-4 pt-3 !text-sm" :label="t('cluster.spawn.label')" :execution-target="kind === 'creature'" />
+    <SitePicker v-model="onNode" class="px-4 pt-3 !text-sm" :label="t('cluster.spawn.label')" execution-target />
 
     <div class="kt-v2-line mt-3 border-t">
       <label v-if="naming" class="min-h-[52px] flex items-center gap-3 px-4">
@@ -48,7 +48,6 @@ import FolderSheet from "@/components/shell/newSession/touch/FolderSheet.vue"
 import WhoSheet from "@/components/shell/newSession/touch/WhoSheet.vue"
 import { folderChips, whoChips } from "@/components/shell/newSession/touch/choices"
 import { useNewSession } from "@/components/shell/newSession/useNewSession"
-import { useClusterStore } from "@/stores/cluster"
 import { configAPI, sessionAPI } from "@/utils/api"
 import { useI18n } from "@/utils/i18n"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
@@ -71,7 +70,6 @@ const DRAFT_KEY = "kt.newSession.draft"
 const ROW = "w-full min-h-[52px] flex items-center gap-3 px-4 text-left text-[15.5px] text-warm-800 dark:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800 disabled:opacity-50"
 
 const { t } = useI18n()
-const cluster = useClusterStore()
 const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd })
 const { mode: kind, name, namePlaceholder, onNode, pwd, nodeProjects, configPath, starting, error, canSubmit, choose, setPwd } = session
 
@@ -94,7 +92,7 @@ const labels = computed(() => ({
 }))
 
 // On another machine only packages are sure to be the same.
-const usable = (start) => !cluster.isCluster || start?.configPath?.startsWith("@")
+const usable = (start) => onNode.value === "_host" || start?.configPath?.startsWith("@")
 const who = computed(() =>
   whoChips({
     picked: configPath.value ? { configPath: configPath.value, kind: kind.value } : null,

@@ -117,6 +117,9 @@ it("changes who is heard in a place, and what the place is for", async () => {
   expect(sent()[3]).toEqual({ everybody: true })
   await part("gem-chat-collect").setValue("3")
   expect(sent()[3]).toEqual({ collect_seconds: 3 })
+  await part("gem-chat-collect").setValue("")
+  expect(sent()[3]).toEqual({ collect_seconds: null })
+  expect(part("gem-chat-collect").element.value).toBe("10")
   const calls = gems.changePlace.mock.calls.length
   await part("gem-chat-group").trigger("click")
   expect(gems.changePlace.mock.calls).toHaveLength(calls)

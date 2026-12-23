@@ -11,6 +11,7 @@ from kohakuterrarium.bootstrap import agent_init
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import model as am
+from kohakuterrarium.core.agent import model_name
 from kohakuterrarium import Agent, Terrarium
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.agent.history.compact import AgentCompactMixin
@@ -19,6 +20,15 @@ from kohakuterrarium.core.agent.history.selection import (
     restore_selections,
 )
 from kohakuterrarium.core.agent.model import AgentModelMixin
+from kohakuterrarium.laboratory.identity_cache import IdentityCache
+from kohakuterrarium.llm.codex.auth import CodexTokens
+from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.llm.profiles.api_keys import (
+    PROVIDER_KEY_MAP,
+    clear_api_key_resolver,
+    register_api_key_resolver,
+    save_api_key,
+)
 from kohakuterrarium.llm.profiles.backends import save_yaml_store
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.profiles.types import ModelIdentity
@@ -355,15 +365,19 @@ class TestLLMIdentifier:
         assert a.llm_identifier() == "cached/id"
 
     def test_resolved_via_profile_when_empty(self, monkeypatch):
-        monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: _OPENAI)
-        monkeypatch.setattr(am, "profile_to_identifier", lambda p: "resolved/id")
+        monkeypatch.setattr(
+            model_name, "resolve_controller_llm", lambda *a, **k: _OPENAI
+        )
+        monkeypatch.setattr(
+            model_name, "profile_to_identifier", lambda p: "resolved/id"
+        )
         a = _build_agent(llm_profile="x")
         assert a.llm_identifier() == "resolved/id"
         # Cached now.
         assert a._llm_identifier == "resolved/id"
 
     def test_falls_back_to_llm_model_when_unresolvable(self, monkeypatch):
-        monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: None)
+        monkeypatch.setattr(model_name, "resolve_controller_llm", lambda *a, **k: None)
         a = _build_agent()
         a.llm.model = "raw-name"
         assert a.llm_identifier() == "raw-name"
@@ -375,12 +389,70 @@ class TestLLMIdentifier:
             captured["data"] = data
             return None
 
-        monkeypatch.setattr(am, "resolve_controller_llm", fake_resolve)
+        monkeypatch.setattr(model_name, "resolve_controller_llm", fake_resolve)
         a = _build_agent()
         a._llm_selector = "override/profile"
         a.llm.model = "fallback"
         a.llm_identifier()
         assert captured["data"]["llm"] == "override/profile"
+
+
+class TestNoModel:
+    """An agent without a model takes the first one that can be found."""
+
+    @pytest.fixture
+    def agent(self):
+        agent = _build_agent(identifier="")
+        agent.llm.model = ""
+        # Twice: the second look must not settle for what the first one missed.
+        assert (agent.llm_identifier(), agent.llm_identifier()) == ("", "")
+        return agent
+
+    @staticmethod
+    def _consent():
+        login = login_consent.login_path(login_consent.CODEX_CLI)
+        login.parent.mkdir(parents=True, exist_ok=True)
+        login.write_text('{"tokens": {"access_token": "t"}}', encoding="utf-8")
+        login_consent.allow(login_consent.CODEX_CLI)
+
+    @pytest.mark.parametrize(
+        ("change", "provider"),
+        [
+            (lambda: save_api_key("openai", "k"), "openai"),
+            (
+                lambda: save_yaml_store(
+                    {"default_model": "anthropic/claude-sonnet-5.6"}
+                ),
+                "anthropic",
+            ),
+            (lambda: TestNoModel._consent(), "codex"),
+            (lambda: CodexTokens(access_token="t", refresh_token="r").save(), "codex"),
+        ],
+        ids=["key", "profile", "consent", "login"],
+    )
+    def test_what_a_model_is_found_by_is_seen_at_once(self, agent, change, provider):
+        change()
+        assert agent.llm_identifier().partition("/")[0] == provider
+
+    def test_a_key_in_the_environment_is_seen_at_once(self, agent, monkeypatch):
+        monkeypatch.setenv(PROVIDER_KEY_MAP["openai"], "k")
+        assert agent.llm_identifier().startswith("openai/")
+
+    async def test_a_key_of_the_host_comes_and_goes(self, agent):
+        async def answer(**_kwargs):
+            return {"key": "k"}
+
+        cache = IdentityCache(types.SimpleNamespace(request=answer))
+        register_api_key_resolver(cache.sync_api_key)
+        try:
+            assert agent.llm_identifier() == ""
+            assert await cache.get_api_key("openai") == "k"
+            assert agent.llm_identifier().startswith("openai/")
+            agent._llm_identifier = ""
+            cache.invalidate(kind="key")
+            assert agent.llm_identifier() == ""
+        finally:
+            clear_api_key_resolver()
 
 
 class TestContextSelectionRoundTrip:

@@ -6,6 +6,7 @@ The adapter supports history, search, store discovery, and adoption of a
 
 import asyncio
 import os
+import shutil
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
@@ -24,6 +25,7 @@ from kohakuterrarium.session.occupancy.mutation import (
 from kohakuterrarium.session.readonly.ends import has_more_than
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.images import MissingResumeImagesError
+from kohakuterrarium.session.resume.staged import STAGING_FOLDER
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.fork import new_child_id
 from kohakuterrarium.session.store.identity import new_conversation_id
@@ -41,6 +43,8 @@ from kohakuterrarium.terrarium.resume.workspace import (
     preflight_workspace_resume,
 )
 from kohakuterrarium.terrarium.service.limited import received
+from kohakuterrarium.terrarium.service.node.jobs import jobs_of
+from kohakuterrarium.terrarium.service.node.registry import NodeOperation
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -58,7 +62,7 @@ def _transfer_path(engine: Terrarium, raw_path: object) -> Path:
     if not isinstance(raw_path, str) or not raw_path:
         raise ValueError("session_path is required")
     path = Path(raw_path).expanduser().resolve(strict=False)
-    transfer_root = resolve_in_scope("config://", "resume", engine)
+    transfer_root = resolve_in_scope("config://", STAGING_FOLDER, engine)
     try:
         path.relative_to(transfer_root)
     except ValueError as exc:
@@ -73,6 +77,13 @@ def _transfer_path(engine: Terrarium, raw_path: object) -> Path:
 def _transfer_family(path: Path) -> list[Path]:
     """Explicit SQLite family for a transferred ``.kohakutr`` file."""
     return [path, Path(f"{path}-wal"), Path(f"{path}-shm")]
+
+
+def _remove_staging(engine: Terrarium, path: Path) -> None:
+    """Remove the folder made for the copy at ``path``, with its artifacts."""
+    root = resolve_in_scope("config://", STAGING_FOLDER, engine)
+    if path.parent.parent == root:
+        shutil.rmtree(path.parent, ignore_errors=True)
 
 
 def _unlink_transfer_family(path: Path) -> None:
@@ -108,6 +119,8 @@ class TerrariumSessionAdapter:
         self._session_attacher = session_attacher
         self._node = lab_node
         self._resume_tokens: dict[str, tuple[str, str, float]] = {}
+        # Resume token → job, while the job runs.
+        self._resuming: dict[str, str] = {}
         lab_node.register_app_extension(self.NAMESPACE, self._dispatch)
         logger.info("lab adapter registered", namespace=self.NAMESPACE)
 
@@ -116,15 +129,24 @@ class TerrariumSessionAdapter:
         logger.info("lab adapter detached", namespace=self.NAMESPACE)
 
     async def _dispatch(self, msg: AppMessage) -> dict[str, Any]:
+        return await self._answered(msg.type, self._received(msg))
+
+    async def _received(self, msg: AppMessage) -> dict[str, Any]:
+        with received(msg.type, msg.body or {}) as type_:
+            return await self._handle(replace(msg, type=type_))
+
+    async def _answered(
+        self, what: str, work: Awaitable[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """What ``work`` answers; an error it raises is an answer too."""
         try:
-            with received(msg.type, msg.body or {}) as type_:
-                return await self._handle(replace(msg, type=type_))
+            return await work
         except KeyError as e:
             return {"error": {"kind": "not_found", "message": str(e)}}
         except ValueError as e:
             return {"error": {"kind": "invalid", "message": str(e)}}
         except Exception as e:  # pragma: no cover - defensive
-            logger.exception("terrarium.session handler failed: %s", msg.type)
+            logger.exception("terrarium.session handler failed: %s", what)
             return {"error": {"kind": "session", "message": str(e)}}
 
     async def _handle(self, msg: AppMessage) -> dict[str, Any]:
@@ -280,7 +302,8 @@ class TerrariumSessionAdapter:
         """Stop a session that was resumed on another worker, named ``resumed_on``.
 
         ``known`` counts the events that worker started with. What this copy has
-        beyond them becomes a saved session of its own, named after ``label``.
+        beyond them becomes a saved session of its own, kept from ``label``. ``title``
+        is what the user calls the session.
         """
         graph_id = str(body.get("graph_id") or "")
         store = self._engine._session_stores.get(graph_id)
@@ -300,11 +323,12 @@ class TerrariumSessionAdapter:
         meta = await asyncio.to_thread(read_session_meta, store.path)
         copy_id = new_child_id(graph_id)
         now = datetime.now(timezone.utc).isoformat()
-        name = name_in_meta(meta, graph_id)
+        name = body.get("title") or name_in_meta(meta, graph_id)
+        label = body.get("label") or "copy"
         changes = {
             "session_id": copy_id,
             "conversation_id": new_conversation_id(),
-            "name": f"{name} ({body.get('label') or 'copy'})",
+            "name": f"{name} ({label})",
             "status": "paused",
             "conversation_open": False,
             "lineage": {
@@ -313,6 +337,7 @@ class TerrariumSessionAdapter:
                     "parent_session_id": graph_id,
                     "fork_point": None,
                     "fork_created_at": now,
+                    "kept_from": label,
                 },
             },
         }
@@ -328,6 +353,7 @@ class TerrariumSessionAdapter:
         path = _transfer_path(self._engine, body.get("session_path"))
         self._reject_active_transfer(path)
         _unlink_transfer_family(path)
+        _remove_staging(self._engine, path)
         return {"ok": True, "session_path": str(path)}
 
     async def _dispatch_delete_transfer(self, body: dict[str, Any]) -> dict[str, Any]:
@@ -343,6 +369,7 @@ class TerrariumSessionAdapter:
             self._reject_active_transfer(path)
             for candidate in family:
                 candidate.unlink(missing_ok=True)
+            _remove_staging(self._engine, path)
 
         await run_admitted_mutation(
             lambda: acquire_family(family, "delete_transfer"), mutate
@@ -387,6 +414,8 @@ class TerrariumSessionAdapter:
                 raise ValueError("path rollback requires resume_token")
             transfer_path = _transfer_path(self._engine, requested_path)
             requested_path = str(transfer_path)
+            if token in self._resuming:
+                await jobs_of(self._engine).cancel(self._resuming[token])
             graph_id = self._resolve_resume_token(token, transfer_path)
             if not graph_id:
                 return await self._dispatch_delete_transfer(
@@ -501,7 +530,11 @@ class TerrariumSessionAdapter:
         raise ValueError("remove is unsupported; use rollback_resume")
 
     async def _op_resume(self, body: dict[str, Any]) -> dict[str, Any]:
-        """Adopt a session file already present on the worker."""
+        """Adopt a session file already present on the worker.
+
+        With ``as_job`` the answer is the job that does it, and the result of the job
+        is what this would have answered.
+        """
         scope = body.get("scope")
         rel = body.get("rel")
         if isinstance(scope, str) and scope:
@@ -533,6 +566,15 @@ class TerrariumSessionAdapter:
             raise ValueError("graph_id must be a string")
         if not local.exists():
             raise FileNotFoundError(f"no .kohakutr at {str(local)!r}")
+        if not body.get("as_job"):
+            return await self._adopt(local, body)
+        job = jobs_of(self._engine).start(self, _RESUME, {"local": local, "body": body})
+        if resume_token is not None:
+            self._resuming[resume_token] = job.job_id
+        return {"job": job.snapshot()}
+
+    async def _adopt(self, local: Path, body: dict[str, Any]) -> dict[str, Any]:
+        """Run the session of ``local`` here, as ``body`` asks for it."""
         if self._prepare_model is not None:
             for selector in dict.fromkeys(body.get("models") or ()):
                 await self._prepare_model(selector)
@@ -542,16 +584,17 @@ class TerrariumSessionAdapter:
                 sid = await self._engine.adopt_session(
                     local,
                     pwd=body.get("pwd_override"),
-                    workspace_overrides=workspace_overrides,
+                    workspace_overrides=body.get("workspace_overrides"),
                     llm=body.get("llm"),
                     missing_images=body.get("missing_images", "warn"),
                     image_repair_confirmation=body.get("image_repair_confirmation"),
-                    graph_id=graph_id,
+                    graph_id=body.get("graph_id"),
                     closed_members=body.get("closed_members") or (),
                 )
         except MissingResumeImagesError as exc:
             return {"missing_resume_images": exc.report.detail()}
-        if isinstance(resume_token, str):
+        resume_token = body.get("resume_token")
+        if resume_token is not None:
             self._remember_resume_token(resume_token, sid, local)
         store = getattr(self._engine, "_session_stores", {}).get(sid)
         meta = store.load_meta() if store is not None else {}
@@ -583,5 +626,20 @@ class TerrariumSessionAdapter:
             raise KeyError(f"no live session store for {session_id!r}")
         return store
 
+
+async def _resume_job(
+    adapter: TerrariumSessionAdapter,
+    *,
+    progress: Callable[..., None],
+    local: Path,
+    body: dict[str, Any],
+) -> dict[str, Any]:
+    try:
+        return await adapter._answered("resume", adapter._adopt(local, body))
+    finally:
+        adapter._resuming.pop(body.get("resume_token"), None)
+
+
+_RESUME = NodeOperation("sessions.resume", _resume_job, job=True)
 
 __all__ = ["TerrariumSessionAdapter"]

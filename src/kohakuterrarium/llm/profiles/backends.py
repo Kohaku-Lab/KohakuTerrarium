@@ -13,6 +13,7 @@ from collections.abc import Hashable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import replace
+from functools import partial
 from itertools import chain
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,7 @@ from kohakuterrarium.llm.profiles.backend_registry import (
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -133,16 +135,14 @@ class _ProfileLoader(yaml.SafeLoader):
         return node
 
 
+_store_file = ParsedFile(yaml.safe_load)
+_strict_store_file = ParsedFile(partial(yaml.load, Loader=_ProfileLoader))
+
+
 def _read_yaml_store(*, strict: bool) -> dict[str, Any]:
     path = _profiles_path()
     try:
-        # Release the handle before parsing so a Windows writer can replace it.
-        content = path.read_text(encoding="utf-8")
-        data = (
-            yaml.load(content, Loader=_ProfileLoader)
-            if strict
-            else yaml.safe_load(content)
-        )
+        data = (_strict_store_file if strict else _store_file).read(path)
         if data is None:
             return {}
         if not isinstance(data, dict):

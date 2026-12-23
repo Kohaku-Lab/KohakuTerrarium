@@ -107,7 +107,7 @@ class TestArtifactPathRoute:
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
         app = _app()
         app.state.auth_config = AuthConfig(multi_user="required")
-        app.state.engine_pool = object()
+        app.state.scopes = object()
         app.dependency_overrides[get_optional_user] = lambda: None
         response = TestClient(app).get("/sessions/sess/artifact-path/cat.png")
         assert response.status_code == 401

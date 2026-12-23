@@ -6,16 +6,19 @@ helpers transform service link state and caller-provided metadata without owning
 session lifecycle state.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.external.access import normalize_capabilities
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.node.sessions.here import creatures_here
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.sessions.cluster.members import saved_member
 from kohakuterrarium.studio.sessions.handles import SessionListing
-from kohakuterrarium.studio.sessions.remote_meta import own_name
+from kohakuterrarium.studio.sessions.remote_meta import is_away, own_name
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.utils.logging import get_logger
 
@@ -97,7 +100,8 @@ def fold_session_creatures(
     Returns ``None`` if ``primary_sid`` is not the primary of any
     cluster recorded in ``service._cluster_links``. Otherwise walks the
     cluster's member sids (sorted, primary first) and unions each
-    member's ``_meta`` creature info; ``home_node`` is preserved per-
+    member's ``_meta`` creature info, and what the engine of this computer
+    says of its own members; ``home_node`` is preserved per-
     creature so the frontend renders the correct site chip for each.
 
     ``meta_registry`` is the lifecycle module's ``_meta`` dict — passed
@@ -138,9 +142,13 @@ def fold_session_creatures(
                     "capabilities": normalize_capabilities(entry.get("capabilities")),
                 }
             )
+    for creature in creatures_here(service, sorted(members)):
+        if creature["creature_id"] not in seen:
+            seen.add(creature["creature_id"])
+            creatures.append(creature)
     for sid in sorted(members):
         meta = meta_registry.get(sid)
-        if meta is None or not meta.get("on_node"):
+        if meta is None or not meta.get("on_node") or is_away(service, meta):
             continue
         cid = meta.get("creature_id") or sid
         if cid in seen:
@@ -191,7 +199,6 @@ async def refresh_cluster_creatures_live(
         live_infos = await service.list_creatures()
     except Exception:  # pragma: no cover - best-effort live refresh
         return None
-    home_lookup = getattr(service, "_home", {}) or {}
     live_for_cluster: list[dict] = []
     for info in live_infos or ():
         graph_id = getattr(info, "graph_id", None) or (
@@ -204,7 +211,7 @@ async def refresh_cluster_creatures_live(
         )
         if not cid:
             continue
-        home = home_lookup.get(cid, "") or "_host"
+        home = service.home_of(cid) or "_host"
         live_for_cluster.append(
             {
                 "creature_id": cid,
@@ -230,6 +237,7 @@ def persist_cluster_members_to_mirror(
     session_id: str,
     mirror_dir: Path,
     saved_paths: Mapping[str, Path] | None = None,
+    stores: Mapping[str, SessionStore] | None = None,
 ) -> None:
     """Persist cluster membership into each host-side mirror store.
 
@@ -245,6 +253,7 @@ def persist_cluster_members_to_mirror(
     ``cluster_members`` key. The persistence resume route reads this
     on resume to drive a multi-worker push. ``saved_paths`` gives the file
     of each member that was resumed from one; membership names those sessions.
+    ``stores`` are the open files of the members that run on this computer.
 
     Best-effort: any exception is swallowed (logged at debug) so a
     persistence failure cannot wedge ``stop_session``. The mirror
@@ -269,11 +278,11 @@ def persist_cluster_members_to_mirror(
                     queue.append(gid)
     if len(members) < 2:
         return
-    if not mirror_dir.is_dir():
-        return
+    stores = stores or {}
+    here = {sid: Path(store.path) for sid, store in stores.items()}
     resumed = {
         sid: path
-        for sid, path in (saved_paths or {}).items()
+        for sid, path in {**(saved_paths or {}), **here}.items()
         if sid in members and path.exists()
     }
     files = {
@@ -281,23 +290,19 @@ def persist_cluster_members_to_mirror(
         for sid in sorted(members)
     }
     payload = [
-        {
-            "sid": _saved_id(resumed[sid]) if sid in resumed else sid,
-            "on_node": members[sid],
-        }
-        for sid in files
+        saved_member(
+            _saved_id(resumed[sid]) if sid in resumed else sid, members[sid], path
+        )
+        for sid, path in files.items()
     ]
     member_paths = [(sid, path) for sid, path in files.items() if path.exists()]
     canonical_conversation_id = ""
-    for _sid, path in member_paths:
+    for sid, path in member_paths:
         try:
-            primary_store = SessionStore(path)
-            try:
+            with _opened(path, stores.get(sid)) as primary_store:
                 canonical_conversation_id = str(
                     primary_store.ensure_conversation_id() or ""
                 )
-            finally:
-                primary_store.close(update_status=False)
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning(
                 "CF-6: failed to read cluster conversation identity",
@@ -310,15 +315,12 @@ def persist_cluster_members_to_mirror(
 
     for sid, path in member_paths:
         try:
-            tmp_store = SessionStore(path)
-            try:
-                tmp_store.meta["cluster_members"] = payload
+            with _opened(path, stores.get(sid)) as member_store:
+                member_store.meta["cluster_members"] = payload
                 if canonical_conversation_id:
-                    tmp_store.meta["conversation_id"] = canonical_conversation_id
-                if hasattr(tmp_store, "checkpoint"):
-                    tmp_store.checkpoint()
-            finally:
-                tmp_store.close(update_status=False)
+                    member_store.meta["conversation_id"] = canonical_conversation_id
+                if hasattr(member_store, "checkpoint"):
+                    member_store.checkpoint()
         except Exception as e:  # pragma: no cover - defensive
             logger.warning(
                 "CF-6: failed to persist cluster_members",
@@ -326,6 +328,19 @@ def persist_cluster_members_to_mirror(
                 error=str(e),
                 exc_info=True,
             )
+
+
+@contextmanager
+def _opened(path: Path, store: SessionStore | None) -> Iterator[SessionStore]:
+    """The open ``store`` of a file, or one that is open for this block only."""
+    if store is not None:
+        yield store
+        return
+    opened = SessionStore(path)
+    try:
+        yield opened
+    finally:
+        opened.close(update_status=False)
 
 
 def _saved_id(path: Path) -> str:

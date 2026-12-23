@@ -35,3 +35,8 @@ another automatically.
 - Wiring suits an unconditional hand-off. A conditional one belongs on a
   channel, because a wire cannot branch.
 - Arrivals are tagged `[output-wire from <source>]`.
+
+## Reference
+
+A member on another machine is wired the same way. While that machine is away
+nothing changes; the answer says since when.

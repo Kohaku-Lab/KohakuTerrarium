@@ -7,7 +7,7 @@
     </template>
     <template v-else>
       <SettingsGroup :title="t('setup.model')">
-        <SettingsRow :title="view.connected ? t('setup.connected') : t('setup.notConnected')" :hint="view.model || creatureName">
+        <SettingsRow :title="view.connected ? t('setup.connected') : t('setup.notConnected')" :hint="view.connected ? view.model || creatureName : ''">
           <KButton data-test="setup-again" @click="connecting = true">{{ t(view.connected ? "setup.again" : "setup.connect") }}</KButton>
         </SettingsRow>
         <SettingsRow v-for="login in view.logins" :key="login.source" :title="login.title.text" :hint="login.source === 'codex-cli' ? `${login.path} · ${t('setup.loginKept')}` : login.path">
@@ -22,7 +22,7 @@
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup v-if="!cluster.isCluster" :title="t('setup.learn')">
+      <SettingsGroup :title="t('setup.learn')">
         <SettingsRow :title="view.texts.tutorial_title.text" :hint="view.texts.tutorial.text">
           <KButton data-test="setup-tutorial" :disabled="busy" @click="run(() => openTutorial())">{{ t("setup.startTutorial") }}</KButton>
         </SettingsRow>
@@ -39,16 +39,15 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, onBeforeUnmount, ref } from "vue"
 import { ElMessageBox } from "element-plus"
 
 import KButton from "@/components/common/ActionButton.vue"
 import SetupScreen from "@/components/setup/screen/SetupScreen.vue"
 import { errorOf, openTutorial } from "@/components/setup/sessions"
-import { loadSetup, setup } from "@/components/setup/state"
+import { connecting, loadSetup, setup } from "@/components/setup/state"
 import SettingsGroup from "@/components/settings/ui/SettingsGroup.vue"
 import SettingsRow from "@/components/settings/ui/SettingsRow.vue"
-import { useClusterStore } from "@/stores/cluster"
 import { useI18n } from "@/utils/i18n"
 import { setupAPI } from "@/utils/setupApi"
 
@@ -57,12 +56,12 @@ import { setupAPI } from "@/utils/setupApi"
  * KT reads, whether creatures ask, and the tutorial with its practice folder.
  */
 const { t } = useI18n()
-const cluster = useClusterStore()
-const connecting = ref(false)
 const busy = ref(false)
 const error = ref("")
 const view = computed(() => setup.view)
 const creatureName = computed(() => view.value.defaults.creature_text.text)
+
+onBeforeUnmount(() => (connecting.value = false))
 
 async function run(work) {
   if (busy.value) return

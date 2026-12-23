@@ -49,11 +49,13 @@ def test_the_cell_in_a_sentence(here, row, column, said):
 
 
 def test_a_cell_is_told_as_its_channel_and_its_creature(here):
-    here.entries["coder"].agent.remote_notes = [{"name": "plan", "text": "one\ntwo"}]
+    here.entries["coder"].agent.remote_memory = {
+        "notes": [{"name": "plan", "text": "one\ntwo", "where": "kept"}]
+    }
     team = read(here)
     told = about(here, team, Spot("channel:review", "coder"))
     assert [title for title, _ in told] == ["# review", "coder", "Memory"]
-    assert told[2][1] == [("plan", "one")]
+    assert told[2][1] == [("plan (kept)", "one")]
     assert told[0][1] == [
         ("sends", "coder"),
         ("listens", "kid"),

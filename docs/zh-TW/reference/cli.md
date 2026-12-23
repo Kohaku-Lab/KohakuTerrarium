@@ -212,7 +212,7 @@ kt setup --check [--json]
 kt doctor [target] [--llm NAME] [--ping]
 ```
 
-- `target`：要以嚴格檢查建構的生物資料夾或套件參照。
+- `target`：要以嚴格檢查建構的生物資料夾或套件參照。沒有意義的子代理欄位以 `!` 列出，不算失敗。
 - `--llm`：改檢查這個模型，而不是預設模型。
 - `--ping`：另外進行一次真實（會計費）的模型呼叫。
 
@@ -226,12 +226,12 @@ kt open <path>...
 
 ### `kt link`
 
-邀請在 KT 外面執行的代理（Claude Code、Codex 等）進入執行中伺服器的一個工作階段。見[共生者](../guides/symbionts.md)。
+邀請在 KT 外面執行的代理（Claude Code、Codex 等）進入執行中伺服器的一個工作階段，或管理整個 KT。見[共生者](../guides/symbionts.md)。
 
 ```
-kt link invite [--privileged] [--at URL] [--session NAME] [--url URL]
-kt link list [--session NAME] [--url URL]
-kt link remove NAME [--session NAME] [--url URL]
+kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL]
+kt link list [--session NAME | --kt] [--url URL]
+kt link remove NAME [--session NAME | --kt] [--url URL]
 ```
 
 - `invite`：印出要交給代理的那一行。代碼只能用一次，10 分鐘內有效。
@@ -240,6 +240,7 @@ kt link remove NAME [--session NAME] [--url URL]
 - `--privileged`：代理可以改動整張圖，和你自己加入的生物相同。
 - `--at`：代理在另一台機器時，它連到這個伺服器的位址。
 - `--session`：工作階段的 id 或名稱；只開著一個時不必寫。
+- `--kt`：不是一個工作階段，而是整個 KT：代理和 Gem 一樣管理它。
 - `--url`：要詢問的 KT 伺服器；預設是這台機器上 `kt serve` 啟動的那個。
 
 代理自己用的是 `kt-link`（`kt link` 後面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一個程式）；
@@ -732,15 +733,16 @@ kt serve logs [--follow] [--lines 80]
 用手機使用執行中的伺服器，見[在外面使用](../guides/use-from-outside.md)。不加動作時會開啟網址、印出 QR code，並詢問是否允許裝置。
 
 ```
-kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way> | allow-public | refuse-public]
+kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public | refuse-public]
 ```
 
 | 參數 | 說明 |
 |---|---|
-| `status` | 網址與已配對的裝置。 |
+| `status` | 網址、已配對的裝置與網頁，以及上次拒絕了什麼。 |
 | `close` | 關閉網址。在家中網路配對的裝置會留在清單中，臨時網址的裝置會移除。 |
 | `remove <id>` | 移除已配對的裝置並中斷它的連線。 |
 | `forget <way>` | 忘記 `cloudflare-fixed` 或 `ngrok` 的設定與它的裝置。已經建立的東西會留在你在該公司的帳號裡。 |
+| `page [<address>]` | 印出代碼，讓另一個 KT 的網頁使用這個 KT，並詢問是否允許。加上那個網頁的網址時，還會印出已填好代碼的連結。只用於沒有登入的 KT。 |
 | `allow-public`、`refuse-public` | KT 沒有登入時放行來自網際網路的請求，因為你自己的通道或代理會檢查誰能進來；以及改回拒絕。 |
 | `--way` | 裝置如何連到這台電腦。`home`：家中網路。`cloudflare-quick`：透過 Cloudflare 的臨時網址（實驗功能），下載 `cloudflared` 前會先詢問。`cloudflare-fixed`：Cloudflare 上你自己網域的名稱。`ngrok`：你的 ngrok 帳號的網址。後兩種第一次使用時會詢問設定。 |
 | `--home-dir` | 伺服器以 `--home-dir` 啟動時，它的設定資料夾。 |

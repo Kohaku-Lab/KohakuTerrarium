@@ -591,12 +591,25 @@ src/kohakuterrarium/
 │   │                         #   drives/, memory/, cluster/, lifecycle, registry, topology
 │   ├── persistence/          # saved sessions: store, fork, history, resume, artifacts, viewer
 │   ├── editors/              # creature / module editing: codegen/, workspace/, yaml/, CRUD
-│   └── attach/               # attach policies, I/O streams, pty/, workspace/
+│   ├── attach/               # attach policies, I/O streams, pty/, workspace/
+│   ├── node/                 # what runs where the creature lives; code that touches an engine
+│   ├── manage/               # the operations (kt_look, kt_start, kt_send, ...) and news of
+│   │                         #   whoever manages a whole KT: gems/ and symbionts/
+│   ├── gems/                 # Gems: creatures that wake by themselves and look after KT
+│   └── symbionts/            # agents outside KT that manage it through kt-link
+│
+├── link/                     # client of kt-link: an outside agent joins a session or KT
+│
+├── laboratory/               # Network layer between a host and its workers (see README.md):
+│   │                         #   node/ (HostNode: engine, service and workers of one host),
+│   │                         #   adapters/, delivery/, _internal/ (transport, host, client, door)
 │
 ├── api/                      # FastAPI HTTP API (in-package)
-│   ├── app.py                # FastAPI factory + middleware + lifespan
+│   ├── app.py                # FastAPI factory + middleware
+│   ├── lifespan.py           # What a server starts and stops, one path for every mode
+│   ├── node.py               # make_node(): the HostNode of one account or of the server
 │   ├── main.py               # CLI entry point (default port 8001)
-│   ├── deps.py               # Dependency injection (per-user routing via engine pool)
+│   ├── deps.py               # Dependency injection (the service of the caller's account)
 │   ├── schemas.py            # Pydantic request/response models
 │   ├── routes/               # REST endpoints grouped by Studio namespace (catalog/,
 │   │                         #   identity/, sessions_v2/, persistence/, attach/, plus
@@ -607,7 +620,8 @@ src/kohakuterrarium/
 │   │                         #   observer, pty, runtime_graph, trace, memory_build)
 │   └── auth/                 # Four-layer auth: capabilities, L2 host token
 │                             # middleware, L3 admin Depends, L4 user accounts +
-│                             # engine pool. Strictly API-server-scoped; nothing
+│                             # one HostNode each (scopes.py), worker tokens.
+│                             # Strictly API-server-scoped; nothing
 │                             # below api/ imports from here (dep-graph guard).
 │
 ├── compose/                  # Pythonic agent-composition algebra
@@ -671,15 +685,15 @@ src/kohakuterrarium/
 8. **Compose algebra** (`compose/`): `>>` sequence, `&` parallel, `|` fallback, `*` retry. User-facing only; framework does not depend on it.
 9. **Package system** (`packages/` + `kt install` / `kt uninstall`): Sharing creature / terrarium / plugin bundles.  Marketplace integration (`packages/marketplace/marketplace.py` + `kt marketplace …` + `/api/catalog/marketplace/*`) resolves `@<name>` install specs against [TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket) (default source; user-configurable list at `~/.kohakuterrarium/marketplace-sources.json`).  Cache at `~/.kohakuterrarium/marketplace/cache.json` (1h TTL, ETag-revalidated, `KT_MARKETPLACE_CACHE_TTL` overridable, `KT_MARKETPLACE_SOURCES` env override).  Frontend Settings → Extensions tab is now a two-pane Catalog view (Browse + Installed) backed by `stores/marketplace.js` + `utils/marketplaceApi.js`.
 10. **Desktop packaging** (`packaging/desktop/`, a Tauri 2 shell): Windows / macOS installers that bundle a real interpreter, the launcher and one release tree and run the Python backend as a sidecar behind a per-launch token (`api/auth/launch_token.py`). The page talks to either shell (pywebview or Tauri) only through `utils/hostBridge.js`. `__briefcase__.py` + Briefcase remain for Android; see `packaging/desktop/README.md`.
-11. **Auth** (`api/auth/`): four optional layers stacked at the API server: L1 host selection (frontend), L2 host token (middleware), L3 admin token (FastAPI Depends on config-mutating routes), L4 user accounts (sqlite + per-user `Terrarium` engine pool). Defaults to OFF; see `plans/1.5.0-roadmap/03-frontend-backend-connection/` + `docs/{en,zh-CN,zh-TW}/guides/authentication.md`.
+11. **Auth** (`api/auth/`): four optional layers stacked at the API server: L1 host selection (frontend), L2 host token (middleware), L3 admin token (FastAPI Depends on config-mutating routes), L4 user accounts (sqlite + one `HostNode` per account, `api/auth/scopes.py`). Defaults to OFF; see `plans/1.5.0-roadmap/03-frontend-backend-connection/` + `docs/{en,zh-CN,zh-TW}/guides/authentication.md`.
 
 ## Auth invariant (CRITICAL)
 
 **Auth lives entirely in `src/kohakuterrarium/api/auth/`.  Nothing
 below `api/` knows about users / tokens / hosts.**  When L4 (multi-user)
 is on, per-user isolation is achieved by routing each authenticated
-request to a per-user `Terrarium` from the engine pool; the engine
-itself stays single-tenant.  CLI / TUI / `kt run` paths construct a
+request to the `HostNode` of its account (engine, workers, session folder);
+the engine itself stays single-tenant.  CLI / TUI / `kt run` paths construct a
 `Terrarium` directly and run unauthenticated; only the FastAPI server
 multiplexes.
 

@@ -17,10 +17,11 @@ import RailAppSwitch from "./RailAppSwitch.vue"
 import RailNav from "./RailNav.vue"
 import { _resetAppModeForTests, setAppMode, useAppMode } from "./useAppMode"
 import { GemRows } from "@/features/gems/lazy"
+import { SymbiontRows } from "@/features/symbionts/lazy"
 import { useTabsStore } from "@/stores/tabs"
 import { loadView } from "@/utils/lazyView"
 
-beforeAll(() => loadView(GemRows), 60_000)
+beforeAll(() => Promise.all([loadView(GemRows), loadView(SymbiontRows)]), 60_000)
 
 beforeEach(() => {
   setActivePinia(createPinia())

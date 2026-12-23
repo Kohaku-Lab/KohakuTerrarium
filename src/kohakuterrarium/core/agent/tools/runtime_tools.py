@@ -5,6 +5,7 @@ from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.pending_input import stamp_pending_id
+from kohakuterrarium.core.jobs.job import FINAL_STATE_LABELS, failed_final_state
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.core.asyncio_compat import request_cancellation
@@ -231,15 +232,12 @@ class AgentRuntimeToolsMixin:
                 bool(event.context.get("interrupted")) if event.context else False
             )
             cancelled = bool(event.context.get("cancelled")) if event.context else False
-            final_state = (
-                "interrupted" if interrupted else "cancelled" if cancelled else "error"
-            )
-            state_label = (
-                "INTERRUPTED" if interrupted else "CANCELLED" if cancelled else "ERROR"
+            final_state = failed_final_state(
+                interrupted, cancelled, context.get("result_metadata")
             )
             self.output_router.notify_activity(
                 activity_error,
-                f"[{label}] {state_label}: {error}",
+                f"[{label}] {FINAL_STATE_LABELS[final_state]}{error}",
                 metadata={
                     "job_id": job_id,
                     "subagent": sa_meta.get("subagent", ""),

@@ -15,7 +15,7 @@ from kohakuterrarium.core.conversation.slips import (
     slips_message,
     summary_slips,
 )
-from kohakuterrarium.core.notes.compaction import without_notes
+from kohakuterrarium.core.memory.compaction import without_notes
 from kohakuterrarium.llm.message import content_display_text
 
 # Messages converted at once; a conversion holds the interpreter lock throughout.

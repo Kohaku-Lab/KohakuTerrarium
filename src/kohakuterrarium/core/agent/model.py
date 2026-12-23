@@ -7,6 +7,7 @@ from typing import Any
 from uuid import uuid4
 
 from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
+from kohakuterrarium.core.agent.model_name import find_model_name, known_nameless
 from kohakuterrarium.core.agent.turn.budget_recovery import attach_recovery_hooks
 from kohakuterrarium.core.agent.history.selection import (
     load_model_selection,
@@ -277,18 +278,26 @@ class AgentModelMixin:
         ``/model`` command, and frontend pill all see the identifier
         the user can paste back into ``/model``.
         """
-        if self._llm_identifier:
+        request = self.model_request()
+        if request is None:
             return self._llm_identifier
+        if known_nameless(self):
+            return ""
+        return self.name_model(find_model_name(request))
+
+    def model_request(self) -> dict[str, Any] | None:
+        """What the model's name is looked up by; None once the name is known."""
+        if self._llm_identifier:
+            return None
         controller_data: dict[str, Any] = {
             "llm": self._llm_selector or self.config.llm_profile or None,
             "model": self.config.model,
             "provider": self.config.provider,
             "variation_selections": dict(self.config.variation_selections or {}),
         }
-        controller_data = {k: v for k, v in controller_data.items() if v}
-        profile = resolve_controller_llm(controller_data)
-        if profile is None:
-            self._llm_identifier = getattr(self.llm, "model", "")
-        else:
-            self._llm_identifier = profile_to_identifier(profile)
+        return {k: v for k, v in controller_data.items() if v}
+
+    def name_model(self, found: str) -> str:
+        """Keep the name that was looked up, else the raw id of the bound model."""
+        self._llm_identifier = found or getattr(self.llm, "model", "")
         return self._llm_identifier

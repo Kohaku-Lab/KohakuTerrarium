@@ -27,4 +27,8 @@ Reports the current graph as the engine sees it.
 - A channel line reads `senders → listeners`, with who made it and whether it
   is closed. An output wire ends with the `[edge_id]` that `group_wire` takes
   to remove it.
+- A group on several machines is listed whole: `on <machine>` marks a member
+  that runs elsewhere. Of a machine that is away you see since when, and what
+  was known last.
+- `INCOMPLETE` at the top names machines whose members could not be listed.
 - A snapshot, not a subscription. Do not poll it.

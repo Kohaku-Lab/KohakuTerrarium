@@ -9,6 +9,7 @@ import asyncio
 from collections.abc import Callable
 from typing import Any
 
+from kohakuterrarium.session.store.events.carried import is_carried
 from kohakuterrarium.studio.identity.session_summary import (
     SummarySettings,
     load_settings,
@@ -74,7 +75,7 @@ class SummaryHook:
                     self.detach()
             return
         reason = _TRIGGERS.get((data or {}).get("type"))
-        if reason is None or not self._attached:
+        if reason is None or is_carried(data) or not self._attached:
             return
         request = {
             "reason": reason,

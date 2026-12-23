@@ -1,9 +1,6 @@
 """FastAPI application factory."""
 
-import asyncio
 import logging
-import os
-from contextlib import asynccontextmanager
 from functools import partial
 from pathlib import Path
 
@@ -11,18 +8,13 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
-from kohakuterrarium import __version__
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import load_auth_config
 from kohakuterrarium.api.auth import router as auth_router
-from kohakuterrarium.api.auth.account_changes import account_changes, watch_accounts
 from kohakuterrarium.api.auth.asset_token import new_asset_secret
-from kohakuterrarium.api.gems.keeper import GemKeeper
-from kohakuterrarium.api.boot_restore import auto_resume_enabled, restore_on_boot
-from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY
-from kohakuterrarium.api.auth.engine_pool import (
-    EnginePool,
+from kohakuterrarium.api.auth.scopes import (
+    Scopes,
     user_is_admin,
     user_is_limited,
 )
@@ -40,14 +32,17 @@ from kohakuterrarium.api.auth.socket_ticket import (
 )
 from kohakuterrarium.api.caller_limits import CallerLimitsMiddleware
 from kohakuterrarium.api.compression import JsonCompressionMiddleware
-from kohakuterrarium.api.deps import _session_dir, get_engine, set_service
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
 from kohakuterrarium.api.ext import routes as ext_ui_routes
 from kohakuterrarium.api.ext.dispatcher import ExtensionDispatcher
+from kohakuterrarium.api.gems.keeper import GemKeeper
+from kohakuterrarium.api.lifespan import lifespan
 from kohakuterrarium.api.remote_access.control import ControlMiddleware
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
+from kohakuterrarium.api.remote_access.pages.gate import PageGateMiddleware
 from kohakuterrarium.api.remote_access.routes import router as remote_access_router
 from kohakuterrarium.api.static_assets import HashedAssets
+from kohakuterrarium.api.symbionts.keeper import SymbiontKeeper
 from kohakuterrarium.errors import (
     ConflictError,
     KTError,
@@ -69,15 +64,10 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestEndedError,
     RequestTimeoutError,
 )
-from kohakuterrarium.laboratory._internal.membership import MembershipEvent
 from kohakuterrarium.laboratory.host_token import load_or_make_host_token
-from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
-from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
-from kohakuterrarium.utils import host_api
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
 logger = get_logger(__name__)
 
@@ -89,7 +79,9 @@ from kohakuterrarium.api.routes import app_shims as app_shims_route
 from kohakuterrarium.api.routes import app_update as app_update_route
 from kohakuterrarium.api.routes import gem_chat as gem_chat_route
 from kohakuterrarium.api.routes import gems as gems_route
+from kohakuterrarium.api.routes import symbionts as symbionts_route
 from kohakuterrarium.api.routes import health as health_route
+from kohakuterrarium.api.routes import jobs as jobs_route
 from kohakuterrarium.api.routes import lab_clients as lab_clients_route
 from kohakuterrarium.api.routes import lab_status as lab_status_route
 from kohakuterrarium.api.routes import metrics as metrics_route
@@ -193,9 +185,12 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     subagents as sessions_creatures_subagents,
 )
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    waiting as sessions_creatures_waiting,
+)
 from kohakuterrarium.api.studio import build_studio_router
+from kohakuterrarium.api.typed_rights import rights_now
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
-from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.api.ws import daemon_logs as ws_daemon_logs
 from kohakuterrarium.api.ws import files as ws_files
@@ -207,248 +202,12 @@ from kohakuterrarium.api.ws import pty as ws_pty
 from kohakuterrarium.api.ws import runtime_graph as ws_runtime_graph
 from kohakuterrarium.api.ws import trace as ws_trace
 
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    """Manage API-wide resources for standalone and Laboratory host modes.
-
-    Standalone mode owns the local engine and its runtime prompt. Laboratory host
-    mode owns the transport, coordination engine, multi-node service, adapters,
-    membership watcher, and session mirror.
-    """
-    # Subscribe before requests can start turns so the first emitted event is captured.
-    get_aggregator()
-    watchdog = LoopWatchdog()
-    watchdog.start()
-
-    # The schema must be ready before any auth handler runs. Migration is
-    # idempotent and remains required when user auth is enabled after startup.
-    try:
-        ensure_auth_migrated()
-    except Exception:  # pragma: no cover - startup failure path
-        logger.exception("auth: schema migration failed at startup")
-        raise
-
-    engine_pool: EnginePool | None = getattr(app.state, "engine_pool", None)
-    if engine_pool is not None:
-        engine_pool.loop = asyncio.get_running_loop()
-
-    lab_mode = getattr(app.state, "lab_mode", "standalone")
-    host_engine = None
-    multi_node_service = None
-    coordination_engine = None
-    membership_task = None
-    identity_adapter = None
-    catalog_adapter = None
-    broadcast_adapter = None
-    output_wire_adapter = None
-    mirror_writer = None
-
-    if lab_mode == "lab-host":
-        if app.state.auth_config.multi_user_enabled:
-            logger.warning(
-                "User accounts do not separate users in lab-host mode: every "
-                "signed-in user can see and control all sessions on this host",
-                multi_user=app.state.auth_config.multi_user,
-            )
-        from kohakuterrarium.laboratory import HostConfig
-        from kohakuterrarium.laboratory._internal.host import HostEngine
-        from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
-        from kohakuterrarium.laboratory.adapters import (
-            StudioCatalogAdapter,
-            StudioIdentityAdapter,
-            TerrariumBroadcastAdapter,
-            TerrariumOutputWireAdapter,
-        )
-        from kohakuterrarium.session.sync import SessionMirrorWriter
-        from kohakuterrarium.studio.sessions.registry import get_session_meta
-        from kohakuterrarium.terrarium import MultiNodeTerrariumService, Terrarium
-        from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
-
-        # Initialize shared mutable state before request tasks begin, avoiding
-        # concurrent first-write handling in the lab-clients route.
-        if not hasattr(app.state, "lab_blocklist"):
-            app.state.lab_blocklist = set()
-        bind_host, bind_port = _parse_bind(app.state.lab_bind)
-        host_engine = HostEngine(
-            HostConfig(
-                bind_host=bind_host,
-                bind_port=bind_port,
-                token=app.state.lab_token,
-                heartbeat_timeout_seconds=30.0,
-            ),
-            WebSocketTransport(),
-            framework_version=__version__,
-        )
-        await host_engine.start()
-        host_api.announce(bind_port, host_api.LAB)
-        # The host's Terrarium stores only cross-node channel and output-wire
-        # coordination state. Creatures and Drive runtimes remain worker-local.
-        coordination_engine = Terrarium(
-            session_dir=_session_dir(),
-            drive_config=DriveRuntimeConfig(enabled=False),
-        )
-        multi_node_service = MultiNodeTerrariumService(
-            host=host_engine, coordination_engine=coordination_engine
-        )
-        # Inject Studio metadata at the API composition boundary because the
-        # Terrarium tier must not depend directly on Studio.
-        multi_node_service.set_runtime_graph_meta_lookup(
-            partial(get_session_meta, multi_node_service)
-        )
-        set_service(multi_node_service)
-        # Workers query host-owned identity and catalog state through adapters.
-        identity_adapter = StudioIdentityAdapter(host_engine)
-        # Host catalog RPC is read-only: package mutations must pass through the
-        # operator-facing Studio API rather than execute on behalf of a worker.
-        catalog_adapter = StudioCatalogAdapter(host_engine, is_host=True)
-        # Cross-node channel objects live in the coordination engine and are
-        # exposed to workers through subscribe and inject RPCs.
-        broadcast_adapter = TerrariumBroadcastAdapter(coordination_engine, host_engine)
-        # Output-wire emissions use the service's cached creature locations to
-        # select the worker that owns each remote target.
-        output_wire_adapter = TerrariumOutputWireAdapter(
-            coordination_engine, host_engine
-        )
-        output_wire_adapter.set_name_cache(multi_node_service._creature_name_cache)
-        record = multi_node_service._record
-        output_wire_adapter.set_cluster_members(
-            lambda graph_id: record.team_of(multi_node_service, graph_id)
-        )
-        output_wire_adapter.set_is_away(record.is_away)
-        # Mirror worker events under the host session directory so Studio reads
-        # do not require a remote round trip.
-        mirror_dir = Path(_session_dir()) / "mirror"
-        mirror_writer = SessionMirrorWriter(host_engine, mirror_dir)
-        record.saved_owner = mirror_writer.owner_of
-        app.state.lab_record = record
-        # Membership events are the source of truth for the service's remote registry.
-        membership_task = asyncio.create_task(
-            _watch_membership(host_engine, multi_node_service)
-        )
-        # App state exposes lifecycle-owned resources without module-level globals.
-        app.state.lab_host_engine = host_engine
-        app.state.identity_adapter = identity_adapter
-        app.state.session_mirror = mirror_writer
-
-    # Only standalone mode has a local agent engine that can consume this prompt.
-    if multi_node_service is None:
-        get_engine()._runtime_prompt.attach()
-    mark_startup(
-        "api_lifespan_ready",
-        surface=os.environ.get("KT_STARTUP_SURFACE", "web"),
-    )
-    restore_task = None
-    app.state.restore_outcomes = []
-    if multi_node_service is None and auto_resume_enabled():
-        restore_task = asyncio.create_task(restore_on_boot(app))
-    app.state.restore_task = restore_task
-    account_task = None
-    if app.state.auth_config.multi_user_enabled:
-        account_task = await watch_accounts(account_changes(app))
-    await app.state.remote_access.reopen()
-    app.state.gem_keeper = None
-    if multi_node_service is None:
-        app.state.gem_keeper = GemKeeper(app)
-        app.state.gem_keeper.start(after=restore_task)
-    try:
-        yield
-    finally:
-        if account_task is not None:
-            account_task.cancel()
-            await asyncio.gather(account_task, return_exceptions=True)
-        await app.state.remote_access.shut_down()
-        if restore_task is not None and not restore_task.done():
-            restore_task.cancel()
-            await asyncio.gather(restore_task, return_exceptions=True)
-        # Gems use the engines, so they stop first.
-        if app.state.gem_keeper is not None:
-            try:
-                await app.state.gem_keeper.stop()
-            except Exception:  # pragma: no cover - defensive
-                logger.exception("gem_keeper.stop failed")
-        # Loop-bound listeners must detach before a later lifespan uses another loop.
-        if multi_node_service is None:
-            try:
-                engine = get_engine()
-                engine._runtime_prompt.detach()
-            except Exception:  # pragma: no cover - defensive
-                pass
-        # Await cached-engine shutdowns so no tasks outlive the event loop that
-        # owns them.
-        if engine_pool is not None:
-            try:
-                await engine_pool.evict_all_async()
-            except Exception:  # pragma: no cover - defensive
-                logger.exception("engine_pool.evict_all_async raised")
-        # Stop membership updates before dismantling the service, and await
-        # cancellation so the watcher cannot remain pending at loop shutdown.
-        if membership_task is not None:
-            membership_task.cancel()
-            await asyncio.gather(membership_task, return_exceptions=True)
-        # Stop session dispatch before the host and its stores become unavailable.
-        if mirror_writer is not None:
-            try:
-                mirror_writer.close()
-            except Exception:  # pragma: no cover - defensive
-                logger.exception("session_mirror.close failed")
-        if identity_adapter is not None:
-            try:
-                identity_adapter.detach()
-            except Exception:  # pragma: no cover - defensive
-                logger.exception("identity_adapter.detach failed")
-        if catalog_adapter is not None:
-            try:
-                catalog_adapter.detach()
-            except Exception:  # pragma: no cover - defensive
-                logger.exception("catalog_adapter.detach failed")
-        if broadcast_adapter is not None:
-            try:
-                broadcast_adapter.detach()
-            except Exception:  # pragma: no cover - defensive
-                logger.exception("broadcast_adapter.detach failed")
-        if output_wire_adapter is not None:
-            try:
-                output_wire_adapter.detach()
-            except Exception:  # pragma: no cover - defensive
-                logger.exception("output_wire_adapter.detach failed")
-        # Laboratory mode owns a separate coordination engine; standalone mode
-        # instead owns the process-local agent engine.
-        if multi_node_service is not None:
-            try:
-                await multi_node_service.shutdown()
-            except Exception:  # pragma: no cover - defensive
-                logger.exception("multi_node_service.shutdown failed")
-            if coordination_engine is not None:
-                try:
-                    await coordination_engine.shutdown()
-                except Exception:  # pragma: no cover - defensive
-                    logger.exception("coordination_engine.shutdown failed")
-        else:
-            try:
-                await get_engine().shutdown()
-            except Exception:  # pragma: no cover - defensive
-                logger.exception("engine.shutdown failed")
-        if host_engine is not None:
-            try:
-                host_api.withdraw(_parse_bind(app.state.lab_bind)[1])
-                await host_engine.stop()
-            except Exception:  # pragma: no cover - defensive
-                logger.exception("host_engine.stop failed")
-
-        watchdog.stop()
-        # Close the session index last because earlier shutdown work may still read it.
-        try:
-            close_session_index()
-        except Exception:  # pragma: no cover - defensive
-            logger.exception("close_session_index failed")
-
-
 _FILE_ERROR_STATUS = {
     "outside": 403,
     "denied": 403,
     "missing": 404,
     "not_running": 404,
+    "away": 503,
     "exists": 409,
     "remote": 409,
     "too_large": 413,
@@ -537,35 +296,6 @@ async def lab_transport_error_handler(
     )
 
 
-def _parse_bind(bind: str) -> tuple[str, int]:
-    """Parse ``host:port`` into a tuple; ``port == 0`` selects ephemeral."""
-    if ":" not in bind:
-        raise ValueError(f"invalid lab bind {bind!r}; expected host:port")
-    host, _, port_str = bind.rpartition(":")
-    return host, int(port_str)
-
-
-async def _watch_membership(
-    host_engine: "HostEngine",
-    service: "MultiNodeTerrariumService",
-) -> None:
-    """Mirror host membership into remote routing state.
-
-    Lifecycle cancellation propagates, while subscriber failures are contained so
-    they do not terminate the FastAPI application.
-    """
-    try:
-        async for event, node_id in host_engine.membership.subscribe():
-            if event == MembershipEvent.JOINED:
-                service.add_remote(node_id)
-            elif event in (MembershipEvent.LEFT, MembershipEvent.LOST):
-                service.drop_remote(node_id)
-    except asyncio.CancelledError:
-        raise
-    except Exception:  # pragma: no cover - defensive
-        logger.exception("membership watcher crashed; multi-node routing stale")
-
-
 class PollingAccessLogFilter(logging.Filter):
     """Drop uvicorn access-log lines for successful GET polls of
     high-frequency endpoints. Failures, other methods, and lookalike
@@ -633,7 +363,8 @@ def create_app(
     # registration covers both (Starlette dispatches by MRO).
     app.add_exception_handler(RequestTimeoutError, lab_transport_error_handler)
 
-    # Lifespan reads these off app.state to start the Lab transport.
+    # ``lab_mode`` says whether workers may connect; the door opens at the start.
+    app.state.lab_door = None
     app.state.lab_mode = lab_mode
     app.state.lab_bind = lab_bind or "127.0.0.1:8100"
     app.state.lab_token = lab_token or ""
@@ -648,6 +379,10 @@ def create_app(
     # Signs the path-embedded tokens on package UI asset URLs.
     app.state.ui_asset_secret = new_asset_secret()
 
+    # Use from other devices: closed until somebody opens it.
+    public_requests = PublicRequests(app.state)
+    app.state.remote_access = RemoteAccess(app, public=public_requests)
+
     app.add_middleware(JsonCompressionMiddleware)
 
     app.add_middleware(CallerLimitsMiddleware)
@@ -656,16 +391,18 @@ def create_app(
     # the login gate decides first whether the caller may ask at all.
     app.add_middleware(HostPathMiddleware)
 
-    # User-authenticated requests receive isolated Terrarium instances; other
-    # modes bypass this pool. Each engine resolves a fresh immutable snapshot of
-    # the operator's shared Drive policy.
-    app.state.engine_pool = EnginePool(
+    # The node of each account; a server without accounts has one in ``api/deps``.
+    app.state.scopes = Scopes(
         max_active=10,
         drive_resolver=_drive_settings.resolve_drive_kwargs,
         admin_resolver=user_is_admin,
         limited_resolver=user_is_limited,
         limits_resolver=partial(creature_limits, app),
+        rights_resolver=partial(rights_now, app),
     )
+
+    app.state.gem_keeper = GemKeeper(app)
+    app.state.symbiont_keeper = SymbiontKeeper(app)
 
     # L4 — login gate (no-op unless accounts are ``required``). Both gates sit inside
     # CORS, which answers preflights and lets pages of other origins read a refusal.
@@ -673,6 +410,10 @@ def create_app(
 
     # L2 — host token gate (no-op when ``auth.host_token`` empty).
     app.add_middleware(HostTokenMiddleware)
+
+    # Pages of other websites, while neither L2 nor L4 protects the server: only paired
+    # ones get in. Inside CORS as well, so that a refused page can read why.
+    app.add_middleware(PageGateMiddleware, pages=app.state.remote_access.pages)
 
     app.add_middleware(
         CORSMiddleware,
@@ -691,16 +432,15 @@ def create_app(
     )
 
     # Requests from the internet, while neither L2 nor L4 protects the server.
-    public_requests = PublicRequests(app.state)
     app.add_middleware(PublicRequestMiddleware, requests=public_requests)
 
     # Desktop shells set a per-launch token, checked before everything above.
     launch_gate = LaunchGate.from_env()
     if launch_gate is not None:
         app.add_middleware(LaunchTokenMiddleware, gate=launch_gate)
+        app.state.remote_access.pages.reachable = False
 
-    # Use from other devices: closed until somebody opens it.
-    app.state.remote_access = RemoteAccess(app, public=public_requests)
+    # `kt serve tunnel` proves itself with a key file.
     app.add_middleware(ControlMiddleware, remote_access=app.state.remote_access)
 
     # Configure config discovery directories on the new catalog scan routers.
@@ -810,6 +550,9 @@ def create_app(
 
     app.include_router(gems_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(gem_chat_route.router, prefix="/api/gems", tags=["gems"])
+    app.include_router(
+        symbionts_route.router, prefix="/api/symbionts", tags=["symbionts"]
+    )
 
     # The non-empty Studio prefix permits composite routers to expose empty-path
     # index routes under FastAPI's prefix/path validation rules.
@@ -819,7 +562,8 @@ def create_app(
     # Dashboard mini-strip. Subscribes the aggregator on first call so
     # mounting the route is enough to start collecting data.
     app.include_router(metrics_route.router, prefix="/api/metrics", tags=["metrics"])
-    # /api/nodes — lab-only routes (404 in standalone mode).
+    app.include_router(jobs_route.router, prefix="/api/jobs", tags=["jobs"])
+    # /api/nodes: 404 while no workers may connect.
     app.include_router(nodes_route.router, prefix="/api/nodes", tags=["nodes"])
 
     # Health probes — /healthz (liveness) + /readyz (readiness).
@@ -1002,6 +746,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_chat.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_creatures_waiting.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_creatures_memory.router, prefix="/api/sessions", tags=["sessions"]

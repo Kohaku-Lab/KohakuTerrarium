@@ -1,7 +1,11 @@
 """Render a ``group_status`` snapshot as the text report the model reads."""
 
 import json
+from collections import Counter
+from datetime import datetime
 from typing import Any
+
+from kohakuterrarium.core.output_wiring import ROOT_TARGET
 
 NONE = "(none)"
 CONTINUATION = "  "
@@ -20,6 +24,11 @@ def render_group_status(snapshot: dict[str, Any]) -> str:
     sections = [
         f"Group {snapshot['graph_id']}. You are {name}{role}. {_room(snapshot)}"
     ]
+    elsewhere = _elsewhere(snapshot)
+    if elsewhere:
+        sections.append(elsewhere)
+    if snapshot.get("waiting"):
+        sections.append(_waiting(snapshot["waiting"]))
     sections.append(_members(snapshot["creatures"], me["creature_id"], labels))
     sections.append(_channels(snapshot["channels"], labels))
     if snapshot["output_edges"]:
@@ -35,6 +44,58 @@ def render_group_status(snapshot: dict[str, Any]) -> str:
     return "\n\n".join(sections)
 
 
+def _elsewhere(snapshot: dict[str, Any]) -> str:
+    """The machines of a group on several, and what is missing below."""
+    lines = []
+    own, *others = snapshot.get("machines") or [{}]
+    if others:
+        machines = [f"{own['machine']} (yours)", *(_machine(part) for part in others)]
+        lines.append(f"This group runs on several machines: {', '.join(machines)}.")
+        if any("away_since" in part or part.get("silent") for part in others):
+            lines.append("Of a machine that is away you see what was known last.")
+    unseen = snapshot.get("unseen") or {}
+    if unseen:
+        parts = [
+            f"{'the host' if name == '_host' else f'machine {name}'}"
+            f" (channels: {', '.join(channels)})"
+            for name, channels in unseen.items()
+        ]
+        lines.append(
+            f"INCOMPLETE: this group has more creatures on {'; '.join(parts)}. They "
+            f"are not listed below, because the host gave no list of them. Channels "
+            f"and group_send still reach them."
+        )
+    here = {ROOT_TARGET}.union(
+        *({c["creature_id"], c["name"]} for c in snapshot["creatures"])
+    )
+    targets = {str(e.get("to")) for e in snapshot["output_edges"]} - here
+    if snapshot.get("in_cluster") and targets:
+        lines.append(f"Wired to, but not listed: {', '.join(sorted(targets))}.")
+    return "\n".join(lines)
+
+
+def _waiting(places: list[str]) -> str:
+    """The caller's messages that wait for a machine, counted by place."""
+    counted = [f"{number} for {place}" for place, number in Counter(places).items()]
+    return f"Your messages that wait for a machine: {', '.join(counted)}."
+
+
+def _machine(part: dict[str, Any]) -> str:
+    """The name of a machine, and since when it is away."""
+    if "away_since" in part:
+        return f"{part['machine']} (away{away_since(part['away_since'])})"
+    return f"{part['machine']} (no answer)" if part.get("silent") else part["machine"]
+
+
+def away_since(at: float) -> str:
+    """`` since 10:32`` in local time, with the date when that was another day."""
+    if not at:
+        return ""
+    then = datetime.fromtimestamp(at)
+    today = then.date() == datetime.now().date()
+    return f" since {then:%H:%M}" if today else f" since {then:%Y-%m-%d %H:%M}"
+
+
 def _room(snapshot: dict[str, Any]) -> str:
     """How many creatures the caller's line and the group hold, with the limits."""
     room = snapshot["team"]
@@ -43,7 +104,7 @@ def _room(snapshot: dict[str, Any]) -> str:
     if room.limit is not None and room.left < room.limit - room.used:
         text += f" Those above you leave room for {room.left} more."
     if snapshot["max_creatures"]:
-        group = sum(1 for c in snapshot["creatures"] if c.get("in_my_graph", True))
+        group = sum(1 for c in snapshot["creatures"] if "machine" not in c)
         text += f" Group: {group} of {snapshot['max_creatures']}."
     return text
 
@@ -71,8 +132,8 @@ def _members(creatures: list[dict[str, Any]], me: str, labels: dict[str, str]) -
             facts.append("cannot spawn")
         elif limit is not None:
             facts.append(f"at most {limit} below it")
-        if not c.get("in_my_graph", True):
-            facts.append(f"other graph {c['graph_id']}")
+        if c.get("machine"):
+            facts.append(f"on {c['machine']}")
         lines.append(f"- {labels[c['creature_id']]}{you}: {', '.join(facts)}")
         listens = ", ".join(c["listen_channels"]) or NONE
         sends = ", ".join(c["send_channels"]) or NONE

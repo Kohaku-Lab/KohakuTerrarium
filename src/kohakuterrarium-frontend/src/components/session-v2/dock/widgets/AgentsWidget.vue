@@ -1,7 +1,7 @@
 <template>
   <div class="h-full min-h-0 overflow-y-auto py-1" data-test="v2-widget-agents">
     <div v-if="error" class="px-3 py-1 text-[11px] text-coral">{{ error }}</div>
-    <div v-if="!creatures.length" class="px-3 py-6 text-center text-xs text-warm-400">{{ t("widget.agents.empty") }}</div>
+    <div v-if="!creatures.length" class="px-3 py-6 text-center text-xs text-warm-400">{{ rosterPending(ctx.instance.value) ? it("common.loading") : t("widget.agents.empty") }}</div>
     <div v-for="c in creatures" :key="c.creature_id || c.name" class="group flex items-center gap-2.5 px-3 py-2 hover:bg-warm-100 dark:hover:bg-warm-800/60" :class="ctx.chat.activeTab === keyOf(c) ? 'bg-iolite/5' : ''">
       <span class="w-3.5 shrink-0 flex justify-center text-sm"><CreatureMark :state="creatureState(creatureStatus(c), isCreatureBusy(ctx.chat, keyOf(c)))" /></span>
       <div class="min-w-0 flex-1">
@@ -14,7 +14,7 @@
         <div class="text-[11px] text-warm-500 truncate font-mono">{{ c.guest ? it("guests.mark") : creatureModel(c) || t("widget.noModel") }}</div>
       </div>
       <button class="h-6 max-md:h-10 px-2 max-md:px-3 rounded text-[11px] max-md:text-sm text-iolite dark:text-iolite-light hover:bg-iolite/10 shrink-0" :data-test="`v2-agent-chat-${c.name}`" @click="openChat(c)">{{ t("widget.openChat") }}</button>
-      <template v-if="c.guest" />
+      <template v-if="c.guest || creatureStatus(c) === 'away'" />
       <button v-else-if="creatureStatus(c) === 'running'" class="h-6 max-md:h-10 px-2 max-md:px-3 rounded text-[11px] max-md:text-sm text-coral hover:bg-coral/10 shrink-0 disabled:opacity-40" :disabled="!!pending[c.name]" @click="lifecycle(c, 'stop')">{{ t("widget.stop") }}</button>
       <button v-else class="h-6 max-md:h-10 px-2 max-md:px-3 rounded text-[11px] max-md:text-sm text-aquamarine-shadow dark:text-aquamarine-light hover:bg-aquamarine/10 shrink-0 disabled:opacity-40" :disabled="!!pending[c.name]" @click="lifecycle(c, 'start')">{{ t("widget.start") }}</button>
     </div>
@@ -30,7 +30,7 @@ import GuestMark from "@/components/common/GuestMark.vue"
 import InlineName from "@/components/common/InlineName.vue"
 import { tabKeyFor } from "@/components/session-v2/model/creatureKeys"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
-import { creatureState, creatureStatus, isCreatureBusy, isPrivileged } from "@/components/session-v2/model/sessionModel"
+import { creatureState, creatureStatus, isCreatureBusy, isPrivileged, rosterPending } from "@/components/session-v2/model/sessionModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { creatureModel } from "@/components/session-v2/model/widgets/widgetData"
 import { terrariumAPI } from "@/utils/api"

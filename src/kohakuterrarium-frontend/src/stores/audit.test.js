@@ -43,9 +43,25 @@ describe("what counts as newly opened", () => {
     expect(audit.fresh).toEqual([])
   })
 
+  it("leaves out what the user has just chosen knowingly, and nothing else", async () => {
+    const audit = await looked()
+    answer(lasting("approvals.off"), lasting("approvals.off", "gpu"), lasting("b"))
+    await audit.accept("approvals.off")
+    expect(audit.fresh).toEqual(["approvals.off@gpu", "b@"])
+    await audit.load()
+    expect(audit.fresh).toEqual(["approvals.off@gpu", "b@"])
+  })
+
   it("leaves out what only follows from the creatures that run", async () => {
     const audit = await looked()
     answer(running("creatures.free"))
+    await audit.load()
+    expect(audit.fresh).toEqual([])
+  })
+
+  it("leaves out a note, which is nothing open", async () => {
+    const audit = await looked()
+    answer({ ...lasting("reach.page_refused"), level: "note" })
     await audit.load()
     expect(audit.fresh).toEqual([])
   })

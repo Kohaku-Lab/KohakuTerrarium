@@ -132,6 +132,8 @@ import ModelSwitcher from "@/components/chrome/ModelSwitcher.vue"
 import SiteChip from "@/components/cluster/SiteChip.vue"
 import { useDensity } from "@/composables/useDensity"
 import { useSlashCommandCompletion } from "@/composables/useSlashCommandCompletion"
+import { creatureNameFor } from "@/components/session-v2/model/creatureKeys"
+import { createBrowserMediaResolver, provideMediaResolver } from "@/public/chat/mediaResolver"
 import { _parseSlashCommand, useChatStore } from "@/stores/chat"
 import { runsAsCommand } from "@/stores/chatCommandResults"
 import { useConversationsStore } from "@/stores/conversations"
@@ -145,7 +147,7 @@ import { attachmentSaver } from "@/utils/attachmentSaver"
 import { registerUnsaved } from "@/utils/pageVersion/unsavedWork"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 import { shouldSendOnEnter } from "@/utils/chatInput"
-import { waitingRows } from "@/utils/waitingEvents"
+import { waitingCount, waitingRows } from "@/utils/waitingEvents"
 import { handleSlashKeydown } from "@kohakuterrarium/chat-ui"
 const QUEUE_VISIBLE = 5
 
@@ -162,6 +164,7 @@ const emit = defineEmits(["focus-group"])
 const injectedChat = inject("chatStore", null)
 const chat = injectedChat || useChatStore(props.instance?.id || props.instance?.graph_id || undefined)
 provide("chatStore", chat)
+provideMediaResolver(createBrowserMediaResolver(() => ({ session: chat._instanceGraphId || chat._instanceId, creature: creatureNameFor(chat.activeTab, chat._rootSourceName) })))
 const { t } = useI18n()
 const { isCompact } = useDensity()
 const inputText = ref("")
@@ -303,7 +306,7 @@ const visibleQueued = computed(() => {
   if (queueExpanded.value || queue.length <= QUEUE_VISIBLE) return queue
   return queue.slice(0, QUEUE_VISIBLE)
 })
-const hiddenQueuedCount = computed(() => Math.max(0, activeQueue.value.length - QUEUE_VISIBLE))
+const hiddenQueuedCount = computed(() => waitingCount(activeQueue.value.slice(QUEUE_VISIBLE)))
 
 const editingQueueId = ref(null)
 const editQueueText = ref("")

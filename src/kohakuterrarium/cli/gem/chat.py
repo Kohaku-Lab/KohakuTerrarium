@@ -10,36 +10,11 @@ from urllib.parse import quote
 
 import httpx
 
+from kohakuterrarium.cli.parser.gem import KINDS
 from kohakuterrarium.cli.gem.server import Refused, ask
 from kohakuterrarium.studio.setup.texts import system_language
 
 LOOK_EVERY_S = 2
-KINDS = {
-    "mine": "only for you: the whole conversation appears there",
-    "group": "a group: only what the Gem says there appears there",
-}
-
-
-def add_chat_commands(sub: Any) -> None:
-    connect = sub.add_parser("connect", help="Talk to it in a chat app, as Discord")
-    connect.add_argument("gem")
-    connect.add_argument("--app", help="The chat app; asked for when there are several")
-    chat = sub.add_parser("chat", help="Where it is connected, and who is heard there")
-    chat.add_argument("gem")
-    chat.add_argument("--place", help="Change this place, by the name that is shown")
-    chat.add_argument("--kind", choices=KINDS, help="mine: only for you; or a group")
-    chat.add_argument("--everybody", choices=("on", "off"), help="Hear all in a group")
-    chat.add_argument(
-        "--collect", type=float, metavar="SECONDS", help="Wait this long for more words"
-    )
-    chat.add_argument(
-        "--typing", choices=("on", "off"), help="Show that it writes an answer"
-    )
-    chat.add_argument("--hear", metavar="NAME", help="Hear somebody who wrote there")
-    chat.add_argument("--ignore", metavar="NAME", help="Hear somebody no longer")
-    chat.add_argument("--forget", action="store_true", help="Leave the place")
-    chat.add_argument("--check", action="store_true", help="Connect again now")
-    chat.add_argument("--disconnect", metavar="BOT", help="Remove a bot and its token")
 
 
 def connect(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
@@ -47,7 +22,7 @@ def connect(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
     apps = ask(server, "GET", f"/{args.gem}/chat")["apps"]
     if not apps:
         raise Refused(
-            "No installed package brings a chat app. For Discord: kt install @kt-biome"
+            "No installed package brings a chat app. For Discord and Telegram: kt install @kt-biome"
         )
     app = _choose(apps, args.app)
     for number, step in enumerate(app["steps"], 1):
@@ -68,7 +43,9 @@ def connect(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
             _tell(f"Send this to {link['name']}, so that it knows you: {pair['code']}")
     if link["invite_url"]:
         _tell(f"To have it in a server or group, open: {link['invite_url']}")
-    if not link["places"]:
+    if link["pair"]:
+        _tell("Waiting for it; ctrl+c leaves, and it works all the same.")
+    elif not link["places"]:
         _tell(
             f"Then write to {link['name']}: a direct message, or @{link['name']} "
             "in a channel. Waiting for it; ctrl+c leaves, and it works all the same."

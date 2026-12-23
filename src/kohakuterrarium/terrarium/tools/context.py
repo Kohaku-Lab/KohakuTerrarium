@@ -13,16 +13,17 @@ and computes the caller's local group (the live members of its graph).
 
 import weakref
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.modules.tool.base import ToolContext
-from kohakuterrarium.terrarium.channels.channels import TERRARIUM_ENGINE_KEY
+from kohakuterrarium.terrarium.creature.host_resources import TERRARIUM_ENGINE_KEY
 from kohakuterrarium.terrarium.graph.identity import (
     CallerGraphNotFoundError,
     GraphIdentityError,
     UnknownCallerError,
     resolve_local_graph_target,
 )
+from kohakuterrarium.terrarium.tools.changes import LocalChanges
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.creature.host import Creature
@@ -36,11 +37,19 @@ class GroupToolError(Exception):
 
 @dataclass
 class GroupContext:
-    """Resolved tool-call context: the engine, the caller and its graph."""
+    """Resolved tool-call context: the engine, the caller and its graph.
+
+    ``changes`` carries out what a tool does to the graph.
+    """
 
     engine: "Terrarium"
     caller: "Creature"
     graph: "GraphTopology"
+    changes: Any = None
+
+    def __post_init__(self) -> None:
+        if self.changes is None:
+            self.changes = LocalChanges(self.engine)
 
 
 def resolve_group_context(
@@ -112,15 +121,34 @@ def resolve_group_target(gctx: GroupContext, identifier: str) -> "Creature":
     return gctx.engine._creatures[resolved.target_id]
 
 
-def engine_is_in_cluster(engine: "Terrarium") -> bool:
-    """Heuristic: is this engine part of a Lab cluster?
+def machine_links(engine: "Terrarium", graph_id: str) -> dict[str, list[str]]:
+    """Other machines that hold a part of the graph, with the channels between."""
+    adapter = getattr(engine, "_broadcast_adapter", None)
+    links = adapter.links_of(graph_id) if adapter is not None else {}
+    return {machine: sorted(links[machine]) for machine in sorted(links)}
 
-    Workers stash :class:`TerrariumBroadcastAdapter` and
-    :class:`TerrariumOutputWireAdapter` on the engine when they wire it
-    into a multi-node Lab cluster (see ``cli/lab_client.py``).  Their
-    presence tells a cluster member from a standalone engine.
-    """
-    return (
-        getattr(engine, "_broadcast_adapter", None) is not None
-        or getattr(engine, "_output_wire_adapter", None) is not None
+
+def waiting_messages(engine: "Terrarium", creature_id: str) -> list[str]:
+    """Where messages of a creature wait to go, one entry for each."""
+    senders = (
+        getattr(engine, "_group_link", None),
+        getattr(engine, "_broadcast_adapter", None),
     )
+    return [
+        place
+        for sender in senders
+        if sender is not None
+        for place in sender.waiting_of(creature_id)
+    ]
+
+
+def engine_is_in_cluster(engine: "Terrarium") -> bool:
+    """Whether creatures on other machines can belong to a team of this engine.
+
+    The adapters a node hangs on its engine know it; an engine without them runs
+    alone.
+    """
+    wires = getattr(engine, "_output_wire_adapter", None)
+    if wires is not None:
+        return getattr(wires, "has_peers", True)
+    return getattr(engine, "_broadcast_adapter", None) is not None

@@ -21,10 +21,10 @@ tags:
 
 ## 兩種階層，一個心智模型
 
-KohakuTerrarium 有兩種執行模式；層級結構完全相同，差別只在
-有沒有網路跳躍。
+每個伺服器都是一個 laboratory 的主機。有沒有 worker，層級結構完全相同，
+差別只在有沒有網路跳躍。
 
-### 單機模式
+### 一台電腦
 
 ```
 user-facing UI (web / CLI / TUI / desktop)
@@ -34,16 +34,19 @@ user-facing UI (web / CLI / TUI / desktop)
    (catalog · identity · sessions · persistence · editors · attach)
       │
       ▼
+    MultiNodeTerrariumService   ← 認識所有節點；這裡只有 `_host`
+      │
+      ▼
     Terrarium           ← 執行期引擎：圖、頻道、熱插拔
       │
       ▼
     Creatures           ← 真正的代理（LLM + 工具 + …）
 ```
 
-一個行程、沒有網路、Lab 模組不會被 import。這就是
-`kt serve` 預設啟動的樣子。
+一個行程、沒有網路：沒有連接埠等待 worker，這台電腦上的生物也不會等待
+其他機器。這就是 `kt serve` 預設啟動的樣子。`kt run` 直接使用引擎。
 
-### 多節點模式（lab-host + lab-clients）
+### 有 worker（`--mode lab-host` + lab-clients）
 
 ```
         ┌────────────────── HOST PROCESS ──────────────────┐
@@ -54,10 +57,11 @@ user-facing UI (web / CLI / TUI / desktop)
         │       │                                          │
         │       ▼                                          │
         │  MultiNodeTerrariumService                       │
-        │   (composes LocalTerrariumService + N remotes)   │
-        │       │                                          │
-        │       ▼                                          │
-        │  HostEngine (Lab L1–L4)                          │
+        │       │                     │                    │
+        │       ▼                     ▼                    │
+        │  node `_host`:        HostEngine (Lab L1–L4),    │
+        │  Terrarium,           one node per worker        │
+        │  Creatures                  │                    │
         └───────┬───────────────────────────────┬──────────┘
                 │ ws://host:8100                │
                 │                               │
@@ -85,11 +89,16 @@ Studio 仍然只呼叫單一的 `TerrariumService` Protocol。在這個
 Protocol 後面，`MultiNodeTerrariumService` 會把對單一生物的
 操作分流路由到對應的節點。Studio 從來不需要 import Lab。
 
-主機行程也可以執行 agent（在一個「協調引擎」裡），也就是
-一個本地 Terrarium，用於跨節點頻道路由，以及在沒有指定 worker
-時承載 recipe 生成的生物。Worker 是完全相同的行程（同一個
-`Terrarium` class、同一組 adapter、同樣的 session store 佈局）；
-它們設定上唯一的差別是 worker 是**主動往外連**，而不是接受連線。
+這台電腦和其他節點一樣也是一個節點，id 是 `_host`：生物在它上面執行，
+一個團隊也可以橫跨它和 worker。service 直接詢問它，不經過網路。Worker
+執行同一個 `Terrarium` class，session store 佈局也相同；它們**主動往外連**，
+而不是接受連線。
+
+`laboratory/node/host.py:HostNode` 持有屬於一個主機的一切：引擎、service、
+已連線的 worker，以及它們工作階段的副本。沒有帳戶的伺服器只有一個。啟用
+[使用者帳戶](../guides/authentication.md#第-4-層使用者帳戶)時每個帳戶有自己的，
+彼此不共用任何東西。`--mode lab-host` 為所有帳戶的 worker 開啟同一個位址；
+worker 出示的 token 決定它加入哪一個主機。
 
 ## 為什麼用 WebSocket
 
@@ -227,8 +236,18 @@ Studio 永遠不需要知道一隻生物住在行程內還是遠端機器上。
 即使每個 worker 各自保留自己的引擎圖。
 
 熱插拔的運作方式相同：service 把新生物送到指定的節點。用
-`group_add_node` 生成的生物一定在生成者所在的節點上執行，群組工具也只
-變更圖中位於該節點的那一部分。
+`group_add_node` 生成的生物一定在生成者所在的節點上執行。
+
+其他群組工具和 Drive 工具涵蓋整個圖。節點只知道自己的那一部分，所以會詢問主機
+（`terrarium.group`）；主機收集其他節點的部分，套用和單一節點相同的規則，再讓每個
+節點執行自己的那一部分。主機只替節點自己執行的生物回答。只在一個節點上的圖不會
+詢問主機。
+
+- 變更需要的節點離線時，什麼都不會變更，回答會說明它從何時起離線；之後也不會補做。
+  `group_send` 訊息則會等待。
+- 沒有主機時，生物仍然可以變更團隊中位於自己節點的部分。
+- 圖在某個節點上的部分斷開，但其他節點上的生物仍把它們連在一起時，仍然是同一個圖。
+- Drive 留在被指派生物所在的節點。
 
 ## Session：以事件同步做鏡像
 
@@ -440,7 +459,7 @@ Resume 時，`_resume_terrarium_into_engine` 先重建 recipe 描
 | 情境 | 狀態 |
 |----------|--------|
 | 1 隻生物在 1 個 worker | ✅ 已測試（journey 32d） |
-| Recipe 生成的多生物圖在協調引擎上 | ✅ 用標準的 `_resume_terrarium_into_engine` |
+| 主機上由 recipe 生成的多生物圖 | ✅ 用標準的 `_resume_terrarium_into_engine` |
 | N=2 worker 的 cluster，各 1 隻生物，跨節點橋接 | ✅ 已測試（journey 32g / CF-6） |
 | 3+ worker 的 cluster | ⚠ 未測試（機制相同，只是 member 多） |
 | 每個 worker 有多隻生物的 cluster | ⚠ 未測試但應該可動：每個 worker 的 resume 各自獨立重建自己的圖 |
@@ -480,8 +499,8 @@ OAuth 流程，所以瀏覽器是在 worker 的機器上開啟、產生的 token
 相同的「在執行它的節點上解析」規則。
 
 每個 worker 在它自己的 `KT_CONFIG_DIR` 下擁有自己的 `drive-settings.yaml`。
-一個 worker 在啟動時從*它本地的* Studio 設定解析器建構它的 `Terrarium`——
-host 的協調引擎不是 worker creature 的 Drive home，它保持 Drive 停用。
+一個 worker 在啟動時從*它本地的* Studio 設定解析器建構它的 `Terrarium`；
+host 的設定只適用於 host 上的 creature。
 一次設定讀/寫攜帶一個 **目標節點**：
 
 ```text
@@ -520,8 +539,9 @@ host 從不直接編輯 worker 的檔案，也從不假裝 host 安裝的註冊�
   做冪等，所以已經有 recipe 的 worker 不會重新下載。
 - **`terrarium.node`**：節點操作。Studio 以名稱呼叫，在生物所在
   的節點上執行，本機引擎與 worker 使用同一套程式碼：聊天、終端機、
-  檔案監看，以及外掛、工具和觸發器的頁面。節點斷線時，其生物的
-  WebSocket 以代碼 1012 關閉，它為主機執行的 shell 也隨之結束。
+  檔案讀取與監看、子代理對話，以及外掛、工具和觸發器的頁面。節點斷線時，
+  其生物的 WebSocket 以代碼 1012 關閉，正透過 HTTP 給出的聊天回答以 503
+  結束，它為主機執行的 shell 也隨之結束。
 - 路徑形式的 `add_creature("./my-creature/")` 在 worker 檔案系統
   看不到該路徑時會被拒絕。請先用 `studio.deploy` 推送 bundle，
   然後用 worker 側的 `recipe://` 路徑生成。
@@ -545,7 +565,7 @@ host 從不直接編輯 worker 的檔案，也從不假裝 host 安裝的註冊�
 | 詞 | 意思 |
 |------|---------|
 | **Lab / Laboratory** | `kohakuterrarium.laboratory` 套件；網路層。 |
-| **Host / 主機** | 執行 `kt serve start --mode lab-host` 的行程。擁有 Studio + `HostEngine`。也可能透過協調引擎承載 agent。 |
+| **Host / 主機** | 執行 `kt serve start --mode lab-host` 的行程。擁有 Studio + `HostEngine`，自己也作為節點 `_host` 執行生物。 |
 | **Worker / 工作節點** | 執行 `kt lab-client` 的行程。承載生物，透過 Lab adapter 暴露它們。 |
 | **Node / 節點** | 主機或 worker：任何說 Lab 協定的人。以 `node_id`（`_host` 或 client 的 `--name`）定址。 |
 | **Adapter / 轉接器** | 實作一個或多個 APP namespace 的 class（例如 `TerrariumRuntimeAdapter` 服務 `terrarium.runtime` namespace）。 |

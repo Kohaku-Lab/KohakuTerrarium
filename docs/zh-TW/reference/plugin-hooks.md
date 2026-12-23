@@ -63,7 +63,7 @@ tags:
 | `sender` | `user`、`creature` 或另一隻生物的名字。不是誰寫的（例如計時器）則為空。 |
 | `text` | 訊息、工具的主要參數，或記憶條目的新內容。絕不含工具輸出。 |
 | `name` | 工具、記憶條目，或 slip 的 key。 |
-| `source` | slip 是誰加的：外掛或 KT 某部分的名字。使用者的訊息則是從哪裡來：`chat`、`cli`、`mcp`、`programmatic`，或其他前端給的名字。沒有記錄的 session 為 `unknown`。 |
+| `source` | slip 是誰加的：外掛或 KT 某部分的名字。記憶項目則是它的位置：`session`、`team`（整個 graph 共用的筆記）或 `kept`（以後的工作階段也有的筆記）；各處可以各有一則同名的。生物的記錄裡只有它自己或它的使用者改過的團隊筆記。使用者的訊息則是從哪裡來：`chat`、`cli`、`mcp`、`programmatic`，或其他前端給的名字。沒有記錄的 session 為 `unknown`。 |
 | `ok` | 呼叫失敗或被停止時為 `False`。 |
 | `visible` | 生物的上下文裡是否還有它：沒有被壓縮掉，也沒有被清除。 |
 
