@@ -580,6 +580,10 @@ class Creature:
             event, timeout=timeout, raise_on_error=raise_on_error
         )
 
+    def withdraw_event(self, correlation_id: str) -> bool:
+        """Take an event of :meth:`inject_event` back; ``False`` once its turn began."""
+        return self.agent.withdraw_queued(correlation_id)
+
     async def chat(self, message: str | list[dict]) -> AsyncIterator[str]:
         """Inject ``message`` and stream the agent's text response.
 

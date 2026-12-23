@@ -112,6 +112,8 @@ class DriveDispatcher(DeliveryFailureMixin):
         self._consecutive: dict[str, int] = {}
         self._settle_tasks: set[asyncio.Task] = set()
         self._settling: dict[str, asyncio.Task] = {}
+        # Taken back before their turn; whatever still runs for them is ignored.
+        self._withdrawn: set[str] = set()
 
     def notify(self) -> None:
         """Wake the claim loop after new or changed delivery work."""
@@ -144,6 +146,32 @@ class DriveDispatcher(DeliveryFailureMixin):
             await self._release_claims()
         except DriveRepositoryClosedError:
             pass
+
+    async def withdraw(self, drive_id: str) -> None:
+        """Take back the deliveries of a drive whose turn has not begun.
+
+        Queued ones need no care: dispatch drops them as stale.
+        """
+        for delivery in await self._repo.list_deliveries(drive_id):
+            if delivery.state not in (_CLAIMED_STATE, "admitted"):
+                continue
+            assignee, key = delivery.assignee_creature_id, delivery.delivery_id
+            given = delivery.state == "admitted" or self._inflight.get(assignee) == key
+            if given and not self._sink.withdraw(assignee, key):
+                continue
+            self._withdrawn.add(key)
+            await self._supersede(delivery)
+
+    async def _supersede(self, delivery: DriveDelivery) -> None:
+        await self._repo.mark_delivery(
+            delivery.delivery_id, "superseded", now=self._clock()
+        )
+        emit_observation(
+            self._observer,
+            "drive_delivery_superseded",
+            delivery.drive_id,
+            {"delivery_id": delivery.delivery_id},
+        )
 
     async def drain(self) -> None:
         """Wait for every in-flight settlement task."""
@@ -205,13 +233,8 @@ class DriveDispatcher(DeliveryFailureMixin):
         ) or await self._already_admitted(delivery):
             # A logical key may reach a creature only once. Stale rows and later
             # physical duplicates are superseded before delivery.
-            await self._repo.mark_delivery(delivery.delivery_id, "superseded", now=now)
-            emit_observation(
-                self._observer,
-                "drive_delivery_superseded",
-                delivery.drive_id,
-                {"delivery_id": delivery.delivery_id},
-            )
+            self._withdrawn.discard(delivery.delivery_id)
+            await self._supersede(delivery)
             return
         assignee = delivery.assignee_creature_id
         # One assignee cannot receive overlapping drive admissions.
@@ -275,6 +298,9 @@ class DriveDispatcher(DeliveryFailureMixin):
     async def _dispatch(
         self, delivery: DriveDelivery, assignee: str, event: TriggerEvent, now: datetime
     ) -> None:
+        if delivery.delivery_id in self._withdrawn:
+            self._withdrawn.discard(delivery.delivery_id)
+            return
         self._inflight[assignee] = delivery.delivery_id
         try:
             outcome = await self._sink.deliver(
@@ -290,6 +316,10 @@ class DriveDispatcher(DeliveryFailureMixin):
             # A stopped assignee is temporary unavailability, not a failed attempt;
             # return the row to pending for restoration-time redelivery.
             self._inflight.pop(assignee, None)
+            if delivery.delivery_id in self._withdrawn:
+                self._withdrawn.discard(delivery.delivery_id)
+                self._wake.set()
+                return
             self._consecutive[assignee] = 0
             await self._repo.mark_delivery(delivery.delivery_id, "pending", now=now)
             emit_observation(
@@ -300,6 +330,8 @@ class DriveDispatcher(DeliveryFailureMixin):
             )
             return
         await self._repo.mark_delivery(delivery.delivery_id, "admitted", now=now)
+        if delivery.delivery_id in self._withdrawn:
+            await self._supersede(delivery)
         self._consecutive[assignee] = self._consecutive.get(assignee, 0) + 1
         emit_observation(
             self._observer,
@@ -338,6 +370,9 @@ class DriveDispatcher(DeliveryFailureMixin):
             settlement = Settlement(SettlementStatus.ERROR, {"error": str(exc)})
         now = self._clock()
         try:
+            if delivery.delivery_id in self._withdrawn:
+                self._withdrawn.discard(delivery.delivery_id)
+                return
             match settlement.status:
                 case SettlementStatus.OK:
                     await self._repo.mark_delivery(
