@@ -74,13 +74,16 @@ class StreamParser:
         self._last_progress_log = 0
 
     def feed(self, chunk: str) -> list[ParseEvent]:
-        """Consume one stream chunk and return events completed by it."""
+        """Consume one stream chunk; return its text and the blocks it completes."""
         events: list[ParseEvent] = []
 
         for char in chunk:
             new_events = self._process_char(char)
             events.extend(new_events)
 
+        if self.text_buffer:
+            events.append(TextEvent(self.text_buffer))
+            self.text_buffer = ""
         return events
 
     def flush(self) -> list[ParseEvent]:
@@ -162,7 +165,7 @@ class StreamParser:
         return events
 
     def _handle_normal(self, char: str) -> list[ParseEvent]:
-        """Buffer plain text or begin a possible opening tag."""
+        """Collect the plain text of a chunk or begin a possible opening tag."""
         events: list[ParseEvent] = []
 
         if char == self._fmt.start_char:
