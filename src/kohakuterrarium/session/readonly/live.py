@@ -11,6 +11,7 @@ from kohakuterrarium.session.errors import EventRowsRemovedError, SessionViewClo
 from kohakuterrarium.session.store.events.discovery import discover_namespaces
 from kohakuterrarium.session.store.events.read import EventReadMixin
 from kohakuterrarium.session.vault.io import (
+    FIRST_READ_CHUNK,
     READ_CHUNK,
     key_text,
     read_prefix,
@@ -87,12 +88,15 @@ class LiveReadView(EventReadMixin):
         prefix = f"{agent}:e".encode("utf-8")
         at = bisect_left(self._sorted_keys, prefix)
         end = bisect_left(self._sorted_keys, prefix + _AFTER)
+        # The first slice is one small chunk, for a reader that stops early.
+        stop = min(at + FIRST_READ_CHUNK, end)
         while at < end:
             try:
-                queued = self._store.submit(self._read_slice, at, end)
+                queued = self._store.submit(self._read_slice, at, stop)
             except RuntimeError as exc:
                 raise SessionViewClosedError(str(exc)) from exc
             rows, at = queued.result()
+            stop = end
             for key, event in rows:
                 if since_event_id is not None:
                     eid = event.get("event_id") if isinstance(event, dict) else None
