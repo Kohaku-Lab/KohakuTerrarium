@@ -174,20 +174,26 @@ export function buildSrcdoc({ html, hosts, init, theme, bridge = true, pointable
 }
 
 /**
- * Host script of the "open in tab" page: answers the app's bridge read-only.
- * ``kt.send`` is refused (the agent is in the chat tab), state changes stay in
- * the tab, and the viewport follows the window.
+ * ``answer(m)`` of a page without an agent: ``kt.send`` is refused with
+ * ``refusal`` and state changes stay in the page. The script around it has
+ * ``init``, ``post`` and ``viewport``.
  */
+function answerScript(refusal) {
+  return `function answer(m){if(!m||m.jsonrpc!=="2.0")return;
+if(m.method==="ui/initialize"){var r=JSON.parse(JSON.stringify(init));r.viewport=viewport();post({jsonrpc:"2.0",id:m.id,result:r})}
+else if(m.method==="kt/send"){post({jsonrpc:"2.0",id:m.id,error:{message:${scriptJson(refusal)}}})}
+else if(m.method==="kt/openLink"&&/^https?:\\/\\//i.test(String(m.params&&m.params.url))){if(confirm("Open link from the app?\\n"+m.params.url))window.open(m.params.url,"_blank","noopener,noreferrer")}
+else if(m.id!=null&&m.method){post({jsonrpc:"2.0",id:m.id,error:{message:"unknown method "+m.method}})}}`
+}
+
+/** Host script of the "open in tab" page: the app is in a frame, whose size it follows. */
 function tabHostScript(init) {
   return `(function(){
 var init=${scriptJson(init)},frame=document.getElementById("app");
 function post(m){frame.contentWindow&&frame.contentWindow.postMessage(m,"*")}
 function viewport(){return{width:frame.clientWidth,height:frame.clientHeight,mode:"tab"}}
-window.addEventListener("message",function(e){if(e.source!==frame.contentWindow)return;var m=e.data;if(!m||m.jsonrpc!=="2.0")return;
-if(m.method==="ui/initialize"){var r=JSON.parse(JSON.stringify(init));r.viewport=viewport();post({jsonrpc:"2.0",id:m.id,result:r})}
-else if(m.method==="kt/send"){post({jsonrpc:"2.0",id:m.id,error:{message:"this tab is read-only; use the app in the chat to send"}})}
-else if(m.method==="kt/openLink"&&/^https?:\\/\\//i.test(String(m.params&&m.params.url))){if(confirm("Open link from the app?\\n"+m.params.url))window.open(m.params.url,"_blank","noopener,noreferrer")}
-else if(m.id!=null&&m.method){post({jsonrpc:"2.0",id:m.id,error:{message:"unknown method "+m.method}})}});
+${answerScript("this tab is read-only; use the app in the chat to send")}
+window.addEventListener("message",function(e){if(e.source===frame.contentWindow)answer(e.data)});
 window.addEventListener("resize",function(){post({jsonrpc:"2.0",method:"kt/viewport",params:viewport()})});
 })();`
 }
@@ -209,4 +215,36 @@ export function buildTabPage({ srcdoc, title, init }) {
     `<script>${tabHostScript(init)}</script>`,
     "</body></html>",
   ].join("")
+}
+
+/** The transport of a page that is its own host: it answers itself in the same window. */
+function fileHostScript(init) {
+  return `(function(){
+var init=${scriptJson(init)};
+function post(m){window.postMessage(m,"*")}
+function viewport(){return{width:window.innerWidth,height:window.innerHeight,mode:"tab"}}
+${answerScript("this is a saved copy; use the page in KohakuTerrarium to send")}
+window.__ktTransport={post:answer,accept:function(e){return e.source===window}};
+window.addEventListener("resize",function(){post({jsonrpc:"2.0",method:"kt/viewport",params:viewport()})});
+})();`
+}
+
+/**
+ * The app as one HTML file that runs without a host, with its data and state
+ * inside. The content policy of the frame holds in it too.
+ */
+export function buildPageFile({ html, hosts, init, title }) {
+  const source = String(html ?? "")
+  const own = /<title[\s>]/i.test(source)
+  return [
+    "<!doctype html>",
+    `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(buildCsp(hosts))}">`,
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    ...(own ? [] : [`<title>${escapeAttr(title || "App")}</title>`]),
+    `<style>${themeCss(init?.theme)}</style>`,
+    `<script>${fileHostScript(init)}</script>`,
+    `<script>${bootstrapScript(init)}</script>`,
+    source,
+  ].join("\n")
 }
