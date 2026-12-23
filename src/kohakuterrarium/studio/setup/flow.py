@@ -23,6 +23,11 @@ class SetupFlow:
         """Whether setup should open by itself."""
         return readiness.needed(state.load())
 
+    def answers(self) -> bool:
+        """Whether sessions of this KT have something that answers."""
+        known = state.load()
+        return bool(readiness.usable_model() or readiness.own_creature(known))
+
     async def view(
         self, lang: str = "en", *, here: Path | None = None, search: bool = False
     ) -> dict[str, Any]:

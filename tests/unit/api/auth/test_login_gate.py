@@ -43,6 +43,8 @@ PUBLIC = {
     "/api/auth/login",
     "/api/auth/logout",
     "/api/auth/register",
+    # says "sign in" or "no administrator yet" and nothing else
+    "/api/setup",
 }
 # Outside the API: probes, and FastAPI's own pages, which hold no data.
 OUTSIDE = {

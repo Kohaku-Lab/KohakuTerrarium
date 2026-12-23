@@ -59,6 +59,23 @@ def build(
     }
 
 
+def build_guest(reason: str, *, lang: str, needed: bool) -> dict[str, Any]:
+    """What somebody sees who may not set up this KT.
+
+    ``reason`` is ``not_ready``, ``admin_first``, ``admin_token`` or ``sign_in``.
+    """
+    return {
+        "audience": "guest",
+        "reason": reason,
+        "language": language(lang),
+        "needed": needed,
+        "texts": {
+            "title": message(f"view.{reason}.title", lang),
+            "detail": message(f"view.{reason}.detail", lang, example="NAME"),
+        },
+    }
+
+
 def _step(state: SetupState) -> str:
     if not readiness.connected(state):
         return "model"
@@ -88,4 +105,4 @@ def _name(creature: str) -> str:
     return creature.rstrip("/").rsplit("/", 1)[-1]
 
 
-__all__ = ["build"]
+__all__ = ["build", "build_guest"]

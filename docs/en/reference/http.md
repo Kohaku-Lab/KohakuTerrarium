@@ -53,6 +53,23 @@ directory:
 
 ---
 
+## Setup
+
+Connecting a model from a screen. Without accounts whoever opens the server may
+do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
+`zh-TW` or `zh-CN`.
+
+| Route | What it does |
+|---|---|
+| `GET /api/setup` | What the setup screen shows. A caller who may not set up gets `{audience: "guest", reason, needed, texts}` with `reason` `not_ready`, `admin_first`, `admin_token` or `sign_in`, and nothing about the host. Answers without a login. |
+| `POST /api/setup/detect` | Look for logins, keys and model servers on the host, then the same view. |
+| `POST /api/setup/connect` | Check one choice and save it once it answered. Body: `{kind, provider?, key?, base_url?, model?, consent?, same_computer?}`. Streams JSON lines: `attempt`, `ping`, `notice`, `check`, `sign_in`, `note`, and at the end `models`, `problem` or `done`. Closing the connection cancels. |
+| `POST /api/setup/code` | Hand over the code a sign-in page showed: `{attempt, code}`. |
+| `POST /api/setup/start` | Prepare the first creature: `{choice}` is `ready` or `own`. Returns `{creature, folder, message}`. |
+| `POST /api/setup/answered` | The first question was answered. |
+| `POST /api/setup/dismiss`, `POST /api/setup/reopen` | Stop or start offering setup. |
+| `POST /api/setup/withdraw` | Stop using the login of another application: `{source}`. |
+
 ## Terrariums
 
 ### `POST /api/terrariums`
