@@ -280,3 +280,11 @@ async def test_side_jobs_have_independent_keys_and_bad_results_are_ignored(store
     store.append_event("main", "btw_result", first)
     await _settle(hook)
     assert llm.call_count == 2
+
+
+async def test_a_turn_that_a_new_branch_repeats_did_not_end_again(store):
+    hook = _hook(store, SummarySettings("heuristic", 5, ""))
+    store.append_event("main", "processing_end", {"carried": True})
+    await _settle(hook)
+    assert read_summary(store) == {}
+    hook.detach()

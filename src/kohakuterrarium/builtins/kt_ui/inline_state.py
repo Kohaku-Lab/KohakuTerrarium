@@ -238,6 +238,10 @@ class InlineUiStates:
         for key, state in recorded.items():
             self._states.setdefault(key, state)
 
+    def look_again(self) -> None:
+        """Take in the states the session has got from elsewhere with the next use."""
+        self._restored_from = None
+
     def _schedule(self, coro: Any) -> None:
         task = asyncio.get_running_loop().create_task(coro)
         self._tasks.add(task)

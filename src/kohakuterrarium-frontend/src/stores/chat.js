@@ -54,6 +54,7 @@ import { useStatusStore } from "@/stores/status"
 import { agentAPI, sessionAPI, terrariumAPI } from "@/utils/api"
 import { apiErrorDetail } from "@/utils/apiErrors"
 import { createHistoryPageController } from "@/stores/historyPageController"
+import { carriedEvents } from "@/stores/chatCarry"
 import { backgroundResultFields } from "@/utils/backgroundResult"
 import { conflictCodeText, translate } from "@/utils/i18n"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/utils/projectMove"
@@ -851,9 +852,6 @@ function _answerForEvents(events, key, compute) {
   cache.answers.set(key, answer)
   return answer
 }
-
-/** Events that add a message to a turn that is already open. */
-const JOINED_EVENT_TYPES = new Set(["inbound_message", "user_input_injected"])
 
 /** Whether the viewed branches of earlier turns lead to ``branchId`` of ``turnIndex``. */
 function _branchMatchesViewedAncestors(events, view, turnIndex, branchId, fallbackPath) {
@@ -5362,10 +5360,10 @@ const _chatStoreOptions = {
      * branch metadata were missing (callers can still proceed; the
      * navigator will catch up on resync).
      *
-     * ``joinedFrom`` names the branch whose joined messages (the user's
-     * and others') the new one keeps.
+     * ``carriedFrom`` names the branch whose earlier answers and joined
+     * messages (the user's and others') the new one keeps.
      */
-    _injectOptimisticBranch(tab, { turnIndex, branchId, content, requestId, joinedFrom }) {
+    _injectOptimisticBranch(tab, { turnIndex, branchId, content, requestId, carriedFrom }) {
       if (!tab || typeof turnIndex !== "number" || typeof branchId !== "number") {
         return false
       }
@@ -5415,29 +5413,23 @@ const _chatStoreOptions = {
         parent_branch_path: parentPath,
         _optimistic: true,
       }
-      const joined = events
-        .filter(
-          (evt) =>
-            JOINED_EVENT_TYPES.has(evt?.type) &&
-            evt.turn_index === turnIndex &&
-            evt.branch_id === joinedFrom,
-        )
-        .map((evt, index) => ({
-          ...evt,
-          event_id: baseId - 2 - index,
-          branch_id: branchId,
-          parent_branch_path: parentPath,
-          _optimistic: true,
-        }))
+      const carried = carriedEvents(events, turnIndex, carriedFrom).map((evt, index) => ({
+        ...evt,
+        event_id: baseId - 2 - index,
+        branch_id: branchId,
+        parent_branch_path: parentPath,
+        carried: true,
+        _optimistic: true,
+      }))
       const processingStart = {
         type: "processing_start",
-        event_id: baseId - 2 - joined.length,
+        event_id: baseId - 2 - carried.length,
         turn_index: turnIndex,
         branch_id: branchId,
         parent_branch_path: parentPath,
         _optimistic: true,
       }
-      this._setEvents(tab, [...events, userInput, userMessage, ...joined, processingStart])
+      this._setEvents(tab, [...events, userInput, userMessage, ...carried, processingStart])
       this._historyMutationSeqByTab[tab] = (this._historyMutationSeqByTab[tab] || 0) + 1
       return true
     },
@@ -5772,7 +5764,7 @@ const _chatStoreOptions = {
           branchId: predictedBranch,
           content: originalContent,
           requestId: owner.requestId,
-          joinedFrom: targetUserMsg?.locator?.branchId ?? knownLatestBranch,
+          carriedFrom: targetUserMsg?.locator?.branchId ?? knownLatestBranch,
         })
         if (injected) {
           if (!this.branchViewByTab[tab]) this.branchViewByTab[tab] = {}

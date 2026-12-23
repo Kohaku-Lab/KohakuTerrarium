@@ -11,6 +11,8 @@ lists the jobs already reported, so a later restart does not report them again.
 import time
 from typing import Any
 
+from kohakuterrarium.session.store.events.carried import is_carried
+
 REAPED_PREFIX = "jobs:reaped:"
 ARGS_LIMIT = 120
 
@@ -48,6 +50,8 @@ def unfinished_jobs(
         etype = event.get("type")
         job_id = _job_id(event)
         if not job_id:
+            continue
+        if is_carried(event) and etype in _STARTS:
             continue
         if etype in _STARTS and float(event.get("ts") or 0) >= since:
             started.setdefault(job_id, {"event": event, "kind": _STARTS[etype]})
