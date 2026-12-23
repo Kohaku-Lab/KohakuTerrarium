@@ -270,3 +270,15 @@ class TestMakeDirectoryErrors:
         with pytest.raises(WorkspaceFileError) as exc:
             await wf.make_directory(str(tmp_path / "newd"))
         assert exc.value.code == "failed"
+
+
+async def test_an_upload_below_a_file_is_a_readable_error(tmp_path):
+    (tmp_path / "note.txt").write_text("kept", encoding="utf-8")
+
+    async def body():
+        yield b"x"
+
+    with pytest.raises(WorkspaceFileError) as raised:
+        await files_mod.upload_file(str(tmp_path / "note.txt" / "a.bin"), body())
+    assert raised.value.code == "failed"
+    assert (tmp_path / "note.txt").read_text(encoding="utf-8") == "kept"

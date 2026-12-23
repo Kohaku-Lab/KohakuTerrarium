@@ -619,7 +619,8 @@ export default {
   "chat.file.tooLarge": "This file is too large to show here.",
   "chat.file.binary": "This is not a text file.",
   "chat.file.notImage": "This file is not an image that can be shown.",
-  "chat.file.remote": "This creature runs on another machine, so its files cannot be shown here.",
+  "chat.file.remote":
+    "The KohakuTerrarium on the creature's machine is too old to show its files here. Update it there.",
   "chat.file.notRunning": "Start this session to read files from its working directory.",
   "chat.file.invalid": "This is not a valid file path.",
   "chat.file.failed": "Could not read the file: {error}",

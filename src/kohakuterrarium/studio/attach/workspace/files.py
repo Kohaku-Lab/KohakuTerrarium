@@ -421,7 +421,11 @@ async def upload_file(
     size = 0
     try:
         await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True)
-        with await asyncio.to_thread(partial.open, "xb") as out:
+        out = await asyncio.to_thread(partial.open, "xb")
+    except OSError as e:
+        raise _failure("Upload", path, e) from None
+    try:
+        with out:
             async for chunk in chunks:
                 size += len(chunk)
                 await asyncio.to_thread(out.write, chunk)

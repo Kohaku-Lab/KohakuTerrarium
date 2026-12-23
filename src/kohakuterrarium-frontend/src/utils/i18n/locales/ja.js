@@ -539,7 +539,8 @@ export default {
   "chat.file.tooLarge": "ファイルが大きすぎるため、ここでは表示できません。",
   "chat.file.binary": "テキストファイルではありません。",
   "chat.file.notImage": "表示できる画像ではありません。",
-  "chat.file.remote": "このクリーチャーは別のマシンで動作しているため、ファイルを表示できません。",
+  "chat.file.remote":
+    "このクリーチャーのマシンにある KohakuTerrarium が古いため、ファイルを表示できません。そのマシンで更新してください。",
   "chat.file.notRunning":
     "作業ディレクトリのファイルを読むには、このセッションを開始してください。",
   "chat.file.invalid": "有効なファイルパスではありません。",

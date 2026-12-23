@@ -519,7 +519,7 @@ kt.registerAction("translate", async (ctx) => {
 | `composer` | a button in the message box toolbar | `tab`, `draft`, `setDraft(text)`, `insertText(text)` |
 | `tab` | a row in the tab's right-click menu | `id`, `kind`, `label` |
 | `rail-item` | a row in the rail item's right-click menu | `id`, `name` |
-| `file` | a row in the workspace file tree's right-click menu | `path`, `name`, `isDirectory` |
+| `file` | a row in the workspace file tree's right-click menu | `path`, `name`, `isDirectory`, `node` (the machine that holds it, `_host` for this server) |
 | `graph-node` / `graph-edge` | a row in the graph's right-click menu | `kind`, `id`, `name`, `sessionId` |
 
 The composer context only fills the draft the user is typing; nothing is sent

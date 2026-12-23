@@ -657,6 +657,14 @@ Drive sidecar（`<name>.kohakutr.drives`）读取而不 resume 它。行是遮�
 
 ## 文件
 
+除 `browse` 外，这里的每个端点都接受 query 参数 `node`：指已连接的哪一台机器的文件。
+不带时是本服务器的文件。另一台机器的上传与下载会经由本服务器流式传输。
+
+错误带有 `{"code", "detail"}`：`outside`、`denied` → `403`；`missing`、`not_running` → `404`；
+`exists` → `409`；`remote`（那台机器上的 KohakuTerrarium 版本太旧）→ `409`；`too_large` → `413`；
+`binary` → `415`；`no_space` → `507`；`invalid`、`directory`、`not_a_folder` → `400`；`failed` → `500`。
+对账户未开放的路径，有些会改为返回[认证](../guides/authentication.md)中说明的 `403`。
+
 ### `GET /api/files/tree`
 
 嵌套文件树。
@@ -682,19 +690,25 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 - Query 参数：`path` (必填)、`session` 与 `creature` (可选，须同时提供)。
 - Response：`{"path", "content", "size", "modified", "language"}`。
-- 错误：binary 档、权限不足 → `400`；不存在 → `404`。
 
 提供 `session` 与 `creature` 时，读取范围限于该 creature：`path` 可以相对于其工作目录，
-也可以是该会话的 artifact URL；范围外的路径（经由 `..`、链接、网络共享或 URL）一律拒绝。
-creature 只在发出请求的用户自己的 engine 中查找。错误会带 `{"code", "detail"}`：
-`outside`、`denied` → `403`；`missing`、`not_running` → `404`；`remote`（creature 在另一台机器上）→ `409`；
-`too_large`（超过 2 MB）→ `413`；`binary` → `415`；`invalid`、`directory` → `400`。
+也可以是该会话的 artifact URL；范围外的路径（经由 `..`、链接、网络共享或 URL）以 `outside` 拒绝，
+超过 2 MB 的文本以 `too_large` 拒绝。creature 只在发出请求的用户自己的 engine 中查找，
+文件在运行该 creature 的机器上读取。
 
 ### `GET /api/files/raw`
 
-返回文件的原始字节与 media type。Query 参数、范围与错误同 `GET /api/files/read`，限定范围时上限为 32 MB。
+返回文件的原始字节与 media type。Query 参数、范围与错误同 `GET /api/files/read`，限定范围时上限为 32 MB，
+带 `download=true` 时没有上限。
 响应带有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另带沙箱化的 `Content-Security-Policy`，
 限定范围时 HTML 以 `text/plain` 返回。
+
+### `GET /api/files/space`
+
+还能放下多大的文件；`path` 可以尚不存在。
+
+- Query 参数：`path` (必填)。
+- Response：`{"free"}`，单位为字节。
 
 ### `POST /api/files/write`
 
@@ -708,7 +722,8 @@ creature 只在发出请求的用户自己的 engine 中查找。错误会带 `{
 
 - Query 参数：`path` (必填)、`replace` (默认 `false`)。
 - Response：`{"success": true, "size"}`。
-- 错误：`path` 已存在且没有设置 `replace` → `409`；超过 512 MB → `413`。
+- 错误：`path` 已存在且没有设置 `replace` → `409`。没有大小限制；
+  磁盘写满时返回 `507`，不留下任何部分文件。
 
 ### `POST /api/files/rename`
 
