@@ -309,6 +309,14 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 刪除 `{"ids": [...]}` 所列各項的檔案。回傳新的清單，沒能刪除的 id 在 `kept` 裡。
 
+### `GET /api/sessions/old-files`
+
+已在旁邊的新檔案裡繼續的工作階段（`s.kohakutr` 旁邊有 `s.kohakutr-v4`）留下的舊檔案：`{"items", "bytes"}`，最大的排在最前。每一項有 `id`、`name`、`title`、`bytes` 與 `last_active`（工作階段的）。KT 2.x 要靠舊檔案才能開啟工作階段，新檔案損壞時 KT 也用它修復。舊檔案後來又被寫入過的工作階段不會列出。
+
+### `POST /api/sessions/old-files/delete`
+
+刪除 `{"ids": [...]}` 所列各項的舊檔案，工作階段本身保留。刪除前會先把每個新檔案完整讀過一遍。回傳新的清單與 `kept`：`{"id", "name", "reason"}`，`reason` 是 `in_use`（使用中）、`changed`（舊版 KT 寫入過舊檔案）或 `damaged`（新檔案已損壞）。
+
 ### `POST /api/sessions/{session_name}/resume`
 
 恢復一個已存的工作階段，以及團隊中機器已連線的其他成員。

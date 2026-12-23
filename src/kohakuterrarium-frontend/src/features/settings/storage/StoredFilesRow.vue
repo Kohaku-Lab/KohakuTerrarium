@@ -19,12 +19,13 @@
     </li>
   </ul>
   <div v-if="open && items.length" class="px-4 py-3 flex justify-end">
-    <el-button type="danger" plain :loading="busy" data-test="stored-all" @click="emit('remove', items)">{{ t("settings.stored.all") }}</el-button>
+    <el-button type="danger" plain :loading="busy" data-test="stored-all" @click="removeAll">{{ t("settings.stored.all") }}</el-button>
   </div>
 </template>
 
 <script setup>
 import { reactive, ref } from "vue"
+import { ElMessageBox } from "element-plus"
 
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -33,11 +34,13 @@ import "@/platform/i18n/settingsTexts"
 /**
  * Files on the disk the user may delete: what they are, how much, and a list that opens.
  * `items` are `{id, name, title, lines, pictures}`; `remove` names those to delete.
+ * Deleting all of them asks first, with `question` when it is given.
  */
-defineProps({
+const props = defineProps({
   title: { type: String, required: true },
   hint: { type: String, default: "" },
   summary: { type: String, default: "" },
+  question: { type: String, default: "" },
   items: { type: Array, required: true },
   busy: { type: Boolean, default: false },
 })
@@ -46,5 +49,20 @@ const emit = defineEmits(["remove"])
 const { t } = useI18n()
 const open = ref(false)
 const broken = reactive(new Set())
+
+async function removeAll() {
+  const chosen = props.items
+  try {
+    await ElMessageBox.confirm(props.question || t("settings.stored.ask"), props.title, {
+      type: "warning",
+      confirmButtonText: t("settings.stored.all"),
+      cancelButtonText: t("common.cancel"),
+    })
+  } catch {
+    return
+  }
+  emit("remove", chosen)
+}
+
 const shownOf = (item) => (item.pictures || []).filter((url) => !broken.has(url))
 </script>

@@ -172,6 +172,8 @@ server shows the types.
 | `GET /api/sessions/disk-usage` | Return separate session, retained-artifact, and total disk usage. |  |
 | `GET /api/sessions/left-files` | The files that sessions left behind and no saved session shows any more. |  |
 | `POST /api/sessions/left-files/delete` | Delete the left files of these `ids`; returns the list, and `kept` ids. | `{ids*}` |
+| `GET /api/sessions/old-files` | The files of an older format whose sessions go on in a newer file beside them. |  |
+| `POST /api/sessions/old-files/delete` | Delete the old files of these `ids`; returns the list, and what is `kept`. | `{ids*}` |
 | `GET /api/sessions/stats` | Return aggregations from the cached session-index sidecar. |  |
 | `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, wait, operation` |
 | `GET /api/sessions/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
@@ -609,6 +611,8 @@ server shows the types.
 | `GET /api/persistence/saved/disk-usage` | Return separate session, retained-artifact, and total disk usage. |  |
 | `GET /api/persistence/saved/left-files` | The files that sessions left behind and no saved session shows any more. |  |
 | `POST /api/persistence/saved/left-files/delete` | Delete the left files of these `ids`; returns the list, and `kept` ids. | `{ids*}` |
+| `GET /api/persistence/saved/old-files` | The files of an older format whose sessions go on in a newer file beside them. |  |
+| `POST /api/persistence/saved/old-files/delete` | Delete the old files of these `ids`; returns the list, and what is `kept`. | `{ids*}` |
 | `GET /api/persistence/saved/stats` | Return aggregations from the cached session-index sidecar. |  |
 | `DELETE /api/persistence/saved/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, wait, operation` |
 | `GET /api/persistence/saved/{session_name}/deletion` | What deleting a session concerns: its other files, its pearls, its machine. |  |

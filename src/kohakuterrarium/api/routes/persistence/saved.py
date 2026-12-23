@@ -45,6 +45,10 @@ from kohakuterrarium.studio.persistence.leftovers import (
     delete_leftovers,
     find_leftovers,
 )
+from kohakuterrarium.studio.persistence.old_files import (
+    delete_old_files,
+    find_old_files,
+)
 from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
     session_scope,
@@ -81,7 +85,7 @@ MAX_LIST_LIMIT = 500
 
 
 class LeftFilesRequest(BaseModel):
-    """Which rows of ``GET /left-files`` to delete."""
+    """Which rows of ``GET /left-files`` or ``GET /old-files`` to delete."""
 
     ids: list[str]
 
@@ -135,6 +139,35 @@ def _left_files(folders: SessionFolders) -> dict:
         "files": sum(item["files"] for item in items),
         "bytes": sum(item["bytes"] for item in items),
     }
+
+
+@router.get("/old-files")
+async def list_old_files(folders: SessionFolders = Depends(get_session_folders)):
+    """The files of an older format whose sessions go on in a newer file beside them.
+
+    Only of sessions whose older files nobody wrote since. An older KT needs them to
+    open these sessions, and KT to mend a damaged newer file.
+    """
+    return await run_in_persistence_executor(_old_files, folders)
+
+
+@router.post("/old-files/delete")
+async def delete_old_session_files(
+    req: LeftFilesRequest, folders: SessionFolders = Depends(get_session_folders)
+):
+    """Delete the old files of these ``ids``; returns the list, and what is ``kept``."""
+
+    def delete() -> dict:
+        kept = delete_old_files(_own_folders(folders), req.ids)
+        return {**_old_files(folders), "kept": kept}
+
+    return await run_in_persistence_executor(delete)
+
+
+def _old_files(folders: SessionFolders) -> dict:
+    items = [one.describe() for one in find_old_files(_own_folders(folders))]
+    items.sort(key=lambda item: item["bytes"], reverse=True)
+    return {"items": items, "bytes": sum(item["bytes"] for item in items)}
 
 
 @router.get("/stats")

@@ -17,8 +17,12 @@ from urllib.parse import unquote
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.artifacts import was_deleted
-from kohakuterrarium.studio.persistence.artifact_use import Relations, session_files_in
+from kohakuterrarium.studio.persistence.artifact_use import (
+    Relations,
+    files_gone_on,
+    remove_gone_on,
+    session_files_in,
+)
 from kohakuterrarium.studio.persistence.viewer.paths import (
     all_session_files,
     normalize_session_stem,
@@ -110,7 +114,7 @@ def delete_leftovers(session_dirs: Collection[Path], ids: Collection[str]) -> li
         try:
             _delete(one)
         except OSError as exc:
-            logger.warning("left files not deleted", name=one.name, error=str(exc))
+            logger.warning("left files not deleted", session=one.name, error=str(exc))
             kept.append(one.id)
     return kept
 
@@ -121,10 +125,7 @@ def _delete(one: Leftover) -> None:
             shutil.rmtree(folder)
         return
     (older,) = one.folders
-    for path in one.files:
-        path.unlink(missing_ok=True)
-    if not any(session_files_in(older)):
-        shutil.rmtree(older)
+    remove_gone_on(older, one.files)
 
 
 def _in_folder(folder: Path, sessions: list[Path], prefix: str) -> Iterator[Leftover]:
@@ -143,11 +144,7 @@ def _in_folder(folder: Path, sessions: list[Path], prefix: str) -> Iterator[Left
         elif len(folders) > 1 and not _has_first_file(folder / name):
             older = folder / (name + _FOLDER)
             newer = folder / (name + _UPGRADED + _FOLDER)
-            files = [
-                path
-                for path in session_files_in(older)
-                if _went_on(newer, path.relative_to(older).as_posix())
-            ]
+            files = files_gone_on(older, newer)
             title = _title(resolve_session_path(name, folder, partial=False))
             yield Leftover(prefix + name, "before_upgrade", name, [older], files, title)
 
@@ -155,11 +152,6 @@ def _in_folder(folder: Path, sessions: list[Path], prefix: str) -> Iterator[Left
 def _has_first_file(session: Path) -> bool:
     """Whether the session file is there that the files without a version belong to."""
     return any(Path(f"{session}{end}").exists() for end in (_UPGRADED, ".kt"))
-
-
-def _went_on(newer: Path, name: str) -> bool:
-    """Whether the newer folder has this file too, or the user deleted it there."""
-    return (newer / name).is_file() or was_deleted(newer, name)
 
 
 def _names_shown(sessions: list[Path]) -> set[str] | None:

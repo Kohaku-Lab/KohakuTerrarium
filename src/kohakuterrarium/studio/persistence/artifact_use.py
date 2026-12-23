@@ -1,6 +1,7 @@
 """How much the artifacts of a session are, and whether other sessions may show them."""
 
 import os
+import shutil
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store.records.artifacts import (
     DELETED_SUFFIX,
     artifacts_folder,
+    was_deleted,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import (
     all_session_files,
@@ -120,6 +122,29 @@ def session_files_in(folder: Path) -> Iterator[Path]:
                 yield Path(root) / name
 
 
+def files_gone_on(older: Path, newer: Path) -> list[Path]:
+    """The files of the folder ``older`` that a session has in ``newer`` since its upgrade.
+
+    One the user deleted there counts too.
+    """
+    names = (
+        (path, path.relative_to(older).as_posix()) for path in session_files_in(older)
+    )
+    return [
+        path
+        for path, name in names
+        if (newer / name).is_file() or was_deleted(newer, name)
+    ]
+
+
+def remove_gone_on(older: Path, files: Iterable[Path]) -> None:
+    """Delete ``files`` of the folder ``older``, and the folder when it has no other."""
+    for path in files:
+        path.unlink(missing_ok=True)
+    if older.is_dir() and not any(session_files_in(older)):
+        shutil.rmtree(older)
+
+
 def _has_files(folder: Path) -> bool:
     return any(files for _root, _folders, files in os.walk(folder))
 
@@ -151,7 +176,9 @@ def _is_related(targets: list[Path]) -> bool:
 __all__ = [
     "Relations",
     "count_files",
+    "files_gone_on",
     "is_shared",
+    "remove_gone_on",
     "session_files_in",
     "shown_elsewhere",
 ]

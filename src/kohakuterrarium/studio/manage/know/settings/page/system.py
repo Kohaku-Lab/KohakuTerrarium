@@ -19,6 +19,7 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
 )
 from kohakuterrarium.studio.manage.know.settings.write import running, system
 from kohakuterrarium.studio.persistence.leftovers import find_leftovers
+from kohakuterrarium.studio.persistence.old_files import find_old_files
 from kohakuterrarium.studio.setup import approvals, readiness, state
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.config_dir import config_path
@@ -100,7 +101,14 @@ def _folders(here: Here) -> str:
 def _left_files(here: Here) -> str:
     left = find_leftovers([here.reach.session_dir])
     files = sum(len(one.files) for one in left)
-    return f"{files} files of {len(left)} sessions" if left else "there are none"
+    said = f"{files} files of {len(left)} sessions" if left else "there are none"
+    old = len(find_old_files([here.reach.session_dir]))
+    if old:
+        said += (
+            f"; old files of {old} sessions that go on in a new one, "
+            "which only KT 2.x needs, and KT to repair a damaged session"
+        )
+    return said
 
 
 def _first_model(here: Here) -> str:
@@ -268,7 +276,7 @@ ENTRIES = (
     setting(
         "storage",
         "left-files",
-        "Pictures and other files that stayed when their session was deleted.",
+        "Files that stayed when their session was deleted, and old session files.",
         _left_files,
         "sessions",
         host=False,

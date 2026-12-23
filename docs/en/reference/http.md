@@ -364,6 +364,21 @@ some of them.
 Delete the files of the items in `{"ids": [...]}`. The answer is the new list, with
 the ids that could not be deleted in `kept`.
 
+### `GET /api/sessions/old-files`
+
+The old files of sessions that go on in a newer file beside them (`s.kohakutr` beside
+`s.kohakutr-v4`): `{"items", "bytes"}`, the largest item first. An item has `id`,
+`name`, `title`, `bytes` and `last_active` (of the session). KT 2.x needs the old file
+to open the session, and KT mends a damaged newer file from it. A session whose old
+file somebody wrote since is not listed.
+
+### `POST /api/sessions/old-files/delete`
+
+Delete the old files of the items in `{"ids": [...]}`; the sessions stay. Each newer
+file is read through first. The answer is the new list, with `kept`:
+`{"id", "name", "reason"}`, where `reason` is `in_use`, `changed` (an older KT wrote to
+the old file) or `damaged` (the newer file is).
+
 ### `POST /api/sessions/{session_name}/resume`
 
 Resume a saved session, with those of its team whose machine is connected.

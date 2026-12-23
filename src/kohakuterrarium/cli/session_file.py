@@ -32,8 +32,10 @@ def resolve_session(query: str | None, last: bool = False) -> Path | None:
     Searches the configured session directory for matching files.
     Accepts: full path, filename, name prefix, or None (list/pick).
     """
-    if query and Path(query).exists():
-        return current_file(query)
+    if query and (Path(query).exists() or is_session_file_name(query)):
+        file = current_file(query)
+        if file.exists():
+            return file
 
     if query and is_session_file_name(query):
         query = normalize_session_stem(Path(query))

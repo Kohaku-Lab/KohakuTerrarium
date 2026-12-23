@@ -306,6 +306,14 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 删除 `{"ids": [...]}` 所列各项的文件。返回新的列表，没能删除的 id 在 `kept` 里。
 
+### `GET /api/sessions/old-files`
+
+已在旁边的新文件里继续的会话（`s.kohakutr` 旁边有 `s.kohakutr-v4`）留下的旧文件：`{"items", "bytes"}`，最大的排在最前。每一项有 `id`、`name`、`title`、`bytes` 和 `last_active`（会话的）。KT 2.x 要靠旧文件才能打开会话，新文件损坏时 KT 也用它修复。旧文件后来又被写入过的会话不会列出。
+
+### `POST /api/sessions/old-files/delete`
+
+删除 `{"ids": [...]}` 所列各项的旧文件，会话本身保留。删除前会先把每个新文件完整读一遍。返回新的列表和 `kept`：`{"id", "name", "reason"}`，`reason` 是 `in_use`（正在使用）、`changed`（旧版 KT 写入过旧文件）或 `damaged`（新文件已损坏）。
+
 ### `POST /api/sessions/{session_name}/resume`
 
 恢复一个已存的会话，以及团队中机器已连接的其他成员。
