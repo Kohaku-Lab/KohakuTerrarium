@@ -22,7 +22,7 @@
       <span class="flex-1" />
       <button v-if="sessions.length && view !== 'graph'" type="button" class="h-8 px-2.5 rounded-lg border text-xs flex items-center gap-1.5" :class="previews ? 'border-iolite/50 bg-iolite/10 text-iolite dark:text-iolite-light' : 'kt-v2-edge kt-v2-panel text-warm-700 dark:text-warm-200 hover:border-iolite/50'" :aria-pressed="previews" :title="t('lab.previews.hint')" data-test="lab-previews" @click="togglePreviews"><span class="i-carbon-thumbnail-preview" />{{ t("lab.previews") }}</button>
       <button type="button" class="h-8 px-2.5 rounded-lg border text-xs flex items-center gap-1.5" :class="view === 'graph' ? 'border-iolite/50 bg-iolite/10 text-iolite dark:text-iolite-light' : 'kt-v2-edge kt-v2-panel text-warm-700 dark:text-warm-200 hover:border-iolite/50'" :aria-pressed="view === 'graph'" :title="t('lab.graphAll.hint')" data-test="lab-graph-all" @click="toggleGraph"><span class="i-carbon-network-3" />{{ t("lab.graphAll") }}</button>
-      <button type="button" class="h-8 px-3 rounded-lg text-xs font-medium bg-iolite text-white hover:bg-iolite-shadow flex items-center gap-1.5" data-test="lab-new" @click="$emit('new', null)"><span class="i-carbon-add-large" />{{ t("lab.new.title") }}</button>
+      <button v-if="railCollapsed" type="button" class="h-8 px-3 rounded-lg text-xs font-medium bg-iolite text-white hover:bg-iolite-shadow flex items-center gap-1.5" data-test="lab-new" @click="$emit('new', null)"><span class="i-carbon-add-large" />{{ t("lab.new.title") }}</button>
     </header>
 
     <div class="relative flex-1 min-h-0 flex">
@@ -71,6 +71,7 @@ import LabSessionTile from "@/features/lab/desktop/LabSessionTile.vue"
 import { TILE, graphHeights, tileColumns } from "@/features/lab/model/labSessions"
 import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/setup/LabStart.vue"
+import { railCollapsed } from "@/features/shell/rail/useRailWidth"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useI18n } from "@/platform/i18n/i18n"
 import { lazyView } from "@/platform/pageVersion/lazyView"
@@ -78,7 +79,7 @@ import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
 /**
  * The lab on a desktop, one screen with no page scroll: counts, Graph of
- * everything and New session on top; running sessions as tiles, in a region
+ * everything and, while the rail beside it is collapsed, New session on top; running sessions as tiles, in a region
  * that scrolls with the machines that are away below them, beside the Recent panel. The Previews button turns the tiles'
  * graphs on or off, whatever the number of sessions. A tile opens its
  * session's live graph in place; Esc or ← comes back.
