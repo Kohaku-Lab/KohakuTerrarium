@@ -20,7 +20,8 @@ from tests.unit.docs.links.reading import (
 MARKER = "docs-link: skip"
 
 _HERE = "https://github.com/Kohaku-Lab/KohakuTerrarium"
-_FULL = re.compile(rf"{_HERE}/(?:blob|tree)/main(?:/([^#?]*))?(?:#(.*))?")
+_RAW = "https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium"
+_FULL = re.compile(rf"(?:{_HERE}/(?:blob|tree)|{_RAW})/main(?:/([^#?]*))?(?:#(.*))?")
 _SCHEME = re.compile(r"[a-z][a-z0-9+.-]*:|//", re.IGNORECASE)
 _SITE = re.compile(r"docs/(?:en|zh-CN|zh-TW)/")
 
@@ -114,6 +115,7 @@ def test_accepts(target):
         ("Sessions.md", "no such file"),
         ("../../ROADMAP.md", "no such file"),
         (f"{_HERE}/blob/main/nothing.md", "no such file"),
+        (f"{_RAW}/main/images/nothing.webp", "no such file"),
         ("#nothing", "no heading #nothing"),
         ("#A-heading", "no heading #A-heading"),
         ("../concepts/glossary.md#graph", "glossary.md has no heading #graph"),
@@ -150,6 +152,8 @@ and [a](a.md). `[x](code.md)`
 
 ![e](e.png) and <img src="f.png">
 
+<picture><source srcset="g.webp"></picture>
+
 ```markdown
 [x](block.md)
 ```
@@ -164,6 +168,7 @@ and [a](a.md). `[x](code.md)`
         Link(12, "d.md", False),
         Link(14, "e.png", True),
         Link(14, "f.png", True),
+        Link(16, "g.webp", False),
     ]
 
 
