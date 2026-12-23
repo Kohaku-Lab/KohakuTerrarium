@@ -7,6 +7,7 @@ from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import TERMINAL_STAT
 from kohakuterrarium.builtins.ktui.format import clock, one_line
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.trace import STATUS_ICON
+from kohakuterrarium.terrarium.drive.status_change import change_text
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -31,7 +32,10 @@ def groups(shell: "KtuiShell", drives: list[dict]) -> Groups:
     found = [
         (NEEDS_YOU, waiting(shell)),
         (RUNNING, running(shell)),
-        (GOALS, [_goal(d) for d in drives if d["status"] not in TERMINAL_STATUSES]),
+        (
+            GOALS,
+            [_goal(shell, d) for d in drives if d["status"] not in TERMINAL_STATUSES],
+        ),
         (FINISHED, finished(shell, over)),
         (MEDIA, media(shell)),
     ]
@@ -85,7 +89,9 @@ def finished(shell: "KtuiShell", drives: list[dict]) -> list[Entry]:
                 item = (t.name, t.task, t.took(), f"trace:{cid}:{t.job_id}")
                 found.append((t.ended or 0.0, _done(t.status, *item)))
     found.sort(key=lambda f: f[0], reverse=True)
-    return [made for _, made in found[:FINISHED_SHOWN]] + [_goal(d) for d in drives]
+    return [made for _, made in found[:FINISHED_SHOWN]] + [
+        _goal(shell, d) for d in drives
+    ]
 
 
 def _done(status: str, name: str, about: str, took: float, action: str) -> Entry:
@@ -99,9 +105,13 @@ def _done(status: str, name: str, about: str, took: float, action: str) -> Entry
     )
 
 
-def _goal(drive: dict[str, Any]) -> Entry:
+def _goal(shell: "KtuiShell", drive: dict[str, Any]) -> Entry:
+    change = drive.get("status_change")
+    names = {cid: entry.view.name for cid, entry in shell.entries.items()}
+    moved = change and change["what"] != "started"
     return Entry(
         name=one_line(str(drive["title"]), 60),
+        about=change_text(change, names) if moved else "",
         kind=str(drive["status"]),
         action=f"drive:{drive['drive_id']}",
         icon="◇",
