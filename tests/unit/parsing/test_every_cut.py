@@ -15,7 +15,7 @@ from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT
 from kohakuterrarium.parsing.patterns import ParserConfig
 from kohakuterrarium.parsing.state_machine import StreamParser
 
-NAMES = ("bash", "edit", "read", "agent", "info", "output_tts")
+NAMES = ("bash", "edit", "read", "agent", "info", "output_tts", "send_channel")
 
 LS = {"command": "ls"}
 BASH = ("[/bash]ls[bash/]", ("tool", "bash", LS))
@@ -31,6 +31,10 @@ BRACKET = {
         "\n",
         ("[/info]bash[info/]", ("command", "info", "bash")),
         ("[/agent]\n@@type=plan\ngo\n[agent/]", ("agent", {"type": "plan", "task": "go"})),
+        (
+            "[/send_channel]\n@@channel=plan\ntwo\nlines\n[send_channel/]",
+            ("tool", "send_channel", {"channel": "plan", "message": "two\nlines"}),
+        ),
         ("[/output_tts]hello[output_tts/]", ("output", "tts", "hello")),
         " last",
     ],
@@ -97,7 +101,7 @@ def _parser(fmt) -> StreamParser:
     return StreamParser(
         ParserConfig(
             tool_format=fmt,
-            known_tools={"bash", "edit", "read"},
+            known_tools={"bash", "edit", "read", "send_channel"},
             known_commands={"info"},
             known_outputs={"tts"},
         )

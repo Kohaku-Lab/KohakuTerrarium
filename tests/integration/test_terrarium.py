@@ -3023,6 +3023,29 @@ class TestTerrariumIntegration:
             drive_registrations=default_registrations(),
         )
         async with engine:
+            # Graphs without a Drive merge twice, by channels nobody named; the
+            # sessions that come of it take Drives and give them out.
+            for name in ("dora", "emil", "finn"):
+                await engine.add_creature(
+                    _agent_config(name, tmp_path), creature_id=name
+                )
+            joined = [
+                await engine.connect("dora", "emil"),
+                await engine.connect("dora", "finn"),
+                await engine.connect("dora", "emil"),
+            ]
+            assert [one.delta_kind for one in joined] == ["merge", "merge", "nothing"]
+            assert len({one.channel for one in joined}) == 3
+            gid = joined[-1].graph_id
+            drive = await engine.drives.manager_for(gid).create_drive(
+                _req(gid, "emil"),
+                actor=svc,
+                graph_id=gid,
+                is_privileged=True,
+                initial_status=DriveStatus.WAITING,
+            )
+            assert await engine.drives.manager_for(gid).get_drive(drive.drive_id)
+
             alice = await engine.add_creature(
                 _agent_config("alice", tmp_path), creature_id="alice"
             )
@@ -3090,7 +3113,7 @@ class TestTerrariumIntegration:
             assert await bmgr.get_drive(db.drive_id) is not None
             assert await bmgr.get_drive(da.drive_id) is None
 
-            for store in set(engine._session_stores.values()):
+            for store in (engine._session_stores[agid], engine._session_stores[bgid]):
                 for creature in (alice, bob):
                     events = await store.run(store.get_events, creature.name)
                     assert [
