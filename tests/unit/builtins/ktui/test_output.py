@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.builtins.ktui.drawn import Drawn
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.builtins.ktui.view_state import Job
@@ -98,6 +99,31 @@ def test_a_sub_agent_goes_by_its_name_not_by_its_jobs():
     assert view.rendered[0][:3] == ("subagent_end", "agent_explore_1", "explore")
     assert ended[0][0] == "agent_explore_1"
     assert view.usage.whole_cost()["cost_usd"] == 0.25
+
+
+@pytest.mark.parametrize(
+    ("shown", "anew"), [("hello", False), ("of another branch", True)]
+)
+async def test_a_lost_connection_counts_no_money_twice(shown, anew):
+    view = _View()
+    view.drawn, view.versions = Drawn(), {}
+    view.drawn.note("user_message", (shown, None, 1))
+    view.reset = lambda on_screen: view.rendered.clear()
+    view.usage.add({"prompt_tokens": 1000, "cost_usd": 0.5})
+    running = {"job_id": "agent_explore_1", "total_tokens": 9, "cost_usd": 0.25}
+    view.usage.report(running)
+    shell = SimpleNamespace(chrome=SimpleNamespace(chatting=True), refresh=lambda: None)
+    output = KtuiOutput(shell, view)
+    output.agent = SimpleNamespace(processing=False)
+    events = [
+        {"type": "user_input", "content": "hello", "turn_index": 1, "event_id": 1},
+        {"type": "token_usage", "prompt_tokens": 1000, "cost_usd": 0.5, "event_id": 2},
+        {"type": "token_usage", "prompt_tokens": 10, "cost_usd": 0.1, "event_id": 3},
+    ]
+    for _ in range(2):
+        assert await output.on_rejoin(events) is anew
+        assert view.usage.tokens_in == 1010
+        assert view.usage.whole_cost()["cost_usd"] == pytest.approx(0.85)
 
 
 @pytest.mark.parametrize(

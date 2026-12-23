@@ -9,7 +9,6 @@ router that waits for their reply. Assistant text goes through ``ui.reply``, whi
 
 import time
 from collections.abc import Collection
-from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.drawn import Recorded
@@ -26,7 +25,7 @@ from kohakuterrarium.builtins.ktui.replay import (
     replay,
     shown_branches,
 )
-from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS
+from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, Usage
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
@@ -174,17 +173,27 @@ class KtuiOutput(BaseOutputModule):
             last_turns=RESUME_TURNS,
             running=getattr(self.agent, "processing", False),
         )
+        self._count_unshown()
+        self.shell.refresh()
+
+    def _count_unshown(self) -> None:
+        """The agent's own totals, which hold the versions of a turn that are not shown too."""
         totals = token_snapshot(self.agent)["token_usage"]
         if totals["total"]:
-            # The agent counts the versions of a turn that are not shown too.
             self.view.usage.start_from(totals)
-        self.shell.refresh()
+
+    def _keep_children(self, before: Usage) -> None:
+        """What running sub-agents used so far, which no history has yet."""
+        for child in before.children.values():
+            self.view.usage.report(child)
 
     async def on_rejoin(self, events: list[dict]) -> bool:
         """The history read again after the link was gone: draws what is new. True when
         all of it was drawn, since the transcript showed something else."""
         view, running = self.view, self.agent.processing
-        recorded = Recorded()
+        before = view.usage
+        known = {"model": before.model, "max_context": before.max_context}
+        recorded = Recorded(Usage(**known))
         branches = shown_branches(self.agent)
         replay(recorded, events, branches, dividers=False, running=running)
         new = view.drawn.missing(recorded.calls, running) if view.drawn.said else None
@@ -192,20 +201,20 @@ class KtuiOutput(BaseOutputModule):
             if method == "user_message" and args[1]:
                 self._held.pop(args[1], None)
                 self._shown.add(args[1])
-        totals = recorded.usage
-        view.usage.tokens_in = view.usage.tokens_out = view.usage.cached = 0
         if new is None:
+            view.usage = Usage(**known)
             view.reset(self.shell.chrome.chatting)
             view.jobs.clear()
             await self.on_resume(events)
+            self._keep_children(before)
             return True
         view.versions = recorded.versions
         for method, args in new:
             view.render(method, *args)
-        usage = replace(totals, model=totals.model or view.usage.model)
-        usage.last_prompt = usage.last_prompt or view.usage.last_prompt
-        usage.max_context = usage.max_context or view.usage.max_context
-        view.usage = usage
+        view.usage = recorded.usage
+        view.usage.last_prompt = view.usage.last_prompt or before.last_prompt
+        self._count_unshown()
+        self._keep_children(before)
         self.shell.refresh()
         return False
 

@@ -8,7 +8,7 @@ calls and notices are known by their id or text.
 from dataclasses import dataclass, field
 from typing import Any
 
-from kohakuterrarium.builtins.ktui.view_state import Usage
+from kohakuterrarium.builtins.ktui.spent import Usage
 
 Call = tuple[str, tuple]
 
@@ -36,8 +36,8 @@ class Said:
 class Recorded:
     """Takes the place of a view in a replay: keeps what would be drawn."""
 
-    def __init__(self) -> None:
-        self.usage = Usage()
+    def __init__(self, usage: Usage) -> None:
+        self.usage = usage
         self.versions: dict[int, tuple[int, int]] = {}
         self.calls: list[Call] = []
 
