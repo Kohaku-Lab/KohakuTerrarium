@@ -63,7 +63,9 @@ class TestGetStatus:
 
 class TestLoginAsync:
     async def test_returns_status(self, monkeypatch):
-        async def fake_oauth(*, on_device_code=None, open_browser=True):
+        async def fake_oauth(
+            *, on_device_code=None, open_browser=True, on_browser_url=None
+        ):
             # Stub accepts + ignores the kwargs so the legacy
             # contract test keeps passing as ``oauth_login`` grows
             # new parameters.
@@ -78,7 +80,9 @@ class TestLoginAsync:
         # through to oauth_login.  Verify the kwarg actually arrives.
         seen = {}
 
-        async def fake_oauth(*, on_device_code=None, open_browser=True):
+        async def fake_oauth(
+            *, on_device_code=None, open_browser=True, on_browser_url=None
+        ):
             seen["callback"] = on_device_code
             seen["open_browser"] = open_browser
             return _FakeTokens(expires_at=999)
@@ -103,7 +107,9 @@ class TestLoginAsync:
         # event-loop-blocking ``webbrowser.open`` bug come back.
         seen = {}
 
-        async def fake_oauth(*, on_device_code=None, open_browser=True):
+        async def fake_oauth(
+            *, on_device_code=None, open_browser=True, on_browser_url=None
+        ):
             seen["open_browser"] = open_browser
             return _FakeTokens(expires_at=42)
 

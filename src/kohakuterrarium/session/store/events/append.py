@@ -1,7 +1,7 @@
 """Event identity, counters, buffering and subscription for ``SessionStore``."""
 
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
 from kohakuterrarium.session.store.events.branch_index import BranchIndex
@@ -200,6 +200,26 @@ class EventAppendMixin:
         for key, data in written:
             self.publish_event(key, data)
         return len(written)
+
+    def append_together(self, rows: Iterable[tuple[str, str, dict]]) -> None:
+        """Append ``(agent, event_type, data)`` rows, committed as few times as one is.
+
+        A row that cannot be appended is logged and left out.
+        """
+        if self._flush is None:
+            raise PermissionError(f"Session store is read-only: {self._path}")
+        with self._flush.together():
+            for agent, event_type, data in rows:
+                try:
+                    self.append_event(agent, event_type, data)
+                except Exception as e:
+                    logger.warning(
+                        "Event append failed",
+                        path=self._path,
+                        agent=agent,
+                        error=str(e),
+                        exc_info=True,
+                    )
 
     def event_ends(self) -> dict[str, int]:
         """Commit buffered rows; return each namespace's next sequence number."""

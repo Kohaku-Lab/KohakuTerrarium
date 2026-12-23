@@ -2,32 +2,16 @@
   <div class="h-full flex items-center justify-center text-secondary">
     <div class="text-center">
       <div class="i-carbon-cube-view text-4xl mb-3 opacity-50" />
-      <div class="text-sm">{{ tab?.kind ?? "no tab" }}</div>
-      <div class="text-xs text-warm-400 mt-1">{{ tab?.id ?? "" }}</div>
-      <div class="text-xs text-warm-400 mt-3 max-w-xs">Tab content for this kind is not yet wired up — Phase {{ phaseFor }} adds it.</div>
+      <div class="text-sm">{{ tab ? t("shell.tab.unavailable") : t("shell.tab.none") }}</div>
+      <div class="text-xs text-warm-400 mt-1 font-mono">{{ tab?.id ?? "" }}</div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { useI18n } from "@/utils/i18n"
 
-const props = defineProps({ tab: { type: Object, default: null } })
-const phaseFor = computed(() => {
-  switch (props.tab?.kind) {
-    case "inspector":
-      return "3 (Inspector)"
-    case "dashboard":
-      return "4 (Dashboard)"
-    case "attach":
-    case "session-viewer":
-    case "studio-editor":
-    case "catalog":
-    case "settings":
-    case "code-editor":
-      return "5 (AttachTab + thin embeds)"
-    default:
-      return "later"
-  }
-})
+/** Stands in for a tab whose kind no part of the page draws. */
+defineProps({ tab: { type: Object, default: null } })
+const { t } = useI18n()
 </script>

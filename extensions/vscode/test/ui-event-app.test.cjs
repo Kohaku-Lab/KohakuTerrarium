@@ -276,8 +276,8 @@ test('built App keeps UI-event controls reachable under a narrow viewport, host 
     assert.ok(card, 'the UI-event widget renders at 320px')
     assert.ok(card.querySelector('input[type="radio"]'), 'the choice control is present')
     assert.ok(
-      [...card.querySelectorAll('button')].some((node) => node.textContent.includes('Submit')),
-      'the submit control is present',
+      [...card.querySelectorAll('button')].some((node) => node.textContent.includes('提交')),
+      'the submit control is present in the host language',
     )
     assert.deepEqual(app.errors, [], 'narrow/theme/locale rendering adds no runtime errors')
   } finally {

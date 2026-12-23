@@ -13,6 +13,7 @@
 #   KT_FEED_URL       a custom release feed (a URL holding <channel>.json)
 #   KT_CONFIG_DIR     another home than %USERPROFILE%\.kohakuterrarium
 #   KT_NO_MODIFY_PATH set to leave the user PATH alone
+#   KT_NO_SETUP       set to not open `kt setup` at the end, which connects a model
 # Update later with `kt self-update`; remove with `kt self-uninstall`.
 
 function Install-KohakuTerrarium {
@@ -122,8 +123,19 @@ function Install-KohakuTerrarium {
     }
 
     Write-Host ""
-    Write-Host "KohakuTerrarium is installed. Start with:  kt-ui"
+    Write-Host "KohakuTerrarium is installed."
+    if (-not $env:KT_NO_SETUP -and (Test-KtTerminal)) {
+        & (Join-Path $bin "kt.cmd") setup --if-needed  # leaving it is no failure
+        $global:LASTEXITCODE = 0
+    }
+    Write-Host "Start with:  kt-ui"
     Write-Host "(open a new terminal if 'kt-ui' is not found yet)"
+}
+
+# Whether somebody is at this terminal to answer questions.
+function Test-KtTerminal {
+    try { return -not ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected) }
+    catch { return $false }
 }
 
 # Whether the runtime at $dir came from the archive with checksum $wanted and starts.

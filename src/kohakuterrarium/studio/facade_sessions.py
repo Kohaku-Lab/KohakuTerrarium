@@ -54,6 +54,7 @@ class _SessionsNS:
         llm: str | None = None,
         name: str | None = None,
         on_node: str = "_host",
+        watched: bool = False,
     ) -> _session_handles.Session:
         return await _session_lifecycle.start_creature(
             self._studio._service,
@@ -62,6 +63,7 @@ class _SessionsNS:
             llm=llm,
             name=name,
             on_node=on_node,
+            watched=watched,
         )
 
     async def start_terrarium(
@@ -72,6 +74,7 @@ class _SessionsNS:
         llm: str | None = None,
         name: str | None = None,
         on_node: str = "_host",
+        watched: bool = False,
     ) -> _session_handles.Session:
         return await _session_lifecycle.start_terrarium(
             self._studio._service,
@@ -80,6 +83,7 @@ class _SessionsNS:
             llm=llm,
             name=name,
             on_node=on_node,
+            watched=watched,
         )
 
     def list(self) -> "list[_session_handles.SessionListing]":
@@ -315,6 +319,13 @@ class _SessionsCtl:
     async def promote_job(self, session_id: str, creature_id: str, job_id: str) -> bool:
         return await _session_ctl.promote_job(
             self._studio._service, session_id, creature_id, job_id
+        )
+
+    async def job_output(
+        self, session_id: str, creature_id: str, job_id: str, after: int | None = None
+    ) -> dict | None:
+        return await _session_ctl.job_output(
+            self._studio._service, session_id, creature_id, job_id, after
         )
 
 

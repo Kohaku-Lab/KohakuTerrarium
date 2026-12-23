@@ -57,7 +57,7 @@ import {
 import { noteSaved } from "@/utils/pageVersion/unsavedWork"
 import { clearResumeProgress, setResumeProgress } from "@/utils/resumeProgress"
 import { invalidateProviderModels } from "@/utils/providerModels"
-import { wsUrl } from "@/utils/wsUrl"
+import { openSocket } from "@/utils/wsUrl"
 
 function encodeTarget(target) {
   return encodeURIComponent(target)
@@ -312,7 +312,7 @@ export const runtimeGraphAPI = {
 export const terrariumAPI = {
   /** @returns {Promise<{terrarium_id: string}>} */
   async create(configPath, pwd, name = null, opts = {}) {
-    const body = { config_path: configPath }
+    const body = { config_path: configPath, watched: true }
     if (pwd) body.pwd = pwd
     if (name) body.name = name
     // Lab cluster site — backend defaults to "_host" if absent, so
@@ -644,7 +644,7 @@ export const terrariumAPI = {
 export const agentAPI = {
   /** @returns {Promise<{agent_id: string}>} */
   async create(configPath, pwd, name = null, opts = {}) {
-    const body = { config_path: configPath }
+    const body = { config_path: configPath, watched: true }
     if (pwd) body.pwd = pwd
     if (name) body.name = name
     if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
@@ -930,6 +930,7 @@ export const sessionAPI = {
       config_path: configPath,
       listen_channels: listenChannels,
       send_channels: sendChannels,
+      watched: true,
     })
     return data
   },
@@ -1081,13 +1082,9 @@ export const sessionAPI = {
     if (opts.model) params.set("model", opts.model)
     if (opts.dimensions) params.set("dimensions", String(opts.dimensions))
     if (opts.force) params.set("force", "true")
-    // Route via wsUrl so the active host's authority + token gets
-    // applied (was hardcoded to window.location.host before the
-    // host-picker work).
-    const url = wsUrl(
+    const ws = openSocket(
       `/ws/sessions/${encodeURIComponent(sessionName)}/memory/build?${params.toString()}`,
     )
-    const ws = new WebSocket(url)
     ws.onmessage = (e) => {
       try {
         opts.onFrame(JSON.parse(e.data))

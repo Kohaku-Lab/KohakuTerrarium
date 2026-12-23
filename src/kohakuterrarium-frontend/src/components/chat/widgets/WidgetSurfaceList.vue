@@ -1,6 +1,6 @@
 <template>
   <div class="h-full overflow-auto px-3 py-2" data-test="widget-surface-list">
-    <div v-if="!items.length" class="h-full flex items-center justify-center text-xs text-warm-400">No widgets here yet.</div>
+    <div v-if="!items.length" class="h-full flex items-center justify-center text-xs text-warm-400">{{ t("chat.widget.none") }}</div>
     <div v-for="item in items" :key="item.message.eventId" :data-widget-id="item.message.eventId" :class="{ 'widget-focused': item.message.eventId === focusId }">
       <div v-if="item.widget.title" class="text-[11px] font-medium text-warm-500 mt-2">{{ item.widget.title }}</div>
       <WidgetBlock :widget="item.widget" :host="item.host" mode="inline" />
@@ -15,6 +15,7 @@ import { effectiveSurface } from "../../../ext/widgets.js"
 import WidgetBlock from "./WidgetBlock.vue"
 import { makeWidgetHost } from "./widgetHost.js"
 import { widgetFromMessage } from "./widgetModel.js"
+import { useSharedT } from "@/utils/i18n/sharedT"
 
 /** Every widget of one chat tab whose renderer draws it on ``surface`` (the side-panel host). */
 const props = defineProps({
@@ -24,6 +25,7 @@ const props = defineProps({
   focusId: { type: String, default: "" },
 })
 
+const t = useSharedT()
 const hosts = new Map()
 
 function hostFor(eventId) {

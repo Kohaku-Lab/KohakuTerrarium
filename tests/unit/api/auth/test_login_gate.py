@@ -43,6 +43,8 @@ PUBLIC = {
     "/api/auth/login",
     "/api/auth/logout",
     "/api/auth/register",
+    # says "sign in" or "no administrator yet" and nothing else
+    "/api/setup",
 }
 # Outside the API: probes, and FastAPI's own pages, which hold no data.
 OUTSIDE = {
@@ -70,6 +72,7 @@ FOR_USERS = {
     "/api/auth/logout": "own account",
     "/api/auth/register": "own account",
     "/api/auth/me/password": "own account",
+    "/api/auth/socket-ticket": "own account",
     "/api/auth/tokens": "own account",
     "/api/auth/tokens/": "own account",
     "/api/settings/ui-prefs": "own preferences",

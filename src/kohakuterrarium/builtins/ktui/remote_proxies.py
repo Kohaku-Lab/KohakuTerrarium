@@ -12,8 +12,10 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives
+from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.remote_parts import (
     RemoteChannel,
     RemoteEvents,
@@ -22,6 +24,7 @@ from kohakuterrarium.builtins.ktui.remote_parts import (
     RemoteTriggers,
     RemoteWidgets,
 )
+from kohakuterrarium.modules.user_command.base import ui_notify
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -116,6 +119,11 @@ class RemoteWorkspace:
         agent.session.spawn(agent.set_working_dir(path))
         return path
 
+    async def switch(self, path: str) -> str:
+        """:meth:`set`, waiting for the server's answer; raises when it refuses."""
+        await self.agent.set_working_dir(path)
+        return self.agent.pwd or path
+
 
 class RemoteAgent:
     def __init__(self, session: "RemoteSession", info: dict):
@@ -125,6 +133,7 @@ class RemoteAgent:
             name=str(info.get("name", "")), model=str(info.get("model", ""))
         )
         self.llm_name = str(info.get("llm_name", "") or "")
+        self.access: dict[str, Any] = _access(info)
         self.pwd = str(info.get("pwd", "") or "")
         self._running = bool(info.get("running", True))
         self.processing = bool(info.get("is_processing", False))
@@ -150,6 +159,7 @@ class RemoteAgent:
     def update(self, info: dict) -> None:
         self.config.model = str(info.get("model", "") or self.config.model)
         self.llm_name = str(info.get("llm_name", "") or self.llm_name)
+        self.access = _access(info)
         self.pwd = str(info.get("pwd", "") or self.pwd)
         self.executor._working_dir = self.pwd
         self._running = bool(info.get("running", self._running))
@@ -242,6 +252,9 @@ class RemoteAgent:
             if creature.agent is self:
                 await self.session.history(creature)
 
+    async def export(self, fmt: str) -> str:
+        return await self.session.export(self.config.name, fmt)
+
     def get_system_prompt(self) -> str:
         if not self.system_prompt:
             raise NotAttachedLocally()
@@ -285,6 +298,8 @@ class RemoteAgent:
         name, _, args = text.strip().lstrip("/").partition(" ")
         if not name:
             return None
+        if name in ("model", "llm") and args.strip():
+            return await self._switch_model(args.strip())
         try:
             body = await self.session.post(
                 self._path("command"), {"command": name, "args": args.strip()}
@@ -303,6 +318,22 @@ class RemoteAgent:
             success=bool(body.get("success", True)),
         )
 
+    async def _switch_model(self, selector: str) -> CommandResult:
+        """Through the server's own route: it hands a preset on to the machine the creature
+        runs on, which a command there would not find."""
+        try:
+            body = await self.session.post(self._path("model"), {"model": selector})
+        except Exception as exc:
+            return CommandResult(
+                error=str(getattr(exc, "detail", "") or exc), success=False
+            )
+        self.llm_name = str((body or {}).get("model") or selector)
+        await self.session.refresh_creatures()
+        return CommandResult(
+            output=f"Switched to: {self.llm_name}",
+            data=ui_notify(f"Model switched to {self.llm_name}", level="success"),
+        )
+
 
 class RemoteCreature:
     def __init__(self, session: "RemoteSession", info: dict):
@@ -310,13 +341,17 @@ class RemoteCreature:
         self.name = str(info.get("name", ""))
         self.graph_id = str(info.get("graph_id") or session.session_id)
         self.agent = RemoteAgent(session, info)
-        self.listen_channels = list(info.get("listen_channels") or [])
-        self.send_channels = list(info.get("send_channels") or [])
+        self._wiring(info)
 
     def update(self, info: dict) -> None:
         self.agent.update(info)
+        self._wiring(info)
+
+    def _wiring(self, info: dict) -> None:
         self.listen_channels = list(info.get("listen_channels") or [])
         self.send_channels = list(info.get("send_channels") or [])
+        self.is_privileged = bool(info.get("is_privileged"))
+        self.parent_creature_id = info.get("parent_creature_id")
 
 
 class RemoteEngine:
@@ -333,6 +368,22 @@ class RemoteEngine:
     @property
     def remote_drives(self) -> RemoteDrives:
         return RemoteDrives(self.session)
+
+    async def remote_job_output(
+        self, cid: str, job_id: str, after: int | None
+    ) -> dict | None:
+        """``TerrariumService.job_output`` through the server's route."""
+        session = self.session
+        path = (
+            f"/api/sessions/{session.session_id}/creatures/{cid}/jobs/{job_id}/output"
+        )
+        query = {} if after is None else {"after": after}
+        try:
+            return await session.get(path, **query)
+        except RemoteError as exc:
+            if exc.status == 404:
+                return None
+            raise
 
     @property
     def remote_service(self) -> "RemoteModules":
@@ -351,13 +402,17 @@ class RemoteEngine:
         graph = RemoteGraph(graph_id, list(session.creatures))
         graph.channels = {
             c["name"]: SimpleNamespace(
-                name=c["name"], description=c.get("description", "")
+                name=c["name"],
+                description=c.get("description", ""),
+                direct=bool(c.get("direct", False)),
             )
             for c in session.channels
         }
         for cid, creature in session.creatures.items():
             graph.listen_edges[cid] = set(creature.listen_channels)
             graph.send_edges[cid] = set(creature.send_channels)
+            if creature.parent_creature_id:
+                graph.parent_links[cid] = creature.parent_creature_id
         return graph
 
     def channel(self, graph_id: str, name: str) -> RemoteChannel:
@@ -409,22 +464,32 @@ class RemoteEngine:
         )
         await self.session.refresh_creatures()
 
-    async def _wire(self, verb: str, sender: str, receiver: str, channel: Any) -> None:
-        body = {"sender": sender, "receiver": receiver, "channel": channel}
-        await self.session.post(
-            f"/api/sessions/topology/{self.session.session_id}/{verb}", body
+    async def remove_channel(self, graph_id: str, name: str) -> None:
+        await self.session.delete(
+            f"/api/sessions/topology/{self.session.session_id}/channels/{quote(name, safe='')}"
         )
         await self.session.refresh_creatures()
 
-    async def connect(
-        self, sender: str, receiver: str, *, channel: str | None = None, **_: Any
+    async def wire_creature(
+        self,
+        graph_id: str,
+        cid: str,
+        channel: str,
+        direction: str,
+        *,
+        enabled: bool = True,
     ) -> None:
-        await self._wire("connect", sender, receiver, channel)
+        """``TerrariumService.wire_creature`` through the server's route."""
+        path = f"/api/sessions/topology/{self.session.session_id}/creatures/{cid}/wire"
+        body = {"channel": channel, "direction": direction}
+        call = self.session.post if enabled else self.session.delete
+        await call(path, body)
+        await self.session.refresh_creatures()
 
-    async def disconnect(
-        self, sender: str, receiver: str, *, channel: str | None = None, **_: Any
-    ) -> None:
-        await self._wire("disconnect", sender, receiver, channel)
+
+def _access(info: dict) -> dict[str, Any]:
+    """The fields of a creature's status that say which models it may use."""
+    return {key: info.get(key) for key in ("creature_class", "locked_backend")}
 
 
 def _raise_failed(body: Any) -> None:

@@ -40,6 +40,7 @@
 import { computed, nextTick, ref, watch } from "vue"
 
 import { useI18n } from "@/utils/i18n"
+import { openSocket } from "@/utils/wsUrl"
 
 const props = defineProps({ modelValue: { type: Boolean, default: false } })
 const emit = defineEmits(["update:modelValue"])
@@ -72,14 +73,13 @@ function scrollToBottom() {
   })
 }
 
-function buildUrl() {
-  const proto = window.location.protocol === "https:" ? "wss:" : "ws:"
+function logPath() {
   const params = new URLSearchParams({
     follow: follow.value ? "true" : "false",
     level: level.value,
     lines: String(lines.value),
   })
-  return `${proto}//${window.location.host}/ws/daemon/logs?${params.toString()}`
+  return `/ws/daemon/logs?${params.toString()}`
 }
 
 function close() {
@@ -98,7 +98,7 @@ function reconnect() {
   close()
   if (!visible.value) return
   entries.value = []
-  ws = new WebSocket(buildUrl())
+  ws = openSocket(logPath())
   ws.onopen = () => {
     connected.value = true
   }

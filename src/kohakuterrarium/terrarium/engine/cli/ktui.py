@@ -1,34 +1,31 @@
 """Engine launcher for ``--mode ktui``: the kohakutui terminal front end.
 
 Every creature in the focus creature's graph is attached to one :class:`KtuiShell`. The focus
-creature's input is swapped for :class:`KtuiInput` before it starts when its configured input
-reads the terminal; other inputs (Discord, webhooks) keep running. Pending resume events are
-replayed into the focus view, and the session store is flushed on the way out.
+creature's input is replaced by :class:`KtuiInput` before it starts when its configured input
+reads the terminal, and stays replaced: the creature stops it with itself. Other inputs
+(Discord, webhooks) keep running. Pending resume events are replayed into the focus view, and
+the session store is flushed on the way out.
 """
 
 import os
 
-from kohakuterrarium.builtins.inputs.cli import CLIInput, NonBlockingCLIInput
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.input import KtuiInput
 from kohakuterrarium.builtins.ktui.shell import KtuiShell
-from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     RENDERER_ENV,
     request_session,
+)
+from kohakuterrarium.terrarium.engine.cli.terminal_input import (
+    reads_terminal,
+    replace_input,
 )
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
 logger = get_logger(__name__)
-
-
-def _reads_terminal(input_module: InputModule) -> bool:
-    if isinstance(input_module, (CLIInput, NonBlockingCLIInput)):
-        return True
-    return type(input_module).__name__ in ("TUIInput", "RichCLIInput")
 
 
 async def run_engine_with_ktui(
@@ -47,12 +44,8 @@ async def run_engine_with_ktui(
     focus = engine.get_creature(focus_creature_id)
     graph = [c for c in engine.list_creatures() if c.graph_id == focus.graph_id]
     agent = focus.agent
-    previous_input = agent.input
-    swap_input = not focus.is_running and _reads_terminal(previous_input)
-    if swap_input:
-        agent.input = KtuiInput()
-        # commands were registered on the replaced input during agent init
-        agent._init_user_commands()
+    if not focus.is_running and reads_terminal(agent.input):
+        replace_input(agent, KtuiInput())
 
     shell = KtuiShell(engine, focus_creature_id, config)
     for creature in [focus, *(c for c in graph if c is not focus)]:
@@ -82,8 +75,6 @@ async def run_engine_with_ktui(
             request_session(shell.next_session)
     finally:
         shell.chrome.release()
-        if swap_input:
-            agent.input = previous_input
         if store is not None:
             try:
                 store.flush()

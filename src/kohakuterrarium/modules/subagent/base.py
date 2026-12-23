@@ -292,6 +292,7 @@ class SubAgent:
             )
         finally:
             self._running = False
+            self.executor.job_store.discard_outputs()
 
     async def _run_internal(self, task: str) -> SubAgentResult:
         """Internal run logic. Runs conversation loop with tool execution."""

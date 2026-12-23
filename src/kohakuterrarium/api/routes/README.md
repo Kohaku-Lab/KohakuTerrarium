@@ -17,6 +17,7 @@ appropriate prefix.
 | `app_update.py`    | App-update API for the Vue `Admin → Updates` tab                                        |
 | `health.py`        | Liveness + readiness endpoints                                                          |
 | `metrics.py`       | Process-wide metrics REST snapshot                                                      |
+| `setup.py`         | Connecting a model and starting (`studio/setup`), with who may do it                     |
 | `runtime_graph.py` | Runtime graph snapshot for the graph editor                                             |
 | `nodes.py`, `lab_clients.py`, `lab_status.py` | Lab cluster: node discovery, per-client management, status snapshot |
 

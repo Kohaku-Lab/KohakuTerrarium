@@ -169,7 +169,9 @@ class ComposerHelper:
             self.shell.app.notify("edit cancelled", "info")
             self.end_edit(show=False)
         if self._showing is not None and self.shell.composer is not None:
-            self.shell.composer.update(value=self.drafts.get(key, ""))
+            self.shell.composer.update(
+                value=self.drafts.get(key, ""), placeholder=self.shell.placeholder()
+            )
         self._showing = key
 
     def set_text(self, text: str) -> None:
@@ -177,6 +179,13 @@ class ComposerHelper:
         if self.shell.composer is not None:
             self.shell.composer.update(value=text)
         self.drafts[self._conversation()] = text
+
+    def replace(self, text: str) -> None:
+        """Puts ``text`` in the composer; ↑ brings back what was there."""
+        before = self.drafts.get(self._conversation(), "")
+        self.set_text(text)
+        if before.strip() and not before.startswith("/"):
+            self.shell.composer.update(history=self.shell.history.recall(before))
 
     def begin_edit(self) -> None:
         """A sent message is being edited: the draft waits until the edit ends."""
@@ -194,6 +203,22 @@ class ComposerHelper:
             self.set_text(text)
         else:
             self.drafts[key] = text
+
+    @property
+    def has_draft(self) -> bool:
+        """Something is typed or attached for the conversation on screen."""
+        return bool(self.drafts.get(self._conversation(), "") or self.files)
+
+    def clear(self) -> None:
+        """Empties the input; ↑ brings the text back."""
+        self.shell.palette.close()
+        text = self.drafts.get(self._conversation(), "")
+        self.set_text("")
+        if text.strip():
+            self.shell.composer.update(history=self.shell.history.recall(text))
+        if self.files:
+            self.files.clear()
+            self.show()
 
     def submitted(self) -> None:
         self.drafts[self._showing or self._conversation()] = ""
@@ -217,12 +242,18 @@ class ComposerHelper:
             self.shell.spawn(self._edit(str(value["edit"] or "")))
         elif "draft" in value:
             text = str(value["draft"] or "")
+            before = self.drafts.get(self._showing or self._conversation(), "")
             if self._sent and not text:
                 # the box cleared by a send: already recorded where it was sent
                 self._sent = False
             else:
                 self._sent = False
                 self.drafts[self._showing or self._conversation()] = text
+                if text == "?" and self.shell.messages.editing is None:
+                    self.set_text("")
+                    self.shell.spawn(self.shell.show_help())
+            self.shell.palette.drafted(before, text)
+            self.shell.keys.refresh()
         else:
             return False
         return True

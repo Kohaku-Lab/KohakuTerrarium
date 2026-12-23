@@ -24,8 +24,7 @@
 ```bash
 # install (no Python needed)
 curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
-kt login codex                              # authenticate a provider
-kt install @kt-biome                        # get the official creature pack
+kt setup                                    # connect a model (the installer opens this by itself)
 kt run @kt-biome/creatures/swe --mode cli   # run a full coding agent
 ```
 
@@ -126,7 +125,7 @@ curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manif
 irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
-If `kt` is not found afterwards, open a new terminal; on Linux and macOS, if it is still not found, run the `export PATH=...` line the installer printed. Update with `kt self-update`, remove with `kt self-uninstall`; details in [Terminal commands](docs/en/guides/terminal-commands.md).
+At the end it opens `kt setup`, which connects a model and starts your first session. If `kt` is not found afterwards, open a new terminal. Update with `kt self-update`, remove with `kt self-uninstall`; details in [Terminal commands](docs/en/guides/terminal-commands.md).
 
 Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04, RHEL 8 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
 

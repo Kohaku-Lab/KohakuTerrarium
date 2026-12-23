@@ -17,11 +17,16 @@ from kohakuterrarium.api.auth import router as auth_router
 from kohakuterrarium.api.auth.asset_token import new_asset_secret
 from kohakuterrarium.api.boot_restore import auto_resume_enabled, restore_on_boot
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
+from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY
 from kohakuterrarium.api.auth.engine_pool import EnginePool, user_is_admin
 from kohakuterrarium.api.auth.host_paths import HostPathMiddleware
 from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
 from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
+from kohakuterrarium.api.auth.socket_ticket import (
+    SocketTicketMiddleware,
+    SocketTickets,
+)
 from kohakuterrarium.api.compression import JsonCompressionMiddleware
 from kohakuterrarium.api.deps import _session_dir, get_engine, set_service
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
@@ -69,6 +74,7 @@ from kohakuterrarium.api.routes import lab_clients as lab_clients_route
 from kohakuterrarium.api.routes import lab_status as lab_status_route
 from kohakuterrarium.api.routes import metrics as metrics_route
 from kohakuterrarium.api.routes import nodes as nodes_route
+from kohakuterrarium.api.routes import setup as setup_route
 from kohakuterrarium.api.routes.attach import files as catalog_attach_files
 from kohakuterrarium.api.routes.attach import policies as attach_policies
 from kohakuterrarium.api.routes.catalog import builtins as catalog_builtins
@@ -617,6 +623,14 @@ def create_app(
     # after preflight succeeds).
     app.add_middleware(HostTokenMiddleware)
 
+    # Logs in a socket that brings a ticket, so it runs before every login check.
+    app.state.socket_tickets = SocketTickets()
+    app.add_middleware(
+        SocketTicketMiddleware,
+        tickets=app.state.socket_tickets,
+        user_scope_key=USER_SCOPE_KEY,
+    )
+
     # Desktop shells set a per-launch token; outermost so nothing runs before it.
     launch_gate = LaunchGate.from_env()
     if launch_gate is not None:
@@ -630,6 +644,8 @@ def create_app(
     # Authentication endpoints share one namespace for capabilities, identity,
     # sessions, invitations, and API tokens.
     app.include_router(auth_router, prefix="/api/auth", tags=["auth"])
+
+    app.include_router(setup_route.router, prefix="/api/setup", tags=["setup"])
 
     # Session-facing and concern-specific prefixes mount the same router objects,
     # preserving the frontend contract without a forwarding shim.

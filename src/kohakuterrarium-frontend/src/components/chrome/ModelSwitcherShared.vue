@@ -12,9 +12,9 @@
          viewport, which pushed the popover off-screen at zoom > 1.
          Drawer positions relative to the viewport itself. -->
     <button type="button" class="model-pill" :class="{ 'is-disabled': !canPickModel }" :disabled="!canPickModel" @click="popoverVisible = !popoverVisible">
-      <span v-if="loading && !models.length" class="text-warm-400 text-[11px]">Loading models…</span>
+      <span v-if="loading && !models.length" class="text-warm-400 text-[11px]">{{ t("switcher.loadingModels") }}</span>
       <template v-else>
-        <span class="font-mono text-[11px] truncate max-w-[18rem]">{{ currentLabel || "No model" }}</span>
+        <span class="font-mono text-[11px] truncate max-w-[18rem]">{{ currentLabel || t("switcher.noModel") }}</span>
         <span v-if="currentVariationSummary" class="model-pill-variation text-[10px] text-warm-400 shrink-0">
           {{ currentVariationSummary }}
         </span>
@@ -25,14 +25,14 @@
       <div class="model-switcher-body flex flex-col gap-3 p-3 h-full overflow-hidden">
         <!-- Search -->
         <div class="flex items-center gap-2">
-          <el-input v-model="searchQuery" size="small" placeholder="Search model or provider…" clearable @keydown.esc="popoverVisible = false" />
-          <el-button size="small" :title="showCatalog ? `Refresh models from ${draftProvider}` : 'Refresh saved presets'" :loading="refreshing || catalogBusy" @click="refreshInventory">Refresh</el-button>
+          <el-input v-model="searchQuery" size="small" :placeholder="t('switcher.search')" clearable @keydown.esc="popoverVisible = false" />
+          <el-button size="small" :title="showCatalog ? t('switcher.refreshFrom', { provider: draftProvider }) : t('switcher.refreshSaved')" :loading="refreshing || catalogBusy" @click="refreshInventory">{{ t("switcher.refresh") }}</el-button>
         </div>
 
         <!-- Provider rail | model list | variations side by side when the drawer is wide; stacked when narrow. -->
         <div class="model-switcher-panes min-h-0 flex-1">
           <div class="model-switcher-providers">
-            <div :id="`${uid}-providers-label`" class="model-switcher-heading">Provider</div>
+            <div :id="`${uid}-providers-label`" class="model-switcher-heading">{{ t("switcher.provider") }}</div>
             <div role="tablist" :aria-labelledby="`${uid}-providers-label`" class="provider-tabs scrollbar-none" data-test="model-provider-tabs" @keydown="moveTabFocus">
               <button v-for="(provider, index) in providerOptions" :key="provider.name" type="button" role="tab" :aria-selected="draftProvider === provider.name" :aria-controls="`${uid}-list`" :tabindex="providerTabIndex(provider.name, index)" :title="provider.name" class="provider-tab" :class="{ 'is-active': draftProvider === provider.name, 'is-unavailable': !provider.available }" @click="selectProvider(provider.name)">
                 <span class="truncate">{{ provider.name }}</span>
@@ -42,49 +42,51 @@
           </div>
 
           <div class="model-switcher-list">
-            <div v-if="catalogBackend" role="tablist" aria-label="Model source" class="source-tabs" data-test="model-source-tabs" @keydown="moveTabFocus">
-              <button type="button" role="tab" :aria-selected="!showSaved" :aria-controls="`${uid}-list`" :tabindex="showSaved ? -1 : 0" title="Provider models" class="source-tab" :class="{ 'is-active': !showSaved }" @click="showSaved = false">Provider models</button>
-              <button type="button" role="tab" :aria-selected="showSaved" :aria-controls="`${uid}-list`" :tabindex="showSaved ? 0 : -1" title="Saved presets" class="source-tab" :class="{ 'is-active': showSaved }" @click="showSaved = true">Saved presets</button>
+            <div v-if="catalogBackend" role="tablist" :aria-label="t('switcher.source')" class="source-tabs" data-test="model-source-tabs" @keydown="moveTabFocus">
+              <button type="button" role="tab" :aria-selected="!showSaved" :aria-controls="`${uid}-list`" :tabindex="showSaved ? -1 : 0" :title="t('switcher.providerModels')" class="source-tab" :class="{ 'is-active': !showSaved }" @click="showSaved = false">{{ t("switcher.providerModels") }}</button>
+              <button type="button" role="tab" :aria-selected="showSaved" :aria-controls="`${uid}-list`" :tabindex="showSaved ? 0 : -1" :title="t('switcher.savedPresets')" class="source-tab" :class="{ 'is-active': showSaved }" @click="showSaved = true">{{ t("switcher.savedPresets") }}</button>
             </div>
-            <div v-else class="model-switcher-heading">Saved presets</div>
-            <div :id="`${uid}-list`" :key="[draftProvider, showCatalog].join('/')" :role="catalogBackend ? 'tabpanel' : 'region'" :aria-label="showCatalog ? 'Provider models' : 'Saved presets'" class="min-h-0 flex-1 overflow-y-auto">
+            <div v-else class="model-switcher-heading">{{ t("switcher.savedPresets") }}</div>
+            <div :id="`${uid}-list`" :key="[draftProvider, showCatalog].join('/')" :role="catalogBackend ? 'tabpanel' : 'region'" :aria-label="t(showCatalog ? 'switcher.providerModels' : 'switcher.savedPresets')" class="min-h-0 flex-1 overflow-y-auto">
               <div v-if="providersError" class="text-warm-500 text-[11px] p-2" role="status">{{ providersError }}</div>
-              <div v-if="inventoryError" class="text-coral text-[11px] p-2" role="alert">Could not load saved presets: {{ inventoryError }}</div>
+              <div v-if="inventoryError" class="text-coral text-[11px] p-2" role="alert">{{ t("switcher.savedFailed", { error: inventoryError }) }}</div>
               <template v-if="showCatalog">
-                <div v-if="!catalogBackend.available && filteredCatalog.length" class="text-warm-500 text-[11px] p-2">Configure this provider in Settings to switch models.</div>
+                <div v-if="!catalogBackend.available && filteredCatalog.length" class="text-warm-500 text-[11px] p-2">{{ t("switcher.configureProvider") }}</div>
                 <template v-for="row in filteredCatalog.slice(0, catalogLimit)" :key="row.id">
                   <button type="button" class="model-row" :class="{ 'is-active': selectedId === row.id }" @click="row.stalePreset ? refreshCatalogSelection() : (selectedId = row.id)">
                     <span class="font-medium text-[12px] truncate">{{ row.preset?.model && row.preset.model !== row.id ? row.preset.name : row.name || row.id }}</span>
-                    <span v-if="row.stalePreset" class="text-[10px] text-warm-500">Refresh saved preset</span>
+                    <span v-if="row.stalePreset" class="text-[10px] text-warm-500">{{ t("switcher.refreshPreset") }}</span>
                     <span v-else-if="row.preset?.model && row.preset.model !== row.id" class="text-[10px] text-warm-400 font-mono truncate">{{ row.preset.model }}</span>
                     <span v-else-if="row.name && row.name !== row.id" class="text-[10px] text-warm-400 font-mono truncate">{{ row.id }}</span>
                   </button>
                   <div v-if="selectedId === row.id && row.preset_choices?.length" class="px-2 py-1.5 flex items-center flex-wrap gap-1">
-                    <span class="text-[11px] text-warm-500">Choose a saved preset</span>
+                    <span class="text-[11px] text-warm-500">{{ t("switcher.choosePreset") }}</span>
                     <button v-for="name in row.preset_choices" :key="name" type="button" class="variation-chip" @click="selectSavedAlias(name)">{{ name }}</button>
                   </div>
                 </template>
-                <button v-if="filteredCatalog.length > catalogLimit" type="button" class="variation-chip" @click="catalogLimit += 50">Show more models ({{ filteredCatalog.length - catalogLimit }})</button>
+                <button v-if="filteredCatalog.length > catalogLimit" type="button" class="variation-chip" @click="catalogLimit += 50">{{ t("switcher.showMore", { count: filteredCatalog.length - catalogLimit }) }}</button>
                 <div v-if="catalogBusy || catalogError || !filteredCatalog.length" class="text-warm-500 text-[11px] p-2" role="status">
-                  {{ catalogBusy ? "Loading provider models…" : catalogError || "No matching provider models." }}
+                  {{ catalogBusy ? t("switcher.loadingProvider") : catalogError || t("switcher.noProviderMatch") }}
                 </div>
               </template>
               <template v-else>
                 <button v-for="preset in filteredPresets" :key="preset.name" type="button" class="model-row" :class="{ 'is-active': draftPreset === preset.name, 'is-unavailable': !preset.available }" @click="selectPreset(preset.name)">
                   <div class="flex items-center gap-2 w-full">
                     <span class="font-medium text-[12px] truncate">{{ preset.name }}</span>
-                    <span v-if="preset.is_default" class="text-[9px] px-1 rounded bg-iolite/20 text-iolite uppercase shrink-0"> default </span>
-                    <span v-if="hasVariations(preset)" class="text-[9px] text-warm-400 shrink-0"> {{ Object.keys(preset.variation_groups).length }} opts </span>
+                    <span v-if="preset.is_default" class="text-[9px] px-1 rounded bg-iolite/20 text-iolite uppercase shrink-0">{{ t("switcher.default") }}</span>
+                    <span v-if="hasVariations(preset)" class="text-[9px] text-warm-400 shrink-0">{{ t("switcher.options", { count: Object.keys(preset.variation_groups).length }) }}</span>
                   </div>
-                  <div class="text-[10px] text-warm-400 font-mono truncate w-full">{{ preset.model }}<span v-if="preset.provider_missing"> · Provider missing</span></div>
+                  <div class="text-[10px] text-warm-400 font-mono truncate w-full">
+                    {{ preset.model }}<span v-if="preset.provider_missing"> · {{ t("switcher.providerMissing") }}</span>
+                  </div>
                 </button>
-                <div v-if="!filteredPresets.length && !inventoryError" class="text-warm-400 text-[11px] italic p-2 text-center">{{ loading ? "Loading saved presets…" : "No matching presets." }}</div>
+                <div v-if="!filteredPresets.length && !inventoryError" class="text-warm-400 text-[11px] italic p-2 text-center">{{ loading ? t("switcher.loadingSaved") : t("switcher.noPresetMatch") }}</div>
               </template>
             </div>
           </div>
 
           <div v-if="draftPresetData && hasVariations(draftPresetData)" class="model-switcher-variations" data-test="model-variations">
-            <div class="model-switcher-heading">Variations</div>
+            <div class="model-switcher-heading">{{ t("switcher.variations") }}</div>
             <div v-for="group in draftVariationGroups" :key="group.name" role="group" :aria-label="group.name" class="flex flex-col min-w-0 mb-3">
               <div class="variation-group-title" :title="group.name">{{ group.name }}</div>
               <div class="flex flex-wrap gap-1 min-w-0">
@@ -96,28 +98,28 @@
 
         <div v-if="draftPresetData && !contextClash" class="flex flex-col gap-1 pt-2 border-t border-warm-100 dark:border-warm-800" data-test="model-context">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="text-[10px] uppercase tracking-wide text-warm-400 mr-1">Context</span>
-            <el-input :model-value="contextInput" size="small" class="context-input" clearable :placeholder="contextPlaceholder ? `Preset default (${contextPlaceholder})` : 'Preset default'" aria-label="Context length" data-test="model-context-input" @update:model-value="contextDraft.edit" />
-            <button v-for="count in contextSuggestions" :key="count" type="button" class="variation-chip" :class="{ 'is-active': contextPinned && contextValue === count }" :aria-pressed="contextPinned && contextValue === count" :data-context-pick="count" @click="contextDraft.pick(count)">{{ count === contextWindow ? `${formatContext(count)} (model)` : formatContext(count) }}</button>
+            <span class="text-[10px] uppercase tracking-wide text-warm-400 mr-1">{{ t("switcher.context") }}</span>
+            <el-input :model-value="contextInput" size="small" class="context-input" clearable :placeholder="contextPlaceholder ? t('switcher.presetDefaultIs', { size: contextPlaceholder }) : t('switcher.presetDefault')" :aria-label="t('switcher.contextLength')" data-test="model-context-input" @update:model-value="contextDraft.edit" />
+            <button v-for="count in contextSuggestions" :key="count" type="button" class="variation-chip" :class="{ 'is-active': contextPinned && contextValue === count }" :aria-pressed="contextPinned && contextValue === count" :data-context-pick="count" @click="contextDraft.pick(count)">{{ count === contextWindow ? t("switcher.sizeOfModel", { size: formatContext(count) }) : formatContext(count) }}</button>
           </div>
           <div class="text-[10px]" data-test="model-context-note">
-            <span v-if="contextInvalid" class="text-coral" role="alert">Type a length such as 500000, 500k or 1.5m.</span>
-            <span v-else-if="contextExceeds" class="text-amber" role="status" data-test="model-context-warning">Above the model's known window ({{ formatContext(contextWindow) }}). The switch is allowed; the provider can reject requests that are too long.</span>
-            <span v-else-if="contextWindow" class="text-warm-400">Model window: {{ formatContext(contextWindow) }}.</span>
-            <span v-if="!contextInvalid && !contextPinned" class="text-warm-400"> Preset default; type a length to set it for this session.</span>
+            <span v-if="contextInvalid" class="text-coral" role="alert">{{ t("switcher.contextInvalid") }}</span>
+            <span v-else-if="contextExceeds" class="text-amber" role="status" data-test="model-context-warning">{{ t("switcher.contextOver", { size: formatContext(contextWindow) }) }}</span>
+            <span v-else-if="contextWindow" class="text-warm-400">{{ t("switcher.contextWindow", { size: formatContext(contextWindow) }) }}</span>
+            <span v-if="!contextInvalid && !contextPinned" class="text-warm-400"> {{ t("switcher.contextHint") }}</span>
           </div>
         </div>
 
         <!-- Footer: selector preview + actions -->
         <div class="flex flex-col sm:flex-row sm:items-center gap-2 pt-2 border-t border-warm-100 dark:border-warm-800">
           <div class="flex-1 min-w-0">
-            <div class="text-[10px] text-warm-400">Selector</div>
+            <div class="text-[10px] text-warm-400">{{ t("switcher.selector") }}</div>
             <code class="font-mono text-[11px] text-warm-700 dark:text-warm-300 break-all sm:truncate block">
               {{ draftSelector || "—" }}
             </code>
           </div>
           <div class="flex items-center gap-2 justify-end shrink-0">
-            <el-button size="small" @click="popoverVisible = false">Cancel</el-button>
+            <el-button size="small" @click="popoverVisible = false">{{ t("common.cancel") }}</el-button>
             <el-button size="small" type="primary" :disabled="!canPickModel || applying || !draftSelector || (!needsUpdate && isCurrent(draftSelector)) || contextInvalid || draftPresetData?.provider_missing || (showCatalog && !catalogBackend.available)" :loading="applying" @click="applySelection">{{ buttonLabel }}</el-button>
           </div>
         </div>
@@ -134,6 +136,7 @@ import { ArrowDown } from "@element-plus/icons-vue"
 import { useContextDraft } from "@/composables/useContextDraft"
 import { useDensity } from "@/composables/useDensity"
 import { formatContext, takeContext, withContext } from "@/utils/contextLength"
+import { useSharedT } from "@/utils/i18n/sharedT"
 import { rowSelectable, selectableRows } from "@/utils/modelAccess"
 
 import { useModelSwitcherContext } from "./modelSwitcherContext"
@@ -148,6 +151,7 @@ import { useSwitcherCatalog } from "./useSwitcherCatalog"
 // explicitly (not globally registered) so the same component resolves in the
 // VS Code webview build, which installs no component resolver.
 const ctx = useModelSwitcherContext()
+const t = useSharedT()
 
 const { models, initialLoading: loading, refreshing, error: inventoryError, ensureLoaded: loadModels, revalidateIfStale, refresh: refreshModels } = ctx.inventory
 
@@ -200,7 +204,7 @@ async function selectSavedAlias(name) {
   selectPreset(name)
   if (!draftPresetData.value) {
     await refreshModels()
-    if (draftPreset.value === name && !draftPresetData.value) ElMessage.error("Saved preset unavailable. Refresh the provider list.")
+    if (draftPreset.value === name && !draftPresetData.value) ElMessage.error(t("switcher.presetUnavailable"))
   }
   syncDraftChoices()
 }
@@ -529,8 +533,8 @@ function onPickTarget(target) {
 }
 
 const buttonLabel = computed(() => {
-  if (needsUpdate.value) return "Update & switch"
-  return needsSave.value ? "Save & switch" : "Switch"
+  if (needsUpdate.value) return t("switcher.updateSwitch")
+  return needsSave.value ? t("switcher.saveSwitch") : t("switcher.switch")
 })
 
 async function saveCatalogSelection(row) {
@@ -542,7 +546,7 @@ async function saveCatalogSelection(row) {
   } catch (err) {
     if (owner !== selectionVersion) return false
     if (err?.response?.status !== 409) throw err
-    ElMessage.warning("Saved presets changed. Choose a preset again to switch.")
+    ElMessage.warning(t("switcher.presetsChanged"))
     await refreshCatalogSelection()
     return false
   }
@@ -588,11 +592,11 @@ async function applySelection() {
     // update; it returns the canonical ``provider/name[@variations]`` the
     // backend accepted so the pill matches what ``/model`` would show.
     const canonical = await ctx.switchModel({ target, selector: modelName })
-    const label = wasTerrarium ? `Switched ${target} to ${canonical}` : `Switched to ${canonical}`
+    const label = wasTerrarium ? t("switcher.switchedTarget", { target, model: canonical }) : t("switcher.switched", { model: canonical })
     ElMessage.success(label)
     popoverVisible.value = false
   } catch (err) {
-    ElMessage.error(`Model switch failed: ${err?.response?.data?.detail || err?.message || err}`)
+    ElMessage.error(t("switcher.switchFailed", { error: err?.response?.data?.detail || err?.message || err }))
   } finally {
     applying.value = false
   }

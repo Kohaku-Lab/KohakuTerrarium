@@ -39,6 +39,7 @@ composition; unit tier covers each cell independently.
 
 import asyncio
 import base64
+import os
 import time
 from functools import partial
 from pathlib import Path
@@ -160,7 +161,9 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
     engine = app.state.engine_pool.get_or_create(me)
     agent = _FakeAgent("mine")
     agent.executor = SimpleNamespace(_working_dir=str(code.root))
-    creature = Creature(creature_id="mine", name="mine", agent=agent)
+    creature = Creature(
+        creature_id="mine", name="mine", agent=agent, build_pwd=str(code.root)
+    )
     client.portal.call(engine.add_creature, creature)
     sid = creature.graph_id
     at = f"/api/sessions/{sid}/creatures/mine"
@@ -209,7 +212,9 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
     refused("POST", f"{active}/{sid}/creatures", json=added)
     inline = {"name": "x", "config_yaml": f"base_config: '{source}'\n"}
     refused("POST", f"{active}/{sid}/creatures", json=inline)
-    refused("POST", f"{active}/{sid}/recipes", json={"config_path": source})
+    beside = os.path.relpath(source, code.root)
+    for named in (source, beside, f"@x/../{beside}"):
+        refused("POST", f"{active}/{sid}/recipes", json={"config_path": named})
     refused("PUT", f"{at}/working-dir", json={"path": folder})
     refused("POST", f"{at}/command", json={"command": "workspace", "args": folder})
     # Typed into the chat, the command is refused as well; talk about a path is not.
@@ -238,6 +243,12 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
         refused("POST", f"{base}/s{me}/resume/preflight", json=moves)
     refused("POST", "/api/projects", json={"path": folder})
     refused("POST", "/api/studio/workspace/open", json={"path": folder})
+    opened = ask("POST", "/api/studio/workspace/open", json={"path": str(mine)})
+    assert opened.is_success, opened.text
+    beside = os.path.relpath(theirs / "agent" / "tool.py", mine)
+    module = {"kind": "tools", "type": "custom", "module": beside}
+    refused("POST", "/api/studio/module_schema", json=module)
+    assert ask("POST", "/api/studio/workspace/close").status_code == 204
     refused("POST", "/api/app/open-session", json={"path": folder})
     row = str(theirs / "sessions" / f"s{other}.kohakutr.v2")
     for action in ("retry", "dismiss"):
@@ -456,6 +467,16 @@ class TestAuthIntegration:
 
             live = set(app.state.engine_pool.live_user_ids())
             assert None not in live
+
+            # ── 13a. Setup belongs to the host, not to its users ─────
+            setup = client2.get("/api/setup", headers=new_bearer).json()
+            assert setup["reason"] == "not_ready"
+            refused = client2.post("/api/setup/detect", headers=new_bearer)
+            assert refused.status_code == 401
+            operator_view = client2.get(
+                "/api/setup", headers={**new_bearer, "X-Admin-Token": "ADMIN-TOKEN"}
+            )
+            assert operator_view.json()["audience"] == "owner"
 
             # ── 13b. A non-admin user's engine gets no host resources ─
             alice_id = r.json()["id"]
@@ -911,6 +932,10 @@ class TestAuthIntegrationOffMode:
                 r = client.get("/api/auth/me")
                 assert r.status_code == 401
                 assert r.json()["detail"]["error"] == "multi_user_disabled"
+                # Whoever opens a host without accounts may set it up.
+                assert client.get("/api/setup").json()["needed"] is True
+                assert client.post("/api/setup/dismiss").status_code == 200
+                assert client.get("/api/setup").json()["needed"] is False
         finally:
             set_service(None)
             _reset_migration_state_for_tests()

@@ -1104,7 +1104,7 @@ describe("rail project drag", () => {
         "This session's creatures work in different folders, so it can't be moved to another project",
       )
       expect(projectMoveMessage((key) => projectDragStrings["zh-CN"][key], code)).toBe(
-        "会话中的代理在不同文件夹工作，不能整体移动到其他项目",
+        "会话中的智能体在不同文件夹工作，不能整体移动到其他项目",
       )
     }
     expect(projects.setSessionOrder).not.toHaveBeenCalled()
