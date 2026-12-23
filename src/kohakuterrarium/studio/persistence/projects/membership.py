@@ -116,7 +116,8 @@ class ProjectView:
 
     ``groups`` maps each raw ``(node_id, pwd)`` pair of the session index to
     ``(session_count, latest last_active)``; ``live`` lists the raw
-    ``(node_id, pwd)`` of every running session.
+    ``(node_id, pwd)`` of every running session. A folder of this host below one of
+    ``no_projects`` is never a found project.
     """
 
     def __init__(
@@ -124,7 +125,9 @@ class ProjectView:
         records: Iterable[dict[str, Any]],
         groups: Mapping[Location, tuple[int, str]],
         live: Iterable[tuple[str | None, str | None]] = (),
+        no_projects: Iterable[str] = (),
     ) -> None:
+        self._no_projects = {normalize_path(p, LOCAL_NODE)[1] for p in no_projects}
         self._discovered = {r["id"]: r for r in records if r.get("discovered")}
         self._roots: dict[Location, ProjectRoot] = {}
         self._by_id: dict[str, ProjectRoot] = {}
@@ -161,7 +164,7 @@ class ProjectView:
         for raw_node, raw_pwd in raw_pairs:
             node = normalize_node(raw_node)
             path, key = normalize_path(raw_pwd, node)
-            if key:
+            if key and not self._is_left_out(node, key):
                 distinct.setdefault((node, key), path)
         for (node, key), path in distinct.items():
             if (node, key) in saved:
@@ -177,6 +180,11 @@ class ProjectView:
             )
             self._roots[(node, key)] = root
             self._by_id[root.id] = root
+
+    def _is_left_out(self, node: str, key: str) -> bool:
+        return node == LOCAL_NODE and not self._no_projects.isdisjoint(
+            [key, *ancestors(key, node)]
+        )
 
     def resolve(self, raw_node: str | None, raw_pwd: str | None) -> ProjectRoot | None:
         """The deepest project containing a raw ``(node_id, pwd)``, or ``None``."""

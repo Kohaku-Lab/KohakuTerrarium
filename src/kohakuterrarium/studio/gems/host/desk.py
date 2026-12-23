@@ -57,6 +57,8 @@ class Desk:
         self.places: Any = None
         # What it did since the wake began, for the diary.
         self.did: list[dict[str, Any]] = []
+        # The files of the sessions whose letters it reads in the turn it is in.
+        self.wrote: set[str] = set()
 
     # For the plugin
 
@@ -106,8 +108,12 @@ class Desk:
     def post(self, address: str, text: str, files: list[str]) -> Outcome | None:
         return self.places.post(address, text, files)
 
-    def follow(self, path: str, *, always: bool) -> None:
+    def follow(self, path: str, *, always: bool) -> bool:
+        """Hear from a session; one it only answers writes again when it wants more."""
+        if path in self.wrote and not always:
+            return False
         self._watcher.follow(path, always=always)
+        return True
 
     def unfollow(self, path: str) -> None:
         self._watcher.unfollow(path)

@@ -13,6 +13,7 @@ def test_what_the_user_set_is_in_it_and_nothing_empty():
     kept = prompt(Gem(id="ruby", name="Ruby"), everywhere=False)
     assert "anywhere" not in kept and "the account of your user" in kept
     assert "`gem/ruby-red`" in bare
+    assert "stop it" in bare, "what it started does not run for ever"
     gem = Gem(id="ruby", name="Ruby", purpose=" tidy ", looks_after=["C:/a", "C:/b"])
     gem.settings = GemSettings(own_ideas="in_place", rhythm="patrol")
     full = prompt(gem)
