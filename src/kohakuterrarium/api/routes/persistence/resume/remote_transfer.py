@@ -14,6 +14,38 @@ from kohakuterrarium.laboratory.file_transfer import (
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.limited import addressed, require_limits_known
+from kohakuterrarium.terrarium.service.node.calls import NodeLink, finish_job
+
+# After this the worker gets no more logins for a resume that still runs.
+LONGEST_RESUME_SECONDS = 3600.0
+
+
+async def _resume_on_worker(
+    host: Any, on_node: str, verb: str, body: dict[str, Any]
+) -> Any:
+    """Have ``on_node`` adopt a transferred session, however long that takes.
+
+    A worker without jobs for this answers the request itself. A caller that leaves
+    early undoes the resume by its token, which stops the job too.
+    """
+    # The worker may need logins of this host until the creatures are built.
+    building = host.expect(
+        on_node, "terrarium.session", "resume", body, within=LONGEST_RESUME_SECONDS
+    )
+    try:
+        answer = await host.request(
+            to_node=on_node,
+            namespace="terrarium.session",
+            type=verb,
+            body={**body, "as_job": True},
+            timeout=60.0,
+        )
+        if not isinstance(answer, dict) or "job" not in answer:
+            return answer
+        link = NodeLink(host, on_node)
+        return await finish_job(link, link.named(answer["job"]))
+    finally:
+        building.close()
 
 
 async def push_and_resume_member(
@@ -99,13 +131,7 @@ async def push_and_resume_member(
                 "models": list(models),
             },
         )
-        worker_response = await host.request(
-            to_node=on_node,
-            namespace="terrarium.session",
-            type=verb,
-            body=resume_body,
-            timeout=60.0,
-        )
+        worker_response = await _resume_on_worker(host, on_node, verb, resume_body)
         require_limits_known(on_node, verb, worker_response)
         if not isinstance(worker_response, dict):
             raise HTTPException(

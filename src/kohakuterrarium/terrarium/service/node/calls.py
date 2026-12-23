@@ -238,7 +238,7 @@ class RemoteNodeCallsMixin:
             "call", {"name": name, **_packed(args, creature)}, timeout=timeout
         )
         if "job" in reply:
-            return await finish_job(self, self._named(reply["job"]))
+            return await finish_job(self, self.named(reply["job"]))
         return unpack_value(reply["result"])
 
     async def node_stream(
@@ -269,23 +269,23 @@ class RemoteNodeCallsMixin:
         about: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         body = {"name": name, "about": about or {}, **_packed(args, creature)}
-        return self._named((await self._node_request("job_start", body))["job"])
+        return self.named((await self._node_request("job_start", body))["job"])
 
     async def read_job(
         self, job_id: str, *, seen: int = 0, wait: float = 0.0
     ) -> dict[str, Any]:
         body = {"number": _split_job_id(job_id)[1], "seen": seen, "wait": wait}
-        return self._named((await self._node_request("job_read", body))["job"])
+        return self.named((await self._node_request("job_read", body))["job"])
 
     async def cancel_job(self, job_id: str) -> dict[str, Any]:
         body = {"number": _split_job_id(job_id)[1]}
-        return self._named((await self._node_request("job_cancel", body))["job"])
+        return self.named((await self._node_request("job_cancel", body))["job"])
 
     async def list_jobs_of_node(self) -> list[dict[str, Any]]:
         reply = await self._node_request("job_list", {})
-        return [self._named(job) for job in reply["jobs"]]
+        return [self.named(job) for job in reply["jobs"]]
 
-    def _named(self, job: dict[str, Any]) -> dict[str, Any]:
+    def named(self, job: dict[str, Any]) -> dict[str, Any]:
         """The job with the name this side knows the node by."""
         number = job["job_id"].rpartition(".")[2]
         named = {**job, "job_id": f"{self._target_node}.{number}"}
@@ -306,6 +306,15 @@ class RemoteNodeCallsMixin:
                 timeout=self._timeout if timeout is None else timeout,
             )
         )
+
+
+class NodeLink(RemoteNodeCallsMixin):
+    """Calls and jobs of one node, for code that has only the link to it."""
+
+    def __init__(self, sender: Any, node: str, *, timeout: float = 30.0) -> None:
+        self._sender = sender
+        self._target_node = node
+        self._timeout = timeout
 
 
 def _packed(args: dict[str, Any] | None, creature: str | None) -> dict[str, Any]:
@@ -436,6 +445,7 @@ __all__ = [
     "LocalNodeCallsMixin",
     "MultiNodeCallsMixin",
     "NodeCallsProtocol",
+    "NodeLink",
     "RemoteNodeCallsMixin",
     "finish_job",
     "follow_job",
