@@ -75,6 +75,8 @@ def test_from_connecting_to_leaving(client, monkeypatch):
     assert (changed["collect_seconds"], changed["shows_typing"]) == (10, True)
     changed = client.patch(where, json={"collect_seconds": 3}).json()
     assert changed["collect_seconds"] == 3 and changed["everybody"]
+    changed = client.patch(where, json={"collect_seconds": None}).json()
+    assert changed["collect_seconds"] == 10, "as usual again"
     for wrong in ({"kind": "ours"}, {"collect_seconds": -1}):
         assert client.patch(where, json=wrong).status_code == 400
     assert client.post(f"{CHAT}/links/{link['id']}/check").json()["places"]

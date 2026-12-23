@@ -140,6 +140,8 @@ COMPONENTS: dict[str, Component] = {
             "title": Prop("text", required=True),
             "open": Prop("bool"),
             "children": Prop("children", required=True),
+            # YYYY-MM-DD, shown after the title in the reader's own form
+            "date": Prop("text"),
         },
         "layout",
     ),
