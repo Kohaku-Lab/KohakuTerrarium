@@ -409,7 +409,7 @@ LLM 可输出的内嵌指令，可替换工具调用。它们会直接与框架�
 - `claude-opus-5`
 - `claude-opus-4.8` (旧：`claude-opus-4.6`、`claude-opus-4.6-direct`)
 - `claude-opus-4.7`
-- `claude-sonnet-5.6` (别名：`claude`、`claude-sonnet`、`sonnet`)
+- `claude-sonnet-5.6` (别名：`claude`、`claude-sonnet`、`sonnet`；Anthropic 的隐式默认模型)
 - `claude-sonnet-5.5`
 - `claude-sonnet-5` (旧：`claude-sonnet-4.6`、`claude-sonnet-4.6-direct`)
 - `claude-haiku-5.5` (别名：`claude-haiku`、`haiku`)
