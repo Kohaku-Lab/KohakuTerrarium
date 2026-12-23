@@ -32,8 +32,10 @@ class NoticeCells:
         self._assistant_end()
         self._seal(Cell(role="system", icon=icon, children=[Text(text, tone=tone)]))
 
-    def _markdown_notice(self, title: str, body: str, collapsed: bool = False) -> None:
-        self._assistant_end()
+    def _markdown_notice(
+        self, title: str, body: str, collapsed: bool = False, late: bool = False
+    ) -> None:
+        """Markdown under a title; ``late`` waits for the end of a running reply."""
         spec = Cell(
             role="system",
             title=title,
@@ -42,6 +44,10 @@ class NoticeCells:
             summary=one_line(body, 70) if collapsed else None,
             children=[Markdown(source=body)],
         )
+        if late:
+            self._seal_late(spec)
+            return
+        self._assistant_end()
         self._seal(spec)
 
     def _error(self, text: str) -> None:
@@ -90,14 +96,15 @@ class NoticeCells:
         if self._compacting is not None:
             self._compacting.remove()
             self._compacting = None
-        if skipped:
-            self._notice(f"compaction skipped: {skipped}")
-        elif summary:
-            self._markdown_notice(
-                f"context compacted · round {round_num}", summary, True
-            )
-        else:
-            self._notice(f"context compacted · round {round_num}", tone="accent")
+        done = f"context compacted · round {round_num}"
+        if summary and not skipped:
+            self._markdown_notice(done, summary, collapsed=True, late=True)
+            return
+        said = Text(
+            f"compaction skipped: {skipped}" if skipped else done,
+            tone="muted" if skipped else "accent",
+        )
+        self._seal_late(Cell(role="system", icon=None, children=[said]))
 
     def _progress_update(
         self, key: str, label: str, value: Any, total: Any, done: bool

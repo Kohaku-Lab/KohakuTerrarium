@@ -489,6 +489,7 @@ _STREAM_METADATA_KEYS = (
     "round",
     "summary",
     "messages_compacted",
+    "notes_chars",
     "session_id",
     "llm_name",
     "model",

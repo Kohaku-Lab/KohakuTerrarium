@@ -13,7 +13,7 @@
             <span class="flex-1" />
             <time class="text-warm-500" :title="new Date(row.ts).toLocaleString(locale)">{{ relativeTime(row.ts, locale) }}</time>
           </span>
-          <span v-if="row.summary" class="w-full text-warm-600 dark:text-warm-300 break-words" :class="open === row.key ? 'whitespace-pre-wrap' : 'line-clamp-2'">{{ row.summary }}</span>
+          <span v-if="row.summary" class="w-full text-warm-600 dark:text-warm-300 break-words" :class="open === row.key ? 'whitespace-pre-wrap' : 'line-clamp-2'">{{ row.status === "skipped" ? skippedReason(t, row.summary) : row.summary }}</span>
         </button>
       </li>
     </ol>
@@ -23,6 +23,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import { skippedReason } from "@/features/chat/message/compaction"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { rosterPending } from "@/features/session/model/sessionModel"
 import { useCompactions } from "@/features/session/model/status/useCompactions"

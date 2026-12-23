@@ -2,6 +2,7 @@ import { ElMessage } from "element-plus"
 import { getCurrentInstance, markRaw, toRaw, watch } from "vue"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
+import { readSummary, rowFor, runningRow } from "@/features/chat/message/compaction"
 import { reduceModelRecovery } from "./recovery"
 import { inlineUiActions } from "./inlineUi"
 import { chatNameActions } from "./names"
@@ -1399,41 +1400,17 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     return tc
   }
 
-  function findCompactMessage(round, preferRunning = false) {
-    for (let i = result.length - 1; i >= 0; i--) {
-      const msg = result[i]
-      if (msg.role !== "compact") continue
-      if (round && msg.round === round) {
-        if (!preferRunning || msg.status === "running") return msg
-      }
-    }
-    if (!preferRunning) return null
-    for (let i = result.length - 1; i >= 0; i--) {
-      const msg = result[i]
-      if (msg.role === "compact" && msg.status === "running") return msg
-    }
-    return null
-  }
-
-  function upsertCompactMessage(round, summary, status, messagesCompacted) {
-    const existing =
-      findCompactMessage(round, status === "done") || findCompactMessage(round, false)
-    if (existing) {
-      existing.round = round
-      existing.summary = summary
-      existing.status = status
-      existing.messagesCompacted = messagesCompacted
-      return existing
-    }
-    const compact = {
-      id: stableId("compact_"),
-      role: "compact",
+  function upsertCompactMessage(evt, status) {
+    const round = evt.compact_round || evt.round || 0
+    const fields = {
       round,
-      summary,
+      ...(status === "done" ? readSummary(evt) : { summary: "" }),
       status,
-      messagesCompacted,
-      timestamp: "",
+      messagesCompacted: evt.messages_compacted || 0,
     }
+    const existing = rowFor(result, round, status)
+    if (existing) return Object.assign(existing, fields)
+    const compact = { id: stableId("compact_"), role: "compact", ...fields, timestamp: "" }
     result.push(compact)
     return compact
   }
@@ -1949,37 +1926,18 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       addHistoryKey(channelMessage, evt)
       result.push(channelMessage)
     } else if (t === "compact_summary" || t === "compact_complete") {
-      cur = null
-      addHistoryKey(
-        upsertCompactMessage(
-          evt.compact_round || evt.round || 0,
-          evt.summary || "",
-          "done",
-          evt.messages_compacted || 0,
-        ),
-        evt,
-      )
+      // The answer being written goes on: the row stands where it started, or behind it.
+      addHistoryKey(upsertCompactMessage(evt, "done"), evt)
     } else if (t === "compact_replace") {
       // Wave C state-bearing event. Used by replay_conversation and
       // by v1→v2 migration to mark the boundary where pre-compact
       // history was replaced with a summary. Render as a compact
       // bubble — NOT as a plain assistant message.
       cur = null
-      addHistoryKey(
-        upsertCompactMessage(
-          evt.round || 0,
-          evt.summary_text || evt.summary || "",
-          "done",
-          evt.messages_compacted || 0,
-        ),
-        evt,
-      )
+      addHistoryKey(upsertCompactMessage(evt, "done"), evt)
     } else if (t === "compact_start") {
       cur = null
-      addHistoryKey(
-        upsertCompactMessage(evt.compact_round || evt.round || 0, "", "running", 0),
-        evt,
-      )
+      addHistoryKey(upsertCompactMessage(evt, "running"), evt)
     } else if (t === "background_result") {
       cur = null
       pushKeyed(
@@ -1994,8 +1952,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     } else if (t === "compact_skipped") {
       // Terminal for a started round that didn't complete — without it
       // the bubble from compact_start spins forever on replay.
-      cur = null
-      const skipped = findCompactMessage(evt.compact_round || evt.round || 0, true)
+      const skipped = runningRow(result, evt.compact_round || evt.round || 0)
       if (skipped) {
         skipped.status = "skipped"
         skipped.reason = evt.reason || ""
@@ -4789,9 +4746,7 @@ const _chatStoreOptions = {
 
       if (at === "compact_start") {
         const round = data.compact_round || data.round || 0
-        const existing = [...msgs]
-          .reverse()
-          .find((msg) => msg.role === "compact" && msg.round === round)
+        const existing = rowFor(msgs, round, "running")
         if (existing) {
           existing.summary = ""
           existing.status = "running"
@@ -4822,13 +4777,7 @@ const _chatStoreOptions = {
 
       if (at === "compact_skipped") {
         const round = data.compact_round || data.round || 0
-        const existing =
-          [...msgs]
-            .reverse()
-            .find(
-              (msg) => msg.role === "compact" && msg.round === round && msg.status === "running",
-            ) ||
-          [...msgs].reverse().find((msg) => msg.role === "compact" && msg.status === "running")
+        const existing = runningRow(msgs, round)
         if (existing) {
           existing.status = "skipped"
           existing.reason = data.reason || ""
@@ -4838,23 +4787,21 @@ const _chatStoreOptions = {
 
       if (at === "compact_complete") {
         const round = data.compact_round || data.round || 0
-        const existing =
-          [...msgs].reverse().find((msg) => msg.role === "compact" && msg.round === round) ||
-          [...msgs].reverse().find((msg) => msg.role === "compact" && msg.status === "running")
+        const fields = {
+          round,
+          ...readSummary(data),
+          status: "done",
+          messagesCompacted: data.messages_compacted || 0,
+        }
+        const existing = rowFor(msgs, round, "done")
         if (existing) {
-          existing.round = round
-          existing.summary = data.summary || ""
-          existing.messagesCompacted = data.messages_compacted || 0
-          existing.status = "done"
+          Object.assign(existing, fields)
           return
         }
         msgs.push({
           id: "compact_" + round + "_" + Date.now(),
           role: "compact",
-          round,
-          summary: data.summary || "",
-          status: "done",
-          messagesCompacted: data.messages_compacted || 0,
+          ...fields,
           timestamp: new Date().toISOString(),
         })
         return

@@ -61,3 +61,12 @@ async def test_llm_text_skips_the_call_without_a_prompt():
     assert await sources.llm_text(llm, [{"role": "assistant", "content": "hi"}]) == ""
     assert llm.call_count == 0
     assert await sources.llm_text(ScriptedLLM(["   "]), MESSAGES) == ""
+
+
+def test_the_line_of_a_compaction_is_what_stands_under_its_first_heading():
+    summary = (
+        "### Current Goal\nPlan the pond\nfor the fish\n\n### Progress\n- [DONE] x"
+    )
+    assert sources.compaction_text(summary) == "Plan the pond for the fish"
+    assert sources.compaction_text("### Goal\n\n- Dig. Then fill.\n") == "Dig."
+    assert sources.compaction_text("### Goal\n### Progress\n") == "Goal"
