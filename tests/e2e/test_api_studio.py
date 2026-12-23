@@ -3,7 +3,7 @@
 This is a *whole-project* journey test: a single real
 :func:`create_app` FastAPI app driven through
 ``fastapi.testclient.TestClient`` exactly the way the Vue frontend's
-``src/kohakuterrarium-frontend/src/utils/api.js`` drives the Studio
+``src/kohakuterrarium-frontend/src/platform/api/api.js`` drives the Studio
 management routes. It answers one question: *is the Studio surface —
 catalog discovery, workspace authoring, session start, persistence
 viewer, fork, resume, attach hints — runnable end to end over HTTP?*
@@ -467,7 +467,7 @@ class TestApiStudioJourney:
             "/api/studio/validate/creature", json={"config": creature_config}
         )
         assert resp.status_code == 200
-        assert resp.json() == {"ok": True, "errors": []}
+        assert resp.json() == {"ok": True, "errors": [], "warnings": []}
 
         # A config referencing a non-existent builtin tool fails
         # validation with the exact ``unknown_builtin_tool`` code.

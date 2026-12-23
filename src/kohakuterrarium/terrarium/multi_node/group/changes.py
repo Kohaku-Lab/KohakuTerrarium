@@ -14,9 +14,10 @@ from kohakuterrarium.laboratory._internal.client import (
 from kohakuterrarium.terrarium.graph.ownership import children_of, descendants
 from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
 from kohakuterrarium.terrarium.multi_node.group.settle import Settled, settle
+from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
-from kohakuterrarium.terrarium.tools.changes import ChangeRefused
+from kohakuterrarium.terrarium.tools.changes import ChangeRefused, pick_messages
 from kohakuterrarium.terrarium.tools.context import GroupContext
 from kohakuterrarium.terrarium.tools.status_text import away_since
 
@@ -62,6 +63,7 @@ class ClusterChanges:
             with suppress(ChangeRefused):
                 await self.control(creature_id, "stop")
         changed: list[str] = []
+        absent = self._absent_graphs(creature_id)
         try:
             if not subtree:
                 await self._hand_over_elsewhere(creature_id)
@@ -69,7 +71,8 @@ class ClusterChanges:
                 member, heir = self._gctx.engine._creatures[one], self._heir_of(one)
                 changed += (await self._on(one, "remove"))["graph_ids"]
                 self._service.forget_creature(one)
-                self._group.kin.removed((one, *member.former_ids), heir)
+                ids = (one, *member.former_ids)
+                self._group.kin.removed(ids, heir, absent)
         finally:
             await self._service.list_creatures()
             await self._settle(changed)
@@ -86,6 +89,13 @@ class ClusterChanges:
             part = self._part_of(child)
             if part["machine"] != home and not absence(part):
                 await self._on(child, "adopt", parent_id=heir)
+
+    def _absent_graphs(self, creature_id: str) -> set[str]:
+        """The graphs of a creature's team that do not run or do not answer now."""
+        service, own = self._service, self._part_of(creature_id)["graph_id"]
+        team = service._record.team_of(service, own)
+        silent = {part["graph_id"] for part in self._parts if absence(part)}
+        return (team - graph_homes(service).keys() - {own}) | silent
 
     def _heir_of(self, creature_id: str) -> str | None:
         """The creator of a creature, also one whose session does not run now."""
@@ -169,6 +179,19 @@ class ClusterChanges:
             creature_id, "unwire", channel=channel, direction=direction
         )
         return {"delta_kind": _kind(await self._settle(done["graph_ids"]))}
+
+    async def read_channel(
+        self, _graph_id: str, name: str, limit: int, *, before: str, around: str
+    ) -> dict[str, Any]:
+        """Read what the machines of the channel recorded, each message once."""
+        # One more than asked for tells whether there are older ones.
+        most = None if before or around else limit + 1
+        rows = await self._service.channel_history(
+            self._gctx.caller.graph_id, name, limit=most, recorded=True
+        )
+        found = pick_messages(rows, limit, before=before, around=around)
+        absent = [absence(part) for part in self._having(name)]
+        return {**found, "missing": [why for why in absent if why]}
 
     def output_wires(self, creature_id: str) -> list[dict[str, Any]]:
         edges = self._part_of(creature_id)["output_edges"]

@@ -55,12 +55,13 @@ class ExternalTurnMixin:
     def _external_input(self, event: TriggerEvent) -> ExternalInput | None:
         """Translate one KT event into harness input; ``None`` when it carries nothing."""
         ctx = event.context or {}
-        answered = ""
+        answered = note = ""
         if event.type == "user_input":
             content: Any = event.content
         elif self.supports("triggers"):
             content = ctx.get("raw_content", event.content)
             answered = ctx.get("answered") or ""
+            note = ctx.get("note") or ""
         else:
             content = format_events_for_context([event])
         parts = normalize_content_parts(content)
@@ -74,6 +75,8 @@ class ExternalTurnMixin:
             text = render_content_text(content)
         if answered:
             text = f"{answered}\n{text}"
+        if note:
+            text = f"{text}\n{note}"
         if images and not self.supports("images"):
             text = f"{text}\n{IMAGE_OMITTED}" if text else IMAGE_OMITTED
             images = ()

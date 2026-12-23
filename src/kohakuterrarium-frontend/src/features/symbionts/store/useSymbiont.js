@@ -2,11 +2,11 @@
 
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 
-import { createVisibilityInterval } from "@/composables/visibilityInterval"
+import { createVisibilityInterval } from "@/platform/time/visibilityInterval"
 import { symbiontsAPI } from "@/features/symbionts/api"
 import { joinPages } from "@/features/symbionts/model/timeline"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
-import { apiErrorDetail } from "@/utils/apiErrors"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
 
 const LOOK_MS = 3000
 

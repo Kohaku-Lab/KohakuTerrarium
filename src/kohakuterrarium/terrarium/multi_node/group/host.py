@@ -1,6 +1,7 @@
 """The host's side of the group tools: it alone sees a graph on several machines."""
 
 from collections.abc import Awaitable, Callable
+from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import ConflictError
@@ -159,11 +160,13 @@ class GroupHost:
     async def act(
         self, machine: str, *, creature_id: str, tool: str, args: dict[str, Any]
     ) -> dict[str, Any]:
-        """Run a group tool that changes the graph, for a creature of ``machine``."""
-        async with self.service._cluster_lock():
+        """Run a group tool on the whole graph, for a creature of ``machine``."""
+        runs = _TOOLS[tool]()
+        lock = nullcontext() if runs.only_reads(args) else self.service._cluster_lock()
+        async with lock:
             parts, gctx = await self._joined(machine, creature_id)
             gctx.changes = ClusterChanges(self, parts, gctx)
-            result = await _TOOLS[tool]()._run(gctx, args)
+            result = await runs._run(gctx, args)
         return {"output": result.output, "error": result.error}
 
     async def remove(self, creature_id: str, *, subtree: bool = False) -> bool:

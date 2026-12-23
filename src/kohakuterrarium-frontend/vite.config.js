@@ -86,7 +86,7 @@ export default defineConfig({
       },
       {
         find: /^@popperjs\/core$/,
-        replacement: fileURLToPath(new URL("./src/utils/popperZoom.js", import.meta.url)),
+        replacement: fileURLToPath(new URL("./src/design/menu/popperZoom.js", import.meta.url)),
       },
       { find: "@", replacement: fileURLToPath(new URL("./src", import.meta.url)) },
     ],

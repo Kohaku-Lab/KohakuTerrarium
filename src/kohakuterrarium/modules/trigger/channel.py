@@ -2,6 +2,7 @@
 
 import asyncio
 from collections import defaultdict
+from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.core.channel import (
@@ -108,6 +109,8 @@ class ChannelTrigger(BaseTrigger):
         self._registry = registry
         self._session = session
         self._subscription: ChannelSubscription | None = None
+        # Gives a line to add to the first message that is read.
+        self.first_note: Callable[[], str] | None = None
 
     async def _on_start(self) -> None:
         """Resolve registry on start."""
@@ -238,6 +241,10 @@ class ChannelTrigger(BaseTrigger):
         answered = self._answered(msg)
         if answered:
             content = f"{answered}\n{content}" if content else answered
+        note = self.first_note() if self.first_note is not None else ""
+        self.first_note = None
+        if note:
+            content = f"{content}\n{note}" if content else note
         event_prompt = self._render_prompt(msg, content)
         if media and event_prompt is None:
             media = [TextPart(text=content), *media] if content else media
@@ -251,6 +258,7 @@ class ChannelTrigger(BaseTrigger):
                 "raw_content": msg.content,
                 "reply_to": msg.reply_to or "",
                 "answered": answered,
+                "note": note,
                 **msg.metadata,
             },
         )

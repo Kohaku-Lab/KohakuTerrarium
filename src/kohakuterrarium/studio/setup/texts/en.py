@@ -1,5 +1,7 @@
 """English texts of setup."""
 
+from kohakuterrarium.llm.sign_in.failure import CODE_WARNING
+
 TEXTS: dict[str, str] = {
     # Sources
     "source.env.title": "{provider} key from your environment",
@@ -47,7 +49,7 @@ TEXTS: dict[str, str] = {
     "check.answer.running": "Waiting for {model} to answer",
     "check.answer.loading": "Waiting for {model}. A model that has to load first can take a minute.",
     # Sign-in
-    "sign_in.code": "Open {url} and enter the code {code}.",
+    "sign_in.code": "Open {url} and enter the code {code}. " + CODE_WARNING,
     "sign_in.browser": "Open {url} and agree there.",
     "sign_in.paste": "Then paste the code the page shows.",
     "sign_in.waiting": "Waiting for you to finish in the browser.",

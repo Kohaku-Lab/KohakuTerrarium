@@ -249,7 +249,8 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
         "Output-wire arrivals are tagged `[output-wire from <source>]`; "
         "direct sends are tagged `[direct from <source>]`; channel messages "
         "are tagged `[Channel '<name>' from <sender>, id <id>]`; to answer "
-        "one message, pass its id as `reply_to`."
+        "one message, pass its id as `reply_to`. Read earlier messages of a "
+        "channel with `group_channel`, action `read`."
     )
     if team:
         lines.extend(["", team])

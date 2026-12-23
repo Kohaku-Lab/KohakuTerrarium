@@ -53,6 +53,7 @@ async def test_on_this_computer_codex_signs_in_with_the_browser(issuer, monkeypa
 async def test_from_elsewhere_codex_signs_in_with_a_code(issuer):
     (shown, done), page = await _run("codex", same_computer=False)
     assert (shown["code"], shown["seconds"]) == ("ABCD-1234", 900)
+    assert "gave you this code, cancel" in shown["text"]["text"]
     assert done["type"] == "done" and page is None
 
 

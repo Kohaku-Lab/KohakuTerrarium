@@ -8,10 +8,10 @@ const { listActive, getActive, focusSession, openSessionScope } = vi.hoisted(() 
   openSessionScope: vi.fn(),
 }))
 
-vi.mock("@/utils/api", () => ({ sessionAPI: { listActive, getActive } }))
-vi.mock("@/utils/hostBridge", () => ({ focusSession }))
-vi.mock("@/utils/attentionNavigation", () => ({ openSessionScope }))
-vi.mock("@/utils/i18n", () => ({
+vi.mock("@/platform/api/api", () => ({ sessionAPI: { listActive, getActive } }))
+vi.mock("@/platform/desktop/hostBridge", () => ({ focusSession }))
+vi.mock("@/features/attention/attentionNavigation", () => ({ openSessionScope }))
+vi.mock("@/platform/i18n/i18n", () => ({
   useI18n: () => ({ t: (key, params = {}) => (params.name ? `${key}:${params.name}` : key) }),
 }))
 

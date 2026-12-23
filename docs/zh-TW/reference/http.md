@@ -786,6 +786,7 @@ Response：`{"status": "removed", "provider"}`。
 
 - Query：`way` = `code` (預設) 或 `browser`；`node` = 某個 worker，worker 一律使用代碼。`browser` 用於與 server 在同一台電腦上的頁面，因為登入頁會回到那裡的 1455 或 1457 埠；兩個都被占用時會改給代碼。
 - 事件：`{"event": "browser_url", "url"}` 或 `{"event": "device_code", "verification_url", "user_code", "expires_in"}`，等待期間有 `{"event": "ping"}`，最後是 `{"event": "completed", "expires_at"}` 或 `{"event": "error", "message"}`。
+- 同一時間只進行一次登入：新的登入會結束先前的，先前的會收到 `error` 事件。
 - 關閉連線會結束登入；worker 例外，代碼會一直有效，直到過期或開始新的登入。
 
 #### `GET /api/settings/codex-status`
