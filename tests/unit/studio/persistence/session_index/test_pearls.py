@@ -27,12 +27,14 @@ def shelf(tmp_path, monkeypatch):
     class Folder:
         reads = read
 
-        def keep(self, name, title, active):
-            store = SessionStore(tmp_path / f"{name}.kohakutr")
+        def keep(self, name, title, active, folder=tmp_path, sent=True):
+            folder.mkdir(exist_ok=True)
+            store = SessionStore(folder / f"{name}.kohakutr")
             if not store.load_meta().get("session_id"):
                 store.init_meta(name, "agent", "", str(tmp_path), ["alice"])
             rel = f"pearls/docs/{title}.md"
-            store.write_artifact(rel, title.encode())
+            if sent:
+                store.write_artifact(rel, title.encode())
             version = new_version(
                 f"p-{name}", "doc", title, rel, media_type="text/markdown"
             )
@@ -71,6 +73,12 @@ def test_a_file_is_read_once_per_change_and_leaves_with_its_session(shelf):
     shelf.remove("a")
     assert shelf.titles() == (["Two"], 0)
     assert shelf.index.known_pearls("a.kohakutr") is None
+
+
+def test_sessions_of_other_machines_are_there_before_their_files_are(shelf, tmp_path):
+    shelf.keep("here", "Here", "2026-01-01")
+    shelf.keep("there", "There", "2026-01-02", tmp_path / "mirror", sent=False)
+    assert shelf.titles() == (["There", "Here"], 0)
 
 
 def test_asking_again_goes_on_with_what_did_not_fit(shelf):

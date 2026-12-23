@@ -16,8 +16,9 @@ from kohakuterrarium.laboratory.delivery.shelf import (
     MessageShelf,
     ShelfLine,
 )
-from kohakuterrarium.session.machines import MACHINE_KEYS, workers_of
+from kohakuterrarium.session.machines import MACHINE_KEYS, MIRROR_FOLDER, workers_of
 from kohakuterrarium.session.path_list import PathList
+from kohakuterrarium.session.pearls.shelf import pearls_of_file
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.session.sync import SAVED_PATHS_FILE
@@ -32,6 +33,9 @@ from kohakuterrarium.studio.persistence.store import (
     session_targets_of,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 _LINE = "deletions"
 
@@ -79,7 +83,7 @@ def describe_deletion(
         "files": sum(count for count, _size in counts),
         "bytes": sum(size for _count, size in counts),
         "shown_elsewhere": is_shared(targets) if copies else shown_elsewhere(targets),
-        "pearls": sum(_pages(folder) for folder in folders),
+        "pearls": max(map(_count_pearls, targets)),
         "node": ", ".join(nodes),
         "nodes": nodes,
         "session_ids": list(copies[0].session_ids) if copies else [],
@@ -92,8 +96,12 @@ def session_ids(targets: Collection[Path]) -> set[str]:
     return {str(one) for meta in metas if (one := meta.get("session_id"))}
 
 
-def _pages(folder: Path) -> int:
-    return sum(1 for _ in folder.glob("apps/widgets/*.json"))
+def _count_pearls(path: Path) -> int:
+    try:
+        return len(pearls_of_file(path))
+    except Exception as exc:  # noqa: BLE001 - the count is only shown
+        logger.info("pearls not counted", path=str(path), error=str(exc))
+        return 0
 
 
 def worker_copies(targets: Collection[Path], session_dir: Path) -> list[WorkerCopy]:
@@ -105,7 +113,7 @@ def worker_copies(targets: Collection[Path], session_dir: Path) -> list[WorkerCo
     nodes = dict.fromkeys(str(one) for meta in metas for one in workers_of(meta))
     if not nodes:
         return []
-    mirror = session_dir / "mirror"
+    mirror = session_dir / MIRROR_FOLDER
     files = {path.resolve() for path in targets}
     ids = {
         session_id
