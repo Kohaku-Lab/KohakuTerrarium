@@ -890,9 +890,10 @@ their pushes reach every subscriber of that creature.
 
 The creatures run in the server or in
 [a process of their own](../reference/configuration.md#node-process-nodejson).
-`ui.api` and `ui.handler` always run in the server, so what looks at live
-creatures, or at anything your plugins and tools keep in memory, goes into the
-module that `ui.node` names. It works the same in both cases:
+`ui.handler` always runs in the server, and `ui.api` does unless it uses
+`current_engine`, so what looks at live creatures, or at anything your plugins
+and tools keep in memory, goes into the module that `ui.node` names. It works
+the same in both cases:
 
 ```python
 # my_pkg/node.py                       (ui.node: my_pkg.node)
@@ -1055,10 +1056,12 @@ subscriptions are removed.
   `require_admin`, `caller_is_admin`, `package_name`) instead of importing
   `api.auth`.
 - Reach creatures through `current_service` or
-  [`ui.node`](#code-that-runs-beside-the-creatures-uinode). `current_engine`
-  gives the engine only while creatures run in the server. When they run in a
-  process of their own, a router with a route that depends on it answers 501 on
-  all its routes, with the reason.
+  [`ui.node`](#code-that-runs-beside-the-creatures-uinode). A router with a
+  route that depends on `current_engine` works too: when the creatures run in a
+  process of their own, all its routes run there, WebSockets and streams
+  included. It then shares no memory with `ui.handler` or the server
+  (`request.app.state`), and it knows neither the creatures of connected machines nor those of
+  other accounts (`call_all` answers 501 there when the host has accounts).
 - The Element Plus copy given to extensions has its `:root` / dark-mode
   theme variables removed at build time, so the dashboard's theme wins.
 

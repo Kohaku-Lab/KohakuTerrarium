@@ -643,7 +643,7 @@ class PackageUI(UIOwnerMixin):                     # referenced by ui.handler
 
 ### 在生物身边运行的代码（`ui.node`）
 
-生物运行在服务器里，或在[自己的进程](../reference/configuration.md#节点进程-nodejson)里。`ui.api` 与 `ui.handler` 一定在服务器里运行，所以要查看运行中的生物，或查看插件、工具留在内存里的东西，请把代码放进 `ui.node` 指定的模块。两种情况下写法相同：
+生物运行在服务器里，或在[自己的进程](../reference/configuration.md#节点进程-nodejson)里。`ui.handler` 一定在服务器里运行，`ui.api` 只要不使用 `current_engine` 也是，所以要查看运行中的生物，或查看插件、工具留在内存里的东西，请把代码放进 `ui.node` 指定的模块。两种情况下写法相同：
 
 ```python
 # my_pkg/node.py                       (ui.node: my_pkg.node)
@@ -751,7 +751,7 @@ server → {"type": "overflow", "dropped": 12}
 - **启用／停用**：Catalog → Installed 会显示包有界面，并附开关（`PUT /api/extensions/ui/<pkg>` `{"enabled": true|false|null}`，需要管理权限）。已安装的包在关掉之前都是启用的，有没有用户账户都一样。
 - 切换到另一个主机（或用户）会放下那个主机的扩展，加载新主机的。
 - 原始的 `ui.api` router 是所有者 RPC 表达不了时的**备用**（文件下载、流式传输）。它在 `/api/ext/<pkg>/` 下提供，使用主机的认证与状态；主机要求用户账户时，匿名请求在到达包之前就得到 401。请用 `kohakuterrarium.api.ext` 的辅助函数（`current_service`、`package_node`、`current_engine`、`studio`、`current_user`、`require_user`、`require_admin`、`caller_is_admin`、`package_name`），不要导入 `api.auth`。
-- 请通过 `current_service` 或 [`ui.node`](#在生物身边运行的代码uinode) 接触生物。`current_engine` 只在生物运行于服务器里时给出引擎；生物有自己的进程时，只要 router 里有一条路由使用它，整个 router 都回答 501，并说明原因。
+- 请通过 `current_service` 或 [`ui.node`](#在生物身边运行的代码uinode) 接触生物。router 里有路由使用 `current_engine` 也可以：生物有自己的进程时，整个 router 都在那个进程里运行，WebSocket 与流式传输也一样。这时它与 `ui.handler` 和服务器（`request.app.state`）不共享内存，也看不到已连接机器上的生物和其他账户的生物（主机有账户时，`call_all` 在那里回答 501）。
 - 给扩展的 Element Plus 在构建时去掉了 `:root`／深色模式的主题变量，所以以 dashboard 的主题为准。
 
 ## 开发流程

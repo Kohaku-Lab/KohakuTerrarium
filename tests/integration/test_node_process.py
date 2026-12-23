@@ -4,6 +4,7 @@ A server whose creatures run in a process of their own, which is a real one here
 model is scripted in both processes: in the other one by ``KT_TEST_LLM_SCRIPT``.
 """
 
+import asyncio
 import json
 import time
 from functools import partial
@@ -62,18 +63,59 @@ router = APIRouter()
 async def look(node=Depends(package_node)):
     return await node.call("look")
 """
-OLD_PAGE = """from fastapi import APIRouter, Depends
-from kohakuterrarium.api.ext import current_engine
+ENGINE_PAGE = """import asyncio
+import os
+
+from fastapi import APIRouter, Depends, File, Request, UploadFile, WebSocket
+from fastapi.responses import StreamingResponse
+from kohakuterrarium.api.ext import current_engine, current_user, package_name
+from kohakuterrarium.api.ext import package_node, require_admin
+from kohakuterrarium.errors import NotFoundError
 
 router = APIRouter()
 
 @router.get("/look")
-async def look(engine=Depends(current_engine)):
-    return len(engine.list_creatures())
+async def look(engine=Depends(current_engine), user=Depends(current_user)):
+    names = [c.name for c in engine.list_creatures()]
+    return {"pid": os.getpid(), "names": names, "user": user and user.username}
 
-@router.get("/unused")
-async def unused():
-    return "nobody uses it"
+@router.post("/send/{to}", status_code=201)
+async def send(to: str, more: str, request: Request, file: UploadFile = File(...),
+               package=Depends(package_name)):
+    size = len(await file.read())
+    return [os.getpid(), to, more, request.headers["x-own"], size, package]
+
+@router.get("/large")
+async def large():
+    return "x" * 300_000
+
+@router.get("/missing")
+async def missing():
+    raise NotFoundError("no such bot")
+
+@router.get("/endless")
+async def endless():
+    async def lines():
+        while True:
+            yield b"still here"
+            await asyncio.sleep(0.01)
+    return StreamingResponse(lines(), headers={"x-kind": "endless"})
+
+@router.get("/settings", dependencies=[Depends(require_admin)])
+async def settings():
+    return "open"
+
+@router.get("/everyone")
+async def everyone(node=Depends(package_node)):
+    return await node.call_all("look")
+
+@router.websocket("/talk")
+async def talk(ws: WebSocket, engine=Depends(current_engine)):
+    await ws.accept(subprotocol=ws.scope["subprotocols"][0])
+    text = await ws.receive_text()
+    await ws.send_json([text, len(engine.list_creatures())])
+    await ws.send_bytes(text.encode())
+    await ws.close(4001)
 """
 
 
@@ -105,7 +147,7 @@ def world(tmp_path, monkeypatch):
 
     more = ", node: look_node"
     _install(tmp_path / "config", "look", PAGE, more, look_node=NODE_CODE)
-    _install(tmp_path / "config", "old", OLD_PAGE)
+    _install(tmp_path / "config", "old", ENGINE_PAGE)
     replies("fine")
     deps.set_service(None)
     yield replies
@@ -126,6 +168,40 @@ def _read_until(ws, kind):
     while frames[-1].get("type") != kind:
         frames.append(ws.receive_json())
     return frames
+
+
+async def _leaves_after_a_piece(app, path):
+    """What a caller got from ``path`` who leaves as soon as something is there."""
+    got, seen = [], asyncio.Event()
+    asked = [{"type": "http.request", "body": b"", "more_body": False}]
+
+    async def receive():
+        if asked:
+            return asked.pop()
+        await seen.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        got.append(message)
+        if message.get("body"):
+            seen.set()
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "scheme": "http",
+        "method": "GET",
+        "path": path,
+        "raw_path": path.encode(),
+        "root_path": "",
+        "query_string": b"",
+        "headers": [(b"host", b"testserver")],
+        "client": ("testclient", 50000),
+        "server": ("testserver", 80),
+    }
+    await asyncio.wait_for(app(scope, receive, send), 20)
+    return got
 
 
 def _keepers(client):
@@ -191,13 +267,42 @@ class TestNodeProcessIntegration:
             (saved_row,) = get("/api/sessions")["sessions"]
             assert saved_row["stop_reason"] is None
 
-            # A package finds the creatures there; one made for a single process says so.
+            # A package finds the creatures there; a page that uses the engine runs there.
             seen = get("/api/ext/look/look")
             assert seen == {"pid": first_pid, "names": ["Walk"]}
-            for path in ("look", "unused"):
-                answer = client.get(f"/api/ext/old/{path}")
-                assert answer.status_code == 501
-                assert "ui.node" in answer.json()["detail"]["message"]
+            old = "/api/ext/old"
+            assert get(f"{old}/look") == {**seen, "user": None}
+            sent = client.post(
+                f"{old}/send/a b?more=%C3%A9",
+                headers={"X-Own": "mine"},
+                files={"file": b"y" * 200_000},
+            )
+            assert sent.status_code == 201
+            assert sent.json() == [first_pid, "a b", "\xe9", "mine", 200_000, "old"]
+            assert get(f"{old}/large") == "x" * 300_000
+            missing = client.get(f"{old}/missing")
+            assert missing.status_code == 404
+            assert missing.json() == {"detail": "no such bot"}
+            with client.websocket_connect(f"{old}/talk", subprotocols=["a"]) as ws:
+                assert ws.accepted_subprotocol == "a"
+                ws.send_text("hi")
+                assert ws.receive_json() == ["hi", 1]
+                assert ws.receive_bytes() == b"hi"
+                with pytest.raises(WebSocketDisconnect) as closed:
+                    ws.receive_text()
+                assert closed.value.code == 4001
+            # A stream without an end goes on until its caller leaves.
+            first, *pieces = client.portal.call(
+                _leaves_after_a_piece, client.app, f"{old}/endless"
+            )
+            assert (b"x-kind", b"endless") in first["headers"]
+            assert pieces[0]["body"].startswith(b"still here")
+            before = client.app.state.auth_config
+            client.app.state.auth_config = AuthConfig(admin_token="ADMIN")
+            for token, status in (("ADMIN", 200), ("given", 401), ("", 401)):
+                answer = client.get(f"{old}/settings", headers={"X-Admin-Token": token})
+                assert answer.status_code == status, answer.text
+            client.app.state.auth_config = before
 
             # A Gem lives there too.
             made = client.post("/api/gems", json={"name": "Ruby"})
@@ -394,6 +499,15 @@ class TestNodeProcessIntegration:
             sid, cid = begin(ann, "ann", tmp_path / "alice")
             begin(ben, "ben", timed)
             hers, his = node_of(ann), node_of(ben)
+            # A page that runs beside the creatures of one account sees only those.
+            seen = [one.get("/api/ext/old/look").json() for one in (ann, ben)]
+            assert [one["user"] for one in seen] == ["ann", "ben"]
+            assert [one["names"] for one in seen] == [["alice"], ["timed"]]
+            assert ann.get("/api/ext/old/settings").json() == "open"
+            assert TestClient(app).get("/api/ext/old/look").status_code == 401
+            everyone = ann.get("/api/ext/old/everyone")
+            assert everyone.status_code == 501
+            assert "ui.node" in everyone.json()["detail"]["message"]
             chat = f"/ws/sessions/{sid}/creatures/{cid}/chat"
             with ann.websocket_connect(chat) as ws:
                 ws.send_json({"type": "input", "content": "hello"})

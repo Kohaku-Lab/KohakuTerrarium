@@ -19,7 +19,7 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.dependencies import get_optional_user
 from kohakuterrarium.api.auth.routes import router as auth_router
 from kohakuterrarium.api.auth.users import create_user
-from kohakuterrarium.api.app import drive_error_handler
+from kohakuterrarium.api.errors import drive_error_handler
 from kohakuterrarium.api.deps import get_service, set_service
 from kohakuterrarium.api.routes.sessions_v2 import drives as drives_mod
 from kohakuterrarium.terrarium.creature.host import Creature

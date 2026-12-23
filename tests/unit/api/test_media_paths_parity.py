@@ -23,7 +23,7 @@ import pytest
 import uvicorn
 from fastapi import FastAPI
 
-from kohakuterrarium.api.app import kt_error_handler
+from kohakuterrarium.api.errors import kt_error_handler
 from kohakuterrarium.api.routes.attach import files as attach_files_mod
 from kohakuterrarium.api.routes.persistence import artifacts as art_mod
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
