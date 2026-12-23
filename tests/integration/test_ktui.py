@@ -7,6 +7,7 @@ real ``Agent`` on a ``ScriptedLLM`` inside a real ``Terrarium``.
 
 import asyncio
 import json
+import logging
 import re
 import socket
 import sys
@@ -348,10 +349,13 @@ async def _read_records(shell: KtuiShell, app: App) -> None:
     assert "small record" not in "\n".join(app.screen()), "the calls only"
     app.inject({"key": "right"})
     await says("this terminal")
+    # a server is another process, whose lines are not among those of this terminal
+    logging.getLogger("kohakuterrarium").removeHandler(shell.chrome.logs)
+    shell.chrome.logs.add("12:00:00 W earlier: a line before it")
     shell.chrome.logs.add("12:00:00 W probe: one more line")
     await says("from   probe", "one more line")
     app.inject({"key": "up"})
-    await _until(lambda: "from   probe" not in "\n".join(app.screen()), "the one above")
+    await says("from   earlier")
     held = shell.chrome.pages.debug.record()
     shell.chrome.logs.add("12:00:01 W probe: and another")
     await says("warning probe: and")
