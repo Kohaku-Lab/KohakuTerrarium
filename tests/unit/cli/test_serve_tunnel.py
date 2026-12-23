@@ -24,6 +24,7 @@ from kohakuterrarium.serving.tunnel.cloudflared.program import ProgramError
 
 from tests.helpers.fake_internet import FakeInternet, name_known
 from tests.helpers.fake_tunnel_programs import launcher
+from tests.helpers.waiting import wait_until_sync
 
 
 @pytest.fixture
@@ -41,6 +42,7 @@ def served(tmp_path, monkeypatch):
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, args=([sock],), daemon=True)
     thread.start()
+    wait_until_sync(lambda: server.started, what="the server")
     yield f"http://127.0.0.1:{sock.getsockname()[1]}", remote
     server.should_exit = True
     thread.join(20)

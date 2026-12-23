@@ -3251,7 +3251,10 @@ class TestModulesIntegration:
             assert "root.items: unknown prop for accordion" in request
             assert "root.title: is required" in request
             repair = request.split("[inline UI]", 1)[1]
-            assert "- `accordion`: title*: text; open: bool; date: text; children" in repair
+            assert (
+                "- `accordion`: title*: text; open: bool; date: text; children"
+                in repair
+            )
             assert "<text>" in repair and "</accordion>" in repair
             assert "- `chart`" not in repair and "- `number`" not in repair
             assert "- block 1:" not in request
