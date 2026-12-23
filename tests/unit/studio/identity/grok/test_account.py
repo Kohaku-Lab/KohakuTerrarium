@@ -9,6 +9,7 @@ import httpx
 import pytest
 
 from kohakuterrarium.llm.grok import auth as grok_auth
+from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.grok.auth import GROK_CLI_SOURCE, OPENCODE_SOURCE, GrokToken
 from kohakuterrarium.studio.identity.grok import account as grok_account
 from tests.helpers.loop_witness import LoopWitness
@@ -355,6 +356,8 @@ class TestFetchBilling:
 class TestGetUsage:
     @pytest.fixture(autouse=True)
     def isolated_credentials(self, tmp_path, monkeypatch):
+        login_consent.allow(login_consent.GROK_CLI)
+        login_consent.allow(login_consent.OPENCODE)
         monkeypatch.setenv("GROK_HOME", str(tmp_path / "grok"))
         monkeypatch.setenv("OPENCODE_AUTH_FILE", str(tmp_path / "opencode.json"))
         monkeypatch.setattr(grok_auth, "_read_grok_cli_version", lambda: "")

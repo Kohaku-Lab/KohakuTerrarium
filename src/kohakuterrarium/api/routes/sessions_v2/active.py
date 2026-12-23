@@ -53,6 +53,7 @@ class CreaturePayload(BaseModel):
     pwd: str | None = None
     name: str | None = None
     on_node: str | None = None  # Omission targets the lab host.
+    watched: bool = False  # A person sees the session and can be asked.
 
 
 def _runtime_conversation_id(service: TerrariumService, session_id: str) -> str:
@@ -111,6 +112,7 @@ async def create_creature_session(
             pwd=req.pwd,
             name=req.name,
             on_node=req.on_node or "_host",
+            watched=req.watched,
         )
         await record_owner(service, session, owner)
         return {**session.to_dict(), "status": "running"}
@@ -134,6 +136,7 @@ async def create_terrarium_session(
             name=req.name,
             llm=req.llm,
             on_node=req.on_node or "_host",
+            watched=req.watched,
         )
         await record_owner(service, session, owner)
         return {**session.to_dict(), "status": "running"}
@@ -160,6 +163,7 @@ async def create_agent_compat(
             pwd=req.pwd,
             name=req.name,
             on_node=req.on_node or "_host",
+            watched=req.watched,
         )
         await record_owner(service, session, owner)
         creature_id = (
@@ -189,6 +193,7 @@ async def create_terrarium_compat(
             name=req.name,
             llm=req.llm,
             on_node=req.on_node or "_host",
+            watched=req.watched,
         )
         await record_owner(service, session, owner)
         return {"terrarium_id": session.session_id, "status": "running"}
@@ -484,7 +489,9 @@ async def add_session_creature(
         send_channels=req.send_channels,
     )
     try:
-        cid = await lifecycle.add_creature(service, session_id, cfg)
+        cid = await lifecycle.add_creature(
+            service, session_id, cfg, watched=req.watched
+        )
     except NotFoundError as e:
         raise HTTPException(404, str(e))
     except (ValueError, KeyError, FileNotFoundError, TypeError, AttributeError) as e:

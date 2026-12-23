@@ -712,7 +712,7 @@ class TestSessionCreatureCrud:
         assert cfg.config_data["base_config"] == "/x"
         assert cfg.base_dir == Path("/work/team")
         # Whether it is privileged is the engine's default to choose.
-        assert "is_privileged" not in captured["kw"]
+        assert captured["kw"] == {"watched": False}
 
     @pytest.mark.parametrize(
         "error, status",

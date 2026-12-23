@@ -13,6 +13,7 @@ class TerrariumCreate(BaseModel):
     pwd: str | None = None  # Defaults to the server process working directory.
     name: str | None = None  # Defaults to the recipe name.
     on_node: str | None = None  # Absence selects the Laboratory host.
+    watched: bool = False  # A person sees the session and can be asked.
 
 
 class TerrariumStatus(BaseModel):
@@ -38,6 +39,7 @@ class CreatureAdd(BaseModel):
     config_yaml: str | None = None
     listen_channels: list[str] = []
     send_channels: list[str] = []
+    watched: bool = False  # A person sees the session and can be asked.
 
     @model_validator(mode="after")
     def _one_source(self) -> "CreatureAdd":
@@ -148,6 +150,7 @@ class AgentCreate(BaseModel):
     pwd: str | None = None  # Defaults to the server process working directory.
     name: str | None = None  # Defaults to the creature configuration name.
     on_node: str | None = None  # Absence selects the Laboratory host.
+    watched: bool = False  # A person sees the session and can be asked.
 
 
 class RenameRequest(BaseModel):

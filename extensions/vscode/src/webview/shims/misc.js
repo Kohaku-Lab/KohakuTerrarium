@@ -4,6 +4,7 @@ export const translate = (_language, key) => key
 export const readLocalJsonPref = (_key, fallback) => fallback
 export const writeLocalJsonPref = () => {}
 export const wsUrl = (route) => `bridge://${route}`
+export const openSocket = (route, protocols) => new WebSocket(wsUrl(route), protocols)
 
 // Local draft seam: shared stores keep raw (non-JSON) chat drafts under
 // kt.chat.draft keys. The webview owns no local persistence, so reads yield

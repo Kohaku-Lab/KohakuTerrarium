@@ -9,6 +9,7 @@ from kohakuterrarium.builtins.tools.bash.bash import ShellTool
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.jobs.output import job_output
 from kohakuterrarium.modules.tool.base import ToolConfig, ToolContext
+from tests.helpers.waiting import wait_until
 
 
 def _capture_output_files(monkeypatch, tmp_path):
@@ -134,7 +135,14 @@ class TestBashOutputFileLifecycle:
         await executor.wait_for(job)
         stopped = job_output(executor.job_store, job)
         assert (stopped["text"], stopped["state"]) == ("first\n", "cancelled")
-        executor.job_store.get_status(job).output_file.unlink()
+        kept = executor.job_store.get_status(job).output_file
+
+        def discarded() -> bool:
+            executor.job_store.discard_outputs()
+            return not kept.exists()
+
+        # Windows keeps the file while the stopped command's children end.
+        await wait_until(discarded, what="the output file to be deleted")
 
     async def test_a_sandboxed_command_names_no_file(self, tmp_path):
         class _Runner:

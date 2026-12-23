@@ -130,7 +130,7 @@ function createClient({ endpoint, token, fetchImpl = fetch }) {
         await request('/api/sessions/active/creature', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ config_path: configPath, pwd, name }),
+          body: JSON.stringify({ config_path: configPath, pwd, name, watched: true }),
         })
       ).json()
     },
