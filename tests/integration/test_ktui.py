@@ -726,6 +726,19 @@ class TestKtuiWorkflow:
             assert _seen(app).count("› ") == turns, "the widget started no turn"
             assert not shell.tool_widgets.open
 
+            # a side note: opened and closed at once, it stays as one line of the conversation
+            note = {
+                "type": "accordion",
+                "title": "↺ An earlier session",
+                "children": [{"type": "code", "value": "what the creature read"}],
+            }
+            line = await widgets.open(
+                "kt.ui", {"layout": "line", "root": note}, interactive=False
+            )
+            await line.close()
+            await _until(lambda: "↺ An earlier session" in _seen(app), "the side note")
+            assert "what the creature read" not in _seen(app)
+
             # four calls in a row fold into one web-style batch line, sealed into scrollback
             await _type(app, "four calls please")
             await _until(
