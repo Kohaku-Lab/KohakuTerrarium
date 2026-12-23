@@ -132,6 +132,28 @@ class Notes:
         """The note ``name`` on the live branch."""
         return self.current().get(name)
 
+    def age(
+        self, note: NoteChange, pairs: Collection[Pair] | None = None
+    ) -> tuple[int | None, int] | None:
+        """Turns of ``pairs`` since ``note`` was written as a whole, and last changed.
+
+        None for a change of no turn; the first is None when only the edits have one.
+        """
+        if pairs is None:
+            pairs = self._path()
+        if note.pair is None or pairs is None:
+            return None
+        whole = note
+        for change in self._changes:
+            if change.name == note.name and not change.edited:
+                if change.pair is None or change.pair in pairs:
+                    whole = change
+            if change is note:
+                break
+        turns = {turn for turn, _ in pairs}
+        whole_age = whole.pair and sum(turn > whole.pair[0] for turn in turns)
+        return whole_age, sum(turn > note.pair[0] for turn in turns)
+
     def changes_by(self, author: str) -> list[NoteChange]:
         """Every change ``author`` made, on any branch."""
         return [change for change in self._changes if change.by == author]
@@ -225,13 +247,18 @@ class Notes:
         raise :class:`NoteConflict`. A certain key is masked, except in what the
         user typed.
         """
+        return self._write(name, text, by, base=base)
+
+    def _write(
+        self, name: str, text: str, by: str, *, base: str | None, edited: bool = False
+    ) -> NoteChange:
         name = check_name(name)
         self._check_seen(name, by, base)
         if by == USER:
             secret = find_secret(text)
         else:
             text, secret = mask_secrets(text)
-        return self._add(name, text, by, secret=secret)
+        return self._add(name, text, by, secret=secret, edited=edited)
 
     def edit(self, name: str, old: str, new: str, by: str) -> NoteChange:
         """Replace the one occurrence of ``old``; raises ``ValueError`` otherwise."""
@@ -240,7 +267,8 @@ class Notes:
         if note is None:
             raise ValueError(f"There is no note '{name}'")
         self._check_seen(name, by, None)
-        return self.write(name, replace_once(note, old, new), by)
+        text = replace_once(note, old, new)
+        return self._write(name, text, by, base=None, edited=True)
 
     def delete(self, name: str, by: str, *, base: str | None = None) -> bool:
         """Delete a note; return whether there was one."""
@@ -278,7 +306,12 @@ class Notes:
             raise NoteConflict(current)
 
     def _add(
-        self, name: str, text: str | None, by: str, secret: str = ""
+        self,
+        name: str,
+        text: str | None,
+        by: str,
+        secret: str = "",
+        edited: bool = False,
     ) -> NoteChange:
         now = self.now()
         change = NoteChange(
@@ -287,6 +320,7 @@ class Notes:
             by=by,
             pair=None if by in (USER, CODE) else now,
             secret=secret,
+            edited=edited,
             after_web=by not in (USER, CODE)
             and text is not None
             and self.reads_outside(),

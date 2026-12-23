@@ -72,10 +72,13 @@ class NoteChange:
     at: float = field(default_factory=time.time)
     id: str = field(default_factory=_new_id)
     follows: str = ""  # of a team note: id of the change this one replaced
+    edited: bool = False  # a part was replaced, the rest is as old as it was
 
     def payload(self) -> dict[str, Any]:
         """The fields of the session event that records this change."""
-        more = {"follows": self.follows} if self.follows else {}
+        more: dict[str, Any] = {"follows": self.follows} if self.follows else {}
+        if self.edited:
+            more["edited"] = True
         return {
             "note": self.name,
             "action": "delete" if self.text is None else "write",
@@ -105,6 +108,7 @@ class NoteChange:
             at=float(event.get("ts") or 0.0),
             id=str(event.get("change_id") or event.get("event_id") or _new_id()),
             follows=str(event.get("follows") or ""),
+            edited=bool(event.get("edited")),
         )
 
     def to_dict(self) -> dict[str, Any]:
