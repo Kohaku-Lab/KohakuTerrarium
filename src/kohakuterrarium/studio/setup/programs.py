@@ -73,15 +73,20 @@ async def install(program: Program) -> None:
             package=program.package,
         ) from error
     except Exception as error:
-        raise problem(
-            "package_install",
-            "retry",
-            action("copy_command", command=f"kt install @{program.package}"),
-            "other_way",
-            detail=without_secrets(str(error)),
-            package=program.package,
-        ) from error
+        raise not_installed(program.package, error) from error
     importlib.invalidate_caches()
+
+
+def not_installed(package: str, error: Exception) -> SetupProblem:
+    """The problem of a package that could not be fetched, with what to do about it."""
+    return problem(
+        "package_install",
+        "retry",
+        action("copy_command", command=f"kt install @{package}"),
+        "other_way",
+        detail=without_secrets(str(error)),
+        package=package,
+    )
 
 
 def _install(program: Program) -> None:

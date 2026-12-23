@@ -42,6 +42,8 @@ class Lessons:
         self._flow = flow
         self._leave_for = leave_for
         self._connect = connect
+        # this session is the practice session
+        self.practising = False
 
     @property
     def _lang(self) -> str:
@@ -55,17 +57,21 @@ class Lessons:
         lessons = run.Tutorial(LocalTerrariumService(shell.engine))
         if lessons.guide() is not shell.focused.creature:
             return False
+        self.practising = True
         view = await lessons.view(self._lang)
         if view["demo_text"]:
             shell.app.notify(view["demo_text"]["text"], "info")
         if view["lesson"] and view["lesson"]["step"] == "session" and self._resumed():
             await asyncio.to_thread(run.finish, "session")
+        chosen = not self._resumed()
         while (view := await lessons.view(self._lang))["lesson"]:
-            choice = await self._offer(lessons, view)
+            choice = await self._offer(lessons, view, chosen)
+            chosen = choice == NEXT
             if choice == ACT:
                 try:
                     if await self._act(lessons):
                         return True
+                    chosen = view["lesson"]["step"] == "creature"
                 except (KTError, OSError) as error:
                     shell.app.notify(str(error), "error")
             elif choice == NEXT:
@@ -83,8 +89,14 @@ class Lessons:
             for message in agent.controller.conversation.get_messages()
         )
 
-    async def _offer(self, lessons: "run.Tutorial", view: dict[str, Any]) -> str | None:
-        """The chosen id; None once the lesson moved on by itself."""
+    async def _offer(
+        self, lessons: "run.Tutorial", view: dict[str, Any], chosen: bool
+    ) -> str | None:
+        """The chosen id; None once the lesson moved on by itself.
+
+        A lesson the user has just ``chosen`` opens at once, any other waits.
+        """
+        shell = self._shell
         now = view["lesson"]
         ahead = view["texts"]["finish" if now["last"] else "next"]["text"]
         items = [{"id": NEXT, "label": ahead}, {"id": LEAVE, "label": _leave(view)}]
@@ -94,11 +106,12 @@ class Lessons:
             items.pop()
         title = f"{now['number']}/{now['total']}  {now['title']['text']}"
         asking = asyncio.create_task(
-            self._shell.interactions.ask(
+            shell.interactions.ask(
                 title,
                 items,
                 about=now["say"]["text"],
                 question_id=f"ktui:{uuid4().hex[:8]}",
+                opened=chosen and not (shell.dialogs or shell.composing.has_draft),
             )
         )
         try:

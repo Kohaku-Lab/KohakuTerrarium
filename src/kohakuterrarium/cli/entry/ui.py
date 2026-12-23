@@ -3,7 +3,7 @@
 * ``kt-ui`` opens the launcher: running sessions in a KT server to attach to, recent saved
   sessions (search, resume, rename, delete), installed creatures and terrariums to start.
   With nothing to start yet it offers to install the starter package, and starts a plain
-  creature without it. On a new install the first creature starts at once, and connecting a
+  creature without it or when it cannot be fetched. On a new install the first creature starts at once, and connecting a
   model is offered inside.
 * ``kt-ui <creature>`` starts it (``--add`` / ``--channel`` as in ``kt-cli``); with
   ``--daemon`` it runs in the background KT server and outlives the terminal.
@@ -196,8 +196,11 @@ def main(
             return 0
         if not wants:
             return _run(ns, plain_session(SetupFlow()))
-        if code := install_cli(chosen[1]):
-            return code
+        if install_cli(chosen[1]):
+            print()
+            print(say("You start with a plain creature for now."))
+            print(say("`kt install {package}` adds it later.", package=chosen[1]))
+            return _run(ns, plain_session(SetupFlow()))
         if creature := first_session(SetupFlow()):
             return _run(ns, creature)
         chosen = asyncio.run(launch(ns.url))

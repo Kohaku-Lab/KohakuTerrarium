@@ -11,6 +11,7 @@ from kohakuterrarium.builtins.ktui.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     delivered_line,
+    model_shown,
     one_line,
     page_line,
     trigger_line,
@@ -255,7 +256,7 @@ class _Replay:
                 usage.add(data)
             case "session_info":
                 usage.take_sizes(data)
-                usage.model = data.get("llm_name") or data.get("model") or usage.model
+                usage.model = model_shown(data) or usage.model
             case "trigger_fired" if data.get("channel"):
                 self.flush_text()
                 view.render("inbound", inbound_of(data))

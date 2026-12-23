@@ -89,7 +89,8 @@ opens it, whichever creature it comes from, and `alt+j` shows the next one. The 
 and `esc` keeps the question waiting. The Work page shows the whole question, such as a long command.
 
 Only at the very first start does a question open by itself: how to connect a model. `esc` leaves it
-waiting like the others.
+waiting like the others. Leaving a way to connect one leads back to the list, and in the tutorial a
+lesson you go on to opens as well.
 
 ## Several creatures
 

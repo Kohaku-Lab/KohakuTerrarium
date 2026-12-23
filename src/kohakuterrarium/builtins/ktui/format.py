@@ -6,6 +6,7 @@ from typing import Any
 
 import kohakuterrarium.studio.setup.texts as texts
 from kohakuterrarium.builtins.ktui.words import many, say
+from kohakuterrarium.core.constants import NO_MODEL
 from kohakuterrarium.core.jobs.label import (
     canonical_tool_name,
     delivery_labels,
@@ -160,6 +161,12 @@ def written_by(data: dict) -> str:
         return say("by {name}", name=name) if name else ""
     said = say("{model} failed ({why})") + (", so {name} wrote it" if name else "")
     return say(said, model=failed.get("model"), why=failed.get("error"), name=name)
+
+
+def model_shown(data: dict) -> str:
+    """The model a ``session_info`` names, or that there is none yet."""
+    name = str(data.get("llm_name") or data.get("model") or "")
+    return say("no model") if name == NO_MODEL else name
 
 
 def parse_detail(detail: str) -> tuple[str, str]:
