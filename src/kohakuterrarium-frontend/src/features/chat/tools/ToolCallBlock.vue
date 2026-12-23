@@ -17,7 +17,7 @@
       <span v-if="away" class="text-[10px] text-warm-500 shrink-0">{{ t("machine.awayShort") }}</span>
       <span v-else-if="elapsed" class="text-[10px] text-warm-400 font-mono shrink-0">{{ elapsed }}</span>
       <button v-if="showScreen" type="button" class="i-carbon-screen text-sm shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.screen')" :aria-label="t('chat.call.screen')" data-testid="tool-screen" @click.stop="openScreen()" @keydown.stop />
-      <button v-if="canPromote" class="text-[10px] px-1.5 py-0.5 rounded bg-iolite/15 text-iolite hover:bg-iolite/25 shrink-0 font-mono" :title="t('chat.call.promote')" :aria-label="t('chat.call.promoteLabel')" @click.stop="chat.promoteTask(tc.jobId || tc.id)">→ bg</button>
+      <button v-if="canPromote" type="button" class="i-carbon-send-to-back text-sm shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.promote')" :aria-label="t('chat.call.promoteLabel')" data-testid="tool-promote" @click.stop="chat.promoteTask(tc.jobId || tc.id)" @keydown.stop />
       <span v-if="tc.result || tc.tools_used?.length || tc.children?.length || tc.status === 'running'" class="i-carbon-chevron-down text-warm-400 transition-transform text-[10px] shrink-0" :class="{ 'rotate-180': expanded }" />
     </div>
 
@@ -115,7 +115,7 @@
 </template>
 
 <script setup>
-import { computed, inject } from "vue"
+import { computed, inject, unref } from "vue"
 
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import { toolRenderers } from "@/ext/kinds/renderers"
@@ -127,6 +127,7 @@ import { safeArtifactUrl } from "@/features/chat/markdown/mediaRefs.js"
 import { useMediaParts } from "@/features/chat/markdown/mediaResolver.js"
 import { usePlatformOrigin } from "@/platform/links/platformOrigin.js"
 import { useI18n } from "@/platform/i18n/i18n"
+import { holdsTurn } from "@/features/shell/waiting/model"
 import SubagentConversationPanel from "@/features/chat/subagent/SubagentConversationPanel.vue"
 import SubagentUsage from "./SubagentUsage.vue"
 import { builtinToolBody } from "./bodies/builtinToolBodies.js"
@@ -268,14 +269,17 @@ watch(
   },
 )
 
-// Show "→ bg" button for running direct tasks after 1 second. We
+// The call stands still until the user answers what it asks.
+const asks = computed(() => (chat.messagesByTab?.[unref(messageTab) || chat.activeTab] || []).some((message) => holdsTurn(message) && (message.payload?.tool || "ask_user") === name.value))
+
+// Offer the background to running direct tasks after 1 second. We
 // re-read elapsed.value so this computed is invalidated whenever the
 // store's job tick advances.
 const canPromote = computed(() => {
   if (!running.value) return false
   const jobId = props.tc.jobId || props.tc.id
   const job = chat.runningJobs[jobId]
-  if (!job || !job.promotable) return false
+  if (!job || !job.promotable || asks.value) return false
   void elapsed.value
   return Date.now() - (props.tc.startedAt || 0) > 1000
 })
