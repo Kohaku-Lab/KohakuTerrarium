@@ -20,7 +20,6 @@ from kohakuterrarium.studio.attach.session_creature import (
     ANY_SESSION,
     find_session_creature,
 )
-from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -45,15 +44,6 @@ class _AllowedChanges:
         return [c for c in changes if not self._paths.refuses(c["abs_path"])]
 
 
-async def _may_watch(paths: HostPaths, setup: dict[str, Any]) -> bool:
-    """Whether the caller may see the folder; links are followed only on this machine."""
-    if paths.everything:
-        return True
-    if setup["node"] != HOST_NODE:
-        return False
-    return not await asyncio.to_thread(paths.refuses, setup["root"])
-
-
 @router.websocket("/ws/files/{agent_id}")
 async def watch_files(
     websocket: WebSocket,
@@ -73,7 +63,8 @@ async def watch_files(
             {"creature_id": info.creature_id},
             creature=info.creature_id,
         )
-        if not await _may_watch(paths, stream.setup):
+        # The rule of reading a file, for a folder on any machine.
+        if await asyncio.to_thread(paths.refuses, stream.setup["root"]):
             await stream.aclose()
             await refuse_client(
                 websocket, text="The working directory is not available"

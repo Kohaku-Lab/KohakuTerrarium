@@ -60,14 +60,14 @@ async def watch_directory(root: str, port: NodePort) -> None:
 async def watch_files(
     service: LocalTerrariumService, port: NodePort, *, creature_id: str
 ) -> None:
-    """Watch the working folder of ``creature_id``; the setup names node and root."""
+    """Watch the working folder of ``creature_id``; the setup names it as ``root``."""
     agent = service.engine.get_creature(creature_id).agent
     root = getattr(agent, "_working_dir", None) or getattr(
         getattr(agent, "executor", None), "_working_dir", None
     )
     if not root:
         raise WorkspaceFileError("missing", "Agent has no working directory")
-    port.ready({"node": service.node_id, "root": str(root)}, takes_input=False)
+    port.ready({"root": str(root)}, takes_input=False)
     await watch_directory(str(root), port)
 
 

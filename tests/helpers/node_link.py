@@ -9,7 +9,10 @@ from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
-from kohakuterrarium.laboratory.adapters import TerrariumNodeAdapter
+from kohakuterrarium.laboratory.adapters import (
+    TerrariumNodeAdapter,
+    TerrariumRuntimeAdapter,
+)
 from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
 from kohakuterrarium.laboratory.streams import StreamDemux
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -71,6 +74,7 @@ async def node_under_test(engine: Terrarium, way: str) -> AsyncIterator[NodeUnde
         transport(),
     )
     adapter = TerrariumNodeAdapter(engine, client)
+    TerrariumRuntimeAdapter(engine, client)
     await client.start()
     demux = StreamDemux(host)
     try:
