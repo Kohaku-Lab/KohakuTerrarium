@@ -148,7 +148,10 @@ class RepeatGuardPlugin(BasePlugin):
         if times < limit:
             return None
         self._refused.clear()
-        return StopTurn(f"the same call was refused {times} times ({call.name})")
+        return StopTurn(
+            f"the same call was refused {times} times ({call.name})",
+            parts={"code": "repeat_refused", "count": times, "tool": call.name},
+        )
 
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> None:
         if self.limit == 0:

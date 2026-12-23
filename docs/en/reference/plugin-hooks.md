@@ -124,7 +124,9 @@ has `kind` (`"tool"` or `"subagent"`), `name`, `args`, `ran` (false when the cal
 was refused or could not start), `success` and `error`. A cancelled call is not
 reported. When new input from outside joined the turn, a `StopTurn` is ignored so
 that the input is answered. In a sub-agent the hook ends the run, and the parent
-reads the reason in the result.
+reads the reason in the result. `StopTurn(reason, parts={"code": ..., ...})` also
+sends what the reason is made of; the web page says it in the user's language
+when it has a text for the `code`, and shows `reason` otherwise.
 
 ---
 

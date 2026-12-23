@@ -27,6 +27,9 @@ export default {
     "chat.row.messagesCleared": "{count} messages",
     "chat.row.thinking": "Thinking",
     "chat.row.generatedImage": "generated image",
+    "chat.row.stopped": "Stopped",
+    "chat.row.error": "Error",
+    "chat.stopped.repeat_refused": "The same call was refused {count} times ({tool})",
   },
   "zh-TW": {
     "chat.row.inboundFrom": "來自 {name}",
@@ -55,6 +58,9 @@ export default {
     "chat.row.messagesCleared": "{count} 則訊息",
     "chat.row.thinking": "思考",
     "chat.row.generatedImage": "產生的圖片",
+    "chat.row.stopped": "已停止",
+    "chat.row.error": "錯誤",
+    "chat.stopped.repeat_refused": "同一個呼叫被拒絕了 {count} 次（{tool}）",
   },
   "zh-CN": {
     "chat.row.inboundFrom": "来自 {name}",
@@ -83,6 +89,9 @@ export default {
     "chat.row.messagesCleared": "{count} 条消息",
     "chat.row.thinking": "思考",
     "chat.row.generatedImage": "生成的图片",
+    "chat.row.stopped": "已停止",
+    "chat.row.error": "错误",
+    "chat.stopped.repeat_refused": "同一个调用被拒绝了 {count} 次（{tool}）",
   },
   ja: {
     "chat.row.inboundFrom": "{name} から受信",
@@ -111,6 +120,9 @@ export default {
     "chat.row.messagesCleared": "{count} 件のメッセージ",
     "chat.row.thinking": "思考",
     "chat.row.generatedImage": "生成された画像",
+    "chat.row.stopped": "停止しました",
+    "chat.row.error": "エラー",
+    "chat.stopped.repeat_refused": "同じ呼び出しが {count} 回拒否されました（{tool}）",
   },
   ko: {
     "chat.row.inboundFrom": "{name}에서 받음",
@@ -139,6 +151,9 @@ export default {
     "chat.row.messagesCleared": "메시지 {count}개",
     "chat.row.thinking": "생각",
     "chat.row.generatedImage": "생성된 이미지",
+    "chat.row.stopped": "중지됨",
+    "chat.row.error": "오류",
+    "chat.stopped.repeat_refused": "같은 호출이 {count}번 거부되었습니다({tool})",
   },
   de: {
     "chat.row.inboundFrom": "Eingang von {name}",
@@ -167,5 +182,8 @@ export default {
     "chat.row.messagesCleared": "{count} Nachrichten",
     "chat.row.thinking": "Überlegung",
     "chat.row.generatedImage": "erzeugtes Bild",
+    "chat.row.stopped": "Gestoppt",
+    "chat.row.error": "Fehler",
+    "chat.stopped.repeat_refused": "Derselbe Aufruf wurde {count}-mal abgelehnt ({tool})",
   },
 }

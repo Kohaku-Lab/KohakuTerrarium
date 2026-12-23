@@ -77,6 +77,11 @@ class AgentCallEndsMixin:
         self.output_router.notify_activity(
             "processing_error",
             f"Stopped: {stop.reason}",
-            metadata={"error_type": "Stopped", "error": stop.reason, "stopped": True},
+            metadata={
+                "error_type": "Stopped",
+                "error": stop.reason,
+                "stopped": True,
+                **({"stop_parts": dict(stop.parts)} if stop.parts else {}),
+            },
         )
         return True

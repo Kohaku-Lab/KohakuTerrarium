@@ -16,6 +16,7 @@ import UIEventBlock from "../UIEventBlock.vue"
 import WidgetBlock from "../widgets/WidgetBlock.vue"
 import { useSharedT } from "@/utils/i18n/sharedT"
 import { widgetFromMessage } from "../widgets/widgetModel.js"
+import { errorTitle, stopReason } from "./messageError.js"
 
 function plainText(content) {
   return h("div", { class: "kt-conversation-text" }, content || "")
@@ -325,7 +326,10 @@ export default defineComponent({
         content = h(
           "section",
           { class: ["kt-conversation-banner", message.stopped ? "is-stopped" : "is-error"] },
-          [h("strong", message.errorType || "Processing Error"), h("pre", message.content || "")],
+          [
+            h("strong", errorTitle(t, message)),
+            h("pre", stopReason(t, message) || message.content || ""),
+          ],
         )
       } else if (role === "channel") {
         const channelContent = message.contentParts?.length
