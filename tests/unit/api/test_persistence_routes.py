@@ -13,6 +13,7 @@ from kohakuterrarium.studio.persistence.session_index import refresh as refresh_
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     ReconcileReport,
 )
+from kohakuterrarium.utils.file.look import file_key
 
 
 def _app(*routers) -> FastAPI:
@@ -405,7 +406,7 @@ class TestReconcileSingleFlight:
         with pytest.raises(RuntimeError):
             self._call(refresh=True)
 
-        key = refresh_mod.os.path.normcase(str(tmp_path))
+        key = file_key(tmp_path)
         assert (
             refresh_mod._RECONCILE_STARTED.get(key, 0) == 0
         ), "a scan that raised must roll back its start count"
