@@ -545,6 +545,7 @@ job 不存在時回傳 404。
 | `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`，舊版本在前。creature 沒有工作階段時 `recorded` 為 `false`。Query `branch_view`：JSON 物件 `{"<turn>": <branch>}`；不給則用 creature 目前選取的分支。 |
 | `GET {base}/{pearl_id}/versions/{version_id}` | 一個版本。網頁帶有 `html`、`data`、`allowed_hosts` 和 `state`。 |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | 內容檔案。內容不會改變，可以快取。 |
+| `GET /api/sessions/{session_id}/pearls` | 一次取得工作階段中所有 creature 的清單：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。幾秒內讀不到的 creature 不會列出。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把該版本追加為最新版本，回傳更新後的清單。已經是最新版本時回傳 `409`。 |
 
 版本包含 `version_id`、`number`、`title`、`media_type`、`size`、`made_by`
