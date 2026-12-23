@@ -143,6 +143,7 @@ async def test_the_card_shows_one_way_and_closes_once_signed_in(monkeypatch, bro
     await _until(lambda: "auth.example" in shell.node.body)
     assert ("(https://auth.example/authorize?x=1)" in shell.node.body) == browser
     assert ("ABCD-1234" in shell.node.body) != browser
+    assert ("gave you this code, cancel" in shell.node.body) != browser
     offered = [action["id"] for action in shell.asked[0].actions]
     assert offered == (["copy", "code", "cancel"] if browser else ["copy", "cancel"])
     login.result.set_result({"status": "ok"})

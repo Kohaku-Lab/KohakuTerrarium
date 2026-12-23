@@ -136,6 +136,48 @@ async def test_only_one_way_is_shown(issuer, monkeypatch, way, here, by_code):
     assert bool(asked) == by_code
 
 
+@pytest.mark.parametrize("ways", [("browser", "browser"), ("code", "browser")])
+async def test_a_new_sign_in_ends_the_earlier_one(issuer, ways):
+    issuer.confirmations = [(403, {})]
+    shown = asyncio.Queue()
+    options = {"open_browser": False, "on_browser_url": shown.put}
+    options["on_device_code"] = lambda *code: shown.put(code)
+    first = asyncio.create_task(oauth_login(way=ways[0], **options))
+    await asyncio.wait_for(shown.get(), 5)
+    person = _Person()
+    await person.sign_in(way=ways[1])
+    with pytest.raises(SignInFailed, match="took the place") as ended:
+        await asyncio.wait_for(first, 5)
+    assert ended.value.kind == "replaced"
+    # the earlier one gave its port back first
+    back = query_of(person.url)["redirect_uri"]
+    assert f":{browser.PORTS[0]}/" in back
+
+
+async def test_of_three_at_once_the_last_one_stays(issuer):
+    people = [_Person("none=1"), _Person("none=1"), _Person()]
+    ended = await asyncio.gather(
+        *(person.sign_in(way="browser") for person in people), return_exceptions=True
+    )
+    assert [getattr(end, "kind", "") for end in ended] == ["replaced", "replaced", ""]
+    assert ended[2].access_token == "access"
+
+
+async def test_a_cancelled_sign_in_frees_its_port_and_stays_cancelled(issuer):
+    shown = asyncio.Event()
+    login = asyncio.create_task(
+        oauth_login(
+            way="browser", open_browser=False, on_browser_url=lambda _: shown.set()
+        )
+    )
+    await asyncio.wait_for(shown.wait(), 5)
+    login.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await login
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", browser.PORTS[0]))
+
+
 async def test_an_unknown_way_is_refused():
     with pytest.raises(ValueError, match="telepathy"):
         await oauth_login(way="telepathy")

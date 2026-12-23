@@ -905,6 +905,7 @@ Response：`{"status": "removed", "provider"}`。
 
 - Query：`way` = `code` (默认) 或 `browser`；`node` = 某个 worker，worker 一律使用代码。`browser` 用于与 server 在同一台电脑上的页面，因为登录页会回到那里的 1455 或 1457 端口；两个都被占用时会改给代码。
 - 事件：`{"event": "browser_url", "url"}` 或 `{"event": "device_code", "verification_url", "user_code", "expires_in"}`，等待期间有 `{"event": "ping"}`，最后是 `{"event": "completed", "expires_at"}` 或 `{"event": "error", "message"}`。
+- 同一时间只进行一次登录：新的登录会结束先前的，先前的会收到 `error` 事件。
 - 关闭连接会结束登录；worker 例外，代码会一直有效，直到过期或开始新的登录。
 
 #### `GET /api/settings/codex-status`

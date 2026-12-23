@@ -19,6 +19,8 @@ export default {
     "setup.copy": "Copy",
     "setup.copied": "Copied",
     "setup.signIn.code": "Open the page and enter this code.",
+    "setup.signIn.codeWarning":
+      "Continue only if you started this sign-in in KohakuTerrarium. If a website or another person gave you this code, cancel.",
     "setup.signIn.browser": "Open the page and agree there.",
     "setup.signIn.open": "Open the page",
     "setup.signIn.copy": "Copy the address",
@@ -65,6 +67,8 @@ export default {
     "setup.copy": "複製",
     "setup.copied": "已複製",
     "setup.signIn.code": "打開頁面，輸入這個代碼。",
+    "setup.signIn.codeWarning":
+      "只有在你自己從 KohakuTerrarium 開始這次登入時才繼續。如果這個代碼是某個網站或別人給你的，請取消。",
     "setup.signIn.browser": "打開頁面，在那裡同意。",
     "setup.signIn.open": "打開頁面",
     "setup.signIn.copy": "複製網址",
@@ -110,6 +114,8 @@ export default {
     "setup.copy": "复制",
     "setup.copied": "已复制",
     "setup.signIn.code": "打开页面，输入这个代码。",
+    "setup.signIn.codeWarning":
+      "只有在你自己从 KohakuTerrarium 开始这次登录时才继续。如果这个代码是某个网站或别人给你的，请取消。",
     "setup.signIn.browser": "打开页面，在那里同意。",
     "setup.signIn.open": "打开页面",
     "setup.signIn.copy": "复制网址",
@@ -155,6 +161,8 @@ export default {
     "setup.copy": "コピー",
     "setup.copied": "コピーしました",
     "setup.signIn.code": "ページを開いて、このコードを入力してください。",
+    "setup.signIn.codeWarning":
+      "KohakuTerrarium で自分が始めたログインの場合だけ続けてください。このコードをウェブサイトや他の人から渡された場合は、キャンセルしてください。",
     "setup.signIn.browser": "ページを開いて、そこで同意してください。",
     "setup.signIn.open": "ページを開く",
     "setup.signIn.copy": "アドレスをコピー",
@@ -201,6 +209,8 @@ export default {
     "setup.copy": "복사",
     "setup.copied": "복사됨",
     "setup.signIn.code": "페이지를 열고 이 코드를 입력하세요.",
+    "setup.signIn.codeWarning":
+      "KohakuTerrarium에서 직접 시작한 로그인일 때만 계속하세요. 웹사이트나 다른 사람에게서 받은 코드라면 취소하세요.",
     "setup.signIn.browser": "페이지를 열고 거기서 동의하세요.",
     "setup.signIn.open": "페이지 열기",
     "setup.signIn.copy": "주소 복사",
@@ -249,6 +259,8 @@ export default {
     "setup.copy": "Kopieren",
     "setup.copied": "Kopiert",
     "setup.signIn.code": "Öffnen Sie die Seite und geben Sie diesen Code ein.",
+    "setup.signIn.codeWarning":
+      "Fahren Sie nur fort, wenn Sie diese Anmeldung selbst in KohakuTerrarium begonnen haben. Wenn Sie den Code von einer Website oder einer anderen Person haben, brechen Sie ab.",
     "setup.signIn.browser": "Öffnen Sie die Seite und stimmen Sie dort zu.",
     "setup.signIn.open": "Seite öffnen",
     "setup.signIn.copy": "Adresse kopieren",
