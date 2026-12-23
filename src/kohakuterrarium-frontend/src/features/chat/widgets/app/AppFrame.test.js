@@ -135,6 +135,38 @@ describe("AppFrame", () => {
     w.unmount()
   })
 
+  it("asks the page for a place, and hears of one only while it asks", async () => {
+    const w = mount(AppFrame, {
+      props: { widget: widget({}), html: "<p>x</p>", bridge: true, pointable: true },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    expect(w.find("iframe").attributes("srcdoc")).toContain("kt/pointed")
+    const source = w.find("iframe").element.contentWindow
+    const asked = vi.spyOn(source, "postMessage")
+    const answer = async (params, from = source) => {
+      const data = { jsonrpc: "2.0", method: "kt/pointed", params }
+      window.dispatchEvent(new MessageEvent("message", { source: from, data }))
+      await flushPromises()
+    }
+    await answer({ label: "too early" })
+    await w.setProps({ pointing: true })
+    expect(asked.mock.lastCall[0]).toMatchObject({ method: "kt/point", params: { on: true } })
+    await answer({ label: "spoofed" }, window)
+    await answer({ label: "a bar" })
+    await answer({ cancelled: true })
+    expect(w.emitted("pointed")).toEqual([[{ label: "a bar" }], [null]])
+    await w.find("iframe").trigger("load")
+    expect(asked.mock.lastCall[0].params).toEqual({ on: true })
+    w.unmount()
+  })
+
+  it("puts nothing about places into a page nobody can point at", async () => {
+    const w = mount(AppFrame, { props: { widget: widget({ html: "<p>x</p>" }), host: host() } })
+    await flushPromises()
+    expect(w.find("iframe").attributes("srcdoc")).not.toContain("kt/pointed")
+  })
+
   it("takes the reported content height as is, so it can shrink and never creeps", async () => {
     const w = mount(AppFrame, {
       props: { widget: widget({ html: "<p>x</p>" }), host: host() },

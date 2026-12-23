@@ -89,6 +89,7 @@ export function useComposerSend({
     if (!tab) return t("chat.selectTab")
     if (tab.startsWith("ch:")) return t("chat.sendToChannel", { channel: tab.slice(3) })
     if (guest.value) return t("guests.placeholder", { name: tab })
+    if (attachments.value.some((one) => one.kind === "pointing")) return t("pearl.point.ask")
     if (chat.awayMachine) return t("machine.composer", { machine: chat.awayMachine })
     return t("chat.messagePlaceholder")
   })

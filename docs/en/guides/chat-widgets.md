@@ -303,7 +303,17 @@ in the header, while the session runs. Saving makes a version of theirs. When th
 creature made a newer one meanwhile, nothing is overwritten: the user compares
 the two and chooses. With the user's next message the creature reads one line
 that says which pearl changed and how much, with the changed lines when they are
-short; a change alone never wakes it. On a phone pearls are read only.
+short; a change alone never wakes it. On a phone the text cannot be changed.
+
+With the hand in the header the user points at a place: a click takes an element
+of a page or a paragraph, heading or cell of a document, a drag takes an area of a
+page or image, or lines of the source. On a phone it is a tap, and a finger draws
+an area on pictures and `<canvas>` drawings. The place stands above the draft to
+the creature that made the pearl, and goes out only when the user sends the
+message. The creature reads which pearl and version it is, where the element is in
+the page, its text, the lines or the area in percent. What comes from the pearl is
+marked as untrusted. The sent message shows the place too; a click on it opens that
+version.
 
 The **Pearls** page of the Library lists what the creatures of every session made,
 running or not, with a search over title, creature, session and project. Opening
