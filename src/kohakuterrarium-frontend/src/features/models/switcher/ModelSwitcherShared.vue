@@ -690,6 +690,9 @@ onUnmounted(() => {
   letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
+  color: var(--kg-muted);
+}
+html.dark .model-switcher-heading {
   color: #a09a92;
 }
 
@@ -818,6 +821,9 @@ html.dark .provider-tabs {
   font-size: 10px;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
+  color: var(--kg-muted);
+}
+html.dark .provider-tab-count {
   color: #a09a92;
 }
 html.dark .provider-tab {
