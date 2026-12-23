@@ -31,7 +31,7 @@ curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manif
 irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
-裝完如果找不到 `kt`，請開一個新的終端機；Linux 與 macOS 上若仍然找不到，執行安裝程式印出的那行 `export PATH=...`。用 `kt self-update` 更新，用 `kt self-uninstall` 移除；細節見[終端機指令（英文）](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/terminal-commands.md)。
+裝完會接著開啟 `kt setup`，幫你接上模型並開始第一次對話。之後如果找不到 `kt`，請開一個新的終端機。用 `kt self-update` 更新，用 `kt self-uninstall` 移除；細節見[終端機指令（英文）](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/terminal-commands.md)。
 
 目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 晶片的 macOS、Windows x64。其他平台請用 pip。
 
@@ -67,7 +67,17 @@ npm run build --prefix src/kohakuterrarium-frontend
 
 若未執行建置步驟，`kt web` 只會印出提示訊息，而 `kt app` 會無法開啟。
 
-## 2. 安裝預設生物套件
+## 2. 設定
+
+```bash
+kt setup
+```
+
+它會列出在你的電腦上找到的東西（Codex CLI 的 ChatGPT 登入、Grok 登入、環境變數裡的 key、Ollama 或 LM Studio、已登入的 Claude Code 或 Google Antigravity），以及其他方式：登入、貼上 key，或你自己的模型伺服器。其他程式的登入，要你同意之後才會讀取。接著它送出一個簡短的請求，確認模型真的會回答，成功了才儲存。最後選擇用現成的生物或自己的生物，第一次對話就會開啟。
+
+接下來兩節是手動做同樣的事。
+
+## 3. 安裝預設生物套件
 
 `kt-biome` 內含生物 `general`、`swe`、`researcher`，以及團隊（生態瓶）`swe_team`、`deep_research`、`adaptive_team`。
 
@@ -78,7 +88,7 @@ kt list
 
 已安裝套件會放在 `~/.kohakuterrarium/packages/<name>/`，並以 `@<package>/path` 語法引用。
 
-## 3. 驗證模型提供者
+## 4. 驗證模型提供者
 
 選一種：
 
@@ -99,7 +109,7 @@ kt model default <preset-name>
 
 **其他提供者**：`anthropic`、`openrouter`、`gemini`、`kimi-code`、`glm-coding` 等都是內建後端。詳情請見 `kt config provider list` 與[設定](configuration.md)。
 
-## 4. 執行一隻生物
+## 5. 執行一隻生物
 
 ```bash
 kt run @kt-biome/creatures/swe --mode cli
@@ -119,7 +129,7 @@ kt run @kt-biome/creatures/swe --mode cli
 kt run @kt-biome/creatures/swe --llm anthropic/claude-opus-4.7
 ```
 
-## 5. 恢復
+## 6. 恢復
 
 工作階段會自動儲存到 `~/.kohakuterrarium/sessions/*.kohakutr`（除非你傳入 `--no-session`）。重新啟動任何過去的工作階段：
 
@@ -131,7 +141,7 @@ kt resume swe_20240101_1234     # 依名稱前綴
 
 agent 會根據儲存的設定重建、重播對話、重新註冊可恢復的觸發器，並還原 scratchpad 與頻道歷史。完整持久化模型請見[工作階段](sessions.md)。
 
-## 6. 搜尋工作階段歷史（提示）
+## 7. 搜尋工作階段歷史（提示）
 
 因為工作階段是以可操作的形式儲存，所以你可以像查詢小型本機知識庫一樣搜尋它們：
 
@@ -142,7 +152,7 @@ kt search <name> "auth bug"
 
 完整教學請見[記憶](memory.md)。
 
-## 7. 開啟 Web UI 或桌面應用程式
+## 8. 開啟 Web UI 或桌面應用程式
 
 ```bash
 kt web           # 本機 Web 伺服器，位於 http://127.0.0.1:8001

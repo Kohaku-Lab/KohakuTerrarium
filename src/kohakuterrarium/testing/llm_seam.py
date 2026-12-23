@@ -30,6 +30,7 @@ LLM_FACTORY_TARGETS: tuple[tuple[str, str], ...] = (
     ),
     ("kohakuterrarium.modules.subagent.model_resolve", "_create_from_profile"),
     ("kohakuterrarium.validate", "_create_from_profile"),
+    ("kohakuterrarium.validate", "create_llm_provider"),
 )
 
 

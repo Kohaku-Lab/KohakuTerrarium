@@ -56,6 +56,17 @@ def test_channel_values_are_read_only_for_page(store, monkeypatch):
     assert hp.decode_cursor(newer["history_page"]["after"]).ref == "renamed:m000000"
 
 
+def test_snapshot_rows_do_not_show_model_notes(store):
+    notes = {"model_notes": [[0, "for the model"]], "turn_index": 1}
+    saved = {"role": "user", "content": "typed", "metadata": notes}
+    store.save_conversation("ag", [saved])
+    page = history_page_from_store(store, "s", "s", "ag")
+    assert page["messages"][0]["content"] == "typed"
+    assert page["messages"][0]["metadata"] == {"turn_index": 1}
+    assert "for the model" not in json.dumps(page)
+    assert store.load_conversation("ag") == [saved]
+
+
 def test_snapshot_fallback_only_for_initial_request(store):
     store.save_conversation("ag", [{"role": "user", "content": "snapshot"}])
     page = history_page_from_store(store, "s", "s", "ag", limit=1)

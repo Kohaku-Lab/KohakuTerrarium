@@ -7,7 +7,7 @@
     </div>
 
     <div v-show="activeTab === 'details'" class="flex-1 min-h-0 overflow-y-auto p-3">
-      <ConfirmCard v-if="pending" class="mb-3" :request="pending" @cancel="pending = null" @done="pending = null" />
+      <ConfirmCard v-if="pending" :key="pending.title" class="mb-3" :request="pending" @cancel="pending = null" @done="pending = null" />
       <CreatureDetails v-if="sel?.kind === 'creature'" :view="view" :actions="actions" :creature="sel.item" @open-chat="activeTab = 'chat'" @confirm="pending = $event" />
       <ChannelDetails v-else-if="sel?.kind === 'channel'" :view="view" :actions="actions" :channel="sel.item" @open-chat="activeTab = 'chat'" @confirm="pending = $event" />
       <EdgeDetails v-else-if="sel?.kind === 'edge'" :view="view" :actions="actions" :edge="sel.item" />

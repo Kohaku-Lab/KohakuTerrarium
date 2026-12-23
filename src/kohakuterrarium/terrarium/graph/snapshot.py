@@ -14,7 +14,8 @@ Snapshot shape (under ``meta["runtime_topology"]``):
 ::
 
     {
-        "channels": [{"name": str, "description": str, "direct"?: true}, ...],
+        "channels": [{"name": str, "description": str, "direct"?: true,
+                      "creator"?: creature_id, "closed"?: bool}, ...],
         "listen_edges": {creature_id: [channel_name, ...]},
         "send_edges":   {creature_id: [channel_name, ...]},
     }
@@ -79,6 +80,8 @@ def snapshot(engine: "Terrarium", graph_id: str) -> None:
         "channels": [
             {"name": ch.name, "description": ch.description}
             | ({"direct": True} if ch.direct else {})
+            | ({"creator": ch.creator} if ch.creator is not None else {})
+            | ({"closed": ch.closed} if ch.closed != ch.direct else {})
             for ch in g.channels.values()
         ],
         "listen_edges": {
@@ -203,7 +206,11 @@ async def _replay_into(
         name = ch.get("name")
         if not isinstance(name, str) or not name:
             continue
+        creator = ch.get("creator")
+        closed = ch.get("closed")
         if name in g.channels:
+            if isinstance(closed, bool):
+                _topo.update_channel(engine._topology, graph_id, name, closed=closed)
             continue
         try:
             await engine.add_channel(
@@ -211,6 +218,8 @@ async def _replay_into(
                 name,
                 description=str(ch.get("description") or ""),
                 direct=ch.get("direct") is True,
+                creator=creator if creator in g.creature_ids else None,
+                closed=closed if isinstance(closed, bool) else None,
             )
         except Exception:  # pragma: no cover - defensive
             leftovers["channels"].append(dict(ch))

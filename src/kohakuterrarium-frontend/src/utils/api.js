@@ -306,7 +306,7 @@ export const runtimeGraphAPI = {
 export const terrariumAPI = {
   /** @returns {Promise<{terrarium_id: string}>} */
   async create(configPath, pwd, name = null, opts = {}) {
-    const body = { config_path: configPath }
+    const body = { config_path: configPath, watched: true }
     if (pwd) body.pwd = pwd
     if (name) body.name = name
     // Lab cluster site — backend defaults to "_host" if absent, so
@@ -358,6 +358,15 @@ export const terrariumAPI = {
     const { data } = await api.post(
       `/sessions/topology/${encodeTarget(id)}/channels/${encodeURIComponent(channel)}/rename`,
       { name },
+    )
+    return data
+  },
+
+  /** Change a channel's `description`, or whether it is `closed`. */
+  async updateChannel(id, name, changes) {
+    const { data } = await api.patch(
+      `/sessions/topology/${encodeTarget(id)}/channels/${encodeURIComponent(name)}`,
+      changes,
     )
     return data
   },
@@ -638,7 +647,7 @@ export const terrariumAPI = {
 export const agentAPI = {
   /** @returns {Promise<{agent_id: string}>} */
   async create(configPath, pwd, name = null, opts = {}) {
-    const body = { config_path: configPath }
+    const body = { config_path: configPath, watched: true }
     if (pwd) body.pwd = pwd
     if (name) body.name = name
     if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
@@ -859,6 +868,41 @@ export const filesAPI = {
     const { data } = await api.post("/files/write", { path, content })
     return data
   },
+
+  /** Save a file's bytes; 409 when `path` exists and `replace` is not set. */
+  async upload(path, body, { replace = false } = {}) {
+    const { data } = await api.post("/files/upload", body, {
+      params: replace ? { path, replace } : { path },
+      headers: { "Content-Type": "application/octet-stream" },
+      timeout: 0,
+    })
+    return data
+  },
+
+  async readBlob(path) {
+    const { data } = await api.get("/files/raw", {
+      params: { path },
+      responseType: "blob",
+      timeout: 0,
+    })
+    return data
+  },
+
+  async makeFolder(path) {
+    const { data } = await api.post("/files/mkdir", { path })
+    return data
+  },
+
+  async rename(path, to) {
+    const { data } = await api.post("/files/rename", { old_path: path, new_path: to })
+    return data
+  },
+
+  /** Delete a file, or a folder with all it holds. */
+  async remove(path) {
+    const { data } = await api.post("/files/delete", { path })
+    return data
+  },
 }
 
 /** Sessions API — covers both **active runtime sessions** (``listActive``
@@ -924,14 +968,28 @@ export const sessionAPI = {
       config_path: configPath,
       listen_channels: listenChannels,
       send_channels: sendChannels,
+      watched: true,
     })
     return data
   },
 
-  /** Remove one creature from a running session; the graph may split. */
-  async removeCreature(id, creatureId) {
+  /**
+   * Remove one creature from a running session; the graph may split. The
+   * creatures it spawned go to its own creator, with `subtree` they go too.
+   */
+  async removeCreature(id, creatureId, { subtree = false } = {}) {
     const { data } = await detached.delete(
       `/sessions/active/${encodeTarget(id)}/creatures/${encodeTarget(creatureId)}`,
+      subtree ? { params: { subtree: true } } : undefined,
+    )
+    return data
+  },
+
+  /** Change how far a creature's team may grow: `generations`, `total`, a number or "unlimited". */
+  async setSpawnBudget(id, creatureId, limits) {
+    const { data } = await api.put(
+      `/sessions/active/${encodeTarget(id)}/creatures/${encodeTarget(creatureId)}/spawn`,
+      limits,
     )
     return data
   },

@@ -1,0 +1,52 @@
+"""A package inside the build becomes an ordinary installed one."""
+
+import json
+
+import pytest
+
+from kohakuterrarium.packages import bundled
+from kohakuterrarium.packages.install import can_update, update_package
+from kohakuterrarium.packages.locations import get_package_root
+from kohakuterrarium.packages.marketplace import marketplace
+
+PIN = {"repository": "https://example.com/kt-demo", "version": "v1.0.0", "commit": "ab"}
+
+
+@pytest.fixture
+def bundle(tmp_path, monkeypatch):
+    root = tmp_path / "bundled_packages"
+    (root / "kt-demo" / "creatures").mkdir(parents=True)
+    (root / "kt-demo" / "kohaku.yaml").write_text("name: kt-demo\nversion: 1.0.0\n")
+    (root / "index.json").write_text(json.dumps({"kt-demo": PIN}))
+    monkeypatch.setattr(bundled, "BUNDLE", root)
+    return root
+
+
+def test_it_is_copied_once_and_the_users_own_copy_wins(bundle):
+    assert get_package_root("kt-demo") is None
+    assert bundled.ensure_bundled("kt-demo")
+    root = get_package_root("kt-demo")
+    (root / "mine.txt").write_text("kept")
+    assert bundled.ensure_bundled("kt-demo")
+    assert (root / "mine.txt").read_text() == "kept"
+    assert not list(root.parent.glob("*.tmp-*"))
+
+
+def test_a_build_without_the_package_says_so(bundle):
+    assert not bundled.ensure_bundled("kt-other")
+    assert bundled.bundled("kt-other") is None
+
+
+def test_it_updates_from_the_marketplace(bundle, monkeypatch):
+    bundled.ensure_bundled("kt-demo")
+    asked = []
+
+    def resolve(spec):
+        asked.append(spec)
+        raise marketplace.MarketplaceNotFoundError("offline")
+
+    monkeypatch.setattr(marketplace, "resolve_sync", resolve)
+    assert can_update(get_package_root("kt-demo"))
+    with pytest.raises(Exception, match="Could not resolve"):
+        update_package("kt-demo")
+    assert asked == ["@kt-demo"]

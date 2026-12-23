@@ -213,41 +213,41 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 
 ### 群組工具（圖編輯器）
 
-這些工具會變更或檢查呼叫者所在的[圖](../concepts/glossary.md#graph--圖)。
-分兩層：
-
-**基本**：註冊在圖中每隻生物上。工具內部按呼叫情境閘門（例如
-`group_send` 會對非特權呼叫者強制「目標必須是特權生物」規則）：
+這些工具檢查或變更呼叫者所在的[圖](../concepts/glossary.md#graph--圖)。terrarium
+的每隻生物都有，會造成變更的那些用在自己的團隊上：自己、它生成的生物，以及它們再
+生成的生物。[特權節點](../concepts/glossary.md#privileged-node--特權節點)則用在整張
+圖上，其他特權節點除外。完整規則見
+[特權節點](../concepts/multi-agent/privileged-node.md#誰可以做什麼)。
 
 - **`send_channel`**：把訊息廣播到呼叫者已接線為 send 的頻道。
   參數：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
-- **`group_send`**：直接點對點送給圖中另一隻生物（繞過頻道）。
-  非特權呼叫者只能指定特權目標（工人向主管回報，不能向同儕工人送）。
+- **`group_send`**：繞過頻道，直接送訊息給一隻生物：呼叫者的創建者、自己的團隊或
+  特權節點。
   參數：`to`（必填）、`message`（必填）。
-
-**特權**：僅註冊在
-[特權節點](../concepts/glossary.md#privileged-node--特權節點)上：
-
-- **`group_add_node`**：把一隻生物生成到呼叫者的圖。參數：
-  `config_path`（檔案或 `@pkg/ref`）、可選 `name`、`llm`、`pwd`。回傳
-  新生物的 id。
-- **`group_remove_node`**：停止並把生物從圖裡移除。若它原是橋，可能
-  觸發[自動分裂](../concepts/glossary.md#auto-split--auto-merge--自動分裂--自動合併)。參數：`creature_id`。
-- **`group_start_node`** / **`group_stop_node`**：在不移除的前提下啟
-  動 / 停止生物。參數：`creature_id`。
-- **`group_channel`**：頻道與 per-creature 接線的 CRUD。
-  參數：`action`（`create`、`delete`、`wire` 或 `unwire`）、
-  `channel`（必填）、`description`、`creature_id`、`creature_ids`、
-  `direction`（`send`、`listen` 或 `both`）。跨圖的 wire 會路由到
-  `Terrarium.connect` 並可能自動合併。
-- **`group_wire`**：輸出接線邊的 CRUD。
-  參數：`action`（`add` 或 `remove`）、`from`（預設為呼叫者）、`to`、
+- **`group_status`**：成員（狀態、由誰生成、剩餘代數）、頻道（監聽者、發送者、由誰
+  建立、是否關閉）、輸出接線、還能生成多少，以及可生成的生物。
+  參數：`include_history`、`history_limit`、`include_spawnable`。
+- **`group_add_node`**：生成一隻生物作為呼叫者的孩子，可附上第一件任務。呼叫者沒有
+  剩餘代數時沒有這個工具。設定檔中的 `group_spawn_child` 是同一個工具。
+  參數：`config_path`（必填；路徑或 `@pkg/creatures/<name>`）、`name`、`task`、
+  `channels`、`generations`、`llm`、`pwd`。
+- **`group_remove_node`**：移除一隻生物。它的孩子與頻道交給它的創建者，除非
+  `subtree` 為 true。會把圖切成兩半的變更留給特權節點，此時圖會
+  [自動分裂](../concepts/glossary.md#auto-split--auto-merge--自動分裂--自動合併)。
+  參數：`creature_id`（必填）、`subtree`。
+- **`group_start_node`** / **`group_stop_node`**：在不移除的前提下啟動或停止生物。
+  參數：`creature_id`（必填）。
+- **`group_pause_node`** / **`group_resume_node`**：暫停與繼續一隻執行中的生物。
+  參數：`creature_id`（必填）。
+- **`group_kill_node`**：立刻停止生物，不等它的回合結束。參數：`creature_id`（必填）。
+- **`group_channel`**：建立、變更或刪除頻道，加入或離開頻道。
+  參數：`action`（必填：`create`、`update`、`delete`、`wire` 或 `unwire`）、
+  `channel`（必填）、`description`、`closed`、`creature_id`、`creature_ids`、
+  `direction`（`send`、`listen` 或 `both`）。
+- **`group_wire`**：加入或移除一條輸出接線。
+  參數：`action`（必填：`add` 或 `remove`）、`from`（預設為呼叫者）、`to`、
   `edge_id`（`remove` 用）、`with_content`、`prompt`、`prompt_format`、
   `allow_self_trigger`。
-- **`group_status`**：呼叫者圖的快照：生物（連同 status、特權、
-  父）、頻道（連同 history pointer、連接的生物）、輸出接線、可生成
-  的 catalog。
-  參數：`include_history`、`history_limit`、`include_spawnable`。
 
 ---
 
@@ -257,7 +257,7 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 `src/kohakuterrarium/builtins/subagents/`。在 creature 設定中的 `subagents:`
 底下，以名稱引用即可。
 
-內建的 `worker`、`plan`、`research`、`coordinator` 已移除：舊設定引用它們時，會記一則警告並跳過，嚴格啟動也一樣。請更新 kt-biome 或該設定；自訂子代理仍可使用。
+內建的 `worker`、`plan`、`research`、`coordinator`、`response` 已移除：舊設定引用它們時，會記一則警告並跳過，嚴格啟動也一樣。請更新 kt-biome 或該設定；自訂子代理仍可使用。
 
 `explore`、`critic` 與 `fork` 用 `budget` 外掛限制：模型呼叫軟/硬限制 `8/12`、工具呼叫 `24/40`，`max_turns: 14`，整次執行 `timeout: 600` 秒，且不自動壓縮。其餘內建子代理載入 `auto-compact`，turn 限制 `40/60`、工具呼叫 `75/100`。
 
@@ -266,7 +266,6 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 | `explore` | `glob`, `grep`, `read`, `tree` | 範圍有限的工作區查詢，附上證據。 |
 | `critic` | `read`, `glob`, `grep`, `tree` | 範圍有限的獨立審查；不修改，也不跑測試套件。 |
 | `fork` | `read`, `glob`, `grep`, `tree` | 帶著父代理上下文快照的小型支線任務，預設啟用。不能寫入、不能用 shell、不能協調圖，也不能再往下委派。 |
-| `response` | `read` | 面向使用者的文案產生器。通常設為 `output_to: external`。 |
 | `memory_read` | 在 memory 資料夾上使用 `tree`、`read`、`grep` | 從 agent 記憶中回想內容。 |
 | `memory_write` | `tree`, `read`, `write` | 將發現持久化到記憶中。 |
 | `summarize` | （無工具） | 為交接或重置濃縮對話。 |

@@ -1284,7 +1284,6 @@ export default {
   "shell.rail.collapse": "Seitenleiste einklappen",
   "shell.rail.expand": "Seitenleiste ausklappen",
   "shell.rail.openInWindow": "In neuem Fenster öffnen",
-  "popout.returnToMain": "Zurück ins Hauptfenster",
 
   "shell.quick.studio": "Studio",
   "shell.quick.settings": "Einstellungen",
@@ -1638,7 +1637,7 @@ export default {
   "graph.confirm.splits": "Die Sitzung teilt sich in {n} Sitzungen:",
   "graph.confirm.removeCreature": "{name} entfernen?",
   "graph.confirm.removeCreatureBody":
-    "{name} stoppt und verlässt die Sitzung, samt Kanälen und Verbindungen.",
+    "{name} stoppt und verlässt die Sitzung, samt Verbindungen; Kanäle bleiben.",
   "graph.confirm.interruptsTurn": "Die laufende Runde wird abgebrochen.",
   "graph.confirm.privileged":
     "Das ist ein privilegierter Knoten; die von ihm geführten Kreaturen verlieren ihre Leitung.",

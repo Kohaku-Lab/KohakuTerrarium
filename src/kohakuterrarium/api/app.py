@@ -74,6 +74,7 @@ from kohakuterrarium.api.routes import lab_clients as lab_clients_route
 from kohakuterrarium.api.routes import lab_status as lab_status_route
 from kohakuterrarium.api.routes import metrics as metrics_route
 from kohakuterrarium.api.routes import nodes as nodes_route
+from kohakuterrarium.api.routes import setup as setup_route
 from kohakuterrarium.api.routes.attach import files as catalog_attach_files
 from kohakuterrarium.api.routes.attach import policies as attach_policies
 from kohakuterrarium.api.routes.catalog import builtins as catalog_builtins
@@ -639,6 +640,8 @@ def create_app(
     # Authentication endpoints share one namespace for capabilities, identity,
     # sessions, invitations, and API tokens.
     app.include_router(auth_router, prefix="/api/auth", tags=["auth"])
+
+    app.include_router(setup_route.router, prefix="/api/setup", tags=["setup"])
 
     # Session-facing and concern-specific prefixes mount the same router objects,
     # preserving the frontend contract without a forwarding shim.

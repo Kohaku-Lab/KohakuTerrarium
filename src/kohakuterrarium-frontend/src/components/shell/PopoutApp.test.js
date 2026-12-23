@@ -3,14 +3,6 @@ import { createPinia, setActivePinia } from "pinia"
 import { markRaw } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const store = vi.hoisted(() => ({
-  current: null,
-  list: [],
-  fetchAll: vi.fn(async () => []),
-  fetchOne: vi.fn(async () => null),
-}))
-vi.mock("@/stores/instances", () => ({ useInstancesStore: () => store }))
-
 import PopoutApp from "@/components/shell/PopoutApp.vue"
 import { useChatStore } from "@/stores/chat"
 import { useHostsStore } from "@/stores/hosts"
@@ -32,11 +24,11 @@ function mountApp(scope = "graph-7") {
 
 beforeEach(() => {
   setActivePinia(createPinia())
-  store.current = null
-  store.list = []
 })
+
 afterEach(() => {
   _resetForTests()
+  vi.unstubAllGlobals()
   delete window.__TAURI_INTERNALS__
 })
 
@@ -49,14 +41,6 @@ describe("PopoutApp", () => {
     chat._instanceType = "terrarium"
     chat.tabs = ["alice", "bob"]
     chat.activeTab = "alice"
-    store.fetchOne.mockResolvedValueOnce({
-      id: "graph-7",
-      type: "terrarium",
-      creatures: [
-        { creature_id: "a", name: "alice" },
-        { creature_id: "b", name: "bob" },
-      ],
-    })
     const wrapper = mountApp()
     try {
       await flushPromises()
@@ -74,6 +58,7 @@ describe("PopoutApp", () => {
     }
     expect(socket.close).toHaveBeenCalledTimes(1)
   })
+
   it("shows the one session it was opened for and tells the shell the page is running", async () => {
     const invoke = vi.fn(async () => true)
     window.__TAURI_INTERNALS__ = { invoke }
@@ -95,24 +80,22 @@ describe("PopoutApp", () => {
     expect(chat.wsStatus).toBe("closed")
   })
 
-  it("titles the bar with the session's name and falls back to the app name", async () => {
-    const unnamed = mountApp()
-    expect(unnamed.get('[data-test="popout-title"]').text()).toBe("KohakuTerrarium")
-    unnamed.unmount()
-
-    store.list = [{ id: "i1", graph_id: "graph-7", session_name: "Refactor" }]
-    const named = mountApp()
-    await flushPromises()
-    expect(named.get('[data-test="popout-title"]').text()).toBe("Refactor")
-    named.unmount()
-  })
-
-  it("hands the session back to the main window from the bar", async () => {
+  it("has no top bar, draggable handle or channel of its own", async () => {
     const invoke = vi.fn(async () => true)
     window.__TAURI_INTERNALS__ = { invoke }
+    const channel = vi.fn()
+    vi.stubGlobal("BroadcastChannel", channel)
     const wrapper = mountApp()
-    await wrapper.get('[data-test="popout-return"]').trigger("click")
-    expect(invoke).toHaveBeenLastCalledWith("popout_return", { args: [true] })
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="popout-tab"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="popout-title"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="popout-return"]').exists()).toBe(false)
+    expect(wrapper.find('[draggable="true"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="attach"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="toasts"]').exists()).toBe(true)
+    expect(channel).not.toHaveBeenCalled()
+    expect(invoke.mock.calls.map(([name]) => name)).not.toContain("popout_return")
     wrapper.unmount()
   })
 })

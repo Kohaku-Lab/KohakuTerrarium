@@ -130,7 +130,7 @@ class TestPromptBudget:
 
             # Solo creature: no graph sections at all.
             assert "Working with the group" not in prompt
-            assert "Growing the group" not in prompt
+            assert "## Your team" not in prompt
             assert "Internal Channels" not in prompt
 
             # Framework semantics stated once, not per schema.

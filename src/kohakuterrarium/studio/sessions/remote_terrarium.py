@@ -7,8 +7,10 @@ from pathlib import Path
 from kohakuterrarium.external.access import normalize_capabilities
 from kohakuterrarium.studio.deploy import deploy_creature_to_node
 from kohakuterrarium.studio.sessions.handles import Session
-from kohakuterrarium.studio.identity.module_defaults import load_defaults
-from kohakuterrarium.studio.sessions.module_defaults import initialize_modules
+from kohakuterrarium.studio.sessions.module_defaults import (
+    initialize_modules,
+    session_defaults,
+)
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.terrarium.multi_node.claims import choose_for_recipe, claim_ids
@@ -28,6 +30,7 @@ async def start_remote_terrarium(
     pwd: str | None,
     llm: str | None,
     on_node: str,
+    watched: bool = False,
 ) -> Session:
     """Deploy and apply one complete recipe on one explicitly selected worker."""
     if on_node == "_host":
@@ -63,7 +66,7 @@ async def start_remote_terrarium(
         else str(remote_root)
     )
 
-    defaults = load_defaults()
+    defaults = session_defaults(watched)
     remote_service = service.service_for(on_node)
     recipe = load_terrarium_config(config_path)
     choose = choose_for_recipe(recipe_names(recipe))

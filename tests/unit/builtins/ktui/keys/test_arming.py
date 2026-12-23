@@ -59,6 +59,23 @@ def test_the_palette_closes_before_anything_else():
     assert ctrl_c(KeyState(picking=True, covered=True), Arm(), 0.0) == "close"
 
 
+def test_esc_leaves_a_block_before_anything_else():
+    arm = Arm()
+    for state in (
+        KeyState(block="slider", working="coder"),
+        KeyState(block="text", working="coder", draft=True, editing=True),
+    ):
+        assert escape(state, arm, 0.0) == "out"
+        assert escape(KeyState(working="coder"), arm, 0.1) == "arm", "the first one"
+        arm.clear()
+
+
+def test_ctrl_c_in_a_block_stops_and_keeps_the_draft():
+    state = KeyState(block="text", draft=True, working="coder")
+    assert ctrl_c(state, Arm(), 0.0) == "stop"
+    assert ctrl_c(KeyState(block="text", draft=True), Arm(), 0.0) == "arm"
+
+
 def test_idle_esc_does_nothing_and_a_channel_has_nothing_to_stop():
     assert escape(KeyState(), Arm(), 0.0) == "rest"
 

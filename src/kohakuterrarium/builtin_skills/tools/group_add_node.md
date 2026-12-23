@@ -1,29 +1,42 @@
 ---
 name: group_add_node
-description: 'Spawn without a task or implicit parent wire. Use it with group_wire before group_send for automatic turn-end replies.'
+description: 'Spawn a creature into your group, with an optional first task. Use it when work needs its own inbox and session.'
 category: builtin
 tags: [group]
 ---
 
 # group_add_node
 
-Adds a new creature to your graph and links it to you as its parent.
+Adds a creature to your graph as your child: it and what it spawns are your team.
 
 ## Arguments
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
-| config_path | string | yes | Creature folder or `@pkg/...` reference |
+| config_path | string | yes | Creature folder or `@pkg/creatures/<name>` |
 | name | string | no | Runtime name; defaults to the config's |
+| task | string | no | First message, sent once it runs and is on its channels |
+| channels | array | no | Existing channels it listens and sends on |
+| generations | integer | no | Generations it may spawn itself; 0 for none, never more than your own allow |
 | llm | string | no | Model selector; defaults to the config's model, else yours |
 | pwd | string | no | Working directory; defaults to yours |
 
 ## Behavior
 
-- Neither spawn tool adds an implicit parent wire. Check `group_status`
-  for existing edges from the child's `output_wiring`. `group_send` works
-  directly by name. For an immediate task use `group_spawn_child` and ask
-  the child to reply via `group_send`.
-- Spawning is refused once the graph reaches its population cap; remove a
-  member first.
-- Spawned creatures are never privileged.
+- Its plain text does not reach you. Ask it in the task to answer with
+  `group_send`, or spawn it without a task, wire its output to you with
+  `group_wire` and dispatch with `group_send`.
+- It takes your approval, sandbox and other plugin policies, and is never
+  privileged.
+- Refused when no generation is left, when your line holds its maximum of
+  creatures, or when the group is full. Removing a finished member makes room.
+- The result says how many creatures your line holds and how many
+  generations the new one may still grow.
+
+## Reference
+
+`spawn:` in a creature's config sets the limits: `generations` (default 2) is
+what each child of a privileged creature starts with, `total` (default 20) is
+how many creatures may live below the topmost creature of a line. Both take a
+number or `unlimited`. Each further generation gets one less. A child's own
+config and the `generations` argument can only lower what it is given.

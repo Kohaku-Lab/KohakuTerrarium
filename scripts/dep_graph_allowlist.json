@@ -524,6 +524,12 @@
   {
     "file": "src/kohakuterrarium/cli/run.py",
     "function": "_run",
+    "target": "kohakuterrarium.cli.approvals",
+    "reason": "Approvals load the engine, which only a run needs."
+  },
+  {
+    "file": "src/kohakuterrarium/cli/run.py",
+    "function": "_run",
     "target": "kohakuterrarium.studio.identity.drive_settings",
     "reason": "Drive settings are loaded only when constructing the runtime engine."
   },

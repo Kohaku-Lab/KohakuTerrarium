@@ -60,6 +60,7 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 | `plugins` | list | `[]` | 否 | 外掛。見 [外掛](#外掛)。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成**取代**而非合併的 key。例如 `[tools, subagents]`。 |
 | `memory` | dict | `{}` | 否 | `memory.embedding.{provider,model}`。見 [記憶](#記憶)。 |
+| `spawn` | dict | `{}` | 否 | 這隻生物生成的生物可以長多大：`generations`、`total`。見 [生成上限](#生成上限)。 |
 | `output_wiring` | list | `[]` | 否 | 每隻生物的回合輸出自動路由。見 [輸出接線](#輸出接線)。 |
 
 ### Controller 區塊
@@ -225,6 +226,7 @@ tools:
 | `tools` | list[str] | `[]` | 子代理被允許使用的工具。 |
 | `can_modify` | bool | `false` | 子代理能不能做會改東西的操作。 |
 | `interactive` | bool | `false` | 沒有作用。舊設定中寫 `true` 仍可載入，會記錄一則警告，子代理以一般子代理執行。 |
+| `output_to`、`output_module` | str | — | 沒有作用。設定了它們的舊設定仍可載入，會記錄一則警告；結果交給父生物。 |
 | `options` | dict | `{}` | 子代理專屬選項。 |
 
 簡寫：裸字串會被視為內建子代理名稱：
@@ -437,6 +439,22 @@ creatures/<name>/
 
 這些子資料夾名稱只是慣例。Loader 透過 `ModuleLoader` 依每個 `module:` 路徑相對於代理資料夾解析，並不會自動掃 `tools/` 或 `subagents/`，所以每個自訂模組都必須在 `config.yaml` 裡宣告。
 
+### 生成上限
+
+```yaml
+spawn:
+  generations: 2       # 預設；從 0 起的整數，或 unlimited
+  total: 20            # 預設；從 0 起的整數，或 unlimited
+```
+
+- `generations`：這隻生物底下可以再長幾代。對特權生物來說，它是每個孩子的起始值；
+  再往下每一代少一。到 0 時該生物沒有 `group_add_node`。
+- `total`：這隻生物底下同時可以有多少隻活著的生物。一條線最上面那隻的值一定生效；
+  下面的生物若在自己的設定中寫了，再加上它自己的上限。
+
+被生成的生物，自己的設定只能降低創建者給它的額度。見
+[特權節點](../concepts/multi-agent/privileged-node.md#團隊可以長多大)。
+
 ---
 
 ## 生態瓶設定 (`terrarium.yaml`)
@@ -446,12 +464,14 @@ creatures/<name>/
 ```yaml
 terrarium:
   name: str
+  max_creatures: int     # 預設 0：不限
   root:                  # 選用：指定圖中面向使用者的特權節點
     base_config: str     # 或任何 AgentConfig 欄位直接行內寫
     ...
   creatures:
     - name: str
       base_config: str   # 舊別名：`config:`
+      privileged: bool   # 預設 false
       channels:
         listen: [str]
         can_send: [str]
@@ -481,7 +501,8 @@ terrarium:
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `name` | str |（無）| 生態瓶名稱。 |
-| `root` | object | `null` | 選用的 inline agent 設定，被提升為圖中面向使用者的特權節點：拿到群組工具與標準的 `report_to_root` 接線。 |
+| `max_creatures` | int | `0` | 圖裡最多有多少隻生物，超過就拒絕生成。`0`：不限。 |
+| `root` | object | `null` | 選用的 inline agent 設定，被提升為圖中面向使用者的特權節點，帶標準的 `report_to_root` 接線。 |
 | `creatures` | list | `[]` | 跑在生態瓶裡的生物。 |
 | `channels` | dict | `{}` | 共享頻道宣告。 |
 
@@ -491,6 +512,7 @@ terrarium:
 |---|---|---|---|
 | `name` | str |（無）| 生物名稱。 |
 | `base_config` (或 `config`) | str |（無）| Config 路徑 (代理 config)。 |
+| `privileged` | bool | `false` | 讓這個成員成為[特權節點](../concepts/multi-agent/privileged-node.md)。沒有它，成員只能管理自己生成的生物。 |
 | `channels.listen` | list[str] | `[]` | 生物消費的頻道。 |
 | `channels.can_send` | list[str] | `[]` | 生物能發佈的頻道。 |
 | `output_log` | bool | `false` | 每隻生物抓 stdout。 |
@@ -514,9 +536,7 @@ terrarium:
 
 Root（面向使用者的特權節點）：
 
-- 強制註冊特權[群組工具](../concepts/glossary.md#group-tools--群組工具)
-  （`group_add_node`、`group_remove_node`、`group_start_node`、
-  `group_stop_node`、`group_channel`、`group_wire`、`group_status`）。
+- 特權：在整張圖上使用[群組工具](../concepts/glossary.md#group-tools--群組工具)。
 - 自動 listen 每一條生物頻道、收 `report_to_root`。
 - 繼承 / 合併規則跟生物相同。
 
@@ -650,7 +670,7 @@ subagent_models:
   explore: openrouter/mimo-v2.6-pro
   worker: codex/gpt-6-sol
 
-# 選用：group_add_node 與 group_spawn_child 的子 creature 預設模型。
+# 選用：group_add_node 的子 creature 預設模型。
 # 鍵是正規化後的 @pkg/...；default 是全域 child 預設。
 child_models:
   default: openrouter/mimo-v2.6-pro
@@ -692,7 +712,7 @@ presets:
 
 `subagent_models` 讓使用者不用修改上游 creature 套件，就能設定各 subagent 的預設模型。鍵會與最終的 `SubAgentConfig.name` 精確匹配。命中的使用者設定會覆蓋未設定的模型，以及 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接寫在該 subagent 設定上的具體 selector 仍然優先；沒有命中時繼承父 LLM。此映射在建立 subagent 時讀取，因此修改只影響之後建立的 job。Conversation 與 Inspector Trace 會記錄每個新 job 實際綁定的模型，優先顯示正規化 profile selector，缺少時 fallback 到 raw model id。
 
-`child_models` 為 `group_add_node` 與 `group_spawn_child` 提供同類的使用者預設模型。它不影響 `kt run`、Studio、recipe 與直接 Python API。本次呼叫的 `llm` 參數優先。具名 `@pkg/...` 設定會覆蓋具體模型，但表內 `default` 不會；它只用於未寫模型或 `parent`、`inherit`、`default`。結果回傳 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 與 `fallback_reason`。查表時按正規化的 `@pkg/...`，從目前 creature 到 `base_config` 祖先，由近到遠使用第一個命中的鍵。鍵不匹配 `config.name`、spawn 的 `name` 或本機路徑。表內 `default` 是全域 child 預設，與設定哨兵 `default` 不是同一個意思。表中的 selector 不可用時，回退到呼叫者模型，再回退到 `default_model`。工具回傳 `llm`、`llm_source` 與 `llm_fallback_from`。檔案在 spawn 時讀取，修改只影響之後的 spawn。
+`child_models` 為 `group_add_node` 提供同類的使用者預設模型。它不影響 `kt run`、Studio、recipe 與直接 Python API。本次呼叫的 `llm` 參數優先。具名 `@pkg/...` 設定會覆蓋具體模型，但表內 `default` 不會；它只用於未寫模型或 `parent`、`inherit`、`default`。結果回傳 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 與 `fallback_reason`。查表時按正規化的 `@pkg/...`，從目前 creature 到 `base_config` 祖先，由近到遠使用第一個命中的鍵。鍵不匹配 `config.name`、spawn 的 `name` 或本機路徑。表內 `default` 是全域 child 預設，與設定哨兵 `default` 不是同一個意思。表中的 selector 不可用時，回退到呼叫者模型，再回退到 `default_model`。工具回傳 `llm`、`llm_source` 與 `llm_fallback_from`。檔案在 spawn 時讀取，修改只影響之後的 spawn。
 
 ### 為單一 Creature 覆寫模型設定
 

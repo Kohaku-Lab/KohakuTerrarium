@@ -1374,7 +1374,6 @@ export default {
   "shell.tab.closeAll": "Close all tabs",
   "shell.tab.moveToWindow": "Move to new window",
   "shell.rail.openInWindow": "Open in new window",
-  "popout.returnToMain": "Return to main window",
   "desktop.chip.label": "Desktop",
   "desktop.chip.tooltip": "Desktop app settings",
   "desktop.chip.on": "on",
@@ -1782,7 +1781,7 @@ export default {
   "graph.confirm.splits": ({ n }) => `The session will split into ${n} sessions:`,
   "graph.confirm.removeCreature": ({ name }) => `Remove ${name}?`,
   "graph.confirm.removeCreatureBody": ({ name }) =>
-    `${name} stops and leaves the session. Its channels and wires go with it.`,
+    `${name} stops and leaves the session. Its connections go with it; channels stay.`,
   "graph.confirm.interruptsTurn": "Its current turn is interrupted.",
   "graph.confirm.privileged":
     "This is a privileged node; the creatures it manages lose their manager.",

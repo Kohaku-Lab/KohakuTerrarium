@@ -34,7 +34,7 @@ from kohakuterrarium.terrarium.graph.topology import (
     GraphTopology,
     TopologyState,
 )
-from kohakuterrarium.terrarium.tools.lifecycle import GroupSpawnChildTool
+from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
 
 
 def _creature_row(
@@ -257,8 +257,8 @@ class TestGraphManifest:
                 io="headless",
                 is_privileged=True,
             )
-            result = await GroupSpawnChildTool()._execute(
-                {"config_ref": str(child_path)},
+            result = await GroupAddNodeTool()._execute(
+                {"config_path": str(child_path)},
                 context=ToolContext(
                     agent_name=parent.name,
                     session=parent.agent.session,
@@ -281,6 +281,75 @@ class TestGraphManifest:
             profile = resolve_controller_llm(_extract_controller_data(saved))
             assert profile is not None
             assert profile_to_identifier(profile) == selector
+
+    def test_round_trip_keeps_owners_generations_and_the_cap(self):
+        raw = _raw_manifest(
+            creatures=[
+                _creature_row() | {"generations": 1},
+                _creature_row("creature_b", "bob", parent_creature_id="creature_a")
+                | {"generations": "unlimited"},
+            ],
+            channels=[
+                {"name": "tasks", "description": "", "creator": "creature_b"},
+                {"name": "inbox", "description": "", "direct": True, "closed": False},
+                {"name": "secret", "description": "", "closed": True},
+            ],
+            max_creatures=7,
+        )
+        out = manifest_to_dict(parse_manifest(raw))
+        assert out["max_creatures"] == 7
+        assert [c["generations"] for c in out["creatures"]] == [1, "unlimited"]
+        by_name = {
+            c["name"]: {key: c[key] for key in c if key != "name"}
+            for c in out["channels"]
+        }
+        assert by_name == {
+            "tasks": {"description": "", "creator": "creature_b"},
+            "inbox": {"description": "", "direct": True, "closed": False},
+            "secret": {"description": "", "closed": True},
+        }
+        again = parse_manifest(out)
+        assert {c.name: (c.creator, c.closed) for c in again.channels} == {
+            "tasks": ("creature_b", False),
+            "inbox": (None, False),
+            "secret": (None, True),
+        }
+
+    def test_a_session_without_the_new_records_loads(self):
+        manifest = parse_manifest(
+            _raw_manifest(
+                channels=[
+                    {"name": "tasks", "description": "Work"},
+                    {"name": "alice", "description": "", "direct": True},
+                ]
+            )
+        )
+        assert manifest.max_creatures == 0
+        assert manifest.creatures[0].generations is None
+        assert {c.name: (c.creator, c.closed) for c in manifest.channels} == {
+            "tasks": (None, False),
+            "alice": (None, True),
+        }
+
+    @pytest.mark.parametrize(
+        ("overrides", "message"),
+        [
+            ({"max_creatures": -1}, "max_creatures"),
+            ({"creatures": [_creature_row() | {"generations": -1}]}, "generations"),
+            ({"creatures": [_creature_row() | {"generations": "lots"}]}, "generations"),
+            (
+                {"channels": [{"name": "tasks", "description": "", "creator": "x"}]},
+                "channels.creator",
+            ),
+            (
+                {"channels": [{"name": "tasks", "description": "", "closed": "yes"}]},
+                "closed",
+            ),
+        ],
+    )
+    def test_bad_ownership_records_are_refused(self, overrides, message):
+        with pytest.raises(GraphManifestError, match=message):
+            parse_manifest(_raw_manifest(**overrides))
 
     def test_round_trip_keeps_creature_order_and_sorts_the_rest(self):
         raw = _raw_manifest(
@@ -483,7 +552,7 @@ class TestGraphManifest:
             graph_id="graph_test",
             creature_ids={"creature_root", "creature_child"},
             channels={
-                "child": ChannelInfo("child", "Inbox", direct=True),
+                "child": ChannelInfo("child", "Inbox", direct=True, closed=True),
                 "empty": ChannelInfo("empty", "No edges"),
                 "tasks": ChannelInfo("tasks", "Work"),
             },

@@ -78,7 +78,6 @@ class TestCatalogBuiltins:
             "fork",
             "explore",
             "critic",
-            "response",
             "summarize",
             "memory_read",
             "memory_write",

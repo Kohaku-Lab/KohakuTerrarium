@@ -74,6 +74,14 @@ afterEach(() => {
 })
 
 describe("NewSessionDialog: creature", () => {
+  it("starts in the account's own folder where the host gives one", async () => {
+    configAPI.getServerInfo.mockResolvedValue({ cwd: "/host", workdir: "/data/users/1/work" })
+    const w = mount(NewSessionDialog, { attachTo: document.body })
+    await flushPromises()
+    expect(pwdInput(w).element.value).toBe("/data/users/1/work")
+    w.unmount()
+  })
+
   it("starts a catalog creature on the default machine in its working directory", async () => {
     const w = mount(NewSessionDialog, { attachTo: document.body })
     await flushPromises()
