@@ -1,0 +1,640 @@
+"""The answers of the slash commands in German."""
+
+WORDS = {
+    # Shared
+    "{n} message": "{n} Nachricht",
+    "{n} messages": "{n} Nachrichten",
+    "Usage: {line}": "Aufruf: {line}",
+    "Unknown command: /{name}": "Unbekannter Befehl: /{name}",
+    "Your account is limited on this server and cannot run /{name}.": (
+        "Dein Konto ist auf diesem Server eingeschränkt und kann /{name} nicht ausführen."
+    ),
+    "No agent context.": "Hier gibt es keine Kreatur, für die der Befehl gilt.",
+    "no creature context": "hier gibt es keine Kreatur, für die der Befehl gilt",
+    "no focused creature": "keine Kreatur ausgewählt",
+    "No creature selected": "Keine Kreatur ausgewählt",
+    "unknown creature: {name}": "unbekannte Kreatur: {name}",
+    "No agent / session store in context.": (
+        "Hier gibt es keine Kreatur oder keine gespeicherte Sitzung."
+    ),
+    "Failed to parse arguments: {error}": ("Die Argumente sind nicht lesbar: {error}"),
+    "Working directory: {path}": "Arbeitsordner: {path}",
+    "enabled": "eingeschaltet",
+    "disabled": "ausgeschaltet",
+    "running": "läuft",
+    "stopped": "gestoppt",
+    "idle": "bereit",
+    "yes": "ja",
+    "no": "nein",
+    "status": "Status",
+    # What each command does
+    "List or switch the live branch of a turn (regen / edit alternatives)": (
+        "Zweige einer Runde anzeigen oder wechseln (Alternativen aus regen / edit)"
+    ),
+    "Ask a context-aware side question; --continue/--open/--stop JOB_ID": (
+        "Nebenfrage zum aktuellen Kontext stellen; --continue/--open/--stop JOB_ID"
+    ),
+    "List channels the focused creature participates in": (
+        "Kanäle der ausgewählten Kreatur auflisten"
+    ),
+    "Clear conversation context (history preserved in session)": (
+        "Gesprächskontext leeren (der Verlauf bleibt in der Sitzung)"
+    ),
+    "Compact conversation context now": "Gesprächskontext jetzt verdichten",
+    "Inspect + manage Drive records (list/show/create/pause/…)": (
+        "Drives ansehen und verwalten (list/show/create/pause/…)"
+    ),
+    "Edit a past user message and re-run from it": (
+        "Eine frühere Nachricht bearbeiten und ab dort neu ausführen"
+    ),
+    "List process environment variables (credential keys redacted). Optional substring filter: /env [<filter>]": (
+        "Umgebungsvariablen des Prozesses auflisten (Zugangsdaten verdeckt). Filter: /env [<filter>]"
+    ),
+    "Exit the session": "Sitzung beenden",
+    "Fork the current session into a new file": (
+        "Aktuelle Sitzung in eine neue Datei abzweigen"
+    ),
+    "Show available commands": "Verfügbare Befehle anzeigen",
+    "List running jobs for the focused creature": (
+        "Laufende Aufgaben der ausgewählten Kreatur auflisten"
+    ),
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
+        "Gedächtnis anzeigen oder ändern: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear"
+    ),
+    "List models or switch: /model [name]": (
+        "Modelle auflisten oder wechseln: /model [name]"
+    ),
+    "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
+        "Moduloptionen zur Laufzeit auflisten, ansehen, ein-/ausschalten oder bearbeiten (Plugins, Werkzeuge, Anbieter-Werkzeuge). /module enable|disable|set|edit|reset <name> …"
+    ),
+    "List plugins or toggle enable/disable": (
+        "Plugins auflisten oder ein-/ausschalten"
+    ),
+    "Regenerate the last assistant response with current settings": (
+        "Letzte Antwort mit den aktuellen Einstellungen neu erzeugen"
+    ),
+    "Inspect missing historical images and confirm their replacement": (
+        "Fehlende Bilder im Verlauf prüfen und den Ersatz bestätigen"
+    ),
+    "Open the interactive settings overlay (keys, providers, models, MCP)": (
+        "Interaktive Einstellungen öffnen (Schlüssel, Anbieter, Modelle, MCP)"
+    ),
+    "List / enable / disable / show procedural skills": (
+        "Skills auflisten, ein-/ausschalten oder ansehen"
+    ),
+    "Spawn a new creature from a recipe (privileged focus only)": (
+        "Neue Kreatur aus einem Rezept erzeugen (nur bei privilegierter Auswahl)"
+    ),
+    "Start a stopped creature": "Eine gestoppte Kreatur starten",
+    "Show the status of the creature and its session": (
+        "Status von Kreatur und Sitzung anzeigen"
+    ),
+    "Stop the focused (or named) creature": (
+        "Die ausgewählte (oder genannte) Kreatur stoppen"
+    ),
+    "Show the creature's current effective system prompt (read-only).": (
+        "Den geltenden System-Prompt der Kreatur anzeigen (nur lesen)."
+    ),
+    "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
+        "Optionen der Anbieter-Werkzeuge für diese Sitzung ansehen oder überschreiben (z. B. /tool_options <tool> <option>=<value>)"
+    ),
+    "List active triggers (read-only).": "Aktive Trigger auflisten (nur lesen).",
+    "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
+        "Nicht gesendete Nachrichten: auflisten, mit send [NUMBER] senden oder mit drop [NUMBER] verwerfen"
+    ),
+    "Show or switch the creature's working directory: /workspace [<path>]": (
+        "Arbeitsordner der Kreatur anzeigen oder wechseln: /workspace [<path>]"
+    ),
+    "Manage durable Goal drives (set/show/list/pause/…)": (
+        "Dauerhafte Ziel-Drives verwalten (set/show/list/pause/…)"
+    ),
+    "Desktops of the creatures: list, reset, delete <id>": (
+        "Desktops der Kreaturen: list, reset, delete <id>"
+    ),
+    "Persistent mode: keep working until the task is done (on/off/status)": (
+        "Dauermodus: arbeitet weiter, bis die Aufgabe erledigt ist (on/off/status)"
+    ),
+    # /branch, /regen, /edit, /fork
+    "No branches recorded yet.": "Noch keine Zweige vorhanden.",
+    "turn {turn} edit {n}/{count}: branches {branches} — {preview!r}": (
+        "Runde {turn}, Bearbeitung {n}/{count}: Zweige {branches} — {preview!r}"
+    ),
+    "turn {turn} regen 1..{count}: branches {branches} (latest: {latest})": (
+        "Runde {turn}, neu erzeugt 1..{count}: Zweige {branches} (neuester: {latest})"
+    ),
+    "No multi-branch turns yet — every turn has a single live response.": (
+        "Noch keine Runde mit mehreren Zweigen; jede Runde hat genau eine Antwort."
+    ),
+    "Turns with alternatives:": "Runden mit Alternativen:",
+    "Use '/branch <turn> <branch_id>' to switch.": (
+        "Mit /branch <turn> <branch_id> wechselst du."
+    ),
+    "Switched every turn back to its latest branch ({messages}).": (
+        "Alle Runden stehen wieder auf ihrem neuesten Zweig ({messages})."
+    ),
+    "turn_index and branch_id must be integers.": (
+        "turn_index und branch_id müssen ganze Zahlen sein."
+    ),
+    "Turn {turn} has no recorded events.": (
+        "Zu Runde {turn} ist nichts aufgezeichnet."
+    ),
+    "Turn {turn} has no branch {branch}. Available: {branches}": (
+        "Runde {turn} hat keinen Zweig {branch}. Vorhanden: {branches}"
+    ),
+    "Switched turn {turn} → branch {branch} ({messages} live).": (
+        "Runde {turn} gewechselt → Zweig {branch} (jetzt {messages})."
+    ),
+    "Regenerating last response...": "Die letzte Antwort wird neu erzeugt …",
+    "Index {index} out of range (conversation has {messages})": (
+        "Nummer {index} gibt es nicht (das Gespräch hat {messages})"
+    ),
+    "Edited message {index} and re-running...": (
+        "Nachricht {index} bearbeitet, läuft neu …"
+    ),
+    "No events to fork from.": "Es gibt noch nichts, wovon man abzweigen kann.",
+    "Fork failed: {error}": "Abzweigen fehlgeschlagen: {error}",
+    "Forked at event {event} → {path}\nResume with: kt resume {path}": (
+        "Bei Ereignis {event} abgezweigt → {path}\nFortsetzen mit: kt resume {path}"
+    ),
+    # /btw, /channels, /jobs
+    "Use --continue, --open, or --stop with a side conversation job ID": (
+        "Nach --continue, --open oder --stop gehört die Aufgaben-ID eines Nebengesprächs"
+    ),
+    "Side conversation stopped": "Nebengespräch gestoppt",
+    "Side conversation is not running": "Das Nebengespräch läuft nicht",
+    "A follow-up question is required": "Es fehlt die Anschlussfrage",
+    "Continuing side conversation {id}": "Nebengespräch {id} geht weiter",
+    "Side conversation is starting": "Das Nebengespräch beginnt",
+    "Side conversation {id} started. /btw --open {id} to view it.": (
+        "Nebengespräch {id} läuft. Ansehen mit /btw --open {id}."
+    ),
+    "{name}: no channels (single-creature setup?)": (
+        "{name}: keine Kanäle (nur eine Kreatur?)"
+    ),
+    "Channels for {name}:": "Kanäle von {name}:",
+    "listen: {channels}": "hört:   {channels}",
+    "send:   {channels}": "sendet: {channels}",
+    "No jobs (executor unavailable)": "Keine Aufgaben (Ausführung nicht verfügbar)",
+    "could not read jobs: {error}": "Aufgaben nicht lesbar: {error}",
+    "No running jobs": "Keine laufenden Aufgaben",
+    "Running jobs:": "Laufende Aufgaben:",
+    # /clear, /compact, /status
+    "Clear {messages}?": "{messages} entfernen?",
+    "Clear {messages} from conversation context?\nChat history will be preserved in the session log.": (
+        "{messages} aus dem Gesprächskontext entfernen?\nDer Verlauf bleibt in der Sitzung erhalten."
+    ),
+    "Conversation cleared ({messages} removed from context).": (
+        "Gespräch geleert ({messages} aus dem Kontext entfernt)."
+    ),
+    "Context cleared": "Kontext geleert",
+    "Compaction not configured.": "Verdichten ist nicht eingerichtet.",
+    "Compaction already in progress.": "Die Verdichtung läuft schon.",
+    "Compaction already in progress": "Verdichtung läuft schon",
+    "Compaction unavailable — no controller is bound to this creature.": (
+        "Verdichten nicht möglich: Diese Kreatur hat keinen Controller."
+    ),
+    "Compaction unavailable": "Verdichten nicht möglich",
+    "Nothing to compact yet — the conversation is too short.": (
+        "Noch nichts zu verdichten, das Gespräch ist zu kurz."
+    ),
+    "Nothing to compact": "Nichts zu verdichten",
+    "Compaction ignored because another compact job is running.": (
+        "Nicht begonnen, weil schon eine Verdichtung läuft."
+    ),
+    "Compaction already running": "Verdichtung läuft schon",
+    "Compaction was not triggered.": "Die Verdichtung wurde nicht begonnen.",
+    "Compaction not triggered": "Verdichtung nicht begonnen",
+    "Compaction triggered.": "Die Verdichtung hat begonnen.",
+    "Context compaction started": "Verdichtung des Kontexts begonnen",
+    "Agent Status": "Status der Kreatur",
+    "Agent": "Kreatur",
+    "Model": "Modell",
+    "Messages": "Nachrichten",
+    "Tools": "Werkzeuge",
+    "Running jobs": "Aufgaben aktiv",
+    "Compacting": "Verdichtet",
+    # /env, /exit, /workspace, /settings, /system_prompt
+    "No matching variables.": "Keine passenden Variablen.",
+    "No environment variables visible.": "Keine Umgebungsvariablen sichtbar.",
+    "Environment ({n} vars):": "Umgebung ({n} Variablen):",
+    "There is no terminal to leave here. The session runs on the server and goes on when you close this page; stop it from the session list.": (
+        "Hier gibt es kein Terminal zu verlassen. Die Sitzung läuft auf dem Server weiter, auch wenn du diese Seite schließt; stoppen kannst du sie in der Sitzungsliste."
+    ),
+    "Exiting session.": "Die Sitzung wird beendet.",
+    "Are you sure you want to exit this session?": ("Diese Sitzung wirklich beenden?"),
+    "This creature has no workspace controller.": (
+        "Diese Kreatur kann ihren Arbeitsordner nicht wechseln."
+    ),
+    "Working directory → {path}": "Arbeitsordner → {path}",
+    "The settings overlay needs a terminal. Here, open the Settings page of the app.": (
+        "Diese Einstellungen brauchen ein Terminal. Öffne hier die Einstellungsseite der App."
+    ),
+    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit ~/.kohakuterrarium/*.yaml directly.": (
+        "Diese Einstellungen gibt es nur in der Rich CLI.\nDasselbe geht in der Shell mit `kt config`, oder\ndu bearbeitest ~/.kohakuterrarium/*.yaml direkt."
+    ),
+    "Settings overlay unavailable in this frontend": (
+        "Einstellungen gibt es in dieser Oberfläche nicht"
+    ),
+    "This creature does not expose get_system_prompt.": (
+        "Diese Kreatur bietet get_system_prompt nicht an."
+    ),
+    "Failed to read system prompt: {error}": "System-Prompt nicht lesbar: {error}",
+    "(system prompt is empty)": "(der System-Prompt ist leer)",
+    # /help
+    "Available commands:": "Verfügbare Befehle:",
+    "Commands": "Befehle",
+    "(aliases: {names})": "(auch: {names})",
+    "Keyboard shortcuts:": "Tastenkürzel:",
+    "Submit message": "Nachricht senden",
+    "Insert newline": "Zeilenumbruch einfügen",
+    "Go on in a new line": "In einer neuen Zeile weiterschreiben",
+    "Move in buffer (falls through to history at edges)": (
+        "Im Text bewegen (am Rand weiter in den Verlauf)"
+    ),
+    "Force prev / next in history": "Im Verlauf zurück / vor",
+    "Reverse-incremental history search": "Verlauf rückwärts durchsuchen",
+    "Start / end of line": "Zeilenanfang / Zeilenende",
+    "Delete previous word": "Vorheriges Wort löschen",
+    "Kill to end / start of line": "Bis Zeilenende / Zeilenanfang ausschneiden",
+    "Yank (paste kill-ring)": "Ausgeschnittenes einfügen",
+    "Interrupt the running creature": "Laufende Kreatur unterbrechen",
+    "Clear input, or Ctrl+C again to interrupt": (
+        "Eingabe leeren, nochmals Ctrl+C unterbricht"
+    ),
+    "Quit": "Beenden",
+    "Clear the screen": "Bildschirm leeren",
+    "Expand/collapse the most recent tool block": (
+        "Letzten Werkzeugblock auf-/zuklappen"
+    ),
+    "Send the running tool to background": (
+        "Laufendes Werkzeug in den Hintergrund schicken"
+    ),
+    "Cancel the most recent backgrounded tool": (
+        "Zuletzt in den Hintergrund geschicktes Werkzeug abbrechen"
+    ),
+    "Open slash-command hint bar (try /model, /help, /exit)": (
+        "Hinweise zu Slash-Befehlen öffnen (z. B. /model, /help, /exit)"
+    ),
+    "(completer) insert a file reference": (
+        "(Vervollständigung) Dateiverweis einfügen"
+    ),
+    "TUI shortcuts:": "Tasten der TUI:",
+    "Open module manager": "Modulverwaltung öffnen",
+    "Open model picker": "Modellauswahl öffnen",
+    "Open Drive panel": "Drives öffnen",
+    "Interrupt, or close a modal": "Unterbrechen oder Dialog schließen",
+    "Rich CLI model picker (opens on `/model` with no args):": (
+        "Modellauswahl der Rich CLI (öffnet mit `/model` ohne Argumente):"
+    ),
+    "Move through preset list": "Durch die Presets blättern",
+    "Cycle variation option on the hovered row": (
+        "Variante der markierten Zeile wechseln"
+    ),
+    "Switch which variation group is being cycled": "Andere Variantengruppe wählen",
+    "Apply selected preset + variations": ("Gewähltes Preset mit Varianten übernehmen"),
+    "Cancel": "Abbrechen",
+    "TUI model picker (opens on `/model` with no args or F3):": (
+        "Modellauswahl der TUI (öffnet mit `/model` ohne Argumente oder F3):"
+    ),
+    # /memory
+    "The memory is empty": "Das Gedächtnis ist leer",
+    "There is no note '{name}'": "Es gibt keine Notiz „{name}“",
+    "What should '{name}' say?": "Was soll in „{name}“ stehen?",
+    "Not done: '{name}' says something else already:\n{text}": (
+        "Nicht gespeichert: In „{name}“ steht inzwischen etwas anderes:\n{text}"
+    ),
+    "Saved note '{name}'": "Notiz „{name}“ gespeichert",
+    "Deleted note '{name}'": "Notiz „{name}“ gelöscht",
+    "Saved team note '{name}'": "Teamnotiz „{name}“ gespeichert",
+    "Deleted team note '{name}'": "Teamnotiz „{name}“ gelöscht",
+    "Saved kept note '{name}'": "Dauerhafte Notiz „{name}“ gespeichert",
+    "Deleted kept note '{name}'": "Dauerhafte Notiz „{name}“ gelöscht",
+    "'{name}' is kept: later sessions have it too": (
+        "„{name}“ bleibt dauerhaft: Auch spätere Sitzungen haben sie"
+    ),
+    "'{name}' is a team note: every creature of the graph has it": (
+        "„{name}“ ist jetzt eine Teamnotiz: Jede Kreatur des Graphen hat sie"
+    ),
+    "Deleted {n} note": "{n} Notiz gelöscht",
+    "Deleted {n} notes": "{n} Notizen gelöscht",
+    "{n} team note stays": "{n} Teamnotiz bleibt",
+    "{n} team notes stay": "{n} Teamnotizen bleiben",
+    "{n} kept note stays": "{n} dauerhafte Notiz bleibt",
+    "{n} kept notes stay": "{n} dauerhafte Notizen bleiben",
+    "team": "Team",
+    "kept": "dauerhaft",
+    "you": "du",
+    "sub-agent {name}": "Subagent {name}",
+    "someone outside KT": "jemand außerhalb von KT",
+    "a program": "ein Programm",
+    # /model
+    "Current model: {name}": "Aktuelles Modell: {name}",
+    "Available models:": "Verfügbare Modelle:",
+    "No models with API keys configured.": (
+        "Kein Modell mit eingerichtetem API-Schlüssel."
+    ),
+    "Run: {command}": "Ausführen: {command}",
+    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)": (
+        "Wechseln: /model <provider>/<name>  (z. B. /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)"
+    ),
+    "Switch Model": "Modell wechseln",
+    "No agent context for model switching.": (
+        "Hier gibt es keine Kreatur, deren Modell man wechseln kann."
+    ),
+    "Switched to: {name}": "Gewechselt zu: {name}",
+    "Model switched to {name}": "Modell ist jetzt {name}",
+    # /module, /plugin, /tool_options
+    "Unknown subcommand: {name!r}. Try /module (list / show / enable / disable / toggle / set / edit / reset).": (
+        "Unbekannter Unterbefehl: {name!r}. Es gibt /module (list / show / enable / disable / toggle / set / edit / reset)."
+    ),
+    "Module not found: {name!r}": "Modul nicht gefunden: {name!r}",
+    "Ambiguous: {name!r} matches multiple types. Use one of: {types}": (
+        "{name!r} gibt es mehrfach. Nimm eines davon: {types}"
+    ),
+    "No configurable modules.": "Keine einstellbaren Module.",
+    "Plugins": "Plugins",
+    "Enabled": "Eingeschaltet",
+    "Disabled": "Ausgeschaltet",
+    "Native tools": "Anbieter-Werkzeuge",
+    "Edit: {commands}": "Bearbeiten: {commands}",
+    "Turn a tool off / on: {commands}": "Werkzeug aus- / einschalten: {commands}",
+    "{n} opt": "{n} Opt.",
+    "(priority {n})": "(Priorität {n})",
+    "from {origin}": "aus {origin}",
+    "No runtime-mutable options.": "Keine zur Laufzeit änderbaren Optionen.",
+    "{name} has no runtime-mutable options.": (
+        "{name} hat keine zur Laufzeit änderbaren Optionen."
+    ),
+    "Options:": "Optionen:",
+    "options:": "Optionen:",
+    "unavailable: {value} — {reason}": "nicht verfügbar: {value} — {reason}",
+    "Plugin not found: {name}": "Plugin nicht gefunden: {name}",
+    "Plugin '{name}' enabled.": "Plugin „{name}“ eingeschaltet.",
+    "Plugin '{name}' disabled.": "Plugin „{name}“ ausgeschaltet.",
+    "Tool '{name}' turned on.": "Werkzeug „{name}“ eingeschaltet.",
+    "Tool '{name}' turned off.": "Werkzeug „{name}“ ausgeschaltet.",
+    "No {name} helper.": "{name} gibt es hier nicht.",
+    "Reset all options on {name} to defaults.": (
+        "Alle Optionen von {name} stehen wieder auf dem Standard."
+    ),
+    "Cleared overrides on {name}.": "Überschriebene Werte von {name} entfernt.",
+    "Unknown option {key!r} for {name}.": "{name} hat keine Option {key!r}.",
+    "(config baseline)": "(Wert der Konfiguration)",
+    "(default)": "(Standard)",
+    "No $EDITOR / $VISUAL set. Use /module set <name> <key> <value> for individual edits.": (
+        "Weder $EDITOR noch $VISUAL ist gesetzt. Einzelne Werte änderst du mit /module set <name> <key> <value>."
+    ),
+    "Edit cancelled (file unchanged).": ("Bearbeiten abgebrochen (Datei unverändert)."),
+    "Validation failed: {error}. (No changes applied.)": (
+        "Prüfung fehlgeschlagen: {error}. (Nichts geändert.)"
+    ),
+    "Saved {name} options. ({n} key active.)": (
+        "Optionen von {name} gespeichert. ({n} Wert aktiv.)"
+    ),
+    "Saved {name} options. ({n} keys active.)": (
+        "Optionen von {name} gespeichert. ({n} Werte aktiv.)"
+    ),
+    "No plugins loaded.": "Keine Plugins geladen.",
+    "No description": "Keine Beschreibung",
+    "Select a plugin to toggle it, or use /plugin enable|disable <name>": (
+        "Wähle ein Plugin zum Umschalten oder nimm /plugin enable|disable <name>"
+    ),
+    "Tip: /module covers plugins + provider-native tools in one surface.": (
+        "Tipp: /module zeigt Plugins und Anbieter-Werkzeuge an einer Stelle."
+    ),
+    "This creature does not expose native_tool_options.": (
+        "Diese Kreatur bietet native_tool_options nicht an."
+    ),
+    "Tool {name!r} is not a registered provider-native tool on this creature.": (
+        "{name!r} ist kein Anbieter-Werkzeug dieser Kreatur."
+    ),
+    "Reset {name} options.": "Optionen von {name} zurückgesetzt.",
+    "Cleared {name} options.": "Optionen von {name} entfernt.",
+    "Set {name}: {options}": "{name} eingestellt: {options}",
+    "Expected key=value, got {text!r}": ("Erwartet wird key=value, da steht {text!r}"),
+    "Missing key in {text!r}": "In {text!r} fehlt der Name",
+    "No registry available.": "Hier gibt es keine Werkzeugliste.",
+    "(defaults)": "(Standard)",
+    "No provider-native tools with editable options on this creature.": (
+        "Diese Kreatur hat keine Anbieter-Werkzeuge mit änderbaren Optionen."
+    ),
+    "Edit with: /tool_options <tool> key=value …  (or --reset)": (
+        "Ändern mit: /tool_options <tool> key=value …  (oder --reset)"
+    ),
+    "Edit: /tool_options {name} key=value …  (--reset to clear)": (
+        "Ändern: /tool_options {name} key=value …  (--reset entfernt alles)"
+    ),
+    "Tool: {name}": "Werkzeug: {name}",
+    "(no editable options)": "(keine änderbaren Optionen)",
+    # /skill
+    "No skill registry on this creature.": ("Diese Kreatur kann keine Skills nutzen."),
+    "Unknown /skill subcommand: {name!r}. Use list / enable / disable / toggle / show.": (
+        "Unbekannter Unterbefehl von /skill: {name!r}. Es gibt list / enable / disable / toggle / show."
+    ),
+    "No procedural skills discovered.\nDrop a SKILL.md under .kt/skills/<name>/ or ~/.kohakuterrarium/skills/<name>/ to get started.": (
+        "Keine Skills gefunden.\nLege eine SKILL.md in .kt/skills/<name>/ oder ~/.kohakuterrarium/skills/<name>/ ab."
+    ),
+    "(hidden)": "(verborgen)",
+    "Toggle with /skill enable|disable|toggle <name>. Show body with /skill show <name>.": (
+        "Umschalten mit /skill enable|disable|toggle <name>, Inhalt zeigen mit /skill show <name>."
+    ),
+    "Skills": "Skills",
+    "Unknown skill: {name}": "Unbekannter Skill: {name}",
+    "Skill '{name}' enabled.": "Skill „{name}“ eingeschaltet.",
+    "Skill '{name}' disabled.": "Skill „{name}“ ausgeschaltet.",
+    "Origin": "Herkunft",
+    "Description": "Beschreibung",
+    "Paths": "Pfade",
+    "Allowed tools": "Erlaubte Werkzeuge",
+    "(empty body)": "(kein Inhalt)",
+    # /spawn, /start, /stop, /triggers
+    "/spawn requires a privileged focused creature": (
+        "/spawn braucht eine privilegierte Kreatur als Auswahl"
+    ),
+    "spawn failed: {error}": "Erzeugen fehlgeschlagen: {error}",
+    "Spawned {name}": "{name} erzeugt",
+    "{name} is already running": "{name} läuft schon",
+    "start failed: {error}": "Starten fehlgeschlagen: {error}",
+    "Started {name}": "{name} gestartet",
+    "{name} is already stopped": "{name} ist schon gestoppt",
+    "stop failed: {error}": "Stoppen fehlgeschlagen: {error}",
+    "Stopped {name}": "{name} gestoppt",
+    "No trigger manager on this creature.": (
+        "Diese Kreatur kann keine Trigger nutzen."
+    ),
+    "Failed to list triggers: {error}": "Trigger nicht lesbar: {error}",
+    "No active triggers.": "Keine aktiven Trigger.",
+    "Active triggers ({n}):": "Aktive Trigger ({n}):",
+    # /unsent
+    "{n} message was not sent: {first}": "{n} Nachricht wurde nicht gesendet: {first}",
+    "{n} messages were not sent: {first}, …": "{n} Nachrichten wurden nicht gesendet: {first}, …",
+    "(/unsent send sends, /unsent drop discards)": "(/unsent send sendet, /unsent drop verwirft)",
+    "Not sent:": "Nicht gesendet:",
+    "Every message was sent": "Alle Nachrichten wurden gesendet",
+    "No unsent message {number}": "Keine nicht gesendete Nachricht {number}",
+    "Nothing left to do": "Nichts mehr zu tun",
+    "Sent: {text}": "Gesendet: {text}",
+    "Dropped: {text}": "Verworfen: {text}",
+    "Sent {messages}": "{messages} gesendet",
+    "Dropped {messages}": "{messages} verworfen",
+    # /repair-images
+    "Replaced {n} missing historical image with a text note. Retry your message.": (
+        "{n} fehlendes Bild im Verlauf durch einen Texthinweis ersetzt. Sende deine Nachricht noch einmal."
+    ),
+    "Replaced {n} missing historical images with text notes. Retry your message.": (
+        "{n} fehlende Bilder im Verlauf durch Texthinweise ersetzt. Sende deine Nachricht noch einmal."
+    ),
+    "Replace {n} missing historical image with a text note?": (
+        "{n} fehlendes Bild im Verlauf durch einen Texthinweis ersetzen?"
+    ),
+    "Replace {n} missing historical images with text notes?": (
+        "{n} fehlende Bilder im Verlauf durch Texthinweise ersetzen?"
+    ),
+    "No repairable missing historical images. Current, unfinished, and unidentified turns remain protected.": (
+        "Keine fehlenden Bilder, die sich ersetzen lassen. Laufende, unfertige und nicht zuzuordnende Runden bleiben unberührt."
+    ),
+    "turn {turn}, message {message}, part {part}: {url}": (
+        "Runde {turn}, Nachricht {message}, Teil {part}: {url}"
+    ),
+    "Only this branch's context will change; recorded events are preserved.": (
+        "Nur der Kontext dieses Zweigs ändert sich; die aufgezeichneten Ereignisse bleiben."
+    ),
+    "Confirm with {command}": "Bestätigen mit {command}",
+    # /drives and /goal
+    "Drive": "Drive",
+    "Drives": "Drives",
+    "Drive created": "Drive angelegt",
+    "Drive woken": "Drive geweckt",
+    "Drive paused": "Drive pausiert",
+    "Drive resumed": "Drive fortgesetzt",
+    "Drive cancelled": "Drive abgebrochen",
+    "No drives in this graph.": "Keine Drives in diesem Graphen.",
+    "no such drive: {name}": "kein solcher Drive: {name}",
+    "recorded progress on {name}": "Fortschritt zu {name} festgehalten",
+    "/drives needs a running terrarium service; none is available in this context": (
+        "/drives braucht ein laufendes Terrarium; hier gibt es keines"
+    ),
+    "/drives has no focused creature to act on": (
+        "/drives fehlt eine ausgewählte Kreatur"
+    ),
+    "this mutation needs --revision N; run /drives show <id> to read it": (
+        "dafür ist --revision N nötig; du siehst sie mit /drives show <id>"
+    ),
+    "--{name} must be an integer, got {value!r}": (
+        "--{name} muss eine ganze Zahl sein, nicht {value!r}"
+    ),
+    "--{name} must be valid JSON: {error}": (
+        "--{name} muss gültiges JSON sein: {error}"
+    ),
+    "--{name} must be a JSON object": "--{name} muss ein JSON-Objekt sein",
+    "registration unavailable: {error}": (
+        "diese Art von Drive ist nicht verfügbar: {error}"
+    ),
+    "conflict: {error}; run /drives show <id> to refetch the revision": (
+        "Konflikt: {error}; die aktuelle Revision zeigt /drives show <id>"
+    ),
+    "permission denied: {error}": "keine Berechtigung: {error}",
+    "drive error: {error}": "Fehler beim Drive: {error}",
+    "title": "Titel",
+    "last change": "letzte Änderung",
+    "revision": "Revision",
+    "kind": "Art",
+    "owner": "Besitzer",
+    "assignee": "gegeben an",
+    "scope": "Bereich",
+    "availability": "Verfügbarkeit",
+    "priority": "Priorität",
+    "objective": "Ziel",
+    "autonomy": "Eigenständigkeit",
+    "completion": "Abschluss",
+    "Goal": "Ziel",
+    "Goals": "Ziele",
+    "Goal created": "Ziel angelegt",
+    "Goal paused": "Ziel pausiert",
+    "Goal resumed": "Ziel fortgesetzt",
+    "Goal cancelled": "Ziel abgebrochen",
+    "Goal completed": "Ziel erreicht",
+    "Goal assigned to {name}": "Ziel an {name} gegeben",
+    "No live goals in this graph.": "Keine offenen Ziele in diesem Graphen.",
+    "No active goal for this creature.": "Diese Kreatur hat kein offenes Ziel.",
+    "list shows live goals in the graph; show <id> can display terminal history; actions without an id select an eligible live goal on the focused creature; resume wakes a manual goal for its next turn, and resume <id> starts a cancelled one again": (
+        "list zeigt die offenen Ziele des Graphen, show <id> auch beendete; ohne id gilt der Befehl einem passenden Ziel der ausgewählten Kreatur; resume weckt ein manuelles Ziel für die nächste Runde, resume <id> beginnt ein abgebrochenes erneut"
+    ),
+    "/goal needs a running terrarium; none is available in this context": (
+        "/goal braucht ein laufendes Terrarium; hier gibt es keines"
+    ),
+    "/goal has no focused creature to act on": ("/goal fehlt eine ausgewählte Kreatur"),
+    "/goal principal must be a user actor": "/goal kann nur ein Benutzer ausführen",
+    "note: {text}": "Hinweis: {text}",
+    "autonomy=manual: one turn now; /goal resume wakes the next": (
+        "autonomy=manual: jetzt eine Runde; die nächste weckt /goal resume"
+    ),
+    "(+{n} more)": "(und {n} weitere)",
+    "{n} other live goal stays assigned here: {goals}; pause or cancel it with /goal pause|cancel <id>": (
+        "{n} weiteres offenes Ziel bleibt hier: {goals}; pausieren oder abbrechen mit /goal pause|cancel <id>"
+    ),
+    "{n} other live goals stay assigned here: {goals}; pause or cancel them with /goal pause|cancel <id>": (
+        "{n} weitere offene Ziele bleiben hier: {goals}; pausieren oder abbrechen mit /goal pause|cancel <id>"
+    ),
+    "drive {name} is not a goal (kind={kind!r}); use /drives for it": (
+        "Drive {name} ist kein Ziel (kind={kind!r}); nimm dafür /drives"
+    ),
+    "cannot {action} goal {name}: status is {status}; eligible statuses: {allowed}": (
+        "{action} geht bei Ziel {name} nicht: Status ist {status}; möglich bei: {allowed}"
+    ),
+    "no goal eligible to {action} (statuses: {allowed}; give an id)": (
+        "kein Ziel für {action} (Status: {allowed}; gib eine id an)"
+    ),
+    "completion rejected: {error}": "Abschluss abgelehnt: {error}",
+    "invalid goal: {error}": "ungültiges Ziel: {error}",
+    "no such goal: {name}": "kein solches Ziel: {name}",
+    "the Goal drive registration is not enabled on this terrarium; enable it in Drive settings": (
+        "Ziele sind in diesem Terrarium nicht eingeschaltet; das geht in den Drive-Einstellungen"
+    ),
+    "at the goal limit: {error}; pause or cancel a live goal (/goal list, then /goal pause|cancel <id>) before setting another": (
+        "mehr Ziele gehen nicht: {error}; pausiere oder beende zuerst eines (/goal list, dann /goal pause|cancel <id>)"
+    ),
+    "conflict: {error}; refresh and retry": (
+        "Konflikt: {error}; neu laden und noch einmal versuchen"
+    ),
+    "goal error: {error}": "Fehler beim Ziel: {error}",
+    "Started by {who}": "Gestartet von {who}",
+    "Resumed by {who}": "Fortgesetzt von {who}",
+    "Started again by {who}": "Neu begonnen von {who}",
+    "Set to wait by {who}": "Auf Warten gestellt von {who}",
+    "Blocked by {who}": "Blockiert gemeldet von {who}",
+    "Paused by {who}": "Pausiert von {who}",
+    "Completed by {who}": "Abgeschlossen von {who}",
+    "Marked as failed by {who}": "Als gescheitert gemeldet von {who}",
+    "Cancelled by {who}": "Abgebrochen von {who}",
+    "Retired by {who}": "Abgelegt von {who}",
+    "Paused: the user interrupted its turn": (
+        "Pausiert: Der Benutzer hat die Runde unterbrochen"
+    ),
+    "the user": "dem Benutzer",
+    # /persistent and /computer
+    "Persistent mode is off.": "Der Dauermodus ist aus.",
+    "Persistent mode is on (for {time}).": "Der Dauermodus ist an (seit {time}).",
+    "Paused until your next message.": "Pausiert bis zu deiner nächsten Nachricht.",
+    "{n} wake pending:": "{n} Weckzeit steht aus:",
+    "{n} wakes pending:": "{n} Weckzeiten stehen aus:",
+    "Next check in {time}.": "Nächste Prüfung in {time}.",
+    "Next check now.": "Nächste Prüfung jetzt.",
+    "About to ask the agent whether the task is finished.": (
+        "Gleich wird die Kreatur gefragt, ob die Aufgabe erledigt ist."
+    ),
+    "Nothing is scheduled.": "Nichts geplant.",
+    "in {time}": "in {time}",
+    "{time} overdue": "seit {time} fällig",
+    "/computer [list] shows the desktops that are kept, /computer reset starts this creature's desktop over, /computer delete <id> removes one": (
+        "/computer [list] zeigt die behaltenen Desktops, /computer reset beginnt den Desktop dieser Kreatur neu, /computer delete <id> entfernt einen"
+    ),
+    "The next use starts a new desktop.": (
+        "Beim nächsten Mal beginnt ein neuer Desktop."
+    ),
+    "No desktop is kept.": "Kein Desktop wird aufbewahrt.",
+    "There is no desktop {name!r}.": "Es gibt keinen Desktop {name!r}.",
+    "{name} is deleted.": "{name} ist gelöscht.",
+    "size unknown": "Größe unbekannt",
+    "session {id}": "Sitzung {id}",
+}

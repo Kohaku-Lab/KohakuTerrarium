@@ -41,6 +41,8 @@ export default {
     "gems.setup.aDay": "about ${usd} a day",
     "gems.setup.wakes": "about {n} wakes a day",
     "gems.setup.costHint": "A guess for {model}, with the sessions it starts. It is no limit.",
+    "gems.setup.costSubscription":
+      "Part of your subscription. The amounts are a guess of what {model} would cost by API, with the sessions it starts.",
     "gems.setup.costUnknown": "The price of this model is not known, so only the wakes are shown.",
     "gems.setup.dotFixed": "Fixed time",
     "gems.setup.dotOwn": "A time it picks itself (example)",
@@ -96,6 +98,8 @@ export default {
     "gems.setup.aDay": "約 {usd} 美元／天",
     "gems.setup.wakes": "每天約醒來 {n} 次",
     "gems.setup.costHint": "照 {model} 估計，包含牠開的工作階段。這不是上限。",
+    "gems.setup.costSubscription":
+      "包含在你的訂閱裡。金額是估計 {model} 以 API 計價的花費，包含牠開的工作階段。",
     "gems.setup.costUnknown": "不知道這個模型的價格，所以只寫醒來的次數。",
     "gems.setup.dotFixed": "固定時間",
     "gems.setup.dotOwn": "牠自己定的（舉例）",
@@ -151,6 +155,8 @@ export default {
     "gems.setup.aDay": "约 {usd} 美元／天",
     "gems.setup.wakes": "每天约醒来 {n} 次",
     "gems.setup.costHint": "按 {model} 估计，包含它开的会话。这不是上限。",
+    "gems.setup.costSubscription":
+      "包含在你的订阅里。金额是估计 {model} 按 API 计价的花费，包含它开的会话。",
     "gems.setup.costUnknown": "不知道这个模型的价格，所以只写醒来的次数。",
     "gems.setup.dotFixed": "固定时间",
     "gems.setup.dotOwn": "它自己定的（举例）",
@@ -209,6 +215,8 @@ export default {
     "gems.setup.wakes": "一日におよそ {n} 回起きる",
     "gems.setup.costHint":
       "{model} での見積もりです。Gem が始めるセッションも含みます。上限ではありません。",
+    "gems.setup.costSubscription":
+      "サブスクリプションに含まれます。金額は {model} を API で使った場合の見積もりで、始めたセッションの分も含みます。",
     "gems.setup.costUnknown": "このモデルの価格がわからないため、起きる回数だけを示しています。",
     "gems.setup.dotFixed": "決まった時刻",
     "gems.setup.dotOwn": "自分で決めた時刻（例）",
@@ -268,6 +276,8 @@ export default {
     "gems.setup.wakes": "하루 약 {n}번 일어남",
     "gems.setup.costHint":
       "{model} 기준 추정치이며 Gem이 시작한 세션도 포함합니다. 한도가 아닙니다.",
+    "gems.setup.costSubscription":
+      "구독에 포함됩니다. 금액은 {model} 모델을 API로 쓸 때의 추정치이며 Gem이 시작한 세션도 포함합니다.",
     "gems.setup.costUnknown": "이 모델의 가격을 알 수 없어 일어나는 횟수만 표시합니다.",
     "gems.setup.dotFixed": "정해진 시간",
     "gems.setup.dotOwn": "스스로 정한 시간 (예)",
@@ -328,6 +338,8 @@ export default {
     "gems.setup.wakes": "wacht etwa {n}-mal am Tag auf",
     "gems.setup.costHint":
       "Geschätzt für {model}, mit den Sitzungen, die es beginnt. Das ist keine Grenze.",
+    "gems.setup.costSubscription":
+      "Teil deines Abos. Die Beträge schätzen, was {model} über die API kosten würde, samt den Sitzungen, die es startet.",
     "gems.setup.costUnknown":
       "Der Preis dieses Modells ist nicht bekannt, darum steht hier nur, wie oft es aufwacht.",
     "gems.setup.dotFixed": "Feste Zeit",

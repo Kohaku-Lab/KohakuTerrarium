@@ -23,11 +23,11 @@ from kohakuterrarium.llm.deferred_provider import (
 from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.packages.resolve import resolve_package_path
-from kohakuterrarium.studio.node.attach.kept_inputs import KeptInput, run_detached
 from kohakuterrarium.studio.setup.connect.choice import described
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.start import practice_folder
 from kohakuterrarium.studio.setup.texts import system_language, text
+from kohakuterrarium.terrarium.creature.kept_inputs import KeptInput, run_detached
 from kohakuterrarium.utils.deferred import deferred_module
 
 run = deferred_module("kohakuterrarium.studio.setup.tutorial.run")

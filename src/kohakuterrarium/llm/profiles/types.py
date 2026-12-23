@@ -44,6 +44,8 @@ class LLMBackend:
     # Whether requests beside each other are fine; ``None``: yes, unless the
     # endpoint is on this machine or a private network.
     parallel: bool | None = None
+    # Whether a subscription pays for the tokens; ``None``: as the provider is known.
+    subscription: bool | None = None
 
     def __post_init__(self) -> None:
         self.api_dialect = validate_api_dialect(
@@ -70,6 +72,8 @@ class LLMBackend:
             data["provider_native_tools"] = list(self.provider_native_tools)
         if self.parallel is not None:
             data["parallel"] = self.parallel
+        if self.subscription is not None:
+            data["subscription"] = self.subscription
         return data
 
     @classmethod
@@ -92,6 +96,7 @@ class LLMBackend:
             provider_native_tools=tools,
             api_dialect=data.get("api_dialect"),
             parallel=_flag(data.get("parallel")),
+            subscription=_flag(data.get("subscription")),
         )
 
 
@@ -259,6 +264,10 @@ class ModelIdentity:
             model=profile.model or None,
             selected_variations=profile.selected_variations,
         )
+
+    def with_model(self, model: str) -> "ModelIdentity":
+        """The same provider with a raw model id, which no preset describes."""
+        return replace(self, preset=None, model=model, selected_variations=None)
 
 
 def model_identity_for(llm: object) -> ModelIdentity:

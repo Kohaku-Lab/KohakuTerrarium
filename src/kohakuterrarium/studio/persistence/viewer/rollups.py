@@ -12,14 +12,19 @@ interrupted sub-agents visible in trace and cost totals.
 from collections.abc import Iterable
 from typing import Any
 
+from kohakuterrarium.llm.cost import COST_FIELDS
 from kohakuterrarium.session.history.replay import dedupe_adjacent_duplicate_events
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.carried import without_carried
+from kohakuterrarium.studio.persistence.viewer.costs import with_costs
 
 # Summary and rollup views must classify the same event types as errors.
 ERROR_EVENT_TYPES = frozenset({"tool_error", "subagent_error", "processing_error"})
 _TOKEN_EVENT_TYPES = frozenset({"token_usage", "turn_token_usage"})
 _SUBAGENT_TOKEN_EVENT_TYPES = frozenset({"subagent_token_usage", "subagent_result"})
+# What ``cost_usd`` does not say: the part a subscription pays, the tokens it
+# pays, and the tokens without a known price.
+COST_NOTES = tuple(name for name in COST_FIELDS if name != "cost_usd")
 _FAILED_FINAL_STATES = frozenset({"error", "interrupted", "cancelled"})
 
 
@@ -37,6 +42,23 @@ def _as_float(value: Any) -> float | None:
         return float(value)
     except (TypeError, ValueError):
         return None
+
+
+def priced_events(events: list[dict]) -> list[dict]:
+    """The events of one agent, each once, with the cost of their tokens."""
+    return with_costs(dedupe_adjacent_duplicate_events(events))
+
+
+def cost_notes(record: dict[str, Any]) -> dict[str, float]:
+    """The cost notes of ``record``, 0 where it has none."""
+    return {name: _as_float(record.get(name)) or 0 for name in COST_NOTES}
+
+
+def _cost_of(record: dict[str, Any]) -> dict[str, Any]:
+    """The cost of ``record``; ``None`` dollars when none of its tokens has a price."""
+    cost, notes = _as_float(record.get("cost_usd")), cost_notes(record)
+    unknown = not cost and notes["unpriced_tokens"]
+    return {"cost_usd": None if unknown else cost, **notes}
 
 
 def _event_turn_index(evt: dict) -> int | None:
@@ -58,6 +80,7 @@ def _empty_row(agent: str, turn_index: int) -> dict[str, Any]:
         "tokens_out": 0,
         "tokens_cached": 0,
         "cost_usd": None,
+        **dict.fromkeys(COST_NOTES, 0),
         "tool_calls": 0,
         "has_error": False,
         "compacted": False,
@@ -96,7 +119,7 @@ def _usage_from_event(evt: dict) -> dict[str, Any]:
         "tokens_out": tokens_out,
         "tokens_cached": _as_int(cached),
         "total_tokens": total,
-        "cost_usd": _as_float(evt.get("cost_usd")),
+        **_cost_of(evt),
     }
 
 
@@ -126,6 +149,7 @@ def _with_usage_fallback(evt: dict, fallback: dict | None) -> dict:
             merged[primary] = other
     if merged.get("cost_usd") is None and fallback.get("cost_usd") is not None:
         merged["cost_usd"] = fallback.get("cost_usd")
+        merged.update(cost_notes(fallback))
     return merged
 
 
@@ -136,6 +160,8 @@ def _add_usage(row: dict, usage: dict[str, Any]) -> None:
     cost = usage.get("cost_usd")
     if cost is not None:
         row["cost_usd"] = float(row["cost_usd"] or 0) + float(cost)
+    for name, value in cost_notes(usage).items():
+        row[name] = (row.get(name) or 0) + value
 
 
 def _is_subagent_token_event(evt: dict) -> bool:
@@ -188,6 +214,7 @@ def _add_usage_bucket(
             "tokens_out": 0,
             "tokens_cached": 0,
             "cost_usd": None,
+            **dict.fromkeys(COST_NOTES, 0),
         },
     )
     _add_usage(bucket, usage)
@@ -355,6 +382,7 @@ def _merge_subagents(
                 "tokens_out": sub.get("tokens_out", 0),
                 "tokens_cached": sub.get("tokens_cached", 0),
                 "cost_usd": sub.get("cost_usd"),
+                **cost_notes(sub),
                 "has_error": bool(sub.get("has_error")),
             }
         )
@@ -366,7 +394,7 @@ def _usage_from_event_for_row(row: dict) -> dict[str, Any]:
         "tokens_in": _as_int(row.get("tokens_in")),
         "tokens_out": _as_int(row.get("tokens_out")),
         "tokens_cached": _as_int(row.get("tokens_cached")),
-        "cost_usd": _as_float(row.get("cost_usd")),
+        **_cost_of(row),
     }
 
 
@@ -379,13 +407,16 @@ def derive_turns_from_events(events: list[dict], agent: str) -> list[dict]:
 
 def _merge_own_rollups(stored: list[dict], derived: list[dict]) -> list[dict]:
     """Keep stored usage while overlaying diagnostics derived from events."""
-    by_turn = {row.get("turn_index"): dict(row) for row in stored}
+    by_turn = {row.get("turn_index"): {**row, **_cost_of(row)} for row in stored}
     for diagnostic in derived:
         turn = diagnostic.get("turn_index")
         row = by_turn.get(turn)
         if row is None:
             by_turn[turn] = dict(diagnostic)
             continue
+        if row.get("cost_usd") is None:
+            row["cost_usd"] = diagnostic.get("cost_usd")
+            row.update(cost_notes(diagnostic))
         row["tool_calls"] = max(
             _as_int(row.get("tool_calls")), _as_int(diagnostic.get("tool_calls"))
         )
@@ -394,6 +425,10 @@ def _merge_own_rollups(stored: list[dict], derived: list[dict]) -> list[dict]:
         for field in ("started_at", "ended_at"):
             if row.get(field) is None and diagnostic.get(field) is not None:
                 row[field] = diagnostic[field]
+    for row in by_turn.values():
+        if row["cost_usd"] is None:
+            tokens = _as_int(row.get("tokens_in")) + _as_int(row.get("tokens_out"))
+            row["unpriced_tokens"] = row["unpriced_tokens"] or tokens
     return sorted(by_turn.values(), key=lambda row: _as_int(row.get("turn_index")))
 
 
@@ -409,13 +444,13 @@ def _own_rollups_or_derived(
     store: SessionStore, agent: str, events: list[dict] | None = None
 ) -> list[dict]:
     if events is None:
-        events = dedupe_adjacent_duplicate_events(store.get_events(agent))
+        events = priced_events(store.get_events(agent))
     return _own_rollups_from_events(agent, events, store.list_turn_rollups(agent))
 
 
 def rollups_or_derived(store: SessionStore, agent: str) -> list[dict]:
     """Return full turn rows for ``agent`` including sub-agent tokens."""
-    events = dedupe_adjacent_duplicate_events(store.get_events(agent))
+    events = priced_events(store.get_events(agent))
     own_rows = _own_rollups_or_derived(store, agent, events)
     sub_rows = derive_subagent_turns_from_events(events, agent)
     return _merge_subagents(own_rows, sub_rows, agent)
@@ -456,6 +491,7 @@ def _empty_aggregate(turn_index: int) -> dict:
         "tokens_out": 0,
         "tokens_cached": 0,
         "cost_usd": None,
+        **dict.fromkeys(COST_NOTES, 0),
         "tool_calls": 0,
         "has_error": False,
         "compacted": False,
@@ -474,7 +510,7 @@ def _iter_rollup_contributions_from_events(
 
 
 def _iter_rollup_contributions(store: SessionStore, name: str, kind: str):
-    events = dedupe_adjacent_duplicate_events(store.get_events(name))
+    events = priced_events(store.get_events(name))
     stored = store.list_turn_rollups(name)
     yield from _iter_rollup_contributions_from_events(name, kind, events, stored)
 
@@ -500,6 +536,9 @@ def _aggregate_rollup_contributions(
         agg["tokens_out"] += tout
         agg["tokens_cached"] += tcached
         agg["tool_calls"] += tcalls
+        notes = cost_notes(row)
+        for note, value in notes.items():
+            agg[note] += value
         cost = row.get("cost_usd")
         if cost is not None:
             try:
@@ -524,6 +563,7 @@ def _aggregate_rollup_contributions(
                 "tokens_out": tout,
                 "tokens_cached": tcached,
                 "cost_usd": cost,
+                **notes,
                 "tool_calls": tcalls,
             }
         )
@@ -539,6 +579,48 @@ def aggregate_turn_rollups(store: SessionStore) -> list[dict]:
     )
 
 
+def _saved_cost(row: dict) -> dict[str, Any]:
+    """The cost a saved turn row names, or ``{}``."""
+    cost = _cost_of(row)
+    return {} if cost["cost_usd"] is None else cost
+
+
+def subagent_total_usage(events: list[dict]) -> dict[str, Any]:
+    """Usage of the sub-agents of one creature.
+
+    The snapshots of a job collapse to the one with the highest total.
+    """
+    latest: dict[str, dict] = {}
+    anonymous: list[dict] = []
+    for evt in filter(_is_subagent_token_event, events):
+        usage = _usage_from_event(evt)
+        job_id = str(evt.get("job_id") or "")
+        if not job_id:
+            anonymous.append(usage)
+        elif (
+            job_id not in latest
+            or usage["total_tokens"] >= latest[job_id]["total_tokens"]
+        ):
+            latest[job_id] = usage
+    total = no_usage()
+    for usage in [*latest.values(), *anonymous]:
+        _add_usage(total, usage)
+    return total
+
+
+def usage_totals(usage: dict[str, Any]) -> dict[str, Any]:
+    """Tokens and cost in the shape of ``totals``."""
+    return {
+        "tokens": {
+            "prompt": usage["tokens_in"],
+            "completion": usage["tokens_out"],
+            "cached": usage["tokens_cached"],
+        },
+        "cost_usd": usage["cost_usd"],
+        **cost_notes(usage),
+    }
+
+
 def _creature_total_usage(events: list[dict], rollups: list[dict]) -> dict[str, Any]:
     """Return turn-agnostic creature and sub-agent usage.
 
@@ -546,12 +628,10 @@ def _creature_total_usage(events: list[dict], rollups: list[dict]) -> dict[str, 
     must remain in a turn-less bucket. ``turn_token_usage`` takes precedence
     over per-call usage within each bucket. Sub-agent snapshots collapse once
     by ``job_id`` across all buckets, using the highest cumulative total.
-    Parent cost comes from rollups because parent events do not carry it.
+    A turn whose events have no known cost takes the one of its rollup.
     """
     turn_usage: dict[int, dict] = {}
     call_usage: dict[int, dict] = {}
-    subagent_latest: dict[str, dict] = {}
-    anonymous: list[dict] = []
 
     for evt in events:
         etype = evt.get("type")
@@ -563,27 +643,28 @@ def _creature_total_usage(events: list[dict], rollups: list[dict]) -> dict[str, 
             _add_usage_bucket(
                 call_usage, _event_turn_index(evt) or 0, _usage_from_event(evt)
             )
-        elif etype in _SUBAGENT_TOKEN_EVENT_TYPES:
-            job_id = str(evt.get("job_id") or "")
-            if not job_id:
-                anonymous.append(evt)
-                continue
-            previous = subagent_latest.get(job_id)
-            if previous is None or _usage_from_event(evt).get(
-                "total_tokens", 0
-            ) >= _usage_from_event(previous).get("total_tokens", 0):
-                subagent_latest[job_id] = evt
 
-    total = {"tokens_in": 0, "tokens_out": 0, "tokens_cached": 0, "cost_usd": None}
+    total = no_usage()
+    saved = {row.get("turn_index"): _saved_cost(row) for row in rollups}
     for bucket in set(turn_usage) | set(call_usage):
-        _add_usage(total, turn_usage.get(bucket) or call_usage.get(bucket))
-    for row in rollups:
-        cost = _as_float(row.get("cost_usd"))
-        if cost is not None:
-            total["cost_usd"] = float(total["cost_usd"] or 0) + cost
-    for evt in list(subagent_latest.values()) + anonymous:
-        _add_usage(total, _usage_from_event(evt))
+        usage = turn_usage.get(bucket) or call_usage.get(bucket)
+        cost = saved.pop(bucket, {})
+        _add_usage(total, {**usage, **cost} if usage["cost_usd"] is None else usage)
+    for cost in saved.values():
+        _add_usage(total, cost)
+    _add_usage(total, subagent_total_usage(events))
     return total
+
+
+def no_usage() -> dict[str, Any]:
+    """Usage before any token; ``cost_usd`` is ``None`` until one has a price."""
+    return {
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "tokens_cached": 0,
+        "cost_usd": None,
+        **dict.fromkeys(COST_NOTES, 0),
+    }
 
 
 def graph_total_usage(store: SessionStore) -> dict[str, Any]:
@@ -593,8 +674,8 @@ def graph_total_usage(store: SessionStore) -> dict[str, Any]:
     sub-agent job once across all turns. When every creature is user-driven,
     the result matches the turn-bucketed aggregate.
     """
-    total = {"tokens_in": 0, "tokens_out": 0, "tokens_cached": 0, "cost_usd": None}
+    total = no_usage()
     for name, _kind in list_agent_namespaces(store):
-        events = dedupe_adjacent_duplicate_events(store.get_events(name))
+        events = priced_events(store.get_events(name))
         _add_usage(total, _creature_total_usage(events, store.list_turn_rollups(name)))
     return total

@@ -4,14 +4,13 @@ import asyncio
 import base64
 from collections.abc import Callable
 from functools import partial
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.tools.arguments import ArgumentError
 from kohakuterrarium.computer.access import ComputerAccess, computer_access
 from kohakuterrarium.computer.errors import ComputerError
 from kohakuterrarium.computer.pictures import enlarged, fitted
 from kohakuterrarium.computer.places.protocol import Region
-from kohakuterrarium.computer.session import ComputerSession, Look
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -22,6 +21,9 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.modules.tool.media_policy import METADATA_KEY, MediaPolicy
 from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.computer.session import ComputerSession, Look
 
 logger = get_logger(__name__)
 
@@ -72,7 +74,7 @@ class ComputerTool(BaseTool):
 
     async def work(
         self,
-        session: ComputerSession,
+        session: "ComputerSession",
         args: dict[str, Any],
         sees: bool,
         on_wait: Callable[[bool], None],
@@ -131,7 +133,7 @@ class ComputerTool(BaseTool):
     async def answer(
         self,
         lines: list[str],
-        look: Look,
+        look: "Look",
         sees: bool,
         *,
         extra: list[tuple[str, bytes, Region | None]] | None = None,
@@ -154,12 +156,14 @@ class ComputerTool(BaseTool):
         )
 
 
-def _in_words(look: Look) -> list[str]:
+def _in_words(look: "Look") -> list[str]:
     width, height = look.size
     lines = [f"Screen {width}x{height}."]
     if look.region is not None:
         x, y, part_w, part_h = look.region
         lines = [f"Region [{x}, {y}, {part_w}, {part_h}] of a {width}x{height} screen."]
+    if look.note:
+        lines.append(look.note)
     if look.windows:
         lines.append("Windows, the front one last:")
         lines += [

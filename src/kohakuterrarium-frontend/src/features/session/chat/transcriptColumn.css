@@ -1,0 +1,14 @@
+/* The messages of a transcript as one centered reading column, at most `--kt-v2-read-width` wide. */
+.kt-v2-transcript :deep(.chat-messages-viewport) {
+  container-type: size;
+}
+.kt-v2-transcript :deep(.kt-conversation-list) {
+  width: 100%;
+  max-width: var(--kt-v2-read-width);
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+.kt-v2-transcript :deep(.kt-transcript-viewport) {
+  padding-bottom: 1rem;
+  scroll-padding-bottom: 1rem;
+}

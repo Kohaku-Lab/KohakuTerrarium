@@ -64,6 +64,10 @@ class DriveDeliverySink(Protocol):
         """Take back a delivery whose turn has not begun; ``False`` when it has."""
         ...
 
+    def takes_deliveries(self, creature_id: str) -> bool:
+        """Whether the creature would take one now. A sink may leave this out."""
+        ...
+
     def has_queued_foreign_work(self, creature_id: str) -> bool: ...
 
 

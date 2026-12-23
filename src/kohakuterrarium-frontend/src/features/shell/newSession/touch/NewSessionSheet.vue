@@ -21,7 +21,7 @@
     <div class="kt-v2-line mt-3 border-t">
       <label v-if="naming" class="min-h-[52px] flex items-center gap-3 px-4">
         <span class="shrink-0 text-sm text-warm-600 dark:text-warm-400">{{ t("lab.new.name") }}</span>
-        <input ref="nameEl" v-model="name" class="kt-v2-edge kt-v2-panel flex-1 min-w-0 h-11 px-3 rounded-xl border text-base text-warm-800 dark:text-warm-100 placeholder-warm-400 focus:outline-none focus:border-iolite" :placeholder="namePlaceholder" :disabled="starting" data-test="new-name" />
+        <input ref="nameEl" v-model="name" class="kt-v2-edge kt-v2-panel flex-1 min-w-0 h-11 px-3 rounded-xl border text-base text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite" :placeholder="namePlaceholder" :disabled="starting" data-test="new-name" />
       </label>
       <button v-else type="button" :class="ROW" :disabled="starting" data-test="new-name-row" @click="rename">
         <span class="i-carbon-edit text-[17px] text-warm-500 shrink-0" /><span class="shrink-0">{{ t("lab.new.name") }}</span

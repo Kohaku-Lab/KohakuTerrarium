@@ -11,7 +11,7 @@ from typing import Any
 
 from kohakuterrarium.errors import ProviderMissingError
 from kohakuterrarium.llm.dialect import configured_api_dialect, validate_api_dialect
-from kohakuterrarium.llm.demo.profile import demo_profile, is_demo
+from kohakuterrarium.llm.demo.profile import is_demo
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles.api_keys import KEYS_PATH as KEYS_PATH
 from kohakuterrarium.llm.profiles.api_keys import KT_DIR as KT_DIR
@@ -88,7 +88,10 @@ from kohakuterrarium.llm.profiles.variations import (
     normalize_variation_selections,
     parse_variation_selector,
 )
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+demo_profile = deferred("kohakuterrarium.llm.demo.profile:demo_profile")
 
 logger = get_logger(__name__)
 
@@ -110,6 +113,8 @@ def save_backend(backend: LLMBackend, *, preserve_api_dialect: bool = False) -> 
         backend = replace(backend, api_dialect=previous.api_dialect)
     if backend.parallel is None and previous:
         backend = replace(backend, parallel=previous.parallel)
+    if backend.subscription is None and previous:
+        backend = replace(backend, subscription=previous.subscription)
     presets = load_presets(include_remote=False)
     backends[backend.name] = backend
     _save_yaml(

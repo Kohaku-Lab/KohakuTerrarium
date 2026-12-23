@@ -7,10 +7,11 @@ import time
 from typing import Any
 from urllib.parse import urlsplit
 
-import httpx
-
 from kohakuterrarium.builtins.tools.web.search_types import SearchResponse
 from kohakuterrarium.llm.profiles.api_keys import get_api_key
+from kohakuterrarium.utils.deferred import deferred_module
+
+httpx = deferred_module("httpx")
 
 DEEPSEEK_HOST = "api.deepseek.com"
 BASE_URL = f"https://{DEEPSEEK_HOST}/v1/tools"

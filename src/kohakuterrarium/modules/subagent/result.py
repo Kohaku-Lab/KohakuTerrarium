@@ -78,6 +78,8 @@ class SubAgentResult:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     cached_tokens: int = 0
+    # What the tokens cost, in the shape of ``llm.cost``.
+    cost: dict[str, float] = field(default_factory=dict)
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def truncated(self, max_chars: int = 2000) -> str:

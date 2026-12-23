@@ -12,7 +12,11 @@ from kohakuterrarium.builtins.ktui.pages.work.goals import _history
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives, view_of
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.remote_parts import RemoteChannel
-from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature, RemoteEngine
+from kohakuterrarium.builtins.ktui.remote_proxies import (
+    RemoteAgent,
+    RemoteCreature,
+    RemoteEngine,
+)
 from kohakuterrarium.terrarium.drive.requests import DrivePatch
 
 
@@ -158,6 +162,20 @@ def test_a_creature_in_a_server_says_what_it_may_spawn():
     assert growth(creature) is None, "limits of another kind"
     creature.update({"creature_id": "c"})
     assert growth(creature) is None, "a server that does not say"
+
+
+async def test_a_command_is_answered_in_the_language_of_the_computer(monkeypatch):
+    monkeypatch.setenv("LC_ALL", "ko_KR.UTF-8")
+    session = SimpleNamespace(
+        post=AsyncMock(return_value={"output": "ok"}), refresh_creatures=AsyncMock()
+    )
+    agent = RemoteAgent.__new__(RemoteAgent)
+    agent.session, agent._path = session, lambda route: route
+    result = await agent._try_slash_command_text("/status now")
+    assert result.output == "ok"
+    session.post.assert_awaited_once_with(
+        "command", {"command": "status", "args": "now", "language": "ko"}
+    )
 
 
 async def test_a_channel_message_names_the_machines_that_do_not_have_it():

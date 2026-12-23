@@ -13,7 +13,7 @@ import { computed } from "vue"
 
 import { formatTokens } from "@/features/session/model/settings/settingsModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { useUsage } from "@/features/session/model/status/useUsage"
+import { useContextFill } from "@/features/session/model/status/useUsage"
 import { useV2T } from "@/features/session/model/v2Strings"
 
 /**
@@ -31,7 +31,7 @@ const TONE = {
 const props = defineProps({ tabKey: { type: String, default: null } })
 const t = useV2T()
 const session = useSessionV2()
-const { activeContext: row } = useUsage(session, () => props.tabKey)
+const { activeContext: row } = useContextFill(session, () => props.tabKey)
 
 const title = computed(() => {
   const r = row.value

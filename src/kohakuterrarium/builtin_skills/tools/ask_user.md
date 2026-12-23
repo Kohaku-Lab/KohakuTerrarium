@@ -21,6 +21,6 @@ Puts a question to the user and blocks until they answer.
 
 ## Behavior
 
-- With no interactive output attached, the call returns a no-responder note
-  immediately instead of blocking forever.
+- Where no user can answer, the call returns a no-responder note at once. In a KT
+  server the question waits for the user, also while no page is open.
 - The wait is unbounded unless `timeout_s` is set.

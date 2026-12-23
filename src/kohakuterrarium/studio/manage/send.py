@@ -8,6 +8,7 @@ from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.targets import (
+    Target,
     Targets,
     running,
     session_name,
@@ -42,6 +43,9 @@ async def send(
     posted = book.post(to, text, files)
     if posted is not None:
         return posted
+    answers = str(args.get("reply_to") or "").strip().removeprefix("#")
+    if answers and "/#" not in to:
+        raise InvalidRequestError("Only a message of a channel is answered by its id")
     if files:
         raise InvalidRequestError(
             "Files go to the user or a chat app. To a creature, write their paths"
@@ -74,10 +78,18 @@ async def send(
     title = running(service).get(target.session_id, "")
     did = {"do": "wrote", "session": target.name, "title": title, "text": text}
     if target.channel:
-        await topology.send_to_channel(
-            service, target.session_id, target.channel, text, sender=caller.name
+        sent = await topology.send_to_channel(
+            service,
+            target.session_id,
+            target.channel,
+            text,
+            sender=caller.name,
+            reply_to=answers or None,
         )
-        return Outcome(f"Sent to #{target.channel} in {target.name}.", did=did)
+        said = f"Sent to #{target.channel} in {target.name}."
+        if answers and not await _quotes(service, target, sent.message_id):
+            said += f" It quotes nothing: there is no message #{answers}."
+        return Outcome(said, did=did)
     creature = target.creature
     asks = question_of(creature)
     busy = (creature.turn_status() or {}).get("state") == "running"
@@ -91,6 +103,12 @@ async def send(
     when = "reads it during its current turn" if busy else "has it"
     answer = f"{creature.name} in {target.name} {when}."
     return Outcome(f"{answer} {WOKEN}" if hears else answer, did=did)
+
+
+async def _quotes(service: Any, target: Target, message_id: str) -> bool:
+    """Whether the message just sent found the one it answers."""
+    rows = await service.channel_history(target.session_id, target.channel, limit=20)
+    return any(r["message_id"] == message_id and r.get("quote") for r in rows)
 
 
 async def speak(

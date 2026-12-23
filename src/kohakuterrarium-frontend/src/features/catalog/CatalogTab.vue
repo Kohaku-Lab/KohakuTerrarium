@@ -126,12 +126,13 @@ import { packageName } from "@/features/catalog/packageName"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
-import { useStudioWorkspace } from "@/features/studio/app/useStudioWorkspace"
+import { useStudioWorkspace } from "@/features/shell/rail/useOpenStudio"
 import { packagesAPI, registryAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { relativeTime } from "@/platform/time/relativeTime"
 
-const props = defineProps({ initialTab: { type: String, default: "browse" } })
+// ``tabRequest`` counts how often ``initialTab`` was asked for again.
+const props = defineProps({ initialTab: { type: String, default: "browse" }, tabRequest: { type: Number, default: 0 } })
 
 const { t, locale } = useI18n()
 const auth = useAuthStore()
@@ -139,6 +140,10 @@ const marketplace = useMarketplaceStore()
 const { openWorkspace } = useStudioWorkspace()
 
 const activeTab = ref(["browse", "installed", "modules", "pearls"].includes(props.initialTab) ? props.initialTab : "browse")
+watch(
+  () => props.tabRequest,
+  () => (activeTab.value = props.initialTab),
+)
 const modulesEl = ref(null)
 const moduleCount = ref(null)
 const pearlsEl = ref(null)

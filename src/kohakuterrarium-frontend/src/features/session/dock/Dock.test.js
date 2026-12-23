@@ -8,7 +8,10 @@ vi.mock("@/features/session/model/useSessionDrives", () => ({
 }))
 vi.mock("@/features/session/model/status/useUsage", async () => {
   const { ref } = await import("vue")
-  return { useUsage: () => ({ totalTokens: ref(0), activeContext: ref(null) }) }
+  return {
+    useUsage: () => ({ totalTokens: ref(0) }),
+    useContextFill: () => ({ activeContext: ref(null) }),
+  }
 })
 
 import Dock from "./Dock.vue"

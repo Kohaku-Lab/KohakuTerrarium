@@ -420,7 +420,7 @@ channels (e.g. a Discord webhook).
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `type` | str | `"stdout"` | `stdout`, `stdout_prefixed`, `console_tts`, `dummy_tts`, `tui`, `custom`, `package`. |
+| `type` | str | `"stdout"` | `stdout`, `stdout_prefixed`, `console_tts`, `dummy_tts`, `tui`, `none`, `custom`, `package`. `none` prints nothing: what the creature asks waits for you in a server (`kt serve`, the app), and `kt run` goes on without an answer. |
 | `module` | str | (none) | For `custom`/`package` output modules. |
 | `class` | str | (none) | Class to instantiate. YAML key is `class`; the loader stores it on the `class_name` dataclass attribute. |
 | `options` | dict | `{}` | Module-specific options. |
@@ -1120,6 +1120,7 @@ backends:
     api_key_env: str
     provider_name: str                  # compatibility identity for native tools
     provider_native_tools: [str, ...]   # auto-injected native tools this backend serves
+    subscription: true | false          # set when a flat plan pays for the tokens
 
 presets:
   <preset-name>:

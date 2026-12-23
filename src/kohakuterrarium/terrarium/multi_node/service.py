@@ -22,7 +22,7 @@ node owns the creature (chat) or fan out across all nodes
 """
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Collection
 from typing import Any
 
 from kohakuterrarium.core.channel import generate_message_id
@@ -322,12 +322,14 @@ class MultiNodeTerrariumService(
     # Global reads — fan out across workers, then union.
     # ------------------------------------------------------------------
 
-    async def list_creatures(self) -> tuple[CreatureInfo, ...]:
-        """Fan out across workers in parallel; merge prior cache on failure.
+    async def list_creatures(
+        self, *, nodes: Collection[str] | None = None
+    ) -> tuple[CreatureInfo, ...]:
+        """The creatures of every node, or of ``nodes`` alone.
 
         Thin delegator to :func:`multi_node_routing.list_creatures_fanout`.
         """
-        return await list_creatures_fanout(self)
+        return await list_creatures_fanout(self, nodes)
 
     async def list_graphs(self) -> tuple[GraphTopology, ...]:
         results: list[GraphTopology] = []
@@ -441,13 +443,17 @@ class MultiNodeTerrariumService(
             self._creature_name_cache.setdefault(config_name, set()).add(identity)
         self._record.add_creature(on_node, info)
 
-    async def remove_creature(self, creature_id: str, *, subtree: bool = False) -> None:
-        if await self.group.remove(creature_id, subtree=subtree):
-            return
+    async def remove_creature(
+        self, creature_id: str, *, subtree: bool = False
+    ) -> list[dict[str, str]]:
+        waiting = await self.group.remove(creature_id, subtree=subtree)
+        if waiting is not None:
+            return waiting
         await self._route_per_creature(
             creature_id, lambda svc: svc.remove_creature(creature_id, subtree=subtree)
         )
         self.forget_creature(creature_id)
+        return []
 
     def forget_creature(self, creature_id: str) -> None:
         """Drop what is known of a creature that was removed."""

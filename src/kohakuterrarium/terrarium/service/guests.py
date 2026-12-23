@@ -3,13 +3,13 @@
 from typing import Any, Protocol
 
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.terrarium.guest.requests import handle
-from kohakuterrarium.terrarium.guest.seat import (
-    follow_limits,
-    record_of,
-    seat_of,
-    take_seat,
-)
+from kohakuterrarium.utils.deferred import deferred
+
+handle = deferred("kohakuterrarium.terrarium.guest.requests:handle")
+follow_limits = deferred("kohakuterrarium.terrarium.guest.seat:follow_limits")
+record_of = deferred("kohakuterrarium.terrarium.guest.seat:record_of")
+seat_of = deferred("kohakuterrarium.terrarium.guest.seat:seat_of")
+take_seat = deferred("kohakuterrarium.terrarium.guest.seat:take_seat")
 
 
 class GuestServiceProtocol(Protocol):

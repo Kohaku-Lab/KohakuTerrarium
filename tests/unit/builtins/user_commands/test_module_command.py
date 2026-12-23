@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 import kohakuterrarium as kt
+from kohakuterrarium.builtins.command_words import ENGLISH
 from kohakuterrarium.builtins.user_commands import module as module_command
 from kohakuterrarium.core.config.types import (
     AgentConfig,
@@ -69,15 +70,17 @@ class TestOrdinaryToolModuleCommand:
         module = module_command._inventory(agent)[0]
 
         assert module["type"] == "tool"
-        rendered = module_command._render_show_module(module)
+        rendered = module_command._render_show_module(ENGLISH, module)
         assert "tool/web_search" in rendered
         assert "deepseek — configure key" in rendered
 
     def test_set_and_reset_route_through_tool_options(self):
         agent = _agent()
 
-        changed = module_command._do_set(agent, ["web_search", "backend", "deepseek"])
-        reset = module_command._do_reset(agent, ["web_search"])
+        changed = module_command._do_set(
+            ENGLISH, agent, ["web_search", "backend", "deepseek"]
+        )
+        reset = module_command._do_reset(ENGLISH, agent, ["web_search"])
 
         assert "deepseek" in changed.output
         assert "tool/web_search" in reset.output

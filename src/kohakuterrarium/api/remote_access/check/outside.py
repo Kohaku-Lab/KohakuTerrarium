@@ -8,9 +8,10 @@ import secrets
 from collections.abc import Callable
 from typing import Literal
 
-import httpx
-
 from kohakuterrarium.api.remote_access.entrance.gate import CHECK_HEADER, PROOF_HEADER
+from kohakuterrarium.utils.deferred import deferred_module
+
+httpx = deferred_module("httpx")
 
 Outcome = Literal["blocked", "open", "unreachable"]
 
@@ -38,7 +39,7 @@ _VISITOR = {
 async def try_to_get_in(
     origin: str,
     proof: Callable[[str], str],
-    transport: httpx.AsyncBaseTransport | None = None,
+    transport: "httpx.AsyncBaseTransport | None" = None,
 ) -> Outcome:
     """How the address answers somebody who is not paired."""
     outcomes = []
@@ -56,7 +57,7 @@ async def try_to_get_in(
 
 
 async def _attempt(
-    client: httpx.AsyncClient,
+    client: "httpx.AsyncClient",
     url: str,
     headers: dict[str, str],
     proof: Callable[[str], str],

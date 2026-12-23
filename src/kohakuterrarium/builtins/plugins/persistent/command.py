@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
@@ -9,7 +10,7 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandResult,
 )
 
-_USAGE = "usage: /persistent [on|off|status]"
+_USAGE = "/persistent [on|off|status]"
 
 
 class PersistentCommand(BaseUserCommand):
@@ -28,12 +29,13 @@ class PersistentCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         match (args or "").strip().lower():
             case "on":
-                return UserCommandResult(output=self._plugin.set_mode(True))
+                return UserCommandResult(output=self._plugin.set_mode(True, say))
             case "off":
-                return UserCommandResult(output=self._plugin.set_mode(False))
+                return UserCommandResult(output=self._plugin.set_mode(False, say))
             case "" | "status":
-                return UserCommandResult(output=self._plugin.status())
+                return UserCommandResult(output=self._plugin.status(say))
             case _:
-                return UserCommandResult(error=_USAGE)
+                return UserCommandResult(error=say.usage(_USAGE))

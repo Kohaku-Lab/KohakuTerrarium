@@ -1,5 +1,6 @@
 """Regenerate the last assistant response with the current agent settings."""
 
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -19,8 +20,9 @@ class RegenCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         if not context.agent:
-            return UserCommandResult(error="No agent context.")
+            return UserCommandResult(error=say("No agent context."))
         await context.wake_for_rerun()
         await context.agent.regenerate_last_response()
-        return UserCommandResult(output="Regenerating last response...")
+        return UserCommandResult(output=say("Regenerating last response..."))

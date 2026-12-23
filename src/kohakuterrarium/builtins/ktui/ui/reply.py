@@ -22,6 +22,7 @@ from kohakutui.ui import Markdown, Node, Stack, Text
 from kohakuterrarium.builtins.kt_ui.inline_state import block_hash
 from kohakuterrarium.builtins.kt_ui.markup_lex import IMPLICIT_COMPONENTS, split_message
 from kohakuterrarium.builtins.ktui.ui.block import BlockView, UiContext
+from kohakuterrarium.utils.page_links import links_as_words
 
 # a line that opens a block, or may still grow into one
 _TAGS = ("ui", *IMPLICIT_COMPONENTS)
@@ -61,7 +62,8 @@ class _MarkdownView:
         self.shown = ""
 
     def update(self, text: str, final: bool) -> None:
-        target = text if final else _safe_prefix(text)
+        safe = text if final else _safe_prefix(text)
+        target = links_as_words(safe, final=final)
         if target.startswith(self.shown):
             if len(target) > len(self.shown):
                 self.node.append(target[len(self.shown) :])

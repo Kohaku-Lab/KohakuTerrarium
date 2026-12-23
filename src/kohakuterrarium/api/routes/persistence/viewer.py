@@ -32,9 +32,11 @@ from kohakuterrarium.api.routes.persistence.cluster_merge import (
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.studio.persistence.viewer.timeline import merge_timeline_payloads
-from kohakuterrarium.studio.persistence.viewer.views import read_view
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.deferred import deferred
+
+read_view = deferred("kohakuterrarium.studio.persistence.viewer.views:read_view")
 
 router = APIRouter()
 

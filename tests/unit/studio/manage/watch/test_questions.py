@@ -90,7 +90,7 @@ async def test_a_gem_that_prints_nowhere_asks_too(life, tmp_path):
 
 
 async def test_a_session_of_the_user_does_not_wait_for_nobody(life, claude):
-    """No manager answers there, so an unseen creature goes on by itself."""
+    """No manager answers there; without a server an unseen creature goes on alone."""
     mine = await life.creature("helper", "Mine")
     await agent_toggle_plugin(mine.agent, "permgate", False)
     send_direct(mine, "ask first", sender="user", kind="test")

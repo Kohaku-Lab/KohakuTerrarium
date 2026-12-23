@@ -7,7 +7,6 @@ from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.events import create_creature_output_event
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.external.guest import TO_USER, guest_says
 from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
 from kohakuterrarium.terrarium.graph.identity import (
@@ -19,11 +18,14 @@ from kohakuterrarium.terrarium.tools.context import GroupContext
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
 from kohakuterrarium.terrarium.tools.permission import join_refusal
 from kohakuterrarium.terrarium.wiring.output import inbound_notice
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.creature.host import Creature
     from kohakuterrarium.terrarium.engine.engine import Terrarium
+
+guests = deferred_module("kohakuterrarium.external.guest")
 
 logger = get_logger(__name__)
 
@@ -57,9 +59,9 @@ async def send(
     if reply_to:
         raise InvalidRequestError("Only a message of a channel is answered by its id.")
     name = to.removeprefix("@")
-    if name == TO_USER:
-        message_id = _record(guest, TO_USER, text)
-        await guest.agent._process_event(guest_says(text))
+    if name == guests.TO_USER:
+        message_id = _record(guest, guests.TO_USER, text)
+        await guest.agent._process_event(guests.guest_says(text))
         return {"id": message_id, "to": "user"}
     return await _to_creature(engine, guest, name, text, ask=ask)
 
@@ -72,7 +74,7 @@ def _record(guest: "Creature", to: str, text: str) -> str:
 
 async def _show(guest: "Creature", to: str, text: str) -> None:
     """Show in the guest's own chat what it sent elsewhere."""
-    await guest.agent._process_event(guest_says(f"{to} {text}", to=to))
+    await guest.agent._process_event(guests.guest_says(f"{to} {text}", to=to))
 
 
 def find_channel(engine: "Terrarium", guest: "Creature", channel: str) -> None:

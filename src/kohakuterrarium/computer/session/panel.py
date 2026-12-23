@@ -117,7 +117,8 @@ class Panel:
             "type": "state",
             "place": self._session.place.id,
             "running": self._session.running,
-            "size": list(self._session.size or ()),
+            # the screen may be turned while the creature does not look
+            "size": list((self._viewer or self._session).size or ()),
             **self._session.control.state(),
         }
         if error:

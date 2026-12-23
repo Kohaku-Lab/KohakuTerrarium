@@ -330,7 +330,8 @@ on its own team: itself, the creatures it spawned, and the ones they spawned. A
 [privileged node](../concepts/glossary.md#privileged-node) uses them on the
 whole graph, except on other privileged nodes. The full rules are in
 [privileged node](../concepts/multi-agent/privileged-node.md#who-may-do-what).
-They reach members on other machines too; one that is away is not changed.
+They reach members on other machines too. While a machine is away its members and
+channels can be removed, which it does when it is back; nothing else is changed there.
 
 - **`send_channel`**: Broadcast a message to a channel the caller is
   wired to send on. A privileged creature sends on every channel of its group,
@@ -464,6 +465,10 @@ Slash commands, in `src/kohakuterrarium/builtins/user_commands/`. They act on th
 creature you are talking to. Plugins and packages add more, such as
 [`/goal`](../guides/goal.md); [ktui](../guides/ktui.md#commands) has some of its own.
 
+They answer in the language of the web page, or in a terminal in that of the computer
+(`LC_ALL`, `LC_MESSAGES`, `LANG`): English, Traditional and Simplified Chinese,
+Japanese, German or Korean. `LC_ALL=en_US.UTF-8` gives English answers.
+
 | Command | Aliases | Purpose |
 |---|---|---|
 | `/help` | `/h`, `/?` | List commands. |
@@ -473,6 +478,7 @@ creature you are talking to. Plugins and packages add more, such as
 | `/clear` | | Clear the conversation. The session log keeps the history. |
 | `/compact` | | Compact the context now. |
 | `/regen` | `/regenerate`, `/retry` | Answer the last turn again, as a new branch. |
+| `/unsent [send\|drop] [number]` | | List the messages that were not sent, send them or drop them. Without a number it is all of them. |
 | `/edit <message_index> <new content>` | | Edit a past user message and run again from there, as a new branch. |
 | `/branch [<turn> <branch_id>\|latest]` | `/br` | List the branches of a turn or choose one. New messages and a resumed session go on from the chosen branch. |
 | `/fork [event_id] [--name name]` | | Copy the session into a new `.kohakutr` file. The current one does not change. |
