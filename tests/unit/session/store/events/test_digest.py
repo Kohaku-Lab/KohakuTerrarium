@@ -301,6 +301,7 @@ def _state(digest: EventDigest) -> tuple:
         digest.jobs,
         digest.compacts,
         digest.pearls,
+        digest.questions,
         digest.apps,
         digest.calls,
         digest.maxima,
@@ -341,6 +342,39 @@ def test_persisted_digest_reloads_and_folds_only_the_new_tail(monkeypatch, tmp_p
         for seq, event in enumerate(store.get_events("a")):
             real(expected, seq, event)
         assert _state(store.event_digest("a")) == _state(expected)
+    finally:
+        store.close()
+
+
+def test_open_questions_survive_the_stored_digest(monkeypatch, tmp_path):
+    monkeypatch.setattr(digest_store, "PERSIST_MIN_EVENTS", 10)
+    path = tmp_path / "s.kohakutr"
+    store = SessionStore(path)
+    _fill(store, turns=10)
+    for name, renderer in (
+        ("open", "kt.confirm"),
+        ("answered", "kt.card"),
+        ("page", "kt.ui"),
+    ):
+        row = {"widget_id": name, "renderer": renderer, "interactive": True}
+        store.append_event("a", "widget", row)
+    store.append_event("a", "widget_close", {"widget_id": "answered"})
+    assert store.open_questions("a") == ["open"]
+    store.close()
+
+    store = SessionStore(path)
+    folded = []
+    real = EventDigest.fold
+    monkeypatch.setattr(
+        EventDigest,
+        "fold",
+        lambda self, seq, e: (folded.append(seq), real(self, seq, e))[1],
+    )
+    try:
+        assert store.open_questions("a") == ["open"]
+        assert folded == []
+        store.append_event("a", "widget_close", {"widget_id": "open"})
+        assert store.open_questions("a") == []
     finally:
         store.close()
 
