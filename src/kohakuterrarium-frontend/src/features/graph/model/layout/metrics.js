@@ -172,9 +172,14 @@ export function inkLength(segments) {
 /**
  * Measure a drawing. `boxes`: Map id → {x, y, width, height};
  * `routes`: array of {id, source, target, points}; `aspect`: viewport width / height;
- * `labelHits`: label collisions (see layout/labels.js), weighed like an edge through a node.
+ * `labelHits`: label collisions (see layout/labels.js), weighed like an edge through a node;
+ * `through`: an edge counts as crossing the two nodes it joins as well.
  */
-export function measureLayout(boxes, routes, { aspect = null, labelHits = 0 } = {}) {
+export function measureLayout(
+  boxes,
+  routes,
+  { aspect = null, labelHits = 0, through = false } = {},
+) {
   const list = [...boxes.entries()]
   let overlap = 0
   for (let i = 0; i < list.length; i++)
@@ -221,7 +226,7 @@ export function measureLayout(boxes, routes, { aspect = null, labelHits = 0 } = 
       for (const k of boxGrid.get(key) || []) near.add(k)
     for (const k of near) {
       const [id, box] = list[k]
-      if (id === route.source || id === route.target) continue
+      if (!through && (id === route.source || id === route.target)) continue
       if (segmentHitsBox(s, box)) nodeHits += 1
     }
   }

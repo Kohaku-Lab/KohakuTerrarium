@@ -212,8 +212,174 @@ html.dark .kt-graph-chip {
   font-weight: 500;
 }
 
-/* Ports: in = warm, send = aquamarine circle, wire = sapphire diamond.
-   No transforms on the handle itself: Vue Flow measures it to start the drag line. */
+/* Ports: a ring is a channel, a diamond the answer of a turn; their middle lies
+   on the edge of the node. */
+.kt-graph-ports {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.kt-graph-ports > .kt-graph-port {
+  position: absolute;
+  z-index: 1;
+  padding: 0;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: crosshair;
+}
+.kt-graph-port:focus-visible {
+  outline: 2px solid var(--kg-mark-iolite);
+  outline-offset: 3px;
+  opacity: 1;
+}
+.kt-graph-port.is-target,
+.kt-graph-port.is-source,
+.kt-graph-port.is-snapped {
+  opacity: 1;
+}
+.kt-graph-port--send.is-target,
+.kt-graph-port--send.is-snapped {
+  background: var(--kt-color-aquamarine);
+}
+.kt-graph-port--wire.is-target::before,
+.kt-graph-port--wire.is-snapped::before {
+  background: var(--kg-mark-sapphire);
+}
+.kt-graph-port.is-snapped {
+  box-shadow: 0 0 0 4px var(--kg-edge-iolite);
+}
+.kt-graph-port.is-off,
+.kt-graph-creature:hover .kt-graph-port.is-off,
+.kt-graph-channel:hover .kt-graph-port.is-off {
+  opacity: 0.2;
+}
+.kt-graph-port-word {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 8px);
+  transform: translateY(-50%);
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--kt-graph-text);
+  background: var(--kt-graph-panel);
+  box-shadow: 0 0 0 1px var(--kt-graph-panel-border);
+  pointer-events: none;
+  opacity: 0;
+}
+.kt-graph-port-word--left {
+  left: auto;
+  right: calc(100% + 8px);
+}
+.kt-graph-port:hover > .kt-graph-port-word,
+.kt-graph-port:focus-visible > .kt-graph-port-word,
+.kt-graph-port.is-target > .kt-graph-port-word,
+.kt-graph-port.is-snapped > .kt-graph-port-word {
+  opacity: 1;
+}
+.kt-graph-pull {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.kt-graph-pull-words {
+  position: absolute;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  max-width: 22rem;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--kt-graph-text);
+  background: var(--kt-graph-panel);
+  box-shadow: 0 0 0 1px var(--kg-mark-iolite);
+  pointer-events: none;
+}
+
+/* An opened node: its head stays as it is, the rest grows out below it. */
+.kt-graph-creature.is-open > .kt-graph-head {
+  height: 76px;
+}
+.kt-graph-creature.is-open {
+  display: flex;
+  flex-direction: column;
+}
+.kt-graph-head {
+  cursor: pointer;
+}
+.kt-graph-opened {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  cursor: auto;
+  user-select: text;
+}
+.kt-graph-channel.is-open {
+  display: flex;
+  flex-direction: column;
+  border-radius: 17px;
+  padding: 0 1.5px 1.5px;
+}
+.kt-graph-channel.is-open > .kt-graph-head {
+  flex: 0 0 34px;
+}
+.kt-graph-channel-body {
+  border-radius: 0 0 15.5px 15.5px;
+  color: var(--kt-graph-text);
+  background: white;
+}
+html.dark .kt-graph-channel-body {
+  background: var(--kt-color-warm-900);
+}
+.kt-graph-chat {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.kt-graph-chat > :first-child {
+  flex: 1;
+  min-height: 0;
+}
+.kt-graph-chat-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  font-size: 12px;
+  text-align: center;
+  color: var(--kt-color-warm-500);
+}
+.kt-graph-size {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.kt-graph-size::before {
+  content: "";
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--kt-color-warm-400);
+  border-bottom: 2px solid var(--kt-color-warm-400);
+}
+
 .kt-graph-port {
   width: 12px;
   height: 12px;
@@ -238,7 +404,7 @@ html.dark .kt-graph-chip {
   border-style: dashed;
   background: var(--kt-graph-panel);
 }
-.kt-graph-creature--away > :not(.kt-graph-port) {
+.kt-graph-creature--away > :not(.kt-graph-ports, .kt-graph-opened) {
   opacity: 0.75;
 }
 .kt-graph-creature:hover .kt-graph-port,

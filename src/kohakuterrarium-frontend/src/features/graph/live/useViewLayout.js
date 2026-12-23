@@ -15,10 +15,12 @@ import { useI18n } from "@/platform/i18n/i18n"
  * @param structure  computed string; a change triggers a new layout
  * @param run        async (input, {aspect}) => {boxes, routes, chosen?, metrics?, tried?};
  *                   a change of `view.viewportAspect` re-runs it and refits
+ * @param placement  computed string (optional): while it stays the same, a change of `structure`
+ *                   leaves every node where it is
  * @param sizeOf     (node) => {width, height}
  * @param fitScope   computed string; a change makes the next layout fit the viewport
  */
-export function useViewLayout({ view, input, structure, run, sizeOf, fitScope }) {
+export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, placement = null }) {
   const { t } = useI18n()
   const positions = shallowRef(new Map())
   const routes = shallowRef(new Map())
@@ -27,9 +29,13 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope })
   const fitSignal = ref(0)
   let token = 0
   let lastFitScope = null
+  // The placement the shown positions are for, and whether links changed on it since.
+  let placedFor = null
+  let kept = false
 
   async function relayout() {
     const mine = ++token
+    const target = placement?.value
     if (!input.value.nodes.length) {
       positions.value = new Map()
       routes.value = new Map()
@@ -41,6 +47,8 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope })
       const result = await run(input.value, { aspect })
       if (mine !== token) return
       positions.value = result.boxes
+      placedFor = target
+      kept = false
       routes.value = result.routes || new Map()
       labels.value = result.labels || new Map()
       view.setLayoutInfo(
@@ -60,7 +68,14 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope })
     }
   }
 
-  watch([structure, () => view.viewportAspect], relayout, { immediate: true })
+  function onChange([links], [before] = []) {
+    const stays = placement && placedFor !== null && placedFor === placement.value
+    if (!stays) return relayout()
+    if (links !== before) kept = true
+    else if (!kept) return relayout()
+  }
+
+  watch([structure, () => view.viewportAspect], onChange, { immediate: true })
   // A view switched away from drops its in-flight layout; only the shown view reports.
   onScopeDispose(() => {
     token += 1

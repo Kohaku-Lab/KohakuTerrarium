@@ -1,0 +1,156 @@
+/**
+ * Pulling a line from port to port. A tap (or Enter) picks a port and the next
+ * one the port it goes to. Every node has at most one port that fits, so the
+ * end snaps to it as soon as the pointer is near it or over its node.
+ *
+ * `state`: `from` (the end that stays), `armed` (picked by a tap), `point`
+ * (the free end, canvas coordinates), `to` (the end it snaps to), `bare` (the
+ * free end is on the empty canvas), `targets` (node id → port it could go to).
+ */
+
+import { onBeforeUnmount, shallowReactive } from "vue"
+
+import { joinOf, matchingPort } from "@/features/graph/model/join"
+import { PORTS, portPoint } from "@/features/graph/model/ports"
+
+const START_PX = 5
+const SNAP_PX = 44
+const RIM_PX = 14
+
+const idle = () => ({
+  from: null,
+  armed: false,
+  point: null,
+  to: null,
+  bare: false,
+  targets: new Map(),
+})
+
+export function usePortPull({ nodeOf, boxes, edges, flowPoint, zoom, act }) {
+  const state = shallowReactive(idle())
+  let press = null
+
+  function begin(nodeId, port, armed) {
+    const from = { node: nodeOf(nodeId), port }
+    const targets = new Map()
+    for (const id of boxes.value.keys()) {
+      const node = id !== nodeId && nodeOf(id)
+      const fits = node && matchingPort(from, node, edges.value)
+      if (fits) targets.set(id, fits)
+    }
+    Object.assign(state, idle(), { from, armed, targets })
+  }
+
+  function cancel() {
+    release()
+    Object.assign(state, idle())
+  }
+
+  // A port lies half outside its node, so its reach counts as the node's.
+  const covers = (box, { x, y }) => {
+    const rim = RIM_PX / zoom()
+    return x >= box.x - rim && x <= box.x + box.width + rim && y >= box.y && y <= box.y + box.height
+  }
+
+  function snapTo(point) {
+    let best = null
+    let bestDistance = SNAP_PX / zoom()
+    for (const [id, port] of state.targets) {
+      const box = boxes.value.get(id)
+      if (!box) continue
+      const node = nodeOf(id)
+      const middle = portPoint(box, { kind: node.kind, port })
+      const distance = covers(box, point) ? 0 : Math.hypot(middle.x - point.x, middle.y - point.y)
+      if (distance > bestDistance) continue
+      best = { node, port }
+      bestDistance = distance
+    }
+    return best
+  }
+
+  function finish(target) {
+    const { from } = state
+    cancel()
+    if (target) act.join(joinOf(from, target))
+  }
+
+  function onMove(e) {
+    if (!press || e.pointerId !== press.pointerId) return
+    if (!press.pulling) {
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < START_PX) return
+      press.pulling = true
+      begin(press.nodeId, press.port, false)
+    }
+    state.point = flowPoint(e)
+    state.to = snapTo(state.point)
+    state.bare = !state.to && ![...boxes.value.values()].some((box) => covers(box, state.point))
+  }
+
+  function onUp(e) {
+    if (!press || e.pointerId !== press.pointerId) return
+    const { pulling, nodeId, port } = press
+    release()
+    if (!pulling) return pick(nodeId, port)
+    const { from, bare, to } = state
+    finish(to)
+    if (bare) act.empty(from)
+  }
+
+  function onKey(e) {
+    if (e.key !== "Escape" || !state.from) return
+    e.stopPropagation()
+    cancel()
+  }
+
+  function release() {
+    press = null
+    window.removeEventListener("pointermove", onMove)
+    window.removeEventListener("pointerup", onUp)
+    window.removeEventListener("pointercancel", cancel)
+  }
+
+  /** The port of the node closest to the pointer: the reaches of ports overlap for a finger. */
+  function portUnder(e, nodeId, hit) {
+    const { x, y } = flowPoint(e)
+    const { kind } = nodeOf(nodeId)
+    const away = (port) => {
+      const p = portPoint(boxes.value.get(nodeId), { kind, port })
+      return Math.hypot(p.x - x, p.y - y)
+    }
+    return Object.keys(PORTS[kind]).reduce((a, b) => (away(b) < away(a) ? b : a), hit)
+  }
+
+  function onPress(e, nodeId, hit) {
+    if (e.button !== 0 || !act.allowed()) return
+    e.stopPropagation()
+    const port = portUnder(e, nodeId, hit)
+    press = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, nodeId, port, pulling: false }
+    window.addEventListener("pointermove", onMove)
+    window.addEventListener("pointerup", onUp)
+    window.addEventListener("pointercancel", cancel)
+  }
+
+  /** The pointer or the focus reaches a port (`null`: leaves it) while another is picked. */
+  function aim(nodeId, port) {
+    if (!state.armed) return
+    state.to = port && state.targets.get(nodeId) === port ? { node: nodeOf(nodeId), port } : null
+  }
+
+  /** A tap on a port, or Enter on it. */
+  function pick(nodeId, port) {
+    if (state.armed) {
+      const same = state.from.node.id === nodeId && state.from.port === port
+      if (state.targets.get(nodeId) === port) return finish({ node: nodeOf(nodeId), port })
+      if (same) return cancel()
+    }
+    begin(nodeId, port, true)
+  }
+
+  window.addEventListener("keydown", onKey, true)
+  onBeforeUnmount(() => {
+    release()
+    window.removeEventListener("keydown", onKey, true)
+  })
+
+  return { state, onPress, pick, aim, cancel }
+}

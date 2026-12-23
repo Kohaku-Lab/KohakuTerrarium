@@ -1,15 +1,13 @@
 <template>
-  <div class="kt-graph-creature group relative h-full w-full rounded-xl border bg-white dark:bg-warm-900 transition-[opacity,box-shadow] duration-150" :class="[frameClass, c.status === 'away' ? 'kt-graph-creature--away' : '', data.dimmed ? 'opacity-25' : '']">
-    <Handle id="in" type="target" :position="Position.Left" class="kt-graph-port kt-graph-port--in" />
-    <Handle id="send" type="source" :position="Position.Right" class="kt-graph-port kt-graph-port--send" :style="{ top: '34%' }" :title="t('graph.legend.sendPort')" />
-    <Handle id="wire" type="source" :position="Position.Right" class="kt-graph-port kt-graph-port--wire" :style="{ top: '70%' }" :title="t('graph.legend.wirePort')" />
+  <div class="kt-graph-creature group relative h-full w-full rounded-xl border bg-white dark:bg-warm-900 transition-[opacity,box-shadow] duration-150" :class="[frameClass, c.status === 'away' ? 'kt-graph-creature--away' : '', data.dimmed ? 'opacity-25' : '', data.open ? 'is-open' : '']">
+    <NodePorts :node-id="id" kind="creature" :name="c.name" />
 
-    <div v-if="lod === 'far'" class="h-full flex items-center gap-2 px-3 min-w-0">
+    <div v-if="lod === 'far'" class="kt-graph-head h-full flex items-center gap-2 px-3 min-w-0">
       <span class="w-3.5 h-3.5 rounded-full shrink-0" :class="status.dot" />
       <span class="text-2xl font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
       <span v-if="c.full" class="i-carbon-warning-alt text-2xl text-amber shrink-0 ml-auto" :title="t('graph.team.fullHint', { used: c.below })" />
     </div>
-    <div v-else class="h-full flex flex-col justify-center gap-1 pl-3 pr-4 min-w-0">
+    <div v-else class="kt-graph-head h-full flex flex-col justify-center gap-1 pl-3 pr-4 min-w-0">
       <div class="flex items-center gap-1.5 min-w-0">
         <span class="w-2 h-2 rounded-full shrink-0" :class="status.dot" :title="statusLabel" />
         <span class="text-[13px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
@@ -31,15 +29,18 @@
         <span v-if="c.status !== 'away'" class="px-1 rounded bg-warm-100 dark:bg-warm-800 text-warm-500" :title="t('graph.node.tools')">{{ t("graph.node.toolCount", { count: c.tools }) }}</span>
       </div>
     </div>
+    <OpenedNode v-if="data.open" class="rounded-b-xl" :node-id="id" kind="creature" :item="c" />
   </div>
 </template>
 
 <script setup>
 import { computed, inject } from "vue"
-import { Handle, Position, useVueFlow } from "@vue-flow/core"
+import { useVueFlow } from "@vue-flow/core"
 
 import GuestMark from "@/design/GuestMark.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
+import NodePorts from "@/features/graph/canvas/ports/NodePorts.vue"
+import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
 import { lodForZoom, statusStyle } from "@/features/graph/graphTheme"
 import { useStatusText } from "@/features/graph/useStatusText"
 import FullBadge from "@/features/graph/team/FullBadge.vue"

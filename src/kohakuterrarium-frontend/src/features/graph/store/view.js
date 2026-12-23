@@ -31,6 +31,12 @@ export const VIEW_LAYERS = Object.freeze({
 export const GROUP_MODES = ["auto", "none", "host", "session"]
 export const EDGE_STYLES = ["orthogonal", "straight", "curved"]
 const VIEW_CHANNEL_MODE = { flow: "inline", tiers: "node", bus: "node" }
+/** Size of an opened node, and the least it can be made. */
+export const OPEN_SIZE = Object.freeze({
+  creature: { width: 460, height: 560 },
+  channel: { width: 440, height: 480 },
+})
+export const OPEN_MIN = Object.freeze({ width: 320, height: 300 })
 export const AUTO_COLLAPSE_CREATURES = 24
 const PREFS_KEY = "kt.graph.prefs.v1"
 const POSITIONS_KEY = "kt.graph.positions.v1"
@@ -96,6 +102,8 @@ function setupView() {
   const selection = ref(null)
   const sample = ref(null)
   const layoutNonce = ref(0)
+  // Opened nodes: id → {width, height, tab}.
+  const opened = ref({})
   const viewportAspect = ref(DEFAULT_ASPECT)
   const overrides = ref(readLocalJsonPref(POSITIONS_KEY, {}) || {})
 
@@ -245,12 +253,36 @@ function setupView() {
   }
 
   /** Store final positions for one or more nodes ({id: {x, y}}) in one write. */
-  function rememberPositions(positions) {
+  function rememberPositions(shown) {
+    const positions = view.value === "network" && placing ? placing(shown) : shown
     const key = overrideKey.value
     const bucket = { ...(overrides.value[key] || {}) }
     for (const [id, p] of Object.entries(positions)) bucket[id] = { x: p.x, y: p.y, parent: null }
     overrides.value = { ...overrides.value, [key]: bucket }
     writeLocalJsonPref(POSITIONS_KEY, overrides.value)
+  }
+
+  // The network view turns a place as shown into the place of the closed node.
+  let placing = null
+  function setPlacing(fn) {
+    placing = fn
+  }
+
+  function openNode(id, kind, tab = "chat") {
+    opened.value = { ...opened.value, [id]: { ...OPEN_SIZE[kind], ...opened.value[id], tab } }
+  }
+
+  function closeNode(id) {
+    const { [id]: _closed, ...rest } = opened.value
+    opened.value = rest
+  }
+
+  function sizeNode(id, { width, height }) {
+    const size = {
+      width: Math.max(OPEN_MIN.width, width),
+      height: Math.max(OPEN_MIN.height, height),
+    }
+    opened.value = { ...opened.value, [id]: { ...opened.value[id], ...size } }
   }
 
   function rememberPosition(nodeId, position) {
@@ -294,7 +326,13 @@ function setupView() {
     projection,
     selected,
     positionOverrides,
+    dragPositions,
     setDragPositions,
+    opened,
+    openNode,
+    closeNode,
+    sizeNode,
+    setPlacing,
     isMoved,
     setSession,
     setLayoutInfo,

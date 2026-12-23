@@ -6,9 +6,9 @@
       <div class="flex-1 min-w-0 relative">
         <BusView v-if="view.view === 'bus'" :view="view" :actions="actions" @open-chat="openChat" @request-delete="requestDelete" @menu="openMenu" />
         <component :is="canvasView" v-else :key="view.view" ref="canvasEl" :view="view" :actions="actions" :flow-id="`${flowId}-${view.view}`" @open-chat="openChat" @request-delete="requestDelete" @quick-add="onCanvasQuickAdd" @focus-search="toolbarEl?.focusSearch()" @menu="openMenu" />
-        <button v-if="!dockOpen" class="absolute top-2 right-2 kt-graph-action bg-warm-50 dark:bg-warm-950" :title="t('graph.dock.open')" @click="dockOpen = true"><span class="i-carbon-side-panel-open" /></button>
+        <button v-if="!dockOpen && !inPlace" class="absolute top-2 right-2 kt-graph-action bg-warm-50 dark:bg-warm-950" :title="t('graph.dock.open')" @click="dockOpen = true"><span class="i-carbon-side-panel-open" /></button>
       </div>
-      <div v-if="dockOpen" class="border-l border-warm-200 dark:border-warm-700 min-h-0" :class="isCompact ? 'absolute inset-x-0 bottom-0 h-[65%] border-t z-20 shadow-lg' : 'shrink-0'" :style="isCompact ? null : { width: `${dockWidth}px` }">
+      <div v-if="dockOpen && !inPlace" class="border-l border-warm-200 dark:border-warm-700 min-h-0" :class="isCompact ? 'absolute inset-x-0 bottom-0 h-[65%] border-t z-20 shadow-lg' : 'shrink-0'" :style="isCompact ? null : { width: `${dockWidth}px` }">
         <div v-if="!isCompact" class="absolute top-0 bottom-0 w-1.5 -ml-0.75 cursor-col-resize z-10 hover:bg-iolite/30" :style="{ right: `${dockWidth - 3}px` }" @pointerdown="startResize" />
         <GraphDock ref="dockEl" :view="view" :actions="actions" @close="dockOpen = false" @quick-add="openQuickAdd" @new-session="newSessionOpen = true" />
       </div>
@@ -43,6 +43,7 @@ import TiersView from "@/features/graph/views/tiers/TiersView.vue"
 import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
 import { menuItemsFor } from "@/features/graph/canvas/graphMenus"
 import GraphDock from "@/features/graph/dock/GraphDock.vue"
+import { deleteRequestForSelection } from "@/features/graph/dock/details/deleteRequests"
 import GraphInvite from "@/features/graph/toolbar/GraphInvite.vue"
 import GraphQuickAdd from "@/features/graph/toolbar/GraphQuickAdd.vue"
 import GraphToolbar from "@/features/graph/toolbar/GraphToolbar.vue"
@@ -87,6 +88,8 @@ const inviteOpen = ref(false)
 const newSessionOpen = ref(false)
 const menu = ref(null)
 const CANVAS_VIEWS = { network: NetworkView, flow: FlowView, tiers: TiersView }
+// The network view shows chat and details in its nodes; a narrow page keeps the sheet.
+const inPlace = computed(() => view.view === "network" && !isCompact.value)
 const canvasView = computed(() => CANVAS_VIEWS[view.view] || NetworkView)
 
 if (props.sessionId || props.lockSession) view.setSession(props.sessionId, { lock: props.lockSession })
@@ -117,7 +120,12 @@ function fit() {
   canvasEl.value?.fit()
 }
 
+// The question a removal asks, inside the node it is about.
+const asked = ref(null)
+provide("ktGraphParts", { view, actions, asked })
+
 function openChat() {
+  if (inPlace.value && canvasEl.value?.openNode()) return
   if (!props.embeddedChat) {
     emit("open-chat", view.selected)
     return
@@ -127,6 +135,13 @@ function openChat() {
 }
 
 function requestDelete() {
+  if (inPlace.value) {
+    const request = deleteRequestForSelection(view, actions, t)
+    if (!request) return
+    asked.value = { id: view.selection.id, request }
+    canvasEl.value?.openNode(view.selection.id, "details")
+    return
+  }
   dockOpen.value = true
   requestAnimationFrame(() => dockEl.value?.requestDelete())
 }
@@ -178,6 +193,7 @@ function openTabFor(target) {
 }
 
 function showDetails() {
+  if (inPlace.value && canvasEl.value?.openNode(view.selection?.id, "details")) return
   dockOpen.value = true
   requestAnimationFrame(() => dockEl.value?.showDetails())
 }

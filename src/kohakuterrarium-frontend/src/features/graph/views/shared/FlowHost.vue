@@ -1,10 +1,12 @@
 <template>
   <div ref="rootEl" class="kt-graph-canvas relative h-full w-full outline-none" tabindex="0" @keydown="onKeydown">
-    <VueFlow :id="flowId" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :edge-types="edgeTypes" :min-zoom="0.1" :max-zoom="2" :delete-key-code="null" :selection-key-code="null" :multi-selection-key-code="null" :nodes-connectable="connectable" :only-render-visible-elements="nodes.length > 160" :is-valid-connection="isValidConnection" :connection-radius="28" :elevate-edges-on-select="true" @node-click="onNodeClick" @node-double-click="onNodeDoubleClick" @node-context-menu="onNodeContextMenu" @node-mouse-enter="({ node }) => $emit('hover', node.type === 'group' ? null : node.id)" @node-mouse-leave="$emit('hover', null)" @edge-click="onEdgeClick" @edge-context-menu="onEdgeContextMenu" @edge-mouse-enter="({ edge }) => $emit('hover-edge', edge.id)" @edge-mouse-leave="$emit('hover-edge', null)" @pane-click="view.select(null)" @pane-context-menu="onPaneContextMenu" @node-drag-start="onNodeDragStart" @node-drag="onNodeDrag" @node-drag-stop="onNodeDragStop" @connect="onConnect" @connect-start="onConnectStart" @connect-end="onConnectEnd">
+    <VueFlow :id="flowId" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :edge-types="edgeTypes" :min-zoom="0.1" :max-zoom="2" :delete-key-code="null" :selection-key-code="null" :multi-selection-key-code="null" :nodes-connectable="connectable" :only-render-visible-elements="nodes.length > 160" :is-valid-connection="isValidConnection" :connection-radius="28" :elevate-edges-on-select="!inPlace" :elevate-nodes-on-select="!inPlace" @node-click="onNodeClick" @node-double-click="onNodeDoubleClick" @node-context-menu="onNodeContextMenu" @node-mouse-enter="({ node }) => $emit('hover', node.type === 'group' ? null : node.id)" @node-mouse-leave="$emit('hover', null)" @edge-click="onEdgeClick" @edge-context-menu="onEdgeContextMenu" @edge-mouse-enter="({ edge }) => $emit('hover-edge', edge.id)" @edge-mouse-leave="$emit('hover-edge', null)" @pane-click="onPaneClick" @pane-context-menu="onPaneContextMenu" @node-drag-start="onNodeDragStart" @node-drag="onNodeDrag" @node-drag-stop="onNodeDragStop" @connect="onConnect" @connect-start="onConnectStart" @connect-end="onConnectEnd">
+      <template #zoom-pane><slot name="zoom" /></template>
       <Background :pattern-color="canvasColors.grid" :gap="22" :size="1.2" />
       <Controls position="bottom-left" :show-interactive="false" />
       <MiniMap v-if="view.minimap && nodes.length > 1" position="bottom-right" pannable zoomable :node-color="minimapColor" :node-stroke-width="0" :mask-color="canvasColors.mask" />
     </VueFlow>
+    <slot />
     <button v-if="view.minimap && nodes.length > 1" class="kt-graph-minimap-hide absolute z-10 w-5 h-5 flex items-center justify-center rounded bg-warm-100/90 dark:bg-warm-800/90 text-warm-500 hover:text-iolite" :title="t('graph.toolbar.hideMinimap')" @click="view.setMinimap(false)"><span class="i-carbon-close text-xs" /></button>
     <div v-if="layoutError" class="absolute top-2 left-1/2 -translate-x-1/2 text-xs px-2 py-1 rounded bg-coral/15 text-coral-shadow dark:text-coral-light">{{ layoutError }}</div>
     <div v-if="!nodes.length" class="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-warm-500 pointer-events-none">
@@ -40,13 +42,15 @@ const props = defineProps({
   fitSignal: { type: Number, default: 0 },
   layoutError: { type: String, default: "" },
   connectable: { type: Boolean, default: false },
+  // A click opens a node where it is, and its ports make the connections.
+  inPlace: { type: Boolean, default: false },
   fitMinZoom: { type: Number, default: 0.55 },
 })
-const emit = defineEmits(["request-delete", "quick-add", "open-chat", "focus-search", "menu", "hover", "hover-edge"])
+const emit = defineEmits(["request-delete", "quick-add", "open-chat", "focus-search", "menu", "hover", "hover-edge", "pane-click"])
 
 const { t } = useI18n()
 const theme = useThemeStore()
-const { fitView, getNodes, getViewport, project, setViewport } = useVueFlow(props.flowId)
+const { fitView, getNodes, getViewport, project, screenToFlowCoordinate, setViewport, viewport } = useVueFlow(props.flowId)
 const edgeTypes = { graph: markRaw(GraphEdge) }
 
 // SVG presentation attributes cannot read CSS variables, so the warm-scale values are passed directly.
@@ -206,15 +210,21 @@ function onConnectEnd(event) {
   }
 }
 
-function onNodeClick({ node }) {
+function onNodeClick({ node, event }) {
   const target = node.data?.target
   if (target) props.view.select(target.kind, target.selectId || node.id)
   rootEl.value?.focus({ preventScroll: true })
+  if (props.inPlace && event.target?.closest?.(".kt-graph-head")) emit("open-chat", node.id)
+}
+
+function onPaneClick() {
+  props.view.select(null)
+  emit("pane-click")
 }
 
 function onNodeDoubleClick({ node }) {
   const target = node.data?.target
-  if (!target) return
+  if (!target || (props.inPlace && target.kind !== "group")) return
   if (target.kind === "group") {
     props.view.toggleCollapse(node.id)
     return
@@ -249,7 +259,7 @@ function onPaneContextMenu(event) {
 }
 
 function onKeydown(e) {
-  if (["INPUT", "TEXTAREA"].includes(e.target?.tagName)) return
+  if (["INPUT", "TEXTAREA"].includes(e.target?.tagName) || e.target?.closest?.(".kt-graph-opened")) return
   switch (e.key) {
     case "Delete":
     case "Backspace":
@@ -284,5 +294,28 @@ function minimapColor(node) {
   return "#C5BFB7"
 }
 
-defineExpose({ fit })
+const REVEAL_PAD = 24
+const REVEAL_ZOOM = 0.85
+
+/** Bring the box `boxOf()` gives into view, large enough to read, with the smallest move. */
+async function reveal(boxOf) {
+  await nextTick()
+  const box = boxOf()
+  const canvas = rootEl.value?.getBoundingClientRect()
+  if (!box || !canvas?.width) return
+  const now = getViewport()
+  const room = Math.min((canvas.width - 2 * REVEAL_PAD) / box.width, (canvas.height - 2 * REVEAL_PAD) / box.height)
+  const zoom = Math.max(0.5, Math.min(Math.max(now.zoom, REVEAL_ZOOM), room))
+  const along = (start, span, offset, size) => {
+    // Growing around the box's own middle keeps it where the eye is.
+    const at = start * now.zoom + offset + (span * (now.zoom - zoom)) / 2
+    return Math.max(REVEAL_PAD, Math.min(at, size - REVEAL_PAD - span * zoom)) - start * zoom
+  }
+  setViewport({ x: along(box.x, box.width, now.x, canvas.width), y: along(box.y, box.height, now.y, canvas.height), zoom }, { duration: 200 })
+}
+
+/** Place of a canvas point inside this element (px). */
+const placeOf = ({ x, y }) => ({ x: x * viewport.value.zoom + viewport.value.x, y: y * viewport.value.zoom + viewport.value.y })
+
+defineExpose({ fit, reveal, placeOf, toFlow: screenToFlowCoordinate, zoom: () => getViewport().zoom })
 </script>
