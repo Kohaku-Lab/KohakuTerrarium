@@ -162,6 +162,10 @@ KohakuTerrarium 自己运行的环境。在 launcher 管理的安装（桌面应
 - 过程性技能是例外：后到者赢，作用域更窄的
   （项目/用户/生物）覆盖包里自带的副本。
 
+### 网页界面的 UI（`ui:`）
+
+包可以为网页界面加入设置分区、标签页、侧栏分组、插件侧边面板，以及聊天中的工具 / 触发器渲染器。每一项贡献都指明它的所有者模块，它的组件用 `useOwner()` 与那个所有者通讯。schema 见 [UI 扩展](ui-extensions.md)；`kt extension new <name> --ui` 会生成一个可以运行的示例。
+
 ### 自定义 LLM 后端（`llm_backends:`）
 
 包可以在内置的 `openai`、`anthropic`、`codex` 等类型之外，新增一种后端类型

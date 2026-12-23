@@ -27,9 +27,9 @@ tags:
   terrarium/                    <- Creature graph runtime engine
   bootstrap/, builtins/         <- 组装 + 实现
   core/                         <- Creature runtime
-  modules/                      <- 协议（以及一些基底类）
+  modules/                      <- 协议（以及一些基类）
   parsing/, prompt/, llm/, …    <- 支持包
-  testing/                      <- 依赖整个堆叠，只供测试使用
+  testing/                      <- 依赖整个堆栈，只供测试使用
   utils/                        <- 叶节点
 ```
 

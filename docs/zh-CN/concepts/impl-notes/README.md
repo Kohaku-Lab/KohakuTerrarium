@@ -16,3 +16,4 @@ tags:
 - [非阻塞压缩](non-blocking-compaction.md)：控制器继续跑的同时，summariser 在背景重建压缩后的对话，切换点在回合之间。
 - [会话持久化](session-persistence.md)：`.kohakutr` 文件格式、每只生物存什么、恢复时怎么重建对话状态。
 - [图与 session](graph-and-sessions.md)：生态瓶引擎如何计算连通分量、在热插拔呼叫下变更拓扑，并在自动合并 / 自动分裂中保持 session store 的一致。
+- [有期限的关闭](bounded-shutdown.md)：`Agent.stop` 如何用一个共享期限限制等待，并报告仍在运行的工作。

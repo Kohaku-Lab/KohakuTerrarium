@@ -153,6 +153,10 @@ KohakuTerrarium 自己所在的環境。在 launcher 管理的安裝（桌面應
 - 程序性 skill 是例外：後者勝出 (last-wins)，作用域較窄的
   (專案 / 使用者 / 生物) 覆蓋套件附帶的版本。
 
+### 網頁介面的 UI（`ui:`）
+
+套件可以為網頁介面加入設定區塊、分頁、側欄群組、外掛側邊面板，以及聊天中的工具 / 觸發器渲染器。每一項貢獻都指明它的擁有者模組，它的元件用 `useOwner()` 與那個擁有者通訊。schema 見 [UI 擴充](ui-extensions.md)；`kt extension new <name> --ui` 會產生一個可以執行的範例。
+
 ### 自訂 LLM 後端 (`llm_backends:`)
 
 套件可以在內建的 `openai`、`anthropic`、`codex` 等類型之外，新增一種後端類型
