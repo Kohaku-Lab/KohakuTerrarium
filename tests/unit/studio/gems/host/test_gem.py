@@ -8,6 +8,7 @@ from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.tracking import mark_live
+from kohakuterrarium.terrarium.guest.seat import take_seat
 from kohakuterrarium.terrarium.service.direct import question_of
 from kohakuterrarium.utils.file.scope import FolderScope
 from kohakuterrarium.utils.limits import Limits
@@ -149,6 +150,10 @@ async def test_joined_with_a_session_of_the_user_it_stays_itself(life, ruby):
     path = str(life.engine._session_stores[own.graph_id].path)
     assert ruby.gem.state.session_path == path
     assert path not in [row["path"] for row in live_sessions().rows()]
+    assert creature.agent.plugins.is_enabled(
+        "permgate"
+    ), "the user's is asked as before"
+    assert ruby.watcher.own_sessions() == []
     start = life.clock.now()
     ruby.wake_now()
     await life.settled()
@@ -212,6 +217,17 @@ async def test_a_part_that_splits_off_is_still_its_own(life, ruby):
     store = SessionStore(path)
     assert started_by(store) == {}
     store.close(update_status=False)
+
+
+async def test_a_guest_alone_does_not_keep_its_session_running(life, ruby):
+    home = ruby.session.id
+    guest = await take_seat(life.engine, home, guest_id="guest_1", name="claude")
+    ruby.wake_now()
+    await life.settled()
+    assert life.wakes()[-1]["outcome"] == "done"
+    await life.host.remove("ruby")
+    assert home not in life.engine._session_stores
+    assert guest.creature_id not in life.engine._creatures
 
 
 async def test_with_limits_it_starts_work_and_comes_back(life, ruby):
