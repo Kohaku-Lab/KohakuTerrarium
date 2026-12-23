@@ -12,6 +12,7 @@ from kohakuterrarium.llm.message import Message
 from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     list_all,
+    profile_to_identifier,
     set_default_model,
 )
 
@@ -91,7 +92,7 @@ def test_the_demo_is_found_by_name_only():
     selector = demo_selector("zh-TW")
     provider = create_llm_from_profile_name(selector)
     assert isinstance(provider, DemoProvider) and provider.script_language == "zh-TW"
-    assert demo_profile(demo_selector("fr")).name == demo_selector("en")
+    assert profile_to_identifier(demo_profile("demo/demo-fr")) == demo_selector("en")
     assert is_demo(selector) and not is_demo("openai/demo")
     assert "demo" not in {entry["provider"] for entry in list_all()}
     with pytest.raises(ValueError, match="demo"):

@@ -35,6 +35,7 @@ USUAL = {
     "/api/setup/dismiss": "first-run guide",
     "/api/setup/reopen": "first-run guide",
     "/api/setup/start": "first-run guide",
+    "/api/setup/tutorial": "first-run guide",
     "/api/catalog/": "creatures and packages",
     "/api/studio/": "creatures and packages",
     "/api/registry/": "creatures and packages",
