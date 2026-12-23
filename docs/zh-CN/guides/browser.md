@@ -23,8 +23,8 @@ tags:
 | 要做的事 | 网页、桌面应用 | ktui | 命令行、文件 |
 |---|---|---|---|
 | 安装它需要的东西 | | | `pip install "kohakuterrarium[browser-use]"`、`playwright install chromium` |
-| 为运行中的一只生物打开、改选项 | 会话的 **设置** → **工具与插件** → `browser` | Settings（`alt+5`）→ **Plugins** → `browser` | |
-| 每个新会话的默认 | 设置 → **工具与插件** → `browser` | | |
+| 为运行中的一只生物打开、改选项 | 会话的 **设置** → **工具与插件** → **插件** → `browser` | `/plugin` → `browser` | |
+| 每个新会话的默认 | 设置 → **工具与插件** → **插件** → `browser` | | |
 | 写进生物本身 | **Studio** → 该生物 | | 生物设置的 `plugins:` |
 
 ## 安装

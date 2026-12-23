@@ -53,7 +53,7 @@ terrarium:
       system_prompt: |
         You are a concise writer. When you receive a message on
         `tasks`, write a short draft and send it to `review` using
-        send_message. When you receive feedback, revise and resend.
+        send_channel. When you receive feedback, revise and resend.
       channels:
         listen:    [tasks, feedback]
         can_send:  [review]
@@ -63,7 +63,7 @@ terrarium:
       system_prompt: |
         You critique drafts. When you receive a message on `review`,
         reply with one or two concrete improvement suggestions on
-        `feedback` using send_message. If the draft is good, say so.
+        `feedback` using send_channel. If the draft is good, say so.
       channels:
         listen:    [review]
         can_send:  [feedback]
@@ -78,7 +78,7 @@ What the wiring does:
 
 - `listen` registers a `ChannelTrigger` on the creature: when a message
   lands on one of those channels, the creature wakes up and sees it.
-- `can_send` enumerates channels the creature's `send_message` tool is
+- `can_send` enumerates channels the creature's `send_channel` tool is
   allowed to write to. An ordinary creature cannot reach channels that are
   not in this list; a privileged one sends on all of them.
 - Channels are declared once in `channels:` with an optional one-line
@@ -121,12 +121,12 @@ traffic; the reviewer's "approve vs. revise" decision is a genuine
 choice that should live on a channel. But the writer → reviewer edge
 is **deterministic**: every time the writer finishes a turn, the
 reviewer should see it. Relying on the writer's LLM to remember
-`send_message("review", ...)` is the old failure mode.
+`send_channel("review", ...)` is where such a team breaks.
 
 The framework offers a direct alternative: **output wiring**. Declare
 the pipeline edge in the creature's config, and the runtime emits a
 `creature_output` event straight into the target's event queue at
-turn-end, with no `send_message` required on either side.
+turn-end, with no `send_channel` required on either side.
 
 Update `terrariums/writer-team.yaml`:
 
@@ -169,7 +169,7 @@ What changed:
   revise" is a conditional branch that wiring can't express.
 
 Re-run and the ratchet completes without the writer ever having to
-remember to call `send_message`; wiring fires regardless.
+remember to call `send_channel`; wiring fires regardless.
 
 ## Step 6: Add a root for interactive use (optional)
 

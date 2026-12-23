@@ -371,6 +371,12 @@ server shows the types.
 | `POST /api/settings/codex-reset-consume` | Redeem a Codex reset credit on the targeted node. | `?node` `{idempotency_key, credit_id}` |
 | `GET /api/settings/codex-status` | Return Codex authentication status from the targeted node. | `?node` |
 | `GET /api/settings/codex-usage` | Return live Codex rate limits and reset credits for the target node. | `?node` |
+| `GET /api/settings/computer` | The choices, and under `known` every place with its state. | `?node` |
+| `PUT /api/settings/computer` | Store `places`, `network` and `project_folder`, or some of them. | `?node` |
+| `GET /api/settings/computer/desks` |  | `?node` |
+| `DELETE /api/settings/computer/desks/{place}/{desk}` |  | `?node` |
+| `DELETE /api/settings/computer/places/{place}` | Delete all desks of a place and what was set up for it. | `?node` |
+| `POST /api/settings/computer/places/{place}/set-up` | Begin to set a place up; `GET` tells its stage and how it ended. | `?node` |
 | `GET /api/settings/config-files` | List whitelisted configuration files without blocking the event loop. |  |
 | `GET /api/settings/config-files/{name}/content` | Read one whitelisted configuration file through the I/O executor. |  |
 | `PUT /api/settings/config-files/{name}/content` | Admin-gated write of one whitelisted configuration file. | `{content*, sha256_expected}` |
@@ -555,6 +561,7 @@ server shows the types.
 | `WS /ws/sessions/{session_name}/memory/build` | Build the index of a session; a session takes one build at a time. |  |
 | `WS /ws/sessions/{session_name}/search/build` | Build the index of a session; a session takes one build at a time. |  |
 | `WS /ws/sessions/{sid}/creatures/{cid}/pty` | Interactive terminal in the working directory of a creature. |  |
+| `WS /ws/sessions/{sid}/creatures/{cid}/screen` | The live screen of a creature, with take-over. |  |
 
 ## Second addresses
 

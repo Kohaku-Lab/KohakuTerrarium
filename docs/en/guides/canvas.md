@@ -1,0 +1,119 @@
+---
+title: Canvas
+summary: See, compare and keep the pages, documents, code and images your creatures make.
+tags:
+  - guides
+  - canvas
+  - frontend
+---
+
+# Canvas
+
+The canvas is the space beside the chat for what your creatures make. One thing a creature made is
+called a **pearl**: a page that runs, a document, a piece of code or an image. Every change to it is a
+version, and you can go back to any of them.
+
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Files |
+|---|---|---|---|
+| Open the canvas | A pearl's card in the chat, or the canvas button with the number above the composer | | |
+| Have something made | Ask for it in the chat | Ask for it in the chat | |
+| Find what was made in any session | **Library** → **Pearls** | | |
+| Change a pearl yourself | The pencil on the canvas (**Edit**) | | |
+| Put a code block on it | **Open in canvas** on the block | | |
+| Switch it off or on for a running creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `ui.apps` | `/plugin` → `ui.apps` | |
+| Default for every new session | Settings → **Tools & Plugins** → **Plugins** → `ui.apps` | | |
+| Give it to a creature in every client | **Studio** → the creature | | `canvas` under `tools:` in its config |
+
+It is on by default. The creatures of `kt-biome` can also make pearls while you talk to them in the
+terminal; ktui does not draw them, so open the session in the web page to see them.
+
+## What a pearl can be
+
+| Kind | What you see |
+|---|---|
+| Page | HTML that runs: a calculator, a chart you can change, a small game. |
+| Document | Text with headings, lists and tables. |
+| Code | Code with line numbers and colours. |
+| Image | A picture the creature took from a file or generated. |
+
+Files of your project are not pearls. The creature writes those into the folder, and the change shows
+in the chat.
+
+## Ask for one
+
+Say what you want to keep or use:
+
+- "Make a page where I can compare the three offers."
+- "Write the travel plan as a document on the canvas."
+- "In the plan, move the museum to Tuesday."
+
+The canvas opens by itself for the first pearl of a session when the space beside the chat is free.
+After that you open it, and each new version has a card in the chat.
+
+## Look at it
+
+The line at the top of the canvas holds:
+
+| Control | Does |
+|---|---|
+| The title | Lists the pearls of the session and what else is on the canvas. |
+| **Version 2** | Lists the versions, who made each one and when. |
+| The pencil, **Edit** | Lets you change the title and the text. |
+| **Show source**, **Show result** | Switches a page or a document between its text and what it looks like. |
+| **More** → **Download**, **Copy** | Takes the version you see with you. |
+| **More** → **Reload**, **Full screen**, **Open in a new tab** | For a page. |
+
+A page cannot reach the internet on its own, your files or the rest of KT. It loads scripts, styles and
+fonts from a [list of known hosts](chat-widgets.md#sandbox-and-network). What you do in it can reach the
+creature as a message, only after you click in the page.
+
+## Versions
+
+An earlier version shows **Viewing version 1** above it, with three choices:
+
+- **Compare with the latest version** shows the differences; two pictures appear side by side.
+- **Back to the latest version**.
+- **Restore** adds the earlier version again as the newest one. Nothing in between is lost.
+
+Restoring needs a running session. An earlier page runs on its own: using it changes nothing.
+
+## Change one yourself
+
+The pencil opens the title and the text of a page, a document or code while the session runs. Saving adds
+a version of yours. If the creature made one meanwhile, nothing is overwritten: **Compare** shows both, and
+you take **Use the new one** or **Keep mine**. An image has no text to change.
+
+The creature learns of your change with your next message; the change alone does not wake it. Its own
+next change is made on your version. Where the two touch the same place, it gets your version and repeats
+its change there.
+
+## Keep a code block
+
+A code block in an answer stays in the chat. **Open in canvas** on the block makes it a pearl of that
+creature: an HTML block becomes a page, a Markdown block a document, any other block code. From then on
+it has versions, and the creature can read and change it like its own.
+
+An interactive chart, card or form in the chat has **Open in canvas** as well. It is listed under **Also on the
+canvas**: it is shown there, but is not a pearl and has no versions. **Remove from the list** takes it away.
+
+## Where pearls are kept
+
+Pearls are kept in the [session](sessions.md), each creature's with that creature. Other creatures of the
+session can read them; only the creature that made one, and you, change it. A fork has its own copies, and
+deleting the session deletes its pearls. To keep one apart from the session, use **Download**.
+
+**Library** → **Pearls** lists the pearls of every session, running or not, and finds them by name, project
+or creature. Opening one opens its session with the pearl on the canvas.
+
+## On a phone
+
+A card opens the pearl on the whole screen. The session's name at the top opens a sheet with **Canvas**
+in it, which lists all of them. Pearls cannot be edited there.
+
+## See also
+
+- [Chat widgets](chat-widgets.md): inline UI, and how a creature makes and changes pearls.
+- [`canvas` in the tool reference](../reference/builtins.md#canvas).
+- [Pages of a session](frontend-layout.md).

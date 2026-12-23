@@ -29,7 +29,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt model list/show/default` | 設定 → **自訂模型**（`config llm *` 的別名） | ✅ |
 | `kt config key list/set` | 設定 → 提供者 → 行內金鑰欄位 | ✅ |
 | `kt config key delete` | 設定 → 提供者 → 已儲存金鑰旁的垃圾桶 | ✅ |
-| `kt login codex` | 設定 → 提供者 → Codex 列 → **使用 Codex 登入** | ✅ |
+| `kt login codex` | 設定 → 提供者 → Codex 列 → **登入** | ✅ |
 | `kt login <openai/anthropic/...>` | 設定 → 提供者 → 行內金鑰欄位（這些供應商使用 API 金鑰，沒有 OAuth） | ✅ |
 | `kt config mcp list/add/delete` | 設定 → **MCP 伺服器** | ✅ |
 | `kt config mcp edit` | 設定 → MCP 伺服器 → 列 **編輯** 按鈕 → 彈窗 | ✅ |

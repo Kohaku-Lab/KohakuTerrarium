@@ -26,6 +26,8 @@ how-to. For the design rationale see
 | Disconnect or block it | Settings → **Sites** → the machine's menu | | |
 | Let a blocked machine join again | Settings → **Sites** → its row → **Unblock** | | |
 
+**Sites**, **Run on** and **Manage on** appear on a server that runs with `--mode lab-host`.
+
 ## When to use it
 
 Use lab-host mode when:

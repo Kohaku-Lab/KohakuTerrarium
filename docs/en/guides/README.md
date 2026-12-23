@@ -75,7 +75,8 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Slash commands in the web chat](web-chat-slash-commands.md)
 - [CLI and UI equivalents](cli-and-ui-equivalents.md): every `kt` command and its place in the web interface.
 - [Rich CLI](cli-multi-creature.md): the older inline front end.
-- [Chat widgets](chat-widgets.md): pages, documents, code and images on the canvas (`canvas`), what the canvas shows, and widget renderers for packages.
+- [Canvas](canvas.md): see, compare and keep the pages, documents, code and images your creatures make.
+- [Chat widgets](chat-widgets.md): inline UI, how a creature uses `canvas`, and widget renderers for packages.
 
 ## Learn from code
 

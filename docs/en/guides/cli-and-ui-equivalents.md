@@ -32,7 +32,7 @@ Legend:
 | `kt model list/show/default` | Settings → **Models** (aliases of `config llm *`) | ✅ |
 | `kt config key list/set` | Settings → Providers → inline key field | ✅ |
 | `kt config key delete` | Settings → Providers → trashcan next to a saved key | ✅ |
-| `kt login codex` | Settings → Providers → Codex row → **Sign in with Codex** | ✅ |
+| `kt login codex` | Settings → Providers → Codex row → **Log in** | ✅ |
 | `kt login <openai/anthropic/...>` | Settings → Providers → inline key field (those providers use API keys, not OAuth) | ✅ |
 | `kt config mcp list/add/delete` | Settings → **MCP servers** | ✅ |
 | `kt config mcp edit` | Settings → MCP servers → row **Edit** button → modal | ✅ |

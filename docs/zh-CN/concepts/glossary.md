@@ -47,12 +47,12 @@ LLM 可以带参数调用的具名能力。shell 指令、文件编辑、网页�
 
 具名的广播管道。每一个订阅者都会收到任何送出的消息；
 [图](#graph--图)层级没有 queue / consume 的语意。频道活在生物的
-私有 session 或图的共享 environment 里。一个 `send_message` 工具加上
+私有 session 或图的共享 environment 里。一个 `send_channel` 工具加上
 `ChannelTrigger` 就是跨生物通讯的方式。完整说明：[频道](modules/channel.md)。
 
 ## Output wiring / 输出接线
 
-框架层级的配置，把生物回合结束的输出自动送到指定的目标。在生物配置里用 `output_wiring:` 宣告；每一个回合结束时，框架把一个 `creature_output` TriggerEvent 直接推进指定的目标生物的事件队列。不需要调用 `send_message`、也不经过频道，它走的是和其他触发器一样的事件路径。**确定性的 pipeline 边** 用输出接线；条件性、广播、观察类的流量留给频道。完整说明：[生态瓶使用指南的输出接线一节](../guides/terrariums.md#输出接线)。
+框架层级的配置，把生物回合结束的输出自动送到指定的目标。在生物配置里用 `output_wiring:` 宣告；每一个回合结束时，框架把一个 `creature_output` TriggerEvent 直接推进指定的目标生物的事件队列。不需要调用 `send_channel`、也不经过频道，它走的是和其他触发器一样的事件路径。**确定性的 pipeline 边** 用输出接线；条件性、广播、观察类的流量留给频道。完整说明：[生态瓶使用指南的输出接线一节](../guides/terrariums.md#输出接线)。
 
 ## creature_output (事件型别)
 

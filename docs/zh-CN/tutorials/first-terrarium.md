@@ -42,7 +42,7 @@ terrarium:
       system_prompt: |
         You are a concise writer. When you receive a message on
         `tasks`, write a short draft and send it to `review` using
-        send_message. When you receive feedback, revise and resend.
+        send_channel. When you receive feedback, revise and resend.
       channels:
         listen:    [tasks, feedback]
         can_send:  [review]
@@ -52,7 +52,7 @@ terrarium:
       system_prompt: |
         You critique drafts. When you receive a message on `review`,
         reply with one or two concrete improvement suggestions on
-        `feedback` using send_message. If the draft is good, say so.
+        `feedback` using send_channel. If the draft is good, say so.
       channels:
         listen:    [review]
         can_send:  [feedback]
@@ -66,7 +66,7 @@ terrarium:
 这套接线的作用如下：
 
 - `listen` 会为生物挂上 `ChannelTrigger`。消息一旦到达这些 channel，生物就会被唤醒并看到这条消息。
-- `can_send` 列出了该生物的 `send_message` 工具允许写入哪些 channel。一般生物不能向未列出的 channel 发送；特权生物能在所有 channel 上发送。
+- `can_send` 列出了该生物的 `send_channel` 工具允许写入哪些 channel。一般生物不能向未列出的 channel 发送；特权生物能在所有 channel 上发送。
 - Channels 只需要在 `channels:` 中定义一次（带可选的一行描述）。所有频道都是广播：每个 listener 都会收到每一次 send。
 
 这里直接把 `system_prompt:` 写在配置中，是为了让教程能在一页内看完。实际长期使用时，更推荐使用 `system_prompt_file:`。
@@ -93,9 +93,9 @@ write a one-paragraph product description for a smart kettle
 
 ## 第 5 步：把交接改成更稳妥的输出路由
 
-channel 很适合处理条件式、可选式或广播式消息流。比如 reviewer 最终是“通过”还是“打回重写”，这种分支判断就很适合留在 channel 中。但 writer → reviewer 这条边其实是 **确定性的**：writer 每次一轮结束后，reviewer 都应该看到它刚写出的内容。继续依赖 writer 的 LLM 记得调用 `send_message("review", ...)`，就是这类拓扑最常见的故障点。
+channel 很适合处理条件式、可选式或广播式消息流。比如 reviewer 最终是“通过”还是“打回重写”，这种分支判断就很适合留在 channel 中。但 writer → reviewer 这条边其实是 **确定性的**：writer 每次一轮结束后，reviewer 都应该看到它刚写出的内容。依赖 writer 的 LLM 记得调用 `send_channel("review", ...)`，就是这类拓扑最常见的故障点。
 
-框架现在提供了一个更直接的方式：**输出路由**。你在生物配置中声明这条边，runtime 就会在回合结束时，直接向目标生物的事件队列写入一个 `creature_output` 事件，两边都不需要自己调用 `send_message`。
+框架提供了一个更直接的方式：**输出路由**。你在生物配置中声明这条边，runtime 就会在回合结束时，直接向目标生物的事件队列写入一个 `creature_output` 事件，两边都不需要自己调用 `send_channel`。
 
 把 `terrariums/writer-team.yaml` 改成这样：
 
@@ -132,10 +132,10 @@ terrarium:
 这次改动中最关键的点：
 
 - writer 的 `output_wiring: [reviewer]` 取代了原先由 writer 主动向 `review` channel 发送消息的做法。
-- `review` channel 这一整条边被删除，因为这段交接现在由框架自动完成。
+- `review` channel 这一整条边被删除，因为这段交接由框架自动完成。
 - reviewer 仍然通过 `feedback` 这个 channel 回给 writer，因为“通过还是修改”本身就是条件分支，输出路由不会自动分支。
 
-现在再运行一次，这个来回会稳定得多：即使 writer 忘记调用 `send_message`，输出路由也会在每轮结束时自动触发。
+再运行一次，这个来回会稳定得多：即使 writer 忘记调用 `send_channel`，输出路由也会在每轮结束时自动触发。
 
 ## 第 6 步：如果需要交互入口，再加 root（可选）
 
@@ -159,7 +159,7 @@ terrarium:
 
 - 生态瓶只负责接线，不负责思考。
 - 生物仍然各自独立；生态瓶只是规定谁能听见什么、谁能往哪里发送消息，以及谁在回合结束后把输出自动流向谁。
-- 横向协作现在有两种机制，而且可以混合使用：
+- 横向协作有两种机制，而且可以混合使用：
   - **channel**：适合条件分支、可选消息和广播。
   - **输出路由**：适合确定性的流水线边；每轮结束自动触发，不依赖生物自己记得发送。
 - root 是可选的。做无头工作流时可以不要；如果想给用户一个统一入口，就加上它。

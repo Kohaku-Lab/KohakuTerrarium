@@ -19,10 +19,10 @@ tags:
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 做一只新生物 | **Studio** → **新增生物** | | `kt setup --start own`，或一个有 `config.yaml` 的文件夹 |
+| 做一只新生物 | **Studio** → **新建** → **一个生物** | | `kt setup --start own`，或一个有 `config.yaml` 的文件夹 |
 | 改它的提示词、工具与插件 | **Studio** → 那只生物 | | 文字编辑器；包里的用 `kt edit @<package>/creatures/<name>` |
 | 启动它 | **新会话** → **由配置** | 在会话里 `/spawn <文件夹>` | `kt-ui <文件夹>` |
-| 只改运行中的这一只 | 会话的**设置** | Settings（`alt+5`）的 **This session** 部分 | |
+| 只改运行中的这一只 | 会话的**设置** | 全屏（`ctrl+t`）的 Settings（`alt+5`）的 **This session** 部分 | |
 
 ## 结构
 

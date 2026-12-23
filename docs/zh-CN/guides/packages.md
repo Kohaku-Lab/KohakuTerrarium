@@ -26,11 +26,11 @@ preset。`kt install` 把它放到 `~/.kohakuterrarium/packages/<name>/`，
 |---|---|---|---|
 | 寻找并安装 | **资源库** → **浏览** | | `kt marketplace search`、`kt install @<name>` |
 | 从网址或文件夹安装 | **资源库** → **从来源安装** | | `kt install <网址或文件夹>` |
-| 看装了什么 | **资源库** → **已安装** | Settings（`alt+5`）→ **Packages** | `kt list` |
+| 看装了什么 | **资源库** → **已安装** | 全屏（`ctrl+t`）的 Settings（`alt+5`） → **Packages** | `kt list` |
 | 更新 | **资源库** → **已安装** → **更新** | | `kt update <name>`、`kt update --all` |
 | 卸载 | **资源库** → **已安装** → **卸载** | | `kt uninstall <name>` |
 | 修改包的文件 | **资源库** → **已安装** → **编辑文件** | | `kt edit @<package>/creatures/<name>` |
-| 加入另一个市场 | **资源库** → **浏览** → **市场来源** | | `kt marketplace add` |
+| 加入另一个市场 | **资源库** → 齿轮 **市场来源** | | `kt marketplace add` |
 
 ## 官方包：`kt-biome`
 

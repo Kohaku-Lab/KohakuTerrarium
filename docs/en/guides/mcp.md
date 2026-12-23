@@ -17,6 +17,15 @@ MCP is a client-server protocol that exposes tools (and other primitives) over s
 
 Concept primer: [tool](../concepts/modules/tool.md). MCP tools are "just tools," surfaced dynamically.
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Add a server for every creature | Settings → **MCP Servers** | `ctrl+k` → **MCP servers** | `kt config mcp add` |
+| Change or remove it | Settings → **MCP Servers** → the server | `ctrl+k` → **MCP servers** | `kt config mcp edit <name>`, `kt config mcp delete <name>` |
+| Give a server to one creature | **Studio** → the creature | | `mcp_servers:` in its config |
+| See which servers a creature has | | | `kt mcp list --agent <path>` |
+
 ## Two places to declare servers
 
 ### Per-agent

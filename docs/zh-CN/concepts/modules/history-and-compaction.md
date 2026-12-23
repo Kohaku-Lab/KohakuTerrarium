@@ -104,7 +104,7 @@ provider 的溢出恢复处理。`enabled: false` 也会关闭这项检查。
 
 ## 我们怎么实现它
 
-- `session/store.py`：以 KohakuVault 为后端的持久化储存。
+- `session/store/`：以 KohakuVault 为后端的持久化储存。
 - `session/output/output.py`：负责写入事件的 output consumer。
 - `session/resume/resume.py`：把数据重播进新建好的 Agent。
 - `session/search/index.py`：FTS5 查询与向量搜寻。
