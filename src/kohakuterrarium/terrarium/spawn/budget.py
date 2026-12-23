@@ -122,8 +122,9 @@ def spawn_refusal(
         return f"A child of yours gets at most {most} generations, not {asked}."
     graph = engine.get_graph(parent.graph_id)
     cap = graph.max_creatures
-    if cap and len(graph.creature_ids) >= cap:
-        return _no_room(len(graph.creature_ids), cap, "in the group")
+    living = len(graph.resident_ids)
+    if cap and living >= cap:
+        return _no_room(living, cap, "in the group")
     used, limit = team_room(engine, parent)
     if limit is not None and used >= limit:
         return _no_room(used, limit)

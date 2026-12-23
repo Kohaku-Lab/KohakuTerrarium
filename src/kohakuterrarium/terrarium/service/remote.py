@@ -58,6 +58,7 @@ from kohakuterrarium.terrarium.events import (
     EventFilter,
 )
 from kohakuterrarium.terrarium.service.history_remote import RemoteHistoryServiceMixin
+from kohakuterrarium.terrarium.service.guests import RemoteGuestServiceMixin
 from kohakuterrarium.terrarium.service.node.calls import RemoteNodeCallsMixin
 from kohakuterrarium.terrarium.service.node.link import CreatureNotHostedHere
 from kohakuterrarium.terrarium.service.pearls import RemotePearlServiceMixin
@@ -178,6 +179,7 @@ class RemoteTerrariumService(
     RemoteNodeCallsMixin,
     RemoteHistoryServiceMixin,
     RemotePearlServiceMixin,
+    RemoteGuestServiceMixin,
     RemoteSubagentServiceMixin,
     RemoteRecipeServiceMixin,
     RemoteDriveServiceMixin,

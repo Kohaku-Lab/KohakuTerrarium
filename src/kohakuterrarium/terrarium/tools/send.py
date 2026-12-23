@@ -18,6 +18,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.core.channel import ChannelMessage
+from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
@@ -98,6 +99,7 @@ class GroupSendTool(BaseTool):
         if not (
             gctx.caller.is_privileged
             or target.is_privileged
+            or is_guest(target)
             or _same_line(gctx, target)
         ):
             return err(

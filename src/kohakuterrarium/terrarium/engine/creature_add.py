@@ -13,6 +13,7 @@ import kohakuterrarium.terrarium.graph.topology as _topo
 import kohakuterrarium.terrarium.wiring.wiring as _wiring
 from kohakuterrarium.core.agent.tools.gate import one_prompt_refresh
 from kohakuterrarium.core.environment import Environment
+from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import (
@@ -102,7 +103,10 @@ async def add_creature(
         if admit is not None:
             admit()
         gid = _topo.add_creature(
-            engine._topology, creature.creature_id, graph_id=graph_id
+            engine._topology,
+            creature.creature_id,
+            graph_id=graph_id,
+            guest=is_guest(creature),
         )
     except BaseException:
         if claimed_identity:
@@ -142,7 +146,7 @@ async def add_creature(
         with one_prompt_refresh(creature.agent):
             if sync_tools is not None:
                 sync_tools(creature)
-            if engine._drive_runtime is not None:
+            if engine._drive_runtime is not None and not is_guest(creature):
                 await engine._drive_runtime.attach_creature(creature, graph_env)
         engine._emit(
             EngineEvent(
@@ -170,7 +174,7 @@ async def add_creature(
                     graph_id=creature.graph_id,
                 )
             )
-            if engine._drive_runtime is not None:
+            if engine._drive_runtime is not None and not is_guest(creature):
                 engine._drive_runtime.schedule_reconcile(creature)
         await _checkpoint.checkpoint(engine, creature.graph_id)
         return creature

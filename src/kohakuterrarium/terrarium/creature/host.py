@@ -37,6 +37,7 @@ from kohakuterrarium.core.token_ledger import (
 )
 from kohakuterrarium.core.turn import AgentEventStream, ReplyCapture, TurnResult
 from kohakuterrarium.external.access import creature_capabilities, selection_status
+from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.llm.profiles.resolve import _login_provider_for
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.modules.output.router.router import OutputRouter
@@ -732,6 +733,7 @@ class Creature:
             "spawn": spawn_limits(self),
             "recipe_root_id": self.recipe_root_id,
             "capabilities": creature_capabilities(agent),
+            **({"guest": agent.presence()} if is_guest(agent) else {}),
             **selection_status(agent),
         }
 

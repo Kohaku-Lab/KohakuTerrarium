@@ -116,7 +116,7 @@ async def _save(engine: "Terrarium", graph_id: str) -> bool:
     if store is None:
         dirty.discard(graph_id)
         return False
-    if graph is None or not graph.creature_ids:
+    if graph is None or not graph.resident_ids:
         if hasattr(store, "meta"):
             store.meta[_manifest.MANIFEST_KEY] = None
             flush = getattr(store, "flush", None)

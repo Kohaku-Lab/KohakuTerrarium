@@ -1,0 +1,194 @@
+"""Give an agent outside KT a place in a graph, and take it back."""
+
+import asyncio
+import weakref
+from typing import TYPE_CHECKING, Any
+
+from kohakuterrarium.builtins.inputs.none import NoneInput
+from kohakuterrarium.builtins.outputs.none import NoneOutput
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.external.guest import GuestCreature
+from kohakuterrarium.external.types import ExternalInput, is_guest
+from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
+from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.terrarium.creature.ids import next_free
+from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
+from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
+from kohakuterrarium.terrarium.graph.topology import find_components
+from kohakuterrarium.terrarium.guest.record import GuestRecord, MemoryRows
+from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.terrarium.engine.engine import Terrarium
+
+logger = get_logger(__name__)
+
+#: A guest that sent nothing for this long has gone.
+LEAVES_AFTER = 1800.0
+_LOOKS_EVERY = 60.0
+_RESERVED_NAMES = frozenset({"user", "root"})
+_DESCRIPTION = "An agent outside KT, connected through kt-link."
+
+_locks: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
+def guest_name(engine: "Terrarium", wanted: str, avoid: list[str]) -> str:
+    """``wanted`` as a name no creature of the engine and nobody in ``avoid`` has."""
+    name = "".join("-" if ch.isspace() or ch in "#@:/" else ch for ch in wanted.strip())
+    taken = {
+        alias for c in engine.list_creatures() for alias in creature_name_aliases(c)
+    }
+    return next_free(name[:40] or "guest", taken | _RESERVED_NAMES | set(avoid))
+
+
+def record_of(creature: Creature) -> GuestRecord:
+    """The messages the guest in this seat can read."""
+    return creature.agent.record
+
+
+async def take_seat(
+    engine: "Terrarium",
+    graph_id: str,
+    *,
+    guest_id: str,
+    name: str,
+    privileged: bool = False,
+    avoid: list[str] | None = None,
+) -> Creature:
+    """Seat the guest ``guest_id`` in a graph; the seat it already has is kept."""
+    async with _locks.setdefault(engine, asyncio.Lock()):
+        seated = engine._creatures.get(guest_id)
+        if seated is not None:
+            return seated
+        graph = engine.get_graph(graph_id)
+        neighbour = engine.get_creature(graph.resident_ids[0])
+        free = guest_name(engine, name, avoid or [])
+        creature = _build(guest_id, free, neighbour.build_pwd)
+        await engine.add_creature(
+            creature, graph=graph_id, session=False, is_privileged=privileged
+        )
+        await _join_session(engine, creature)
+        hear_channels(engine, creature)
+        creature.agent.watcher = asyncio.create_task(
+            _leave_after_silence(engine, creature), name=f"guest-watch-{guest_id}"
+        )
+        return creature
+
+
+def _build(guest_id: str, name: str, pwd: str) -> Creature:
+    config = AgentConfig(
+        name=name,
+        system_prompt=_DESCRIPTION,
+        include_tools_in_prompt=False,
+        include_hints_in_prompt=False,
+        fork_enabled=False,
+    )
+    agent = GuestCreature(
+        config, input_module=NoneInput(), output_module=NoneOutput(), pwd=pwd or None
+    )
+    creature = Creature(
+        creature_id=guest_id,
+        name=name,
+        agent=agent,
+        config=config,
+        config_name=name,
+        build_pwd=pwd,
+    )
+    agent.record = GuestRecord(creature, MemoryRows())
+    agent.on_direct = lambda item: _record_arrival(creature, item)
+    return creature
+
+
+def _record_arrival(creature: Creature, item: ExternalInput) -> None:
+    """Keep what reached the seat, unless the session already has it."""
+    record = record_of(creature)
+    sender = item.sender or item.source
+    if item.channel:
+        if record.in_memory:
+            sender_id = str(item.metadata.get("sender_id") or "")
+            record.save_heard(item.channel, sender, item.text, sender_id)
+        return
+    if item.kind == "user_input":
+        sender = "user"
+    record.save_direct(
+        sender,
+        creature.name,
+        item.text,
+        reply_to=str(item.metadata.get("reply_to") or ""),
+    )
+
+
+async def _join_session(engine: "Terrarium", creature: Creature) -> None:
+    """Record into the graph's session, continuing what an earlier visit recorded."""
+    store = engine._session_stores.get(creature.graph_id)
+    if store is None or getattr(store, "_closed", False):
+        return
+    key = record_key(creature)
+    if store.event_sequence(key) > 0:
+        await inject_saved_state_async(creature.agent, store, key)
+    creature.agent.attach_session_store(store)
+
+
+def hear_channels(engine: "Terrarium", creature: Creature) -> None:
+    """Wire the guest to the open channels it has not met; it may drop any later."""
+    graph = engine._topology.graphs.get(creature.graph_id)
+    if graph is None:
+        return
+    known = creature.agent.known_channels
+    new = [
+        n for n, info in graph.channels.items() if n not in known and not info.closed
+    ]
+    for channel in new:
+        known.add(channel)
+        for direction in ("listen", "send"):
+            wire_creature_on_engine(
+                engine, graph.graph_id, creature.creature_id, channel, direction
+            )
+        # The trigger subscribes only once its task runs; nothing said before is missed.
+        live = engine._environments[graph.graph_id].shared_channels.get(channel)
+        live.subscribe(f"{record_key(creature)}_{channel}")
+
+
+async def leave(engine: "Terrarium", creature: Creature) -> None:
+    """Give the seat back; creatures it made stay with the graph."""
+    graph_id = creature.graph_id
+    if engine._creatures.get(creature.creature_id) is not creature:
+        return
+    creature.agent.left = True
+    await engine.remove_creature(creature, split=False)
+    graph = engine._topology.graphs.get(graph_id)
+    if graph is not None and len(find_components(graph)) > 1:
+        await engine.enroll_members(graph_id)
+
+
+async def _leave_after_silence(engine: "Terrarium", creature: Creature) -> None:
+    while engine._creatures.get(creature.creature_id) is creature:
+        graph = engine._topology.graphs.get(creature.graph_id)
+        alone = graph is not None and not graph.resident_ids
+        if alone or creature.agent.idle_for > LEAVES_AFTER:
+            logger.info("Guest left", guest=creature.name, alone=alone)
+            await leave(engine, creature)
+            return
+        await asyncio.sleep(_LOOKS_EVERY)
+
+
+def seat_of(engine: "Terrarium", guest_id: str) -> Creature | None:
+    """The seated guest ``guest_id``, or None while it is away."""
+    creature = engine._creatures.get(guest_id)
+    return creature if creature is not None and is_guest(creature) else None
+
+
+def seats(engine: "Terrarium") -> list[dict[str, Any]]:
+    """Every seated guest of the engine and what is known about it."""
+    return [
+        {
+            "guest_id": c.creature_id,
+            "name": c.name,
+            "graph_id": c.graph_id,
+            "is_privileged": c.is_privileged,
+            **c.agent.presence(),
+        }
+        for c in engine.list_creatures()
+        if is_guest(c)
+    ]
