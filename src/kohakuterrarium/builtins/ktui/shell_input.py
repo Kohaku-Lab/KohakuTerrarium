@@ -8,6 +8,7 @@ import uuid
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.shell_extras import run_shell
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.terrarium.creature.kept_inputs import (
     KeptInput,
     inject_typed,
@@ -62,7 +63,9 @@ class ShellInput:
             return
         if text.startswith("@") and self.multi:
             if match is None:
-                self.app.notify(f"no creature named @{name} · not sent", "error")
+                self.app.notify(
+                    say("no creature named @{name} · not sent", name=name), "error"
+                )
                 self.back_to_input(text)
                 return
             target, text = match, rest.strip()
@@ -98,7 +101,7 @@ class ShellInput:
         is what ↑ brings back."""
         if self.composing.has_draft:
             self.composer.update(history=self.history.recall(text))
-            self.app.notify("not sent · ↑ brings it back", "info")
+            self.app.notify(say("not sent · ↑ brings it back"), "info")
         else:
             self.composing.set_text(text)
 
@@ -164,7 +167,7 @@ class ShellInput:
         if pending_id is None:
             unsent = entry.view.take_unsent()
             if unsent is None:
-                self.app.notify("nothing queued", "info")
+                self.app.notify(say("nothing queued"), "info")
             elif callable(cancel) and cancel(unsent["id"]):
                 if not getattr(self.engine, "keeps_running", False):
                     kept = KeptInput(entry.creature, unsent["id"])
@@ -176,9 +179,9 @@ class ShellInput:
         if held or (callable(cancel) and cancel(pending_id)):
             if not held and not getattr(self.engine, "keeps_running", False):
                 run_detached(KeptInput(entry.creature, pending_id).settle())
-            self.app.notify("queued message cancelled", "info")
+            self.app.notify(say("queued message cancelled"), "info")
         else:
-            self.app.notify("too late: the creature already took it", "warning")
+            self.app.notify(say("too late: the creature already took it"), "warning")
         self.refresh()
 
     def _by_name(self, name: str) -> "Entry | None":

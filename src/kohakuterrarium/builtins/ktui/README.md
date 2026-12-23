@@ -11,7 +11,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `shell.py` | `KtuiShell`: the app, composer (its border names the conversation, the model and the context), active-items row; input, queue, `@name`, focus |
 | `commands.py` | Slash commands: ktui's own and the focused creature's, and running one |
 | `board.py` | `Board`: the list behind ctrl+b, `/agents` and inline the active-items row (creatures, sub-agents, jobs, approvals) and the live sub-agent trace |
-| `everywhere.py` | `Everywhere`: takes what the user had set for all screens (a Gem's or an outside agent's `kt_set`), and reads the Settings page again when a setting changed |
+| `everywhere.py` | `Everywhere`: takes what the user had set for all screens, the language too (a Gem's or an outside agent's `kt_set`), and reads the Settings page again when a setting changed |
 | `settings.py` | `Settings`: what is set now (display, models, approvals, spawn limits, keys, providers, MCP) and setting it; inline, `/config`, `/model` and `/theme` as lists |
 | `trace.py` | `Traces`: every sub-agent's task, tool calls and result, recorded focused or not; the trace view |
 | `runs.py` | `ToolRuns`: consecutive tool calls grouped into batch cells; tool output in scroll boxes |
@@ -37,6 +37,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`, `memory`) |
 | `pages/debug/` | The Debug page (`debug`): logs (and an attached local server's log), events, prompt and trace as lists of records (`records`), the one the list is on in full beside it |
 | `pages/settings/` | The Settings page (`settings`): its sections (`sections`, `facts`), their rows (`rows`), plugins and tools with their options (`modules`, `options`; local or in a server) |
+| `words/` | What ktui says in the six languages of the web page: `say(sentence)` with the English sentence as key, `many` for one or several, one table of sentences per part of the screen (`engine` holds kohakutui's own); a sentence also in `command_words` is taken from there |
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
 | `config_edit.py` | Providers, models and MCP servers: add, edit, delete |
 | `guests.py` | `Guests`: `/invite`, agents outside KT (Symbionts), in the session or managing the whole KT: the line that lets one join, who was invited, taking one out |
@@ -47,7 +48,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `messages.py` | Message actions: copy, edit, retry, branch versions; loading older turns |
 | `attach.py` | `ComposerHelper`: `@` completion, file and image attachments, the external editor |
 | `shell_input.py` | `ShellInput`: submitting, queueing, `!` shell commands |
-| `keys/` | `table.py` every key, `line.py` the last line, `words.py` its words in the user's language, `stack.py` the way back, `arming.py` esc and ctrl+c, `driver.py` the shell's side of them |
+| `keys/` | `table.py` every key, `line.py` the last line, `stack.py` the way back, `arming.py` esc and ctrl+c, `driver.py` the shell's side of them |
 | `shell_extras.py` | `!` commands and `Attention` (terminal title, notification and bell while the window is away) |
 | `tool_bodies.py` | File edits as diffs, images in tool results |
 | `splits.py` | `Splits`: one notice for creatures that go on in a session of their own; `@name` leads there from an attached session |
@@ -88,7 +89,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `drawn.py` | What a transcript shows, set against the recorded history: after a lost connection or a change of members only what is new is drawn, all of it when another branch is shown |
 | `replay.py` | Session resume through the view (live branch only) |
 | `input.py` | `KtuiInput`: placeholder input so nothing else reads the terminal |
-| `config.py` | `KtuiConfig`: renderer, theme, verbosity, links and the panel sizes remembered in `ktui.json` |
+| `config.py` | `KtuiConfig`: renderer, theme, language (`auto` follows the computer), verbosity, links and the panel sizes remembered in `ktui.json` |
 | `format.py` | Short display strings: tool arguments, results, durations, token counts |
 
 The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium/engine/cli/ktui_remote.py`; `kt-ui` is `cli/entry/ui.py`.

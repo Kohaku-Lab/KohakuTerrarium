@@ -1,6 +1,10 @@
-/** The way of an open tab from a session that a merge ended to the one it is part of now. */
+/**
+ * The way of an open tab to the id its session goes on under: a merge ended it, or the
+ * machine of its first part is away.
+ */
 
 import { useChatStore } from "@/features/chat/store/chat"
+import { moveDrafts } from "@/features/session/chat/drafts"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
@@ -22,12 +26,17 @@ function placeIn(loaded, tab, before) {
   return member.is_root && loaded.has_root ? "root" : member.name
 }
 
-/** Let `tab` show `loaded` where its reader was; a tab nobody looks at moves no other one. */
+/**
+ * Let `tab` show `loaded` where its reader was, with what is typed there; a tab nobody
+ * looks at moves no other one.
+ */
 export function followJoined(tab, before, loaded) {
   const tabs = useTabsStore()
   const place = placeIn(loaded, tab, before)
   const moves = tabs.activeId === tab.id || !tabs.isOpen(`attach:${loaded.id}`)
   const { config_name, type } = loaded
+  const read = useChatStore(tab.target).activeTab
+  moveDrafts(tab.target, loaded.id, place && read ? { [read]: place } : {})
   tabs.followSession(tab.target, loaded.id, { config_name, type, initialTab: place })
   if (place && moves) useChatStore(loaded.id).openTab(place)
 }

@@ -27,11 +27,10 @@ from kohakuterrarium.builtins.ktui.models.sources import (
     PresetsChanged,
     take,
 )
+from kohakuterrarium.builtins.ktui.words import many, say
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
-
-FILTER = "type to filter by provider or model"
 
 
 class ModelPicker:
@@ -64,10 +63,12 @@ class ModelPicker:
             try:
                 return await take(self.source, provider, self._rows[key], answer)
             except PresetsChanged:
-                self.shell.app.notify(CHANGED, "warning")
+                self.shell.app.notify(say(CHANGED), "warning")
                 again = ""
             except Exception as exc:
-                self.shell.app.notify(f"model not saved: {reason(exc)}", "error")
+                self.shell.app.notify(
+                    say("model not saved: {why}", why=reason(exc)), "error"
+                )
                 return ""
 
     async def _ask(self, again: str) -> Any:
@@ -75,14 +76,16 @@ class ModelPicker:
             self.source.presets(), self.source.providers(), return_exceptions=True
         )
         if isinstance(presets, BaseException):
-            self.shell.app.notify(f"could not list models: {reason(presets)}", "error")
+            self.shell.app.notify(
+                say("could not list models: {why}", why=reason(presets)), "error"
+            )
             return None
         items = model_items(presets, self.current)
         if isinstance(providers, BaseException):
             items.append(unread_item(reason(providers)))
             providers = []
         if not items and not providers:
-            self.shell.app.notify("no models configured", "warning")
+            self.shell.app.notify(say("no models configured"), "warning")
             return None
         names = [str(b["name"]) for b in providers]
         spec = Picker(
@@ -122,10 +125,10 @@ class ModelPicker:
 
 
 def _placeholder(reading: int) -> str:
-    match reading:
-        case 0:
-            return FILTER
-        case 1:
-            return f"{FILTER} · reading 1 provider's list…"
-        case _:
-            return f"{FILTER} · reading {reading} providers' lists…"
+    if not reading:
+        return say("type to filter by provider or model")
+    return many(
+        reading,
+        "type to filter by provider or model · reading {n} provider's list…",
+        "type to filter by provider or model · reading {n} providers' lists…",
+    )

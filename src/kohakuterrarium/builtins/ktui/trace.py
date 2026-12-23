@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from kohakutui.ui import Cell, Markdown, Scroll, Stack, Text
 
 from kohakuterrarium.builtins.ktui.format import BATCH_TITLE, duration, one_line
-from kohakuterrarium.utils.counted import counted
+from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -119,7 +119,7 @@ class Traces:
             self._changed(trace)
 
     def cancelled(self, job_id: str) -> None:
-        self._finish(job_id, "interrupted", "", "", "cancelled by user")
+        self._finish(job_id, "interrupted", "", "", say("cancelled by user"))
 
     def interrupted(self) -> None:
         """The turn was interrupted: every running foreground sub-agent stops with it."""
@@ -164,9 +164,10 @@ def board_label(trace: Trace) -> str:
 
 
 def board_detail(trace: Trace, creature: str) -> str:
-    where = "background" if trace.background else "foreground"
-    state = trace.status if not trace.running else f"running {where}"
-    return f"{creature} · {state} · {counted(len(trace.steps), 'call')} · {duration(trace.took())}"
+    where = say("running background") if trace.background else say("running foreground")
+    calls = many(len(trace.steps), "{n} call", "{n} calls")
+    state = say(where if trace.running else trace.status)
+    return f"{creature} · {state} · {calls} · {duration(trace.took())}"
 
 
 def step_props(step: Step) -> dict:
@@ -184,16 +185,21 @@ def trace_body(trace: Trace, batch_size: int) -> Stack:
     parts: list = [
         Cell(
             role="user",
-            title="task",
+            title=say("task"),
             tone="agent",
-            children=[Markdown(source=trace.task or "(no task text)")],
+            children=[Markdown(source=trace.task or say("(no task text)"))],
         )
     ]
     if trace.steps:
         calls = [Cell(role="tool", **step_props(step)) for step in trace.steps]
         if batch_size > 0:
             parts.append(
-                Cell(role="tool", batch=batch_size, title=BATCH_TITLE, children=calls)
+                Cell(
+                    role="tool",
+                    batch=batch_size,
+                    title=say(BATCH_TITLE),
+                    children=calls,
+                )
             )
         else:
             parts.extend(calls)
@@ -202,12 +208,12 @@ def trace_body(trace: Trace, batch_size: int) -> Stack:
     elif trace.result:
         parts.append(Cell(role="assistant", children=[Markdown(source=trace.result)]))
     elif trace.running:
-        parts.append(Text("  working…", tone="running"))
+        parts.append(Text(say("  working…"), tone="running"))
     stats = " · ".join(
         p
         for p in (
-            trace.status,
-            f"{len(trace.steps)} tool calls",
+            say(trace.status),
+            many(len(trace.steps), "{n} tool call", "{n} tool calls"),
             duration(trace.took()),
             trace.stats if trace.stats not in ("", "done") else "",
         )
@@ -221,11 +227,15 @@ def trace_view(
     trace: Trace, creature: str, height: int, batch_size: int, grouped: bool
 ) -> Scroll:
     """The docked trace dialog; its keys answer with "stop" or "group"."""
-    keys = {"e": "list calls" if grouped else "group calls"}
+    keys = {"e": (say("list calls") if grouped else say("group calls"))}
     if trace.running:
-        keys["s"] = "stop"
+        keys["s"] = say("stop")
     return Scroll(
-        title=f"◆ {trace.name} · {creature} · sub-agent trace",
+        title=say(
+            "◆ {name} · {creature} · sub-agent trace",
+            name=trace.name,
+            creature=creature,
+        ),
         height=height,
         keys=keys,
         dock="input",

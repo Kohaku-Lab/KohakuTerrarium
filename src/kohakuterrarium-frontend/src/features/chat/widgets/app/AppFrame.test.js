@@ -48,6 +48,24 @@ describe("AppFrame", () => {
     expect(srcdoc.endsWith("<h1>Hi</h1>")).toBe(true)
   })
 
+  it("says when what the user pressed in the page can be sent", async () => {
+    const away = { ...host(), send: vi.fn(() => false), awayAt: "desk" }
+    const w = mount(AppFrame, {
+      props: { widget: widget({ html: "<button>Go</button>" }), host: away },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    expect(w.text()).not.toContain("once desk is back")
+    const frame = w.get('[data-test="app-frame-iframe"]')
+    await frame.trigger("focus")
+    const data = { jsonrpc: "2.0", id: 1, method: "kt/send", params: { name: "go" } }
+    window.dispatchEvent(new MessageEvent("message", { data, source: frame.element.contentWindow }))
+    await flushPromises()
+    expect(away.send).toHaveBeenCalledTimes(1)
+    expect(w.text()).toContain("can be answered once desk is back")
+    w.unmount()
+  })
+
   it("leaves the toolbar to its parent, and loads from the hosts it is given without an agent", async () => {
     const w = mount(AppFrame, {
       props: {

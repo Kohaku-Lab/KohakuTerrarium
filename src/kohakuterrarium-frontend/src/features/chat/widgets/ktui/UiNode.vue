@@ -96,14 +96,14 @@
       <el-date-picker v-else-if="type === 'date'" :model-value="bound || ''" type="date" value-format="YYYY-MM-DD" :disabled="ctx.disabled" size="small" @update:model-value="set" />
     </label>
 
-    <span v-else-if="type === 'button'" class="ktui-button-wrap" :title="sayBlocked || undefined">
-      <el-button :type="buttonType" :disabled="ctx.disabled || flagValue(node.disabled) || Boolean(sayBlocked)" size="small" data-test="ktui-button" @click="press">{{ text(node.label) }}</el-button>
+    <span v-else-if="type === 'button'" class="ktui-button-wrap" :title="blocked || undefined">
+      <el-button :type="buttonType" :disabled="ctx.disabled || flagValue(node.disabled) || Boolean(blocked)" size="small" data-test="ktui-button" @click="press">{{ text(node.label) }}</el-button>
     </span>
     <form v-else-if="type === 'form'" class="ktui-form" @submit.prevent="submit">
       <UiNode v-for="(child, i) in children" :key="i" :node="child" :scope="scope" :path="`${path}.children[${i}]`" />
       <div>
-        <span class="ktui-button-wrap" :title="sayBlocked || undefined">
-          <el-button type="primary" native-type="submit" size="small" :disabled="ctx.disabled || Boolean(sayBlocked)" data-test="ktui-submit">{{ text(node.submit) || t("chat.widget.submit") }}</el-button>
+        <span class="ktui-button-wrap" :title="blocked || undefined">
+          <el-button type="primary" native-type="submit" size="small" :disabled="ctx.disabled || Boolean(blocked)" data-test="ktui-submit">{{ text(node.submit) || t("chat.widget.submit") }}</el-button>
         </span>
       </div>
     </form>
@@ -180,7 +180,10 @@ const headingLevel = computed(() => {
   return Math.min(4, Math.max(1, Math.round(level)))
 })
 const gridColumns = computed(() => Math.min(12, Math.max(1, Math.round(num(props.node.columns, 2)))))
-const sayBlocked = computed(() => (typeof props.node.message === "string" ? ctx.sayBlocked || "" : ""))
+const blocked = computed(() => {
+  if (typeof props.node.message === "string") return ctx.sayBlocked || ""
+  return props.node.type === "form" || typeof props.node.send === "string" ? ctx.sendBlocked || "" : ""
+})
 const calloutTone = computed(() => (CALLOUT_TONES.has(props.node.tone) ? props.node.tone : "info"))
 const ui = computed(() => ctx.uiState?.(props.path) || {})
 const uiOpen = computed(() => (ui.value.open && typeof ui.value.open === "object" ? ui.value.open : {}))

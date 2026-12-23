@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { useChatStore } from "@/features/chat/store/chat"
+import { draftKeyFor } from "@/features/session/chat/drafts"
 import { followJoined } from "@/features/shell/tabs/kinds/followJoined"
 import { registerTabKind } from "@/features/shell/tabs/store/tabKindRegistry"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -43,19 +44,24 @@ describe("a tab whose session was joined to another one", () => {
   ])("opens at %s", (_, { at, id, root, name }, place) => {
     const tabs = open("solo")
     if (at) useChatStore("solo").openTab(at)
+    if (at) localStorage.setItem(draftKeyFor("solo", at), "half a thought")
     if (name) tabs.byId["attach:solo"].config_name = name
     const before = id ? { creatures: [{ name: at, creature_id: id }] } : null
     const creatures = [member("anna"), member("otto", { is_root: !!root })]
     followJoined(tabs.byId["attach:solo"], before, { ...JOINED, creatures, has_root: !!root })
     expect(tabs.tabs.map(({ target }) => target)).toEqual(["team"])
     expect(useChatStore("team").activeTab).toBe(place)
+    expect(localStorage.getItem(draftKeyFor("team", place))).toBe(at ? "half a thought" : null)
   })
 
   it("leaves the reader of the other tab where they are", () => {
     const tabs = open("team")
     useChatStore("solo").openTab("otto")
+    localStorage.setItem(draftKeyFor("solo", "anna"), "older")
+    localStorage.setItem(draftKeyFor("team", "anna"), "newer")
     followJoined(tabs.byId["attach:solo"], null, JOINED)
     expect(tabs.tabs.map(({ target }) => target)).toEqual(["team"])
     expect(useChatStore("team").activeTab).toBe("anna")
+    expect(localStorage.getItem(draftKeyFor("team", "anna"))).toBe("newer")
   })
 })

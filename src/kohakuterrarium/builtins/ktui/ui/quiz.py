@@ -5,6 +5,7 @@ from rich.cells import cell_len
 
 from kohakuterrarium.builtins.ktui.ui.slot import Slot
 from kohakuterrarium.builtins.ktui.ui.values import options, rich, text
+from kohakuterrarium.builtins.ktui.words import say
 
 GAP = "    "
 # options wider than this together stand below each other
@@ -50,10 +51,14 @@ def _quiz(parent: Slot, node: dict, scope: dict) -> None:
         return
     ui.settle("answered")
     if str(choices[picked]["value"]) == answer:
-        verdict = {"text": "✓ correct", "tone": "ok", "bold": True}
+        verdict = {"text": say("✓ correct"), "tone": "ok", "bold": True}
     else:
         shown = next((c["label"] for c in choices if str(c["value"]) == answer), answer)
-        verdict = {"text": f"✗ the answer is {shown}", "tone": "danger", "bold": True}
+        verdict = {
+            "text": say("✗ the answer is {shown}", shown=shown),
+            "tone": "danger",
+            "bold": True,
+        }
     explain = text(node.get("explain"), scope)
     box.add(Text(spans=[verdict, *(rich(f"  {explain}") if explain else [])]))
 

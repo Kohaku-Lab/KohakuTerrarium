@@ -1,0 +1,115 @@
+"""What a host that starts again expects of the machines the one before knew."""
+
+import json
+import time
+
+import pytest
+
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.session import run_state
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.cluster import known_machines
+from tests.helpers.host_and_worker import host_and_worker
+from tests.helpers.waiting import wait_until
+
+pytestmark = pytest.mark.timeout(60)
+
+
+async def _session(one, name):
+    """A creature of the worker in a session of its own, saved here too."""
+    session = await lifecycle.start_creature(
+        one.service, config=AgentConfig(name=name), on_node="w1"
+    )
+    copy = one.service.mirror.path_of(session.session_id)
+    await wait_until(lambda: copy.exists(), timeout=10)
+    return session.session_id
+
+
+def _away(one):
+    return {m["node_id"]: m for m in one.service._record.absent_workers()}
+
+
+def _listed(one):
+    return {row.session_id for row in lifecycle.list_sessions(one.service)}
+
+
+async def test_a_session_is_there_again_with_its_machine(tmp_path, monkeypatch):
+    """The machine was here when the host stopped, and does not come at once."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        session_id = await _session(one, "far")
+        began = time.time()
+        one.wire.go_dead()
+        await one.restart_host()
+        one.wire.cut()
+        (machine,) = _away(one).values()
+        assert machine["sessions"] == [session_id]
+        assert began <= machine["last_seen"] <= time.time()
+        assert _listed(one) == set()
+        with pytest.raises(KeyError, match="'w1' is not connected"):
+            lifecycle.get_session(one.service, session_id)
+
+        # The next host has it from this one.
+        await one.restart_host()
+        assert _away(one) == {"w1": machine}
+        await one.come_back()
+        await wait_until(lambda: _listed(one) == {session_id}, timeout=10)
+        assert _away(one) == {}
+
+
+async def test_the_time_of_a_quiet_machine_is_kept_up(tmp_path, monkeypatch):
+    """A host that is killed has no other moment to write it."""
+    monkeypatch.setattr(known_machines, "SEEN_EVERY", 0.05)
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        await _session(one, "far")
+        file = one.sessions / ".kt-machines.json"
+        await wait_until(file.exists, timeout=10)
+        for _again in range(2):
+            now = time.time()
+            await wait_until(
+                lambda: json.loads(file.read_text("utf-8"))[0]["seen"] > now, timeout=10
+            )
+
+
+@pytest.mark.parametrize("what", ["ended", "deleted", "taken"])
+async def test_who_has_no_session_left_is_not_expected(tmp_path, monkeypatch, what):
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        session_id = await _session(one, "far")
+        copy = one.service.mirror.path_of(session_id)
+        await one.leave()
+        await one.node.stop()
+        if what == "deleted":
+            one.service.mirror.close()
+            for file in copy.parent.glob(f"{copy.name}*"):
+                file.unlink()
+        else:
+            store = SessionStore(copy)
+            if what == "ended":
+                store.set_conversation_open(False)
+            else:
+                store.meta["on_node"] = "w2"
+            store.close(update_status=False)
+        await one.restart_host()
+        assert _away(one) == {}
+
+
+async def test_another_server_on_the_same_folder_keeps_its_machines(
+    tmp_path, monkeypatch
+):
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        monkeypatch.setattr(run_state, "SERVER_KEY", "port:1")
+        session_id = await _session(one, "far")
+        await one.leave()
+        await one.restart_host()
+        assert _away(one)["w1"]["sessions"] == [session_id]
+        await one.node.service.shutdown()
+
+        monkeypatch.setattr(run_state, "SERVER_KEY", "port:2")
+        await one.restart_host()
+        assert _away(one) == {}
+        await one.come_back()
+        await wait_until(lambda: session_id in _listed(one), timeout=10)
+        await one.leave()
+        await one.restart_host()
+        rows = json.loads((one.sessions / ".kt-machines.json").read_text("utf-8"))
+        assert [row["server"] for row in rows] == ["port:1", "port:2"]

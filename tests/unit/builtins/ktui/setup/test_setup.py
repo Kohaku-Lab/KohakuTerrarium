@@ -265,7 +265,7 @@ async def test_after_the_lessons_a_model_is_offered_where_none_answers(
         opened.append(True)
 
     shell = _Shell("start" if answers else "connect")
-    lessons = Lessons(shell, SetupFlow(), "en", left.append, connect)
+    lessons = Lessons(shell, SetupFlow(), left.append, connect)
     await lessons._after({"texts": {"title": {"text": "Tutorial"}}})
     offered = [action["id"] for action in shell.panels[0].actions]
     assert offered == ["start" if answers else "connect", "stay"]
@@ -274,7 +274,7 @@ async def test_after_the_lessons_a_model_is_offered_where_none_answers(
 
 async def test_after_the_lessons_the_terminal_names_its_own_ways():
     shell = _Shell("stay")
-    lessons = Lessons(shell, SetupFlow(), "en", None, None)
+    lessons = Lessons(shell, SetupFlow(), None, None)
     await lessons._after({"texts": {"title": {"text": "Tutorial"}}})
     body = shell.panels[0].body
     assert "**Work in a folder of your own**" in body
@@ -320,14 +320,14 @@ async def test_a_step_that_fails_is_said_and_the_lesson_stays(monkeypatch):
     shell.creature = guide
     for choice in ("act", "leave"):
         shell.asked.put_nowait(choice)
-    lessons = Lessons(shell, SetupFlow(), "en", None, None)
+    lessons = Lessons(shell, SetupFlow(), None, None)
     assert await asyncio.wait_for(lessons.lead(), 10)
     assert shell.notices == ["3/5  Channels", "no room", "3/5  Channels"]
 
 
 def test_the_card_of_a_creature_shows_its_folder_as_it_is():
     path = r"C:\Users\me\.kohakuterrarium\my_practice"
-    shown = Lessons(_Shell(), SetupFlow(), "en", None, None)._card(
+    shown = Lessons(_Shell(), SetupFlow(), None, None)._card(
         {"title": "guide", "lines": [path]}
     )
     assert shown.body == r"C:\\Users\\me\\.kohakuterrarium\\my\_practice"

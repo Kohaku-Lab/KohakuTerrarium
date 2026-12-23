@@ -362,13 +362,17 @@ def _logging_as_before():
     """Undo the logging that a test which ran a command left on.
 
     Its handler holds the error stream of that test, which is closed for the next one;
-    its level would hide the records of the next one.
+    its level, and that of the log file, would hide the records of the next one.
     """
     kt = logging.getLogger("kohakuterrarium")
     level = kt.level
+    files = {h: h.level for h in kt.handlers if isinstance(h, logging.FileHandler)}
     yield
     disable_stderr_logging()
     kt.setLevel(level)
+    for handler in kt.handlers:
+        if isinstance(handler, logging.FileHandler):
+            handler.setLevel(files.get(handler, logging.DEBUG))
 
 
 @pytest.fixture(autouse=True)

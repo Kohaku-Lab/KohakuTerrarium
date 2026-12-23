@@ -7,6 +7,7 @@ from kohakutui.ui import Node, Picker, Prompt, Text
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.pages.work.detail import Detail, when
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.memory.model import KEPT, SESSION, TEAM, USER
 from kohakuterrarium.core.memory.render import author_name
 from kohakuterrarium.terrarium.creature.memory import agent_change_memory, agent_memory
@@ -21,8 +22,8 @@ NOTE_KINDS = ("note", TEAM, KEPT)
 
 # Where a note can go: what the menu says, and what is said when it is there.
 MOVES = {
-    TEAM: ("share it with the team", "shared with the team"),
-    KEPT: ("keep it for later sessions", "kept for later sessions"),
+    TEAM: ("share it with the team", "note shared with the team"),
+    KEPT: ("keep it for later sessions", "note kept for later sessions"),
 }
 
 
@@ -39,14 +40,21 @@ def notes_in(entry: "Entry") -> list[dict[str, Any]]:
 
 def _who(note: dict[str, Any]) -> str:
     """Who wrote it, for the person at the terminal; empty for the creature."""
-    return "you" if note["by"] == USER else author_name(note["by"])
+    if note["by"] == USER:
+        return say("you")
+    kind, _, name = note["by"].partition(":")
+    if kind == "subagent":
+        return say("sub-agent {name}", name=name)
+    return say(author_name(note["by"]))
 
 
 def _changed(note: dict[str, Any]) -> str:
-    """That a note was changed during the edit, and by whom."""
+    """That a note was changed during the edit, by whom, and what it says."""
+    text = one_line(note["text"], 200)
     if note["by"] == USER:
-        return "you changed it elsewhere meanwhile"
-    return f"{_who(note) or 'the creature'} changed it meanwhile"
+        return say("you changed it elsewhere meanwhile: {text}", text=text)
+    who = _who(note) or say("the creature")
+    return say("{who} changed it meanwhile: {text}", who=who, text=text)
 
 
 class Memory:
@@ -64,13 +72,13 @@ class Memory:
 
     async def menu(self, cid: str, name: str, kind: str = "note") -> None:
         items = [
-            {"label": "edit", "value": "edit"},
+            {"label": say("edit"), "value": "edit"},
             *(
-                {"label": label, "value": place}
+                {"label": say(label), "value": place}
                 for place, (label, _) in MOVES.items()
                 if place != kind and memory_in(self.shell.entries[cid])[place]
             ),
-            {"label": "delete", "value": "delete"},
+            {"label": say("delete"), "value": "delete"},
         ]
         picked = await self.shell.panel(Picker(items=items, title=one_line(name, 60)))
         if picked == "edit":
@@ -85,7 +93,11 @@ class Memory:
         if note is None:
             return
         text = await self.shell.panel(
-            Prompt(question=f"Note {name}", value=note["text"], multiline=True)
+            Prompt(
+                question=say("Note {name}", name=name),
+                value=note["text"],
+                multiline=True,
+            )
         )
         text = str(text or "")
         if text.strip() and text != note["text"]:
@@ -101,13 +113,13 @@ class Memory:
             change = {"name": seen["name"], "text": text, "base": seen["change_id"]}
             newer = await self._change(cid, {**change, "where": where})
             if newer is None:
-                done = "saved" if where == note_place else MOVES[where][1]
-                notify(f"note {'deleted' if text is None else done}", "success")
+                done = say("note saved") if where == note_place else MOVES[where][1]
+                notify(say(say("note deleted") if text is None else done), "success")
                 return
-            question = f"{_changed(newer)}: {one_line(newer['text'], 200)}"
-            mine = "delete it anyway" if text is None else "save mine"
+            question = _changed(newer)
+            mine = say("delete it anyway") if text is None else say("save mine")
             items = [
-                {"label": "keep the newer one", "value": "theirs"},
+                {"label": say("keep the newer one"), "value": "theirs"},
                 {"label": mine, "value": "mine"},
             ]
             picked = await self.shell.panel(Picker(items=items, title=question))
@@ -153,18 +165,24 @@ class NoteDetail(Detail):
         entry = self.shell.entries.get(self._cid)
         if not note or entry is None:
             return ""
-        places = {TEAM: "shared with the team", KEPT: "kept"}
-        parts = [places.get(note["where"], f"memory of {entry.view.name}")]
+        places = {TEAM: say("shared with the team"), KEPT: "kept"}
+        place = places.get(note["where"], say("memory of {name}"))
+        parts = [say(place, name=entry.view.name)]
         who = _who(note)
-        parts.append(
-            f"{'changed by ' + who if who else 'written'} "
-            f"{when(datetime.fromtimestamp(note['at']))}"
-        )
+        said = say("changed by {who} {when}") if who else say("written {when}")
+        at = when(datetime.fromtimestamp(note["at"]))
+        parts.append(say(said, who=who, when=at))
         if note["secret"]:
             masked = note["secret"] == MASKED
-            parts.append("a key was masked" if masked else "may contain a key")
+            parts.append(
+                say("a key was masked") if masked else say("may contain a key")
+            )
         if note["after_web"]:
-            parts.append("written after reading web pages")
+            parts.append(say("written after reading web pages"))
         if note["where"] == KEPT and (kept := memory_in(entry)["kept"]):
-            parts.append(f"a file in {kept['path']}, yours to open, copy or delete")
+            parts.append(
+                say(
+                    "a file in {path}, yours to open, copy or delete", path=kept["path"]
+                )
+            )
         return " · ".join(parts)

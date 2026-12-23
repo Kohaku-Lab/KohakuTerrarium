@@ -170,7 +170,7 @@ kt ui attach [session] [flags]
 | `--daemon` | 启动 | 在后台的 KT server 里运行会话。`/exit` 只会离开，会话继续；用 `kt ui attach` 回来。 |
 | `--url` | 启动、`attach` | 要使用的 KT server。默认是 `kt serve` 运行的那个。 |
 | `--pwd`、`--last`、`--missing-images` | `resume` | 同 `kt resume`。 |
-| `--creature` | `attach` | 先聚焦的生物。 |
+| `--creature` | `attach` | 先聚焦的生物（没有指定时：root，否则特权生物，否则第一只）。 |
 | `--inline`、`--hybrid`、`--fullscreen` | 全部 | 这次运行的布局。 |
 
 ### `kt attach`
@@ -184,7 +184,7 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | 旗标 | 型别 | 默认 | 说明 |
 |---|---|---|---|
 | `--url` | str | `kt serve` 的 server | 要连接的 KT server。 |
-| `--creature` | str |（无）| 先聚焦的生物。 |
+| `--creature` | str |（无）| 先聚焦的生物（没有指定时：root，否则特权生物，否则第一只）。 |
 | `--mode` | `inline\|hybrid\|fullscreen` | 上次记住的 | 这次运行的布局。 |
 
 ### `kt setup`
