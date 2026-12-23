@@ -10,6 +10,8 @@ SYSTEM = LINUX / "system"
 IMAGE_FILES = ("Dockerfile", "packages.sh", "desktop.sh", "hand.sh", "tint2rc")
 WSL_FILES = ("packages.sh", "desktop.sh", "hand.sh", "tint2rc", "desk.sh")
 HAND_PACKAGE = "kohakuterrarium/computer/linux/hand"
+SHARED_PACKAGE = "kohakuterrarium/computer/shared"
+SHARED_FILES = ("reader.py", "signs.py")
 
 
 def image_files() -> dict[str, bytes]:
@@ -46,10 +48,12 @@ def hand_files() -> dict[str, bytes]:
         f"{HAND_PACKAGE}/{path.name}": _text(path)
         for path in sorted((LINUX / "hand").glob("*.py"))
     }
-    folder = HAND_PACKAGE.rpartition("/")[0]
-    while folder:
-        files[f"{folder}/__init__.py"] = b""
-        folder = folder.rpartition("/")[0]
+    shared = LINUX.parent / "shared"
+    files |= {f"{SHARED_PACKAGE}/{name}": _text(shared / name) for name in SHARED_FILES}
+    for folder in (HAND_PACKAGE.rpartition("/")[0], SHARED_PACKAGE):
+        while folder:
+            files[f"{folder}/__init__.py"] = b""
+            folder = folder.rpartition("/")[0]
     return files
 
 

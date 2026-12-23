@@ -64,6 +64,17 @@ async def test_one_word_of_a_line_is_clicked_where_it_stands(desktop):
     assert clicked(desktop) == [(56, 6), (76, 6)]
 
 
+@pytest.mark.parametrize("whole", [False, True], ids=["a box a sign", "one box"])
+async def test_a_word_is_found_in_a_line_that_has_no_spaces(desktop, whole):
+    text = "是否儲存檔案"
+    boxes = [Words(sign, 100 + 20 * at, 200, 20, 20) for at, sign in enumerate(text)]
+    everything = Words(text, 100, 200, 120, 20)
+    parts = (everything,) if whole else tuple(boxes)
+    desktop.words = [Words(text, 100, 200, 120, 20, parts)]
+    await go(desktop, on("儲存"))
+    assert clicked(desktop) == [(160, 210)]
+
+
 async def test_a_line_of_these_words_comes_before_a_sentence_with_them(desktop):
     desktop.words = [line("Close the file first", 0, 0), line("[Close]", 200, 100)]
     await go(desktop, on("Close"))

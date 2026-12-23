@@ -9,6 +9,7 @@ from typing import Any
 
 from kohakuterrarium.computer.pictures import opened, share_different
 from kohakuterrarium.computer.places.protocol import Region, Screen, Words
+from kohakuterrarium.computer.shared.signs import pieces
 
 READ_AGAIN_S = 0.15
 # From this much a spot is no longer the one that was read.
@@ -66,8 +67,9 @@ def places_of(text: str, lines: list[Words]) -> Found:
         return Found(just_these, [])
     spots, somewhere = [], []
     for line in lines:
-        parts = list(line.parts)
-        inside = _runs([_token(part.text) for part in parts], wanted)
+        parts = [part for part in line.parts for _ in _tokens(part.text)]
+        read = [token for part in line.parts for token in _tokens(part.text)]
+        inside = _runs(read, wanted)
         spots += [
             Spot(_box(parts[at : at + len(wanted)]), " ".join(line.text.split()))
             for at in inside
@@ -185,7 +187,7 @@ def _token(word: str) -> str:
 
 
 def _tokens(text: str) -> list[str]:
-    return [_token(word) for word in text.split()]
+    return [_token(piece) for piece in pieces(text)]
 
 
 def _runs(words: list[str], wanted: list[str]) -> list[int]:
