@@ -13,7 +13,15 @@ import { reduceAttention } from "@/stores/attention"
 import { useChatStore } from "@/stores/chat"
 import { useConversationsStore } from "@/stores/conversations"
 
-import { approvalOf, askOf, callText, pathEnd, promptSummary, waitLine } from "./approval"
+import {
+  approvalOf,
+  askOf,
+  callText,
+  excerptOf,
+  pathEnd,
+  promptSummary,
+  waitLine,
+} from "./approval"
 import { isOpenPrompt, openCount, waitingItems } from "./model"
 import WaitingPill from "./WaitingPill.vue"
 import WaitingRow from "./WaitingRow.vue"
@@ -37,12 +45,29 @@ describe("an approval as the phone shows it", () => {
     )
   })
 
-  it("must be read first when it has over 8 lines, is very long or was cut", () => {
+  it("is long when it has over 8 lines, is very long or was cut", () => {
     const long = (value, extra) => approvalOf(ask("e", [arg(value)], extra)).long
     expect(long(Array(8).fill("x").join("\n"))).toBe(false)
     expect(long(Array(9).fill("x").join("\n"))).toBe(true)
     expect(long("x".repeat(601))).toBe(true)
     expect(long("ls", { truncated: true })).toBe(true)
+  })
+
+  it("is cut in the middle for a card: its first and last lines, and no end that is not known", () => {
+    const excerpt = (value, extra) => excerptOf(approvalOf(ask("e", [arg(value)], extra)))
+    const lines = Array.from({ length: 20 }, (_, i) => `step ${i + 1}`)
+    expect(excerpt(lines.join("\n"))).toEqual({
+      head: "step 1\nstep 2\nstep 3\nstep 4",
+      tail: "step 19\nstep 20",
+    })
+    const { head, tail } = excerpt(`start ${"x".repeat(800)} && rm -rf docs`)
+    expect([head.startsWith("start x"), head.endsWith("…"), head.length]).toEqual([true, true, 201])
+    expect([tail.startsWith("…"), tail.endsWith("&& rm -rf docs"), tail.length]).toEqual([
+      true,
+      true,
+      131,
+    ])
+    expect(excerpt("ls", { truncated: true })).toEqual({ head: "ls", tail: "" })
   })
 
   it("is not made of a question that lacks the call or an answer", () => {

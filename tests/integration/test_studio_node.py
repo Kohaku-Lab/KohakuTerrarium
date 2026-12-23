@@ -160,11 +160,12 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         await ask("sessions.view", name=sid, view=view, args=args)
     messages = await ask("sessions.messages", name=sid, agent="alice")
     assert "hello there" in str(messages[0])
+    query = {"q": "hello", "mode": "fts", "k": 5, "agent": None}
     found = await ask(
-        "sessions.search_memory", name=sid, q="hello", mode="fts", k=5, agent=None
+        "sessions.search_history", name=sid, **query, types=["user"], tool=None
     )
     assert found["count"] >= 1
-    status = await ask("sessions.memory_status", name=sid)
+    status = await ask("sessions.search_status", name=sid)
     assert status["fts_blocks"] >= 1 and status["indexed"] is False
 
     # Its files, its sub-agents, its plugins.

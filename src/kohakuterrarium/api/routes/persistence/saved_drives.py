@@ -28,8 +28,6 @@ from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
 
-_REDACTED = ("spec", "presentation", "metadata", "terminal_evidence")
-
 
 def _saved_row(record: Any, assignment: Any) -> dict[str, Any]:
     """Build a redacted persisted-Drive row without live authorization data."""

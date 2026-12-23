@@ -4,10 +4,7 @@ import json
 from typing import Any
 
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.conversation.model_notes import (
-    MODEL_NOTES_KEY,
-    notes_after_drop,
-)
+from kohakuterrarium.core.conversation.slips import SLIPS_KEY, slips_after_drop
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.recovery.errors import drop_last_tool_round
 from kohakuterrarium.utils.logging import get_logger
@@ -30,11 +27,11 @@ def apply_emergency_drop(
     try:
         _, retained = drop_last_tool_round(conversation.snapshot_messages())
         identities = [msg.pop("metadata", {}) for msg in retained]
-        if any(MODEL_NOTES_KEY in metadata for metadata in identities):
-            # The request has the notes in its text; the conversation does not.
+        if any(SLIPS_KEY in metadata for metadata in identities):
+            # The request has the slips in its text; the conversation does not.
             messages = retained
             identities = [
-                _notes_after_deserializer(msg, metadata)
+                _slips_after_deserializer(msg, metadata)
                 for msg, metadata in zip(retained, identities)
             ]
         serialized = [_message_to_conversation_json(msg) for msg in messages]
@@ -86,13 +83,13 @@ def apply_context_repair(conversation: Conversation, repair: ContextRepair) -> i
         for msg in repaired:
             msg = dict(msg)
             metadata = msg.pop("metadata", {}) or {}
-            notes = metadata.get(MODEL_NOTES_KEY)
-            if notes and isinstance(msg["content"], list):
+            slips = metadata.get(SLIPS_KEY)
+            if slips and isinstance(msg["content"], list):
                 kept = [
                     part in msg["content"] and _kept_by_deserializer(part)
                     for part in sent[id(metadata)]
                 ]
-                metadata = {**metadata, MODEL_NOTES_KEY: notes_after_drop(notes, kept)}
+                metadata = {**metadata, SLIPS_KEY: slips_after_drop(slips, kept)}
             serialized = _message_to_conversation_json(msg)
             serialized["metadata"] = metadata
             messages.append(serialized)
@@ -123,15 +120,15 @@ def _kept_by_deserializer(part: Any) -> bool:
     return isinstance(part, dict) and part.get("type") in ("text", "image_url")
 
 
-def _notes_after_deserializer(
+def _slips_after_deserializer(
     msg: dict[str, Any], metadata: dict[str, Any]
 ) -> dict[str, Any]:
-    notes = metadata.get(MODEL_NOTES_KEY)
+    slips = metadata.get(SLIPS_KEY)
     content = msg.get("content")
-    if not notes or not isinstance(content, list):
+    if not slips or not isinstance(content, list):
         return metadata
     kept = [_kept_by_deserializer(part) for part in content]
-    return {**metadata, MODEL_NOTES_KEY: notes_after_drop(notes, kept)}
+    return {**metadata, SLIPS_KEY: slips_after_drop(slips, kept)}
 
 
 def _message_to_conversation_json(msg: dict[str, Any]) -> dict[str, Any]:

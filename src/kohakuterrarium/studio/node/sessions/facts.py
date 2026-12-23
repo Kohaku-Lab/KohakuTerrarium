@@ -8,6 +8,9 @@ from kohakuterrarium.studio.persistence import workspace_move as _move
 from kohakuterrarium.studio.sessions.registry import stores_for
 from kohakuterrarium.terrarium.service.node.registry import node_op
 
+# What the lists show of a session's metadata.
+_META = ("conversation_id", "remote_session_path", "config_type", "pwd", "last_active")
+
 
 def _open_stores(engine: Any) -> dict[str, Any]:
     """The open store of every running session; Studio's own registry goes first."""
@@ -25,7 +28,7 @@ def _fact(engine: Any, graph_id: str, store: Any) -> dict[str, Any]:
         fact["path"] = str(store.path)
         try:
             with SessionReadView(store.path) as reader:
-                fact["meta"] = reader.load_meta(discover_agents=False)
+                fact["meta"] = {key: reader.get("meta", key) for key in _META}
         except Exception:  # noqa: BLE001 - the row is shown without its metadata
             fact["meta"] = {}
     move = _move.live_move_state(engine, graph_id)

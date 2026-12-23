@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils"
+import { flushPromises, mount } from "@vue/test-utils"
 import { describe, expect, it, vi } from "vitest"
 
 import UiTree from "./UiTree.vue"
@@ -166,8 +166,17 @@ describe("kt.ui batch b: progress, sparkline, table, tree", () => {
   })
 })
 
+// The chart code loads with the first chart.
+const chartLoaded = () => vi.dynamicImportSettled().then(flushPromises)
+/** The box of a bar from its path. */
+function barBox(bar) {
+  const points = [...bar.attributes("d").matchAll(/(-?[\d.]+),(-?[\d.]+)/g)]
+  const [xs, ys] = [1, 2].map((at) => points.map((p) => Number(p[at])))
+  return { left: Math.min(...xs), top: Math.min(...ys), bottom: Math.max(...ys) }
+}
+
 describe("kt.ui chart kinds", () => {
-  it("stacks bars on the running total of each sign", () => {
+  it("stacks bars on the running total of each sign", async () => {
     const w = mountSpec({
       type: "chart",
       kind: "stacked",
@@ -177,16 +186,18 @@ describe("kt.ui chart kinds", () => {
         { name: "y", data: [3, -1] },
       ],
     })
-    const bars = w.findAll('[data-test="ktui-stacked-bar"]')
+    await chartLoaded()
+    const bars = w.findAll("path.ktui-chart-mark").map(barBox)
     expect(bars).toHaveLength(4)
-    const ys = bars.map((b) => Number(b.attributes("y")))
-    const heights = bars.map((b) => Number(b.attributes("height")))
-    expect(Number(bars[0].attributes("x"))).toBe(Number(bars[2].attributes("x")))
-    expect(ys[2] + heights[2]).toBeCloseTo(ys[0], 5)
-    expect(heights[2] / heights[0]).toBeCloseTo(3, 5)
+    const [xa, xb, ya, yb] = bars
+    expect(xa.left).toBe(ya.left)
+    // The upper part starts one small gap above the lower one, so the total stays exact.
+    expect(xa.top - ya.bottom).toBeCloseTo(2, 1)
+    expect(xa.bottom - ya.top).toBeCloseTo((xa.bottom - xa.top) * 4, 1)
+    expect(yb.top).toBeCloseTo(xb.bottom, 1)
   })
 
-  it("draws radar shapes, heatmap cells and a gauge value", () => {
+  it("draws radar shapes, heatmap cells and a gauge value", async () => {
     const w = mountSpec(
       stack(
         {
@@ -210,14 +221,13 @@ describe("kt.ui chart kinds", () => {
         { type: "chart", kind: "gauge", min: 0, max: 200, series: [{ name: "cpu", data: [50] }] },
       ),
     )
+    await chartLoaded()
     const radar = w.find('[data-kind="radar"]')
     expect(radar.findAll("polygon.ktui-chart-mark")).toHaveLength(2)
     expect(radar.text()).toContain("speed")
     const cells = w.findAll('[data-kind="heatmap"] .ktui-heatmap-cell')
     expect(cells.map((c) => c.text())).toEqual(["0", "10", "5", ""])
-    const alpha = (c) => Number(c.attributes("style").match(/rgba\([^)]*,\s*([\d.]+)\)/)[1])
-    expect(alpha(cells[1])).toBeGreaterThan(alpha(cells[2]))
-    expect(alpha(cells[2])).toBeGreaterThan(alpha(cells[0]))
+    expect(cells.map((c) => c.classes("ktui-heatmap-strong"))).toEqual([false, true, false, false])
     const gauge = w.find('[data-kind="gauge"]')
     expect(gauge.find(".ktui-gauge-value").text()).toBe("50")
     expect(gauge.text()).toContain("200")

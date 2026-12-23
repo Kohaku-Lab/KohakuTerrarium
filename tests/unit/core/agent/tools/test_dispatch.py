@@ -17,7 +17,8 @@ from kohakuterrarium.core.agent.tools.dispatch import AgentToolsMixin, _TurnResu
 from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.event_inbox import EventInbox
+from kohakuterrarium.core.event_inbox import EventEnvelope, EventInbox
+from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.core.jobs.job import JobResult
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.modules.plugin.base import BasePlugin
@@ -116,6 +117,27 @@ async def test_text_cancellation_feedback_precedes_tracking_release(agent, cance
     assert job_id not in agent._direct_job_meta
     await agent._finalize_interrupted_direct_job(job_id)
     assert len(agent.controller.conversation.get_messages()) == 2
+
+
+async def test_a_message_sent_as_the_wait_begins_promotes_the_job(agent):
+    release = asyncio.Event()
+    job = BackgroundifyHandle(asyncio.create_task(release.wait()), job_id="job")
+    agent._active_handles["job"] = job
+    agent._register_direct_job("job", kind="tool", name="work")
+
+    async def send():
+        agent._event_inbox.put(EventEnvelope(create_user_input_event("hello")))
+
+    collector = asyncio.create_task(
+        agent._wait_handles({"job": job}, ["job"], agent.controller, {}, False)
+    )
+    # Runs in the same tick as the collector's first step.
+    sending = asyncio.create_task(send())
+    try:
+        assert await asyncio.wait_for(collector, 5) == ({}, True)
+    finally:
+        release.set()
+        await sending
 
 
 @pytest.mark.parametrize("legacy", [False, True])
@@ -304,7 +326,7 @@ class TestEmitDirectCompletion:
 
     def test_tool_done_carries_full_output_and_preview(self, agent):
         # The event log must keep the full tool output (recoverable via
-        # search_memory) while UI rendering keeps using the bounded preview.
+        # search_history) while UI rendering keeps using the bounded preview.
         agent._register_direct_job("bash_x", kind="tool", name="bash")
         big = "x" * 12000
         result = JobResult(job_id="bash_x", output=big, exit_code=0)

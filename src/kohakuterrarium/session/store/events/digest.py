@@ -5,8 +5,9 @@ events (which turn/branch pairs exist, their lineage, their user messages,
 where they sit in the log) so those events need not be read again.
 """
 
-import math
 from typing import Any
+
+from kohakuterrarium.session.store.events.lineage import ROOT, LineageTree
 
 VERSION = 3
 MARK_EVERY = 256
@@ -19,8 +20,6 @@ RESULT_TYPES = ("tool_result", "subagent_result", "background_result")
 COMPACT_TYPES = ("compact_replace", "compact_complete")
 PEARL_TYPE = "pearl_version"
 APP_RENDERER = "kt.app"
-
-ROOT = -1
 
 
 def _pairs(raw: Any) -> list[tuple[int, int]]:
@@ -39,10 +38,11 @@ def _pairs(raw: Any) -> list[tuple[int, int]]:
     return out
 
 
-class EventDigest:
+class EventDigest(LineageTree):
     """Everything folded from one agent's events with a sequence below ``seq``."""
 
     def __init__(self) -> None:
+        super().__init__()
         self.seq = 0
         self.count = 0
         self.max_id = 0
@@ -54,9 +54,6 @@ class EventDigest:
         self.last: list[int] | None = None
         # (sequence bound, largest event id below that bound), ascending.
         self.marks: list[list[int]] = []
-        # Lineage tree: node -> (parent node, turn, branch).
-        self.nodes: list[list[int]] = []
-        self._children: dict[tuple[int, int, int], int] = {}
         # (turn, branch) -> [first seq, first event id, node, low seq, high seq].
         self.pairs: dict[tuple[int, int], list[int]] = {}
         # [seq, event id, type, turn, branch, node] per user message, by sequence.
@@ -73,29 +70,6 @@ class EventDigest:
         self.apps: dict[str, int] = {}
         self.dirty_pairs: set[int] = set()
         self._pair_order: dict[tuple[int, int], int] = {}
-
-    def node_for(self, path: list[tuple[int, int]]) -> int:
-        """The lineage node of ``path``, created on first use."""
-        node = ROOT
-        for turn, branch in path:
-            key = (node, turn, branch)
-            found = self._children.get(key)
-            if found is None:
-                found = len(self.nodes)
-                self.nodes.append([node, turn, branch])
-                self._children[key] = found
-            node = found
-        return node
-
-    def path_of(self, node: int) -> list[tuple[int, int]]:
-        """The lineage a node stands for, oldest turn first."""
-        out = []
-        while node != ROOT:
-            parent, turn, branch = self.nodes[node]
-            out.append((turn, branch))
-            node = parent
-        out.reverse()
-        return out
 
     def _shared_path(self, node: int, known: dict[int, list]) -> list[list[int]]:
         """``path_of(node)`` as lists, extending the ancestors' paths in ``known``."""
@@ -269,61 +243,15 @@ class EventDigest:
                 high = mid
         return self.marks[low - 1][0] if low else 0
 
-    def _matches(
-        self, node: int, selected: dict[int, int], turn: int, memo: dict[int, bool]
-    ) -> bool:
-        chain = []
-        verdict = True
-        while node != ROOT:
-            known = memo.get(node)
-            if known is not None:
-                verdict = known
-                break
-            chain.append(node)
-            node = self.nodes[node][0]
-        # A lineage naming only turns already resolved has a final verdict.
-        settled = True
-        for item in reversed(chain):
-            _, path_turn, path_branch = self.nodes[item]
-            if path_turn in selected and selected[path_turn] != path_branch:
-                verdict = False
-            if not path_turn < turn:
-                settled = False
-            if settled:
-                memo[item] = verdict
-        return verdict
-
     def select(self, branch_view: dict[int, int] | None) -> dict[int, int]:
         """The live branch of every turn, as replay selection resolves it."""
-        by_turn: dict[int, list[tuple[int, int]]] = {}
-        for (turn, branch), entry in self.pairs.items():
-            by_turn.setdefault(turn, []).append((entry[2], branch))
-        selected: dict[int, int] = {}
-        override = dict(branch_view or {})
-        memo: dict[int, bool] = {}
-        for turn in sorted(by_turn):
-            candidates = [
-                branch
-                for node, branch in by_turn[turn]
-                if self._matches(node, selected, turn, memo)
-            ]
-            if not candidates:
-                continue
-            if turn in override and override[turn] in candidates:
-                selected[turn] = next(b for b in candidates if b == override[turn])
-                continue
-            selected[turn] = max(candidates)
-        return selected
+        pairs = ((*pair, entry[2]) for pair, entry in self.pairs.items())
+        return self.select_branches(pairs, branch_view)
 
     def live_user_turns(self, branch_view: dict[int, int] | None) -> list[int]:
         """The turns whose user message is live under ``branch_view``, ascending."""
         selected = self.select(branch_view)
-        # The earliest turn at which each lineage leaves the selection.
-        leaves: list[float] = []
-        for parent, turn, branch in self.nodes:
-            conflict = selected.get(turn, branch) != branch
-            own = turn if conflict else math.inf
-            leaves.append(own if parent == ROOT else min(own, leaves[parent]))
+        leaves = self.leaving_turns(selected)
         return sorted(
             {
                 turn
@@ -447,9 +375,7 @@ class EventDigest:
         digest.first = header["first"]
         digest.last = header["last"]
         digest.marks = [list(row) for row in marks]
-        for parent, turn, branch in nodes:
-            digest._children[(parent, turn, branch)] = len(digest.nodes)
-            digest.nodes.append([parent, turn, branch])
+        digest.add_nodes(nodes)
         for turn, branch, *entry in pairs:
             digest._pair_order[(turn, branch)] = len(digest.pairs)
             digest.pairs[(turn, branch)] = list(entry)

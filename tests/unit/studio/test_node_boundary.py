@@ -28,7 +28,7 @@ EXCEPTIONS = {
     "studio/sessions/lifecycle.py": "synchronous session readers",
     "studio/sessions/live/restore.py": "restarts sessions at boot",
     "studio/sessions/live/run_classes.py": "restarts sessions at boot",
-    "studio/sessions/memory/search.py": "searches an open store; run by the node",
+    "studio/sessions/search/search.py": "searches an open store; run by the node",
     "studio/sessions/naming.py": "shows a name; run by the node",
     "studio/sessions/registry.py": "synchronous session readers",
     "studio/sessions/store_attach.py": "attaches a store; run by the node",

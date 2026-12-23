@@ -28,6 +28,7 @@ KohakuTerrarium 每個可擴充的介面都是一個 Python 協定。你實作�
 - `async execute(args: dict, context: ToolContext | None) -> ToolResult`
 - 選用的類別屬性：`needs_context`、`parallel_allowed`、`timeout`、`max_output`
 - 選用的 `get_full_documentation() -> str` (由 `info` 框架指令載入)
+- 如果呼叫只讀取、與使用者或隊伍對話、或只記代理自己的筆記，設 `changes_nothing = True`；審批（開了 `skip_unchanging` 的 `permgate`）便不會詢問它
 
 最小工具：
 

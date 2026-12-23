@@ -23,6 +23,8 @@ from kohakuterrarium.cli.auth import login_cli
 from kohakuterrarium.cli.config.config import add_config_subparser, config_cli
 from kohakuterrarium.cli.doctor import add_doctor_subparser, dispatch_doctor
 from kohakuterrarium.cli.entry.cli import main as cli_door
+from kohakuterrarium.cli.entry.follow import run_and_follow
+from kohakuterrarium.cli.entry.start import main as start_cli
 from kohakuterrarium.cli.entry.tui import main as tui_door
 from kohakuterrarium.cli.entry.ui import main as ui_door
 from kohakuterrarium.cli.drive import add_drive_subparser, drive_cli
@@ -36,7 +38,7 @@ from kohakuterrarium.cli.identity.mcp import logout_cli
 from kohakuterrarium.cli.lab_client import add_lab_client_subparser, lab_client_cli
 from kohakuterrarium.cli.marketplace import marketplace_cli
 from kohakuterrarium.cli.mcp.serve import add_mcp_serve_subparser, mcp_serve_cli
-from kohakuterrarium.cli.memory import embedding_cli, search_cli, rebuild_memory_cli
+from kohakuterrarium.cli.history import add_history_subparsers, dispatch_history
 from kohakuterrarium.cli.model import model_cli
 from kohakuterrarium.cli.packages import (
     edit_cli,
@@ -47,7 +49,6 @@ from kohakuterrarium.cli.packages import (
     update_cli,
 )
 from kohakuterrarium.cli.resume import resume_cli
-from kohakuterrarium.terrarium.engine.cli.ktui_support import take_next_session
 from kohakuterrarium.cli.run import TASK_BACKGROUND_WAIT, run_agent_cli
 from kohakuterrarium.cli.select.args import add_attach_args, add_missing_images_arg
 from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
@@ -373,62 +374,7 @@ def _build_parser() -> argparse.ArgumentParser:
         help="@package/creatures/name or @package/terrariums/name",
     )
 
-    embed_parser = subparsers.add_parser(
-        "embedding", help="Build embeddings for a session (offline indexing)"
-    )
-    embed_parser.add_argument("session", help="Session name/prefix or path")
-    embed_parser.add_argument(
-        "--provider",
-        choices=["auto", "model2vec", "sentence-transformer", "api"],
-        default="auto",
-        help="Embedding provider (default: auto, prefers jina v5 nano)",
-    )
-    embed_parser.add_argument(
-        "--model", default=None, help="Model name (default: provider-dependent)"
-    )
-    embed_parser.add_argument(
-        "--dimensions", type=int, default=None, help="Embedding dimensions (Matryoshka)"
-    )
-
-    memory_parser = subparsers.add_parser(
-        "memory", help="Maintain the current Session memory index"
-    )
-    memory_sub = memory_parser.add_subparsers(dest="memory_command", required=True)
-    rebuild_parser = memory_sub.add_parser(
-        "rebuild", help="Rebuild a Session's derived search index safely"
-    )
-    rebuild_parser.add_argument("session", help="Session path or name/prefix")
-    rebuild_parser.add_argument(
-        "--vectors",
-        choices=["auto", "drop", "rebuild"],
-        default="auto",
-        help="Vector treatment: prompt when needed, drop old vectors, or re-embed",
-    )
-    rebuild_parser.add_argument(
-        "--provider",
-        choices=["auto", "model2vec", "sentence-transformer", "api"],
-        default=None,
-        help="Vector rebuild provider (default: saved provider)",
-    )
-    rebuild_parser.add_argument("--model", default=None)
-    rebuild_parser.add_argument("--dimensions", type=int, default=None)
-    rebuild_parser.add_argument(
-        "--dry-run", action="store_true", help="Inspect the plan without changes"
-    )
-
-    search_parser = subparsers.add_parser("search", help="Search a session's memory")
-    search_parser.add_argument("session", help="Session name/prefix or path")
-    search_parser.add_argument("query", help="Search query")
-    search_parser.add_argument(
-        "--mode",
-        choices=["fts", "semantic", "hybrid", "auto"],
-        default="auto",
-        help="Search mode (default: auto)",
-    )
-    search_parser.add_argument("--agent", default=None, help="Filter by agent name")
-    search_parser.add_argument(
-        "-k", type=int, default=10, help="Max results (default: 10)"
-    )
+    add_history_subparsers(subparsers)
 
     web_parser = subparsers.add_parser(
         "web", help="Serve web UI + API (single process)"
@@ -619,32 +565,26 @@ def _dispatch_run(args: argparse.Namespace) -> int:
     except OSError as exc:
         print(f"Error: cannot read the task: {exc}", file=sys.stderr)
         return 2
-    code = run_agent_cli(
-        agent_path,
-        args.log_level,
-        session=session,
-        io_mode=args.mode,
-        llm=args.llm,
-        log_stderr=args.log_stderr,
-        extra_creatures=extra_creatures,
-        extra_channels=list(getattr(args, "add_channels", None) or []),
-        task=task,
-        task_timeout=getattr(args, "task_timeout", None),
-        task_background_wait=args.task_background_wait,
-        task_foreground=bool(getattr(args, "task_foreground", False)),
-    )
-    # ktui's /resume picked a session to continue with
-    following = take_next_session()
-    if following:
-        return resume_cli(
-            following,
-            None,
+
+    def start() -> int:
+        return run_agent_cli(
+            agent_path,
             args.log_level,
+            session=session,
             io_mode=args.mode,
             llm=args.llm,
             log_stderr=args.log_stderr,
+            extra_creatures=extra_creatures,
+            extra_channels=list(getattr(args, "add_channels", None) or []),
+            task=task,
+            task_timeout=getattr(args, "task_timeout", None),
+            task_background_wait=args.task_background_wait,
+            task_foreground=bool(getattr(args, "task_foreground", False)),
         )
-    return code
+
+    return run_and_follow(
+        start, llm=args.llm, log_level=args.log_level, log_stderr=args.log_stderr
+    )
 
 
 def _dispatch_attach(args: argparse.Namespace) -> int:
@@ -670,28 +610,6 @@ def _dispatch_resume(args: argparse.Namespace) -> int:
         log_stderr=args.log_stderr,
         missing_images=args.missing_images,
     )
-
-
-def _dispatch_embedding(args: argparse.Namespace) -> int:
-    """Handle the 'embedding' command."""
-    return embedding_cli(args.session, args.provider, args.model, args.dimensions)
-
-
-def _dispatch_memory(args: argparse.Namespace) -> int:
-    """Run explicit Session-wide derived memory maintenance."""
-    return rebuild_memory_cli(
-        args.session,
-        vectors=args.vectors,
-        provider=args.provider,
-        model=args.model,
-        dimensions=args.dimensions,
-        dry_run=args.dry_run,
-    )
-
-
-def _dispatch_search(args: argparse.Namespace) -> int:
-    """Handle the 'search' command."""
-    return search_cli(args.session, args.query, args.mode, args.agent, args.k)
 
 
 def _dispatch_web(args: argparse.Namespace) -> int:
@@ -739,7 +657,9 @@ def _dispatch_mcp(args: argparse.Namespace) -> int:
 
 
 # Commands whose questions may meet Ctrl-C or a closed standard input.
-PROMPTING_COMMANDS = frozenset({"admin", "config", "login", "memory", "service"})
+PROMPTING_COMMANDS = frozenset(
+    {"admin", "config", "history", "login", "memory", "service"}
+)
 
 COMMANDS: dict[str, callable] = {
     "run": _dispatch_run,
@@ -761,9 +681,10 @@ COMMANDS: dict[str, callable] = {
     "uninstall": lambda args: uninstall_cli(args.name),
     "update": lambda args: update_cli(args.target, args.all),
     "edit": lambda args: edit_cli(args.target),
-    "embedding": _dispatch_embedding,
-    "memory": _dispatch_memory,
-    "search": _dispatch_search,
+    "embedding": dispatch_history,
+    "history": dispatch_history,
+    "memory": dispatch_history,
+    "search": dispatch_history,
     "web": _dispatch_web,
     "app": _dispatch_app,
     "model": lambda args: model_cli(args),
@@ -812,11 +733,9 @@ def main() -> int:
         print(format_version_report(verbose=args.verbose))
         return 0
 
-    # No command given: launch desktop app (used by Briefcase and double-click)
     if not args.command:
-        mark_startup("dispatch_selected", surface="desktop", command="desktop")
-        launch_desktop_app(log_level="INFO")
-        return 0
+        mark_startup("dispatch_selected", surface="ktui", command="start")
+        return start_cli(parser.print_help)
 
     handler = COMMANDS.get(args.command)
     if handler:

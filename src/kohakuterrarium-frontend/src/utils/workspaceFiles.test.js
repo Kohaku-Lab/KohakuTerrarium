@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const state = vi.hoisted(() => ({ activeHost: null, sent: [], answer: null }))
+const state = vi.hoisted(() => ({
+  activeHost: null,
+  sent: [],
+  answer: null,
+  get loginHost() {
+    return this.activeHost
+  },
+}))
 vi.mock("@/stores/hosts", () => ({ useHostsStore: () => state }))
 vi.mock("axios", async (original) => {
   const { default: axios } = await original()

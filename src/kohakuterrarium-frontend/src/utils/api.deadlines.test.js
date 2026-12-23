@@ -58,14 +58,14 @@ describe("session request deadlines", () => {
     await sessionAPI.getDiff("s1", "s2")
     await sessionAPI.getTimeline("s1")
     await sessionAPI.getEvents("s1")
-    await sessionAPI.searchMemory("s1", { q: "x" })
+    await sessionAPI.searchHistory("s1", { q: "x" })
     expect(requests).toEqual([
       { method: "get", url: "/api/sessions/s1/summary", timeout: SLOW_READ_TIMEOUT_MS },
       { method: "get", url: "/api/sessions/s1/turns", timeout: SLOW_READ_TIMEOUT_MS },
       { method: "get", url: "/api/sessions/s1/diff", timeout: SLOW_READ_TIMEOUT_MS },
       { method: "get", url: "/api/sessions/s1/timeline", timeout: SLOW_READ_TIMEOUT_MS },
       { method: "get", url: "/api/sessions/s1/events", timeout: SLOW_READ_TIMEOUT_MS },
-      { method: "get", url: "/api/sessions/s1/memory/search", timeout: SLOW_READ_TIMEOUT_MS },
+      { method: "get", url: "/api/sessions/s1/search", timeout: SLOW_READ_TIMEOUT_MS },
     ])
   })
 
@@ -91,7 +91,7 @@ describe("session request deadlines", () => {
     await sessionAPI.getExchanges("s1")
     await sessionAPI.setTitle("s1", "name")
     await sessionAPI.setSummaryText("s1", "text")
-    await sessionAPI.getMemoryStatus("s1")
+    await sessionAPI.getIndexStatus("s1")
     expect(requests).toHaveLength(5)
     expect(requests.every((r) => r.timeout === DEFAULT)).toBe(true)
     expect(api.defaults.timeout).toBe(DEFAULT)

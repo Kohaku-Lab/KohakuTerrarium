@@ -80,9 +80,10 @@ kt lab-client \
 
 旗标：
 
-- `--host`：`ws://` 表示明文、`wss://` 表示 TLS。如果你用
-  Cloudflare 或 nginx 代理，这就是公共 endpoint；Lab 协议可
-  以原样穿越支持 WebSocket 的代理。
+- `--host`：直接连主机时用 `ws://<主机>:<lab 端口>`；该端口
+  本身没有 TLS。如果前面有加上 TLS 的 Cloudflare 或 nginx
+  代理，就填公共的 `wss://` endpoint；Lab 协议可以原样穿越
+  支持 WebSocket 的代理。
 - `--token`：必须与主机的 `--lab-token` 匹配。
 - `--name`：主机用来识别这个工作节点的 node id。在已连接的
   工作节点中必须唯一。
@@ -94,6 +95,11 @@ kt lab-client \
 
 工作节点连上后，主机会记录一条 CONTROL `register_creature`
 trace，dashboard 的 site 选择器会出现一个新条目。
+
+第一次连接就被拒绝的工作节点会带着原因停止。连上过的工作节点
+在每次断线后都会一直重试，主机拒绝它时也一样：token 改变后它
+会记录拒绝原因，等自己的 token 再次被接受就立刻重新加入。要换
+token，请重启它。
 
 ## 每工作节点的 provider 凭据
 
@@ -384,7 +390,7 @@ kt serve start --mode lab-host --foreground \
                --lab-bind 0.0.0.0:8100 --lab-token T
 
 # 远端更强的机器运行真正的 Agent。
-ssh gpu-box "kt lab-client --host wss://laptop.tailnet:8100 \
+ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
                            --token T --name gpu-box \
                            --home-dir ~/.kohakuterrarium-gpu"
 

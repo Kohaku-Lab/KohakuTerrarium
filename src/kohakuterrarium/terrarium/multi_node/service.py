@@ -32,7 +32,6 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from kohakuterrarium.errors import ChannelRenameError
-from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory.streams import StreamDemux
 from kohakuterrarium.terrarium.drive.multi_node.homes import DriveRouteCache
@@ -59,12 +58,9 @@ from kohakuterrarium.terrarium.multi_node.cluster import fold_clusters
 from kohakuterrarium.terrarium.multi_node.replication import (
     cross_node_connect,
     cross_node_disconnect,
-    drop_cross_sub,
     ensure_channel_replicated,
-    find_channel_elsewhere,
-    local_broadcast_adapter,
-    record_cross_sub,
 )
+from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim
 from kohakuterrarium.terrarium.multi_node.runtime_options import (
     MultiNodeRuntimeOptionsMixin,
@@ -304,21 +300,24 @@ class MultiNodeTerrariumService(
 
     async def list_graphs(self) -> tuple[GraphTopology, ...]:
         results: list[GraphTopology] = []
-        for node_id, svc in list(self._remotes.items()):
-            try:
-                results.extend(await svc.list_graphs())
-            except Exception:
-                logger.exception("list_graphs failed on %s", node_id)
+        for node_id, answer in await ask_each(
+            (node_id, svc.list_graphs()) for node_id, svc in self._remotes.items()
+        ):
+            if isinstance(answer, BaseException):
+                logger.warning("list_graphs failed on %s", node_id, exc_info=answer)
+            else:
+                results.extend(answer)
         return tuple(results)
 
     async def status_snapshot(self) -> dict[str, Any]:
         snap: dict[str, Any] = {}
-        for node_id, svc in list(self._remotes.items()):
-            try:
-                snap[node_id] = await svc.status_snapshot()
-            except Exception:
-                logger.exception("status_snapshot failed on %s", node_id)
-                snap[node_id] = {"error": "unreachable"}
+        for node_id, answer in await ask_each(
+            (node_id, svc.status_snapshot()) for node_id, svc in self._remotes.items()
+        ):
+            if isinstance(answer, BaseException):
+                logger.warning("status_snapshot failed on %s", node_id, exc_info=answer)
+                answer = {"error": "unreachable"}
+            snap[node_id] = answer
         return snap
 
     # ------------------------------------------------------------------
@@ -342,15 +341,11 @@ class MultiNodeTerrariumService(
             return None
 
     async def get_graph(self, graph_id: str) -> GraphTopology | None:
-        # Ask each connected worker — the host hosts no graphs.
-        for svc in list(self._remotes.values()):
-            try:
-                g = await svc.get_graph(graph_id)
-            except ServiceNotAvailableError:
-                continue
-            if g is not None:
-                return g
-        return None
+        try:
+            node_id = await self._resolve_graph_home(graph_id)
+        except KeyError:
+            return None
+        return await self.service_for(node_id).get_graph(graph_id)
 
     async def list_channels(self, graph_id: str) -> tuple[ChannelInfo, ...]:
         """Thin delegator to :func:`multi_node_channels.list_channels`."""
@@ -577,22 +572,6 @@ class MultiNodeTerrariumService(
             lock = asyncio.Lock()
             self._cluster_mutation_lock = lock
         return lock
-
-    async def _local_broadcast_adapter(self):
-        """Thin delegator to :func:`multi_node_replication.local_broadcast_adapter`."""
-        return await local_broadcast_adapter(self)
-
-    def _record_cross_sub(
-        self, my_node: str, peer_node: str, graph_id: str, channel: str
-    ) -> None:
-        """Thin delegator to :func:`multi_node_replication.record_cross_sub`."""
-        record_cross_sub(self, my_node, peer_node, graph_id, channel)
-
-    def _drop_cross_sub(
-        self, my_node: str, peer_node: str, graph_id: str, channel: str
-    ) -> None:
-        """Thin delegator to :func:`multi_node_replication.drop_cross_sub`."""
-        drop_cross_sub(self, my_node, peer_node, graph_id, channel)
 
     # ------------------------------------------------------------------
     # Interaction
@@ -860,17 +839,6 @@ class MultiNodeTerrariumService(
         """Thin delegator to :func:`multi_node_replication.ensure_channel_replicated`."""
         await ensure_channel_replicated(
             self, target_node, target_graph, channel, direction=direction
-        )
-
-    async def _find_channel_elsewhere(
-        self, channel: str, *, exclude: str, graph_id: str
-    ) -> tuple[str, str] | None:
-        """Thin delegator to graph-scoped channel lookup."""
-        return await find_channel_elsewhere(
-            self,
-            channel,
-            exclude=exclude,
-            graph_id=graph_id,
         )
 
     async def attach_policies(self, creature_id: str) -> list[str]:

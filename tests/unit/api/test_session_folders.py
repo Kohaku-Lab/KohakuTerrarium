@@ -29,11 +29,11 @@ from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.persistence.resume import resume as resume_mod
 from kohakuterrarium.api.session_folders import SessionFolders
-from kohakuterrarium.session.memory.embedding import BaseEmbedder
+from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.owners import add_owners
 from kohakuterrarium.studio.persistence.session_index import close_session_index
-from kohakuterrarium.studio.sessions.memory import build as build_mod
+from kohakuterrarium.studio.sessions.search import build as build_mod
 
 pytestmark = pytest.mark.timeout(120)
 
@@ -64,6 +64,11 @@ ROUTES: dict[tuple[str, str], dict] = {
     ("GET", "/subagents/conversation"): {
         "params": {"parent": "alice", "name": "x", "run": 0}
     },
+    ("GET", "/search/status"): {},
+    ("GET", "/search"): {"params": {"q": "marker", "mode": "fts"}},
+    ("POST", "/search/build"): {"json": {}},
+    ("WS", "/search/build"): {},
+    # Former names of the four routes above.
     ("GET", "/memory/status"): {},
     ("GET", "/memory/search"): {"params": {"q": "marker", "mode": "fts"}},
     ("POST", "/memory/build"): {"json": {}},

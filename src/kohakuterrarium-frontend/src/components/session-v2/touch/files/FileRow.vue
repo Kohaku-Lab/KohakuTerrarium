@@ -12,7 +12,7 @@
       >
     </span>
     <span v-if="row.added != null" class="shrink-0 font-mono text-[13px]"
-      ><span v-if="row.added" class="text-sage-shadow dark:text-sage-light">+{{ row.added }}</span> <span v-if="row.removed" class="text-coral-shadow dark:text-coral-light">−{{ row.removed }}</span></span
+      ><span v-if="row.added" class="text-sage-ink">+{{ row.added }}</span> <span v-if="row.removed" class="text-coral-shadow dark:text-coral-light">−{{ row.removed }}</span></span
     >
   </button>
 </template>
@@ -30,7 +30,7 @@ const props = defineProps({
   disabled: { type: Boolean, default: false },
 })
 
-const SAGE = "bg-sage/18 text-sage-shadow dark:text-sage-light"
+const SAGE = "bg-sage/18 text-sage-ink"
 const AMBER = "bg-amber/16 text-amber-shadow dark:text-amber-light"
 const CORAL = "bg-coral/18 text-coral-shadow dark:text-coral-light"
 const MARKS = {

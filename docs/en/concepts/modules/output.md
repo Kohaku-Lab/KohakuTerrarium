@@ -40,9 +40,9 @@ An `OutputModule` is an async consumer with methods like
 of them (a default and any number of `named_outputs`) and fans
 events out.
 
-`controller_direct: true` (the default) means the controller's text
-stream flows directly to the default output. `controller_direct: false`
-lets you interpose a processor (rewriter, safety filter, summariser).
+The controller's text stream goes to the default output. To change the
+text on its way (rewriter, safety filter, summariser), make a custom
+module the default output.
 
 ## How we implement it
 
@@ -71,9 +71,9 @@ events without routing them through the text channel.
 - **Per-purpose sinks.** Route user-visible answers to stdout, route
   debug notes to a `logs` named output that writes to a file, route
   final artifacts to a Discord webhook.
-- **Post-process text.** Set `controller_direct: false` and add a
-  custom output that cleans, translates, or watermarks the controller's
-  text before it reaches the user.
+- **Post-process text.** Make a custom module the default output, and
+  let it clean, translate, or watermark the controller's text before it
+  reaches the user.
 - **Transport-independent code.** The same creature runs on CLI, web,
   or desktop because the output layer abstracts the transport.
 

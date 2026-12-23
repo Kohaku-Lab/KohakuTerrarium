@@ -4,7 +4,8 @@
 history and resume show it.
 """
 
-from typing import TYPE_CHECKING
+from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
@@ -18,6 +19,25 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium import Creature, Terrarium, TerrariumService
 
 logger = get_logger(__name__)
+
+
+def name_in_meta(
+    meta: Mapping[str, Any], fallback: str, *, creatures: Sequence[Mapping] = ()
+) -> str:
+    """The display name of a saved session.
+
+    That is its chosen name, else the name of its team, of its only creature in
+    ``creatures`` or of its first agent.
+    """
+    only = str(creatures[0].get("name") or "") if len(creatures) == 1 else ""
+    agents = meta.get("agents") or [""]
+    return (
+        meta.get("name")
+        or meta.get("terrarium_name")
+        or only
+        or str(agents[0] or "")
+        or fallback
+    )
 
 
 def persist_session_name(

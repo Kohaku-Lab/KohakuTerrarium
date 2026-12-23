@@ -35,6 +35,7 @@ from kohakuterrarium.terrarium.drive.service.wire import (
     DriveRuntimeStatus,
     DriveView,
 )
+from kohakuterrarium.terrarium.multi_node.asking import ask_each
 
 
 class MultiNodeDriveServiceMixin:
@@ -178,10 +179,11 @@ class MultiNodeDriveServiceMixin:
         counts: dict[str, int] = {}
         registrations: list[dict[str, Any]] = []
         seen_regs: set[str] = set()
-        for node_id, svc in list(self._remotes.items()):
-            try:
-                status = await svc.drive_runtime_status()
-            except Exception:
+        for _node_id, status in await ask_each(
+            (node_id, svc.drive_runtime_status())
+            for node_id, svc in self._remotes.items()
+        ):
+            if isinstance(status, BaseException):
                 continue
             enabled = enabled or status.enabled
             durability = durability or status.durability
@@ -205,10 +207,11 @@ class MultiNodeDriveServiceMixin:
     async def list_drive_registrations(self) -> tuple[dict[str, Any], ...]:
         merged: list[dict[str, Any]] = []
         seen: set[str] = set()
-        for node_id, svc in list(self._remotes.items()):
-            try:
-                regs = await svc.list_drive_registrations()
-            except Exception:
+        for _node_id, regs in await ask_each(
+            (node_id, svc.list_drive_registrations())
+            for node_id, svc in self._remotes.items()
+        ):
+            if isinstance(regs, BaseException):
                 continue
             for reg in regs:
                 name = reg.get("name")

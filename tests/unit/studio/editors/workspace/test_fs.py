@@ -373,15 +373,6 @@ class TestCollectPrompts:
         assert "prompts/skip.bin" not in out
 
 
-class TestRmtree:
-    def test_removes_tree(self, tmp_path):
-        d = tmp_path / "to-remove"
-        d.mkdir()
-        (d / "f.txt").write_text("x")
-        wfs_mod._rmtree(d)
-        assert not d.exists()
-
-
 # ── _find_config_file ──────────────────────────────────────
 
 

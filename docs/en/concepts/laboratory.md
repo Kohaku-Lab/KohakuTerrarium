@@ -60,7 +60,7 @@ One process, no network, no Lab module imported. This is what
         │       ▼                                          │
         │  HostEngine (Lab L1–L4)                          │
         └───────┬───────────────────────────────┬──────────┘
-                │ wss://host:8100               │
+                │ ws://host:8100                │
                 │                               │
         ┌───────▼─────── WORKER 1 ──────┐   ┌───▼────── WORKER N ──────┐
         │  ClientConnector              │   │  ClientConnector         │
@@ -315,9 +315,9 @@ Two reasons it's mirror-by-event rather than mirror-by-snapshot:
    surprises on the order of seconds.
 2. **Disconnection survival.** If a worker drops mid-conversation,
    the host still has every event up to the disconnect (Studio
-   keeps responding to history queries), and when the worker
-   reconnects, the mirror is already current; the tee picks up
-   from the next event with no resync RPC.
+   keeps responding to history queries). When the worker reconnects,
+   the tee asks what the mirror holds, sends what is missing from
+   the worker's file, and goes on with the next event.
 
 The trade-off is that a session lives in two places. We always treat
 the worker's file as authoritative; the mirror exists for read
@@ -385,7 +385,7 @@ host: terrarium.files.write_stream → worker (config://resume/<sid>.kohakutr)
 host: terrarium.session.resume(path) → worker
 worker: engine.adopt_session(path)
         → resume_into_engine → _resume_agent_into_engine
-        → resume_agent (reads meta, rebuilds Agent, injects saved
+        → resume_agent_async (reads meta, rebuilds Agent, injects saved
           conversation + scratchpad + triggers, attaches store)
         → add_creature(rebuilt_creature)
         → attach_session(graph_id, store)

@@ -16,7 +16,7 @@ from kohakuterrarium.builtins.tools.ask_user import AskUserTool
 from kohakuterrarium.builtins.tools.show_card import ShowCardTool
 from kohakuterrarium.modules.output.event import ACTION_TIMEOUT, OutputEvent, UIReply
 from kohakuterrarium.modules.output.router.router import OutputRouter
-from kohakuterrarium.modules.plugin.base import PluginBlockError
+from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.testing.output import OutputRecorder
 
@@ -138,9 +138,8 @@ class TestAskUserCharacterization:
 class TestPermgateCharacterization:
     def _gate(self, router, **options):
         plugin = PermGatePlugin(gated_tools=["bash"], **options)
-        plugin._context = SimpleNamespace(
-            host_agent=object(), emit_and_wait=router.emit_and_wait
-        )
+        host = SimpleNamespace(output_router=router)
+        plugin._context = PluginContext(_host_agent=host)
         return plugin
 
     async def test_allow_deny_and_timeout(self):

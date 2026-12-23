@@ -4,14 +4,14 @@
   --kt-conversation-surface: var(--kt-color-warm-50, #f7f5f2);
   --kt-conversation-surface-raised: #ffffff;
   --kt-conversation-border: var(--kt-color-warm-200, #e0dbd4);
-  --kt-conversation-accent: var(--kt-color-iolite, #5a4fcf);
-  --kt-conversation-accent-tint: var(--kt-color-iolite, #5a4fcf);
+  --kt-conversation-accent: var(--kg-ink-iolite);
+  --kt-conversation-accent-tint: var(--kg-mark-iolite);
   --kt-conversation-warning: var(--kt-color-amber, #d4920a);
   --kt-conversation-warning-text: var(--kt-color-amber-shadow, #8b5e00);
   --kt-conversation-attention: var(--kt-color-amber, #d4920a);
   --kt-conversation-error: var(--kt-color-coral, #d46b6b);
   --kt-conversation-stopped: var(--kt-color-amber-shadow, #8b5e00);
-  --kt-conversation-success: var(--kt-color-aquamarine, #4c9989);
+  --kt-conversation-success: var(--kg-ink-sage);
   --kt-conversation-code: var(--kt-color-warm-900, #2a2724);
   --kt-conversation-reasoning-text: var(--kt-color-warm-700, #4a4540);
 }
@@ -22,12 +22,10 @@
   --kt-conversation-surface: var(--kt-color-warm-800, #3a3632);
   --kt-conversation-surface-raised: var(--kt-color-warm-900, #2a2724);
   --kt-conversation-border: var(--kt-color-warm-600, #6a645f);
-  --kt-conversation-accent: var(--kt-color-iolite-light, #ddd0f0);
   --kt-conversation-warning: var(--kt-color-amber-light, #f5e6c8);
   --kt-conversation-warning-text: var(--kt-color-amber-light, #f5e6c8);
   --kt-conversation-error: var(--kt-color-coral-light, #f5d5d5);
   --kt-conversation-stopped: var(--kt-color-amber, #d4920a);
-  --kt-conversation-success: var(--kt-color-aquamarine-light, #d4ede8);
   --kt-conversation-code: var(--kt-color-warm-950, #1a1816);
   --kt-conversation-reasoning-text: var(--kt-color-warm-300, #c5bfb7);
 }

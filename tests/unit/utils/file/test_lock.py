@@ -68,6 +68,26 @@ class TestAcquireRelease:
         b.release()
 
 
+class TestKeepOpen:
+    def test_the_lock_is_free_between_uses_and_the_file_after_close(self, tmp_path):
+        path = tmp_path / "s.lock"
+        kept, other = FileLock(path, keep_open=True), FileLock(path)
+        for _ in range(2):
+            with kept:
+                with pytest.raises(FileLockBusy):
+                    other.acquire()
+            with other:
+                with pytest.raises(FileLockBusy):
+                    kept.acquire()
+                assert not kept.held
+        kept.acquire()
+        kept.close()
+        assert not kept.held
+        with other:
+            pass
+        path.unlink()
+
+
 class TestContextManager:
     def test_with_block_acquires_and_releases(self, tmp_path):
         lp = tmp_path / "x.lock"

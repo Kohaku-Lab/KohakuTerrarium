@@ -37,7 +37,7 @@ studio/
 ├── sessions/                  live sessions of every node, as the callers see them
 │   ├── creature/              chat, ctl, subagents
 │   ├── drives/                drives operations, serde
-│   ├── memory/                build, search
+│   ├── search/                build, search
 │   ├── cluster/               fold, paths
 │   ├── live/  summary/        live run tracking, session summaries
 │   ├── stop/                  marks of stopped sessions, stopping on other machines

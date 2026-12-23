@@ -67,7 +67,6 @@ class OutputConfigIn(BaseModel):
     type: str = "stdout"
     module: str | None = None
     class_name: str | None = None
-    controller_direct: bool = True
     options: dict[str, Any] = Field(default_factory=dict)
     named_outputs: dict[str, OutputConfigItemIn] = Field(default_factory=dict)
 
@@ -122,6 +121,7 @@ class AgentConfigIn(BaseModel):
     mcp_servers: list[dict[str, Any]] = Field(default_factory=list)
     plugins: list[dict[str, Any]] = Field(default_factory=list)
     memory: dict[str, Any] = Field(default_factory=dict)
+    history: dict[str, Any] = Field(default_factory=dict)
     output_wiring: list[dict[str, Any]] = Field(default_factory=list)
 
 

@@ -35,6 +35,7 @@ def test_interactive_configuration_runs_as_a_normal_subagent(tmp_path, caplog):
                 "context_mode": "queue_append",
                 "output_to": "external",
                 "output_module": "tts",
+                "return_as_context": True,
             }
         ),
         encoding="utf-8",
@@ -45,6 +46,7 @@ def test_interactive_configuration_runs_as_a_normal_subagent(tmp_path, caplog):
     assert host.config.name == "worker"
     assert caplog.text.count("sets interactive, which has no effect") == 1
     assert caplog.text.count("sets output_to or output_module") == 1
+    assert caplog.text.count("sets return_as_context, which has no effect") == 1
 
 
 async def test_independent_plugin_and_workspace_without_added_path_boundary(tmp_path):

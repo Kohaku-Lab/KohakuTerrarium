@@ -54,7 +54,10 @@ describe("handleSlashKeydown", () => {
       expect(e.prevented).toBe(true)
     }
     expect(ctx.choose).toHaveBeenCalledTimes(2)
-    expect(ctx.choose).toHaveBeenLastCalledWith({ name: "research" })
+    expect(ctx.choose.mock.calls).toEqual([
+      [{ name: "research" }, { complete: false }],
+      [{ name: "research" }, { complete: true }],
+    ])
   })
 
   it("leaves Enter/Tab alone when no entry is selectable so the composer can submit", () => {

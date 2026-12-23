@@ -1117,6 +1117,28 @@ class TestTerrariumIntegration:
             assert saved["permgate"]["gated_tools"] == ["bash", "write"]
             assert saved["permgate"]["allowlist"] == []
 
+        # "Always allow" answered to the child holds for the whole session: the
+        # grandchild writes without a question.
+        for creature_id, asks in ((kid_id, True), (grandkid_id, False)):
+            agent = engine.get_creature(creature_id).agent
+            target = tmp_path / f"{creature_id}-again.txt"
+            agent.llm.script = [
+                ScriptEntry(f"[/write]\n@@path={target}\nhello\n[write/]"),
+                ScriptEntry("done"),
+            ]
+            agent.llm.call_count = 0
+            turn = asyncio.create_task(
+                engine.get_creature(creature_id).inject_input("write once more")
+            )
+            if asks:
+                await asyncio.wait_for(asked_by(creature_id), timeout=5)
+                (question,) = agent.output_router.widgets.pending_replies
+                agent.output_router.submit_reply(
+                    UIReply(event_id=question, action_id="allow_session")
+                )
+            await asyncio.wait_for(turn, timeout=5)
+            assert target.exists()
+
         await service.shutdown()
 
     async def test_auto_split_on_bridge_removal_then_auto_merge(

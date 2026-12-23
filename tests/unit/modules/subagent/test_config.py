@@ -131,6 +131,32 @@ class TestInteractiveSetting:
         assert not {"interactive", "context_mode"} & set(cfg.to_dict())
 
 
+class TestReturnAsContextSetting:
+    @pytest.mark.parametrize(
+        "build",
+        [
+            lambda: SubAgentConfig(name="scout", return_as_context=True),
+            lambda: SubAgentConfig.from_dict(
+                {"name": "scout", "return_as_context": True}
+            ),
+        ],
+    )
+    def test_true_gives_one_warning_and_a_normal_config(self, build, caplog):
+        cfg = build()
+        assert cfg == SubAgentConfig(name="scout")
+        assert cfg.extra == {}
+        assert "return_as_context" not in cfg.to_dict()
+        copy.deepcopy(cfg)
+        dataclasses.replace(cfg, max_turns=2)
+        SubAgentConfig.from_dict(cfg.to_dict())
+        text = "'scout' sets return_as_context, which has no effect"
+        assert caplog.text.count(text) == 1
+
+    def test_false_stays_silent(self, caplog):
+        SubAgentConfig(name="scout", return_as_context=False)
+        assert caplog.text == ""
+
+
 class TestOutputToSetting:
     @pytest.mark.parametrize(
         "build",

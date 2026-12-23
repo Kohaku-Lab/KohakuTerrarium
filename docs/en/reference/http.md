@@ -63,8 +63,9 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 |---|---|
 | `GET /api/setup` | What the setup screen shows. A caller who may not set up gets `{audience: "guest", reason, needed, texts}` with `reason` `not_ready`, `admin_first`, `admin_token` or `sign_in`, and nothing about the host. Answers without a login. |
 | `POST /api/setup/detect` | Look for logins, keys and model servers on the host, then the same view. |
-| `POST /api/setup/connect` | Check one choice and save it once it answered. Body: `{kind, provider?, key?, base_url?, model?, consent?, same_computer?}`. Streams JSON lines: `attempt`, `ping`, `notice`, `check`, `sign_in`, `note`, and at the end `models`, `problem` or `done`. Closing the connection cancels. |
+| `POST /api/setup/connect` | Check one choice and save it once it answered. Body: `{kind, provider?, key?, base_url?, model?, same_computer?}`. Naming a login of another application allows KT to read it. Streams JSON lines: `attempt`, `ping`, `notice`, `check`, `sign_in`, `note`, and at the end `models`, `problem` or `done`. Closing the connection cancels. |
 | `POST /api/setup/code` | Hand over the code a sign-in page showed: `{attempt, code}`. |
+| `POST /api/setup/approvals` | Whether creatures ask before they change something: `{choice}` is `ask` or `free`. `free` also holds for running creatures. |
 | `POST /api/setup/start` | Prepare the first creature: `{choice}` is `ready` or `own`. Returns `{creature, folder, message}`. |
 | `POST /api/setup/answered` | The first question was answered. |
 | `POST /api/setup/dismiss`, `POST /api/setup/reopen` | Stop or start offering setup. |
@@ -484,9 +485,10 @@ creature name, or `"ch:<channel_name>"`.
 
 - Response: `{"session_name", "target", "meta", "messages", "events"}`.
 
-### `GET /api/sessions/{session_name}/memory/search`
+### `GET /api/sessions/{session_name}/search`
 
 FTS5 / semantic / hybrid search over a saved session.
+`/api/sessions/{session_name}/memory/search` is the former path and still works.
 
 Query params:
 
@@ -496,6 +498,8 @@ Query params:
 | `mode` | `auto\|fts\|semantic\|hybrid` | `auto` | Search mode. |
 | `k` | int | `10` | Max results. |
 | `agent` | str | (none) | Filter by agent. |
+| `type` | str, repeatable | (none) | Only these types of event: `user`, `text`, `tool_call`, `tool_result`, `trigger`, `channel`, `subagent`. Another value is a `400`. |
+| `tool` | str | (none) | Only calls and results of this tool. |
 
 Response: `{"session_name", "query", "mode", "k", "count", "results"}`.
 Each result: `{content, round, block, agent, block_type, score, ts, tool_name, channel}`.

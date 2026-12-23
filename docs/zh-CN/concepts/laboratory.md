@@ -59,7 +59,7 @@ user-facing UI (web / CLI / TUI / desktop)
         │       ▼                                          │
         │  HostEngine (Lab L1–L4)                          │
         └───────┬───────────────────────────────┬──────────┘
-                │ wss://host:8100               │
+                │ ws://host:8100                │
                 │                               │
         ┌───────▼─────── WORKER 1 ──────┐   ┌───▼────── WORKER N ──────┐
         │  ClientConnector              │   │  ClientConnector         │
@@ -298,9 +298,9 @@ Studio 的读 API（history、viewer、search、fork）都从镜像读，
 1. **实时读取。** Studio 的历史 viewer 一收到事件就能展示；
    没有 polling、没有秒级的最终一致性意外。
 2. **断线生还。** 如果工作节点在对话中途掉线，主机仍然拥有
-   到断线为止的每一个事件（Studio 继续响应历史查询），而
-   当工作节点重连时，镜像已经是最新的；tee 从下一个事件继续
-   推送，无需 resync RPC。
+   到断线为止的每一个事件（Studio 继续响应历史查询）。工作
+   节点重连时，tee 先询问镜像已有什么，从工作节点的文件补上
+   缺少的部分，再从下一个事件继续推送。
 
 代价是一份 session 同时存在于两个地方。我们始终把工作节点的
 文件视为权威；镜像存在是为了读取方便，以及作为 resume 时推回
@@ -363,7 +363,7 @@ host: terrarium.files.write_stream → worker (config://resume/<sid>.kohakutr)
 host: terrarium.session.resume(path) → worker
 worker: engine.adopt_session(path)
         → resume_into_engine → _resume_agent_into_engine
-        → resume_agent (reads meta, rebuilds Agent, injects saved
+        → resume_agent_async (reads meta, rebuilds Agent, injects saved
           conversation + scratchpad + triggers, attaches store)
         → add_creature(rebuilt_creature)
         → attach_session(graph_id, store)

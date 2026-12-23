@@ -4,6 +4,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
 from kohakuterrarium.studio.node.sessions.handles import session_handle
@@ -62,6 +63,8 @@ async def start_creature(
     defaults = session_defaults(watched)
     pwd = normalize_pwd(pwd)
     engine = service.engine
+    if engine.host_resources:
+        choose_login_of(llm)
     # The engine must receive the display name before autosession attaches;
     # persisted event keys are derived from the configured name at attach time.
     creature = await engine.add_creature(
@@ -112,6 +115,8 @@ async def start_terrarium(
     """Apply a recipe into a fresh graph and start every creature."""
     defaults = session_defaults(watched)
     engine = service.engine
+    if engine.host_resources:
+        choose_login_of(llm)
     pwd = normalize_pwd(pwd)
     if config_path:
         # The config loader resolves package references.

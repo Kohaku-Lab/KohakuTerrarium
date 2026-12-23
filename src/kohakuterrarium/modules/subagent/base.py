@@ -136,7 +136,7 @@ class SubAgent:
         parser_tool_format = self._resolve_parser_format(tool_format)
 
         self._parser_config = ParserConfig(
-            known_tools=set(self.registry.list_tools()),
+            known_tools=self.registry.callable_names(),
             tool_format=parser_tool_format,
         )
         self._parser = StreamParser(self._parser_config)
@@ -415,7 +415,7 @@ class SubAgent:
         if self.compact_manager is not None:
             await self.compact_manager.ensure_fits()
         prompt_head = context_head(self.conversation)
-        messages = self.conversation.to_messages(model_notes=True)
+        messages = self.conversation.to_messages(slips=True)
         if self.plugins:
             messages = await self.plugins.run_pre_hooks(
                 "pre_llm_call",
@@ -478,7 +478,7 @@ class SubAgent:
                 )
                 tool_calls.append(
                     ToolCallEvent(
-                        name=tc.name,
+                        name=self.registry.current_name(tc.name),
                         args={**tc.parsed_arguments(), "_tool_call_id": tc.id},
                         raw=tc.arguments,
                     )

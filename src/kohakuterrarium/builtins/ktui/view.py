@@ -378,6 +378,10 @@ class CreatureView(SubagentCells, NoticeCells):
         if node is not None:
             node.remove()
 
+    def unqueue(self, pending_id: str) -> None:
+        """Forgets a queued message that is sent again or was taken back."""
+        self._queue_remove(pending_id)
+
     def unqueue_last(self) -> str | None:
         """Forgets the newest queued message and returns its id (the caller cancels it in KT)."""
         if not self._queued:

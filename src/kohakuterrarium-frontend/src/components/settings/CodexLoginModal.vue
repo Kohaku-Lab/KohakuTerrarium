@@ -58,7 +58,7 @@
     </div>
 
     <!-- success state -->
-    <div v-if="phase === 'success'" class="flex items-center gap-2 py-2 text-[13px] text-aquamarine font-medium">
+    <div v-if="phase === 'success'" class="flex items-center gap-2 py-2 text-[13px] text-sage-ink font-medium">
       <span class="i-carbon-checkmark-filled text-lg" aria-hidden="true" />
       <span>{{ t("codexLogin.success") }}</span>
     </div>
@@ -139,8 +139,7 @@ async function start() {
   phase.value = "running"
   abortController = new AbortController()
   try {
-    const active = hosts.activeHost
-    const headers = { "Content-Type": "application/json", ...hostHeaders(active) }
+    const headers = { "Content-Type": "application/json", ...hostHeaders(hosts.loginHost) }
     const resp = await fetch(buildLoginUrl(), {
       method: "POST",
       headers,

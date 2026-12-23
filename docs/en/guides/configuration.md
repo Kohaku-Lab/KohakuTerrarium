@@ -344,9 +344,21 @@ uses its configured input and output, and the Python API never ask because of th
 
 It is the [`permgate`](../reference/builtin-plugins.md#permgate) entry of the
 defaults for new sessions (see above), decided once. An install that already has saved sessions, or its own
-`permgate` default, keeps what it has. Turn it on or off, or change which tools
-need no answer, under **Tools & Plugins**. A creature whose own config lists
-`permgate` keeps its own choice.
+`permgate` default, keeps what it has. Change which tools need no answer under
+**Tools & Plugins**.
+
+Setup asks once whether creatures should ask, on every surface; `kt setup
+--approvals ask|free` answers it in a script. The answer applies to the whole KT:
+
+- **Ask** holds for sessions started from then on.
+- **Never ask again** holds for every creature at once, running ones and those whose
+  own config lists `permgate` too, and lets through what is being asked right now. It
+  is also a choice on each question and a button in Settings. To be asked again,
+  choose it in Settings, or switch `permgate` on in a creature.
+
+With accounts on, "Never ask again" on a question of an ordinary user's creature
+applies to that user's creatures only. The answer is stored in `approvals.json` in
+the config directory.
 
 ## How do I add a sub-agent?
 
@@ -670,16 +682,16 @@ session_key: shared-workspace
 
 Both creatures now share `Scratchpad` and `ChannelRegistry`. Useful when multiple creatures run in the same process without a terrarium.
 
-## How do I configure memory/embedding?
+## How do I configure the history search and its embeddings?
 
 ```yaml
-memory:
+history:
   embedding:
     provider: model2vec
     model: "@retrieval"
 ```
 
-See [Memory](memory.md).
+See [History search](history-search.md).
 
 ## How do I pin a creature to a specific working directory?
 
@@ -704,4 +716,4 @@ The folder `kt run` starts in is the working directory: it is passed to every to
 
 - [Reference / configuration](../reference/configuration.md): every field, type, and default.
 - [Creatures](creatures.md): folder layout and anatomy.
-- [Plugins](plugins.md), [Custom Modules](custom-modules.md), [MCP](mcp.md), [Memory](memory.md): wiring specific surfaces.
+- [Plugins](plugins.md), [Custom Modules](custom-modules.md), [MCP](mcp.md), [History search](history-search.md): wiring specific surfaces.
