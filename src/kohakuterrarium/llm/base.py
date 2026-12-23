@@ -502,6 +502,10 @@ class BaseLLMProvider:
 
         return [msg.to_dict() for msg in messages]  # type: ignore
 
+    def stop_retrying(self) -> None:
+        """Let the first failure of a request reach the caller at once."""
+        self._retry_policy = RetryPolicy(max_retries=0)
+
     async def chat(
         self,
         messages: list[Message] | list[dict[str, Any]],

@@ -4,7 +4,7 @@ The management framework above the Terrarium engine. The web dashboard, the
 desktop app and the `kt` CLI are all adapters over Studio: it is the shared
 Python surface they delegate to, not a UI.
 
-`Studio` (in `studio.py`) groups the work into six namespaces. Each namespace
+`Studio` (in `studio.py`) groups the work into seven namespaces. Each namespace
 method stays thin so validation, persistence and runtime behaviour keep one
 implementation in the owning sub-package.
 
@@ -23,7 +23,7 @@ mirror the tree under `tests/unit/studio/` where a test maps to one module.
 
 ```
 studio/
-├── studio.py                  Studio facade and the six namespaces
+├── studio.py                  Studio facade and the seven namespaces
 ├── facade_sessions.py  facade_persistence.py
 ├── hooks.py  nodes.py  files.py  deploy.py  _runtime.py
 ├── catalog/                   packages, creatures, modules, builtins, introspection
@@ -48,6 +48,7 @@ studio/
 │   ├── workspace/             fs, manifest, wiring
 │   ├── yaml/                  creature, manifest
 │   └── creatures_crud.py  modules_crud.py  templates.py  validators.py  ...
+├── setup/                     setup and tutorial for every screen (see setup/README.md)
 └── attach/                    attach policies and I/O streams
     ├── pty/                   posix, windows, router
     ├── workspace/             files, roots, watch

@@ -166,7 +166,7 @@ keychain = [
 # ktui, the terminal front end (kt-ui; kt-cli / kt-tui open it too). Release trees and the
 # one-line installers include it.
 ktui = [
-    "kohakutui>=0.3.0",
+    "kohakutui>=0.3.1",
 ]
 
 full = [
@@ -204,7 +204,7 @@ exclude = ["kohakuterrarium-frontend*"]
 "kohakuterrarium.cli" = ["scaffold/ui_extension/*.tmpl"]
 "kohakuterrarium.studio.editors.starters" = ["data/*/*.yaml"]
 "kohakuterrarium.packaging.systemd" = ["*.template"]
-"kohakuterrarium" = ["web_dist/**/*", "app_icons/*"]
+"kohakuterrarium" = ["web_dist/**/*", "app_icons/*", "bundled_packages/**/*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

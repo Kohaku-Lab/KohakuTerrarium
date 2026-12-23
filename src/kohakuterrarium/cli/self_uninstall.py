@@ -1,6 +1,7 @@
 """``kt self-uninstall`` — remove what the one-line installer put on this machine.
 
-Removes the ``kt`` / ``kt-ui`` / ``kt-cli`` / ``kt-tui`` wrappers and the launcher runtime
+Removes the ``kt`` / ``kt-ui`` / ``kt-cli`` / ``kt-tui`` wrappers, the line ``install.sh`` added
+to the shell's start file, and the launcher runtime
 (``~/.kohakuterrarium/runtime``: the terminal install's interpreter and launcher, and the
 release trees). Config, sessions and packages stay unless ``--purge`` removes the whole
 ``~/.kohakuterrarium``. A desktop app, if any, reinstalls its bundled release on its next start.
@@ -19,6 +20,7 @@ import subprocess
 from pathlib import Path
 
 from kohakuterrarium.cli.serve import serve_stop_cli, state_path
+from kohakuterrarium.cli.shell_path import remove_from_path
 from kohakuterrarium.cli.shims import SHIM_SUBCOMMANDS, _dest_for, build_plan, is_ours
 from kohakuterrarium.cli.shims import shims_uninstall
 from kohakuterrarium.launcher.paths import config_home, runtime_dir
@@ -111,6 +113,8 @@ def self_uninstall_cli(args: argparse.Namespace) -> int:
             print(f"removing {path} (finishes once this command has exited)")
     else:
         shims_uninstall()
+        for path in remove_from_path(Path.home()):
+            print(f"removed the PATH line from {path}")
         for path in targets:
             shutil.rmtree(path, ignore_errors=True)
             print(f"removed {path}")

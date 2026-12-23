@@ -173,6 +173,34 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | `--creature` | str |（無）| 先聚焦的生物。 |
 | `--mode` | `inline\|hybrid\|fullscreen` | 上次記住的 | 這次執行的版面。 |
 
+### `kt setup`
+
+接上模型。在終端機裡會提問；加上 `--source` 就不提問，適合腳本。
+
+```
+kt setup
+kt setup --source key --key-env OPENAI_API_KEY [--provider openai] [--model NAME]
+kt setup --source env --provider openai
+kt setup --source server --url http://127.0.0.1:11434/v1 --model qwen3:8b
+kt setup --source codex-cli --yes
+kt setup --check [--json]
+```
+
+- `--source`：`key`、`env`、`server`、`codex`、`openrouter`，其他程式的登入（`codex-cli`、`grok-cli`、`opencode`），或自己登入的程式（`claude-code`、`agy`）。
+- `--provider`：key 屬於哪一家公司。
+- `--key-env NAME`：放著 key 的環境變數。`key` 會把它複製進 KT；`env` 每次讀取變數，不複製。
+- `--url`：相容 OpenAI 的伺服器位址。
+- `--model`：要用的模型。伺服器有好幾個模型時必填。
+- `--start`：`ready` 用 kt-biome 的生物開始，`own` 建立一隻你自己的簡單生物。
+- `--yes`、`-y`：同意讀取指定的登入，或安裝它的套件。
+- `--check`：只說明是否已接上模型。已接上時結束代碼為 `0`。
+- `--if-needed`：KT 已經設定過或用過時，什麼都不做。
+- `--json`：以 JSON 印出結果。
+- `--forget NAME`：不再使用另一個程式的登入。
+- `--lang`：`en`、`zh-TW` 或 `zh-CN`。預設為系統語言。
+
+儲存之前，KT 會送一個簡短的請求給模型；沒有得到回答，就什麼都不改。結束代碼：`0` 已接上，`1` 失敗或離開，`2` 缺少資訊。
+
 ### `kt doctor`
 
 檢查環境：設定目錄、已安裝套件、終端機指令、桌面視窗支援、預設模型。全部通過時結束碼才是 `0`。

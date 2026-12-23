@@ -2,6 +2,7 @@
 
 import inspect
 import re
+from pathlib import Path
 
 import pytest
 from rich.cells import cell_len
@@ -9,6 +10,7 @@ from rich.cells import cell_len
 from kohakuterrarium.builtins.ktui.keys import table
 from kohakuterrarium.builtins.ktui.keys.line import key_line
 from kohakuterrarium.builtins.ktui.keys.state import KeyState
+from kohakuterrarium.builtins.ktui.ui import controls
 
 
 def _line(width=200, **state):
@@ -40,6 +42,28 @@ def test_stopping_is_offered_only_where_it_works():
     ):
         working = "" if elsewhere == {} else "coder"
         assert "stop" not in _line(working=working, **elsewhere), elsewhere
+
+
+@pytest.mark.parametrize("kind", table.BLOCK)
+def test_a_block_with_the_keys_names_them(kind):
+    line = _line(block=kind, chats=3, working="coder", draft=True)
+    assert line.startswith("tab next   ↑↓ ")
+    assert line.endswith("|esc leave   ctrl+k go to…   F1 keys")
+    for word in table.BLOCK[kind].values():
+        assert f" {word}   " in line.replace("|", "   ")
+    for elsewhere in ("stop", "clear", "send", "switch chat", "commands"):
+        assert elsewhere not in line, elsewhere
+    assert _line(block=kind, waiting=1).startswith("F2 answer")
+    # what is open over it names its own
+    assert _line(block=kind, dialog=True) == "|esc close"
+
+
+def test_every_control_a_block_draws_has_words():
+    used = set(controls.CONTROLS.values()) - {"date"}
+    for file in Path(controls.__file__).parent.glob("*.py"):
+        used |= set(re.findall(r'[, ]"(\w+)"\)$', file.read_text("utf-8"), re.M))
+    assert table.BLOCK.keys() - used <= {"button", "quiz", "quiz_row"}
+    assert set(controls.CONTROLS.values()) - {"date"} <= table.BLOCK.keys()
 
 
 def test_a_page_and_a_dialog_name_their_own_keys():

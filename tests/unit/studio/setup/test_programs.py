@@ -1,0 +1,93 @@
+"""Programs with their own login: installed on request, checked, then used."""
+
+import pytest
+
+from kohakuterrarium.llm.discovery import DiscoveredModel, ModelDiscoveryError
+from kohakuterrarium.packages.marketplace.types import (
+    IncompatibleFrameworkError,
+    MarketplaceNotFoundError,
+)
+from kohakuterrarium.studio.setup import programs, state
+from kohakuterrarium.studio.setup.connect import attempt
+from kohakuterrarium.studio.setup.connect.attempt import Attempt
+from kohakuterrarium.studio.setup.connect.request import ConnectRequest
+
+
+@pytest.fixture
+def world(monkeypatch):
+    """The package manager and the program, as switches."""
+
+    class World:
+        installed: list[str] = []
+        install_error: Exception | None = None
+        doctor_error: Exception | None = None
+        probe_error: Exception | None = None
+
+    world = World()
+    world.installed = []
+
+    def ensure(spec):
+        if world.install_error:
+            raise world.install_error
+        world.installed.append(spec)
+
+    def from_repo(url, name_override=None):
+        world.installed.append((url, name_override))
+
+    def doctor(_provider):
+        if world.doctor_error:
+            raise world.doctor_error
+
+    async def models(_provider):
+        if world.probe_error:
+            raise world.probe_error
+        return [DiscoveredModel(id="m")]
+
+    monkeypatch.setattr(programs, "ensure", ensure)
+    monkeypatch.setattr(programs, "install_package_spec", from_repo)
+    monkeypatch.setattr(programs, "backend_doctor", doctor)
+    monkeypatch.setattr(programs, "package_backend", lambda _name: object())
+    monkeypatch.setattr(programs, "bound_backend", lambda _name: object())
+    monkeypatch.setattr(attempt, "discover_models", models)
+    return world
+
+
+async def _run(consent=True):
+    request = ConnectRequest("program", "agy", consent=consent)
+    return [event async for event in Attempt(request).events()]
+
+
+async def test_nothing_is_installed_without_a_yes(world):
+    events = await _run(consent=False)
+    assert events[-1]["type"] == "problem" and world.installed == []
+
+
+async def test_antigravity_is_installed_probed_and_becomes_the_first_creature(world):
+    events = await _run()
+    assert world.installed == ["@kt-agy"]
+    first = events[0]["text"]["text"]
+    assert "kt-agy" in first and "github.com/Kohaku-Lab/kt-agy" in first
+    assert events[-1]["creature"] == "@kt-agy/creatures/agy"
+    assert state.load().creature == "@kt-agy/creatures/agy"
+
+
+async def test_a_package_outside_the_marketplace_comes_from_its_repository(world):
+    world.install_error = MarketplaceNotFoundError("kt-agy")
+    await _run()
+    assert world.installed == [("https://github.com/Kohaku-Lab/kt-agy", "kt-agy")]
+
+
+async def test_a_version_that_does_not_fit_is_explained(world):
+    world.install_error = IncompatibleFrameworkError("needs <3.0.0")
+    problem = (await _run())[-1]["problem"]
+    assert problem["id"] == "package_version" and "<3.0.0" in problem["detail"]
+    assert world.installed == []
+
+
+@pytest.mark.parametrize("stage", ["doctor_error", "probe_error"])
+async def test_a_signed_out_program_shows_its_sign_in_command(world, stage):
+    setattr(world, stage, ModelDiscoveryError("agy: Not signed in"))
+    problem = (await _run())[-1]["problem"]
+    assert problem["id"] == "signed_out"
+    assert problem["actions"][0]["command"] == "agy acp --login"
+    assert state.load().creature == ""

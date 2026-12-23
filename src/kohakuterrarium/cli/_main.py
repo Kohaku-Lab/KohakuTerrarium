@@ -57,6 +57,7 @@ from kohakuterrarium.cli.self_uninstall import (
 )
 from kohakuterrarium.cli.self_update import add_self_update_subparser, self_update_cli
 from kohakuterrarium.cli.open_in_app import add_open_subparser, open_dispatch
+from kohakuterrarium.cli.setup.command import add_setup_subparser, setup_cli
 from kohakuterrarium.cli.shims import add_shims_subparser, shims_cli
 from kohakuterrarium.cli.serve import add_serve_subparser, serve_cli
 from kohakuterrarium.cli.service import add_service_subparser, service_cli
@@ -299,6 +300,7 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    add_setup_subparser(subparsers)
     add_doctor_subparser(subparsers)
 
     attach_parser = subparsers.add_parser(
@@ -786,6 +788,7 @@ COMMANDS: dict[str, callable] = {
     "host": dispatch_host_alias,
     "client": dispatch_client_alias,
     "service": service_cli,
+    "setup": setup_cli,
     "self-update": self_update_cli,
     "self-uninstall": self_uninstall_cli,
     "extension": _dispatch_extension,

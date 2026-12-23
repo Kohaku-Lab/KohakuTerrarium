@@ -173,6 +173,34 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | `--creature` | str |（无）| 先聚焦的 Creature。 |
 | `--mode` | `inline\|hybrid\|fullscreen` | 上次记住的 | 这次运行的布局。 |
 
+### `kt setup`
+
+接上模型。在终端里会提问；加上 `--source` 就不提问，适合脚本。
+
+```
+kt setup
+kt setup --source key --key-env OPENAI_API_KEY [--provider openai] [--model NAME]
+kt setup --source env --provider openai
+kt setup --source server --url http://127.0.0.1:11434/v1 --model qwen3:8b
+kt setup --source codex-cli --yes
+kt setup --check [--json]
+```
+
+- `--source`：`key`、`env`、`server`、`codex`、`openrouter`，其他程序的登录（`codex-cli`、`grok-cli`、`opencode`），或自己登录的程序（`claude-code`、`agy`）。
+- `--provider`：key 属于哪一家公司。
+- `--key-env NAME`：存放 key 的环境变量。`key` 会把它复制进 KT；`env` 每次读取变量，不复制。
+- `--url`：兼容 OpenAI 的服务器地址。
+- `--model`：要用的模型。服务器有好几个模型时必填。
+- `--start`：`ready` 用 kt-biome 的生物开始，`own` 创建一只你自己的简单生物。
+- `--yes`、`-y`：同意读取指定的登录，或安装它的扩展包。
+- `--check`：只说明是否已接上模型。已接上时退出码为 `0`。
+- `--if-needed`：KT 已经设置过或用过时，什么都不做。
+- `--json`：以 JSON 打印结果。
+- `--forget NAME`：不再使用另一个程序的登录。
+- `--lang`：`en`、`zh-TW` 或 `zh-CN`。默认为系统语言。
+
+保存之前，KT 会发一个简短的请求给模型；没有得到回答，就什么都不改。退出码：`0` 已接上，`1` 失败或离开，`2` 缺少信息。
+
 ### `kt doctor`
 
 检查环境：配置目录、已安装套件、终端指令、桌面窗口支持、默认模型。全部通过时退出码才是 `0`。

@@ -31,7 +31,7 @@ curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manif
 irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
-装完如果找不到 `kt`，请打开一个新的终端；Linux 和 macOS 上如果仍然找不到，执行安装程序打印的那行 `export PATH=...`。用 `kt self-update` 更新，用 `kt self-uninstall` 卸载；细节见[终端命令（英文）](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/terminal-commands.md)。
+装完会接着打开 `kt setup`，帮你接上模型并开始第一次对话。之后如果找不到 `kt`，请打开一个新的终端。用 `kt self-update` 更新，用 `kt self-uninstall` 卸载；细节见[终端命令（英文）](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/terminal-commands.md)。
 
 目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 芯片的 macOS、Windows x64。其他平台请用 pip。
 
@@ -67,7 +67,17 @@ npm run build --prefix src/kohakuterrarium-frontend
 
 若未执行建置步骤，`kt web` 只会打印提示消息，而 `kt app` 会无法开启。
 
-## 2. 安装默认 Creature 包
+## 2. 设置
+
+```bash
+kt setup
+```
+
+它会列出在你的电脑上找到的东西（Codex CLI 的 ChatGPT 登录、Grok 登录、环境变量里的 key、Ollama 或 LM Studio、已登录的 Claude Code 或 Google Antigravity），以及其他方式：登录、粘贴 key，或你自己的模型服务器。其他程序的登录，要你同意之后才会读取。接着它发出一个简短的请求，确认模型真的会回答，成功了才保存。最后选择用现成的生物或自己的生物，第一次对话就会打开。
+
+接下来两节是手动做同样的事。
+
+## 3. 安装默认 Creature 包
 
 `kt-biome` 内含 Creature `general`、`swe`、`researcher`，以及团队（Terrarium）`swe_team`、`deep_research`、`adaptive_team`。
 
@@ -78,7 +88,7 @@ kt list
 
 已安装的包会存放在 `~/.kohakuterrarium/packages/<name>/`，并以 `@<package>/path` 语法引用。
 
-## 3. 验证模型提供者
+## 4. 验证模型提供者
 
 选一种：
 
@@ -99,7 +109,7 @@ kt model default <preset-name>
 
  **其他提供者**：`anthropic`、`openrouter`、`gemini`、`kimi-code`、`glm-coding` 等都是内置后端。详情请见 `kt config provider list` 与 [配置](configuration.md)。
 
-## 4. 执行一只 Creature
+## 5. 执行一只 Creature
 
 ```bash
 kt run @kt-biome/creatures/swe --mode cli
@@ -119,7 +129,7 @@ kt run @kt-biome/creatures/swe --mode cli
 kt run @kt-biome/creatures/swe --llm anthropic/claude-opus-4.7
 ```
 
-## 5. 恢复
+## 6. 恢复
 
 会话会自动储存到 `~/.kohakuterrarium/sessions/*.kohakutr`（除非你传入 `--no-session`）。重新启动任何过去的会话：
 
@@ -131,7 +141,7 @@ kt resume swe_20240101_1234     # 依名称前缀
 
 agent 会根据储存的设置重建、回放对话、重新注册可恢复的触发器，并还原 scratchpad 与频道历史。完整持久化模型请见[会话](sessions.md)。
 
-## 6. 搜索会话历史（提示）
+## 7. 搜索会话历史（提示）
 
 因为会话是以可操作的形式储存，所以你可以像查询小型本地知识库一样搜索它们：
 
@@ -142,7 +152,7 @@ kt search <name> "auth bug"
 
 完整教学请见[记忆指南](memory.md)。
 
-## 7. 开启 Web UI 或桌面应用程式
+## 8. 开启 Web UI 或桌面应用程式
 
 ```bash
 kt web           # 本地 Web 服务器，位于 http://127.0.0.1:8001

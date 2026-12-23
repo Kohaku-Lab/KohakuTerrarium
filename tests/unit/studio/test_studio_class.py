@@ -191,6 +191,7 @@ class TestClassmethodConstructors:
             name=None,
             llm=None,
             on_node="_host",
+            watched=False,
         ):
             captured["config_path"] = config_path
             captured["llm"] = llm

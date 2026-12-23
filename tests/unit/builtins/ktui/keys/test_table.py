@@ -66,6 +66,7 @@ def test_a_letter_is_bound_only_while_its_page_has_the_keys():
     for typing in (
         {"dialog": True},
         {"form": True},
+        {"block": "text"},
         {"picking": True, "covered": True},
     ):
         # the palette has the arrows too, for its own list

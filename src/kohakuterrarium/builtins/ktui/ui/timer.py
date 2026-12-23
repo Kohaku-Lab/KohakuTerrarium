@@ -93,7 +93,7 @@ def _timer(parent: Slot, node: dict, scope: dict) -> None:
             state["before"], state["since"] = elapsed(), None
         redraw()
 
-    ui.on_select(buttons.node, pressed)
+    ui.on_select(buttons.node, pressed, "buttons")
     if state["since"] is not None:
         again()
 
