@@ -100,3 +100,23 @@ def test_a_file_that_is_gone_leaves_the_result(store, written):
     store.store_result(JobResult("j", output="kept", error="failed"))
     gone = job_output(store, "j")
     assert (gone["text"], gone["live"], gone["error"]) == ("kept", False, "failed")
+
+
+@pytest.mark.parametrize("ended", [JobState.CANCELLED, JobState.DONE])
+def test_what_a_stopped_job_wrote_goes_when_the_job_does(tmp_path, ended):
+    store = JobStore(max_completed=1)
+    paths = [tmp_path / name for name in "ab"]
+    for path in paths:
+        path.write_text("so far")
+        store.register(JobStatus(path.name, JobType.TOOL, "bash", output_file=path))
+        store.update_status(path.name, state=ended)
+        store.store_result(JobResult(path.name))
+    # the older one left the store; a finished job's file belongs to its result
+    finished = ended is JobState.DONE
+    assert [path.exists() for path in paths] == [finished, True]
+    if not finished:
+        assert job_output(store, "b")["text"] == "so far"
+    store.discard_outputs()
+    assert paths[1].exists() is finished
+    if not finished:
+        assert job_output(store, "b")["text"] == "", "gone, and no error"
