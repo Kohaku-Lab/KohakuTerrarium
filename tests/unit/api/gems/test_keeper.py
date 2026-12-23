@@ -155,7 +155,9 @@ def test_the_gem_of_a_limited_account_stays_in_its_folders(accounts):
         )
         app.state.auth_config = AuthConfig(multi_user="optional", bcrypt_rounds=4)
         body = {"name": "Agate", "looks_after": [str(outside)]}
-        assert client.post(GEMS, json=body, headers=cat).status_code == 403
+        refused = client.post(GEMS, json=body, headers=cat)
+        assert refused.status_code == 400 and "no folder" in refused.text
+        assert client.get(GEMS, headers=cat).json() == []
         assert client.post(GEMS, json={"name": "Agate"}, headers=cat).status_code == 200
         entries = _until(
             lambda: client.get(f"{GEMS}/agate/diary", headers=cat).json()["entries"]
