@@ -5,7 +5,7 @@ recipe populates one graph with all configured creatures. Per-creature behavior
 is implemented by the sibling ``creature_*.py`` modules.
 """
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import Any
 
 from kohakuterrarium.core.config.serde import pack_agent_config, stringify_paths
@@ -332,7 +332,17 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
                 node_id=meta.get("on_node", "_host"),
             )
         )
-    return cluster_fold.fold_session_listings(out, service)
+    listings = cluster_fold.fold_session_listings(out, service)
+    if not record_of(service).left:
+        return listings
+    return [
+        replace(
+            one,
+            creatures=one.creatures
+            + len(cluster_fold.absent_members(service, one.session_id)),
+        )
+        for one in listings
+    ]
 
 
 def get_session(service: "TerrariumService", session_id: str) -> Session:
@@ -420,7 +430,34 @@ async def get_session_async(service: "TerrariumService", session_id: str) -> Ses
     """Async variant of :func:`get_session` that refreshes remote
     creature meta before returning (B3/B4 — tab-reopen path) and
     populates the cluster's channels by querying each member graph
-    (B10 — cluster-folded sessions reported 0 channels)."""
+    (B10 — cluster-folded sessions reported 0 channels).
+
+    It has the creatures whose machine is away too, see :func:`absent_rows`. When
+    that of ``session_id`` is, the session is the rest of its team.
+    """
+    session_id = _reachable_part(service, session_id)
+    session = await _present_session(service, session_id)
+    absent = cluster_fold.absent_members(service, session_id)
+    session.creatures = [*session.creatures, *absent]
+    return session
+
+
+def _reachable_part(service: "TerrariumService", session_id: str) -> str:
+    """``session_id``, or a part of its team that runs while its machine is away."""
+    record = record_of(service)
+    if record.holder(session_id) is None:
+        return session_id
+    known = meta_for(service)
+    there = (
+        one
+        for one in sorted(record.team_of(service, session_id))
+        if record.holder(one) is None
+        and (one in known or is_session_here(service, one))
+    )
+    return next(there, session_id)
+
+
+async def _present_session(service: "TerrariumService", session_id: str) -> Session:
     if is_session_here(service, session_id) and session_scope(service, session_id) == {
         session_id
     }:

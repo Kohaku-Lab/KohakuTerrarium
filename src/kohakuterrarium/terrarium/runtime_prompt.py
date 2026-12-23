@@ -71,8 +71,11 @@ class RuntimeGraphPrompt:
         self._attached = False
 
     def attach(self) -> None:
-        """Listen to every engine event from now on. Idempotent."""
-        if self._attached:
+        """Write the section of every creature there is, and keep it up to date from now on.
+
+        Idempotent.
+        """
+        if self._attached and self._task is not None and not self._task.done():
             return
         try:
             loop = asyncio.get_running_loop()
@@ -80,6 +83,8 @@ class RuntimeGraphPrompt:
             return
         self._attached = True
         self._task = loop.create_task(self._run(self._engine.subscribe()))
+        for creature_id in list(self._engine._creatures):
+            self._do_refresh(creature_id)
 
     def detach(self) -> None:
         """Stop the listener and cancel pending refreshes."""

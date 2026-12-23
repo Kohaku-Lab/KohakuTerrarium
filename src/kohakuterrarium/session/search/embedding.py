@@ -59,6 +59,17 @@ class Model2VecEmbedder(BaseEmbedder):
         return self._model.encode(texts).astype(np.float32)
 
 
+def _load_for_retrieval(load: Any, model_name: str, device: str) -> Any:
+    """Load a model; the Jina ones require a default task, others may refuse it."""
+    options = {"device": device, "trust_remote_code": True}
+    try:
+        return load(model_name, model_kwargs={"default_task": "retrieval"}, **options)
+    except TypeError as error:
+        if "default_task" not in str(error):
+            raise
+        return load(model_name, **options)
+
+
 class SentenceTransformerEmbedder(BaseEmbedder):
     """Provide configurable SentenceTransformer embeddings."""
 
@@ -79,13 +90,7 @@ class SentenceTransformerEmbedder(BaseEmbedder):
 
         logger.info("Loading SentenceTransformer", model=model_name)
         self.model_name = model_name
-        # Retrieval-capable Jina models require a default task; others ignore it.
-        self._model = SentenceTransformer(
-            model_name,
-            device=device,
-            trust_remote_code=True,
-            model_kwargs={"default_task": "retrieval"},
-        )
+        self._model = _load_for_retrieval(SentenceTransformer, model_name, device)
         self._truncate_dim = dimensions
         # Probe models whose dimension accessor is unavailable.
         auto_dim = self._model.get_sentence_embedding_dimension()

@@ -1,6 +1,7 @@
 """Manage sub-agent lifecycle, jobs, and results."""
 
 import asyncio
+from collections.abc import Collection
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, Callable
@@ -409,6 +410,39 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             }
         )
 
+    def _keep_result(
+        self, job_id: str, job: SubAgentJob, result: SubAgentResult
+    ) -> None:
+        """Save how a run ended, with its conversation and what it cost."""
+        self._stamp_model_metadata(result, job.subagent)
+        if callable(keep := getattr(job.subagent, "keep", None)):
+            keep(result)
+        self._update_persisted_result(job_id, result)
+
+    async def _tell_plugins(
+        self, job_id: str, job: SubAgentJob, result: SubAgentResult
+    ) -> SubAgentResult:
+        """Let the plugins of the parent see the result; they may replace it."""
+        plugins = self._parent_plugins
+        if plugins is None or job.subagent._audience != "controller":
+            return result
+        try:
+            rewritten = await plugins.run_pre_hooks(
+                "post_subagent_run",
+                result,
+                name=job.subagent.config.name,
+                job_id=job_id,
+            )
+        except Exception as exc:  # pragma: no cover - defensive
+            logger.warning(
+                "post_subagent_run hook failed",
+                job_id=job_id,
+                error=str(exc),
+                exc_info=True,
+            )
+            return result
+        return rewritten if isinstance(rewritten, SubAgentResult) else result
+
     async def _run_subagent(
         self,
         job_id: str,
@@ -418,30 +452,8 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         """Run sub-agent and update status."""
         try:
             await commit_records(self._session_store)
-            result = await job.run(task)
-            # Result-site hooks may transform output without mutating shared job methods.
-            pm = (
-                self._parent_plugins if job.subagent._audience == "controller" else None
-            )
-            if pm is not None:
-                try:
-                    rewritten = await pm.run_pre_hooks(
-                        "post_subagent_run",
-                        result,
-                        name=job.subagent.config.name,
-                        job_id=job_id,
-                    )
-                    if isinstance(rewritten, SubAgentResult):
-                        result = rewritten
-                except Exception as exc:  # pragma: no cover - defensive
-                    logger.warning(
-                        "post_subagent_run hook failed",
-                        job_id=job_id,
-                        error=str(exc),
-                        exc_info=True,
-                    )
-            self._stamp_model_metadata(result, job.subagent)
-            self._update_persisted_result(job_id, result)
+            result = await self._tell_plugins(job_id, job, await job.run(task))
+            self._keep_result(job_id, job, result)
             self._results[job_id] = result
 
             if result.interrupted or result.cancelled:
@@ -475,20 +487,23 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             return result
 
         except asyncio.CancelledError:
-            error_msg = "Background sub-agent was cancelled by user."
-            logger.info("Sub-agent cancelled by user", job_id=job_id)
+            reason = getattr(job.subagent, "cancel_reason", "")
+            error_msg = reason or "Background sub-agent was cancelled by user."
+            logger.info("Sub-agent cancelled", job_id=job_id, reason=error_msg)
+            how = {"interrupted": True} if reason else {"cancelled": True}
             current = getattr(job.subagent, "_build_partial_result", None)
             if callable(current):
-                result = current(error_msg, cancelled=True)
+                result = current(error_msg, **how)
             else:
-                result = SubAgentResult(success=False, error=error_msg, cancelled=True)
-            self._stamp_model_metadata(result, job.subagent)
+                result = SubAgentResult(success=False, error=error_msg, **how)
+            self._keep_result(job_id, job, result)
             self._results[job_id] = result
             self.job_store.update_status(
                 job_id,
                 state=JobState.CANCELLED,
                 error=error_msg,
             )
+            await self._tell_plugins(job_id, job, result)
             return result
 
         except Exception as e:
@@ -498,7 +513,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
                 result = current(str(e))
             else:
                 result = SubAgentResult(success=False, error=str(e))
-            self._stamp_model_metadata(result, job.subagent)
+            self._keep_result(job_id, job, result)
             self._results[job_id] = result
             self.job_store.update_status(
                 job_id,
@@ -581,13 +596,18 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
                 for job_id in self._tasks.keys()
             }
 
-    def request_cancel_all(self) -> dict[str, asyncio.Task]:
-        """Request cancellation of every running child once, without joining."""
+    def request_cancel_all(
+        self, reason: str = "", skip: Collection[str] = ()
+    ) -> dict[str, asyncio.Task]:
+        """Request cancellation of the running children once, without joining.
+
+        ``reason`` is what their results say; those in ``skip`` go on.
+        """
         pending: dict[str, asyncio.Task] = {}
         for job_id, task in list(self._tasks.items()):
-            if not task.done():
+            if not task.done() and job_id not in skip:
                 if (job := self._jobs.get(job_id)) and hasattr(job, "subagent"):
-                    job.subagent.cancel()
+                    job.subagent.cancel(reason)
                 request_cancellation(task)
                 pending[job_id] = task
         return pending

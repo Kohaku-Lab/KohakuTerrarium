@@ -476,7 +476,7 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             server.reply = "hello from the server"
             run = asyncio.create_task(shell.run())
             await _until(lambda: "Connect a model · No key" in screen(), "the offer")
-            await _until(lambda: "My own model server" in screen(), "the open list")
+            await _until(lambda: "My own server or" in screen(), "the open list")
             app.inject({"key": "esc"})
             await _until(lambda: "F2 to answer" in screen(), "the waiting line")
             await _type(app, "who are you")
@@ -486,8 +486,8 @@ async def _first_run(monkeypatch, tmp_path) -> None:
 
             await asyncio.sleep(0.6)
             app.inject({"key": "f2"})
-            await _until(lambda: "My own model server" in screen(), "the sources")
-            await _type(app, "own model server")
+            await _until(lambda: "My own server or" in screen(), "the sources")
+            await _type(app, "own server")
             await _until(lambda: "Address of the server" in screen(), "the address")
             app.inject({"key": "esc"})
             await _until(lambda: "F2 to answer" in screen(), "the offer again")
@@ -495,8 +495,8 @@ async def _first_run(monkeypatch, tmp_path) -> None:
 
             await asyncio.sleep(0.6)
             app.inject({"key": "f2"})
-            await _until(lambda: "My own model server" in screen(), "the sources")
-            await _type(app, "own model server")
+            await _until(lambda: "My own server or" in screen(), "the sources")
+            await _type(app, "own server")
             await _until(lambda: "Address of the server" in screen(), "the address")
             await _type(app, "http://127.0.0.1:9/v1")
             await _until(lambda: "Change the address" in screen(), "the problem")

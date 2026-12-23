@@ -1,0 +1,106 @@
+"""The creatures of machines that cannot be asked now, as they were known last."""
+
+from collections.abc import Collection
+from typing import TYPE_CHECKING, Any
+
+from kohakuterrarium.external.access import normalize_capabilities
+from kohakuterrarium.terrarium.multi_node.record import record_of
+
+if TYPE_CHECKING:
+    from kohakuterrarium.terrarium.multi_node.service import (
+        MultiNodeTerrariumService,
+    )
+    from kohakuterrarium.terrarium.service.dto import CreatureInfo
+
+
+def known_row(info: "CreatureInfo", node: str) -> dict[str, Any]:
+    """The status of a creature on another machine, as that told last."""
+    return {
+        "creature_id": info.creature_id,
+        "agent_id": info.creature_id,
+        "name": info.name,
+        "config_name": info.config_name,
+        "graph_id": info.graph_id,
+        "home_node": node,
+        "running": info.is_running,
+        "is_privileged": info.is_privileged,
+        "parent_creature_id": info.parent_creature_id,
+        "listen_channels": list(info.listen_channels),
+        "send_channels": list(info.send_channels),
+        "model": info.model,
+        "llm_name": info.llm_name,
+        "token_usage": dict(info.token_usage),
+        "context_tokens": info.context_tokens,
+        "capabilities": normalize_capabilities(info.capabilities),
+        "turn": info.turn,
+        "guest": info.guest,
+    }
+
+
+def absent_rows(
+    service: "MultiNodeTerrariumService", graph_ids: Collection[str]
+) -> list[dict[str, Any]]:
+    """The creatures of these graphs whose machine is away.
+
+    ``away_since`` is when it left, in seconds since the epoch, 0 when that is not
+    known. ``held`` is what it does to the creature once it is back (``stop``,
+    ``kill`` or ``pause``), empty for nothing.
+    """
+    record = record_of(service)
+    return [
+        {**row, "away_since": record.left.get(row["home_node"], 0.0)}
+        for row in _known(service, record.left)
+        if row["graph_id"] in graph_ids
+        and record.holder(row["creature_id"]) == row["home_node"]
+    ]
+
+
+def _known(
+    service: "MultiNodeTerrariumService", nodes: Collection[str]
+) -> list[dict[str, Any]]:
+    record = record_of(service)
+    rows = []
+    for node in sorted(nodes):
+        for info in record.creatures.get(node, ()):
+            if record.is_elsewhere(info.graph_id, node):
+                continue
+            held = record.removed_creatures.held_back(info.graph_id)
+            action = held.get(info.creature_id, "")
+            rows.append({**known_row(info, node), "held": action})
+    return rows
+
+
+def absent_graphs(
+    service: "MultiNodeTerrariumService", silent: Collection[str]
+) -> list[dict[str, Any]]:
+    """The graphs of machines that are away or ``silent``, as a graph snapshot has them.
+
+    Which outputs their creatures are wired to is not known.
+    """
+    record = record_of(service)
+    away = {graph for _node, graph in record.away.values()}
+    rows = absent_rows(service, away)
+    unheard = set(silent) - set(record.left)
+    rows += [{**row, "silent": True} for row in _known(service, unheard)]
+    graphs: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for row in rows:
+        graphs.setdefault((row["home_node"], row["graph_id"]), []).append(row)
+    return [_graph(node, graph_id, rows) for (node, graph_id), rows in graphs.items()]
+
+
+def _graph(node: str, graph_id: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
+    on = {c for r in rows for c in (*r["listen_channels"], *r["send_channels"])}
+    absence = {key: rows[0][key] for key in ("away_since", "silent") if key in rows[0]}
+    return {
+        "graph_id": graph_id,
+        "node_id": node,
+        "kind": "terrarium" if len(rows) > 1 else "creature",
+        "name": "",
+        "creatures": rows,
+        "channels": [{"name": name, "type": "broadcast"} for name in sorted(on)],
+        "output_edges": [],
+        **absence,
+    }
+
+
+__all__ = ["absent_graphs", "absent_rows", "known_row"]

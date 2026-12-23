@@ -38,6 +38,7 @@ function makeComposer() {
 describe("ChatComposerBar", () => {
   it("sends a queued message now by interrupting its tab's turn", async () => {
     const chat = reactive({
+      machineAwayAt: () => "",
       queuedMessagesByTab: { alice: [{ id: "u_1", eventId: "c_1", content: "hi" }] },
       messagesByTab: {},
       interrupt: vi.fn(),
@@ -60,6 +61,7 @@ describe("ChatComposerBar", () => {
   it("sends a message that a restart left unsent, or takes it back", async () => {
     const row = { id: "u_1", eventId: "c_1", content: "hi", unsent: true, locked: true }
     const chat = reactive({
+      machineAwayAt: () => "",
       queuedMessagesByTab: { alice: [row] },
       messagesByTab: {},
       interrupt: vi.fn(),
@@ -82,6 +84,7 @@ describe("ChatComposerBar", () => {
 
   it("shows what else waits in the order it is taken, without actions of its own", () => {
     const chat = reactive({
+      machineAwayAt: () => "",
       queuedMessagesByTab: { alice: [{ id: "u_1", eventId: "c_1", content: "hi" }] },
       waitingByTab: {
         alice: [
@@ -117,7 +120,7 @@ describe("ChatComposerBar", () => {
       waitsSince: Date.now(),
     }
     const chat = reactive({
-      awayMachine: "desk",
+      machineAwayAt: () => "desk",
       queuedMessagesByTab: {
         alice: [waits, { ...waits, id: "u_2", eventId: "c_2", undelivered: true }],
         bob: [{ id: "u_3", eventId: "c_3", content: "queued at the creature" }],
@@ -144,6 +147,7 @@ describe("ChatComposerBar", () => {
 
   it("does not send a message while its cancellation is pending", async () => {
     const chat = reactive({
+      machineAwayAt: () => "",
       queuedMessagesByTab: {
         alice: [{ id: "u_1", eventId: "c_1", content: "hi", cancelling: true }],
       },
@@ -165,6 +169,7 @@ describe("ChatComposerBar", () => {
       props: {
         composer: makeComposer(),
         chat: reactive({
+          machineAwayAt: () => "",
           queuedMessagesByTab: { bob: [{ id: "u_2", content: "other" }] },
           messagesByTab: {},
         }),
@@ -185,7 +190,7 @@ describe("Stop in the place of Send on a phone", () => {
   function sendThenStop(wait) {
     vi.useFakeTimers()
     const composer = { ...makeComposer(), send: vi.fn(), interrupt: vi.fn() }
-    const chat = reactive({ queuedMessagesByTab: {}, messagesByTab: {} })
+    const chat = reactive({ machineAwayAt: () => "", queuedMessagesByTab: {}, messagesByTab: {} })
     const wrapper = shallowMount(ChatComposerBar, { props: { composer, chat, tabKey: "alice" } })
     const box = wrapper.findComponent({ name: "ChatComposer" })
     box.vm.$emit("submit")
@@ -223,6 +228,7 @@ function mountBar({ chat, tabKey = "alice", composer = makeComposer() }) {
 
 function queuedChat(items, cancel = () => Promise.resolve(true)) {
   return reactive({
+    machineAwayAt: () => "",
     queuedMessagesByTab: { alice: items },
     messagesByTab: {},
     cancelQueuedMessage: vi.fn(cancel),

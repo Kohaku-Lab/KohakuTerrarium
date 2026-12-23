@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-graph-creature group relative h-full w-full rounded-xl border bg-white dark:bg-warm-900 flex flex-col gap-1.5 px-3 py-2 transition-opacity" :class="[frameClass, data.dimmed ? 'opacity-25' : '']">
+  <div class="kt-graph-creature group relative h-full w-full rounded-xl border bg-white dark:bg-warm-900 flex flex-col gap-1.5 px-3 py-2 transition-opacity" :class="[frameClass, c.status === 'away' ? 'kt-graph-creature--away' : '', data.dimmed ? 'opacity-25' : '']">
     <Handle id="in" type="target" :position="Position.Top" class="kt-graph-port kt-graph-port--hidden" :connectable="false" />
     <Handle id="out" type="source" :position="Position.Bottom" class="kt-graph-port kt-graph-port--hidden" :connectable="false" />
     <div class="flex items-center gap-1.5 min-w-0">
@@ -13,7 +13,7 @@
     </div>
     <div class="flex items-center gap-1.5 text-[11px] -mt-1">
       <span class="min-w-0 truncate"
-        ><span :class="status.text">{{ t(`graph.status.${c.status}`) }}</span
+        ><span :class="status.text">{{ statusText(c) }}</span
         ><span class="text-warm-400"> · {{ c.model || c.configName }}</span></span
       >
       <FullBadge :creature="c" class="ml-auto" />
@@ -34,6 +34,7 @@ import { Handle, Position } from "@vue-flow/core"
 import GuestMark from "@/design/GuestMark.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { statusStyle } from "@/features/graph/graphTheme"
+import { useStatusText } from "@/features/graph/useStatusText"
 import { channelNodeId } from "@/features/graph/model/data/model"
 import FullBadge from "@/features/graph/team/FullBadge.vue"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -47,6 +48,7 @@ const props = defineProps({
 const { t } = useI18n()
 const openMenu = inject("ktGraphMenu", () => {})
 const c = computed(() => props.data.creature)
+const statusText = useStatusText()
 const status = computed(() => statusStyle(c.value.status))
 
 const frameClass = computed(() => {

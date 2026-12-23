@@ -1,9 +1,11 @@
 """Plain questions that work in every terminal and over a pipe."""
 
 import getpass
+import shutil
 import sys
 from collections.abc import Sequence
 
+from kohakuterrarium.cli.setup.lines import fold
 from kohakuterrarium.studio.setup.texts import text
 
 
@@ -23,8 +25,13 @@ class Prompts:
     def __init__(self, lang: str) -> None:
         self._lang = lang
 
-    def say(self, line: str = "") -> None:
-        print(line, flush=True)
+    def say(self, said: str = "") -> None:
+        """Print it, folded to the width of the terminal; a pipe gets it as it is."""
+        if in_terminal():
+            width = shutil.get_terminal_size().columns - 1
+            rows = [row for line in said.split("\n") for row in fold(line, width)]
+            said = "\n".join(rows)
+        print(said, flush=True)
 
     def text(self, key: str, **values: object) -> str:
         return text(key, self._lang, **values)

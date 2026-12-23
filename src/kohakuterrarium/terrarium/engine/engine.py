@@ -216,6 +216,7 @@ class Terrarium:
             drive_store=drive_store,
         )
         await engine.apply_recipe(recipe, pwd=pwd)
+        engine._runtime_prompt.attach()
         return engine
 
     @classmethod

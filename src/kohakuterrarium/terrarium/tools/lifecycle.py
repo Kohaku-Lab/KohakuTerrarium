@@ -131,4 +131,8 @@ class GroupControlNodeTool(MemberTool):
         done = await gctx.changes.control(target.creature_id, verb)
         if later := later_text(done.pop("waiting", ()), HOLDS.get(verb, "")):
             done["later"] = later
+        if noted := done.get("taken_back"):
+            done["note"] = (
+                f"It is not {HOLDS[noted]}: its machine is away and had not done it."
+            )
         return ok(done)

@@ -520,8 +520,11 @@ again by itself. Until then the host remembers what it runs:
   creature, which can also pause and kill them. For the team that counts at once; the
   worker does it when it is back, also after a restart of the host. A creature that
   you made privileged meanwhile is left alone when another creature had asked for it,
-  and one whose session was resumed since is not stopped. Starting and resuming one
-  needs the machine.
+  and one whose session was resumed since is not stopped. Starting takes back a stop
+  that waits for the machine, and resuming a pause; otherwise both need the machine.
+- In a team that goes on without it, and in the graph, its creatures stay visible in
+  grey with `away since` and what waits for them. Stop, start and remove are there as
+  for any other creature. The graph does not show which outputs they are wired to.
 - Channel messages, `group_send` messages and wired outputs for its creatures
   wait on the sender's machine and arrive in order, each once, when it is back.
   They wait as long as it takes, on disk, so that they also outlive a restart of

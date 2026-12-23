@@ -1462,6 +1462,7 @@ export default {
   "graph.status.paused": "pausiert",
   "graph.status.stopped": "gestoppt",
   "graph.status.error": "Fehler",
+  "graph.status.away": "fort",
   "graph.node.privileged": "Privilegierter Knoten",
   "graph.node.tools": "Registrierte Werkzeuge",
   "graph.node.toolCount": ({ count }) => (count === 1 ? "1 Werkzeug" : `${count} Werkzeuge`),
