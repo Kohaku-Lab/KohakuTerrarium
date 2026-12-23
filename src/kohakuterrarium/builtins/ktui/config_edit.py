@@ -12,6 +12,7 @@ Each entry opens a menu of its actions, then a form (``forms.py``).
 """
 
 import asyncio
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from kohakutui.ui import Confirm, Picker
@@ -19,6 +20,7 @@ from kohakutui.ui import Confirm, Picker
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.models.offers import model_label
 from kohakuterrarium.llm.discovery import discover_models, supports_discovery
+from kohakuterrarium.llm.presets.groups import REASONING_ORDER
 from kohakuterrarium.llm.profiles.backends import is_builtin_backend
 from kohakuterrarium.llm.profiles.removal import presets_of
 from kohakuterrarium.llm.profiles.resolve import (
@@ -45,7 +47,7 @@ logger = get_logger(__name__)
 
 BACKEND_TYPES = ["openai", "codex", "anthropic", "gemini"]
 TRANSPORTS = list(MCP_TRANSPORT_CHOICES)
-EFFORTS = ["", "minimal", "low", "medium", "high", "xhigh"]
+EFFORTS = ["", *(level for level in REASONING_ORDER if level != "off")]
 
 
 def provider_rows() -> list[dict]:
@@ -227,12 +229,10 @@ class ConfigEdit:
         if not values:
             return None
         new = values["name"].strip()
+        kind = values["backend_type"]
         save_backend(
-            LLMBackend(
-                name=new,
-                backend_type=values["backend_type"],
-                base_url=values["base_url"].strip(),
-                api_key_env=values["api_key_env"].strip(),
+            (backend or LLMBackend(new, kind)).edited(
+                kind, values["base_url"].strip(), values["api_key_env"].strip()
             ),
             preserve_api_dialect=True,
         )
@@ -393,31 +393,21 @@ class ConfigEdit:
         )
         if not values:
             return
-        updated = LLMPreset(
-            name=values["name"].strip(),
+        new, to = values["name"].strip(), values["provider"]
+        updated = replace(
+            preset or LLMPreset(new, ""),
+            name=new,
             model=values["model"].strip(),
-            provider=values["provider"],
+            provider=to,
             max_context=int(values["max_context"]),
             max_output=int(values["max_output"]),
             temperature=_number(values["temperature"]),
             reasoning_effort=values["reasoning_effort"],
         )
-        if preset is not None:
-            # what the form does not show is kept
-            updated.service_tier = preset.service_tier
-            updated.extra_body = preset.extra_body
-            updated.retry_policy = preset.retry_policy
-            updated.provider_native_tools = preset.provider_native_tools
-            updated.variation_groups = preset.variation_groups
-            updated.context_window = preset.context_window
-            updated.inherit_context_fold(preset)
-        save_as = preset is not None and (updated.provider, updated.name) != (
-            provider,
-            name,
-        )
-        if save_as and backends[updated.provider].backend_type == "openai":
-            updated.api_dialect = preset.api_dialect
-        save_profile(updated, preserve_api_dialect=not save_as)
+        if backends[to].backend_type != "openai":
+            updated.api_dialect = None
+        same = preset is None or (to, new) == (provider, name)
+        save_profile(updated, preserve_api_dialect=same)
         shell.app.notify(f"model {updated.provider}/{updated.name} saved", "success")
 
     # -- MCP ------------------------------------------------------------
