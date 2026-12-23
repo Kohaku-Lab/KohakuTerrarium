@@ -345,6 +345,7 @@ def _refused(client, method, path, headers, query=None, body=None) -> bool:
 
 @pytest.mark.usefixtures("stop_before_handlers")
 class TestEveryRoute:
+    @pytest.mark.timeout(240)  # About 850 requests, half a minute on a free machine.
     def test_no_parameter_takes_another_users_folder(self, host):
         app = _app()
         with one_loop_client(app, raise_server_exceptions=False) as client:

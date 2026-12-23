@@ -3270,6 +3270,7 @@ terrarium:
         # Change WS: a page watching its lists hears that a rename touched
         # them, then finds the new name on the normal routes.
         monkeypatch.setattr(ws_changes, "BEAT_SECONDS", 0.2)
+        monkeypatch.setattr(ws_changes, "SETTLE_SECONDS", 30.0)
         kinds = ["active_sessions", "open_sessions", f"session:{session_id}"]
         with client.websocket_connect("/ws/changes") as ws:
             ws.send_json({"watch": kinds})
