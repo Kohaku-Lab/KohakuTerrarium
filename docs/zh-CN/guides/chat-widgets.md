@@ -197,8 +197,8 @@ plugins:
 | `kt.openLink(url)` | 用户确认后打开链接 |
 | `kt.on("theme" \| "data" \| "state", fn)` | 由宿主推送的变化 |
 
-应用的样式请用界面的变量：`--kt-bg`、`--kt-fg`、`--kt-muted`、`--kt-card`、`--kt-border`、`--kt-accent`、
-`--kt-font`、`--kt-mono`。
+应用的样式请用界面的变量：`--kt-bg`、`--kt-fg`、`--kt-muted`、`--kt-card`、`--kt-border`、`--kt-accent`（配白字的按钮）、
+`--kt-accent-text`（强调色的文字）、`--kt-font`、`--kt-mono`。
 
 工具没有在等的消息，会以一般的 `widget_event` 触发送到生物那里，并标为不可信的内容。使用 `wait_for` 时，工具调用会直接
 返回第一条符合的消息，或应用在等待期间发生的脚本错误。

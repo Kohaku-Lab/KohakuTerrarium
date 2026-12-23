@@ -1,5 +1,6 @@
 /** Monaco with the Kohaku gems colours: the same words and stone ground as code in the chat. */
 
+import { importMonaco } from "@/features/editor/importMonaco"
 import { GEM_TOKENS } from "@/features/chat/message/gemTokens"
 
 /** The Monaco theme of a dark or light page. */
@@ -84,7 +85,7 @@ export function gemMonacoData(dark) {
 let loading = null
 
 async function load() {
-  const monaco = await import("monaco-editor")
+  const monaco = await importMonaco()
   for (const dark of [false, true]) {
     monaco.editor.defineTheme(gemMonacoTheme(dark), gemMonacoData(dark))
   }
