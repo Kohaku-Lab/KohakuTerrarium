@@ -46,8 +46,6 @@ class Place:
 
     link: str
     id: str
-    # The id the app has given it since.
-    moved_to: str = ""
     # The word it is called by, unique in a door.
     address: str = ""
     where: str = ""
@@ -66,6 +64,8 @@ class Place:
     parts: int = 0
     # A part on its way: {"seq", "part", "after"}; set after a crash or a lost answer.
     sending: dict[str, Any] | None = None
+    # The id the app has given it since.
+    moved_to: str = ""
 
     @property
     def key(self) -> str:
