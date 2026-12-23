@@ -18,11 +18,16 @@ const bytesOf = (buffer) => buffer.buffer.slice(buffer.byteOffset, buffer.byteOf
 const isPath = (url) => url.startsWith('/')
 const PROBE_MS = 10_000
 
-/** Whether a KT answers at `origin`; the answer is kept once it is yes. */
-const knownKt = new Set()
-async function isKt(origin) {
-  if (!knownKt.has(origin) && supported(await probeCapabilities(origin, PROBE_MS).catch(() => null))) knownKt.add(origin)
-  return knownKt.has(origin)
+const asking = new Map()
+/** Whether a KT answers at `origin` now; requests of the same moment share the question. */
+function isKt(origin) {
+  if (!asking.has(origin)) {
+    const answer = probeCapabilities(origin, PROBE_MS)
+      .then(supported, () => false)
+      .finally(() => asking.delete(origin))
+    asking.set(origin, answer)
+  }
+  return asking.get(origin)
 }
 
 class PageRequests {
