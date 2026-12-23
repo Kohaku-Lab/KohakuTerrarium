@@ -675,32 +675,22 @@ async def remove_creature(
     """Remove a creature from a running session.
 
     The creatures it spawned stay and go to its own creator; ``subtree=True``
-    removes them as well.
-
-    A creature of the session that runs on a worker is removed there.
+    removes them as well. Both holds for those on other machines too.
     """
     team = session_scope(service, session_id)
     is_here = is_session_here(service, session_id)
-    home = session_of_creature(service, creature_id)
-    if home is not None and home in team:
-        return await ask_here(
-            service,
-            "sessions.remove_creature",
-            session_id=home,
-            creature_id=creature_id,
-            subtree=subtree,
-        )
-    if is_here and team == {session_id}:
-        return False
-
-    # Remote removal requires tracked ownership and service routing to the worker.
-    meta = meta_for(service).get(session_id)
-    if not is_here and (meta is None or not meta.get("on_node")):
-        raise KeyError(f"session {session_id!r} not found")
-    try:
-        creature = await service.get_creature_info(creature_id)
-        if creature is None or creature.graph_id not in team:
+    on_host = session_of_creature(service, creature_id) in team
+    if not on_host:
+        if is_here and team == {session_id}:
             return False
+        meta = meta_for(service).get(session_id)
+        if not is_here and (meta is None or not meta.get("on_node")):
+            raise KeyError(f"session {session_id!r} not found")
+    try:
+        if not on_host:
+            creature = await service.get_creature_info(creature_id)
+            if creature is None or creature.graph_id not in team:
+                return False
         await service.remove_creature(creature_id, subtree=subtree)
     except KeyError:
         return False

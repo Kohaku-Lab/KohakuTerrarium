@@ -61,22 +61,6 @@ async def add_creature(
     return creature_id
 
 
-async def remove_creature(
-    service: Any, session_id: str, creature_id: str, *, subtree: bool = False
-) -> bool:
-    """Remove a creature; False when it is not in the session."""
-    engine = service.engine
-    if not has_session(engine, session_id):
-        raise KeyError(f"session {session_id!r} not found")
-    if (
-        creature_id not in engine
-        or engine.get_creature(creature_id).graph_id != session_id
-    ):
-        return False
-    await engine.remove_creature(creature_id, subtree=subtree)
-    return True
-
-
 def rename_creature(service: Any, creature_id: str, name: str) -> dict[str, Any]:
     """Rename a creature and return its status; alone in its session, that too."""
     name = (name or "").strip()
@@ -135,13 +119,6 @@ async def add_creature_op(
         start=start,
         watched=watched,
     )
-
-
-@node_op("sessions.remove_creature")
-async def remove_creature_op(
-    service: Any, *, session_id: str, creature_id: str, subtree: bool = False
-) -> bool:
-    return await remove_creature(service, session_id, creature_id, subtree=subtree)
 
 
 @node_op("sessions.rename")
