@@ -102,6 +102,8 @@ class KtuiShell(ShellInput):
         self.next_session: str | None = None
         # the creature setup chose: the launcher starts it after this session ends
         self.next_creature: str | None = None
+        # where that creature works; empty: where ktui was started
+        self.next_folder = ""
         # what setup types into the input box at the start, or leaves for that creature
         self.draft = ""
         self.setup = Setup(self)

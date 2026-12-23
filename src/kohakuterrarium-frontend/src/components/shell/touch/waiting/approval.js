@@ -1,6 +1,7 @@
 /**
  * A tool approval as the phone shows it: who asks for what, the whole call as
- * text, and which of the offered answers mean allow once, always and deny.
+ * text, and which of the offered answers mean allow once, always, never ask
+ * again and deny.
  */
 
 export const LONG_LINES = 8
@@ -21,7 +22,7 @@ export function callText(args) {
 
 /**
  * The approval `message` asks for, or null when it is another kind of question:
- * `{ tool, subagent, cwd, truncated, text, lines, long, allow, always, deny }`.
+ * `{ tool, subagent, cwd, truncated, text, lines, long, allow, always, never, deny }`.
  * A card shows only the `excerptOf` a `long` one.
  */
 export function approvalOf(message) {
@@ -45,6 +46,7 @@ export function approvalOf(message) {
     long: Boolean(payload.truncated) || lines.length > LONG_LINES || text.length > LONG_CHARS,
     allow: allow.id,
     always: option("allow_session")?.id || null,
+    never: option("never_ask")?.id || null,
     deny: deny.id,
   }
 }

@@ -102,9 +102,9 @@ async def test_a_creature_without_host_resources_gets_only_the_bundled_chromium(
     fenced = context(tmp_path, host_resources=False)
     with pytest.raises(BrowserUnavailableError) as info:
         await read_page_for(
-            fenced, URL, options(allow_loopback=True, headless=False), driver=driver
+            fenced, URL, options(channel="chrome", headless=False), driver=driver
         )
-    assert "refused options: headless: false, allow_loopback" in str(info.value)
+    assert "refused options: headless: false, channel" in str(info.value)
     assert driver.plans == []
     page = await read_page_for(fenced, URL, options(), driver=driver)
     assert page.title == "Shop page"

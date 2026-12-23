@@ -101,6 +101,26 @@ trace，dashboard 的 site 选择器会出现一个新条目。
 会记录拒绝原因，等自己的 token 再次被接受就立刻重新加入。要换
 token，请重启它。
 
+主机和工作节点可以运行不同版本的 KohakuTerrarium。只看 laboratory
+版本，它是一个单独的编号：工作节点的可以和主机相同或更低。更高的会
+被拒绝，并显示 "the host is older than this machine: update
+KohakuTerrarium on the host"。所以更新时先更新主机。`GET
+/api/lab/status` 会给出主机和每个已连接工作节点的 `lab_version` 与
+`kt_version`。
+
+## 机器之间的加密
+
+主机的端口本身没有加密。两台电脑之间用 `ws://` 时，中间网络上的其他
+人可以读到传输的内容：token、对话，以及主机借出的模型登录信息。这样
+的连接照常可用；主机和工作节点会在日志里写一条警告，设置页会把这台
+机器列在开放的项目中，`GET /api/lab/status` 里它的那一行是
+`private: false`。
+
+在同一台电脑上、在 VPN 里或通过 SSH 隧道时没有影响。其他情况请按
+[反向代理部署](deployment-reverse-proxy.md) 在主机前面加上 TLS，并让
+工作节点使用 `wss://` 地址。对 KohakuTerrarium 来说 VPN 和其他网络没有
+区别，所以警告仍会出现。
+
 ## 每工作节点的 provider 凭据
 
 `Settings → Providers` 有一个 **Manage on:** 下拉框，用来选
@@ -121,8 +141,8 @@ key 时按这个顺序：
    名空间），仅在 (1) 和 (2) 都 miss 时。
 
 主机只在为该工作节点启动生物、应用 recipe、resume session 或切换模型
-期间借出登录信息，而且只借出该模型使用的那一个。如果生物的配置放在工作节点上，主机
-无法得知是哪一个，此时最多借出两个。
+期间借出登录信息，而且只借出该模型使用的那一个；recipe 则是其中生物所指定的模型用到的那些。
+如果生物的配置放在工作节点上，主机无法得知是哪一个，此时最多借出两个。
 
 Codex 登录以 access token 的形式借出，不含 refresh token；过期后工作
 节点会向主机请求新的。工作节点重启后，需要再次启动生物或选择模型才会

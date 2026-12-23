@@ -693,9 +693,15 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 native_results_added = True
             else:
                 # Text mode: add feedback text about promoted tasks
+                notes = [
+                    f"\n{jid}:{note}"
+                    for jid, handle in handles.items()
+                    if handle.promoted and (note := self.executor.background_note(jid))
+                ]
                 feedback_parts.append(
                     "[Tasks are still running in the background. No final results "
-                    "are available yet. Continue only with independent work.]"
+                    "are available yet. Continue only with independent work."
+                    f"{''.join(notes)}]"
                 )
 
         # Drain mid-turn buffered user_input/trigger events AFTER tool

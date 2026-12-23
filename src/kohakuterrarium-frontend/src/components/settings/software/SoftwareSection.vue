@@ -2,8 +2,10 @@
   <SectionShell :title="t('settings.section.software')" :hint="t('settings.desc.software')" :error="update.error.value" bare>
     <div class="flex flex-col gap-6" data-test="software-section">
       <VersionCard :update="update" :diagnostics="diagnostics" />
-      <UpdateSettingsGroup :update="update" />
-      <AdvancedUpdateGroup :update="update" />
+      <template v-if="auth.mayChangeHost">
+        <UpdateSettingsGroup :update="update" />
+        <AdvancedUpdateGroup :update="update" />
+      </template>
       <DetailsGroup :data="diagnostics" :loading="loading" :error="diagnosticsError" @reload="reload" />
     </div>
 
@@ -28,10 +30,12 @@ import UpdateSettingsGroup from "@/components/settings/software/UpdateSettingsGr
 import VersionCard from "@/components/settings/software/VersionCard.vue"
 import KButton from "@/components/common/ActionButton.vue"
 import { useAppUpdate } from "@/composables/useAppUpdate"
+import { useAuthStore } from "@/stores/auth"
 import { configAPI } from "@/utils/api"
 import { useI18n } from "@/utils/i18n"
 
 const { t } = useI18n()
+const auth = useAuthStore()
 const update = useAppUpdate()
 const diagnostics = ref(null)
 const loading = ref(false)

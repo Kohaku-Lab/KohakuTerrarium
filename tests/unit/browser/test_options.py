@@ -8,6 +8,7 @@ import pytest
 from kohakuterrarium.browser.options import BrowserOptions
 from kohakuterrarium.browser.policy import NetworkPolicy
 from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.utils import host_api
 
 
 def test_defaults_from_empty_and_none():
@@ -20,7 +21,8 @@ def test_defaults_from_empty_and_none():
     assert opts.viewport == (1280, 800)
     assert opts.profile_dir is None
     assert opts.allow_hosts == () and opts.block_hosts == ()
-    assert opts.allow_loopback is False and opts.allow_private is False
+    assert opts.allow_loopback is True and opts.allow_private is True
+    assert opts.allow_host_api is False
     assert dict(opts.secrets) == {}
     assert opts.nav_timeout_s == 30.0
     assert opts.action_timeout_s == 5.0
@@ -164,7 +166,7 @@ def test_network_policy_reflects_options():
         {
             "allow_hosts": ["*.example.com"],
             "block_hosts": ["bad.example.com"],
-            "allow_loopback": True,
+            "allow_private": False,
         }
     )
     policy = opts.network_policy()
@@ -177,3 +179,23 @@ def test_network_policy_reflects_options():
 
     gated = opts.network_policy(external_check=lambda host, port: "sandbox")
     assert gated.check_host("www.example.com", 443).code == "external"
+
+
+def test_pages_never_reach_our_own_servers_unless_allowed():
+    host_api.announce(8001)
+    try:
+        policy = BrowserOptions().network_policy()
+        assert policy.check_address("127.0.0.1", 5173).allowed
+        for address in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+            refused = policy.check_address(address, 8001)
+            assert refused.code == "own_server"
+        assert "set allow_host_api to permit" in refused.reason
+        assert policy.check_address("192.0.2.1", 8001).code != "own_server"
+        opened = BrowserOptions(allow_host_api=True)
+        assert opened.network_policy().check_address("127.0.0.1", 8001).allowed
+        public = opened.network_policy(public_only=True)
+        assert public.check_address("127.0.0.1", 8001).code == "loopback"
+        assert public.check_address("10.0.0.1", 80).code == "private"
+        assert public.check_address("93.184.216.34", 80).allowed
+    finally:
+        host_api.withdraw(8001)

@@ -752,8 +752,8 @@ def rename_session(service: "TerrariumService", session_id: str, name: str) -> S
         meta = meta_registry.setdefault(session_id, {})
         meta["name"] = name
         graph = next(g for g in engine.list_graphs() if g.graph_id == session_id)
-        if len(graph.creature_ids) == 1:
-            for cid in graph.creature_ids:
+        if len(graph.resident_ids) == 1:
+            for cid in graph.resident_ids:
                 try:
                     creature = engine.get_creature(cid)
                 except KeyError:

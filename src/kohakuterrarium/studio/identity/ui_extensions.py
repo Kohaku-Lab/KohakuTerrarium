@@ -67,9 +67,9 @@ def load_choices() -> dict[str, bool]:
     return dict(choices)
 
 
-def is_enabled(package: str, *, default: bool) -> bool:
-    """Whether ``package`` may contribute UI, using ``default`` when unset."""
-    return load_choices().get(package, default)
+def is_enabled(package: str) -> bool:
+    """Whether ``package`` may contribute UI: yes, unless it was switched off."""
+    return load_choices().get(package, True)
 
 
 def set_enabled(package: str, enabled: bool | None) -> dict[str, bool]:

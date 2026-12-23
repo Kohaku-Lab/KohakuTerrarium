@@ -10,6 +10,7 @@ from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.llm.dialect import configured_api_dialect, validate_api_dialect
+from kohakuterrarium.llm.demo.profile import demo_profile, is_demo
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles.api_keys import KEYS_PATH as KEYS_PATH
 from kohakuterrarium.llm.profiles.api_keys import KT_DIR as KT_DIR
@@ -308,6 +309,8 @@ def _upgrade_bare_default(bare: str) -> str:
 
 @profile_update()
 def set_default_model(model_name: str) -> None:
+    if is_demo(model_name):
+        raise ValueError("The demo is no model and cannot be the default")
     login_consent.choose(model_name.partition("/")[0])
     _save_yaml(
         _serialize_user_data(
@@ -635,6 +638,8 @@ def _get_profile_from_selector(
     extra_selections: dict[str, str] | None = None,
     provider: str = "",
 ) -> LLMProfile | None:
+    if is_demo(name):
+        return demo_profile(name)
     base_name, selector_selections = parse_variation_selector(name)
     preset = _get_preset_definition(base_name, provider)
     if preset is None:

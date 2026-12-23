@@ -39,7 +39,18 @@ def builtin_schema(kind: str) -> dict:
                     "required": False,
                     "description": (
                         "Max seconds before the tool is cancelled. "
-                        "0 disables the timeout."
+                        "0 disables the timeout. Left alone, bash and python "
+                        "move to the background instead."
+                    ),
+                },
+                {
+                    "name": "background_after",
+                    "type_hint": "float",
+                    "default": 60.0,
+                    "required": False,
+                    "description": (
+                        "Seconds after which bash or python without a timeout "
+                        "goes on in the background. 0 = end it after 60 seconds."
                     ),
                 },
                 {

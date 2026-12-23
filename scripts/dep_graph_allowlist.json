@@ -180,6 +180,12 @@
     "reason": "Version reporting is isolated so kt --version does not import command runtimes."
   },
   {
+    "file": "src/kohakuterrarium/cli/__init__.py",
+    "function": "main",
+    "target": "kohakuterrarium.link.client",
+    "reason": "The kt-link command is loaded only for kt link."
+  },
+  {
     "file": "src/kohakuterrarium/cli/_main.py",
     "function": "_dispatch_attach",
     "target": "kohakuterrarium.terrarium.engine.cli.ktui_remote",

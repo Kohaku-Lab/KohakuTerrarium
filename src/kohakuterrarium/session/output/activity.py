@@ -48,6 +48,8 @@ class SessionActivityMixin:
         # Suppress duplicate activity rows for what the agent persists itself.
         "user_input_injected": "_handle_already_recorded",
         CHANGED_EVENT: "_handle_already_recorded",
+        # Shown while it lasts; ``tool_wait`` keeps how long it took.
+        "tool_waiting": "_skip_activity",
     }
 
     def _record_activity(
@@ -63,6 +65,9 @@ class SessionActivityMixin:
                 f"activity:{activity_type}",
                 {"name": name, "detail": detail, **metadata},
             )
+
+    def _skip_activity(self, name: str, detail: str, metadata: dict) -> None:
+        """An activity that is only for whoever watches now."""
 
     def _handle_assistant_reasoning(
         self, name: str, detail: str, metadata: dict

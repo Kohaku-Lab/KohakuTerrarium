@@ -69,3 +69,24 @@ it("keeps the admin token only when it is right", async () => {
   await expect(waiting).resolves.toBeUndefined()
   expect(useHostsStore().loginHost.adminToken).toBe("a")
 })
+
+it("opens on the new account of an invitation link, without asking for the code", async () => {
+  const auth = useAuthStore()
+  auth.capabilitiesByHost = {
+    _same_origin: { multi_user: { enabled: true, mode: "optional", registration: "invite_only" } },
+  }
+  auth.invitation = "code"
+  const waiting = auth.requestLogin()
+  open(LoginPromptModal)
+  expect(at("login-invitation")).toBeNull()
+  await enter("login-username", "bob")
+  await enter("login-password", "x")
+  const post = vi
+    .spyOn(axios, "post")
+    .mockResolvedValueOnce({ data: { user: { username: "bob" } } })
+  await submit()
+  expect(post.mock.calls[0][0]).toContain("/api/auth/register")
+  expect(post.mock.calls[0][1]).toMatchObject({ username: "bob", invitation_token: "code" })
+  expect(auth.invitation).toBe("")
+  await waiting
+})

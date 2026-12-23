@@ -205,10 +205,10 @@ class CreatureOwner:
         return leave
 
 
-def _check_contributor_enabled(kind: str, name: str, auth_config: AuthConfig) -> None:
+def _check_contributor_enabled(kind: str, name: str) -> None:
     """Refuse a runtime owner whose declaring package has its UI disabled."""
     for slot in packages_declaring(kind, name):
-        if not slot_enabled(slot, auth_config):
+        if not slot_enabled(slot):
             raise OwnerDisabledError(
                 f"{kind}:{name} belongs to package {slot.package}, whose UI is disabled"
             )
@@ -238,7 +238,7 @@ async def resolve_owner(
     kind, name = parse_owner(owner)
     if kind == "package":
         slot = get_package_ui(name)
-        if slot is None or not slot_enabled(slot, auth_config):
+        if slot is None or not slot_enabled(slot):
             raise OwnerNotLoadedError(f"package:{name} has no enabled UI")
         if not slot.handler:
             raise OwnerHasNoUIError(f"package:{name} declares no ui.handler")
@@ -251,6 +251,6 @@ async def resolve_owner(
         return PackageOwner(owner, instance, key)
     if not session_id or not creature_id:
         raise InvalidRequestError(f"{owner} needs session_id and creature_id")
-    _check_contributor_enabled(kind, name, auth_config)
+    _check_contributor_enabled(kind, name)
     cid = await resolve_creature_id(service, creature_id, session_id)
     return CreatureOwner(owner, cid, service)

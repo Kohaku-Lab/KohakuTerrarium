@@ -1602,7 +1602,7 @@ export default {
   "admin.users.you": "you",
   "admin.users.none": "No users.",
 
-  "admin.invitations.subtitle": "Single-use registration tokens.",
+  "admin.invitations.subtitle": "Links that make one account each.",
   "admin.invitations.create": "Create invitation",
   "admin.invitations.id": "ID",
   "admin.invitations.role": "Role",
@@ -1612,10 +1612,14 @@ export default {
   "admin.invitations.created": "Created",
   "admin.invitations.createdOk": "Invitation created.",
   "admin.invitations.noExpiry": "no expiry",
-  "admin.invitations.newTitle": "Invitation created — copy the token now",
+  "admin.invitations.newTitle": "Invitation created: copy the link now",
   "admin.invitations.linkHint":
-    "Give this token to the invitee — they paste it into the invitation field when registering. Shown only once.",
-  "admin.invitations.copyToken": "Copy token",
+    "Send this link to the person you invite. It opens the page where they choose a name and a password. It is shown only once.",
+  "admin.invitations.onlyHere":
+    "This page is open at an address that only this computer knows. Open KT at its network address to get a link that works for others.",
+  "admin.invitations.closed":
+    "This server takes new accounts only from an administrator, so an invitation link does not work. Set registration to invite_only in the server's settings to use links.",
+  "admin.invitations.copyLink": "Copy link",
   "admin.invitations.revoke": "Revoke",
   "admin.invitations.revokeConfirm":
     "Revoke this invitation? It can no longer be used to register.",

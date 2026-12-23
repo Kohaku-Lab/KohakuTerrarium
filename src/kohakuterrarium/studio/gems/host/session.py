@@ -14,6 +14,7 @@ from kohakuterrarium.studio.manage.catalog import OWN_KIND, find_startable
 from kohakuterrarium.studio.manage.targets import (
     main_creature,
     members,
+    residents,
     session_path,
 )
 from kohakuterrarium.studio.manage.unattended import GATE
@@ -87,7 +88,7 @@ class GemSession:
             session_id = self.id
             if not session_id:
                 return
-            if len(members(self._service, session_id)) == 1:
+            if len(residents(self._service, session_id)) == 1:
                 await lifecycle.stop_session(self._service, session_id)
                 return
             store = self._engine._session_stores[session_id]

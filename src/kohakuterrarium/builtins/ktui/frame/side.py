@@ -72,7 +72,7 @@ class Side:
         kind = "job" if job.kind == "tool" else "trace"
         value = f"{kind}:{cid}:{job.job_id}"
         about = [clock(time.monotonic() - job.started), entry.view.name]
-        about.append("background" if job.background else "foreground")
+        about.append(job.where)
         inside = [{"label": " · ".join(about), "value": value, "tone": "muted"}]
         inside += [_call(step, value) for step in _last(trace)]
         return {

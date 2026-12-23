@@ -47,13 +47,13 @@ def _coerce_tool_config_value(key: str, value: Any) -> Any:
         if coerced < 0:
             raise ValueError("max_output must be >= 0")
         return coerced
-    if key == "timeout":
+    if key in ("timeout", "background_after"):
         try:
             coerced_float = float(value)
         except (TypeError, ValueError):
-            raise ValueError(f"timeout must be numeric, got {value!r}")
+            raise ValueError(f"{key} must be numeric, got {value!r}")
         if coerced_float < 0:
-            raise ValueError("timeout must be >= 0")
+            raise ValueError(f"{key} must be >= 0")
         return coerced_float
     return value
 
@@ -94,6 +94,7 @@ def create_tool(
         case "builtin":
             tool_cfg_keys = {
                 "timeout",
+                "background_after",
                 "max_output",
                 "working_dir",
                 "env",

@@ -283,6 +283,7 @@ class TestLifecycle:
                 "start": False,
                 "persist": True,
                 "taken_ids": ["coder", "coder_2"],
+                "models": None,
             },
         )
 

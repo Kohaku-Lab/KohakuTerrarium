@@ -40,8 +40,9 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue"
+import { computed, onMounted, ref, watch } from "vue"
 
+import { loadSetup, setup, unfinished } from "@/components/setup/state"
 import { useShellSettings } from "@/composables/useShellSettings"
 import { useTerminalCommand } from "@/composables/useTerminalCommand"
 import { openDesktopSettings } from "@/utils/desktopSettings"
@@ -55,7 +56,14 @@ const sourceDevelopment = ref(false)
 const terminal = useTerminalCommand({ sourceDevelopment })
 
 const settings = computed(() => shell.settings.value || {})
-const visible = computed(() => shell.settings.value !== null && settings.value.firstRunDismissed !== true)
+// The app's own switches wait until a first session has answered.
+const settingUp = computed(() => !setup.failed && (!setup.view || unfinished(setup.view)))
+const visible = computed(() => shell.settings.value !== null && settings.value.firstRunDismissed !== true && !settingUp.value)
+watch(
+  () => shell.settings.value !== null && settings.value.firstRunDismissed !== true && !setup.view,
+  (unknown) => unknown && loadSetup(),
+  { immediate: true },
+)
 
 async function setLogin(enabled) {
   const applied = await setAutostart(enabled)

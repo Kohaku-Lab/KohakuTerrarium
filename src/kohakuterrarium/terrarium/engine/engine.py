@@ -36,6 +36,7 @@ from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.errors import HistoryMutationConflictError
 from kohakuterrarium.external.access import supports_history_edit
+from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
 from kohakuterrarium.terrarium.channels.rename import rename_live_channel
@@ -159,6 +160,8 @@ class Terrarium:
         self._workspace_move_stop_hook: (
             Callable[[Terrarium, str], Awaitable[None]] | None
         ) = None
+        # Guests somebody removed: they may not take their seat again.
+        self._dismissed_guests: set[str] = set()
         # graph_ids whose stores THIS engine minted (closed on shutdown).
         self._owned_sessions: set[str] = set()
         self._subscribers: list[_observability.Subscriber] = []
@@ -470,12 +473,15 @@ class Terrarium:
         spawned it. ``subtree=True`` removes everything below it as well,
         deepest first. ``split=False`` keeps the remaining members in one graph;
         it is for undoing an add that just happened, so the graph returns exactly
-        to how it was. Raises ``KeyError`` when the creature is not in the engine.
+        to how it was. What a guest leaves behind always stays in one graph.
+        Raises ``KeyError`` when the creature is not in the engine.
         """
         cid = self._resolve_creature_id(creature)
         c = self._creatures.get(cid)
         if c is None:
             raise KeyError(f"creature {cid!r} not in engine")
+        if is_guest(c):
+            split = False
         if subtree:
             await c.stop(requested=False)
             while below := descendants(self.get_graph(c.graph_id), cid):
@@ -493,7 +499,7 @@ class Terrarium:
         if self._drive_runtime is not None:
             old_graph = self._topology.graphs.get(old_gid)
             members = (
-                frozenset(old_graph.creature_ids) - {cid}
+                frozenset(old_graph.resident_ids) - {cid}
                 if old_graph is not None
                 else frozenset()
             )
@@ -520,6 +526,8 @@ class Terrarium:
             self._creatures.pop(cid, None)
             for child in map(self._creatures.get, orphans):
                 child.parent_creature_id = heir
+            if is_guest(c) and not c.agent.left:
+                self._dismissed_guests.add(cid)
             _wiring.install_output_wiring_resolver(self)
             # Drop the environment + the graph's Drive manager if the graph went
             # away entirely (a split re-homes the manager instead).
@@ -548,6 +556,11 @@ class Terrarium:
             # Input woke it while its session was being copied.
             await c.stop(requested=False)
         await _checkpoint.checkpoint_many(self, delta.new_graph_ids)
+        if is_guest(c):
+            c.agent.announce()
+            left = self._topology.graphs.get(old_gid)
+            if left is not None and len(_topo.find_components(left)) > 1:
+                await self.enroll_members(old_gid)
         await self._drain_drive_topology()
 
     def capture_context(self, creature: CreatureRef) -> ContextSnapshot:

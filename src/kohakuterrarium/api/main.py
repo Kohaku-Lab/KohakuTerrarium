@@ -7,7 +7,7 @@ from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.serving.web import _resolve_config_dirs, server_address_lines
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import configure_utf8_stdio
-from kohakuterrarium.modules.sandbox.host_api import announce as announce_host_api
+from kohakuterrarium.utils.host_api import announce as announce_host_api
 
 configure_utf8_stdio(log=True)
 raise_fd_limit(log=True)
@@ -36,8 +36,9 @@ if __name__ == "__main__":
     url, *notes = server_address_lines(app, args.host, args.port)
     print(f"KohakuTerrarium API server: {url}", *notes, sep="\n  ", flush=True)
     announce_host_api(args.port)
+    app.state.bound_host = args.host
     uvicorn.run(
-        "kohakuterrarium.api.main:app",
+        "kohakuterrarium.api.main:app" if args.reload else app,
         host=args.host,
         port=args.port,
         reload=args.reload,

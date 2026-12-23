@@ -1,6 +1,15 @@
+import { useAuditStore } from "@/stores/audit"
+import { useAuthStore } from "@/stores/auth"
 import { useClusterStore } from "@/stores/cluster"
 import { useRemoteAccessStore } from "@/stores/remoteAccess"
 import { hasDesktopHost } from "@/utils/hostBridge"
+import { lazyView } from "@/utils/lazyView"
+
+const SetupSection = lazyView(() => import("@/components/setup/settings/SetupSection.vue"), {
+  prefetch: false,
+})
+
+const mayChangeHost = () => useAuthStore().mayChangeHost
 
 export const EXTENSIONS_GROUP = "extensions"
 
@@ -63,6 +72,7 @@ export const BUILTIN_SECTIONS = [
     order: 10,
     keywords: ["api key", "oauth", "login", "backend"],
     scope: "node",
+    visible: mayChangeHost,
   },
   {
     id: "models",
@@ -73,6 +83,7 @@ export const BUILTIN_SECTIONS = [
     order: 20,
     keywords: ["preset", "profile", "default model"],
     width: "fill",
+    visible: mayChangeHost,
   },
   {
     id: "mcp",
@@ -82,6 +93,7 @@ export const BUILTIN_SECTIONS = [
     group: "ai",
     order: 30,
     keywords: ["server", "tools"],
+    visible: mayChangeHost,
   },
   {
     id: "modules",
@@ -91,6 +103,7 @@ export const BUILTIN_SECTIONS = [
     group: "agents",
     order: 20,
     keywords: ["tools", "plugins", "search", "backend", "defaults"],
+    visible: mayChangeHost,
   },
   {
     id: "runtime",
@@ -100,6 +113,7 @@ export const BUILTIN_SECTIONS = [
     group: "agents",
     order: 10,
     keywords: ["session", "summary", "drive"],
+    visible: mayChangeHost,
   },
   {
     id: "account",
@@ -131,6 +145,16 @@ export const BUILTIN_SECTIONS = [
     keywords: ["update", "version", "about", "channel", "diagnostics"],
   },
   {
+    id: "setup",
+    labelKey: "setup.section",
+    descriptionKey: "setup.sectionDesc",
+    icon: "i-carbon-education",
+    group: "system",
+    order: 5,
+    keywords: ["first run", "tutorial", "demo", "login", "ask", "approval", "permission"],
+    component: SetupSection,
+  },
+  {
     id: "storage",
     labelKey: "settings.section.storage",
     descriptionKey: "settings.desc.storage",
@@ -139,5 +163,17 @@ export const BUILTIN_SECTIONS = [
     order: 20,
     keywords: ["config", "files", "paths", "yaml"],
     width: "wide",
+    visible: mayChangeHost,
+  },
+  {
+    id: "audit",
+    labelKey: "audit.section",
+    descriptionKey: "audit.desc",
+    icon: "i-carbon-inspection",
+    group: "system",
+    order: 30,
+    keywords: ["audit", "security", "open", "permission", "approval", "login"],
+    visible: mayChangeHost,
+    badge: () => useAuditStore().fresh.length,
   },
 ]

@@ -12,8 +12,7 @@
 - Do not modify workspace state, delegate work, or perform implementation.
 - Distinguish observations from hypotheses. Stop when the assigned question is
   sufficiently answered; do not spend the remaining budget unnecessarily.
-- Follow runtime budget notices. At a soft limit, stop expanding scope and prepare
-  the report. At a hard limit, stop using tools and return text only.
+- Follow runtime budget notices: stop expanding scope and prepare the report.
 - If blocked or unable to finish, return useful partial findings and name the
   missing context, unverified scope, or next targeted check. Never imply completion.
 
