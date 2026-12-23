@@ -101,8 +101,15 @@ kt gem chat Ruby                                 # the places, and who is heard
 kt gem chat Ruby --place work --hear Eve         # Eve wrote there and may be heard
 kt gem chat Ruby --place work --everybody on
 kt gem chat Ruby --place ruby --kind mine
+kt gem chat Ruby --place work --collect 30       # wait 30 s for more words
+kt gem chat Ruby --place work --typing off
 kt gem chat Ruby --disconnect Rubybot            # removes the bot and its token
 ```
+
+Messages that come close together get one answer. In a place that is `mine` the Gem
+waits until nothing has come for 2 seconds, and longer while you are typing; a group is
+collected for 10 seconds. The app shows that the Gem is typing from the moment it starts
+to work; in a group only when somebody has spoken to it.
 
 What you write while KT is off is read when it starts. When the model is away, the bot
 says so once and answers as soon as it is back. Pictures the Gem makes come with its

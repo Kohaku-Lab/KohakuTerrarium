@@ -5,10 +5,9 @@ from typing import Callable
 
 from kohakuterrarium.modules.chat_app.base import (
     ChatApp,
-    ChatMessage,
+    ChatEvent,
     ChatRefused,
     Connected,
-    Typing,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -17,7 +16,8 @@ logger = get_logger(__name__)
 FIRST_WAIT_S = 5.0
 LONGEST_WAIT_S = 300.0
 REFUSED_WAIT_S = 600.0
-Listener = Callable[[ChatMessage | Connected | Typing], None]
+# Takes an event; what it returns is done when the event is stored.
+Listener = Callable[[ChatEvent], asyncio.Future]
 
 
 class Connection:
@@ -29,6 +29,8 @@ class Connection:
         # Why there is no connection, in words for the user.
         self.problem = ""
         self.listeners: list[Listener] = []
+        # Who has not stored the last event yet.
+        self._storing: dict[Listener, asyncio.Future] = {}
         self._again = asyncio.Event()
         self._task = asyncio.create_task(self._run(), name="chat_connection")
 
@@ -49,6 +51,8 @@ class Connection:
                     if isinstance(event, Connected):
                         self.connected, self.problem, wait = True, "", FIRST_WAIT_S
                     self._tell(event)
+                    if self.app.confirms and self._storing:
+                        await asyncio.wait(self._storing.values())
             except ChatRefused as exc:
                 self.problem, wait = str(exc), REFUSED_WAIT_S
                 logger.warning("A chat app refuses the connection", error=exc.message)
@@ -63,10 +67,17 @@ class Connection:
                 pass
             wait = min(wait * 2, LONGEST_WAIT_S)
 
-    def _tell(self, event: ChatMessage | Connected | Typing) -> None:
+    def release(self, listener: Listener) -> None:
+        """Wait no longer for one that has left."""
+        storing = self._storing.pop(listener, None)
+        if storing is not None and not storing.done():
+            storing.set_result(None)
+
+    def _tell(self, event: ChatEvent) -> None:
+        self._storing = {}
         for listener in list(self.listeners):
             try:
-                listener(event)
+                self._storing[listener] = listener(event)
             except Exception:  # noqa: BLE001 - the others still hear it
                 logger.exception("A listener of a chat connection failed")
 
@@ -92,6 +103,7 @@ async def leave(connection: Connection, listener: Listener) -> None:
     if listener in connection.listeners:
         connection.listeners.remove(listener)
     if connection.listeners:
+        connection.release(listener)
         return
     for key, known in list(_open.items()):
         if known is connection:

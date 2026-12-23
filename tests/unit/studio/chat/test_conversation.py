@@ -1,5 +1,7 @@
 """``studio/chat/conversation.py``."""
 
+import pytest
+
 from kohakuterrarium.studio.chat.conversation import (
     Conversation,
     Said,
@@ -28,7 +30,13 @@ def _user(text, key=""):
     return ("user_input", {"content": text, "pending_id": key})
 
 
-WAKE = ("trigger_fired", {"trigger_id": "gem"})
+WAKE = (
+    "inbound_message",
+    {"event_type": "timer", "notice": {"activity": "trigger_fired"}},
+)
+# How sessions of earlier versions store what comes from elsewhere.
+OLD_WAKE = ("trigger_fired", {"trigger_id": "gem"})
+OLD_MESSAGE = ("activity:wire_inbound", {"from": "scout"})
 START, END = ("processing_start", {}), ("processing_end", {})
 ERROR = ("processing_error", {"error": "away"})
 
@@ -48,11 +56,45 @@ def test_a_turn_with_the_user():
     assert said[3] == TurnOver(len(rows), failed=False)
 
 
+def _done(*jobs):
+    return ("activity:background_result", {"jobs": [{"job_id": job} for job in jobs]})
+
+
+@pytest.mark.parametrize(
+    "opened_by",
+    [
+        [WAKE],
+        [OLD_WAKE],
+        [OLD_MESSAGE],
+        [("inbound_message", {"event_type": "creature_output", "from": "scout"})],
+        [("inbound_message", {"event_type": "channel_message", "channel": "x"})],
+        [("inbound_message", {"event_type": "drive_wake"})],
+        [_done("of_nobody")],
+        [("something_new", {})],
+        [],
+    ],
+)
+def test_what_the_user_did_not_open_is_its_own(opened_by):
+    talk = [_user("hi"), START, *_round("Hello."), END]
+    own = [*opened_by, START, *_round("I look.", True), *_round("Private."), END]
+    after = [_user("so?"), START, *_round("All is well."), END]
+    found = Conversation().read(_events(*talk, *own, *after))
+    assert _texts(found) == ["hi", "Hello.", "so?", "All is well."]
+    assert [f.with_user for f in found if isinstance(f, TurnOver)] == [
+        True,
+        False,
+        True,
+    ]
+
+
+def test_a_wake_in_the_middle_of_an_answer():
+    rows = [_user("hi"), START, *_round("I look.", True), WAKE, *_round("Found."), END]
+    assert _texts(Conversation().read(_events(*rows)))[-1] == "Found."
+    late = [_user("hi"), START, *_round("Found."), WAKE, *_round("Private."), END]
+    assert _texts(Conversation().read(_events(*late))) == ["hi", "Found."]
+
+
 def test_a_wake_is_its_own_until_the_user_joins():
-    wake = [WAKE, START, *_round("Nothing to do."), END]
-    reader = Conversation(to_user=True)
-    assert _texts(reader.read(_events(*wake))) == []
-    assert reader.settled["to_user"] is False
     joined = [
         WAKE,
         START,
@@ -64,9 +106,15 @@ def test_a_wake_is_its_own_until_the_user_joins():
 
 
 def test_the_report_of_background_work_goes_to_the_user():
-    rows = [_user("go"), START, *_round("Started."), END]
-    later = [START, *_round("It is ready."), END]
-    assert _texts(Conversation().read(_events(*rows, *later)))[-1] == "It is ready."
+    mine = ("tool_call", {"name": "bash", "call_id": "bash_1"})
+    own = ("subagent_call", {"name": "explore", "job_id": "agent_2"})
+    rows = [_user("go"), START, mine, *_round("Started."), END]
+    rows += [WAKE, START, own, *_round("Private."), END]
+    rows += [_done("bash_1"), START, *_round("It is ready."), END]
+    rows += [_user("ok"), START, *_round("Good."), END]
+    rows += [_done("agent_2"), START, *_round("Private too."), END]
+    said = _texts(Conversation().read(_events(*rows)))
+    assert said == ["go", "Started.", "It is ready.", "ok", "Good."]
 
 
 def test_which_turns_have_failed():
@@ -91,11 +139,7 @@ def test_it_goes_on_in_the_middle_of_a_round():
         if event is not rows[-1]:
             assert reader.settled == {}, "nothing is whole before the turn ends"
     assert _texts(found) == ["hi", "Hello there."]
-    assert reader.settled == {
-        "event": len(rows),
-        "ts": float(len(rows)),
-        "to_user": True,
-    }
+    assert reader.settled == {"event": len(rows), "ts": float(len(rows))}
 
 
 def test_what_an_interrupted_round_had_is_not_sent():

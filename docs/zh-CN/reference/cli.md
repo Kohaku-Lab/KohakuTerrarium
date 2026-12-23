@@ -636,7 +636,7 @@ kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect
 | `diary` | `diary <gem> [-n N]` | 它做了什么，最新的在前（默认 10 条）。 |
 | `work` | `work <gem> [words ...] [--wake WHEN]` | 未完成的清单；带文字则新增一项。 |
 | `connect` | `connect <gem> [--app APP]` | 一步一步连接聊天应用（例如 Discord）的机器人；装了多个时用 `--app` 选择。见[指南](../guides/gems.md#在-discord-里)。 |
-| `chat` | `chat <gem> [--place NAME [--kind mine\|group] [--everybody on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | 连到了哪里、谁会被听到；加上参数就是修改。 |
+| `chat` | `chat <gem> [--place NAME [--kind mine\|group] [--everybody on\|off] [--collect SECONDS] [--typing on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | 连到了哪里、谁会被听到；加上参数就是修改。 |
 | `set` | `set <gem> <key=value ...>` | 修改设置，见[指南](../guides/gems.md#设置)。 |
 | `remove` | `remove <gem>` | 连同清单与日记一起移除。它的会话留着。 |
 

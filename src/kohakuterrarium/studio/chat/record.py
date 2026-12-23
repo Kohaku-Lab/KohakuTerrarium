@@ -24,6 +24,9 @@ class Link:
     owner_id: str = ""
     owner_name: str = ""
     invite_url: str = ""
+    # Who sends this to the bot is its owner; empty once that is known.
+    code: str = ""
+    pair_url: str = ""
     problems: list[str] = field(default_factory=list)
     # The language it was set up in.
     language: str = ""
@@ -61,10 +64,17 @@ class Place:
     parts: int = 0
     # A part on its way: {"seq", "part", "after"}; set after a crash or a lost answer.
     sending: dict[str, Any] | None = None
+    # The id the app has given it since.
+    moved_to: str = ""
 
     @property
     def key(self) -> str:
         return f"{self.link}/{self.id}"
+
+    @property
+    def target(self) -> str:
+        """The id under which the app knows it now."""
+        return self.moved_to or self.id
 
     @property
     def collects(self) -> float:

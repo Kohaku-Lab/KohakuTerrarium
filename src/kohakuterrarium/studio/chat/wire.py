@@ -4,15 +4,18 @@ import asyncio
 import re
 import zlib
 from collections import deque
+from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from kohakuterrarium.modules.chat_app.base import (
     ChatApp,
+    ChatEvent,
     ChatFile,
     ChatMessage,
     ChatRefused,
     Connected,
+    Moved,
     Typing,
 )
 from kohakuterrarium.studio.chat.connections import Connection, join, leave
@@ -25,6 +28,7 @@ from kohakuterrarium.studio.chat.record import (
     Link,
     Place,
 )
+from kohakuterrarium.studio.chat.texts import CONNECTED, text_language
 from kohakuterrarium.utils.file.entry_log import EntryLog
 from kohakuterrarium.utils.logging import get_logger
 
@@ -46,6 +50,7 @@ class Wire:
         record: ChatRecord,
         outbox: EntryLog,
         inbox: Inbox,
+        say: Callable[..., Any],
     ) -> None:
         self.link = link
         self.deliveries: dict[str, Delivery] = {}
@@ -54,13 +59,16 @@ class Wire:
         self._record = record
         self._outbox = outbox
         self._inbox = inbox
-        self._events: asyncio.Queue[ChatMessage | Connected | Typing] = asyncio.Queue()
-        # Messages that were dealt with, and the texts of those that were heard.
-        self._known: deque[str] = deque(maxlen=KNOWN)
+        self._say = say
+        # Events, each with what is done when it is stored.
+        self._events: asyncio.Queue[tuple[ChatEvent, asyncio.Future]] = asyncio.Queue()
+        # Messages that were dealt with, and the texts of those that were heard; both
+        # by place and id.
+        self._known: deque[str] = deque(self._stored(), maxlen=KNOWN)
         self._texts: dict[str, str] = {}
         # From where a place is still to be read, as reading it failed.
         self._unread: dict[str, str] = {}
-        self._connection: Connection = join(kind, token, self._events.put_nowait)
+        self._connection: Connection = join(kind, token, self._take)
         self._task = asyncio.create_task(self._run(), name=f"chat_wire_{link.id}")
         for place in record.places:
             if place.link == link.id:
@@ -102,24 +110,55 @@ class Wire:
     async def stop(self) -> None:
         self._task.cancel()
         await asyncio.gather(self._task, return_exceptions=True)
+        await leave(self._connection, self._take)
         for delivery in self.deliveries.values():
             await delivery.stop()
-        await leave(self._connection, self._events.put_nowait)
 
     # Hearing
 
+    def _take(self, event: ChatEvent) -> asyncio.Future:
+        stored = asyncio.get_running_loop().create_future()
+        self._events.put_nowait((event, stored))
+        return stored
+
+    def _stored(self) -> list[str]:
+        """Messages an app may bring again after a crash."""
+        places = [p for p in self._record.places if p.link == self.link.id]
+        found = [f"{place.key}/{place.seen}" for place in places if place.seen]
+        for heard in self._record.heard:
+            found += [f"{heard.place}/{message['id']}" for message in heard.messages]
+        return found
+
     async def _run(self) -> None:
         while True:
-            event = await self._events.get()
+            event, stored = await self._events.get()
             try:
-                if isinstance(event, Connected):
-                    await self._catch_up()
-                elif isinstance(event, Typing):
-                    self._writes(event)
-                else:
-                    await self._arrive(event)
+                await self._deal_with(event)
             except Exception:  # noqa: BLE001 - the next message is heard all the same
                 logger.exception("A chat message could not be dealt with")
+            if not stored.done():
+                stored.set_result(None)
+
+    async def _deal_with(self, event: ChatEvent) -> None:
+        match event:
+            case Connected():
+                await self._catch_up()
+            case Typing():
+                self._writes(event)
+            case Moved():
+                if (place := self._place(event.place)) is not None:
+                    place.moved_to = event.to
+                    self._record.save()
+                    self.deliveries[place.key].look()
+            case _:
+                await self._arrive(event)
+
+    def _place(self, place_id: str) -> Place | None:
+        """The linked place the app calls ``place_id``."""
+        for place in self._record.places:
+            if place.link == self.link.id and place_id in (place.id, place.moved_to):
+                return place
+        return None
 
     async def _catch_up(self) -> None:
         """Read what was written while there was no connection."""
@@ -130,7 +169,7 @@ class Wire:
                 continue
             delivery = self.deliveries[place.key]
             try:
-                missed = await self.app.history(place.id, since)
+                missed = await self.app.history(place.target, since)
             except ChatRefused as exc:
                 delivery.problem = str(exc)
                 continue
@@ -146,16 +185,18 @@ class Wire:
             delivery.look()
         if again:
             asyncio.get_running_loop().call_later(
-                CATCH_UP_AGAIN_S, self._events.put_nowait, Connected()
+                CATCH_UP_AGAIN_S, self._take, Connected()
             )
 
     async def _arrive(self, message: ChatMessage) -> None:
-        place = self._record.place(f"{self.link.id}/{message.place}")
+        message = self._meet(message)
+        place = self._place(message.place)
         if message.edited:
             if place is not None:
                 self._corrected(place, message)
             return
-        if message.id in self._known:
+        known_as = f"{self.link.id}/{message.place}/{message.id}"
+        if known_as in self._known:
             return
         if place is None:
             if (
@@ -167,21 +208,42 @@ class Wire:
                 return
             place = await self._new_place(message.place)
         delivery = self.deliveries[place.key]
-        self._known.append(message.id)
+        self._known.append(known_as)
         delivery.newest = message.id
+        if not message.own:
+            # Some apps take an answer only for a while after a message.
+            delivery.look()
         if message.own or message.automatic or not place.hears(message.author_id):
             place.seen = message.id
             if not (message.own or message.automatic):
                 self._passed_by(place, message)
             return
+        if not (message.text or message.files):
+            place.seen = message.id
+            self._record.save()
+            hello = CONNECTED[text_language(self.link.language)]
+            source = f"hello:{known_as}"
+            self._say(hello, to=[place.key], source=source)
+            return
         files = [await self._load(message, file) for file in message.files]
         self._remember(message)
         kept = _kept(message, message.id, message.text, files)
         self._inbox.add(place, kept, message.id)
-        delivery.look()
+
+    def _meet(self, message: ChatMessage) -> ChatMessage:
+        """Who sends the code is the owner; the message without the code."""
+        link = self.link
+        if not link.code or link.code not in message.text or message.automatic:
+            return message
+        text = message.text.replace(link.code, "").strip()
+        link.owner_id, link.owner_name = message.author_id, message.author
+        link.code = ""
+        self._record.save()
+        logger.info("The owner of a chat bot is known", app=link.app)
+        return replace(message, text=text, to_bot=True)
 
     def _writes(self, event: Typing) -> None:
-        place = self._record.place(f"{self.link.id}/{event.place}")
+        place = self._place(event.place)
         if place is not None and place.hears(event.author_id):
             self._inbox.writing(place, event.seconds)
 
@@ -212,7 +274,7 @@ class Wire:
 
     def _corrected(self, place: Place, message: ChatMessage) -> None:
         """A message heard before has a new text."""
-        before = self._texts.get(message.id)
+        before = self._texts.get(f"{message.place}/{message.id}")
         if before is None or before == message.text:
             return
         self._remember(message)
@@ -223,7 +285,7 @@ class Wire:
         self._inbox.add(place, _kept(message, kept_id, text, []), place.seen)
 
     def _remember(self, message: ChatMessage) -> None:
-        self._texts[message.id] = message.text
+        self._texts[f"{message.place}/{message.id}"] = message.text
         while len(self._texts) > KNOWN:
             del self._texts[next(iter(self._texts))]
 
