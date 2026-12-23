@@ -1,5 +1,6 @@
 """Do on a machine that is back what its team did while it was away."""
 
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
@@ -12,6 +13,7 @@ from kohakuterrarium.terrarium.multi_node.record import (
 )
 from kohakuterrarium.terrarium.multi_node.removed_creatures import RemovedCreature
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
+from kohakuterrarium.terrarium.multi_node.stopped_sessions import END
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.terrarium.tools.changes import ChangeRefused
 from kohakuterrarium.utils.logging import get_logger
@@ -83,9 +85,12 @@ async def carry_out(service: "MultiNodeTerrariumService") -> bool:
 async def _carry_out(
     service: "MultiNodeTerrariumService", note: RemovedCreature, creature_id: str
 ) -> bool:
-    carry = _hold if note.is_hold else _remove
     try:
-        done = bool(creature_id) and await carry(service, note, creature_id)
+        if note.is_session_stop:
+            done = await _stop_session(service, note, creature_id)
+        else:
+            carry = _hold if note.is_hold else _remove
+            done = bool(creature_id) and await carry(service, note, creature_id)
     except Exception as exc:  # noqa: BLE001 - it is tried after the next list
         logger.warning(
             "what was noted for a creature is not done yet",
@@ -115,6 +120,34 @@ async def _hold(
     except (ChangeRefused, KeyError, NodeOperationError) as exc:
         logger.info("a creature is left as it is", reason=str(exc))
         return False
+    return True
+
+
+async def _stop_session(
+    service: "MultiNodeTerrariumService", note: RemovedCreature, creature_id: str
+) -> bool:
+    """Stop the session a creature is in now, or mark one that ended with its machine.
+
+    Where the machine joined it with a session that nobody stopped, the creature alone
+    stops.
+    """
+    if _is_outdated(service, note):
+        return False
+    record, listed = record_of(service), _answered(service).get(note.machine, ())
+    found = next((one for one in listed if one.creature_id == creature_id), None)
+    if creature_id and found is None:
+        return False  # it stopped with the session, for the note of another creature
+    graph_id = found.graph_id if found is not None else note.graph_id
+    notes = [n for n in record.removed_creatures.everything() if n.is_session_stop]
+    stopped = {
+        one.creature_id for one in listed for n in notes if n.is_it(one, note.machine)
+    }
+    below = {one.creature_id for top in stopped for one in _below(service, top)}
+    members = {one.creature_id for one in listed if one.graph_id == graph_id}
+    if found is not None and members - stopped - below:
+        return await _hold(service, replace(note, action="stop"), creature_id)
+    await service.group.stop_session(graph_id, note.machine, note.action == END)
+    await service.list_creatures()
     return True
 
 
@@ -175,6 +208,8 @@ def _is_over(service: "MultiNodeTerrariumService", note: RemovedCreature) -> boo
     record, listed = record_of(service), _answered(service)
     if any(one.graph_id == note.graph_id for on in listed.values() for one in on):
         return True
+    if note.is_session_stop:
+        return note.machine in listed
     same = bool(note.process) and record.processes.get(note.machine) == note.process
     return same and note.machine in listed
 
@@ -190,7 +225,11 @@ def _is_outdated(service: "MultiNodeTerrariumService", note: RemovedCreature) ->
     if record.is_elsewhere(note.graph_id, note.machine):
         return True
     now = record.processes.get(note.machine) if note.machine in record.listed else None
-    return bool(now and note.process) and now != note.process
+    if not now or not note.process or now == note.process:
+        return False
+    # A whole session that ended with the process is still to be marked as stopped.
+    listed = _answered(service).get(note.machine, ())
+    return not note.is_session_stop or any(note.is_it(o, note.machine) for o in listed)
 
 
 def _answered(service: "MultiNodeTerrariumService") -> dict[str, tuple]:
