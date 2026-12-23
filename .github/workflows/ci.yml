@@ -112,9 +112,17 @@ jobs:
           git clone https://github.com/Kohaku-Lab/kt-biome.git "$RUNNER_TEMP/kt-biome"
           kt install "$RUNNER_TEMP/kt-biome" -e
       - name: Run unit tests
-        run: pytest tests/unit/ --tb=short --durations=30 --ignore=tests/unit/test_file_sizes.py --ignore=tests/unit/test_dep_graph_lint.py
+        run: pytest tests/unit/ --tb=short --durations=30 --junitxml=test-times/unit.xml --ignore=tests/unit/test_file_sizes.py --ignore=tests/unit/test_dep_graph_lint.py
       - name: Run integration tests
-        run: pytest tests/integration/ --tb=short --durations=30
+        run: pytest tests/integration/ --tb=short --durations=30 --junitxml=test-times/integration.xml
+      - name: Keep the seconds of every test
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-times-${{ matrix.os }}-${{ matrix.python-version }}
+          path: test-times/
+          overwrite: true
+          retention-days: 30
 
   test-browser:
     # The browser-backed tests skip in ``test``, which installs no Chromium.
@@ -186,7 +194,15 @@ jobs:
         if: matrix.page
         run: python -m playwright install --with-deps chromium
       - name: Run e2e tests
-        run: pytest ${{ matrix.files }} --tb=short --durations=15
+        run: pytest ${{ matrix.files }} --tb=short --durations=15 --junitxml=test-times/e2e.xml
+      - name: Keep the seconds of every test
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-times-e2e-${{ matrix.page && 'one' || 'several' }}
+          path: test-times/
+          overwrite: true
+          retention-days: 30
 
   test-format-guards:
     runs-on: ubuntu-latest

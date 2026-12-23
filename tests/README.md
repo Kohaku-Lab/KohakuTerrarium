@@ -108,7 +108,8 @@ run on the full OS × Python matrix (3.12+ on Linux / Windows; macOS on
 The e2e tier runs in two Linux jobs (`test-e2e`, Python 3.13): `one machine`
 with the built frontend, Chromium and `KT_TEST_REQUIRE_BROWSER=1`, and `several
 machines` for the files with `multinode` or `cross_node` in their name. For now
-a failure in them does not fail the run. Locally:
+a failure in them does not fail the run. Every test job keeps the seconds of
+each test as an artifact (`test-times-…`, JUnit XML, 30 days). Locally:
 
 ```bash
 pytest tests/e2e/ --ignore-glob="*multinode*" --ignore-glob="*cross_node*" -q
