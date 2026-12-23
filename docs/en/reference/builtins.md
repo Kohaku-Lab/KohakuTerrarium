@@ -38,9 +38,9 @@ stderr, truncated to a cap. Direct execution.
   under an outside agent or in `kt mcp-serve`: there such a command ends after
   60 seconds.
 - One `bash`, `write`, `edit`, `multi_edit` or `notebook_edit` call runs at a
-  time, and a command in the background still counts. A call without `timeout`
-  that waits 60 seconds for its turn does not start; it answers with the job it
-  waited for, so the creature can wait, use `stop_task`, or repeat the call with
+  time, and a command in the background still counts. A call that waits 60
+  seconds for its turn does not start (the wait takes nothing from its
+  `timeout`); it answers with the job it waited for, so the creature can wait, use `stop_task`, or repeat the call with
   `allow_concurrent=true`. The page and the terminal UI show "waiting for" with
   that job meanwhile.
 
@@ -848,7 +848,7 @@ Runnable methods: `.map(f)` (post-transform output),
 
 ## MCP surface
 
-Built-in MCP meta-tools (exposed when `mcp_servers` is configured):
+Built-in MCP meta-tools. A creature with MCP servers gets `mcp_list` and `mcp_call` by itself, and the resource tools when a server has resources; list the last two under `tools:`:
 
 - `mcp_list`: bounded server overview, per-server tool summaries, keyword search, or one tool's parameters and server instructions.
 - `mcp_call`: invoke a tool on a specific server.

@@ -49,7 +49,7 @@ class _FakeSession:
 def _stub_engine_session(monkeypatch, sess, created=None):
     """Patch ``_engine_session`` to return ``sess`` and log its args."""
 
-    async def fake_session(config, *, engine, pwd, llm, drive=(None, None, None)):
+    async def fake_session(config, *, engine, pwd, llm, drive=(None, None, None), io):
         if created is not None:
             created.append(
                 {
@@ -58,6 +58,7 @@ def _stub_engine_session(monkeypatch, sess, created=None):
                     "pwd": pwd,
                     "llm": llm,
                     "drive": drive,
+                    "io": io,
                 }
             )
         return sess
@@ -152,6 +153,7 @@ class TestAgentFactory:
                 "pwd": "/work",
                 "llm": provider,
                 "drive": (None, None, None),
+                "io": "none",
             }
         ]
 

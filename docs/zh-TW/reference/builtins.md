@@ -32,7 +32,7 @@ KohakuTerrarium 隨附的所有內建工具、子代理、輸入、輸出、使�
   `timeout` 則到時結束。子代理、`background_jobs: false`、外部 agent 與 `kt mcp-serve`
   沒有背景可轉，這種指令在 60 秒後結束。
 - `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 一次只執行一個，在背景的指令也算。
-  沒給 `timeout` 的呼叫等了 60 秒還輪不到就不會開始，並回答它在等哪個工作；生物可以繼續等、用
+  等了 60 秒還輪不到的呼叫不會開始（等待不算進它的 `timeout`），並回答它在等哪個工作；生物可以繼續等、用
   `stop_task` 停掉它，或加上 `allow_concurrent=true` 重來。等待期間，網頁與終端介面會顯示在等哪個工作。
 
 **`python`**：執行 Python 子程序。在生物的工作目錄執行。直接執行。
@@ -673,7 +673,7 @@ Runnable 方法：`.map(f)` (輸出後處理)、`.contramap(f)` (輸入前處理
 
 ## MCP surface
 
-內建 MCP meta-tool (在 `mcp_servers` 設定時會暴露)：
+內建 MCP meta-tool。有 MCP 伺服器的生物會自動得到 `mcp_list` 與 `mcp_call`，伺服器有資源時也會得到兩個資源工具；最後兩個需列在 `tools:` 中：
 
 - `mcp_list`：有界的 server 概覽、單伺服器工具摘要、關鍵詞搜尋，或檢視單一工具的參數與 server instructions。
 - `mcp_call`：在指定 server 上呼叫 tool。

@@ -41,8 +41,8 @@ person watches it in KT and can write to you there.
 
     kt-link join CODE            take your place (the user gives you the command)
     kt-link who                  who is here, which channels there are
-    kt-link send @name "text"    message one creature; '#channel' and @user work too
-    kt-link ask @name "text"     message one creature and wait for its answer
+    kt-link send NAME "text"     message one creature; '#channel' and user work too
+    kt-link ask NAME "text"      message one creature and wait for its answer
     kt-link wait                 end as soon as somebody writes to you, and print it
     kt-link read --last 20       read what was said, also while you were away
     kt-link leave                go
@@ -288,7 +288,7 @@ def who_cmd(args: argparse.Namespace) -> None:
         notes = [creature["state"]]
         notes += ["privileged"] if creature["privileged"] else []
         notes += ["outside KT"] if creature["guest"] else []
-        print(f"@{creature['name']}  {', '.join(notes)}")
+        print(f"{creature['name']}  {', '.join(notes)}")
     for channel in here["channels"]:
         heard = "" if channel["listening"] else " (you do not listen)"
         print(f"#{channel['name']}{heard}  {channel['description']}".rstrip())
@@ -544,7 +544,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--at", metavar="URL", help=f"address of KT ({DEFAULT_URL})")
     add("who", who_cmd, "Show who is here and which channels there are.")
     for name, run, about in (
-        ("send", send_cmd, "Write to @name, '#channel' or @user."),
+        ("send", send_cmd, "Write to a creature, '#channel' or user."),
         ("ask", ask_cmd, "Write to one creature and print its answer."),
     ):
         sub = add(name, run, about)
@@ -554,7 +554,10 @@ def _parser() -> argparse.ArgumentParser:
     sub = add("wait", wait_cmd, "End when somebody writes to you, and print it.")
     sub.add_argument("--for", dest="seconds", type=float, help="seconds at most")
     sub.add_argument(
-        "--only", action="append", default=[], help="wake for @name or '#channel' only"
+        "--only",
+        action="append",
+        default=[],
+        help="wake for this name or '#channel' only",
     )
     sub.add_argument("--wake", choices=["codex"], help="stay, and prompt this agent")
     sub = add("read", read_cmd, "Read what was said before.")
@@ -567,7 +570,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("tool")
     sub.add_argument("text", nargs="?", metavar="JSON", help="or on standard input")
     sub = add("spawn", spawn_cmd, "Add a creature of your own, with a task.")
-    sub.add_argument("config", help="config path or @package/creatures/name")
+    sub.add_argument("config", help="config path or '@package/creatures/name'")
     sub.add_argument("text", nargs="?", metavar="TASK", help="or on standard input")
     sub.add_argument("--name")
     sub.add_argument("--channel", action="append", help="channel it joins")

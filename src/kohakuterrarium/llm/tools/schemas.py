@@ -18,8 +18,8 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "timeout": {
                 "type": "number",
                 "description": (
-                    "End the command after this many seconds, lock waiting included "
-                    "(0 = never). Unset, it moves to the background after 60 s."
+                    "End the command after it ran this many seconds (0 = never). "
+                    "Unset, it moves to the background after 60 s."
                 ),
             },
             "allow_concurrent": {

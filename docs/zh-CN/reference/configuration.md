@@ -238,7 +238,7 @@ subagents:
   - worker
 ```
 
-纯 YAML 内联配置：使用不带 `module`/`config` 的 `type: custom`；条目中未知字段会转发给 `SubAgentConfig.from_dict`：
+纯 YAML 内联配置：使用不带 `module`/`config` 的 `type: custom`；条目中未知字段会转发给 `SubAgentConfig.from_dict`。条目有自己的 prompt、module 或 tools 却没有 `type: custom` 时，严格模式会抛出 `ConfigError`：
 
 ```yaml
 subagents:

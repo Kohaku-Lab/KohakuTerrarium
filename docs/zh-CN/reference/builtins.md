@@ -29,7 +29,7 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
   `timeout` 则到时结束。子代理、`background_jobs: false`、外部 agent 与 `kt mcp-serve`
   没有后台可转，这种命令在 60 秒后结束。
 - `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 一次只执行一个，在后台的命令也算。
-  没给 `timeout` 的调用等了 60 秒还轮不到就不会开始，并回答它在等哪个任务；Creature 可以继续等、用
+  等了 60 秒还轮不到的调用不会开始（等待不计入它的 `timeout`），并回答它在等哪个任务；Creature 可以继续等、用
   `stop_task` 停掉它，或加上 `allow_concurrent=true` 重来。等待期间，网页与终端界面会显示在等哪个任务。
 
  **`python`**：执行 Python 子进程。在 Creature 的工作目录执行。直接执行。
@@ -673,7 +673,7 @@ Runnable 方法：`.map(f)` (后处理输出)、`.contramap(f)` (前处理输入
 
 ## MCP 接口
 
-内置的 MCP 元工具 (当有配置 `mcp_servers` 时暴露)：
+内置的 MCP 元工具。有 MCP 服务器的 Creature 会自动得到 `mcp_list` 与 `mcp_call`，服务器有资源时也会得到两个资源工具；最后两个需列在 `tools:` 中：
 
 - `mcp_list`：有界的 server 概览、单服务器工具摘要、关键词搜索，或查看单个工具的参数与 server instructions。
 - `mcp_call`：调用某个 server 上的某个工具。

@@ -9,7 +9,11 @@ from kohakuterrarium.core.agent.history.compact import (
     restore_resume_compact_state,
 )
 from kohakuterrarium.core.agent.history.selection import track_plugin_selection
-from kohakuterrarium.core.agent.mcp import init_mcp, inject_mcp_tools_into_prompt
+from kohakuterrarium.core.agent.mcp import (
+    init_mcp,
+    inject_mcp_tools_into_prompt,
+    register_tools_for_servers,
+)
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
 from kohakuterrarium.core.controller.plugins import register_plugin_and_package_commands
 from kohakuterrarium.modules.plugin.base import PluginContext
@@ -160,6 +164,8 @@ class AgentStartupMixin:
         await init_mcp(self)
 
     def _inject_mcp_tools_into_prompt(self) -> None:
+        """Offer the connected servers: their meta-tools and the prompt section."""
+        register_tools_for_servers(self)
         inject_mcp_tools_into_prompt(self)
 
     def _init_compact_manager(self) -> None:

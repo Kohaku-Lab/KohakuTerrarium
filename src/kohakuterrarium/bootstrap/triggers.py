@@ -8,8 +8,9 @@ packaged triggers to be referenced without repeating module and class paths.
 from datetime import datetime
 from typing import Any
 
+from kohakuterrarium.bootstrap.problems import config_problem
 from kohakuterrarium.core.config.load import AgentConfig
-from kohakuterrarium.core.loader import ModuleLoader, ModuleLoadError
+from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader, ModuleLoadError
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.core.trigger_manager import TriggerManager
 from kohakuterrarium.modules.trigger import (
@@ -28,8 +29,15 @@ def create_trigger(
     trigger_config: Any,
     session: Session | None,
     loader: ModuleLoader | None,
+    *,
+    strict: bool = False,
 ) -> BaseTrigger | None:
-    """Create one built-in, custom, or package-resolved trigger."""
+    """Create one built-in, custom, or package-resolved trigger.
+
+    An entry that cannot be used raises :class:`ConfigError` in strict mode and
+    is None otherwise.
+    """
+    shown = trigger_config.name or trigger_config.type
     match trigger_config.type:
         case "timer":
             return TimerTrigger(
@@ -54,58 +62,66 @@ def create_trigger(
 
         case "custom" | "package":
             if not trigger_config.module or not trigger_config.class_name:
-                logger.warning("Custom trigger missing module or class")
-                return None
-            if loader is None:
-                logger.warning(
-                    "No module loader available for custom trigger",
+                config_problem(
+                    strict, f"Custom trigger {shown!r} is missing module or class"
                 )
                 return None
-            try:
-                trigger = loader.load_instance(
-                    module_path=trigger_config.module,
-                    class_name=trigger_config.class_name,
-                    module_type=trigger_config.type,
-                    options={
-                        "prompt": trigger_config.prompt,
-                        **trigger_config.options,
-                    },
-                )
-                return trigger
-            except ModuleLoadError as e:
-                logger.error("Failed to load custom trigger", error=str(e))
-                return None
+            return _load_trigger(
+                trigger_config,
+                loader,
+                module=trigger_config.module,
+                class_name=trigger_config.class_name,
+                module_type=trigger_config.type,
+                strict=strict,
+            )
 
         case _:
             # Bare names resolve through package manifests before being rejected.
             package_match = resolve_package_trigger(trigger_config.type)
             if package_match is None:
-                logger.warning("Unknown trigger type", trigger_type=trigger_config.type)
-                return None
-            module_path, class_name = package_match
-            if loader is None:
-                logger.warning(
-                    "No module loader available for packaged trigger",
-                    trigger_type=trigger_config.type,
+                config_problem(
+                    strict,
+                    f"Unknown type {trigger_config.type!r} for trigger {shown!r}",
                 )
                 return None
-            try:
-                return loader.load_instance(
-                    module_path=module_path,
-                    class_name=class_name,
-                    module_type="package",
-                    options={
-                        "prompt": trigger_config.prompt,
-                        **trigger_config.options,
-                    },
-                )
-            except ModuleLoadError as e:
-                logger.error(
-                    "Failed to load packaged trigger",
-                    trigger_type=trigger_config.type,
-                    error=str(e),
-                )
-                return None
+            module, class_name = package_match
+            return _load_trigger(
+                trigger_config,
+                loader,
+                module=module,
+                class_name=class_name,
+                module_type="package",
+                strict=strict,
+            )
+
+
+def _load_trigger(
+    trigger_config: Any,
+    loader: ModuleLoader | None,
+    *,
+    module: str,
+    class_name: str,
+    module_type: str,
+    strict: bool,
+) -> BaseTrigger | None:
+    """Load a trigger from its module."""
+    shown = trigger_config.name or trigger_config.type
+    if loader is None:
+        config_problem(strict, f"No module loader available for trigger {shown!r}")
+        return None
+    try:
+        return loader.load_instance(
+            module_path=module,
+            class_name=class_name,
+            module_type=module_type,
+            options={"prompt": trigger_config.prompt, **trigger_config.options},
+        )
+    except CodeLeftOutError as e:
+        logger.info("Trigger left out", trigger=shown, reason=str(e))
+        return None
+    except ModuleLoadError as e:
+        config_problem(strict, f"Failed to load trigger {shown!r}: {e}", cause=e)
+        return None
 
 
 def init_triggers(
@@ -113,10 +129,12 @@ def init_triggers(
     trigger_manager: TriggerManager,
     session: Session | None,
     loader: ModuleLoader | None,
+    *,
+    strict: bool = False,
 ) -> None:
     """Register configured triggers for later manager-controlled startup."""
     for trigger_config in config.triggers:
-        trigger = create_trigger(trigger_config, session, loader)
+        trigger = create_trigger(trigger_config, session, loader, strict=strict)
         if trigger:
             # Explicit names provide stable identity across inheritance and resume.
             trigger_id = (

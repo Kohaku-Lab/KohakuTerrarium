@@ -1,5 +1,6 @@
 """Define typed output events and renderer replies for the output bus."""
 
+import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal
@@ -11,6 +12,10 @@ Surface = Literal["chat", "canvas", "modal", "toast", "side-panel", "status"]
 
 ACTION_TIMEOUT = "__timeout__"
 ACTION_SUPERSEDED = "__superseded__"
+
+
+class NobodyAnsweredError(asyncio.CancelledError):
+    """A wait for an answer was cancelled while nobody was there to give one."""
 
 
 @dataclass

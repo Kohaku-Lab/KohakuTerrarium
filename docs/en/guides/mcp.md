@@ -66,7 +66,7 @@ kt config mcp edit sqlite
 kt config mcp delete sqlite
 ```
 
-Global servers are available to any creature that references them.
+Global servers reach every creature. A server of the same name in the creature's own config takes the place of the global one.
 
 Registry entries may use `${VAR}` and `${VAR:default}` in `command`, `args`,
 `env`, `url` and `headers`, so a token does not have to live in the file:
@@ -114,6 +114,19 @@ Once a server is connected, KohakuTerrarium surfaces its tools through **meta-to
 - `mcp_list_resources` / `mcp_read_resource`: find and read a server's resources.
 - `mcp_connect` / `mcp_disconnect`: runtime connection management.
 
+A creature that has MCP servers, from its own config or the global ones, gets
+`mcp_list` and `mcp_call` by itself, and the two resource tools as soon as a
+connected server has resources. A creature without servers gets none of them.
+List `mcp_connect` and `mcp_disconnect` under `tools:` for a creature that
+manages connections itself.
+
+You may still list the others under `tools:`, for example to set `doc_mode`. To
+leave one out, name it in `disable_provider_tools`:
+
+```yaml
+disable_provider_tools: [mcp_read_resource]
+```
+
 By default (`mcp_tool_listing: compact`), the system prompt gets a bounded
 "Available MCP Tools" section: each connected server's name, the first
 non-empty line of its instructions, and a short discovery guide. Tool lists
@@ -153,16 +166,8 @@ You don't need to wire each MCP tool individually; the meta-tool approach keeps 
 ## Reading resources
 
 Some servers expose readable state and documents as MCP *resources* instead of
-tools, for example an editor's current selection. Give the creature both
-resource tools to reach them:
-
-```yaml
-tools:
-  - mcp_list
-  - mcp_call
-  - mcp_list_resources
-  - mcp_read_resource
-```
+tools, for example an editor's current selection. The creature reads them with
+two tools:
 
 - `mcp_list_resources(server="unity")` lists resource URIs with their
   descriptions, paged with `offset` / `limit` like `mcp_list`. An entry marked
