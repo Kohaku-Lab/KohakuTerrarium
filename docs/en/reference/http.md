@@ -355,8 +355,8 @@ The files that sessions left on the disk and no saved session shows as its own:
 `{"items", "files", "bytes"}`, the largest item first. An item has `id`, `kind`,
 `name`, `title`, `files`, `bytes`, `last_changed`, `maybe_shown` and `samples` (up to
 four pictures as `{"session", "artifact"}`). `kind` is `deleted_session`, or
-`before_upgrade` for files the user deleted in a session that has an older session
-file with a copy of them. With `maybe_shown` another saved session may still show
+`before_upgrade` for the older copies of a session that goes on in a newer file
+while its first file is gone. With `maybe_shown` another saved session may still show
 some of them.
 
 ### `POST /api/sessions/left-files/delete`

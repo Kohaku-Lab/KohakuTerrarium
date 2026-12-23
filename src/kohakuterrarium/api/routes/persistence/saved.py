@@ -102,7 +102,8 @@ async def list_left_files(folders: SessionFolders = Depends(get_session_folders)
     """The files that sessions left behind and no saved session shows any more.
 
     ``items`` has a row for each deleted session (``kind`` ``deleted_session``) and for
-    each upgraded one with deleted files in its older folder (``before_upgrade``).
+    each upgraded one whose older file is gone (``before_upgrade``: files that are in
+    its newer folder too, or were deleted there).
     ``maybe_shown``: another saved session may still show some of them.
     """
     return await run_in_persistence_executor(_left_files, folders)

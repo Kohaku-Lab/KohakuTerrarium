@@ -1,5 +1,4 @@
 import { flushPromises, mount } from "@vue/test-utils"
-import { ElMessageBox } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, expect, it, vi } from "vitest"
 
@@ -43,22 +42,18 @@ beforeEach(() => {
   })
 })
 
-it("deletes the files of one session, then of all that are listed, and only after a yes", async () => {
+it("deletes the files of one session, then of all that are listed", async () => {
   const wrapper = await show()
-  await press(wrapper, "left-list")
-  expect(wrapper.findAll('[data-test="left-item"]')).toHaveLength(3)
+  expect(wrapper.find('[data-test="stored-all"]').exists()).toBe(false)
+  await press(wrapper, "stored-list")
+  expect(wrapper.findAll('[data-test="stored-item"]')).toHaveLength(3)
 
-  const asked = vi.spyOn(ElMessageBox, "confirm").mockRejectedValueOnce("cancel")
-  await press(wrapper, "left-all")
-  expect(server).toHaveLength(3)
-
-  asked.mockResolvedValue("confirm")
-  await press(wrapper, "left-one", 1)
+  await press(wrapper, "stored-one", 1)
   expect(server.map((item) => item.id)).toEqual(["0/one", "0/three"])
 
-  // One that came meanwhile is not in the list the user said yes to.
+  // One that came meanwhile is not in the list the user saw.
   server.push(row("0/new"))
-  await press(wrapper, "left-all")
+  await press(wrapper, "stored-all")
   expect(server.map((item) => item.id)).toEqual(["0/new"])
-  expect(wrapper.findAll('[data-test="left-item"]')).toHaveLength(1)
+  expect(wrapper.findAll('[data-test="stored-item"]')).toHaveLength(1)
 })

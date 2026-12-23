@@ -300,7 +300,7 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 ### `GET /api/sessions/left-files`
 
-会话留在磁盘上、已不属于任何已保存会话的文件：`{"items", "files", "bytes"}`，最大的排在最前。每一项有 `id`、`kind`、`name`、`title`、`files`、`bytes`、`last_changed`、`maybe_shown` 和 `samples`（最多四张图片，形式为 `{"session", "artifact"}`）。`kind` 是 `deleted_session`；如果用户在会话里删除了文件，而升级前的旧会话文件旁还有一份，则是 `before_upgrade`。`maybe_shown` 为真时，另一个已保存的会话可能还会显示其中一些。
+会话留在磁盘上、已不属于任何已保存会话的文件：`{"items", "files", "bytes"}`，最大的排在最前。每一项有 `id`、`kind`、`name`、`title`、`files`、`bytes`、`last_changed`、`maybe_shown` 和 `samples`（最多四张图片，形式为 `{"session", "artifact"}`）。`kind` 是 `deleted_session`；如果会话已在新文件里继续，而最初的会话文件已经不在，剩下的旧副本则是 `before_upgrade`。`maybe_shown` 为真时，另一个已保存的会话可能还会显示其中一些。
 
 ### `POST /api/sessions/left-files/delete`
 

@@ -1,7 +1,7 @@
 """Files on disk that no saved session shows any more (blocking).
 
-Pictures, videos and other files stay when a session is deleted without them, and
-those from before an upgrade stay in the folder of the older session file.
+Pictures, videos and other files stay when a session is deleted without them. Those
+from before an upgrade stay in their old folder when the older session file is gone.
 """
 
 import mimetypes
@@ -17,10 +17,7 @@ from urllib.parse import unquote
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.artifacts import (
-    delete_artifact_file,
-    was_deleted,
-)
+from kohakuterrarium.session.store.records.artifacts import was_deleted
 from kohakuterrarium.studio.persistence.artifact_use import Relations, session_files_in
 from kohakuterrarium.studio.persistence.viewer.paths import (
     all_session_files,
@@ -33,6 +30,7 @@ logger = get_logger(__name__)
 
 _FOLDER = ".artifacts"
 _UPGRADED = ".kohakutr"
+_PUT_ASIDE = f"*{_UPGRADED}*.damaged-*"
 _SAMPLES = 4
 _SHOWN = re.compile(r"/api/sessions/([^/\s\"']+)/artifacts/")
 
@@ -124,11 +122,15 @@ def _delete(one: Leftover) -> None:
         return
     (older,) = one.folders
     for path in one.files:
-        delete_artifact_file(older, path.relative_to(older).as_posix())
+        path.unlink(missing_ok=True)
+    if not any(session_files_in(older)):
+        shutil.rmtree(older)
 
 
 def _in_folder(folder: Path, sessions: list[Path], prefix: str) -> Iterator[Leftover]:
     present = {normalize_session_stem(p) for p in sessions if p.parent == folder}
+    # A damaged file that was put aside is kept for the user, and its files with it.
+    present |= {p.name.split(_UPGRADED)[0] for p in folder.glob(_PUT_ASIDE)}
     by_name: dict[str, list[Path]] = {}
     for path in sorted(folder.glob(f"*{_FOLDER}")):
         if path.is_dir() and not path.is_symlink():
@@ -138,16 +140,26 @@ def _in_folder(folder: Path, sessions: list[Path], prefix: str) -> Iterator[Left
         if name not in present:
             files = [path for one in folders for path in session_files_in(one)]
             yield Leftover(prefix + name, "deleted_session", name, folders, files)
-        elif len(folders) > 1:
+        elif len(folders) > 1 and not _has_first_file(folder / name):
             older = folder / (name + _FOLDER)
             newer = folder / (name + _UPGRADED + _FOLDER)
             files = [
                 path
                 for path in session_files_in(older)
-                if was_deleted(newer, path.relative_to(older).as_posix())
+                if _went_on(newer, path.relative_to(older).as_posix())
             ]
             title = _title(resolve_session_path(name, folder, partial=False))
             yield Leftover(prefix + name, "before_upgrade", name, [older], files, title)
+
+
+def _has_first_file(session: Path) -> bool:
+    """Whether the session file is there that the files without a version belong to."""
+    return any(Path(f"{session}{end}").exists() for end in (_UPGRADED, ".kt"))
+
+
+def _went_on(newer: Path, name: str) -> bool:
+    """Whether the newer folder has this file too, or the user deleted it there."""
+    return (newer / name).is_file() or was_deleted(newer, name)
 
 
 def _names_shown(sessions: list[Path]) -> set[str] | None:

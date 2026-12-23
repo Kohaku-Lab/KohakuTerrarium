@@ -45,14 +45,18 @@ def test_what_sessions_left_is_listed_and_only_that_is_deleted(client, tmp_path)
         "alice", "assistant", {"content": "![](/api/sessions/parent/artifacts/e.png)"}
     )
     parent.fork(str(tmp_path / "fork.kohakutr"), at_event_id=2, name="fork").close()
-    # One file is deleted in the session after its upgrade, another is not.
-    save(tmp_path / "old.kohakutr", "f.png", "g.png").close()
-    upgraded = save(tmp_path / "old.kohakutr.v3")
+    # After the upgrade "f" was deleted, "h" came along, and "g" is only in the old folder.
+    save(tmp_path / "old.kohakutr", "f.png", "g.png", "h.png").close()
+    upgraded = save(tmp_path / "old.kohakutr.v3", "h.png", "new.png")
     upgraded.delete_artifact("f.png")
+    # A damaged file that was put aside is no deleted session.
+    save(tmp_path / "hurt.kohakutr", "i.png").close()
+    (tmp_path / "hurt.kohakutr").rename(tmp_path / "hurt.kohakutr.damaged-1")
     for store in (kept, parent, upgraded):
         store.close()
 
-    assert client.get(LEFT).json()["items"][0]["name"] == "old"
+    assert client.get(LEFT).json() == {"items": [], "files": 0, "bytes": 0}
+    (tmp_path / "old.kohakutr").unlink()
     for name in ("gone", "away", "parent"):
         assert client.delete(f"/api/sessions/{name}").status_code == 200
     left = client.get(LEFT).json()
@@ -61,9 +65,9 @@ def test_what_sessions_left_is_listed_and_only_that_is_deleted(client, tmp_path)
         "gone": ("deleted_session", 2),
         "away": ("deleted_session", 1),
         "parent": ("deleted_session", 1),
-        "old": ("before_upgrade", 1),
+        "old": ("before_upgrade", 2),
     }
-    assert (left["files"], left["bytes"]) == (5, 15)
+    assert (left["files"], left["bytes"]) == (6, 18)
     assert [name for name, row in rows.items() if row["maybe_shown"]] == ["parent"]
     for name in ("gone", "away"):
         (one,) = rows[name]["samples"]
@@ -78,8 +82,15 @@ def test_what_sessions_left_is_listed_and_only_that_is_deleted(client, tmp_path)
     assert after["kept"] == []
     files = {path.relative_to(tmp_path).as_posix() for path in tmp_path.rglob("*.png")}
     assert files >= {"kept.artifacts/d.png", "parent.artifacts/e.png"}
-    assert files >= {"old.artifacts/g.png"}
-    assert not files & {"old.artifacts/f.png", "gone.artifacts/a.png"}
+    assert files >= {"old.artifacts/g.png", "hurt.artifacts/i.png"}
+    assert not files & {
+        "old.artifacts/f.png",
+        "old.artifacts/h.png",
+        "gone.artifacts/a.png",
+    }
+    for picture in ("g.png", "h.png", "new.png"):
+        shown = client.get(f"/api/sessions/old/artifacts/{picture}")
+        assert shown.content == b"cat", picture
     assert not artifacts_folder(tmp_path / "mirror" / "away.kohakutr").exists()
 
 

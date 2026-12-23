@@ -303,7 +303,7 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 ### `GET /api/sessions/left-files`
 
-工作階段留在磁碟上、已不屬於任何已儲存工作階段的檔案：`{"items", "files", "bytes"}`，最大的排在最前。每一項有 `id`、`kind`、`name`、`title`、`files`、`bytes`、`last_changed`、`maybe_shown` 與 `samples`（最多四張圖片，形式為 `{"session", "artifact"}`）。`kind` 是 `deleted_session`；如果使用者在工作階段裡刪除了檔案，而升級前的舊工作階段檔旁還有一份，則是 `before_upgrade`。`maybe_shown` 為真時，另一個已儲存的工作階段可能還會顯示其中一些。
+工作階段留在磁碟上、已不屬於任何已儲存工作階段的檔案：`{"items", "files", "bytes"}`，最大的排在最前。每一項有 `id`、`kind`、`name`、`title`、`files`、`bytes`、`last_changed`、`maybe_shown` 與 `samples`（最多四張圖片，形式為 `{"session", "artifact"}`）。`kind` 是 `deleted_session`；如果工作階段已在新檔案裡繼續，而最初的工作階段檔已經不在，剩下的舊副本則是 `before_upgrade`。`maybe_shown` 為真時，另一個已儲存的工作階段可能還會顯示其中一些。
 
 ### `POST /api/sessions/left-files/delete`
 
