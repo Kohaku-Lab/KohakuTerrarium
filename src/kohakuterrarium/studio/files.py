@@ -41,8 +41,9 @@ class RemoteFilesError(RuntimeError):
 
 
 def _maybe_raise(body: Any) -> dict[str, Any]:
-    if isinstance(body, dict) and "error" in body:
-        err = body["error"]
+    # A bundle that arrived in part has a text as its ``error``.
+    err = body.get("error") if isinstance(body, dict) else None
+    if isinstance(err, dict):
         kind = err.get("kind", "unknown")
         message = err.get("message", "")
         if kind == "not_found":
