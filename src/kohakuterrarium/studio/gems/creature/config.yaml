@@ -1,0 +1,37 @@
+name: gem
+version: "1.0"
+
+system_prompt_file: system.md
+
+# It works in every project it looks after, not in one folder.
+pwd_guard: "off"
+
+input: { type: none }
+output: { type: stdout }
+
+tools:
+  - { name: bash, type: builtin }
+  - { name: python, type: builtin }
+  - { name: read, type: builtin }
+  - { name: write, type: builtin }
+  - { name: edit, type: builtin }
+  - { name: multi_edit, type: builtin }
+  - { name: glob, type: builtin }
+  - { name: grep, type: builtin }
+  - { name: tree, type: builtin }
+  - { name: info, type: builtin }
+  - { name: skill, type: builtin }
+  - { name: search_memory, type: builtin }
+  - { name: web_fetch, type: builtin }
+  - { name: web_search, type: builtin }
+  - { name: stop_task, type: builtin }
+
+subagents:
+  - { name: explore, type: builtin }
+  - { name: critic, type: builtin }
+
+skills:
+  - "*"
+
+plugins:
+  - { name: compact.auto }

@@ -67,7 +67,9 @@ FOR_USERS = {
     "/api/projects/": "session",
     "/ws/files/": "session",
     "/ws/sessions/": "session",
-    # The caller's own account, preferences and package state.
+    # The caller's own account, preferences, package state and Gems.
+    "/api/gems": "own Gems",
+    "/api/gems/": "own Gems",
     "/api/auth/login": "own account",
     "/api/auth/logout": "own account",
     "/api/auth/register": "own account",

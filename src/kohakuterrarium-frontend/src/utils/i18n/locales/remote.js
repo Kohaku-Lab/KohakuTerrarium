@@ -3,10 +3,33 @@ export default {
   en: {
     "settings.section.remote": "Use from outside",
     "settings.desc.remote": "Use the KT on this computer from your phone or tablet.",
-    "remote.refused.onlyAtComputer": "This can only be changed at the computer where KT runs.",
     "remote.refused.foreignPage": "The request came from another page and was refused.",
     "remote.ways.title": "How other devices reach this computer",
-    "remote.ways.hint": "Closed until you open it, and closed again when KT restarts.",
+    "remote.ways.hint":
+      "Closed until you open it. Your own domain and ngrok open again by themselves when KT restarts; the others do not.",
+    "remote.cutOff": "This device is cut off now, until the address is opened again.",
+    "remote.state.openHere":
+      "Open, and this device came in here. If you close it or open another way, this device is cut off until somebody opens it again.",
+    "remote.state.waiting": "Not reachable at the moment. KT tries again by itself.",
+    "remote.reason.open_elsewhere": "Another KT on this computer has this address open.",
+    "remote.reason.tunnel_ended": "Closed: the tunnel program ended. Open it again.",
+    "remote.devices.hint": "A device stays paired until you remove it.",
+    "remote.device.unused": "Not used for 90 days. Remove it if you no longer have it.",
+    "remote.kept":
+      "A paired device can do everything you do here, the terminal included. Only a new device has to be allowed at this computer.",
+    "remote.self.hint": "It can do everything you do at the computer, except allow a new device.",
+    "remote.pair.compareThere":
+      "The new device shows a number. Compare it at the computer KT runs on, and allow the device there.",
+    "remote.public.title": "Requests from the internet",
+    "remote.public.refused": "Refused: a request through {name}",
+    "remote.public.unnamed": "a tunnel",
+    "remote.public.refusedHint":
+      "KT has no login, so anybody who knows the address could run commands on this computer. If your own tunnel or proxy already checks who gets in, let them through.",
+    "remote.public.allow": "I protect it myself",
+    "remote.public.allowed": "Requests from the internet are let through",
+    "remote.public.allowedHint":
+      "KT has no login. Only your own tunnel or proxy decides who gets in.",
+    "remote.public.refuse": "Refuse again",
     "remote.way.home": "Home network",
     "remote.way.home.hint":
       "For devices on the same network. It is not encrypted, so use it only on a network you trust.",
@@ -49,7 +72,6 @@ export default {
     "remote.reason.not_protected":
       "Closed: KT could get in at its own address without pairing. Please report this.",
     "remote.reason.unreachable": "Closed: KT could not reach its own address.",
-    "remote.reason.unused": "Closed: no device used it for 12 hours.",
     "remote.reason.entrance_stopped": "Closed: the entrance stopped. Open it again.",
     "remote.reason.network_changed":
       "Closed: this computer has another network address now. Open it again.",
@@ -61,8 +83,6 @@ export default {
       "The program is not the one Cloudflare published, so it was deleted. Do not use it from another source.",
     "remote.reason.download_failed":
       "The program could not be downloaded. Check the connection and try again.",
-    "remote.reason.tunnel_ended":
-      "Closed: the tunnel program ended. Open it again for a new address.",
     "remote.reason.setup_needed": "Has to be set up once.",
     "remote.reason.ngrok_missing":
       "ngrok is not installed on this computer. Get it from ngrok.com/download.",
@@ -89,15 +109,12 @@ export default {
     "remote.pair.another": "Each device needs its own code.",
     "remote.pair.show": "Show a code",
     "remote.devices.title": "Paired devices",
-    "remote.devices.hint": "A device that is not used for 30 days is removed.",
     "remote.device.unknown": "Unknown device",
     "remote.device.connected": "Connected now",
     "remote.device.used": "Last used {time}",
     "remote.device.removeNamed": "Remove {name}",
     "remote.device.removeTitle": "Remove this device?",
     "remote.device.removeConfirm": "It is disconnected at once and has to pair again.",
-    "remote.kept":
-      "A paired device can do what you do here, the terminal included. Use from outside, devices, accounts, API keys and updates can only be changed at this computer.",
     "remote.ask.title": "Allow {name}?",
     "remote.ask.compare": "The device must show the same number:",
     "remote.ask.means":
@@ -105,17 +122,36 @@ export default {
     "remote.ask.allow": "Same number, allow",
     "remote.ask.refuse": "Refuse",
     "remote.self.title": "This device is paired as {name}",
-    "remote.self.hint":
-      "Use from outside, devices, accounts, API keys and updates can only be changed at the computer.",
     "remote.self.leave": "Unpair",
   },
   "zh-TW": {
     "settings.section.remote": "在外面使用",
     "settings.desc.remote": "用手機或平板使用這台電腦上的 KT。",
-    "remote.refused.onlyAtComputer": "這只能在執行 KT 的電腦上變更。",
     "remote.refused.foreignPage": "這個請求來自其他網頁，已被拒絕。",
     "remote.ways.title": "其他裝置如何連到這台電腦",
-    "remote.ways.hint": "要自己開啟才會開啟；KT 重新啟動後會是關閉的。",
+    "remote.ways.hint":
+      "要自己開啟才會開啟。KT 重新啟動後，你自己的網域和 ngrok 會自動再開啟，其他的不會。",
+    "remote.cutOff": "這個裝置已經斷線，直到網址再次開啟。",
+    "remote.state.openHere":
+      "已開啟，這個裝置就是從這裡進來的。關閉它或改用其他方式後，這個裝置會斷線，直到有人再開啟。",
+    "remote.state.waiting": "目前連不到，KT 會自己再試。",
+    "remote.reason.open_elsewhere": "這台電腦上的另一個 KT 已經開啟了這個網址。",
+    "remote.reason.tunnel_ended": "已關閉：通道程式結束了，請重新開啟。",
+    "remote.devices.hint": "裝置配對後一直有效，直到你移除它。",
+    "remote.device.unused": "90 天沒有使用。如果已經不在你手上，請移除。",
+    "remote.kept":
+      "配對過的裝置能做你在這裡能做的所有事，包括使用終端機。只有允許新裝置要在這台電腦上按。",
+    "remote.self.hint": "除了允許新裝置，在電腦上能做的事它都能做。",
+    "remote.pair.compareThere": "新裝置會顯示一組數字。請在執行 KT 的電腦上核對，並在那裡允許。",
+    "remote.public.title": "來自網際網路的請求",
+    "remote.public.refused": "已拒絕：經由 {name} 的請求",
+    "remote.public.unnamed": "通道",
+    "remote.public.refusedHint":
+      "KT 沒有登入，知道網址的人都能在這台電腦上執行指令。如果你自己的通道或代理已經有檢查，就可以放行。",
+    "remote.public.allow": "我自己有擋",
+    "remote.public.allowed": "來自網際網路的請求會放行",
+    "remote.public.allowedHint": "KT 沒有登入，誰能進來只由你自己的通道或代理決定。",
+    "remote.public.refuse": "改回拒絕",
     "remote.way.home": "家中網路",
     "remote.way.home.hint": "給同一個網路上的裝置使用。連線沒有加密，請只在信任的網路上使用。",
     "remote.way.cloudflare_quick": "Cloudflare 臨時網址",
@@ -156,7 +192,6 @@ export default {
     "remote.state.open": "已開啟，只有配對過的裝置能進來。",
     "remote.reason.not_protected": "已關閉：KT 沒有配對就能從自己的網址進來。請回報這個問題。",
     "remote.reason.unreachable": "已關閉：KT 連不到自己的網址。",
-    "remote.reason.unused": "已關閉：12 小時沒有裝置使用。",
     "remote.reason.entrance_stopped": "已關閉：入口停止了，請重新開啟。",
     "remote.reason.network_changed": "已關閉：這台電腦的網路位址變了，請重新開啟。",
     "remote.reason.no_network": "這台電腦沒有連上網路。",
@@ -165,7 +200,6 @@ export default {
     "remote.reason.fingerprint_wrong":
       "這個程式和 Cloudflare 公布的不同，已經刪除。請不要從其他來源取得。",
     "remote.reason.download_failed": "無法下載程式，請檢查網路後再試一次。",
-    "remote.reason.tunnel_ended": "已關閉：通道程式結束了。重新開啟會得到新的網址。",
     "remote.reason.setup_needed": "需要先設定一次。",
     "remote.reason.ngrok_missing": "這台電腦沒有安裝 ngrok，請到 ngrok.com/download 下載。",
     "remote.reason.login_failed": "Cloudflare 的登入沒有完成。",
@@ -189,15 +223,12 @@ export default {
     "remote.pair.another": "每台裝置都需要自己的 QR code。",
     "remote.pair.show": "顯示 QR code",
     "remote.devices.title": "已配對的裝置",
-    "remote.devices.hint": "30 天沒有使用的裝置會自動移除。",
     "remote.device.unknown": "未知的裝置",
     "remote.device.connected": "連線中",
     "remote.device.used": "上次使用：{time}",
     "remote.device.removeNamed": "移除 {name}",
     "remote.device.removeTitle": "移除這台裝置？",
     "remote.device.removeConfirm": "它會立刻斷線，之後需要重新配對。",
-    "remote.kept":
-      "配對過的裝置能做你在這裡能做的事，包括使用終端機。在外面使用、裝置、帳號、API key 和更新只能在這台電腦上變更。",
     "remote.ask.title": "允許 {name}？",
     "remote.ask.compare": "裝置上必須顯示相同的數字：",
     "remote.ask.means":
@@ -205,16 +236,36 @@ export default {
     "remote.ask.allow": "數字相同，允許",
     "remote.ask.refuse": "拒絕",
     "remote.self.title": "這台裝置已配對為 {name}",
-    "remote.self.hint": "在外面使用、裝置、帳號、API key 和更新只能在電腦上變更。",
     "remote.self.leave": "解除配對",
   },
   "zh-CN": {
     "settings.section.remote": "在外面使用",
     "settings.desc.remote": "用手机或平板使用这台电脑上的 KT。",
-    "remote.refused.onlyAtComputer": "这只能在运行 KT 的电脑上更改。",
     "remote.refused.foreignPage": "这个请求来自其他网页，已被拒绝。",
     "remote.ways.title": "其他设备如何连到这台电脑",
-    "remote.ways.hint": "要自己打开才会打开；KT 重新启动后会是关闭的。",
+    "remote.ways.hint":
+      "要自己打开才会打开。KT 重新启动后，你自己的域名和 ngrok 会自动再打开，其他的不会。",
+    "remote.cutOff": "这个设备已经断开，直到网址再次打开。",
+    "remote.state.openHere":
+      "已打开，这个设备就是从这里进来的。关闭它或改用其他方式后，这个设备会断开，直到有人再打开。",
+    "remote.state.waiting": "目前连不到，KT 会自己再试。",
+    "remote.reason.open_elsewhere": "这台电脑上的另一个 KT 已经打开了这个网址。",
+    "remote.reason.tunnel_ended": "已关闭：隧道程序结束了，请重新打开。",
+    "remote.devices.hint": "设备配对后一直有效，直到你移除它。",
+    "remote.device.unused": "90 天没有使用。如果已经不在你手上，请移除。",
+    "remote.kept":
+      "配对过的设备能做你在这里能做的所有事，包括使用终端。只有允许新设备要在这台电脑上按。",
+    "remote.self.hint": "除了允许新设备，在电脑上能做的事它都能做。",
+    "remote.pair.compareThere": "新设备会显示一组数字。请在运行 KT 的电脑上核对，并在那里允许。",
+    "remote.public.title": "来自互联网的请求",
+    "remote.public.refused": "已拒绝：经由 {name} 的请求",
+    "remote.public.unnamed": "隧道",
+    "remote.public.refusedHint":
+      "KT 没有登录，知道网址的人都能在这台电脑上执行命令。如果你自己的隧道或代理已经有检查，就可以放行。",
+    "remote.public.allow": "我自己有保护",
+    "remote.public.allowed": "来自互联网的请求会放行",
+    "remote.public.allowedHint": "KT 没有登录，谁能进来只由你自己的隧道或代理决定。",
+    "remote.public.refuse": "改回拒绝",
     "remote.way.home": "家庭网络",
     "remote.way.home.hint": "给同一个网络上的设备使用。连接没有加密，请只在信任的网络上使用。",
     "remote.way.cloudflare_quick": "Cloudflare 临时网址",
@@ -255,7 +306,6 @@ export default {
     "remote.state.open": "已打开，只有配对过的设备能进来。",
     "remote.reason.not_protected": "已关闭：KT 没有配对就能从自己的网址进来。请反馈这个问题。",
     "remote.reason.unreachable": "已关闭：KT 连不到自己的网址。",
-    "remote.reason.unused": "已关闭：12 小时没有设备使用。",
     "remote.reason.entrance_stopped": "已关闭：入口停止了，请重新打开。",
     "remote.reason.network_changed": "已关闭：这台电脑的网络地址变了，请重新打开。",
     "remote.reason.no_network": "这台电脑没有连上网络。",
@@ -264,7 +314,6 @@ export default {
     "remote.reason.fingerprint_wrong":
       "这个程序和 Cloudflare 公布的不同，已经删除。请不要从其他来源获取。",
     "remote.reason.download_failed": "无法下载程序，请检查网络后再试一次。",
-    "remote.reason.tunnel_ended": "已关闭：隧道程序结束了。重新打开会得到新的网址。",
     "remote.reason.setup_needed": "需要先设置一次。",
     "remote.reason.ngrok_missing": "这台电脑没有安装 ngrok，请到 ngrok.com/download 下载。",
     "remote.reason.login_failed": "Cloudflare 的登录没有完成。",
@@ -288,15 +337,12 @@ export default {
     "remote.pair.another": "每台设备都需要自己的二维码。",
     "remote.pair.show": "显示二维码",
     "remote.devices.title": "已配对的设备",
-    "remote.devices.hint": "30 天没有使用的设备会自动移除。",
     "remote.device.unknown": "未知的设备",
     "remote.device.connected": "连接中",
     "remote.device.used": "上次使用：{time}",
     "remote.device.removeNamed": "移除 {name}",
     "remote.device.removeTitle": "移除这台设备？",
     "remote.device.removeConfirm": "它会立刻断开，之后需要重新配对。",
-    "remote.kept":
-      "配对过的设备能做你在这里能做的事，包括使用终端。在外面使用、设备、账号、API key 和更新只能在这台电脑上更改。",
     "remote.ask.title": "允许 {name}？",
     "remote.ask.compare": "设备上必须显示相同的数字：",
     "remote.ask.means":
@@ -304,16 +350,39 @@ export default {
     "remote.ask.allow": "数字相同，允许",
     "remote.ask.refuse": "拒绝",
     "remote.self.title": "这台设备已配对为 {name}",
-    "remote.self.hint": "在外面使用、设备、账号、API key 和更新只能在电脑上更改。",
     "remote.self.leave": "解除配对",
   },
   ja: {
     "settings.section.remote": "外出先で使う",
     "settings.desc.remote": "このコンピューターの KT をスマートフォンやタブレットから使います。",
-    "remote.refused.onlyAtComputer": "これは KT が動いているコンピューターでのみ変更できます。",
     "remote.refused.foreignPage": "別のページからの要求だったため拒否されました。",
     "remote.ways.title": "ほかの端末からの接続方法",
-    "remote.ways.hint": "開くまでは閉じています。KT を再起動すると閉じた状態に戻ります。",
+    "remote.ways.hint":
+      "開くまでは閉じています。KT を再起動すると、自分のドメインと ngrok は自動でまた開きます。ほかは開きません。",
+    "remote.cutOff": "この端末は切断されました。アドレスがまた開かれるまで使えません。",
+    "remote.state.openHere":
+      "開いています。この端末はここから入っています。閉じるか別の方法を開くと、誰かがまた開くまでこの端末は切断されます。",
+    "remote.state.waiting": "今は接続できません。KT が自動でもう一度試します。",
+    "remote.reason.open_elsewhere": "このコンピューターの別の KT がこのアドレスを開いています。",
+    "remote.reason.tunnel_ended":
+      "閉じました：トンネルのプログラムが終了しました。もう一度開いてください。",
+    "remote.devices.hint": "端末は、削除するまでペアリングされたままです。",
+    "remote.device.unused": "90 日間使われていません。手元にない場合は削除してください。",
+    "remote.kept":
+      "ペアリング済みの端末は、ターミナルを含め、ここでできることをすべて行えます。新しい端末の許可だけは、このコンピューターで行います。",
+    "remote.self.hint": "新しい端末の許可を除き、コンピューターでできることはすべてできます。",
+    "remote.pair.compareThere":
+      "新しい端末に番号が表示されます。KT が動いているコンピューターで番号を確かめ、そこで許可してください。",
+    "remote.public.title": "インターネットからのリクエスト",
+    "remote.public.refused": "拒否しました：{name} 経由のリクエスト",
+    "remote.public.unnamed": "トンネル",
+    "remote.public.refusedHint":
+      "KT にログインがないため、アドレスを知っている人は誰でもこのコンピューターでコマンドを実行できます。自分のトンネルやプロキシがすでに確認している場合は、通してもかまいません。",
+    "remote.public.allow": "自分で保護している",
+    "remote.public.allowed": "インターネットからのリクエストを通しています",
+    "remote.public.allowedHint":
+      "KT にログインはありません。誰が入れるかは、自分のトンネルやプロキシだけが決めます。",
+    "remote.public.refuse": "また拒否する",
     "remote.way.home": "自宅のネットワーク",
     "remote.way.home.hint":
       "同じネットワークにある端末用です。暗号化されないため、信頼できるネットワークでのみ使ってください。",
@@ -356,7 +425,6 @@ export default {
     "remote.reason.not_protected":
       "閉じました: KT が自分のアドレスにペアリングなしで入れました。この問題を報告してください。",
     "remote.reason.unreachable": "閉じました: KT が自分のアドレスに接続できませんでした。",
-    "remote.reason.unused": "閉じました: 12 時間どの端末も使いませんでした。",
     "remote.reason.entrance_stopped": "閉じました: 入口が停止しました。もう一度開いてください。",
     "remote.reason.network_changed":
       "閉じました: このコンピューターのネットワークアドレスが変わりました。もう一度開いてください。",
@@ -368,8 +436,6 @@ export default {
       "Cloudflare が公開したプログラムと一致しないため、削除しました。ほかの場所から入手しないでください。",
     "remote.reason.download_failed":
       "プログラムをダウンロードできませんでした。接続を確認して、もう一度試してください。",
-    "remote.reason.tunnel_ended":
-      "閉じました：トンネルのプログラムが終了しました。開き直すと新しいアドレスになります。",
     "remote.reason.setup_needed": "最初に一度だけ設定が必要です。",
     "remote.reason.ngrok_missing":
       "このパソコンに ngrok がありません。ngrok.com/download から入手してください。",
@@ -399,15 +465,12 @@ export default {
     "remote.pair.another": "端末ごとに別のコードが必要です。",
     "remote.pair.show": "コードを表示",
     "remote.devices.title": "ペアリング済みの端末",
-    "remote.devices.hint": "30 日間使われない端末は削除されます。",
     "remote.device.unknown": "不明な端末",
     "remote.device.connected": "接続中",
     "remote.device.used": "最後の使用: {time}",
     "remote.device.removeNamed": "{name} を削除",
     "remote.device.removeTitle": "この端末を削除しますか？",
     "remote.device.removeConfirm": "すぐに切断され、もう一度ペアリングが必要になります。",
-    "remote.kept":
-      "ペアリング済みの端末は、ターミナルを含め、ここでできることをすべて行えます。外出先での使用、端末、アカウント、API キー、更新はこのコンピューターでのみ変更できます。",
     "remote.ask.title": "{name} を許可しますか？",
     "remote.ask.compare": "端末に同じ番号が表示されている必要があります:",
     "remote.ask.means":
@@ -415,17 +478,38 @@ export default {
     "remote.ask.allow": "番号が同じなので許可",
     "remote.ask.refuse": "拒否",
     "remote.self.title": "この端末は {name} としてペアリング済みです",
-    "remote.self.hint":
-      "外出先での使用、端末、アカウント、API キー、更新はコンピューターでのみ変更できます。",
     "remote.self.leave": "ペアリングを解除",
   },
   ko: {
     "settings.section.remote": "밖에서 사용",
     "settings.desc.remote": "이 컴퓨터의 KT를 휴대폰이나 태블릿에서 사용합니다.",
-    "remote.refused.onlyAtComputer": "KT가 실행되는 컴퓨터에서만 바꿀 수 있습니다.",
     "remote.refused.foreignPage": "다른 페이지에서 온 요청이라 거부되었습니다.",
     "remote.ways.title": "다른 기기가 이 컴퓨터에 연결하는 방법",
-    "remote.ways.hint": "직접 열기 전에는 닫혀 있으며, KT를 다시 시작하면 닫힙니다.",
+    "remote.ways.hint":
+      "직접 열기 전에는 닫혀 있습니다. KT를 다시 시작하면 내 도메인과 ngrok은 저절로 다시 열리고 나머지는 열리지 않습니다.",
+    "remote.cutOff": "이 기기의 연결이 끊겼습니다. 주소가 다시 열릴 때까지 사용할 수 없습니다.",
+    "remote.state.openHere":
+      "열려 있으며 이 기기가 여기로 들어왔습니다. 닫거나 다른 방법을 열면 누군가 다시 열 때까지 이 기기의 연결이 끊깁니다.",
+    "remote.state.waiting": "지금은 연결할 수 없습니다. KT가 스스로 다시 시도합니다.",
+    "remote.reason.open_elsewhere": "이 컴퓨터의 다른 KT가 이 주소를 열고 있습니다.",
+    "remote.reason.tunnel_ended": "닫혔습니다: 터널 프로그램이 끝났습니다. 다시 여세요.",
+    "remote.devices.hint": "기기는 제거할 때까지 페어링된 상태로 남습니다.",
+    "remote.device.unused": "90일 동안 사용하지 않았습니다. 더 이상 갖고 있지 않다면 제거하세요.",
+    "remote.kept":
+      "페어링한 기기는 터미널을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다. 새 기기를 허용하는 것만 이 컴퓨터에서 해야 합니다.",
+    "remote.self.hint": "새 기기를 허용하는 것 말고는 컴퓨터에서 하는 모든 일을 할 수 있습니다.",
+    "remote.pair.compareThere":
+      "새 기기에 숫자가 나타납니다. KT가 실행되는 컴퓨터에서 비교하고 거기서 허용하세요.",
+    "remote.public.title": "인터넷에서 온 요청",
+    "remote.public.refused": "거부함: {name}을(를) 거친 요청",
+    "remote.public.unnamed": "터널",
+    "remote.public.refusedHint":
+      "KT에 로그인이 없어 주소를 아는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다. 내 터널이나 프록시가 이미 확인하고 있다면 통과시켜도 됩니다.",
+    "remote.public.allow": "내가 직접 보호함",
+    "remote.public.allowed": "인터넷에서 온 요청을 통과시킵니다",
+    "remote.public.allowedHint":
+      "KT에 로그인이 없습니다. 누가 들어올지는 내 터널이나 프록시만 정합니다.",
+    "remote.public.refuse": "다시 거부",
     "remote.way.home": "집 네트워크",
     "remote.way.home.hint":
       "같은 네트워크에 있는 기기용입니다. 암호화되지 않으므로 신뢰하는 네트워크에서만 사용하세요.",
@@ -468,7 +552,6 @@ export default {
     "remote.reason.not_protected":
       "닫힘: KT가 자신의 주소에 페어링 없이 들어갈 수 있었습니다. 이 문제를 알려 주세요.",
     "remote.reason.unreachable": "닫힘: KT가 자신의 주소에 연결할 수 없었습니다.",
-    "remote.reason.unused": "닫힘: 12시간 동안 사용한 기기가 없습니다.",
     "remote.reason.entrance_stopped": "닫힘: 입구가 멈췄습니다. 다시 여세요.",
     "remote.reason.network_changed": "닫힘: 이 컴퓨터의 네트워크 주소가 바뀌었습니다. 다시 여세요.",
     "remote.reason.no_network": "이 컴퓨터가 네트워크에 연결되어 있지 않습니다.",
@@ -479,8 +562,6 @@ export default {
       "Cloudflare가 공개한 프로그램과 달라서 삭제했습니다. 다른 곳에서 받지 마세요.",
     "remote.reason.download_failed":
       "프로그램을 다운로드할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
-    "remote.reason.tunnel_ended":
-      "닫혔습니다: 터널 프로그램이 끝났습니다. 다시 열면 새 주소를 받습니다.",
     "remote.reason.setup_needed": "처음에 한 번 설정해야 합니다.",
     "remote.reason.ngrok_missing": "이 컴퓨터에 ngrok이 없습니다. ngrok.com/download에서 받으세요.",
     "remote.reason.login_failed": "Cloudflare 로그인을 마치지 않았습니다.",
@@ -506,15 +587,12 @@ export default {
     "remote.pair.another": "기기마다 따로 코드가 필요합니다.",
     "remote.pair.show": "코드 표시",
     "remote.devices.title": "페어링한 기기",
-    "remote.devices.hint": "30일 동안 사용하지 않은 기기는 제거됩니다.",
     "remote.device.unknown": "알 수 없는 기기",
     "remote.device.connected": "지금 연결됨",
     "remote.device.used": "마지막 사용: {time}",
     "remote.device.removeNamed": "{name} 제거",
     "remote.device.removeTitle": "이 기기를 제거할까요?",
     "remote.device.removeConfirm": "바로 연결이 끊기며 다시 페어링해야 합니다.",
-    "remote.kept":
-      "페어링한 기기는 터미널을 포함해 여기서 할 수 있는 일을 할 수 있습니다. 밖에서 사용, 기기, 계정, API 키, 업데이트는 이 컴퓨터에서만 바꿀 수 있습니다.",
     "remote.ask.title": "{name}을(를) 허용할까요?",
     "remote.ask.compare": "기기에 같은 숫자가 표시되어야 합니다:",
     "remote.ask.means":
@@ -522,18 +600,39 @@ export default {
     "remote.ask.allow": "숫자가 같음, 허용",
     "remote.ask.refuse": "거부",
     "remote.self.title": "이 기기는 {name}(으)로 페어링되어 있습니다",
-    "remote.self.hint":
-      "밖에서 사용, 기기, 계정, API 키, 업데이트는 컴퓨터에서만 바꿀 수 있습니다.",
     "remote.self.leave": "페어링 해제",
   },
   de: {
     "settings.section.remote": "Von außen nutzen",
     "settings.desc.remote": "KT auf diesem Computer mit Handy oder Tablet nutzen.",
-    "remote.refused.onlyAtComputer": "Das lässt sich nur an dem Computer ändern, auf dem KT läuft.",
     "remote.refused.foreignPage": "Die Anfrage kam von einer anderen Seite und wurde abgelehnt.",
     "remote.ways.title": "Wie andere Geräte diesen Computer erreichen",
     "remote.ways.hint":
-      "Geschlossen, bis du es öffnest, und nach einem Neustart von KT wieder geschlossen.",
+      "Geschlossen, bis du es öffnest. Deine eigene Domain und ngrok öffnen sich nach einem Neustart von KT von selbst wieder, die anderen nicht.",
+    "remote.cutOff": "Dieses Gerät ist jetzt getrennt, bis die Adresse wieder geöffnet wird.",
+    "remote.state.openHere":
+      "Offen, und dieses Gerät kam hier herein. Wenn du es schließt oder einen anderen Weg öffnest, ist dieses Gerät getrennt, bis jemand wieder öffnet.",
+    "remote.state.waiting": "Gerade nicht erreichbar. KT versucht es von selbst erneut.",
+    "remote.reason.open_elsewhere":
+      "Ein anderes KT auf diesem Computer hat diese Adresse geöffnet.",
+    "remote.reason.tunnel_ended": "Geschlossen: Das Tunnelprogramm wurde beendet. Öffne es erneut.",
+    "remote.devices.hint": "Ein Gerät bleibt gekoppelt, bis du es entfernst.",
+    "remote.device.unused": "Seit 90 Tagen nicht genutzt. Entferne es, wenn du es nicht mehr hast.",
+    "remote.kept":
+      "Ein gekoppeltes Gerät kann alles, was du hier kannst, auch das Terminal nutzen. Nur ein neues Gerät muss an diesem Computer erlaubt werden.",
+    "remote.self.hint": "Es kann alles, was du am Computer kannst, nur kein neues Gerät erlauben.",
+    "remote.pair.compareThere":
+      "Das neue Gerät zeigt eine Zahl. Vergleiche sie an dem Computer, auf dem KT läuft, und erlaube das Gerät dort.",
+    "remote.public.title": "Anfragen aus dem Internet",
+    "remote.public.refused": "Abgelehnt: eine Anfrage über {name}",
+    "remote.public.unnamed": "einen Tunnel",
+    "remote.public.refusedHint":
+      "KT hat keine Anmeldung, also könnte jeder, der die Adresse kennt, auf diesem Computer Befehle ausführen. Wenn dein eigener Tunnel oder Proxy schon prüft, wer hineinkommt, lass sie durch.",
+    "remote.public.allow": "Ich schütze es selbst",
+    "remote.public.allowed": "Anfragen aus dem Internet werden durchgelassen",
+    "remote.public.allowedHint":
+      "KT hat keine Anmeldung. Nur dein eigener Tunnel oder Proxy entscheidet, wer hineinkommt.",
+    "remote.public.refuse": "Wieder ablehnen",
     "remote.way.home": "Heimnetz",
     "remote.way.home.hint":
       "Für Geräte im selben Netz. Die Verbindung ist nicht verschlüsselt, nutze sie nur in einem Netz, dem du vertraust.",
@@ -576,7 +675,6 @@ export default {
     "remote.reason.not_protected":
       "Geschlossen: KT kam an der eigenen Adresse ohne Kopplung hinein. Bitte melde das.",
     "remote.reason.unreachable": "Geschlossen: KT konnte die eigene Adresse nicht erreichen.",
-    "remote.reason.unused": "Geschlossen: 12 Stunden lang hat es kein Gerät genutzt.",
     "remote.reason.entrance_stopped":
       "Geschlossen: Der Eingang wurde beendet. Öffne ihn noch einmal.",
     "remote.reason.network_changed":
@@ -589,8 +687,6 @@ export default {
       "Das Programm ist nicht das von Cloudflare veröffentlichte und wurde gelöscht. Hole es nicht aus einer anderen Quelle.",
     "remote.reason.download_failed":
       "Das Programm konnte nicht heruntergeladen werden. Prüfe die Verbindung und versuche es erneut.",
-    "remote.reason.tunnel_ended":
-      "Geschlossen: Das Tunnelprogramm wurde beendet. Öffne erneut für eine neue Adresse.",
     "remote.reason.setup_needed": "Muss einmal eingerichtet werden.",
     "remote.reason.ngrok_missing":
       "ngrok ist auf diesem Computer nicht installiert. Du bekommst es unter ngrok.com/download.",
@@ -621,15 +717,12 @@ export default {
     "remote.pair.another": "Jedes Gerät braucht einen eigenen Code.",
     "remote.pair.show": "Code anzeigen",
     "remote.devices.title": "Gekoppelte Geräte",
-    "remote.devices.hint": "Ein Gerät, das 30 Tage nicht genutzt wird, wird entfernt.",
     "remote.device.unknown": "Unbekanntes Gerät",
     "remote.device.connected": "Gerade verbunden",
     "remote.device.used": "Zuletzt genutzt: {time}",
     "remote.device.removeNamed": "{name} entfernen",
     "remote.device.removeTitle": "Dieses Gerät entfernen?",
     "remote.device.removeConfirm": "Es wird sofort getrennt und muss neu gekoppelt werden.",
-    "remote.kept":
-      "Ein gekoppeltes Gerät kann, was du hier kannst, auch das Terminal nutzen. Nutzung von außen, Geräte, Konten, API-Schlüssel und Updates lassen sich nur an diesem Computer ändern.",
     "remote.ask.title": "{name} erlauben?",
     "remote.ask.compare": "Das Gerät muss dieselbe Zahl zeigen:",
     "remote.ask.means":
@@ -637,8 +730,6 @@ export default {
     "remote.ask.allow": "Gleiche Zahl, erlauben",
     "remote.ask.refuse": "Ablehnen",
     "remote.self.title": "Dieses Gerät ist gekoppelt als {name}",
-    "remote.self.hint":
-      "Nutzung von außen, Geräte, Konten, API-Schlüssel und Updates lassen sich nur am Computer ändern.",
     "remote.self.leave": "Kopplung aufheben",
   },
 }

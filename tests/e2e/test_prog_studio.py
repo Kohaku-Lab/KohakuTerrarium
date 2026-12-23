@@ -406,19 +406,16 @@ class TestProgStudioJourney:
             ch = await studio.sessions.add_channel(
                 session_id, "scouting-net", description="scout coordination"
             )
-            assert ch == {
-                "name": "scouting-net",
-                "type": "broadcast",
-                "description": "scout coordination",
-            }
+            assert (ch["name"], ch["type"]) == ("scouting-net", "broadcast")
+            assert ch["description"] == "scout coordination"
             from kohakuterrarium.studio.sessions import topology as _topology
 
             channels = await _topology.list_channels(studio.service, session_id)
             assert [c["name"] for c in channels] == ["scouting-net"]
-            msg_id = await _topology.send_to_channel(
+            sent = await _topology.send_to_channel(
                 studio.service, session_id, "scouting-net", "area clear", sender="human"
             )
-            assert msg_id
+            assert sent.message_id
             # Output-wiring starts empty for a freshly-scaffolded creature.
             assert studio.sessions.list_output_wiring(creature_id) == []
 
@@ -918,11 +915,8 @@ class TestProgStudioJourney:
             extra_ch = await studio.sessions.add_channel(
                 team_sid, "side-net", description="side channel"
             )
-            assert extra_ch == {
-                "name": "side-net",
-                "type": "broadcast",
-                "description": "side channel",
-            }
+            assert (extra_ch["name"], extra_ch["type"]) == ("side-net", "broadcast")
+            assert extra_ch["description"] == "side channel"
             extra_channels = await _topology.list_channels(studio.service, team_sid)
             assert "side-net" in {c["name"] for c in extra_channels}
 

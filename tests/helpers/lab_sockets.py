@@ -24,11 +24,15 @@ async def join(
     over: "Wire | None" = None,
     kt_version: str = "",
 ) -> ClientConnector:
-    """Connect a worker called ``name``; raises when the host refuses it."""
+    """Connect a worker called ``name``, which beats as often as the host expects.
+
+    Raises when the host refuses it.
+    """
     config = ClientConfig(
         client_name=name,
         host_url=over.address if over is not None else address_of(host),
         token=token,
+        heartbeat_interval_seconds=host._config.heartbeat_interval_seconds,
         reconnect_initial_delay_seconds=0.1,
     )
     client = ClientConnector(config, WebSocketTransport(), framework_version=kt_version)
@@ -37,9 +41,16 @@ async def join(
 
 
 @asynccontextmanager
-async def laboratory(*names: str, bind_host: str = "127.0.0.1", token: str = TOKEN):
+async def laboratory(
+    *names: str, bind_host: str = "127.0.0.1", token: str = TOKEN, beat: float = 5.0
+):
     """A running host, then one connected worker per name."""
-    config = HostConfig(bind_host=bind_host, bind_port=0, token=token)
+    config = HostConfig(
+        bind_host=bind_host,
+        bind_port=0,
+        token=token,
+        heartbeat_interval_seconds=beat,
+    )
     host = HostEngine(config, WebSocketTransport())
     await host.start()
     workers = []
@@ -59,6 +70,8 @@ class Wire:
         self._port = host._server.local_addr[1]
         self._through = asyncio.Event()
         self._through.set()
+        # Bytes that pass at once, and the seconds between.
+        self.pace = (65536, 0.0)
         self._lines: list[tuple] = []
         self._tasks: list[asyncio.Task] = []
 
@@ -86,7 +99,8 @@ class Wire:
             self._tasks.append(asyncio.create_task(self._carry(line, source, target)))
 
     async def _carry(self, line, source, target) -> None:
-        while data := await source.read(65536):
+        while data := await source.read(self.pace[0]):
+            await asyncio.sleep(self.pace[1])
             if self._through.is_set() and line in self._lines[-1:]:
                 target.write(data)
 

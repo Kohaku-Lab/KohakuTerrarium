@@ -749,7 +749,7 @@ class TestWebToolsKeepTheirDecisions:
 
     def test_web_tools_declare_their_network_use(self):
         assert WebFetchTool.url_arguments == ("url",)
-        assert WebSearchTool.network_hosts == ("duckduckgo.com",)
+        assert WebSearchTool().network_hosts == ("duckduckgo.com",)
         assert WebFetchTool.network_access is False
         assert WebSearchTool.network_access is False
 

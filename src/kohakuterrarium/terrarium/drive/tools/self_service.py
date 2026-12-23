@@ -26,6 +26,7 @@ from kohakuterrarium.terrarium.drive.tools.common import (
     _err,
     _ok,
     _summary_with_actions,
+    note_overridden_pause,
 )
 
 # Terminal states require proposal verification; administrative retirement is
@@ -434,6 +435,7 @@ class DriveTransitionTool(_BaseDriveTool):
             )
         if expected_revision is None:
             return _err("'expected_revision' is required for a control transition")
+        was_paused = await call.manager.is_paused_by_user(drive_id)
         try:
             record = await call.manager.transition(
                 drive_id,
@@ -452,7 +454,10 @@ class DriveTransitionTool(_BaseDriveTool):
             )
         except DriveError as exc:
             return _drive_error_result(exc)
-        return _ok(await _summary_with_actions(call, record))
+        summary = await _summary_with_actions(call, record)
+        if was_paused and record.status is DriveStatus.ACTIVE:
+            summary["notice"] = await note_overridden_pause(call, record)
+        return _ok(summary)
 
     async def _propose(
         self,
