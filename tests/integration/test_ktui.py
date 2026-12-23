@@ -135,8 +135,8 @@ def _printer(folder: Path) -> str:
 
 
 async def _go_on_there(url: str, session_id: str) -> None:
-    """Inline, a session shown after another one begins with the creature's name; the name
-    is not written again when the link comes back."""
+    """Inline, a session shown after another one begins with the creature's name. Nothing
+    was said in it yet: the name is all of it, also when the link comes back."""
     app = App(backend="test", size=(100, 30), interrupt="event", mode="inline")
     session = RemoteSession(url, session_id)
     await session.open()
@@ -161,8 +161,8 @@ async def _go_on_there(url: str, session_id: str) -> None:
         app.sync()
         shown = [line for line in app.history() if line.strip()]
         name = f"── {creature.name} ──"
-        assert name in shown[0], shown
-        assert sum(name in line for line in shown) == 1, shown
+        dividers = [line for line in shown if line.rstrip().endswith(" ──")]
+        assert len(dividers) == 1 and name in dividers[0] == shown[0], shown
     finally:
         shell.exit()
         await asyncio.wait_for(run, 10)

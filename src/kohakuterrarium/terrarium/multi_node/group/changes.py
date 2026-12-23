@@ -14,7 +14,7 @@ from kohakuterrarium.laboratory._internal.client import (
 from kohakuterrarium.terrarium.graph.ownership import children_of, descendants
 from kohakuterrarium.terrarium.multi_node.channel_edits import note_deleted
 from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
-from kohakuterrarium.terrarium.multi_node.group.settle import Settled, settle
+from kohakuterrarium.terrarium.multi_node.group.settle import Settled, as_known, settle
 from kohakuterrarium.terrarium.multi_node.removed_creatures import RemovedCreature
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
@@ -45,7 +45,7 @@ class ClusterChanges:
     ) -> None:
         self._group = group
         self._service = group.service
-        self._parts = parts
+        self._parts = as_known(self._service, parts)
         self._gctx = gctx
 
     def out_of_reach(self, creatures: Iterable[Any] = (), channel: str = "") -> str:
