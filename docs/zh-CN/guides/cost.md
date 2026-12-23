@@ -31,6 +31,8 @@ tags:
 - **不知道价格的模型**会明白写出来，并附上它的 token 数；这些 token 不计入任何金额。
 - **较旧的会话**没有记录费用，改以 token 数估计。
 
+KT 没有把所有会话加总的页面。可以问 [Gem](gems.md)，或管理这个 KT 的外部 agent：它能说出今天与最近几天用了多少，按会话、生物与模型分开，以及 Codex 或 Grok 订阅还剩多少。
+
 子代理也算在内：计入总计，并且自成一行。图片、视频与撰写摘要的请求不在金额里。实际金额以提供者的账单为准。
 
 自己加的提供者如果是固定月费：在 [`llm_profiles.yaml`](../reference/configuration.md) 的 `backends:` 底下，为它加上 `subscription: true`。

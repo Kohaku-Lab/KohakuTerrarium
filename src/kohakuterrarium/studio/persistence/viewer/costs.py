@@ -1,5 +1,6 @@
 """The cost of recorded token events, estimated where the record has only tokens."""
 
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from functools import cache
 from typing import Any
@@ -28,40 +29,58 @@ def _tokens(event: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def with_costs(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """``events`` with a cost on every token event.
-
-    An event without one counts as tokens of the model the agent, or the
-    sub-agent, used at that point, at the prices of that day.
-    """
+def _with_names(
+    events: list[dict[str, Any]],
+) -> Iterator[tuple[dict[str, Any], tuple[str, str] | None]]:
+    """Every event; a token event with the model that the agent, or the sub-agent,
+    used at that point."""
     named = (_model_of(event) for event in events if event.get("type") in _INFO)
     current = next((name for name in named if name != _UNKNOWN), _UNKNOWN)
     children: dict[str, tuple[str, str]] = {}
-    covered = cache(is_subscription)
-    out = []
     for event in events:
         kind = event.get("type")
         job = str(event.get("job_id") or "")
+        used = None
         if kind in _INFO:
             named_now = _model_of(event)
             current = current if named_now == _UNKNOWN else named_now
         elif kind == "subagent_call":
             children[job] = _model_of(event)
         elif kind in _OWN or kind in _CHILD:
-            if not cost_fields(event):
-                used = current if kind in _OWN else _model_of(event)
-                if used == _UNKNOWN:
-                    used = children.get(job, _UNKNOWN)
-                model, selector = used
-                cost = estimated_cost(
-                    model,
-                    _tokens(event),
-                    _moment(event.get("ts")),
-                    covered(provider_of(selector)),
-                )
-                event = {**event, **cost}
+            used = current if kind in _OWN else _model_of(event)
+            if used == _UNKNOWN:
+                used = children.get(job, _UNKNOWN)
+        yield event, used
+
+
+def with_costs(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """``events`` with a cost on every token event.
+
+    An event without one counts as tokens of the model the agent, or the
+    sub-agent, used at that point, at the prices of that day.
+    """
+    covered = cache(is_subscription)
+    out = []
+    for event, used in _with_names(events):
+        if used is not None and not cost_fields(event):
+            model, selector = used
+            cost = estimated_cost(
+                model,
+                _tokens(event),
+                _moment(event.get("ts")),
+                covered(provider_of(selector)),
+            )
+            event = {**event, **cost}
         out.append(event)
     return out
+
+
+def with_models(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """``events`` with ``used_model`` on every token event, a selector where known."""
+    return [
+        event if used is None else {**event, "used_model": used[1]}
+        for event, used in _with_names(events)
+    ]
 
 
 def _moment(ts: Any) -> datetime | None:
@@ -73,4 +92,4 @@ def _moment(ts: Any) -> datetime | None:
         return None
 
 
-__all__ = ["with_costs"]
+__all__ = ["with_costs", "with_models"]
