@@ -30,9 +30,12 @@ _ANONYMOUS_KEY = "_anon"
 
 def _user_session_dir(user_id: int | None) -> Path:
     """Return the shared session directory or the user's isolated directory."""
-    if user_id is None:
-        return config_dir() / "sessions"
-    return config_dir() / "users" / str(int(user_id)) / "sessions"
+    return (user_data_dir(user_id) or config_dir()) / "sessions"
+
+
+def user_data_dir(user_id: int | None) -> Path | None:
+    """The folder of a user's own data; ``None`` without an account."""
+    return None if user_id is None else config_dir() / "users" / str(int(user_id))
 
 
 def user_id_for_session_dir(path: str | Path) -> tuple[bool, int | None]:
@@ -125,8 +128,10 @@ class EnginePool:
             from kohakuterrarium import Terrarium
 
             drive_kwargs = self._drive_resolver() if self._drive_resolver else {}
+            data_dir = user_data_dir(user_id)
             engine = Terrarium(
                 session_dir=str(session_dir),
+                data_dir=str(data_dir) if data_dir else None,
                 host_resources=host_resources,
                 **drive_kwargs,
             )

@@ -130,6 +130,8 @@ class Creature:
     # Names shown before a rename, oldest first; they still resolve to this
     # creature while no other one is called by them.
     former_names: list[str] = field(default_factory=list)
+    # The name before the first rename; empty until there is one.
+    created_name: str = ""
     # Ids the creature had in earlier runs; they mean it only in its own graph.
     former_ids: tuple[str, ...] = ()
     # The session file that was created when this creature was added, if any.

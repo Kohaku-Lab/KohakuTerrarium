@@ -103,6 +103,7 @@ class Terrarium:
         drive_registrations: "tuple[Any, ...] | list[Any] | None" = None,
         drive_store: Any = None,
         host_resources: bool = True,
+        data_dir: str | None = None,
     ) -> None:
         """Create an engine.
 
@@ -115,11 +116,14 @@ class Terrarium:
         Drive is enabled by default with fresh generic and goal registrations.
         ``DriveRuntimeConfig(enabled=False)`` explicitly opts out, while an
         explicitly empty registration set is invalid for an enabled runtime.
-        ``drive_store`` overrides the default in-memory repository. The engine
+        ``drive_store`` overrides the default in-memory repository.
+        ``data_dir`` is where plugins of its creatures keep files that outlive a
+        session; without it they use the config directory. The engine
         never reads Studio settings or ``~/.kohakuterrarium``.
         """
         self._pwd = pwd
         self._session_dir = session_dir
+        self._data_dir = data_dir
         self._host_resources = bool(host_resources)
         # Built by default; an explicitly disabled config opts out.
         self._drive_runtime = _drive_runtime.build_drive_runtime(
@@ -303,6 +307,11 @@ class Terrarium:
     def session_dir(self) -> str | None:
         """Where new sessions are saved by themselves, or None."""
         return self._session_dir
+
+    @property
+    def data_dir(self) -> str | None:
+        """The folder of the account this engine runs for, or None."""
+        return self._data_dir
 
     @property
     def host_resources(self) -> bool:

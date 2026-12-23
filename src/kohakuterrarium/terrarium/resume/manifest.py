@@ -23,7 +23,11 @@ from kohakuterrarium.terrarium.creature.host import (
     Creature,
     apply_creature_name,
 )
-from kohakuterrarium.terrarium.creature.naming import record_key, show_name
+from kohakuterrarium.terrarium.creature.naming import (
+    record_key,
+    saved_first_name,
+    show_name,
+)
 from kohakuterrarium.terrarium.spawn.budget import restore_generations
 from kohakuterrarium.terrarium.tools.group import sync_group_tools
 from kohakuterrarium.utils.logging import get_logger
@@ -240,6 +244,7 @@ async def _resume_reserved_manifest(
             item = saved[creature.creature_id]
             await inject_saved_state_async(creature.agent, store, item.name)
             apply_creature_name(creature, item.name)
+            creature.created_name = saved_first_name(item)
             if item.display_name is not None:
                 show_name(creature, item.display_name)
             hold_turns = getattr(creature.agent, "hold_turns", None)
