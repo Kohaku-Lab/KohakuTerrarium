@@ -13,15 +13,13 @@ from typing import Any
 
 import aiofiles
 
-from kohakuterrarium.laboratory.adapters.terrarium.files import (
+from kohakuterrarium.laboratory.file_limits import (
+    FILES_NAMESPACE,
     STREAM_CHUNK_BYTES,
-    TerrariumFilesAdapter,
 )
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-
-NAMESPACE = TerrariumFilesAdapter.NAMESPACE
 
 
 class FileTransferSourceError(OSError):
@@ -42,7 +40,7 @@ async def _stream_request(
     """Issue one file RPC and raise errors returned in its response envelope."""
     resp = await sender.request(
         to_node=to_node,
-        namespace=NAMESPACE,
+        namespace=FILES_NAMESPACE,
         type=type_,
         body=body,
         timeout=timeout,
@@ -215,7 +213,7 @@ async def _stream_write(
         try:
             await sender.request(
                 to_node=to_node,
-                namespace=NAMESPACE,
+                namespace=FILES_NAMESPACE,
                 type="write_abort",
                 body={"transfer_id": transfer_id},
                 timeout=10.0,
@@ -226,7 +224,7 @@ async def _stream_write(
 
 
 __all__ = [
-    "NAMESPACE",
+    "FILES_NAMESPACE",
     "FileTransferSourceError",
     "stream_write_file",
     "stream_write_path",
