@@ -117,7 +117,7 @@ def main() -> int:
         from kohakuterrarium.cli.entry.start import main as start_cli
 
         mark_startup("dispatch_selected", surface="ktui", command="start")
-        return start_cli()
+        return start_cli(lambda: _build_parser().print_help())
     if argv[0] in TERMINAL_DOORS:
         # the terminal front doors parse the rest themselves (their --help included)
         mark_startup("dispatch_selected", surface=argv[0], command=argv[0])

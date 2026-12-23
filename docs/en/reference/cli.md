@@ -23,7 +23,8 @@ paths, see [guides/getting-started](../guides/getting-started.md) and
 - `kt`: installed console script.
 - `python -m kohakuterrarium`: equivalent.
 - `kt` with no subcommand opens the terminal UI ([`kt ui`](#kt-ui-kt-cli-kt-tui)).
-  On a new install it connects a model first. `kt app` opens the desktop window; so
+  On a new install it connects a model first.
+  Without a terminal (a script, a pipe) it prints the help. `kt app` opens the desktop window; so
   does the packaged app when it is opened by its icon.
 
 ## Global flags

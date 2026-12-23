@@ -6,7 +6,9 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium import cli
+from kohakuterrarium.cli import _main
 from kohakuterrarium.cli.entry import first, follow, start, ui
+from kohakuterrarium.cli.setup import command
 from kohakuterrarium.studio.setup import start as first_start
 from kohakuterrarium.studio.setup import state
 from kohakuterrarium.studio.setup.flow import SetupFlow
@@ -30,9 +32,18 @@ def opened(monkeypatch):
 
 def test_kt_alone_opens_the_terminal_ui(opened, monkeypatch, capsys):
     assert cli.main() == 0 and opened == ["ktui"]
-    monkeypatch.setattr(start, "in_terminal", lambda: False)
-    assert cli.main() == 2 and opened == ["ktui"]
-    assert "kt app" in capsys.readouterr().err
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize("piped", ["stdin", "stdout"])
+@pytest.mark.parametrize("main", [cli.main, _main.main])
+def test_a_script_or_a_pipe_gets_the_help(opened, monkeypatch, capsys, piped, main):
+    monkeypatch.setattr(start, "in_terminal", command.in_terminal)
+    for name in ("stdin", "stdout"):
+        tty = name != piped
+        monkeypatch.setattr(f"sys.{name}.isatty", lambda tty=tty: tty, raising=False)
+    assert main() == 0 and opened == []
+    assert "usage: kt" in capsys.readouterr().out
 
 
 def test_without_kohakutui_the_questions_and_the_plain_chat_open(opened, monkeypatch):

@@ -15,11 +15,13 @@ from kohakuterrarium.core.agent.history.selection import (
 from kohakuterrarium.core.agent.observability import shown_name
 from kohakuterrarium.core.tools.provider_tools import sync_provider_tools
 from kohakuterrarium.core.token_ledger import context_window, model_context_window
+from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.external.access import check_model_selection
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles.resolve import (
     profile_to_identifier,
+    provider_available,
     resolve_controller_llm,
 )
 from kohakuterrarium.terrarium.creature.host_resources import host_resources_allowed
@@ -92,6 +94,13 @@ class AgentModelMixin:
         check_model_selection(self, profile)
         if host_resources_allowed(self):
             login_consent.choose(profile.provider)
+        elif login_consent.waiting(profile.provider) and not provider_available(
+            profile.provider
+        ):
+            raise LLMNotConfiguredError(
+                f"This KT does not use its {profile.provider} login yet; an "
+                "administrator can switch it on in Settings or with `kt setup`."
+            )
         new_llm = create_llm_from_profile_name(profile_name)
         identifier = profile_to_identifier(profile)
         self._llm_selector = profile_name

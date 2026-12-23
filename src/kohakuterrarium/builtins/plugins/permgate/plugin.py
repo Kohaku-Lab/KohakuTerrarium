@@ -9,6 +9,7 @@ from typing import Any, Callable
 from uuid import uuid4
 
 import kohakuterrarium.builtins.plugins.permgate.asking as asking
+import kohakuterrarium.builtins.plugins.permgate.remembered as remembered
 from kohakuterrarium.builtins.plugins.permgate.arguments import (
     describe_args,
     shown_args,
@@ -25,8 +26,6 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# session state: the tools "Always allow" let through
-_ALLOWED = "allowed"
 _NEVER_ASK = {
     "id": "never_ask",
     "label": "Never ask again",
@@ -113,7 +112,7 @@ class PermGatePlugin(BasePlugin):
             "surface": surface if surface in ("modal", "chat") else "modal",
         }
         self.refresh_options()
-        # What "Always allow" let through here; the session keeps it as well.
+        # What "Always allow" let through where no session can keep it.
         self._session_approvals: set[str] = set()
         self._context: PluginContext | None = None
         self._turned_on_by_hand = False
@@ -194,15 +193,14 @@ class PermGatePlugin(BasePlugin):
         ctx = self._context
         if ctx is None:
             return True
-        allowed = ctx.get_session_state(_ALLOWED) or []
-        return tool_name not in allowed and not asking.is_off(asking.file_for(ctx))
+        return tool_name not in remembered.allowed_tools(ctx) and not asking.is_off(
+            asking.file_for(ctx)
+        )
 
     def _always_allow(self, tool_name: str) -> None:
         """Remember ``tool_name`` for every creature and sub-agent of the session."""
-        self._session_approvals.add(tool_name)
-        ctx = self._context
-        known = set(ctx.get_session_state(_ALLOWED) or [])
-        ctx.set_session_state(_ALLOWED, sorted(known | {tool_name}))
+        if not remembered.allow(self._context, tool_name):
+            self._session_approvals.add(tool_name)
 
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> dict | None:
         """Gate the tool call on user consent."""

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 import kohakuterrarium.builtins.plugins.permgate.asking as asking
+import kohakuterrarium.builtins.plugins.permgate.remembered as remembered
 from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.modules.plugin.base import PluginContext
@@ -128,6 +129,25 @@ async def test_always_allow_is_remembered_with_the_session(tmp_path, saved):
     elsewhere = await _creature(engine, state={} if saved else None)
     turn = await _asked(elsewhere)
     elsewhere.router.answer("allow_once")
+    await turn
+
+
+@pytest.mark.parametrize("saved", [True, False])
+async def test_one_always_allow_is_listed_and_taken_back(tmp_path, saved):
+    creature = await _creature(_engine(tmp_path / "s"), state={} if saved else None)
+    for tool in ("write", "bash"):
+        turn = await _asked(creature, tool)
+        creature.router.answer("allow_session")
+        await turn
+    host = creature.gate._context.host_agent
+    source = host.session_store.state if saved else remembered.context_of(host)
+    assert remembered.allowed_tools(source) == ["bash", "write"]
+    assert remembered.take_back(source, "bash")
+    assert not remembered.take_back(source, "bash")
+    assert remembered.allowed_tools(remembered.context_of(host)) == ["write"]
+    await creature.call("write")
+    turn = await _asked(creature)
+    creature.router.answer("allow_once")
     await turn
 
 

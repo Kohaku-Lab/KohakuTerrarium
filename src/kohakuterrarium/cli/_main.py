@@ -809,7 +809,7 @@ def main() -> int:
 
     if not args.command:
         mark_startup("dispatch_selected", surface="ktui", command="start")
-        return start_cli()
+        return start_cli(parser.print_help)
 
     handler = COMMANDS.get(args.command)
     if handler:

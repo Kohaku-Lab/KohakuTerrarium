@@ -114,7 +114,10 @@ def trial(source: str) -> Iterator[None]:
 def unread_hint(provider: str) -> str:
     """A sentence for an error of ``provider`` when a login waits for consent."""
     if waiting(provider):
-        return " A login of another application is on this computer; `kt setup` can use it."
+        return (
+            " A login of another application is on the computer that runs KT; "
+            "whoever runs it can switch it on in Settings or with `kt setup`."
+        )
     return ""
 
 

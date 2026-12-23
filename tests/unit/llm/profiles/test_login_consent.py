@@ -102,10 +102,12 @@ async def test_switching_to_its_model_chooses_a_login_only_for_the_host(
     async with Terrarium(host_resources=host_resources) as engine:
         config = AgentConfig(name="c", system_prompt="x", tool_format="native")
         creature = await engine.add_creature(config, llm=ScriptedLLM(["ok"]), io="none")
-        try:
-            creature.agent.switch_model(f"codex/{codex['name']}")
-        except LLMNotConfiguredError:
-            pass
+        model = f"codex/{codex['name']}"
+        if host_resources:
+            creature.agent.switch_model(model)
+        else:
+            with pytest.raises(LLMNotConfiguredError, match="an administrator can"):
+                creature.agent.switch_model(model)
     assert consent.allowed(consent.CODEX_CLI) is host_resources
 
 
