@@ -28,6 +28,7 @@ import { followed, isDemo } from "@/features/setup/state"
 import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
 import { loadSessionShell } from "@/features/shell/touch/lazyParts"
 import ConfirmStopDialog from "@/features/shell/tabs/kinds/ConfirmStopDialog.vue"
+import { followJoined } from "@/features/shell/tabs/kinds/followJoined"
 import { useArtifactDetector } from "@/features/canvas/store/useArtifactDetector"
 import { useDensity } from "@/platform/device/useDensity"
 import { provideScope } from "@/platform/scope/useScope"
@@ -152,11 +153,7 @@ async function loadInstance() {
     }
     deleted.value = null
     if (loaded.id !== id && !_matchesInstance(loaded, id)) {
-      // A merge ended it: the tab shows the session it is part of now, at its creature.
-      const [only, ...others] = loadedInstance.value?.creatures || []
-      const { config_name, type } = loaded
-      const meta = { config_name, type, initialTab: only && !others.length ? only.name : null }
-      tabsStore.followSession(id, loaded.id, meta)
+      followJoined(props.tab, loadedInstance.value, loaded)
       return
     }
     loadedInstance.value = loaded
