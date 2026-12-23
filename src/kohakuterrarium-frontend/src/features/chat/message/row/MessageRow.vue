@@ -35,8 +35,11 @@
     <div :role="message.triggerContent ? 'button' : undefined" :tabindex="message.triggerContent ? 0 : undefined" :aria-expanded="message.triggerContent ? !!expandedTools['trig_' + message.id] : undefined" class="flex items-center gap-2 py-1.5 px-3" :class="message.triggerContent ? 'cursor-pointer select-none' : ''" @click="message.triggerContent && toggleTool('trig_' + message.id)" @keydown.enter="message.triggerContent && toggleTool('trig_' + message.id)" @keydown.space.prevent="message.triggerContent && toggleTool('trig_' + message.id)">
       <span class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" />
       <span class="text-xs text-amber-shadow dark:text-amber-light flex-1">
-        {{ triggerText.before }}<span class="font-semibold">{{ message.content }}</span
-        >{{ triggerText.after }}
+        <template v-if="message.triggerName === RESTARTED">{{ t("chat.row.serverRestarted") }}</template>
+        <template v-else
+          >{{ triggerText.before }}<span class="font-semibold">{{ message.content }}</span
+          >{{ triggerText.after }}</template
+        >
       </span>
       <span v-if="message.triggerContent" class="i-carbon-chevron-down text-amber/50 text-[10px] transition-transform" :class="{ 'rotate-180': expandedTools['trig_' + message.id] }" />
     </div>
@@ -269,6 +272,7 @@ import { GEM } from "@/design/format/colors"
 import { useI18n } from "@/platform/i18n/i18n"
 import { around } from "@/platform/i18n/around"
 import { inboundOf } from "@/features/chat/store/inbound/inboundGroups"
+import { RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { readSkillTurn } from "@/features/chat/message/skillTurn"
 
 const { t } = useI18n()

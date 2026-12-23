@@ -49,10 +49,12 @@ async def restore_row(
     *,
     refusal_for: RefusalFor | None = None,
     nudge: bool = True,
+    send_inputs: bool = True,
 ) -> dict:
     """Resume one live-session row; returns what happened to it.
 
     Without ``nudge`` a turn that was cut off waits for the user to continue it.
+    What waited behind it is sent, or waits for the user too without ``send_inputs``.
     """
     registry = live_sessions()
     path = row["path"]
@@ -92,6 +94,7 @@ async def restore_row(
         nudge=nudge,
         jobs=jobs,
         inputs=inputs,
+        send_inputs=send_inputs,
     )
     logger.info(
         "Session restored after restart",

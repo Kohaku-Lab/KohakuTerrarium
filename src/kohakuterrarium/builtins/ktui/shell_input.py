@@ -110,10 +110,15 @@ class ShellInput:
     def _unqueue(self) -> None:
         entry = self.focused
         pending_id = entry.view.unqueue_last()
-        if pending_id is None:
-            self.app.notify("nothing queued", "info")
-            return
         cancel = getattr(entry.agent, "cancel_pending", None)
+        if pending_id is None:
+            unsent = entry.view.take_unsent()
+            if unsent is None:
+                self.app.notify("nothing queued", "info")
+            elif callable(cancel) and cancel(unsent["id"]):
+                self.composing.replace(unsent["preview"])
+            self.refresh()
+            return
         held = self.setup.forget(pending_id)
         if held or (callable(cancel) and cancel(pending_id)):
             self.app.notify("queued message cancelled", "info")

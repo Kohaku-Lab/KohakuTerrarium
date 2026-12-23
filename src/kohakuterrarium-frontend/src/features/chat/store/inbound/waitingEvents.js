@@ -59,6 +59,7 @@ export function syncQueuedMessages(queue, waiting, known) {
   for (const message of kept) {
     const item = held.get(message.eventId)
     if (message.fromBackend && item.preview !== message.content) message.content = item.preview
+    if (item && message.unsent && !item.unsent) message.unsent = false
     held.delete(message.eventId)
   }
   for (const item of held.values()) {
@@ -72,6 +73,7 @@ export function syncQueuedMessages(queue, waiting, known) {
       backendQueued: true,
       fromBackend: true,
       locked: !item.editable,
+      unsent: !!item.unsent,
       timestamp: new Date().toISOString(),
     })
   }

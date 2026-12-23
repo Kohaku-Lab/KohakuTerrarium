@@ -131,13 +131,15 @@ async def apply_run_classes(
     nudge: bool,
     jobs: dict[str, list[dict]] | None = None,
     inputs: dict[str, list[dict]] | None = None,
+    send_inputs: bool = True,
 ) -> dict[str, Any]:
     """Stop the stopped creatures of ``session_id``; with ``nudge``, wake the rest that need it.
 
     A creature cut off mid-turn, or whose jobs (``jobs``) the restart killed,
     is told so once its saved state is restored; reported jobs are recorded
     so a later restart does not report them again. Without ``nudge`` it waits until
-    the user has the creature go on. ``inputs`` are given to their creatures either way.
+    the user has the creature go on. ``inputs`` are given to their creatures either way;
+    without ``send_inputs``, or in a stopped creature, they wait for the user to send them.
     """
     stopped: list[str] = []
     interrupted: list[str] = []
@@ -151,9 +153,11 @@ async def apply_run_classes(
         creature = engine.get_creature(creature_id)
         key = record_key(creature)
         verdict = classes.get(key, run_state.IDLE)
+        waiting = (inputs or {}).get(key, [])
         if verdict == run_state.STOPPED:
             await engine.stop(creature_id)
             stopped.append(creature.name)
+            put_back(creature, waiting, send=False)
             continue
         cut_off = verdict in (INTERRUPTED, LEFT_TO_USER)
         lost = jobs.get(key, [])
@@ -171,6 +175,5 @@ async def apply_run_classes(
                 creature.go_on()
             elif verdict == INTERRUPTED and store is not None:
                 await store.run(run_state.leave_to_user, store, key)
-        if waiting := (inputs or {}).get(key):
-            put_back(creature, waiting)
+        put_back(creature, waiting, send=send_inputs)
     return {"stopped": stopped, "interrupted": interrupted, "killed": killed}

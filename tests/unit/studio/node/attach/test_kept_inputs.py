@@ -76,9 +76,65 @@ async def test_an_input_runs_once_and_waits_on_disk_meanwhile(tmp_path, monkeypa
         # That is what the next process gives to the creature, in its order.
         creature.agent._event_inbox.drain_all()
         creature.agent._consumer_resume.set()
-        put_back(creature, left)
+        put_back(creature, left, send=True)
         await wait_until(lambda: "changed" in str(_said(creature)))
         said = str(_said(creature)[1:])
         assert said.index("first") < said.index("changed") and "third" not in said
+    finally:
+        await engine.shutdown()
+
+
+async def test_an_unsent_input_waits_for_the_user_to_send_it_or_take_it_back(tmp_path):
+    engine = Terrarium(session_dir=str(tmp_path))
+    service = LocalTerrariumService(engine)
+    try:
+        creature = await engine.add_creature(
+            AgentConfig(name="a"), llm=ScriptedLLM(["yes"])
+        )
+        store, frames = creature.agent.session_store, []
+        client = chat.NoClient()
+        client.put_nowait = frames.append
+        connection = chat.ChatConnection(
+            service,
+            client,
+            creature,
+            session_id=creature.graph_id,
+            called="a",
+            authority=CommandAuthority(),
+        )
+
+        def shown():
+            waiting = creature.agent.waiting_events
+            return [one["preview"] for one in waiting if one.get("unsent")]
+
+        def on_disk():
+            return [one["id"] for one in left_waiting(store, "a")]
+
+        connection.open()
+        parts = [{"type": "text", "text": "two"}]
+        put_back(
+            creature,
+            [
+                {"id": "p1", "content": "one", "boot_id": "before", "ts": 1.0},
+                {"id": "p2", "content": parts, "boot_id": "before", "ts": 1.0},
+            ],
+            send=False,
+        )
+        await wait_until(lambda: len(on_disk()) == 2)
+        assert shown() == ["one", "two"] and _said(creature) == []
+
+        connection.handle({"type": "input_cancel", "target": "a", "event_id": "p1"})
+        connection.handle({"type": "input_send", "target": "a", "event_id": "p1"})
+        # Two clicks, or two pages, send it once.
+        for _ in range(2):
+            connection.handle({"type": "input_send", "target": "a", "event_id": "p2"})
+        await wait_until(lambda: _said(creature) == [parts])
+        await wait_until(lambda: not creature.agent.is_processing)
+        await wait_until(lambda: on_disk() == [])
+        assert shown() == [] and _said(creature) == [parts]
+        kinds = [(f["type"], f.get("status"), f.get("event_id")) for f in frames]
+        assert ("input_cancel_ack", "cancelled", "p1") in kinds
+        assert ("user_input", None, "p2") in kinds
+        await connection.close()
     finally:
         await engine.shutdown()

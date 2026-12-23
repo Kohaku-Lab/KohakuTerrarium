@@ -99,6 +99,10 @@ inserts, so several cancelled messages stack in the order they were cancelled.
 The text is put back only when the cancellation is confirmed; a message that
 was already sent is not returned.
 
+A message still queued when KT stops or crashes is sent once KT has brought the
+session back. When you open the session yourself instead, the message stands above
+the input as **not sent**: send it or take it back.
+
 ## Persistence
 
 The chat-internal split tree is per-scope (one creature / terrarium

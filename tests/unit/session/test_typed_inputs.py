@@ -65,3 +65,24 @@ def test_a_closing_server_keeps_what_its_creatures_drop(store):
     rs.mark_shutdown(store)
     ti.settle(store, "a", "p1")
     assert _waiting(store) == [("p1", "hello")]
+
+
+def test_an_unsent_one_stays_through_every_process_until_it_is_sent(store, monkeypatch):
+    ti.take(store, "a", _typed("p1"))
+    ti.take(store, "a", _typed("p2", "and this"))
+    for boot in ("two", "three"):
+        monkeypatch.setattr(rs, "BOOT_ID", boot)
+        left = ti.left_waiting(store, "a")
+        rs.set_lifecycle(store, live=True)
+        for one in left:
+            ti.leave_unsent(store, "a", one)
+        # What is typed meanwhile does not push it out.
+        ti.take(store, "a", _typed(f"new-{boot}"))
+        ti.settle(store, "a", f"new-{boot}")
+        assert _waiting(store) == [("p1", "hello"), ("p2", "and this")]
+    assert all(one["unsent"] for one in ti.left_waiting(store, "a"))
+    # One is sent, the other taken back.
+    ti.take(store, "a", _typed("p1"))
+    ti.settle(store, "a", "p2")
+    (sent,) = ti.left_waiting(store, "a")
+    assert sent["id"] == "p1" and not sent.get("unsent")

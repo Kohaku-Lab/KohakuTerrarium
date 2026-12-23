@@ -14,10 +14,12 @@
             <span class="text-warm-500 dark:text-warm-400 truncate flex-1">{{ qm.content }}</span>
             <span v-if="qm.undelivered" class="text-coral text-xs shrink-0" :title="it('machine.undeliveredHint', { machine: qm.waitsFor })" data-test="queue-undelivered">{{ it("machine.undelivered") }}</span>
             <span v-else-if="qm.waitsFor" class="text-warm-500 dark:text-warm-400 text-xs shrink-0" :title="it('machine.waitsForHint', { machine: qm.waitsFor })" data-test="queue-waits">{{ it("machine.waitsFor", { machine: qm.waitsFor, time: momentLabel(qm.waitsSince, locale) }) }}</span>
+            <span v-else-if="qm.unsent" class="text-coral text-xs shrink-0" :title="it('chat.unsentHint')" data-test="queue-unsent">{{ it("chat.unsent") }}</span>
             <span v-else class="text-warm-300 dark:text-warm-600 text-xs shrink-0">{{ it("chat.queued") }}</span>
-            <button v-if="reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey, { sendNow: true })" />
+            <button v-if="qm.unsent && reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.unsentSend')" :aria-label="it('chat.unsentSend')" :disabled="qm.cancelling" data-test="queue-send-unsent" @click="chat.sendUnsentMessage(tabKey, qm.eventId)" />
+            <button v-else-if="reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey, { sendNow: true })" />
             <button v-if="!qm.locked && reachable(qm)" class="i-carbon-edit text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueEdit')" :disabled="qm.cancelling" @click="startEdit(qm)" />
-            <button v-if="qm.waitsFor || reachable(qm)" class="i-carbon-close text-warm-400 hover:text-coral text-sm shrink-0" :title="it(qm.waitsFor ? 'machine.takeBack' : 'chat.queueCancel')" :disabled="qm.cancelling" @click="cancelQueued(qm)" />
+            <button v-if="qm.waitsFor || reachable(qm)" class="i-carbon-close text-warm-400 hover:text-coral text-sm shrink-0" :title="it(qm.waitsFor || qm.unsent ? 'machine.takeBack' : 'chat.queueCancel')" :disabled="qm.cancelling" @click="cancelQueued(qm)" />
           </template>
         </div>
       </template>

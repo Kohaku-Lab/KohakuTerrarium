@@ -29,6 +29,7 @@ from kohakuterrarium.studio.sessions import summary as _summary
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_run_classes,
+    read_waiting_inputs,
 )
 from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
@@ -127,8 +128,8 @@ async def _resume(
     """Adopt a saved session; no id that it gives is one of ``apart``."""
     engine = as_engine(service)
     file = Path(path)
-    classes = (
-        await asyncio.to_thread(_read_classes_or_empty, file) if restore_runs else {}
+    classes, inputs = (
+        await asyncio.to_thread(_read_runs, file) if restore_runs else ({}, {})
     )
     options: dict[str, Any] = {}
     if closed_members:
@@ -171,8 +172,10 @@ async def _resume(
         await asyncio.to_thread(_index_hooks.attach, sid, store, index_dir)
     _live.track(engine)
     _summary.track(engine)
-    if classes:
-        await apply_run_classes(engine, sid, classes, nudge=False)
+    if classes or inputs:
+        await apply_run_classes(
+            engine, sid, classes, nudge=False, inputs=inputs, send_inputs=False
+        )
 
     logger.info(
         "Resumed session registered with studio",
@@ -195,10 +198,13 @@ def _take_from_worker(store: SessionStore) -> None:
     store.meta.pop("cluster_members", None)
 
 
-def _read_classes_or_empty(path: Path) -> dict[str, str]:
-    """Run classes of a session file; ``{}`` when it has none or cannot be read (requires blocking)."""
+def _read_runs(path: Path) -> tuple[dict[str, str], dict[str, list[dict]]]:
+    """Run classes and waiting inputs of a session file (requires blocking).
+
+    Both are empty when it cannot be read.
+    """
     try:
-        return read_run_classes(path)
+        return read_run_classes(path), read_waiting_inputs(path)
     except (
         Exception
     ) as exc:  # noqa: BLE001 - resume proceeds with every creature running
@@ -207,7 +213,7 @@ def _read_classes_or_empty(path: Path) -> dict[str, str]:
             path=str(path),
             error=str(exc),
         )
-        return {}
+        return {}, {}
 
 
 def _drop_replay_history(engine, sid: str) -> None:

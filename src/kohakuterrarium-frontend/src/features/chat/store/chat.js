@@ -57,7 +57,7 @@ import { ensureBuiltinWidgetRenderers } from "@/features/chat/widgets/builtin"
 import { legacyKindOf, widgetFromMessage } from "@/features/chat/widgets/widgetModel"
 import { helloRenderers, watchHelloRenderers } from "@/ext/kinds/widgets"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
-import { asShown } from "@/features/chat/store/inbound/inboundMessage"
+import { asShown, isRestartNote, RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { syncQueuedMessages } from "@/features/chat/store/inbound/waitingEvents"
 import { openSocket } from "@/platform/ws/wsUrl"
 
@@ -656,6 +656,20 @@ function toolResultPayload(result, data = {}) {
     result,
     resultParts: parts ? markRaw(parts) : parts,
     resultMeta: resultMeta ? markRaw(resultMeta) : resultMeta,
+  }
+}
+
+function _restartRow(evt, id) {
+  return {
+    id,
+    role: "trigger",
+    content: "",
+    triggerContent: normalizeMessageContent(evt.content).content || "",
+    triggerName: RESTARTED,
+    triggerUiName: "",
+    channel: "",
+    sender: "",
+    timestamp: "",
   }
 }
 
@@ -1503,6 +1517,12 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         continue
       }
       cur = null
+      if (isRestartNote(evt)) {
+        const note = _restartRow(evt, stableId("h_"))
+        pushKeyed(note, evt)
+        if (key) _seenUserRender.set(key, note)
+        continue
+      }
       const normalized = normalizeMessageContent(evt.content)
       const userMessage = {
         id: stableId("h_"),
@@ -2153,7 +2173,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     const ti = evt?.turn_index
     const bi = evt?.branch_id
     if (typeof ti !== "number") continue
-    if (evt.type === "user_input" || evt.type === "user_message") {
+    if ((evt.type === "user_input" || evt.type === "user_message") && !isRestartNote(evt)) {
       const key = `${ti}/${bi}`
       if (seenUserKey.has(key)) continue
       seenUserKey.add(key)
@@ -4430,6 +4450,12 @@ const _chatStoreOptions = {
       }
     },
 
+    /** Send a message that a restart left unsent. */
+    sendUnsentMessage(tab, eventId) {
+      if (this._ws?.readyState !== WebSocket.OPEN) return
+      this._ws.send(JSON.stringify({ type: "input_send", target: tab, event_id: eventId }))
+    },
+
     /**
      * Cancel a still-queued mid-turn message by id (UXI-08a). Marks the
      * entry cancelling and lets the ``input_cancel_ack`` remove it; with no
@@ -4730,7 +4756,9 @@ const _chatStoreOptions = {
         // the agent's flush-after-interrupt) will pick those messages
         // up as fresh inputs.
         const queued = source ? this.queuedMessagesByTab[source] || [] : []
-        const confirmed = queued.filter((msg) => msg.backendQueued).map((msg) => msg.eventId)
+        const confirmed = queued
+          .filter((msg) => msg.backendQueued && !msg.unsent)
+          .map((msg) => msg.eventId)
         if (source && confirmed.length) {
           this._queuedFollowUpByTab[source] = { ids: confirmed, holding: false }
         }
@@ -6782,12 +6810,14 @@ const _chatStoreOptions = {
       const rows = this.messagesByTab[source]
       const queue = this.queuedMessagesByTab[source] || []
       const queuedIndex = this._inputEchoMatch(queue, data, true)
-      if (queuedIndex >= 0 && (!queue[queuedIndex].waitsFor || this.processingByTab[source])) {
-        Object.assign(queue[queuedIndex], normalized, { _inputEchoConfirmed: true })
-        delete queue[queuedIndex].waitsFor
+      const row = queue[queuedIndex]
+      if (row && (!(row.waitsFor || row.unsent) || this.processingByTab[source])) {
+        Object.assign(row, normalized, { _inputEchoConfirmed: true })
+        delete row.waitsFor
+        delete row.unsent
         return
       }
-      // What waited for a machine that is back starts a turn at once.
+      // What waited for a machine that is back, or for the user, starts a turn at once.
       if (queuedIndex >= 0) queue.splice(queuedIndex, 1)
       const idx = this._inputEchoMatch(rows, data)
       const fields = {
@@ -6924,16 +6954,18 @@ const _chatStoreOptions = {
 
     /** Move queued messages for ``source`` from its hold queue into the
      *  main message list. Other tabs' queues are untouched — they each
-     *  flush on their own ``processing_start``. What waits for a machine stays. */
+     *  flush on their own ``processing_start``. What waits for a machine, and what
+     *  was not sent, stays. */
     _promoteQueuedMessages(source) {
       if (!source) return
       const queue = this.queuedMessagesByTab[source]
       if (!queue || !queue.length) return
       const msgs = this.messagesByTab[source]
       if (!msgs) return
-      const waits = queue.filter((msg) => msg.waitsFor)
+      const stays = (msg) => msg.waitsFor || msg.unsent
+      const waits = queue.filter(stays)
       for (const msg of queue) {
-        if (msg.waitsFor) continue
+        if (stays(msg)) continue
         delete msg.queued
         delete msg.queuedTab
         const existing = msg.eventId

@@ -1,10 +1,11 @@
 """What was typed to a creature, on disk until its event log holds it.
 
 ``state["typed:<agent>"]`` = {taken: ids an input was sent under, waiting: [{id,
-content, branch_view?, boot_id, ts}]}. The ``state`` table writes straight to SQLite,
+content, branch_view?, boot_id, ts, unsent?}]}. The ``state`` table writes straight to SQLite,
 so both survive a killed process: an input that waited for its turn is put back by
-the next process, and one that is sent again is known. All functions read and write
-the file (require blocking).
+the next process, and one that is sent again is known. An ``unsent`` one stays until
+the user sends it or takes it back. All functions read and write the file (require
+blocking).
 """
 
 import time
@@ -29,6 +30,10 @@ def _write(store: Any, agent: str, record: dict[str, list]) -> None:
     store.state[f"{TYPED_PREFIX}{agent}"] = record
 
 
+def _without(waiting: list[dict[str, Any]], input_id: str) -> list[dict[str, Any]]:
+    return [one for one in waiting if one["id"] != input_id]
+
+
 def take(
     store: Any,
     agent: str,
@@ -40,7 +45,7 @@ def take(
     """Note an input; False when the one ``sent_as`` was taken before.
 
     ``entry`` is ``None`` for one that is not to be put back. Of the earlier ones
-    only those of this process that are ``queued`` or recent stay.
+    only those of this process that are ``queued`` or recent stay, and the unsent ones.
     """
     record = _read(store, agent)
     if sent_as:
@@ -51,10 +56,12 @@ def take(
     record["waiting"] = [
         one
         for one in record["waiting"]
-        if one["boot_id"] == run_state.BOOT_ID
+        if one.get("unsent")
+        or one["boot_id"] == run_state.BOOT_ID
         and (one["id"] in queued or now - one["ts"] < SURELY_LOGGED)
     ]
     if entry is not None:
+        record["waiting"] = _without(record["waiting"], entry["id"])
         entry = {**entry, "boot_id": run_state.BOOT_ID, "ts": now}
         record["waiting"].append(entry)
     _write(store, agent, record)
@@ -66,9 +73,17 @@ def settle(store: Any, agent: str, input_id: str) -> None:
     if run_state.is_frozen(store):
         return
     record = _read(store, agent)
-    left = [one for one in record["waiting"] if one["id"] != input_id]
+    left = _without(record["waiting"], input_id)
     if len(left) != len(record["waiting"]):
         _write(store, agent, {**record, "waiting": left})
+
+
+def leave_unsent(store: Any, agent: str, entry: dict[str, Any]) -> None:
+    """Keep an input of an earlier process until the user decides about it."""
+    record = _read(store, agent)
+    others = _without(record["waiting"], entry["id"])
+    record["waiting"] = [*others, {**entry, "unsent": True}]
+    _write(store, agent, record)
 
 
 def change(store: Any, agent: str, input_id: str, content: Any) -> None:
@@ -81,10 +96,12 @@ def change(store: Any, agent: str, input_id: str, content: Any) -> None:
 
 
 def left_waiting(store: Any, agent: str) -> list[dict[str, Any]]:
-    """The inputs the last process that hosted ``agent`` took and gave to no turn."""
+    """What the last process that hosted ``agent`` took and gave to no turn, or left unsent."""
     boot_id = run_state.read_lifecycle(store).get("boot_id")
     waiting = [
-        one for one in _read(store, agent)["waiting"] if one["boot_id"] == boot_id
+        one
+        for one in _read(store, agent)["waiting"]
+        if one.get("unsent") or one["boot_id"] == boot_id
     ]
     if not waiting:
         return []
@@ -95,4 +112,11 @@ def left_waiting(store: Any, agent: str) -> list[dict[str, Any]]:
     return [one for one in waiting if one["id"] not in logged]
 
 
-__all__ = ["TYPED_PREFIX", "change", "left_waiting", "settle", "take"]
+__all__ = [
+    "TYPED_PREFIX",
+    "change",
+    "leave_unsent",
+    "left_waiting",
+    "settle",
+    "take",
+]

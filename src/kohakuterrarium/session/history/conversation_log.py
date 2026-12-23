@@ -32,7 +32,7 @@ _SOURCES = {
     "programmatic": "programmatic",
 }
 # Folded input that no user wrote is recorded with the type of its event.
-_NOT_FROM_USER = frozenset({"trigger", "creature_output", "timer", "idle"})
+_NOT_FROM_USER = frozenset({"trigger", "creature_output", "timer", "idle", "resume"})
 # Arguments that say what a call is about, the most telling one first.
 _MAIN_ARGUMENTS = (
     "command",

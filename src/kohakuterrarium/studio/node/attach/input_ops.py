@@ -196,12 +196,19 @@ async def _process_input(
     return True
 
 
-def put_back(creature: Any, inputs: list[dict[str, Any]]) -> None:
-    """Give a restored creature the inputs that waited when its last process ended."""
+def put_back(creature: Any, inputs: list[dict[str, Any]], *, send: bool) -> None:
+    """Give a restored creature the inputs that waited when its last process ended.
+
+    Without ``send`` they stand in its chat as not sent, like those that already did.
+    """
 
     async def one(entry: dict[str, Any]) -> None:
         kept = KeptInput(creature, entry["id"])
         kept.entry = {key: entry.get(key) for key in ("content", "branch_view")}
+        if not send or entry.get("unsent"):
+            creature.agent.hold_unsent({"id": entry["id"], "content": entry["content"]})
+            await kept.leave_unsent()
+            return
         await kept.take()
         ran = await _process_input(
             creature.agent,

@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { waitingRows } from "@/features/chat/store/inbound/waitingEvents"
 
@@ -149,5 +149,51 @@ describe("chat store: events that wait for a creature", () => {
     chat.messagesByTab.bob = [{ id: "u", role: "user", content: "hi", eventId: "c_1" }]
     chat._onMessage(frame("event_queue", { waiting: [waiting("user", "c_1", "hi")] }))
     expect(shown()).toEqual([])
+  })
+})
+
+describe("chat store: messages a restart left unsent", () => {
+  const left = (extra = {}) =>
+    chat._onMessage(
+      frame("event_queue", {
+        waiting: [waiting("user", "p1", "are you there", { editable: false, unsent: true })],
+        ...extra,
+      }),
+    )
+
+  it("stand in the queue through other turns until the user sends them", () => {
+    left()
+    expect(shown()).toMatchObject([{ content: "are you there", unsent: true, locked: true }])
+    chat._onMessage({ type: "processing_start", source: "bob" })
+    chat._onMessage(frame("interrupt"))
+    chat._onMessage({ type: "processing_end", source: "bob" })
+    expect(chat.messagesByTab.bob.filter((m) => m.role === "user")).toEqual([])
+    expect(shown()).toHaveLength(1)
+
+    const send = vi.fn()
+    chat._ws = { readyState: WebSocket.OPEN, send }
+    chat.sendUnsentMessage("bob", "p1")
+    expect(JSON.parse(send.mock.calls[0][0])).toEqual({
+      type: "input_send",
+      target: "bob",
+      event_id: "p1",
+    })
+
+    // The answer: it was said, and waits no more.
+    chat.processingByTab.bob = false
+    chat._onMessage({ type: "user_input", source: "bob", content: "are you there", event_id: "p1" })
+    chat._onMessage(frame("event_queue", { waiting: [] }))
+    expect(shown()).toEqual([])
+    const said = chat.messagesByTab.bob.filter((m) => m.role === "user")
+    expect(said.map((m) => m.content)).toEqual(["are you there"])
+  })
+
+  it("wait like any other once they are sent behind a running turn", () => {
+    left()
+    chat.processingByTab.bob = true
+    chat._onMessage({ type: "user_input", source: "bob", content: "are you there", event_id: "p1" })
+    chat._onMessage(frame("event_queue", { waiting: [waiting("user", "p1", "are you there")] }))
+    expect(shown()).toHaveLength(1)
+    expect(shown()[0].unsent).toBeFalsy()
   })
 })

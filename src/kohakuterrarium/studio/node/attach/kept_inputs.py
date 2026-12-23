@@ -62,6 +62,11 @@ class KeptInput:
     async def change(self, content: Any) -> None:
         await self._on_disk(typed_inputs.change, self.input_id, content)
 
+    async def leave_unsent(self) -> None:
+        """Keep ``entry`` for the user to send or take back."""
+        entry = {"id": self.input_id, "boot_id": "", "ts": 0.0, **(self.entry or {})}
+        await self._on_disk(typed_inputs.leave_unsent, entry)
+
     async def _on_disk(
         self, act: Callable[..., Any], *args: Any, **options: Any
     ) -> Any:

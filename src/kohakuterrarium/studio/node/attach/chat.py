@@ -369,6 +369,8 @@ class ChatConnection:
             _handle_pending_op(
                 data, kind, self._engine, self._creature, self._session_id, self._sink
             )
+        elif kind == "input_send":
+            self._send_unsent(data)
 
     def _refuse(self, source: str, text: str, **fields: Any) -> None:
         self._sink.put_nowait(
@@ -393,6 +395,23 @@ class ChatConnection:
         with _taken.taking(key):
             if not self._take_input(data):
                 self._confirm(sent_as)
+
+    def _send_unsent(self, data: dict[str, Any]) -> None:
+        """Start an input that was left unsent; nothing when it is there no more."""
+        called = (data.get("target") or "").strip()
+        try:
+            agent = _resolve_target(
+                self._engine, self._creature, self._session_id, data
+            ).agent
+        except KeyError:
+            self._refuse(called, "Cannot send: target creature not found.")
+            return
+        entry = agent.take_unsent(str(data.get("event_id") or ""))
+        if entry is None:
+            return
+        frame = {"target": called, "event_id": entry["id"], "content": entry["content"]}
+        if not self._take_input(frame):
+            agent.hold_unsent(entry)
 
     def _confirm(self, sent_as: str) -> None:
         self._port.put_nowait({"type": INPUT_TAKEN, "id": sent_as})
