@@ -1,21 +1,32 @@
 /** What was typed and not sent, kept for each conversation of a session. */
 
+import { readKept, keepWork } from "@/platform/prefs/keptWork"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
 const PREFIX = "kt.chat.draft."
+// The unsaved edits of files and pages, by name.
+const UNSAVED = /^kt\..*\.drafts\./
 
 /** The draft key shared with `ChatPanel`, or "" without a session or conversation. */
 export function draftKeyFor(instanceId, tab) {
   return instanceId && tab ? `${PREFIX}${instanceId}.${tab}` : ""
 }
 
-/** Take the drafts of a session along to the one it goes on as, which keeps its own. */
+/**
+ * Take what this device keeps of a session along to the one it goes on as: what was
+ * typed and not sent or saved, where that one has none of its own, and what is open.
+ */
 export function moveDrafts(from, to) {
-  const old = `${PREFIX}${from}.`
-  for (const key of Object.keys(localStorage).filter((one) => one.startsWith(old))) {
-    const next = `${PREFIX}${to}.${key.slice(old.length)}`
-    if (readLocalPref(next)) continue
-    writeLocalPref(next, readLocalPref(key))
-    writeLocalPref(key, null)
+  const isOf = (key) => key.startsWith("kt.") && `${key}.`.includes(`.${from}.`)
+  for (const key of Object.keys(localStorage).filter(isOf)) {
+    const next = `${key}.`.replace(`.${from}.`, () => `.${to}.`).slice(0, -1)
+    if (UNSAVED.test(key)) {
+      const there = readKept(next, () => true)
+      for (const [name, entry] of Object.entries(readKept(key, () => true)))
+        if (!(name in there) && keepWork(next, name, entry)) keepWork(key, name, null)
+    } else if (!key.startsWith(PREFIX) || !readLocalPref(next)) {
+      writeLocalPref(next, readLocalPref(key))
+      writeLocalPref(key, null)
+    }
   }
 }
