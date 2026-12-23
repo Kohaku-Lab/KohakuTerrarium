@@ -136,6 +136,7 @@ TEXTS: dict[str, str] = {
     "view.host": "{host} の KT をセットアップしています。",
     "view.found": "このコンピューターで見つかったもの",
     "view.other": "ほかの方法",
+    "view.ways": "接続のしかた",
     "view.not_ready.title": "セットアップがまだ終わっていません",
     "view.not_ready.detail": "このサーバーの管理者が、まだモデルを接続していません。管理者に問い合わせてください。",
     "view.admin_first.title": "このサーバーにはまだ管理者がいません",

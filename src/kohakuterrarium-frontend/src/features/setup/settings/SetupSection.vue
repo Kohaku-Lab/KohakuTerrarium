@@ -2,7 +2,7 @@
   <div class="flex flex-col gap-6" data-test="setup-section">
     <p v-if="!view" class="m-0 text-sm" :class="setup.failed ? 'text-[var(--kg-ink-coral)]' : 'text-warm-500 dark:text-warm-400'">{{ t(setup.failed ? "setup.unreachable" : "common.loading") }}</p>
     <template v-else-if="view.audience === 'guest' || connecting">
-      <button v-if="view.audience !== 'guest'" type="button" class="kt-tap-around self-start flex items-center gap-1 bg-transparent border-none text-sm text-iolite" data-test="setup-section-back" @click="connecting = false"><span class="i-carbon-chevron-left" />{{ t("setup.section") }}</button>
+      <button v-if="view.audience !== 'guest'" type="button" class="kt-tap-around self-start flex items-center gap-1 bg-transparent border-none text-sm text-iolite" data-test="setup-section-back" @click="connecting = false"><span class="i-carbon-chevron-left" />{{ t("common.back") }}</button>
       <SetupScreen again class="!mx-0" />
     </template>
     <template v-else>

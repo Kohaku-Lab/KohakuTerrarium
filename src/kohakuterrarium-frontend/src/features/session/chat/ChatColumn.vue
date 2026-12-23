@@ -171,6 +171,7 @@ const processingLabel = computed(() => {
     const key = recovery.value === "waiting" ? "chat.processingRetry" : "chat.processingRecovery"
     return it(n ? `${key}Bg` : key, { n })
   }
+  if ((viewport.messages.value || []).some((message) => isOpenPrompt(message) && approvalOf(message))) return it("chat.processingAsk")
   const writing = toolArgsProgressLabel(toolArgs.value, it)
   if (writing) return writing
   if (streaming.value && n) return it("chat.processingStreamingBg", { n })

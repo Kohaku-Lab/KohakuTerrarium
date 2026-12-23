@@ -7,9 +7,9 @@
         <div class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden">
           <div v-for="source in part.sources" :key="source.id" :data-test="`setup-source-${source.id}`">
             <button type="button" :class="ROW" :disabled="disabled(source)" :aria-expanded="typed(source) ? open === source.id : undefined" @click="pick(source)">
-              <span :class="ICONS[source.kind] || 'i-carbon-password'" class="mt-0.5 shrink-0 text-lg text-iolite" aria-hidden="true" />
+              <span :class="[ICONS[source.kind] || 'i-carbon-password', disabled(source) ? 'text-warm-400' : 'text-iolite']" class="mt-0.5 shrink-0 text-lg" aria-hidden="true" />
               <span class="flex-1 min-w-0">
-                <span class="block text-sm font-medium text-warm-800 dark:text-warm-100">{{ source.title.text }}</span>
+                <span class="block text-sm font-medium" :class="disabled(source) ? 'text-warm-500 dark:text-warm-400' : 'text-warm-800 dark:text-warm-100'">{{ source.title.text }}</span>
                 <span class="block text-[13px] leading-5 text-warm-500 dark:text-warm-400 break-words"
                   ><component :is="i % 2 ? 'code' : 'span'" v-for="(piece, i) in source.detail.text.split('`')" :key="i">{{ piece }}</component></span
                 >

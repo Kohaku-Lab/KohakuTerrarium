@@ -545,6 +545,7 @@ export default {
   "chat.subagent.sendFailed": "消息发送失败。",
 
   "chat.processing": "KohakUwUing...",
+  "chat.processingAsk": "等你回答",
   "chat.bgResultTool": "后台工具结果已送达：{label}",
   "chat.bgResultSubagent": "后台子智能体结果已送达：{label}",
   "chat.bgResultMany": "{count} 个后台结果已送达",

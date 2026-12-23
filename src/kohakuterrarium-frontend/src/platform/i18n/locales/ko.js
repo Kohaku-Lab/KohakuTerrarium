@@ -466,6 +466,7 @@ export default {
   "chat.subagent.sendFailed": "메시지를 보내지 못했습니다.",
 
   "chat.processing": "KohakUwUing...",
+  "chat.processingAsk": "답변을 기다리는 중",
   "chat.bgResultTool": "백그라운드 도구 결과 도착: {label}",
   "chat.bgResultSubagent": "백그라운드 하위 에이전트 결과 도착: {label}",
   "chat.bgResultMany": "백그라운드 결과 {count}건 도착",

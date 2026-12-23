@@ -561,6 +561,7 @@ export default {
   "chat.subagent.backToRuns": "Saved runs",
   "chat.subagent.sendFailed": "Failed to send message.",
   "chat.processing": "KohakUwUing...",
+  "chat.processingAsk": "Waiting for your answer",
   "chat.bgResultTool": "background tool result delivered: {label}",
   "chat.bgResultSubagent": "background sub-agent result delivered: {label}",
   "chat.bgResultMany": ({ count }) =>

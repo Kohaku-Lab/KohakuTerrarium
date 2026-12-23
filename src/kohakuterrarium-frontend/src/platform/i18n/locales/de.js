@@ -1051,6 +1051,7 @@ export default {
   "chat.subagent.backToRuns": "Gespeicherte Läufe",
   "chat.subagent.sendFailed": "Die Nachricht konnte nicht gesendet werden.",
   "chat.processing": "KohakUwUing...",
+  "chat.processingAsk": "Wartet auf deine Antwort",
   "chat.bgResultTool": "Ergebnis eines Hintergrund-Werkzeugs eingetroffen: {label}",
   "chat.bgResultSubagent": "Ergebnis eines Hintergrund-Sub-Agenten eingetroffen: {label}",
   "chat.bgResultMany": ({ count }) =>
