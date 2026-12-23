@@ -20,6 +20,7 @@ from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.ws import changes as changes_mod
 from kohakuterrarium.api.ws.changes import Kind
+from kohakuterrarium.utils.file.look import once
 
 _ROUNDS = 4
 URL = "/ws/changes"
@@ -306,3 +307,23 @@ class TestAccounts:
                 stopped = alice.delete(f"/api/sessions/active/{session_id}")
                 assert stopped.status_code == 200, stopped.text
                 assert theirs.receive_json() == {"type": "alive"}
+
+
+async def test_readings_of_one_beat_share_one_look_and_the_next_beat_looks_again(
+    monkeypatch,
+):
+    looked, answers = [], []
+
+    async def read(caller, session_id):
+        answers.append(once("settings", lambda: looked.append(1) or len(looked)))
+        await asyncio.sleep(0)
+        return 0
+
+    monkeypatch.setattr(changes_mod, "KINDS", {"a": Kind(read), "b": Kind(read)})
+    watch = changes_mod.Watch(None)
+    watch.choose(["a", "b"])
+    await watch.settle()
+    assert answers == [1, 1]
+    watch.beat(1)
+    await watch.settle()
+    assert answers == [1, 1, 2, 2]
