@@ -44,7 +44,13 @@ export function cutGem({ tools, genes, prompts = 1 }, size) {
   return facets
 }
 
-export const gemMarkup = (spec, r, mark = () => '') =>
-  cutGem(spec, r)
-    .map((f) => `<path class="f s${f.s} ${mark(f.gene)}" data-gene="${f.gene}" d="${f.d}"/>`)
+/** SVG paths of a cut. `mark` names the classes of a facet; a marked facet lies on a plain one, so it can fade in. */
+export function gemMarkup(spec, r, mark = () => '') {
+  const path = (f, extra) => `<path class="f s${f.s}${extra && ` ${extra}`}" data-gene="${f.gene}" d="${f.d}"/>`
+  return cutGem(spec, r)
+    .map((f) => {
+      const extra = mark(f.gene)
+      return extra ? path(f, '') + path(f, extra) : path(f, '')
+    })
     .join('')
+}

@@ -240,7 +240,7 @@ export class World {
   /** How far a creature extends in a direction: its gem, or the name below it. */
   reach(ux, uy) {
     if (!this.labels || uy < 0.3) return this.r
-    return Math.max(this.r, Math.min((this.r + 34) / uy, 36 / Math.max(Math.abs(ux), 1e-3)))
+    return Math.max(this.r, Math.min((this.r + 41) / uy, 36 / Math.max(Math.abs(ux), 1e-3)))
   }
 
   /** The curve of an edge, cut where it meets its two ends. */
