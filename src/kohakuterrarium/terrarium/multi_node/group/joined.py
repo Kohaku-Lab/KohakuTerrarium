@@ -10,8 +10,11 @@ from kohakuterrarium.terrarium.graph.topology import (
     ChannelInfo,
     GraphTopology,
     TopologyState,
+    find_components,
 )
 from kohakuterrarium.terrarium.tools.context import GroupContext
+
+_TEAM = "team"
 
 
 @dataclass
@@ -21,6 +24,7 @@ class Member:
     creature_id: str
     name: str
     machine: str
+    graph_id: str
     status: str = ""
     is_privileged: bool = False
     is_guest: bool = False
@@ -28,6 +32,8 @@ class Member:
     former_names: list[str] = field(default_factory=list)
     former_ids: list[str] = field(default_factory=list)
     config: Mapping[str, str] = field(default_factory=dict)
+    #: What its own machine shows in its chat after the call.
+    cards: list[dict[str, Any]] = field(default_factory=list)
 
 
 def joined_context(
@@ -44,6 +50,7 @@ def joined_context(
             creature_id=one["creature_id"],
             name=one["name"],
             machine=part["machine"],
+            graph_id=part["graph_id"],
             status=one["status"],
             is_privileged=bool(one["is_privileged"]),
             is_guest=bool(one["is_guest"]),
@@ -57,10 +64,30 @@ def joined_context(
     }
     if caller_id not in members:
         return None
+    graph = joined_graph(parts)
+    topology = TopologyState(
+        graphs={graph.graph_id: graph},
+        creature_to_graph=dict.fromkeys(members, graph.graph_id),
+    )
+    engine = SimpleNamespace(_topology=topology, _creatures=members)
+    return GroupContext(engine=engine, caller=members[caller_id], graph=graph)
+
+
+def joined_graph(
+    parts: Iterable[Mapping[str, Any]], held: Mapping[str, str] | None = None
+) -> GraphTopology:
+    """The parts of a team as one connected graph.
+
+    What nothing but the team holds together gets a common member group. With
+    ``held``, the member groups of the graph from before a change, the graph falls
+    apart where the change cut it.
+    """
+    parts = list(parts)
     whole = join_parts(parts)
+    creatures = {one["creature_id"]: one for one in whole["creatures"]}
     graph = GraphTopology(
-        graph_id=min(part["graph_id"] for part in parts),
-        creature_ids=members.keys(),
+        graph_id=min((part["graph_id"] for part in parts), default=""),
+        creature_ids=creatures.keys(),
         channels={
             channel["name"]: ChannelInfo(
                 channel["name"],
@@ -73,18 +100,34 @@ def joined_context(
         listen_edges=_edges(whole["channels"], "listeners"),
         send_edges=_edges(whole["channels"], "senders"),
         parent_links={
-            cid: member.parent_creature_id
-            for cid, member in members.items()
-            if member.parent_creature_id
+            cid: one["parent_id"] for cid, one in creatures.items() if one["parent_id"]
         },
-        guests={cid for cid, member in members.items() if member.is_guest},
+        member_groups={
+            cid: one["member_group"]
+            for cid, one in creatures.items()
+            if one.get("member_group")
+        },
+        guests={cid for cid, one in creatures.items() if one["is_guest"]},
     )
-    topology = TopologyState(
-        graphs={graph.graph_id: graph},
-        creature_to_graph=dict.fromkeys(members, graph.graph_id),
-    )
-    engine = SimpleNamespace(_topology=topology, _creatures=members)
-    return GroupContext(engine=engine, caller=members[caller_id], graph=graph)
+    if held is None:
+        _hold_together(graph)
+    else:
+        graph.member_groups |= {c: k for c, k in held.items() if c in creatures}
+    return graph
+
+
+def _hold_together(graph: GraphTopology) -> None:
+    """Put one creature of each loose piece, and who is grouped with it, in one group."""
+    pieces = find_components(graph)
+    if len(pieces) < 2:
+        return
+    groups = graph.member_groups
+    ends = [min(p, key=lambda cid: cid in graph.guests) for p in pieces]
+    joined = {groups[end] for end in ends if end in groups}
+    for cid, key in groups.items():
+        if key in joined:
+            groups[cid] = _TEAM
+    groups |= dict.fromkeys(ends, _TEAM)
 
 
 def _edges(channels: list[dict[str, Any]], role: str) -> dict[str, set[str]]:
@@ -95,4 +138,4 @@ def _edges(channels: list[dict[str, Any]], role: str) -> dict[str, set[str]]:
     return edges
 
 
-__all__ = ["Member", "joined_context"]
+__all__ = ["Member", "joined_context", "joined_graph"]

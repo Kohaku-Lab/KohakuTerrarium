@@ -472,7 +472,8 @@ again by itself. Until then the host remembers what it runs:
 - A team that spans it is a team again as soon as it is back.
 - What was recorded meanwhile is sent to the host's mirror.
 - `group_status` still lists its creatures, as they were known last and with
-  the time it left.
+  the time it left. The other group tools change nothing that needs it, and say
+  so.
 - Channel messages, `group_send` messages and wired outputs for its creatures
   wait on the sender's machine and arrive in order, each once, when it is back.
   After an hour they are given up, and the creature that sent a message is

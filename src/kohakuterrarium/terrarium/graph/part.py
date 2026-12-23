@@ -18,7 +18,7 @@ logger = get_logger(__name__)
 def graph_part(engine: "Terrarium", graph: GraphTopology) -> dict[str, Any]:
     """The creatures, channels and output wires of ``graph`` in this process."""
     creatures = [
-        _member(engine._creatures[cid])
+        _member(engine._creatures[cid]) | {"member_group": graph.member_groups.get(cid)}
         for cid in graph.creature_ids
         if cid in engine._creatures
     ]

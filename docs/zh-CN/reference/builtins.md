@@ -224,7 +224,8 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 以及它们再生成的 Creature。
 [特权节点](../concepts/glossary.md#privileged-node--特权节点)则用在整张图上，其他特权
 节点除外。完整规则见
-[特权节点](../concepts/multi-agent/privileged-node.md#谁可以做什么)。
+[特权节点](../concepts/multi-agent/privileged-node.md#谁可以做什么)。其他机器上的成员
+也适用；离线的机器不会被变更。
 
 - **`send_channel`**：把消息广播到呼叫者已接线为 send 的频道。
   参数：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。

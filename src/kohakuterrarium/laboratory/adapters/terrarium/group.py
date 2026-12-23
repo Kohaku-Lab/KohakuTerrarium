@@ -13,12 +13,14 @@ from kohakuterrarium.laboratory._internal.app.app import (
 from kohakuterrarium.laboratory._internal.client import (
     RequestFailedError,
     RequestRefusedError,
+    RequestTimeoutError,
     ServiceNotAvailableError,
 )
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
 from kohakuterrarium.laboratory.protocols import LabNode
-from kohakuterrarium.terrarium.tools.across import SentDirect
+from kohakuterrarium.modules.tool.base import ToolResult
+from kohakuterrarium.terrarium.tools.across import DrivesElsewhere, SentDirect
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -30,10 +32,18 @@ logger = get_logger(__name__)
 NAMESPACE = "terrarium.group"
 _PARTS = "parts"
 _SEND = "send"
+_ACT = "act"
+_DRIVES = "drives"
 _NOT_THERE = "not_there"
 
 REQUEST_SECONDS = 15.0
+# A change may stop a creature on another machine and wait for a change before it.
+CHANGE_SECONDS = 120.0
 _QUOTED_CHARS = 200
+_UNSURE = (
+    "the host stopped answering, so it is not known whether this was done; "
+    "group_status shows it once the host is back"
+)
 
 
 class TerrariumGroupHostAdapter:
@@ -62,6 +72,14 @@ class TerrariumGroupHostAdapter:
                         to=body["to"],
                         message=body["message"],
                         message_id=body["message_id"],
+                    )
+                case "act" | "drives":
+                    run = self._group.act if msg.type == _ACT else self._group.drives
+                    return await run(
+                        msg.sender_node,
+                        creature_id=body["creature_id"],
+                        tool=body["tool"],
+                        args=body["args"],
                     )
         except PermissionError as exc:
             return error_body(_NOT_THERE, str(exc))
@@ -122,13 +140,69 @@ class TerrariumGroupAdapter:
             return SentDirect(to, direct.message_id, held_for=machine)
         return SentDirect(direct.target_id, direct.message_id)
 
-    async def _ask(self, type_: str, body: dict[str, Any]) -> dict[str, Any]:
+    async def act(
+        self, caller: Any, tool: str, args: dict[str, Any]
+    ) -> ToolResult | None:
+        answer = await self._change(_ACT, caller, tool, args)
+        if answer is None:
+            return None
+        failed = answer.get("error")
+        return ToolResult(
+            output=answer.get("output") or "",
+            error=failed["message"] if isinstance(failed, dict) else failed,
+            exit_code=None if failed else 0,
+        )
+
+    async def drives(
+        self, caller: Any, tool: str, args: dict[str, Any]
+    ) -> DrivesElsewhere | None:
+        answer = await self._change(_DRIVES, caller, tool, args)
+        if answer is None:
+            return None
+        if "answers" not in answer:
+            return DrivesElsewhere([], [], [answer["error"]["message"]])
+        answers = answer["answers"]
+        return DrivesElsewhere(
+            results=[
+                ToolResult(
+                    output=one.get("output") or "",
+                    error=one.get("error"),
+                    exit_code=None if one.get("error") else 0,
+                    metadata=one.get("metadata") or {},
+                )
+                for one in answers
+            ],
+            cards=[card for one in answers for card in one.get("cards") or ()],
+            missing=answer["missing"],
+        )
+
+    async def _change(
+        self, type_: str, caller: Any, tool: str, args: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        """The host's answer; None only when nothing can have been changed."""
+        if not self._node.link:
+            return None
+        body = {"creature_id": caller.creature_id, "tool": tool, "args": args}
+        try:
+            return await self._ask(type_, body, CHANGE_SECONDS)
+        except (RequestRefusedError, ServiceNotAvailableError) as exc:
+            logger.info("the host does not run group tools now", reason=str(exc))
+            return None
+        except RequestFailedError as exc:
+            return error_body("failed", f"the host failed: {exc}")
+        except RequestTimeoutError as exc:
+            logger.warning("no answer from the host", tool=tool, reason=str(exc))
+            return error_body("no_answer", _UNSURE)
+
+    async def _ask(
+        self, type_: str, body: dict[str, Any], seconds: float = REQUEST_SECONDS
+    ) -> dict[str, Any]:
         return await self._node.request(
             to_node=HOST_NODE_ID,
             namespace=NAMESPACE,
             type=type_,
             body=body,
-            timeout=REQUEST_SECONDS,
+            timeout=seconds,
         )
 
     async def _deliver(self, _key: Any, direct: _Direct) -> Delivery:
