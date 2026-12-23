@@ -316,6 +316,7 @@ export default {
   "software.rollbackFailed": "无法回滚。",
   "software.rolledBack": "已回退到 {version}。重启应用后生效。",
   "software.progress.starting": "正在开始…",
+  "software.progress.lost": "连接中断，无法再显示进度。请重新加载页面，查看当前安装的版本。",
   "software.progress.working": "处理中…",
   "software.restart": "退出并重新启动应用以使用新版本。",
   "software.build": "构建 {id}",

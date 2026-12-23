@@ -1221,6 +1221,8 @@ export default {
   "software.rollbackFailed": "Das Zurücksetzen ist fehlgeschlagen.",
   "software.rolledBack": "Zurück auf {version}. Starte die App neu, um sie zu nutzen.",
   "software.progress.starting": "Wird gestartet…",
+  "software.progress.lost":
+    "Die Verbindung ist abgebrochen, der Fortschritt wird nicht mehr angezeigt. Lade die Seite neu, um die installierte Version zu sehen.",
   "software.progress.working": "Wird ausgeführt…",
   "software.restart": "Beende die App und starte sie neu, um die neue Version zu nutzen.",
   "software.build": "Build {id}",

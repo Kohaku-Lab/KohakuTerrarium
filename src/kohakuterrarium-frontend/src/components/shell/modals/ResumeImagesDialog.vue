@@ -1,5 +1,5 @@
 <template>
-  <LaterDialog :model-value="Boolean(report)" :title="t('resumeImages.title')" width="560px" :close-on-click-modal="false" :close-on-press-escape="false" :show-close="false">
+  <LaterDialog :model-value="Boolean(report)" :title="t('resumeImages.title')" width="560px" :close-on-click-modal="false" @update:model-value="finish('cancel')">
     <div v-if="report" class="space-y-3 text-sm text-warm-600 dark:text-warm-300">
       <p>{{ t("resumeImages.summary", report) }}</p>
       <p v-if="report.node">{{ t("resumeImages.worker", report) }}</p>
@@ -34,6 +34,7 @@ const canRepair = computed(() => Boolean(report.value?.confirmation) && report.v
 let pending = null
 let uninstall = null
 
+/** Give the answer; closing the window is `cancel`, which resumes nothing. */
 function finish(action) {
   const resolve = pending
   pending = null

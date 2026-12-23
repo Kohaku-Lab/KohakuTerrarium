@@ -175,7 +175,7 @@ export function useAppUpdate() {
       status: null,
       restartRequired: false,
     })
-    stream = appUpdateAPI.openProgressStream({
+    const opened = appUpdateAPI.openProgressStream({
       onFrame(frame) {
         if (frame.phase) progress.phase = frame.phase
         if (typeof frame.percent === "number") progress.percent = frame.percent
@@ -189,9 +189,14 @@ export function useAppUpdate() {
             .catch(() => {})
       },
       onClose() {
+        if (stream !== opened) return
         stream = null
+        if (progress.status) return
+        progress.status = "lost"
+        progress.message = t("software.progress.lost")
       },
     })
+    stream = opened
   }
 
   async function rollBack() {

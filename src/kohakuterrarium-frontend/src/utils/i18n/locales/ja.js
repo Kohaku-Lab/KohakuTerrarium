@@ -1572,6 +1572,8 @@ export default {
   "software.rollbackFailed": "元に戻せませんでした。",
   "software.rolledBack": "{version} に戻しました。アプリを再起動すると使えます。",
   "software.progress.starting": "開始しています…",
+  "software.progress.lost":
+    "接続が切れたため、進み具合を表示できません。ページを再読み込みして、インストール済みのバージョンを確認してください。",
   "software.progress.working": "処理中…",
   "software.restart": "新しいバージョンを使うには、アプリを終了して起動し直してください。",
   "software.build": "ビルド {id}",
