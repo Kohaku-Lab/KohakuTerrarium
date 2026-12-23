@@ -55,6 +55,11 @@ from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.registry import meta_for
+from kohakuterrarium.studio.sessions.rejoined import learn_sessions
+from kohakuterrarium.studio.sessions.remote_meta import (
+    refresh_all_remote_creature_meta,
+)
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
@@ -1008,6 +1013,43 @@ class TestWorkerSessionResume:
         assert workers["w1"][1].get_creature(alpha).is_running
         assert service._home[alpha] == "w1"
         await say("w1", "third")
+
+        # A session that runs is renamed like any other; its creature is not.
+        async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
+            await http.put(
+                f"/sessions/{stays.session_id}/title", json={"title": "Nightly run"}
+            )
+        assert lifecycle.get_session(service, stays.session_id).name == "Nightly run"
+
+        # A host that starts again learns what its workers run when they join.
+        await refresh_all_remote_creature_meta(meta_for(service), service)
+        service.demux.detach()
+        again = MultiNodeTerrariumService(
+            host=cluster.host, coordination_engine=service.coordination_engine
+        )
+        again._record.saved_owner = mirror.owner_of
+        again._record.saved_title = mirror.title_of
+
+        def shown(host):
+            told = {}
+            for row in lifecycle.list_sessions(host):
+                one = lifecycle.get_session(host, row.session_id)
+                [creature] = one.creatures
+                told[row.session_id] = (row.name, row.node_id) + tuple(
+                    creature[key] for key in ("creature_id", "name", "is_privileged")
+                )
+            return told
+
+        assert shown(again) == {}
+        for node in workers:
+            again.add_remote(node)
+            await learn_sessions(again, node)
+        assert shown(again) == shown(service)
+        assert shown(again)[graph_id][:2] == ("Meeting notes", "w1")
+        for graph, meta in meta_for(service).items():
+            for key in ("remote_session_path", "conversation_id"):
+                assert meta_for(again)[graph][key] == meta[key] != ""
+            assert meta["pwd"] in ("", meta_for(again)[graph]["pwd"])
 
     async def _same_recipe_twice(self, cluster, tmp_path, monkeypatch):
         service, workers = cluster.service, cluster.workers

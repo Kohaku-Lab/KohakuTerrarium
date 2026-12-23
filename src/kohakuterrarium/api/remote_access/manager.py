@@ -229,7 +229,7 @@ class RemoteAccess:
                 return {
                     "id": request.id,
                     "number": request.number,
-                    "device": request.agent,
+                    "device": request.device,
                     "page": request.page or None,
                     "seconds_left": desk.seconds_left(),
                 }

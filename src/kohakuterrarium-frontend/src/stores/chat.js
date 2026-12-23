@@ -3727,7 +3727,7 @@ const _chatStoreOptions = {
     /** Take in that the creature of `tab` works on `jobs` (`{id: {name, type,
      *  startedAt}}`), for a tab nothing was heard of since the chat opened. */
     noteWork(tab, jobs) {
-      if (tab in this.processingByTab) return
+      if (tab in this.processingByTab || this.awayMachine) return
       this.processingByTab[tab] = true
       this._reconcileRunningJobs(tab, jobs)
     },
@@ -7843,6 +7843,8 @@ const _chatStoreOptions = {
     },
 
     _publishWorkSnapshot(tab, processing = this.processingByTab[tab]) {
+      // Whether a creature works is not known while its machine is away.
+      if (this.awayMachine) processing = this.processingByTab[tab] = false
       this.attentionByTab[tab] = {
         ...(this.attentionByTab[tab] || createAttentionState()),
         processing: processing === true,

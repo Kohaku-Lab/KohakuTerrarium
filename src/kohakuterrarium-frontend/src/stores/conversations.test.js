@@ -56,6 +56,17 @@ describe("conversations store", () => {
     await store.fetchAll()
     expect(title.label.value).toBe("Later")
   })
+  it("names the session of a machine that is away like any other", async () => {
+    const store = useConversationsStore()
+    const title = useSessionTitle({ target: () => "graph_1" })
+    const row = { id: "c", runtime_id: null, saved_name: "graph_1", config_name: "notes" }
+    sessionAPI.listOpen.mockResolvedValue([{ ...row, title: "" }])
+    await store.fetchAll()
+    expect(title.label.value).toBe("notes")
+    sessionAPI.listOpen.mockResolvedValue([{ ...row, title: "Meeting notes" }])
+    await store.fetchAll()
+    expect(title.label.value).toBe("Meeting notes")
+  })
   it("knows once the server was asked, also when that failed, and forgets it with another server", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {})
     const store = useConversationsStore()

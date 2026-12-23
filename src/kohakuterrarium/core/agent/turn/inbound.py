@@ -18,7 +18,7 @@ logger = get_logger(__name__)
 
 INBOUND_EVENT = "inbound_message"
 # Events that add a message to a turn that is already open.
-_JOINED_EVENTS = frozenset({INBOUND_EVENT, "user_input_injected"})
+JOINED_EVENTS = frozenset({INBOUND_EVENT, "user_input_injected"})
 # These have records of their own.
 _RECORDED_TYPES = frozenset(
     {EventType.USER_INPUT, EventType.TOOL_COMPLETE, EventType.SUBAGENT_OUTPUT}
@@ -119,7 +119,7 @@ def carry_joined_messages(
     source, target = branches
     for event in store.get_events(agent_name):
         if (
-            event.get("type") in _JOINED_EVENTS
+            event.get("type") in JOINED_EVENTS
             and event.get("turn_index") == turn_index
             and event.get("branch_id") == source
         ):

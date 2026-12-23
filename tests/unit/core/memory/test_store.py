@@ -4,7 +4,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.core.memory.model import CODE, CREATURE, EARLIER, USER, NoteChange
+from kohakuterrarium.core.memory.model import (
+    CODE,
+    CREATURE,
+    EARLIER,
+    KEPT,
+    USER,
+    NoteChange,
+)
 from kohakuterrarium.core.memory.store import (
     NoteConflict,
     Notes,
@@ -234,3 +241,15 @@ def test_notes_of_an_agent_come_from_its_session():
     session = Session(key="k")
     assert notes_of(SimpleNamespace(session=session)) is session.scratchpad.notes
     assert notes_of(SimpleNamespace()) is None
+
+
+def test_a_change_of_a_kept_note_is_not_loaded_but_what_was_read_is():
+    notes = Notes()
+    kept = NoteChange(name="k", text="x", by=CREATURE, where=KEPT, id="kept:1:k")
+    notes.load([kept], [(kept.id, None)])
+    assert len(notes) == 0
+    assert notes.has_seen(kept) and notes.seen_ids() == [kept.id]
+    other = NoteChange(name="k", text="y", by=CREATURE, where=KEPT, id="kept:2:k")
+    assert not notes.has_seen(other), "kept words count as read only once read"
+    notes.mark_told([other], None)
+    assert notes.was_told(other) and not notes.was_read(other.id)

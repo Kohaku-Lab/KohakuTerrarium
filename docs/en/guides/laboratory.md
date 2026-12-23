@@ -480,8 +480,9 @@ ends, all of it is kept as a separate saved session, with the title of the sessi
 and the name of the worker (`Meeting notes (worker-1)`), which you can open and resume like any other. The two
 are never merged.
 
-The host remembers this until it is restarted. After a restart the saved
-session still says which worker it belongs to, so of two running copies the
+The host remembers this until it is restarted. After a restart it asks each worker
+that connects which sessions it runs, so they are back in the lists under their
+names. The saved session still says which worker it belongs to, so of two running copies the
 other one stops, and is always kept as a separate session.
 
 ## Common workflows

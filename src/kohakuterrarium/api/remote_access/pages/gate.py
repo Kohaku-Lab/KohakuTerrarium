@@ -109,7 +109,7 @@ class PageGateMiddleware:
         answer = {"state": waiting.answer}
         if waiting.answer == "allowed":
             answer["key"] = await run_in_io_executor(
-                self._pages.allow, waiting.agent, website
+                self._pages.allow, waiting.device, website
             )
             logger.info("Page allowed", website=website)
         return JSONResponse(answer)

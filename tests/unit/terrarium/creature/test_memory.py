@@ -4,7 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.core.memory.model import CREATURE, USER
+from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
+from kohakuterrarium.core.memory.model import CREATURE, KEPT, USER
 from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature import memory
@@ -71,43 +72,73 @@ def agent():
 
 
 class TestMemory:
-    def test_the_newest_note_is_first(self, agent):
+    async def test_the_newest_note_is_first(self, agent):
         for name in ("a", "b", "a"):
-            memory.agent_change_memory(agent, name, name * 2)
+            await memory.agent_change_memory(agent, name, name * 2)
         notes = memory.agent_memory(agent)["notes"]
         assert [(n["name"], n["text"], n["by"]) for n in notes] == [
             ("a", "aa", USER),
             ("b", "bb", USER),
         ]
 
-    def test_a_note_changed_meanwhile_is_kept_and_returned(self, agent):
+    async def test_a_note_changed_meanwhile_is_kept_and_returned(self, agent):
         notes = agent.scratchpad.notes
         old = notes.write("plan", "one", CREATURE)
         new = notes.write("plan", "two", CREATURE)
         for text in ("mine", None):
-            answer = memory.agent_change_memory(agent, "plan", text, old.id)
+            answer = await memory.agent_change_memory(agent, "plan", text, old.id)
             assert answer["conflict"]["text"] == "two"
             assert answer["notes"][0]["text"] == "two"
-        taken = memory.agent_change_memory(agent, "plan", "new?", "")
+        taken = await memory.agent_change_memory(agent, "plan", "new?", "")
         assert taken["conflict"]["change_id"] == new.id
 
-        saved = memory.agent_change_memory(agent, "plan", "mine", new.id)
+        saved = await memory.agent_change_memory(agent, "plan", "mine", new.id)
         assert (saved["conflict"], saved["notes"][0]["text"]) == (None, "mine")
         base = saved["notes"][0]["change_id"]
-        assert memory.agent_change_memory(agent, "plan", None, base)["notes"] == []
+        gone = await memory.agent_change_memory(agent, "plan", None, base)
+        assert gone["notes"] == []
 
-    def test_a_key_the_user_writes_is_kept_and_marked(self, agent):
+    async def test_a_key_the_user_writes_is_kept_and_marked(self, agent):
         key = "sk-" + "a1B2" * 12
-        note = memory.agent_change_memory(agent, "login", key)["notes"][0]
+        note = (await memory.agent_change_memory(agent, "login", key))["notes"][0]
         assert note["text"] == key and note["secret"]
 
     @pytest.mark.parametrize("name", ["", "__x__", "n" * 300])
-    def test_a_name_that_cannot_be_kept_is_an_error(self, agent, name):
+    async def test_a_name_that_cannot_be_kept_is_an_error(self, agent, name):
         with pytest.raises(ValueError):
-            memory.agent_change_memory(agent, name, "x")
+            await memory.agent_change_memory(agent, name, "x")
 
-    def test_the_data_of_a_plugin_is_not_a_note(self, agent):
+    async def test_the_data_of_a_plugin_is_not_a_note(self, agent):
         agent.scratchpad.set("cursor", "5")
-        assert memory.agent_memory(agent) == {"notes": []}
+        assert memory.agent_memory(agent) == {"notes": [], "kept": None}
         with pytest.raises(ValueError, match="plugin"):
-            memory.agent_change_memory(agent, "cursor", "6")
+            await memory.agent_change_memory(agent, "cursor", "6")
+
+    async def test_kept_notes_come_after_those_of_the_session(self, agent, tmp_path):
+        agent.config = SimpleNamespace(name="ada", memory={}, agent_path=None)
+        agent.executor = SimpleNamespace(_working_dir=tmp_path / "work")
+        quiet = KeptHost(changed=lambda *_: None, noticed=lambda *_: None)
+        agent.kept_notes = KeptNotes(agent, agent.scratchpad.notes, quiet)
+        change = memory.agent_change_memory
+
+        assert memory.agent_memory(agent)["kept"] is None, "nothing read yet"
+        saved = await change(agent, "build", "uv", "", KEPT)
+        assert saved["kept"] == {"kind": "project", "name": "work"}
+        await change(agent, "plan", "one")
+        found = (await memory.read_memory(agent))["notes"]
+        assert [(n["name"], n["where"]) for n in found] == [
+            ("plan", "session"),
+            ("build", "kept"),
+        ]
+        answer = await change(agent, "build", "pip", "", KEPT)
+        assert answer["conflict"]["text"] == "uv"
+
+        moved = await change(agent, "plan", "one", found[0]["change_id"], KEPT)
+        assert [n["where"] for n in moved["notes"]] == ["kept", "kept"]
+        await change(agent, "plan", None, moved["notes"][0]["change_id"], KEPT)
+        assert [n["name"] for n in memory.agent_memory(agent)["notes"]] == ["build"]
+
+    async def test_a_place_that_is_not_there_is_an_error(self, agent):
+        for where in (KEPT, "team"):
+            with pytest.raises(ValueError):
+                await memory.agent_change_memory(agent, "a", "x", None, where)
