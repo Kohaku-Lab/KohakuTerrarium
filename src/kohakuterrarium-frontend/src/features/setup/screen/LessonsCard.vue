@@ -3,7 +3,7 @@
     <span :class="busy === 'tutorial' ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-education'" class="mt-0.5 shrink-0 text-lg text-iolite" aria-hidden="true" />
     <span class="flex-1 min-w-0"
       ><span class="block text-sm font-medium text-warm-800 dark:text-warm-100">{{ view.texts[view.connected ? "tutorial_title" : "demo_title"].text }}</span
-      ><span class="block text-[13px] leading-5 text-warm-500">{{ view.texts[view.connected ? "tutorial" : "demo"].text }}</span></span
+      ><span class="block text-[13px] leading-5 text-warm-500 dark:text-warm-400">{{ view.texts[view.connected ? "tutorial" : "demo"].text }}</span></span
     >
   </button>
 </template>

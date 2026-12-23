@@ -15,7 +15,7 @@
     <p v-if="error" :class="ERROR" role="alert" data-test="login-error">{{ error }}</p>
     <p v-else-if="!mayRegister" :class="HINT">{{ t("hosts.login.closed") }}</p>
     <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
-      <button v-if="mayRegister" type="button" :class="[LINK, 'mr-auto']" data-test="login-toggle" @click="toggle">{{ t(registering ? "hosts.login.haveAccount" : "hosts.login.noAccount") }}</button>
+      <button v-if="mayRegister" type="button" :class="[LINK, 'mr-auto -ml-1']" data-test="login-toggle" @click="toggle">{{ t(registering ? "hosts.login.haveAccount" : "hosts.login.noAccount") }}</button>
       <button v-if="cancellable" type="button" :class="SECONDARY" @click="$emit('cancel')">{{ t("common.cancel") }}</button>
       <button type="submit" :class="PRIMARY" :disabled="busy || !complete" data-test="login-submit"><span v-if="busy" class="i-carbon-circle-dash animate-spin" />{{ t(registering ? "hosts.login.register" : "hosts.login.submit") }}</button>
     </div>
