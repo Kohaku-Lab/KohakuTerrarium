@@ -63,11 +63,15 @@
     <component :is="flag(node.ordered) ? 'ol' : 'ul'" v-else-if="type === 'list'" class="ktui-list">
       <li v-for="(item, i) in listOf(node.items)" :key="i">{{ display(item) }}</li>
     </component>
+    <UiFileData v-else-if="fromFile && type === 'table'" :src="fileSrc" :columns="fileColumns" :sortable="flagValue(node.sortable)" :filter="flagValue(node.filter)" :ui-state="ui" @ui="setUi" />
     <UiTable v-else-if="type === 'table'" :columns="columns" :rows="listOf(node.rows)" :sortable="flagValue(node.sortable)" :filter="flagValue(node.filter)" :display="display" :ui-state="ui" @ui="setUi" />
-    <img v-else-if="type === 'image' && imageSrc" class="ktui-image" :src="imageSrc" :alt="text(node.alt || '')" :style="node.width ? { maxWidth: `${node.width}px` } : {}" />
-    <div v-else-if="type === 'image'" class="ktui-note">image not shown: {{ text(node.alt || "unsupported source") }}</div>
+    <UiImage v-else-if="type === 'image'" v-slot="{ url }" :src="fileSrc" :alt="text(node.alt || '')"><img class="ktui-image" :src="url" :alt="text(node.alt || '')" :style="node.width ? { maxWidth: `${node.width}px` } : {}" /></UiImage>
     <pre v-else-if="type === 'code'" class="ktui-code"><code>{{ text(node.value) }}</code></pre>
 
+    <UiFileData v-else-if="fromFile && type === 'chart'" v-slot="plot" :src="fileSrc" :chart="fileChart">
+      <UiChartSpecial v-if="SPECIAL_CHARTS.has(node.kind)" :kind="node.kind" :labels="plot.labels" :series="plot.series" :title="node.title ? text(node.title) : ''" :height="num(node.height, 240)" :min="num(node.min, null)" :max="num(node.max, null)" />
+      <UiChart v-else :kind="node.kind" :labels="plot.labels" :series="plot.series" :title="node.title ? text(node.title) : ''" :height="num(node.height, 200)" />
+    </UiFileData>
     <UiChartSpecial v-else-if="type === 'chart' && SPECIAL_CHARTS.has(node.kind)" :kind="node.kind" :labels="listOf(node.labels)" :series="seriesOf(node.series)" :title="node.title ? text(node.title) : ''" :height="num(node.height, 240)" :min="num(node.min, null)" :max="num(node.max, null)" />
     <UiChart v-else-if="type === 'chart'" :kind="node.kind" :labels="listOf(node.labels)" :series="seriesOf(node.series)" :title="node.title ? text(node.title) : ''" :height="num(node.height, 200)" />
     <UiDiagram v-else-if="type === 'diagram'" :source="text(node.source)" :title="node.title ? text(node.title) : ''" />
@@ -120,11 +124,13 @@ import MarkdownRenderer from "../../../../public/chat/MarkdownRenderer.vue"
 import { usePlatformOrigin } from "../../../../public/chat/platformOrigin.js"
 import { useKtUi } from "./context.js"
 import { evaluate, toDisplay, truthy } from "./expr.js"
-import { boundNames, eachItems, isVisible, normalizeOptions, resolve, resolveDeep, resolveText, safeImageSrc, tableColumns } from "./runtime.js"
+import { boundNames, eachItems, isVisible, normalizeOptions, resolve, resolveDeep, resolveText, tableColumns } from "./runtime.js"
 import UiChart from "./UiChart.vue"
 import UiChartSpecial from "./UiChartSpecial.vue"
 import UiDiagram from "./UiDiagram.vue"
 import UiExtra from "./UiExtra.vue"
+import UiFileData from "./UiFileData.vue"
+import UiImage from "./UiImage.vue"
 import UiProgress from "./UiProgress.vue"
 import UiSparkline from "./UiSparkline.vue"
 import UiSteps from "./UiSteps.vue"
@@ -157,7 +163,10 @@ const bound = computed(() => (typeof props.node.bind === "string" ? (props.scope
 const numberValue = computed(() => (typeof bound.value === "number" ? bound.value : null))
 const columns = computed(() => tableColumns(valueOf(props.node.columns)))
 const each = computed(() => (type.value === "each" ? eachItems(props.node, props.scope) : { items: [], error: "" }))
-const imageSrc = computed(() => safeImageSrc(valueOf(props.node.src)))
+const fromFile = computed(() => "src" in props.node)
+const fileSrc = computed(() => valueOf(props.node.src))
+const fileColumns = computed(() => columns.value.map((c) => ({ ...c, label: display(c.label) })))
+const fileChart = computed(() => ({ kind: props.node.kind, x: props.node.x ? text(props.node.x) : "", y: listOf(props.node.y).map(display) }))
 const headingLevel = computed(() => {
   const level = num(props.node.level, 2)
   return Math.min(4, Math.max(1, Math.round(level)))

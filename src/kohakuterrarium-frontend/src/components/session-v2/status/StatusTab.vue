@@ -12,6 +12,7 @@
         <DrivesTable />
       </div>
       <JobsTable />
+      <CompactionsTable />
     </div>
   </div>
 </template>
@@ -19,11 +20,12 @@
 <script setup>
 import AgentsTable from "@/components/session-v2/status/AgentsTable.vue"
 import ChannelsTable from "@/components/session-v2/status/ChannelsTable.vue"
+import CompactionsTable from "@/components/session-v2/status/CompactionsTable.vue"
 import DrivesTable from "@/components/session-v2/status/DrivesTable.vue"
 import HealthCard from "@/components/session-v2/status/HealthCard.vue"
 import JobsTable from "@/components/session-v2/status/JobsTable.vue"
 import SessionCard from "@/components/session-v2/status/SessionCard.vue"
 import UsageCard from "@/components/session-v2/status/UsageCard.vue"
 
-/** The v2 Status tab: one whole page of everything about the session — cards, then agents, channels, drives and jobs. */
+/** The v2 Status tab: one whole page of everything about the session — cards, then agents, channels, drives, jobs and compactions. */
 </script>

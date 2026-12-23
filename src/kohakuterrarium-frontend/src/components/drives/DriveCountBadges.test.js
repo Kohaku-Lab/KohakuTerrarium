@@ -1,7 +1,10 @@
 import { mount } from "@vue/test-utils"
-import { describe, expect, it } from "vitest"
+import { createPinia, setActivePinia } from "pinia"
+import { beforeEach, describe, expect, it } from "vitest"
 
 import DriveCountBadges from "./DriveCountBadges.vue"
+
+beforeEach(() => setActivePinia(createPinia()))
 
 describe("DriveCountBadges", () => {
   it("hides zero-count badges by default", () => {

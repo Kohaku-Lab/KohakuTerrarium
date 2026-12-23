@@ -22,22 +22,23 @@
         </tr>
       </tbody>
     </table>
+    <div v-if="matching.length > shownRows.length" class="ktui-note" data-test="ktui-table-more">{{ t("chat.inlineUi.firstRows", { n: shownRows.length, total: matching.length }) }}</div>
   </div>
 </template>
 
 <script setup>
-import { getActivePinia } from "pinia"
 import { computed, ref, watch } from "vue"
 
-import { translate, useI18n } from "@/utils/i18n"
-
 import { filterRows, formatCell, sortRows, tableCell } from "./runtime.js"
+import { useKtUiText } from "./text.js"
 
 const props = defineProps({
   columns: { type: Array, default: () => [] },
   rows: { type: Array, default: () => [] },
   sortable: { type: Boolean, default: false },
   filter: { type: Boolean, default: false },
+  // The most rows drawn at once; sorting and filtering cover every row.
+  limit: { type: Number, default: Infinity },
   display: { type: Function, default: (v) => String(v ?? "") },
   // Saved sort and filter ``{q, sort, dir}``; changes are emitted as ``ui``.
   uiState: { type: Object, default: () => ({}) },
@@ -45,8 +46,7 @@ const props = defineProps({
 
 const emit = defineEmits(["ui"])
 
-// Hosts without a Pinia store (package widgets, tests) get the English text.
-const t = getActivePinia() ? useI18n().t : (key) => translate("en", key)
+const t = useKtUiText()
 const filterLabel = computed(() => t("chat.inlineUi.filterRows"))
 const noMatch = computed(() => t("chat.inlineUi.noRowsMatch"))
 
@@ -66,11 +66,12 @@ watch(query, (q) => {
   if (q !== (props.uiState?.q ?? "")) emit("ui", { q })
 })
 
-const shownRows = computed(() => {
+const matching = computed(() => {
   const filtered = filterRows(props.rows, props.columns, query.value)
   const column = props.columns.find((c) => c.index === sortIndex.value)
   return column ? sortRows(filtered, column, sortDir.value) : filtered
 })
+const shownRows = computed(() => matching.value.slice(0, props.limit))
 
 function label(col) {
   return props.display(col.label)

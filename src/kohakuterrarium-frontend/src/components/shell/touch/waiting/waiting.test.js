@@ -1,0 +1,216 @@
+import { flushPromises, mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+const api = vi.hoisted(() => ({ listOpen: vi.fn(async () => []) }))
+vi.mock("@/utils/api", () => ({ sessionAPI: api }))
+vi.mock("element-plus", () => ({ ElMessage: { error: vi.fn() } }))
+
+import { ElMessage } from "element-plus"
+
+import { clearAttentionRegistry, createAttentionState, publishAttention } from "@/stores/attention"
+import { reduceAttention } from "@/stores/attention"
+import { useChatStore } from "@/stores/chat"
+import { useConversationsStore } from "@/stores/conversations"
+
+import { approvalOf, askOf, callText, pathEnd, promptSummary, waitLine } from "./approval"
+import { isOpenPrompt, openCount, waitingItems } from "./model"
+import WaitingPill from "./WaitingPill.vue"
+import WaitingRow from "./WaitingRow.vue"
+import { _resetWaitingForTests, useWaiting } from "./useWaiting"
+
+const OPTIONS = [{ id: "allow_once" }, { id: "allow_session" }, { id: "deny" }]
+const ask = (eventId, args, extra = {}) => ({
+  role: "ui_event",
+  uiEventType: "confirm",
+  eventId,
+  interactive: true,
+  payload: { tool: "bash", args, options: OPTIONS, ...extra },
+})
+const arg = (value, name = "command") => ({ name, value })
+
+describe("an approval as the phone shows it", () => {
+  it("shows a lone value as it is and names several", () => {
+    expect(callText([arg("ls")])).toBe("ls")
+    expect(callText([arg("a.sh", "path"), arg("one\ntwo", "content")])).toBe(
+      "path: a.sh\ncontent:\n  one\n  two",
+    )
+  })
+
+  it("must be read first when it has over 8 lines, is very long or was cut", () => {
+    const long = (value, extra) => approvalOf(ask("e", [arg(value)], extra)).long
+    expect(long(Array(8).fill("x").join("\n"))).toBe(false)
+    expect(long(Array(9).fill("x").join("\n"))).toBe(true)
+    expect(long("x".repeat(601))).toBe(true)
+    expect(long("ls", { truncated: true })).toBe(true)
+  })
+
+  it("is not made of a question that lacks the call or an answer", () => {
+    expect(approvalOf(ask("e", undefined))).toBeNull()
+    expect(approvalOf(ask("e", [arg("ls")], { options: [{ id: "deny" }] }))).toBeNull()
+    expect(approvalOf({ uiEventType: "ask_text", payload: { prompt: "Name?\nfor it" } })).toBeNull()
+    expect(promptSummary({ uiEventType: "ask_text", payload: { prompt: "Name?\nfor it" } })).toBe(
+      "Name?",
+    )
+    expect(
+      approvalOf(ask("e", [arg("ls")], { options: OPTIONS.slice(0, 1).concat(OPTIONS[2]) })).always,
+    ).toBeNull()
+  })
+})
+
+describe("what is asked, in one line", () => {
+  const t = (key, params) => (params ? `${params.who} waits for you` : "waits for you")
+  const asked = { tool: "bash", subagent: "", text: "rm -rf build" }
+
+  it("is the same from the question itself and from the server's list", () => {
+    const loaded = { who: "coder", message: ask("e", [arg("\nrm -rf build\nls")]) }
+    expect(askOf(loaded)).toEqual(asked)
+    expect(askOf({ who: "coder", message: null, asked })).toEqual(asked)
+    expect(askOf({ who: "coder", message: null })).toBeNull()
+  })
+
+  it("names who asks only where the name is not shown already", () => {
+    const item = { who: "coder", message: null, asked }
+    expect(waitLine(item, "Nightly", t)).toBe("coder · bash: rm -rf build")
+    expect(waitLine(item, "coder", t)).toBe("bash: rm -rf build")
+    expect(waitLine({ who: "coder" }, "Nightly", t)).toBe("coder waits for you")
+    expect(waitLine({ who: "coder" }, "coder", t)).toBe("Waits for you")
+  })
+
+  it("shows the end of a long folder", () => {
+    expect(pathEnd("/srv/app")).toBe("/srv/app")
+    expect(pathEnd("C:\\Users\\someone\\work\\projects\\terrarium\\worktrees\\phone")).toBe(
+      "…\\projects\\terrarium\\worktrees\\phone",
+    )
+    expect(pathEnd("/專案/" + "很".repeat(18) + "/前端")).toBe("…/前端")
+    expect(pathEnd("/" + "x".repeat(60))).toBe("…/" + "x".repeat(60))
+  })
+})
+
+describe("what waits", () => {
+  const chat = {
+    _instanceGraphId: "g1",
+    _rootSourceName: "lead",
+    messagesByTab: { root: [ask("e1", [arg("ls")]), { ...ask("e0", []), replied: true }] },
+  }
+  const chatOf = () => chat
+  const row = (id, waiting, at = 5) => ({ runtime_id: id, waiting, _receivedAt: at })
+
+  it("lists the open questions of followed conversations by creature name, never by the key root", () => {
+    const items = waitingItems({ targets: [{ scope: "s", tab: "root" }], rows: [], chatOf })
+    expect(items.map((i) => [i.key, i.who, i.sessionId])).toEqual([["e1", "lead", "g1"]])
+  })
+
+  it("adds who waits elsewhere, and nobody twice", () => {
+    const items = waitingItems({
+      targets: [{ scope: "s", tab: "root" }],
+      rows: [
+        {
+          ...row("g1", ["lead", "coder"]),
+          asks: [{ creature: "coder", tool: "", text: "Which?" }],
+        },
+        row("g2", ["solo"]),
+      ],
+      chatOf,
+    })
+    expect(items.map((i) => i.asked?.text)).toEqual([undefined, "Which?", undefined])
+    expect(items.map((i) => [i.sessionId, i.who, !!i.message])).toEqual([
+      ["g1", "lead", true],
+      ["g1", "coder", false],
+      ["g2", "solo", false],
+    ])
+  })
+
+  it("has the server's words for a question whose conversation is not loaded", () => {
+    const targets = [{ scope: "s", tab: "coder" }]
+    const rows = [{ ...row("g1", ["coder"]), asks: [{ creature: "coder", text: "Which?" }] }]
+    const [item, ...more] = waitingItems({ targets, rows, chatOf })
+    expect([item.asked.text, item.scope, more.length]).toEqual(["Which?", "s", 0])
+  })
+
+  it("drops a creature from a list that is older than its answer", () => {
+    const at = (time) =>
+      waitingItems({ targets: [], rows: [row("g1", ["lead"], time)], chatOf, settledAt: () => 10 })
+    expect(at(10)).toEqual([])
+    expect(at(11)).toHaveLength(1)
+  })
+
+  it("counts every open question of a session that is not open here", () => {
+    const rows = [
+      { ...row("g1", ["lead", "coder"]), asks: [{ creature: "coder", text: "Which?", count: 3 }] },
+      row("g2", ["solo"]),
+    ]
+    const items = waitingItems({ targets: [{ scope: "s", tab: "root" }], rows, chatOf })
+    expect(items).toHaveLength(3)
+    expect(openCount(items)).toBe(1 + 3 + 1)
+  })
+
+  it("counts only questions that can still be answered", () => {
+    expect(isOpenPrompt(ask("e", []))).toBe(true)
+    for (const end of ["replied", "superseded", "timedOut"]) {
+      expect(isOpenPrompt({ ...ask("e", []), [end]: true })).toBe(false)
+    }
+  })
+})
+
+describe("the shared list", () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    setActivePinia(createPinia())
+    clearAttentionRegistry()
+    _resetWaitingForTests()
+  })
+
+  it("shows every question in the pill, and in a row how many more there are", () => {
+    const asks = [{ creature: "coder", id: "e", tool: "bash", subagent: "", text: "ls", count: 3 }]
+    useConversationsStore().rows = [
+      { runtime_id: "g9", is_live: true, waiting: ["coder", "solo"], asks, _receivedAt: 5 },
+    ]
+    expect(mount(WaitingPill).text()).toContain("4")
+    const more = useWaiting().items.value.map((item) =>
+      mount(WaitingRow, { props: { item } }).find("[data-test='waiting-more']"),
+    )
+    expect(more.map((m) => m.exists() && m.text())).toEqual(["+2", false])
+  })
+  afterEach(() => {
+    _resetWaitingForTests()
+    vi.useRealTimers()
+  })
+
+  function follow() {
+    const chat = useChatStore("s1")
+    chat._instanceGraphId = "g1"
+    chat.messagesByTab = { coder: [ask("e1", [arg("ls")])] }
+    const event = { type: "confirm", event_id: "e1", interactive: true }
+    publishAttention("s1", "coder", reduceAttention(createAttentionState(), event), event)
+    return chat
+  }
+
+  it("answers in the conversation that asked, and an old list does not bring it back", async () => {
+    const chat = follow()
+    const conversations = useConversationsStore()
+    conversations.rows = [
+      { id: "c", runtime_id: "g1", is_live: true, waiting: ["coder"], _receivedAt: Date.now() },
+    ]
+    const waiting = useWaiting()
+    expect(waiting.items.value.map((i) => i.key)).toEqual(["e1"])
+    const reply = vi.spyOn(chat, "submitUIReply").mockReturnValue(true)
+    expect(waiting.answer(waiting.items.value[0], "allow_once")).toBe(true)
+    expect(reply).toHaveBeenCalledWith("coder", "e1", "allow_once", {})
+    chat.messagesByTab.coder[0].replied = true
+    const state = createAttentionState()
+    publishAttention("s1", "coder", state, { type: "ui_reply_ack", event_id: "e1" })
+    await flushPromises()
+    expect(waiting.items.value).toEqual([])
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(api.listOpen).toHaveBeenCalled()
+  })
+
+  it("says so when the answer could not be sent", () => {
+    const chat = follow()
+    vi.spyOn(chat, "submitUIReply").mockReturnValue(false)
+    const waiting = useWaiting()
+    expect(waiting.answer(waiting.items.value[0], "deny")).toBe(false)
+    expect(ElMessage.error).toHaveBeenCalled()
+  })
+})

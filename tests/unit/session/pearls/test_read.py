@@ -1,0 +1,94 @@
+"""Unit tests for :mod:`kohakuterrarium.session.pearls.read`."""
+
+import pytest
+
+from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.session.pearls.read import (
+    current_version,
+    find_version,
+    list_pearls,
+    version_content,
+)
+from kohakuterrarium.session.pearls.record import new_version
+from kohakuterrarium.session.store import SessionStore
+
+
+@pytest.fixture
+def store(tmp_path):
+    store = SessionStore(tmp_path / "s.kohakutr")
+    yield store
+    store.close()
+
+
+def _add(store, html, turn, branch, path=(), **extra):
+    rel = f"apps/docs/{html}.html"
+    store.write_artifact(rel, html.encode())
+    version = new_version("w1", "page", "Plan", rel, media_type="text/html", **extra)
+    store.append_event(
+        "a",
+        "pearl_version",
+        version,
+        turn_index=turn,
+        branch_id=branch,
+        parent_branch_path=list(path),
+    )
+    return version["version_id"]
+
+
+def test_each_branch_lists_its_own_versions_and_any_can_be_read(store):
+    first = _add(store, "one", 1, 1, data={"big": 1})
+    left = _add(store, "left", 2, 1, [(1, 1)])
+    right = _add(store, "right", 2, 2, [(1, 1)])
+
+    def ids(view):
+        (pearl,) = list_pearls(store, "a", view)
+        return [v["version_id"] for v in pearl["versions"]]
+
+    assert ids({1: 1, 2: 1}) == [first, left]
+    assert ids({1: 1, 2: 2}) == ids(None) == [first, right]
+    assert current_version(store, "a", "w1", {1: 1, 2: 1})["version_id"] == left
+    assert current_version(store, "a", "other") is None
+    (listed,) = list_pearls(store, "a")
+    assert "data" not in listed["versions"][0] and "state" not in listed
+
+    pearl, version = find_version(store, "a", "w1", left)
+    assert version_content(store, version) == b"left" and pearl["kind"] == "page"
+    for missing in (("w1", "v_no"), ("nope", left)):
+        with pytest.raises(NotFoundError):
+            find_version(store, "a", *missing)
+
+
+def test_content_outside_the_session_is_refused(store, tmp_path):
+    (tmp_path / "secret.txt").write_text("no")
+    with pytest.raises(Exception) as refused:
+        version_content(store, {"artifact": "../secret.txt"})
+    assert not isinstance(refused.value, AssertionError)
+    assert "no" != str(refused.value)
+
+
+def test_app_state_counts_on_every_branch(store):
+    store.append_event(
+        "a",
+        "widget",
+        {
+            "widget_id": "w1",
+            "renderer": "kt.app",
+            "title": "Plan",
+            "spec": {"sha256": "x", "document_url": "/api/sessions/s/artifacts/x"},
+        },
+        turn_index=1,
+        branch_id=1,
+        parent_branch_path=[],
+    )
+    _add(store, "right", 2, 2, [(1, 1)])
+    version = _add(store, "left", 2, 1, [(1, 1)])
+    store.append_event(
+        "a",
+        "widget_state",
+        {"widget_id": "w1", "state": {"done": True}},
+        turn_index=2,
+        branch_id=2,
+        parent_branch_path=[(1, 1)],
+    )
+    pearl, _ = find_version(store, "a", "w1", version)
+    assert pearl["state"] == {"done": True}

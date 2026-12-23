@@ -19,7 +19,7 @@
         <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
       </div>
       <div class="flex items-center gap-1.5 min-w-0 text-[11px]">
-        <span :class="status.text">{{ statusLabel }}</span>
+        <span class="shrink-0 whitespace-nowrap" :class="status.text">{{ statusLabel }}</span>
         <span class="text-warm-300 dark:text-warm-600">·</span>
         <span class="font-mono text-warm-500 truncate">{{ c.model || c.configName || "—" }}</span>
       </div>

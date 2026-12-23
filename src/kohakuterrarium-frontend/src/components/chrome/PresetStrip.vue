@@ -1,6 +1,6 @@
 <template>
   <div class="preset-strip flex items-center gap-1 px-2 h-6 border-b border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 text-[10px]">
-    <div class="i-carbon-layout text-[12px] text-warm-400 mr-0.5" />
+    <div class="i-carbon-template text-[12px] text-warm-400 mr-0.5" />
 
     <el-dropdown trigger="click" size="small" @command="onSelect">
       <button class="flex items-center gap-1 px-1.5 py-0.5 rounded text-warm-700 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800 transition-colors">

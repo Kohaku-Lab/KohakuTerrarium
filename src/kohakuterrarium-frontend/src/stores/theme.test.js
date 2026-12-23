@@ -157,3 +157,86 @@ describe("theme reading size", () => {
     )
   })
 })
+
+describe("theme and the system setting", () => {
+  let system
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    _resetUIPrefsForTests()
+    vi.clearAllMocks()
+    settingsAPI.getUIPrefs.mockResolvedValue({ values: {} })
+    settingsAPI.updateUIPrefs.mockImplementation(async (values) => ({ values }))
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: createStorage(),
+    })
+    const listeners = []
+    system = {
+      matches: true,
+      addEventListener: (_name, fn) => listeners.push(fn),
+      change(dark) {
+        this.matches = dark
+        listeners.forEach((fn) => fn({ matches: dark }))
+      },
+    }
+    window.matchMedia = vi.fn(() => system)
+    setActivePinia(createPinia())
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    document.documentElement.classList.remove("dark")
+  })
+
+  const isDark = () => document.documentElement.classList.contains("dark")
+
+  it("follows the system, now and when it changes, and stores no choice", () => {
+    const theme = useThemeStore()
+    theme.init()
+    expect([theme.dark, isDark()]).toEqual([true, true])
+    system.change(false)
+    expect([theme.dark, isDark()]).toEqual([false, false])
+    expect(localStorage.getItem("theme")).toBeNull()
+    vi.advanceTimersByTime(60000)
+    const sent = settingsAPI.updateUIPrefs.mock.calls.flatMap(([values]) => Object.keys(values))
+    expect(sent).not.toContain("theme")
+  })
+
+  it("keeps the user's own choice from then on", () => {
+    const theme = useThemeStore()
+    theme.init()
+    theme.toggle()
+    expect([isDark(), localStorage.getItem("theme")]).toEqual([false, "light"])
+    system.change(false)
+    system.change(true)
+    expect(isDark()).toBe(false)
+
+    setActivePinia(createPinia())
+    useThemeStore().init()
+    expect(isDark()).toBe(false)
+  })
+
+  it("starts from a stored choice, not the system", () => {
+    localStorage.setItem("theme", "dark")
+    system.matches = false
+    useThemeStore().init()
+    expect(isDark()).toBe(true)
+  })
+
+  it("keeps a phone's theme on the phone and shares a desktop's", async () => {
+    const sent = () =>
+      settingsAPI.updateUIPrefs.mock.calls.flatMap(([values]) => Object.keys(values))
+    const theme = useThemeStore()
+    theme.setMobileMode(true)
+    theme.toggle()
+    const chosen = localStorage.getItem("theme")
+    await vi.advanceTimersByTimeAsync(20000)
+    expect(["light", "dark"]).toContain(chosen)
+    expect(sent()).not.toContain("theme")
+    theme.setMobileMode(false)
+    theme.toggle()
+    await vi.advanceTimersByTimeAsync(20000)
+    expect(sent()).toContain("theme")
+  })
+})

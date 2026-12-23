@@ -54,6 +54,34 @@ describe("collectTouched", () => {
     expect(g.errored.map((e) => [e.command, e.path])).toEqual([["rm -rf build", ""]])
   })
 
+  it("reads the change of every form of an edit call", () => {
+    expect(toolDiff({ args: { path: "x", old: "a", new: "" } })).toEqual({ old: "a", new: "" })
+    const edits = [
+      { old: "a", new: "b" },
+      { old: "c", new: "d", replace_all: true },
+    ]
+    expect(toolDiff({ args: { path: "x", edits } })).toEqual({ old: "a\n⋯\nc", new: "b\n⋯\nd" })
+    const diff = [
+      "--- a/x",
+      "+++ b/x",
+      "@@ -1,2 +1,2 @@",
+      " keep",
+      "---old flag",
+      "+new",
+      "\\ No newline at end of file",
+      "@@ -9 +9,2 @@ def f():",
+      " end",
+      "+more",
+      "",
+    ].join("\n")
+    expect(toolDiff({ args: { path: "x", diff } })).toEqual({
+      old: "keep\n--old flag\n⋯\nend",
+      new: "keep\nnew\n⋯\nend\nmore",
+    })
+    expect(toolDiff({ args: { path: "x", content: "all of it" } })).toBe(null)
+    expect(toolDiff({ args: { path: "x", edits: [], diff: "not a diff" } })).toBe(null)
+  })
+
   it("reads string-encoded args and shortens paths", () => {
     expect(toolPath({ args: '{"file_path":"/p/q"}' })).toBe("/p/q")
     expect(toolPath({ args: "not json" })).toBe("")

@@ -1,0 +1,193 @@
+/**
+ * The canvas of one session view, shared by the shell, the side view, the dock
+ * and the phone pages: which entries it lists, which one is open, and how it
+ * is opened.
+ */
+
+import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch } from "vue"
+
+import { providePearlHost } from "@/components/chat/pearls/pearlHost"
+import { findWidgetMessage } from "@/components/chat/widgets/widgetHost"
+import { canvasEntries } from "@/components/session-v2/model/canvas/canvasEntries"
+import { creatureNameFor, tabKeyFor } from "@/components/session-v2/model/creatureKeys"
+import { useCanvasStore } from "@/stores/canvas"
+import { localKey, pearlKey, usePearlStore } from "@/stores/pearls"
+
+const KEY = Symbol("kt-session-canvas")
+const RELOAD_DELAY_MS = 120
+
+/** Provide the canvas of `ctx`; while `phone` is true it never opens by itself. */
+export function provideSessionCanvas(ctx, { phone }) {
+  const pearls = usePearlStore()
+  const locals = useCanvasStore()
+  const creatureOf = (tab) =>
+    creatureNameFor(tab || ctx.chat.activeTab || "", ctx.chat._rootSourceName)
+  const tabOf = (creature) => tabKeyFor(creature, ctx.chat._rootSourceName)
+
+  const entries = computed(() =>
+    canvasEntries({
+      pearls: pearls.pearls,
+      locals: locals.artifacts,
+      recorded: pearls.recorded(creatureOf()),
+      widget: (id) => findWidgetMessage(ctx.chat, id)?.message || null,
+    }),
+  )
+  const active = computed(
+    () => entries.value.find((entry) => entry.key === pearls.activeKey) || entries.value[0] || null,
+  )
+  const version = computed(() => {
+    const entry = active.value
+    if (!entry?.pearl) return null
+    const wanted = entry.key === pearls.activeKey ? pearls.activeVersion : ""
+    return pearls.versionOf(entry.pearl, wanted)
+  })
+
+  /** Choose the entry and version to look at; the newest version is followed as it changes. */
+  function select(key, versionId = "") {
+    const pearl = pearls.pearls.find((item) => item.key === key)
+    const follow = !pearl || pearls.versionOf(pearl, versionId) === pearl.latest
+    pearls.select(key, follow ? "" : versionId)
+  }
+
+  function show(key, versionId = "") {
+    select(key, versionId)
+    if (ctx.side.value?.kind !== "canvas" || ctx.tab.value !== "chat") ctx.openSide("canvas")
+  }
+
+  function showWidget(widgetId) {
+    const pearl = pearls.pearls.find((item) => item.pearl_id === widgetId)
+    show(pearl ? pearl.key : localKey(`widget:${widgetId}`))
+  }
+
+  /** Whether an earlier version of `pearl` can be made the newest one now. */
+  function canRestore(pearl) {
+    const session = ctx.instance.value
+    if (!session || session.state === "paused" || session.is_live === false) return false
+    return !ctx.chat._browsedBranchByTab?.[tabOf(pearl.creature)]
+  }
+
+  const settled = ref(false)
+  const canvas = {
+    pearls,
+    locals,
+    entries,
+    active,
+    version,
+    settled,
+    select,
+    show,
+    showWidget,
+    canRestore,
+    tabOf,
+  }
+  provide(KEY, canvas)
+  providePearlHost({
+    store: pearls,
+    creatureOf,
+    open: (creature, pearlId, versionId) => show(pearlKey(creature, pearlId), versionId),
+  })
+  openWhenFirst(ctx, canvas, loadPearls(ctx, pearls, tabOf), phone)
+  watch(
+    () => locals.lastPinned,
+    (pinned) => {
+      if (!pinned) return
+      const widgetId = /^widget:(.*)$/s.exec(pinned.sourceId)?.[1]
+      if (widgetId) showWidget(widgetId)
+      else show(localKey(pinned.sourceId))
+    },
+  )
+  return canvas
+}
+
+export function useSessionCanvas() {
+  const canvas = inject(KEY, null)
+  if (!canvas) throw new Error("useSessionCanvas() used outside the v2 session shell")
+  return canvas
+}
+
+/** Keep the lists current; returns whether every creature's list was read once. */
+function loadPearls(ctx, pearls, tabOf) {
+  const timers = new Map()
+  const seen = new Map()
+  const creatures = computed(() =>
+    (ctx.instance.value?.creatures || [])
+      .filter((creature) => creature?.name)
+      .map((creature) => ({ name: creature.name, id: creature.creature_id || creature.name })),
+  )
+
+  function stamp({ name, id }) {
+    const revision = ctx.chat.pearlRevisionByTab?.[tabOf(name)] || 0
+    return JSON.stringify([ctx.sessionId.value, id, revision])
+  }
+
+  function load({ name, id }) {
+    const tab = tabOf(name)
+    const view = ctx.chat._browsedBranchByTab?.[tab] ? ctx.chat.branchViewByTab?.[tab] : null
+    return pearls.load(name, { session: ctx.sessionId.value, creature: id }, view)
+  }
+
+  watch(
+    () => creatures.value.map((creature) => [creature, stamp(creature)]),
+    (rows) => {
+      pearls.keepOnly(rows.map(([creature]) => creature.name))
+      for (const [creature, now] of rows) {
+        const before = seen.get(creature.name)
+        if (before === now) continue
+        seen.set(creature.name, now)
+        clearTimeout(timers.get(creature.name))
+        if (before === undefined) load(creature)
+        else
+          timers.set(
+            creature.name,
+            setTimeout(() => load(creature), RELOAD_DELAY_MS),
+          )
+      }
+    },
+    { immediate: true },
+  )
+  onBeforeUnmount(() => {
+    for (const timer of timers.values()) clearTimeout(timer)
+  })
+  return computed(
+    () => creatures.value.length > 0 && creatures.value.every(({ name }) => pearls.lists[name]),
+  )
+}
+
+/**
+ * Open the canvas again when it was open before a reload, and for the first
+ * entry a creature makes, but only while the side is free and never on a phone.
+ */
+function openWhenFirst(ctx, canvas, ready, phone) {
+  const { pearls, entries, settled } = canvas
+  let reopen = pearls.open
+  let hadEntries = false
+  const free = () => !ctx.side.value && !phone.value
+
+  watch(
+    () => ctx.side.value,
+    (side) => {
+      reopen = false
+      pearls.setOpen(side?.kind === "canvas")
+    },
+  )
+  watch(
+    () => [ready.value && !!ctx.chat._historyLoaded, entries.value.length > 0],
+    async ([loaded, has]) => {
+      if (!settled.value) {
+        if (!loaded) return
+        // The conversation is scanned a tick after its history lands.
+        await nextTick()
+        if (settled.value) return
+        settled.value = true
+        hadEntries = entries.value.length > 0
+        if (reopen && hadEntries && free()) ctx.openSide("canvas")
+        reopen = false
+        return
+      }
+      if (!has || hadEntries) return
+      hadEntries = true
+      if (free()) canvas.show(entries.value[0].key)
+    },
+    { immediate: true },
+  )
+}

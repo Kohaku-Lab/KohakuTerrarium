@@ -2,7 +2,7 @@
   <div class="h-full flex flex-col bg-warm-50 dark:bg-warm-900 overflow-hidden">
     <!-- Panel header -->
     <div class="flex items-center gap-2 px-3 py-2 border-b border-warm-200 dark:border-warm-700 shrink-0">
-      <div class="i-carbon-pulse text-sm text-warm-500" />
+      <div class="i-carbon-activity text-sm text-warm-500" />
       <span class="text-xs font-medium text-warm-500 dark:text-warm-400 flex-1">{{ t("common.activity") }}</span>
       <span v-if="jobCount > 0" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber/15 text-amber">{{ jobCount }}</span>
     </div>

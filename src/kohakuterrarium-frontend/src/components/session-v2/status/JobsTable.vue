@@ -41,35 +41,22 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed } from "vue"
 
 import { tabLabel } from "@/components/session-v2/model/creatureKeys"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
-import { jobOwnerTab, jobRows } from "@/components/session-v2/model/status/statusModel"
+import { jobRows } from "@/components/session-v2/model/status/statusModel"
+import { useStopJob } from "@/components/session-v2/model/status/useStopJob"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import StatusSection from "@/components/session-v2/status/StatusSection.vue"
 import { useDensity } from "@/composables/useDensity"
-import { terrariumAPI } from "@/utils/api"
 
 /** Running tools and sub-agents with elapsed time; stop one. Phones get one row per job. */
 const ctx = useSessionV2()
 const t = useV2T()
 const { isCompact } = useDensity()
 const chat = ctx.chat
-const error = ref("")
+const { error, stop: stopJob } = useStopJob(ctx, (job, reason) => t("status.stopFailed", { name: job.name, error: reason }))
 
 const rows = computed(() => jobRows(chat.runningJobs))
-
-const ownerOf = (row) => jobOwnerTab(row, chat.tabs, ctx.instance.value?.creatures)
-
-async function stopJob(row) {
-  error.value = ""
-  try {
-    await terrariumAPI.stopCreatureTask(ctx.sessionId.value, ownerOf(row), row.id)
-    const job = chat.runningJobs[row.id]
-    if (job) job.cancelling = true
-  } catch (err) {
-    error.value = t("status.stopFailed", { name: row.name, error: err?.response?.data?.detail || err?.message || String(err) })
-  }
-}
 </script>

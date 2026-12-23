@@ -76,7 +76,7 @@ it.each([false, true])(
     await wrapper.get('[data-test="side-context"]').trigger("click")
     expect(wrapper.text()).toContain("parent private question")
     expect(wrapper.text()).not.toContain("private policy")
-    if (phone) await wrapper.get('[data-test="phone-sheet-close"]').trigger("click")
+    if (phone) await wrapper.get('[data-test="sheet-close"]').trigger("click")
     else await wrapper.findAll("button")[0].trigger("click")
     expect(wrapper.emitted("close")).toHaveLength(1)
     expect(terrariumAPI.executeCreatureCommand).not.toHaveBeenCalled()

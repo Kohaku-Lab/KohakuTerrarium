@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from collections import deque
 
 import pytest
 
@@ -18,6 +19,7 @@ from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.attach._event_stream import StreamOutput
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 LIMIT = 4
@@ -151,6 +153,8 @@ async def test_every_kind_of_refusal_ends_the_turn_and_not_the_agent(
     agent.attach_session_store(store)
     observer = TurnObserver()
     agent.output_router.add_secondary(observer)
+    frames = asyncio.Queue()
+    agent.output_router.add_secondary(StreamOutput("host", frames, deque()))
     if kind == "failed start":
 
         def refuse(config):
@@ -171,7 +175,13 @@ async def test_every_kind_of_refusal_ends_the_turn_and_not_the_agent(
                 if stops and not agent.is_processing:
                     break
                 await asyncio.sleep(0.01)
-            assert [e["error"] for e in stops] == [line]
+            assert [(e["error"], e["stopped"]) for e in stops] == [(line, True)]
+            shown = [frames.get_nowait() for _ in range(frames.qsize())]
+            assert [
+                (f["error"], f["stopped"])
+                for f in shown
+                if f.get("activity_type") == "processing_error"
+            ] == [(line, True)]
             assert observer.outcome == "stopped"
             assert len(agent.llm.call_log) == LIMIT
             assert agent.is_running

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -10,8 +11,14 @@ from kohakuterrarium.builtins.tools.app.show import ShowAppTool
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.widgets.service import WidgetMessage
 from kohakuterrarium.modules.tool.base import ToolConfig, ToolContext
+from kohakuterrarium.session.pearls.read import (
+    find_version,
+    list_pearls,
+    version_content,
+)
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.output import OutputRecorder
+from tests.helpers.pearl_agents import RecordedAgent
 
 DOC = "<!doctype html><h1>Planner</h1><p id='n'>0</p>"
 
@@ -36,6 +43,7 @@ class _Agent:
         self.output_router = router
         self.session_store = store
         self.compact_rounds = 0
+        self.config = SimpleNamespace(name="t")
 
 
 def _setup(tmp_path, *, store=None, renderers=None, tool=None):
@@ -210,6 +218,86 @@ class TestUpdateReadPatch:
                 ctx,
             )
             assert done.error is None
+        finally:
+            store.close()
+
+
+class TestVersions:
+    """Every change of an app that has a session is kept as a pearl version."""
+
+    async def _recorded(self, tmp_path, store):
+        agent = RecordedAgent(store)
+        ctx = ToolContext(
+            agent_name="t", session=None, working_dir=tmp_path, agent=agent
+        )
+        return ShowAppTool(), ctx, agent
+
+    @staticmethod
+    async def _versions(agent, store, view=None):
+        await agent.recorder.drain()
+        (pearl,) = list_pearls(store, "alice", view)
+        return pearl["versions"]
+
+    async def test_open_edit_data_and_replace_are_versions_but_a_rename_is_not(
+        self, tmp_path
+    ):
+        store = SessionStore(tmp_path / "s.kohakutr")
+        try:
+            tool, ctx, agent = await self._recorded(tmp_path, store)
+            wid = await _open(tool, ctx)
+            edits = [
+                {"find": "Planner", "replace": "Plan"},
+                {"find": ">0<", "replace": ">1<"},
+            ]
+            for args in (
+                {"patch": edits},
+                {"title": "Renamed"},
+                {"data": {"n": 1}},
+                {"data": {"n": 1}},
+                {"html": "<h1>new</h1>"},
+            ):
+                done = await tool._execute({"update": wid, **args}, ctx)
+                assert done.error is None, done.error
+            versions = await self._versions(agent, store)
+            assert [v["change"] for v in versions] == [
+                {"kind": "made"},
+                {"kind": "edited", "edits": 2},
+                {"kind": "data"},
+                {"kind": "replaced"},
+            ]
+            assert [v["title"] for v in versions][2:] == ["Renamed", "Renamed"]
+        finally:
+            store.close()
+
+    async def test_another_branch_reads_and_patches_its_own_document(self, tmp_path):
+        store = SessionStore(tmp_path / "s.kohakutr")
+        try:
+            tool, ctx, agent = await self._recorded(tmp_path, store)
+            wid = await _open(tool, ctx)
+            agent.at(2, 1, [(1, 1)])
+            left = [{"find": ">0<", "replace": ">left<"}]
+            await tool._execute({"update": wid, "patch": left}, ctx)
+            await agent.recorder.drain()
+
+            agent.at(2, 2, [(1, 1)])
+            store.append_event(
+                "alice",
+                "processing_start",
+                {},
+                turn_index=2,
+                branch_id=2,
+                parent_branch_path=[(1, 1)],
+            )
+            read = await tool._execute({"read": wid}, ctx)
+            assert ">0<" in read.output and "left" not in read.output
+            right = [{"find": ">0<", "replace": ">right<"}]
+            done = await tool._execute({"update": wid, "patch": right}, ctx)
+            assert done.error is None, done.error
+            versions = await self._versions(agent, store, {1: 1, 2: 2})
+            assert len(versions) == 2
+            assert b">right<" in version_content(
+                store, find_version(store, "alice", wid, versions[1]["version_id"])[1]
+            )
         finally:
             store.close()
 

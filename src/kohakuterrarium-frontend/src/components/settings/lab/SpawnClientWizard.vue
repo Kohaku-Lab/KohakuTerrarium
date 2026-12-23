@@ -44,6 +44,7 @@ import { computed, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import { useClusterStore } from "@/stores/cluster"
+import { copyText } from "@/public/chat/clipboard"
 import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({ modelValue: { type: Boolean, default: false } })
@@ -86,7 +87,7 @@ const commandText = computed(() => {
 
 async function copyCommand() {
   try {
-    await navigator.clipboard.writeText(commandText.value)
+    await copyText(commandText.value)
     ElMessage.success(t("cluster.wizard.copied"))
   } catch {
     ElMessage.warning(t("cluster.wizard.copyFailed"))

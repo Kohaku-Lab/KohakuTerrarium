@@ -10,9 +10,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import DriveCountBadges from "@/components/drives/DriveCountBadges.vue"
 import DrivesPanel from "@/components/panels/DrivesPanel.vue"
-import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
 import { useDrivesStore } from "@/stores/drives"
 import { LAYOUT_EVENTS, fireOpenDrives, onLayoutEvent } from "@/utils/layoutEvents"
+import { createChangePoller, driveKind } from "@/utils/serverChanges/poller"
 
 const props = defineProps({
   instance: { type: Object, default: null },
@@ -63,7 +63,11 @@ function start() {
   // Best-effort: a session without the Drive runtime simply 404s and the
   // badge stays hidden.
   store.load(sessionId.value)
-  poller = createVisibilityInterval(() => store.reconcile(), 8000)
+  poller = createChangePoller(
+    () => driveKind(store.sessionId),
+    () => store.reconcile(),
+    8000,
+  )
   poller.start()
 }
 

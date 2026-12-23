@@ -29,7 +29,12 @@ def _session_lifecycle():
 def metrics_snapshot(
     service: TerrariumService = Depends(get_service),
 ) -> dict[str, Any]:
-    """Return aggregator metrics augmented with current runtime gauges.
+    """Return aggregator metrics augmented with current runtime gauges."""
+    return read_metrics(service)
+
+
+def read_metrics(service: TerrariumService) -> dict[str, Any]:
+    """Aggregator metrics and the current runtime gauges of ``service``.
 
     Session lookups use ``TerrariumService`` so counts aggregate across workers
     in lab-host mode rather than depending on the host engine, which may not

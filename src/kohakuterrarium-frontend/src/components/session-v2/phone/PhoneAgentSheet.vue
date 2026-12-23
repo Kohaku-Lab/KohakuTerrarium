@@ -1,8 +1,8 @@
 <template>
-  <PhoneSheet :close-label="t('close')" test-id="phone-agent-sheet" @close="ctx.closeSheet()">
+  <AppSheet :depth="ctx.sheetDepth.value" :close-label="t('close')" test-id="phone-agent-sheet" @close="ctx.closeSheet()" @back="ctx.backSheet()">
     <template #title>
       <span class="flex-1 min-w-0 flex items-center gap-2">
-        <StatusDot :status="row?.status || 'stopped'" />
+        <CreatureMark :state="row?.state || 'stopped'" />
         <span class="truncate text-[15px] font-semibold text-warm-800 dark:text-warm-100">{{ name }}</span>
         <span v-if="row?.privileged" class="i-carbon-security text-iolite shrink-0" />
       </span>
@@ -13,7 +13,7 @@
       <div class="px-4 py-2 text-sm">
         <div class="kt-v2-line flex items-center justify-between gap-3 py-2.5 border-b">
           <span class="text-warm-500">{{ t("phone.status") }}</span>
-          <span class="px-2 py-0.5 rounded text-xs" :class="row.status === 'running' ? 'bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light' : 'bg-warm-100 dark:bg-warm-800 text-warm-500'">{{ t(`status.state.${row.status}`) }}</span>
+          <span class="px-2 py-0.5 rounded text-xs" :class="STATE_TONE[row?.state || 'stopped']" data-test="phone-agent-state">{{ t(`status.state.${row?.state || "stopped"}`) }}</span>
         </div>
         <button type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-12 flex items-center justify-between gap-3 py-2.5 border-b text-left" data-test="phone-agent-model" @click="ctx.openSheet('model', { agent: name })">
           <span class="text-warm-500 shrink-0">{{ t("phone.model") }}</span>
@@ -42,17 +42,17 @@
         <button type="button" class="flex-1 h-11 rounded-xl bg-iolite text-white text-[15px]" data-test="phone-agent-chat" @click="openChat">{{ t("status.openChat") }}</button>
       </div>
     </template>
-  </PhoneSheet>
+  </AppSheet>
 </template>
 
 <script setup>
 import { computed, ref } from "vue"
 
-import StatusDot from "@/components/common/StatusDot.vue"
+import AppSheet from "@/components/common/sheet/AppSheet.vue"
+import CreatureMark from "@/components/common/CreatureMark.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
-import { agentRows, formatTokens } from "@/components/session-v2/model/status/statusModel"
+import { agentRows, formatTokens, STATE_TONE } from "@/components/session-v2/model/status/statusModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
-import PhoneSheet from "@/components/session-v2/phone/PhoneSheet.vue"
 import { terrariumAPI } from "@/utils/api"
 
 /** One agent on a phone: status, model (opens the model sheet), tokens and job; start or stop it, or open its chat. */
@@ -70,6 +70,7 @@ const row = computed(
       tokenUsage: chat.tokenUsage,
       runningJobs: chat.runningJobs,
       modelByTab: chat.modelByTab,
+      processing: chat.processingByTab,
       rootName: chat._rootSourceName,
     }).find((r) => r.name === props.name) || null,
 )

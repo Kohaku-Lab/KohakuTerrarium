@@ -251,6 +251,22 @@ describe("canvas store — artifact detection", () => {
   })
 })
 
+describe("canvas store — what the user pins", () => {
+  it("names the last pin, and brings back one that was closed", () => {
+    const store = useCanvasStore()
+    const first = store.pinBlock({ content: "print(1)", lang: "py" })
+    expect(store.lastPinned).toEqual({ sourceId: first.sourceId })
+    store.dismissArtifact(first.id)
+    expect(store.artifacts).toHaveLength(0)
+
+    const before = store.lastPinned
+    const again = store.pinBlock({ content: "print(1)", lang: "py" })
+    expect(again.sourceId).toBe(first.sourceId)
+    expect(store.artifacts).toHaveLength(1)
+    expect(store.lastPinned).not.toBe(before)
+  })
+})
+
 describe("canvas store — write / edit canvas_preview (Feat 1)", () => {
   it("leaves write / edit text previews in their tool block", () => {
     const store = useCanvasStore()

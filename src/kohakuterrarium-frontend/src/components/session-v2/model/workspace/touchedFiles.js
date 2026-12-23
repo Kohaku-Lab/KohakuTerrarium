@@ -28,12 +28,43 @@ export function toolPath(part) {
   return args.file_path || args.path || args.filename || ""
 }
 
-/** {old, new} when the tool call carries a single replacement, else null. */
+const BETWEEN = "\n⋯\n"
+
+/** {old, new} of one replacement as KT or another harness names it, else null. */
+function replacementOf(edit) {
+  const before = edit?.old ?? edit?.old_string
+  const after = edit?.new ?? edit?.new_string
+  return typeof before === "string" && typeof after === "string"
+    ? { old: before, new: after }
+    : null
+}
+
+/** The {old, new} text of each hunk of a unified diff. */
+function hunksOf(diff) {
+  const hunks = []
+  for (const line of diff.split("\n")) {
+    const hunk = hunks[hunks.length - 1]
+    if (line.startsWith("@@")) hunks.push({ old: [], new: [] })
+    else if (hunk && line && !line.startsWith("\\")) {
+      if (line[0] !== "+") hunk.old.push(line.slice(1))
+      if (line[0] !== "-") hunk.new.push(line.slice(1))
+    }
+  }
+  return hunks.map((hunk) => ({ old: hunk.old.join("\n"), new: hunk.new.join("\n") }))
+}
+
+/** {old, new}: what an edit call replaces, several places parted by a "⋯" line; null for a call without one. */
 export function toolDiff(part) {
   const args = argsOf(part)
-  if (typeof args.old_string === "string" && typeof args.new_string === "string")
-    return { old: args.old_string, new: args.new_string }
-  return null
+  let changes = [replacementOf(args)]
+  if (Array.isArray(args.edits)) changes = args.edits.map(replacementOf)
+  else if (args.diff && typeof args.diff === "string") changes = hunksOf(args.diff)
+  changes = changes.filter(Boolean)
+  if (!changes.length) return null
+  return {
+    old: changes.map((change) => change.old).join(BETWEEN),
+    new: changes.map((change) => change.new).join(BETWEEN),
+  }
 }
 
 /** The first line of a shell tool's command, or "". */

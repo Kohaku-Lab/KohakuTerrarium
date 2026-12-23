@@ -352,7 +352,11 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 ### 行为
 
 `pre_tool_execute` 在设定的 `surface` 上发出可互动的 `confirm` 输出
-事件，写明工具名并摘要其参数，然后等待回覆。选项为 `allow_once`、
+事件，然后等待回覆。内容写明工具（`tool`）、提问的子代理（`subagent`，生物本身时为空）、执行的文件夹（`cwd`）与每一个
+参数：`detail` 是文字，`args` 是 `{name, value}` 的列表。看不见的字符与控制
+字符会写成转义序列。超过 64 KB 的值会截断：该项带有 `truncated: true` 与
+`size`（整个值的字节数），`detail` 在那个值的最后一行写明，整份内容的
+`truncated` 也为 true。选项为 `allow_once`、
 `allow_session`（「Always allow」）与 `deny`。`allow_session` 在这个插件
 实例存续期间不再询问该工具，不会持久化。其他任何结果（拒绝、取消、
 `timeout_s` 内没有回应、bus 错误）都会抛 `PluginBlockError`，让 agent

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ElMessage } from "element-plus"
+import { createPinia, setActivePinia } from "pinia"
 
 import { useDriveActions } from "./useDriveActions.js"
 
@@ -23,6 +24,7 @@ function fakeStore(overrides = {}) {
 }
 
 beforeEach(() => {
+  setActivePinia(createPinia())
   vi.spyOn(ElMessage, "success").mockImplementation(() => {})
   vi.spyOn(ElMessage, "error").mockImplementation(() => {})
   vi.spyOn(ElMessage, "warning").mockImplementation(() => {})

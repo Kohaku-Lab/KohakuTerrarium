@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes import nodes
 from kohakuterrarium.api.routes.sessions_v2 import active
+from kohakuterrarium.api.ws import changes
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.host import HostEngine
@@ -112,3 +113,38 @@ async def test_a_departed_worker_is_not_named(cluster):
     assert set(service.unanswered_nodes()) == {SILENT}
     service.drop_remote(SILENT)
     assert service.unanswered_nodes() == {}
+
+
+@pytest.mark.parametrize("hangs", [False, True])
+async def test_a_silent_worker_does_not_make_the_lists_change(
+    cluster, hangs, monkeypatch, tmp_path
+):
+    """``/ws/changes`` reads the same lists beat after beat past a silent worker."""
+    service, engine, silent = cluster
+    if hangs:
+
+        async def never(_message):
+            await asyncio.Event().wait()
+
+        silent.register_app_extension("terrarium.runtime", never)
+        service._remotes[SILENT]._timeout = 0.2
+    alice = await engine.add_creature(AgentConfig(name="alice"))
+    lost = "a session of the silent worker"
+    for sid, node in ((alice.graph_id, "w1"), (lost, SILENT)):
+        meta_for(service)[sid] = {"name": sid, "on_node": node, "creature_id": "c"}
+    monkeypatch.setattr(changes, "SETTLE_SECONDS", 10)
+    monkeypatch.setattr(changes, "get_service", lambda *_: service)
+    names = ["runtime_graph", "active_sessions", "open_sessions", "projects"]
+    names += [f"session:{alice.graph_id}", f"session:{lost}"]
+    watch = changes.Watch(changes.Caller(None, None, tmp_path, ()))
+    watch.choose(names)
+    assert await watch.settle() == (True, [])
+    assert watch.kinds == names
+    for _ in range(3):
+        watch.beat(0)
+        assert await watch.settle() == (False, [])
+    meta_for(service)[lost]["name"] = "renamed"
+    watch.beat(1)
+    _, changed = await watch.settle()
+    assert {"active_sessions", "open_sessions", f"session:{lost}"} <= set(changed)
+    assert f"session:{alice.graph_id}" not in changed

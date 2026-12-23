@@ -1,20 +1,24 @@
 <template>
   <div class="h-full flex flex-col min-h-0" data-test="v2-side-drive">
     <div v-if="!record" class="flex-1 flex items-center justify-center text-xs text-warm-400">{{ store.loading ? t("side.drive.loading") : t("side.drive.missing") }}</div>
-    <DriveDetail v-else :record="record" :detail="store.selectedId === driveId ? store.detail : null" :deliveries="store.deliveries[driveId] || []" :flags="store.deliveryFlags[driveId]" :allowed-actions="record.allowed_actions || []" :replaying="actions.replaying.value" :pending-proposal="store.pendingProposals[driveId] || null" @transition="actions.onTransition" @wake="actions.onWake" @assign="actions.onAssign" @unassign="actions.onUnassign" @transfer-owner="actions.onTransferOwner" @report-progress="actions.onProgress" @propose-terminal="actions.onProposeTerminal" @verify-terminal="actions.onVerifyTerminal" @replay="actions.onReplay" />
+    <DriveDetail v-else :record="record" :detail="store.selectedId === driveId ? store.detail : null" :deliveries="store.deliveries[driveId] || []" :flags="store.deliveryFlags[driveId]" :allowed-actions="record.allowed_actions || []" :replaying="actions.replaying.value" :pending-proposal="store.pendingProposals[driveId] || null" @transition="actions.onTransition" @wake="actions.onWake" @assign="actions.onAssign" @unassign="actions.onUnassign" @transfer-owner="actions.onTransferOwner" @report-progress="actions.onProgress" @propose-terminal="actions.onProposeTerminal" @verify-terminal="actions.onVerifyTerminal" @replay="actions.onReplay" @edit="edit" />
+    <DriveEditor v-model="editing" mode="edit" :record="record" :conflict="store.conflict" :saving="actions.saving.value" @save="save" @load-server="store.dismissConflict()" />
   </div>
 </template>
 
 <script setup>
-import { computed, watch } from "vue"
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue"
 
 import DriveDetail from "@/components/drives/DriveDetail.vue"
+import DriveEditor from "@/components/drives/DriveEditor.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useSessionDrives } from "@/components/session-v2/model/useSessionDrives"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useDriveActions } from "@/composables/useDriveActions"
+import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
+import { TERMINAL_STATUSES } from "@/stores/drives"
 
-/** One drive's detail beside the chat (`payload.driveId`): readiness, progress, deliveries, and its actions. The dock keeps the store live. */
+/** One drive's detail beside the chat (`payload.driveId`): readiness, progress, deliveries, and its actions. The dock keeps the record live; its progress and deliveries are read again while it is shown. */
 const props = defineProps({ payload: { type: Object, default: () => ({}) } })
 
 const ctx = useSessionV2()
@@ -25,6 +29,17 @@ const actions = useDriveActions(store, { sessionId: ctx.sessionId })
 const driveId = computed(() => props.payload.driveId || null)
 const record = computed(() => (driveId.value ? store.records[driveId.value] || null : null))
 
+const editing = ref(false)
+
+function edit() {
+  store.dismissConflict()
+  editing.value = true
+}
+
+async function save(change) {
+  if (await actions.onSave(change)) editing.value = false
+}
+
 // The store's selection drives which record the actions act on; a fresh load clears it, so select after loading.
 watch(
   driveId,
@@ -34,4 +49,19 @@ watch(
   },
   { immediate: true },
 )
+
+const DETAIL_BEAT_MS = 8000
+const reload = () => (store.selectedId === driveId.value ? store.loadDetail(driveId.value) : undefined)
+watch(
+  () => record.value?.revision,
+  (now, before) => {
+    if (before !== undefined && now !== undefined) reload()
+  },
+)
+// Progress and deliveries change without a new revision; a drive that ended gets no more of either.
+const beat = createVisibilityInterval(() => (TERMINAL_STATUSES.includes(record.value?.status) ? undefined : reload()), DETAIL_BEAT_MS)
+onMounted(() => beat.start())
+onActivated(() => beat.start())
+onDeactivated(() => beat.stop())
+onBeforeUnmount(() => beat.stop())
 </script>

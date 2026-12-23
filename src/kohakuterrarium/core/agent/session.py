@@ -153,7 +153,8 @@ class AgentSessionMixin:
             self._session_output = SessionOutput(
                 self.config.name, store, self, capture_activity=capture_activity
             )
-            self.output_router.add_secondary(self._session_output)
+            # Viewer frames carry the position the session output has reached.
+            self.output_router.add_secondary(self._session_output, first=True)
         else:
             self._session_output._capture_activity = capture_activity
         if hasattr(self, "subagent_manager"):

@@ -9,19 +9,28 @@
  */
 
 import { registerTabKind } from "@/stores/tabKindRegistry"
+import { lazyView } from "@/utils/lazyView"
 
-import AgentInspectorTab from "@/components/shell/tabs/AgentInspectorTab.vue"
 import HomeTab from "@/components/shell/tabs/HomeTab.vue"
-import AttachTab from "@/components/shell/tabs/AttachTab.vue"
-import SessionViewerTab from "@/components/shell/tabs/SessionViewerTab.vue"
-import SavedSessionsTab from "@/components/shell/tabs/SavedSessionsTab.vue"
-import StatsTab from "@/components/shell/tabs/StatsTab.vue"
-import StudioEditorTab from "@/components/shell/tabs/StudioEditorTab.vue"
-import CatalogTab from "@/components/shell/tabs/CatalogTab.vue"
-import SettingsTab from "@/components/shell/tabs/SettingsTab.vue"
-import CodeEditorTab from "@/components/shell/tabs/CodeEditorTab.vue"
-import AdminTab from "@/components/shell/tabs/AdminTab.vue"
-import GraphTab from "@/components/graph/GraphTab.vue"
+
+const AttachTab = lazyView(async () => {
+  // The tab always draws the session shell: ask for both at once.
+  const [tab] = await Promise.all([
+    import("@/components/shell/tabs/AttachTab.vue"),
+    import("@/components/session-v2/SessionShellV2.vue"),
+  ])
+  return tab
+})
+const GraphTab = lazyView(() => import("@/components/graph/GraphTab.vue"))
+const SavedSessionsTab = lazyView(() => import("@/components/shell/tabs/SavedSessionsTab.vue"))
+const AgentInspectorTab = lazyView(() => import("@/components/shell/tabs/AgentInspectorTab.vue"))
+const SessionViewerTab = lazyView(() => import("@/components/shell/tabs/SessionViewerTab.vue"))
+const SettingsTab = lazyView(() => import("@/components/shell/tabs/SettingsTab.vue"))
+const CatalogTab = lazyView(() => import("@/components/shell/tabs/CatalogTab.vue"))
+const StatsTab = lazyView(() => import("@/components/shell/tabs/StatsTab.vue"))
+const StudioEditorTab = lazyView(() => import("@/components/shell/tabs/StudioEditorTab.vue"))
+const CodeEditorTab = lazyView(() => import("@/components/shell/tabs/CodeEditorTab.vue"))
+const AdminTab = lazyView(() => import("@/components/shell/tabs/AdminTab.vue"))
 
 let _registered = false
 

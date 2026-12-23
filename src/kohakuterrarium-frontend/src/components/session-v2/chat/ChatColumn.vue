@@ -2,20 +2,26 @@
   <div ref="columnEl" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver }" :style="[reserveRight ? { paddingRight: '23.5rem' } : null, composerFootprint]" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop="onDrop">
     <SideConversationHost :side="composer.sideConversation" />
     <ConversationStrip v-if="strip" :narrow="narrow" />
-    <div v-if="empty" class="flex-1 min-h-0 flex flex-col items-center justify-end pb-6 px-4">
+    <div v-if="empty" class="flex-1 min-h-0 flex flex-col items-center pb-6 px-4" :class="$slots.above ? 'justify-center' : 'justify-end'">
       <ChatEmptyHero :tab-key="tabKey" />
     </div>
-    <ChatTranscriptSection v-else class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="narrow ? 'kt-v2-transcript--narrow' : ''" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="it('chat.noMessagesYet')" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :reconnecting="chat.wsStatus === 'reconnecting'" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!pageState?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="!!pageState?.resetRequired" :reset-label="t('transcript.reset')" :can-load-earlier="viewport.windowStart.value > 0 || viewport.hasOlderHistory.value" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : it('sessionViewer.trace.turn.loadMore')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="reloadHistory" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove" />
-    <div ref="composerAreaEl" class="shrink-0 px-4" :class="empty ? '' : 'pb-4 pt-2'" data-test="v2-composer-area">
-      <div ref="composerColumnEl" class="mx-auto w-full" :class="narrow ? '' : 'kt-v2-read'">
-        <div v-if="historyError" class="mb-1.5 flex items-center gap-2 text-xs text-coral" role="alert">
-          <span class="flex-1 min-w-0 truncate">{{ historyError }}</span>
-          <button class="i-carbon-close shrink-0 hover:text-coral-shadow" :title="it('common.close')" @click="historyError = ''" />
+    <ChatTranscriptSection v-else class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="narrow ? 'kt-v2-transcript--narrow' : ''" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="it('chat.noMessagesYet')" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :reconnecting="chat.wsStatus === 'reconnecting'" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!pageState?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="!!pageState?.resetRequired" :reset-label="t('transcript.reset')" :can-load-earlier="viewport.windowStart.value > 0 || viewport.hasOlderHistory.value" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : t('transcript.earlier')" :earlier-state="viewport.earlierState.value" :earlier-status="earlierStatus" :retry-label="t('transcript.retry')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="reloadHistory" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove" />
+    <Teleport v-if="viewport.viewportEl.value" :to="viewport.viewportEl.value">
+      <JumpToLatest :show="!empty && !viewport.isNearBottom.value" @jump="jumpToLatest" />
+    </Teleport>
+    <div ref="composerAreaEl" class="shrink-0" :class="$slots.above ? 'kt-v2-chrome' : ''">
+      <slot v-if="$slots.above" name="above" :at-end="viewport.isNearBottom.value" :find="viewport.scrollToMessage" />
+      <div :class="$slots.above ? 'px-2.5 pt-1.5 pb-2' : empty ? 'px-4' : 'px-4 pb-4 pt-2'" data-test="v2-composer-area">
+        <div ref="composerColumnEl" class="mx-auto w-full" :class="narrow ? '' : 'kt-v2-read'">
+          <div v-if="historyError" class="mb-1.5 flex items-center gap-2 text-xs text-coral" role="alert">
+            <span class="flex-1 min-w-0 truncate">{{ historyError }}</span>
+            <button class="i-carbon-close shrink-0 hover:text-coral-shadow" :title="it('common.close')" @click="historyError = ''" />
+          </div>
+          <ChatComposerBar :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
         </div>
-        <ChatComposerBar :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" />
       </div>
     </div>
-    <div v-if="empty" class="flex-1 min-h-0" />
+    <div v-if="empty && !$slots.above" class="flex-1 min-h-0" />
     <div v-if="dragOver" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
       <span class="kt-v2-float kt-v2-edge rounded-lg border px-3 py-1.5 text-xs text-iolite dark:text-iolite-light shadow-sm"><span class="i-carbon-attachment mr-1 align-[-2px]" />{{ t("chat.dropHint") }}</span>
     </div>
@@ -23,7 +29,7 @@
 </template>
 
 <script setup>
-import { computed, h, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue"
+import { computed, h, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, useSlots, watch } from "vue"
 
 import SideConversationHost from "@/components/subagents/SideConversationHost.vue"
 import ChatMessage from "@/components/chat/ChatMessage.vue"
@@ -31,24 +37,37 @@ import { toolArgsProgressLabel } from "@/components/chat/toolArgsProgress"
 import ChatComposerBar from "@/components/session-v2/chat/ChatComposerBar.vue"
 import ChatEmptyHero from "@/components/session-v2/chat/ChatEmptyHero.vue"
 import ConversationStrip from "@/components/session-v2/chat/ConversationStrip.vue"
+import JumpToLatest from "@/components/session-v2/chat/JumpToLatest.vue"
 import { useBottomFootprint } from "@/components/session-v2/chat/useBottomFootprint"
 import { useComposerSend } from "@/components/session-v2/chat/useComposerSend"
 import { useFileDropHint } from "@/components/session-v2/chat/useFileDropHint"
 import { useTranscriptViewport } from "@/components/session-v2/chat/useTranscriptViewport"
+import { SenderFiles, provideConversationFiles } from "@/components/session-v2/model/files/conversationFiles"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
+import { useFirstMessage } from "@/components/shell/newSession/firstMessage"
+import TurnFiles from "@/components/session-v2/touch/files/TurnFiles.vue"
+import { endsTurn } from "@/components/session-v2/touch/files/changes"
+import WaitsBelow from "@/components/session-v2/touch/ask/WaitsBelow.vue"
+import { approvalOf } from "@/components/shell/touch/waiting/approval"
+import { isOpenPrompt } from "@/components/shell/touch/waiting/model"
 import { insertDroppedPaths, useDesktopFileDrop } from "@/composables/useDesktopFileDrop"
 import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
 import { useI18n } from "@/utils/i18n"
 
 /**
- * The session's one chat column: the transcript of the active
- * conversation in a centered reading column and the composer under it;
- * an empty conversation shows a greeting with the composer centered.
+ * One chat column of the session: the transcript of the active
+ * conversation (or, as `second`, of the one beside it) in a centered reading
+ * column and the composer under it; an empty conversation shows a greeting with the composer centered.
  * `narrow` fits it to the Workspace tab's side column; `strip` shows the
- * conversation chips above it where no rail lists them.
+ * conversation chips above it where no rail lists them. On a phone the
+ * `above` slot (props `atEnd`, `find(messageId)`) lies on the composer, which
+ * stays at the bottom, an approval it shows is only noted in the transcript, and
+ * a turn that wrote files ends with a card of them.
  */
-defineProps({
+const props = defineProps({
+  // The conversation beside the active one instead of the active one.
+  second: { type: Boolean, default: false },
   narrow: { type: Boolean, default: false },
   strip: { type: Boolean, default: true },
   // Keeps the right lane free for an open floating widget.
@@ -56,11 +75,14 @@ defineProps({
 })
 
 const ctx = useSessionV2()
+const slots = useSlots()
 const chat = ctx.chat
 const { t: it } = useI18n()
 const t = useV2T()
-const tabKey = computed(() => chat.activeTab || null)
+const tabKey = computed(() => (props.second ? chat.secondTab : chat.activeTab) || null)
+const column = props.second ? ctx.secondColumn : ctx.column
 const instanceId = computed(() => ctx.instance.value?.id || chat._instanceId || null)
+provideConversationFiles(ctx, () => tabKey.value)
 
 watch(
   () => [tabKey.value, chat._instanceGeneration, chat.wsStatus, chat._historyLoaded],
@@ -68,9 +90,10 @@ watch(
   { immediate: true },
 )
 
-const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: ctx.column.scrollPositions })
+const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions })
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
-const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: ctx.column.attachments, movePending, onSent: () => viewport.followAfterSend() })
+const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, onSent: () => viewport.followAfterSend() })
+if (!props.second) useFirstMessage({ chat, tabKey, composer })
 
 const columnEl = ref(null)
 const composerAreaEl = ref(null)
@@ -78,7 +101,14 @@ const composerColumnEl = ref(null)
 const composerFootprint = useBottomFootprint(columnEl, composerAreaEl, "--kt-v2-composer-height")
 
 const pageState = computed(() => (tabKey.value ? chat.historyPageByTab?.[tabKey.value] : null))
-const empty = computed(() => chat._historyLoaded && viewport.messages.value.length === 0 && !viewport.processing.value && !pageState.value?.hasOlder)
+const empty = computed(() => chat._historyLoaded && viewport.messages.value.length === 0 && !viewport.processing.value && !pageState.value?.hasOlder && !["loading", "failed"].includes(viewport.earlierState.value))
+const earlierStatus = computed(() => {
+  const state = viewport.earlierState.value
+  const first = !pageState.value?.initialized
+  if (state === "loading") return t(first ? "transcript.loading" : "transcript.earlierLoading")
+  if (state === "failed") return t(first ? "transcript.loadFailed" : "transcript.earlierFailed")
+  return state === "start" ? t("transcript.start") : ""
+})
 watch(empty, (isEmpty) => isEmpty && viewport.detach())
 // The chat tab rests its floating dock on the composer while the composer sits at the column bottom.
 defineExpose({ composerColumnEl, empty })
@@ -96,10 +126,21 @@ async function reloadHistory() {
   }
 }
 
+/** Go to the newest message, fetching it first when the loaded page of history ends before it. */
+async function jumpToLatest() {
+  historyError.value = ""
+  try {
+    if (pageState.value?.hasNewer) await chat.refreshHistoryHead(tabKey.value)
+  } catch (err) {
+    historyError.value = t("transcript.historyFailed", { error: errorText(err) })
+  }
+  viewport.followAfterSend()
+}
+
 const runningJobs = computed(() => chat.runningJobCountForTab(tabKey.value))
 const recovery = computed(() => chat.modelRecoveryForTab?.(tabKey.value))
 const toolArgs = computed(() => chat.toolArgsProgressForTab?.(tabKey.value) || null)
-const streaming = computed(() => chat.processing && chat.viewingRunningBranch)
+const streaming = computed(() => viewport.processing.value && chat.viewsRunningBranch(tabKey.value))
 const showProcessing = computed(() => !!recovery.value || runningJobs.value > 0 || streaming.value)
 const processingLabel = computed(() => {
   const n = runningJobs.value
@@ -129,17 +170,25 @@ async function loadHistoryDetail(key) {
   }
 }
 
+const withSenderFiles = (message, row) => (message.sender ? h(SenderFiles, { sender: message.sender }, { default: () => row }) : row)
+
 function renderMessage(message, context) {
-  const row = h(ChatMessage, {
+  if (slots.above && isOpenPrompt(message) && approvalOf(message)) return h(WaitsBelow)
+  const row = withSenderFiles(
     message,
-    prevMessage: context.previousMessage,
-    isFirst: context.isFirst,
-    messageIdx: context.absoluteIndex,
-    isLastAssistant: context.isLastAssistant,
-    tabId: tabKey.value,
-  })
+    h(ChatMessage, {
+      message,
+      prevMessage: context.previousMessage,
+      isFirst: context.isFirst,
+      messageIdx: context.absoluteIndex,
+      isLastAssistant: context.isLastAssistant,
+      tabId: tabKey.value,
+    }),
+  )
   const details = message._historyDetails || []
-  if (!details.length) return row
+  const messages = viewport.messages.value
+  const written = slots.above && endsTurn(messages, context.absoluteIndex, viewport.processing.value) ? h(TurnFiles, { messages, index: context.absoluteIndex }) : null
+  if (!details.length && !written) return row
   return h("div", { class: "flex flex-col" }, [
     ...details.map((key) =>
       h(
@@ -155,6 +204,7 @@ function renderMessage(message, context) {
       ),
     ),
     row,
+    written,
   ])
 }
 
@@ -179,17 +229,31 @@ useDesktopFileDrop(columnEl, {
 })
 
 function onGlobalKeydown(e) {
-  if (!e.defaultPrevented && e.key === "Escape" && ctx.focused.value && viewport.processing.value) chat.interrupt(tabKey.value)
+  if (!e.defaultPrevented && e.key === "Escape" && ctx.focused.value && ctx.secondFocused.value === props.second && viewport.processing.value) chat.interrupt(tabKey.value)
 }
-// The shown column's compact / clear serve the phone session menu.
-const columnActions = { compact: () => composer.compact(), clear: () => composer.clear() }
+/** Add text under the draft and leave the caret after it. */
+function insertInDraft(text) {
+  const draft = composer.inputText.value
+  composer.inputText.value = draft && !draft.endsWith("\n") ? `${draft}\n${text}` : draft + text
+  composer.onInputChanged()
+  nextTick(() => {
+    const box = composer.composerEl.value?.textarea
+    composer.composerEl.value?.resize?.()
+    box?.focus()
+    box?.setSelectionRange(box.value.length, box.value.length)
+    if (box) box.scrollTop = box.scrollHeight
+  })
+}
+
+// The shown column's actions serve the pages and sheets that lie over it.
+const columnActions = { compact: () => composer.compact(), clear: () => composer.clear(), insert: insertInDraft }
 const listen = () => {
   window.addEventListener("keydown", onGlobalKeydown)
-  ctx.column.actions.value = columnActions
+  column.actions.value = columnActions
 }
 const unlisten = () => {
   window.removeEventListener("keydown", onGlobalKeydown)
-  if (ctx.column.actions.value === columnActions) ctx.column.actions.value = null
+  if (column.actions.value === columnActions) column.actions.value = null
 }
 onMounted(listen)
 onActivated(listen)

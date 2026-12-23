@@ -355,3 +355,55 @@ describe("ChatTranscriptSection", () => {
     })
   })
 })
+
+describe("ChatTranscriptSection top line", () => {
+  const mountTop = (props) =>
+    mount(ChatTranscriptSection, {
+      props: {
+        messages: [{ id: "a", content: "a" }],
+        canLoadEarlier: true,
+        earlierLabel: "Load earlier",
+        retryLabel: "Retry",
+        renderMessage: renderer,
+        ...props,
+      },
+    })
+
+  it("offers a retry after a failure and nothing to load at the beginning", async () => {
+    const wrapper = mountTop({ earlierState: "failed", earlierStatus: "Not loaded" })
+    const top = wrapper.get("[data-history-top]")
+    expect(top.attributes("data-history-top")).toBe("failed")
+    expect(top.get('[role="status"]').text()).toBe("Not loaded")
+    await top.get("[data-history-retry]").trigger("click")
+    expect(wrapper.emitted("load-earlier")).toHaveLength(1)
+
+    await wrapper.setProps({
+      earlierState: "start",
+      earlierStatus: "Beginning",
+      canLoadEarlier: false,
+    })
+    expect(top.text()).toBe("Beginning")
+    expect(top.find("button").exists()).toBe(false)
+  })
+
+  it("keeps the same button focusable while a load it started is running", async () => {
+    const wrapper = mountTop({ earlierState: "more" })
+    const button = wrapper.get(".kt-transcript-top__fallback")
+    await button.trigger("click")
+    expect(wrapper.emitted("load-earlier")).toHaveLength(1)
+    await wrapper.setProps({ earlierState: "loading", earlierStatus: "Loading" })
+    expect(wrapper.get(".kt-transcript-top__fallback").element).toBe(button.element)
+    await button.trigger("click")
+    expect(wrapper.emitted("load-earlier")).toHaveLength(1)
+  })
+
+  it("does not call a conversation empty before its first load has ended", async () => {
+    const wrapper = mountTop({ messages: [], canLoadEarlier: false, earlierState: "loading" })
+    for (const earlierState of ["loading", "failed"]) {
+      await wrapper.setProps({ earlierState })
+      expect(wrapper.find(".kt-transcript-empty").exists()).toBe(false)
+    }
+    await wrapper.setProps({ earlierState: "" })
+    expect(wrapper.find(".kt-transcript-empty").exists()).toBe(true)
+  })
+})

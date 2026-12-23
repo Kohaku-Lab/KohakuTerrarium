@@ -30,6 +30,7 @@ from kohakuterrarium.terrarium.creature.ops import (
 from kohakuterrarium.terrarium.graph.identity import GraphIdentityError
 from kohakuterrarium.terrarium.recipe.discard import discard_recipe_graph_shielded
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.pearls import pack_pearl_content
 from kohakuterrarium.terrarium.service.service import (
     LocalTerrariumService,
     _normalize_command_args,
@@ -493,11 +494,21 @@ class TerrariumRuntimeAdapter:
                 creature = self._require_hosted(msg.body["creature_id"])
                 return creature.capture_context().to_dict()
 
-            case "read_subagent_conversation" | "send_to_subagent":
+            case (
+                "read_subagent_conversation"
+                | "send_to_subagent"
+                | "list_pearls"
+                | "read_pearl_version"
+                | "read_pearl_content"
+                | "restore_pearl"
+            ):
                 body = dict(msg.body)
                 cid = body.pop("creature_id")
                 self._require_hosted(cid)
-                return await getattr(service, msg.type)(cid, **body)
+                result = await getattr(service, msg.type)(cid, **body)
+                if msg.type == "read_pearl_content":
+                    return pack_pearl_content(result)
+                return result
 
             case "chat_history":
                 cid = msg.body["creature_id"]

@@ -1,8 +1,8 @@
 <template>
-  <button v-if="visible" class="status-seg flex items-center gap-1 shrink-0 hover:text-warm-700 dark:hover:text-warm-300 transition-colors" :title="tooltip" data-test="desktop-chip" @click="openDesktopSettings">
-    <span :class="keepingAwake ? 'i-carbon-sun' : 'i-carbon-screen'" class="text-[11px]" />
-    <span>{{ t("desktop.chip.label") }}</span>
-    <span v-if="!settings.firstRunDismissed" class="w-1.5 h-1.5 rounded-full bg-iolite" data-test="desktop-chip-dot" />
+  <button v-if="visible" class="relative flex items-center justify-center gap-1 shrink-0 hover:text-warm-700 dark:hover:text-warm-300 transition-colors" :class="iconOnly ? '' : 'status-seg'" :title="tooltip" :aria-label="t('desktop.chip.label')" data-test="desktop-chip" @click="openDesktopSettings">
+    <span :class="[keepingAwake ? 'i-carbon-sun' : 'i-carbon-screen', iconOnly ? '' : 'text-[11px]']" />
+    <span v-if="!iconOnly">{{ t("desktop.chip.label") }}</span>
+    <span v-if="!settings.firstRunDismissed" class="w-1.5 h-1.5 rounded-full bg-iolite" :class="iconOnly ? 'absolute top-1 right-1' : ''" data-test="desktop-chip-dot" />
   </button>
 </template>
 
@@ -14,6 +14,9 @@ import { useShellSettings } from "@/composables/useShellSettings"
 import { displayAccelerator } from "@/utils/accelerator"
 import { openDesktopSettings } from "@/utils/desktopSettings"
 import { useI18n } from "@/utils/i18n"
+
+/** The desktop app's settings at a glance, opening their section; nothing in a browser. `iconOnly` leaves the label to the tooltip. */
+defineProps({ iconOnly: { type: Boolean, default: false } })
 
 const { t } = useI18n()
 const shell = useShellSettings()

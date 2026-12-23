@@ -22,6 +22,19 @@ function descendants(node) {
   return elements(node).flatMap((child) => [child, ...descendants(child)])
 }
 
+it("has the desktop chip beside Settings, in the open and the collapsed rail", async () => {
+  setActivePinia(createPinia())
+  localStorage.removeItem("kt.rail.collapsed")
+  const wrapper = shallowMount(RailPane)
+  const settings = () => wrapper.get("[data-test='rail-settings']").element
+  expect(settings().nextElementSibling.tagName).toBe("DESKTOP-STATUS-CHIP-STUB")
+  await wrapper.get("[data-test='rail-collapse']").trigger("click")
+  const strip = wrapper.get("[data-test='rail-collapsed']")
+  expect(strip.findComponent({ name: "DesktopStatusChip" }).props("iconOnly")).toBe(true)
+  await wrapper.get("[data-test='rail-expand']").trigger("click")
+  wrapper.unmount()
+})
+
 describe("RailPane scroll layout", () => {
   it("contains every navigation group in one bounded scroll viewport", () => {
     const viewports = descendants(root).filter((node) => classes(node).includes("overflow-y-auto"))
@@ -108,7 +121,7 @@ describe("RailPane collapse", () => {
     expect(testIds(navs[1])).toContain("rail-collapse")
     expect(testIds(navs[0])).toContain("rail-expand")
     const handle = elements(elements(root)[0]).find((n) => classes(n).includes("cursor-col-resize"))
-    expect(directive(handle, "if")?.exp.content).toBe("collapsible && !isCollapsed")
+    expect(directive(handle, "if")?.exp.content).toBe("!isCollapsed")
   })
 })
 
@@ -136,7 +149,6 @@ describe("RailPane switches the rail list and remembers the choice", () => {
   const VIEW_KEY = "kt.rail.view"
   const mountPane = () =>
     shallowMount(RailPane, {
-      props: { collapsible: false },
       global: { stubs: { BrandMark: true } },
     })
 
@@ -183,27 +195,13 @@ describe("RailPane switches the rail list and remembers the choice", () => {
   })
 })
 
-describe("RailPane in the phone drawer", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia())
-    localStorage.setItem("kt.rail.collapsed", "1")
-  })
+describe("RailPane in the shell", () => {
   afterEach(() => localStorage.removeItem("kt.rail.collapsed"))
 
-  const render = (props) =>
-    shallowMount(RailPane, { props, global: { stubs: { BrandMark: true } } })
-
-  it("collapses to the icon strip in the shell when the pref says so", () => {
-    const wrapper = render({})
+  it("collapses to the icon strip when the pref says so", () => {
+    setActivePinia(createPinia())
+    localStorage.setItem("kt.rail.collapsed", "1")
+    const wrapper = shallowMount(RailPane, { global: { stubs: { BrandMark: true } } })
     expect(wrapper.find("[data-test='rail-collapsed']").exists()).toBe(true)
-  })
-
-  it("ignores the collapsed pref, hides collapse and resize, and fills the drawer", () => {
-    const wrapper = render({ collapsible: false })
-    expect(wrapper.find("[data-test='rail-collapsed']").exists()).toBe(false)
-    expect(wrapper.find("[data-test='rail-collapse']").exists()).toBe(false)
-    expect(wrapper.find(".cursor-col-resize").exists()).toBe(false)
-    expect(wrapper.classes()).toContain("w-full")
-    expect(wrapper.attributes("style") || "").not.toContain("width")
   })
 })

@@ -15,7 +15,7 @@
     <el-button v-if="canReveal" size="small" link type="primary" data-test="widget-stub-open" @click="reveal">Open</el-button>
   </div>
   <div v-else-if="placement !== 'hidden'" class="ui-event-wrapper" :class="{ 'ui-event-collapsed-wrapper': collapsed, 'widget-closed': widget.closed && !isLegacy, 'widget-fill': fill }" :data-widget="widget.renderer">
-    <button v-if="canMoveToCanvas" class="widget-to-canvas" title="Open in canvas" data-test="widget-open-in-canvas" @click="host.openInCanvas()">
+    <button v-if="canMoveToCanvas" class="widget-to-canvas" :title="t('chat.openInCanvas')" data-test="widget-open-in-canvas" @click="host.openInCanvas()">
       <span class="i-carbon-launch" />
     </button>
     <button class="ui-event-minimize" :title="collapsed ? 'Expand' : 'Minimize'" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
@@ -53,8 +53,12 @@ import { ElButton, ElDialog } from "element-plus"
 
 import { effectiveSurface, findWidgetRenderer, widgetHidden } from "../../../ext/widgets.js"
 import { ensureBuiltinWidgetRenderers } from "./builtin.js"
+import "./builtinViews.js"
 import { provideWidget, useWidgetSurfaceOpener } from "./useWidget.js"
 import { legacyKindOf } from "./widgetModel.js"
+import { useSharedT } from "@/utils/i18n/sharedT"
+
+const t = useSharedT()
 
 ensureBuiltinWidgetRenderers()
 

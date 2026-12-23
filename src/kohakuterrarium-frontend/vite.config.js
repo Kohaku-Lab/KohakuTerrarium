@@ -6,12 +6,49 @@ import Components from "unplugin-vue-components/vite"
 import { VueRouterAutoImports } from "unplugin-vue-router"
 import { ElementPlusResolver } from "unplugin-vue-components/resolvers"
 import UnoCSS from "unocss/vite"
+import { readFileSync } from "node:fs"
 import { fileURLToPath, URL } from "node:url"
 
 import extSharedPlugin from "./scripts/vite-ext-shared.mjs"
+import { texts, textsChunk } from "./scripts/vite-texts.mjs"
+import { fontLicenses } from "./scripts/vite-font-licenses.mjs"
+import { viewChunks } from "./scripts/vite-view-chunks.mjs"
 
 // Backend the dev server proxies to; set KT_API_TARGET when the API runs on another port.
 const apiTarget = process.env.KT_API_TARGET || "http://127.0.0.1:8001"
+
+// The template compiler for UI extensions stays in its own lazy chunk.
+const notCompiler = (id) => !id.includes("vue/dist/vue.esm-bundler")
+
+// highlight.js with its common languages; the other languages load on demand.
+const commonLanguages = readFileSync(
+  fileURLToPath(new URL("./node_modules/highlight.js/lib/common.js", import.meta.url)),
+  "utf8",
+)
+function isCommonHighlight(id) {
+  const file = /highlight\.js\/(?:lib|es)\/(.*)\.js/.exec(id.replaceAll("\\", "/"))?.[1]
+  if (!file || file === "index") return false
+  return !file.startsWith("languages/") || commonLanguages.includes(`'./${file}'`)
+}
+
+// A module goes to the first matching group by priority, together with what it imports.
+// Vite's dynamic-import helper comes first: every entry uses it, so whichever
+// library chunk held it would load on every page.
+const views = viewChunks()
+const CHUNK_GROUPS = [
+  { name: textsChunk, priority: 21 },
+  { name: "preload-helper", test: (id) => id.includes("vite/preload-helper"), priority: 20 },
+  {
+    name: "vue-vendor",
+    test: (id) => notCompiler(id) && /node_modules\/(vue|pinia)/.test(id),
+    priority: 10,
+  },
+  { name: "highlight", test: isCommonHighlight, priority: 5 },
+  { name: "element-plus", test: /element-plus/, priority: 5 },
+  { name: "vue-flow", test: /vue-flow/, priority: 5 },
+  { name: "monaco-editor", test: /monaco-editor/, priority: 5 },
+  ...views.groups,
+]
 
 export default defineConfig({
   plugins: [
@@ -29,6 +66,9 @@ export default defineConfig({
       resolvers: [ElementPlusResolver()],
     }),
     extSharedPlugin(),
+    fontLicenses(),
+    texts({ split: true }),
+    views.plugin,
   ],
   resolve: {
     alias: [
@@ -63,20 +103,7 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       output: {
-        manualChunks(id) {
-          // The template compiler for UI extensions stays in its own lazy chunk.
-          if (id.includes("vue/dist/vue.esm-bundler")) return undefined
-          if (id.includes("highlight.js")) return "highlight"
-          if (id.includes("element-plus")) return "element-plus"
-          if (id.includes("vue-flow")) return "vue-flow"
-          if (id.includes("monaco-editor")) return "monaco-editor"
-          if (
-            id.includes("node_modules/vue") ||
-            id.includes("node_modules/pinia") ||
-            id.includes("node_modules/vue-router")
-          )
-            return "vue-vendor"
-        },
+        advancedChunks: { groups: CHUNK_GROUPS },
       },
     },
   },

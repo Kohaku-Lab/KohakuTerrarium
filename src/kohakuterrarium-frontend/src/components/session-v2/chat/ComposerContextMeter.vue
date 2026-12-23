@@ -1,5 +1,5 @@
 <template>
-  <button v-if="row && row.maxContext" type="button" class="kt-v2-ctx flex items-center gap-1.5 h-7 px-1.5 rounded-md text-[11px] font-mono" :class="TONE[row.tone]" :title="title" :aria-label="title" data-test="v2-composer-context" @click="session.openWidget('usage')">
+  <button v-if="row && row.maxContext" type="button" class="kt-v2-ctx flex items-center justify-center gap-1.5 h-7 px-1.5 rounded-md text-[11px] font-mono" :class="TONE[row.tone]" :title="title" :aria-label="title" data-test="v2-composer-context" @click="session.openWidget('usage')">
     <svg viewBox="0 0 16 16" class="w-3.5 h-3.5 -rotate-90 shrink-0" aria-hidden="true">
       <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.5" />
       <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" :stroke-dasharray="`${(row.pct / 100) * CIRC} ${CIRC}`" />
@@ -28,9 +28,10 @@ const TONE = {
   bad: "text-coral",
 }
 
+const props = defineProps({ tabKey: { type: String, default: null } })
 const t = useV2T()
 const session = useSessionV2()
-const { activeContext: row } = useUsage(session)
+const { activeContext: row } = useUsage(session, () => props.tabKey)
 
 const title = computed(() => {
   const r = row.value

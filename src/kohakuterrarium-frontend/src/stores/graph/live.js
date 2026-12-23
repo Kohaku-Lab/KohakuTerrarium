@@ -1,16 +1,17 @@
 /**
  * Live runtime-graph feed shared by every graph view: one snapshot, one
- * `/ws/runtime/graph` connection (reference counted), a light status poll,
+ * `/ws/runtime/graph` connection (reference counted), a status refresh when
+ * the server reports a change,
  * per-channel last message and one-shot pulse timestamps.
  */
 
 import { defineStore } from "pinia"
 import { computed, reactive, ref, shallowRef, watch } from "vue"
 
-import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
 import { getRuntimeScope } from "@/stores/runtimeScope"
 import { runtimeGraphAPI } from "@/utils/api"
 import { buildGraphModel, channelNodeId } from "@/utils/graph/data/model"
+import { createChangePoller } from "@/utils/serverChanges/poller"
 import { wsUrl } from "@/utils/wsUrl"
 
 /** Engine events after which the snapshot is re-read. */
@@ -65,6 +66,7 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
     { flush: "sync" },
   )
 
+  /** Read the snapshot; resolves to `false` when it was not replaced. */
   async function refresh() {
     if (inflight) return inflight
     const generation = runtimeGeneration
@@ -72,17 +74,19 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
     const request = runtimeGraphAPI
       .snapshot()
       .then((data) => {
-        if (generation !== runtimeGeneration) return
+        if (generation !== runtimeGeneration) return false
         const text = JSON.stringify(data)
         if (text !== lastSnapshotText) {
           lastSnapshotText = text
           snapshot.value = data
         }
         error.value = ""
+        return true
       })
       .catch((err) => {
-        if (generation !== runtimeGeneration) return
+        if (generation !== runtimeGeneration) return false
         error.value = err?.response?.data?.detail || err?.message || String(err)
+        return false
       })
       .finally(() => {
         if (generation !== runtimeGeneration || inflight !== request) return
@@ -163,7 +167,7 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
     if (refs !== 1) return
     refresh()
     connect()
-    poll = createVisibilityInterval(() => refresh(), STATUS_POLL_MS)
+    poll = createChangePoller("runtime_graph", () => refresh(), STATUS_POLL_MS)
     poll.start()
   }
 

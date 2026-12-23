@@ -34,6 +34,7 @@ from kohakuterrarium.api.auth.host_paths import (
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.routes.attach import files as files_routes
 from kohakuterrarium.api.ws.files import _AllowedChanges
 from kohakuterrarium.packages import locations
 
@@ -388,6 +389,28 @@ class TestEveryRoute:
         assert _refused(client, *ask, wrong, query) is on
         # Without a login only the login gate of ``required`` answers first.
         assert _refused(client, *ask, {}, query) is (mode == "optional")
+
+
+async def test_a_creature_working_above_the_host_data_does_not_open_it(
+    host, monkeypatch
+):
+    (host.outside / "code" / "mine.txt").write_text("mine", encoding="utf-8")
+    agent = SimpleNamespace(
+        executor=SimpleNamespace(_working_dir=str(host.outside)), session_store=None
+    )
+    monkeypatch.setattr(
+        files_routes.scoped_files,
+        "_locate",
+        lambda *_: SimpleNamespace(agent=agent),
+    )
+    scope = {"session": "g", "creature": "c", "service": lambda: None}
+    secret = "host/config long name/users/2/sessions/s.kohakutr.v2"
+    for read in (files_routes.read_file, files_routes.read_file_raw):
+        with pytest.raises(HTTPException) as refused:
+            await read(path=secret, paths=HostPaths(ANN), **scope)
+        assert refused.value.status_code == 403
+        await read(path=secret, paths=HostPaths(everything=True), **scope)
+        await read(path="code/mine.txt", paths=HostPaths(ANN), **scope)
 
 
 def test_a_socket_answers_a_refused_frame_and_stays_open(host):

@@ -5,14 +5,27 @@ layer while preserving the URL shapes expected by existing frontend callers.
 """
 
 import asyncio
+from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, Response
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.content_headers import untrusted_content_headers
+from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.schemas import FileDelete, FileMkdir, FileRename, FileWrite
+from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.attach.workspace import files as workspace_files
+from kohakuterrarium.studio.attach.workspace import scoped as scoped_files
+from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
+
+
+def _is_scoped(session: str | None, creature: str | None) -> bool:
+    """Whether a read is confined to one creature; half a scope is an error."""
+    if (session is None) != (creature is None) or "" in (session, creature):
+        raise InvalidRequestError("session and creature must be given together")
+    return session is not None
 
 
 @router.get("/tree")
@@ -41,18 +54,50 @@ async def browse_directories(
 
 
 @router.get("/read")
-async def read_file(path: str, paths: HostPaths = Depends(get_host_paths)):
-    """Read a file and return its content with metadata."""
+async def read_file(
+    path: str,
+    session: str | None = None,
+    creature: str | None = None,
+    service: Callable[[], TerrariumService] = Depends(get_service_factory),
+    paths: HostPaths = Depends(get_host_paths),
+):
+    """Read a file and return its content with metadata.
+
+    With ``session`` and ``creature`` the read is confined to that creature's
+    working directory and its session's artifacts, and ``path`` may be relative.
+    """
+    if _is_scoped(session, creature):
+        return await scoped_files.read_file(
+            service(), session, creature, path, check=paths.check
+        )
     await asyncio.to_thread(paths.check, path)
     return await workspace_files.read_file(path)
 
 
 @router.get("/raw")
-async def read_file_raw(path: str, paths: HostPaths = Depends(get_host_paths)):
-    """Serve a file's bytes with its media type; how ``file://`` media loads."""
-    await asyncio.to_thread(paths.check, path)
-    data, media_type = await workspace_files.read_file_raw(path)
-    return Response(content=data, media_type=media_type)
+async def read_file_raw(
+    path: str,
+    session: str | None = None,
+    creature: str | None = None,
+    service: Callable[[], TerrariumService] = Depends(get_service_factory),
+    paths: HostPaths = Depends(get_host_paths),
+):
+    """Serve a file's bytes with its media type; how ``file://`` media loads.
+
+    ``session`` and ``creature`` confine the read as in :func:`read_file`.
+    """
+    if _is_scoped(session, creature):
+        data, media_type = await scoped_files.read_file_raw(
+            service(), session, creature, path, check=paths.check
+        )
+    else:
+        await asyncio.to_thread(paths.check, path)
+        data, media_type = await workspace_files.read_file_raw(path)
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers=untrusted_content_headers(media_type),
+    )
 
 
 @router.post("/write")

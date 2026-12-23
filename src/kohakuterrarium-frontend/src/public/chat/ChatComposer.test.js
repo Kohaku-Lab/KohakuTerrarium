@@ -24,6 +24,14 @@ function file(name, type, content = "x") {
 }
 
 describe("ChatComposer", () => {
+  it("leaves the focus in the text field when Send is pressed, so a phone keyboard stays", () => {
+    const wrapper = mountComposer({ modelValue: "hello" })
+    const send = wrapper.find(".kt-chat-composer__primary").element
+    const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true })
+    send.dispatchEvent(press)
+    expect(press.defaultPrevented).toBe(true)
+  })
+
   it("stacks the input above a control row only when a toolbar is given", () => {
     const plain = mountComposer()
     expect(plain.find(".kt-chat-composer__shell").classes()).not.toContain("is-stacked")
@@ -43,6 +51,23 @@ describe("ChatComposer", () => {
     expect(order.indexOf("kt-chat-composer__toolbar")).toBeLessThan(
       order.findIndex((c) => String(c).includes("kt-chat-composer__primary")),
     )
+  })
+
+  it("leaves the choice of what to attach to a host that asks for it", async () => {
+    const wrapper = mountComposer({
+      hostAttach: true,
+      showContextActions: false,
+      compactMode: true,
+      labels: { ...labels, attach: "Add" },
+    })
+    const buttons = () => wrapper.findAll("button:not(.kt-chat-composer__primary)")
+    expect(buttons().map((b) => b.attributes("aria-label"))).toEqual(["Add"])
+    await buttons()[0].trigger("click")
+    expect(wrapper.emitted("attach")).toHaveLength(1)
+    await wrapper.setProps({ modelValue: "typing" })
+    expect(buttons()).toHaveLength(1)
+    await wrapper.vm.addFiles([file("a.txt", "text/plain")], "file")
+    expect(wrapper.emitted("update:attachments")[0][0][0].name).toBe("a.txt")
   })
 
   it("is controlled and autoresizes multiline input up to 128px", async () => {

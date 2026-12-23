@@ -212,32 +212,71 @@ it("does not initiate live history from a read-only panel", async () => {
   expect(api).not.toHaveBeenCalled()
 })
 
-it.each(["close", "instance", "mutation"])(
-  "discards a delayed activation after %s changes",
-  async (change) => {
-    await connect()
-    let release
-    api.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          release = resolve
-        }),
-    )
-    await mountPanels()
-    await clickTab("bob")
-    await vi.waitFor(() => expect(release).toBeTypeOf("function"))
-    if (change === "close") chat.closeTab("bob")
-    else if (change === "instance") chat.unbindFromInstance()
-    else chat._onMessage({ type: "text", source: "bob", content: "new live text" })
-    await nextTick()
-    const current = chat.messagesByTab.bob
-    release(page("bob"))
-    await flushPromises()
-    expect(chat.messagesByTab.bob).toBe(current)
-    expect(wrapper.text()).not.toContain("bob history")
-    if (change === "mutation") expect(JSON.stringify(current)).toContain("new live text")
-  },
-)
+it("shows live output that arrives while a clicked tab loads after that tab's history", async () => {
+  await connect()
+  let release
+  api.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)))
+  await mountPanels()
+  await clickTab("bob")
+  await vi.waitFor(() => expect(release).toBeTypeOf("function"))
+  for (const content of ["new ", "live text"])
+    chat._ws.onmessage({ data: JSON.stringify({ type: "text", source: "bob", content }) })
+  release(page("bob"))
+  await vi.waitFor(() => expect(wrapper.text()).toContain("bob history"))
+  expect(callsFor("bob")).toHaveLength(1)
+  expect(chat.messagesByTab.bob.map((row) => row.content || row.parts[0].content)).toEqual([
+    "bob history",
+    "new live text",
+  ])
+})
+
+it("reads again when a local change overtakes the first read of a clicked tab", async () => {
+  await connect()
+  let release
+  api.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)))
+  await mountPanels()
+  await clickTab("bob")
+  await vi.waitFor(() => expect(release).toBeTypeOf("function"))
+  chat._historyMutationSeqByTab.bob = (chat._historyMutationSeqByTab.bob || 0) + 1
+  release(page("bob"))
+  await vi.waitFor(() => expect(wrapper.text()).toContain("bob history"))
+  expect(callsFor("bob")).toHaveLength(2)
+})
+
+it("marks a tab whose first read failed until another read succeeds", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {})
+  await connect()
+  api.mockRejectedValueOnce(new Error("offline"))
+  expect(await chat.ensureVisibleHistory("bob")).toBe(false)
+  expect(chat.historyPageByTab.bob.loadFailed).toBe(true)
+  // Frames that waited for the failed read are not lost.
+  expect(chat._heldFramesByTab.bob).toBeUndefined()
+  expect(await chat.ensureVisibleHistory("bob")).toBe(true)
+  expect(chat.historyPageByTab.bob).toMatchObject({ initialized: true })
+  expect(chat.historyPageByTab.bob.loadFailed).toBeFalsy()
+})
+
+it.each(["close", "instance"])("discards a delayed activation after %s changes", async (change) => {
+  await connect()
+  let release
+  api.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        release = resolve
+      }),
+  )
+  await mountPanels()
+  await clickTab("bob")
+  await vi.waitFor(() => expect(release).toBeTypeOf("function"))
+  if (change === "close") chat.closeTab("bob")
+  else chat.unbindFromInstance()
+  await nextTick()
+  const current = chat.messagesByTab.bob
+  release(page("bob"))
+  await flushPromises()
+  expect(chat.messagesByTab.bob).toBe(current)
+  expect(wrapper.text()).not.toContain("bob history")
+})
 
 it("keeps explicit reconnect refreshes for a previously loaded tab", async () => {
   await connect()
