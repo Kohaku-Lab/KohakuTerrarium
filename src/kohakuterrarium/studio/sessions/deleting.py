@@ -20,9 +20,11 @@ from kohakuterrarium.studio.persistence.deletion import (
 )
 from kohakuterrarium.studio.persistence.store import session_targets_of
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.sessions import older_worker
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -148,12 +150,14 @@ async def delete_copy(service: Any, session_dir: Path, copy: WorkerCopy) -> bool
         return False
     ids = list(copy.session_ids)
     try:
-        await service.node_call(
-            "sessions.delete_saved",
-            {"session_ids": ids, "artifacts": copy.artifacts},
-            node=copy.node,
-            timeout=_SECONDS,
-        )
+        if not await _delete_there(service, copy):
+            logger.warning(
+                "a machine with an older KohakuTerrarium keeps its copy of a session "
+                "in a folder that cannot be reached",
+                node_id=copy.node,
+                session_ids=ids,
+            )
+            return False
     except Exception as exc:  # noqa: BLE001 - it is tried again at the next join
         logger.warning(
             "a machine did not delete its copy of a session",
@@ -168,6 +172,23 @@ async def delete_copy(service: Any, session_dir: Path, copy: WorkerCopy) -> bool
         metas.pop(session_id, None)
     forget_graphs(service, ids)
     return True
+
+
+async def _delete_there(service: Any, copy: WorkerCopy) -> bool:
+    """Have a connected machine delete its copy; False when it is too old to find it."""
+    if service.service_for(copy.node).knows_message_ids:
+        args = {"session_ids": list(copy.session_ids), "artifacts": copy.artifacts}
+        try:
+            await service.node_call(
+                "sessions.delete_saved", args, node=copy.node, timeout=_SECONDS
+            )
+            return True
+        except NodeOperationError:
+            pass
+    # A machine from before the operations does not answer a request for one.
+    return await older_worker.delete_there(
+        service.host, copy.node, copy.session_ids, artifacts=copy.artifacts
+    )
 
 
 async def delete_waiting_copies(

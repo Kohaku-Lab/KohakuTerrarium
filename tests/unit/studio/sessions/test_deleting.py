@@ -203,6 +203,46 @@ async def test_a_worker_that_cannot_do_it_is_asked_again(
         assert not there.exists() and not mirror.exists()
 
 
+@pytest.mark.parametrize("artifacts", [False, True])
+async def test_an_older_worker_deletes_it_by_its_files(
+    tmp_path, monkeypatch, scripted, artifacts
+):
+    """Also the copies sent there before, and nothing of other sessions."""
+    async with host_and_worker(tmp_path, monkeypatch, older=True) as one:
+        sid, there, mirror = await _session_with_picture(one)
+        resumed = tmp_path / "config" / "resume"
+        copies = [resumed / f"{'a' * 32}-{sid}.kohakutr"]
+        copies.append(resumed / ("b" * 32) / f"{sid}.kohakutr")
+        others = [there.with_name(f"{sid}0.kohakutr"), resumed / "c-other.kohakutr"]
+        for path in (*copies, *others):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"")
+            (artifacts_folder(path) / PICTURE).parent.mkdir(parents=True)
+            (artifacts_folder(path) / PICTURE).write_bytes(b"cat!")
+        answer = await one.http.delete(f"/sessions/{sid}?artifacts={artifacts}")
+        assert (answer.json()["node"], answer.json()["node_waits"]) == ("w1", False)
+        assert waiting_copies(one.sessions) == []
+        assert not one.engine.list_graphs()
+        for path in (there, *copies):
+            assert not path.exists()
+        for path in (there, copies[1]):
+            assert _has_picture(path) is (not artifacts)
+        for path in others:
+            assert path.exists() and _has_picture(path)
+
+
+async def test_an_older_worker_with_another_folder_does_it_once_updated(
+    tmp_path, monkeypatch, scripted
+):
+    async with host_and_worker(tmp_path, monkeypatch, older=True) as one:
+        sid, there, _mirror = await _session_with_picture(one)
+        await lifecycle.stop_session(one.service, sid)
+        moved = there.rename(tmp_path / there.name)
+        assert (await one.http.delete(f"/sessions/{sid}")).json()["node_waits"]
+        assert [copy.node for copy in waiting_copies(one.sessions)] == ["w1"]
+        assert moved.exists()
+
+
 async def test_a_session_that_could_not_be_deleted_is_mirrored_on(
     tmp_path, monkeypatch, scripted
 ):
