@@ -60,7 +60,7 @@ def test_list_and_errors(server, capsys):
     answers["/api/gems"] = (200, [ROW, {**ROW, "name": "Opal", "next_wake": None}])
     assert _run() == 0
     out = capsys.readouterr().out
-    assert "Ruby: waiting, wakes" in out and "2 open entries, 1 new results" in out
+    assert "Ruby: waiting, wakes" in out and "2 open, 1 unread" in out
     assert "Opal: lives in another KT" in out
     assert _run("show", "琥珀/x") == 1
     assert capsys.readouterr().err.strip() == "no Gem"

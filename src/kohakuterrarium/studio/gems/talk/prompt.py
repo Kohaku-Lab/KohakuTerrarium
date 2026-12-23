@@ -69,7 +69,7 @@ def prompt(gem: Gem) -> str:
         purpose=f"\nWhat you are for: {gem.purpose.strip()}\n" if gem.purpose else "",
         places=f"\nYou look after:\n{places}\n" if places else "",
         ideas=_IDEAS[gem.settings.own_ideas].format(slug=slug),
-    )
+    ).strip()
 
 
 __all__ = ["RHYTHM", "prompt"]

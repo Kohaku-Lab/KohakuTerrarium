@@ -47,6 +47,10 @@ class GemKeeper:
         """Let every Gem live, once ``after`` has restored the sessions."""
         self._task = asyncio.create_task(self._keep(after), name="gem_keeper")
 
+    def has_gems(self) -> bool:
+        """Whether a Gem lives here, so that somebody will need this server again."""
+        return any(host.living() for host in list(self._hosts.values()))
+
     async def stop(self) -> None:
         if self._task is not None:
             self._task.cancel()

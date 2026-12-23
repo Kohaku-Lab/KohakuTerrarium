@@ -53,7 +53,8 @@ def _wakes(client, gem="ruby"):
 
 def test_a_gem_over_http_and_after_a_restart(folder):
     with TestClient(create_app()) as client:
-        assert client.get(GEMS).json() == []
+        keeper = client.app.state.gem_keeper
+        assert client.get(GEMS).json() == [] and not keeper.has_gems()
         assert client.get(f"{GEMS}/options").json()["defaults"]["rhythm"] == "day"
         assert client.post(GEMS, json={"name": ""}).status_code == 400
         body = {"name": "Ruby", "creature": str(folder / "jewel")}
@@ -90,10 +91,13 @@ def test_a_gem_over_http_and_after_a_restart(folder):
 
     set_service(None)
     with TestClient(create_app()) as client:
-        (row,) = _until(lambda: client.get(GEMS).json())
+        keeper = client.app.state.gem_keeper
+        assert _until(keeper.has_gems)
+        (row,) = client.get(GEMS).json()
         assert row["purpose"] == "tidy" and row["error"] == ""
         assert client.post(f"{GEMS}/ruby/open").json()["session_id"]
         assert client.delete(f"{GEMS}/ruby").json() == {"status": "removed"}
+        assert not keeper.has_gems()
         assert client.get(GEMS).json() == []
 
 

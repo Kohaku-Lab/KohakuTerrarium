@@ -211,9 +211,9 @@ def _say_gem(gem: dict) -> str:
     if coming is None:
         return f"{gem['name']}: lives in another KT that is running now"
     text = f"{gem['name']}: {gem['state']}, wakes {_time(coming['at'])} "
-    text += f"({coming['reason']}), {gem['open_entries']} open entries"
+    text += f"({coming['reason']}), {gem['open_entries']} open"
     if gem["unopened_results"]:
-        text += f", {gem['unopened_results']} new results"
+        text += f", {gem['unopened_results']} unread"
     return text + (f"\n  last wake failed: {gem['error']}" if gem["error"] else "")
 
 
