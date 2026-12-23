@@ -45,6 +45,7 @@ import InstalledPackagesAccordion from "@/components/panels/catalog/InstalledPac
 import SourceListSettings from "@/components/panels/catalog/SourceListSettings.vue"
 import QrScanner from "@/components/host-picker/QrScanner.vue"
 import NewTabMenu from "@/components/shell/NewTabMenu.vue"
+import TabItem from "@/components/shell/TabItem.vue"
 import ConfirmStopDialog from "@/components/shell/tabs/ConfirmStopDialog.vue"
 import StatsTab from "@/components/shell/tabs/StatsTab.vue"
 import { SUPPORTED_LOCALES, useLocaleStore } from "@/stores/locale"
@@ -149,6 +150,11 @@ const PAGES = [
   [NewTabMenu, {}],
   [ConfirmStopDialog, { instance: { id: "1", config_name: "@@", type: "@@" } }],
   [StatsTab, { tab: {} }],
+  ...["dashboard", "saved-sessions", "catalog", "settings", "graph", "stats"].map((kind) => [
+    TabItem,
+    { tab: { id: kind, kind } },
+  ]),
+  [ConversationMessage, { message: { role: "error", errorType: "Stopped", stopped: true } }],
 ]
 // What stays as it is in every language: addresses, file names, fixed values.
 const ADDRESSES = /(?:https?|ktconnect):\S+|registry\.yaml|\/path\/to\/pack|@[\w/.-]+|v1\b|\.link/g

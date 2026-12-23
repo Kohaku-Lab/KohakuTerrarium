@@ -201,7 +201,7 @@ describe("i18n helpers", () => {
         null,
         "Ask a context-aware side question",
       ),
-    ).toBe("Ask a context-aware side question")
+    ).toBe("今のコンテキストについて別の会話で質問（--continue/--open/--stop JOB_ID）")
     expect(
       translateSlashCommandDescription("zh-CN", "no-such-command", "builtin", null, "Server text"),
     ).toBe("Server text")

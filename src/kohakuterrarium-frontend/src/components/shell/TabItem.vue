@@ -227,6 +227,8 @@ const label = computed(() => {
       return t("lab.library.title")
     case "settings":
       return t("shell.quick.settings")
+    case "stats":
+      return t("shell.stats.title")
     case "code-editor":
       return tab.slug ?? "editor"
     case "graph":

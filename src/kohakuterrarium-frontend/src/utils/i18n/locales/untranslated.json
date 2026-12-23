@@ -54,9 +54,7 @@
     "status.startCreature",
     "status.stopCreature"
   ],
-  "v1: ja ko de": [
-    "appHeader.openGraph"
-  ],
+  "v1: ja ko de": ["appHeader.openGraph"],
   "v1: zh-TW ja ko de": [
     "sessionViewer.trace.filters.search",
     "sessionViewer.trace.timeline.clearFocus",
