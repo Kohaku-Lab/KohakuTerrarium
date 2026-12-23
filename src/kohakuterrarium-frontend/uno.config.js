@@ -1,10 +1,4 @@
-import {
-  defineConfig,
-  presetWind,
-  presetAttributify,
-  presetIcons,
-  transformerDirectives,
-} from "unocss"
+import { defineConfig, presetWind, presetIcons, transformerDirectives } from "unocss"
 
 import { gemTokensCss } from "./src/public/chat/gemTokens.js"
 
@@ -39,7 +33,6 @@ export default defineConfig({
   },
   presets: [
     presetWind(),
-    presetAttributify(),
     presetIcons({
       scale: 1.2,
       extraProperties: {
