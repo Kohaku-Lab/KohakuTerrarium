@@ -67,7 +67,7 @@
       </div>
 
       <!-- Empty state -->
-      <div v-else-if="currentList.length === 0" class="flex flex-col items-center text-center gap-2 py-12">
+      <div v-else-if="currentList.length === 0" v-show="!errorText" class="flex flex-col items-center text-center gap-2 py-12">
         <span class="i-carbon-search-locate text-[36px] text-warm-400 dark:text-warm-600" aria-hidden="true" />
         <h3 class="text-[12px] font-semibold text-warm-700 dark:text-warm-300">
           {{ emptyTitle }}
@@ -167,7 +167,7 @@ const loading = computed(() => (activeTab.value === "browse" ? marketplace.loadi
 const errorText = computed(() => {
   const err = activeTab.value === "browse" ? marketplace.error : installedError.value
   if (!err) return ""
-  return typeof err === "string" ? err : err?.message || String(err)
+  return typeof err === "string" ? err : err?.response?.data?.detail || err?.message || String(err)
 })
 
 const allTags = computed(() => marketplace.allTags)

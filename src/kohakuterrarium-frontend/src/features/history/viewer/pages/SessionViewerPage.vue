@@ -53,6 +53,7 @@ import { provideScope } from "@/platform/scope/useScope"
 import { SAVED_SESSION_TITLE, useSavedSessionTitle } from "@/features/shell/store/useSavedSessionTitle"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { drivesAPI } from "@/features/drives/store/drivesApi"
+import { dateText } from "@/platform/time/dateText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()
@@ -133,7 +134,7 @@ async function probeDrives(name) {
 function formatDate(iso) {
   if (!iso) return ""
   try {
-    return new Date(iso).toLocaleString()
+    return dateText(new Date(iso))
   } catch {
     return iso
   }
