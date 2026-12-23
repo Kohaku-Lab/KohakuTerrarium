@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { describe, expect, it } from "vitest"
 
+import "@/components/common/dialog/elementDialog"
 import { ElementDialog } from "@/components/common/dialog/laterDialogs"
 import LaterDialog from "@/components/common/dialog/LaterDialog.vue"
 import { loadView } from "@/utils/lazyView"
