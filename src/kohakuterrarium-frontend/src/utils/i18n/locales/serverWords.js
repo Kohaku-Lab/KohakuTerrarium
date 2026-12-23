@@ -15,13 +15,14 @@ export default {
     "chat.slash.command.env.description":
       "列出處理程序環境變數（憑證類變數會遮蔽）。可選子字串過濾：/env [<filter>]",
     "chat.slash.command.exit.description": "結束工作階段",
-    "chat.slash.command.fork.description": "將目前工作階段分岔到新檔案（Wave E 分支）",
+    "chat.slash.command.fork.description": "將目前工作階段分岔到新檔案",
     "chat.slash.command.goal.description": "管理持久化目標驅動（set/show/list/pause/…）",
     "chat.slash.command.help.description": "顯示可用命令",
     "chat.slash.command.jobs.description": "列出目前聚焦的生物正在執行的作業",
     "chat.slash.command.model.description": "列出模型或切換：/model [name]",
     "chat.slash.command.module.description":
       "在執行時列出、檢視、啟用／停用或編輯模組選項（外掛 + 工具 + 提供者原生工具）。/module enable|disable|set|edit|reset <name> …",
+    "chat.slash.command.persistent.description": "持久模式：持續工作到任務完成（on/off/status）",
     "chat.slash.command.plugin.description": "列出外掛或切換啟用／停用",
     "chat.slash.command.regen.description": "使用目前設定重新產生上一則助理回覆",
     "chat.slash.command.repair-images.description": "檢查遺失的歷史圖片並確認替換",
@@ -97,13 +98,14 @@ export default {
     "chat.slash.command.env.description":
       "列出进程环境变量（凭据类变量会被隐去）。可选子串过滤：/env [<filter>]",
     "chat.slash.command.exit.description": "退出会话",
-    "chat.slash.command.fork.description": "将当前会话分叉到新文件（Wave E 分支）",
+    "chat.slash.command.fork.description": "将当前会话分叉到新文件",
     "chat.slash.command.goal.description": "管理持久化目标驱动（set/show/list/pause/…）",
     "chat.slash.command.help.description": "显示可用命令",
     "chat.slash.command.jobs.description": "列出当前聚焦的智能体正在运行的作业",
     "chat.slash.command.model.description": "列出模型或切换：/model [name]",
     "chat.slash.command.module.description":
       "在运行时列出、查看、启用/停用或编辑模块选项（插件 + 工具 + 提供者原生工具）。/module enable|disable|set|edit|reset <name> …",
+    "chat.slash.command.persistent.description": "持久模式：持续工作到任务完成（on/off/status）",
     "chat.slash.command.plugin.description": "列出插件或切换启用/停用",
     "chat.slash.command.regen.description": "使用当前设置重新生成上一条助手回复",
     "chat.slash.command.repair-images.description": "检查缺失的历史图片并确认替换",
@@ -191,6 +193,8 @@ export default {
     "chat.slash.command.model.description": "モデルを一覧・切り替え：/model [name]",
     "chat.slash.command.module.description":
       "モジュールの設定を実行中に一覧・確認・有効化／無効化・編集（プラグイン、ツール、プロバイダー標準ツール）。/module enable|disable|set|edit|reset <name> …",
+    "chat.slash.command.persistent.description":
+      "継続モード：タスクが終わるまで作業を続ける（on/off/status）",
     "chat.slash.command.plugin.description": "プラグインを一覧、または有効／無効を切り替え",
     "chat.slash.command.regen.description": "今の設定で直前の回答を再生成",
     "chat.slash.command.repair-images.description": "履歴で欠けている画像を確認し、差し替えを確定",
@@ -290,6 +294,8 @@ export default {
     "chat.slash.command.model.description": "Modelle auflisten oder wechseln: /model [name]",
     "chat.slash.command.module.description":
       "Moduloptionen zur Laufzeit auflisten, ansehen, ein-/ausschalten oder bearbeiten (Plugins, Werkzeuge, Anbieter-Werkzeuge). /module enable|disable|set|edit|reset <name> …",
+    "chat.slash.command.persistent.description":
+      "Dauermodus: arbeitet weiter, bis die Aufgabe erledigt ist (on/off/status)",
     "chat.slash.command.plugin.description": "Plugins auflisten oder ein-/ausschalten",
     "chat.slash.command.regen.description":
       "Letzte Antwort mit den aktuellen Einstellungen neu erzeugen",
@@ -386,6 +392,8 @@ export default {
     "chat.slash.command.model.description": "모델 나열 또는 전환: /model [name]",
     "chat.slash.command.module.description":
       "실행 중 모듈 옵션 나열, 확인, 켜기/끄기, 편집(플러그인 + 도구 + 제공자 기본 도구). /module enable|disable|set|edit|reset <name> …",
+    "chat.slash.command.persistent.description":
+      "지속 모드: 작업이 끝날 때까지 계속 진행(on/off/status)",
     "chat.slash.command.plugin.description": "플러그인 나열 또는 켜기/끄기",
     "chat.slash.command.regen.description": "현재 설정으로 마지막 답변 다시 생성",
     "chat.slash.command.repair-images.description": "기록에서 누락된 이미지를 확인하고 교체 승인",
