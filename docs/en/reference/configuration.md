@@ -617,8 +617,8 @@ Notes:
 - Unknown / stopped targets are logged and skipped; they never raise
   into the source creature's turn-finalisation.
 - The source's `_finalize_processing` runs to completion immediately;
-  each target's `_process_event` runs in its own `asyncio.Task` so a
-  slow receiver doesn't block the source.
+  the event is queued at each target at once, so a slow receiver doesn't
+  block the source.
 
 ### Termination
 

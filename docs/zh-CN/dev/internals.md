@@ -40,7 +40,9 @@ CLI 入口位于 `cli/run.py:run_agent_cli()`。它会先检查配置路径，�
 `type, content, context, timestamp, job_id?, prompt_override?, stackable`。
 类型包括 `user_input`、`idle`、`timer`、`context_update`、`tool_complete`、`subagent_output`、`channel_message`、`monitor`、`error`、`startup`、`shutdown`。
 
-事件队列位于 `core/controller/controller.py:push_event` / `_collect_events`（252-299 行）。同一个 tick 中收集到的 stackable event，会合并为这一轮中的同一条 user message；非 stackable event 会直接打断当前 batch；超出当前 batch 的事件会先放入 `_pending_events`，下一轮再处理。
+每个产生事件的地方都调用 `agent.post_event(event)`，它在返回之前就把事件放进 agent 的 `EventInbox`（`core/event_inbox.py`）。每个 agent 有一个消费者（`core/agent/turn/event_loop.py`），以最前面的事件开启回合；`core/agent/turn/mid_turn.py` 在每个轮次边界把等待中的事件并入运行中的回合。stackable event 合并成同一条 user message；非 stackable event 与被等待的 `run()` 有自己的回合，只会挡住同一个发送者后来的事件。
+
+事件在客户端的显示内容放在 `event.notice`（`EventNotice`），回合取走事件时才发出。在那之前它属于 `agent.waiting_events`，每次变动都以 `event_queue` activity 发布。会话记录只存这些显示内容，不存等待列表，所以重放的顺序与当时看到的一致。
 
 每一轮的流程位于 `agent_handlers.py:_run_controller_loop`：
 

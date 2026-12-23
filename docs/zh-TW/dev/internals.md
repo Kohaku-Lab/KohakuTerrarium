@@ -40,7 +40,9 @@ Registry 初始化現在有三個明確的階段：接上生物宣告的工具�
 
 一切都走 `TriggerEvent` (`core/events.py`)。欄位：`type, content, context, timestamp, job_id?, prompt_override?, stackable`。型別包含 `user_input`、`idle`、`timer`、`context_update`、`tool_complete`、`subagent_output`、`channel_message`、`monitor`、`error`、`startup`、`shutdown`。
 
-事件佇列在 `core/controller/controller.py:push_event` / `_collect_events` (第 252-299 行)。同一個 tick 收集到的可堆疊事件會合併成同一回合的 user message；不可堆疊事件會把當前批次切斷；超出這一批的部分存到 `_pending_events`，留到下一回合。
+每個產生事件的地方都呼叫 `agent.post_event(event)`，它在返回之前就把事件放進代理的 `EventInbox` (`core/event_inbox.py`)。每個代理有一個消費者 (`core/agent/turn/event_loop.py`)，以最前面的事件開啟回合；`core/agent/turn/mid_turn.py` 在每個輪次邊界把等待中的事件併入執行中的回合。可堆疊事件合併成同一則 user message；不可堆疊事件與被等待的 `run()` 有自己的回合，只會擋住同一個發送者後來的事件。
+
+事件在用戶端的顯示內容放在 `event.notice` (`EventNotice`)，回合取走事件時才發出。在那之前它屬於 `agent.waiting_events`，每次變動都以 `event_queue` activity 發布。工作階段記錄只存這些顯示內容，不存等待清單，所以重播的順序與當時看到的一致。
 
 每回合的流程在 `agent_handlers.py:_run_controller_loop`：
 

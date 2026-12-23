@@ -291,7 +291,7 @@ Both mechanisms compose freely in one terrarium. kt-biome's `auto_research` uses
 
 ### How the receiver sees a wiring event
 
-The event lands in the target creature's event queue and goes through the same `_process_event` path any trigger uses. The receiver tab in the TUI renders the ensuing turn normally (prompt injection, LLM text, tools). Plugins registered on the receiver see the event via the existing `on_event` hook; there is no new plugin API.
+The event lands in the target creature's event queue and takes the same path as any trigger: a busy receiver takes it at its next round boundary, an idle one opens a turn. The receiver tab in the TUI renders the ensuing turn normally (prompt injection, LLM text, tools). Plugins registered on the receiver see the event via the existing `on_event` hook; there is no new plugin API.
 
 ## Position, honestly
 

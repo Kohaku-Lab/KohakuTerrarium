@@ -50,6 +50,8 @@ hooks cannot block.
 `PluginContext` gives the plugin access to the host agent, session store,
 scratchpad, registry, controller, subagent manager, and helper methods like
 `switch_model(...)`, `inject_event(...)`, and `inject_message_before_llm(...)`.
+`inject_event(...)` queues the event before it returns; a running turn takes it
+at its next round boundary, an idle agent opens a turn.
 Plugins can also declare a static filter with `applies_to = {agent_names, model_patterns}`.
 
 Read `context.model_identity` inside a hook to get the host controller's current

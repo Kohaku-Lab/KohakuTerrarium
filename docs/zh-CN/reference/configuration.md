@@ -327,7 +327,7 @@ output_wiring:
 
 - 只有Creature跑在Terrarium里时才有意义。独立Creature设了 `output_wiring` 也不会发出任何东西 (resolver 是Terrarium runtime 挂上去的；独立代理拿到的是 空操作 resolver，只会 log 一次)。
 - 未知 / 停掉的目标会被记录日志后跳过；不会向源 Creature 的 turn finalisation 抛出异常。
-- 源头的 `_finalize_processing` 会立刻跑完：每个目标的 `_process_event` 各自在自己的 `asyncio.Task` 里跑，不会因为某个接收者慢就把源头卡住。
+- 源头的 `_finalize_processing` 会立刻跑完：事件会立刻排进每个目标的队列，不会因为某个接收者慢就把源头卡住。
 
 ### 终止
 
