@@ -11,6 +11,7 @@ from pathlib import Path
 import yaml
 
 from kohakuterrarium.packages.install import (
+    can_update,
     install_package_spec,
     uninstall_package,
     update_package,
@@ -83,9 +84,7 @@ def update_package_op(name: str) -> tuple[int, str]:
     if pkg["editable"]:
         return 0, f"Skipped editable package: {name}"
 
-    path = Path(pkg["path"])
-    git_dir = path / ".git"
-    if not git_dir.exists():
+    if not can_update(Path(pkg["path"])):
         return 0, f"Skipped non-git package: {name}"
 
     try:
@@ -114,8 +113,7 @@ def update_all_packages_op() -> tuple[int, list[str], int, int]:
             messages.append(f"Skipped editable package: {pkg['name']}")
             skipped += 1
             continue
-        path = Path(pkg["path"])
-        if not (path / ".git").exists():
+        if not can_update(Path(pkg["path"])):
             messages.append(f"Skipped non-git package: {pkg['name']}")
             skipped += 1
             continue

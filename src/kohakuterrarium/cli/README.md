@@ -15,6 +15,7 @@ argparse command catalog.
 | `_main.py` `attach` | `kt attach`: ktui on a session running in a KT server (`terrarium/engine/cli/ktui_remote.py`)                       |
 | `doctor.py`      | `kt doctor`: pre-flight environment + config validation (wraps `kohakuterrarium.validate`)                              |
 | `auth.py`        | `kt login`: API key / Codex OAuth flow for a backend                                                                    |
+| `setup/`         | `kt setup`: connect a model by questions (`dialog.py`) or flags (`headless.py`), then start (`command.py`)             |
 | `packages.py`    | `kt list` / `kt info` / `kt install` / `kt uninstall` / `kt update` / `kt edit`                                          |
 | `marketplace.py` | `kt marketplace`: list / add / remove / refresh / search / info over marketplace sources                                |
 | `model.py`       | `kt model list/default/show`: compatibility wrapper that delegates to `config_cli`                                      |

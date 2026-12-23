@@ -1,8 +1,8 @@
 """Integration suite for ``kohakuterrarium.studio`` — the management tier.
 
 Studio is the management framework above the Terrarium engine. It
-exposes six namespaces — ``catalog``, ``identity``, ``sessions``,
-``persistence``, ``editors``, ``attach`` — through the :class:`Studio`
+exposes seven namespaces — ``catalog``, ``identity``, ``sessions``,
+``persistence``, ``editors``, ``attach``, ``setup`` — through the :class:`Studio`
 façade. The real consumers (``api/routes/*`` and the ``cli/``
 subcommands) drive studio through exactly that façade; this suite does
 the same.
@@ -57,6 +57,7 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.session import job_reaper, run_state
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.packages.locations import ensure_local_project
+from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence import store as _persistence_store_mod
 from kohakuterrarium.studio.studio import Studio
@@ -79,7 +80,11 @@ from kohakuterrarium.studio.catalog.packages.scan import scan_creatures_in_dirs
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
 from kohakuterrarium.studio.sessions.live.run_classes import CONTINUE_NUDGE
+from kohakuterrarium.studio.setup.approvals import choose
+from kohakuterrarium.studio.setup.connect.request import ConnectRequest
+from kohakuterrarium.studio.setup.detect import local_servers
 
+from tests.helpers.fake_model_server import fake_model_server
 from tests.helpers.kt_biome import find_kt_biome_source
 
 from tests.helpers.grok_usage_script import (
@@ -1365,7 +1370,9 @@ class TestStudioIntegration:
             assert await restore_live_sessions(lambda _dir: studio.service) == []
 
     @pytest.mark.timeout(120)
-    async def test_runtime_session_mutation(self, scripted_llm, isolated_paths):
+    async def test_runtime_session_mutation(
+        self, scripted_llm, isolated_paths, monkeypatch
+    ):
         """Drive the per-creature runtime mutation surface end-to-end.
 
         sessions.start_creature
@@ -1716,6 +1723,39 @@ class TestStudioIntegration:
             await studio.sessions.stop(team_sid)
             assert studio.sessions.list() == []
 
+            # --- a session that a person watches asks before it changes ---
+            choose(True)
+            writer = isolated_paths["tmp_path"] / "writer"
+            writer.mkdir()
+            (writer / "config.yaml").write_text(
+                "name: writer\ntool_format: bracket\nsystem_prompt: You write.\n"
+                "tools:\n  - name: write\n    type: builtin\n"
+            )
+            scripted_llm["script"] = [
+                "[/write]\n@@path=note.txt\nhello\n[write/]",
+                "Done.",
+            ]
+            for watched in (True, False):
+                folder = isolated_paths["tmp_path"] / f"watched_{watched}"
+                folder.mkdir()
+                asking = await studio.sessions.start_creature(
+                    str(writer), pwd=str(folder), watched=watched
+                )
+                sid, who = asking.session_id, asking.creatures[0]["creature_id"]
+                router = studio.sessions.find_creature(sid, who).agent.output_router
+                asked = []
+
+                async def refuse(event, timeout_s=None):
+                    asked.append(event.payload["tool"])
+                    return UIReply(event_id=event.id, action_id="deny")
+
+                monkeypatch.setattr(router, "emit_and_wait", refuse)
+                out = await _drain_chat(studio, sid, who, "write a note")
+                assert out.endswith("Done.")
+                assert asked == (["write"] if watched else [])
+                assert (folder / "note.txt").exists() is not watched
+                await studio.sessions.stop(sid)
+
     async def test_identity_and_catalog_surface(
         self, scripted_llm, isolated_paths, monkeypatch
     ):
@@ -1728,12 +1768,58 @@ class TestStudioIntegration:
         identity.ui_prefs : save / load
         catalog.builtins  : list(kind) / info(name)
         catalog.introspect: builtin_schema(kind)
+        setup          : a new install finds a server, connects, starts
 
         Mirrors ``api/routes/identity/*`` and ``api/routes/catalog/*``
         plus the ``cli/identity_*`` subcommands — all of which delegate
         straight into these studio functions.
         """
         async with Studio() as studio:
+            # --- setup: a new install, from nothing to an answer ----------
+            with monkeypatch.context() as fresh, fake_model_server() as server:
+                fresh.setenv("KT_CONFIG_DIR", str(isolated_paths["tmp_path"] / "new"))
+                fresh.setattr(local_servers, "_SERVERS", {"ollama": server.base_url})
+                view = await studio.setup.view("en", search=True)
+                assert (view["needed"], view["step"]) == (True, "model")
+                offer = next(s for s in view["found"] if s["kind"] == "server")
+
+                broken = ConnectRequest("server", base_url=server.base_url)
+                server.chat_error = (500, {"error": {"message": "out of memory"}})
+                with real_llm_providers():
+                    failed = [e async for e in studio.setup.connect(broken).events()]
+                assert failed[-1]["problem"]["id"] == "service_down"
+                assert studio.setup.needed()
+
+                server.chat_error = None
+                request = ConnectRequest(
+                    "server", offer["provider"], base_url=offer["base_url"]
+                )
+                with real_llm_providers():
+                    done = [e async for e in studio.setup.connect(request).events()]
+                assert done[-1]["model"] == "ollama/test-model"
+                assert studio.identity.llm.get_default() == "ollama/test-model"
+                assert not studio.setup.needed()
+
+                creature = await studio.setup.choose_start("own")
+                view = await studio.setup.view("en")
+                assert (view["step"], view["defaults"]["creature"]) == (
+                    "ready",
+                    creature,
+                )
+                scripted_llm["script"] = ["three files"]
+                started = await studio.sessions.start_creature(creature)
+                (member,) = started.creatures
+                said = await _drain_chat(
+                    studio,
+                    started.session_id,
+                    member["creature_id"],
+                    view["texts"]["first_message"]["text"],
+                )
+                assert said == "three files"
+                studio.setup.first_answer()
+                assert (await studio.setup.view("en"))["step"] == "done"
+                await studio.sessions.stop(started.session_id)
+
             # --- identity.keys ------------------------------------------
             studio.identity.keys.set("openai", "sk-key-one-2345")
             assert studio.identity.keys.get("openai") == "sk-key-one-2345"

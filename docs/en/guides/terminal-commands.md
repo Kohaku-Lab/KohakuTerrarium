@@ -42,15 +42,19 @@ own:
 | `kt`, `kt-ui`, `kt-cli`, `kt-tui` | `~/.local/bin/` (Windows: `%LOCALAPPDATA%\KohakuTerrarium\bin\`) |
 
 On Windows the installer adds the commands' folder to your user PATH. On Linux and macOS
-`~/.local/bin` is usually on PATH already; when it is not, the installer prints the line to
-add to your shell's startup file.
+`~/.local/bin` is usually on PATH already; when it is not, the installer adds one marked line
+to your shell's startup file, which `kt self-uninstall` takes out again.
+
+At the end the installer opens [`kt setup`](../reference/cli.md#kt-setup) in the same
+terminal. Leaving it does not undo the install.
 
 Options:
 
 | | Linux / macOS (`... \| sh -s -- ...`) | Windows (set before `irm`) |
 |---|---|---|
 | Release channel (`stable`, `beta`, `nightly`) | `--channel nightly` | `$env:KT_CHANNEL = "nightly"` |
-| Leave PATH alone | (never edited) | `$env:KT_NO_MODIFY_PATH = "1"` |
+| Leave PATH alone | `KT_NO_MODIFY_PATH=1` | `$env:KT_NO_MODIFY_PATH = "1"` |
+| Do not open the setup | `KT_NO_SETUP=1` | `$env:KT_NO_SETUP = "1"` |
 | Another home than `~/.kohakuterrarium` | `KT_CONFIG_DIR=...` | `$env:KT_CONFIG_DIR = "..."` |
 
 Builds exist for Linux (x64, arm64), macOS on Apple silicon and Windows x64. Elsewhere,
@@ -61,7 +65,7 @@ install with pip (below).
 ```sh
 kt self-update             # the newest release of your channel, installed beside the current one
 kt self-update --rollback  # back to the previous one
-kt self-uninstall          # remove the commands and the runtime; config and sessions stay
+kt self-uninstall          # remove the commands and the runtime; settings and sessions stay
 kt self-uninstall --purge  # remove everything in ~/.kohakuterrarium
 ```
 

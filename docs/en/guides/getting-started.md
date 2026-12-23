@@ -31,7 +31,7 @@ curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manif
 irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
-If `kt` is not found afterwards, open a new terminal; on Linux and macOS, if it is still not found, run the `export PATH=...` line the installer printed. Update with `kt self-update`, remove with `kt self-uninstall`; details in [Terminal commands](terminal-commands.md).
+At the end it opens `kt setup`, which connects a model and starts your first session. If `kt` is not found afterwards, open a new terminal. Update with `kt self-update`, remove with `kt self-uninstall`; details in [Terminal commands](terminal-commands.md).
 
 Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04, RHEL 8 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
 
@@ -67,7 +67,17 @@ npm run build --prefix src/kohakuterrarium-frontend
 
 Without the build step, `kt web` prints a message and `kt app` fails to open.
 
-## 2. Install the default creature pack
+## 2. Set up
+
+```bash
+kt setup
+```
+
+It lists what it finds on your computer (a ChatGPT login of the Codex CLI, a Grok login, a key in an environment variable, Ollama or LM Studio, a signed-in Claude Code or Google Antigravity) and the other ways: signing in, pasting a key, or your own model server. It reads a login of another program only after you agree. Then it sends one short request to see whether the model really answers, and saves everything only when it does. After that you choose ready-made creatures or your own, and the first session opens.
+
+The next two sections do the same by hand.
+
+## 3. Install the default creature pack
 
 `kt-biome` contains the creatures `general`, `swe` and `researcher`, and the teams (terrariums) `swe_team`, `deep_research` and `adaptive_team`.
 
@@ -78,7 +88,7 @@ kt list
 
 Installed packages live at `~/.kohakuterrarium/packages/<name>/` and are referenced with the `@<package>/path` syntax.
 
-## 3. Authenticate a model provider
+## 4. Authenticate a model provider
 
 Pick one:
 
@@ -101,7 +111,7 @@ kt model default <preset-name>
 `glm-coding`, etc. are built-in backends. See `kt config provider list` and
 [Configuration](configuration.md) for details.
 
-## 4. Run a creature
+## 5. Run a creature
 
 ```bash
 kt run @kt-biome/creatures/swe --mode cli
@@ -121,7 +131,7 @@ Override the model for one run:
 kt run @kt-biome/creatures/swe --llm anthropic/claude-opus-4.7
 ```
 
-## 5. Resume
+## 6. Resume
 
 Sessions auto-save to `~/.kohakuterrarium/sessions/*.kohakutr` (unless you pass `--no-session`). Restart any past session:
 
@@ -133,7 +143,7 @@ kt resume swe_20240101_1234     # by name prefix
 
 The agent rebuilds from the saved config, replays conversation, re-registers resumable triggers, and restores scratchpad and channel history. See [Sessions](sessions.md) for the full persistence model.
 
-## 6. Search session history (hint)
+## 7. Search session history (hint)
 
 Because sessions are stored operationally, you can search them like a small local knowledge base:
 
@@ -144,7 +154,7 @@ kt search <name> "auth bug"
 
 Full walk-through: [Memory](memory.md).
 
-## 7. Open the web UI or desktop app
+## 8. Open the web UI or desktop app
 
 ```bash
 kt web           # local web server at http://127.0.0.1:8001

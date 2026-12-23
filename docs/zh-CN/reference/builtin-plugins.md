@@ -339,6 +339,7 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 互动式使用者批准工具呼叫。Agent 在 output bus 上发出确认事件、等使用
 者回覆，再依答案进行或终止。
 实现：`src/kohakuterrarium/builtins/plugins/permgate/plugin.py`。
+新安装会为有人看着的会话打开它；见[改东西前先询问](../guides/configuration.md#改东西前先询问)。
 
 ### Options
 
