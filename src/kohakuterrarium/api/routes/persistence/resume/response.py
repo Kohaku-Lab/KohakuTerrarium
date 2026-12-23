@@ -35,6 +35,9 @@ def build_single_remote_response(
         if creature.get("creature_id")
     ]
     primary_cid = creature_ids[0] if creature_ids else ""
+    primary_name = next(
+        (c.get("name") for c in creatures_payload if c.get("creature_id")), ""
+    )
     for creature_id in creature_ids:
         bind_home(service, creature_id, on_node)
     name = name_in_meta(meta, session_name, creatures=creatures_payload)
@@ -50,6 +53,7 @@ def build_single_remote_response(
             "remote_session_path": remote_session_path,
             "conversation_id": str(meta.get("conversation_id") or ""),
             "creature_id": primary_cid,
+            "creature_name": primary_name,
             "creature_ids": creature_ids,
         },
     )
