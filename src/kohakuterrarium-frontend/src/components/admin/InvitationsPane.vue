@@ -44,7 +44,7 @@
           <el-tag size="small" :type="row.role === 'admin' ? 'warning' : 'info'" effect="plain">{{ row.role }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column :label="t('kinds.title')" min-width="170">
+      <el-table-column :label="t('kinds.column')" min-width="170">
         <template #default="{ row }">
           <KindLabel :account="row" />
         </template>

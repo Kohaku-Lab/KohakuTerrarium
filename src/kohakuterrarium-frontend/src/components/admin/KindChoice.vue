@@ -1,7 +1,7 @@
 <template>
-  <fieldset class="flex flex-col gap-2" data-test="kind-choice">
-    <legend class="text-[11px] text-warm-400 mb-1">{{ t("kinds.title") }}</legend>
-    <label v-for="option in OPTIONS" :key="option.kind" class="flex items-start gap-2 rounded-lg border px-3 py-2 cursor-pointer" :class="form.kind === option.kind ? 'border-iolite bg-iolite/5' : 'border-warm-200 dark:border-warm-700'">
+  <fieldset class="border-0 p-0 m-0 min-w-0 flex flex-col gap-2" data-test="kind-choice">
+    <legend class="p-0 text-[11px] text-warm-400 mb-1">{{ t("kinds.title") }}</legend>
+    <label v-for="option in OPTIONS" :key="option.kind" class="flex items-start gap-2 rounded-lg border border-solid px-3 py-2 cursor-pointer" :class="form.kind === option.kind ? 'border-iolite bg-iolite/5' : 'border-warm-200 dark:border-warm-700'">
       <input v-model="form.kind" type="radio" :name="name" :value="option.kind" class="mt-0.5 accent-iolite" :data-test="`kind-${option.kind}`" />
       <span class="min-w-0">
         <span class="block font-medium text-warm-700 dark:text-warm-200">{{ t(option.label) }}</span>

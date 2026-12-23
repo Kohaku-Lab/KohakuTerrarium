@@ -33,7 +33,7 @@
           </el-select>
         </template>
       </el-table-column>
-      <el-table-column :label="t('kinds.title')" min-width="190">
+      <el-table-column :label="t('kinds.column')" min-width="190">
         <template #default="{ row }">
           <KindLabel v-if="row.role === 'admin'" :account="row" />
           <button v-else type="button" class="flex items-start gap-1 rounded hover:text-iolite" :title="t('kinds.edit', { username: row.username })" :data-test="`kind-edit-${row.username}`" @click="edited = row">

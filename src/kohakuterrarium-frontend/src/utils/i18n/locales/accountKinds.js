@@ -2,6 +2,7 @@
 export default {
   en: {
     "kinds.title": "What the account may do",
+    "kinds.column": "Access",
     "kinds.trusted": "Trusted",
     "kinds.trustedHint":
       "Everything works: commands, terminal, all folders. In effect the account can read everything on this host.",
@@ -24,6 +25,7 @@ export default {
   },
   "zh-CN": {
     "kinds.title": "这个账号可以做什么",
+    "kinds.column": "权限",
     "kinds.trusted": "信任",
     "kinds.trustedHint":
       "什么都能用：命令、终端、所有文件夹。实际上这个账号能读到这台主机上的所有内容。",
@@ -46,6 +48,7 @@ export default {
   },
   "zh-TW": {
     "kinds.title": "這個帳號可以做什麼",
+    "kinds.column": "權限",
     "kinds.trusted": "信任",
     "kinds.trustedHint":
       "什麼都能用：指令、終端機、所有資料夾。實際上這個帳號讀得到這台主機上的所有內容。",
@@ -68,6 +71,7 @@ export default {
   },
   ja: {
     "kinds.title": "このアカウントにできること",
+    "kinds.column": "アクセス",
     "kinds.trusted": "信頼済み",
     "kinds.trustedHint":
       "すべて使えます：コマンド、ターミナル、すべてのフォルダー。実質的に、このホストのすべての内容を読めます。",
@@ -93,6 +97,7 @@ export default {
   },
   ko: {
     "kinds.title": "이 계정이 할 수 있는 일",
+    "kinds.column": "권한",
     "kinds.trusted": "신뢰",
     "kinds.trustedHint":
       "모든 것을 쓸 수 있습니다: 명령, 터미널, 모든 폴더. 사실상 이 호스트의 모든 내용을 읽을 수 있습니다.",
@@ -116,6 +121,7 @@ export default {
   },
   de: {
     "kinds.title": "Was das Konto darf",
+    "kinds.column": "Zugriff",
     "kinds.trusted": "Vertraut",
     "kinds.trustedHint":
       "Alles geht: Befehle, Terminal, alle Ordner. Das Konto kann damit praktisch alles auf diesem Host lesen.",
