@@ -34,9 +34,12 @@ from kohakuterrarium.builtins.ktui.servers import running_sessions
 from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.builtins.ktui.everywhere import LOOKS_EVERY
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
+from kohakuterrarium.builtins.ktui import interactions
 from kohakuterrarium.builtins.ktui import shell as ktui_shell
 from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
+from kohakuterrarium.builtins.ktui.pages.work import output as output_page
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
+from kohakuterrarium.builtins.ktui.view import WORTH_LISTING
 from kohakuterrarium.builtins.ktui.words import WORDS, say
 from kohakuterrarium.builtins.tools.bash.bash import BashTool
 from kohakuterrarium.core.agent import Agent
@@ -296,7 +299,7 @@ async def _speak_another_language(shell: KtuiShell, app: App) -> None:
         router = shell.focused.agent.output_router
         answer = asyncio.create_task(router.emit_and_wait(event, timeout_s=60))
         await shows(prompt, "F2 ")
-        await asyncio.sleep(0.5)
+        await asyncio.sleep(interactions.SETTLE_SECONDS + 0.05)
         app.inject({"key": "f2"})
         await shows(f"✗  {no}")
         assert "Allow" not in screen() and "Deny" not in screen()
@@ -566,7 +569,7 @@ async def _until(
     while not predicate():
         if time.monotonic() > deadline:
             raise AssertionError(f"timed out waiting for {what}")
-        await asyncio.sleep(0.02)
+        await asyncio.sleep(0.005)
 
 
 def _seen(app: App) -> str:
@@ -1518,6 +1521,8 @@ class TestKtuiWorkflow:
         """
         saved = tmp_path / "ktui.json"
         monkeypatch.setattr(KtuiConfig, "default_path", staticmethod(lambda: saved))
+        monkeypatch.setattr(output_page, "EVERY", 0.1)
+        monkeypatch.setattr(interactions, "SETTLE_SECONDS", 0.1)
         root = _creature(monkeypatch, tmp_path, ["root here"], "root")
         helper = _creature(
             monkeypatch,
@@ -1914,8 +1919,13 @@ class TestKtuiWorkflow:
             await _until(lambda: "› # review" in "\n".join(app.screen()), "chat again")
             assert "say something on #review" in "\n".join(app.screen())
             # the creature picked in the rail: its chat; the composer talks to it again
+            # (tall: the notices of the steps before leave room for the chat)
+            app.inject({"resize": (100, 60)})
+            await _until(lambda: shell.size == (100, 60), "60 rows")
             click("helper")
             await _until(lambda: "helper reply" in "\n".join(app.screen()), "back")
+            app.inject({"resize": (100, 30)})
+            await _until(lambda: shell.size == (100, 30), "30 rows")
             # the rail divider dragged: the width is remembered
             divider = app.screen()[1].index("│")
             app.inject({"drag": (divider, 4, divider + 6)})
@@ -1934,7 +1944,10 @@ class TestKtuiWorkflow:
                 lambda: "output appears when it ends" in "\n".join(app.screen()),
                 "the sentence",
             )
-            await asyncio.sleep(1.1)
+            # a call this long stays in the list once it ended
+            quiet = next(iter(shell.focused.view.jobs.values()))
+            await _until(lambda: quiet.took() >= WORTH_LISTING, "a call worth listing")
+            assert "output appears when it ends" in "\n".join(app.screen())
             gate.gate.set()
             await _until(lambda: "gate opened" in "\n".join(app.screen()), "its output")
             assert "output appears" not in "\n".join(app.screen())
