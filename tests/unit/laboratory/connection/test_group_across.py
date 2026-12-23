@@ -11,6 +11,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.group import NAMESPACE
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.multi_node.claims import claim_ids
+from kohakuterrarium.terrarium.multi_node.group.node import DELIVER
 from kohakuterrarium.terrarium.tools.lifecycle import GroupControlNodeTool
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
@@ -290,6 +291,30 @@ async def test_what_is_sent_during_a_resume_waits_until_the_creature_runs(monkey
             await a.start()
         await wait_until(lambda: "sent early" in read_by(a), timeout=10)
         await wait_until(lambda: "done early" in read_by(a), timeout=10)
+
+
+async def test_a_message_refused_just_before_a_resume_ends_waits(monkeypatch):
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.05)
+    async with two_workers() as (service, engines, _w1, _w2):
+        a, b = await team_of_two(service, engines)
+        await service.list_creatures()
+        await a.stop()
+        ask, refusals = service.node_call, []
+        with claim_ids(service) as claim:
+            claim.resumes.add(a.graph_id)
+
+            async def refused_then_running(name, *args, **kwargs):
+                answer = await ask(name, *args, **kwargs)
+                if name == DELIVER and answer and not refusals:
+                    refusals.append(answer)
+                    await a.start()
+                    claim.resumes.clear()
+                return answer
+
+            monkeypatch.setattr(service, "node_call", refused_then_running)
+            await send(b, "a", "sent at the end")
+        await wait_until(lambda: "sent at the end" in read_by(a), timeout=10)
+        assert refusals
 
 
 async def test_a_machine_asks_only_for_its_own_creatures():

@@ -1,8 +1,9 @@
-"""A creator removed while its child's machine is away, and a host started again."""
+"""A creator removed whose child is on another machine, there or away."""
 
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.studio.sessions import lifecycle
 from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
 
@@ -45,3 +46,30 @@ async def test_the_child_goes_to_the_creator_above(
         await wait_until(lambda: last.parent_creature_id == expected, timeout=10)
         await wait_until(lambda: not one.service._record.heirs, timeout=10)
         assert last.is_running
+
+
+@pytest.mark.parametrize("away", [False, True], ids=["there", "away"])
+async def test_a_removal_on_the_session_page_reaches_the_child(
+    tmp_path, monkeypatch, away
+):
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        lead, middle, last = await _line(one)
+        session = one.node.engine.get_creature(lead).graph_id
+        if away:
+            await one.leave()
+        assert await lifecycle.remove_creature(one.service, session, middle)
+        assert not await lifecycle.remove_creature(one.service, session, middle)
+        if away:
+            await one.come_back()
+        await wait_until(lambda: last.parent_creature_id == lead, timeout=10)
+
+
+async def test_a_removal_with_everything_below_reaches_the_child(tmp_path, monkeypatch):
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        lead, middle, last = await _line(one)
+        session = one.node.engine.get_creature(lead).graph_id
+        assert await lifecycle.remove_creature(
+            one.service, session, middle, subtree=True
+        )
+        assert last.creature_id not in one.engine
+        assert lead in one.node.engine and middle not in one.node.engine
