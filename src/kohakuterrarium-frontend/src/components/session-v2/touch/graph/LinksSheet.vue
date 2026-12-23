@@ -19,7 +19,7 @@
       <template v-if="isCreature">
         <h3 :class="CAP" class="!pt-4">{{ t("graph.section.lineage") }}</h3>
         <p :class="NOTE" class="!pt-0" data-test="links-maker">{{ maker ? t("graph.team.madeBy", { name: maker.name }) : t("graph.team.addedByUser") }}</p>
-        <SpawnLimits touch :model="model" :actions="actions" :creature="item" />
+        <SpawnLimits touch :actions="actions" :creature="item" />
       </template>
       <template v-else>
         <p v-if="maker" :class="NOTE" data-test="links-maker">{{ t("graph.team.madeBy", { name: maker.name }) }}</p>

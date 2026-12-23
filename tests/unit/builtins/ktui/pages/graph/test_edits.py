@@ -1,9 +1,13 @@
 """Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.graph.edits`: what is changed, and
 what undo makes of it, read back from the graph."""
 
+from types import SimpleNamespace
+
 import pytest
 
 from kohakuterrarium.builtins.ktui.pages.graph.edits import GraphEdit
+from kohakuterrarium.builtins.ktui.pages.graph.team import read
+from kohakuterrarium.core.config.types import SpawnConfig
 from tests.unit.builtins.ktui.pages.graph.shell import entry, shell
 
 
@@ -101,5 +105,114 @@ async def test_stopping_asks_only_while_the_creature_works(edits):
 
 async def test_the_last_creature_stays(edits):
     del edits.shell.entries["b"]
-    await edits._run(edits.remove_creature("a"))
+    await edits._run(edits.remove_creature("a", read(edits.shell)))
     assert edits.shell.said == ["the last creature stays (/exit leaves)"]
+
+
+def _family(*others):
+    """``lead`` created ``coder``, which created ``kid``."""
+    names = ["lead", "coder", "kid", *others]
+    links = {"coder": "lead", "kid": "coder"}
+    edits = GraphEdit(shell(*map(entry, names), parent_links=links))
+    here, removed, asked = edits.shell, [], []
+
+    async def remove(cid, *, subtree=False):
+        removed.append((cid, subtree))
+
+    async def panel(spec):
+        asked.append(spec)
+        return here.answer
+
+    here.engine.remove_creature, here.panel = remove, panel
+    return edits, removed, asked
+
+
+@pytest.mark.parametrize(
+    "answer, removed_as, said",
+    [
+        ("only", [("coder", False)], ["removed coder"]),
+        ("subtree", [("coder", True)], ["removed coder and 1 below it"]),
+        ("not", [], []),
+        (None, [], []),
+    ],
+)
+async def test_removing_one_that_created_others_asks_what_becomes_of_them(
+    answer, removed_as, said
+):
+    edits, removed, asked = _family()
+    edits.shell.answer = answer
+    await edits._run(edits.remove_creature("coder", read(edits.shell)))
+    (spec,) = asked
+    assert [i["value"] for i in spec.items] == ["not", "only", "subtree"]
+    assert "lead takes it over" in spec.items[1]["label"]
+    assert spec.items[2]["detail"] == "kid"
+    assert (removed, edits.shell.said) == (removed_as, said)
+
+
+async def test_everything_may_go_only_when_someone_stays():
+    for others, offered in ((), ["not", "only"]), (("b",), ["not", "only", "subtree"]):
+        edits, _, asked = _family(*others)
+        edits.shell.answer = None
+        await edits._run(edits.remove_creature("lead", read(edits.shell)))
+        assert [i["value"] for i in asked[0].items] == offered
+        assert "takes it over" not in asked[0].items[1]["label"], "nobody is above it"
+
+
+async def test_one_without_children_is_removed_after_a_plain_question():
+    edits, removed, asked = _family()
+    edits.shell.answer = True
+    await edits._run(edits.remove_creature("kid", read(edits.shell)))
+    assert removed == [("kid", False)] and hasattr(asked[0], "question")
+
+
+def _filled(edits, **values):
+    """The form is saved with ``values`` in place of what it shows."""
+    shown = []
+
+    async def ask(title, fields, save=None):
+        shown.extend(fields)
+        return {f["name"]: f["value"] for f in fields} | values
+
+    edits.shell.forms = SimpleNamespace(ask=ask)
+    return shown
+
+
+async def test_a_channel_is_changed_and_changed_back(edits):
+    channels = edits.shell.engine.graph.channels
+    _filled(edits)
+    await edits._run(edits.edit_channel("review"))
+    assert not edits.changes and not edits.shell.said, "nothing was changed"
+    _filled(edits, description=" what is ready ", closed="closed")
+    await edits._run(edits.edit_channel("review"))
+    review = channels["review"]
+    assert (review.description, review.closed) == ("what is ready", True)
+    await edits._run(edits.undo())
+    assert (channels["review"].description, channels["review"].closed) == ("", False)
+
+
+async def test_only_the_limits_that_changed_are_sent():
+    edits, _, _ = _family()
+    edits.shell.entries["lead"].creature.is_privileged = True
+    sent = []
+
+    async def budget(cid, **limits):
+        sent.append((cid, limits))
+
+    edits.shell.engine.set_spawn_budget = budget
+    shown = _filled(edits, first="unlimited")
+    await edits._run(edits.limit_creature("lead", read(edits.shell)))
+    assert [f["name"] for f in shown] == ["first", "ratio"], "it has no limit itself"
+    _filled(edits, ratio="0.25")
+    await edits._run(edits.limit_creature("lead", read(edits.shell)))
+    edits.shell.entries["coder"].creature.spawn = SpawnConfig(limit=3)
+    shown = _filled(edits, limit="6")
+    await edits._run(edits.limit_creature("coder", read(edits.shell)))
+    assert [f["name"] for f in shown] == ["limit"]
+    assert "6" in shown[0]["options"], "twice as many is offered"
+    _filled(edits)
+    await edits._run(edits.limit_creature("coder", read(edits.shell)))
+    assert sent == [
+        ("lead", {"first": "unlimited"}),
+        ("lead", {"ratio": 0.25}),
+        ("coder", {"limit": 6}),
+    ]

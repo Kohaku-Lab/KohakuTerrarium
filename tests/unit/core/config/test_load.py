@@ -810,17 +810,19 @@ class TestSpawnLimits:
 
     def test_limits_are_read_and_default_to_unset(self, tmp_path):
         assert self._load(tmp_path, "") == SpawnConfig()
-        spawn = self._load(tmp_path, "spawn: {generations: 0, total: unlimited}\n")
-        assert spawn == SpawnConfig(generations=0, total="unlimited")
+        spawn = self._load(tmp_path, "spawn: {first: unlimited, ratio: 1, limit: 0}\n")
+        assert spawn == SpawnConfig(first="unlimited", ratio=1, limit=0)
 
     @pytest.mark.parametrize(
         ("text", "message"),
         [
             ("spawn: 3\n", "must be a mapping"),
             ("spawn: {depth: 2}\n", "Unknown key in spawn: depth"),
-            ("spawn: {total: -1}\n", "spawn.total"),
-            ("spawn: {generations: true}\n", "spawn.generations"),
-            ("spawn: {generations: 1.5}\n", "spawn.generations"),
+            ("spawn: {limit: -1}\n", "spawn.limit"),
+            ("spawn: {first: true}\n", "spawn.first"),
+            ("spawn: {first: 1.5}\n", "spawn.first"),
+            ("spawn: {ratio: 1.5}\n", "spawn.ratio"),
+            ("spawn: {ratio: true}\n", "spawn.ratio"),
         ],
     )
     def test_a_bad_limit_is_a_config_error(self, tmp_path, text, message):
@@ -828,5 +830,9 @@ class TestSpawnLimits:
             self._load(tmp_path, text)
 
     def test_limits_survive_the_saved_config(self):
-        config = AgentConfig(name="x", spawn=SpawnConfig(generations=1, total=4))
-        assert unpack_agent_config(pack_agent_config(config)).spawn == config.spawn
+        config = AgentConfig(name="x", spawn=SpawnConfig(first=1, limit=4))
+        saved = pack_agent_config(config)
+        assert unpack_agent_config(saved).spawn == config.spawn
+        # Limits of a kind that is gone are not read.
+        saved["spawn"] = {"generations": 1, "total": "unlimited"}
+        assert unpack_agent_config(saved).spawn == SpawnConfig()

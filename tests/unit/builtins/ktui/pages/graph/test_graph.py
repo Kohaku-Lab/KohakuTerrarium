@@ -64,8 +64,11 @@ async def test_the_letters_do_nothing_where_they_have_no_use(page):
     for key in ("send", "listen", "undo"):
         page.key(key)
     assert started == [] and "remove" in page.can()
+    page.key("change")
+    assert started.pop() == "limit_creature"
     page.key("down")
-    assert page.can() >= {"send", "listen"} and not page.can() & {"remove", "model"}
+    assert page.can() >= {"send", "listen"}
+    assert not page.can() & {"remove", "model", "edit", "limits"}
     page.key("send")
     page.show(Place(page=GRAPH, area=NAME))
     await _shows(page, "A new channel: type its name")

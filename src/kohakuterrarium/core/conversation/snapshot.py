@@ -404,6 +404,9 @@ _CONTENT_EVENTS = frozenset(
     }
 )
 _STREAMED_EVENTS = _CONTENT_EVENTS - {"user_message", "assistant_message", "tool_call"}
+_INPUT_EVENTS = frozenset(
+    {"assistant_round_start", "user_input_injected", "inbound_message"}
+)
 _REWRITE_EVENTS = frozenset({"compact_complete", "compact_replace", "context_cleared"})
 
 
@@ -415,6 +418,34 @@ def _call_ids(message: dict) -> list[str]:
     return [str(call.get("id") or "") for call in message.get("tool_calls") or []]
 
 
+def _missing_inbound(record: dict, events: list[dict]) -> int | None:
+    """Id of the last covered inbound message when the record does not hold it."""
+    pair = tuple(record["path"][-1])
+    for message in record["messages"]:
+        summed_up = compact_source_path_from_event(message.get("metadata") or {})
+        if _is_summary(message) and pair in (summed_up or ()):
+            return None
+    after_cut = record.get("context_cutoff_event_id", 0)
+    last = next(
+        (
+            event
+            for event in reversed(events)
+            if after_cut < event.get("event_id", 0) <= record["watermark"]
+            and (event.get("turn_index"), event.get("branch_id")) == pair
+            and event.get("type") in _CONTENT_EVENTS | _INPUT_EVENTS
+        ),
+        None,
+    )
+    if last is None or last["type"] != "inbound_message":
+        return None
+    text = last.get("content")
+    held = next((m for m in reversed(record["messages"]) if m["role"] == "user"), {})
+    content = held.get("content")
+    if isinstance(text, str) and isinstance(content, str):
+        return None if text in content else last["event_id"]
+    return None
+
+
 def _before_missing_input(record: dict, events: list[dict]) -> int:
     """The watermark, moved below the last turn's user message if it is missing.
 
@@ -422,6 +453,9 @@ def _before_missing_input(record: dict, events: list[dict]) -> int:
     checkpoint saved in between covers an input its messages do not hold.
     """
     watermark, pair = record["watermark"], tuple(record["path"][-1])
+    inbound = _missing_inbound(record, events)
+    if inbound is not None:
+        watermark = inbound - 1
     covered = [
         event
         for event in events

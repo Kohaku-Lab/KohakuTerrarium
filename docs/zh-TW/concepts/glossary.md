@@ -152,10 +152,9 @@ terrarium 配方裡的 `root:` 關鍵字，用來指明哪一個節點是圖中�
 ## Group tools / 群組工具
 
 從內部檢查或變更一個[圖](#graph--圖)的內建工具：`group_status`、`group_send`、
-`group_add_node`、`group_remove_node`、`group_start_node`、`group_stop_node`、
-`group_pause_node`、`group_resume_node`、`group_kill_node`、`group_channel`、
+`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、
 `group_wire`。每隻生物都有，用在自己的團隊上；
-[特權節點](#privileged-node--特權節點)則用在整張圖上。沒有剩餘代數的生物沒有
+[特權節點](#privileged-node--特權節點)則用在整張圖上。底下不能有生物的生物沒有
 `group_add_node`。每一次變更都會發出 `EngineEvent`，讓 observer 與執行期提示詞保持
 同步。完整說明：[builtins 參考](../reference/builtins.md)。
 
