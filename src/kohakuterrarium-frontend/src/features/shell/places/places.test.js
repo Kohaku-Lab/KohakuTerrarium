@@ -50,6 +50,14 @@ describe("openPlace", () => {
     expect(activeSection.value).toBe("setup")
     await vi.waitFor(() => expect(card.scrollIntoView).toHaveBeenCalled())
     expect(card.classList.contains("kt-place-shown")).toBe(true)
+
+    // It keeps its place while the cards above it are filled, until the user scrolls.
+    const before = card.scrollIntoView.mock.calls.length
+    await vi.waitFor(() => expect(card.scrollIntoView.mock.calls.length).toBeGreaterThan(before))
+    window.dispatchEvent(new Event("wheel"))
+    const last = card.scrollIntoView.mock.calls.length
+    await new Promise((done) => setTimeout(done, 400))
+    expect(card.scrollIntoView.mock.calls.length).toBe(last)
   })
 
   it("asks an open library for another view", () => {
