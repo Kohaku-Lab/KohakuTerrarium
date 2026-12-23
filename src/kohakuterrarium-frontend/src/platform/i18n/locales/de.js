@@ -967,6 +967,7 @@ export default {
   "chat.sendToChannel": "In Kanal {channel} senden...",
 
   "chat.messagePlaceholder": "Nachricht ...",
+  "chat.creatureGone": "{name} ist nicht mehr in dieser Sitzung",
   "chat.closeTab": "Tab {tab} schließen",
   "chat.compactContext": "Kontext verdichten",
   "chat.clearContext": "Kontext leeren",

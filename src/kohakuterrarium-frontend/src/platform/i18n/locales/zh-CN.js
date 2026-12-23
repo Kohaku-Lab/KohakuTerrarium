@@ -643,6 +643,7 @@ export default {
   "chat.selectTab": "请选择分页...",
   "chat.sendToChannel": "发送到 {channel} 频道...",
   "chat.messagePlaceholder": "输入消息...",
+  "chat.creatureGone": "{name} 已不在这个会话",
   "chat.closeTab": "关闭 {tab} 分页",
   "chat.compactContext": "压缩上下文",
   "chat.clearContext": "清除上下文",

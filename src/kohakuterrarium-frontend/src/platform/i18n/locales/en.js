@@ -616,6 +616,7 @@ export default {
   "chat.selectTab": "Select a tab...",
   "chat.sendToChannel": "Send to {channel} channel...",
   "chat.messagePlaceholder": "Message ...",
+  "chat.creatureGone": "{name} is no longer in this session",
   "chat.closeTab": "Close {tab} tab",
   "chat.compactContext": "Compact context",
   "chat.clearContext": "Clear context",

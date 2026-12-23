@@ -3,7 +3,7 @@
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 from starlette.requests import HTTPConnection
 
@@ -12,6 +12,7 @@ from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.link.keys import LinkKeys
 from kohakuterrarium.api.symbionts.keeper import symbionts_of
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.link.lines import invitation_text
 from kohakuterrarium.studio.symbionts import view
 from kohakuterrarium.studio.symbionts.host import SymbiontHost
 
@@ -20,6 +21,12 @@ router = APIRouter()
 
 class SayBody(BaseModel):
     text: str
+
+
+class InvitationBody(BaseModel):
+    """Where the agent reaches this server; by default where the request came to."""
+
+    at: str = ""
 
 
 class ReadBody(BaseModel):
@@ -60,15 +67,18 @@ async def list_symbionts(
 
 @router.post("/invitations")
 async def invite_symbiont(
+    request: Request,
+    body: InvitationBody | None = None,
     host: SymbiontHost = Depends(get_host),
     user: User | None = Depends(get_optional_user),
 ) -> dict[str, Any]:
-    """Create a one-time code; it is shown only in this answer."""
+    """Create a one-time code, shown only in this answer; ``text`` is for the agent."""
     code, link = await asyncio.to_thread(
         lambda: LinkKeys().invite(privileged=True, user_id=_user_id(user))
     )
     return {
         "code": code,
+        "text": invitation_text(code, (body and body.at) or str(request.base_url)),
         "guest_id": link.guest_id,
         "expires_at": link.expires_at,
         "whole_kt": True,

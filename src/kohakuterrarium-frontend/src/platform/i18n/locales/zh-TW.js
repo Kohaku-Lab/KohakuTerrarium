@@ -613,6 +613,7 @@ export default {
   "chat.selectTab": "請選擇分頁...",
   "chat.sendToChannel": "傳送到 {channel} 頻道...",
   "chat.messagePlaceholder": "輸入訊息...",
+  "chat.creatureGone": "{name} 已不在這個工作階段",
   "chat.closeTab": "關閉 {tab} 分頁",
   "chat.compactContext": "壓縮上下文",
   "chat.clearContext": "清除上下文",

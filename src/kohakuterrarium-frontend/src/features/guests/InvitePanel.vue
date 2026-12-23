@@ -19,12 +19,11 @@
 
     <section v-if="made" class="flex flex-col gap-2 rounded-lg border border-solid border-iolite/40 p-3" data-test="invite-made">
       <p>{{ t("guests.give") }}</p>
-      <div v-for="line in shown" :key="line" class="flex items-center gap-2 rounded-md bg-warm-100 dark:bg-warm-800 px-2.5 py-2">
-        <code class="flex-1 min-w-0 break-all select-all font-mono text-[12px]" data-test="invite-line">{{ line }}</code>
-        <button type="button" class="shrink-0 w-6 h-6 max-sm:w-11 max-sm:h-11 rounded flex items-center justify-center text-warm-500 hover:text-iolite" :title="t('guests.copy')" :aria-label="t('guests.copy')" @click="copy(line)"><span :class="copied === line ? 'i-carbon-checkmark text-aquamarine' : 'i-carbon-copy'" /></button>
-      </div>
-      <button type="button" class="self-start text-iolite dark:text-iolite-light hover:underline max-sm:min-h-11" data-test="invite-python" @click="withoutKt = !withoutKt">{{ t(withoutKt ? "guests.withKt" : "guests.withoutKt") }}</button>
-      <p class="text-[11px] text-warm-500">{{ t("guests.once", { time: expires }) }}</p>
+      <pre class="m-0 max-h-60 overflow-y-auto whitespace-pre-wrap break-words select-all rounded-md bg-warm-100 dark:bg-warm-800 px-2.5 py-2 font-mono text-[12px] leading-relaxed" data-test="invite-text">{{ made.text.trim() }}</pre>
+      <button type="button" class="btn-secondary self-start flex items-center gap-1.5 text-xs px-3 py-1.5 max-sm:min-h-11" data-test="invite-copy" @click="copy"><span :class="copied ? 'i-carbon-checkmark text-aquamarine' : 'i-carbon-copy'" />{{ t(copied ? "guests.copied" : "guests.copy") }}</button>
+      <p class="text-[11px] text-warm-500">
+        {{ t("guests.once", { time: expires }) }}<template v-if="isLoopback(address)">{{ " " + t("guests.thisComputer") }}</template>
+      </p>
     </section>
 
     <section v-if="invited.length || openInvitations" class="flex flex-col gap-1" data-test="invite-list">
@@ -52,12 +51,12 @@ import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
 import { copyText } from "@/platform/clipboard/clipboard"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { guestsAPI, joinLines } from "@/features/guests/guestsApi"
+import { guestsAPI, isLoopback } from "@/features/guests/guestsApi"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * Invite an agent outside KT (a Symbiont) into the session `sessionId`, or to
- * manage the whole KT, the only choice without a session: get the line to give
+ * manage the whole KT, the only choice without a session: get the text to give
  * to it, and see who was invited. Emits `changed` when somebody joined or was
  * taken out, `opened` when the page of one is shown.
  */
@@ -82,18 +81,13 @@ const wholeKt = computed(() => picked.value === WHOLE_KT.id)
 const busy = ref(false)
 const error = ref("")
 const made = ref(null)
-const withoutKt = ref(false)
-const copied = ref("")
+const copied = ref(false)
 const guests = ref([])
 const symbionts = useSymbiontsStore()
 const invited = computed(() => guests.value.filter((guest) => !symbionts.forgotten.includes(guest.id)))
 const openInvitations = ref(0)
 
-const lines = computed(() => (made.value ? joinLines(made.value.code, hosts.activeBaseURL || window.location.origin) : null))
-const shown = computed(() => {
-  if (!lines.value) return []
-  return withoutKt.value ? [lines.value.fetch, lines.value.run] : [lines.value.join]
-})
+const address = computed(() => hosts.activeBaseURL || window.location.origin)
 const expires = computed(() => new Date((made.value?.expires_at || 0) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))
 
 const errorText = (err) => err?.response?.data?.detail || err?.message || String(err)
@@ -139,8 +133,9 @@ async function attempt(work) {
 const invite = () =>
   attempt(async () => {
     const privileged = picked.value === "privileged"
-    made.value = target.value ? await guestsAPI.invite(target.value, { privileged }) : await symbiontsAPI.invite()
-    copied.value = ""
+    const at = address.value
+    made.value = target.value ? await guestsAPI.invite(target.value, { privileged, at }) : await symbiontsAPI.invite({ at })
+    copied.value = false
   })
 const remove = (guest) => attempt(() => (target.value ? guestsAPI.remove(target.value, guest.id) : symbiontsAPI.end(guest.id)))
 
@@ -149,10 +144,10 @@ function show(guest) {
   emit("opened")
 }
 
-async function copy(line) {
+async function copy() {
   try {
-    await copyText(line)
-    copied.value = line
+    await copyText(made.value.text)
+    copied.value = true
   } catch {
     error.value = t("guests.copyFailed")
   }

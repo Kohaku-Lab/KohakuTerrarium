@@ -153,7 +153,7 @@ server shows the types.
 | `POST /api/link/join` |  |  |
 | `GET /api/link/kt-link.py` | The `kt-link` program, for a machine that has no KT. |  |
 | `GET /api/sessions/{session_id}/guests` | The agents that hold a key of this session, here or away, and open codes. |  |
-| `POST /api/sessions/{session_id}/guests/invitations` | Create a one-time code; it is shown only in this answer. | `{privileged}` |
+| `POST /api/sessions/{session_id}/guests/invitations` | Create a one-time code, shown only in this answer; `text` is for the agent. | `{privileged, at}` |
 | `DELETE /api/sessions/{session_id}/guests/{guest_id}` | Take back an invitation or a key; a guest that is here leaves at once. |  |
 
 ## Saved sessions
@@ -235,7 +235,7 @@ server shows the types.
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/symbionts` | Those with a key, those that left, and the invitations still open. |  |
-| `POST /api/symbionts/invitations` | Create a one-time code; it is shown only in this answer. |  |
+| `POST /api/symbionts/invitations` | Create a one-time code, shown only in this answer; `text` is for the agent. | `{at}` |
 | `DELETE /api/symbionts/{symbiont_id}` | Take back an invitation or a key; its timeline is kept. |  |
 | `POST /api/symbionts/{symbiont_id}/messages` | Words of the user; they wake it if it waits, else it reads them later. | `{text*}` |
 | `POST /api/symbionts/{symbiont_id}/read` |  | `{seq*}` |
@@ -361,7 +361,7 @@ server shows the types.
 | `GET /api/settings/backend-types` | Return every backend type a backend record may use. |  |
 | `GET /api/settings/backends` | Return all configured LLM backends. |  |
 | `POST /api/settings/backends` | Validate and persist an LLM backend record. | `{name*, backend_type, base_url, api_key_env, provider_name, provider_native_tools, api_dialect, parallel}` |
-| `DELETE /api/settings/backends/{name}` | Delete an LLM backend unless configuration invariants reject it. |  |
+| `DELETE /api/settings/backends/{name}` | Delete a user's LLM backend, with `presets` its presets too. | `?presets` |
 | `POST /api/settings/backends/{name}/models` | Read the named host provider's catalog without saving presets. | `?refresh, revalidate` |
 | `POST /api/settings/codex-login` | Run the Codex OAuth flow on the targeted node. | `?node` |
 | `POST /api/settings/codex-login-stream` | Run a Codex sign-in as a line-delimited JSON event stream. | `?node, way` |

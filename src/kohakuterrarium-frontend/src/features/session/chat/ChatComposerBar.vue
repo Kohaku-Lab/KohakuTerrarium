@@ -35,9 +35,7 @@
     <p v-if="movePending" class="text-xs text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
     <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact && !guest" :managed-submit="true" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value" :aria-controls="slashMenuId" :aria-activedescendant="slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedFilesText" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @update:attachments="composer.onAttachmentsChanged" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="composer.onInputChanged" @keydown="onKeydown" @focus="slash.reopen()">
       <template #toolbar>
-        <span v-if="guest" class="flex items-center gap-1.5 px-2 min-w-0 text-xs text-warm-500" data-test="composer-guest"
-          ><GuestMark /><span class="truncate">{{ it("guests.mark") }}</span></span
-        >
+        <GuestPresence v-if="guest" class="px-2 text-xs text-warm-500" :session-id="chat._instanceGraphId || chat._instanceId" :guest-id="guest.creature_id" />
         <PhoneModelChip v-else-if="isCompact" />
         <ComposerModelPicker v-else :tab-key="tabKey" />
         <ActionButtons target="composer" :context="composerActionContext" button-class="w-7 h-7 flex items-center justify-center rounded-md shrink-0 text-warm-400 hover:text-iolite dark:hover:text-iolite-light hover:bg-iolite/10" icon-class="text-sm" />
@@ -62,8 +60,8 @@
 <script setup>
 import { computed, nextTick, ref, useId } from "vue"
 
-import GuestMark from "@/design/GuestMark.vue"
 import SlashCommandMenu from "@/features/chat/composer/slash/SlashCommandMenu.vue"
+import GuestPresence from "@/features/guests/GuestPresence.vue"
 import WaitingEventRow from "@/features/chat/message/row/WaitingEventRow.vue"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
@@ -102,7 +100,7 @@ const QUEUE_VISIBLE = 5
 const { t: it, locale } = useI18n()
 const t = useV2T()
 const { isCompact } = useDensity()
-const guest = computed(() => !!props.composer.guest?.value)
+const guest = computed(() => props.composer.guest?.value || null)
 const { slash, inputText, attachments, composerEl } = props.composer
 const setComposerEl = (el) => (composerEl.value = el)
 const attaching = ref(false)
