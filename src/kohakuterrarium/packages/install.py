@@ -273,8 +273,8 @@ def note_on_change(path: str | Path) -> str:
     }
     return (
         f"This file belongs to the installed package {name}: everybody on this KT uses "
-        f"it{after.get(changes_on_update(name), '')}. A copy in the user's own project "
-        "(@/creatures, @/modules) is theirs alone."
+        f"it{after.get(changes_on_update(name), '')}. A copy in the user's project "
+        "(@/creatures, @/modules) can be changed without that."
     )
 
 

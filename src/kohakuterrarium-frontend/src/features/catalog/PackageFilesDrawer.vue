@@ -32,7 +32,7 @@
                 </div>
               </div>
               <PackageNote :pkg="about">
-                <el-button v-if="part" size="small" :loading="copying" data-test="part-copy" @click="copy">{{ t("studioApp.package.copy") }}</el-button>
+                <el-button v-if="part" size="small" :loading="copying" data-test="part-copy" @click="copy">{{ t(copyTexts(about).button) }}</el-button>
               </PackageNote>
               <el-input v-model="content" type="textarea" :rows="22" class="font-mono" @input="onEdit" />
               <p v-if="saveError" class="text-[12px] text-coral">{{ saveError }}</p>
@@ -49,6 +49,7 @@ import { computed, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import PackageNote from "@/features/studio/common/PackageNote.vue"
+import { copyTexts } from "@/features/studio/common/packageCopy"
 import { registryAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/studioTexts"
@@ -154,6 +155,7 @@ async function copy() {
   copying.value = true
   try {
     const of = part.value
+    const { done } = copyTexts(about.value)
     const made = await registryAPI.copyPart(shown.value, of.kind, of.name)
     const unsaved = dirty.value ? content.value : null
     const file = start(made) + currentFile.value.slice(start(of).length)
@@ -165,7 +167,7 @@ async function copy() {
       content.value = unsaved
       dirty.value = true
     }
-    ElMessage.success(t("studioApp.package.copied", { name: made.name }))
+    ElMessage.success(t(done, { name: made.name }))
   } catch (e) {
     ElMessage.error(e?.response?.data?.detail || e.message)
   } finally {

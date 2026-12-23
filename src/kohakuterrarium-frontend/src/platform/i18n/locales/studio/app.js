@@ -13,6 +13,9 @@ export default {
     "studioApp.package.stop": "While it has changes, the package cannot be updated.",
     "studioApp.package.copy": "Make a copy of my own",
     "studioApp.package.copied": "{name} is yours now and open.",
+    "studioApp.package.copyShared": "Make a copy to change",
+    "studioApp.package.copiedShared":
+      "{name} is in the project of this server now, and open. The other accounts see it too.",
     "studioApp.ws.openFolder": "Open a folder…",
     "studioApp.ws.opening": "Opening…",
     "studioApp.nav.overview": "Overview",
@@ -124,6 +127,9 @@ export default {
     "studioApp.package.stop": "有變更的時候，這個套件不能更新。",
     "studioApp.package.copy": "做一份我自己的",
     "studioApp.package.copied": "{name} 現在是你自己的，已經打開。",
+    "studioApp.package.copyShared": "做一份來修改",
+    "studioApp.package.copiedShared":
+      "{name} 現在在這台伺服器的專案裡，已經打開。其他帳戶也看得到它。",
     "studioApp.ws.openFolder": "開啟資料夾…",
     "studioApp.ws.opening": "開啟中…",
     "studioApp.nav.overview": "總覽",
@@ -224,6 +230,9 @@ export default {
     "studioApp.package.stop": "有更改的时候，这个包不能更新。",
     "studioApp.package.copy": "做一份我自己的",
     "studioApp.package.copied": "{name} 现在是你自己的，已经打开。",
+    "studioApp.package.copyShared": "做一份来修改",
+    "studioApp.package.copiedShared":
+      "{name} 现在在这台服务器的项目里，已经打开。其他账户也看得到它。",
     "studioApp.ws.openFolder": "打开文件夹…",
     "studioApp.ws.opening": "打开中…",
     "studioApp.nav.overview": "总览",
@@ -324,6 +333,9 @@ export default {
     "studioApp.package.stop": "変更がある間は、このパッケージを更新できません。",
     "studioApp.package.copy": "自分用のコピーを作る",
     "studioApp.package.copied": "{name} はあなたのコピーです。開きました。",
+    "studioApp.package.copyShared": "変更用のコピーを作る",
+    "studioApp.package.copiedShared":
+      "{name} はこのサーバーのプロジェクトに入り、開きました。ほかのアカウントにも見えます。",
     "studioApp.ws.openFolder": "フォルダーを開く…",
     "studioApp.ws.opening": "開いています…",
     "studioApp.overview.make": "作る",
@@ -432,6 +444,9 @@ export default {
     "studioApp.package.stop": "변경한 내용이 있는 동안에는 이 패키지를 업데이트할 수 없습니다.",
     "studioApp.package.copy": "내 사본 만들기",
     "studioApp.package.copied": "{name}은(는) 이제 내 사본이며 열려 있습니다.",
+    "studioApp.package.copyShared": "수정할 사본 만들기",
+    "studioApp.package.copiedShared":
+      "{name}은(는) 이제 이 서버의 프로젝트에 있으며 열려 있습니다. 다른 계정에도 보입니다.",
     "studioApp.ws.openFolder": "폴더 열기…",
     "studioApp.ws.opening": "여는 중…",
     "studioApp.overview.make": "만들기",
@@ -536,6 +551,9 @@ export default {
       "Solange es Änderungen hat, lässt sich das Paket nicht aktualisieren.",
     "studioApp.package.copy": "Eigene Kopie machen",
     "studioApp.package.copied": "{name} gehört jetzt dir und ist offen.",
+    "studioApp.package.copyShared": "Kopie zum Ändern machen",
+    "studioApp.package.copiedShared":
+      "{name} liegt jetzt im Projekt dieses Servers und ist offen. Die anderen Konten sehen es auch.",
     "studioApp.ws.openFolder": "Ordner öffnen…",
     "studioApp.ws.opening": "Wird geöffnet…",
     "studioApp.overview.make": "Etwas bauen",

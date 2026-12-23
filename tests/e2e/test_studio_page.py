@@ -13,6 +13,7 @@ import json
 import pytest
 
 from tests.e2e._kt import Kt
+from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -49,6 +50,13 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
             timeout=SHOWN
         )
 
+        # In a narrow window the middle column stays wide enough to work in.
+        page.set_viewport_size({"width": 768, "height": 860})
+        page.wait_for_function(
+            "() => document.querySelector('[data-test=package-note]').clientWidth > 280"
+        )
+        page.set_viewport_size({"width": 1280, "height": 860})
+
         about = page.get_by_placeholder("(no description)")
         assert about.input_value() == "Helps the crew."
         about.fill("Helps me.")
@@ -57,12 +65,11 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
         page.get_by_role("button", name="Save", exact=True).click(timeout=SHOWN)
 
         mine = project / "creatures" / "helper"
-        page.wait_for_function(
-            "async () => (await (await fetch('/api/studio/creatures/helper')).json())"
-            ".config?.description === 'Helps me.'",
-            timeout=SHOWN,
+        wait_until_sync(
+            lambda: "Helps me." in (mine / "config.yaml").read_text("utf-8"),
+            what="the saved copy",
+            timeout=SHOWN / 1000,
         )
-        assert "Helps me." in (mine / "config.yaml").read_text("utf-8")
 
         page.goto(f"{server.url}/?open=history")
         page.locator("[data-test=rail-new-session]").click(timeout=SHOWN)
@@ -77,6 +84,7 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
         page.get_by_text("knock", exact=True).first.click(timeout=SHOWN)
         page.locator("[data-test=module-copy]").click(timeout=SHOWN)
         note.wait_for(state="hidden", timeout=SHOWN)
+        page.get_by_text("module: @/modules/tools/knock.py").wait_for(timeout=SHOWN)
         assert (project / "modules/tools/knock.py").read_text("utf-8") == TOOL
 
         phone = browser.new_context(**PHONE, is_mobile=True, locale="en-US").new_page()

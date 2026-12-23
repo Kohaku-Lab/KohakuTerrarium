@@ -27,7 +27,7 @@
           <SkillDocEditor v-if="activeTab === 'doc'" :kind="kindParam" :name="nameParam" @dirty-change="onDocDirtyChange" @saving-change="onDocSavingChange" @saved="onDocSaved" @close="onTabClose('doc')" />
           <div v-else class="h-full flex flex-col">
             <PackageNote v-if="mod.saved" :pkg="ws.summary?.package" class="kt-v2-line shrink-0 px-3 py-2 border-b">
-              <KButton size="sm" variant="secondary" icon="i-carbon-copy" :disabled="copying || mod.saving" data-test="module-copy" @click="onCopy">{{ t("studioApp.package.copy") }}</KButton>
+              <KButton size="sm" variant="secondary" icon="i-carbon-copy" :disabled="copying || mod.saving" data-test="module-copy" @click="onCopy">{{ t(copyTexts(ws.summary?.package).button) }}</KButton>
             </PackageNote>
             <ModuleMain class="flex-1 min-h-0" :kind="kindParam" :name="nameParam" :mode="mod.mode" :form="mod.form" :execute-body="mod.executeBody" :raw-source="mod.rawSource" :warnings="mod.warnings" :refusal="mod.refusal" :switching="mod.switching" :doc-refresh-key="docRefreshKey" @mode-change="onModeChange" @raw-change="onRawChange" @patch-form="onPatchForm" @execute-body-change="onExecuteBodyChange" @save="onSave" @open-doc="openDocTab" />
           </div>
@@ -60,6 +60,7 @@ import { ElMessage } from "element-plus"
 
 import KButton from "@/features/studio/common/KButton.vue"
 import PackageNote from "@/features/studio/common/PackageNote.vue"
+import { copyTexts } from "@/features/studio/common/packageCopy"
 import EditorFrame from "@/features/studio/frame/EditorFrame.vue"
 import IntrospectionPreview from "@/features/studio/module/IntrospectionPreview.vue"
 import ModuleHead from "@/features/studio/module/ModuleHead.vue"
@@ -283,12 +284,17 @@ async function onCopy() {
     if (mod.dirty) mod.leaveDraft(made)
     mod.discard()
     closeDocTab(true)
+    const { done } = copyTexts(ws.summary?.package)
     await ws.open(PROJECT_REF)
     rememberWorkspace(PROJECT_REF)
-    ElMessage.success(t("studioApp.package.copied", { name: made.name }))
+    ElMessage.success(t(done, { name: made.name }))
     studioNav.openModule(made.kind, made.name, { workspace: made.root })
     // Under another name the page loads it by itself.
-    if (made.name === nameParam.value) await reload()
+    if (made.name === nameParam.value) {
+      await reload()
+      introspectKey.value += 1
+      docRefreshKey.value += 1
+    }
   } catch (err) {
     ElMessage.error(err?.message || String(err))
   } finally {
