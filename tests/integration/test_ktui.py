@@ -1803,10 +1803,13 @@ class TestKtuiWorkflow:
         await _until(lambda: "served answer" in screen(), "the served reply")
 
         # a re-run made in the server: the transcript shows the new version
-        replies = [
-            i for i, m in shell.focused.view.messages.items() if m.kind == "assistant"
-        ]
-        shell.messages.handle("msg:retry", replies[-1])
+        def replies() -> list:
+            messages = shell.focused.view.messages
+            return [i for i, m in messages.items() if m.kind == "assistant"]
+
+        # The text is on the screen before its message is complete.
+        await _until(replies, "the message of the reply")
+        shell.messages.handle("msg:retry", replies()[-1])
         await _until(lambda: "served again" in screen(), "the re-run")
         await _until(lambda: "version 2/2" in screen(), "the version mark")
         # /branch typed by hand: the transcript shows the chosen version
