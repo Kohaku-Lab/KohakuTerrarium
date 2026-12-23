@@ -574,11 +574,11 @@ LLM 可输出的内嵌指令，可替换工具调用。它们会直接与框架�
 
 每个 preset 的 token 窗口 (`max_context` / `max_output`) 各自设定，确切值请见 `src/kohakuterrarium/llm/presets/catalog.py`，或跑 `kt config llm show <name>` 查看。`controller.max_tokens` 会覆盖 `max_output`；要调整 compaction 窗口，请设 `compact.max_tokens`。
 
-内置 preset 合并时也会吃进已安装套件贡献的 `llm_presets`；见 [configuration.md 的套件 manifest 一节](configuration.md#套件-manifest-kohakuyaml)。
+内置 preset 合并时也会吃进已安装套件贡献的 `llm_presets`；见 [configuration.md 的套件 manifest 一节](configuration.md#包-manifest-kohakuyaml)。
 
 ## Variation groups
 
-Variation group 让一个 preset 可以暴露多个旋钮而不必重复条目。在 `llm:` / `--llm` 里用 `preset@group=option` 简写选择，或通过 `controller.variation_selections`；见 [配置参考的 Variation 选择器一节](configuration.md#variation-选择器)。
+Variation group 让一个 preset 可以暴露多个旋钮而不必重复条目。在 `llm:` / `--llm` 里用 `preset@group=option` 简写选择，或通过 `controller.variation_selections`；见 [配置参考的 Variation 选择器一节](configuration.md#variation-selector)。
 
 未列出的 preset 没有 variation group，它们的默认值固定。
 
@@ -718,7 +718,7 @@ Python 接口：`kohakuterrarium.mcp` 里的 `MCPServerConfig`、`MCPClientManag
 
 ## Extension
 
-套件的 `kohaku.yaml` 可以贡献 `creatures`、`terrariums`、`tools`、`plugins`、`llm_presets` 与 `python_dependencies`。`kt extension list` 会把它们列出来。Python 模组以 `module:class` 参照解析；config 以 `@pkg/path` 解析。见 [configuration.md 的套件 manifest 一节](configuration.md#套件-manifest-kohakuyaml)。
+套件的 `kohaku.yaml` 可以贡献 `creatures`、`terrariums`、`tools`、`plugins`、`llm_presets` 与 `python_dependencies`。`kt extension list` 会把它们列出来。Python 模组以 `module:class` 参照解析；config 以 `@pkg/path` 解析。见 [configuration.md 的套件 manifest 一节](configuration.md#包-manifest-kohakuyaml)。
 
 ---
 

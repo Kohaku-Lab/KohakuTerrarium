@@ -301,10 +301,10 @@ Sandbox 為代理宣告一個**能力設定檔**：
 | 設定檔 | 檔案讀取 | 檔案寫入 | 網路 | syscall |
 |-------------|---------|----------|---------|---------|
 | `PURE`      | deny    | deny     | deny    | pure    |
-| `READ_ONLY` | broad   | deny     | default | fs      |
-| `WORKSPACE` | default | workspace | allow  | fs      |
-| `NETWORK`   | deny    | deny     | allow   | default |
-| `SHELL`     | default | workspace | allow  | shell  |
+| `READ_ONLY` | broad   | deny     | deny    | fs      |
+| `WORKSPACE` | broad   | workspace | allow  | fs      |
+| `NETWORK`   | deny    | deny     | allow   | pure    |
+| `SHELL`     | broad   | workspace | allow  | shell  |
 
 每一軸也可以單獨覆寫（`fs_read: deny`、`fs_write: workspace`、`network: allow`……），外掛還接受拒絕清單、網路允許清單，以及一律阻擋的工具名稱清單。設定 `backend: audit` 時，違規只記錄、不阻擋，適合先看看會碰到什麼。
 

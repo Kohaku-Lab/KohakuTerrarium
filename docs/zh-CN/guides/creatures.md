@@ -168,11 +168,11 @@ name: review
 description: Review the change
 description_i18n:
   zh-CN: 审查改动
-  zh-TW: 审查改动
+  zh-TW: 審查改動
 ---
 ```
 
-`/` 菜单按当前界面语言挑选项目；该语言缺少（或整个字段缺少）时退回 `description`。任意字符串 locale 键都会保留；格式不正确的值（`description_i18n` 不是映射、值不是字符串、空键或空值）会被忽略。此字段只由命令列表（command inventory）传回：技能索引与模型看到的内容仍使用 `description`。
+`/` 菜单按当前界面语言挑选项目；该语言缺少（或整个字段缺少）时退回 `description`。任意字符串 locale 键都会保留；格式不正确的值（`description_i18n` 不是映射、值不是字符串、空键或空值）会被忽略。此字段只由命令列表（command inventory）返回：技能索引与模型看到的内容仍使用 `description`。
 
 ## 工具格式
 

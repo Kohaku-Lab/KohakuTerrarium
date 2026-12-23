@@ -300,10 +300,10 @@ Sandbox 为代理声明一个**能力配置文件**：
 | 配置文件 | 文件读取 | 文件写入 | 网络 | syscall |
 |-------------|---------|----------|---------|---------|
 | `PURE`      | deny    | deny     | deny    | pure    |
-| `READ_ONLY` | broad   | deny     | default | fs      |
-| `WORKSPACE` | default | workspace | allow  | fs      |
-| `NETWORK`   | deny    | deny     | allow   | default |
-| `SHELL`     | default | workspace | allow  | shell  |
+| `READ_ONLY` | broad   | deny     | deny    | fs      |
+| `WORKSPACE` | broad   | workspace | allow  | fs      |
+| `NETWORK`   | deny    | deny     | allow   | pure    |
+| `SHELL`     | broad   | workspace | allow  | shell  |
 
 每一轴也可以单独覆盖（`fs_read: deny`、`fs_write: workspace`、`network: allow`……），插件还接受拒绝列表、网络允许列表，以及一律阻挡的工具名称列表。设置 `backend: audit` 时，违规只记录、不阻挡，适合先看看会碰到什么。
 

@@ -102,7 +102,7 @@ All fields may also be set at the top level for backward compatibility.
 | `extra_body` | dict | `{}` | Deep-merged onto the resolved preset's `extra_body` (which may already carry variation patches). |
 | `tool_doc_mode`, `include_tools_in_prompt`, `include_hints_in_prompt`, `max_messages`, `ephemeral`, `tool_format` | | | Mirror top-level fields. |
 
-Canonical model identifiers are now `provider/name[@group=option,...]`. The runtime stores and surfaces this full identifier (for `/model`, session-info events, and UI display), so a round-trip like `/model openai/gpt-5.4@reasoning=high` is stable.
+Canonical model identifiers are `provider/name[@group=option,...]`. The runtime stores and surfaces this full identifier (for `/model`, session-info events, and UI display), so a round-trip like `/model openai/gpt-5.4@reasoning=high` is stable.
 
 Resolution order per turn (see `llm/profiles/resolve.py:resolve_controller_llm`):
 
@@ -391,8 +391,8 @@ same budget. No new total generation deadline is imposed.
 Once a send has been attempted, exhausting the reconnect does not fall through
 to HTTP or the provider's additional retries, even if the reconnect itself
 failed before sending. Failures entirely before submission retain connection
-retry and HTTP-fallback eligibility, as does the existing busy-session HTTP path.
-After fallback, retries stay on HTTP. Ordinary HTTP-only mode is unchanged.
+retry and HTTP-fallback eligibility, as does the HTTP path of a busy session.
+After fallback, retries stay on HTTP.
 
 Studio shows a transient model-connection recovery or retry-wait label in the
 existing generation indicator, retaining the background-job count. It returns
@@ -524,8 +524,8 @@ The inspection presets `explore`, `critic`, and `fork` use only `read`, `glob`,
 hard limit), no `max_turns` or `timeout`, and no automatic compaction. `fork` is registered
 without an explicit entry unless `fork_enabled: false`; it captures the parent's
 effective context and defaults to `model: inherit` with an isolated provider.
-`explore` and `critic` still start with fresh task contexts. Service presets
-(`summarize`, `memory_read`, `memory_write`) retain
+`explore` and `critic` start with fresh task contexts. Service presets
+(`summarize`, `memory_read`, `memory_write`) use
 `default_plugins: ["auto-compact"]`, `turn_budget: [40, 60]`, and
 `tool_call_budget: [75, 100]`. See the [sub-agent guide](../guides/sub-agents.md).
 
@@ -988,8 +988,8 @@ imported and only they contribute prompt prose.
 
 `unconditional_wake` is a framework policy, separate from extension `options`.
 It defaults to `false`: without `not_before` or `dependency_ids`, a Drive stays
-`waiting` until explicitly resumed. Set it to `true` to retain legacy automatic
-`waiting` → `active` transitions for that registration's kind. Explicit time and
+`waiting` until explicitly resumed. Set it to `true` for automatic
+`waiting` → `active` transitions of that registration's kind. Explicit time and
 dependency conditions still gate the transition; `paused` and delivery readiness
 are unaffected. Readiness callbacks continue receiving active records, even if
 their own delivery condition is not yet satisfied.
@@ -997,7 +997,7 @@ their own delivery condition is not yet satisfied.
 Settings → Creature runtime shows **Auto-wake without conditions** on each registration
 card. **Save** persists the choice; **Apply** publishes a new running registry
 snapshot without a restart when only this policy changes. Disabling a registration
-or changing runtime tuning retains the existing restart rules.
+or changing runtime tuning follows the general restart rules.
 
 For an explicitly constructed engine, configure the registration before passing it
 to `Terrarium(drive_registrations=[registration])`:
@@ -1010,7 +1010,7 @@ from kohakuterrarium.terrarium.drive.registration.options import (
 apply_registration_wake_policy(registration, unconditional_wake=True)
 ```
 
-The helper does not invoke the extension's `configure()` hook. An existing
+The helper does not invoke the extension's `configure()` hook. A running
 engine keeps its current policy until `engine.reconfigure_drives([...])` builds
 a new snapshot; changing an instance alone does not alter a running snapshot.
 
@@ -1263,7 +1263,7 @@ Opaque grayscale images may use JPEG when the image budget requires it.
 An animated image within the per-image target is sent unchanged; one over it
 is sent as its first frame, prepared like a static image. Malformed,
 unsupported (including high-bit-depth modes), or over-40-megapixel images are
-left to the existing provider limits. The byte
+left to the limits of the provider. The byte
 target is best effort: large text, documents, or images that cannot be
 compressed enough can still cause a provider size error.
 

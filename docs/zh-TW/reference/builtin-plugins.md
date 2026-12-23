@@ -1,6 +1,6 @@
 ---
 title: 內建外掛
-summary: 框架附帶的執行期外掛參考：sandbox、budget、repeat_guard、permgate、compact.auto、ui.view、browser。
+summary: 框架附帶的執行期外掛參考：sandbox、budget、repeat_guard、permgate、compact.auto、ui.apps、ui.declarative、ui.view、browser。
 tags:
   - reference
   - plugins
@@ -13,8 +13,8 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 是和使用者外掛一樣的 hook。它們在 agent 啟動時被自動發現；config 用
 和其他外掛一樣的 `plugins:` 區塊來啟用。
 
-關於框架 / 外掛邊界的設計意圖，以及 sandbox 外掛的逐步示範，請見
-[guides/plugins：工作範例（英文）](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/plugins.md#worked-example-why-sandbox-is-a-plugin-not-a-framework-feature)。
+框架與外掛的界線，以及 sandbox 外掛的逐步說明，見
+[外掛指南裡的實例](../guides/plugins.md#實例為什麼-sandbox-是外掛不是框架功能)。
 
 | 名稱 | Priority | Hooks | 實作 |
 |------|----------|-------|------|
@@ -24,26 +24,28 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 | [`persistent`](#persistent) | 50 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`get_tool_visibility`、`on_event`、`on_turn_end`、`on_interrupt`、`on_compact_end` | `/persistent`：讓 agent 持續處理任務、自行喚醒，直到任務完成的模式。 |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 token LLM 呼叫之後觸發 context 壓縮。 |
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`、`on_load` | 互動式使用者批准工具呼叫。 |
+| [`ui.apps`](#uiapps) | 50 | `contribute_tools`、`presentation_contribution` | 加入 `show_app`：模型寫的 HTML 應用，顯示在網頁介面。 |
+| [`ui.declarative`](#uideclarative) | 50 | `presentation_contribution`、`pre_llm_call` | 行內 UI：回答裡的 `<ui>` 元件（渲染器 `kt.ui`）。 |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出檢視修改，由使用者套用（渲染器 `kt.view`）。預設關閉。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六個 `browser_*` 工具驅動的互動式 Chromium。 |
 | `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gem](../guides/gems.md) 的工具（`kt_*`）與提示詞。由 KT server 為 Gem 開啟；在其他生物裡不增加任何東西。 |
 
-`pre_*` hook 在低 priority 先跑。上面列的順序是預設註冊順序。
+`pre_*` hook 由 priority 低的先執行。上面的順序是預設的註冊順序。
 
-`repeat_guard` **預設開啟**（`persistent`、`ui.apps`、`ui.declarative` 也是），其他外掛預設關閉。
-`persistent` 只有在使用者用 `/persistent on` 開啟模式後才會增加提示詞與工具。
-`repeat_guard` 不增加提示詞，也不增加工具。在 `plugins:` 中加一項即可關閉：
+`persistent`、`repeat_guard`、`ui.apps` 與 `ui.declarative` **預設開啟**，其他外掛預設關閉。`persistent` 只有在使用者用 `/persistent on` 開啟模式期間才加入提示詞與工具。`repeat_guard` 不加入提示詞，也不加入工具；兩個 `ui.*` 在連著的用戶端畫得出它們的渲染器之前不加入任何東西，所以無頭的生物不會從它們得到提示詞或工具。在 `plugins:` 裡加一項就能關閉：
 
 ```yaml
 plugins:
-  - name: repeat_guard
+  - name: ui.apps
     enabled: false
 ```
+
+只因預設而開啟的外掛會讓步：它的某個工具名稱已被設定的工具或另一個外掛使用時，它會關閉並發出警告，不會讓建立失敗。使用者在 Plugins 分頁裡的開關隨工作階段儲存，恢復時以它為準。KohakuTerrarium 自己的 MCP 工具伺服器沒有聊天用戶端，啟動時全部關閉。
 
 ## `sandbox`
 
 硬性能力閘門。在不修改工具本身的前提下限制工具與子行程能做什麼。
-實作：`src/kohakuterrarium/builtins/plugins/sandbox/plugin.py`。
+實作：`src/kohakuterrarium/builtins/plugins/sandbox/plugin.py`；能力設定檔：`src/kohakuterrarium/modules/sandbox/presets.py`。
 
 ### Options
 
@@ -51,13 +53,13 @@ plugins:
 |--------|------|----|------|------|
 | `enabled` | bool | true / false | true | 總開關。 |
 | `backend` | enum | `auto` / `audit` / `off` | `auto` | `auto` = 違規時阻擋；`audit` = 僅記錄；`off` = 不強制。 |
-| `profile` | enum | `PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL` | `WORKSPACE` | 能力預設。 |
+| `profile` | enum | `PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL` | `WORKSPACE` | 能力設定檔。 |
 | `fs_read` / `fs_write` | enum | `default` / `deny` / `workspace` / `broad` | 來自 profile | 檔案讀 / 寫範圍覆寫。 |
 | `network` | enum | `default` / `deny` / `allow` | 來自 profile | 網路存取覆寫。 |
 | `syscall` | enum | `default` / `pure` / `fs` / `shell` / `any` | 來自 profile | 子行程能力等級。 |
 | `env` | enum | `default` / `filtered` / `inherit` | 來自 profile | 子行程環境變數處理。 |
 | `tmp` | enum | `default` / `private` / `shared` | 來自 profile | 暫存目錄隔離。 |
-| `fs_deny` | list[str] | 路徑 | `[]` | 額外的路徑黑名單（支援環境變數展開）。 |
+| `fs_deny` | list[str] | 路徑 | `[]` | 在內建清單之外再拒絕的路徑（支援環境變數展開）。 |
 | `network_allowlist` | list[str] | 主機名 | `[]` | `network=allow` 時的允許清單。空清單 = 網路允許時全允許。 |
 | `os_enforce` | enum | `auto` / `require` / `off` | `auto` | 子行程的核心寫入限制（macOS `sandbox-exec`、Linux Landlock）。`auto`＝支援時啟用，`require`＝不支援時拒絕啟動，`off`＝只做規則檢查。 |
 | `host_api` | enum | `deny` / `allow` | `deny` | 本機上使用同一設定目錄的 KohakuTerrarium API 伺服器（包括託管該生物的伺服器）是否可達。`deny` = 工具、`network_policy` 服務與子行程都不能連線到這些伺服器監聽的連接埠，生物因而無法透過 HTTP API 修改自己的沙箱或其他工作階段。子行程僅在 macOS 上由核心攔截；在 Linux 上 shell 指令仍可連線。 |
@@ -65,20 +67,19 @@ plugins:
 | `locked` | bool | true / false | false | 拒絕執行期停用、修改選項與切換工作目錄（HTTP 回傳 409）。執行期只能開啟不能關閉；以 `KT_SANDBOX_ALLOW_UNLOCK=1` 重啟服務才能解鎖。 |
 | `blocked_tools` | list[str] | 工具名 | `[]` | 不論參數都不允許呼叫的工具。 |
 
-### Profile 預設
+### 各設定檔的內容
 
 | Profile     | fs_read | fs_write   | network | syscall | env      |
 |-------------|---------|------------|---------|---------|----------|
 | `PURE`      | deny    | deny       | deny    | pure    | filtered |
-| `READ_ONLY` | broad   | deny       | default | fs      | default  |
-| `WORKSPACE` | default | workspace  | allow   | fs      | default  |
-| `NETWORK`   | deny    | deny       | allow   | default | default  |
-| `SHELL`     | default | workspace  | allow   | shell   | filtered |
+| `READ_ONLY` | broad   | deny       | deny    | fs      | filtered |
+| `WORKSPACE` | broad   | workspace  | allow   | fs      | filtered |
+| `NETWORK`   | deny    | deny       | allow   | pure    | filtered |
+| `SHELL`     | broad   | workspace  | allow   | shell   | filtered |
 
 ### 行為
 
-- **路徑範圍**：`default` 允許 `cwd` 之下；`workspace` 允許 `cwd` 之
-  下並拒絕向上穿越；`broad` 在 `fs_deny` 之外都允許；`deny` 全擋。
+- **路徑範圍**：`workspace` 允許工作目錄（寫入時還包括系統暫存目錄與使用者快取）；`broad` 到處都允許；`deny` 擋下所有路徑。不論哪個範圍，拒絕清單都優先：內建清單包含憑證與 shell 啟動檔、`/etc` 與 KohakuTerrarium 的設定目錄，再加上你的 `fs_deny`。選項寫 `default` 表示使用設定檔的值。
 - **網路閘門**：當 `network=allow` 且設定了 `network_allowlist` 時，
   只有清單上的主機能過；否則在網路允許時全過。當 `network=deny` 時，
   所有網路工具呼叫都會拋 `PluginBlockError`。外掛內建一張以工具名稱
@@ -138,11 +139,12 @@ plugins:
   父 agent 的 sandbox 檢查。一般子 agent 的工具 context 由父 agent 建立，
   所以它的呼叫帶著父 agent 的服務，而它的 hook 只經過它自己的外掛；設定
   在子 agent 本身的 sandbox 會管制這些 hook，但不會把服務發布給它的工具。
-- **子行程閘門**：外掛透過 `runtime_services()` 發布
-  `subprocess_runner` 服務。需要起子行程的工具（`bash` 等）從
-  `ToolContext.runtime_services` 取用。Runner 會先檢查 syscall 等級
-  （`pure` 擋所有 spawn、`fs` 擋網路呼叫、`shell` 全允許）與網路白名
-  單，然後才委派給 `asyncio.create_subprocess_exec`。
+- **子程序閘門**：外掛透過 `runtime_services()` 發布 `subprocess_runner` 服務。需要啟動子程序的工具（`bash` 等）從 `ToolContext.runtime_services` 取用。交給 `asyncio.create_subprocess_exec` 之前，runner 會拒絕：`syscall=pure` 時的一切啟動、`syscall=fs` 且 `fs_write=deny` 時的一切啟動，以及 `network=deny` 時含有網址或啟動已知網路程式（`curl`、`git`、`pip`、`python`……）的指令。
+- **核心層的寫入限制**（macOS 與 Linux）：runner 啟動每個指令時，讓系統核心限制它與它啟動的所有程序，不論它們做什麼。呼叫 `shutil.rmtree(os.environ["HOME"])` 的腳本會得到 `Operation not permitted`（macOS）或 `Permission denied`（Linux）。`workspace` 允許寫入工作目錄、系統暫存目錄、使用者快取（`~/.cache`、`~/Library/Caches`、`~/.npm`）與 `/dev`；`deny` 只允許 `/dev`；`broad` 全部允許。之後 `fs_deny` 的路徑變成不可寫，它們上層的目錄條目也一樣，所以無法靠改名上層目錄把被拒絕的路徑移走。`fs_write_allow` 的條目重新可寫，所以 `~/.ssh/sockets`（ssh 連線共用）或 `~/.config/gcloud` 這種小範圍的例外，在上層被拒絕時仍然有效。`fs_write=workspace` 時，`write` / `edit` 的檢查接受相同的目錄。
+  - **macOS** 在 `sandbox-exec` 下以 Seatbelt 設定檔執行指令。會在沙箱外執行工作的啟動器（`open`、`osascript`、`launchctl` 與 LaunchServices / Apple Events 服務）會被拒絕；連到 Docker（Desktop、Colima、OrbStack）、Podman、GNU screen、tmux（包括 `TMUX_TMPDIR`）與 iTerm2 控制 socket 的連線也一樣，因為它們會執行不受限制的指令。這是一份拒絕清單：其他本機 unix socket 仍連得到，因為預設全部拒絕也會切斷 DNS（`mDNSResponder`）與 `ssh-agent`。
+  - **Linux** 使用 Landlock（核心 5.13 以上並啟用 Landlock，Ubuntu、Debian、Fedora 與 Arch 的現行核心都是；不需要 root 或額外套件），由一個在指令之前啟動的小程式套用。Landlock 只能授予權限，所以可寫目錄裡的 `fs_deny` 路徑，是改為授予它旁邊的條目來排除的。因此，被拒絕路徑的上層目錄裡不能直接建立新的東西（`fs_write=broad` 加上預設的拒絕清單時，這包括家目錄本身），而且可寫目錄與 `fs_write_allow` 的路徑在指令啟動時必須存在。指令帶著 `no_new_privs` 執行，所以 `sudo` 等 setuid 程式無法取得權限。`truncate(2)` 從核心 6.2（Landlock ABI 3）起受限制；5.19（ABI 2）之前，跨目錄的改名或連結一律被拒絕。Landlock 不管 metadata，所以對使用者擁有的檔案仍可執行 `chmod`、`chown` 與修改擴充屬性（內容與目錄條目仍受保護）。Linux 上不拒絕啟動器與控制 socket：指令仍能透過 socket 使用 `systemd-run --user`、Docker 或 tmux。
+
+  核心不限制讀取與網路，所以密鑰仍讀得到。`env` 選項會被記錄，但不會移除變數，所以伺服器環境裡的 API 金鑰每個指令都看得到。這項限制針對意外的損害（弄錯目標的 `rmtree`、不該有的 `open`）；它不是防止程式刻意逃脫的邊界，例如提交 launchd 或 systemd 工作，或用 `ssh localhost` 再登入一次。那樣啟動的工作不受限制；不可信任的程式請用另一個使用者或在虛擬機裡執行。共用的 `/tmp` 仍可寫，所以生物仍可能損壞其他程序放在那裡的暫存檔；在工作區裡建立的硬連結也能用來寫入原檔。代理連得到本機 API，所以請設定 `locked: true`，讓它無法關掉沙箱。指令在自己的程序群組裡執行，逾時或取消會結束整棵程序樹。其他平台（Windows）在 `auto` 下不受限制地執行；要改成拒絕，用 `require`。
 - **`backend=audit`**：違規會透過 agent logger 記錄而不拋出。適合
   在新 workload 上做第一輪發現。
 - **熱重設**：呼叫外掛的 `refresh_options()` 會重建內部能力結構；
@@ -177,6 +179,8 @@ plugins:
       blocked_tools: ["web_fetch", "web_search", "bash"]
 ```
 
+對 `glob`，讀取規則以工具自己的方式解析並檢查實際的 `path`（預設 `.`），包括本機檔案 URI。樣式開頭的字面部分以那個目錄為準解析。強制模式會拒絕絕對路徑樣式，以及萬用字元之後的上層穿越；請改用明確而允許的 `path`。audit 模式只記錄違規，off 模式略過這些檢查。這些參數檢查不處理遞迴的符號連結，也不提供作業系統層的程序隔離。
+
 ## `budget`
 
 多軸預算記帳與強制。
@@ -199,8 +203,7 @@ plugins:
 
 ### 狀態
 
-狀態以 per-session 形式儲存在 session store，命名空間是
-`plugin:budget:*`，所以 resume 會保留累積計數。
+用量屬於執行中的外掛實例。修改上限會保留已計入的用量，並為改動的軸重新計算警告；沒有改動的軸保留待發的警告。停用一個軸再啟用時，先前的計數還在，但停用期間的工作不計入。這些計數不隨程序結束或工作階段恢復保存。
 
 ### 範例
 
@@ -409,6 +412,49 @@ plugins:
     options:
       gated_tools: ["bash", "write", "edit"]
       allowlist: ["read", "grep", "glob"]
+```
+
+## `ui.apps`
+
+加入 `show_app` 工具：代理把一份 HTML 文件當作互動應用，顯示在網頁介面的 canvas 或聊天裡。行內 UI 不夠用時，用這個整頁的方式。工具、它的指引與它在 `## Presenting your answer` 裡的部分，只有在連著的用戶端畫得出 `kt.app` 時模型才看得到。實作：`src/kohakuterrarium/builtins/plugins/apps/plugin.py` 與 `src/kohakuterrarium/builtins/tools/app/show.py`。
+
+### Options
+
+| Option | 類型 | 預設 | 用途 |
+|---|---|---|---|
+| `allowed_hosts` | str / list[str] | `common` | 應用可以從哪些主機載入腳本、樣式、字型與圖片：預設組名稱（`common`、`fonts`、`tailwind`）與主機名稱。`[]` = 沒有網路。`connect-src` 一律是 `'none'`。 |
+| `default_surface` | `canvas` / `chat` | `canvas` | 新的應用在哪裡打開。 |
+| `max_document_kb` | int | 256 | 應用文件的大小上限。 |
+
+### 範例
+
+```yaml
+plugins:
+  - name: ui.apps
+    options:
+      allowed_hosts: [fonts, cdn.jsdelivr.net]
+```
+
+橋接、沙箱與壓縮時的行為見[聊天小工具](../guides/chat-widgets.md)。
+
+## `ui.declarative`
+
+行內 UI：模型在一般回答裡用 `<ui>` 區塊寫出 `kt.ui` 元件（表格、圖表、示意圖、數據、分頁、輸入、按鈕）。實作：`src/kohakuterrarium/builtins/plugins/ui_declarative/` 與 `src/kohakuterrarium/builtins/kt_ui/markup.py`。
+
+### 行為
+
+- 連著的用戶端回報 `kt.ui` 時（送出 `client_hello` 後的網頁介面、Rich CLI 與 TUI），外掛在 `## Presenting your answer` 加入行內元件的部分：各元件何時使用、寫法、常用元件的屬性與一個範例。較少用的元件（`accordion`、`timeline`、`tree`、`gallery`、`quiz`、`timer`、`html`……）只用一行列出名稱；`info("ui:<name>")` 回傳它們的屬性與範例。模型不能呼叫 `info` 時，每個元件都會完整寫出。無頭的生物不會得到這個部分。
+- 無法轉換或驗證的區塊會畫成錯誤框；下一次模型請求帶一則註記，寫明是哪個區塊與它的錯誤，並附上錯誤提到的每個元件的屬性（與一個範例）。
+- VS Code 的聊天裡不能執行應用框架，所以 `show_app` 的應用或行內的 `html` 區塊會在自己的編輯器分頁打開，套用固定的政策，沒有網路連線。應用的橋接由擴充功能轉送，而且每次 `kt.send` 都先問使用者（「Send」或「Always for this app」），因為那個分頁裡的每段腳本都是模型寫的。
+- 按鈕或表單的 `send` 會把文字作為使用者的下一則訊息送出。
+
+這個外掛沒有選項（舊的 `default_surface` 選項會被接受並忽略）。見[聊天小工具指南](../guides/chat-widgets.md#行內-ui)。
+
+### 範例
+
+```yaml
+plugins:
+  - name: ui.declarative
 ```
 
 ## `ui.view`

@@ -365,10 +365,10 @@ Sandbox declares a **capability profile** for an agent:
 | Profile     | fs read | fs write | network | syscall |
 |-------------|---------|----------|---------|---------|
 | `PURE`      | deny    | deny     | deny    | pure    |
-| `READ_ONLY` | broad   | deny     | default | fs      |
-| `WORKSPACE` | default | workspace | allow  | fs      |
-| `NETWORK`   | deny    | deny     | allow   | default |
-| `SHELL`     | default | workspace | allow  | shell  |
+| `READ_ONLY` | broad   | deny     | deny    | fs      |
+| `WORKSPACE` | broad   | workspace | allow  | fs      |
+| `NETWORK`   | deny    | deny     | allow   | pure    |
+| `SHELL`     | broad   | workspace | allow  | shell  |
 
 Each axis is also overridable individually (`fs_read: deny`,
 `fs_write: workspace`, `network: allow`, …) and the plugin accepts
