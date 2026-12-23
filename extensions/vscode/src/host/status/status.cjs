@@ -82,7 +82,7 @@ class Status {
     const inSight = this.vscode.window.state.focused && [...this.pages].some(({ view }) => view.visible)
     if (inSight) return
     const show = this.t('Show')
-    const picked = await this.vscode.window.showInformationMessage(['KohakuTerrarium', title, body].filter(Boolean).join(' · '), show)
+    const picked = await this.vscode.window.showInformationMessage(`KohakuTerrarium: ${body || title}`, show)
     if (picked !== show) return
     await this.reveal(page)
     void page.post({ kt: 'notified', id })

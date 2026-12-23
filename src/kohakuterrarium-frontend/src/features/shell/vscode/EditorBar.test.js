@@ -70,7 +70,11 @@ it("goes when closed, or when KT comes back in a version that fits", async () =>
 it("says that KT runs elsewhere, until it is closed or one runs here", async () => {
   open("3.0.0", "3.0.0")
   const told = []
-  Object.assign(window.ktEditor, { here: false, server: "http://a:1", tell: (kind) => told.push(kind) })
+  Object.assign(window.ktEditor, {
+    here: false,
+    server: "http://a:1",
+    tell: (kind) => told.push(kind),
+  })
   const stopAway = watchAway()
   await nextTick()
   expect(line()).toContain("another computer")

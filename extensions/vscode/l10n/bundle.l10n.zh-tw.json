@@ -1,6 +1,6 @@
 {
   "KohakuTerrarium: the file could not be saved: {0}": "KohakuTerrarium：檔案存不下來：{0}",
-  "Try again": "再試一次",
+  "Try Again": "再試一次",
   "{0} removed lines here": "{0} 刪掉了這裡的幾行",
   "{0} changed this": "{0} 改了這裡",
   "Undo": "復原",
@@ -12,7 +12,7 @@
   "KohakuTerrarium: fix this problem": "KohakuTerrarium：修好這個問題",
   "Starting KohakuTerrarium…": "正在啟動 KohakuTerrarium…",
   "Installing KohakuTerrarium. The terminal below shows how far it is.": "正在安裝 KohakuTerrarium，下面的終端機會顯示進度。",
-  "Use another address": "改用別的網址",
+  "Use Another Address": "改用別的網址",
   "KohakuTerrarium did not start.": "KohakuTerrarium 沒有啟動成功。",
   "Open the Log": "打開記錄檔",
   "KohakuTerrarium does not answer at {0}.": "{0} 的 KohakuTerrarium 沒有回應。",

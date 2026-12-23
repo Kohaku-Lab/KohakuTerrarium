@@ -1,6 +1,6 @@
 {
   "KohakuTerrarium: the file could not be saved: {0}": "KohakuTerrarium: Die Datei konnte nicht gespeichert werden: {0}",
-  "Try again": "Erneut versuchen",
+  "Try Again": "Erneut versuchen",
   "{0} removed lines here": "{0} hat hier Zeilen entfernt",
   "{0} changed this": "{0} hat das geändert",
   "Undo": "Zurücknehmen",
@@ -12,7 +12,7 @@
   "KohakuTerrarium: fix this problem": "KohakuTerrarium: Dieses Problem beheben",
   "Starting KohakuTerrarium…": "KohakuTerrarium wird gestartet …",
   "Installing KohakuTerrarium. The terminal below shows how far it is.": "KohakuTerrarium wird installiert. Das Terminal unten zeigt, wie weit es ist.",
-  "Use another address": "Andere Adresse verwenden",
+  "Use Another Address": "Andere Adresse verwenden",
   "KohakuTerrarium did not start.": "KohakuTerrarium ist nicht gestartet.",
   "Open the Log": "Protokoll öffnen",
   "KohakuTerrarium does not answer at {0}.": "KohakuTerrarium antwortet nicht unter {0}.",

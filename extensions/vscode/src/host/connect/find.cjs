@@ -31,7 +31,7 @@ async function ask(connection, path, signal) {
 
 /** The version of the KT at `connection`, or "" when it does not say. */
 async function versionOf(connection, signal) {
-  for (const path of ['/api/auth/host', '/api/catalog/server-info']) {
+  for (const path of ['/api/auth/host', '/api/catalog/server-info', '/api/catalog/server-info/diagnostics']) {
     const { version } = await ask(connection, path, signal)
     if (typeof version === 'string') return version
   }

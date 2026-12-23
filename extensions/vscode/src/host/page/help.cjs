@@ -8,12 +8,13 @@ const { findCommand, installer, start } = require('../connect/program.cjs')
 
 const GUIDE = 'https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/vscode.md'
 
-/** The computer a remote window works on, or "" for the one of the user. */
+/** The computer a remote window or one in the browser works on, or "" for the one of the user. */
 function remotePlace({ remoteName }) {
   if (!remoteName) return ''
   if (remoteName === 'wsl') return `WSL (${process.env.WSL_DISTRO_NAME || os.hostname()})`
   if (remoteName === 'ssh-remote') return `${os.hostname()} (SSH)`
-  return `${os.hostname()} (${remoteName})`
+  // In the browser it is the address in place of a kind.
+  return /[.:]/.test(remoteName) ? os.hostname() : `${os.hostname()} (${remoteName})`
 }
 
 class Help {
@@ -53,8 +54,8 @@ class Help {
   /** `{lines, detail, buttons}` for a view that could not be connected because of `error`. */
   async about(error, { failedStart = false } = {}) {
     const { t } = this
-    const again = { id: 'reload', text: t('Try again') }
-    const address = { id: 'address', text: t('Use another address') }
+    const again = { id: 'reload', text: t('Try Again') }
+    const address = { id: 'address', text: t('Use Another Address') }
     if (this.installing) return { lines: [t('Installing KohakuTerrarium. The terminal below shows how far it is.')], busy: true }
     if (failedStart)
       return {

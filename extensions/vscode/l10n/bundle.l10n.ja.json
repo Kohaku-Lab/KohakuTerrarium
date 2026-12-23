@@ -1,6 +1,6 @@
 {
   "KohakuTerrarium: the file could not be saved: {0}": "KohakuTerrarium: ファイルを保存できませんでした: {0}",
-  "Try again": "もう一度試す",
+  "Try Again": "もう一度試す",
   "{0} removed lines here": "{0} がここの行を削除しました",
   "{0} changed this": "{0} がここを変更しました",
   "Undo": "元に戻す",
@@ -12,7 +12,7 @@
   "KohakuTerrarium: fix this problem": "KohakuTerrarium: この問題を直す",
   "Starting KohakuTerrarium…": "KohakuTerrarium を起動しています…",
   "Installing KohakuTerrarium. The terminal below shows how far it is.": "KohakuTerrarium をインストールしています。進み具合は下のターミナルで確認できます。",
-  "Use another address": "別のアドレスを使う",
+  "Use Another Address": "別のアドレスを使う",
   "KohakuTerrarium did not start.": "KohakuTerrarium を起動できませんでした。",
   "Open the Log": "ログを開く",
   "KohakuTerrarium does not answer at {0}.": "{0} の KohakuTerrarium が応答しません。",
