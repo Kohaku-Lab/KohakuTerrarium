@@ -26,9 +26,13 @@ from kohakuterrarium.terrarium.service.node.jobs import job_result
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import operation
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.progress import report_progress
 
 HOST_NODE = "_host"
+
+# The operations import this module; a process offers them once they are loaded.
+_load_operations = deferred("kohakuterrarium.studio.node.operations:load")
 
 
 def directory_of(service: Any) -> OwnDirectory | None:
@@ -45,6 +49,7 @@ async def ask_here(service: Any, name: str, /, **args: Any) -> Any:
     """Run a node operation on this computer; ``KeyError`` without an engine here."""
     here = local_service(service)
     if here is not None:
+        _load_operations()
         return await here.node_call(name, args)
     return await service.node_call(name, args, node=HOST_NODE)
 
@@ -53,6 +58,7 @@ async def stream_here(service: Any, name: str, /, **args: Any) -> NodeStream:
     """Open a node stream on this computer; ``KeyError`` without an engine here."""
     here = local_service(service)
     if here is not None:
+        _load_operations()
         return await here.node_stream(name, args)
     return await service.node_stream(name, args, node=HOST_NODE)
 
@@ -61,6 +67,7 @@ async def job_here(service: Any, name: str, /, **args: Any) -> Any:
     """Run a long node operation on this computer and pass its progress on."""
     here = local_service(service)
     if here is not None:
+        _load_operations()
         return await operation(name).run(here, progress=_pass_on, **args)
     state = await service.start_job(name, args, node=HOST_NODE)
     try:
