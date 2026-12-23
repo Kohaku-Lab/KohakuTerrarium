@@ -91,3 +91,20 @@ def test_many_files_are_several_messages(tmp_path):
     ]
     assert [m.text for m in messages] == ["Look", "", ""]
     assert [m.quiet for m in messages] == [True, True, False]
+
+
+def test_files_apart_from_a_long_text(tmp_path):
+    app = FakeChatApp("t")
+    app.files_limit, app.caption_limit = 1, 5
+    paths = [tmp_path / "1.txt", tmp_path / "2.txt"]
+    for path in paths:
+        path.write_text("x")
+    names = [str(path) for path in paths]
+    long = outgoing(app, "Look here", files=names)
+    assert [(m.text, len(m.files)) for m in long] == [
+        ("Look here", 0),
+        ("", 1),
+        ("", 1),
+    ]
+    short = outgoing(app, "Look", files=names)
+    assert [(m.text, len(m.files)) for m in short] == [("Look", 1), ("", 1)]

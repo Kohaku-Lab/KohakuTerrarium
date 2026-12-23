@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 
-from kohakuterrarium.llm.profiles import secret_store
+from kohakuterrarium.llm.profiles import changes, secret_store
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
 from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
@@ -233,6 +233,7 @@ def _load_api_keys() -> dict[str, str]:
 def _write_file_keys(keys: dict[str, str]) -> None:
     path = _keys_path()
     write_private_text(path, yaml.dump(keys, default_flow_style=False))
+    changes.note()
 
 
 def _load_file_keys() -> dict[str, str]:

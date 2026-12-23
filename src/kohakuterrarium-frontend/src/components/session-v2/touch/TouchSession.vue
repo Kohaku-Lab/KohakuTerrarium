@@ -14,6 +14,7 @@
       </template>
       <template v-if="room.sideways.value" #actions><StripBar top :waiting="waiters" /></template>
     </TouchHeader>
+    <MachineNotice v-if="machine && !room.keyboard.value" strip :machine="machine" :session-name="sessionName" />
     <div class="flex-1 min-h-0 relative overflow-hidden">
       <ChatTab class="absolute inset-0">
         <template #above="{ atEnd, find }">
@@ -30,6 +31,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import MachineNotice from "@/components/cluster/away/MachineNotice.vue"
 import CreatureMark from "@/components/common/CreatureMark.vue"
 import ChatTab from "@/components/session-v2/chat/ChatTab.vue"
 import { conversationRows } from "@/components/session-v2/model/phone/phoneModel"
@@ -55,6 +57,7 @@ import { useI18n } from "@/utils/i18n"
  * waits. The name and the jar open all that is inside the session; everything
  * opened from there lies over the chat, which stays as it is.
  */
+defineProps({ machine: { type: Object, default: null }, sessionName: { type: String, default: "" } })
 defineEmits(["stop"])
 
 const ctx = useSessionV2()

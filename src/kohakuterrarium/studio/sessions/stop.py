@@ -10,6 +10,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions import live as _live
+from kohakuterrarium.studio.sessions.remote_meta import is_away
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.utils.logging import get_logger
@@ -295,6 +296,8 @@ async def stop_session(
             # A session of this process whose graph was merged into another.
             meta.pop(session_id, None)
             raise KeyError(f"session {session_id!r} not found")
+        if is_away(service, entry):
+            raise KeyError(f"machine {entry['on_node']!r} is not connected")
         _remote_unload_targets(cluster_session_ids, meta)
         await _remote_creature_ids(
             service,

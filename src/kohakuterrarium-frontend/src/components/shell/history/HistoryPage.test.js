@@ -14,7 +14,14 @@ const api = vi.hoisted(() => ({
   refreshSummary: vi.fn(),
 }))
 const instances = vi.hoisted(() => ({ fetchOne: vi.fn(), fetchAll: vi.fn() }))
-const cluster = vi.hoisted(() => ({ showPickers: false, sites: [] }))
+const cluster = vi.hoisted(() => ({
+  showPickers: false,
+  sites: [],
+  isCluster: false,
+  awayKey: "",
+  away: null,
+  awayOf: (id) => (cluster.away?.sessions.includes(id) ? cluster.away : null),
+}))
 const messages = vi.hoisted(() => ({
   success: vi.fn(),
   error: vi.fn(),
@@ -30,7 +37,7 @@ vi.mock("@/utils/api", () => ({
 }))
 vi.mock("@/stores/instances", () => ({ useInstancesStore: () => instances }))
 vi.mock("@/stores/cluster", () => ({ useClusterStore: () => cluster }))
-vi.mock("@/utils/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
+vi.mock("@/utils/i18n", () => ({ useI18n: () => ({ t: (key) => key, locale: { value: "en" } }) }))
 vi.mock("element-plus", () => ({
   ElMessage: { success: messages.success, error: messages.error },
   ElMessageBox: { confirm: messages.confirm, prompt: messages.prompt },
@@ -82,6 +89,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()
   cluster.showPickers = false
+  cluster.away = null
   cluster.sites = []
   api.list.mockResolvedValue({
     sessions: [
@@ -152,6 +160,29 @@ describe("HistoryPage: a session that runs", () => {
   })
 })
 
+describe("HistoryPage: a session the open list does not know yet", () => {
+  it("reads the open list again, so that Open replaces Resume", async () => {
+    const conversations = useConversationsStore()
+    const fetchAll = vi.spyOn(conversations, "fetchAll").mockImplementation(async () => {
+      conversations.rows = [liveRow()]
+    })
+    const w = mountPage()
+    await flushPromises()
+    expect(fetchAll).not.toHaveBeenCalled()
+
+    api.list.mockResolvedValue({
+      sessions: [{ name: "saved", lifecycle: { live: true } }],
+      total: 1,
+    })
+    await w.find("[data-test='history-refresh']").trigger("click")
+    await flushPromises()
+    expect(row(w, "saved").find('[data-test="history-resume"]').text()).toBe("common.open")
+    await w.find("[data-test='history-refresh']").trigger("click")
+    await flushPromises()
+    expect(fetchAll).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe("HistoryPage: resume", () => {
   it("resumes where the session last ran and opens it named by the server", async () => {
     const tabs = useTabsStore()
@@ -191,6 +222,20 @@ describe("HistoryPage: resume", () => {
       expect.objectContaining({ onNode: "worker-2" }),
     )
     expect(openSurface.mock.calls.map((c) => c[1])).toEqual(["chat", "inspector"])
+  })
+
+  it("says what taking a session over from an away machine means, once another one is picked", async () => {
+    cluster.showPickers = true
+    cluster.sites = [{ nodeId: "worker-2", isHost: false }]
+    cluster.away = { nodeId: "worker-1", since: null, sessions: ["saved"] }
+    const w = mountPage()
+    await flushPromises()
+    expect(row(w, "saved").find('[data-test="history-takeover"]').exists()).toBe(false)
+    await w.find('[data-test="history-resume-on"]').setValue("worker-2")
+    expect(row(w, "saved").find('[data-test="history-takeover"]').text()).toContain(
+      "machine.takeover.onReturn",
+    )
+    expect(w.findAll('[data-test="history-takeover"]')).toHaveLength(1)
   })
 
   it.each(["history", "cancel"])("a workspace %s choice resumes nothing", async (action) => {

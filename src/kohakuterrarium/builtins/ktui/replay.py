@@ -10,12 +10,12 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     delivered_line,
-    inbound_line,
     one_line,
     trigger_line,
 )
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import RENDERER
+from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.history.inbound import as_shown
@@ -215,13 +215,16 @@ class _Replay:
             case "session_info":
                 usage.max_context = int(data.get("max_context", 0) or usage.max_context)
                 usage.model = data.get("llm_name") or data.get("model") or usage.model
+            case "trigger_fired" if data.get("channel"):
+                self.flush_text()
+                view.render("inbound", inbound_of(data))
             case "trigger_fired":
                 self.flush_text()
                 line = trigger_line(data, str(data.get("trigger_id") or ""))
                 view.render("notice", line, "attention", None)
             case "activity:wire_inbound":
                 self.flush_text()
-                view.render("notice", inbound_line(data), "attention", None)
+                view.render("inbound", inbound_of(data))
             case "background_result":
                 self.flush_text()
                 view.render("notice", delivered_line(data), "accent", None)
@@ -240,6 +243,7 @@ class _Replay:
 
     def finish(self) -> None:
         self.flush_text()
+        self.view.render("inbound_end")
         for call_id, (name, detail, _) in self.calls.items():
             view = self.view
             view.render("tool_start", call_id, name, detail, False)

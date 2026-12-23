@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 from types import ModuleType
 
+from kohakuterrarium.llm.profiles import changes
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.logging import get_logger
 
@@ -109,6 +110,7 @@ def _write_index(providers: list[str]) -> None:
     path = _index_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(sorted(set(providers))), encoding="utf-8")
+    changes.note()
 
 
 def get(provider: str) -> str:

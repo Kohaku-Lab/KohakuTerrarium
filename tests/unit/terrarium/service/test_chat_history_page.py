@@ -52,6 +52,17 @@ def _fake_engine(store):
     )
 
 
+async def test_a_page_says_which_job_the_waiting_calls_wait_for(store):
+    _events(store, ["c0"])
+    engine = _fake_engine(store)
+    service = LocalTerrariumService(engine)
+    assert "waits" not in await service.chat_history_page("ag", stream="events")
+    waits = {"edit_1": {"id": "bash_9", "tool": "bash", "about": "npm run dev"}}
+    engine.get_creature("ag").agent.executor.lock_waits = lambda: waits
+    page = await service.chat_history_page("ag", stream="events")
+    assert page["waits"] == waits
+
+
 async def test_service_event_page_matches_contract(store):
     _events(store, ["c0", "c1", "c2", "c3", "c4"])
     service = LocalTerrariumService(_fake_engine(store))

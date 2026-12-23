@@ -188,7 +188,8 @@ def _render(node: Any, scope: dict[str, Any], out: list[str], depth: int) -> Non
             items = _value(node.get("items"), scope)
             _tree(items if isinstance(items, list) else [], scope, out, depth)
         case "accordion":
-            out.append(f"{pad}▸ {_text(node.get('title'), scope)}")
+            date = f" · {_text(node['date'], scope)}" if node.get("date") else ""
+            out.append(f"{pad}▸ {_text(node.get('title'), scope)}{date}")
             for child in node.get("children") or []:
                 _render(child, scope, out, depth + 1)
         case "kv":

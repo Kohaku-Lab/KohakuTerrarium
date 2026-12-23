@@ -976,9 +976,9 @@ export default {
   "chat.skillInstructions": "Anweisungen des Skills",
   "cluster.chat.crossSiteBadge": "standortübergreifend",
   "cluster.spawn.label": "Ausführen auf",
-  "cluster.disconnect.title": "Worker getrennt",
+  "cluster.disconnect.title": "Maschine nicht verbunden",
   "cluster.disconnect.body": ({ site }) =>
-    `${site} ist offline. Chat wird fortgesetzt, sobald der Worker wieder verbunden ist.`,
+    `${site} ist nicht verbunden. Der Chat geht weiter, sobald sie zurück ist.`,
   "cluster.graphEditor.crossSiteEdge": "Standortübergreifender Kanal via terrarium.broadcast",
   "cluster.settings.title": "Standorte",
   "cluster.settings.empty": "Standalone-Modus — keine Cluster-Standorte.",

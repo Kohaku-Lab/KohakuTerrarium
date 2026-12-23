@@ -66,6 +66,8 @@ export function mountInSession(
       return () => h(component, props)
     },
   })
-  const wrapper = mount(Host, { global: { stubs: { teleport: true, ...stubs } } })
+  const wrapper = mount(Host, {
+    global: { provide: { chatStore: chat }, stubs: { teleport: true, ...stubs } },
+  })
   return { wrapper, ctx, chat }
 }

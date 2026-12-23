@@ -6,7 +6,8 @@ import { defineComponent, h, nextTick, reactive } from "vue"
 import ModalShell from "@/components/common/ModalShell.vue"
 import { _resetShellKindForTests, useShellKind } from "@/composables/useShellKind"
 import { _resetTouchHistoryForTests, openOverlay } from "@/nav/touchHistory"
-import { closeDialogsOnBack, closeQuestionsOnBack } from "@/nav/windowBack"
+import "@/nav/dialogBack"
+import { closeQuestionsOnBack } from "@/nav/windowBack"
 import { openImageLightbox } from "@/utils/imageLightbox"
 
 const wait = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -17,10 +18,7 @@ async function back() {
   await wait()
 }
 
-beforeAll(() => {
-  closeQuestionsOnBack(ElMessageBox)
-  for (const component of [ElDialog, ElDrawer]) closeDialogsOnBack(component)
-})
+beforeAll(() => closeQuestionsOnBack(ElMessageBox))
 
 let page
 let mounted

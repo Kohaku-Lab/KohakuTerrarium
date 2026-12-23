@@ -153,4 +153,17 @@ describe("history rows and projects", () => {
     ])
     expect(groupByProject([])).toEqual([])
   })
+
+  it("tells what a machine kept after another one took the session from an ordinary fork", () => {
+    const copy = {
+      name: "s-fork-1",
+      title: "Notes (desk)",
+      node_id: "desk",
+      parent_session_id: "s",
+    }
+    expect(historyRow(copy)).toMatchObject({ keptFrom: "desk", forkedFrom: "s", node: "desk" })
+    expect(historyRow({ ...copy, node_id: "lab-pc" }).keptFrom).toBe("")
+    expect(historyRow({ ...copy, title: "Another try" }).keptFrom).toBe("")
+    expect(historyRow({ ...copy, parent_session_id: null }).keptFrom).toBe("")
+  })
 })

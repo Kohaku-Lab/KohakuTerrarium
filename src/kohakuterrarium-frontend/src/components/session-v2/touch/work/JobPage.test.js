@@ -72,6 +72,7 @@ describe("JobPage", () => {
     chat.runningJobs.bash_1.waitingFor = { name: "python", about: "" }
     const { wrapper } = mountInSession(JobPage, { props: { payload: { id: "bash_1" } }, chat })
     expect(wrapper.text()).toContain("waiting for python")
+    expect(wrapper.text().match(/waiting for/g)).toHaveLength(1)
   })
 
   it("says why a job could not be stopped, and lets one try again", async () => {
