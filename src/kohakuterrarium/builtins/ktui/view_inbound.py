@@ -173,7 +173,7 @@ class InboundCells:
                 row.body.update(value=listing(messages))
         self._waiting_rows += [self._waiting_row(r) for r in rows[kept:WAITING_ROWS]]
         if more:
-            text = Text(f"  … {more} more waiting", tone="faint")
+            text = Text(f"  … {more} more queued", tone="faint")
             node = self.app.live.add(text)
             self._waiting_rows.append(_Row(("more", False), node, None))
 
@@ -184,7 +184,7 @@ class InboundCells:
         else:
             messages = _messages(items)
             spec = Cell(
-                role="system", detail="waiting", tone="faint", **_folded(messages)
+                role="system", detail="queued", tone="faint", **_folded(messages)
             )
             node = self.app.live.add(spec)
             body = node.add(Text(listing(messages), tone="faint"))

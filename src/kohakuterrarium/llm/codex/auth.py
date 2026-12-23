@@ -16,22 +16,23 @@ from collections.abc import Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from threading import Event as ThreadEvent
 from threading import Thread
 from typing import Any
-from urllib.parse import parse_qs, urlencode, urlparse
-
-import httpx
+from urllib.parse import urlencode
 
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.codex import cli_login
 from kohakuterrarium.llm.codex.claims import end_of_token
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.logging import get_logger
+
+httpx = deferred_module("httpx")
+_callback_server = deferred("kohakuterrarium.llm.codex.callback:CallbackServer")
 
 logger = get_logger(__name__)
 
@@ -237,36 +238,6 @@ def _build_auth_url(code_challenge: str, state: str) -> str:
     return f"{AUTH_URL}?{urlencode(params)}"
 
 
-class _OAuthCallbackHandler(BaseHTTPRequestHandler):
-    """Capture the localhost OAuth redirect parameters."""
-
-    # a connection opened ahead and never used gives way to the next one
-    timeout = 5
-
-    def do_GET(self) -> None:
-        parsed = urlparse(self.path)
-        qs = parse_qs(parsed.query)
-        server: Any = self.server
-        if not qs.keys() & {"code", "state", "error"}:
-            self.send_error(404)
-            return
-        server.answered = True
-        server.auth_code = qs.get("code", [None])[0]
-        server.callback_state = qs.get("state", [None])[0]
-        self.send_response(200)
-        self.send_header("Content-Type", "text/html")
-        self.end_headers()
-        self.wfile.write(
-            b"<html><body>"
-            b"<h2>Authentication successful!</h2>"
-            b"<p>You can close this tab.</p>"
-            b"</body></html>"
-        )
-
-    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
-        pass
-
-
 async def _browser_flow(
     open_browser: bool = True, on_browser_url: "callable | None" = None
 ) -> CodexTokens:
@@ -278,10 +249,7 @@ async def _browser_flow(
     state = secrets.token_urlsafe(32)
     auth_url = _build_auth_url(code_challenge, state)
 
-    server = HTTPServer(("127.0.0.1", REDIRECT_PORT), _OAuthCallbackHandler)
-    server.auth_code = None  # type: ignore[attr-defined]
-    server.callback_state = None  # type: ignore[attr-defined]
-    server.answered = False  # type: ignore[attr-defined]
+    server = _callback_server(REDIRECT_PORT)
     server.timeout = CALLBACK_POLL_SECONDS
 
     received = asyncio.Event()
@@ -290,7 +258,7 @@ async def _browser_flow(
 
     def _serve() -> None:
         with server:
-            while not (left.is_set() or server.answered):  # type: ignore[attr-defined]
+            while not (left.is_set() or server.answered):
                 server.handle_request()
         if not left.is_set():
             loop.call_soon_threadsafe(received.set)
@@ -311,9 +279,9 @@ async def _browser_flow(
     finally:
         left.set()
 
-    if server.callback_state != state:  # type: ignore[attr-defined]
+    if server.callback_state != state:
         raise RuntimeError("OAuth state mismatch")
-    auth_code = server.auth_code  # type: ignore[attr-defined]
+    auth_code = server.auth_code
     if not auth_code:
         raise RuntimeError("No authorization code received")
 
@@ -581,7 +549,7 @@ async def _refresh_own(tokens: CodexTokens) -> CodexTokens:
     return new_tokens
 
 
-def _is_refusal(error: httpx.HTTPStatusError) -> bool:
+def _is_refusal(error: "httpx.HTTPStatusError") -> bool:
     """Whether the server refused the refresh token itself."""
     return error.response.status_code in (400, 401, 403)
 

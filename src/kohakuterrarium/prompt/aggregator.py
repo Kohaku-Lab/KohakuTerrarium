@@ -41,6 +41,7 @@ from kohakuterrarium.modules.tool.doc_mode import (
     DEFAULT_DOC_MODE,
     resolve_doc_mode,
 )
+from kohakuterrarium.modules.tool.identity import takes_builtin_doc
 from kohakuterrarium.prompt.presentation import build_presentation_section
 from kohakuterrarium.prompt.template import render_template_safe
 from kohakuterrarium.prompt.tool_contributions import build_tool_guidance_section
@@ -434,7 +435,8 @@ def _build_inline_tool_docs(
 
     parts = ["## Function Documentation", ""]
 
-    tool_docs = get_all_tool_docs(tool_names, tier="usage")
+    packaged = [n for n in tool_names if takes_builtin_doc(registry.get_tool(n))]
+    tool_docs = get_all_tool_docs(packaged, tier="usage")
     for name in tool_names:
         doc = tool_docs.get(name)
         if doc:

@@ -12,10 +12,24 @@ from typing import Any
 
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.llm.tools.build import tool_parameters
-from kohakuterrarium.parsing import ToolCallEvent
+from kohakuterrarium.modules.tool.identity import brings_own_schema
+from kohakuterrarium.parsing import DEFAULT_CONTENT_ARG_MAP, ToolCallEvent
 
 _CONTAINERS = {"array": list, "object": dict}
 _BODY = "content"
+
+
+def body_arguments(registry: Registry) -> dict[str, str]:
+    """The argument that takes the body of a text call, by tool name.
+
+    Left out are tools that share a built-in name but not that argument.
+    """
+    return {
+        name: argument
+        for name, argument in DEFAULT_CONTENT_ARG_MAP.items()
+        if not brings_own_schema(registry.get_tool(name))
+        or argument in (tool_parameters(registry, name).get("properties") or {})
+    }
 
 
 def decode_tool_call(event: ToolCallEvent, registry: Registry | None) -> ToolCallEvent:

@@ -63,12 +63,12 @@ export default {
   "zh-CN": {
     "guests.title": "邀请 Agent",
     "guests.intro":
-      "Claude Code、Codex 或任何能跑命令的 Agent 都能以共生者的身份加入：它仍在自己的程序里运行，你和你的 智能体 可以在这里和它说话。",
+      "Claude Code、Codex 或任何能跑命令的 Agent 都能以共生者的身份加入：它仍在自己的程序里运行，你和你的生物可以在这里和它说话。",
     "guests.rights": "它能做什么",
     "guests.normal": "普通",
-    "guests.normal.hint": "和每个智能体 说话、使用频道；可以加入并管理自己的 智能体。",
+    "guests.normal.hint": "和每个生物说话、使用频道；可以加入并管理自己的生物。",
     "guests.privileged": "特权",
-    "guests.privileged.hint": "还能改动整张图，和你自己加入的 智能体 相同。",
+    "guests.privileged.hint": "还能改动整张图，和你自己加入的生物相同。",
     "guests.create": "创建邀请",
     "guests.again": "再创建一个",
     "guests.give": "把这行交给 Agent：",

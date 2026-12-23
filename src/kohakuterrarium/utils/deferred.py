@@ -1,7 +1,8 @@
 """Names that are known now and imported at their first use.
 
 ``deferred`` is for functions a module calls only on some of its paths,
-``lazy_exports`` for a package that offers names of its submodules.
+``deferred_module`` for a whole module it needs only there, ``lazy_exports`` for
+a package that offers names of its submodules.
 """
 
 import importlib
@@ -35,6 +36,30 @@ class Deferred:
 deferred = Deferred
 
 
+class DeferredModule:
+    """A module written by its name, imported when one of its names is used."""
+
+    __slots__ = ("target",)
+
+    def __init__(self, target: str) -> None:
+        object.__setattr__(self, "target", target)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(importlib.import_module(self.target), name)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        setattr(importlib.import_module(self.target), name, value)
+
+    def __delattr__(self, name: str) -> None:
+        delattr(importlib.import_module(self.target), name)
+
+    def __repr__(self) -> str:
+        return f"deferred_module({self.target!r})"
+
+
+deferred_module = DeferredModule
+
+
 def lazy_exports(
     package: str, exports: Mapping[str, str]
 ) -> tuple[Callable[[str], Any], Callable[[], list[str]]]:
@@ -59,4 +84,11 @@ def lazy_exports(
     return __getattr__, __dir__
 
 
-__all__ = ["Deferred", "deferred", "lazy_exports", "load"]
+__all__ = [
+    "Deferred",
+    "DeferredModule",
+    "deferred",
+    "deferred_module",
+    "lazy_exports",
+    "load",
+]

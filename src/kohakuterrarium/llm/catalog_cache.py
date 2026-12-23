@@ -25,8 +25,6 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-import httpx
-
 from kohakuterrarium.llm import discovery, model_registry
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.codex.claims import account_id_from_id_token
@@ -35,7 +33,10 @@ from kohakuterrarium.llm.profiles.api_keys import backend_api_key
 from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.utils.config_dir import config_dir, config_subdir
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
+
+httpx = deferred_module("httpx")
 
 DISCOVERY_TTL_SECONDS = 600.0
 
@@ -310,7 +311,7 @@ class DiscoveryCache:
         *,
         refresh: bool = False,
         registry_refresh: bool = False,
-        transport: httpx.AsyncBaseTransport | None = None,
+        transport: "httpx.AsyncBaseTransport | None" = None,
     ) -> CatalogSnapshot:
         """Return ``name``'s catalog, fetching on miss, expiry or ``refresh``.
 
@@ -510,7 +511,7 @@ async def cached_discover_models(
     *,
     refresh: bool = False,
     registry_refresh: bool = False,
-    transport: httpx.AsyncBaseTransport | None = None,
+    transport: "httpx.AsyncBaseTransport | None" = None,
 ) -> CatalogSnapshot:
     """Read ``name``'s catalog through the process-wide cache.
 

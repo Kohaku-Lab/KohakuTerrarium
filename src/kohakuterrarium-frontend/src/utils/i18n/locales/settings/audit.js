@@ -83,7 +83,7 @@ export default {
     "audit.fix.invite_only": "改成只限邀請",
     "audit.fix.ask": "改成先問",
     "audit.fix.library": "看清單",
-    "audit.fix.session": "打開 session",
+    "audit.fix.session": "打開工作階段",
     "audit.fix.forget": "再次詢問",
     "audit.fix.accounts": "打開帳號",
     "audit.fix.remove_device": "移除",
@@ -114,12 +114,12 @@ export default {
     "audit.lab.unencrypted.title": "沒有加密就連上的機器",
     "audit.lab.unencrypted.meaning":
       "中間網路上的其他人讀得到傳輸的內容：laboratory 的 token、對話和模型登入資訊。在 VPN 裡則沒有影響。",
-    "audit.approvals.off.title": "新的 session 裡，creature 要改東西時不會先問",
+    "audit.approvals.off.title": "新的工作階段裡，生物要改東西時不會先問",
     "audit.approvals.off.meaning": "它們會直接改檔案、執行指令，不會先問你。",
-    "audit.creatures.free.title": "這些正在跑的 creature 不問就改東西",
+    "audit.creatures.free.title": "這些正在跑的生物不問就改東西",
     "audit.creatures.free.meaning": "它們會直接改檔案、執行指令，不會先問你。",
     "audit.approvals.remembered.title": "你設為一律允許的工具",
-    "audit.approvals.remembered.meaning": "在這些 session 裡，使用這個工具時不會再問你。",
+    "audit.approvals.remembered.meaning": "在這些工作階段裡，使用這個工具時不會再問你。",
     "audit.packages.full_access.title": "安裝的套件能做 KohakuTerrarium 能做的所有事",
     "audit.packages.full_access.meaning":
       "它們的程式碼沒有限制，也用得到你的金鑰和檔案。只留下你信任的。",
@@ -131,7 +131,7 @@ export default {
       "只有 macOS 和較新的 Linux 能限制一個指令。在這裡，沙盒會檢查檔案和網頁工具，但管不到 shell 指令做的事。",
     "audit.browser.own_servers.title": "能打開 KohakuTerrarium 自己的瀏覽器",
     "audit.browser.own_servers.meaning":
-      "creature 看的網頁可能因此控制 KohakuTerrarium。可以在瀏覽器外掛的選項裡關掉 allow_host_api。",
+      "生物看的網頁可能因此控制 KohakuTerrarium。可以在瀏覽器外掛的選項裡關掉 allow_host_api。",
   },
   "zh-CN": {
     "audit.section": "检查",
@@ -148,7 +148,7 @@ export default {
     "audit.fix.invite_only": "改为仅限邀请",
     "audit.fix.ask": "改为先问",
     "audit.fix.library": "查看清单",
-    "audit.fix.session": "打开 session",
+    "audit.fix.session": "打开会话",
     "audit.fix.forget": "再次询问",
     "audit.fix.accounts": "打开账号",
     "audit.fix.remove_device": "移除",
@@ -179,12 +179,12 @@ export default {
     "audit.lab.unencrypted.title": "没有加密就连上的机器",
     "audit.lab.unencrypted.meaning":
       "中间网络上的其他人能读到传输的内容：laboratory 的 token、对话和模型登录信息。在 VPN 里则没有影响。",
-    "audit.approvals.off.title": "新的 session 里，creature 要改动时不会先问",
+    "audit.approvals.off.title": "新的会话里，生物要改动时不会先问",
     "audit.approvals.off.meaning": "它们会直接修改文件、执行命令，不会先问你。",
-    "audit.creatures.free.title": "这些正在运行的 creature 不问就改动",
+    "audit.creatures.free.title": "这些正在运行的生物不问就改动",
     "audit.creatures.free.meaning": "它们会直接修改文件、执行命令，不会先问你。",
     "audit.approvals.remembered.title": "你设为始终允许的工具",
-    "audit.approvals.remembered.meaning": "在这些 session 里，使用这个工具时不会再问你。",
+    "audit.approvals.remembered.meaning": "在这些会话里，使用这个工具时不会再问你。",
     "audit.packages.full_access.title": "安装的包能做 KohakuTerrarium 能做的所有事",
     "audit.packages.full_access.meaning":
       "它们的代码没有限制，也能用到你的密钥和文件。只留下你信任的。",
@@ -196,7 +196,7 @@ export default {
       "只有 macOS 和较新的 Linux 能限制一个命令。在这里，沙盒会检查文件和网页工具，但管不到 shell 命令做的事。",
     "audit.browser.own_servers.title": "能打开 KohakuTerrarium 自己的浏览器",
     "audit.browser.own_servers.meaning":
-      "creature 浏览的网页可能因此控制 KohakuTerrarium。可以在浏览器插件的选项里关掉 allow_host_api。",
+      "生物浏览的网页可能因此控制 KohakuTerrarium。可以在浏览器插件的选项里关掉 allow_host_api。",
   },
   ja: {
     "audit.section": "チェック",
@@ -250,9 +250,9 @@ export default {
     "audit.lab.unencrypted.title": "暗号化なしで接続しているマシン",
     "audit.lab.unencrypted.meaning":
       "途中のネットワークにいる人が、laboratory のトークン、会話、モデルのログイン情報など、送られる内容を読めます。VPN の中であれば問題ありません。",
-    "audit.approvals.off.title": "新しいセッションでは、creature が変更の前に確認しません",
+    "audit.approvals.off.title": "新しいセッションでは、クリーチャーが変更の前に確認しません",
     "audit.approvals.off.meaning": "確認なしでファイルを変更し、コマンドを実行します。",
-    "audit.creatures.free.title": "実行中の creature のうち、確認せずに変更するもの",
+    "audit.creatures.free.title": "実行中のクリーチャーのうち、確認せずに変更するもの",
     "audit.creatures.free.meaning": "確認なしでファイルを変更し、コマンドを実行します。",
     "audit.approvals.remembered.title": "常に許可しているツール",
     "audit.approvals.remembered.meaning":
@@ -270,7 +270,7 @@ export default {
       "コマンドを閉じ込められるのは macOS と新しい Linux だけです。ここではファイルと Web のツールは確認しますが、シェルコマンドの動作までは確認しません。",
     "audit.browser.own_servers.title": "KohakuTerrarium 自身を開けるブラウザー",
     "audit.browser.own_servers.meaning":
-      "creature が見る Web ページから KohakuTerrarium を操作されるおそれがあります。ブラウザープラグインのオプションで allow_host_api をオフにできます。",
+      "クリーチャーが見る Web ページから KohakuTerrarium を操作されるおそれがあります。ブラウザープラグインのオプションで allow_host_api をオフにできます。",
   },
   ko: {
     "audit.section": "점검",
@@ -323,7 +323,7 @@ export default {
       "중간 네트워크에 있는 다른 사람이 laboratory 토큰, 대화, 모델 로그인 정보 등 전송되는 내용을 읽을 수 있습니다. VPN 안에서는 문제가 되지 않습니다.",
     "audit.approvals.off.title": "새 세션에서 creature가 바꾸기 전에 묻지 않습니다",
     "audit.approvals.off.meaning": "묻지 않고 파일을 바꾸고 명령을 실행합니다.",
-    "audit.creatures.free.title": "묻지 않고 바꾸는 실행 중인 creature",
+    "audit.creatures.free.title": "묻지 않고 바꾸는 실행 중인 크리처",
     "audit.creatures.free.meaning": "묻지 않고 파일을 바꾸고 명령을 실행합니다.",
     "audit.approvals.remembered.title": "항상 허용한 도구",
     "audit.approvals.remembered.meaning": "이 세션들에서는 이 도구에 대해 더 이상 묻지 않습니다.",
@@ -392,10 +392,10 @@ export default {
     "audit.lab.unencrypted.title": "Ohne Verschlüsselung verbundene Maschinen",
     "audit.lab.unencrypted.meaning":
       "Andere im Netz dazwischen können mitlesen, was gesendet wird: das Token des Laboratory, Unterhaltungen und Modell-Anmeldungen. In einem VPN spielt das keine Rolle.",
-    "audit.approvals.off.title": "Neue Sitzungen fragen nicht, bevor Creatures etwas ändern",
+    "audit.approvals.off.title": "Neue Sitzungen fragen nicht, bevor Kreaturen etwas ändern",
     "audit.approvals.off.meaning":
       "Dateien werden geändert und Befehle ausgeführt, ohne dich zu fragen.",
-    "audit.creatures.free.title": "Laufende Creatures, die ohne Rückfrage ändern",
+    "audit.creatures.free.title": "Laufende Kreaturen, die ohne Rückfrage ändern",
     "audit.creatures.free.meaning":
       "Sie ändern Dateien und führen Befehle aus, ohne dich zu fragen.",
     "audit.approvals.remembered.title": "Werkzeuge, die du immer erlaubst",
@@ -413,6 +413,6 @@ export default {
       "Nur macOS und neuere Linux-Versionen können einen Befehl einsperren. Hier prüft die Sandbox die Datei- und Webwerkzeuge, aber nicht, was ein Shell-Befehl tut.",
     "audit.browser.own_servers.title": "Browser, die KohakuTerrarium selbst öffnen dürfen",
     "audit.browser.own_servers.meaning":
-      "Eine Webseite, die die Creature besucht, könnte dann KohakuTerrarium steuern. Schalte allow_host_api in den Optionen des Browser-Plugins aus.",
+      "Eine Webseite, die die Kreatur besucht, könnte dann KohakuTerrarium steuern. Schalte allow_host_api in den Optionen des Browser-Plugins aus.",
   },
 }

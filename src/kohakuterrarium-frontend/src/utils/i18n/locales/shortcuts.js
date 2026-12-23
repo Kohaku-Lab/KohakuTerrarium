@@ -41,7 +41,7 @@ export default {
     "shortcuts.interrupt": "中斷／停止產生",
   },
   "zh-CN": {
-    "palette.hud": "运行中的智能体：显示或隐藏悬浮面板",
+    "palette.hud": "运行中的生物：显示或隐藏悬浮面板",
     "shortcuts.title": "键盘快捷键",
     "shortcuts.global": "所有页面",
     "shortcuts.session": "当前会话",

@@ -25,7 +25,7 @@ export default {
   "settings.modules.originKind.custom": "이 크리처의 도구 파일입니다.",
   "settings.modules.originKind.plugin": "플러그인이 추가했습니다.",
   "settings.modules.originKind.mcp": "MCP 서버가 제공합니다.",
-  "settings.modules.originKind.runtime": "에이전트 실행 중에 추가되었습니다.",
+  "settings.modules.originKind.runtime": "크리처 실행 중에 추가되었습니다.",
   "settings.modules.originKind.unknown": "이 도구의 출처를 알 수 없습니다.",
   "settings.search.backend": "검색 서비스",
   "settings.search.model": "검색 모델",
@@ -72,13 +72,13 @@ export default {
   "settings.moduleInfo.plugin.sandbox": "파일, 네트워크 및 하위 프로세스 접근 권한을 제어합니다.",
   "settings.moduleInfo.plugin.budget": "대화 회차, 실행 시간 및 도구 호출 횟수를 제한합니다.",
   "settings.moduleInfo.plugin.compact.auto":
-    "토큰 사용량이 많으면 백그라운드 압축을 시작합니다. 비활성화해도 주 에이전트는 회차 경계에서 확인하지만 하위 에이전트는 자동 실행하지 않습니다.",
+    "토큰 사용량이 많으면 백그라운드 압축을 시작합니다. 비활성화해도 크리처는 회차 경계에서 확인하지만 하위 에이전트는 자동 실행하지 않습니다.",
   "settings.moduleInfo.plugin.goal": "선택적 /goal 명령과 Drive 기반 목표 안내를 제공합니다.",
-  "settings.moduleInfo.plugin.ui.apps": "에이전트가 대화형 HTML 앱을 표시하도록 허용합니다.",
+  "settings.moduleInfo.plugin.ui.apps": "크리처가 대화형 HTML 앱을 표시하도록 허용합니다.",
   "settings.moduleInfo.plugin.ui.declarative":
     "응답에 표, 차트, 다이어그램 및 컨트롤을 표시합니다.",
   "settings.moduleInfo.plugin.ui.view":
-    "에이전트가 사용자가 적용할 수 있는 뷰 변경을 제안하도록 허용합니다.",
+    "크리처가 사용자가 적용할 수 있는 뷰 변경을 제안하도록 허용합니다.",
   "settings.moduleInfo.plugin.repeat_guard":
     "동일한 인수로 같은 방식의 실패를 반복하는 도구 호출을 중지합니다.",
   "settings.moduleInfo.plugin.drive_runtime":
@@ -107,7 +107,7 @@ export default {
   "settings.moduleField.enabled.doc": "샌드박스 검사와 하위 프로세스 서비스를 활성화합니다.",
   "settings.moduleField.profile.label": "권한 프로필",
   "settings.moduleField.profile.doc":
-    "에이전트의 샌드박스 권한입니다. 기본 WORKSPACE는 네트워크 접근을 허용합니다.",
+    "크리처의 샌드박스 권한입니다. 기본 WORKSPACE는 네트워크 접근을 허용합니다.",
   "settings.moduleField.fs_read.label": "파일 읽기",
   "settings.moduleField.fs_read.doc": "파일 읽기 권한을 재정의합니다.",
   "settings.moduleField.fs_write.label": "파일 쓰기",

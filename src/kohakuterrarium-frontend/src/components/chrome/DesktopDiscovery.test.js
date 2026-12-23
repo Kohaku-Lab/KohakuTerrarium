@@ -14,6 +14,7 @@ vi.mock("@/utils/appShimsApi", () => ({ appShimsAPI: shimsApi }))
 import DesktopFirstRun from "@/components/chrome/DesktopFirstRun.vue"
 import DesktopStatusChip from "@/components/chrome/DesktopStatusChip.vue"
 import { setup } from "@/components/setup/state"
+import { keepingAwake } from "@/composables/useKeepAwake"
 import { resetShellSettings } from "@/composables/useShellSettings"
 import { useTabsStore } from "@/stores/tabs"
 import { openDesktopSettings } from "@/utils/desktopSettings"
@@ -95,6 +96,25 @@ describe("DesktopStatusChip", () => {
     expect(lines[1]).toContain("desktop.chip.off")
     expect(lines[2]).toContain("desktop.chip.off")
     expect(lines[3]).toContain("desktop.chip.notSet")
+  })
+
+  it("shows a cup, not the sun of the theme, and says so first while it keeps the computer awake", async () => {
+    shell()
+    const wrapper = mount(DesktopStatusChip)
+    await flushPromises()
+    expect(wrapper.find(".i-carbon-screen").exists()).toBe(true)
+
+    keepingAwake.value = true
+    await flushPromises()
+    const chip = wrapper.get('[data-test="desktop-chip"]')
+    expect(wrapper.find(".i-carbon-cafe").exists()).toBe(true)
+    expect(wrapper.find(".i-carbon-sun").exists()).toBe(false)
+    expect(chip.attributes("title").split("\n").slice(0, 2)).toEqual([
+      "desktop.chip.awake",
+      "desktop.chip.tooltip",
+    ])
+    expect(chip.attributes("aria-label")).toBe("desktop.chip.awake")
+    keepingAwake.value = false
   })
 
   it("opens the desktop section of the settings", async () => {
