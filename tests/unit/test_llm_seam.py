@@ -4,7 +4,6 @@ import ast
 import asyncio
 import importlib
 import socket
-from pathlib import Path
 
 import pytest
 
@@ -23,7 +22,8 @@ from kohakuterrarium.testing.llm_seam import (
     real_llm_providers,
 )
 
-_SRC = Path(__file__).resolve().parents[2] / "src" / "kohakuterrarium"
+from tests.helpers.source_tree import modules_naming
+
 _FACTORY_NAMES = {
     "create_llm_provider",
     "create_llm_from_profile_name",
@@ -95,11 +95,7 @@ class TestSeam:
 
     def test_target_list_covers_every_factory_import_site(self):
         found = set()
-        for path in _SRC.rglob("*.py"):
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-            module = ".".join(
-                ("kohakuterrarium", *path.relative_to(_SRC).with_suffix("").parts)
-            ).removesuffix(".__init__")
+        for module, _path, tree in modules_naming("kohakuterrarium.bootstrap.llm"):
             for node in ast.walk(tree):
                 if isinstance(node, ast.ImportFrom) and node.module == (
                     "kohakuterrarium.bootstrap.llm"

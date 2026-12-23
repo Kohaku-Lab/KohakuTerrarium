@@ -194,16 +194,14 @@ class TestRun:
             await agent.stop()
 
     async def test_timeout_interrupts_and_raises(self, tmp_path):
-        slow = ScriptedLLM(
-            [ScriptEntry(response="x" * 400, delay_per_chunk=0.05, chunk_size=4)]
-        )
-        agent = await _build(tmp_path, slow)
+        slow = ScriptEntry(response="x" * 400, delay_per_chunk=0.05, chunk_size=4)
+        agent = await _build(tmp_path, ScriptedLLM([slow, "back"]))
         try:
             with pytest.raises(TurnTimeoutError):
                 await agent.run("hello", timeout=0.3)
             # The turn was actually unwound — the agent is usable again.
             follow_up = await agent.run("again", raise_on_error=False)
-            assert follow_up.status == "ok"
+            assert (follow_up.status, follow_up.text) == ("ok", "back")
         finally:
             await agent.stop()
 
