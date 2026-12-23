@@ -10,6 +10,7 @@ from typing import Any
 from kohakuterrarium.studio.identity.ui_prefs import load_prefs
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.page_links import page_address
 
 logger = get_logger(__name__)
 
@@ -72,7 +73,7 @@ class Entry:
 
     def address(self, here: Here) -> str:
         """What a link in a chat needs to open it; empty without a page."""
-        return f"/?open={self.page}" if self.page and self.there(here) else ""
+        return page_address(self.page) if self.page and self.there(here) else ""
 
     async def value(self, here: Here) -> str:
         return str(await _asked(self.now, here, NOT_KNOWN))
