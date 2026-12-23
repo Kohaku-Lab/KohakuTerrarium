@@ -11,6 +11,7 @@ from typing import Any
 from uuid import uuid4
 
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
+from kohakuterrarium.session.occupancy.registry import close_beside
 from kohakuterrarium.terrarium.drive.errors import DriveSchemaVersionError
 from kohakuterrarium.terrarium.drive.store.migration_resources import (
     MigrationSqlResources,
@@ -188,7 +189,11 @@ def _legacy_same_file_drives(kohakutr_path: str) -> bool:
     primary: BaseException | None = None
     try:
         try:
-            conn = sqlite3.connect(path.resolve().as_uri() + "?immutable=1", uri=True)
+            conn = sqlite3.connect(
+                path.resolve().as_uri() + "?immutable=1",
+                uri=True,
+                check_same_thread=False,
+            )
         except sqlite3.Error:
             resources.mark_source_uncertain()
             return False
@@ -208,7 +213,7 @@ def _legacy_same_file_drives(kohakutr_path: str) -> bool:
         primary = exc
         raise
     finally:
-        resources.finish(primary)
+        close_beside(path, lambda: resources.finish(primary))
 
 
 @contextmanager

@@ -4,7 +4,10 @@ Artifacts live in a folder beside the session file, see :func:`artifacts_folder`
 """
 
 import hashlib
+import os
 import re
+import threading
+from contextlib import suppress
 from pathlib import Path
 
 from kohakuterrarium.errors import (
@@ -17,6 +20,11 @@ from kohakuterrarium.utils.file.path import real_path
 
 # The empty file that stays where the user deleted an artifact ends its name so.
 DELETED_SUFFIX = ".deleted"
+
+_FIRST_RETRY_SECONDS = 0.05
+_LAST_RETRY_SECONDS = 10.0
+# Held where a file and its mark change together.
+_marking = threading.Lock()
 
 
 def carried_name(path: str) -> str:
@@ -93,10 +101,10 @@ def resolve_artifact_file(artifacts: Path, filepath: str) -> Path:
         candidate.relative_to(real_path(artifacts))
     except ValueError:
         raise InvalidRequestError("path escapes artifacts")
-    if candidate.is_file():
-        return candidate
     if was_deleted(artifacts, filepath):
         raise ArtifactDeletedError("the user deleted this file")
+    if candidate.is_file():
+        return candidate
     older = _folder_before_upgrade(artifacts)
     if older is None:
         raise NotFoundError("artifact not found")
@@ -123,9 +131,25 @@ def write_artifact_bytes(artifacts_dir: Path, filename: str, data: bytes) -> Pat
     """Write ``data`` to ``artifacts_dir/<filename>`` safely."""
     path = artifact_target(artifacts_dir, filename)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
-    _mark_of(path).unlink(missing_ok=True)
+    with _marking:
+        path.write_bytes(data)
+        _mark_of(path).unlink(missing_ok=True)
     return path
+
+
+def put_artifact(artifacts_dir: Path, filename: str, complete: Path) -> None:
+    """Move the file ``complete`` to ``artifacts_dir/<filename>``.
+
+    A mark deletes the file it stands for, and a file ends its mark.
+    """
+    path = artifact_target(artifacts_dir, filename)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with _marking:
+        complete.replace(path)
+        if not filename.endswith(DELETED_SUFFIX):
+            _mark_of(path).unlink(missing_ok=True)
+            return
+    _remove_marked(path.with_name(path.name.removesuffix(DELETED_SUFFIX)))
 
 
 def _mark_of(path: Path) -> Path:
@@ -133,12 +157,15 @@ def _mark_of(path: Path) -> Path:
 
 
 def was_deleted(artifacts_dir: Path, filename: str) -> bool:
-    """Whether the user deleted this artifact and nothing wrote it again."""
+    """Whether the user deleted this artifact and nothing wrote it again.
+
+    Its emptied file may still be there, for as long as somebody reads it.
+    """
     try:
         path = artifacts_dir / resolve_artifact_relpath(filename)
     except ValueError:
         return False
-    return _mark_of(path).is_file() and not path.is_file()
+    return _mark_of(path).is_file()
 
 
 def delete_artifact_file(artifacts_dir: Path, filename: str) -> Path:
@@ -146,6 +173,27 @@ def delete_artifact_file(artifacts_dir: Path, filename: str) -> Path:
     path = artifact_target(artifacts_dir, filename)
     mark = _mark_of(path)
     mark.parent.mkdir(parents=True, exist_ok=True)
-    mark.write_bytes(b"")
-    path.unlink(missing_ok=True)
+    with _marking:
+        mark.write_bytes(b"")
+    _remove_marked(path)
     return mark
+
+
+def _remove_marked(path: Path, pause: float = _FIRST_RETRY_SECONDS) -> None:
+    """Remove a file that has a mark.
+
+    One that Windows keeps for a reader is emptied, and removed once it is free.
+    """
+    with _marking:
+        if not _mark_of(path).is_file():
+            return
+        try:
+            path.unlink(missing_ok=True)
+            return
+        except PermissionError:
+            with suppress(OSError):
+                os.truncate(path, 0)
+    later = min(pause * 2, _LAST_RETRY_SECONDS)
+    again = threading.Timer(pause, _remove_marked, (path, later))
+    again.daemon = True
+    again.start()

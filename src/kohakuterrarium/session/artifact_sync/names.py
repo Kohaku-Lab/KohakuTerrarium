@@ -4,6 +4,8 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import NamedTuple
 
+from kohakuterrarium.session.store.records.artifacts import was_deleted
+
 # Files on their way in, below the artifact folder they belong to.
 INCOMING_FOLDER = ".incoming"
 
@@ -23,7 +25,10 @@ def state(path: Path) -> FileState:
 
 
 def folder_files(folder: Path, named: Iterable[str] | None) -> dict[str, FileState]:
-    """The ``named`` files of ``folder`` that exist, or every file it holds."""
+    """The ``named`` files of ``folder`` that exist, or every file it holds.
+
+    One that the user deleted is left out, also while its file is still there.
+    """
     if named is None:
         if not folder.is_dir():
             return {}
@@ -31,7 +36,7 @@ def folder_files(folder: Path, named: Iterable[str] | None) -> dict[str, FileSta
         named = [path.relative_to(folder).as_posix() for path in paths]
     files = {}
     for name in named:
-        if name.partition("/")[0] == INCOMING_FOLDER:
+        if name.partition("/")[0] == INCOMING_FOLDER or was_deleted(folder, name):
             continue
         try:
             files[name] = state(folder / name)
