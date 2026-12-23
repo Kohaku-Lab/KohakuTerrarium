@@ -25,7 +25,7 @@ mirror the tree under `tests/unit/studio/` where a test maps to one module.
 studio/
 ├── studio.py                  Studio facade and the seven namespaces
 ├── facade_sessions.py  facade_persistence.py
-├── hooks.py  nodes.py  files.py  deploy.py  _runtime.py
+├── hooks.py  nodes.py  at_login.py  files.py  deploy.py  _runtime.py
 ├── catalog/                   packages, creatures, modules, builtins, introspection
 │   └── packages/              packages (installed list), aggregate, remote, scan
 ├── identity/                  settings, API keys, UI prefs, LLM and account identities

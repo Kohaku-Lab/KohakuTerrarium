@@ -66,6 +66,7 @@ import { helloRenderers, watchHelloRenderers } from "@/ext/kinds/widgets"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 import { asShown, isRestartNote, RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { syncQueuedMessages } from "@/features/chat/store/inbound/waitingEvents"
+import { nextToolDraft } from "@/features/chat/tools/toolDraft"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
@@ -2450,6 +2451,8 @@ const _chatStoreOptions = {
     processingByTab: {},
     modelRecoveryByTab: {},
     toolArgsProgressByTab: {},
+    // Tab -> what a tool call writes for the user to see, see `tools/toolDraft.js`.
+    toolDraftByTab: {},
     /** @type {Object<string, {prompt: number, completion: number, total: number, cached: number}>} Per-source token usage */
     tokenUsage: {},
     /**
@@ -2953,6 +2956,7 @@ const _chatStoreOptions = {
       this.processingByTab = {}
       this.modelRecoveryByTab = {}
       this.toolArgsProgressByTab = {}
+      this.toolDraftByTab = {}
       this._branchResyncPendingByTab = {}
       this._streamingBranchByTab = {}
       this._pendingBranchPathByTab = {}
@@ -3377,6 +3381,8 @@ const _chatStoreOptions = {
       const branchView = this.branchViewByTab[tab]
       if (this._browsedBranchByTab[tab] && branchView && Object.keys(branchView).length)
         payload.branch_view = { ...branchView }
+      // The server answers a command that has no route of its own from here.
+      if (slashCommand) payload.language = useLocaleStore().locale
       if (!connected) return this._sendWithoutChat(tab, msg, payload)
 
       if (this.processingByTab[tab]) {
@@ -3574,6 +3580,7 @@ const _chatStoreOptions = {
         // The follow-up marker only describes frames on this connection.
         this._queuedFollowUpByTab = {}
         this.toolArgsProgressByTab = {}
+        this.toolDraftByTab = {}
         this._releaseBranchOperations()
         if (event?.reason === "node lost") this._notifyWorkerDisconnect()
         if (!autoReconnect) {
@@ -3902,6 +3909,7 @@ const _chatStoreOptions = {
         }
         return
       }
+      if (source) this._updateToolDraft(source, data)
       if (source) this._updateModelRecovery(source, data)
       if (data.type === "model_recovery") return
       if (data.type === "tool_args_progress") {
@@ -5314,6 +5322,24 @@ const _chatStoreOptions = {
     toolArgsProgressForTab(tab) {
       const state = this.toolArgsProgressByTab[tab]
       return state && this._frameMatchesViewedBranch(tab, state) ? state : null
+    },
+
+    _updateToolDraft(tab, frame) {
+      const before = this.toolDraftByTab[tab] || null
+      const next = nextToolDraft(before, frame)
+      if (next) {
+        if (next !== before) this.toolDraftByTab[tab] = next
+      } else if (before) delete this.toolDraftByTab[tab]
+    },
+
+    /** The draft of the tool call being written in ``tab``, or null. */
+    toolDraftForTab(tab) {
+      const draft = this.toolDraftByTab[tab]
+      return draft && this._frameMatchesViewedBranch(tab, draft) ? draft : null
+    },
+
+    dropToolDraft(tab) {
+      delete this.toolDraftByTab[tab]
     },
 
     modelRecoveryForTab(tab) {
@@ -7265,6 +7291,7 @@ const _chatStoreOptions = {
       this.eventsByTab = {}
       this.modelRecoveryByTab = {}
       this.toolArgsProgressByTab = {}
+      this.toolDraftByTab = {}
       this._localCommandResultsByTab = {}
       this._pendingCommandResultContextsByTab = {}
       this._commandResultDispatchSeq = 0
@@ -7320,6 +7347,7 @@ const _chatStoreOptions = {
       this._browsedBranchByTab = {}
       this.modelRecoveryByTab = {}
       this.toolArgsProgressByTab = {}
+      this.toolDraftByTab = {}
       this.branchOperationErrorByTab = {}
       this._branchResyncPendingByTab = {}
       this._streamingBranchByTab = {}

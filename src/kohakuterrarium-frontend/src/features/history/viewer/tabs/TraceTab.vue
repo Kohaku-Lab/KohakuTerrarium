@@ -30,7 +30,7 @@
     <div v-if="rollup.pageError" class="text-[11px] text-coral">{{ rollup.pageError }}</div>
 
     <!-- Live "↓ N new" banner (V4) -->
-    <button v-if="filters.live && newSinceLastClear > 0 && !atBottom" class="self-end px-3 py-1 rounded-full bg-aquamarine/15 text-aquamarine text-[11px] font-mono shadow-md hover:bg-aquamarine/25" @click="scrollToBottom">{{ t("sessionViewer.trace.live.newBanner", { n: newSinceLastClear }) }}</button>
+    <button v-if="filters.live && newSinceLastClear > 0 && !atBottom" class="self-end px-3 py-1 rounded-full bg-aquamarine/15 text-aquamarine-shadow dark:text-aquamarine-light text-[11px] font-mono shadow-md hover:bg-aquamarine/25" @click="scrollToBottom">{{ t("sessionViewer.trace.live.newBanner", { n: newSinceLastClear }) }}</button>
 
     <!-- Turn list (virtualized) -->
     <div ref="scrollEl" class="flex-1 min-h-0 overflow-y-auto" @scroll="onScroll">

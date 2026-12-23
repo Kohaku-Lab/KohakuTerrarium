@@ -161,8 +161,23 @@ export function useGraphActions(view) {
     })
   }
 
-  const removeCreature = (c, options = {}) =>
-    run(t("graph.toast.removeFailed"), () => sessionAPI.removeCreature(c.sessionId, c.id, options))
+  async function removeCreature(c, options = {}) {
+    const done = await run(t("graph.toast.removeFailed"), () =>
+      sessionAPI.removeCreature(c.sessionId, c.id, options),
+    )
+    sayWhatWaits(done?.waiting || [])
+    return done
+  }
+
+  /** Those whose machine is away: the graph shows them no more, but they still run there. */
+  function sayWhatWaits(waiting) {
+    for (const machine of new Set(waiting.map((one) => one.machine))) {
+      const there = waiting.filter((one) => one.machine === machine)
+      const names = there.map((one) => one.name).join(", ")
+      notify.push({ level: "info", title: t("machine.removedLater", { names, machine }) })
+    }
+  }
+
   const setSpawnBudget = (c, limits) =>
     run(t("graph.toast.updateFailed"), () => sessionAPI.setSpawnBudget(c.sessionId, c.id, limits))
   const updateChannel = (ch, changes) =>

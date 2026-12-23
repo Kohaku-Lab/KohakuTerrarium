@@ -355,6 +355,11 @@ export default {
   "settings.desktop.summonUnavailable": "無法使用該快速鍵，可能已被其他應用程式佔用。",
   "settings.desktop.trayTitle": "在系統匣中持續執行",
   "settings.desktop.trayGem": "這裡住著一隻 Gem，所以就算關掉這個開關，KT 也會留在系統匣。",
+  "settings.desktop.stayTitle": "這裡住著一隻 Gem",
+  "settings.desktop.stayHint":
+    "關閉視窗後 KT 會繼續執行。結束 KT 會停下所有事，包括 Gem，直到你再次打開 KT。",
+  "settings.desktop.stayQuit": "結束 KT",
+  "settings.desktop.stayAsk": "KT 會結束，這裡的 Gem 會睡到你再次打開 KT。要結束嗎？",
   "settings.desktop.trayHint":
     "關閉視窗時只會隱藏而不結束，生物會繼續工作。系統匣圖示會顯示等待你處理的項目；請從系統匣選單結束。",
   "settings.desktop.updateTitle": "應用程式更新",
@@ -541,6 +546,7 @@ export default {
   "chat.subagent.sendFailed": "訊息傳送失敗。",
 
   "chat.processing": "KohakUwUing...",
+  "chat.processingAsk": "等你回答",
   "chat.bgResultTool": "背景工具結果已送達：{label}",
   "chat.bgResultSubagent": "背景子代理結果已送達：{label}",
   "chat.bgResultMany": "{count} 個背景結果已送達",
@@ -586,6 +592,8 @@ export default {
   "chat.file.noData": "這個檔案沒有可顯示的資料。",
   "app.loading": "正在載入應用程式…",
   "app.scriptError": "應用程式發生錯誤：{error}",
+  "app.errorAtLine": "第 {line} 行：{message}",
+  "app.errorTold": "生物也會看到這個錯誤。",
   "app.dismiss": "關閉",
   "app.sent": "應用程式已送出：{name}",
   "app.openLinkTitle": "開啟應用程式中的連結？",
@@ -1199,7 +1207,10 @@ export default {
   "cluster.wizard.hostUrl": "主機 URL (ws://…)",
   "cluster.wizard.token": "配對權杖",
   "cluster.wizard.tokenPlaceholder": "貼上剛輪換的權杖",
-  "cluster.wizard.tokenHint": "權杖透過 TLS 傳輸 — 切勿貼到聊天或提交到儲存庫。",
+  "cluster.wizard.tokenHint": "切勿貼到聊天或提交到儲存庫。",
+  "cluster.wizard.encrypted": "這條連線有加密。",
+  "cluster.wizard.unencrypted":
+    "這條連線沒有加密：中間網路上的其他人讀得到權杖、對話和模型登入資訊。在自己的網路或 VPN 裡沒有關係，其他情況請用 wss:// 位址。",
   "cluster.wizard.workerName": "工作節點名稱",
   "cluster.wizard.command": "指令",
   "cluster.wizard.copy": "複製",

@@ -94,7 +94,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 
 | `kt` 指令 | UI 入口 | 狀態 |
 |---|---|---|
-| `kt service install/uninstall/status/edit` | （無） | 🔧 刻意如此：systemd unit 安裝需在伺服器上以 root 執行。維運使用 CLI 或 Ansible / Docker。 |
+| `kt service install/uninstall/status/edit` | 設定 → **站點**，worker 的開關（Windows、macOS） | 🔧 其餘刻意如此：systemd unit 安裝需在伺服器上以 root 執行。維運使用 CLI 或 Ansible / Docker。 |
 
 ## 另請參閱
 

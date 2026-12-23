@@ -5,9 +5,9 @@ them in memory for as long as the guest is there.
 """
 
 import asyncio
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.core.channel import generate_message_id, short_id
@@ -23,6 +23,11 @@ _CHUNK = 200
 Ends = dict[str, int]
 #: A point in the record: ``store`` it counts in, ``ends`` read so far, time ``at``.
 Cursor = dict[str, Any]
+
+
+def now() -> float:
+    """The time on the clock of channel messages, so that both can be put in order."""
+    return datetime.now().timestamp()
 
 
 class MemoryRows:
@@ -89,14 +94,14 @@ class GuestRecord:
             "message_id": message_id,
             "metadata": {"to": to},
             "reply_to": reply_to or None,
-            "ts": time.time(),
+            "ts": now(),
         }
         self._store.save_channel_message(self.direct, row)
         return message_id
 
     def save_heard(self, channel: str, message: dict[str, Any]) -> None:
-        """Keep a channel message of a graph that has no session."""
-        self.memory.save_channel_message(channel, {"ts": time.time(), **message})
+        """Keep a channel message, with its ``ts``, of a graph without a session."""
+        self.memory.save_channel_message(channel, message)
 
     def end(self) -> Cursor:
         """The point after everything recorded so far."""
@@ -105,7 +110,7 @@ class GuestRecord:
             for name, end in self._store.channel_ends().items()
             if name == self.direct or not name.startswith(DIRECT_PREFIX)
         }
-        return {"store": self._store.session_id, "ends": ends, "at": time.time()}
+        return {"store": self._store.session_id, "ends": ends, "at": now()}
 
     async def since(self, cursor: Cursor) -> tuple[list[dict[str, Any]], Cursor]:
         """Every message after ``cursor``, oldest first, and the point after them.

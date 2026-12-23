@@ -198,6 +198,7 @@ def test_the_tutorial_opens_a_practice_session_and_ends(host):
         assert client.get("/api/setup").json()["step"] == "tutorial"
         todo = do("act")["todo"]
         assert (todo["send"], todo["card"]) == ("What is in this folder?", None)
+        assert todo["creature"] == "guide"
         assert Path(client.get("/api/setup").json()["practice"]).is_dir()
         assert do("done", lesson="creature")["lesson"]["done"]
         assert do("next")["lesson"]["number"] == 2

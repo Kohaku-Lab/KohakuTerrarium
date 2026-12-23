@@ -162,6 +162,8 @@ def _in_words(look: "Look") -> list[str]:
     if look.region is not None:
         x, y, part_w, part_h = look.region
         lines = [f"Region [{x}, {y}, {part_w}, {part_h}] of a {width}x{height} screen."]
+    if look.note:
+        lines.append(look.note)
     if look.windows:
         lines.append("Windows, the front one last:")
         lines += [

@@ -263,6 +263,12 @@ export default {
     "이 단축키를 사용할 수 없습니다. 다른 앱이 이미 사용 중일 수 있습니다.",
   "settings.desktop.trayTitle": "트레이에서 계속 실행",
   "settings.desktop.trayGem": "여기에 Gem이 살고 있어서, 이 설정을 꺼도 KT는 트레이에 남습니다.",
+  "settings.desktop.stayTitle": "여기에 Gem이 살고 있습니다",
+  "settings.desktop.stayHint":
+    "창을 닫아도 KT는 계속 실행됩니다. KT를 종료하면 다시 열 때까지 Gem을 포함한 모든 것이 멈춥니다.",
+  "settings.desktop.stayQuit": "KT 종료",
+  "settings.desktop.stayAsk":
+    "KT가 종료되고, 다시 KT를 열 때까지 여기의 Gem은 잠듭니다. 종료할까요?",
   "settings.desktop.trayHint":
     "창을 닫아도 종료하지 않고 숨겨지므로 크리처가 계속 동작합니다. 트레이 아이콘에 대기 중인 항목이 표시되며, 종료는 트레이 메뉴에서 합니다.",
   "settings.desktop.updateTitle": "앱 업데이트",
@@ -460,6 +466,7 @@ export default {
   "chat.subagent.sendFailed": "메시지를 보내지 못했습니다.",
 
   "chat.processing": "KohakUwUing...",
+  "chat.processingAsk": "답변을 기다리는 중",
   "chat.bgResultTool": "백그라운드 도구 결과 도착: {label}",
   "chat.bgResultSubagent": "백그라운드 하위 에이전트 결과 도착: {label}",
   "chat.bgResultMany": "백그라운드 결과 {count}건 도착",
@@ -507,6 +514,8 @@ export default {
   "chat.file.noData": "이 파일에는 표시할 데이터가 없습니다.",
   "app.loading": "앱 불러오는 중…",
   "app.scriptError": "앱 오류: {error}",
+  "app.errorAtLine": "{line}번째 줄: {message}",
+  "app.errorTold": "크리처도 이 오류를 봅니다.",
   "app.dismiss": "닫기",
   "app.sent": "앱이 보냄: {name}",
   "app.openLinkTitle": "앱의 링크를 열까요?",
@@ -1352,8 +1361,10 @@ export default {
   "cluster.wizard.hostUrl": "호스트 URL (ws://…)",
   "cluster.wizard.token": "페어링 토큰",
   "cluster.wizard.tokenPlaceholder": "방금 교체한 토큰 붙여넣기",
-  "cluster.wizard.tokenHint":
-    "토큰은 TLS로 전송됩니다. 채팅에 붙여 넣거나 저장소에 커밋하지 마세요.",
+  "cluster.wizard.tokenHint": "채팅에 붙여 넣거나 저장소에 커밋하지 마세요.",
+  "cluster.wizard.encrypted": "이 연결은 암호화됩니다.",
+  "cluster.wizard.unencrypted":
+    "이 연결은 암호화되지 않습니다. 중간 네트워크에 있는 다른 사람이 토큰, 대화, 모델 로그인 정보를 읽을 수 있습니다. 자신의 네트워크나 VPN 안에서는 괜찮지만, 그 밖에는 wss:// 주소를 사용하세요.",
   "cluster.wizard.workerName": "워커 이름",
   "cluster.wizard.command": "명령",
   "cluster.wizard.copy": "복사",

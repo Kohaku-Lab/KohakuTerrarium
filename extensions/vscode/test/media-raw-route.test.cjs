@@ -12,6 +12,7 @@ const test = require('node:test')
 
 const { MediaSpool, MediaSpoolError } = require('../src/host/mediaSpool.cjs')
 const { canonicalRawRoute, mediaFetchTarget } = require('../src/host/mediaPaths.cjs')
+const { tempFolder } = require('./tempFolder.cjs')
 
 const TOKEN = 'host-secret-token'
 const BASE = 'http://127.0.0.1:8000'
@@ -66,7 +67,7 @@ function response({ body, contentType = 'image/png', contentLength = null }) {
 }
 
 async function makeSpool(overrides = {}) {
-  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-raw-route-'))
+  const base = tempFolder('kt-raw-route-')
   const spool = new MediaSpool({
     base: BASE,
     token: TOKEN,

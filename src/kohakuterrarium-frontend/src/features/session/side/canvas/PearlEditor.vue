@@ -11,7 +11,7 @@
       <button type="button" class="pearl-edit-btn" data-test="pearl-edit-theirs" @click="drop">{{ t("pearl.takeNewer") }}</button>
       <button type="button" class="pearl-edit-btn" data-test="pearl-edit-mine" @click="keepMine">{{ t("pearl.keepMine") }}</button>
     </div>
-    <DiffView v-if="comparing && behind" class="flex-1 min-h-0" :original="newest" :modified="draft.content" :language="language" wrap />
+    <DiffView v-if="comparing && behind" class="flex-1 min-h-0" :original="newest" :modified="draft.content" :language="language" wrap :overview="false" />
     <MonacoEditor v-show="!comparing || !behind" ref="editor" class="flex-1 min-h-0" :file-path="pearl.key" :content="draft.content" :language="language" @change="(content) => change({ content })" @save="save" />
   </div>
 </template>

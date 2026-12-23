@@ -73,6 +73,7 @@ from kohakuterrarium.errors import (
     HistoryMutationConflictError,
     error_text,
 )
+from kohakuterrarium.utils.language import DEFAULT
 
 logger = get_logger(__name__)
 
@@ -605,6 +606,7 @@ class TerrariumRuntimeAdapter:
                 | "read_pearl_content"
                 | "restore_pearl"
                 | "save_pearl"
+                | "report_page_errors"
                 | "make_pearl"
             ):
                 body = dict(msg.body)
@@ -906,6 +908,7 @@ class TerrariumRuntimeAdapter:
                     folders=(
                         OpenFolders.from_body(folders) if folders is not None else None
                     ),
+                    language=msg.body.get("language", DEFAULT),
                 )
 
             case _:

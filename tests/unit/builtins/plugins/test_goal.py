@@ -241,7 +241,7 @@ class TestGoalCommand:
             _ctx(service=svc, creature_id="worker", principal="user:alice"),
         )
         assert res.success, res.error
-        assert "1 other live goal(s)" in res.output
+        assert "1 other live goal stays" in res.output
         assert "older [active]" in res.output
         assert "done" not in res.output
         assert "autonomy=manual" not in res.output
@@ -559,7 +559,7 @@ class TestGoalCommand:
     async def test_bad_subcommand_shows_accurate_usage(self):
         cmd = GoalCommand()
         res = await cmd._execute("frobnicate", _ctx())
-        assert res.error and res.error.startswith("usage:")
+        assert res.error and res.error.startswith("Usage:")
         assert "show [id]" in res.error
         assert "list shows live goals" in res.error
         assert "show <id> can display terminal history" in res.error

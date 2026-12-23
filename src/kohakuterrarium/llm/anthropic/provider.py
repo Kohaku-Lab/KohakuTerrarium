@@ -5,6 +5,7 @@ Translate internal conversations to Anthropic Messages while preserving blocks.
 
 import asyncio
 import importlib.util
+from functools import partial
 from typing import Any, AsyncIterator
 
 from kohakuterrarium.llm.anthropic.binding import (
@@ -360,6 +361,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
                             idx,
                             block.get("name", ""),
                             len(block.get("_partial_json", "")),
+                            partial(block.get, "_partial_json", ""),
                         )
                     continue
                 if event_type == "message_delta":

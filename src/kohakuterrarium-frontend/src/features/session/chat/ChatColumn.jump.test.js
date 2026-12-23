@@ -11,9 +11,6 @@ vi.mock("@/features/session/chat/useComposerSend", () => ({
 vi.mock("@/features/session/chat/useTranscriptViewport", () => ({
   useTranscriptViewport: () => state.viewport,
 }))
-vi.mock("@/features/session/chat/useBottomFootprint", () => ({
-  useBottomFootprint: () => ({}),
-}))
 vi.mock("@/features/session/model/v2Strings", () => ({ useV2T: () => (key) => key }))
 vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
 
@@ -91,6 +88,26 @@ describe("ChatColumn jump to latest", () => {
     state.ctx.chat.machineMissing = true
     await flushPromises()
     expect(says()).toBe(false)
+  })
+
+  it("says that an approval waits for the user, not that the creature writes", async () => {
+    const approval = {
+      id: 1,
+      role: "ui_event",
+      interactive: true,
+      uiEventType: "confirm",
+      payload: { tool: "write", args: [], options: [{ id: "allow_once" }, { id: "deny" }] },
+    }
+    show({ messages: [approval] })
+    state.ctx.chat.viewsRunningBranch = () => true
+    state.viewport.processing.value = true
+    await flushPromises()
+    const label = () =>
+      wrapper.findComponent({ name: "ChatTranscriptSection" }).props("processingLabel")
+    expect(label()).toBe("chat.processingAsk")
+    state.viewport.messages.value = [{ ...approval, superseded: true }]
+    await flushPromises()
+    expect(label()).toBe("chat.processingStreaming")
   })
 
   it("is absent in an empty conversation", () => {

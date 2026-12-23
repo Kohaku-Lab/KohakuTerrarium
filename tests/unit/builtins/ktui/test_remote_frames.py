@@ -15,3 +15,15 @@ async def test_a_message_that_waits_for_its_machine_is_noted():
     assert noted == [
         ("warning", "not on desk yet: the message arrives there once it is back")
     ]
+
+
+async def test_an_error_of_the_session_looks_again_who_is_there():
+    session = FrameDispatch()
+    session.creatures = {}
+    noted, spawned = [], []
+    session.on_state = lambda level, text: noted.append((level, text))
+    session.refresh_creatures = lambda: "refresh"
+    session.spawn = spawned.append
+    await session.dispatch({"type": "error", "content": "'scout' not found"})
+    assert noted == [("error", "'scout' not found")]
+    assert spawned == ["refresh"]

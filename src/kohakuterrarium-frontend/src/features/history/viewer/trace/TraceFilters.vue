@@ -9,7 +9,7 @@
     </div>
 
     <!-- Errors-only chip -->
-    <button class="px-2 py-0.5 rounded border text-[11px] flex items-center gap-1" :class="modelValue.errorsOnly ? 'border-coral bg-coral/10 text-coral' : 'border-warm-300 dark:border-warm-700 text-warm-500 hover:text-warm-700'" @click="toggleErrorsOnly">
+    <button class="px-2 py-0.5 rounded border text-[11px] flex items-center gap-1" :class="modelValue.errorsOnly ? 'border-coral bg-coral/10 text-coral-shadow dark:text-coral-light' : 'border-warm-300 dark:border-warm-700 text-warm-500 hover:text-warm-700'" @click="toggleErrorsOnly">
       <div class="i-carbon-warning-alt" />
       <span>{{ t("sessionViewer.trace.filters.errorsOnly") }}</span>
     </button>
@@ -31,7 +31,7 @@
 
     <!-- Live attach -->
     <div class="flex items-center gap-1.5">
-      <button class="px-2 py-0.5 rounded border text-[11px] flex items-center gap-1.5" :class="modelValue.live ? 'border-aquamarine bg-aquamarine/10 text-aquamarine' : 'border-warm-300 dark:border-warm-700 text-warm-500 hover:text-warm-700'" @click="toggleLive">
+      <button class="px-2 py-0.5 rounded border text-[11px] flex items-center gap-1.5" :class="modelValue.live ? 'border-aquamarine bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light' : 'border-warm-300 dark:border-warm-700 text-warm-500 hover:text-warm-700'" @click="toggleLive">
         <div class="w-1.5 h-1.5 rounded-full" :class="modelValue.live ? 'bg-aquamarine animate-pulse' : 'bg-warm-400'" />
         <span>{{ t("sessionViewer.trace.filters.live") }}</span>
       </button>

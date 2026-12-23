@@ -46,6 +46,7 @@ from kohakuterrarium.llm.codex.stream import process_codex_event, stream_codex_w
 from kohakuterrarium.llm.codex.ws import CodexWSMixin
 from kohakuterrarium.llm.profiles.login_consent import unread_hint
 from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
+from kohakuterrarium.llm.responses.progress import ResponsesCallProgress
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
 from kohakuterrarium.llm.recovery.errors import (
     ErrorClass,
@@ -587,10 +588,12 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             raise
 
         output_started = False
+        progress = ResponsesCallProgress()
         try:
             async for event in stream:
                 if recovery is not None:
                     await recovery.status(None)
+                await progress.consume(event)
                 piece = process_codex_event(
                     self,
                     event,

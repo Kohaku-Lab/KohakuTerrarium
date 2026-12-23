@@ -6,6 +6,7 @@ model is scripted in both processes: in the other one by ``KT_TEST_LLM_SCRIPT``.
 
 import json
 import time
+from functools import partial
 
 import psutil
 import pytest
@@ -14,6 +15,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.at_work import sessions_at_work
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.door import Door
@@ -175,10 +177,13 @@ class TestNodeProcessIntegration:
             assert keeper.status.pid != first_pid and not psutil.pid_exists(first_pid)
             assert get("/api/node")["crashes"] == 0
             _until(lambda: turn_of(sid).get("state") is not None)
+            at_work = partial(client.portal.call, sessions_at_work, client.app.state)
+            _until(lambda: not at_work())
             with client.websocket_connect(chat) as ws:
                 ws.send_json({"type": "input", "content": "a long story"})
                 for _ in range(3):
                     _read_until(ws, "text")
+                assert at_work()
                 world("back again")
                 psutil.Process(keeper.status.pid).kill()
                 with pytest.raises(WebSocketDisconnect) as closed:

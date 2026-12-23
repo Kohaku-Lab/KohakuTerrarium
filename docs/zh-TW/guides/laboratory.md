@@ -14,6 +14,8 @@ Laboratory 層讓一個**主機**行程協調執行在遠端 **worker** 機器
 上的生物。本指南是實用 how-to。設計理由請見
 [概念 → Laboratory](../concepts/laboratory.md)。
 
+只是要在另一台電腦的瀏覽器打開這個 KT、生物仍在這裡執行，請看[在外面使用](use-from-outside.md)。
+
 ## 在哪裡設定
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
@@ -121,6 +123,44 @@ token，請重新啟動它。
 KohakuTerrarium on the host"。所以更新時先更新主機。`GET
 /api/lab/status` 會給出主機和每個已連線 worker 的 `lab_version` 與
 `kt_version`。
+
+## 登入時啟動 worker
+
+在 Windows 和 macOS 上，worker 可以在你每次登入那台電腦時自己連回來。沒有打開
+之前它是關著的。打開的方式有三種：
+
+- 設定 → **站點**：每台連線中的機器有一個開關。
+- **啟動用戶端…** 視窗：勾選之後會寫出下面的指令。
+- 在 worker 的電腦上：
+
+```bash
+kt service install --client --name gpu1 --host-url ws://192.168.1.10:8100 --host-token <token>
+kt service status --client
+kt service uninstall --client --name gpu1
+```
+
+`install` 會立刻在背景啟動 worker。`uninstall` 會結束它，並保留它的資料夾。設定
+裡的開關只改變下次登入時的行為，執行中的 worker 會繼續。
+
+- 需要登入：電腦重新開機後，在你登入之前 worker 不會在線。不需要系統管理員權限。
+- 位址、token 和名稱存在 worker 資料夾的 `client.yaml`。系統的啟動項目和執行中
+  worker 的指令列裡都沒有 token。在 macOS 上只有你能讀這個檔案；在 Windows 上它的存取權限和所在
+  資料夾相同。
+- 資料夾是 `~/.kohakuterrarium`；同一台電腦的另一個 worker 用
+  `~/.kohakuterrarium-workers/<名稱>`。加上 `--home-dir` 時，是那個資料夾底下以
+  worker 名稱命名的資料夾。
+- 輸出寫到資料夾裡的 `at-login/worker.log`。失敗或被主機拒絕時，5 秒後重新啟動，
+  之後每次等待加倍，最長 10 分鐘。
+- 更新 KohakuTerrarium 之後會啟動新版本。當初安裝用的 Python 不見時，`status` 和
+  設定頁會說出來；重新安裝一次即可。
+- 輪換配對 token 時，連線中且會在登入時啟動的 worker 會拿到新的。其他的請用新
+  token 再執行一次 `install`。你自己指定給主機的 token 在主機重新啟動後會再次
+  生效，所以輪換出來的不會傳給它們。
+
+Windows 把項目存在你使用者的 `Run` 機碼，也可以在「啟動應用程式」清單裡關掉它；
+macOS 存在 `~/Library/LaunchAgents`。在 macOS 的「登入項目」裡關掉也有效，但
+`status` 和設定頁仍會顯示為開啟。在 Linux 上，同一個指令會安裝
+[systemd unit](deployment-systemd.md)，需要 root，並隨電腦啟動 worker。
 
 ## 機器之間的加密
 
@@ -424,7 +464,9 @@ POST /api/sessions/{primary_sid}/resume
   在那裡執行的 session 之後，團隊就會恢復。
 - 期間記錄的內容會補送到主機的鏡像。
 - `group_status` 仍然列出它的生物：依最後已知的狀態，並附上它離線的時間。其他群組工具
-  不會做需要它的變更，並會說明原因。
+  不會做需要它的變更，並會說明原因；移除除外。
+- 它的生物和頻道可以由你或其他生物移除。對團隊來說立即消失；worker 回來後才真正移除，
+  主機重新啟動過也一樣。如果是其他生物要移除它，而你在這期間把它設為特權，它就會留下。
 - 傳給它的生物的頻道訊息、`group_send` 訊息和接線輸出會在傳送方的機器上等待，
   等它回來後依序送達，每則只送一次。等待沒有時間限制，
   訊息儲存在磁碟上，傳送方的機器重新啟動也不會遺失；重新啟動之後，直接訊息和接線輸出

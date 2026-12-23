@@ -39,6 +39,7 @@ class Panel:
 
     async def run(self) -> None:
         """Serve the panel until its connection ends."""
+        self._session.control.come()
         jobs = {asyncio.create_task(self._show()), asyncio.create_task(self._listen())}
         try:
             done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
@@ -116,7 +117,8 @@ class Panel:
             "type": "state",
             "place": self._session.place.id,
             "running": self._session.running,
-            "size": list(self._session.size or ()),
+            # the screen may be turned while the creature does not look
+            "size": list((self._viewer or self._session).size or ()),
             **self._session.control.state(),
         }
         if error:

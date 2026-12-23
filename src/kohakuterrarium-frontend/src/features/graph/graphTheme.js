@@ -12,11 +12,11 @@ export const EDGE_COLOR = Object.freeze({
   channel: GEM.aquamarine.main,
   via: GEM.aquamarine.main,
   direct: GEM.sage.main,
-  wire: GEM.sapphire.main,
+  wire: "var(--kg-mark-sapphire)",
   lineage: "#A09A92",
   authority: "#8A8480",
-  control: GEM.iolite.main,
-  focus: GEM.iolite.main,
+  control: "var(--kg-mark-iolite)",
+  focus: "var(--kg-mark-iolite)",
 })
 
 export const STATUS_STYLE = Object.freeze({

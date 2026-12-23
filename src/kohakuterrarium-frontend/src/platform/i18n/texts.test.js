@@ -1,10 +1,10 @@
 // @vitest-environment node
-import { mkdtempSync, writeFileSync } from "node:fs"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { parseAst } from "vite"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, onTestFinished } from "vitest"
 
 import {
   languageOf,
@@ -43,6 +43,7 @@ describe("the texts of one language", () => {
 
   it("takes every file that lies in a topic folder, without a list", () => {
     const dir = mkdtempSync(join(tmpdir(), "kt-topics-")).replaceAll("\\", "/")
+    onTestFinished(() => rmSync(dir, { recursive: true }))
     for (const name of [
       "new.js",
       "new.test.js",

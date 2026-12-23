@@ -5,7 +5,7 @@
       <div class="flex items-center gap-0.5">
         <button v-for="m in TIMELINE_MODES" :key="m" class="px-1.5 py-0.5 rounded border font-mono" :class="m === mode ? 'border-iolite bg-iolite/10 text-iolite' : 'border-warm-300 dark:border-warm-700 text-warm-500 hover:text-warm-700'" :title="t(`sessionViewer.trace.timeline.modeHint.${m}`)" @click="setMode(m)">{{ t(`sessionViewer.trace.timeline.mode.${m}`) }}</button>
       </div>
-      <span v-if="truncated" class="px-1 py-0 rounded bg-amber/15 text-amber font-mono" :title="t('sessionViewer.trace.timeline.truncatedHint')">{{ t("sessionViewer.trace.timeline.truncated") }}</span>
+      <span v-if="truncated" class="px-1 py-0 rounded bg-amber/15 text-amber-shadow dark:text-amber-light font-mono" :title="t('sessionViewer.trace.timeline.truncatedHint')">{{ t("sessionViewer.trace.timeline.truncated") }}</span>
       <span class="ml-auto font-mono">
         <template v-if="range">{{ selectionLabel }}</template>
         <template v-else-if="model">{{ t("sessionViewer.trace.timeline.events", { n: model.spans.length }) }}</template>
@@ -292,7 +292,7 @@ watch(
   { flush: "post", immediate: true },
 )
 
-const LANE_CLASSES = ["bg-sage/70", "bg-iolite/70", "bg-aquamarine/70", "bg-taaffeite/70"]
+const LANE_CLASSES = ["bg-sage/70", "bg-iolite-mark opacity-70", "bg-aquamarine/70", "bg-taaffeite/70"]
 
 function bucketClass(b) {
   if (b.error) return "bg-coral/80"

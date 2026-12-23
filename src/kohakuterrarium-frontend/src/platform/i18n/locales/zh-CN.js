@@ -354,6 +354,11 @@ export default {
   "settings.desktop.summonUnavailable": "无法使用该快捷键，可能已被其他应用占用。",
   "settings.desktop.trayTitle": "在托盘中继续运行",
   "settings.desktop.trayGem": "这里住着一只 Gem，所以就算关掉这个开关，KT 也会留在托盘。",
+  "settings.desktop.stayTitle": "这里住着一只 Gem",
+  "settings.desktop.stayHint":
+    "关闭窗口后 KT 会继续运行。退出 KT 会停下所有事，包括 Gem，直到你再次打开 KT。",
+  "settings.desktop.stayQuit": "退出 KT",
+  "settings.desktop.stayAsk": "KT 会退出，这里的 Gem 会睡到你再次打开 KT。要退出吗？",
   "settings.desktop.trayHint":
     "关闭窗口时只隐藏而不退出，生物会继续工作。托盘图标会显示等待你处理的内容；请从托盘菜单退出。",
   "settings.desktop.updateTitle": "应用更新",
@@ -540,6 +545,7 @@ export default {
   "chat.subagent.sendFailed": "消息发送失败。",
 
   "chat.processing": "KohakUwUing...",
+  "chat.processingAsk": "等你回答",
   "chat.bgResultTool": "后台工具结果已送达：{label}",
   "chat.bgResultSubagent": "后台子智能体结果已送达：{label}",
   "chat.bgResultMany": "{count} 个后台结果已送达",
@@ -584,6 +590,8 @@ export default {
   "chat.file.noData": "这个文件没有可显示的数据。",
   "app.loading": "正在载入应用…",
   "app.scriptError": "应用出错：{error}",
+  "app.errorAtLine": "第 {line} 行：{message}",
+  "app.errorTold": "生物也会看到这个错误。",
   "app.dismiss": "关闭",
   "app.sent": "应用已发送：{name}",
   "app.openLinkTitle": "打开应用中的链接？",
@@ -1199,7 +1207,10 @@ export default {
   "cluster.wizard.hostUrl": "主机 URL (ws://…)",
   "cluster.wizard.token": "配对令牌",
   "cluster.wizard.tokenPlaceholder": "粘贴新轮换的令牌",
-  "cluster.wizard.tokenHint": "令牌通过 TLS 传输 — 不要粘贴到聊天或提交到仓库。",
+  "cluster.wizard.tokenHint": "不要粘贴到聊天或提交到仓库。",
+  "cluster.wizard.encrypted": "这条连接有加密。",
+  "cluster.wizard.unencrypted":
+    "这条连接没有加密：中间网络上的其他人能读到令牌、对话和模型登录信息。在自己的网络或 VPN 里没有关系，其他情况请用 wss:// 地址。",
   "cluster.wizard.workerName": "Worker 名称",
   "cluster.wizard.command": "命令",
   "cluster.wizard.copy": "复制",

@@ -4,13 +4,13 @@
     <div ref="columnsEl" class="flex-1 min-w-0 min-h-0 flex" data-test="v2-columns">
       <section class="flex-1 min-w-0 min-h-0 flex flex-col" @pointerdown.capture="ctx.secondFocused.value = false" @focusin="ctx.secondFocused.value = false">
         <ColumnHead v-if="second.shown.value" :tab-key="ctx.chat.activeTab" :members-shown="second.roomForMembers.value ? null : membersOver" @members="membersOver = !membersOver" />
-        <div ref="columnHostEl" class="flex-1 min-h-0 relative" :style="[dockClearance, dockFloor]" data-test="v2-chat-column-host">
+        <div ref="columnHostEl" class="flex-1 min-h-0 relative" :style="dockFloor" :class="{ 'kt-v2-dock-row': dockFloor }" data-test="v2-chat-column-host">
           <ChatColumn ref="columnRef" :reserve-right="reserveForWidget" :strip="false">
             <template v-if="$slots.above" #above="scope"><slot name="above" v-bind="scope" /></template>
           </ChatColumn>
           <button v-if="activeChannel && !isCompact && !membersOpen && second.roomForMembers.value" class="kt-v2-float kt-v2-edge absolute top-3 right-4 z-20 h-8 px-2.5 rounded-lg border shadow-sm flex items-center gap-1.5 text-xs text-warm-600 dark:text-warm-300 hover:text-iolite" :title="t('members.show')" data-test="channel-members-show" @click="setMembersOpen(true)"><span class="i-carbon-user-multiple" />{{ t("room.members", { n: memberCount }) }}</button>
           <MembersPanel v-if="activeChannel && second.shown.value && !second.roomForMembers.value && membersOver" class="absolute inset-y-0 right-0 z-20 shadow-lg" :channel="activeChannel" @hide="membersOver = false" />
-          <div v-if="!isCompact" class="kt-v2-dock-stack absolute right-4 z-30 flex flex-col items-end gap-2 pointer-events-none" data-test="v2-dock-stack">
+          <div v-if="!isCompact" class="kt-v2-dock-stack absolute right-4 z-30 flex flex-col items-end gap-2 pointer-events-none" :class="{ 'kt-v2-dock-stack--open': ctx.widget.value }" data-test="v2-dock-stack">
             <div v-if="ctx.widget.value" class="pointer-events-auto"><WidgetFrame :id="ctx.widget.value" :key="ctx.widget.value" /></div>
             <div ref="dockEl" class="pointer-events-auto" data-test="v2-dock-slot"><Dock /></div>
           </div>
@@ -92,25 +92,29 @@ const columnsEl = ref(null)
 const second = useSecondColumn(ctx, { root: rootEl, rail: railRef, columns: columnsEl }, { phone: isCompact })
 // On wide screens an open widget takes its own lane, so it never covers the composer; beside a side view or a second conversation the column is too narrow for a lane.
 const reserveForWidget = computed(() => !!ctx.widget.value && isExpansive.value && !ctx.side.value && !second.shown.value)
-// The dock floats over the column's bottom-right; the transcript pads its tail past it.
 const columnHostEl = ref(null)
 const dockEl = ref(null)
-// The dock rests on the composer where it would cover it, so queued messages, a long draft or
-// attachments push it up instead of sliding under it. An open widget keeps the stack in place (in its
-// lane, or floating where a lift would push it off the top), and an empty chat centres the composer.
+// The dock stands in the margin beside the reading column. Where there is no margin it rests on the
+// composer, in a row the column keeps free of messages; an empty chat centres the composer.
 const columnRef = ref(null)
 const composerColumnEl = computed(() => {
   const column = columnRef.value
-  return column && !column.empty && !ctx.widget.value ? column.composerColumnEl : null
+  return column && !column.empty ? column.composerColumnEl : null
 })
 const dockFloor = useBottomFootprint(columnHostEl, composerColumnEl, "--kt-v2-dock-floor", { beside: dockEl })
-const dockClearance = useBottomFootprint(columnHostEl, dockEl, "--kt-dock-clearance", { moved: dockFloor })
 </script>
 
 <style scoped>
-/* 6rem above the column bottom, or 0.5rem above a composer it would cover, but never so high that
-   the dock's More menu (it opens upward, about 17.5rem with the pill) would leave the column. */
+/* 6rem above the column bottom, or on a composer it would cover, but never so high that the dock's
+   More menu (it opens upward, about 17.5rem with the pill) or an open widget would leave the column. */
 .kt-v2-dock-stack {
-  bottom: clamp(6rem, var(--kt-v2-dock-floor, 0px) + 0.5rem, 100% - 18rem);
+  bottom: min(var(--kt-v2-dock-floor, 5.75rem) + 0.25rem, 100% - 18rem);
+}
+.kt-v2-dock-stack--open {
+  bottom: min(var(--kt-v2-dock-floor, 5.75rem) + 0.25rem, 100% - 50vh - 3.5rem);
+}
+/* The dock's height with a little air above and below it. */
+.kt-v2-dock-row {
+  --kt-v2-dock-row: 2.75rem;
 }
 </style>

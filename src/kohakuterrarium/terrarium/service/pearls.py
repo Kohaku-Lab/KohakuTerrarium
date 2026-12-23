@@ -10,6 +10,9 @@ creature_pearls = deferred("kohakuterrarium.terrarium.creature.pearls:creature_p
 make_pearl = deferred("kohakuterrarium.terrarium.creature.pearls:make_pearl")
 pearl_content = deferred("kohakuterrarium.terrarium.creature.pearls:pearl_content")
 pearl_version = deferred("kohakuterrarium.terrarium.creature.pearls:pearl_version")
+report_page_errors = deferred(
+    "kohakuterrarium.terrarium.creature.pearls:report_page_errors"
+)
 restore_pearl = deferred("kohakuterrarium.terrarium.creature.pearls:restore_pearl")
 save_pearl = deferred("kohakuterrarium.terrarium.creature.pearls:save_pearl")
 
@@ -45,6 +48,15 @@ class PearlServiceProtocol(Protocol):
         based_on: str,
         content: str | None = None,
         title: str | None = None,
+    ) -> dict[str, Any]: ...
+
+    async def report_page_errors(
+        self,
+        creature_id: str,
+        *,
+        pearl_id: str,
+        version_id: str,
+        errors: list[dict[str, Any]],
     ) -> dict[str, Any]: ...
 
     async def make_pearl(
@@ -108,6 +120,18 @@ class LocalPearlServiceMixin:
             *self._pearl_source(creature_id), pearl_id, based_on, content, title
         )
 
+    async def report_page_errors(
+        self,
+        creature_id: str,
+        *,
+        pearl_id: str,
+        version_id: str,
+        errors: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        return await report_page_errors(
+            *self._pearl_source(creature_id), pearl_id, version_id, errors
+        )
+
     async def make_pearl(
         self,
         creature_id: str,
@@ -142,6 +166,9 @@ class RemotePearlServiceMixin:
     async def save_pearl(self, creature_id: str, **kwargs) -> dict[str, Any]:
         return await self._pearl_request("save_pearl", creature_id, kwargs)
 
+    async def report_page_errors(self, creature_id: str, **kwargs) -> dict[str, Any]:
+        return await self._pearl_request("report_page_errors", creature_id, kwargs)
+
     async def make_pearl(self, creature_id: str, **kwargs) -> dict[str, Any]:
         return await self._pearl_request("make_pearl", creature_id, kwargs)
 
@@ -173,6 +200,11 @@ class MultiNodePearlServiceMixin:
     async def save_pearl(self, creature_id: str, **kwargs) -> dict[str, Any]:
         return await self._route_per_creature(
             creature_id, lambda svc: svc.save_pearl(creature_id, **kwargs)
+        )
+
+    async def report_page_errors(self, creature_id: str, **kwargs) -> dict[str, Any]:
+        return await self._route_per_creature(
+            creature_id, lambda svc: svc.report_page_errors(creature_id, **kwargs)
         )
 
     async def make_pearl(self, creature_id: str, **kwargs) -> dict[str, Any]:

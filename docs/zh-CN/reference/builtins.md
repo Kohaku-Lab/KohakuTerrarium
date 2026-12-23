@@ -243,7 +243,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 [特权节点](../concepts/glossary.md#privileged-node--特权节点)则用在整张图上，其他特权
 节点除外。完整规则见
 [特权节点](../concepts/multi-agent/privileged-node.md#谁可以做什么)。其他机器上的成员
-也适用；离线的机器不会被变更。
+也适用。机器离线时，仍可移除它的成员和频道，等它回来就会执行；其他变更不会做。
 
 - **`send_channel`**：把消息广播到呼叫者已接线为 send 的频道。特权生物能在组的每一条
   频道上发送，包括只有其他机器上的生物在用的频道。
@@ -350,6 +350,9 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 Slash 命令位于 `src/kohakuterrarium/builtins/user_commands/`，作用于你正在对话的生物。插件与包会加入更多，
 例如 [`/goal`](../guides/goal.md)；[ktui](../guides/ktui.md#命令) 也有自己的命令。
+
+命令以网页界面的语言回答；在终端里则用电脑的语言（`LC_ALL`、`LC_MESSAGES`、`LANG`）：英文、繁体中文、
+简体中文、日文、德文或韩文。设置 `LC_ALL=en_US.UTF-8` 就会以英文回答。
 
 | 命令 | 别名 | 用途 |
 |---|---|---|

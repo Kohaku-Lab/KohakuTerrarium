@@ -3,6 +3,7 @@
 import uuid
 from pathlib import Path
 
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -83,15 +84,16 @@ class ForkCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         agent = context.agent
         if not agent or agent.session_store is None:
-            return UserCommandResult(error="No agent / session store in context.")
+            return UserCommandResult(error=say("No agent / session store in context."))
         event_id, name = _parse_args(args)
         store = agent.session_store
         if event_id is None:
             event_id = await store.run(_latest_event_id, store, agent.config.name)
             if event_id <= 0:
-                return UserCommandResult(error="No events to fork from.")
+                return UserCommandResult(error=say("No events to fork from."))
         target_path = _suggest_target_path(store.path, name)
         try:
             child_path = await store.run(
@@ -99,10 +101,11 @@ class ForkCommand(BaseUserCommand):
             )
         except Exception as e:
             logger.warning("Fork failed", error=str(e), exc_info=True)
-            return UserCommandResult(error=f"Fork failed: {e}")
+            return UserCommandResult(error=say("Fork failed: {error}", error=e))
         return UserCommandResult(
-            output=(
-                f"Forked at event {event_id} → {child_path}\n"
-                f"Resume with: kt resume {child_path}"
+            output=say(
+                "Forked at event {event} → {path}\nResume with: kt resume {path}",
+                event=event_id,
+                path=child_path,
             )
         )

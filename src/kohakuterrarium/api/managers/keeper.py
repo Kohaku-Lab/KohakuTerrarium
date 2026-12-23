@@ -18,6 +18,7 @@ from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.scopes import _user_session_dir
 from kohakuterrarium.api.auth.users import get_user_by_id, list_users
 from kohakuterrarium.api.deps import _session_dir, has_accounts, service_of
+from kohakuterrarium.api.managers.facts import server_facts
 from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
 from kohakuterrarium.utils.logging import get_logger
 
@@ -57,6 +58,7 @@ class Keeper:
         self._asked: dict[str, Any] = {}
         self._living: dict[str, int] = {}
         self._task: asyncio.Task | None = None
+        self._has_looked = False
         self._look = asyncio.Event()
         self._lock = asyncio.Lock()
 
@@ -71,6 +73,10 @@ class Keeper:
     def has_any(self) -> bool:
         """Whether somebody is there who will need this server again."""
         return any(self._living.values())
+
+    def may_have_any(self) -> bool:
+        """The same, and true until the first look has told."""
+        return not self._has_looked or self.has_any()
 
     async def stop(self) -> None:
         if self._task is not None:
@@ -92,7 +98,7 @@ class Keeper:
         if self._asked.get(name) is not service:
             async with self._lock:
                 await self._move_to(name, service)
-        account = await asyncio.to_thread(self._account, user)
+        account = await asyncio.to_thread(self._account, user, service)
         found = await ask_here(
             service, f"{self.KIND}.{operation}", account=account, **args
         )
@@ -133,6 +139,7 @@ class Keeper:
                 await self.tend()
             except Exception:  # noqa: BLE001 - the next look may do better
                 logger.exception("Looking after the managers failed", kind=self.KIND)
+            self._has_looked = True
             try:
                 await asyncio.wait_for(self._look.wait(), TEND_EVERY_S)
             except asyncio.TimeoutError:
@@ -170,12 +177,19 @@ class Keeper:
     def _folder(self, user: User | None) -> Path:
         return Path(_session_dir()) if user is None else _user_session_dir(user.id)
 
-    def _account(self, user: User | None) -> dict[str, Any]:
+    def _account(self, user: User | None, service: Any) -> dict[str, Any]:
         """What the operations have to know of an account."""
         if user is None:
-            return {"session_dir": str(self._folder(None)), "folders": None}
-        paths = self._paths_now(user.id)
+            return {
+                "session_dir": str(self._folder(None)),
+                "folders": None,
+                "server": server_facts(self._app, None, service),
+            }
+        with connection() as conn:
+            now = get_user_by_id(conn, user.id)
+        paths = self._paths_now(now)
         return {
+            "server": server_facts(self._app, now, service),
             "session_dir": str(self._folder(user)),
             "owner": str(user.id),
             "user_id": user.id,
@@ -183,10 +197,8 @@ class Keeper:
             "folders": None if paths.everything else paths.scope.given,
         }
 
-    def _paths_now(self, user_id: int) -> HostPaths:
+    def _paths_now(self, user: User | None) -> HostPaths:
         """What an account may name at present; its administrator can change it."""
-        with connection() as conn:
-            user = get_user_by_id(conn, user_id)
         if user is not None and user.role == "admin":
             return HostPaths(everything=True)
         return user_paths(self._app, user)

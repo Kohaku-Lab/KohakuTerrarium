@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 
 from kohakuterrarium.core.config.history import history_embedding
+from kohakuterrarium.session.search.torch_openmp import load_torch_openmp
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
 
@@ -67,6 +68,7 @@ class SentenceTransformerEmbedder(BaseEmbedder):
         dimensions: int | None = None,
         device: str = "cpu",
     ):
+        load_torch_openmp()
         try:
             from sentence_transformers import SentenceTransformer
         except ImportError:
@@ -227,6 +229,7 @@ def _detect_best_provider() -> str:
         return "model2vec"
     except ImportError:
         pass
+    load_torch_openmp()
     try:
         import sentence_transformers  # noqa: F401
 

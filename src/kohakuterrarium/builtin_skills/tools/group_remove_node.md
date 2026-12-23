@@ -22,9 +22,9 @@ Removes a creature and its edges from the graph.
   spawned it; the result names them under `handed_over`.
 - You remove your own team. A privileged creature removes any member that is
   not privileged.
-- A member on another machine is changed the same way. While that machine is
-  away nothing changes; the answer says since when. Its children on a machine
-  that is away are handed over when that is back.
+- A member on another machine is removed the same way. While that machine is
+  away it is gone for your team at once, and `later` says that it stops when the
+  machine is back. Children on such a machine are handed over then, too.
 - Refused when it would cut the group in two, unless you are privileged. Each
   side then gets its own session.
 - A stopped member can be started again, a removed one cannot.

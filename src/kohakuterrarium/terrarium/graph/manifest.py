@@ -1,7 +1,7 @@
 """Versioned reconstruction manifests for live Terrarium graphs."""
 
 from collections.abc import Iterable, Mapping
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, astuple, dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.config.load import AgentConfig
@@ -23,6 +23,7 @@ from kohakuterrarium.terrarium.creature.naming import (
 )
 from kohakuterrarium.terrarium.graph.ownership import parent_elsewhere
 from kohakuterrarium.terrarium.graph.topology import (
+    Attendance,
     ChannelInfo,
     GraphTopology,
     is_legacy_direct_channel,
@@ -77,6 +78,7 @@ class ManifestChannel:
     closed: bool = False
     # Its creator, when that one lives on another machine.
     creator_elsewhere: str | None = None
+    attendance: tuple[Attendance, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -195,6 +197,26 @@ def _parse_creature(value: object, index: int) -> ManifestCreature:
     )
 
 
+def _parse_attendance(value: object, field: str) -> tuple[Attendance, ...] | None:
+    if value is None:
+        return None
+    if not isinstance(value, (list, tuple)):
+        raise _error("expected an array", field)
+    lines = []
+    for line in value:
+        if not isinstance(line, (list, tuple)) or len(line) != 4:
+            raise _error("expected [creature_id, name, ts, joined]", field)
+        creature_id, name, ts, joined = line
+        if isinstance(ts, bool) or not isinstance(ts, (int, float)):
+            raise _error("expected a time", field)
+        lines.append(
+            Attendance(
+                _string(creature_id, field), _string(name, field), ts, bool(joined)
+            )
+        )
+    return tuple(lines)
+
+
 def _parse_channel(
     value: object, index: int, creature_names: set[str]
 ) -> ManifestChannel:
@@ -220,6 +242,7 @@ def _parse_channel(
         creator_elsewhere=_optional_string(
             data.get("creator_elsewhere"), f"{prefix}.creator_elsewhere"
         ),
+        attendance=_parse_attendance(data.get("attendance"), f"{prefix}.attendance"),
     )
 
 
@@ -233,6 +256,8 @@ def _channel_dict(channel: ManifestChannel) -> dict[str, Any]:
         out["closed"] = channel.closed
     if channel.creator_elsewhere is not None:
         out["creator_elsewhere"] = channel.creator_elsewhere
+    if channel.attendance is not None:
+        out["attendance"] = [list(astuple(line)) for line in channel.attendance]
     return out
 
 
@@ -566,6 +591,7 @@ def _saved_channel(channel: ChannelInfo, graph: GraphTopology) -> ManifestChanne
         creator=creator if creator in here else None,
         closed=channel.closed,
         creator_elsewhere=creator if creator not in graph.creature_ids else None,
+        attendance=channel.attendance,
     )
 
 
@@ -636,7 +662,18 @@ def with_creature_ids(manifest: GraphManifest, ids: Mapping[str, str]) -> GraphM
             for item in manifest.creatures
         ),
         channels=tuple(
-            replace(item, creator=ids.get(item.creator)) for item in manifest.channels
+            replace(
+                item,
+                creator=ids.get(item.creator),
+                attendance=item.attendance
+                and tuple(
+                    replace(
+                        line, creature_id=ids.get(line.creature_id, line.creature_id)
+                    )
+                    for line in item.attendance
+                ),
+            )
+            for item in manifest.channels
         ),
         listen=tuple((ids[cid], channel) for cid, channel in manifest.listen),
         send=tuple((ids[cid], channel) for cid, channel in manifest.send),

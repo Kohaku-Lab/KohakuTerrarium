@@ -4,17 +4,17 @@
       <NodeScope v-model="node" />
       <KButton class="ml-auto" size="sm" icon="i-carbon-renew" data-test="computer-reload" @click="look">{{ t("common.refresh") }}</KButton>
     </div>
-    <div v-if="error" class="kt-v2-b rounded-lg border border-coral/30 bg-coral/10 px-3 py-2 text-sm text-coral" role="alert">{{ error }}</div>
+    <div v-if="error" class="kt-v2-b rounded-lg border border-coral/30 bg-coral/10 px-3 py-2 text-sm text-coral-shadow dark:text-coral-light" role="alert">{{ error }}</div>
     <template v-if="settings">
-      <SettingsGroup :title="t('computer.places.title')" :description="t('computer.places.hint')">
+      <SettingsGroup data-place="computer-places" :title="t('computer.places.title')" :description="t('computer.places.hint')">
         <PlaceRow v-for="place in places" :key="place.id" :place="place" :busy="busy" @choose="choose(place, $event)" @set-up="setUp(place)" @clear="run(() => computerAPI.clear(node, place.id), true)" />
       </SettingsGroup>
-      <SettingsGroup :title="t('computer.new.title')" :description="t('computer.new.hint')">
+      <SettingsGroup data-place="computer-new" :title="t('computer.new.title')" :description="t('computer.new.hint')">
         <SettingsRow v-for="option in ['network', 'project_folder']" :key="option" :title="t(`computer.new.${option}`)" :hint="t(`computer.new.${option}.hint`)" inline>
           <el-switch :model-value="settings[option]" :disabled="busy" :aria-label="t(`computer.new.${option}`)" :data-option="option" @change="save({ [option]: $event })" />
         </SettingsRow>
       </SettingsGroup>
-      <SettingsGroup v-if="desks.length" :title="t('computer.desks.title')" :description="t('computer.desks.hint')" data-test="computer-desks">
+      <SettingsGroup data-place="computer-desks" v-if="desks.length" :title="t('computer.desks.title')" :description="t('computer.desks.hint')" data-test="computer-desks">
         <SettingsRow v-for="desk in desks" :key="`${desk.place}/${desk.id}`" :title="desk.creature" :hint="factsOf(desk)" :status="desk.running ? t('computer.desks.running') : ''" tone="ok" :data-desk="desk.id" inline>
           <template #detail>
             <div class="kt-text-caption mt-0.5 text-warm-500 truncate">{{ desk.about || t("computer.desks.unknown", { id: desk.session }) }}</div>
@@ -27,6 +27,7 @@
         </SettingsRow>
       </SettingsGroup>
     </template>
+    <LicenceDialog v-if="asking" :licences="asking.licences" @accept="acceptLicences" @close="asking = null" />
   </div>
 </template>
 
@@ -38,6 +39,7 @@ import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import NodeScope from "@/features/cluster/NodeScope.vue"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
+import LicenceDialog from "@/features/settings/computer/LicenceDialog.vue"
 import PlaceRow from "@/features/settings/computer/PlaceRow.vue"
 import { computerAPI } from "@/features/settings/computer/computerApi"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
@@ -54,6 +56,8 @@ const settings = ref(null)
 const desks = ref([])
 const error = ref("")
 const busy = ref(false)
+/** The place whose licences the user is reading, and these. */
+const asking = ref(null)
 let timer = 0
 let asked = 0
 
@@ -107,10 +111,38 @@ function choose(place, on) {
   return save({ places: on ? [...others, place.id] : others })
 }
 
-/** Setting a place up means that creatures shall use it. */
+/** Set a place up, after the user has read the licences it still needs. */
 async function setUp(place) {
+  const from = node.value
+  busy.value = true
+  let licences
+  try {
+    licences = place.licensed ? await computerAPI.licences(from, place.id) : []
+  } catch (err) {
+    error.value = apiErrorDetail(err)
+    return
+  } finally {
+    busy.value = false
+  }
+  if (from !== node.value) return
+  if (licences.length) asking.value = { place, licences }
+  else await begin(place, [])
+}
+
+async function acceptLicences() {
+  const { place, licences } = asking.value
+  asking.value = null
+  await begin(
+    place,
+    licences.map((licence) => licence.fingerprint),
+  )
+}
+
+/** Setting a place up means that creatures shall use it. */
+async function begin(place, accepted) {
+  error.value = ""
   if (!place.chosen) await choose(place, true)
-  if (!error.value) await run(() => computerAPI.setUp(node.value, place.id))
+  if (!error.value) await run(() => computerAPI.setUp(node.value, place.id, accepted))
 }
 
 async function removeDesk(desk) {
@@ -129,6 +161,7 @@ async function removeDesk(desk) {
 watch(node, () => {
   settings.value = null
   desks.value = []
+  asking.value = null
   look()
 })
 onMounted(look)

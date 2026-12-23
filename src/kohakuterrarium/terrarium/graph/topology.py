@@ -15,6 +15,16 @@ from kohakuterrarium.utils.ordered_set import OrderedSet
 
 
 @dataclass(frozen=True)
+class Attendance:
+    """One creature that joined or left a channel at ``ts``."""
+
+    creature_id: str
+    name: str
+    ts: float
+    joined: bool
+
+
+@dataclass(frozen=True)
 class ChannelInfo:
     """Static metadata about a channel.
 
@@ -31,6 +41,8 @@ class ChannelInfo:
     creator: str | None = None
     # Only the creator's line and privileged creatures add members to it.
     closed: bool = False
+    # Who joined and left, oldest first; None when nobody recorded it.
+    attendance: tuple[Attendance, ...] | None = None
 
 
 def direct_channel_description(creature_name: str) -> str:
@@ -286,6 +298,7 @@ def add_channel(
     direct: bool = False,
     creator: str | None = None,
     closed: bool | None = None,
+    attendance: tuple[Attendance, ...] | None = (),
 ) -> ChannelInfo:
     """Declare a channel inside a graph.  Channel names are
     graph-unique; declaring a channel that already exists is an error.
@@ -303,6 +316,7 @@ def add_channel(
         direct=direct,
         creator=creator,
         closed=direct if closed is None else closed,
+        attendance=attendance,
     )
     g.channels[name] = info
     return info

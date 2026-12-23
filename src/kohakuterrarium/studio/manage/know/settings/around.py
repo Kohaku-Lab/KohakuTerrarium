@@ -1,0 +1,204 @@
+"""What a person sets in other places than the settings page."""
+
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+from kohakuterrarium.packages.marketplace.marketplace import list_sources
+from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.studio.chat.record import ChatRecord
+from kohakuterrarium.studio.gems.record.folder import GemFolder
+from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
+from kohakuterrarium.studio.manage.know.settings.entry import (
+    NOT_KNOWN,
+    Entry,
+    Here,
+    counted,
+    is_set,
+)
+from kohakuterrarium.studio.persistence.session_index import get_session_index_default
+from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
+from kohakuterrarium.studio.symbionts.record import SymbiontFolder
+from kohakuterrarium.studio.symbionts.saved import saved_symbionts, symbionts_folder
+
+LINE = 200
+KINDS = {
+    "creatures": "creatures",
+    "terrariums": "teams",
+    "tools": "tools",
+    "plugins": "plugins",
+    "skills": "skills",
+    "llm_presets": "models",
+    "llm_backends": "providers",
+    "chat_apps": "chat apps",
+}
+
+
+def _packages(here: Here) -> str:
+    return counted([row["name"] for row in list_packages()]) or "none"
+
+
+def _what_packages_bring(here: Here) -> list[str]:
+    lines = []
+    for row in list_packages():
+        about = " ".join(str(row["description"] or "").split())[:LINE]
+        lines.append(f"{row['name']} {row['version']}: {about}")
+        for kind, word in KINDS.items():
+            names = [_name(one) for one in row.get(kind) or ()]
+            if names:
+                lines.append(f"  {word}: {counted(names, 20)}")
+    return lines
+
+
+def _name(one: Any) -> str:
+    return str(one.get("name") if isinstance(one, dict) else one)
+
+
+def _sources(here: Here) -> str:
+    hosts = [f"{one.alias} ({urlsplit(one.url).hostname})" for one in list_sources()]
+    return counted(hosts)
+
+
+def _gems_there(here: Here) -> list[tuple[str, Path]]:
+    folders = saved_gems(gems_folder(here.reach.session_dir))
+    found = [(GemFolder(path).load(), path) for path in folders]
+    return [(gem.name, path) for gem, path in found if gem is not None]
+
+
+def _gems(here: Here) -> str:
+    return counted([name for name, _ in _gems_there(here)]) or "none set up"
+
+
+def _links(here: Here) -> list[str]:
+    lines = []
+    for name, path in _gems_there(here):
+        record = ChatRecord.load(path / "chat" / "door.json")
+        for link in record.links:
+            places = [p.address for p in record.places if p.link == link.id]
+            state = f"; {'; '.join(link.problems)}" if link.problems else ""
+            bot = link.name or "a bot"
+            lines.append(
+                f"{link.app}: {bot} of {name}, {counted(places) or 'no place'}{state}"
+            )
+    return lines
+
+
+def _chat_apps(here: Here) -> str:
+    return counted(_links(here), 4) or "none connected"
+
+
+def _outside_agents(here: Here) -> str:
+    folders = saved_symbionts(symbionts_folder(here.reach.session_dir))
+    found = [SymbiontFolder(path).load() for path in folders]
+    return counted([one.name for one in found if one is not None]) or "none"
+
+
+def _sessions(here: Here) -> str:
+    folder = here.reach.session_dir
+    index = get_session_index_default(folder)
+    reconcile_guarded(folder, index, full_rescan=False)
+    return f"{index.list(limit=1).total} there, in {folder}"
+
+
+def _logins(here: Here) -> str:
+    accounts = here.server.get("accounts")
+    if accounts is None:
+        return NOT_KNOWN
+    said = f"accounts {accounts['mode']}"
+    if accounts["on"]:
+        said += f" ({accounts['count']}; new ones: {accounts['registration']})"
+    return (
+        f"{said}, host token {is_set(accounts['host_token'])}, "
+        f"admin token {is_set(accounts['admin_token'])}"
+    )
+
+
+def _server(here: Here) -> str:
+    return here.server.get("address") or NOT_KNOWN
+
+
+ENTRIES = (
+    Entry(
+        "packages",
+        "library/installed",
+        "Installed packages: creatures, tools, plugins and models of others.",
+        _packages,
+        "packages",
+        more=_what_packages_bring,
+        host=False,
+        words=("install", "extension", "plugin", "marketplace"),
+    ),
+    Entry(
+        "marketplaces",
+        "library/browse",
+        "Where the library finds packages to install.",
+        _sources,
+        "packages",
+        host=False,
+        words=("install", "library"),
+    ),
+    Entry(
+        "gems",
+        "gems",
+        "Creatures that wake by themselves and look after this KT.",
+        _gems,
+        "gems",
+        host=False,
+    ),
+    Entry(
+        "chat-apps",
+        "gems",
+        "Talking to a Gem from a chat app such as Discord.",
+        _chat_apps,
+        "gems",
+        more=_links,
+        host=False,
+        words=("discord", "telegram", "bot"),
+    ),
+    Entry(
+        "outside-agents",
+        "gems",
+        "Agents outside KT, such as Claude Code or Codex, that manage it.",
+        _outside_agents,
+        "symbionts",
+        host=False,
+        words=("claude code", "codex", "invite"),
+    ),
+    Entry(
+        "sessions",
+        "history",
+        "Saved sessions: go on with one, search, delete.",
+        _sessions,
+        "sessions",
+        host=False,
+        words=("history", "old", "resume", "export"),
+    ),
+    Entry(
+        "creatures",
+        "studio",
+        "Making and changing creatures of your own.",
+        lambda here: "kt_look at='catalog' lists all that can be started",
+        "creatures",
+        host=False,
+        words=("prompt", "own creature", "new creature"),
+    ),
+    Entry(
+        "logins",
+        "admin",
+        "Accounts, invitations and the tokens that protect this server.",
+        _logins,
+        "authentication",
+        words=("password", "user", "multi-user", "token"),
+        there=lambda here: here.server.get("accounts", {}).get("on", False),
+    ),
+    Entry(
+        "server",
+        "",
+        "The address and port of this server; set when it is started.",
+        _server,
+        "serving",
+        words=("port", "bind", "network"),
+    ),
+)
+
+__all__ = ["ENTRIES"]

@@ -11,8 +11,16 @@ export default {
     "gems.tell.chat": "A chat app, such as Discord",
     "gems.tell.chatLater": "You set this up right after it starts.",
     "gems.tell.whereHint": "Notifications need KT to be open or in the tray.",
-    "gems.stay.tray":
-      "Closing the window leaves KT in the tray, so your Gem goes on. You quit KT from the tray menu.",
+    "gems.tell.windowMarks":
+      "KT shows no notifications here. When a result comes, the icon of KT calls you.",
+    "gems.tell.onlyDiary": "KT shows no notifications here. You find results in the diary.",
+    "gems.stay.title": "When you close the window",
+    "gems.stay.tray": "KT stays in the tray, so your Gem goes on. You quit KT from the tray menu.",
+    "gems.stay.window":
+      "KT keeps running, so your Gem goes on. After the computer restarts, open KT once and it lives again.",
+    "gems.stay.quit": "Quit KT",
+    "gems.stay.askClose": "A Gem lives here, so KT goes on without the window. Close the window?",
+    "gems.stay.askQuit": "KT ends and your Gem sleeps until you open KT again. Quit?",
     "gems.stay.withComputer": "Start KT with the computer",
     "gems.stay.withComputerHint": "It starts in the tray, without a window.",
     "gems.tell.quiet": "Quiet hours",
@@ -64,7 +72,15 @@ export default {
     "gems.tell.chat": "聊天軟體，例如 Discord",
     "gems.tell.chatLater": "牠一開始，就接著設定這個。",
     "gems.tell.whereHint": "KT 要開著，或留在系統匣，才會跳出通知。",
-    "gems.stay.tray": "關閉視窗後，KT 會留在系統匣，Gem 會繼續活動。要結束 KT，請用系統匣選單。",
+    "gems.tell.windowMarks": "KT 在這裡不會跳出通知。有結果時，KT 的圖示會提醒你。",
+    "gems.tell.onlyDiary": "KT 在這裡不會跳出通知，結果請看日記。",
+    "gems.stay.title": "關閉視窗後",
+    "gems.stay.tray": "KT 會留在系統匣，Gem 會繼續活動。要結束 KT，請用系統匣選單。",
+    "gems.stay.window":
+      "KT 會繼續執行，Gem 也會繼續活動。電腦重新開機後，打開一次 KT，牠就會再醒來。",
+    "gems.stay.quit": "結束 KT",
+    "gems.stay.askClose": "這裡住著一隻 Gem，所以關閉視窗後 KT 會繼續執行。要關閉視窗嗎？",
+    "gems.stay.askQuit": "KT 會結束，Gem 會睡到你再次打開 KT。要結束嗎？",
     "gems.stay.withComputer": "電腦開機時一起啟動 KT",
     "gems.stay.withComputerHint": "會在系統匣中啟動，不開視窗。",
     "gems.tell.quiet": "安靜時間",
@@ -115,7 +131,14 @@ export default {
     "gems.tell.chat": "聊天软件，例如 Discord",
     "gems.tell.chatLater": "它一开始，就接着设置这个。",
     "gems.tell.whereHint": "KT 要开着，或留在系统托盘，才会跳出通知。",
-    "gems.stay.tray": "关闭窗口后，KT 会留在系统托盘，Gem 会继续活动。要退出 KT，请用托盘菜单。",
+    "gems.tell.windowMarks": "KT 在这里不会跳出通知。有结果时，KT 的图标会提醒你。",
+    "gems.tell.onlyDiary": "KT 在这里不会跳出通知，结果请看日记。",
+    "gems.stay.title": "关闭窗口后",
+    "gems.stay.tray": "KT 会留在系统托盘，Gem 会继续活动。要退出 KT，请用托盘菜单。",
+    "gems.stay.window": "KT 会继续运行，Gem 也会继续活动。电脑重启后，打开一次 KT，它就会再醒来。",
+    "gems.stay.quit": "退出 KT",
+    "gems.stay.askClose": "这里住着一只 Gem，所以关闭窗口后 KT 会继续运行。要关闭窗口吗？",
+    "gems.stay.askQuit": "KT 会退出，Gem 会睡到你再次打开 KT。要退出吗？",
     "gems.stay.withComputer": "电脑开机时一起启动 KT",
     "gems.stay.withComputerHint": "会在托盘中启动，不开窗口。",
     "gems.tell.quiet": "安静时间",
@@ -167,8 +190,18 @@ export default {
     "gems.tell.chatLater": "始めるとすぐに、この設定に進みます。",
     "gems.tell.whereHint":
       "通知を受け取るには、KT を開いたままにするか、トレイに常駐させておきます。",
+    "gems.tell.windowMarks":
+      "ここでは KT の通知は表示されません。結果が出ると、KT のアイコンが知らせます。",
+    "gems.tell.onlyDiary": "ここでは KT の通知は表示されません。結果は日記で確認できます。",
+    "gems.stay.title": "ウィンドウを閉じたあと",
     "gems.stay.tray":
-      "ウィンドウを閉じても KT はトレイに残り、Gem は活動を続けます。終了はトレイのメニューから行います。",
+      "KT はトレイに残り、Gem は活動を続けます。終了はトレイのメニューから行います。",
+    "gems.stay.window":
+      "KT は動き続け、Gem は活動を続けます。コンピューターを再起動したあとは、KT を一度開くとまた目を覚まします。",
+    "gems.stay.quit": "KT を終了",
+    "gems.stay.askClose":
+      "ここには Gem が住んでいるので、ウィンドウを閉じても KT は動き続けます。ウィンドウを閉じますか？",
+    "gems.stay.askQuit": "KT は終了し、次に KT を開くまで Gem は眠ります。終了しますか？",
     "gems.stay.withComputer": "コンピューターと一緒に KT を起動する",
     "gems.stay.withComputerHint": "ウィンドウを開かず、トレイで起動します。",
     "gems.tell.quiet": "通知を控える時間",
@@ -220,8 +253,17 @@ export default {
     "gems.tell.chat": "채팅 앱(예: Discord)",
     "gems.tell.chatLater": "시작하면 바로 이어서 설정합니다.",
     "gems.tell.whereHint": "알림을 받으려면 KT가 열려 있거나 트레이에 있어야 합니다.",
-    "gems.stay.tray":
-      "창을 닫아도 KT는 트레이에 남아 Gem이 계속 활동합니다. 종료는 트레이 메뉴에서 합니다.",
+    "gems.tell.windowMarks":
+      "여기서는 KT 알림이 표시되지 않습니다. 결과가 나오면 KT 아이콘이 알려 줍니다.",
+    "gems.tell.onlyDiary": "여기서는 KT 알림이 표시되지 않습니다. 결과는 일기에서 볼 수 있습니다.",
+    "gems.stay.title": "창을 닫은 뒤",
+    "gems.stay.tray": "KT는 트레이에 남아 Gem이 계속 활동합니다. 종료는 트레이 메뉴에서 합니다.",
+    "gems.stay.window":
+      "KT는 계속 실행되어 Gem이 활동을 이어 갑니다. 컴퓨터를 다시 시작한 뒤에는 KT를 한 번 열면 다시 깨어납니다.",
+    "gems.stay.quit": "KT 종료",
+    "gems.stay.askClose":
+      "여기에 Gem이 살고 있어서 창을 닫아도 KT는 계속 실행됩니다. 창을 닫을까요?",
+    "gems.stay.askQuit": "KT가 종료되고, 다시 KT를 열 때까지 Gem은 잠듭니다. 종료할까요?",
     "gems.stay.withComputer": "컴퓨터를 켤 때 KT도 시작",
     "gems.stay.withComputerHint": "창을 열지 않고 트레이에서 시작합니다.",
     "gems.tell.quiet": "방해 금지 시간",
@@ -274,8 +316,19 @@ export default {
     "gems.tell.chat": "Eine Chat-App wie Discord",
     "gems.tell.chatLater": "Das richtest du ein, sobald es gestartet ist.",
     "gems.tell.whereHint": "Für Benachrichtigungen muss KT offen sein oder im Infobereich laufen.",
+    "gems.tell.windowMarks":
+      "KT zeigt hier keine Benachrichtigungen. Gibt es ein Ergebnis, macht das Symbol von KT darauf aufmerksam.",
+    "gems.tell.onlyDiary":
+      "KT zeigt hier keine Benachrichtigungen. Ergebnisse findest du im Tagebuch.",
+    "gems.stay.title": "Wenn du das Fenster schließt",
     "gems.stay.tray":
-      "Beim Schließen des Fensters bleibt KT im Infobereich, damit dein Gem weiterlebt. Beenden kannst du KT über das Menü dort.",
+      "KT bleibt im Infobereich, damit dein Gem weiterlebt. Beenden kannst du KT über das Menü dort.",
+    "gems.stay.window":
+      "KT läuft weiter, und dein Gem lebt weiter. Nach einem Neustart des Computers öffne KT einmal, dann wacht es wieder auf.",
+    "gems.stay.quit": "KT beenden",
+    "gems.stay.askClose":
+      "Hier lebt ein Gem, deshalb läuft KT ohne Fenster weiter. Fenster schließen?",
+    "gems.stay.askQuit": "KT wird beendet und dein Gem schläft, bis du KT wieder öffnest. Beenden?",
     "gems.stay.withComputer": "KT mit dem Computer starten",
     "gems.stay.withComputerHint": "Es startet im Infobereich, ohne Fenster.",
     "gems.tell.quiet": "Ruhezeit",

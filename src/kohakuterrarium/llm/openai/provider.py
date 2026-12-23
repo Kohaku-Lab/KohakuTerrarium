@@ -5,6 +5,7 @@ Provide streaming and complete chat access to OpenAI-compatible endpoints.
 import asyncio
 from contextlib import aclosing
 from copy import deepcopy
+from functools import partial
 from typing import Any, AsyncIterator
 from uuid import uuid4
 
@@ -523,7 +524,10 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                         segments.append_tool_call_ref(pending_calls[slot]["id"], slot)
                         call = pending_calls[slot]
                         await progress.update(
-                            slot, call["name"], len(call["arguments"])
+                            slot,
+                            call["name"],
+                            len(call["arguments"]),
+                            partial(call.get, "arguments"),
                         )
 
                 # Stateful reasoning fields arrive through the SDK's untyped extra surface.

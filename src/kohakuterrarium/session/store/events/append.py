@@ -4,6 +4,7 @@ import time
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
+from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.session.store.events.branch_index import BranchIndex
 from kohakuterrarium.session.store.events.carried import is_carried
 from kohakuterrarium.session.store.events.key_index import EventKeyIndex
@@ -332,6 +333,9 @@ class EventAppendMixin:
         appended_to_point(self, agent, data)
 
         text = data.get("content") or data.get("output") or data.get("text") or ""
+        if event_type == CHANGED_EVENT:
+            # The text of a note is kept once, in its event.
+            text = ""
         if isinstance(text, str) and len(text) > 10 and not is_carried(data):
             self._flush.queue_fts(
                 text,

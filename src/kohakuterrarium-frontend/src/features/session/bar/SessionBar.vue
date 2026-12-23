@@ -1,22 +1,23 @@
 <template>
-  <header class="kt-v2-chrome shrink-0 h-11 flex items-end gap-3 px-3">
+  <header ref="barEl" class="kt-v2-chrome shrink-0 h-11 flex items-end gap-3 px-3">
     <div class="self-center flex items-center gap-2 min-w-0 max-w-56">
       <span class="w-3.5 shrink-0 flex justify-center text-sm"><CreatureMark :state="state" /></span>
-      <InlineName class="text-sm font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name" :value="name" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" />
+      <InlineName ref="nameEl" class="text-sm font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name" :value="name" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" />
     </div>
-    <TabSwitcher />
+    <TabSwitcher ref="tabsEl" :labels="roomy" />
     <div class="self-center flex-1 min-w-0 flex items-center gap-3 overflow-hidden text-xs text-warm-500" data-test="session-bar-items"><WaitingLine v-if="ctx.tab.value !== 'chat'" :asks="asks" class="max-w-80" @pick="answer" /><StatusItems side="left" /><span class="flex-1" /><StatusItems side="right" /></div>
     <button v-if="!away" class="self-center w-7 h-7 flex items-center justify-center rounded-md text-warm-500 hover:text-coral hover:bg-coral/10" :title="t('stop')" data-test="v2-stop" @click="$emit('stop')"><span class="i-carbon-stop-filled-alt" /></button>
   </header>
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, ref } from "vue"
 
 import CreatureMark from "@/design/CreatureMark.vue"
 import InlineName from "@/design/InlineName.vue"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import TabSwitcher from "@/features/session/bar/TabSwitcher.vue"
+import { useTabRoom } from "@/features/session/bar/useTabRoom"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { creatureState, isSessionBusy } from "@/features/session/model/sessionModel"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
@@ -42,4 +43,8 @@ const status = computed(() => ctx.instance.value?.status)
 const away = computed(() => status.value === "away")
 const state = computed(() => (asks.value.length ? "waiting" : creatureState(STATUSES.has(status.value) ? status.value : "stopped", isSessionBusy(ctx.chat))))
 const name = sessionTitle.name
+const barEl = ref(null)
+const nameEl = ref(null)
+const tabsEl = ref(null)
+const roomy = useTabRoom({ bar: barEl, name: computed(() => nameEl.value?.$el), tabs: computed(() => tabsEl.value?.$el) })
 </script>

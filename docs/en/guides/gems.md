@@ -72,7 +72,7 @@ lets it sleep until the next morning.
 ## What it can do
 
 A Gem has five tools for the whole KT: `kt_look` (what runs, what is saved, what
-waits for an answer), `kt_start` (start or continue a session), `kt_send` (write
+waits for an answer, the documentation and the settings), `kt_start` (start or continue a session), `kt_send` (write
 to a creature, a channel or you), `kt_change` (interrupt, stop, end, rename, add
 creatures, channels and wires), and `kt_work` (its list and its next time).
 Besides them it has the tools of the creature it is made from.
@@ -86,6 +86,16 @@ sees nor answers them.
 Changes it thought of itself go to a branch `gem/<name>`. This is an instruction
 in its prompt, not a lock.
 
+## Ask it about KT
+
+"How do I add a model?", "Why does everything ask me first?", "Use this from my
+phone": a Gem looks it up in the documentation of your version, sees what is set
+at the moment, and answers with both. Where you set something, it gives a link that
+opens the settings at that very place; in ktui and in chat apps it names the place.
+Keys, tokens and passwords it only knows as set or not set.
+
+An [agent from outside](symbionts.md#the-whole-kt) that manages the whole KT does the same.
+
 ## How it tells you
 
 What a Gem found out always stands in its diary. While KT is open or in the tray, a
@@ -96,6 +106,10 @@ last step of the setup and in the settings of the Gem, and so are the chat apps.
 In the installed desktop app, closing the window leaves KT in the tray as long as a Gem
 lives there. The setup also offers to start KT with the computer; later that is
 **Start at login** in [Settings → Desktop](desktop-app.md#tray-and-attention).
+
+With `kt app`, closing the window leaves KT running without a tray icon. Open it again
+with `kt app`, end it with **Quit KT** in the settings of the Gem or with
+`kt app --quit`.
 
 ## In Discord
 

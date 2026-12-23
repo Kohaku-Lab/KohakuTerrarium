@@ -9,6 +9,8 @@ import time
 from pathlib import Path
 
 from kohakuterrarium.cli.shims import refresh_installed_shims
+from kohakuterrarium.serving.desktop.shell_process import ShellProcess
+from kohakuterrarium.serving.desktop.stay.server import StayingServer
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.serving.web import (
     WEB_DIST_DIR,
@@ -23,12 +25,9 @@ from kohakuterrarium.utils.logging import (
     get_logger,
     set_level,
 )
-from kohakuterrarium.utils.process_identity import identity, match
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
 logger = get_logger(__name__)
-
-_PARENT_POLL_SECONDS = 1.0
 
 
 def _publish_state(path: Path, **fields) -> None:
@@ -47,20 +46,18 @@ def _publish_state(path: Path, **fields) -> None:
         raise
 
 
-class _Parent:
-    """The desktop shell this server belongs to."""
+class _BoundServer:
+    """A server that ends with its shell, or when the shell writes so."""
 
-    def __init__(self, pid: int) -> None:
-        self._pid = pid
-        self._identity = identity(pid)
-        self._next_look = 0.0
+    def __init__(self, path: Path, port: int, shell: ShellProcess) -> None:
+        self._shell = shell
+        _publish_state(path, status="ready", port=port)
 
-    def has_ended(self) -> bool:
-        """Whether the shell is gone, also when another program has its process id."""
-        if self._pid <= 0 or time.monotonic() < self._next_look:
-            return False
-        self._next_look = time.monotonic() + _PARENT_POLL_SECONDS
-        return match(self._pid, self._identity, None).ended
+    def has_to_end(self, state: dict) -> bool:
+        return state.get("status") == "shutdown" or self._shell.has_ended()
+
+    def end(self) -> None:
+        """The shell deletes the state file."""
 
 
 def _join_server(server, timeout: float = 5.0) -> None:
@@ -128,19 +125,24 @@ def run_server_child(
     parent_pid: int = 0,
     *,
     source: bool = False,
+    stays: bool = False,
 ) -> int:
-    """Start a desktop server child and publish its ready or error state."""
-    parent = _Parent(parent_pid)
+    """Start a desktop server child and publish its ready or error state.
+
+    With ``stays`` it goes on without its shell while a Gem lives in it.
+    """
+    shell = ShellProcess(parent_pid)
     try:
         server, actual_port = start_desktop_server(port, log_level, source=source)
-        _publish_state(state_path, status="ready", port=actual_port)
+        life = (
+            StayingServer(server.config.app, state_path, actual_port, shell)
+            if stays
+            else _BoundServer(state_path, actual_port, shell)
+        )
         if not source:
             _refresh_shims()
         mark_startup("desktop_server_ready", surface="desktop", port=actual_port)
         while not server.should_exit:
-            if parent.has_ended():
-                server.should_exit = True
-                break
             thread = getattr(server, "_kt_thread", None)
             if thread is not None and not thread.is_alive():
                 _publish_state(
@@ -153,11 +155,12 @@ def run_server_child(
                 state = json.loads(state_path.read_text(encoding="utf-8"))
             except (FileNotFoundError, json.JSONDecodeError, OSError):
                 state = {}
-            if state.get("status") == "shutdown":
+            if life.has_to_end(state):
                 server.should_exit = True
                 break
             time.sleep(0.2)
         _join_server(server)
+        life.end()
         return 0
     except (Exception, SystemExit) as exc:
         logger.exception("Desktop server startup failed")
@@ -185,6 +188,7 @@ def main() -> int:
     )
     parser.add_argument("--state-path", type=Path, required=True)
     parser.add_argument("--parent-pid", type=int, default=0)
+    parser.add_argument("--stays", action="store_true")
     args = parser.parse_args()
     return run_server_child(
         args.port,
@@ -192,6 +196,7 @@ def main() -> int:
         args.state_path,
         parent_pid=args.parent_pid,
         source=args.source,
+        stays=args.stays,
     )
 
 

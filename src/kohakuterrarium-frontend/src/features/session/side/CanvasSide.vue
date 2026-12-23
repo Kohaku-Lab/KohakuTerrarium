@@ -10,6 +10,7 @@
       </button>
       <span v-else class="canvas-title-text px-2">{{ v2t("side.canvas.title") }}</span>
       <button v-if="version" type="button" class="canvas-version" :class="{ 'canvas-version-old': older }" :aria-expanded="menu === 'versions'" data-test="canvas-versions" @click="toggle('versions')">{{ t("pearl.version", { n: version.number }) }}</button>
+      <span v-if="active?.draft" class="canvas-draft" data-test="canvas-draft">{{ t("pearl.writing", { size: formatBytes(active.draft.chars) }) }}</span>
       <span class="flex-1" />
       <button v-if="canPoint" type="button" class="canvas-btn canvas-point" :class="{ 'canvas-btn-on': pointing }" :title="t('pearl.point.title')" :aria-label="t('pearl.point.title')" :aria-pressed="pointing" data-test="canvas-point" @click="togglePointing">
         <span class="i-carbon-touch-1" /><span class="canvas-point-text">{{ t("pearl.point.title") }}</span>
@@ -34,6 +35,7 @@
     <div v-else class="flex-1 min-h-0">
       <PearlEditor v-if="editing" :key="active.key" :pearl="active.pearl" />
       <PearlViewer v-else-if="active.pearl" :key="active.key" ref="viewer" :pearl="active.pearl" :version="version" :tab="canvas.tabOf(active.pearl.creature)" :source="source" :compare="comparing && older" :pointing="pointing" @pointed="pointed" />
+      <DraftViewer v-else-if="active.draft" :key="`${active.key}:${active.draft.index}`" :draft="active.draft" />
       <ArtifactViewer v-else :key="active.key" ref="viewer" :artifact="active.local" :source="source" />
     </div>
   </div>
@@ -42,10 +44,12 @@
 <script setup>
 import { onBeforeUnmount, onMounted } from "vue"
 
+import { formatBytes } from "@/features/chat/composer/chatAttachments"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import ArtifactViewer from "@/features/session/side/canvas/ArtifactViewer.vue"
 import CanvasLists from "@/features/session/side/canvas/CanvasLists.vue"
+import DraftViewer from "@/features/session/side/canvas/DraftViewer.vue"
 import PearlEditor from "@/features/session/side/canvas/PearlEditor.vue"
 import PearlNotice from "@/features/session/side/canvas/PearlNotice.vue"
 import PointingBar from "@/features/session/side/canvas/PointingBar.vue"
@@ -121,6 +125,13 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true))
   padding: 0 0.5rem;
   border-radius: 0.375rem;
   color: var(--color-text-muted, #7a7570);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.canvas-draft {
+  flex: none;
+  padding: 0 0.5rem;
+  color: var(--kg-ink-amber);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }

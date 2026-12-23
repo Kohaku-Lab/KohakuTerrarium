@@ -11,7 +11,7 @@
           <h3 class="kt-text-body font-medium text-warm-800 dark:text-warm-100">
             {{ say(finding, "title") }}<span v-if="finding.node" class="ml-2 chip-iolite">{{ finding.node }}</span>
           </h3>
-          <p class="kt-text-caption mt-0.5 text-warm-500 dark:text-warm-400">{{ say(finding, "meaning") }}</p>
+          <p class="kt-text-caption mt-0.5 text-warm-500">{{ say(finding, "meaning") }}</p>
           <ul v-if="finding.items.length" class="mt-2 flex flex-col gap-1">
             <li v-for="item in shownItems(finding)" :key="item.device || `${item.creature}/${item.label}`" class="flex items-center gap-2 min-h-7 kt-text-caption text-warm-700 dark:text-warm-200">
               <span class="min-w-0 truncate font-mono">{{ item.label }}</span>
@@ -43,6 +43,7 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { openSessionScope } from "@/features/attention/attentionNavigation"
 import { auditAPI } from "@/features/settings/audit/auditApi"
+import { guideLanguage, guideUrl } from "@/platform/links/guide"
 import { openExternal } from "@/platform/links/openLinks"
 import { useI18n } from "@/platform/i18n/i18n"
 import { remoteAccessAPI } from "@/features/settings/remote/api"
@@ -56,7 +57,6 @@ defineProps({
 const FEW = 6
 const QUIET = "bg-warm-300 dark:bg-warm-600"
 const DOTS = { others: "bg-coral", owner: "bg-amber", note: QUIET, chosen: QUIET }
-const GUIDES = "https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs"
 // The section about unencrypted lines, by the name its heading has in each language.
 const ENCRYPTION = {
   en: "encryption-between-the-machines",
@@ -84,9 +84,8 @@ function say(finding, part) {
 }
 
 function openGuide(page, sections) {
-  const language = ["zh-CN", "zh-TW"].includes(locale.value) ? locale.value : "en"
-  const anchor = sections ? `#${sections[language]}` : ""
-  openExternal(`${GUIDES}/${language}/guides/${page}.md${anchor}`)
+  const anchor = sections ? `#${sections[guideLanguage(locale.value)]}` : ""
+  openExternal(guideUrl(page, locale.value) + anchor)
 }
 
 async function inviteOnly() {

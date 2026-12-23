@@ -71,6 +71,7 @@ class TestAddChannel:
             "direct": False,
             "creator": None,
             "closed": False,
+            "attendance": [],
         }
 
     async def test_passthrough(self):

@@ -10,6 +10,7 @@ from typing import Any
 
 import yaml
 
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.core.agent.tools.enablement import switch_tool, tool_switch_state
 from kohakuterrarium.core.agent.tools.options import agent_tool_inventory
@@ -36,46 +37,49 @@ class ModuleCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         agent = context.agent
         if agent is None:
-            return UserCommandResult(error="No agent context.")
+            return UserCommandResult(error=say("No agent context."))
 
         try:
             tokens = shlex.split(args or "")
         except ValueError as exc:
-            return UserCommandResult(error=f"Failed to parse arguments: {exc}")
+            return UserCommandResult(
+                error=say("Failed to parse arguments: {error}", error=exc)
+            )
 
         sub = tokens[0].lower() if tokens else "list"
         rest = tokens[1:]
 
         match sub:
             case "list" | "":
-                return UserCommandResult(output=_render_list(agent, rest))
+                return UserCommandResult(output=_render_list(say, agent, rest))
             case "show":
                 if not rest:
-                    return UserCommandResult(error="Usage: /module show <name>")
-                m, err = _resolve_or_error(agent, rest[0])
+                    return UserCommandResult(error=say.usage("/module show <name>"))
+                m, err = _resolve_or_error(say, agent, rest[0])
                 if err:
                     return UserCommandResult(error=err)
-                return UserCommandResult(output=_render_show_module(m))
+                return UserCommandResult(output=_render_show_module(say, m))
             case "enable":
-                return await _do_toggle(agent, rest, want=True)
+                return await _do_toggle(say, agent, rest, want=True)
             case "disable":
-                return await _do_toggle(agent, rest, want=False)
+                return await _do_toggle(say, agent, rest, want=False)
             case "toggle":
-                return await _do_toggle(agent, rest, want=None)
+                return await _do_toggle(say, agent, rest, want=None)
             case "set":
-                return _do_set(agent, rest)
+                return _do_set(say, agent, rest)
             case "edit":
-                return _do_edit(agent, rest)
+                return _do_edit(say, agent, rest)
             case "reset":
-                return _do_reset(agent, rest)
+                return _do_reset(say, agent, rest)
             case _:
                 return UserCommandResult(
-                    error=(
-                        f"Unknown subcommand: {sub!r}. "
-                        "Try /module (list / show / enable / disable / "
-                        "toggle / set / edit / reset)."
+                    error=say(
+                        "Unknown subcommand: {name!r}. Try /module (list / show / "
+                        "enable / disable / toggle / set / edit / reset).",
+                        name=sub,
                     )
                 )
 
@@ -155,7 +159,9 @@ def _inventory_tools(agent: Any) -> list[dict[str, Any]]:
     ]
 
 
-def _resolve_or_error(agent: Any, ref: str) -> tuple[dict[str, Any] | None, str | None]:
+def _resolve_or_error(
+    say: Say, agent: Any, ref: str
+) -> tuple[dict[str, Any] | None, str | None]:
     """Resolve a module reference, returning either its record or an error."""
     inv = _inventory(agent)
     if "/" in ref:
@@ -163,14 +169,16 @@ def _resolve_or_error(agent: Any, ref: str) -> tuple[dict[str, Any] | None, str 
         for m in inv:
             if m["type"] == type_part and m["name"] == name_part:
                 return m, None
-        return None, f"Module not found: {ref!r}"
+        return None, say("Module not found: {name!r}", name=ref)
     matches = [m for m in inv if m["name"] == ref]
     if not matches:
-        return None, f"Module not found: {ref!r}"
+        return None, say("Module not found: {name!r}", name=ref)
     if len(matches) > 1:
         types = ", ".join(f"{m['type']}/{ref}" for m in matches)
-        return None, (
-            f"Ambiguous: {ref!r} matches multiple types. " f"Use one of: {types}"
+        return None, say(
+            "Ambiguous: {name!r} matches multiple types. Use one of: {types}",
+            name=ref,
+            types=types,
         )
     return matches[0], None
 
@@ -188,13 +196,13 @@ def _sort_key(m: dict[str, Any]) -> tuple[int, str]:
     return (50 if p is None else int(p), m["name"])
 
 
-def _render_list(agent: Any, rest: list[str]) -> str:
+def _render_list(say: Say, agent: Any, rest: list[str]) -> str:
     inv = _inventory(agent)
     if rest:
         type_filter = rest[0]
         inv = [m for m in inv if m["type"] == type_filter]
     if not inv:
-        return "No configurable modules."
+        return say("No configurable modules.")
 
     # Plugin priority order matches execution order; native tools remain alphabetical.
     out: list[str] = []
@@ -203,34 +211,42 @@ def _render_list(agent: Any, rest: list[str]) -> str:
     tools = [m for m in inv if m["type"] == "tool"]
 
     if plugins:
-        out.append("Plugins")
+        out.append(say("Plugins"))
         for label, want in (("Enabled", True), ("Disabled", False)):
             group = sorted((m for m in plugins if m["enabled"] is want), key=_sort_key)
             if not group:
                 continue
-            out.append(f"  {label}:")
+            out.append(f"  {say(label)}:")
             for m in group:
-                out.append(_format_row(m))
+                out.append(_format_row(say, m))
 
     if native_tools:
         if plugins:
             out.append("")
-        out.append("Native tools")
+        out.append(say("Native tools"))
         for m in sorted(native_tools, key=_sort_key):
-            out.append(_format_row(m))
+            out.append(_format_row(say, m))
 
     if tools:
         if plugins or native_tools:
             out.append("")
-        out.append("Tools")
+        out.append(say("Tools"))
         for m in sorted(tools, key=_sort_key):
-            out.append(_format_row(m))
+            out.append(_format_row(say, m))
 
     out.append("")
-    out.append("Edit: /module show <name>  ·  /module set <name> <key> <value>")
+    out.append(
+        say(
+            "Edit: {commands}",
+            commands="/module show <name>  ·  /module set <name> <key> <value>",
+        )
+    )
     if native_tools or tools:
         out.append(
-            "Turn a tool off / on: /module disable <tool>  ·  /module enable <tool>"
+            say(
+                "Turn a tool off / on: {commands}",
+                commands="/module disable <tool>  ·  /module enable <tool>",
+            )
         )
     return "\n".join(out)
 
@@ -240,13 +256,13 @@ def _origin_label(m: dict[str, Any]) -> str:
     return origin.get("label", "") if isinstance(origin, dict) else ""
 
 
-def _format_row(m: dict[str, Any]) -> str:
+def _format_row(say: Say, m: dict[str, Any]) -> str:
     glyph = _status_glyph(m)
     name = m["name"]
     pr = m.get("priority")
     pr_part = f"p{pr}" if pr is not None else "  "
     n_opts = len(m.get("schema") or {})
-    opts_part = f"{n_opts} opt" if n_opts else "      "
+    opts_part = say("{n} opt", n=n_opts) if n_opts else "      "
     row = f"    {glyph} {name:<24} {pr_part:>4}  {opts_part}"
     origin = _origin_label(m)
     if origin:
@@ -254,27 +270,27 @@ def _format_row(m: dict[str, Any]) -> str:
     return row.rstrip()
 
 
-def _render_show_module(m: dict[str, Any]) -> str:
+def _render_show_module(say: Say, m: dict[str, Any]) -> str:
     schema = m.get("schema") or {}
     options = m.get("options") or {}
 
     out: list[str] = [f"{m['type']}/{m['name']}"]
     if m.get("priority") is not None:
-        out[-1] += f"  (priority {m['priority']})"
+        out[-1] += "  " + say("(priority {n})", n=m["priority"])
     if m["enabled"] is not None:
-        out[-1] += f"  [{'enabled' if m['enabled'] else 'disabled'}]"
+        out[-1] += f"  [{say('enabled' if m['enabled'] else 'disabled')}]"
     if _origin_label(m):
-        out.append(f"  from {_origin_label(m)}")
+        out.append("  " + say("from {origin}", origin=_origin_label(m)))
     if m.get("description"):
         out.append(f"  {m['description']}")
 
     if not schema:
         out.append("")
-        out.append("  No runtime-mutable options.")
+        out.append("  " + say("No runtime-mutable options."))
         return "\n".join(out)
 
     out.append("")
-    out.append("  Options:")
+    out.append("  " + say("Options:"))
     for key, spec in schema.items():
         spec = spec or {}
         kind = spec.get("type", "string")
@@ -286,62 +302,71 @@ def _render_show_module(m: dict[str, Any]) -> str:
         if spec.get("doc"):
             out.append(f"      {spec['doc']}")
         for value, reason in (spec.get("disabled_values") or {}).items():
-            out.append(f"      unavailable: {value} — {reason}")
+            out.append(
+                "      "
+                + say("unavailable: {value} — {reason}", value=value, reason=reason)
+            )
 
     out.append("")
     out.append(
-        f"  Edit: /module set {m['name']} <key> <value>  "
-        f"·  /module edit {m['name']}"
+        "  "
+        + say(
+            "Edit: {commands}",
+            commands=f"/module set {m['name']} <key> <value>  ·  /module edit {m['name']}",
+        )
     )
     return "\n".join(out)
 
 
 async def _do_toggle(
-    agent: Any, rest: list[str], *, want: bool | None
+    say: Say, agent: Any, rest: list[str], *, want: bool | None
 ) -> UserCommandResult:
     if not rest:
         verb = "enable" if want is True else "disable" if want is False else "toggle"
-        return UserCommandResult(error=f"Usage: /module {verb} <name>")
-    m, err = _resolve_or_error(agent, rest[0])
+        return UserCommandResult(error=say.usage(f"/module {verb} <name>"))
+    m, err = _resolve_or_error(say, agent, rest[0])
     if err:
         return UserCommandResult(error=err)
     if m["type"] in ("tool", "native_tool"):
-        return _toggle_tool(agent, m, want)
+        return _toggle_tool(say, agent, m, want)
     mgr = agent.plugins
     name = m["name"]
     is_on = mgr.is_enabled(name)
     target = (not is_on) if want is None else want
     if target:
         if not mgr.enable(name):
-            return UserCommandResult(error=f"Plugin not found: {name}")
+            return UserCommandResult(error=say("Plugin not found: {name}", name=name))
         await mgr.load_pending()
-        return UserCommandResult(output=f"Plugin {name!r} enabled.")
+        return UserCommandResult(output=say("Plugin '{name}' enabled.", name=name))
     if not mgr.disable(name):
-        return UserCommandResult(error=f"Plugin not found: {name}")
-    return UserCommandResult(output=f"Plugin {name!r} disabled.")
+        return UserCommandResult(error=say("Plugin not found: {name}", name=name))
+    return UserCommandResult(output=say("Plugin '{name}' disabled.", name=name))
 
 
-def _toggle_tool(agent: Any, m: dict[str, Any], want: bool | None) -> UserCommandResult:
+def _toggle_tool(
+    say: Say, agent: Any, m: dict[str, Any], want: bool | None
+) -> UserCommandResult:
     try:
         result = switch_tool(
             agent, m["name"], want, provider_native=m["type"] == "native_tool"
         )
     except NotFoundError as exc:
         return UserCommandResult(error=str(exc))
-    state = "on" if result["enabled"] else "off"
-    lines = [f"Tool {m['name']!r} turned {state}."]
+    on = result["enabled"]
+    turned = "Tool '{name}' turned on." if on else "Tool '{name}' turned off."
+    lines = [say(turned, name=m["name"])]
     if result["warning"]:
         lines.append(result["warning"])
     return UserCommandResult(output="\n".join(lines))
 
 
-def _do_set(agent: Any, rest: list[str]) -> UserCommandResult:
+def _do_set(say: Say, agent: Any, rest: list[str]) -> UserCommandResult:
     if len(rest) < 3:
-        return UserCommandResult(error="Usage: /module set <name> <key> <value>")
+        return UserCommandResult(error=say.usage("/module set <name> <key> <value>"))
     name_ref, key, *value_tokens = rest
     raw = " ".join(value_tokens)
     parsed = _parse_value(raw)
-    m, err = _resolve_or_error(agent, name_ref)
+    m, err = _resolve_or_error(say, agent, name_ref)
     if err:
         return UserCommandResult(error=err)
     try:
@@ -353,12 +378,12 @@ def _do_set(agent: Any, rest: list[str]) -> UserCommandResult:
     )
 
 
-def _do_reset(agent: Any, rest: list[str]) -> UserCommandResult:
+def _do_reset(say: Say, agent: Any, rest: list[str]) -> UserCommandResult:
     if not rest:
-        return UserCommandResult(error="Usage: /module reset <name> [<key>]")
+        return UserCommandResult(error=say.usage("/module reset <name> [<key>]"))
     name_ref = rest[0]
     key = rest[1] if len(rest) > 1 else None
-    m, err = _resolve_or_error(agent, name_ref)
+    m, err = _resolve_or_error(say, agent, name_ref)
     if err:
         return UserCommandResult(error=err)
     if key is None:
@@ -372,28 +397,37 @@ def _do_reset(agent: Any, rest: list[str]) -> UserCommandResult:
             except (KeyError, ValueError) as exc:
                 return UserCommandResult(error=str(exc))
             return UserCommandResult(
-                output=f"Reset all options on plugin/{m['name']} to defaults."
+                output=say(
+                    "Reset all options on {name} to defaults.",
+                    name=f"plugin/{m['name']}",
+                )
             )
         helper_name = (
             "native_tool_options" if m["type"] == "native_tool" else "tool_options"
         )
         helper = getattr(agent, helper_name, None)
         if helper is None:
-            return UserCommandResult(error=f"No {helper_name} helper.")
+            return UserCommandResult(error=say("No {name} helper.", name=helper_name))
         helper.set(m["name"], {})
         return UserCommandResult(
-            output=f"Cleared overrides on {m['type']}/{m['name']}."
+            output=say("Cleared overrides on {name}.", name=f"{m['type']}/{m['name']}")
         )
 
     schema = m.get("schema") or {}
     if key not in schema:
         return UserCommandResult(
-            error=f"Unknown option {key!r} for {m['type']}/{m['name']}."
+            error=say(
+                "Unknown option {key!r} for {name}.",
+                key=key,
+                name=f"{m['type']}/{m['name']}",
+            )
         )
     if m["type"] == "tool":
         helper = getattr(agent, "tool_options", None)
         if helper is None:
-            return UserCommandResult(error="No tool_options helper.")
+            return UserCommandResult(
+                error=say("No {name} helper.", name="tool_options")
+            )
         try:
             applied = helper.set(m["name"], {key: None})
         except (KeyError, ValueError) as exc:
@@ -401,7 +435,7 @@ def _do_reset(agent: Any, rest: list[str]) -> UserCommandResult:
         return UserCommandResult(
             output=(
                 f"{m['type']}/{m['name']}.{key} = {applied.get(key)!r}  "
-                "(config baseline)"
+                + say("(config baseline)")
             )
         )
     default = (schema[key] or {}).get("default")
@@ -410,25 +444,28 @@ def _do_reset(agent: Any, rest: list[str]) -> UserCommandResult:
     except (KeyError, ValueError) as exc:
         return UserCommandResult(error=str(exc))
     return UserCommandResult(
-        output=f"{m['type']}/{m['name']}.{key} = {default!r}  (default)"
+        output=f"{m['type']}/{m['name']}.{key} = {default!r}  " + say("(default)")
     )
 
 
-def _do_edit(agent: Any, rest: list[str]) -> UserCommandResult:
+def _do_edit(say: Say, agent: Any, rest: list[str]) -> UserCommandResult:
     if not rest:
-        return UserCommandResult(error="Usage: /module edit <name>")
-    m, err = _resolve_or_error(agent, rest[0])
+        return UserCommandResult(error=say.usage("/module edit <name>"))
+    m, err = _resolve_or_error(say, agent, rest[0])
     if err:
         return UserCommandResult(error=err)
     schema = m.get("schema") or {}
     if not schema:
         return UserCommandResult(
-            output=f"{m['type']}/{m['name']} has no runtime-mutable options."
+            output=say(
+                "{name} has no runtime-mutable options.",
+                name=f"{m['type']}/{m['name']}",
+            )
         )
     editor = _resolve_editor()
     if not editor:
         return UserCommandResult(
-            error=(
+            error=say(
                 "No $EDITOR / $VISUAL set. "
                 "Use /module set <name> <key> <value> for individual edits."
             )
@@ -438,17 +475,19 @@ def _do_edit(agent: Any, rest: list[str]) -> UserCommandResult:
     except RuntimeError as exc:
         return UserCommandResult(error=str(exc))
     if edited is None:
-        return UserCommandResult(output="Edit cancelled (file unchanged).")
+        return UserCommandResult(output=say("Edit cancelled (file unchanged)."))
     try:
         applied = _apply_options(agent, m, edited)
     except (KeyError, ValueError) as exc:
         return UserCommandResult(
-            error=f"Validation failed: {exc}. (No changes applied.)"
+            error=say("Validation failed: {error}. (No changes applied.)", error=exc)
         )
     return UserCommandResult(
-        output=(
-            f"Saved {m['type']}/{m['name']} options. "
-            f"({len(applied)} key{'s' if len(applied) != 1 else ''} active.)"
+        output=say.many(
+            len(applied),
+            "Saved {name} options. ({n} key active.)",
+            "Saved {name} options. ({n} keys active.)",
+            name=f"{m['type']}/{m['name']}",
         )
     )
 

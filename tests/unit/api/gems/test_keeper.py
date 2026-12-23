@@ -18,6 +18,7 @@ from kohakuterrarium.api.auth.host_paths import creature_limits
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user, set_folders
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.gems.keeper import GemKeeper
 from kohakuterrarium.studio.gems.ops import hosts
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.persistence.session_index import close_session_index
@@ -58,7 +59,13 @@ def _wakes(client, gem="ruby"):
 
 def _keepers(client):
     """Who keeps the open conversations, the same as History says."""
-    opened = client.get("/api/sessions/open").json()
+    opened = []
+
+    def named():
+        opened[:] = client.get("/api/sessions/open").json()
+        return all(row["saved_name"] for row in opened)
+
+    _until(named)
     saved = client.get("/api/sessions?refresh=true").json()["sessions"]
     names = {row["saved_name"]: row["kept_by"] for row in opened}
     assert names == {row["name"]: row["kept_by"] for row in saved}
@@ -73,6 +80,9 @@ def test_a_gem_over_http_and_after_a_restart(folder):
     with TestClient(create_app()) as client:
         keeper = client.app.state.gem_keeper
         assert client.get(GEMS).json() == [] and not keeper.has_any()
+        # Unknown until it has looked; then nobody is there.
+        assert GemKeeper(client.app).may_have_any()
+        _until(lambda: not keeper.may_have_any())
         offer = client.get(f"{GEMS}/options").json()
         assert offer["defaults"]["rhythm"] == "day" and offer["everywhere"] is True
         assert client.post(GEMS, json={"name": ""}).status_code == 400

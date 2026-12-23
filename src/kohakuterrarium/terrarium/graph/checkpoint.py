@@ -1,6 +1,7 @@
 """Serialized graph-manifest checkpoint boundaries."""
 
 import asyncio
+import time
 import weakref
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
@@ -12,6 +13,7 @@ from kohakuterrarium.errors import (
 
 import kohakuterrarium.terrarium.graph.manifest as _manifest
 import kohakuterrarium.terrarium.graph.snapshot as _topo_snap
+from kohakuterrarium.terrarium.graph.attendance import record_attendance
 from kohakuterrarium.terrarium.session.observers import ObservingSessionStores
 from kohakuterrarium.terrarium.session.successor import (
     publish_successors,
@@ -53,6 +55,15 @@ def suppress(engine: "Terrarium") -> "Iterator[None]":
             _suppression[engine] = remaining
         else:
             _suppression.pop(engine, None)
+
+
+def note_attendance(engine: "Terrarium", ts: float) -> None:
+    """Record who joined and left the channels; a compound mutation is one change."""
+    if _suppression.get(engine, 0):
+        return
+    names = {cid: creature.name for cid, creature in engine._creatures.items()}
+    for graph in engine._topology.graphs.values():
+        record_attendance(graph, names, ts)
 
 
 async def preflight_add(
@@ -102,6 +113,7 @@ async def checkpoint(engine: "Terrarium", graph_id: str) -> bool:
     if _suppression.get(engine, 0):
         dirty_graphs(engine).add(graph_id)
         return False
+    note_attendance(engine, time.time())
     try:
         return await _save(engine, graph_id)
     finally:

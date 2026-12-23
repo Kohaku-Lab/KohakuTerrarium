@@ -142,3 +142,22 @@ async def test_a_lost_desktop_stays_off_until_somebody_starts_it(place, session)
         async with asyncio.timeout(5):
             while client.pictures() == seen:
                 await asyncio.sleep(0.005)
+
+
+async def test_a_turned_screen_is_shown_in_its_new_size(session, place):
+    await session.look()
+    async with opened(session) as client:
+        await client.until(state(size=[400, 300]))
+        place.desktop.image = place.desktop.image.rotate(90, expand=True)
+        await client.until(state(size=[300, 400]))
+
+
+async def test_closing_a_second_panel_takes_nothing_from_the_first(session, place):
+    await session.look()
+    async with opened(session) as computer:
+        computer.say(type="take")
+        await computer.until(state(holder="user"))
+        async with opened(session) as phone:
+            await phone.until(state(holder="user"))
+        assert session.control.holder == control.USER
+    assert session.control.holder == control.CREATURE
