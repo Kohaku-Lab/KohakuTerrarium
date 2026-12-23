@@ -1,0 +1,130 @@
+"""The managers of an account live beside its engine; a server asks them by operations.
+
+Every operation takes ``account``, which is the :class:`Reach` as plain data: its
+``folders`` are a :attr:`FolderScope.given`, None when every path may be named. The
+answer comes with the number of managers that are there.
+"""
+
+import asyncio
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Any, Protocol
+from weakref import WeakKeyDictionary
+
+from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.utils.file.scope import FolderScope
+
+
+class Host(Protocol):
+    """The managers of one kind in one engine."""
+
+    def living(self) -> Sequence[Any]:
+        """Those who are there now."""
+
+    async def start(self) -> None: ...
+
+    async def stop(self) -> None: ...
+
+    async def tend(self) -> None:
+        """Bring in who was saved and is not there yet."""
+
+
+Operation = Callable[..., Awaitable[Any]]
+
+
+class _Place:
+    """The host in one engine, and what its account may name at present."""
+
+    def __init__(self) -> None:
+        self.host: Host | None = None
+        self.lock = asyncio.Lock()
+        self._folders: Mapping[str, Any] | None = None
+        self._scope: FolderScope | None = None
+
+    async def reach(self, account: Mapping[str, Any]) -> Reach:
+        """The reach of an account; ``refuses`` follows the folders named last."""
+        about = dict(account)
+        folders = about.pop("folders")
+        if folders != self._folders:
+            self._folders = folders
+            self._scope = None
+            if folders is not None:
+                self._scope = await asyncio.to_thread(lambda: FolderScope(**folders))
+        session_dir = Path(about.pop("session_dir"))
+        return Reach(session_dir=session_dir, refuses=self._refuses, **about)
+
+    def _refuses(self, path: str) -> bool:
+        return self._scope is not None and bool(self._scope.refusal(path))
+
+
+class Hosts:
+    """The hosts of one kind, one in each engine of this process.
+
+    ``make`` gives a host that has not started, from the service and the reach. The
+    operations are ``<kind>.<name>``; every kind has ``tend`` and ``stop``.
+    """
+
+    _kinds: list["Hosts"] = []
+
+    def __init__(self, kind: str, make: Callable[[Any, Reach], Host]) -> None:
+        self._kind = kind
+        self._make = make
+        self._places: WeakKeyDictionary[Any, _Place] = WeakKeyDictionary()
+        self._kinds.append(self)
+        node_op(f"{kind}.stop")(self._stop)
+        self.op("tend")(_tend)
+
+    async def _host_in(self, service: Any, account: Mapping[str, Any]) -> Host:
+        place = self._places.setdefault(service.engine, _Place())
+        async with place.lock:
+            reach = await place.reach(account)
+            if place.host is None:
+                host = self._make(service, reach)
+                await host.start()
+                place.host = host
+            return place.host
+
+    def op(self, name: str) -> Callable[[Operation], Operation]:
+        """Offer ``async (host, **args)`` as an operation."""
+
+        def register(run: Operation) -> Operation:
+            async def ask(
+                service: Any, *, account: Mapping[str, Any], **args: Any
+            ) -> dict[str, Any]:
+                host = await self._host_in(service, account)
+                answer = await run(host, **args)
+                return {"answer": answer, "living": len(host.living())}
+
+            # The registry tells two operations of the same name apart by these.
+            ask.__module__, ask.__qualname__ = run.__module__, run.__qualname__
+            node_op(f"{self._kind}.{name}")(ask)
+            return run
+
+        return register
+
+    async def _stop(self, service: Any) -> None:
+        await self.stop(service.engine)
+
+    async def stop(self, engine: Any) -> None:
+        """Stop the host in ``engine``; another process may go on with its managers."""
+        place = self._places.pop(engine, None)
+        if place is None:
+            return
+        async with place.lock:
+            host, place.host = place.host, None
+            if host is not None:
+                await host.stop()
+
+    @classmethod
+    async def stop_all(cls, engine: Any) -> None:
+        """Stop the hosts of every kind in ``engine``."""
+        for hosts in cls._kinds:
+            await hosts.stop(engine)
+
+
+async def _tend(host: Host) -> None:
+    await host.tend()
+
+
+__all__ = ["Host", "Hosts", "Operation"]

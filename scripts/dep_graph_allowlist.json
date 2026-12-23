@@ -388,5 +388,11 @@
     "function": "before_show",
     "target": "kohakuterrarium.serving.desktop.titlebar",
     "reason": "WinForms types are available only after the optional Windows pywebview backend has initialized on its UI thread."
+  },
+  {
+    "file": "src/kohakuterrarium/studio/node/owners.py",
+    "function": "_as_plain_data",
+    "target": "fastapi.encoders",
+    "reason": "A node process starts without the web framework; only a page of a plugin needs its encoder, so it is loaded at the first call."
   }
 ]

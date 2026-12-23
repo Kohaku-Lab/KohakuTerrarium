@@ -362,7 +362,8 @@ async def resolve_home(
 async def creatures_in(service: Any, graph_ids: Collection[str]) -> list[CreatureInfo]:
     """The creatures of these graphs; workers are asked only for graphs of theirs."""
     here = all(is_here(service, graph_id=graph_id) for graph_id in graph_ids)
-    found = await (service.local if here else service).list_creatures()
+    asked = service.service_for(service.node_id) if here else service
+    found = await asked.list_creatures()
     return [creature for creature in found if creature.graph_id in graph_ids]
 
 

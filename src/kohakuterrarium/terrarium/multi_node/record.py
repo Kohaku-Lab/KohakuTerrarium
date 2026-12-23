@@ -184,6 +184,12 @@ class HostRecord:
                     self.awaited |= ended
                     self.unheard |= self._bridges(service, link)
 
+    def own_node_ended(self, service: "MultiNodeTerrariumService") -> None:
+        """Note the channels nobody passes on since the process of this computer ended."""
+        for link in service._cluster_links:
+            if any(node == HOST_NODE for node, _graph in link):
+                self.unheard |= self._bridges(service, link)
+
     def _bridges(self, service: "MultiNodeTerrariumService", link: Link) -> set[Bridge]:
         """The channels that pass between the two graphs of a link."""
         ends = tuple(link)

@@ -56,6 +56,13 @@ async def add_owner(service: Any, *, name: str, owner: str) -> None:
     await store.run(add_owners, store, [owner])
 
 
+@node_op("sessions.note_team")
+async def note_team(service: Any, *, name: str, members: list[Any]) -> None:
+    """Save which sessions, on which machines, are a team with this one."""
+    _, store = require_open_store(service.engine, name)
+    await store.run(store.meta.update, {"cluster_members": members})
+
+
 @node_op("sessions.fork")
 async def fork_session(
     service: Any,

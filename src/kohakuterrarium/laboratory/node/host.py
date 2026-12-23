@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
+from typing import Any
 
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.membership import MembershipEvent
@@ -23,6 +24,7 @@ from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.routing import is_starting, may_return
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -38,12 +40,14 @@ class HostNode:
 
     It works without a running loop until :meth:`open`; workers can join after that.
     Two of them share nothing: not a route, a channel, a name or a copy of a session.
-    ``on_join`` runs for each worker that joins, until it leaves.
+    ``on_join`` runs for each worker that joins, until it leaves. ``engine`` is None
+    in :class:`~kohakuterrarium.laboratory.node.apart.node.ApartNode`, whose creatures
+    run in another process.
     """
 
     def __init__(
         self,
-        engine: Terrarium,
+        engine: Terrarium | None,
         session_dir: str | Path,
         *,
         version: str = "",
@@ -67,19 +71,22 @@ class HostNode:
         self.service.messages.keep_on(self._shelf.line("typed"))
         self.record.saved_owner = self.mirror.owner_of
         self.record.saved_title = self.mirror.title_of
-        self._senders = (
-            TerrariumBroadcastAdapter(engine, self.laboratory),
-            self._output_wires(),
-            TerrariumGroupAdapter(engine, self.laboratory),
-        )
-        self._adapters = (
+        # What creatures here send to other machines.
+        self._senders: tuple[Any, ...] = ()
+        wires = self._output_wires()
+        self._adapters: tuple[Any, ...] = (
             StudioIdentityAdapter(self.laboratory),
             StudioCatalogAdapter(self.laboratory, is_host=True),
             TerrariumGroupHostAdapter(self.service.group, self.laboratory),
             TeamNotesEar(self.laboratory, self.service.team_sync.wake),
-            TeamNotesLink(engine, self.laboratory),
-            *self._senders,
+            wires,
         )
+        if engine is not None:
+            channels = TerrariumBroadcastAdapter(engine, self.laboratory)
+            group = TerrariumGroupAdapter(engine, self.laboratory)
+            notes = TeamNotesLink(engine, self.laboratory)
+            self._senders = (channels, wires, group)
+            self._adapters += (channels, group, notes)
         self._on_join = on_join
         self._membership: asyncio.Task | None = None
         self._stopped = False
@@ -101,6 +108,25 @@ class HostNode:
     def has_workers(self) -> bool:
         """Whether a worker is connected, or was and may come back."""
         return bool(self.service.connected_nodes() or self.record.left)
+
+    def has_creatures(self) -> bool:
+        """Whether creatures run on this computer."""
+        return bool(self.engine.list_creatures())
+
+    async def begin(self) -> None:
+        """Have the creatures run, and their group prompts be up to date, from now on."""
+        self.engine._runtime_prompt.attach()
+
+    @property
+    def is_limited(self) -> bool:
+        """Whether the creatures were made for a limited account."""
+        return self.engine.limits is not None
+
+    def set_rights(self, host_resources: bool, limits: Limits | None) -> None:
+        """Change what the creatures may use, also for those that run."""
+        self.engine.set_host_resources(host_resources)
+        if limits is not None or self.engine.limits is not None:
+            self.engine.set_limits(limits)
 
     async def open(self) -> HostEngine:
         """Let workers join from now on, and return what they join."""
@@ -128,12 +154,15 @@ class HostNode:
             await asyncio.gather(self._membership, return_exceptions=True)
         for close in (self.mirror.close, *(one.detach for one in self._adapters)):
             _try_to(close)
-        for stop in (self.service.shutdown, self.laboratory.stop):
+        for stop in (self.service.shutdown, self._stop_creatures, self.laboratory.stop):
             try:
                 await stop()
             except Exception:
                 logger.exception("a part of the node did not stop")
         self._shelf.close()
+
+    async def _stop_creatures(self) -> None:
+        """Stop what runs the creatures, where the service has not done that."""
 
 
 async def follow_workers(

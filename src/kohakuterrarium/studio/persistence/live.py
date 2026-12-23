@@ -5,12 +5,23 @@ open store alone knows the latest. Nodes on other machines write elsewhere; of
 their sessions this machine has mirrored files.
 """
 
+import asyncio
+from dataclasses import dataclass, field
 from typing import Any
+from weakref import WeakKeyDictionary
 
 from kohakuterrarium.studio.node import operations
+from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.studio.node.sessions.open_store import SessionNotLiveError
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 operations.load()
+
+# How long a list waits for a node process whose sessions it knows, and otherwise.
+KNOWN_SECONDS = 0.1
+NEW_SECONDS = 3.0
 
 
 def files_node(service: Any) -> str | None:
@@ -30,12 +41,42 @@ async def ask_live(service: Any, operation: str, name: str, **args: Any) -> Any:
     return await service.node_call(operation, {"name": name, **args}, node=node)
 
 
+@dataclass
+class _LastFacts:
+    """What a node process said last of its sessions, and the question under way."""
+
+    facts: dict[str, dict[str, Any]] = field(default_factory=dict)
+    asking: asyncio.Task | None = None
+
+
+_last_facts: WeakKeyDictionary[Any, _LastFacts] = WeakKeyDictionary()
+
+
 async def live_facts(service: Any) -> dict[str, dict[str, Any]]:
-    """``sessions.live_facts`` of that node; nothing when there is none."""
+    """``sessions.live_facts`` of that node; nothing when there is none.
+
+    A node process that is busy, starts again or is stopped holds up no list: then it
+    is what it said last.
+    """
     node = files_node(service)
     if node is None:
         return {}
-    return await service.node_call("sessions.live_facts", node=node)
+    directory = directory_of(service)
+    if directory is None:
+        return await service.node_call("sessions.live_facts", node=node)
+    last = _last_facts.setdefault(service, _LastFacts())
+    if last.asking is None or last.asking.done():
+        last.asking = asyncio.create_task(_ask_for_facts(service, node, last))
+    known = directory.graphs.keys() <= last.facts.keys()
+    await asyncio.wait({last.asking}, timeout=KNOWN_SECONDS if known else NEW_SECONDS)
+    return last.facts
+
+
+async def _ask_for_facts(service: Any, node: str, last: _LastFacts) -> None:
+    try:
+        last.facts = await service.node_call("sessions.live_facts", node=node)
+    except Exception as exc:
+        logger.debug("the node did not say what its sessions are", error=str(exc))
 
 
 __all__ = ["SessionNotLiveError", "ask_live", "files_node", "live_facts"]

@@ -134,15 +134,13 @@ class Scopes:
         retired: HostNode | None = None
         with self._lock:
             live = self._nodes.get(key)
-            if limited and live is not None and live.engine.limits is None:
+            if limited and live is not None and not live.is_limited:
                 retired, live = self._take_locked(key), None
             if live is not None:
                 # Moved to the end, so that the order breaks a tie of the clock.
                 del self._last_used[key]
                 self._last_used[key] = self._monotonic()
-                live.engine.set_host_resources(host_resources)
-                if limits is not None or live.engine.limits is not None:
-                    live.engine.set_limits(limits)
+                live.set_rights(host_resources, limits)
                 return live
             if retired is None and len(self._nodes) >= self._max_active:
                 retired = self._take_oldest_idle_locked()
@@ -175,7 +173,7 @@ class Scopes:
         if self._rights_resolver is not None:
             node.service.messages.renew = partial(self._rights_resolver, user_id)
         if self.loop is not None and self.loop.is_running():
-            self.loop.call_soon_threadsafe(node.engine._runtime_prompt.attach)
+            asyncio.run_coroutine_threadsafe(node.begin(), self.loop)
         return node
 
     def _stop(self, node: HostNode) -> None:
@@ -232,12 +230,12 @@ class Scopes:
         return True
 
     def evict_others(self, keep: Any) -> list[int | None]:
-        """Stop every node but the one with the engine ``keep``; returns their accounts.
+        """Stop every node but the one of the service ``keep``; returns their accounts.
 
         They start again with the settings of that time.
         """
         with self._lock:
-            keys = [key for key, one in self._nodes.items() if one.engine is not keep]
+            keys = [key for key, one in self._nodes.items() if one.service is not keep]
             nodes = [self._take_locked(key) for key in keys]
         for node in nodes:
             self._stop(node)
@@ -250,6 +248,11 @@ class Scopes:
         for node in nodes:
             await node.stop()
         return len(nodes)
+
+    def live_services(self) -> list[Any]:
+        """The services of the nodes that run now."""
+        with self._lock:
+            return [node.service for node in self._nodes.values()]
 
     def live_user_ids(self) -> list[int | None]:
         """The accounts that have a node now."""
@@ -268,7 +271,7 @@ class Scopes:
         idle = [
             key
             for key in self._last_used
-            if not self._nodes[key].engine.list_creatures()
+            if not self._nodes[key].has_creatures()
             and not self._nodes[key].has_workers()
         ]
         if not idle:

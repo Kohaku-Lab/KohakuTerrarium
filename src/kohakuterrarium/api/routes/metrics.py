@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.serving.process_metrics import get_aggregator
+from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
@@ -39,8 +40,11 @@ async def read_metrics(service: TerrariumService) -> dict[str, Any]:
     Session lookups use ``TerrariumService`` so counts aggregate across workers
     in lab-host mode.
     """
-    aggregator = get_aggregator()
-    snapshot = aggregator.snapshot()
+    if directory_of(service) is None:
+        snapshot = get_aggregator().snapshot()
+    else:
+        # The creatures count in their own process.
+        snapshot = await ask_here(service, "node.metrics")
     gauges = await run_in_io_executor(_session_gauges, service)
     connections = await service.node_call_each("creatures.mcp_connections", timeout=1.0)
     gauges["mcp_servers_connected"] = sum(connections.values())

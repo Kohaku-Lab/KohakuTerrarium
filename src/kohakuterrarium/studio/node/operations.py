@@ -2,8 +2,9 @@
 
 from types import ModuleType
 
-from kohakuterrarium.studio.node import audit, memory, owners
-from kohakuterrarium.studio.node.attach import chat, file_watch, terminal
+from kohakuterrarium.studio.gems import ops as gems
+from kohakuterrarium.studio.node import audit, memory, owners, process, rights
+from kohakuterrarium.studio.node.attach import chat, events, file_watch, terminal
 from kohakuterrarium.studio.node.creature import runtime
 from kohakuterrarium.studio.node.files import actions as file_actions
 from kohakuterrarium.studio.node.sessions import (
@@ -19,16 +20,25 @@ from kohakuterrarium.studio.node.sessions import (
     start,
     stopping,
 )
+from kohakuterrarium.studio.persistence import resume
+from kohakuterrarium.studio.sessions.live import after_start
+from kohakuterrarium.studio.symbionts import ops as symbionts
+from kohakuterrarium.studio.setup.tutorial import ops as tutorial
 from kohakuterrarium.terrarium.multi_node.group import node as group_parts
 
 _MODULES: tuple[ModuleType, ...] = (
     audit,
     chat,
+    events,
     file_watch,
     terminal,
     file_actions,
     memory,
     owners,
+    process,
+    rights,
+    gems,
+    symbionts,
     deleting,
     editing,
     facts,
@@ -42,6 +52,9 @@ _MODULES: tuple[ModuleType, ...] = (
     stopping,
     runtime,
     group_parts,
+    after_start,
+    resume,
+    tutorial,
 )
 
 
