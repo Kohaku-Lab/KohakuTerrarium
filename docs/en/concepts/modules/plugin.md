@@ -90,7 +90,7 @@ was modified after generation.
 loads config-declared plugins on agent start; package-declared plugins
 are discoverable via `kohaku.yaml`.
 
-Two newer extension points live alongside the hook surface:
+Two further extension points live alongside the hooks:
 
 - **Controller commands.** Plugins and packages can register custom
   `##name##` commands into the controller namespace.
