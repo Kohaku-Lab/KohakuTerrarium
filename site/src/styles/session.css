@@ -24,6 +24,17 @@
   opacity: 0.34;
 }
 
+/* On the dark ground the same share of a colour is harder to see. */
+:root[data-theme="dark"] .ahead {
+  opacity: 0.62;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ahead {
+    opacity: 0.62;
+  }
+}
+
 .tide {
   fill: color-mix(in oklab, var(--kg-mark-aquamarine) 13%, transparent);
 }

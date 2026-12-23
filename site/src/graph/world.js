@@ -445,7 +445,7 @@ export class World {
       seen.add(key)
       if (!this.groups.has(key)) this.groups.set(key, { tag: this.groupName ? div('w-group', this.html) : null, out: svg('path', 'g-out', this.gGlass), rim: svg('path', 'g-rim', this.gRim), in: svg('path', 'g-in', this.gRim) })
       const g = this.groups.get(key)
-      const [outer, inner] = glass(prims, [0, -6], this.cell, this.glassPad * 2)
+      const [outer, inner] = glass(prims, [0, -Math.min(6, this.glassPad / 4)], this.cell, this.glassPad * 2)
       g.out.setAttribute('d', outer)
       g.rim.setAttribute('d', outer)
       whole += outer
