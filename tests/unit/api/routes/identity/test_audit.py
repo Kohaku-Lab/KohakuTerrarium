@@ -17,6 +17,13 @@ from kohakuterrarium.api.routes.identity.audit import login_findings
 from kohakuterrarium.studio.setup import approvals
 
 
+class _Device:
+    id = place = added_at = used_at = "x"
+
+    def __init__(self, name):
+        self.name = name
+
+
 def _ids(*args):
     return [finding.id for finding in login_findings(*args)]
 
@@ -35,6 +42,26 @@ def test_a_reachable_server_is_open_until_every_request_needs_a_login(host):
     assert _ids(AuthConfig(multi_user="optional"), host) == ["reach.no_login"]
     assert _ids(AuthConfig(multi_user="required"), host) == []
     assert _ids(AuthConfig(host_token="t"), host) == []
+
+
+def test_answering_the_internet_without_a_login_is_open_unless_one_is_needed():
+    off = {"refuse_public_without_login": False}
+    assert _ids(AuthConfig(**off), "127.0.0.1") == ["reach.public_allowed"]
+    assert _ids(AuthConfig(host_token="t", **off), "127.0.0.1") == []
+
+
+def test_an_open_tunnel_is_shown_and_its_devices_are_only_counted(host):
+    with host() as client:
+        remote = client.app.state.remote_access
+        ids = [f["id"] for f in client.get("/api/audit").json()["findings"]]
+        assert "reach.tunnel" not in ids
+        remote._state, remote._origin = "open", "https://a.example"
+        remote.devices.all = lambda: [_Device("iPhone")]
+        answer = client.get("/api/audit")
+        (tunnel,) = [f for f in answer.json()["findings"] if f["id"] == "reach.tunnel"]
+        assert (tunnel["level"], tunnel["fix"]) == ("owner", "remote")
+        assert tunnel["values"] == {"address": "https://a.example", "devices": "1"}
+        assert "iPhone" not in answer.text
 
 
 def test_open_registration_counts_only_with_accounts():

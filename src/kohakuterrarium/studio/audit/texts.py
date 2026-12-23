@@ -6,6 +6,16 @@ TEXTS: dict[str, tuple[str, str]] = {
         "It listens on {address}. Anyone who can reach this address can run "
         "commands on this computer.",
     ),
+    "reach.tunnel": (
+        "A tunnel is open: this computer can be reached from the internet",
+        "At {address} only paired devices get in ({devices} so far). Each of them can "
+        "do what you can do here, the terminal too.",
+    ),
+    "reach.public_allowed": (
+        "Requests from the internet are answered without a login",
+        "refuse_public_without_login is off. If a tunnel or a proxy leads here, "
+        "anyone who finds its address can run commands on this computer.",
+    ),
     "accounts.open_registration": (
         "Anyone who can open the page can make an account",
         "Registration is open. With an invitation link you decide who joins.",

@@ -10,8 +10,14 @@ vi.mock("@/utils/externalLinks", async (original) => ({
   openExternal: vi.fn(),
 }))
 
+vi.mock("@/stores/settingsNav", async (original) => ({
+  ...(await original()),
+  openSettingsSection: vi.fn(),
+}))
+
 import { useAuditStore } from "@/stores/audit"
 import { useAuthStore } from "@/stores/auth"
+import { openSettingsSection } from "@/stores/settingsNav"
 import { useTabsStore } from "@/stores/tabs"
 import { auditAPI } from "@/utils/auditApi"
 import { openExternal } from "@/utils/externalLinks"
@@ -125,6 +131,16 @@ describe("AuditSection", () => {
     expect(list.findAll("li")).toHaveLength(8)
     await list.get("[data-fix]").trigger("click")
     expect(tabs.activeId).toBe("catalog")
+  })
+
+  it("names the tunnel's address and leads to the page that closes it", async () => {
+    const values = { address: "https://a.example", devices: "2" }
+    const page = await show([finding("reach.tunnel", { fix: "remote", values })])
+    const tunnel = row(page, "reach.tunnel")
+    expect(tunnel.text()).toContain("https://a.example only paired devices get in (2 so far)")
+    await tunnel.get("[data-fix]").trigger("click")
+    expect(openSettingsSection).toHaveBeenCalledWith("remote")
+    expect(auditAPI.read).toHaveBeenCalledTimes(1)
   })
 
   it("counts as the look that clears the number", async () => {

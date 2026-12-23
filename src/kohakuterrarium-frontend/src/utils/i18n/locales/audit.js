@@ -11,6 +11,7 @@ export default {
     "audit.more": "{n} more",
     "audit.silent": "{node} did not answer, so nothing is known about it.",
     "audit.failed": "The list could not be read.",
+    "audit.fix.remote": "Open the settings",
     "audit.fix.guide": "Set up a login",
     "audit.fix.invite_only": "Invitation only",
     "audit.fix.ask": "Ask first",
@@ -20,6 +21,12 @@ export default {
     "audit.reach.no_login.title": "Other computers can open KohakuTerrarium without a login",
     "audit.reach.no_login.meaning":
       "It listens on {address}. Anyone who can reach this address can run commands on this computer.",
+    "audit.reach.tunnel.title": "A tunnel is open: this computer can be reached from the internet",
+    "audit.reach.tunnel.meaning":
+      "At {address} only paired devices get in ({devices} so far). Each of them can do what you can do here, the terminal too.",
+    "audit.reach.public_allowed.title": "Requests from the internet are answered without a login",
+    "audit.reach.public_allowed.meaning":
+      "refuse_public_without_login is off. If a tunnel or a proxy leads here, anyone who finds its address can run commands on this computer.",
     "audit.accounts.open_registration.title": "Anyone who can open the page can make an account",
     "audit.accounts.open_registration.meaning":
       "Registration is open. With an invitation link you decide who joins.",
@@ -52,6 +59,7 @@ export default {
     "audit.more": "還有 {n} 個",
     "audit.silent": "{node} 沒有回應，不知道它開放了什麼。",
     "audit.failed": "讀不到清單。",
+    "audit.fix.remote": "打開設定",
     "audit.fix.guide": "設定登入",
     "audit.fix.invite_only": "改成只限邀請",
     "audit.fix.ask": "改成先問",
@@ -61,6 +69,12 @@ export default {
     "audit.reach.no_login.title": "沒有登入，別的電腦也能打開 KohakuTerrarium",
     "audit.reach.no_login.meaning":
       "它在 {address} 上等候連線。連得到這個位址的人，都能在這台電腦上執行指令。",
+    "audit.reach.tunnel.title": "通道開著：從網際網路連得到這台電腦",
+    "audit.reach.tunnel.meaning":
+      "在 {address}，只有配對過的裝置進得來（目前 {devices} 台）。它們能做你在這裡能做的所有事，也包括終端機。",
+    "audit.reach.public_allowed.title": "來自網際網路的請求不用登入就會得到回應",
+    "audit.reach.public_allowed.meaning":
+      "refuse_public_without_login 是關的。如果有通道或代理伺服器通到這裡，找到位址的人都能在這台電腦上執行指令。",
     "audit.accounts.open_registration.title": "能打開頁面的人都能自己註冊帳號",
     "audit.accounts.open_registration.meaning": "註冊是開放的。改用邀請連結，就由你決定誰能加入。",
     "audit.approvals.off.title": "新的 session 裡，creature 要改東西時不會先問",
@@ -92,6 +106,7 @@ export default {
     "audit.more": "还有 {n} 个",
     "audit.silent": "{node} 没有回应，不知道它开放了什么。",
     "audit.failed": "无法读取清单。",
+    "audit.fix.remote": "打开设置",
     "audit.fix.guide": "设置登录",
     "audit.fix.invite_only": "改为仅限邀请",
     "audit.fix.ask": "改为先问",
@@ -101,6 +116,12 @@ export default {
     "audit.reach.no_login.title": "没有登录，别的电脑也能打开 KohakuTerrarium",
     "audit.reach.no_login.meaning":
       "它在 {address} 上等待连接。能连到这个地址的人，都能在这台电脑上执行命令。",
+    "audit.reach.tunnel.title": "隧道开着：从互联网能连到这台电脑",
+    "audit.reach.tunnel.meaning":
+      "在 {address}，只有配对过的设备进得来（目前 {devices} 台）。它们能做你在这里能做的所有事，也包括终端。",
+    "audit.reach.public_allowed.title": "来自互联网的请求不用登录就会得到回应",
+    "audit.reach.public_allowed.meaning":
+      "refuse_public_without_login 是关的。如果有隧道或代理服务器通到这里，找到地址的人都能在这台电脑上执行命令。",
     "audit.accounts.open_registration.title": "能打开页面的人都能自己注册账号",
     "audit.accounts.open_registration.meaning": "注册是开放的。改用邀请链接，就由你决定谁能加入。",
     "audit.approvals.off.title": "新的 session 里，creature 要改动时不会先问",
@@ -133,6 +154,7 @@ export default {
     "audit.more": "ほか {n} 件",
     "audit.silent": "{node} から応答がないため、状態がわかりません。",
     "audit.failed": "一覧を読み込めませんでした。",
+    "audit.fix.remote": "設定を開く",
     "audit.fix.guide": "ログインを設定",
     "audit.fix.invite_only": "招待制にする",
     "audit.fix.ask": "先に確認する",
@@ -143,6 +165,13 @@ export default {
       "ログインなしで、ほかのコンピューターから KohakuTerrarium を開けます",
     "audit.reach.no_login.meaning":
       "{address} で待ち受けています。このアドレスに届く人は誰でも、このコンピューターでコマンドを実行できます。",
+    "audit.reach.tunnel.title":
+      "トンネルが開いています：インターネットからこのコンピューターに届きます",
+    "audit.reach.tunnel.meaning":
+      "{address} に入れるのはペアリングした端末だけです（現在 {devices} 台）。どの端末も、ターミナルを含めてここでできることをすべて行えます。",
+    "audit.reach.public_allowed.title": "インターネットからのリクエストにログインなしで応答します",
+    "audit.reach.public_allowed.meaning":
+      "refuse_public_without_login がオフです。トンネルやプロキシがここにつながっていると、アドレスを見つけた人は誰でもこのコンピューターでコマンドを実行できます。",
     "audit.accounts.open_registration.title": "ページを開ける人は誰でもアカウントを作れます",
     "audit.accounts.open_registration.meaning":
       "登録が開放されています。招待リンクを使えば、誰が参加するかを決められます。",
@@ -179,6 +208,7 @@ export default {
     "audit.more": "{n}개 더",
     "audit.silent": "{node}이(가) 응답하지 않아 상태를 알 수 없습니다.",
     "audit.failed": "목록을 읽지 못했습니다.",
+    "audit.fix.remote": "설정 열기",
     "audit.fix.guide": "로그인 설정",
     "audit.fix.invite_only": "초대받은 사람만",
     "audit.fix.ask": "먼저 묻기",
@@ -188,6 +218,12 @@ export default {
     "audit.reach.no_login.title": "로그인 없이 다른 컴퓨터에서 KohakuTerrarium을 열 수 있습니다",
     "audit.reach.no_login.meaning":
       "{address}에서 연결을 기다립니다. 이 주소에 닿는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다.",
+    "audit.reach.tunnel.title": "터널이 열려 있습니다: 인터넷에서 이 컴퓨터에 접근할 수 있습니다",
+    "audit.reach.tunnel.meaning":
+      "{address}에는 페어링한 기기만 들어올 수 있습니다(현재 {devices}대). 각 기기는 터미널을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다.",
+    "audit.reach.public_allowed.title": "인터넷에서 온 요청에 로그인 없이 응답합니다",
+    "audit.reach.public_allowed.meaning":
+      "refuse_public_without_login이 꺼져 있습니다. 터널이나 프록시가 여기로 이어지면 주소를 아는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다.",
     "audit.accounts.open_registration.title":
       "페이지를 열 수 있는 사람은 누구나 계정을 만들 수 있습니다",
     "audit.accounts.open_registration.meaning":
@@ -223,6 +259,7 @@ export default {
     "audit.more": "{n} weitere",
     "audit.silent": "{node} hat nicht geantwortet; darüber ist nichts bekannt.",
     "audit.failed": "Die Liste konnte nicht gelesen werden.",
+    "audit.fix.remote": "Einstellungen öffnen",
     "audit.fix.guide": "Anmeldung einrichten",
     "audit.fix.invite_only": "Nur mit Einladung",
     "audit.fix.ask": "Vorher fragen",
@@ -232,6 +269,14 @@ export default {
     "audit.reach.no_login.title": "Andere Computer können KohakuTerrarium ohne Anmeldung öffnen",
     "audit.reach.no_login.meaning":
       "Es lauscht auf {address}. Wer diese Adresse erreicht, kann auf diesem Computer Befehle ausführen.",
+    "audit.reach.tunnel.title":
+      "Ein Tunnel ist offen: Dieser Computer ist aus dem Internet erreichbar",
+    "audit.reach.tunnel.meaning":
+      "Unter {address} kommen nur gekoppelte Geräte herein (bisher {devices}). Jedes davon kann alles, was du hier kannst, auch das Terminal benutzen.",
+    "audit.reach.public_allowed.title":
+      "Anfragen aus dem Internet werden ohne Anmeldung beantwortet",
+    "audit.reach.public_allowed.meaning":
+      "refuse_public_without_login ist aus. Führt ein Tunnel oder ein Proxy hierher, kann jeder, der die Adresse findet, auf diesem Computer Befehle ausführen.",
     "audit.accounts.open_registration.title": "Wer die Seite öffnen kann, kann ein Konto anlegen",
     "audit.accounts.open_registration.meaning":
       "Die Registrierung ist offen. Mit einem Einladungslink entscheidest du, wer dazukommt.",

@@ -36,6 +36,7 @@ import SectionShell from "@/components/session-v2/settings/SectionShell.vue"
 import { onShownAgain } from "@/components/session-v2/settings/useSectionTarget"
 import { useAuditStore } from "@/stores/audit"
 import { useAuthStore } from "@/stores/auth"
+import { openSettingsSection } from "@/stores/settingsNav"
 import { useTabsStore } from "@/stores/tabs"
 import { apiErrorDetail } from "@/utils/apiErrors"
 import { openSessionScope } from "@/utils/attentionNavigation"
@@ -86,12 +87,13 @@ const FIXES = {
   invite_only: inviteOnly,
   library: () => tabs.openTab({ kind: "catalog", id: "catalog" }),
   guide: openGuide,
+  remote: () => openSettingsSection("remote"),
 }
 const ITEM_FIXES = {
   forget: (finding, item) => auditAPI.forget({ node: finding.node, creature: item.creature, tool: item.tool }),
   session: (_finding, item) => openSessionScope(item.session),
 }
-const LEAVES = new Set(["library", "guide", "session"])
+const LEAVES = new Set(["library", "guide", "remote", "session"])
 
 async function look() {
   busy.value = true

@@ -12,7 +12,8 @@ from pydantic import BaseModel
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_auth_config, verify_admin_token
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.studio.audit.finding import OTHERS, Finding
+from kohakuterrarium.api.remote_access.manager import RemoteAccess
+from kohakuterrarium.studio.audit.finding import OTHERS, OWNER, Finding
 from kohakuterrarium.studio.audit.report import on_node, report
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.host_api import is_loopback
@@ -39,9 +40,20 @@ def login_findings(config: AuthConfig, bound_host: str) -> list[Finding]:
     if not is_loopback(bound_host) and not config.guards_every_request:
         values = {"address": bound_host or "0.0.0.0"}
         found.append(Finding("reach.no_login", OTHERS, values, fix="guide"))
+    if not config.refuse_public_without_login and not config.guards_every_request:
+        found.append(Finding("reach.public_allowed", OTHERS, fix="guide"))
     if config.multi_user_enabled and config.registration == "open":
         found.append(Finding("accounts.open_registration", OTHERS, fix="invite_only"))
     return found
+
+
+def tunnel_findings(remote: RemoteAccess) -> list[Finding]:
+    """The open tunnel. Paired devices are counted; only their own list names them."""
+    status = remote.status()
+    if not status["address"]:
+        return []
+    values = {"address": status["address"], "devices": str(len(status["devices"]))}
+    return [Finding("reach.tunnel", OWNER, values, fix="remote")]
 
 
 @router.get("")
@@ -52,7 +64,11 @@ async def read_audit(
 ) -> dict[str, Any]:
     """Every finding, those that other people can use first."""
     bound = getattr(request.app.state, "bound_host", "127.0.0.1")
-    logins = [{**f.as_dict(), "node": ""} for f in login_findings(config, bound)]
+    reach = [
+        *login_findings(config, bound),
+        *tunnel_findings(request.app.state.remote_access),
+    ]
+    logins = [{**f.as_dict(), "node": ""} for f in reach]
     found = await report(service)
     return {**found, "findings": [*logins, *found["findings"]]}
 

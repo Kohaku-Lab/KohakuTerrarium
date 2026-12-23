@@ -14,7 +14,6 @@ from starlette.datastructures import Headers
 from starlette.responses import JSONResponse, PlainTextResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.entrance_mark import device_of
 
 _UNGATED_PATHS = frozenset({"/healthz", "/readyz"})
@@ -96,11 +95,6 @@ def came_from_public(scope: Scope) -> bool:
     )
 
 
-def is_protected(cfg: AuthConfig) -> bool:
-    """Whether a caller must log in before the API answers."""
-    return cfg.host_token_enabled or cfg.multi_user == "required"
-
-
 class PublicRequestMiddleware:
     """Answer requests from the internet only when a login protects the server."""
 
@@ -127,7 +121,7 @@ class PublicRequestMiddleware:
         cfg = scope["app"].state.auth_config
         return (
             cfg.refuse_public_without_login
-            and not is_protected(cfg)
+            and not cfg.guards_every_request
             and device_of(scope) is None
             and scope.get("path") not in _UNGATED_PATHS
             and came_from_public(scope)
@@ -138,5 +132,4 @@ __all__ = [
     "PublicRequestMiddleware",
     "came_from_public",
     "host_name",
-    "is_protected",
 ]
