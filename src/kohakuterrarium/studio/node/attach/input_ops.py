@@ -23,6 +23,8 @@ logger = get_logger(__name__)
 
 # In the setup of a chat stream: it confirms inputs; in an input: the id to confirm.
 CONFIRMS_INPUT = "confirm"
+# What an input is put back with after a crash.
+KEPT_FIELDS = ("content", "branch_view", "viewing")
 # The frame that confirms an input to the host.
 INPUT_TAKEN = "input_taken"
 
@@ -125,6 +127,7 @@ async def _process_input(
     source_name: str,
     pending_id: str,
     branch_view: dict | None = None,
+    viewing: dict | None = None,
     wake: Callable[[], Awaitable[Any]] | None = None,
     command: Callable[[], Awaitable[dict[str, Any]]] | None = None,
 ) -> bool:
@@ -153,7 +156,8 @@ async def _process_input(
             return True
         if wake is not None:
             await wake()
-        options = {"branch_view": branch_view} if branch_view is not None else {}
+        said = {"branch_view": branch_view, "viewing": viewing}
+        options = {key: value for key, value in said.items() if value is not None}
         processed = await agent.inject_input(
             content, source="web", pending_id=pending_id, **options
         )
@@ -204,7 +208,7 @@ def put_back(creature: Any, inputs: list[dict[str, Any]], *, send: bool) -> None
 
     async def one(entry: dict[str, Any]) -> None:
         kept = KeptInput(creature, entry["id"])
-        kept.entry = {key: entry.get(key) for key in ("content", "branch_view")}
+        kept.entry = {key: entry.get(key) for key in KEPT_FIELDS if key in entry}
         if not send or entry.get("unsent"):
             creature.agent.hold_unsent({"id": entry["id"], "content": entry["content"]})
             await kept.leave_unsent()
@@ -217,6 +221,7 @@ def put_back(creature: Any, inputs: list[dict[str, Any]], *, send: bool) -> None
             creature.name,
             entry["id"],
             branch_view=entry.get("branch_view"),
+            viewing=entry.get("viewing"),
             wake=creature.wait_restoration_ready,
         )
         if ran:

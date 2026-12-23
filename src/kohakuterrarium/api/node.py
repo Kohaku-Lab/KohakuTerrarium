@@ -63,6 +63,7 @@ def make_node(
                 data_dir=data_dir,
                 host_resources=host_resources,
                 limits=limits,
+                served=True,
                 **engine,
             ),
             session_dir,

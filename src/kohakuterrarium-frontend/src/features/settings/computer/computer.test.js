@@ -32,12 +32,14 @@ let wrapper
 
 /** A server with these places, which remembers every call as "METHOD path". */
 function serve(known, desks = []) {
-  server = { places: [], network: true, project_folder: true, known, desks, calls: [], fail: null }
+  server = { places: [], network: true, project_folder: true, known, desks }
+  Object.assign(server, { calls: [], fail: null, licences: [] })
   api.request.mockImplementation(async ({ method, url, params, data }) => {
     const path = url.replace("/settings/computer", "")
     server.calls.push([method, path, params.node, data])
     if (server.fail && method !== "get") throw server.fail
     if (path === "/desks") return { data: [...server.desks] }
+    if (path.endsWith("/licences")) return { data: server.licences }
     if (method === "put") Object.assign(server, data)
     if (method === "delete" && path.startsWith("/desks/")) server.desks.pop()
     if (path.endsWith("/set-up")) server.known[1].status = "setting_up"
@@ -56,6 +58,7 @@ async function open() {
           template:
             "<input type=checkbox :checked=modelValue @change=\"$emit('change', !modelValue)\" />",
         },
+        ElDialog: { template: "<div><slot /><slot name=footer /></div>" },
         ElPopconfirm: {
           emits: ["confirm"],
           template:
@@ -114,6 +117,48 @@ describe("ComputerSection", () => {
     expect(server.calls.length).toBe(asked)
   })
 
+  it("shows a licence first, and does nothing until the user accepts it", async () => {
+    serve([
+      place("linux.docker", "ready"),
+      place("android", "can_set_up", { reason: "sdk_missing", size_mb: 6900, licensed: true }),
+    ])
+    server.licences = [{ id: "sdk", text: "1. One\n\n2. Two", fingerprint: "f1" }]
+    const { row } = await open()
+    const page = () => wrapper.findComponent({ name: "LicenceDialog" })
+    await row("android").find("[data-action='set-up']").trigger("click")
+    await flushPromises()
+    expect(page().text()).toContain("1. One")
+    expect(page().text()).toContain("2. Two")
+    await page().find("[data-action='refuse-licence']").trigger("click")
+    expect(page().exists()).toBe(false)
+    expect(changes()).toEqual([])
+
+    await row("android").find("[data-action='set-up']").trigger("click")
+    await flushPromises()
+    await page().find("[data-action='accept-licence']").trigger("click")
+    await flushPromises()
+    expect(changes()).toEqual([
+      ["put", "", undefined, { places: ["android"] }],
+      ["post", "/places/android/set-up", undefined, { accepted: ["f1"] }],
+    ])
+    expect(page().exists()).toBe(false)
+  })
+
+  it("says so when the licence cannot be fetched, and sets nothing up", async () => {
+    serve([place("linux.docker", "ready"), place("android", "can_set_up", { licensed: true })])
+    const answer = api.request.getMockImplementation()
+    api.request.mockImplementation(async (ask) => {
+      if (!ask.url.endsWith("/licences")) return answer(ask)
+      throw Object.assign(new Error("x"), { response: { data: { detail: "no network" } } })
+    })
+    const { row, text } = await open()
+    await row("android").find("[data-action='set-up']").trigger("click")
+    await flushPromises()
+    expect(text()).toContain("no network")
+    expect(changes()).toEqual([])
+    expect(row("android").find("[data-action='set-up']").element.disabled).toBe(false)
+  })
+
   it("says why setting up failed and what an open place means", async () => {
     const detail = "no space left on device"
     serve([
@@ -130,14 +175,27 @@ describe("ComputerSection", () => {
   it("says that a place which exists once is used by one creature at a time", async () => {
     serve([
       place("linux.docker", "ready"),
-      place("android", "ready", { shared: true }),
+      place("windows.seat", "ready", { shared: true }),
       place("windows.background", "ready", { shared: true, walled: false }),
     ])
     const { row } = await open()
     expect(row("linux.docker").text()).not.toContain("One creature at a time")
-    expect(row("android").text()).toContain("One creature at a time")
-    expect(row("android").find("[data-row-status]").classes()).not.toContain("text-amber")
+    expect(row("windows.seat").text()).toContain("One creature at a time")
+    expect(row("windows.seat").find("[data-row-status]").classes()).not.toContain("text-amber")
     expect(row("windows.background").text()).toMatch(/One creature at a time.*can reach your files/)
+  })
+
+  it("tells the stage in the language of the page, and an unknown one as it came", async () => {
+    const android = place("android", "setting_up", {
+      detail: "downloading emulator, 12 of 456 MB",
+    })
+    serve([place("linux.docker", "setting_up", { detail: "step 3 of 9" }), android])
+    const { row } = await open()
+    expect(row("linux.docker").text()).toContain("Step 3 of 9.")
+    expect(row("android").text()).toContain("Downloading emulator: 12 of 456 MB.")
+    android.detail = "polishing the glass"
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(row("android").text()).toContain("polishing the glass")
   })
 
   it("leaves out the places of other systems", async () => {

@@ -14,7 +14,7 @@
       <p v-else class="m-0 text-[13px] leading-5 text-warm-600 dark:text-warm-300 break-words select-text">{{ open.text }}</p>
     </div>
     <div class="flex flex-wrap gap-2">
-      <button v-for="(action, i) in problem.actions" :key="action.id" type="button" :class="i ? SECONDARY : PRIMARY" :data-test="`setup-act-${action.id}`" @click="act(action)">{{ action.label }}</button>
+      <button v-for="(action, i) in problem.actions" :key="action.id" type="button" :class="i || form ? SECONDARY : PRIMARY" :data-test="`setup-act-${action.id}`" @click="act(action)">{{ action.label }}</button>
     </div>
   </section>
 </template>
@@ -42,6 +42,8 @@ const FORMS = { edit_key: "key", edit_address: "address", choose_model: "model" 
 
 const { t } = useI18n()
 const open = ref(null)
+// Whether a form with a button of its own is open.
+const form = computed(() => Boolean(open.value && !rows.value && FORMS[open.value.id]))
 const rows = computed(() => open.value?.models || open.value?.providers || null)
 
 function act(action) {

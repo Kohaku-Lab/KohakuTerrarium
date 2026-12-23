@@ -6,6 +6,7 @@ Everything takes ``node`` for a connected machine; without it this one is meant.
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.deps import get_service
@@ -49,12 +50,30 @@ async def put_computer(
     return await _ask(service, node, "save", values=values)
 
 
+class SetUpBody(BaseModel):
+    """``accepted``: fingerprints of the licences the user accepted."""
+
+    accepted: list[str] = []
+
+
+@router.get("/computer/places/{place}/licences")
+async def get_licences(
+    place: str, node: str = "", service: TerrariumService = Depends(get_service)
+) -> list[dict[str, str]]:
+    """The licences of others that have to be accepted before the place is set up."""
+    return await _ask(service, node, "licences", place=place)
+
+
 @router.post("/computer/places/{place}/set-up")
 async def set_up_place(
-    place: str, node: str = "", service: TerrariumService = Depends(get_service)
+    place: str,
+    body: SetUpBody | None = None,
+    node: str = "",
+    service: TerrariumService = Depends(get_service),
 ) -> dict[str, Any]:
     """Begin to set a place up; ``GET`` tells its stage and how it ended."""
-    return await _ask(service, node, "set_up", place=place)
+    more = {"accepted": body.accepted} if body is not None and body.accepted else {}
+    return await _ask(service, node, "set_up", place=place, **more)
 
 
 @router.delete("/computer/places/{place}")

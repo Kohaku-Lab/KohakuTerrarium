@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.computer.desks import kept_desks, remove_desk
 from kohakuterrarium.computer.errors import ComputerError
 from kohakuterrarium.computer.places.protocol import DeskInfo
@@ -13,7 +14,7 @@ from kohakuterrarium.modules.user_command.base import (
 )
 
 USAGE = (
-    "Usage: /computer [list] shows the desktops that are kept, /computer reset "
+    "/computer [list] shows the desktops that are kept, /computer reset "
     "starts this creature's desktop over, /computer delete <id> removes one"
 )
 
@@ -34,42 +35,45 @@ class ComputerCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         word, _, rest = (args or "").strip().partition(" ")
         try:
             match word.lower(), rest.strip():
                 case ("" | "list" | "status"), "":
-                    return UserCommandResult(output=await self._list())
+                    return UserCommandResult(output=await self._list(say))
                 case "reset", place:
                     await self._plugin.session(place).start_over()
                     return UserCommandResult(
-                        output="The next use starts a new desktop."
+                        output=say("The next use starts a new desktop.")
                     )
                 case "delete", desk_id if desk_id:
-                    return await self._delete(desk_id)
+                    return await self._delete(say, desk_id)
         except ComputerError as exc:
             return UserCommandResult(error=str(exc))
-        return UserCommandResult(error=USAGE)
+        return UserCommandResult(error=say("Usage: {line}", line=say(USAGE)))
 
-    async def _list(self) -> str:
+    async def _list(self, say: Say) -> str:
         found = await kept_desks(self._plugin.known().values())
         if not found:
-            return "No desktop is kept."
+            return say("No desktop is kept.")
         return "\n".join(
-            f"{desk.id}  {desk.creature}  {'running' if desk.running else 'stopped'}"
-            f"  {_megabytes(desk)}  session {desk.session}"
+            f"{desk.id}  {desk.creature}  {say('running' if desk.running else 'stopped')}"
+            f"  {_megabytes(say, desk)}  " + say("session {id}", id=desk.session)
             for desk in found
         )
 
-    async def _delete(self, desk_id: str) -> UserCommandResult:
+    async def _delete(self, say: Say, desk_id: str) -> UserCommandResult:
         places = self._plugin.known()
         for desk in await kept_desks(places.values(), sizes=False):
             if desk.id == desk_id:
                 await remove_desk(places[desk.place], desk_id)
-                return UserCommandResult(output=f"{desk_id} is deleted.")
-        return UserCommandResult(error=f"There is no desktop {desk_id!r}.")
+                return UserCommandResult(output=say("{name} is deleted.", name=desk_id))
+        return UserCommandResult(
+            error=say("There is no desktop {name!r}.", name=desk_id)
+        )
 
 
-def _megabytes(desk: DeskInfo) -> str:
+def _megabytes(say: Say, desk: DeskInfo) -> str:
     if desk.size_bytes is None:
-        return "size unknown"
+        return say("size unknown")
     return f"{desk.size_bytes / 1e6:.0f} MB"

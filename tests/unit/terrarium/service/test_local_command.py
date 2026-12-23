@@ -69,6 +69,7 @@ async def test_command_inventory_resolves_the_local_agent():
             "description": "Manage a goal",
             "source": "runtime",
             "origin": None,
+            "description_i18n": {},
         }
     ]
     assert result["skills"] == [
@@ -93,6 +94,7 @@ async def test_execute_command_normalizes_args_and_forwards_trusted_context():
         {"args": "set X"},
         principal="user:alice",
         is_operator=True,
+        language="ja",
     )
 
     assert result == {
@@ -102,6 +104,7 @@ async def test_execute_command_normalizes_args_and_forwards_trusted_context():
         "success": True,
     }
     assert service.agent.command.args == "set X"
+    assert service.agent.command.context.language == "ja"
     assert service.agent.command.context.extra == {
         "principal": "user:alice",
         "is_operator": True,

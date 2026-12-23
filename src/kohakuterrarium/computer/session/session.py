@@ -53,6 +53,7 @@ class Look:
     region: Region | None = None
     windows: list[Window] = field(default_factory=list)
     words: list[Words] | None = None
+    note: str = ""
 
 
 @dataclass
@@ -104,7 +105,9 @@ class ComputerSession:
                 part: Region | None = await _window_region(screen, window)
             else:
                 part = checked_region(region, screen.size)
-            return await self._look(screen, part, words)
+            look = await self._look(screen, part, words)
+            look.note = screen.note
+            return look
 
     async def do(
         self,

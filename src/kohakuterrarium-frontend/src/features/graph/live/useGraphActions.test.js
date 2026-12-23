@@ -178,6 +178,19 @@ describe("graph actions", () => {
     expect(toast).toMatchObject({ level: "error", body: "privileged" })
   })
 
+  it("says which creatures go only when their machine is back", async () => {
+    const waiting = [
+      { name: "kid", machine: "desk" },
+      { name: "cub", machine: "desk" },
+    ]
+    sessionAPI.removeCreature.mockResolvedValue({ status: "removed", waiting })
+    const actions = useGraphActions(makeView())
+    await actions.removeCreature({ id: "a", sessionId: "g1" }, { subtree: true })
+    const toast = useNotificationsStore().toasts.at(-1)
+    expect(toast.level).toBe("info")
+    expect(toast.title).toBe("kid, cub on desk: removed as soon as that machine is back")
+  })
+
   it("never touches the backend while showing sample data", async () => {
     const actions = useGraphActions(makeView({ isSample: true }))
     await actions.removeCreature({ id: "a", sessionId: "g1" })

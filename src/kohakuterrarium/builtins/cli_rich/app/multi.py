@@ -60,6 +60,7 @@ from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.language import system_language
 
 # These commands require engine and focused-creature context.
 _TOPOLOGY_COMMANDS = frozenset(
@@ -658,6 +659,7 @@ class AppMultiCreatureMixin:
                 # The local single-user console is an explicit operator surface.
                 "is_operator": True,
             },
+            language=system_language(),
         )
         try:
             result = await cmd.execute(args, ctx)

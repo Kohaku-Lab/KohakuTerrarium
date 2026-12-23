@@ -55,7 +55,8 @@ async def settle(
     settled = Settled(_groups(parts, joined_graph(old).member_groups))
     await _drop_subscriptions(service, old, settled)
     _cut_links(service, settled)
-    forget_graphs(service, known - {part["graph_id"] for part in parts})
+    gone = known - {part["graph_id"] for part in parts}
+    forget_graphs(service, gone - service._record.removed_creatures.graphs())
     for group in settled.groups:
         settled.failures += await _join(service, group)
     return settled
@@ -113,12 +114,18 @@ async def _drop_subscriptions(
 
 
 def _cut_links(service: "MultiNodeTerrariumService", settled: Settled) -> None:
-    """Forget the links between parts that are apart now."""
+    """Forget the links between parts that are apart now.
+
+    One of a part that still has to remove a creature is cut once that is done.
+    """
+    waiting = service._record.removed_creatures.graphs()
     for one, other in combinations(settled.groups, 2):
         apart = {part["graph_id"] for part in one}, {part["graph_id"] for part in other}
         links = {*service._cluster_links, *service._record.links}
         for link in links:
             graphs = {graph_id for _node, graph_id in link}
+            if graphs & waiting:
+                continue
             if graphs & apart[0] and graphs & apart[1]:
                 service._cluster_links.discard(link)
                 service._cluster_link_refs.pop(link, None)

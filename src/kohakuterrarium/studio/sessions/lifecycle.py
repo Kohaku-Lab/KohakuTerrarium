@@ -680,18 +680,19 @@ async def remove_creature(
     creature_id: str,
     *,
     subtree: bool = False,
-) -> bool:
-    """Remove a creature from a running session.
+) -> list[dict[str, str]] | None:
+    """Remove a creature from a running session; None when it is not in there.
 
     The creatures it spawned stay and go to its own creator; ``subtree=True``
-    removes them as well. Both holds for those on other machines too.
+    removes them as well. Both holds for those on other machines too. Returns the
+    ``name`` and ``machine`` of those that go only when their machine is back.
     """
     team = session_scope(service, session_id)
     is_here = is_session_here(service, session_id)
     on_host = session_of_creature(service, creature_id) in team
     if not on_host:
         if is_here and team == {session_id}:
-            return False
+            return None
         meta = meta_for(service).get(session_id)
         if not is_here and (meta is None or not meta.get("on_node")):
             raise KeyError(f"session {session_id!r} not found")
@@ -699,11 +700,10 @@ async def remove_creature(
         if not on_host:
             creature = await service.get_creature_info(creature_id)
             if creature is None or creature.graph_id not in team:
-                return False
-        await service.remove_creature(creature_id, subtree=subtree)
+                return None
+        return await service.remove_creature(creature_id, subtree=subtree)
     except KeyError:
-        return False
-    return True
+        return None
 
 
 async def find_session_for_creature(

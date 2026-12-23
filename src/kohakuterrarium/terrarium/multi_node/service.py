@@ -441,13 +441,17 @@ class MultiNodeTerrariumService(
             self._creature_name_cache.setdefault(config_name, set()).add(identity)
         self._record.add_creature(on_node, info)
 
-    async def remove_creature(self, creature_id: str, *, subtree: bool = False) -> None:
-        if await self.group.remove(creature_id, subtree=subtree):
-            return
+    async def remove_creature(
+        self, creature_id: str, *, subtree: bool = False
+    ) -> list[dict[str, str]]:
+        waiting = await self.group.remove(creature_id, subtree=subtree)
+        if waiting is not None:
+            return waiting
         await self._route_per_creature(
             creature_id, lambda svc: svc.remove_creature(creature_id, subtree=subtree)
         )
         self.forget_creature(creature_id)
+        return []
 
     def forget_creature(self, creature_id: str) -> None:
         """Drop what is known of a creature that was removed."""

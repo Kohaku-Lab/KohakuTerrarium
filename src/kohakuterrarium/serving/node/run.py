@@ -49,6 +49,7 @@ def _engine(order: NodeOrder) -> Terrarium:
         data_dir=order.data_dir,
         host_resources=rights.host_resources,
         limits=limits_from(rights.folders),
+        served=True,
         **drive_settings.resolve_drive_kwargs(),
     )
 
