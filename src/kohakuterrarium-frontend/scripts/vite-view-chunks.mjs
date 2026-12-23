@@ -30,7 +30,13 @@ const TOUCH_ROOTS = [
 ]
 
 /** Loaded with every page, so nothing of them may be in a chunk that brings a session or views. */
-const SOON_ROOTS = ["/src/features/settings/remote/DeviceRequest.vue"]
+const SOON_ROOTS = [
+  "/src/features/settings/remote/DeviceRequest.vue",
+  "/src/features/gems/notices/notices.js",
+  "/src/features/gems/stay/keepApp.js",
+  "/src/features/gems/row/GemRows.vue",
+  "/src/features/symbionts/row/SymbiontRows.vue",
+]
 
 const DIALOGS = ["/src/design/dialog/laterDialogs.js"]
 
