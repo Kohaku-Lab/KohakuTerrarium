@@ -18,12 +18,14 @@ from kohakuterrarium.builtins.ktui.pages.settings.rows import (
 )
 from kohakuterrarium.builtins.ktui.pages.settings.sections import SECTIONS
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.llm.profiles.removal import delete_backend
 from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     load_presets,
     save_backend,
+    save_profile,
 )
-from kohakuterrarium.llm.profiles.types import LLMBackend
+from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium.spawn.settings import SpawnSettings, load_settings
 from tests.helpers.ktui_settings import hosted, inside
@@ -124,6 +126,20 @@ async def test_a_model_is_used_by_the_creature_shown_not_the_focused_one(
         await shell.settle()
         model = row.action.partition(":")[2]
         assert asked == [("bob", f"/model {model}")] and not shell.commands
+    finally:
+        await engine.shutdown()
+
+
+async def test_a_preset_without_its_provider_is_listed_as_such(tmp_path):
+    save_backend(LLMBackend("relay", "openai"))
+    save_profile(LLMPreset("fast", "m1", "relay"))
+    delete_backend("relay")
+    engine, shell, page = await _shown(tmp_path, inside("model"))
+    try:
+        rows = page._rows()
+        at = [r.label for r in rows].index("their provider is gone")
+        assert rows[at].head and rows[at + 1].label == "relay/fast"
+        assert not rows[at + 1].action
     finally:
         await engine.shutdown()
 

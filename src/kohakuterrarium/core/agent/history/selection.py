@@ -12,6 +12,7 @@ the default rather than failing the resume.
 import json
 from typing import Any
 
+from kohakuterrarium.errors import ProviderMissingError
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -178,7 +179,8 @@ def restore_selections(agent: Any, store: Any | None = None) -> None:
     Called after the conversation, scratchpad, and native-tool-option
     state have been restored. ``store`` may be passed explicitly because
     resume calls this before ``attach_session_store``. The restores are
-    best-effort: ``switch_model`` validates the profile, plugin toggles
+    best-effort: ``switch_model`` validates the profile, a model whose provider
+    is gone stays chosen and waits for it, plugin toggles
     tolerate names that no longer exist, and turned-off tool names stay off
     even before their tool is registered.
     """
@@ -188,6 +190,13 @@ def restore_selections(agent: Any, store: Any | None = None) -> None:
         if callable(switch):
             try:
                 switch(selector)
+            except ProviderMissingError as exc:
+                logger.warning(
+                    "model of the session unusable", selector=selector, error=str(exc)
+                )
+                wait = getattr(agent, "wait_for_model", None)
+                if callable(wait):
+                    wait(selector, str(exc))
             except Exception:
                 logger.warning(
                     "stale model selection ignored",

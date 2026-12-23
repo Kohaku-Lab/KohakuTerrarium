@@ -41,7 +41,7 @@ def _dispatch_provider(args):
         case "add" | "edit":
             return _backend_add_cli(name)
         case "delete":
-            return _backend_delete_cli(name)
+            return _backend_delete_cli(name, getattr(args, "presets", None))
     print("Usage: kt config provider")
     return 1
 

@@ -927,7 +927,11 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `DELETE /api/settings/backends/{name}`
 
-Response：`{"status": "deleted", "name"}`。內建 backend 不能刪 (`400`)。
+刪除使用者自己的 provider 及其 key。內建 backend 不能刪 (`400`)。
+
+- Query：`presets`（預設 `false`）。設為 `true` 時，該 provider 的 preset 會一起刪除；如果預設模型、子代理模型或子生物模型用的是其中一個，這些設定也會一起清除。不設時 preset 會留在清單中並帶有 `provider_missing: true`，等重新加入同名 provider 後就能繼續使用。
+- Response：`{"status": "deleted", "name", "presets": [], "kept_presets": [], "without_model": []}`。`presets` 是已刪除的 preset，`kept_presets` 是現在沒有 provider 的 preset，格式都是 `provider/name`。`without_model` 列出每個指向這些 preset、現在找不到模型的設定，格式為 `{"kind", "name", "model"}`；`kind` 是 `default`、`subagent`、`child`、`summary`、`plugin`、`tool` 或 `gem`。
+- 執行中的工作階段會保留它現有的模型。
 
 ### Profile
 

@@ -142,7 +142,8 @@ def _render_row(tab: str, row: dict[str, Any], selected: bool) -> Text:
         if row.get("user_defined"):
             line.append("  user", style="yellow")
         if not row.get("available", True):
-            line.append("  (no key)", style="dim yellow")
+            why = "provider gone" if row.get("provider_missing") else "no key"
+            line.append(f"  ({why})", style="dim yellow")
     elif tab == "MCP":
         if row.get("is_add_row"):
             line.append(row["name"], style="bold green" if selected else "green")
@@ -199,11 +200,12 @@ def _render_field_value(fld: "FormField", is_current: bool) -> Text:
 
 def _render_confirm_body(confirm) -> RenderableType:
     assert confirm is not None
+    also = f"[P] {confirm.also}   " if confirm.also else ""
     return Group(
         Text(""),
         Text(f"  {confirm.message}", style="bold yellow"),
         Text(""),
-        Text("  [Y]es   [N]o / esc", style="dim"),
+        Text(f"  [Y]es   {also}[N]o / esc", style="dim"),
     )
 
 

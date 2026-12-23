@@ -16,7 +16,7 @@ from kohakuterrarium.core.agent.history.selection import (
 from kohakuterrarium.core.agent.observability import shown_name
 from kohakuterrarium.core.tools.provider_tools import sync_provider_tools
 from kohakuterrarium.core.token_ledger import context_window, model_context_window
-from kohakuterrarium.errors import LLMNotConfiguredError
+from kohakuterrarium.errors import LLMNotConfiguredError, ProviderMissingError
 from kohakuterrarium.external.access import check_model_selection
 from kohakuterrarium.llm.base import fork_llm
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
@@ -34,6 +34,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     profile_to_identifier,
     provider_available,
     resolve_controller_llm,
+    unresolved_model,
 )
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.terrarium.creature.host_resources import host_resources_allowed
@@ -102,7 +103,7 @@ class AgentModelMixin:
         """
         profile = resolve_controller_llm({}, llm=profile_name)
         if profile is None:
-            raise ValueError(f"Model profile not found: {profile_name}")
+            raise unresolved_model(profile_name)
         check_model_selection(self, profile)
         if host_resources_allowed(self):
             login_consent.choose(profile.provider)
@@ -139,6 +140,9 @@ class AgentModelMixin:
             try:
                 self.switch_model(chosen)
                 return
+            except ProviderMissingError as exc:
+                self.llm.reason = str(exc)
+                return
             except Exception as exc:
                 logger.debug(
                     "Chosen model still unusable", selector=chosen, error=str(exc)
@@ -152,6 +156,15 @@ class AgentModelMixin:
         identifier = self.llm_identifier()
         self._adopt_llm(new_llm, identifier)
         self._announce_llm(identifier)
+
+    def wait_for_model(self, selector: str, reason: str) -> None:
+        """Keep ``selector`` as the model although it cannot be used now.
+
+        A turn fails with ``reason`` until the model works again or another
+        one is chosen.
+        """
+        self._llm_selector = selector
+        self._adopt_llm(DeferredLLMProvider(reason), selector)
 
     def _adopt_llm(self, new_llm: Any, identifier: str) -> None:
         """Make ``new_llm`` the provider of the agent and everything it runs."""
