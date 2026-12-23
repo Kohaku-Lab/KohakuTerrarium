@@ -8,6 +8,13 @@ import tempfile
 import time
 from pathlib import Path
 
+# Full-text tables of the current and the former index, with their columns.
+_TEXT_TABLES = {
+    "history_blocks": ("content", "facets"),
+    "memory_fts": ("content",),
+}
+_TEXT_PARTS = ("values", "data", "idx", "content", "docsize", "config")
+
 
 def _virtual_table(sql: str, name: str, module: str) -> bool:
     identifier = rf'(?:{name}|"{name}"|\'{name}\'|`{name}`|\[{name}\])'
@@ -37,18 +44,17 @@ def _legacy_memory_only(path: Path) -> bool:
         tables = dict(
             db.execute("SELECT name, sql FROM sqlite_master WHERE type='table'")
         )
-        required = {"memory_state", "memory_fts", "memory_fts_values"}
-        allowed = required | {
-            "memory_fts_data",
-            "memory_fts_idx",
-            "memory_fts_content",
-            "memory_fts_docsize",
-            "memory_fts_config",
+        texts = [name for name in _TEXT_TABLES if name in tables]
+        if "memory_state" not in tables or not texts:
+            return False
+        allowed = {
+            "memory_state",
+            "history_vectors",
             "sqlite_sequence",
             "kohakuvault_meta",
         }
-        if not required <= tables.keys():
-            return False
+        for name in texts:
+            allowed |= {name, *(f"{name}_{part}" for part in _TEXT_PARTS)}
         for name in tables.keys() - allowed:
             match = re.fullmatch(
                 r"(memory_vec_([1-9][0-9]*)d)(?:_info|_chunks|_rowids|_vector_chunks[0-9]+|_metadatachunks[0-9]+|_values)?",
@@ -61,13 +67,17 @@ def _legacy_memory_only(path: Path) -> bool:
                 rf"(?:\(|,)\s*vector\s+float\s*\[\s*{match[2]}\s*\]", sql, re.I
             ):
                 return False
-        return (
-            _virtual_table(tables["memory_fts"], "memory_fts", "fts5")
-            and _columns(db, "memory_state")
-            == [("key", "BLOB", 1), ("value", "BLOB", 0)]
-            and _columns(db, "memory_fts") == [("content", "", 0), ("value_ref", "", 0)]
-            and _columns(db, "memory_fts_values")
+        key_values = {"memory_state", "history_vectors"} & tables.keys()
+        return all(
+            _columns(db, name) == [("key", "BLOB", 1), ("value", "BLOB", 0)]
+            for name in key_values
+        ) and all(
+            _virtual_table(tables[name], name, "fts5")
+            and _columns(db, name)
+            == [(column, "", 0) for column in (*_TEXT_TABLES[name], "value_ref")]
+            and _columns(db, f"{name}_values")
             == [("id", "INTEGER", 1), ("value", "BLOB", 0)]
+            for name in texts
         )
     finally:
         db.close()

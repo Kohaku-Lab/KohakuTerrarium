@@ -1,11 +1,11 @@
-"""Attach physical Store keys to Memory's ordinary event projection."""
+"""Recorded events as the history index reads them, with their physical keys."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from typing import Any
 
-from kohakuterrarium.session.memory.blocks import _anchor
+from kohakuterrarium.session.store.events.paths import share_branch_paths
 from kohakuterrarium.session.store.events.values import _iter_event_rows
-from kohakuterrarium.session.vault.io import key_text, scan_keys
+from kohakuterrarium.session.vault.io import key_text
 
 
 class SourcedEvent(dict):
@@ -16,90 +16,71 @@ class SourcedEvent(dict):
         self.source_ref = source_ref
 
 
-def _sourced(rows, *, strict: bool = False) -> list[dict]:
-    sourced = []
-    for key, event in rows:
-        ref = key_text(key)
-        if (
-            not isinstance(ref, str)
-            or (isinstance(key, bytes) and ref.encode("utf-8") != key)
-            or not isinstance(event, dict)
-        ):
-            if strict:
-                raise ValueError("Unrepresentable physical event row")
-            sourced.append(event)
-            continue
-        sourced.append(SourcedEvent(event, ref))
-    return sourced
+def _sourced(key: Any, event: Any, *, strict: bool = False) -> Any:
+    ref = key_text(key)
+    if (
+        not isinstance(ref, str)
+        or (isinstance(key, bytes) and ref.encode("utf-8") != key)
+        or not isinstance(event, dict)
+    ):
+        if strict:
+            raise ValueError("Unrepresentable physical event row")
+        return event
+    return SourcedEvent(event, ref)
 
 
 def sourced_events(store, agent: str, *, strict: bool = False) -> list[dict]:
     """Read indexed events with physical provenance, independent of lineage proof."""
-    return _sourced(store._event_rows(agent, strict=strict), strict=strict)
+    rows = store._event_rows(agent, strict=strict)
+    return [_sourced(key, event, strict=strict) for key, event in rows]
 
 
-class EventTail(Sequence):
-    """An agent's event list that has read only the events from ``offset`` on.
+class ListedEvents:
+    """An agent's events given as one list."""
 
-    Lengths, indexes and slices at or past ``offset`` are answered from the
-    tail; anything earlier, and iteration, reads the whole list once.
-    """
-
-    def __init__(self, store, agent: str, offset: int, tail: list[dict]):
-        self._store = store
-        self._agent = agent
-        self._offset = offset
-        self._tail = tail
-        self._all: list[dict] | None = None
-
-    def _everything(self) -> list[dict]:
-        if self._all is None:
-            self._all = sourced_events(self._store, self._agent)
-        return self._all
+    def __init__(self, events: Sequence[dict]) -> None:
+        self._events = events
+        self.sourced = all(getattr(event, "source_ref", "") for event in events)
 
     def __len__(self) -> int:
-        if self._all is not None:
-            return len(self._all)
-        return self._offset + len(self._tail)
+        return len(self._events)
 
-    def __iter__(self) -> Iterator[dict]:
-        return iter(self._everything())
+    def read(self, start: int, stop: int) -> list[dict]:
+        """The events at positions ``start`` to ``stop``."""
+        return list(self._events[start:stop])
 
-    def __getitem__(self, index: Any) -> Any:
-        if self._all is not None:
-            return self._all[index]
-        if isinstance(index, slice):
-            start, stop, step = index.indices(len(self))
-            if step == 1 and start >= self._offset:
-                return self._tail[
-                    start - self._offset : max(stop, start) - self._offset
-                ]
-            return self._everything()[index]
-        position = index + len(self) if index < 0 else index
-        if self._offset <= position < len(self):
-            return self._tail[position - self._offset]
-        return self._everything()[index]
+    def look_again(self) -> None:
+        """A list does not grow."""
 
 
-def unindexed_events(
-    store, agent: str, checkpoints: list[dict | None]
-) -> Sequence[dict]:
-    """An agent's events for an index update, reading no more than it needs.
+class StoredEvents:
+    """An agent's events in a session store, read a range at a time.
 
-    ``checkpoints`` are the saved index cursors that will be extended. While
-    the event at the oldest cursor still matches its anchor, only that event
-    and the ones after it are read; otherwise every event is.
+    A position counts the agent's event keys. A row that cannot be read keeps
+    its position as an empty event.
     """
-    counts = [(c or {}).get("count", 0) for c in checkpoints]
-    if not counts or min(counts) <= 0:
-        return sourced_events(store, agent)
-    oldest = checkpoints[counts.index(min(counts))]
-    offset = min(counts) - 1
-    store._flush_events_cache()
-    keys = scan_keys(store.events, f"{agent}:e")
-    if offset >= len(keys):
-        return sourced_events(store, agent)
-    tail = _sourced(_iter_event_rows(store.events, keys[offset:]))
-    if len(tail) != len(keys) - offset or _anchor(tail[0]) != oldest.get("anchor"):
-        return sourced_events(store, agent)
-    return EventTail(store, agent, offset, tail)
+
+    sourced = True
+
+    def __init__(self, store: Any, agent: str) -> None:
+        self._store = store
+        self._agent = agent
+        self._count = store.event_count(agent)
+
+    def __len__(self) -> int:
+        return self._count
+
+    def look_again(self) -> None:
+        """Count events that another process has recorded since."""
+        self._count = self._store.event_count(self._agent, rescan=True)
+
+    def read(self, start: int, stop: int) -> list[dict]:
+        """The events at positions ``start`` to ``stop``."""
+        keys = self._store.event_keys(self._agent, start, min(stop, self._count))
+        found = {
+            key_text(key): event
+            for key, event in _iter_event_rows(self._store.events, keys)
+            if isinstance(event, dict)
+        }
+        rows = share_branch_paths(found.get(key, {}) for key in keys)
+        return [_sourced(key, event) for key, event in zip(keys, rows)]

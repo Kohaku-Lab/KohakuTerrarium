@@ -98,6 +98,7 @@ from kohakuterrarium.session.memory.async_search import live_memory_for_store
 from kohakuterrarium.session.memory.embedding import BaseEmbedder
 from kohakuterrarium.session.memory.index import SessionMemory
 from kohakuterrarium.session.memory.rebuild import rebuild_session_memory
+from kohakuterrarium.session.memory.results import HistoryFilter
 from kohakuterrarium.session.occupancy.gate import try_fast
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.readonly.candidate import read_metadata_candidate
@@ -2083,6 +2084,16 @@ class TestSessionIntegration:
                 await search("FOLLOWUP_SYNCHRONOUS_TOKEN"), "FOLLOWUP_SYNCHRONOUS_TOKEN"
             )
             call = next(h for h in hits if h.content.startswith("[tool:echo]"))
+            (around,) = await live.surroundings([call], before=1, after=1)
+            assert "echoed: FOLLOWUP_SYNCHRONOUS_TOKEN" in around.events[-1].summary
+            results, _ = await live.search(
+                "FOLLOWUP_SYNCHRONOUS_TOKEN",
+                names=["seeker"],
+                config={},
+                create_embedder=lambda _: _HashEmbedder(),
+                wanted=HistoryFilter.of(types=["tool_result"], tool="echo"),
+            )
+            assert {h.block_type for h in results} == {"tool_result"}
             window = await live.read_context(call.anchor, before=0, after=3)
             assert any(
                 e.kind == "tool_result"

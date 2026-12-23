@@ -1,22 +1,26 @@
-"""Live memory isolation, cancellation, and index progress regressions."""
+"""Live search: isolation of model work, kept progress, deadlines and closing."""
 
 import asyncio
 import threading
-from concurrent.futures import Future
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from kohakuterrarium.session.memory import async_search as memory_async
-from kohakuterrarium.session.memory.embedding import BaseEmbedder, NullEmbedder
+from kohakuterrarium.session.memory import async_search as live_module
+from kohakuterrarium.session.memory import index as index_module
+from kohakuterrarium.session.memory import write_lock
 from kohakuterrarium.session.memory.async_search import (
-    _compute,
-    _EmbeddingWorker,
+    _ModelThread,
     live_memory_for_store,
 )
+from kohakuterrarium.session.memory.embedding import BaseEmbedder, NullEmbedder
+from kohakuterrarium.session.memory.results import HistoryFilter
+from kohakuterrarium.session.memory.write_lock import IndexWriteLock
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.memory import search as memory_search
+
+from .former_index import write_former_index
 
 # Budget for work that must finish; never a bound on how fast it finishes.
 SETTLE = 30
@@ -26,9 +30,32 @@ HOLD = 120
 
 class Embedder(BaseEmbedder):
     dimensions = 2
+    model_name = "ones"
 
     def encode(self, texts):
         return np.ones((len(texts), 2), dtype=np.float32)
+
+
+class Gate:
+    """A model call that waits until the test lets it go on."""
+
+    def __init__(self):
+        self.entered, self.release = threading.Event(), threading.Event()
+        self.left = threading.Event()
+
+    def __call__(self):
+        self.entered.set()
+        try:
+            assert self.release.wait(HOLD)
+        finally:
+            self.left.set()
+
+
+@pytest.fixture
+def gate():
+    gate = Gate()
+    yield gate
+    gate.release.set()
 
 
 @pytest.fixture
@@ -41,170 +68,292 @@ def store(tmp_path):
     store.close(update_status=False)
 
 
-async def search(memory, factory, **kwargs):
+@pytest.fixture
+async def memory(store):
+    return await store.run(live_memory_for_store, store)
+
+
+async def search(memory, create, query="needle", **kwargs):
     return await memory.search(
-        "needle", names=["alice", "bob"], config={}, create_embedder=factory, **kwargs
+        query, names=["alice", "bob"], config={}, create_embedder=create, **kwargs
     )
 
 
-async def test_concurrent_searches_share_model_and_do_not_duplicate_vectors(store):
-    memory = await store.run(live_memory_for_store, store)
+async def stats(memory):
+    return await memory._store.run(memory._memory.get_stats)
+
+
+async def test_concurrent_searches_share_one_model_and_one_index(store, memory):
     calls = []
 
     def create(config):
         calls.append(config)
         return Embedder()
 
-    results = await asyncio.gather(*(search(memory, create) for _ in range(3)))
-    assert len(calls) == 1
-    for hits, warning in results:
-        assert warning is None
+    for hits, notice in await asyncio.gather(
+        *(search(memory, create) for _ in range(3))
+    ):
+        assert notice is None
         assert {hit.content for hit in hits} == {"alice needle", "bob needle"}
-    stats = await store.run(memory._memory.get_stats)
-    assert stats["vec_blocks"] == 2
+    assert (await stats(memory))["vec_blocks"] == 2
     await store.run(store.append_event, "bob", "user_input", {"content": "new needle"})
     await search(memory, create, mode="fts")
     hits, _ = await search(memory, create, mode="semantic", agent="bob")
     assert {hit.content for hit in hits} == {"bob needle", "new needle"}
     assert len(calls) == 1
-    assert (await store.run(memory._memory.get_stats))["vec_blocks"] == 3
+    assert (await stats(memory))["vec_blocks"] == 3
 
 
-async def test_timeout_falls_back_without_spawning_more_model_calls(store, monkeypatch):
-    memory = await store.run(live_memory_for_store, store)
-    monkeypatch.setattr(memory_async, "EMBEDDING_TIMEOUT", 0.05)
-    release = threading.Event()
+async def test_filters_reach_both_kinds_of_search(store, memory):
+    store.append_event("bob", "tool_result", {"name": "bash", "output": "needle out"})
+    for mode in ("fts", "semantic", "auto"):
+        wanted = HistoryFilter.of(types=["tool_result"])
+        hits, _ = await search(memory, lambda _: Embedder(), mode=mode, wanted=wanted)
+        assert [hit.content for hit in hits] == ["[result:bash] needle out"]
+
+
+async def test_a_slow_model_load_leaves_keywords_and_is_waited_for_once(
+    store, memory, gate, monkeypatch
+):
+    monkeypatch.setattr(live_module, "SEARCH_WAIT", 0.3)
     calls = []
 
-    def blocked(config):
+    def create(config):
         calls.append(config)
-        assert release.wait(HOLD)
+        gate()
         return Embedder()
 
-    try:
-        for _ in range(2):
-            hits, warning = await search(memory, blocked)
-            assert {hit.content for hit in hits} == {"alice needle", "bob needle"}
-            assert "keyword search" in warning
-        assert len(calls) == 1
-        hits, warning = await search(memory, blocked, mode="fts")
-        assert len(hits) == 2 and warning is None
-        with pytest.raises(TimeoutError, match="still running"):
-            await search(memory, blocked, mode="semantic")
-        await asyncio.wait_for(
-            asyncio.to_thread(store.close, update_status=False), SETTLE
-        )
-        # Close returned while the model call is still blocked.
-        assert not memory._worker._pending.done()
-    finally:
-        release.set()
-        await asyncio.to_thread(memory._worker._pending.result, SETTLE)
+    for _ in range(2):
+        hits, notice = await search(memory, create)
+        assert {hit.content for hit in hits} == {"alice needle", "bob needle"}
+        assert "keyword search" in notice and "still loading" in notice
+    hits, notice = await search(memory, create, mode="fts")
+    assert len(hits) == 2 and notice is None
+    with pytest.raises(TimeoutError, match="still loading"):
+        await search(memory, create, mode="semantic")
+    assert len(calls) == 1
+    # The load goes on; the search after it uses the model.
+    gate.release.set()
+    await asyncio.wait_for(asyncio.wait({memory._jobs["model"].task}), SETTLE)
+    monkeypatch.setattr(live_module, "SEARCH_WAIT", SETTLE)
+    hits, notice = await search(memory, create, mode="semantic")
+    assert len(hits) == 2 and notice is None and len(calls) == 1
 
 
-async def test_cancelled_search_never_installs_late_model(store):
-    memory = await store.run(live_memory_for_store, store)
-    entered, release = threading.Event(), threading.Event()
+async def test_vectors_made_before_the_deadline_are_kept_and_searched(
+    store, memory, gate, monkeypatch
+):
+    monkeypatch.setattr(live_module, "_FIRST_BATCH", 1)
+    monkeypatch.setattr(live_module, "_LAST_BATCH", 1)
+    encoded = []
 
-    def blocked(_):
-        entered.set()
-        assert release.wait(HOLD)
+    class Slow(Embedder):
+        def encode(self, texts):
+            if encoded:
+                gate()
+            encoded.extend(texts)
+            return super().encode(texts)
+
+        def encode_one(self, text):
+            return np.ones(2, dtype=np.float32)
+
+    monkeypatch.setattr(live_module, "SEARCH_WAIT", 0.5)
+    with pytest.raises(TimeoutError):
+        # The model is busy with the second batch, so the query has to wait.
+        monkeypatch.setattr(live_module, "_BATCH_SECONDS", 0.05)
+        await search(memory, lambda _: Slow(), mode="semantic")
+    assert encoded == ["alice needle"]
+    assert (await stats(memory))["vec_blocks"] == 1
+    gate.release.set()
+    monkeypatch.setattr(live_module, "SEARCH_WAIT", SETTLE)
+    hits, notice = await search(memory, lambda _: Slow(), mode="semantic")
+    assert len(hits) == 2 and notice is None
+    assert encoded == ["alice needle", "bob needle"]
+
+
+async def test_a_partly_encoded_history_is_searched_with_a_notice(
+    store, memory, monkeypatch
+):
+    monkeypatch.setattr(live_module, "_FIRST_BATCH", 1)
+
+    class Failing(Embedder):
+        calls = 0
+
+        def encode(self, texts):
+            Failing.calls += 1
+            if Failing.calls == 2:
+                raise OSError("quota used up")
+            return super().encode(texts)
+
+        def encode_one(self, text):
+            return np.ones(2, dtype=np.float32)
+
+    hits, notice = await search(memory, lambda _: Failing(), mode="semantic")
+    assert [hit.content for hit in hits] == ["alice needle"]
+    assert "50%" in notice and "quota used up" in notice
+
+
+async def test_a_history_that_is_still_being_indexed_answers_with_a_notice(
+    store, memory, gate, monkeypatch
+):
+    monkeypatch.setattr(index_module, "STEP_EVENTS", 1)
+    monkeypatch.setattr(live_module, "SEARCH_WAIT", 0.3)
+    real, seen = memory._memory.index_step, []
+
+    async def slow_run(fn, *args):
+        if fn == real_step:
+            seen.append(args)
+            if len(seen) == 2:
+                await asyncio.to_thread(gate)
+        return await run(fn, *args)
+
+    run, real_step = store.run, real
+    monkeypatch.setattr(store, "run", slow_run)
+    hits, notice = await search(memory, None, mode="fts")
+    assert [hit.content for hit in hits] == ["alice needle"]
+    assert "oldest 1 of 2 events" in notice
+    gate.release.set()
+    monkeypatch.setattr(live_module, "SEARCH_WAIT", SETTLE)
+    hits, notice = await search(memory, None, mode="fts")
+    assert len(hits) == 2 and notice is None
+
+
+async def test_a_search_answers_while_another_process_writes_the_index(
+    store, memory, monkeypatch
+):
+    await search(memory, None, mode="fts")
+    monkeypatch.setattr(write_lock, "WRITE_WAIT", 0.05)
+    await store.run(store.append_event, "bob", "user_input", {"content": "new needle"})
+    with IndexWriteLock(store.path):
+        hits, notice = await search(memory, None, mode="fts")
+    assert len(hits) == 2 and "oldest 2 of 3 events" in notice
+    hits, notice = await search(memory, None, mode="fts")
+    assert len(hits) == 3 and notice is None
+
+
+async def test_a_cancelled_search_leaves_its_indexing_running(
+    store, memory, gate, monkeypatch
+):
+    class Slow(Embedder):
+        def encode(self, texts):
+            gate()
+            return super().encode(texts)
+
+    task = asyncio.create_task(search(memory, lambda _: Slow()))
+    assert await asyncio.to_thread(gate.entered.wait, SETTLE)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    gate.release.set()
+    await asyncio.wait_for(asyncio.wait({memory._jobs["vectors"].task}), SETTLE)
+    assert (await stats(memory))["vec_blocks"] == 2
+
+
+async def test_closing_does_not_wait_for_the_model_and_takes_nothing_from_it(
+    store, memory, gate
+):
+    def create(_):
+        gate()
         return Embedder()
 
-    task = asyncio.create_task(search(memory, blocked))
-    try:
-        assert await asyncio.to_thread(entered.wait, SETTLE)
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
-        await asyncio.wait_for(
-            asyncio.to_thread(store.close, update_status=False), SETTLE
-        )
-        assert not memory._worker._pending.done()
-        release.set()
-        await asyncio.to_thread(memory._worker._pending.result, SETTLE)
-        assert memory._embedder is None
-        assert memory._memory._vec is None
-        with pytest.raises(RuntimeError, match="closed"):
-            await memory._worker.run(Embedder)
-    finally:
-        release.set()
-        await asyncio.gather(task, return_exceptions=True)
+    task = asyncio.create_task(search(memory, create))
+    assert await asyncio.to_thread(gate.entered.wait, SETTLE)
+    await asyncio.wait_for(asyncio.to_thread(store.close, update_status=False), SETTLE)
+    assert not gate.left.is_set()
+    gate.release.set()
+    await asyncio.gather(task, return_exceptions=True)
+    assert await asyncio.to_thread(gate.left.wait, SETTLE)
+    assert memory._embedder is None and not memory._memory.embeds
+    with pytest.raises(RuntimeError, match="closed"):
+        memory._model.submit(Embedder)
 
 
 @pytest.mark.parametrize("provider", ["none", "error"])
-async def test_missing_model_modes_preserve_strict_semantic_contract(store, provider):
-    memory = await store.run(live_memory_for_store, store)
-
+async def test_modes_without_a_model(memory, provider):
     def create(_):
         if provider == "error":
             raise ValueError("model unavailable")
         return NullEmbedder()
 
-    hits, warning = await search(memory, create)
+    hits, notice = await search(memory, create)
     assert len(hits) == 2
-    assert bool(warning) == (provider == "error")
+    assert bool(notice) == (provider == "error")
     with pytest.raises(ValueError):
         await search(memory, create, mode="semantic")
-    hits, warning = await search(
-        memory, create, mode="semantic", semantic_fallback=True
-    )
-    assert len(hits) == 2 and warning
+    hits, notice = await search(memory, create, mode="semantic", semantic_fallback=True)
+    assert len(hits) == 2 and notice
     with pytest.raises(ValueError, match="Unknown search mode"):
         await search(memory, create, mode="invalid")
 
 
-async def test_studio_live_search_uses_same_isolation_and_cache(store, monkeypatch):
-    entered, release = threading.Event(), threading.Event()
+async def test_the_former_index_is_replaced_and_removed_in_the_background(tmp_path):
+    path = tmp_path / "old.kohakutr"
+    texts = [f"needle {n}" for n in range(300)]
+    store = SessionStore(path)
+    store.init_meta("s", "agent", "", str(tmp_path), ["alice"])
+    for text in texts:
+        store.append_event("alice", "user_input", {"content": text})
+    write_former_index(path, {"alice": texts}, vectors={texts[0]: [1, 0]})
+    try:
+        memory = await store.run(live_memory_for_store, store)
+        hits, notice = await memory.search(
+            "needle",
+            names=["alice"],
+            config=None,
+            create_embedder=None,
+            mode="fts",
+            k=400,
+        )
+        assert len(hits) == 300 and notice is None
+        await asyncio.wait_for(asyncio.wait({memory._jobs["tidy"].task}), SETTLE)
+        assert not memory._memory._previous.exists
+    finally:
+        store.close(update_status=False)
+
+
+async def test_studio_live_search_uses_same_isolation_and_cache(
+    store, gate, monkeypatch
+):
     agent = SimpleNamespace(session_store=store, config=None)
     engine = SimpleNamespace(list_creatures=lambda: [SimpleNamespace(agent=agent)])
 
-    def blocked(_):
-        entered.set()
-        assert release.wait(HOLD)
+    def create(_):
+        gate()
         return Embedder()
 
-    monkeypatch.setattr(memory_search, "create_embedder", blocked)
+    monkeypatch.setattr(memory_search, "create_embedder", create)
     task = asyncio.create_task(
         memory_search.search_session_memory(store.path, q="needle", engine=engine)
     )
-    try:
-        assert await asyncio.to_thread(entered.wait, SETTLE)
-        result = await asyncio.wait_for(
-            memory_search.search_session_memory(
-                store.path, q="needle", mode="fts", engine=engine
-            ),
-            SETTLE,
-        )
-        # The keyword search answered while the model load is still blocked.
-        assert not store._live_memory._worker._pending.done()
-        assert {hit["content"] for hit in result["results"]} == {
-            "alice needle",
-            "bob needle",
-        }
-        release.set()
-        result = await task
-        assert result["count"] == 2
-        assert (await store.run(store._live_memory._memory.get_stats))[
-            "vec_blocks"
-        ] == 2
-    finally:
-        release.set()
-        await asyncio.gather(task, return_exceptions=True)
+    assert await asyncio.to_thread(gate.entered.wait, SETTLE)
+    result = await asyncio.wait_for(
+        memory_search.search_session_memory(
+            store.path, q="needle", mode="fts", engine=engine
+        ),
+        SETTLE,
+    )
+    # The keyword search answered while the model load is still blocked.
+    assert not gate.left.is_set()
+    assert {hit["content"] for hit in result["results"]} == {
+        "alice needle",
+        "bob needle",
+    }
+    gate.release.set()
+    assert (await task)["count"] == 2
+    assert (await stats(store._live_memory))["vec_blocks"] == 2
 
 
-async def test_worker_recovers_after_error_and_rejects_after_close():
-    worker = _EmbeddingWorker()
+async def test_the_model_thread_goes_on_after_an_error_and_ends_when_closed():
+    model = _ModelThread()
 
     def fail():
         raise ValueError("external model error")
 
     with pytest.raises(ValueError, match="external model error"):
-        await worker.run(fail)
-    assert await worker.run(lambda: 42) == 42
-    worker.close()
+        await asyncio.wrap_future(model.submit(fail))
+    assert await asyncio.wrap_future(model.submit(lambda: 42)) == 42
+    model.close()
     with pytest.raises(RuntimeError, match="closed"):
-        await worker.run(lambda: 43)
-    future = Future()
-    future.cancel()
-    _compute(future, fail, ())
-    assert future.cancelled()
+        model.submit(lambda: 43)
+    await asyncio.to_thread(model._thread.join, SETTLE)
+    assert not model._thread.is_alive()

@@ -76,7 +76,7 @@ def build_embeddings(
 
 
 def _resolve_embed_config(store: SessionStore, live_agent: Any) -> dict[str, Any]:
-    """Mirror ``builtins/tools/search_memory.py`` config resolution."""
+    """Mirror ``builtins/tools/search_history.py`` config resolution."""
     embed_config: dict[str, Any] | None = None
     try:
         saved = store.state.get("embedding_config")
@@ -137,9 +137,7 @@ def _search_session_sync(
             # Incremental indexing skips events already represented in memory.
             meta = store.load_meta()
             for agent_name in meta.get("agents", []):
-                events = memory.pending_events(agent_name)
-                if events:
-                    memory.index_events(agent_name, events)
+                memory.update(agent_name)
 
             # Preserve the adapter contract by degrading unsupported semantic requests to FTS.
             effective_mode = mode

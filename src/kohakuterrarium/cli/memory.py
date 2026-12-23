@@ -9,12 +9,13 @@ module is strictly the rich-CLI presentation layer.
 import sys
 
 from kohakuterrarium.cli.run import _resolve_session
-from kohakuterrarium.session.memory.embedding import create_embedder
+from kohakuterrarium.session.memory.embedding import BaseEmbedder, create_embedder
 from kohakuterrarium.session.memory.index import SessionMemory
 from kohakuterrarium.session.memory.rebuild import (
     inspect_index,
     rebuild_session_memory,
 )
+from kohakuterrarium.session.memory.results import HistoryFilter
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.memory.build import build_index
 from kohakuterrarium.utils.logging import get_logger
@@ -102,8 +103,7 @@ def rebuild_memory_cli(
             )
         else:
             print("Existing vectors: none")
-        print("Plan: rebuild current selected-lineage Search index for all agents.")
-        print("Search coverage can change if the old index included other branches.")
+        print("Plan: build the Search index of all agents again and compact the file.")
         print("Source history will remain unchanged; original database is backed up.")
         if dry_run:
             if current.vectors_present and vectors == "auto":
@@ -157,51 +157,61 @@ def rebuild_memory_cli(
         return 1
 
 
+def _search_embedder(store: SessionStore) -> BaseEmbedder | None:
+    """The model a session's vectors were made with, or None when unavailable."""
+    config = store.state.get("embedding_config")
+    try:
+        return create_embedder(
+            config if isinstance(config, dict) else {"provider": "auto"}
+        )
+    except Exception as e:
+        logger.warning(
+            "Failed to create embedder for search", error=str(e), exc_info=True
+        )
+        return None
+
+
 def search_cli(
     session_query: str,
     query: str,
     mode: str = "auto",
     agent: str | None = None,
     k: int = 10,
+    types: list[str] | None = None,
+    tool: str | None = None,
 ) -> int:
-    """Search a session's memory."""
+    """Search a session's history."""
     path = _resolve_session(session_query)
     if path is None:
         print(f"Session not found: {session_query}")
         return 1
 
-    # Read-only: searching must not bump the session's last_active.
+    # Read-only: searching does not change when the session was last active.
     store = SessionStore.open_readonly(path)
+    memory = None
     try:
-        # Semantic modes can fall back when no query embedder is available.
-        embedder = None
-        if mode in ("semantic", "hybrid", "auto"):
-            try:
-                embedder = create_embedder({"provider": "auto"})
-            except Exception as e:
-                logger.warning(
-                    "Failed to create embedder for search", error=str(e), exc_info=True
+        wanted = HistoryFilter.of(agent=agent, types=types, tool=tool)
+        memory = SessionMemory(str(path), store=store)
+        if mode != "fts" and not memory.has_vectors:
+            if mode != "auto":
+                print(
+                    "No vector index found. Run 'kt embedding' first, "
+                    "or use --mode fts"
                 )
-
-        # Saved dimensions let SessionMemory discover existing vector tables.
-        memory = SessionMemory(str(path), embedder=embedder, store=store)
-
-        if mode in ("semantic", "hybrid") and not memory.has_vectors:
-            print("No vector index found. Run 'kt embedding' first, or use --mode fts")
             if mode == "semantic":
                 return 1
             mode = "fts"
+        if mode != "fts" and (embedder := _search_embedder(store)) is not None:
+            memory.attach_embedder(embedder)
+        for name in store.load_meta().get("agents", []):
+            memory.update(name)
 
-        results = memory.search(query, mode=mode, k=k, agent=agent)
-        if getattr(results, "warning", None):
+        results = memory.search(query, mode=mode, k=k, wanted=wanted)
+        if results.warning:
             print(f"Warning: {results.warning}")
 
         if not results:
-            print(
-                "No eligible hits within the scanned candidate budget."
-                if getattr(results, "warning", None)
-                else "No results found."
-            )
+            print("No results found.")
             return 0
 
         print(f"Found {len(results)} result(s) for: {query}")
@@ -230,4 +240,6 @@ def search_cli(
         print(f"Error: {e}")
         return 1
     finally:
+        if memory is not None:
+            memory.close()
         store.close()

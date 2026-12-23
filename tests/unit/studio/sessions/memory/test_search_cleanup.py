@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from kohakuterrarium.errors import SessionError
-from kohakuterrarium.session.memory.embedding import NullEmbedder
+from kohakuterrarium.session.memory.embedding import BaseEmbedder, NullEmbedder
 from kohakuterrarium.session.memory.index import SessionMemory
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore
@@ -37,8 +37,8 @@ def _seed_session(path: Path) -> None:
 
 def _memory_closed(memory: SessionMemory) -> bool:
     """Native vault handles are released by ``SessionMemory.close``."""
-    handles = (getattr(memory, name, None) for name in ("_fts", "_state", "_vec"))
-    return all(h is None or is_disposed(h) for h in handles)
+    handles = (memory._keywords._vault, memory._state, memory._vectors._vault)
+    return all(map(is_disposed, handles))
 
 
 def _store_tables_closed(store: SessionStore) -> bool:
@@ -74,7 +74,7 @@ class _CaptureMemory:
         return memory
 
 
-class _FailingEmbedder:
+class _FailingEmbedder(BaseEmbedder):
     dimensions = 4
 
     def encode(self, texts):
@@ -91,10 +91,10 @@ class TestOwnedStoreCleanupOnFailure:
         capture = _CaptureMemory()
         monkeypatch.setattr(mem_mod, "SessionMemory", capture)
 
-        def boom(self, agent, events):
+        def boom(self, agent):
             raise RuntimeError("synthetic index failure")
 
-        monkeypatch.setattr(SessionMemory, "index_events", boom)
+        monkeypatch.setattr(SessionMemory, "update", boom)
 
         with pytest.raises(SessionError, match="synthetic index failure"):
             mem_mod._search_session_sync(
@@ -234,10 +234,10 @@ class TestBorrowedLiveStoreMustNeverClose:
             capture = _CaptureMemory()
             monkeypatch.setattr(mem_mod, "SessionMemory", capture)
 
-            def boom(self, agent, events):
+            def boom(self, agent):
                 raise RuntimeError("synthetic index failure")
 
-            monkeypatch.setattr(SessionMemory, "index_events", boom)
+            monkeypatch.setattr(SessionMemory, "update", boom)
 
             with pytest.raises(SessionError, match="synthetic index failure"):
                 mem_mod._search_session_sync(

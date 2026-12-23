@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.session.memory.embedding import NullEmbedder
+from kohakuterrarium.session.memory.source_events import StoredEvents
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.memory import build as build_mod
 from kohakuterrarium.studio.sessions.memory import search as mem_mod
@@ -116,20 +117,13 @@ class TestBuildEmbeddings:
             def close(self):
                 pass
 
-            def pending_events(self, agent):
-
-                return []
-
-            def index_events(self, agent, events):
-                return len(events)
+            def update(self, agent, progress=None):
+                return 1
 
             def get_stats(self):
                 return {"fts": 1}
 
-            def _set_indexed_count(self, *a, **kw):
-                pass
-
-            def _clear_fts(self, *a, **kw):
+            def reset(self, agent):
                 pass
 
         monkeypatch.setattr(build_mod, "SessionMemory", _FakeMemory)
@@ -164,20 +158,13 @@ class TestBuildEmbeddings:
             def close(self):
                 pass
 
-            def pending_events(self, agent):
-
-                return []
-
-            def index_events(self, *a, **kw):
+            def update(self, agent, progress=None):
                 return 0
 
             def get_stats(self):
                 return {}
 
-            def _set_indexed_count(self, *a, **kw):
-                pass
-
-            def _clear_fts(self, *a, **kw):
+            def reset(self, agent):
                 pass
 
         monkeypatch.setattr(build_mod, "SessionMemory", _FakeMemory)
@@ -211,7 +198,7 @@ class TestSearchSessionMemory:
         monkeypatch.setattr(mem_mod, "create_embedder", lambda cfg: _FakeEmbedder())
 
         # Build a memory stub that returns fake SearchResult-shaped items.
-        from kohakuterrarium.session.memory.index import SearchResult
+        from kohakuterrarium.session.memory.results import SearchResult
 
         class _FakeMemory:
             def __init__(self, *a, **kw):
@@ -220,11 +207,7 @@ class TestSearchSessionMemory:
             def close(self):
                 pass
 
-            def pending_events(self, agent):
-
-                return []
-
-            def index_events(self, *a, **kw):
+            def update(self, agent, progress=None):
                 return 0
 
             def search(self, query, mode, k, agent):
@@ -332,14 +315,14 @@ class TestSearchSessionMemory:
         finally:
             store.close()
 
-        real_event_rows = SessionStore._event_rows
+        read = StoredEvents.read
         witness = LoopWitness(asyncio.get_running_loop())
 
-        def observed_event_rows(self, agent, **kwargs):
+        def observed_read(self, start, stop):
             witness.observe()
-            return real_event_rows(self, agent, **kwargs)
+            return read(self, start, stop)
 
-        monkeypatch.setattr(SessionStore, "_event_rows", observed_event_rows)
+        monkeypatch.setattr(StoredEvents, "read", observed_read)
         monkeypatch.setattr(
             mem_mod, "_live_store_for_path", lambda eng, p: (None, None)
         )
@@ -369,16 +352,14 @@ class TestSearchSessionMemory:
             live_store.close()
             raise
 
-        from kohakuterrarium.session.memory import index as memory_index
-
-        real_unindexed_events = memory_index.unindexed_events
+        read = StoredEvents.read
         witness = LoopWitness(asyncio.get_running_loop())
 
-        def observed_unindexed_events(source_store, agent, checkpoints):
+        def observed_read(self, start, stop):
             witness.observe()
-            return real_unindexed_events(source_store, agent, checkpoints)
+            return read(self, start, stop)
 
-        monkeypatch.setattr(memory_index, "unindexed_events", observed_unindexed_events)
+        monkeypatch.setattr(StoredEvents, "read", observed_read)
         monkeypatch.setattr(
             mem_mod, "_live_store_for_path", lambda eng, p: (None, live_store)
         )

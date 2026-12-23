@@ -29,7 +29,7 @@ stay at the top level.
 | `send_message.py`            | `send_message`: send to a named channel                                                                           |
 | `info.py`                    | `info`: load full documentation for a tool or sub-agent on demand                                                 |
 | `stop_task.py`               | `stop_task`: cancel a running background tool, sub-agent, or trigger by id                                        |
-| `search_memory.py`           | `search_memory`: FTS5 + semantic search over the current session's event log                                      |
+| `search_history.py`           | `search_history`: FTS5 + semantic search over the current session's event log                                      |
 | `skill.py`                   | `skill`: load a named skill's full documentation                                                                  |
 | `show_card.py`               | `show_card`: structured cards                                                                                     |
 | `delete_trigger.py`          | Remove an installed setup-able trigger                                                                            |
@@ -45,7 +45,7 @@ names a builtin tool. Imports:
 - `kohakuterrarium.builtins.tool_catalog` (`register_builtin`)
 - `kohakuterrarium.modules.tool.base` (`BaseTool`, `ToolResult`, `ToolContext`, `ExecutionMode`)
 - `kohakuterrarium.core.channel` / `core.session` (channel + scratchpad tools)
-- `kohakuterrarium.session.memory.index` / `session.store` (`search_memory`)
+- `kohakuterrarium.session.memory.index` / `session.store` (`search_history`)
 - `kohakuterrarium.utils.logging`
 
 No tool imports another tool's implementation except `multi_edit` and

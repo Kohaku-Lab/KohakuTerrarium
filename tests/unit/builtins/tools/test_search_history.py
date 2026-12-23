@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.tools.search_memory`."""
+"""Unit tests for :mod:`kohakuterrarium.builtins.tools.search_history`."""
 
 import asyncio
 import threading
@@ -7,18 +7,19 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-import kohakuterrarium.builtins.tools.search_memory as search_mod
+import kohakuterrarium.builtins.tools.search_history as search_mod
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.session.memory.embedding import BaseEmbedder, NullEmbedder
+from kohakuterrarium.session.memory.source_events import StoredEvents
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.service.history import LocalHistoryServiceMixin
-from kohakuterrarium.builtins.tools.search_memory import (
-    SEARCH_RESULT_DISPLAY_CHARS,
-    SearchMemoryTool,
+from kohakuterrarium.builtins.tools.search_history import (
+    RESULT_CHARS,
+    SearchHistoryTool,
 )
 from kohakuterrarium.modules.tool.base import ToolContext
-from kohakuterrarium.session.memory.index import SearchResult
+from kohakuterrarium.session.memory.results import SearchResult
 from tests.helpers.loop_witness import LoopWitness
 
 
@@ -67,7 +68,7 @@ async def test_blocked_embedding_keeps_history_writes_and_close_available(
 
     monkeypatch.setattr(search_mod, "create_embedder", create)
     task = asyncio.create_task(
-        SearchMemoryTool().execute({"query": "needle"}, context=context)
+        SearchHistoryTool().execute({"query": "needle"}, context=context)
     )
     try:
         assert await asyncio.to_thread(entered.wait, 3)
@@ -110,7 +111,7 @@ async def test_fts_does_not_create_embedder(tmp_path, monkeypatch):
         agent=SimpleNamespace(session_store=store, config=None),
     )
     try:
-        result = await SearchMemoryTool().execute(
+        result = await SearchHistoryTool().execute(
             {"query": "needle", "mode": "fts"}, context=ctx
         )
         assert result.error is None
@@ -127,7 +128,8 @@ class _FakeMemory:
     def __init__(self, results):
         self._results = results
 
-    def search(self, query, mode="auto", k=5, agent=None):
+    def search(self, query, mode="auto", k=5, wanted=None):
+        self.asked = (query, mode, k, wanted)
         return self._results
 
 
@@ -141,12 +143,12 @@ def _ctx(session):
 
 
 async def _run(query, results):
-    tool = SearchMemoryTool()
+    tool = SearchHistoryTool()
     ctx = _ctx(_FakeSession(results))
     return await tool.execute({"query": query}, context=ctx)
 
 
-class TestSearchMemoryDisplay:
+class TestDisplay:
     async def test_no_results(self):
         result = await _run("q", [])
         assert "No results found" in result.output
@@ -161,15 +163,13 @@ class TestSearchMemoryDisplay:
                     round_num=1,
                     block_num=1,
                     agent="a",
-                    block_type="tool",
+                    block_type="text",
                     score=1.0,
-                    tool_name="bash",
                 )
             ],
         )
-        assert "bash" in result.output
         assert f"({len(long_content)} chars total)" in result.output
-        assert "y" * SEARCH_RESULT_DISPLAY_CHARS in result.output
+        assert "y" * RESULT_CHARS in result.output
         assert long_content not in result.output
 
     async def test_short_result_not_capped(self):
@@ -181,7 +181,7 @@ class TestSearchMemoryDisplay:
                     round_num=1,
                     block_num=1,
                     agent="a",
-                    block_type="tool",
+                    block_type="text",
                     score=1.0,
                 )
             ],
@@ -190,10 +190,62 @@ class TestSearchMemoryDisplay:
         assert "chars total" not in result.output
 
 
-class TestEnsureIndexedOffLoop:
-    async def test_index_refresh_does_not_block_event_loop(self, tmp_path, monkeypatch):
-        from kohakuterrarium.session.memory import index as memory_index
+class TestArguments:
+    async def _asked(self, **args):
+        session = _FakeSession([])
+        result = await SearchHistoryTool().execute(
+            {"query": "q", **args}, context=_ctx(session)
+        )
+        return result, getattr(session._memory, "asked", None)
 
+    @pytest.mark.parametrize(
+        "rounds,expected",
+        [
+            ("7", (7, 7)),
+            (7, (7, 7)),
+            ("5-9", (5, 9)),
+            (" 5 - 9 ", (5, 9)),
+            ("5-", (5, None)),
+            ("-9", (None, 9)),
+            ("", (None, None)),
+        ],
+    )
+    async def test_rounds(self, rounds, expected):
+        _, (*_, wanted) = await self._asked(rounds=rounds)
+        assert (wanted.first_round, wanted.last_round) == expected
+
+    async def test_filters_and_limits_reach_the_search(self):
+        _, (query, mode, k, wanted) = await self._asked(
+            types=["user", "tool_call"], tool="bash", agent="a", k=999, mode="fts"
+        )
+        assert (query, mode, k) == ("q", "fts", search_mod.MAX_RESULTS)
+        assert wanted.types == ("user", "tool_call")
+        assert (wanted.tool, wanted.agent) == ("bash", "a")
+
+    @pytest.mark.parametrize(
+        "args,message",
+        [
+            ({"rounds": "last"}, "rounds must look like"),
+            ({"rounds": "-"}, "rounds must look like"),
+            ({"types": ["tool"]}, "Unknown event type 'tool'"),
+            ({"before": 11}, "INVALID_WINDOW"),
+            ({"after": "1"}, "INVALID_WINDOW"),
+            ({"scope": "raw"}, "INVALID_SCOPE"),
+            ({"anchor": "x"}, "exactly one"),
+        ],
+    )
+    async def test_wrong_arguments_are_named(self, args, message):
+        result, asked = await self._asked(**args)
+        assert message in result.error and asked is None
+
+    async def test_no_history_attached(self):
+        context = _ctx(SimpleNamespace())
+        result = await SearchHistoryTool().execute({"query": "q"}, context=context)
+        assert "no session store" in result.error
+
+
+class TestIndexingOffLoop:
+    async def test_index_refresh_does_not_block_event_loop(self, tmp_path, monkeypatch):
         # S5 negative case: the source-bound event read for index refresh
         # runs on the store's affinity thread while the loop stays live.
         store = SessionStore(str(tmp_path / "tool-slow.kohakutr"))
@@ -201,20 +253,20 @@ class TestEnsureIndexedOffLoop:
             store.init_meta("sess", "agent", "/p", "/w", ["alice"])
             store.append_event("alice", "user_input", {"content": "hi"})
             store.flush()
-            real_unindexed_events = memory_index.unindexed_events
+            read = StoredEvents.read
             witness = LoopWitness(asyncio.get_running_loop())
 
-            def observed_source_read(source_store, agent, checkpoints):
+            def observed_read(self, start, stop):
                 witness.observe()
-                return real_unindexed_events(source_store, agent, checkpoints)
+                return read(self, start, stop)
 
-            monkeypatch.setattr(memory_index, "unindexed_events", observed_source_read)
+            monkeypatch.setattr(StoredEvents, "read", observed_read)
 
             agent = type("A", (), {"session_store": store, "config": None})()
             ctx = ToolContext(
                 agent_name="alice", session=None, working_dir=None, agent=agent
             )
-            tool = SearchMemoryTool()
+            tool = SearchHistoryTool()
             result = await tool.execute({"query": "hi", "mode": "fts"}, context=ctx)
             assert result.error is None
             assert "hi" in result.output
@@ -224,7 +276,7 @@ class TestEnsureIndexedOffLoop:
 
 
 async def test_concurrent_first_search_reuses_memory_per_session(tmp_path):
-    tool = SearchMemoryTool()
+    tool = SearchHistoryTool()
     stores = []
     memories = []
     tasks = []

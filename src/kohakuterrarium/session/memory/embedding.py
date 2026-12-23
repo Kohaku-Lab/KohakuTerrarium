@@ -16,6 +16,12 @@ class BaseEmbedder(ABC):
     """Abstract embedding provider."""
 
     dimensions: int = 0
+    model_name: str = ""
+
+    @property
+    def identity(self) -> str:
+        """Names what made a vector; only vectors of one identity compare."""
+        return f"{type(self).__name__}:{self.model_name}:{self.dimensions}"
 
     @abstractmethod
     def encode(self, texts: list[str]) -> np.ndarray:
@@ -40,6 +46,7 @@ class Model2VecEmbedder(BaseEmbedder):
             )
 
         logger.info("Loading Model2Vec", model=model_name)
+        self.model_name = model_name
         self._model = StaticModel.from_pretrained(model_name)
         self.dimensions = self._model.dim
         logger.info("Model2Vec loaded", model=model_name, dimensions=self.dimensions)
@@ -66,6 +73,7 @@ class SentenceTransformerEmbedder(BaseEmbedder):
             )
 
         logger.info("Loading SentenceTransformer", model=model_name)
+        self.model_name = model_name
         # Retrieval-capable Jina models require a default task; others ignore it.
         self._model = SentenceTransformer(
             model_name,
@@ -111,7 +119,7 @@ class APIEmbedder(BaseEmbedder):
             headers={"Authorization": f"Bearer {api_key}"},
             timeout=30.0,
         )
-        self._model = model
+        self._model = self.model_name = model
         self.dimensions = dimensions or 1536
         self._request_dims = dimensions
 
@@ -190,6 +198,7 @@ ST_PRESETS: dict[str, dict[str, Any]] = {
 
 DEFAULT_M2V_MODEL = "sentence-transformers/static-similarity-mrl-multilingual-v1"
 DEFAULT_ST_MODEL = "Alibaba-NLP/gte-modernbert-base"
+DEFAULT_API_MODEL = "text-embedding-3-small"
 
 
 def _resolve_preset(
@@ -227,6 +236,24 @@ def _detect_best_provider() -> str:
 def list_embedding_presets() -> dict[str, dict[str, dict[str, Any]]]:
     """Return all available presets grouped by provider."""
     return {"model2vec": MODEL2VEC_PRESETS, "sentence-transformer": ST_PRESETS}
+
+
+def configured_model(config: Any) -> str:
+    """The model name a provider-specific embedding config stands for, or empty."""
+    if not isinstance(config, dict):
+        return ""
+    match config.get("provider"):
+        case "model2vec":
+            presets, default = MODEL2VEC_PRESETS, DEFAULT_M2V_MODEL
+        case "sentence-transformer":
+            presets, default = ST_PRESETS, DEFAULT_ST_MODEL
+        case "api":
+            presets, default = {}, DEFAULT_API_MODEL
+        case _:
+            return ""
+    model = config.get("model") or default
+    preset = _resolve_preset(model, presets) if presets else None
+    return preset["model"] if preset else model
 
 
 def create_embedder(config: dict[str, Any] | None = None) -> BaseEmbedder:
@@ -274,7 +301,7 @@ def create_embedder(config: dict[str, Any] | None = None) -> BaseEmbedder:
                 raise ValueError("API embedding requires api_key or api_key_env")
             return APIEmbedder(
                 api_key=api_key,
-                model=config.get("model") or "text-embedding-3-small",
+                model=config.get("model") or DEFAULT_API_MODEL,
                 base_url=config.get("base_url", "https://api.openai.com/v1"),
                 dimensions=config.get("dimensions"),
             )

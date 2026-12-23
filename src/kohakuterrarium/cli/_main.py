@@ -61,6 +61,7 @@ from kohakuterrarium.cli.shims import add_shims_subparser, shims_cli
 from kohakuterrarium.cli.serve import add_serve_subparser, serve_cli
 from kohakuterrarium.cli.service import add_service_subparser, service_cli
 from kohakuterrarium.cli.version import format_version_report
+from kohakuterrarium.session.memory.blocks import BLOCK_TYPES
 from kohakuterrarium.serving.desktop.desktop import launch_desktop_app
 from kohakuterrarium.serving.web import run_web_server
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
@@ -394,7 +395,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--dry-run", action="store_true", help="Inspect the plan without changes"
     )
 
-    search_parser = subparsers.add_parser("search", help="Search a session's memory")
+    search_parser = subparsers.add_parser("search", help="Search a session's history")
     search_parser.add_argument("session", help="Session name/prefix or path")
     search_parser.add_argument("query", help="Search query")
     search_parser.add_argument(
@@ -404,6 +405,14 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Search mode (default: auto)",
     )
     search_parser.add_argument("--agent", default=None, help="Filter by agent name")
+    search_parser.add_argument(
+        "--type",
+        action="append",
+        choices=BLOCK_TYPES,
+        default=None,
+        help="Only events of this type (repeatable)",
+    )
+    search_parser.add_argument("--tool", default=None, help="Only events of this tool")
     search_parser.add_argument(
         "-k", type=int, default=10, help="Max results (default: 10)"
     )
@@ -668,7 +677,9 @@ def _dispatch_memory(args: argparse.Namespace) -> int:
 
 def _dispatch_search(args: argparse.Namespace) -> int:
     """Handle the 'search' command."""
-    return search_cli(args.session, args.query, args.mode, args.agent, args.k)
+    return search_cli(
+        args.session, args.query, args.mode, args.agent, args.k, args.type, args.tool
+    )
 
 
 def _dispatch_web(args: argparse.Namespace) -> int:

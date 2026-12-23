@@ -2,7 +2,6 @@
 
 import subprocess
 import sys
-from types import SimpleNamespace
 
 import pytest
 
@@ -56,8 +55,7 @@ def test_failed_handle_disposal_can_be_retried(
 ):
     path = tmp_path / "retry.kohakutr"
     memory = SessionMemory(str(path))
-    memory._set_embedder(SimpleNamespace(dimensions=4))
-    handles = [memory._fts, memory._state, memory._vec]
+    handles = [memory._keywords._vault, memory._state, memory._vectors._vault]
     table = handles[{"fts": 0, "state": 1, "vector": 2}[failed_handle]]
 
     def fail_dispose(handle):
@@ -102,11 +100,11 @@ def test_state_close_interruption_retains_handle_for_retry(tmp_path, monkeypatch
                 memory.close()
         memory.close()
         assert is_disposed(state)
-        assert is_disposed(memory._fts)
+        assert is_disposed(memory._keywords._vault)
         assert GATE.snapshot(path).legacy_uncertain
     finally:
         dispose(state)
-        dispose(memory._fts)
+        dispose(memory._keywords._vault)
 
 
 @pytest.mark.parametrize("chained_primary", [False, True])

@@ -1,160 +1,119 @@
-"""Incremental extraction matches full replay without rescanning old events."""
+"""Unit tests for :mod:`kohakuterrarium.session.memory.blocks`."""
 
 import pytest
 
-import kohakuterrarium.session.memory.blocks as blocks_module
 from kohakuterrarium.session.memory.blocks import (
+    BLOCK_TYPES,
     TOOL_RESULT_INDEX_CHARS,
+    BlockReader,
+    Fingerprints,
     _content_to_text,
-    _extract_blocks,
+    event_blocks,
+    extract_blocks,
+    fingerprint,
 )
-
-from kohakuterrarium.session.memory.blocks import RebuildRequired, extract_batch
-
-
-def test_append_uses_only_the_tail_and_retains_paragraph_identity():
-    rows = [{"type": "user_input", "content": f"prompt {i}"} for i in range(1000)]
-    _, cursor = extract_batch("alice", rows)
-    paragraph = "long paragraph " * 25
-    rows.append({"type": "text", "content": paragraph + "\n\nsecond"})
-
-    class TailOnly(list):
-        def __getitem__(self, key):
-            assert key.start >= 1000 if isinstance(key, slice) else key in (999, -1)
-            return super().__getitem__(key)
-
-    blocks, cursor = extract_batch("alice", TailOnly(rows), cursor)
-    assert [b.round_num for b in blocks] == [1000, 1000]
-    assert [b.block_num for b in blocks] == [1, 2]
-    assert [b.block_id for b in blocks] == ["alice:e1000:p0", "alice:e1000:p1"]
-    assert extract_batch("alice", rows, cursor)[0] == []
+from kohakuterrarium.session.memory.source_events import SourcedEvent
 
 
-def test_trigger_end_duplicate_and_noncontiguous_ids_match_single_pass():
-    rows = [
-        {
-            "type": "trigger_fired",
-            "channel": "tasks",
-            "content": "needle",
-            "event_id": 4,
-        },
-        {"type": "text", "content": "reply", "event_id": 8},
-        {"type": "text", "content": "reply", "event_id": 9},
+def _read_in_steps(rows):
+    """Blocks of ``rows`` read one event per step, each step resuming the cursor."""
+    cursor = {"round": 0, "block": 0}
+    out = []
+    for position, row in enumerate(rows):
+        reader = BlockReader("alice", cursor)
+        if position:
+            reader.skip(rows[position - 1])
+        out.extend(reader.read(position, row))
+    return out
+
+
+class TestBlockReader:
+    ROWS = [
+        {"type": "trigger_fired", "channel": "tasks", "content": "needle"},
+        {"type": "text", "content": "reply", "event_id": 8, "ts": 1},
+        {"type": "text", "content": "reply", "event_id": 9, "ts": 2},
         {"type": "processing_end", "event_id": 20},
-        {"type": "text", "content": "outside", "event_id": 21},
+        {"type": "text", "content": "long paragraph " * 25 + "\n\nsecond"},
         {"type": "user_input", "content": "next", "event_id": 30},
     ]
-    cursor, incremental = None, []
-    for end in range(1, len(rows) + 1):
-        blocks, cursor = extract_batch("alice", rows[:end], cursor)
-        incremental.extend(blocks)
-    assert incremental == extract_batch("alice", rows)[0]
-    assert [b.content for b in incremental] == [
-        "[trigger:tasks] needle",
-        "reply",
-        "outside",
-        "next",
-    ]
+
+    def test_reading_in_steps_equals_reading_at_once(self):
+        whole = extract_blocks("alice", self.ROWS)
+        assert _read_in_steps(self.ROWS) == whole
+        assert [(b.round_num, b.block_num, b.block_id) for b in whole] == [
+            (1, 0, "alice:e0:p0"),
+            (1, 1, "alice:e1:p0"),
+            (1, 2, "alice:e4:p0"),
+            (1, 3, "alice:e4:p1"),
+            (2, 0, "alice:e5:p0"),
+        ]
+
+    def test_a_round_is_the_recorded_turn_where_there_is_one(self):
+        rows = [
+            {"type": "user_input", "content": "a", "turn_index": 7},
+            {"type": "text", "content": "b", "turn_index": 7},
+            {"type": "text", "content": "late answer", "turn_index": 5},
+            {"type": "user_input", "content": "c", "turn_index": 8},
+        ]
+        assert [(b.round_num, b.block_num) for b in _read_in_steps(rows)] == [
+            (7, 0),
+            (7, 1),
+            (5, 0),
+            (8, 0),
+        ]
+
+    def test_a_stored_event_binds_its_blocks_to_its_row(self):
+        row = {"type": "text", "content": "x"}
+        (bound,) = extract_blocks("alice", [SourcedEvent(row, "alice:e000004")])
+        assert bound.source_ref == "alice:e000004"
+        assert bound.source_fingerprint == fingerprint(row)
+        (loose,) = extract_blocks("alice", [row])
+        assert loose.source_ref == loose.source_fingerprint == ""
 
 
-def test_nested_branch_switch_requests_rebuild_and_selects_compatible_history():
-    rows = [
-        {
-            "type": "user_input",
-            "content": "old",
-            "event_id": 1,
-            "turn_index": 1,
-            "branch_id": 1,
-        },
-        {
-            "type": "user_input",
-            "content": "child",
-            "event_id": 2,
-            "turn_index": 2,
-            "branch_id": 1,
-            "parent_branch_path": [[1, 1]],
-        },
-    ]
-    _, cursor = extract_batch("alice", rows)
-    rows.append(
-        {
-            "type": "user_input",
-            "content": "new",
-            "event_id": 4,
-            "turn_index": 1,
-            "branch_id": 2,
-        }
-    )
-    with pytest.raises(RebuildRequired):
-        extract_batch("alice", rows, cursor)
-    assert [b.content for b in extract_batch("alice", rows)[0]] == ["new"]
+class TestFingerprints:
+    def test_every_field_and_the_branch_path_count(self):
+        path = [[1, 1], [2, 1]]
+        event = {"type": "text", "content": "x", "parent_branch_path": path}
+        same = {"content": "x", "parent_branch_path": [list(p) for p in path]}
+        same["type"] = "text"
+        assert fingerprint(event) == fingerprint(same)
+        others = [
+            {**event, "content": "y"},
+            {**event, "parent_branch_path": [[1, 1], [2, 2]]},
+            {**event, "parent_branch_path": []},
+            {k: v for k, v in event.items() if k != "parent_branch_path"},
+        ]
+        found = {fingerprint(other) for other in others}
+        assert len(found) == 4 and fingerprint(event) not in found
+
+    def test_a_run_of_events_gives_the_same_as_single_events(self):
+        shared = [[1, 1]]
+        rows = [
+            {"type": "text", "content": str(i), "parent_branch_path": path}
+            for i, path in enumerate((shared, shared, [[1, 2]], None, shared))
+        ]
+        run = Fingerprints()
+        assert [run.of(row) for row in rows] == [fingerprint(row) for row in rows]
 
 
-def test_legacy_child_does_not_reactivate_incompatible_ancestry():
-    rows = [
-        {
-            "type": "user_input",
-            "content": "root",
-            "event_id": 1,
-            "turn_index": 1,
-            "branch_id": 2,
-        },
-        {
-            "type": "user_input",
-            "content": "selected",
-            "event_id": 2,
-            "turn_index": 2,
-            "branch_id": 1,
-            "parent_branch_path": [[1, 2]],
-        },
-        {
-            "type": "user_input",
-            "content": "incompatible",
-            "event_id": 3,
-            "turn_index": 2,
-            "branch_id": 3,
-            "parent_branch_path": [[1, 1]],
-        },
-    ]
-    _, cursor = extract_batch("alice", rows)
-    rows.append(
-        {
-            "type": "user_input",
-            "content": "legacy child",
-            "event_id": 4,
-            "turn_index": 3,
-            "branch_id": 1,
-        }
-    )
-    with pytest.raises(RebuildRequired):
-        extract_batch("alice", rows, cursor)
-    assert [b.content for b in extract_batch("alice", rows)[0]] == ["root", "selected"]
+class TestEventTypes:
+    def test_sub_agent_task_and_answer(self):
+        task = {"type": "subagent_call", "name": "explore", "task": "find the lock"}
+        answer = {"type": "subagent_result", "name": "explore", "output": "in lock.py"}
+        blocks = extract_blocks("alice", [task, answer])
+        assert [(b.block_type, b.tool_name, b.content) for b in blocks] == [
+            ("subagent", "explore", "[subagent:explore] find the lock"),
+            ("subagent", "explore", "[subagent result:explore] in lock.py"),
+        ]
+        assert {b.block_type for b in blocks} <= set(BLOCK_TYPES)
 
-
-def test_late_earlier_turn_can_invalidate_a_previously_unconstrained_child():
-    rows = [
-        {
-            "type": "user_input",
-            "content": "child",
-            "event_id": 9,
-            "turn_index": 2,
-            "branch_id": 1,
-            "parent_branch_path": [[1, 1]],
-        }
-    ]
-    _, cursor = extract_batch("alice", rows)
-    rows.append(
-        {
-            "type": "user_input",
-            "content": "parent",
-            "event_id": 12,
-            "turn_index": 1,
-            "branch_id": 2,
-        }
-    )
-    with pytest.raises(RebuildRequired):
-        extract_batch("alice", rows, cursor)
-    assert [b.content for b in extract_batch("alice", rows)[0]] == ["parent"]
+    @pytest.mark.parametrize("name", ["search_history", "search_memory"])
+    def test_earlier_searches_are_not_history(self, name):
+        for kind in ("tool_call", "tool_result"):
+            event = {"type": kind, "name": name, "args": {"query": "q"}, "output": "o"}
+            assert event_blocks(event) == []
+            assert event_blocks({**event, "name": "grep"})
 
 
 class TestContentToText:
@@ -220,7 +179,7 @@ class TestExtractBlocksMultimodal:
             }
         ]
         # Must not raise.
-        blocks = _extract_blocks("alice", events)
+        blocks = extract_blocks("alice", events)
         assert len(blocks) == 1
         assert blocks[0].block_type == "user"
         assert "what's in this picture" in blocks[0].content
@@ -234,7 +193,7 @@ class TestExtractBlocksMultimodal:
                 "event_id": 1,
             }
         ]
-        blocks = _extract_blocks("alice", events)
+        blocks = extract_blocks("alice", events)
         # Empty list flattens to "" which strips to "" → skipped.
         assert blocks == []
 
@@ -248,7 +207,7 @@ class TestExtractBlocks:
                 "event_id": 1,
             }
         ]
-        blocks = _extract_blocks("alice", events)
+        blocks = extract_blocks("alice", events)
         assert len(blocks) == 1
         assert blocks[0].block_type == "user"
         assert blocks[0].round_num == 1
@@ -264,7 +223,7 @@ class TestExtractBlocks:
             },
             {"type": "text_chunk", "content": "logs checked", "event_id": 4},
         ]
-        blocks = _extract_blocks("alice", events)
+        blocks = extract_blocks("alice", events)
         assert [(b.block_type, b.content) for b in blocks] == [
             ("user", "start the job"),
             ("text", "working on it"),
@@ -279,13 +238,13 @@ class TestExtractBlocks:
             {"type": "user_input", "content": "q", "event_id": 1},
             {"type": "user_input_injected", "content": "  ", "event_id": 2},
         ]
-        assert len(_extract_blocks("alice", events)) == 1
+        assert len(extract_blocks("alice", events)) == 1
 
     def test_empty_user_input_skipped(self):
         events = [
             {"type": "user_input", "content": "   ", "event_id": 1},
         ]
-        blocks = _extract_blocks("alice", events)
+        blocks = extract_blocks("alice", events)
         assert blocks == []
 
     def test_trigger_fired_creates_round(self):
@@ -297,16 +256,18 @@ class TestExtractBlocks:
                 "event_id": 1,
             }
         ]
-        blocks = _extract_blocks("alice", events)
+        blocks = extract_blocks("alice", events)
         assert len(blocks) == 1
-        assert blocks[0].block_type == "trigger"
+        assert blocks[0].block_type == "channel"
         assert blocks[0].channel == "ch1"
+        (plain,) = extract_blocks("alice", [{"type": "trigger_fired", "content": "x"}])
+        assert (plain.block_type, plain.channel) == ("trigger", "")
 
     def test_text_does_not_require_round_opener(self):
         events = [
             {"type": "text", "content": "orphan text", "event_id": 1},
         ]
-        blocks = _extract_blocks("alice", events)
+        blocks = extract_blocks("alice", events)
         assert [b.content for b in blocks] == ["orphan text"]
         assert blocks[0].round_num == 0
 
@@ -315,7 +276,7 @@ class TestExtractBlocks:
             {"type": "user_input", "content": "q", "event_id": 1},
             {"type": "text_chunk", "content": "first reply", "event_id": 2},
         ]
-        blocks = _extract_blocks("alice", events)
+        blocks = extract_blocks("alice", events)
         # 1 user + 1 text block.
         types = [b.block_type for b in blocks]
         assert "user" in types
@@ -334,7 +295,7 @@ class TestExtractBlocks:
                 "event_id": 2,
             },
         ]
-        blocks = _extract_blocks("alice", events)
+        blocks = extract_blocks("alice", events)
         text_blocks = [b for b in blocks if b.block_type == "text"]
         assert len(text_blocks) == 1
         assert text_blocks[0].content == "Hello, world! Here is the complete answer."
@@ -345,7 +306,7 @@ class TestExtractBlocks:
             {"type": "user_input", "content": "q", "event_id": 1},
             {"type": "text", "content": long_text, "event_id": 2},
         ]
-        blocks = _extract_blocks("alice", events)
+        blocks = extract_blocks("alice", events)
         text_blocks = [b for b in blocks if b.block_type == "text"]
         assert len(text_blocks) == 3
 
@@ -359,8 +320,8 @@ class TestExtractBlocks:
                 "event_id": 2,
             },
         ]
-        blocks = _extract_blocks("alice", events)
-        tool_blocks = [b for b in blocks if b.block_type == "tool"]
+        blocks = extract_blocks("alice", events)
+        tool_blocks = [b for b in blocks if b.block_type == "tool_call"]
         assert len(tool_blocks) == 1
         assert tool_blocks[0].tool_name == "bash"
         assert "cmd=ls" in tool_blocks[0].content
@@ -375,8 +336,8 @@ class TestExtractBlocks:
                 "event_id": 2,
             },
         ]
-        blocks = _extract_blocks("alice", events)
-        tool_blocks = [b for b in blocks if b.block_type == "tool"]
+        blocks = extract_blocks("alice", events)
+        tool_blocks = [b for b in blocks if b.block_type == "tool_result"]
         assert len(tool_blocks) == 1
         assert "output" in tool_blocks[0].content
 
@@ -390,8 +351,8 @@ class TestExtractBlocks:
                 "event_id": 2,
             },
         ]
-        blocks = _extract_blocks("alice", events)
-        tool_blocks = [b for b in blocks if b.block_type == "tool"]
+        blocks = extract_blocks("alice", events)
+        tool_blocks = [b for b in blocks if b.block_type == "tool_result"]
         assert [b.content for b in tool_blocks] == ["[result:x] ok"]
 
     @pytest.mark.parametrize("output,error", [("", ""), (" ", "  "), ("", None)])
@@ -405,7 +366,7 @@ class TestExtractBlocks:
                 "event_id": 1,
             }
         ]
-        assert _extract_blocks("alice", events) == []
+        assert extract_blocks("alice", events) == []
 
     def test_identical_error_and_output_only_projected_once(self):
         events = [
@@ -417,7 +378,7 @@ class TestExtractBlocks:
                 "event_id": 1,
             }
         ]
-        assert [b.content for b in _extract_blocks("alice", events)] == [
+        assert [b.content for b in extract_blocks("alice", events)] == [
             "[result:bash] EACCES"
         ]
 
@@ -439,8 +400,8 @@ class TestExtractBlocks:
                 "event_id": 2,
             },
         ]
-        blocks = _extract_blocks("alice", events)
-        tool_blocks = [b for b in blocks if b.block_type == "tool"]
+        blocks = extract_blocks("alice", events)
+        tool_blocks = [b for b in blocks if b.block_type == "tool_result"]
         assert len(tool_blocks) == 1
         assert "unique-tail-marker" in tool_blocks[0].content
 
@@ -450,91 +411,6 @@ class TestExtractBlocks:
             {"type": "processing_end", "event_id": 2},
             {"type": "text", "content": "post round", "event_id": 3},
         ]
-        blocks = _extract_blocks("alice", events)
+        blocks = extract_blocks("alice", events)
         types = [b.block_type for b in blocks]
         assert types == ["user", "text"]
-
-
-# ── SearchResult ─────────────────────────────────────────────────
-
-
-def test_view_extension_retains_incremental_projection_and_view_removal_rebuilds():
-    rows = [
-        {
-            "type": "user_input",
-            "content": "one",
-            "event_id": 1,
-            "turn_index": 1,
-            "branch_id": 1,
-            "parent_branch_path": [],
-        },
-        {
-            "type": "user_input",
-            "content": "two",
-            "event_id": 2,
-            "turn_index": 2,
-            "branch_id": 1,
-            "parent_branch_path": [[1, 1]],
-        },
-    ]
-    first, cursor = extract_batch("alice", rows[:1], branch_view={1: 1})
-
-    class TailOnly(list):
-        def __getitem__(self, key):
-            assert key.start >= 1 if isinstance(key, slice) else key in (0, -1)
-            return super().__getitem__(key)
-
-        def __iter__(self):
-            raise AssertionError("Compatible view extension must not replay the prefix")
-
-    more, cursor = extract_batch(
-        "alice", TailOnly(rows), cursor, branch_view={1: 1, 2: 1}
-    )
-    full, _ = extract_batch("alice", rows, branch_view={1: 1, 2: 1})
-    assert first + more == full
-    assert not extract_batch("alice", rows, cursor, branch_view={1: 1, 2: 1})[0]
-    with pytest.raises(RebuildRequired):
-        extract_batch("alice", rows, cursor)
-
-
-def test_a_long_tail_checks_a_shared_path_once(monkeypatch):
-    checked = []
-    original = blocks_module._coerce_path
-    monkeypatch.setattr(
-        blocks_module,
-        "_coerce_path",
-        lambda raw: checked.append(raw) or original(raw),
-    )
-    path = [[turn, 1] for turn in range(1, 100)]
-    first = {
-        "type": "user_input",
-        "content": "start",
-        "turn_index": 100,
-        "branch_id": 1,
-        "parent_branch_path": path,
-    }
-    _, cursor = extract_batch("alice", [first])
-    checked.clear()
-    rows = [first] + [
-        {**first, "type": "text_chunk", "content": f"c{i}"} for i in range(50)
-    ]
-    blocks, _ = extract_batch("alice", rows, cursor)
-    assert [block.content for block in blocks] == [f"c{i}" for i in range(50)]
-    assert len(checked) <= 2
-
-
-def test_a_shared_path_contradicted_by_a_later_turn_still_rebuilds():
-    """The path of turn 3 names branch 1 of turn 2; the log then records branch 2."""
-    path = [[2, 1]]
-    row = {"type": "text_chunk", "content": "x", "branch_id": 1}
-    first = {**row, "turn_index": 1, "parent_branch_path": []}
-    _, cursor = extract_batch("alice", [first])
-    tail = [
-        {**row, "turn_index": 2, "branch_id": 2, "parent_branch_path": path[:0]},
-        {**row, "turn_index": 3, "parent_branch_path": path},
-    ]
-    with pytest.raises(RebuildRequired):
-        extract_batch("alice", [first, *tail], cursor)
-    itself = [{**row, "turn_index": 2, "branch_id": 2, "parent_branch_path": path}] * 2
-    with pytest.raises(RebuildRequired):
-        extract_batch("alice", [first, *itself], cursor)

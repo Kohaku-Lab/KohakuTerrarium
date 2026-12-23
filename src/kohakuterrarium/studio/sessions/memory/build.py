@@ -6,12 +6,12 @@ Builds are suitable for a background thread and report synchronous progress for
 HTTP and WebSocket adapters to forward.
 """
 
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
 from kohakuterrarium.session.memory.embedding import create_embedder
 from kohakuterrarium.session.memory.index import SessionMemory
-from kohakuterrarium.session.memory.source_events import sourced_events
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.logging import get_logger
 
@@ -93,6 +93,25 @@ def index_status_quick(path: Path) -> bool:
         store.close(update_status=False)
 
 
+def _report_agent(
+    emit: Callable[..., None],
+    before: int,
+    events: int,
+    total: int,
+    phase: str,
+    done: int,
+    of: int,
+) -> None:
+    """Report one agent's build; its texts and its vectors count half each."""
+    share = done / max(1, of) / 2 + (0.5 if phase == "vectors" else 0)
+    reached = before + int(events * min(share, 1.0))
+    emit(
+        percent=10 + 80 * reached // max(1, total),
+        blocks_indexed=reached,
+        blocks_total=total,
+    )
+
+
 def build_index(
     path: Path,
     *,
@@ -169,59 +188,30 @@ def build_index(
         embedder = create_embedder(embed_config)
         memory = SessionMemory(str(path), embedder=embedder, store=store)
         try:
-            # Reset both indexes so a forced build starts from event zero.
+            # A forced build starts from the first event.
             if force:
                 for agent_name in agents:
-                    try:
-                        memory._set_indexed_count(agent_name, 0)
-                        memory._clear_fts(agent_name)
-                    except Exception as e:  # pragma: no cover - defensive
-                        logger.warning(
-                            "force-rebuild clear failed",
-                            agent=agent_name,
-                            error=str(e),
-                            exc_info=True,
-                        )
+                    memory.reset(agent_name)
 
             indexed_per_agent: dict[str, dict[str, int]] = {}
-            total_events_seen = 0
-            # Count first so indexing progress has a stable denominator.
-            agent_events: dict[str, list[dict]] = {}
-            for agent_name in agents:
-                events = sourced_events(store, agent_name)
-                agent_events[agent_name] = events
-                total_events_seen += len(events)
-            emit(
-                "scan",
-                10,
-                blocks_indexed=0,
-                blocks_total=total_events_seen,
-            )
+            events_of = {name: store.event_count(name) for name in agents}
+            total_events_seen = sum(events_of.values())
+            emit("scan", 10, blocks_indexed=0, blocks_total=total_events_seen)
 
             done_events = 0
             for agent_name in agents:
-                events = agent_events[agent_name]
-                if not events:
-                    indexed_per_agent[agent_name] = {"events": 0, "blocks": 0}
-                    continue
-                blocks_count = memory.index_events(agent_name, events)
+                report = partial(
+                    _report_agent,
+                    partial(emit, "embed", agent=agent_name),
+                    done_events,
+                    events_of[agent_name],
+                    total_events_seen,
+                )
                 indexed_per_agent[agent_name] = {
-                    "events": len(events),
-                    "blocks": blocks_count,
+                    "events": events_of[agent_name],
+                    "blocks": memory.update(agent_name, report),
                 }
-                done_events += len(events)
-                percent = (
-                    10 + int(80 * done_events / max(1, total_events_seen))
-                    if total_events_seen
-                    else 90
-                )
-                emit(
-                    "embed",
-                    percent,
-                    agent=agent_name,
-                    blocks_indexed=done_events,
-                    blocks_total=total_events_seen,
-                )
+                done_events += events_of[agent_name]
 
             # Persist configuration only for a non-empty vector index; otherwise
             # status must continue to present the session as needing its first build.

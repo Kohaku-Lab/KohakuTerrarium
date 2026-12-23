@@ -25,6 +25,7 @@ from kohakuterrarium.session.memory.rebuild import (
     rebuild_session_memory,
 )
 from kohakuterrarium.session.memory.source_events import sourced_events
+from kohakuterrarium.session.memory.tables.state import IndexState
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.lock import (
     acquire_writer_lock,
@@ -32,9 +33,13 @@ from kohakuterrarium.session.store.lifecycle.lock import (
 )
 from kohakuterrarium.session.store.lifecycle.version import SessionFormatError
 
+from .former_index import write_former_index
+
 
 class Embedder(BaseEmbedder):
     dimensions = 4
+    # Subclasses stand for the same model.
+    identity = "test"
 
     def encode(self, texts):
         return np.ones((len(texts), self.dimensions), dtype=np.float32)
@@ -113,19 +118,11 @@ def test_cli_rebuilds_all_agents_preserves_history_and_preferences(tmp_path, cap
 def test_vector_choice_dry_run_and_drop_all_dimensions(tmp_path, capsys, monkeypatch):
     path = tmp_path / "old-index.kohakutr"
     seed(path, vectors=True)
-    other = Embedder()
-    other.dimensions = 3
-    with (
-        opened_store(path) as store,
-        closing(SessionMemory(store.path, other)) as index,
-    ):
-        for name in ("alice", "bob"):
-            index.index_events(name, store.get_events(name))
-        # A stale derived row not present in the current event projection.
-        index._fts.insert(
-            "OLD_UNSELECTED_TOOL_RESULT",
-            {"agent": "alice", "type": "tool", "block_id": "old"},
-        )
+    # The former index holds a row that is not part of the history any more.
+    old = "OLD_UNSELECTED_TOOL_RESULT"
+    write_former_index(
+        path, {"alice": ["SOURCE_ALICE_MEMORY", old]}, vectors={old: [1, 0, 0]}
+    )
     original = events(path)
     before = digest(path)
     monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
@@ -137,7 +134,7 @@ def test_vector_choice_dry_run_and_drop_all_dimensions(tmp_path, capsys, monkeyp
         rebuild_session_memory(path)
     result = rebuild_session_memory(path, vectors="drop")
     assert events(path) == events(result.backup) == original
-    assert inspect_index(result.backup).vector_rows == ((3, 2), (4, 2))
+    assert inspect_index(result.backup).vector_rows == ((3, 1), (4, 2))
     assert not inspect_index(path).vectors_present
     with (
         opened_store(path, readonly=True) as store,
@@ -147,8 +144,9 @@ def test_vector_choice_dry_run_and_drop_all_dimensions(tmp_path, capsys, monkeyp
         assert not index.has_vectors
         assert not index.search("OLD_UNSELECTED_TOOL_RESULT", mode="fts")
         assert index.search("SOURCE_BOB_MEMORY", mode="fts")[0].source_ref
-    with closing(SessionMemory(str(result.backup))) as index:
-        assert index.search("OLD_UNSELECTED_TOOL_RESULT", mode="fts")
+        assert not index._previous.exists
+    assert inspect_index(result.backup).fts_rows == 4
+    assert inspect_index(path).fts_rows == 2
 
 
 def test_interrupted_keyword_rebuild_keeps_authority_and_recovers(
@@ -157,16 +155,16 @@ def test_interrupted_keyword_rebuild_keeps_authority_and_recovers(
     path = tmp_path / "interrupted.kohakutr"
     seed(path)
     original = events(path)
-    finish = SessionMemory._finish_batch
+    commit = IndexState.commit
 
-    def interrupted(self, agent, kind, batch):
+    def interrupted(self):
         # Fail at publication, after writes, so partial rows really exist.
-        if agent == "bob" and kind == "keywords":
+        if self.known_agent("bob") is not None:
             raise RuntimeError("injected index update failure")
-        return finish(self, agent, kind, batch)
+        return commit(self)
 
     with monkeypatch.context() as patch:
-        patch.setattr(SessionMemory, "_finish_batch", interrupted)
+        patch.setattr(IndexState, "commit", interrupted)
         with pytest.raises(
             RebuildRefused, match="injected index update failure"
         ) as exc:
@@ -225,7 +223,7 @@ def test_model_load_and_encode_failures_are_retryable(tmp_path, monkeypatch, cap
     assert "Keep the Session offline" in output
     assert "backup is restored" in output
     assert events(path) == original
-    assert inspect_index(path).vector_rows == ((4, 2),)
+    assert inspect_index(path).vector_rows == ((4, 0),)
     with closing(SessionMemory(str(path), Embedder())) as index:
         assert index.search("SOURCE_ALICE_MEMORY", mode="fts")
         assert not index.search("SOURCE_ALICE_MEMORY", mode="semantic")
@@ -304,20 +302,45 @@ def test_bad_source_cannot_publish_empty_replacement(tmp_path, monkeypatch, fail
     assert len(backups(path)) == 1
 
 
-@pytest.mark.parametrize("vector_only", [False, True])
-def test_missing_indexed_namespace_is_not_erased(tmp_path, vector_only):
+@pytest.mark.parametrize("former", [False, True])
+def test_missing_indexed_namespace_is_not_erased(tmp_path, former):
     path = tmp_path / "missing-namespace.kohakutr"
-    seed(path, vectors=vector_only)
-    with opened_store(path) as store, closing(SessionMemory(str(path))) as index:
-        if vector_only:
-            for row, _, _ in index._fts.search("SOURCE_BOB_MEMORY", k=5):
-                index._fts.delete(row)
-        del store.events["bob:e000000"]
+    seed(path)
+    if former:
+        write_former_index(path, {"carol": ["CAROL"]}, vectors={"CAROL": [1, 0]})
+    else:
+        with opened_store(path) as store:
+            del store.events["bob:e000000"]
     before = digest(path)
-    with pytest.raises(RebuildRefused, match="Indexed Agent .*bob.*no physical source"):
-        rebuild_session_memory(path, vectors="drop" if vector_only else "auto")
+    missing = "carol" if former else "bob"
+    with pytest.raises(
+        RebuildRefused, match=f"Indexed Agent .*{missing}.*no physical source"
+    ):
+        rebuild_session_memory(path, vectors="drop")
     assert digest(path) == before
     assert len(backups(path)) == 1
+
+
+def test_a_rebuild_gives_the_space_of_the_former_index_back(tmp_path):
+    path = tmp_path / "large.kohakutr"
+    texts = [f"text {n} " + "word " * 4000 for n in range(400)]
+    with opened_store(path) as store:
+        store.init_meta("s", "agent", "", str(tmp_path), ["alice"])
+        store.append_event("alice", "user_input", {"content": "short"})
+    write_former_index(path, {"alice": texts}, vectors={t: [1.0] * 64 for t in texts})
+    before = path.stat().st_size
+    result = rebuild_session_memory(path, vectors="drop")
+    assert result.fts_rows == 1
+    assert path.stat().st_size < before / 2
+    assert result.backup.stat().st_size >= before / 2
+    with closing(sqlite3.connect(path)) as db:
+        chunks = db.execute("SELECT count(*) FROM memory_vec_64d_vector_chunks00")
+        assert chunks.fetchone() == (0,)
+        words = db.execute("SELECT count(*) FROM memory_fts_data").fetchone()[0]
+        assert words <= 2
+    # An older installation can still write its own vectors to the file.
+    write_former_index(path, {"alice": ["again"]}, vectors={"again": [1.0] * 64})
+    assert inspect_index(path).fts_rows == 2
 
 
 def test_original_archive_format_gate_allows_retry(tmp_path):

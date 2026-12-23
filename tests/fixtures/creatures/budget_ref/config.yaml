@@ -28,7 +28,7 @@ tools:
   - { name: tree, type: builtin }
   - { name: info, type: builtin }
   - { name: skill, type: builtin }
-  - { name: search_memory, type: builtin }
+  - { name: search_history, type: builtin }
   - { name: web_fetch, type: builtin }
   - { name: web_search, type: builtin }
   - { name: ask_user, type: builtin }

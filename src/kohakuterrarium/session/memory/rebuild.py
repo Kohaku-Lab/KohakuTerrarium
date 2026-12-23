@@ -9,17 +9,19 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
-from kohakuvault import VectorKVault
-
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
-from kohakuterrarium.session.memory.blocks import extract_batch
+from kohakuterrarium.session.memory.blocks import extract_blocks
 from kohakuterrarium.session.memory.embedding import (
     NullEmbedder,
     create_embedder,
 )
 from kohakuterrarium.session.memory.index import SessionMemory
 from kohakuterrarium.session.memory.source_events import sourced_events
-from kohakuterrarium.session.occupancy.gate import resource_gate
+from kohakuterrarium.session.memory.tables import keywords as keyword_table
+from kohakuterrarium.session.memory.tables.previous import release_vector_space
+from kohakuterrarium.session.memory.tables.vectors import TABLE as VECTORS
+from kohakuterrarium.session.memory.tables.vectors import VectorTable
+from kohakuterrarium.session.occupancy.gate import acquire_legacy, resource_gate
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.lock import (
@@ -28,9 +30,17 @@ from kohakuterrarium.session.store.lifecycle.lock import (
     unique_lock_authorities,
 )
 from kohakuterrarium.session.store.lifecycle.version import require_writable_format
-from kohakuterrarium.session.vault.read import is_snapshot_target
+from kohakuterrarium.session.vault.read import (
+    is_snapshot_target,
+    open_read_table_or_absent,
+)
 from kohakuterrarium.utils.file.path import coerce_fs_path
+from kohakuterrarium.utils.logging import get_logger
 
+logger = get_logger(__name__)
+
+# Tables with one row per indexed text, of the current and the former index.
+_TEXT_TABLES = ("history_blocks_values", "memory_fts_values")
 _VECTOR_TABLE = re.compile(r"memory_vec_(\d+)d\Z")
 
 
@@ -86,14 +96,14 @@ def _offline_database(path: Path):
             admission.lease.finish(source_released=released)
 
 
-def _inventory(db, size: int) -> IndexInventory:
+def _inventory(db, source: Path) -> IndexInventory:
     names = {name for (name,) in db.execute("SELECT name FROM sqlite_master")}
-    fts_rows = (
-        int(db.execute("SELECT COUNT(*) FROM memory_fts_values").fetchone()[0])
-        if "memory_fts_values" in names
-        else 0
+    fts_rows = sum(
+        int(db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+        for table in _TEXT_TABLES
+        if table in names
     )
-    vectors = []
+    vectors: dict[int, int] = {}
     for name in sorted(names):
         found = _VECTOR_TABLE.fullmatch(name)
         if not found:
@@ -102,15 +112,21 @@ def _inventory(db, size: int) -> IndexInventory:
         if shadow not in names:
             raise RebuildRefused(f"Cannot account for vector table {name!r}.")
         count = int(db.execute(f'SELECT COUNT(*) FROM "{shadow}"').fetchone()[0])
-        vectors.append((int(found.group(1)), count))
-    return IndexInventory(fts_rows, tuple(vectors), size)
+        vectors[int(found.group(1))] = count
+    with closing(open_read_table_or_absent(source, VECTORS, snapshot=True)) as table:
+        for space in VectorTable(table).spaces():
+            size = space["dimensions"]
+            vectors[size] = vectors.get(size, 0) + space["vectors"]
+    return IndexInventory(
+        fts_rows, tuple(sorted(vectors.items())), source.stat().st_size
+    )
 
 
 def inspect_index(path: Path) -> IndexInventory:
     """Inspect existing index counts without opening writable Vaults."""
     source = coerce_fs_path(path)
     with _offline_database(source) as db:
-        return _inventory(db, source.stat().st_size)
+        return _inventory(db, source)
 
 
 def _backup(db, source: Path) -> Path:
@@ -129,23 +145,7 @@ def _backup(db, source: Path) -> Path:
     return path
 
 
-@contextmanager
-def _vector_table(memory: SessionMemory, dims: int):
-    if memory._vec is not None and memory._active_vector_dims == dims:
-        yield memory._vec
-        return
-    vault = memory._resources.open(
-        VectorKVault, memory._path, table=f"memory_vec_{dims}d", dimensions=dims
-    )
-    try:
-        yield vault
-    finally:
-        memory._resources.drop(vault)
-
-
-def _source_agents(
-    store, memory: SessionMemory, dims: tuple[int, ...]
-) -> tuple[str, ...]:
+def _source_agents(store, memory: SessionMemory) -> tuple[str, ...]:
     names = {
         name
         for name in store.load_meta().get("agents", ())
@@ -158,40 +158,29 @@ def _source_agents(
             physical.add(prefix)
 
     known = physical.union(*store.joined.later_names().values())
-
-    def require_source(rows):
-        for _, meta in rows:
-            if (
-                isinstance(meta, dict)
-                and meta.get("agent")
-                and meta["agent"] not in known
-            ):
-                raise RebuildRefused(
-                    f"Indexed Agent {meta['agent']!r} has no physical source events; "
-                    "refusing to replace its Search index."
-                )
-
-    require_source(memory._index_rows("keywords"))
-    for dim in dims:
-        with _vector_table(memory, dim) as vault:
-            require_source(memory._index_rows(f"vectors:{dim}", vault))
+    for name in memory.indexed_agents():
+        if name not in known:
+            raise RebuildRefused(
+                f"Indexed Agent {name!r} has no physical source events; "
+                "refusing to replace its Search index."
+            )
     return tuple(sorted(names | physical))
 
 
-def _prepare_events(store, names):
-    events = {}
+def _check_events(store, names) -> int:
+    """Prove that every event can be read and indexed; how many there are."""
+    count = 0
     for name in names:
         try:
             rows = sourced_events(store, name, strict=True)
-            extract_batch(
-                name, rows, branch_view=load_persisted_branch_view(store, name)
-            )
+            extract_blocks(name, rows)
+            load_persisted_branch_view(store, name)
         except Exception as exc:
             raise RebuildRefused(
                 f"Cannot read or project source events for {name!r}: {exc}"
             ) from exc
-        events[name] = rows
-    return events
+        count += len(rows)
+    return count
 
 
 def _resolve_embedder(store, provider, model, dimensions):
@@ -209,45 +198,47 @@ def _resolve_embedder(store, provider, model, dimensions):
     return create_embedder(config), config
 
 
-def _rebuild_indexes(store, memory, events, dims, policy, embedder, config):
+def _rebuild_indexes(store, memory, names, policy, embedder, config):
+    """Index every agent from its first event; ``(text rows, vector rows)``."""
     if policy == "rebuild":
-        memory._set_embedder(embedder)
+        memory.attach_embedder(embedder)
         store.state["embedding_config"] = config
     elif policy == "drop":
         store.state["embedding_config"] = {"provider": "none"}
+    memory.clear()
+    for name in names:
+        memory.update(name)
+    stats = memory.get_stats()
+    return stats["fts_blocks"], stats["vec_blocks"]
 
-    active = memory._active_vector_dims if policy == "rebuild" else 0
-    for name in events:
-        memory._set_indexed_count(name, 0)
-        memory._state[f"{name}:cursor:keywords:pending"] = True
-        for dim in set(dims) | ({active} if active else set()):
-            memory._state[f"{name}:cursor:vectors:{dim}:pending"] = True
 
-    memory._clear_index(None, "keywords")
-    for name, rows in events.items():
-        memory._index_keywords(name, rows)
+def _merge_words(db: sqlite3.Connection, table: str) -> None:
+    """Merge a keyword table's word lists, which drops those of deleted rows."""
+    try:
+        db.execute(f"INSERT INTO {table}({table}) VALUES ('optimize')")
+        db.commit()
+    except sqlite3.OperationalError as exc:
+        # The table is missing, or this Python has no full-text module.
+        logger.debug("Word lists were not merged", table=table, error=str(exc))
 
-    if active:
-        # Remove legacy rows without a known namespace, then rebuild using
-        # the ordinary pending/cursor protocol. Encoding precedes clearing.
-        kind = f"vectors:{active}"
-        for row, meta in memory._index_rows(kind):
-            if not isinstance(meta, dict) or meta.get("agent") not in events:
-                memory._vec.delete(row)
-        for name, rows in events.items():
-            batch, blocks = memory._vector_batch(name, rows)
-            vectors = embedder.encode([b.content for b in blocks]) if blocks else []
-            memory._commit_vectors(name, batch, len(rows), blocks, vectors)
 
-    for dim in dims:
-        if dim != active:
-            with _vector_table(memory, dim) as vault:
-                memory._clear_index(None, f"vectors:{dim}", vault)
-
-    if not active:
-        memory._state.delete("vec_dimensions")
-    memory._state.delete("memory:index_manifest")
-    return memory._fts.count(), memory._vec.count() if active else 0
+def _compact(path: Path) -> None:
+    """Give the space of the replaced index back; a failure keeps the file as is."""
+    lease = acquire_legacy(path, "memory_compact")
+    released = False
+    try:
+        with closing(sqlite3.connect(path)) as db:
+            release_vector_space(db)
+            for table in ("memory_fts", keyword_table.TABLE):
+                _merge_words(db, table)
+            db.execute("VACUUM")
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        released = True
+    except sqlite3.Error as exc:
+        released = True
+        logger.warning("Session was not compacted", path=str(path), error=str(exc))
+    finally:
+        lease.finish(source_released=released)
 
 
 def rebuild_session_memory(
@@ -282,7 +273,7 @@ def rebuild_session_memory(
         # The same admission used by Store opens, before creating a backup.
         require_writable_format(source)
         with _offline_database(source) as db:
-            inventory = _inventory(db, source.stat().st_size)
+            inventory = _inventory(db, source)
             if vectors == "auto" and inventory.vectors_present:
                 raise RebuildRefused(
                     "Existing vectors require --vectors rebuild (may incur model/API "
@@ -291,25 +282,21 @@ def rebuild_session_memory(
             backup = _backup(db, source)
 
         policy = "fts" if vectors == "auto" else vectors
-        dims = tuple(dim for dim, _ in inventory.vector_rows)
         with ExitStack() as stack:
             store = SessionStore(actual)
             stack.callback(store.close, update_status=False)
             memory = SessionMemory(store.path, store=store)
             stack.callback(memory.close)
-            names = _source_agents(store, memory, dims)
-            events = _prepare_events(store, names)
+            names = _source_agents(store, memory)
+            events = _check_events(store, names)
             embedder = config = None
             if policy == "rebuild":
                 embedder, config = _resolve_embedder(store, provider, model, dimensions)
                 if isinstance(embedder, NullEmbedder) or embedder.dimensions <= 0:
                     raise RebuildRefused("Vector rebuild needs a real embedding model.")
-            fts, vec = _rebuild_indexes(
-                store, memory, events, dims, policy, embedder, config
-            )
-        return RebuildResult(
-            names, sum(map(len, events.values())), fts, vec, policy, backup
-        )
+            fts, vec = _rebuild_indexes(store, memory, names, policy, embedder, config)
+        _compact(actual)
+        return RebuildResult(names, events, fts, vec, policy, backup)
     except Exception as exc:
         if backup is None:
             raise

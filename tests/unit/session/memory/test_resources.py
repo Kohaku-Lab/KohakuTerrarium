@@ -2,7 +2,6 @@
 
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from types import SimpleNamespace
 
 import pytest
 
@@ -11,6 +10,8 @@ from kohakuterrarium.session.memory.index import SessionMemory
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.handles import dispose, is_disposed
+
+from .former_index import write_former_index
 
 
 def assert_idle(path):
@@ -42,7 +43,7 @@ def test_native_drop_faults_keep_memory_uncertain(
 ):
     path = tmp_path / "drop-fault.kohakutr"
     memory = SessionMemory(str(path))
-    table = memory._fts
+    table = memory._keywords._vault
     original = type(table).__delattr__
 
     def fail_drop(self, attr):
@@ -64,15 +65,14 @@ def test_native_drop_faults_keep_memory_uncertain(
         memory.close()
         assert try_fast(path, eligible=True).reason == "legacy_release_uncertain"
     finally:
-        for handle in (memory._fts, memory._state, memory._vec):
-            if handle is not None:
-                dispose(handle)
+        for handle in (table, memory._state, memory._vectors._vault):
+            dispose(handle)
 
 
 def test_memory_cannot_reopen_native_tables_after_close(tmp_path):
     path = tmp_path / "closed.kohakutr"
     memory = SessionMemory(str(path))
-    del memory._fts._vault
+    del memory._keywords._vault._vault
     memory.close()
     with pytest.raises(RuntimeError, match="closed"):
         memory._resources.open(memory_module.TextVault, str(path), table="extra")
@@ -99,19 +99,19 @@ def test_memory_registers_before_first_handle(tmp_path, monkeypatch):
 
 def test_partial_native_constructor_failure_stays_uncertain(tmp_path, monkeypatch):
     path = tmp_path / "partial.kohakutr"
-    original = memory_module.TextVault
+    original = memory_module.KVault
     opened = []
 
-    def open_fts(*args, **kwargs):
+    def open_state(*args, **kwargs):
         vault = original(*args, **kwargs)
         opened.append(vault)
         return vault
 
-    def fail_state(*args, **kwargs):
+    def fail_text(*args, **kwargs):
         raise OSError("native open failed")
 
-    monkeypatch.setattr(memory_module, "TextVault", open_fts)
-    monkeypatch.setattr(memory_module, "KVault", fail_state)
+    monkeypatch.setattr(memory_module, "KVault", open_state)
+    monkeypatch.setattr(memory_module, "TextVault", fail_text)
     with pytest.raises(OSError, match="native open failed"):
         SessionMemory(str(path))
     assert opened and is_disposed(opened[0])
@@ -135,16 +135,18 @@ def test_swallowed_state_close_failure_keeps_optimization_disabled(tmp_path):
     assert GATE.snapshot(path).legacy_active == 0
 
 
-def test_replacing_vectors_does_not_retain_native_handles(tmp_path):
-    path = tmp_path / "vectors.kohakutr"
+def test_removing_the_former_index_releases_its_handles(tmp_path):
+    path = tmp_path / "former.kohakutr"
+    write_former_index(path, {"a": ["old text"]}, vectors={"old text": [1, 0, 0]})
     memory = SessionMemory(str(path))
-    embedder = SimpleNamespace(dimensions=4)
     try:
-        memory._set_embedder(embedder)
-        old = memory._vec
-        memory._set_embedder(embedder)
-        assert is_disposed(old)
-        assert len(memory._resources._handles) == 3
+        own = len(memory._resources._handles)
+        assert memory.get_stats()["fts_blocks"] == 1
+        former = memory._resources._handles[own:]
+        assert former
+        memory.index_events("a", [{"type": "user_input", "content": "new text"}])
+        assert all(is_disposed(handle) for handle in former)
+        assert len(memory._resources._handles) == own
     finally:
         memory.close()
     assert_idle(path)

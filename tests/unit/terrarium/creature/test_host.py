@@ -461,8 +461,8 @@ class TestStatus:
     def test_get_status_names_the_tools_that_are_turned_off(self):
         c = _creature()
         assert c.get_status()["disabled_tools"] == []
-        c.agent.disabled_tools = frozenset({"search_memory", "bash"})
-        assert c.get_status()["disabled_tools"] == ["bash", "search_memory"]
+        c.agent.disabled_tools = frozenset({"search_history", "bash"})
+        assert c.get_status()["disabled_tools"] == ["bash", "search_history"]
 
     def test_get_status_reads_session_id_without_scanning_events(
         self, tmp_path, monkeypatch

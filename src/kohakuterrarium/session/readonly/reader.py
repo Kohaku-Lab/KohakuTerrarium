@@ -11,8 +11,8 @@ from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
 )
-from kohakuterrarium.session.memory.index import SearchResult, SessionMemory
-from kohakuterrarium.session.memory.source_events import sourced_events
+from kohakuterrarium.session.memory.index import SessionMemory
+from kohakuterrarium.session.memory.results import SearchResult
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.logging import get_logger
 
@@ -139,11 +139,15 @@ class SessionReader:
     ) -> list[SearchResult]:
         """Full-text (or vector, if indexed) search over the session.
 
-        Sessions without an existing memory index return no hits; call
-        :meth:`index` first for ad-hoc keyword search.
+        Sessions without an existing index return no hits; call :meth:`index`
+        first for ad-hoc keyword search. An index of an earlier layout is
+        built again first.
         """
         memory = SessionMemory(str(self._path), store=self._store)
         try:
+            if memory.outdated:
+                for name in self.agents:
+                    memory.update(name)
             return memory.search(query, mode=mode, k=k, agent=agent)
         finally:
             memory.close()
@@ -152,9 +156,6 @@ class SessionReader:
         """Index this session's events for :meth:`search` (FTS only)."""
         memory = SessionMemory(str(self._path), store=self._store)
         try:
-            total = 0
-            for name in self.agents:
-                total += memory.index_events(name, sourced_events(self._store, name))
-            return total
+            return sum(memory.update(name) for name in self.agents)
         finally:
             memory.close()

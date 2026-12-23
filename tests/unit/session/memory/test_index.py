@@ -1,801 +1,648 @@
 """Unit tests for :mod:`kohakuterrarium.session.memory.index`."""
 
 import sqlite3
-import time
 
 import numpy as np
 import pytest
 
-import kohakuterrarium.session.memory.index as memory_module
+import kohakuterrarium.session.memory.index as index_module
 from kohakuterrarium.core.conversation.continuation import persist_branch_view
-from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.memory.embedding import BaseEmbedder, NullEmbedder
-from kohakuterrarium.session.memory.index import (
-    Block,
-    SearchResult,
-    SessionMemory,
-    _block_metadata,
-)
+from kohakuterrarium.session.memory.index import SessionMemory
+from kohakuterrarium.session.memory.results import HistoryFilter
+from kohakuterrarium.session.memory.source_events import sourced_events
+from kohakuterrarium.session.store import SessionStore
 
-# ── _block_metadata ──────────────────────────────────────────────
+from .former_index import write_former_index
 
-
-class TestBlockMetadata:
-    def test_basic(self):
-        b = Block(
-            round_num=1,
-            block_num=0,
-            agent="alice",
-            block_type="text",
-            content="hi",
-            ts=100.0,
-        )
-        meta = _block_metadata(b)
-        assert meta["round"] == 1
-        assert meta["block"] == 0
-        assert meta["agent"] == "alice"
-        assert meta["type"] == "text"
-        assert meta["ts"] == 100.0
-        assert "content" not in meta
-
-    def test_with_content(self):
-        b = Block(
-            round_num=0,
-            block_num=0,
-            agent="a",
-            block_type="user",
-            content="hello",
-        )
-        meta = _block_metadata(b, include_content=True)
-        assert meta["content"] == "hello"
+MODES = ("fts", "semantic", "hybrid", "auto")
 
 
-# ── _extract_blocks ──────────────────────────────────────────────
+class Embedder(BaseEmbedder):
+    """Deterministic vectors that remembers what it was asked to encode."""
 
-
-class TestSearchResultAgeStr:
-    def test_no_ts(self):
-        r = SearchResult(
-            content="", round_num=0, block_num=0, agent="a", block_type="", score=0
-        )
-        assert r.age_str == ""
-
-    def test_seconds(self):
-        r = SearchResult(
-            content="",
-            round_num=0,
-            block_num=0,
-            agent="a",
-            block_type="",
-            score=0,
-            ts=time.time() - 5,
-        )
-        # ~5 seconds ago — rendered in whole seconds (allow for the
-        # sub-second drift between the two time.time() calls).
-        assert r.age_str in {"4s ago", "5s ago"}
-
-    def test_minutes(self):
-        r = SearchResult(
-            content="",
-            round_num=0,
-            block_num=0,
-            agent="a",
-            block_type="",
-            score=0,
-            ts=time.time() - 120,
-        )
-        # 120s → 2 minutes (int division floors).
-        assert r.age_str == "2m ago"
-
-    def test_hours(self):
-        r = SearchResult(
-            content="",
-            round_num=0,
-            block_num=0,
-            agent="a",
-            block_type="",
-            score=0,
-            ts=time.time() - 7200,
-        )
-        # 7200s → 2.0 hours, rendered with one decimal.
-        assert r.age_str == "2.0h ago"
-
-
-# ── SessionMemory ────────────────────────────────────────────────
-
-
-def _close_memory(m) -> None:
-    """Close every KVault a SessionMemory owns so the SQLite file is
-    released (SessionMemory has no public close())."""
-    for attr in ("_fts", "_state", "_vec"):
-        obj = getattr(m, attr, None)
-        if obj is not None:
-            try:
-                obj.close()
-            except Exception:
-                pass
-
-
-class _FakeEmbedder(BaseEmbedder):
     dimensions = 4
+    model_name = "letters"
+
+    def __init__(self):
+        self.inputs = []
 
     def encode(self, texts):
-        # Deterministic: bag-of-bytes ratio for first 4 dims.
-        out = []
-        for text in texts:
-            arr = np.zeros(4, dtype=np.float32)
-            for i, ch in enumerate(text[:4]):
-                arr[i] = (ord(ch) % 10) / 10.0
-            out.append(arr)
-        return np.array(out, dtype=np.float32)
-
-
-class TestSessionMemoryConstruction:
-    def test_null_embedder_no_vectors(self, tmp_path):
-        m = SessionMemory(str(tmp_path / "mem.db"))
-        assert m.has_vectors is False
-        assert isinstance(m._embedder, NullEmbedder)
-
-    def test_with_embedder_has_vectors(self, tmp_path):
-        m = SessionMemory(str(tmp_path / "mem.db"), _FakeEmbedder())
-        assert m.has_vectors is True
-
-    def test_get_stats(self, tmp_path):
-        m = SessionMemory(str(tmp_path / "mem.db"))
-        stats = m.get_stats()
-        assert stats["has_vectors"] is False
-        assert stats["dimensions"] == 0
-
-
-class TestSessionMemoryIndexing:
-    def test_rebuild_uses_native_handles_and_preserves_other_agents(
-        self, tmp_path, monkeypatch
-    ):
-        def forbidden_connection(*args, **kwargs):
-            raise AssertionError("A second SQLite library must not open a live vault")
-
-        path = str(tmp_path / "native.db")
-        memory = SessionMemory(path, _FakeEmbedder())
-        rows = [{"type": "user_input", "content": "alice needle"}]
-        try:
-            with monkeypatch.context() as patch:
-                patch.setattr(sqlite3, "connect", forbidden_connection)
-                memory.index_events("alice", rows)
-                memory.index_events(
-                    "bob", [{"type": "user_input", "content": "bob needle"}]
-                )
-                for _ in range(2):
-                    memory.index_events("alice", [])
-                    for mode in ("fts", "semantic", "hybrid"):
-                        assert [
-                            h.content for h in memory.search("needle", mode=mode)
-                        ] == ["bob needle"]
-                    memory.index_events("alice", rows)
-                    assert memory.get_stats()["vec_blocks"] == 2
-        finally:
-            memory.close()
-        memory = SessionMemory(path, _FakeEmbedder())
-        try:
-            for mode in ("fts", "semantic", "hybrid"):
-                assert {h.content for h in memory.search("needle", mode=mode)} == {
-                    "alice needle",
-                    "bob needle",
-                }
-        finally:
-            memory.close()
-
-    def test_legacy_indexes_rebuild_on_use_and_preserve_other_agents(self, tmp_path):
-        path = str(tmp_path / "migration.db")
-        memory = SessionMemory(path, _FakeEmbedder())
-        rows = [
-            {"type": "user_input", "content": "needle prompt"},
-            {"type": "text", "content": "needle reply"},
-        ]
-        try:
-            memory.index_events("alice", rows[:1])
-            memory.index_events(
-                "bob", [{"type": "user_input", "content": "bob needle"}]
-            )
-            for kind in ("keywords", "vectors:4"):
-                del memory._state[f"alice:cursor:{kind}"]
-                memory._state[f"alice:indexed_{kind}"] = len(rows)
-            before = memory.get_stats()
-        finally:
-            memory.close()
-        memory = SessionMemory(path, _FakeEmbedder())
-        try:
-            assert memory.get_stats() == before
-            memory.index_events("alice", rows)
-            for mode in ("fts", "semantic", "hybrid"):
-                assert {r.content for r in memory.search("needle", mode=mode)} == {
-                    "needle prompt",
-                    "needle reply",
-                    "bob needle",
-                }
-            assert memory.get_stats()["vec_blocks"] == 3
-        finally:
-            memory.close()
-
-    def test_incremental_encode_only_sees_new_blocks_and_force_does_not_duplicate(
-        self, tmp_path
-    ):
-        class CountingEmbedder(_FakeEmbedder):
-            def __init__(self):
-                self.inputs = []
-
-            def encode(self, texts):
-                self.inputs.extend(texts)
-                return super().encode(texts)
-
-        embedder = CountingEmbedder()
-        memory = SessionMemory(str(tmp_path / "cost.db"), embedder)
-        rows = [{"type": "user_input", "content": "needle prompt"}]
-        try:
-            memory.index_events("alice", rows)
-            rows.append({"type": "text", "content": "needle reply"})
-            memory.index_events("alice", rows)
-            memory.index_events("alice", rows)
-            assert embedder.inputs == ["needle prompt", "needle reply"]
-            for _ in range(2):
-                memory._set_indexed_count("alice", 0)
-                memory._clear_fts("alice")
-                memory.index_events("alice", rows)
-                assert memory.get_stats()["vec_blocks"] == 2
-                assert memory.get_stats()["fts_blocks"] == 2
-        finally:
-            memory.close()
-
-    def test_keyword_rows_are_committed_in_batches(self, tmp_path, monkeypatch):
-        memory = SessionMemory(str(tmp_path / "batches.db"), NullEmbedder())
-        commits = []
-        many, one = memory._fts.insert_many, memory._fts.insert
-        monkeypatch.setattr(
-            memory._fts,
-            "insert_many",
-            lambda rows: commits.append(len(rows)) or many(rows),
+        self.inputs.extend(texts)
+        return np.array(
+            [[1 + ord(c) % 10 for c in text[:4].ljust(4)] for text in texts],
+            dtype=np.float32,
         )
-        monkeypatch.setattr(
-            memory._fts,
-            "insert",
-            lambda *args: commits.append(1) or one(*args),
-        )
-        rows = [{"type": "user_input", "content": f"needle {i}"} for i in range(600)]
-        try:
-            assert memory.index_events("alice", rows) == 600
-            assert sum(commits) == 600 and len(commits) == 2
-            assert memory.get_stats()["fts_blocks"] == 600
-            found = memory.search("needle", mode="fts", k=700)
-            assert {hit.content for hit in found} == {row["content"] for row in rows}
-        finally:
-            memory.close()
 
-    @pytest.mark.parametrize("kind", ["keywords", "vectors:4"])
-    def test_interrupted_batch_recovers_without_duplicate_rows(
-        self, tmp_path, monkeypatch, kind
-    ):
-        path = str(tmp_path / "interrupted.db")
-        memory = SessionMemory(path, _FakeEmbedder())
-        rows = [
-            {"type": "user_input", "content": "needle prompt"},
-            {"type": "text", "content": "needle reply"},
+    def encode_one(self, text):
+        return Embedder().encode([text])[0]
+
+
+def say(content, kind="user_input", **fields):
+    return {"type": kind, "content": content, **fields}
+
+
+def contents(hits):
+    return [hit.content for hit in hits]
+
+
+@pytest.fixture
+def open_memory(tmp_path):
+    """Open the index of one file; everything opened is closed at the end."""
+    opened = []
+
+    def build(embedder=None, *, name="mem.db", store=None):
+        path = store.path if store is not None else str(tmp_path / name)
+        memory = SessionMemory(path, embedder, store=store)
+        opened.append(memory)
+        return memory
+
+    yield build
+    for memory in opened:
+        memory.close()
+
+
+@pytest.fixture
+def store(tmp_path):
+    store = SessionStore(tmp_path / "session.kohakutr")
+    store.init_meta("s", "agent", "", str(tmp_path), ["alice"])
+    yield store
+    store.close(update_status=False)
+
+
+class TestIndexing:
+    ROWS = [
+        say("fix the auth bug"),
+        say("checking the login code", "text"),
+        {"type": "tool_call", "name": "bash", "args": {"cmd": "grep auth"}},
+    ]
+
+    def test_only_new_events_add_blocks_and_vectors(self, open_memory):
+        embedder = Embedder()
+        memory = open_memory(embedder)
+        assert memory.index_events("alice", self.ROWS[:1]) == 1
+        assert memory.index_events("alice", self.ROWS) == 2
+        assert memory.index_events("alice", self.ROWS) == 0
+        assert embedder.inputs == [
+            "fix the auth bug",
+            "checking the login code",
+            "[tool:bash] cmd=grep auth",
         ]
-        vault, method = (
-            (memory._fts, "insert_many")
-            if kind == "keywords"
-            else (memory._vec, "insert")
-        )
-        monkeypatch.setattr(memory_module, "_INSERT_BATCH", 1)
-        insert = getattr(vault, method)
-        calls = 0
+        assert memory.get_stats() == {
+            "fts_blocks": 3,
+            "vec_blocks": 3,
+            "has_vectors": True,
+            "dimensions": 4,
+        }
 
-        def failing_insert(*args, **kwargs):
-            nonlocal calls
-            calls += 1
-            if calls == 2:
-                raise OSError("interrupted write")
-            return insert(*args, **kwargs)
+    def test_nothing_to_index_adds_nothing(self, open_memory):
+        memory = open_memory()
+        assert memory.index_events("alice", []) == 0
+        assert memory.index_events("bob", [{"type": "processing_end"}]) == 0
+        assert memory.index_events("carol", self.ROWS, start_from=3) == 0
+        assert memory.indexed_agents() == []
+        assert isinstance(memory._embedder, NullEmbedder) and not memory.has_vectors
 
-        try:
-            with monkeypatch.context() as patch:
-                patch.setattr(vault, method, failing_insert)
-                with pytest.raises(OSError, match="interrupted write"):
-                    memory.index_events("alice", rows)
-        finally:
-            memory.close()
-        memory = SessionMemory(path, _FakeEmbedder())
-        try:
-            memory.index_events("alice", rows)
-            assert memory.get_stats()["fts_blocks"] == 2
-            assert memory.get_stats()["vec_blocks"] == 2
-            assert len(memory.search("needle", mode="hybrid")) == 2
-        finally:
-            memory.close()
-
-    def test_truncated_history_removes_rows_and_reindexes_after_empty_reset(
-        self, tmp_path
-    ):
-        memory = SessionMemory(str(tmp_path / "truncate.db"), _FakeEmbedder())
-        rows = [
-            {"type": "user_input", "content": "needle prompt"},
-            {"type": "text", "content": "needle reply"},
-        ]
-        try:
-            memory.index_events("alice", rows)
-            memory.index_events("alice", [])
-            assert memory.search("needle", mode="hybrid") == []
-            memory.index_events("alice", rows[:1])
-            assert len(memory.search("needle", mode="hybrid")) == 1
-        finally:
-            memory.close()
-
-    def test_partial_rounds_keep_blocks_and_global_round_numbers(self, tmp_path):
-        path = str(tmp_path / "partial.db")
-        rows = []
-        expected = []
+    def test_progress_and_round_numbers_survive_a_reopen(self, open_memory):
+        rows, expected = [], []
         for turn in range(3):
             for row in (
-                {"type": "user_input", "content": f"needle question {turn}"},
-                {"type": "text", "content": f"needle answer {turn}"},
+                say(f"needle question {turn}"),
+                say(f"needle answer {turn}", "text"),
                 {"type": "processing_end"},
             ):
                 rows.append(row)
-                memory = SessionMemory(path, _FakeEmbedder())
-                try:
-                    memory.index_events("alice", rows)
-                    if row["type"] != "processing_end":
-                        expected.append(row["content"])
-                    for mode in ("fts", "semantic", "hybrid"):
-                        hits = memory.search("needle", mode=mode, k=20)
-                        assert {hit.content for hit in hits} == set(expected)
-                        assert {hit.round_num for hit in hits} == set(
-                            range(1, turn + 2)
-                        )
-                finally:
-                    memory.close()
+                memory = open_memory(Embedder())
+                memory.index_events("alice", rows)
+                if row["type"] != "processing_end":
+                    expected.append(row["content"])
+                for mode in ("fts", "semantic", "hybrid"):
+                    hits = memory.search("needle", mode=mode, k=20)
+                    assert set(contents(hits)) == set(expected)
+                    assert {hit.round_num for hit in hits} == set(range(1, turn + 2))
+                memory.close()
 
-    def test_keyword_progress_does_not_skip_late_vectors_or_duplicate_boundary(
-        self, tmp_path
+    def test_a_long_history_is_committed_in_steps(self, open_memory, monkeypatch):
+        monkeypatch.setattr(index_module, "STEP_EVENTS", 100)
+        memory = open_memory()
+        rows = [say(f"needle {i}") for i in range(250)]
+        steps, commit = [], memory._index.commit
+        monkeypatch.setattr(
+            memory._index,
+            "commit",
+            lambda: steps.append(memory._index.cursor(0)["count"]) or commit(),
+        )
+        assert memory.index_events("alice", rows) == 250
+        assert steps == [100, 200, 250]
+        found = memory.search("needle", k=300)
+        assert set(contents(found)) == {row["content"] for row in rows}
+
+    @pytest.mark.parametrize("limit", ["STEP_ROWS", "STEP_CHARS"])
+    def test_a_step_ends_at_its_row_and_size_limits(
+        self, open_memory, monkeypatch, limit
     ):
-        rows = [{"type": "user_input", "content": "needle question", "event_id": 1}]
-        memory = SessionMemory(str(tmp_path / "catchup.db"))
-        try:
-            memory.index_events("alice", rows)
-            rows.extend(
-                [
-                    {**rows[0], "event_id": 2},
-                    {
-                        "type": "tool_result",
-                        "name": "read",
-                        "output": "needle tool result",
-                        "event_id": 3,
-                    },
-                ]
-            )
-            memory.index_events("alice", rows)
-            memory._set_embedder(_FakeEmbedder())
-            memory.index_events("alice", rows)
-            assert memory.get_stats()["fts_blocks"] == 2
-            assert memory.get_stats()["vec_blocks"] == 2
-            assert len(memory.search("needle", mode="hybrid")) == 2
-        finally:
-            memory.close()
+        monkeypatch.setattr(index_module, limit, 1)
+        memory = open_memory()
+        text = "\n\n".join(f"part {i} " + "x" * 200 for i in range(3))
+        rows = [say(text, "text"), say("one"), say("two")]
+        assert memory.index_events("alice", rows) == 5
+        assert memory._index.head["revision"] == 3
+        assert len(memory.search("part", k=10)) == 3
 
-    def test_branch_change_replaces_obsolete_hits_and_fences_prepared_vectors(
-        self, tmp_path
+    def test_an_interrupted_step_is_not_searchable_and_is_done_again(
+        self, open_memory, monkeypatch
     ):
-        rows = [
-            {
-                "type": "user_input",
-                "content": "needle old",
-                "turn_index": 1,
-                "branch_id": 1,
-                "event_id": 1,
-            },
-            {
-                "type": "text",
-                "content": "needle answer",
-                "turn_index": 1,
-                "branch_id": 1,
-                "event_id": 2,
-            },
-        ]
-        memory = SessionMemory(str(tmp_path / "branch.db"), _FakeEmbedder())
-        try:
-            memory.index_events("alice", rows[:1])
-            start, blocks = memory._vector_batch("alice", rows)
-            rows.append(
-                {
-                    "type": "user_input",
-                    "content": "needle replacement",
-                    "turn_index": 1,
-                    "branch_id": 2,
-                    "event_id": 3,
-                }
-            )
-            memory._index_keywords("alice", rows)
-            with pytest.raises(RuntimeError, match="index changed"):
-                memory._commit_vectors(
-                    "alice",
-                    start,
-                    2,
-                    blocks,
-                    _FakeEmbedder().encode([b.content for b in blocks]),
-                )
-            memory.index_events("alice", rows)
-            for mode in ("fts", "semantic", "hybrid"):
-                assert [hit.content for hit in memory.search("needle", mode=mode)] == [
-                    "needle replacement"
-                ]
-        finally:
-            memory.close()
+        monkeypatch.setattr(index_module, "STEP_EVENTS", 2)
+        rows = [say(f"needle {i}") for i in range(6)]
+        memory = open_memory(Embedder())
+        put_many, calls = memory._state.put_many, []
 
-    def test_saved_view_switch_fences_vectors_and_reuses_compatible_prefix(
-        self, tmp_path
-    ):
-        store = SessionStore(tmp_path / "view.kohakutr")
-        encoded = []
+        def failing(items):
+            calls.append(1)
+            if len(calls) == 2:
+                raise OSError("interrupted write")
+            return put_many(items)
 
-        class CountingEmbedder(_FakeEmbedder):
-            def encode(self, texts):
-                encoded.extend(texts)
-                return super().encode(texts)
-
-        memory = SessionMemory(store.path, CountingEmbedder(), store=store)
-        try:
-            for branch, text in ((1, "needle older"), (2, "needle latest")):
-                store.append_event(
-                    "alice",
-                    "user_input",
-                    {"content": text},
-                    turn_index=1,
-                    branch_id=branch,
-                    parent_branch_path=[],
-                )
-            rows = store.get_events("alice")
-            memory.index_events("alice", rows)
-            encoded.clear()
-            persist_branch_view(store, "alice", {1: 2})
-            # Merely recording the same view updates the cursor, not the index.
-            assert memory.index_events("alice", rows) == 0
-            assert encoded == []
-            prepared, blocks = memory._vector_batch("alice", rows)
-            persist_branch_view(store, "alice", {1: 1})
-            assert not memory.search("needle", mode="fts")
-            assert not memory.search("needle", mode="semantic")
-            with pytest.raises(RuntimeError, match="index changed"):
-                memory._commit_vectors("alice", prepared, len(rows), blocks, [])
-            memory.index_events("alice", rows)
-            for mode in ("fts", "semantic", "hybrid"):
-                assert [r.content for r in memory.search("needle", mode=mode)] == [
-                    "needle older"
-                ]
-            persist_branch_view(store, "alice", None)
-            memory.index_events("alice", rows)
-            for mode in ("fts", "semantic", "hybrid"):
-                assert [r.content for r in memory.search("needle", mode=mode)] == [
-                    "needle latest"
-                ]
-        finally:
-            memory.close()
-            store.close(update_status=False)
-
-    def test_fts_then_vectors_indexes_every_agent_and_catches_up(self, tmp_path):
-        memory = SessionMemory(str(tmp_path / "multi.db"))
-        events = {
-            "alice": [{"type": "user_input", "content": "alice needle"}],
-            "bob": [{"type": "user_input", "content": "bob needle"}],
+        with monkeypatch.context() as patch:
+            patch.setattr(memory._state, "put_many", failing)
+            with pytest.raises(OSError, match="interrupted write"):
+                memory.index_events("alice", rows)
+        # The rows of the failed step are in the table, not in the index.
+        assert set(contents(memory.search("needle", mode="fts"))) == {
+            "needle 0",
+            "needle 1",
         }
-        try:
-            for name, rows in events.items():
-                memory._index_keywords(name, rows)
-            memory._set_embedder(_FakeEmbedder())
-            for name, rows in events.items():
-                memory.index_events(name, rows)
-                hits = memory.search(f"{name} needle", mode="semantic", agent=name)
-                assert [hit.content for hit in hits] == [f"{name} needle"]
-            events["alice"].append({"type": "user_input", "content": "later needle"})
-            memory._index_keywords("alice", events["alice"])
-            memory.index_events("alice", events["alice"])
-            assert memory.get_stats()["vec_blocks"] == 3
-            assert memory.index_events("alice", events["alice"]) == 0
-        finally:
-            memory.close()
-
-    def test_force_reset_also_rewinds_vector_progress(self, tmp_path):
-        memory = SessionMemory(str(tmp_path / "force.db"), _FakeEmbedder())
-        try:
-            rows = [{"type": "user_input", "content": "needle"}]
-            memory.index_events("alice", rows)
-            memory._set_indexed_count("alice", 0)
-            start, blocks = memory._vector_batch("alice", rows)
-            assert start.start == 0
-            assert [block.content for block in blocks] == ["needle"]
-        finally:
-            memory.close()
-
-    def test_legacy_progress_survives_keyword_catchup(self, tmp_path):
-        path = str(tmp_path / "legacy.db")
-        memory = SessionMemory(path, _FakeEmbedder())
-        rows = [{"type": "user_input", "content": "old needle"}]
-        memory.index_events("alice", rows)
-        memory._state["alice:indexed_events"] = 1
-        del memory._state["alice:indexed_keywords"]
-        del memory._state["alice:indexed_vectors:4"]
+        assert memory._keywords._vault.count() == 4
+        assert memory.get_stats()["fts_blocks"] == 2
         memory.close()
-        memory = SessionMemory(path)
-        try:
-            rows.append({"type": "user_input", "content": "new needle"})
+        memory = open_memory(Embedder())
+        assert memory.index_events("alice", rows) == 6
+        assert memory._keywords._vault.count() == 6
+        for mode in ("fts", "semantic", "hybrid"):
+            assert len(memory.search("needle", mode=mode)) == 6
+
+    def test_interrupted_vectors_go_on_where_they_stopped(
+        self, open_memory, monkeypatch
+    ):
+        monkeypatch.setattr(index_module, "ENCODE_ROWS", 2)
+        rows = [say(f"needle {i}") for i in range(6)]
+
+        failing = Embedder()
+        encode = failing.encode
+
+        def limited(texts):
+            if len(failing.inputs) == 4:
+                raise OSError("model gone")
+            return encode(texts)
+
+        failing.encode = limited
+        memory = open_memory(failing)
+        with pytest.raises(OSError, match="model gone"):
             memory.index_events("alice", rows)
-            memory._set_embedder(_FakeEmbedder())
+        memory.close()
+        embedder = Embedder()
+        memory = open_memory(embedder)
+        assert memory.get_stats()["vec_blocks"] == 4
+        memory.index_events("alice", rows)
+        assert embedder.inputs == ["needle 4", "needle 5"]
+        assert memory.get_stats()["vec_blocks"] == 6
+
+    def test_history_that_changed_or_shrank_is_indexed_again(self, open_memory):
+        memory = open_memory(Embedder())
+        memory.index_events("bob", [say("bob needle")])
+        memory.index_events("alice", [say("old needle"), say("second needle", "text")])
+        for rows in ([], [say("new needle")], [say("changed needle")], []):
             memory.index_events("alice", rows)
-            assert memory.get_stats()["vec_blocks"] == 2
-            assert {
-                hit.content for hit in memory.search("needle", mode="semantic")
-            } == {
-                "old needle",
-                "new needle",
-            }
-        finally:
-            memory.close()
-
-    def test_prepared_vectors_reject_stale_or_incomplete_results(self, tmp_path):
-        memory = SessionMemory(str(tmp_path / "commit.db"), _FakeEmbedder())
-        rows = [{"type": "user_input", "content": "needle"}]
-        try:
-            start, blocks = memory._vector_batch("alice", rows)
-            with pytest.raises(ValueError, match="result count"):
-                memory._commit_vectors("alice", start, 1, blocks, [])
-            memory.index_events("alice", rows)
-            with pytest.raises(RuntimeError, match="index changed"):
-                memory._commit_vectors("alice", start, 1, blocks, [])
-            assert memory.get_stats()["vec_blocks"] == 1
-        finally:
-            memory.close()
-
-    def _events(self):
-        return [
-            {"type": "user_input", "content": "fix the auth bug", "event_id": 1},
-            {"type": "text", "content": "checking the login code", "event_id": 2},
-            {
-                "type": "tool_call",
-                "name": "bash",
-                "args": {"cmd": "grep auth"},
-                "event_id": 3,
-            },
-        ]
-
-    def test_first_index_creates_blocks(self, tmp_path):
-        m = SessionMemory(str(tmp_path / "mem.db"))
-        n = m.index_events("alice", self._events())
-        # user_input + text + tool_call → one block each.
-        assert n == 3
-
-    def test_incremental_index_is_idempotent(self, tmp_path):
-        m = SessionMemory(str(tmp_path / "mem.db"))
-        events = self._events()
-        n1 = m.index_events("alice", events)
-        n2 = m.index_events("alice", events)
-        # First call indexes all 3 blocks; second is a pure no-op.
-        assert n1 == 3
-        assert n2 == 0
-
-    def test_empty_events_indexes_zero(self, tmp_path):
-        m = SessionMemory(str(tmp_path / "mem.db"))
-        assert m.index_events("alice", []) == 0
-
-    def test_start_from_skips_events(self, tmp_path):
-        m = SessionMemory(str(tmp_path / "mem.db"))
-        events = self._events()
-        # Skip past everything → no blocks.
-        n = m.index_events("alice", events, start_from=len(events))
-        assert n == 0
-
-    def test_indexed_count_persists(self, tmp_path):
-        m = SessionMemory(str(tmp_path / "mem.db"))
-        events = self._events()
-        m.index_events("alice", events)
-        assert m._get_indexed_count("alice") == len(events)
-
-
-class TestSessionMemorySearch:
-    def _setup(self, tmp_path, embedder=None):
-        m = SessionMemory(str(tmp_path / "mem.db"), embedder=embedder)
-        events = [
-            {"type": "user_input", "content": "fix authentication bug", "event_id": 1},
-            {"type": "text", "content": "looking at the login code", "event_id": 2},
-            {"type": "user_input", "content": "now check the database", "event_id": 3},
-            {
-                "type": "text",
-                "content": "checking the postgres connection",
-                "event_id": 4,
-            },
-        ]
-        m.index_events("alice", events)
-        return m
-
-    def test_fts_search(self, tmp_path):
-        m = self._setup(tmp_path)
-        results = m.search("authentication", mode="fts", k=5)
-        # FTS finds exactly the block whose text contains the term.
-        assert len(results) == 1
-        assert "authentication" in results[0].content.lower()
-        assert results[0].agent == "alice"
-
-    def test_fts_search_with_agent_filter(self, tmp_path):
-        m = self._setup(tmp_path)
-        results = m.search("authentication", mode="fts", agent="alice", k=5)
-        # The matching block belongs to alice, so the filter keeps it.
-        assert len(results) == 1
-        assert results[0].agent == "alice"
-        assert "authentication" in results[0].content.lower()
-
-    def test_fts_search_filters_other_agent(self, tmp_path):
-        m = self._setup(tmp_path)
-        # Searching for an agent that doesn't exist returns empty.
-        results = m.search("authentication", mode="fts", agent="other", k=5)
-        assert results == []
-
-    def test_semantic_without_vec_raises(self, tmp_path):
-        m = self._setup(tmp_path)
-        # E4: an EXPLICIT semantic request without an embedder raises —
-        # it used to silently degrade to FTS.
-        with pytest.raises(ValueError, match="embedding model"):
-            m.search("postgres", mode="semantic", k=5)
-
-    def test_hybrid_falls_back_to_fts_when_no_vec(self, tmp_path):
-        m = self._setup(tmp_path)
-        results = m.search("postgres", mode="hybrid", k=5)
-        assert len(results) == 1
-        assert "postgres" in results[0].content.lower()
-
-    def test_auto_mode_picks_fts_when_no_vec(self, tmp_path):
-        m = self._setup(tmp_path)
-        results = m.search("postgres", mode="auto", k=5)
-        assert len(results) == 1
-        assert "postgres" in results[0].content.lower()
-
-    def test_unknown_mode_raises(self, tmp_path):
-        m = self._setup(tmp_path)
-        with pytest.raises(ValueError, match="Unknown search mode"):
-            m.search("postgres", mode="not-a-mode", k=5)
-
-    def test_semantic_with_embedder(self, tmp_path):
-        m = self._setup(tmp_path, embedder=_FakeEmbedder())
-        results = m.search("postgres", mode="semantic", k=5)
-        # Vector search runs against all 4 indexed blocks; every result
-        # is a real SearchResult drawn from the indexed corpus.
-        corpus = {
-            "fix authentication bug",
-            "looking at the login code",
-            "now check the database",
-            "checking the postgres connection",
-        }
-        assert len(results) == 4
-        assert {r.content for r in results} == corpus
-
-    def test_hybrid_with_embedder(self, tmp_path):
-        m = self._setup(tmp_path, embedder=_FakeEmbedder())
-        results = m.search("postgres", mode="hybrid", k=5)
-        # Hybrid fuses FTS + vector — the keyword-matching postgres
-        # block ranks first.
-        assert len(results) >= 1
-        assert "postgres" in results[0].content.lower()
-
-    def test_auto_with_embedder_uses_hybrid(self, tmp_path):
-        m = self._setup(tmp_path, embedder=_FakeEmbedder())
-        results = m.search("postgres", mode="auto", k=5)
-        # auto → hybrid when vectors are available; postgres ranks first.
-        assert len(results) >= 1
-        assert "postgres" in results[0].content.lower()
-
-    def test_fts_search_respects_k_limit(self, tmp_path):
-        # Index several blocks that all match the query, then ask for
-        # k=1 — the FTS search must stop at the k ceiling.
-        m = SessionMemory(str(tmp_path / "mem.db"))
-        events = [
-            {"type": "user_input", "content": "alpha alpha one", "event_id": 1},
-            {"type": "user_input", "content": "alpha alpha two", "event_id": 2},
-            {
-                "type": "user_input",
-                "content": "alpha alpha three",
-                "event_id": 3,
-            },
-        ]
-        m.index_events("alice", events)
-        results = m.search("alpha", mode="fts", k=1)
-        # Over-fetch internally, but the result list is capped at k.
-        assert len(results) == 1
-
-    def test_semantic_search_respects_k_limit(self, tmp_path):
-        m = self._setup(tmp_path, embedder=_FakeEmbedder())
-        results = m.search("postgres", mode="semantic", k=1)
-        # Vector search over-fetches k*2 then caps the output at k.
-        assert len(results) == 1
-
-    def test_search_agent_filter_across_modes(self, tmp_path):
-        m = self._setup(tmp_path, embedder=_FakeEmbedder())
-        try:
-            m.index_events(
-                "bob",
-                [{"type": "user_input", "content": "postgres evidence from bob"}],
-            )
-            for mode in ("fts", "semantic", "hybrid", "auto"):
-                unfiltered = m.search("postgres", mode=mode, k=10)
-                assert {r.agent for r in unfiltered} == {"alice", "bob"}
-                empty_filter = m.search("postgres", mode=mode, agent="", k=10)
-                assert {(r.agent, r.content) for r in empty_filter} == {
-                    (r.agent, r.content) for r in unfiltered
+            for mode in ("fts", "semantic", "hybrid"):
+                assert set(contents(memory.search("needle", mode=mode))) == {
+                    "bob needle",
+                    *(row["content"] for row in rows),
                 }
-                assert {
-                    r.agent
-                    for r in m.search("postgres", mode=mode, agent="alice", k=10)
-                } == {"alice"}
-                assert not m.search("postgres", mode=mode, agent="ghost", k=10)
-        finally:
-            m.close()
+            stats = memory.get_stats()
+            assert stats["fts_blocks"] == stats["vec_blocks"] == 1 + len(rows)
+            # Rows of the replaced history are gone from the table as well.
+            stored = memory._keywords.read(1, memory._index.head["rows_end"] + 1)
+            assert len(stored) == 1 + len(rows)
 
-    def test_search_semantic_helper_returns_empty_without_vec(self, tmp_path):
-        # Calling _search_semantic directly on a NullEmbedder store
-        # short-circuits to [] (no vector index).
-        m = SessionMemory(str(tmp_path / "mem.db"))
-        assert m._search_semantic("anything", k=5, agent=None) == []
+    def test_a_reset_agent_is_indexed_from_its_first_event(self, open_memory):
+        memory = open_memory(Embedder())
+        memory.index_events("alice", self.ROWS)
+        memory.reset("alice")
+        assert memory.search("login") == []
+        assert memory.index_events("alice", self.ROWS) == 3
+        assert memory.get_stats()["vec_blocks"] == 3
+        assert len(memory.search("login", mode="fts")) == 1
+
+    def test_a_cleared_index_starts_over(self, open_memory):
+        memory = open_memory(Embedder())
+        memory.index_events("alice", self.ROWS)
+        other = open_memory(Embedder())
+        assert other.search("login", mode="fts")
+        memory.clear()
+        assert memory.get_stats()["fts_blocks"] == 0
+        assert other.search("login", mode="fts") == []
+        assert memory.index_events("alice", self.ROWS) == 3
+        assert len(other.search("login", mode="fts")) == 1
+
+    def test_a_model_attached_later_gets_every_block(self, open_memory):
+        memory = open_memory()
+        memory.index_events("alice", self.ROWS[:2])
+        memory.index_events("bob", [say("bob needle")])
+        memory.attach_embedder(Embedder())
+        assert memory.update_vectors() == 3
+        hits = memory.search("needle", mode="semantic", agent="bob")
+        assert contents(hits) == ["bob needle"]
+
+    def test_vectors_of_two_models_do_not_mix(self, open_memory):
+        class Other(Embedder):
+            model_name = "other"
+
+        first = open_memory(Embedder())
+        first.index_events("alice", self.ROWS[:1])
+        first.close()
+        memory = open_memory(Other())
+        assert memory.search("auth", mode="semantic") == []
+        memory.index_events("alice", self.ROWS)
+        assert len(memory.search("auth", mode="semantic")) == 3
+        memory.close()
+        back = open_memory(Embedder())
+        assert len(back.search("auth", mode="semantic")) == 1
+
+    def test_no_second_sqlite_library_opens_the_file(self, open_memory, monkeypatch):
+        def refuse(*args, **kwargs):
+            raise AssertionError("a second SQLite library opened a live vault")
+
+        monkeypatch.setattr(sqlite3, "connect", refuse)
+        memory = open_memory(Embedder())
+        memory.index_events("alice", self.ROWS)
+        memory.index_events("alice", self.ROWS[:1])
+        assert len(memory.search("auth", mode="hybrid")) == 1
+
+    def test_wrong_model_output_is_refused(self, open_memory):
+        memory = open_memory(Embedder())
+        memory._index_step("alice", index_module.ListedEvents(self.ROWS))
+        batch = memory.vector_batch()
+        with pytest.raises(ValueError, match="result count"):
+            memory.store_vectors(batch, [])
+        with pytest.raises(ValueError, match="dimensions"):
+            memory.store_vectors(batch, np.ones((3, 7)))
+        assert memory.get_stats()["vec_blocks"] == 0
 
 
-class TestSessionMemoryIndexingEdgeCases:
-    def test_events_with_no_blocks_advances_indexed_count(self, tmp_path):
-        # Non-content events advance the cursor without producing blocks.
-        m = SessionMemory(str(tmp_path / "mem.db"))
-        events = [
-            {"type": "processing_start", "event_id": 1},
-            {"type": "processing_end", "event_id": 2},
-        ]
-        n = m.index_events("alice", events)
-        assert n == 0
-        # The count advanced past the (block-less) events.
-        assert m._get_indexed_count("alice") == len(events)
+class TestSeveralWriters:
+    """Handles of other processes on the same file, taking turns."""
 
-    def test_adding_embedder_later_forces_full_reindex(self, tmp_path):
-        # Index FTS-only first (no embedder), then reopen the same db
-        # WITH an embedder: the vector index is empty but blocks were
-        # already counted, so index_events clears FTS and rebuilds.
-        db = str(tmp_path / "mem.db")
-        events = [
-            {"type": "user_input", "content": "fix auth", "event_id": 1},
-            {"type": "text", "content": "looking at login", "event_id": 2},
-        ]
-        m_fts = SessionMemory(db)
-        assert m_fts.index_events("alice", events) == 2
-        _close_memory(m_fts)
+    ROWS = [say(f"needle {i}") for i in range(6)]
 
-        # Reopen with an embedder — vec_needs_rebuild path fires.
-        m_vec = SessionMemory(db, embedder=_FakeEmbedder())
+    @pytest.fixture
+    def pair(self, open_memory, monkeypatch):
+        monkeypatch.setattr(index_module, "STEP_EVENTS", 1)
+        return open_memory(Embedder()), open_memory(Embedder())
+
+    def test_steps_of_both_go_on_from_each_other(self, pair):
+        source = index_module.ListedEvents(self.ROWS)
+        added = [pair[i % 2]._index_step("alice", source)[0] for i in range(6)]
+        assert added == [1] * 6
+        for memory in pair:
+            assert len(memory.search("needle", mode="fts", k=20)) == 6
+            assert memory._keywords._vault.count() == 6
+
+    @pytest.mark.parametrize("then", ["index", "reset"])
+    def test_rows_a_stopped_writer_left_are_removed(self, pair, monkeypatch, then):
+        source = index_module.ListedEvents(self.ROWS)
+        one, other = pair
+        one._index_step("alice", source)
+        other._index_step("alice", source)
+
+        def stop():
+            raise KeyboardInterrupt
+
+        with monkeypatch.context() as patch:
+            patch.setattr(one._index, "commit", stop)
+            with pytest.raises(KeyboardInterrupt):
+                one._index_step("alice", source)
+        if then == "reset":
+            other.reset("alice")
+        other.index_events("alice", self.ROWS)
+        for memory in pair:
+            found = contents(memory.search("needle", mode="fts", k=20))
+            assert sorted(found) == [row["content"] for row in self.ROWS]
+
+    def test_vectors_somebody_else_stored_first_are_not_stored_twice(self, pair):
+        one, other = pair
+        one._index_step("alice", index_module.ListedEvents(self.ROWS))
+        batch = one.vector_batch()
+        other.index_events("alice", self.ROWS)
+        assert not one.store_vectors(batch, np.ones((1, 4)))
+        assert one.vector_batch() is None
+        assert one.get_stats()["vec_blocks"] == 6
+
+    def test_vectors_of_a_replaced_index_are_not_stored(self, pair):
+        one, other = pair
+        one._index_step("alice", index_module.ListedEvents(self.ROWS))
+        batch = one.vector_batch()
+        other.clear()
+        other._index_step("alice", index_module.ListedEvents([say("new needle")]))
+        assert not one.store_vectors(batch, np.ones((1, 4)))
+        assert one.get_stats()["vec_blocks"] == 0
+
+    def test_a_reader_behind_the_writer_does_not_start_the_index_over(
+        self, open_memory, store
+    ):
+        store.append_event("alice", "user_input", {"content": "needle 0"})
+        store.flush()
+        behind = SessionStore.open_readonly(store.path)
         try:
-            rebuilt = m_vec.index_events("alice", events)
-            # All blocks were re-indexed (FTS cleared + vectors built).
-            assert rebuilt == 2
-            # The rebuilt corpus is searchable via the vector index.
-            results = m_vec.search("login", mode="semantic", k=5)
-            assert len(results) == 2
+            assert behind.event_count("alice") == 1
+            store.append_event("alice", "user_input", {"content": "needle 1"})
+            open_memory(store=store).update("alice")
+            memory = open_memory(store=behind)
+            assert memory.update("alice") == 0
+            assert memory._index.head["sweep_from"] == 0
+            assert len(memory.search("needle")) == 2
         finally:
-            _close_memory(m_vec)
+            behind.close()
 
-    def test_reopen_with_embedder_restores_saved_dimensions(self, tmp_path):
-        # A memory db opened once with an embedder persists
-        # ``vec_dimensions``; reopening with an embedder restores the
-        # vector store from that saved dimension.
-        db = str(tmp_path / "mem.db")
-        m1 = SessionMemory(db, embedder=_FakeEmbedder())
-        try:
-            m1.index_events(
+
+class TestStoredHistory:
+    def test_update_reads_the_store_and_reports_each_step(
+        self, open_memory, store, monkeypatch
+    ):
+        monkeypatch.setattr(index_module, "STEP_EVENTS", 2)
+        for n in range(5):
+            store.append_event("alice", "user_input", {"content": f"needle {n}"})
+        memory = open_memory(Embedder(), store=store)
+        steps = []
+        assert memory.update("alice", lambda *step: steps.append(step)) == 5
+        assert steps == [
+            ("events", 2, 5),
+            ("events", 4, 5),
+            ("events", 5, 5),
+            ("vectors", 5, 5),
+        ]
+        assert memory.event_coverage(["alice"]) == (5, 5)
+        assert memory.vector_coverage() == (5, 5)
+        store.append_event("alice", "user_input", {"content": "fresh needle"})
+        assert memory.event_coverage(["alice"]) == (5, 6)
+        assert memory.update("alice") == 1
+
+    def test_blocks_indexed_without_their_rows_are_bound_when_a_store_reads_them(
+        self, open_memory, store
+    ):
+        store.append_event("alice", "user_input", {"content": "needle"})
+        loose = open_memory(name="session.kohakutr")
+        loose.index_events("alice", store.get_events("alice"))
+        assert loose.search("needle")[0].source_ref == ""
+        memory = open_memory(store=store)
+        memory.update("alice")
+        (hit,) = memory.search("needle")
+        assert store.events[hit.source_ref]["content"] == "needle"
+        # A sourced list on its own reads as a continuation, not as new history.
+        assert memory.index_events("alice", sourced_events(store, "alice")) == 0
+
+    def test_a_branch_change_moves_no_rows_and_encodes_nothing(
+        self, open_memory, store
+    ):
+        for branch, text in ((1, "needle older"), (2, "needle latest")):
+            store.append_event(
                 "alice",
-                [{"type": "user_input", "content": "hello", "event_id": 1}],
+                "user_input",
+                {"content": text},
+                turn_index=1,
+                branch_id=branch,
+                parent_branch_path=[],
             )
-        finally:
-            _close_memory(m1)
-        # Reopen — the saved vec_dimensions drives the VectorKVault.
-        m2 = SessionMemory(db, embedder=_FakeEmbedder())
-        try:
-            assert m2.has_vectors is True
-            assert m2.get_stats()["dimensions"] == 4
-        finally:
-            _close_memory(m2)
+        embedder = Embedder()
+        memory = open_memory(embedder, store=store)
+        memory.update("alice")
+        revision, encoded = memory._index.head["revision"], len(embedder.inputs)
+        for view, expected in (
+            (None, "needle latest"),
+            ({1: 1}, "needle older"),
+            ({1: 2}, "needle latest"),
+        ):
+            persist_branch_view(store, "alice", view)
+            assert memory.update("alice") == 0
+            for mode in MODES:
+                assert contents(memory.search("needle", mode=mode)) == [expected]
+        assert memory._index.head["revision"] == revision
+        assert len(embedder.inputs) == encoded
+
+    @pytest.mark.parametrize(
+        "rows,live",
+        [
+            # A new root replaces the old one and everything after it.
+            (
+                [("old", 1, 1, None), ("child", 2, 1, [[1, 1]]), ("new", 1, 2, None)],
+                ["new"],
+            ),
+            # An event without a path belongs to the newest line before it.
+            (
+                [
+                    ("root", 1, 2, None),
+                    ("selected", 2, 1, [[1, 2]]),
+                    ("incompatible", 2, 3, [[1, 1]]),
+                    ("late", 3, 1, None),
+                ],
+                ["root", "selected"],
+            ),
+            # A path that names a sibling recorded only later.
+            ([("child", 2, 1, [[1, 1]]), ("parent", 1, 2, None)], ["parent"]),
+        ],
+    )
+    def test_only_the_live_branch_is_found(self, open_memory, rows, live):
+        events = [
+            {
+                **say(f"needle {text}"),
+                "turn_index": turn,
+                "branch_id": branch,
+                **({} if path is None else {"parent_branch_path": path}),
+            }
+            for text, turn, branch, path in rows
+        ]
+        at_once, in_steps = open_memory(name="a.db"), open_memory(name="b.db")
+        at_once.index_events("alice", events)
+        for end in range(1, len(events) + 1):
+            in_steps.index_events("alice", events[:end])
+        for memory in (at_once, in_steps):
+            found = memory.search("needle")
+            assert sorted(contents(found)) == sorted(f"needle {t}" for t in live)
+
+
+class TestSearch:
+    @pytest.fixture
+    def memory(self, open_memory):
+        memory = open_memory(Embedder())
+        memory.index_events(
+            "alice",
+            [
+                say("fix the postgres login"),
+                {
+                    "type": "tool_call",
+                    "name": "bash",
+                    "args": {"command": "psql login"},
+                },
+                {"type": "tool_result", "name": "bash", "output": "login denied"},
+                {"type": "tool_result", "name": "read", "output": "login page"},
+                say("next: look at the login form"),
+                say("the login form is fine", "text"),
+                say("login again"),
+            ],
+        )
+        memory.index_events("bob", [say("bob asks about login")])
+        return memory
+
+    def test_keyword_search_ranks_the_matching_block_first(self, memory):
+        (hit,) = memory.search("postgres", mode="fts")
+        assert hit.content == "fix the postgres login"
+        assert (hit.agent, hit.block_type, hit.round_num) == ("alice", "user", 1)
+        assert memory.search("postgres", mode="hybrid")[0].content == hit.content
+
+    @pytest.mark.parametrize("mode", MODES)
+    def test_filters_apply_before_ranking(self, memory, mode):
+        def found(k=20, **wanted):
+            hits = memory.search(
+                "login", mode=mode, k=k, wanted=HistoryFilter.of(**wanted)
+            )
+            return {(hit.agent, hit.content) for hit in hits}
+
+        assert len(found()) == 8
+        assert found(k=1, agent="bob") == {("bob", "bob asks about login")}
+        assert {c for _, c in found(types=["tool_result"])} == {
+            "[result:bash] login denied",
+            "[result:read] login page",
+        }
+        assert {c for _, c in found(tool="bash")} == {
+            "[tool:bash] command=psql login",
+            "[result:bash] login denied",
+        }
+        assert {c for _, c in found(tool="bash", types="tool_call")} == {
+            "[tool:bash] command=psql login"
+        }
+        assert {c for _, c in found(first_round=2, last_round=2)} == {
+            "next: look at the login form",
+            "the login form is fine",
+        }
+        assert {c for _, c in found(first_round=3)} == {"login again"}
+        assert len(found(last_round=1)) == 5
+        assert found(agent="ghost") == found(tool="ghost") == set()
+        assert found(first_round=9) == found(first_round=3, last_round=2) == set()
+
+    @pytest.mark.parametrize("mode", MODES)
+    def test_no_more_than_k_results(self, memory, mode):
+        assert len(memory.search("login", mode=mode, k=1)) == 1
+        assert memory.search("login", mode=mode, k=0) == []
+
+    def test_a_question_finds_events_that_hold_part_of_it(self, memory):
+        hits = memory.search("why was the postgres server slow?", mode="fts")
+        assert contents(hits) == ["fix the postgres login"]
+        assert "some of them" in hits.warning
+        assert memory.search("postgres login", mode="fts").warning is None
+        assert memory.search("unheard of", mode="fts") == []
+
+    def test_whole_matches_come_before_partial_ones(self, memory):
+        hits = memory.search("login form", mode="fts", k=8)
+        assert all("login form" in content for content in contents(hits[:2]))
+        assert len(hits) == 8 and hits.warning is None
+
+    def test_a_part_of_a_chinese_sentence_is_found(self, open_memory):
+        memory = open_memory(name="cjk.db")
+        text = "琥珀生態瓶的搜尋功能很慢"
+        memory.index_events("alice", [say(text), say("其他內容")])
+        for query in ("搜尋", "生態瓶", "搜尋為什麼慢"):
+            assert contents(memory.search(query)) == [text]
+
+    def test_modes_without_a_model(self, open_memory):
+        memory = open_memory(name="plain.db")
+        memory.index_events("alice", [say("postgres")])
+        for mode in ("auto", "hybrid"):
+            assert contents(memory.search("postgres", mode=mode)) == ["postgres"]
+        with pytest.raises(ValueError, match="embedding model"):
+            memory.search("postgres", mode="semantic")
+        with pytest.raises(ValueError, match="Unknown search mode"):
+            memory.search("postgres", mode="not-a-mode")
+
+    def test_earlier_searches_take_no_place_in_the_results(self, open_memory):
+        rows = [say("the speed was 31.93")]
+        for name in ("search_history", "search_memory"):
+            rows.append({"type": "tool_call", "name": name, "args": {"query": "31.93"}})
+            rows.append({"type": "tool_result", "name": name, "output": "31.93"})
+        memory = open_memory(Embedder(), name="echo.db")
+        memory.index_events("alice", rows * 10)
+        assert memory.get_stats()["fts_blocks"] == 10
+        for mode in MODES:
+            hits = memory.search("31.93", mode=mode, k=20)
+            assert set(contents(hits)) == {"the speed was 31.93"}
+
+
+class TestFormerIndex:
+    def test_it_is_replaced_and_removed_when_the_history_is_read(
+        self, open_memory, store
+    ):
+        store.append_event("alice", "user_input", {"content": "needle"})
+        write_former_index(
+            store.path, {"alice": ["needle"]}, vectors={"needle": [1, 0, 0]}
+        )
+        memory = open_memory(store=store)
+        assert memory.outdated and memory.has_vectors
+        assert memory.get_stats()["fts_blocks"] == 1
+        assert memory.get_stats()["vec_blocks"] == 1
+        assert memory.search("needle") == []
+        assert memory.update("alice") == 1
+        assert not memory.outdated and not memory._previous.exists
+        assert contents(memory.search("needle")) == ["needle"]
+        memory.close()
+        again = open_memory(store=store)
+        assert not again._previous.exists and not again.has_vectors
+
+    def test_its_vectors_are_used_again_for_the_model_that_made_them(
+        self, open_memory, store, monkeypatch
+    ):
+        monkeypatch.setattr(index_module, "_REUSE_ROWS", 1)
+        for text in ("kept", "also kept", "new"):
+            store.append_event("alice", "user_input", {"content": text})
+        store.state["embedding_config"] = {"provider": "api", "model": "letters"}
+        write_former_index(
+            store.path,
+            {"alice": ["kept", "also kept"]},
+            vectors={"kept": [1, 0, 0, 0], "also kept": [0, 1, 0, 0]},
+        )
+        # Without a model at hand the vectors wait for one.
+        plain = open_memory(store=store)
+        plain.update("alice")
+        assert plain._previous.exists
+        plain.close()
+        embedder = Embedder()
+        memory = open_memory(embedder, store=store)
+        memory.update("alice")
+        assert embedder.inputs == ["new"]
+        assert not memory._previous.exists
+        scan = memory.scan_vectors([0, 1, 0, 0], 1)
+        while scan.step():
+            pass
+        assert contents(memory.results(scan.hits())) == ["also kept"]
+
+    @pytest.mark.parametrize(
+        "config",
+        [
+            None,
+            {"provider": "api", "model": "other"},
+            {"provider": "model2vec", "model": "letters"},
+        ],
+    )
+    def test_other_vectors_are_made_new(self, open_memory, store, config):
+        store.append_event("alice", "user_input", {"content": "kept"})
+        store.state["embedding_config"] = config
+        write_former_index(
+            store.path, {"alice": ["kept"]}, vectors={"kept": [1, 0, 0, 0]}
+        )
+        embedder = Embedder()
+        memory = open_memory(embedder, store=store)
+        memory.update("alice")
+        assert embedder.inputs == ["kept"]
+        assert not memory._previous.exists
+
+    def test_agents_of_both_layouts_are_named(self, open_memory, store):
+        write_former_index(store.path, {"bob": ["x"]}, vectors={"x": [1, 0]})
+        memory = open_memory(store=store)
+        assert memory.indexed_agents() == ["bob"]

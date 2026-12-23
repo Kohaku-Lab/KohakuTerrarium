@@ -1,10 +1,5 @@
-"""Opaque, source-bound navigation over the selected-lineage Memory index.
+"""Opaque, source-bound navigation from history search hits to recorded events."""
 
-Legacy index rows can be searched, but only the explicit offline Session
-rebuild can upgrade their derived source-bound Anchors.
-"""
-
-import re
 import secrets
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -17,12 +12,13 @@ from kohakuterrarium.session.history.branch_paths import (
 )
 from kohakuterrarium.session.history.selection import SelectionCompatibility
 from kohakuterrarium.session.memory.blocks import (
-    _anchor,
     _content_to_text,
-    _extract_blocks,
     _tool_result_text,
-    TOOL_RESULT_INDEX_CHARS,
+    event_blocks,
+    fingerprint,
 )
+from kohakuterrarium.session.memory.brief import RESULT_TYPES, describe
+from kohakuterrarium.session.memory.query import match_position, same_text
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -32,6 +28,8 @@ MAX_WINDOW_SIDE = 10
 MAX_PREVIEW = 900
 MAX_SCANNED_PER_SIDE = 256
 MAX_LEGACY_PREFIX = 256
+# Event keys looked at before a result to find the call it belongs to.
+MAX_CALL_DISTANCE = 64
 CONTEXT_TYPES = frozenset(
     {
         "user_input",
@@ -41,6 +39,8 @@ CONTEXT_TYPES = frozenset(
         "text_chunk",
         "tool_call",
         "tool_result",
+        "subagent_call",
+        "subagent_result",
         "trigger_fired",
         "processing_error",
         "compact_complete",
@@ -77,6 +77,8 @@ class ContextEvent:
     total: int
     turn: int | None = None
     branch: int | None = None
+    # One line for a tool or sub-agent event, empty for any other.
+    summary: str = ""
 
 
 @dataclass(frozen=True)
@@ -139,7 +141,9 @@ def _event_text(event: dict) -> str:
     kind = event.get("type")
     if kind == "tool_call":
         return f"{event.get('name', '')} {event.get('args', {})}"
-    if kind == "tool_result":
+    if kind == "subagent_call":
+        return f"{event.get('name', '')} {_content_to_text(event.get('task'))}"
+    if kind in RESULT_TYPES:
         return _tool_result_text(event)
     return _content_to_text(
         event.get("content") or event.get("error") or event.get("summary") or ""
@@ -147,27 +151,26 @@ def _event_text(event: dict) -> str:
 
 
 def _source_matches_indexed_block(event: dict, hit, part: int) -> bool:
-    """Verify against the current projection or the old result payload format."""
-    if part < 0:
-        return False
+    """Whether the event gives exactly the indexed block at ``part``."""
     try:
-        blocks = _extract_blocks(hit.agent, [event], cursor={})
-    except (TypeError, AttributeError, ValueError):
+        block = event_blocks(event)[part] if part >= 0 else None
+    except (IndexError, TypeError, AttributeError, ValueError):
         return False
-    if (
-        part < len(blocks)
-        and blocks[part].block_type == hit.block_type
-        and blocks[part].content == hit.content
-    ):
-        return True
-    # Existing source-bound index rows stored error OR output. Verify their
-    # original projection without forcing a paid re-embedding or migration.
-    if part == 0 and event.get("type") == "tool_result" and hit.block_type == "tool":
-        error = _content_to_text(event.get("error"))
-        output = _content_to_text(event.get("output"))
-        previous = f"[result:{event.get('name', '')}] {error or output}"
-        return len(previous) > 20 and previous[:TOOL_RESULT_INDEX_CHARS] == hit.content
-    return False
+    return (
+        block is not None
+        and block.block_type == hit.block_type
+        and same_text(block.content, hit.content)
+    )
+
+
+def _repeats(event: dict, other: dict) -> bool:
+    """Whether two neighbouring events record one user message."""
+    kinds = {event.get("type"), other.get("type")}
+    return (
+        kinds == {"user_input", "user_message"}
+        and event.get("turn_index") == other.get("turn_index")
+        and _event_text(event) == _event_text(other)
+    )
 
 
 class MemoryNavigator:
@@ -202,8 +205,7 @@ class MemoryNavigator:
                 if first_error is None:
                     first_error = MemoryNavigationError(
                         "ANCHOR_REBUILD_REQUIRED",
-                        "Existing index row has no physical source reference. "
-                        "Stop session writers, then run 'kt memory rebuild SESSION'.",
+                        "This hit was indexed without its recorded event.",
                     )
                 continue
             try:
@@ -252,6 +254,12 @@ class MemoryNavigator:
         loc = self._anchors[anchor]
         return self._expand_direct(anchor, loc, before, after, offset, scope)
 
+    def around(self, anchor: str, before: int, after: int) -> ContextWindow:
+        """The window around a fresh hit, without anchors for its neighbours."""
+        return self._expand_direct(
+            anchor, self._anchors[anchor], before, after, None, "selected", False
+        )
+
     @staticmethod
     def _ref_sequence(agent: str, ref: str) -> int:
         prefix = f"{agent}:e"
@@ -273,25 +281,34 @@ class MemoryNavigator:
 
     def _index_view(self, agent: str) -> tuple[tuple[int, int], ...] | None:
         """Capture the selected index view if available; raw navigation needs none."""
-        if self._memory is None or not self._memory._valid_index(agent, "keywords"):
-            return None
-        checkpoint = self._memory._state.get(f"{agent}:cursor:keywords")
-        if not isinstance(checkpoint, dict) or checkpoint.get("all_branches"):
-            return None
-        raw = checkpoint.get("branches")
-        if not isinstance(raw, dict):
+        view = self._memory.selected_view(agent) if self._memory is not None else None
+        if view is None:
             return None
         try:
             selected = _coerce_branch_view(
                 {
                     turn: branch
-                    for turn, branch in raw.items()
-                    if (turn, branch) not in (("0", 0), (0, 0))
+                    for turn, branch in view.items()
+                    if (turn, branch) != (0, 0)
                 }
             )
         except InvalidBranchViewError:
             return None
         return tuple(sorted(selected.items()))
+
+    def _call_of(self, agent: str, seq: int, event: dict) -> dict | None:
+        """The recorded call of a result, looked for shortly before it."""
+        job = event.get("call_id") or event.get("job_id")
+        if event.get("type") not in RESULT_TYPES or not job:
+            return None
+        for earlier in range(seq - 1, max(-1, seq - 1 - MAX_CALL_DISTANCE), -1):
+            found = self._store.events.get(f"{agent}:e{earlier:06d}")
+            if isinstance(found, dict) and job in (
+                found.get("call_id"),
+                found.get("job_id"),
+            ):
+                return found
+        return None
 
     def _direct_hit(self, hit, query: str) -> _Location:
         ref = hit.source_ref
@@ -303,7 +320,7 @@ class MemoryNavigator:
             raise MemoryNavigationError(
                 "ANCHOR_EXPIRED", "Indexed source event is unavailable."
             ) from exc
-        if not isinstance(event, dict) or _anchor(event) != hit.source_fingerprint:
+        if not isinstance(event, dict) or fingerprint(event) != hit.source_fingerprint:
             raise MemoryNavigationError(
                 "STALE_INDEX", "Indexed source and physical event do not agree."
             )
@@ -334,6 +351,7 @@ class MemoryNavigator:
         after: int,
         offset: int | None,
         scope: str,
+        issue: bool = True,
     ) -> ContextWindow:
         """Use exact-key probes with strict bounds on keys examined."""
         start_seq = self._ref_sequence(loc.agent, loc.ref)
@@ -344,7 +362,7 @@ class MemoryNavigator:
             raise MemoryNavigationError(
                 "ANCHOR_EXPIRED", "Physical event was deleted."
             ) from exc
-        if not isinstance(raw, dict) or _anchor(raw) != loc.fingerprint:
+        if not isinstance(raw, dict) or fingerprint(raw) != loc.fingerprint:
             raise MemoryNavigationError("ANCHOR_EXPIRED", "Anchor source changed.")
         frontier = self._store._event_seq.get(loc.agent)
         if type(frontier) is not int or frontier <= start_seq:
@@ -403,6 +421,7 @@ class MemoryNavigator:
             skipped_unknown = False
             seq = start_seq + direction
             examined = 0
+            latest = raw
             while 0 <= seq < frontier and len(found) <= count:
                 examined += 1
                 if examined > MAX_SCANNED_PER_SIDE:
@@ -416,8 +435,9 @@ class MemoryNavigator:
                     eligible = visible(event, seq)
                     if eligible is None:
                         unknown = skipped_unknown = True
-                    elif eligible:
+                    elif eligible and not _repeats(event, latest):
                         found.append((ref, event))
+                        latest = event
                 seq += direction
             has_more = (
                 True if len(found) > count else None if skipped_unknown else False
@@ -440,20 +460,18 @@ class MemoryNavigator:
             content = _event_text(event)
             start = (offset or 0) if matched else 0
             if matched and offset is None and loc.focus:
-                # Unicode lower()/casefold() may expand code points (e.g. İ),
-                # shifting offsets away from the original source coordinates.
-                # A literal ignore-case regex returns positions in *content*.
-                focus_match = re.search(re.escape(loc.focus), content, re.IGNORECASE)
-                if focus_match and focus_match.start() >= MAX_PREVIEW:
-                    start = max(0, focus_match.start() - 120)
+                position = match_position(content, loc.focus)
+                if position >= MAX_PREVIEW:
+                    start = max(0, position - 120)
             if start >= len(content) and start > 0:
                 raise MemoryNavigationError("INVALID_OFFSET", "offset exceeds event")
             end = min(len(content), start + MAX_PREVIEW)
-            token = (
-                anchor
-                if matched
-                else self._remember(_Location(loc.agent, _anchor(event), loc.view, ref))
-            )
+            token = anchor if matched else ""
+            if issue and not matched:
+                token = self._remember(
+                    _Location(loc.agent, fingerprint(event), loc.view, ref)
+                )
+            call = self._call_of(loc.agent, self._ref_sequence(loc.agent, ref), event)
             out.append(
                 ContextEvent(
                     token,
@@ -466,6 +484,7 @@ class MemoryNavigator:
                     len(content),
                     event.get("turn_index"),
                     event.get("branch_id"),
+                    describe(event, call),
                 )
             )
         notice = (

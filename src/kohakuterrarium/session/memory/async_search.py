@@ -1,81 +1,149 @@
-"""Live memory searches with embedding work isolated from session storage."""
+"""Live history searches: indexing goes on in the background, model work apart."""
 
 import asyncio
+import queue
 import threading
+import time
+from collections.abc import Callable, Coroutine
 from concurrent.futures import Future
-from typing import Any, Callable
+from typing import Any
 
 from kohakuterrarium.session.memory.embedding import BaseEmbedder, NullEmbedder
 from kohakuterrarium.session.memory.index import SessionMemory
 from kohakuterrarium.session.memory.navigation import MemoryNavigator
+from kohakuterrarium.session.memory.results import HistoryFilter, SearchHits, fuse
+from kohakuterrarium.session.memory.write_lock import IndexBusyError
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-EMBEDDING_TIMEOUT = 30.0
+# How long one search waits for the index and the model before it answers with
+# what is there; the work it waited for goes on.
+SEARCH_WAIT = 30.0
+# Batches grow until the model needs about this long for one.
+_BATCH_SECONDS = 0.5
+_FIRST_BATCH = 32
+_LAST_BATCH = 512
+# Jobs that call a model.
+_MODEL_JOBS = ("model", "vectors")
+_MODES = ("auto", "fts", "hybrid", "semantic")
 
 
-def _compute(future: Future, fn: Callable, args: tuple) -> None:
-    if not future.set_running_or_notify_cancel():
-        return
-    try:
-        future.set_result(fn(*args))
-    except BaseException as exc:
-        future.set_exception(exc)
+class _ModelThread:
+    """Runs model calls one after another on a daemon thread of its own."""
 
-
-class _EmbeddingWorker:
-    """Allow at most one outstanding model call, without owning database handles."""
-
-    def __init__(self):
+    def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._pending: Future | None = None
+        self._calls: queue.SimpleQueue = queue.SimpleQueue()
+        self._thread: threading.Thread | None = None
         self._closed = False
 
-    async def run(self, fn: Callable, *args: Any):
+    def submit(self, fn: Callable, *args: Any) -> Future:
+        """Queue one call and return its future."""
         with self._lock:
             if self._closed:
                 raise RuntimeError("Session memory is closed")
-            if self._pending is not None and not self._pending.done():
-                raise TimeoutError("A previous embedding operation is still running")
-            future = self._pending = Future()
-            threading.Thread(
-                target=_compute,
-                args=(future, fn, args),
-                name="kt-memory-embedding",
-                daemon=True,
-            ).start()
-        return await asyncio.wait_for(asyncio.wrap_future(future), EMBEDDING_TIMEOUT)
+            if self._thread is None:
+                self._thread = threading.Thread(
+                    target=self._run, name="kt-memory-embedding", daemon=True
+                )
+                self._thread.start()
+            future: Future = Future()
+            self._calls.put((future, fn, args))
+            return future
+
+    def _run(self) -> None:
+        while (call := self._calls.get()) is not None:
+            future, fn, args = call
+            if self._closed or not future.set_running_or_notify_cancel():
+                future.cancel()
+                continue
+            try:
+                future.set_result(fn(*args))
+            except BaseException as exc:
+                future.set_exception(exc)
 
     def close(self) -> None:
+        """Refuse new calls; a running one ends on its own."""
         with self._lock:
             self._closed = True
-            if self._pending is not None:
-                self._pending.cancel()
+            self._calls.put(None)
+
+
+class _Job:
+    """One background task that several searches may wait for.
+
+    ``external`` work depends on a model. A search does not wait for it when
+    it has not advanced since another search gave up on it.
+    """
+
+    def __init__(self, work: Coroutine, *, external: bool = False) -> None:
+        self.steps = 0
+        self._external = external
+        # Steps done when a search last gave up waiting, -1 when none has.
+        self._left_at = -1
+        self.task = asyncio.ensure_future(work)
+
+    async def wait(self, deadline: float) -> bool:
+        """Wait until the task ends or ``deadline`` passes; whether it ended."""
+        if not self.task.done():
+            left = deadline - time.monotonic()
+            stalled = self._external and self.steps == self._left_at
+            if stalled or left <= 0:
+                return False
+            await asyncio.wait({self.task}, timeout=left)
+        if not self.task.done():
+            self._left_at = self.steps
+        return self.task.done()
 
 
 class LiveSessionMemory:
-    """Serialize index mutations on a store while awaiting pure model work separately."""
+    """History search over an open store.
 
-    def __init__(self, store):
+    Every index step is one short operation on the store's own thread, so
+    other store work runs in between. A search waits for the index at most
+    :data:`SEARCH_WAIT` seconds; whatever is done by then stays done.
+    """
+
+    def __init__(self, store: Any) -> None:
         self._store = store
         self._memory = SessionMemory(store.path, store=store)
         self._navigator = MemoryNavigator(store, self._memory)
-        self._worker = _EmbeddingWorker()
-        self._semantic_lock = asyncio.Lock()
+        self._model = _ModelThread()
         self._embedder: BaseEmbedder | None = None
+        self._jobs: dict[str, _Job] = {}
         self._closed = False
         store.register_companion_closer(self.close)
 
     def close(self) -> None:
-        if not self._closed:
-            self._closed = True
-            self._worker.close()
-            self._navigator.close()
-            self._memory.close()
+        """Stop background work and release the index."""
+        if self._closed:
+            return
+        self._closed = True
+        self._model.close()
+        for job in self._jobs.values():
+            try:
+                job.task.get_loop().call_soon_threadsafe(job.task.cancel)
+            except RuntimeError:
+                # The loop that ran the job is gone, and the job with it.
+                pass
+        self._navigator.close()
+        self._memory.close()
 
     async def attach_anchors(self, hits: list, query: str) -> list:
+        """Give every verified hit an anchor to read on from."""
         return await self._store.run(self._navigator.register_hits, hits, query)
+
+    async def surroundings(self, hits: list, before: int, after: int) -> list:
+        """Per hit, the context window around it, or None without an anchor."""
+        return [
+            (
+                await self._store.run(self._navigator.around, hit.anchor, before, after)
+                if hit.anchor
+                else None
+            )
+            for hit in hits
+        ]
 
     async def read_context(
         self,
@@ -86,19 +154,84 @@ class LiveSessionMemory:
         offset: int | None = None,
         scope: str = "selected",
     ):
+        """The events around an anchor."""
         return await self._store.run(
             self._navigator.expand, anchor, before, after, offset, scope
         )
 
-    def _index_keywords(self, names: list[str]) -> None:
-        for name in names:
-            events = self._memory.pending_events(name, vectors=False)
-            self._memory._index_keywords(name, events)
+    # -- background work ---------------------------------------------------
 
-    def _vector_batch(self, name: str):
-        events = self._memory.pending_events(name, keywords=False)
-        start, blocks = self._memory._vector_batch(name, events)
-        return start, len(events), blocks
+    async def _bring_up(
+        self, kind: str, work: Callable[[], Coroutine], deadline: float
+    ) -> bool:
+        """Run ``work`` as the job of its kind; whether it ended in time.
+
+        A job already running may have started before the newest events, so
+        it is joined first and ``work`` follows it. Raises what the job raised.
+        """
+        running = self._jobs.get(kind)
+        if running is not None and not running.task.done():
+            if running.task.get_loop() is not asyncio.get_running_loop():
+                return False
+            if not await running.wait(deadline):
+                return False
+        job = self._jobs.get(kind)
+        if job is None or job.task.done():
+            job = _Job(work(), external=kind in _MODEL_JOBS)
+            self._jobs[kind] = job
+            job.task.add_done_callback(_note_failure)
+        if not await job.wait(deadline):
+            return False
+        job.task.result()
+        return True
+
+    def _advance(self, kind: str) -> None:
+        self._jobs[kind].steps += 1
+
+    async def _index_events(self, names: list[str]) -> None:
+        await self._store.run(self._memory.drop_former_vectors)
+        for name in names:
+            while await self._store.run(self._memory.index_step, name):
+                self._advance("events")
+
+    async def _load_model(self, create: Callable, config: dict | None) -> None:
+        embedder = await asyncio.wrap_future(self._model.submit(create, config))
+        if not self._closed:
+            await self._store.run(self._memory.attach_embedder, embedder)
+            self._embedder = embedder
+
+    async def _index_vectors(self) -> None:
+        while await self._store.run(self._memory.prepare_vectors):
+            self._advance("vectors")
+        size = _FIRST_BATCH
+        while batch := await self._store.run(self._memory.vector_batch, size):
+            made, missing = [], batch.missing
+            if missing:
+                started = time.monotonic()
+                made = await asyncio.wrap_future(
+                    self._model.submit(self._embedder.encode, missing)
+                )
+                if time.monotonic() - started < _BATCH_SECONDS / 2:
+                    size = min(size * 2, _LAST_BATCH)
+                elif time.monotonic() - started > _BATCH_SECONDS * 2:
+                    size = max(size // 2, 1)
+            await self._store.run(self._memory.store_vectors, batch, made)
+            self._advance("vectors")
+
+    async def _tidy(self) -> None:
+        started = time.monotonic()
+        while await self._store.run(self._memory.tidy_step):
+            # Leave the store idle as long as the step kept it busy.
+            await asyncio.sleep(time.monotonic() - started)
+            started = time.monotonic()
+
+    def _tidy_later(self) -> None:
+        job = self._jobs.get("tidy")
+        if job is None or job.task.done():
+            job = self._jobs["tidy"] = _Job(self._tidy())
+            job.task.add_done_callback(_note_failure)
+
+    # -- search ------------------------------------------------------------
 
     async def search(
         self,
@@ -110,75 +243,125 @@ class LiveSessionMemory:
         mode: str = "auto",
         k: int = 10,
         agent: str | None = None,
+        wanted: HistoryFilter | None = None,
         semantic_fallback: bool = False,
-    ):
-        if mode not in ("auto", "fts", "hybrid", "semantic"):
+    ) -> tuple[SearchHits, str | None]:
+        """Search the history of ``names``; ``(hits, notice)``.
+
+        A model that fails or is too slow leaves a keyword search, except in
+        ``semantic`` mode without ``semantic_fallback``, which raises.
+        """
+        if mode not in _MODES:
             raise ValueError(f"Unknown search mode {mode!r}")
-        await self._store.run(self._index_keywords, names)
-        warning = None
+        wanted = wanted or HistoryFilter.of(agent=agent)
+        deadline = time.monotonic() + SEARCH_WAIT
+        notices: list[str | None] = []
+        try:
+            indexed = await self._bring_up(
+                "events", lambda: self._index_events(names), deadline
+            )
+        except IndexBusyError:
+            indexed = False
+        if not indexed:
+            notices.append(await self._store.run(self._events_notice, names))
+        meaning = None
         if mode != "fts":
             try:
-                async with self._semantic_lock:
-                    if self._embedder is None:
-                        embedder = await self._worker.run(create_embedder, config)
-                        await self._store.run(self._memory._set_embedder, embedder)
-                        self._embedder = embedder
-                    if isinstance(self._embedder, NullEmbedder):
-                        if mode != "semantic":
-                            results = await self._store.run(
-                                self._memory._search_fts, query, k, agent
-                            )
-                            return results, getattr(results, "warning", None)
-                        raise ValueError("semantic search needs an embedding model")
-                    for name in names:
-                        start, count, blocks = await self._store.run(
-                            self._vector_batch, name
-                        )
-                        vectors = (
-                            await self._worker.run(
-                                self._embedder.encode, [b.content for b in blocks]
-                            )
-                            if blocks
-                            else []
-                        )
-                        await self._store.run(
-                            self._memory._commit_vectors,
-                            name,
-                            start,
-                            count,
-                            blocks,
-                            vectors,
-                        )
-                    vector = await self._worker.run(self._embedder.encode_one, query)
-                    results = await self._store.run(
-                        self._memory._search_vector,
-                        vector,
-                        k if mode == "semantic" else k * 2,
-                        agent,
-                    )
-                    if mode == "semantic":
-                        return results, getattr(results, "warning", None)
-                    keywords = await self._store.run(
-                        self._memory._search_fts, query, k * 2, agent
-                    )
-                    fused = self._memory._fuse_results(keywords, results, k)
-                    return fused, getattr(fused, "warning", None)
+                meaning, notice = await self._search_meaning(
+                    query,
+                    config,
+                    create_embedder,
+                    k if mode == "semantic" else k * 2,
+                    wanted,
+                    deadline,
+                    strict=mode == "semantic",
+                )
+                notices.append(notice)
             except Exception as exc:
                 if self._closed or (mode == "semantic" and not semantic_fallback):
                     raise
-                warning = f"Embedding unavailable; using keyword search: {str(exc) or type(exc).__name__}"
-                logger.warning(
-                    "Memory search using FTS fallback",
-                    error=str(exc) or type(exc).__name__,
-                )
-        results = await self._store.run(self._memory._search_fts, query, k, agent)
-        notices = [
-            notice for notice in (warning, getattr(results, "warning", None)) if notice
-        ]
-        return results, chr(10).join(notices) if notices else None
+                reason = str(exc) or type(exc).__name__
+                notices.append(f"Embedding unavailable; using keyword search: {reason}")
+                logger.warning("History search uses keywords only", error=reason)
+        if meaning is None:
+            hits = await self._store.run(self._by_keyword, query, k, wanted)
+        elif mode == "semantic":
+            hits = await self._store.run(self._memory.results, meaning)
+        else:
+            hits = await self._store.run(self._by_both, query, meaning, k, wanted)
+        self._tidy_later()
+        notices.append(hits.warning)
+        return hits, "\n".join(notice for notice in notices if notice) or None
+
+    def _by_keyword(self, query: str, k: int, wanted: HistoryFilter) -> SearchHits:
+        return self._memory.keyword_results(
+            *self._memory.rank_keywords(query, k, wanted)
+        )
+
+    def _by_both(
+        self, query: str, meaning: list, k: int, wanted: HistoryFilter
+    ) -> SearchHits:
+        words, _ = self._memory.rank_keywords(query, k * 2, wanted)
+        return self._memory.results(fuse([words, meaning], k))
+
+    async def _search_meaning(
+        self,
+        query: str,
+        config: dict | None,
+        create: Callable,
+        k: int,
+        wanted: HistoryFilter,
+        deadline: float,
+        *,
+        strict: bool,
+    ) -> tuple[list | None, str | None]:
+        """Rank by meaning; ``(None, None)`` when no model is configured."""
+        if self._embedder is None and not await self._bring_up(
+            "model", lambda: self._load_model(create, config), deadline
+        ):
+            raise TimeoutError("The embedding model is still loading")
+        if isinstance(self._embedder, NullEmbedder):
+            if strict:
+                raise ValueError("semantic search needs an embedding model")
+            return None, None
+        failure, complete = None, False
+        try:
+            complete = await self._bring_up("vectors", self._index_vectors, deadline)
+        except Exception as exc:
+            failure = exc
+        done, total = await self._store.run(self._memory.vector_coverage)
+        if total and not done:
+            raise failure or TimeoutError("The embedding model is still running")
+        encoding = asyncio.wrap_future(
+            self._model.submit(self._embedder.encode_one, query)
+        )
+        # The model is known to answer, so a batch it is busy with ends soon.
+        left = max(deadline - time.monotonic(), _BATCH_SECONDS * 4)
+        vector = await asyncio.wait_for(encoding, left)
+        scan = await self._store.run(self._memory.scan_vectors, vector, k, wanted)
+        while scan is not None and await self._store.run(scan.step):
+            pass
+        notice = None
+        if not complete and done < total:
+            notice = f"Search by meaning covers {done * 100 // total}% of the history"
+            notice += f": {failure}" if failure else "; the rest is being indexed."
+        return scan.hits() if scan is not None else [], notice
+
+    def _events_notice(self, names: list[str]) -> str:
+        done, total = self._memory.event_coverage(names)
+        return (
+            f"The history index is still being built: the oldest {done} of {total} "
+            "events are searched. Search again later for the rest."
+        )
 
 
-def live_memory_for_store(store) -> LiveSessionMemory:
+def _note_failure(task: asyncio.Task) -> None:
+    """Log a background failure; a search that waits for the job reports it."""
+    if not task.cancelled() and task.exception() is not None:
+        logger.debug("History index job failed", error=str(task.exception()))
+
+
+def live_memory_for_store(store: Any) -> LiveSessionMemory:
     """Get or create the store-owned index on its affinity thread."""
     memory = getattr(store, "_live_memory", None)
     if memory is None:

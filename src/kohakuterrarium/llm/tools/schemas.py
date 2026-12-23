@@ -345,42 +345,55 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
         },
         "required": [],
     },
-    "search_memory": {
+    "search_history": {
         "type": "object",
         "properties": {
             "query": {
                 "type": "string",
-                "description": "Search query; provide this or anchor, not both",
+                "description": "What to look for; provide this or anchor, not both",
             },
             "anchor": {
                 "type": "string",
-                "description": "Opaque handle returned by search_memory",
+                "description": "Handle of an event from an earlier result",
             },
-            "before": {"type": "integer", "minimum": 0, "maximum": 10},
+            "types": {
+                "type": "array",
+                "items": {
+                    "type": "string",
+                    "enum": [
+                        "user",
+                        "text",
+                        "tool_call",
+                        "tool_result",
+                        "trigger",
+                        "channel",
+                        "subagent",
+                    ],
+                },
+                "description": "Only these event types",
+            },
+            "tool": {"type": "string", "description": "Only events of this tool"},
+            "rounds": {"type": "string", "description": 'Such as "7" or "5-9"'},
+            "before": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10,
+                "description": "Events shown before each hit",
+            },
             "after": {"type": "integer", "minimum": 0, "maximum": 10},
+            "full": {
+                "type": "boolean",
+                "description": "Show tool events in full, not as one line",
+            },
             "offset": {"type": "integer", "minimum": 0},
             "scope": {
                 "type": "string",
                 "enum": ["selected", "raw"],
-                "description": (
-                    "Anchor context only: selected (default) follows the pinned "
-                    "branch view; raw reads physical neighbors across branches "
-                    "or unknown lineage."
-                ),
+                "description": "Anchor only: raw reads across branches",
             },
-            "mode": {
-                "type": "string",
-                "enum": ["fts", "semantic", "hybrid", "auto"],
-                "description": "Search mode (default: auto)",
-            },
-            "k": {
-                "type": "integer",
-                "description": "Max results (default: 5)",
-            },
-            "agent": {
-                "type": "string",
-                "description": "Only results recorded by this agent",
-            },
+            "mode": {"type": "string", "enum": ["fts", "semantic", "hybrid", "auto"]},
+            "k": {"type": "integer", "description": "Max results (default: 5)"},
+            "agent": {"type": "string", "description": "Only this agent's events"},
         },
         "required": [],
     },

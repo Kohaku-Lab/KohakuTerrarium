@@ -336,7 +336,14 @@ def test_standalone_memory_rejects_extra_schema_objects(tmp_path, kind):
 
 
 @pytest.mark.parametrize(
-    "kind", ["unknown_table", "fake_fts", "fake_vector", "vector_dimensions"]
+    "kind",
+    [
+        "unknown_table",
+        "fake_fts",
+        "fake_former_fts",
+        "fake_vector",
+        "vector_dimensions",
+    ],
 )
 def test_standalone_memory_rejects_spoofed_schema(tmp_path, kind):
     path = tmp_path / "memory.kohakutr"
@@ -350,7 +357,12 @@ def test_standalone_memory_rejects_spoofed_schema(tmp_path, kind):
             if kind == "unknown_table":
                 db.execute("CREATE TABLE mystery (data TEXT)")
             elif kind == "fake_fts":
-                db.execute("DROP TABLE memory_fts")
+                db.execute("DROP TABLE history_blocks")
+                db.execute(
+                    "CREATE TABLE history_blocks "
+                    "(content DEFAULT 'USING fts5(', facets, value_ref)"
+                )
+            elif kind == "fake_former_fts":
                 db.execute(
                     "CREATE TABLE memory_fts (content DEFAULT 'USING fts5(', value_ref)"
                 )

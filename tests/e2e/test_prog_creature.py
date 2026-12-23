@@ -29,7 +29,7 @@ import pytest
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
-from kohakuterrarium.builtins.tools import search_memory as _search_memory_mod
+from kohakuterrarium.builtins.tools import search_history as _search_history_mod
 from kohakuterrarium.core.agent import model as _agent_model_mod
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.conversation.conversation import Conversation
@@ -874,7 +874,7 @@ class TestProgCreatureJourney:
             assert release.wait(15), "embedding gate was not released"
             return _HashEmbedder()
 
-        monkeypatch.setattr(_search_memory_mod, "create_embedder", blocked_embedding)
+        monkeypatch.setattr(_search_history_mod, "create_embedder", blocked_embedding)
         memory_script = ["[/search_memory]\n@@query=needle\n[search_memory/]", "done"]
         patched_llm["script"] = memory_script
         memory_config = _write_config(tmp_path / "memory-creature", name="pilot")

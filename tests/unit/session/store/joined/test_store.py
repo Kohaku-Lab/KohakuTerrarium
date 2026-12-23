@@ -161,7 +161,7 @@ def test_search_finds_each_message_of_a_joined_history_once(saved):
     store = SessionStore(saved(_TURNS, _RENAMED, extra=indexed))
     memory = SessionMemory(store.path, store=store)
     try:
-        assert _source_agents(store, memory, ()) == ("alpha",)
+        assert _source_agents(store, memory) == ("alpha",)
         memory.index_events("alpha", store.get_events("alpha"))
         hits = memory.search("two", mode="fts", k=20)
         assert hits and {hit.agent for hit in hits} == {"alpha"}

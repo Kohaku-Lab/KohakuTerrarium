@@ -45,20 +45,13 @@ class TestBuildEmbeddingsConfigOverrides:
             def close(self):
                 pass
 
-            def pending_events(self, agent):
-
-                return []
-
-            def index_events(self, agent, events):
+            def update(self, agent, progress=None):
                 return 0
 
             def get_stats(self):
                 return {}
 
-            def _set_indexed_count(self, *a, **kw):
-                pass
-
-            def _clear_fts(self, *a, **kw):
+            def reset(self, agent):
                 pass
 
         monkeypatch.setattr(build_mod, "SessionMemory", _Mem)
@@ -100,11 +93,7 @@ class TestSearchSessionMemoryEmbedderFallback:
             def close(self):
                 pass
 
-            def pending_events(self, agent):
-
-                return []
-
-            def index_events(self, *a, **kw):
+            def update(self, agent, progress=None):
                 return 0
 
             def search(self, query, mode, k, agent):

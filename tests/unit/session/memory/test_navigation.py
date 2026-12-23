@@ -1,12 +1,13 @@
 """Source-bound context: identity, branch scope, and bounded traversal."""
 
 import re
+from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-import kohakuterrarium.builtins.tools.search_memory as memory_tool
+import kohakuterrarium.builtins.tools.search_history as memory_tool
 import kohakuterrarium.session.memory.navigation as navigation
 from kohakuterrarium.core.conversation.continuation import persist_branch_view
 from kohakuterrarium.core.session import Session
@@ -34,7 +35,7 @@ def context(store):
 
 
 async def invoke(ctx, **args):
-    result = await memory_tool.SearchMemoryTool().execute(args, context=ctx)
+    result = await memory_tool.SearchHistoryTool().execute(args, context=ctx)
     assert result.error is None, result.error
     return result.output
 
@@ -348,14 +349,15 @@ async def test_whole_event_pagination_from_call_and_paragraph_hit(session):
     store.append_event("alice", "text", {"content": text})
     found = await invoke(ctx, query="ORIGINAL_COMMAND", mode="fts")
     (call,) = anchors(found)
-    assert f'search_memory(anchor="{call}", before=0, after=3)' in found
     live = ctx.session._memory
     for scope in ("selected", "raw"):
-        window = await invoke(ctx, anchor=call, before=0, after=1, scope=scope)
+        window = await invoke(
+            ctx, anchor=call, before=0, after=1, scope=scope, full=True
+        )
         result = anchors(window)[-1]
         offset = int(re.search(r"next_offset=(\d+)", window)[1])
         continuation = (
-            f'search_memory(anchor="{result}", before=0, after=0, offset={offset}'
+            f'search_history(anchor="{result}", before=0, after=0, offset={offset}'
         )
         assert continuation + (', scope="raw")' if scope == "raw" else ")") in window
         page = (
@@ -389,7 +391,7 @@ async def test_whole_event_pagination_from_call_and_paragraph_hit(session):
     # Changing the exact source invalidates the token in either scope.
     store.events[result_key] = {**store.events[result_key], "output": "changed"}
     for scope in ("selected", "raw"):
-        error = await memory_tool.SearchMemoryTool().execute(
+        error = await memory_tool.SearchHistoryTool().execute(
             {"anchor": result, "scope": scope}, context=ctx
         )
         assert "ANCHOR_EXPIRED" in error.error
@@ -408,7 +410,7 @@ async def test_invalid_navigation_arguments(session):
         ({"query": "QUERY_MARKER", "scope": "raw"}, "INVALID_SCOPE"),
         ({"query": "QUERY_MARKER", "anchor": anchor}, "exactly one"),
     ):
-        result = await memory_tool.SearchMemoryTool().execute(args, context=ctx)
+        result = await memory_tool.SearchHistoryTool().execute(args, context=ctx)
         assert message in result.error
 
 
@@ -451,36 +453,23 @@ async def test_saved_index_peer_hits_and_partial_source_failure(tmp_path, monkey
         store.events[keys["bob"]] = {**store.events[keys["bob"]], "content": "changed"}
         found = await invoke(ctx, query="COMMON", mode="fts")
         assert "BOB_EVIDENCE" in found and "ALICE_EVIDENCE" in found
-        assert "Anchors unavailable for some hits" in found and "STALE_INDEX" in found
+        assert "Some hits have no anchor (STALE_INDEX)" in found
         (valid,) = anchors(found)
         assert "ALICE_EVIDENCE" in await invoke(ctx, anchor=valid, before=0, after=0)
     finally:
         store.close(update_status=False)
 
 
-async def test_legacy_and_misbound_index_rows_keep_search_without_false_anchor(session):
+async def test_a_misbound_index_row_is_found_without_a_false_anchor(session):
     store, ctx = session
-    store.append_event("alice", "user_input", {"content": "LEGACY_SOURCE"})
-    store.append_event("alice", "text", {"content": "OTHER_SOURCE"})
-    # Build an index without source metadata, as older releases did.
-    memory = SessionMemory(store.path)
-    try:
-        memory.index_events("alice", store.get_events("alice"))
-    finally:
-        memory.close()
-    for _ in range(2):
-        output = await invoke(ctx, query="LEGACY_SOURCE", mode="fts")
-        assert "LEGACY_SOURCE" in output and "ANCHOR_REBUILD_REQUIRED" in output
-        assert not anchors(output)
     store.append_event("alice", "text", {"content": "NEW_SOURCE"})
     store.append_event("alice", "text", {"content": "WRONG_SOURCE"})
     await find(ctx, "NEW_SOURCE")
-    await find(ctx, "WRONG_SOURCE")
-    memory = ctx.session._memory._memory
-    row, _, meta = memory._fts.search("NEW_SOURCE", k=1)[0]
-    _, _, wrong = memory._fts.search("WRONG_SOURCE", k=1)[0]
+    vault = ctx.session._memory._memory._keywords._vault
+    row, _, meta = vault.search("NEW_SOURCE", k=1, column="content")[0]
+    _, _, wrong = vault.search("WRONG_SOURCE", k=1, column="content")[0]
     # The wrong event's fingerprint is real, but it does not produce this hit.
-    memory._fts.update(
+    vault.update(
         row,
         value={
             **meta,
@@ -491,36 +480,80 @@ async def test_legacy_and_misbound_index_rows_keep_search_without_false_anchor(s
     output = await invoke(ctx, query="NEW_SOURCE", mode="fts")
     assert "NEW_SOURCE" in output and "STALE_INDEX" in output
     assert not anchors(output)
+    vault.update(row, value={**meta, "source_ref": "", "source_fingerprint": ""})
+    output = await invoke(ctx, query="NEW_SOURCE", mode="fts")
+    assert "NEW_SOURCE" in output and "ANCHOR_REBUILD_REQUIRED" in output
+    assert not anchors(output)
 
 
-async def test_legacy_error_projection_and_unavailable_selected_view(session):
+async def test_an_event_outside_the_selected_view_needs_raw_scope(session):
     store, ctx = session
     store.append_event(
         "alice",
         "tool_result",
-        {"name": "bash", "error": "LEGACY_TIMEOUT_ERROR", "output": "LEGACY_STDOUT"},
+        {"name": "bash", "error": "TIMEOUT_ERROR", "output": "STDOUT"},
         turn_index=1,
         branch_id=1,
     )
-    await find(ctx, "LEGACY_TIMEOUT_ERROR")
-    memory = ctx.session._memory._memory
-    row, _, meta = memory._fts.search("LEGACY_TIMEOUT_ERROR", k=1)[0]
-    memory._fts.delete(row)
-    memory._fts.insert("[result:bash] LEGACY_TIMEOUT_ERROR", meta)
-    # Persist a historical all-branch checkpoint with no selected-view proof.
-    key = "alice:cursor:keywords"
-    memory._state[key] = {**memory._state[key], "all_branches": True}
-    token = await find(ctx, "LEGACY_TIMEOUT_ERROR")
-    assert "LEGACY_TIMEOUT_ERROR" not in await invoke(
-        ctx, anchor=token, before=0, after=0
-    )
+    token = await find(ctx, "TIMEOUT_ERROR")
+    live = ctx.session._memory
+    location = live._navigator._anchors[token]
+    live._navigator._anchors[token] = replace(location, view=None)
+    assert "TIMEOUT_ERROR" not in await invoke(ctx, anchor=token, before=0, after=0)
     raw = await invoke(ctx, anchor=token, before=0, after=0, scope="raw")
-    assert "LEGACY_TIMEOUT_ERROR" in raw and "LEGACY_STDOUT" in raw
-    row, _, meta = memory._fts.search("LEGACY_TIMEOUT_ERROR", k=1)[0]
-    memory._fts.delete(row)
-    memory._fts.insert("[result:bash] FORGED_ERROR", meta)
-    output = await invoke(ctx, query="FORGED_ERROR", mode="fts")
-    assert "STALE_INDEX" in output and not anchors(output)
+    assert "TIMEOUT_ERROR" in raw and "STDOUT" in raw
+
+
+class TestSurroundings:
+    @pytest.fixture
+    def turn(self, session):
+        store, ctx = session
+
+        def append(kind, **data):
+            store.append_event("alice", kind, data, turn_index=1, branch_id=1)
+
+        append("user_input", content="please LIST the files")
+        append("user_message", content="please LIST the files")
+        append("text", content="I will list them")
+        append("tool_call", name="bash", call_id="c1", args={"command": "ls -la src"})
+        append("processing_start")
+        long = "drwx start " + "x" * 3000 + " NEEDLE " + "y" * 3000
+        append("tool_result", name="bash", call_id="c1", output=long, exit_code=0)
+        append("text", content="there are many files")
+        return ctx
+
+    async def test_a_hit_stands_between_its_neighbours(self, turn):
+        output = await invoke(turn, query="NEEDLE", mode="fts")
+        lines = output.splitlines()
+        hit = next(i for i, line in enumerate(lines) if line.startswith("#1 "))
+        assert "tool_result:bash" in lines[hit]
+        assert lines[hit + 2] == "  [before] tool_call: bash: ls -la src"
+        assert lines[hit + 3].startswith("bash: ls -la src -> ok, 6,019 chars: drwx")
+        assert " NEEDLE " in lines[hit + 4] and len(lines[hit + 4]) < 320
+        assert lines[hit + 5] == "  [after] text: there are many files"
+
+    async def test_the_number_of_neighbours_can_be_chosen(self, turn):
+        none = await invoke(turn, query="NEEDLE", mode="fts", before=0, after=0)
+        assert "[before]" not in none and "[after]" not in none
+        many = await invoke(turn, query="NEEDLE", mode="fts", before=5, after=0)
+        assert many.count("[before]") == 3
+        # A message recorded twice in a row is shown once.
+        assert many.count("please LIST the files") == 1
+
+    async def test_full_shows_the_tool_text(self, turn):
+        brief = await invoke(turn, query="NEEDLE", mode="fts")
+        full = await invoke(turn, query="NEEDLE", mode="fts", full=True)
+        assert "x" * 1000 not in brief and "y" * 1000 in full and "NEEDLE" in full
+
+    async def test_reading_around_an_anchor_keeps_tool_neighbours_brief(self, turn):
+        anchor = await find(turn, '"many files"')
+        brief = await invoke(turn, anchor=anchor, before=2, after=0)
+        assert "bash: ls -la src -> ok" in brief and "x" * 200 not in brief
+        full = await invoke(turn, anchor=anchor, before=2, after=0, full=True)
+        assert "x" * 800 in full and "next_offset=900" in full
+        result = anchors(brief)[1]
+        focused = await invoke(turn, anchor=result, before=0, after=0)
+        assert "x" * 800 in focused
 
 
 async def test_anchor_survives_issuing_neighbor_at_capacity(session, monkeypatch):
@@ -534,7 +567,7 @@ async def test_anchor_survives_issuing_neighbor_at_capacity(session, monkeypatch
     assert "NEIGHBOR" in window
     assert "FOCUS" in await invoke(ctx, anchor=active, before=0, after=0)
     assert "FOCUS" in await invoke(ctx, anchor=newest, before=0, after=0)
-    result = await memory_tool.SearchMemoryTool().execute(
+    result = await memory_tool.SearchHistoryTool().execute(
         {"anchor": expired}, context=ctx
     )
     assert "INVALID_ANCHOR" in result.error

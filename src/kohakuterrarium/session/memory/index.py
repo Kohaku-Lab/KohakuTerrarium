@@ -1,142 +1,102 @@
 """Index session history for keyword, semantic, and hybrid search.
 
-Recorded content events become searchable blocks; round labels are presentation metadata.
+Recorded content events become searchable blocks. Every block is indexed once,
+whatever branch it belongs to; which branches a search sees is decided when it
+runs. Indexing advances in short committed steps and goes on where it stopped.
 """
 
-import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
-from typing import Any, TypeVar
+from dataclasses import dataclass, field
+from typing import Any
 
-from kohakuvault import KVault, TextVault, VectorKVault
+import numpy as np
+from kohakuvault import KVault, TextVault
 
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
-from kohakuterrarium.session.memory.embedding import BaseEmbedder, NullEmbedder
-from kohakuterrarium.session.memory.resources import MemoryResources
-from kohakuterrarium.session.memory.source_events import unindexed_events
 from kohakuterrarium.session.memory.blocks import (
+    BLOCK_TYPES,
     Block,
-    RebuildRequired,
-    TOOL_RESULT_INDEX_CHARS as TOOL_RESULT_INDEX_CHARS,
-    _content_to_text as _content_to_text,
-    _extract_blocks as _extract_blocks,
-    extract_batch,
-    view_matches_checkpoint,
+    BlockReader,
+    fingerprint,
 )
+from kohakuterrarium.session.memory.embedding import (
+    BaseEmbedder,
+    NullEmbedder,
+    configured_model,
+)
+from kohakuterrarium.session.memory.query import keyword_expressions
+from kohakuterrarium.session.memory.resources import MemoryResources
+from kohakuterrarium.session.memory.results import (
+    HistoryFilter,
+    Ranking,
+    SearchHits,
+    SearchResult,
+    fuse,
+)
+from kohakuterrarium.session.memory.source_events import ListedEvents, StoredEvents
+from kohakuterrarium.session.memory.tables import keywords as keyword_table
+from kohakuterrarium.session.memory.tables import vectors as vector_table
+from kohakuterrarium.session.memory.tables.keywords import (
+    KeywordTable,
+    facet_tokens,
+    round_tokens,
+)
+from kohakuterrarium.session.memory.tables.previous import PreviousIndex
+from kohakuterrarium.session.memory.tables.state import IndexState
+from kohakuterrarium.session.memory.tables.vectors import (
+    RowFacts,
+    VectorFilter,
+    VectorScan,
+    VectorTable,
+)
+from kohakuterrarium.session.memory.write_lock import IndexWriteLock
 from kohakuterrarium.session.store.lifecycle.version import require_writable_format
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Search calls/results are retained as recorded events, but must not crowd
-# actual evidence out of a query's top-k. Vault search only exposes ranked
-# prefixes, so progressively widen the candidate window *before* truncating.
-_MAX_RANKED_CANDIDATES = 8192
-# sqlite-vec vec0 rejects KNN requests with k > 4096, even on small tables.
-_MAX_VECTOR_CANDIDATES = 4096
-# Keyword rows committed together.
-_INSERT_BATCH = 512
-_RankedHit = TypeVar("_RankedHit")
+STATE_TABLE = "memory_state"
+# Bounds of one indexing step; the first one reached ends it.
+STEP_EVENTS = 256
+STEP_ROWS = 256
+STEP_CHARS = 200_000
+# Texts handed to an embedding model at once by a blocking update.
+ENCODE_ROWS = 256
+# An embedding covers the beginning of a block; hosted models refuse longer input.
+EMBED_CHARS = 6_000
+_REUSE_ROWS = 512
+_SWEEP_ROWS = 256
+_REMOVE_ROWS = 64
 
-
-def _without_search_echo(
-    retrieve: Callable[[int], list[_RankedHit]],
-    *,
-    k: int,
-    agent: str | None,
-    max_candidates: int | None = None,
-    eligible: Callable[[str], bool] | None = None,
-) -> tuple[list[_RankedHit], bool]:
-    """Return visible ranked prefix and whether the backend cap hid its tail.
-
-    A full budget does not imply a failure: callers return the verified subset
-    with a warning if fewer than k eligible hits could be established.
-    """
-    if k <= 0:
-        return [], False
-    budget = _MAX_RANKED_CANDIDATES if max_candidates is None else max_candidates
-    limit = min(budget, max(32, k * 2))
-    while True:
-        candidates = retrieve(limit)
-        visible = [
-            hit
-            for hit in candidates
-            if hit[2].get("tool_name") != "search_memory"
-            and (not agent or hit[2].get("agent") == agent)
-            and (eligible is None or eligible(hit[2].get("agent", "")))
-        ]
-        if len(visible) >= k or len(candidates) < limit:
-            return visible[:k], False
-        if limit >= budget:
-            return visible[:k], True
-        limit = min(budget, limit * 2)
-
-
-def _incomplete_warning(backend: str, limit: int, found: int, requested: int) -> str:
-    return (
-        f"Search results may be incomplete: {backend} candidate limit "
-        f"({limit}) reached after filtering; returning {found} of "
-        f"{requested} requested hits. Narrow the query for better coverage."
-    )
+Progress = Callable[[str, int, int], None]
 
 
 @dataclass
-class SearchResult:
-    """A single search result with metadata."""
+class VectorBatch:
+    """Consecutive index rows that have no vector yet."""
 
-    content: str
-    round_num: int
-    block_num: int
-    agent: str
-    block_type: str
-    score: float
-    ts: float = 0.0
-    tool_name: str = ""
-    channel: str = ""
-    block_id: str = ""
-    anchor: str = ""
-    source_ref: str = ""
-    source_fingerprint: str = ""
+    epoch: int
+    start: int
+    rows_end: int
+    facts: list[RowFacts] = field(default_factory=list)
+    texts: list[str] = field(default_factory=list)
+    # The stored vector of each text, None where the model has to make one.
+    stored: list[np.ndarray | None] = field(default_factory=list)
 
     @property
-    def age_str(self) -> str:
-        """Return a compact elapsed-time label for the result timestamp."""
-        if self.ts <= 0:
-            return ""
-        elapsed = time.time() - self.ts
-        if elapsed < 60:
-            return f"{int(elapsed)}s ago"
-        if elapsed < 3600:
-            return f"{int(elapsed / 60)}m ago"
-        return f"{elapsed / 3600:.1f}h ago"
-
-
-class SearchHits(list[SearchResult]):
-    """List-compatible search hits with a per-query, nonfatal notice."""
-
-    def __init__(self, items=(), *, warning: str | None = None) -> None:
-        super().__init__(items)
-        self.warning = warning
-
-
-@dataclass
-class _IndexBatch:
-    start: int
-    revision: int
-    generation: int
-    embedder: object
-    checkpoint: dict
-    reset: bool
+    def missing(self) -> list[str]:
+        """The texts the embedding model has to encode, in order."""
+        return [text for text, known in zip(self.texts, self.stored) if known is None]
 
 
 class SessionMemory:
     """Search index over session event history.
 
-    Manages FTS5 (keyword) and vector (semantic) indexes for a session.
-    Indexes are stored in the same .kohakutr SQLite file as the session.
-    When a caller supplies its open Store, use the same persisted branch view
-    as Resume. A standalone event-list index without a Store uses the default
-    history selection. The Store remains caller-owned.
+    Manages the keyword and vector indexes kept in the session's own SQLite
+    file. With a caller's open Store, a search follows the same persisted
+    branch view as Resume; without one it uses the default selection. The
+    Store remains caller-owned. Every method blocks. Other handles, in this
+    process or another one, may extend the same index at the same time.
     """
 
     def __init__(
@@ -144,19 +104,21 @@ class SessionMemory:
         db_path: str,
         embedder: BaseEmbedder | None = None,
         *,
-        store=None,
+        store: Any = None,
     ):
         require_writable_format(db_path)
         self._path = db_path
         # Borrow the caller's Store for its authoritative branch selection.
         self._store = store
-        self._embedder = embedder or NullEmbedder()
-        self._has_vectors = not isinstance(self._embedder, NullEmbedder)
-
+        self._embedder: BaseEmbedder = NullEmbedder()
+        self._writing = IndexWriteLock(db_path)
         self._resources = MemoryResources(db_path)
         try:
             self._open_indexes(db_path)
+            if embedder is not None:
+                self.attach_embedder(embedder)
         except BaseException as primary:
+            self._writing.close()
             try:
                 self._resources.close()
             except BaseException as cleanup:
@@ -170,295 +132,505 @@ class SessionMemory:
             raise
 
     def _open_indexes(self, db_path: str) -> None:
-        self._fts = self._resources.open(TextVault, db_path, table="memory_fts")
-        self._fts.enable_auto_pack()
-
-        self._state = self._resources.open(KVault, db_path, table="memory_state")
+        self._state = self._resources.open(KVault, db_path, table=STATE_TABLE)
         self._state.enable_auto_pack()
-
-        # Dimension-specific tables prevent incompatible embedding models from mixing.
-        self._vec: VectorKVault | None = None
-        self._active_vector_dims = 0
-        if self._has_vectors and self._embedder.dimensions > 0:
-            dims = self._embedder.dimensions
-            self._vec = self._resources.open(
-                VectorKVault,
+        self._keywords = KeywordTable(
+            self._resources.open(
+                TextVault,
                 db_path,
-                table=f"memory_vec_{dims}d",
-                dimensions=dims,
+                table=keyword_table.TABLE,
+                columns=list(keyword_table.COLUMNS),
             )
-            self._active_vector_dims = dims
-            self._state["vec_dimensions"] = dims
-        elif not self._has_vectors:
-            # Existing vector tables remain queryable without a configured embedder.
-            try:
-                saved_dims = self._state["vec_dimensions"]
-                if saved_dims and saved_dims > 0:
-                    self._vec = self._resources.open(
-                        VectorKVault,
-                        db_path,
-                        table=f"memory_vec_{saved_dims}d",
-                        dimensions=saved_dims,
-                    )
-                    self._active_vector_dims = saved_dims
-            except (KeyError, Exception):
-                pass
-
-    @property
-    def has_vectors(self) -> bool:
-        return self._vec is not None
+        )
+        self._vectors = VectorTable(
+            self._resources.open(KVault, db_path, table=vector_table.TABLE)
+        )
+        self._index = IndexState(self._state)
+        self._previous = PreviousIndex(self._resources, db_path, self._state)
 
     def close(self) -> None:
         """Release the native SQLite handles this index opened.
 
         These indexes own handles separate from ``SessionStore``.
         """
-        self._resources.close()
+        try:
+            self._resources.close()
+        finally:
+            self._writing.close()
 
-    def _get_indexed_count(self, agent: str) -> int:
-        """Get number of events already indexed for an agent."""
-        return self._state.get(
-            f"{agent}:indexed_keywords", self._state.get(f"{agent}:indexed_events", 0)
-        )
+    # -- embedding model ---------------------------------------------------
 
-    def _set_indexed_count(self, agent: str, count: int) -> None:
-        self._state[f"{agent}:indexed_keywords"] = count
-        if count == 0:
-            self._state[f"{agent}:generation"] = self._generation(agent) + 1
-            dims = self._embedder.dimensions or self._state.get("vec_dimensions", 0)
-            self._state[f"{agent}:indexed_vectors:{dims}"] = 0
-            self._state[f"{agent}:indexed_events"] = 0
+    @property
+    def embeds(self) -> bool:
+        """Whether an embedding model is attached."""
+        return self._embedder.dimensions > 0
 
-    def _generation(self, agent: str) -> int:
-        return self._state.get(f"{agent}:generation", 0)
+    @property
+    def has_vectors(self) -> bool:
+        """Whether a model is attached or vectors of an earlier one are stored."""
+        return self.embeds or bool(self._vectors.active() or self._previous.dimensions)
 
-    def _clear_fts(self, agent: str) -> None:
-        self._clear_index(agent, "keywords")
+    def attach_embedder(self, embedder: BaseEmbedder) -> None:
+        """Use a model for searches by meaning and for the vectors to come."""
+        self._embedder = embedder
+        if self.embeds:
+            with self._writing:
+                self._vectors.activate(embedder.identity, embedder.dimensions)
 
-    def _index_rows(self, kind: str, vault=None):
-        """Iterate persisted row ids and metadata in one index table."""
-        if vault is None:
-            vault = self._fts if kind == "keywords" else self._vec
-        if kind == "keywords":
-            ids = vault.keys(limit=vault.count())
-        else:
-            dims = int(kind.split(":")[1])
-            reader = self._resources.open(
-                TextVault, self._path, table=f"memory_vec_{dims}d"
-            )
-            try:
-                ids = list(reader.keys(limit=vault.count()))
-            finally:
-                self._resources.drop(reader)
-        for row_id in ids:
-            _, meta = vault.get_by_id(row_id)
-            yield row_id, meta
+    def _space(self) -> dict | None:
+        """The vectors of the attached model, else of the one used last."""
+        if self.embeds:
+            return self._vectors.space(self._embedder.identity)
+        return self._vectors.active()
 
-    def _clear_index(self, agent: str | None, kind: str, vault=None) -> None:
-        if vault is None:
-            vault = self._fts if kind == "keywords" else self._vec
-        if agent is None and kind == "keywords":
-            vault.clear()
-            return
-        for row_id, meta in self._index_rows(kind, vault):
-            if agent is None or (isinstance(meta, dict) and meta.get("agent") == agent):
-                vault.delete(row_id)
+    # -- indexing ----------------------------------------------------------
 
-    def _valid_index(self, agent: str, kind: str) -> bool:
+    @property
+    def outdated(self) -> bool:
+        """Whether the file holds only the former index, which is not searched."""
+        return self._previous.exists and not self._index.refresh()
+
+    def _read_index(self) -> bool:
+        """Load the committed record, or an empty one; whether one was stored."""
+        stored = self._index.refresh()
+        if not stored:
+            self._index.begin()
+        return stored
+
+    def _hidden(self, agent: str) -> bool:
+        """Whether an agent's events are read, and indexed, under another name."""
         joined = getattr(self._store, "joined", None)
-        if joined and joined.head(agent) != agent:
-            # The same events are indexed under the name they are read by.
+        return bool(joined) and joined.head(agent) != agent
+
+    def _prepare_tables(self) -> None:
+        if not self._read_index():
+            self._keywords.clear()
+            self._vectors.clear()
+            if self.embeds:
+                self.attach_embedder(self._embedder)
+
+    def index_step(self, agent: str) -> bool:
+        """Index the next events of an agent from the Store; True while more remain."""
+        if self._hidden(agent):
             return False
-        key = f"{agent}:cursor:{kind}"
-        if self._state.get(f"{key}:pending", False):
-            return False
-        checkpoint = self._state.get(key)
-        if isinstance(checkpoint, dict):
-            if "generation" in checkpoint and checkpoint[
-                "generation"
-            ] != self._generation(agent):
-                return False
-            if self._store is not None:
-                return view_matches_checkpoint(
-                    checkpoint, load_persisted_branch_view(self._store, agent)
-                )
-        return True
+        return self._index_step(agent, StoredEvents(self._store, agent))[1]
 
-    def _ranked_candidates(self, retrieve, *, k, agent, kind, max_candidates=None):
-        validity = {}
-
-        def ready(name):
-            if name not in validity:
-                validity[name] = self._valid_index(name, kind)
-            return validity[name]
-
-        result = _without_search_echo(
-            retrieve, k=k, agent=agent, max_candidates=max_candidates, eligible=ready
-        )
-        if any(not valid for valid in validity.values()):
-            logger.debug("Skipped invalidated memory index rows", index_kind=kind)
-        return result
-
-    def _prepare(self, agent: str, events: list[dict], kind: str, start_from: int):
-        key = f"{agent}:cursor:{kind}"
-        checkpoint = self._state.get(key)
-        revision = self._state.get(f"{key}:revision", 0)
-        generation = self._generation(agent)
-        branch_view = load_persisted_branch_view(self._store, agent)
-        reset = (
-            checkpoint is None
-            or checkpoint.get("generation") != generation
-            or self._state.get(f"{key}:pending", False)
-        )
-        if not reset:
+    def _index_step(
+        self, agent: str, source: ListedEvents | StoredEvents, first: int = 0
+    ) -> tuple[int, bool]:
+        """Commit one step; ``(blocks added, whether more events remain)``."""
+        with self._writing:
             try:
-                blocks, next_state = extract_batch(
-                    agent, events, checkpoint, start_from, branch_view=branch_view
+                return self._next_events(agent, source, first)
+            except BaseException:
+                self._index.invalidate()
+                raise
+
+    def _next_events(
+        self, agent: str, source: ListedEvents | StoredEvents, first: int
+    ) -> tuple[int, bool]:
+        self._prepare_tables()
+        if not len(source) and self._index.known_agent(agent) is None:
+            return 0, False
+        number = self._index.agent_number(agent)
+        cursor = self._index.cursor(number)
+        count = cursor["count"]
+        if count > len(source):
+            source.look_again()
+        total = len(source)
+        events = source.read(max(count - 1, 0), min(total, count + STEP_EVENTS))
+        if count and (
+            count > total
+            or fingerprint(events[0]) != cursor["anchor"]
+            or (source.sourced and not cursor["sourced"])
+        ):
+            self._retire(number)
+            return 0, True
+        if count == total:
+            return 0, False
+        added = self._add_events(number, agent, cursor, events, first)
+        cursor["sourced"] = cursor["sourced"] and source.sourced
+        self._index.touch(number)
+        self._index.commit()
+        return added, cursor["count"] < total
+
+    def _add_events(
+        self, number: int, agent: str, cursor: dict, events: list[dict], first: int
+    ) -> int:
+        """Write the rows of new events and advance the cursor past them."""
+        head, position = self._index.head, cursor["count"]
+        reader = BlockReader(agent, cursor)
+        if position:
+            reader.skip(events[0])
+            events = events[1:]
+        rows: list[tuple[str, str, dict]] = []
+        chars = 0
+        event: dict = {}
+        for event in events:
+            group = self._index.group_of(number, event)
+            blocks = reader.read(position, event)
+            for block in blocks if position >= first else ():
+                tool = self._index.tool_number(block.tool_name)
+                facets = facet_tokens(
+                    group, BLOCK_TYPES.index(block.block_type), tool, block.round_num
                 )
-            except RebuildRequired:
-                generation += 1
-                self._state[f"{agent}:generation"] = generation
-                reset = True
-        if reset:
-            self._state[f"{key}:pending"] = True
-            revision += 1
-            self._state[f"{key}:revision"] = revision
-            checkpoint = None
-            blocks, next_state = extract_batch(
-                agent, events, start_from=start_from, branch_view=branch_view
-            )
-        next_state["generation"] = generation
-        return (
-            _IndexBatch(
-                checkpoint["count"] if checkpoint else 0,
-                revision,
-                generation,
-                self._embedder,
-                next_state,
-                reset,
-            ),
-            blocks,
-        )
+                rows.append((block.content, facets, _row_metadata(block, group)))
+                chars += len(block.content)
+                head["max_round"] = max(head["max_round"], block.round_num)
+            position += 1
+            if len(rows) >= STEP_ROWS or chars >= STEP_CHARS:
+                break
+        if rows:
+            ids = self._keywords.insert(rows)
+            self._extend(ids[0], ids[-1])
+            head["rows"] += len(rows)
+            cursor["rows"] += len(rows)
+        cursor["count"] = position
+        cursor["anchor"] = fingerprint(event)
+        return len(rows)
 
-    def _finish_batch(self, agent: str, kind: str, batch: _IndexBatch) -> None:
-        key = f"{agent}:cursor:{kind}"
-        self._state[key] = batch.checkpoint
-        self._state[f"{agent}:indexed_{kind}"] = batch.checkpoint["count"]
-        self._state[f"{key}:revision"] = batch.revision + 1
-        self._state[f"{key}:pending"] = False
+    def _extend(self, first: int, last: int) -> None:
+        """Take the new rows ``first`` to ``last`` into the index.
 
-    def pending_events(
-        self, agent: str, *, keywords: bool = True, vectors: bool = True
-    ) -> Sequence[dict]:
-        """Events of ``agent`` for the next update of the named indexes.
-
-        The part every named index already covers is left unread while it
-        still matches what was indexed.
+        Ids before ``first`` that it does not hold are rows of a step that
+        was never committed.
         """
-        kinds = ["keywords"] if keywords else []
-        if vectors and self._has_vectors and self._vec is not None:
-            kinds.append(f"vectors:{self._embedder.dimensions}")
-        return unindexed_events(
-            self._store,
-            agent,
-            [self._state.get(f"{agent}:cursor:{kind}") for kind in kinds],
-        )
+        head = self._index.head
+        self._keywords.delete(range(head["rows_end"] + 1, first))
+        head["rows_end"] = last
+
+    def _retire(self, number: int) -> None:
+        """Take an agent's rows out of every search and index it from the start."""
+        self._index.retire(number)
+        mark = self._keywords.add_end_mark()
+        self._extend(mark, mark)
+        self._index.commit()
+        used = np.array([owner >= 0 for owner, *_ in self._index.groups], dtype=bool)
+        self._vectors.recount(used)
+
+    def reset(self, agent: str) -> None:
+        """Have an agent's whole history indexed again."""
+        with self._writing:
+            self._prepare_tables()
+            self._retire(self._index.agent_number(agent))
 
     def index_events(
-        self,
-        agent: str,
-        events: list[dict],
-        start_from: int = 0,
+        self, agent: str, events: Sequence[dict], start_from: int = 0
     ) -> int:
-        """Index new event blocks and return the number added.
+        """Index the events not indexed yet and return the number of blocks added.
 
-        ``start_from`` supports incremental indexing and is advanced past the
-        persisted per-agent watermark when necessary.
+        ``events`` is the agent's whole history; events before ``start_from``
+        are passed over.
         """
-        count = self._index_keywords(agent, events, start_from)
-        if self._has_vectors and self._vec is not None:
-            start, blocks = self._vector_batch(agent, events, start_from)
-            vectors = (
-                self._embedder.encode([b.content for b in blocks]) if blocks else []
-            )
-            self._commit_vectors(agent, start, len(events), blocks, vectors)
-            count = max(count, len(blocks))
-        return count
+        source = ListedEvents(events)
+        added, more = 0, not self._hidden(agent)
+        while more:
+            step, more = self._index_step(agent, source, start_from)
+            added += step
+            self._make_room()
+        embedded = self.update_vectors()
+        self.tidy()
+        return max(added, embedded)
 
-    def _index_keywords(
-        self, agent: str, events: list[dict], start_from: int = 0
-    ) -> int:
-        batch, blocks = self._prepare(agent, events, "keywords", start_from)
-        if (
-            batch.start == len(events)
-            and not blocks
-            and not self._state.get(f"{agent}:cursor:keywords:pending")
-            and batch.checkpoint == self._state.get(f"{agent}:cursor:keywords")
-        ):
-            return 0
-        self._state[f"{agent}:cursor:keywords:pending"] = True
-        if batch.reset:
-            self._clear_index(agent, "keywords")
-        for start in range(0, len(blocks), _INSERT_BATCH):
-            self._fts.insert_many(
-                [
-                    (block.content, _block_metadata(block))
-                    for block in blocks[start : start + _INSERT_BATCH]
-                ]
-            )
-        self._finish_batch(agent, "keywords", batch)
-        return len(blocks)
+    def update(self, agent: str, progress: Progress | None = None) -> int:
+        """Index an agent's recorded events from the Store; the blocks added.
 
-    def _set_embedder(self, embedder: BaseEmbedder) -> None:
-        self._embedder = embedder
-        self._has_vectors = not isinstance(embedder, NullEmbedder)
-        if self._has_vectors and embedder.dimensions > 0:
-            previous = self._vec
-            self._vec = self._resources.open(
-                VectorKVault,
-                self._path,
-                table=f"memory_vec_{embedder.dimensions}d",
-                dimensions=embedder.dimensions,
-            )
-            if previous is not None:
-                self._resources.drop(previous)
-            self._active_vector_dims = embedder.dimensions
-            self._state["vec_dimensions"] = embedder.dimensions
+        ``progress`` receives ``(phase, done, total)`` after each step, where
+        the phase is ``"events"`` or ``"vectors"``.
+        """
+        source = StoredEvents(self._store, agent)
+        added, more = 0, not self._hidden(agent)
+        while more:
+            step, more = self._index_step(agent, source)
+            added += step
+            self._make_room()
+            if progress is not None:
+                number = self._index.agent_number(agent)
+                progress("events", self._index.cursor(number)["count"], len(source))
+        embedded = self.update_vectors(progress)
+        self.tidy()
+        return max(added, embedded)
 
-    def _vector_batch(self, agent: str, events: list[dict], start_from: int = 0):
-        return self._prepare(
-            agent, events, f"vectors:{self._embedder.dimensions}", start_from
+    def drop_former_vectors(self) -> None:
+        """Free the space of former vectors that will not be used again."""
+        if self._previous.exists and not self._keeps_previous():
+            with self._writing:
+                self._previous.remove_vectors()
+
+    def _make_room(self) -> None:
+        """Free the pages of the former index once the new one has begun."""
+        while self._index.refresh() and self._remove_previous():
+            pass
+
+    # -- vectors -----------------------------------------------------------
+
+    def _reusable_model(self) -> str:
+        """The model of former vectors worth keeping, or an empty string.
+
+        A static local model encodes a text faster than its stored vector is
+        found again.
+        """
+        if self._store is None or not self._previous.dimensions:
+            return ""
+        config = self._store.state.get("embedding_config")
+        if not isinstance(config, dict) or config.get("provider") == "model2vec":
+            return ""
+        return configured_model(config)
+
+    def _reuses_previous(self) -> bool:
+        model = self._reusable_model()
+        return (
+            bool(model)
+            and model == getattr(self._embedder, "model_name", "")
+            and self._embedder.dimensions in self._previous.dimensions
         )
 
-    def _commit_vectors(
-        self, agent, start: _IndexBatch, count, blocks, vectors
-    ) -> None:
-        kind = f"vectors:{self._embedder.dimensions}"
-        key = f"{agent}:cursor:{kind}"
-        if (
-            start.embedder is not self._embedder
-            or start.generation != self._generation(agent)
-            or start.revision != self._state.get(f"{key}:revision", 0)
-            or not view_matches_checkpoint(
-                start.checkpoint, load_persisted_branch_view(self._store, agent)
+    def prepare_vectors(self) -> bool:
+        """Look up vectors that need not be made again; True while more remain."""
+        return self._reuses_previous() and self._previous.prepare_reuse(
+            self._embedder.dimensions, _REUSE_ROWS
+        )
+
+    def vector_batch(self, limit: int | None = None) -> VectorBatch | None:
+        """The next rows without a vector, or None when every row has one."""
+        space = self._space()
+        if not self.embeds or space is None or not self._index.refresh():
+            return None
+        start, end = space["rows_end"], self._index.head["rows_end"]
+        if start >= end:
+            return None
+        batch = VectorBatch(self._index.head["epoch"], start, start)
+        stop = min(end, start + (limit or ENCODE_ROWS))
+        chars = 0
+        for row_id, text, meta in self._keywords.read(start + 1, stop + 1):
+            if chars >= STEP_CHARS:
+                break
+            batch.rows_end = row_id
+            if self._index.groups[meta["group"]][0] < 0:
+                continue
+            batch.facts.append(self._facts(row_id, meta))
+            batch.texts.append(text)
+            chars += min(len(text), EMBED_CHARS)
+        else:
+            batch.rows_end = stop
+        if self._reuses_previous():
+            batch.stored = self._previous.reuse(self._embedder.dimensions, batch.texts)
+        else:
+            batch.stored = [None] * len(batch.texts)
+        batch.texts = [text[:EMBED_CHARS] for text in batch.texts]
+        return batch
+
+    def _facts(self, row_id: int, meta: dict) -> RowFacts:
+        return RowFacts(
+            row_id=row_id,
+            group=meta["group"],
+            kind=BLOCK_TYPES.index(meta["type"]),
+            tool=self._index.tool_number(meta["tool_name"]),
+            round_num=meta["round"],
+        )
+
+    def store_vectors(self, batch: VectorBatch, made: Any) -> bool:
+        """Commit a batch; ``made`` holds one vector per missing text.
+
+        False when another writer has replaced the index or stored these
+        vectors since the batch was read; :meth:`vector_batch` then goes on
+        behind them.
+        """
+        if len(made) != len(batch.missing):
+            raise ValueError("Embedding result count does not match the history blocks")
+        fresh = iter(made)
+        vectors = [next(fresh) if known is None else known for known in batch.stored]
+        with self._writing:
+            space = self._space()
+            if (
+                space is None
+                or space["rows_end"] != batch.start
+                or not self._index.refresh()
+                or self._index.head["epoch"] != batch.epoch
+            ):
+                return False
+            self._vectors.add(space, batch.facts, vectors, batch.rows_end)
+        return True
+
+    def update_vectors(self, progress: Progress | None = None) -> int:
+        """Give every indexed row a vector of the attached model; how many were added."""
+        added = 0
+        while self.prepare_vectors():
+            pass
+        while batch := self.vector_batch():
+            missing = batch.missing
+            made = self._embedder.encode(missing) if missing else []
+            if self.store_vectors(batch, made):
+                added += len(batch.facts)
+            if progress is not None:
+                progress("vectors", batch.rows_end, self._index.head["rows_end"])
+        return added
+
+    # -- housekeeping ------------------------------------------------------
+
+    def _keeps_previous(self) -> bool:
+        """Whether vectors of the former index may still save encoding work."""
+        model = self._reusable_model()
+        if not model:
+            return False
+        if not self.embeds:
+            return True
+        events, recorded = self.event_coverage(self._previous.names)
+        rows, stored = self.vector_coverage()
+        return self._reuses_previous() and (events < recorded or rows < stored)
+
+    def tidy_step(self, limit: int | None = _REMOVE_ROWS) -> bool:
+        """Delete a few rows nothing reads any more; True while more remain."""
+        if not self._index.refresh() or not (
+            self._previous.exists or self._index.head["sweep_from"]
+        ):
+            return False
+        with self._writing:
+            return self._remove_previous(limit) or self._sweep_step()
+
+    def _remove_previous(self, limit: int | None = None) -> bool:
+        """Delete rows of the former index; True while more remain."""
+        if not self._previous.exists:
+            return False
+        with self._writing:
+            return self._previous.remove_step(limit, vectors=not self._keeps_previous())
+
+    def _sweep_step(self) -> bool:
+        """Delete the next rows that belong to retired groups."""
+        self._read_index()
+        head = self._index.head
+        start = head["sweep_from"]
+        if not start:
+            return False
+        stop = min(head["rows_end"], start + _SWEEP_ROWS - 1)
+        self._keywords.delete(
+            row_id
+            for row_id, _, meta in self._keywords.read(start, stop + 1)
+            if self._index.groups[meta["group"]][0] < 0
+        )
+        head["sweep_from"] = stop + 1
+        if stop >= head["rows_end"]:
+            self._index.finish_sweep()
+        self._index.commit()
+        return bool(head["sweep_from"])
+
+    def tidy(self) -> None:
+        """Delete every row nothing reads any more."""
+        while self.tidy_step(limit=None):
+            pass
+
+    def clear(self) -> None:
+        """Empty the index, the former one included."""
+        with self._writing:
+            while self._previous.remove_step():
+                pass
+            self._keywords.clear()
+            self._vectors.clear()
+            self._index.begin()
+            self._index.commit()
+            if self.embeds:
+                self.attach_embedder(self._embedder)
+
+    # -- search ------------------------------------------------------------
+
+    def _live_groups(self, wanted: HistoryFilter) -> set[int]:
+        """Groups on the selected branches of the agents a search covers."""
+        return self._index.live_groups(
+            (number, load_persisted_branch_view(self._store, name))
+            for number, name in enumerate(self._index.head["agents"])
+            if (not wanted.agent or name == wanted.agent) and not self._hidden(name)
+        )
+
+    def _round_range(self, wanted: HistoryFilter) -> tuple[int, int] | None:
+        if wanted.first_round is None and wanted.last_round is None:
+            return None
+        last = self._index.head["max_round"]
+        return (
+            0 if wanted.first_round is None else wanted.first_round,
+            last if wanted.last_round is None else min(wanted.last_round, last),
+        )
+
+    def _tool(self, wanted: HistoryFilter) -> int | None:
+        tools = self._index.head["tools"]
+        return tools.index(wanted.tool) if wanted.tool in tools[1:] else None
+
+    def rank_keywords(
+        self, query: str, k: int, wanted: HistoryFilter = HistoryFilter()
+    ) -> tuple[Ranking, bool]:
+        """The best rows by keyword, and whether they hold only part of the query."""
+        self._read_index()
+        live, tool = self._live_groups(wanted), self._tool(wanted)
+        if k <= 0 or not live or (wanted.tool and tool is None):
+            return [], False
+        without = [
+            f"g{number}"
+            for number, (owner, *_) in enumerate(self._index.groups)
+            if number not in live and owner >= -1
+        ]
+        if wanted.types:
+            without += [
+                f"k{i}"
+                for i, kind in enumerate(BLOCK_TYPES)
+                if kind not in wanted.types
+            ]
+        if (rounds := self._round_range(wanted)) is not None:
+            without += round_tokens(0, rounds[0] - 1)
+            without += round_tokens(rounds[1] + 1, self._index.head["max_round"])
+        only = [] if tool is None else [f"t{tool}"]
+        found: dict[int, float] = {}
+        whole = True
+        for part, words in enumerate(keyword_expressions(query)):
+            for row_id, score in self._keywords.search(
+                words, k, self._index.head["rows_end"], only=only, without=without
+            ):
+                found.setdefault(row_id, score)
+            if part == 0:
+                whole = bool(found)
+            if len(found) >= k:
+                break
+        return list(found.items())[:k], not whole and bool(found)
+
+    def scan_vectors(
+        self, vector: Any, k: int, wanted: HistoryFilter = HistoryFilter()
+    ) -> VectorScan | None:
+        """A search by meaning to be stepped through, or None without vectors."""
+        self._read_index()
+        space, tool = self._space(), self._tool(wanted)
+        if space is None or (wanted.tool and tool is None):
+            return None
+        live = np.zeros(len(self._index.groups), dtype=bool)
+        live[list(self._live_groups(wanted))] = True
+        kinds = None
+        if wanted.types:
+            kinds = np.array([kind in wanted.types for kind in BLOCK_TYPES])
+        allowed = VectorFilter(live, kinds, tool, self._round_range(wanted))
+        return self._vectors.scan(space, vector, allowed, k)
+
+    def results(self, ranking: Ranking) -> SearchHits:
+        """The ranked rows as search results."""
+        hits = SearchHits()
+        for row_id, score in ranking:
+            row = self._keywords.get(row_id)
+            if row is None:
+                continue
+            text, meta = row
+            hits.append(
+                SearchResult(
+                    content=text,
+                    round_num=meta["round"],
+                    block_num=meta["block"],
+                    agent=meta["agent"],
+                    block_type=meta["type"],
+                    score=score,
+                    ts=meta["ts"],
+                    tool_name=meta["tool_name"],
+                    channel=meta["channel"],
+                    block_id=meta["block_id"],
+                    source_ref=meta.get("source_ref", ""),
+                    source_fingerprint=meta.get("source_fingerprint", ""),
+                )
             )
-        ):
-            raise RuntimeError("Memory index changed during embedding; retry search")
-        if len(vectors) != len(blocks) or count != start.checkpoint["count"]:
-            raise ValueError("Embedding result count does not match memory blocks")
-        if (
-            start.start == count
-            and not blocks
-            and not self._state.get(f"{key}:pending")
-            and start.checkpoint == self._state.get(key)
-        ):
-            return
-        self._state[f"{key}:pending"] = True
-        if start.reset:
-            self._clear_index(agent, kind)
-        for vector, block in zip(vectors, blocks):
-            self._vec.insert(vector, _block_metadata(block, include_content=True))
-        self._finish_batch(agent, kind, start)
+        return hits
 
     def search(
         self,
@@ -466,185 +638,108 @@ class SessionMemory:
         mode: str = "auto",
         k: int = 10,
         agent: str | None = None,
-    ) -> list[SearchResult]:
-        """Return relevance-ranked search results with an optional agent filter.
+        wanted: HistoryFilter | None = None,
+    ) -> SearchHits:
+        """Return relevance-ranked search results under optional filters.
 
         ``auto`` selects hybrid search when embeddings are configured and keyword
         search otherwise. Explicit semantic search requires embeddings.
         """
-        if mode == "auto":
-            mode = "hybrid" if self._has_vectors else "fts"
-
-        match mode:
-            case "fts":
-                return self._search_fts(query, k, agent)
-            case "semantic":
-                if not self._has_vectors:
-                    # Explicit semantic mode must not silently degrade to keywords.
-                    raise ValueError(
-                        "semantic search needs an embedding model — "
-                        "pass embedder= (see session.embedding."
-                        "create_embedder) or run `kt embedding` first; "
-                        "use mode='auto'/'hybrid' for graceful fallback"
-                    )
-                return self._search_semantic(query, k, agent)
-            case "hybrid":
-                if not self._has_vectors:
-                    return self._search_fts(query, k, agent)
-                return self._search_hybrid(query, k, agent)
-            case _:
-                raise ValueError(
-                    f"Unknown search mode {mode!r} — expected 'fts', "
-                    "'semantic', 'hybrid', or 'auto'"
-                )
-
-    def _search_fts(self, query: str, k: int, agent: str | None) -> list[SearchResult]:
-        """FTS5 keyword search."""
-        results, incomplete = self._ranked_candidates(
-            lambda limit: self._fts.search(query, k=limit),
-            k=k,
-            agent=agent,
-            kind="keywords",
-        )
-        out = SearchHits(
-            warning=(
-                _incomplete_warning("FTS", _MAX_RANKED_CANDIDATES, len(results), k)
-                if incomplete
-                else None
+        wanted = wanted or HistoryFilter.of(agent=agent)
+        if mode not in ("auto", "fts", "semantic", "hybrid"):
+            raise ValueError(
+                f"Unknown search mode {mode!r} — expected 'fts', "
+                "'semantic', 'hybrid', or 'auto'"
             )
-        )
-        for row_id, score, meta in results:
-            if agent and meta.get("agent") != agent:
+        if mode == "semantic" and not self.embeds:
+            # Explicit semantic mode must not silently degrade to keywords.
+            raise ValueError(
+                "semantic search needs an embedding model — "
+                "pass embedder= (see session.embedding."
+                "create_embedder) or run `kt embedding` first; "
+                "use mode='auto'/'hybrid' for graceful fallback"
+            )
+        if mode == "fts" or not self.embeds:
+            return self.keyword_results(*self.rank_keywords(query, k, wanted))
+        depth = k if mode == "semantic" else k * 2
+        scan = self.scan_vectors(self._embedder.encode_one(query), depth, wanted)
+        while scan is not None and scan.step():
+            pass
+        meaning = scan.hits() if scan is not None else []
+        if mode == "semantic":
+            return self.results(meaning)
+        words, _ = self.rank_keywords(query, depth, wanted)
+        return self.results(fuse([words, meaning], k))
+
+    def keyword_results(self, ranking: Ranking, partial: bool) -> SearchHits:
+        """Keyword results, with a notice when no event holds the whole query."""
+        hits = self.results(ranking)
+        if partial and hits:
+            hits.warning = (
+                "No event holds every word of the query; "
+                "these events hold some of them."
+            )
+        return hits
+
+    # -- what is covered ---------------------------------------------------
+
+    def selected_view(self, agent: str) -> dict[int, int] | None:
+        """The live branch of every indexed turn of an agent, or None."""
+        self._read_index()
+        number = self._index.known_agent(agent)
+        if number is None:
+            return None
+        view = load_persisted_branch_view(self._store, agent)
+        return self._index.lineage(number).select(view)
+
+    def event_coverage(self, agents: Sequence[str]) -> tuple[int, int]:
+        """``(indexed, recorded)`` events of the given agents."""
+        self._read_index()
+        done = total = 0
+        for agent in agents:
+            if self._hidden(agent):
                 continue
-            text, _ = self._fts.get_by_id(row_id)
-            out.append(
-                SearchResult(
-                    content=text or "",
-                    round_num=meta.get("round", 0),
-                    block_num=meta.get("block", 0),
-                    agent=meta.get("agent", ""),
-                    block_type=meta.get("type", ""),
-                    score=score,
-                    ts=meta.get("ts", 0),
-                    tool_name=meta.get("tool_name", ""),
-                    channel=meta.get("channel", ""),
-                    block_id=meta.get("block_id", ""),
-                    source_ref=meta.get("source_ref", ""),
-                    source_fingerprint=meta.get("source_fingerprint", ""),
-                )
-            )
-            if len(out) >= k:
-                break
-        return out
+            recorded = self._store.event_count(agent)
+            number = self._index.known_agent(agent)
+            count = 0 if number is None else self._index.cursor(number)["count"]
+            done += min(count, recorded)
+            total += recorded
+        return done, total
 
-    def _search_semantic(
-        self, query: str, k: int, agent: str | None
-    ) -> list[SearchResult]:
-        """Vector semantic search."""
-        if not self._vec:
-            return []
+    def vector_coverage(self) -> tuple[int, int]:
+        """``(with a vector, all)`` index rows, by row id."""
+        self._read_index()
+        space = self._space()
+        end = self._index.head["rows_end"]
+        return min(space["rows_end"], end) if space else 0, end
 
-        query_vec = self._embedder.encode_one(query)
-        return self._search_vector(query_vec, k, agent)
-
-    def _search_vector(
-        self, query_vec, k: int, agent: str | None
-    ) -> list[SearchResult]:
-        results, incomplete = self._ranked_candidates(
-            lambda limit: self._vec.search(query_vec, k=limit),
-            k=k,
-            agent=agent,
-            kind=f"vectors:{self._active_vector_dims}",
-            max_candidates=_MAX_VECTOR_CANDIDATES,
-        )
-        out = SearchHits(
-            warning=(
-                _incomplete_warning("Semantic", _MAX_VECTOR_CANDIDATES, len(results), k)
-                if incomplete
-                else None
-            )
-        )
-        for _, distance, meta in results:
-            if agent and meta.get("agent") != agent:
-                continue
-            content = meta.get("content", "")
-            out.append(
-                SearchResult(
-                    content=content,
-                    round_num=meta.get("round", 0),
-                    block_num=meta.get("block", 0),
-                    agent=meta.get("agent", ""),
-                    block_type=meta.get("type", ""),
-                    score=1.0 - distance,
-                    ts=meta.get("ts", 0),
-                    tool_name=meta.get("tool_name", ""),
-                    channel=meta.get("channel", ""),
-                    block_id=meta.get("block_id", ""),
-                    source_ref=meta.get("source_ref", ""),
-                    source_fingerprint=meta.get("source_fingerprint", ""),
-                )
-            )
-            if len(out) >= k:
-                break
-        return out
-
-    def _search_hybrid(
-        self, query: str, k: int, agent: str | None
-    ) -> list[SearchResult]:
-        """Hybrid search: FTS + vector with reciprocal rank fusion."""
-        fts_results = self._search_fts(query, k=k * 2, agent=agent)
-        sem_results = self._search_semantic(query, k=k * 2, agent=agent)
-        return self._fuse_results(fts_results, sem_results, k)
-
-    @staticmethod
-    def _fuse_results(fts_results, sem_results, k: int) -> list[SearchResult]:
-        scores: dict[str, float] = {}
-        result_map: dict[str, SearchResult] = {}
-
-        for rank, r in enumerate(fts_results):
-            key = r.block_id or f"{r.agent}:r{r.round_num}:b{r.block_num}"
-            scores[key] = scores.get(key, 0) + 1.0 / (60 + rank)
-            result_map[key] = r
-
-        for rank, r in enumerate(sem_results):
-            key = r.block_id or f"{r.agent}:r{r.round_num}:b{r.block_num}"
-            scores[key] = scores.get(key, 0) + 1.0 / (60 + rank)
-            if key not in result_map:
-                result_map[key] = r
-
-        ranked = sorted(scores.items(), key=lambda x: -x[1])[:k]
-        out = []
-        for key, score in ranked:
-            r = result_map[key]
-            r.score = score
-            out.append(r)
-        warnings = [
-            warning
-            for warning in (
-                getattr(fts_results, "warning", None),
-                getattr(sem_results, "warning", None),
-            )
-            if warning
-        ]
-        return SearchHits(out, warning="\n".join(warnings) if warnings else None)
+    def indexed_agents(self) -> list[str]:
+        """Agents with searchable rows in this index or in the former one."""
+        self._read_index()
+        names = {
+            name
+            for number, name in enumerate(self._index.head["agents"])
+            if self._index.cursor(number)["rows"]
+        }
+        return sorted(names.union(self._previous.agents()))
 
     def get_stats(self) -> dict[str, Any]:
         """Get index statistics."""
-        fts_count = self._fts.count() if hasattr(self._fts, "count") else 0
-        vec_count = self._vec.count() if self._vec is not None else 0
+        self._read_index()
+        texts, space = self._index.head["rows"], self._space()
+        vectors = space["vectors"] if space else 0
+        if self.outdated:
+            texts, vectors = self._previous.counts()
         return {
-            "fts_blocks": fts_count,
-            "vec_blocks": vec_count,
-            "has_vectors": self._has_vectors,
-            "dimensions": self._embedder.dimensions,
+            "fts_blocks": texts,
+            "vec_blocks": vectors,
+            "has_vectors": self.embeds,
+            "dimensions": space["dimensions"] if space else 0,
         }
 
 
-def _block_metadata(block: Block, include_content: bool = False) -> dict[str, Any]:
-    """Build metadata dict for a block.
-
-    FTS stores text as the key, while vector metadata must include display text.
-    """
+def _row_metadata(block: Block, group: int) -> dict[str, Any]:
+    """What an index row stores next to its text."""
     meta: dict[str, Any] = {
         "round": block.round_num,
         "block": block.block_num,
@@ -654,10 +749,9 @@ def _block_metadata(block: Block, include_content: bool = False) -> dict[str, An
         "tool_name": block.tool_name,
         "channel": block.channel,
         "block_id": block.block_id,
+        "group": group,
     }
     if block.source_ref and block.source_fingerprint:
         meta["source_ref"] = block.source_ref
         meta["source_fingerprint"] = block.source_fingerprint
-    if include_content:
-        meta["content"] = block.content
     return meta

@@ -304,7 +304,7 @@ class TestEmitDirectCompletion:
 
     def test_tool_done_carries_full_output_and_preview(self, agent):
         # The event log must keep the full tool output (recoverable via
-        # search_memory) while UI rendering keeps using the bounded preview.
+        # search_history) while UI rendering keeps using the bounded preview.
         agent._register_direct_job("bash_x", kind="tool", name="bash")
         big = "x" * 12000
         result = JobResult(job_id="bash_x", output=big, exit_code=0)
