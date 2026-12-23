@@ -54,6 +54,7 @@ def test_new_set_and_work(server, capsys, tmp_path, monkeypatch):
         "looks_after": [str(tmp_path)],
     }
     words = ("purpose=a=b", "slots=09:00, 18:00", "steady_minutes=30", "rhythm=patrol")
+    words += ("app_notices=off",)
     assert _run("set", "ruby", *words) == 0
     assert asked[-1][2] == {
         "purpose": "a=b",
@@ -61,9 +62,10 @@ def test_new_set_and_work(server, capsys, tmp_path, monkeypatch):
             "slots": ["09:00", "18:00"],
             "steady_minutes": 30,
             "rhythm": "patrol",
+            "app_notices": False,
         },
     }
-    for wrong in ("nothing", "colour=red", "steady_minutes=often"):
+    for wrong in ("nothing", "colour=red", "steady_minutes=often", "app_notices=2"):
         assert _run("set", "ruby", wrong) == 1
     assert "colour" in capsys.readouterr().err
 

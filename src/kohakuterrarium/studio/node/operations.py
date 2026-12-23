@@ -7,6 +7,7 @@ from kohakuterrarium.studio.node.attach import chat, file_watch, screen, termina
 from kohakuterrarium.studio.node.creature import runtime
 from kohakuterrarium.studio.node.files import actions as file_actions
 from kohakuterrarium.studio.node.sessions import (
+    deleting,
     editing,
     facts,
     handles,
@@ -29,6 +30,7 @@ _MODULES: tuple[ModuleType, ...] = (
     file_actions,
     memory,
     owners,
+    deleting,
     editing,
     facts,
     handles,

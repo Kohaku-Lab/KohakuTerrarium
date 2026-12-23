@@ -227,7 +227,7 @@ Compose 會逐一重建服務；只要 readiness healthcheck 已接好，host �
 成為多使用者 / 加鎖主機。可直接套用的範例：
 
 ```yaml
-# examples/deployment/compose-host-auth.yml（節錄）
+# compose.yml
 services:
   kohakuterrarium:
     image: ghcr.io/kohaku-lab/kohakuterrarium:1.5.0
@@ -241,7 +241,7 @@ services:
       - host_token
       - admin_token
     volumes:
-      - kt-config:/root/.kohakuterrarium
+      - kt-config:/home/kt/.kohakuterrarium
     ports:
       - "127.0.0.1:8001:8001"        # 綁到 localhost;Caddy 在前
     restart: unless-stopped

@@ -1,6 +1,6 @@
 /**
  * ``useSplitResize`` — shared pointer-drag resize math for chat
- * group splits + the workspace ``LayoutNode``. The composable is
+ * and tab group splits. The composable is
  * pure-ish: containerEl ref, reactive ratio-derived styles, and a
  * pointer-down handler that listens for move/up.
  *

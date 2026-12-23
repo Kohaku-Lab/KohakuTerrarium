@@ -1,0 +1,148 @@
+---
+title: Terminal interface
+summary: "The pages, keys and commands of ktui, the terminal interface: several creatures, approvals, the palette, and what each page is for."
+tags:
+  - guides
+  - cli
+  - tui
+---
+
+# Terminal interface
+
+ktui is KT in the terminal: one interface for a single creature, a terrarium, and a session that
+runs in a KT server. `kt-ui` opens it; [Terminal commands](terminal-commands.md) has every way to
+start it, and how to install it.
+
+```sh
+kt-ui                                  # the launcher
+kt-ui @kt-biome/creatures/general      # start a creature or a terrarium
+kt run my-creature --mode ktui         # the same from kt run
+```
+
+## Three layouts
+
+| Layout | What it is |
+| --- | --- |
+| `inline` | The conversation is your terminal's scrollback; lists open below the input. |
+| `hybrid` (default) | The conversation as in `inline`, the larger panels full screen. |
+| `fullscreen` | Pages across the top, panels beside the chat. |
+
+`ctrl+t` switches full screen on and off. `/renderer inline`, `/renderer hybrid` and
+`/renderer fullscreen` choose a layout and remember it. The pages below exist in full screen.
+
+## The pages
+
+`alt+1` to `alt+5` go to a page, `esc` goes back.
+
+| Page | What it is for |
+| --- | --- |
+| **Chat** `alt+1` | The conversation. |
+| **Graph** `alt+2` | Which creature sends to which channel and listens to it, as a table you change in place. |
+| **Work** `alt+3` | What waits for your answer, what runs, goals, the creatures' notes, and what is finished. |
+| **Debug** `alt+4` | The log, the recorded events, the parts of the system prompt, and the tool calls. |
+| **Settings** `alt+5` | This session (model, plugins, tools, folder, triggers), your KT (keys, providers, MCP servers, spawned creatures, look), and what can only be read (environment, cost, packages). |
+
+The width of the terminal decides what stands beside the chat:
+
+| Columns | Beside the chat |
+| --- | --- |
+| below 100 | Nothing. The other conversations are a row of tabs above the input. |
+| from 100 | On the left, the creatures and channels with their unread messages, and what runs. |
+| from 160 | On the right too, what runs with its last calls. |
+
+`alt+r` and `alt+s` hide and show the two panels, `F6` moves the keys from one area to the next.
+Drag a divider to change a width; ktui remembers it.
+
+## Write and stop
+
+| Key | Does |
+| --- | --- |
+| `enter` | Send. While a turn runs, the message is queued. |
+| `ctrl+s`, `ctrl+enter` | Send now, ahead of the running turn. |
+| `ctrl+x` | Cancel the last queued message. |
+| `shift+enter`, `alt+enter` | New line. |
+| `↑` | What you sent before. `ctrl+r` searches it. |
+| `@` | Name a file, which is attached, or a creature. |
+| `!` | Run a shell command in the creature's folder. |
+| `alt+v` | Attach the picture on the clipboard. `/attach <path>` attaches a file. |
+| `ctrl+g` | Write the message in `$EDITOR`. |
+| `esc` | One step back: close, leave a page, clear the draft. |
+| `esc` `esc` | Stop the creature you see. |
+| `ctrl+c` | Clear the draft, otherwise stop at once. Twice when nothing runs: leave. |
+
+The last line of the screen shows the keys that work where you are. `F1` lists all of them.
+
+## Go to anything
+
+`ctrl+k` finds creatures, channels, running work, commands, models, plugins and settings by a few
+letters. `/` in an empty input lists the commands alone.
+
+What waits for you is at the top of the list. Choosing it opens the question; it does not answer it.
+
+## Approvals and questions
+
+When a creature asks before a change, or has a question, a notice stands above the input. `F2`
+opens it, whichever creature it comes from, and `alt+j` shows the next one. The first row declines,
+and `esc` keeps the question waiting. The Work page shows the whole question, such as a long command.
+
+## Several creatures
+
+Every creature has a conversation, a draft and a queue of its own.
+
+- `alt+↑` and `alt+↓` step through the conversations, channels included. `/focus <name>` goes to one.
+- `@name message` sends one message to another creature and keeps you where you are.
+- In a channel, what you write is sent to it as `human`.
+- `ctrl+b` lists creatures, sub-agents, jobs and approvals.
+
+On the Graph page, the arrow keys move over the creatures, the channels and where they cross:
+
+| Key | Does |
+| --- | --- |
+| `s`, `l` | The creature sends to the channel or listens to it, or no longer. |
+| `n`, `a` | A new channel, a new creature. |
+| `m`, `t` | The creature's model; stop it or start it again. |
+| `e` | Change the channel, or how many creatures this one may spawn. |
+| `x` | Remove the creature or the channel. |
+| `i` | Invite an agent from outside KT, a [Symbiont](symbionts.md). |
+| `u` | Undo the last change to a channel or to who sends or listens. |
+
+## What runs
+
+The Work page shows an entry beside its list: a command with its output, the trace of a sub-agent, a
+goal with its progress.
+
+| Key | Does |
+| --- | --- |
+| `s` | Stop the call or the sub-agent. |
+| `b` | Let the call go on in the background. |
+| `p` | Pause or resume the goal. |
+| `n` | A new goal. |
+| `e` | Edit the goal or the note. |
+| `o` | Open the creature's conversation. |
+
+## Commands
+
+Besides the [commands every interface has](../reference/builtins.md#user-commands):
+
+| Command | Does |
+| --- | --- |
+| `/agents` | Creatures, sub-agents, jobs and approvals. |
+| `/config` | The settings. |
+| `/setup`, `/login <provider>` | Connect a model; sign in to a provider. |
+| `/theme`, `/renderer` | Colours and layout, remembered. |
+| `/resume` | Go on with another saved session. |
+| `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
+| `/older`, `/copy` | Load older turns; copy the last reply. |
+| `/logs` | The newest log lines. |
+| `/invite` | Invite an agent from outside KT. |
+| `/exit` | Leave. A session in a KT server keeps running; `/stop` stops it there. |
+
+## Where it is kept
+
+Layout, theme, panel widths and notifications are in `~/.kohakuterrarium/ktui.json`.
+
+## See also
+
+- [Terminal commands](terminal-commands.md): install, start, attach, and sessions that outlive the terminal.
+- [CLI and UI equivalents](cli-and-ui-equivalents.md): the same tasks in the web interface.
+- [`kt ui`](../reference/cli.md): every option.

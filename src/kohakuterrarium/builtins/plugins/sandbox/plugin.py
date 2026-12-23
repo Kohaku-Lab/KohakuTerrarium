@@ -38,6 +38,7 @@ from kohakuterrarium.modules.sandbox.parse import parse_profile
 from kohakuterrarium.modules.sandbox.presets import WORKSPACE
 from kohakuterrarium.modules.sandbox.profile import DEFAULT_DENY_PATHS, SandboxProfile
 from kohakuterrarium.modules.tool.base import resolve_tool_path
+from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.tool_names import current_tool_name, current_tool_names
 
@@ -437,9 +438,9 @@ class SandboxPlugin(BasePlugin):
         """Every ``(axis, reason)`` the file policy has against ``path``."""
         axis = "fs_write" if operation == "write" else "fs_read"
         level = getattr(self._profile, axis)
-        resolved = (
+        resolved = real_path(
             path if literal else Path(os.path.expandvars(str(path))).expanduser()
-        ).resolve()
+        )
         writing = axis == "fs_write"
         if (
             writing

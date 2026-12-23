@@ -18,7 +18,7 @@ tags:
 這份文件有明確的閱讀順序：
 
 1. [基礎](foundations/README.md)：為什麼這個框架存在，一隻生物到底是什麼，以及六個模組如何在執行期組合。
-2. [模組](modules/README.md)：每個生物模組一份文件：控制器、輸入、觸發器、工具、子代理、輸出，以及橫跨多處的 channel / session / memory / plugin。
+2. [模組](modules/README.md)：每隻生物模組一份文件：控制器、輸入、觸發器、工具、子代理、輸出，以及橫跨多處的 channel / session / memory / plugin。
 3. [多代理系統](multi-agent/README.md)：縱向 (子代理) 與橫向 (生態瓶 + 頻道 + 輸出接線) 兩個軸向，何時挑哪一個。
 4. [Python 原生整合](python-native/README.md)：agent 作為一等公民的 async Python 值，以及把它們串成 pipeline 的代數。
 5. [模式](patterns.md)：組合現有模組所得到的典型用法。

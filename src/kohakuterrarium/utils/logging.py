@@ -5,7 +5,7 @@ Format: [HH:MM:SS] [module.name] [LEVEL] message
 Colors: DEBUG=gray, INFO=green, WARNING=yellow, ERROR=red
 
 Default behavior:
-  - Logs written to ``~/.kohakuterrarium/logs/kt.log`` (rotating, 10MB x 5)
+  - Each process writes its own file in ``<config dir>/logs``; none is rotated or deleted
   - No stderr output by default, keeps CLI clean
   - Set ``KT_LOG_STDERR=1`` to also log to stderr (for debugging)
   - CLI commands can opt-in via ``enable_stderr_logging`` when the
@@ -366,11 +366,17 @@ def enable_file_logging() -> None:
     root_logger.addHandler(_handler)
 
 
+def current_log_path() -> Path | None:
+    """The file this process logs to, or ``None`` when it keeps no log file."""
+    path = getattr(_handler, "baseFilename", None)
+    return Path(path) if path else None
+
+
 def get_logger(name: str, level: int | str = logging.INFO) -> KTLogger:
     """
     Get a configured logger for a module.
 
-    By default, logs go to ``~/.kohakuterrarium/logs/kt.log`` (rotating).
+    By default, logs go to this process's file in ``<config dir>/logs``.
     Set ``KT_LOG_STDERR=1`` to also log to stderr.
 
     Args:

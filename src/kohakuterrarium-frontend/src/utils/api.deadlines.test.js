@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from "vitest"
 
 import api, { nodesAPI, registryAPI, sessionAPI, settingsAPI } from "@/utils/api"
 import {
-  CODEX_LOGIN_TIMEOUT_MS,
   GROK_USAGE_TIMEOUT_MS,
   LAB_REQUEST_TIMEOUT_MS,
   LLM_CALL_TIMEOUT_MS,
@@ -35,7 +34,6 @@ describe("deadline values", () => {
     expect(LAB_REQUEST_TIMEOUT_MS).toBe(30000)
     expect(nodeProxiedTimeout()).toBe(45000)
     expect(nodeProxiedTimeout(3)).toBe(105000)
-    expect(nodeProxiedTimeout(1, CODEX_LOGIN_TIMEOUT_MS)).toBe(315000)
     expect(nodeProxiedTimeout()).toBeGreaterThan(LAB_REQUEST_TIMEOUT_MS)
     expect(GROK_USAGE_TIMEOUT_MS).toBeGreaterThan(90000)
   })
@@ -135,9 +133,8 @@ describe("settings request deadlines", () => {
     expect(requests.map((r) => r.timeout)).toEqual(Array(7).fill(45000))
 
     requests.length = 0
-    await settingsAPI.codexLogin("w1")
     await settingsAPI.getGrokUsage("w1")
-    expect(requests.map((r) => r.timeout)).toEqual([315000, GROK_USAGE_TIMEOUT_MS])
+    expect(requests.map((r) => r.timeout)).toEqual([GROK_USAGE_TIMEOUT_MS])
   })
 
   it("keeps the same calls on the default deadline when the host answers itself", async () => {
@@ -155,9 +152,8 @@ describe("settings request deadlines", () => {
     expect(requests.map((r) => r.timeout)).toEqual(Array(10).fill(DEFAULT))
 
     requests.length = 0
-    await settingsAPI.codexLogin()
     await settingsAPI.getGrokUsage()
-    expect(requests.map((r) => r.timeout)).toEqual([CODEX_LOGIN_TIMEOUT_MS, GROK_USAGE_TIMEOUT_MS])
+    expect(requests.map((r) => r.timeout)).toEqual([GROK_USAGE_TIMEOUT_MS])
   })
 })
 

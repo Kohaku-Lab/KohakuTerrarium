@@ -170,7 +170,7 @@ function dragLeave(event, target, zone, row) {
 function orderAfterDrop(id, source, anchor, placement) {
   const entry = projects.sessions[id]
   if (!entry?.loaded) return null
-  const rows = projectRowsFromCache(id, projects.sessions, conversations.rows, cluster.awayOf)
+  const rows = projectRowsFromCache(id, projects.sessions, conversations.ownRows, cluster.awayOf)
   return sessionOrderAtDrop(rows, entry.session_order, source, anchor, placement)
 }
 

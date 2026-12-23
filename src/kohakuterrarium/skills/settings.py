@@ -3,10 +3,11 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from ruamel.yaml import YAML, YAMLError
-
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.deferred import deferred_module
+
+yaml = deferred_module("ruamel.yaml")
 
 _USER = {
     "kt": ".kohakuterrarium/skills",
@@ -27,11 +28,14 @@ class SkillRoots:
 def resolve_skill_roots(refs: Sequence[str] = ()) -> SkillRoots:
     """Select each scope from the nearest packaged config, then the user default."""
     try:
-        path = config_dir() / "skill-settings.yaml"
-        data = YAML(typ="base", pure=True).load(path.read_text(encoding="utf-8"))
+        written = (config_dir() / "skill-settings.yaml").read_text(encoding="utf-8")
     except FileNotFoundError:
         return SkillRoots()
-    except (OSError, ValueError, YAMLError) as exc:
+    except (OSError, ValueError) as exc:
+        raise ConfigError(f"Invalid skill-settings.yaml: {exc}") from exc
+    try:
+        data = yaml.YAML(typ="base", pure=True).load(written)
+    except (ValueError, yaml.YAMLError) as exc:
         raise ConfigError(f"Invalid skill-settings.yaml: {exc}") from exc
 
     if not isinstance(data, dict) or not isinstance(data.get("skill_discovery"), dict):

@@ -17,7 +17,8 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 ## Start here
 
 - [Getting Started](getting-started.md): install, authenticate, run your first creature, resume, and open the web UI.
-- [Terminal commands](terminal-commands.md): `kt-cli` / `kt-tui`, the startup agent picker, and putting the commands on your PATH with `kt shims`.
+- [Terminal commands](terminal-commands.md): install with one line, `kt-ui` and its launcher, sessions that outlive the terminal.
+- [Terminal interface](ktui.md): the pages, keys and commands of ktui.
 - [Creatures](creatures.md): anatomy, inheritance, prompt files, tool/subagent wiring, packaging.
 - [Terrariums](terrariums.md): the runtime engine for solo and multi-creature graphs.
 - [Studio](studio.md): the management layer for catalog, identity, sessions, persistence, attach, and editors.
@@ -26,7 +27,6 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 ## Build and configure
 
 - [Configuration](configuration.md): task-oriented "how do I configure X" recipes.
-- [Creatures](creatures.md): authoring standalone agents.
 - [Plugins](plugins.md): lifecycle hooks and prompt contributions.
 - [Sub-agents](sub-agents.md): builtin and inline specialists, runtime budget plugins, and auto-compaction.
 - [External creatures](external-creatures.md): run an external agent harness as a creature; interfaces, host services, backend binding.
@@ -45,6 +45,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Composition](composition.md): `>>`, `&`, `|`, `*` pipelines from Python.
 - [Programmatic Usage](programmatic-usage.md): embedding `Terrarium`, `Studio`, `Creature`, and lower-level `Agent` objects.
 - [Programmatic Drive](programmatic-drive.md): the durable-commitment runtime — enable it, create/administer Drives, propose completion, sidecar persistence, resume.
+- [Drive identity recovery](drive-identity-recovery.md): what Drives keep when a session is stopped, and stopping it again after a timeout.
 - [Goal](goal.md): `/goal` as an optional composition over Drive — the registration vs plugin toggles, command set, and completion semantics.
 - [Gems](gems.md): creatures that look after your whole KT and wake by themselves.
 
@@ -57,13 +58,19 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 
 - [Serving](serving.md): `kt web`, `kt app`, the `kt serve` daemon.
 - [Use from outside](use-from-outside.md): your KT on your phone, paired with a QR code.
+- [Authentication](authentication.md): host token, admin token, and user accounts.
 - [Laboratory](laboratory.md): multi-node deployments: `kt serve start --mode lab-host` + `kt lab-client`, per-worker credentials, multi-node terrariums, cluster resume.
 - [Docker deployment](deployment-docker.md): three compose recipes (AIO, host + workers, distributed) using the official GHCR images.
 - [systemd deployment](deployment-systemd.md): install as a hardened systemd service via `kt service install`.
 - [Reverse-proxy deployment](deployment-reverse-proxy.md): nginx and Cloudflare Tunnel patterns for TLS termination.
 - [Desktop app](desktop-app.md): the installed app and `kt app`, the terminal command, how the local server is protected, first-run approval.
 - [App update](app-update.md): how the desktop app self-updates via its managed venv (no installer re-download).
-- [Frontend Layout](frontend-layout.md): web dashboard panels and presets.
+- [Frontend layout](frontend-layout.md): the pages of a session in the web dashboard.
+- [Two conversations at once](multi-chat.md): a second conversation beside the first.
+- [Splitting tabs](split-tabs.md): several tabs side by side.
+- [Slash commands in the web chat](web-chat-slash-commands.md)
+- [CLI and UI equivalents](cli-and-ui-equivalents.md): every `kt` command and its place in the web interface.
+- [Rich CLI](cli-multi-creature.md): the older inline front end.
 - [Chat widgets](chat-widgets.md): instant apps (`show_app`), what the canvas shows, and widget renderers for packages.
 
 ## Learn from code

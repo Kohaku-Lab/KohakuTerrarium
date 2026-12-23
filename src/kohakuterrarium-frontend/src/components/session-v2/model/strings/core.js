@@ -1,11 +1,6 @@
 /** Strings of the v2 shell, bar, chat tab, dock and side-view frame. */
 export default {
   en: {
-    "settings.interface": "Interface",
-    "settings.interfaceHint":
-      "Simple: each session has Chat, Status, Workspace, Debug and Settings, with extras in a floating dock. Classic: arrange panels and presets yourself.",
-    "settings.interface.v1": "Classic",
-    "settings.interface.v2": "Simple",
     "tabs.label": "Session tabs",
     "tab.chat": "Chat",
     "tab.graph": "Graph",
@@ -73,11 +68,6 @@ export default {
     "members.openChat": "Chat with {name}",
   },
   "zh-TW": {
-    "settings.interface": "介面",
-    "settings.interfaceHint":
-      "簡潔：每個工作階段有聊天、狀態、工作區、除錯與設定，其餘功能收在浮動面板。經典：自行安排面板與預設配置。",
-    "settings.interface.v1": "經典",
-    "settings.interface.v2": "簡潔",
     "tabs.label": "工作階段分頁",
     "tab.chat": "聊天",
     "tab.graph": "關係圖",
@@ -144,11 +134,6 @@ export default {
     "members.openChat": "與 {name} 對話",
   },
   "zh-CN": {
-    "settings.interface": "界面",
-    "settings.interfaceHint":
-      "简洁：每个会话有聊天、状态、工作区、调试与设置，其余功能收在浮动面板。经典：自行安排面板与预设布局。",
-    "settings.interface.v1": "经典",
-    "settings.interface.v2": "简洁",
     "tabs.label": "会话分页",
     "tab.chat": "聊天",
     "tab.graph": "关系图",
@@ -215,11 +200,6 @@ export default {
     "members.openChat": "与 {name} 对话",
   },
   ja: {
-    "settings.interface": "インターフェース",
-    "settings.interfaceHint":
-      "シンプル：各セッションにチャット、状態、ワークスペース、デバッグ、設定があり、その他はフローティングドックにまとまります。クラシック：パネルとプリセットを自分で並べます。",
-    "settings.interface.v1": "クラシック",
-    "settings.interface.v2": "シンプル",
     "tabs.label": "セッションのタブ",
     "tab.chat": "チャット",
     "tab.graph": "グラフ",
@@ -287,11 +267,6 @@ export default {
     "members.openChat": "{name} とチャット",
   },
   ko: {
-    "settings.interface": "인터페이스",
-    "settings.interfaceHint":
-      "단순: 세션마다 채팅, 상태, 워크스페이스, 디버그, 설정이 있고 나머지는 떠 있는 독에 모입니다. 클래식: 패널과 프리셋을 직접 배치합니다.",
-    "settings.interface.v1": "클래식",
-    "settings.interface.v2": "단순",
     "tabs.label": "세션 탭",
     "tab.chat": "채팅",
     "tab.graph": "그래프",
@@ -358,11 +333,6 @@ export default {
     "members.openChat": "{name}와(과) 채팅",
   },
   de: {
-    "settings.interface": "Oberfläche",
-    "settings.interfaceHint":
-      "Einfach: Jede Sitzung hat Chat, Status, Arbeitsbereich, Debug und Einstellungen, alles Weitere liegt in einem schwebenden Dock. Klassisch: Bereiche und Vorlagen selbst anordnen.",
-    "settings.interface.v1": "Klassisch",
-    "settings.interface.v2": "Einfach",
     "tabs.label": "Reiter der Sitzung",
     "tab.chat": "Chat",
     "tab.graph": "Graph",

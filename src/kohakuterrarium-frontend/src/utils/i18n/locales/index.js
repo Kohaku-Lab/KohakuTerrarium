@@ -4,7 +4,8 @@
  * English is always here; another language comes with `loadLocale`. A topic
  * file in this folder, or in the session shell's `model/strings/`, needs no
  * registration (see `scripts/vite-texts.mjs`). A topic that only Settings shows
- * lies in `settings/`: its English comes with that page (`../settingsTexts.js`).
+ * lies in `settings/`: its English comes with that page (`../settingsTexts.js`),
+ * and so it is with `gems/` (`../gemsTexts.js`).
  */
 
 import english from "virtual:kt-texts/app/en"

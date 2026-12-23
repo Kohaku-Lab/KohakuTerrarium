@@ -1,0 +1,73 @@
+/** The diary as the page shows it: days, and in each the wakes with something in them. */
+
+import { clockTime, dayName } from "@/features/gems/model/times"
+
+const isQuiet = (entry) => entry.nothing && !entry.error
+
+/** The words for why a Gem woke up. */
+export const whyText = (why, t) =>
+  why.kind === "other"
+    ? why.text
+    : t(`gems.why.${why.kind}${why.text ? "Text" : ""}`, { text: why.text })
+
+const onlyQuiet = (day) => day.rows.length === 1 && !!day.rows[0].quiet
+
+/**
+ * `entries` (newest first) by day: `[{key, label, rows}]`. A row is `{key, entry}`,
+ * or `{key, quiet: [entries]}` for wakes in a row that found nothing. Days in a row
+ * with nothing else in them are one, from the first to the last.
+ */
+export function diaryDays(entries, t, locale, now = new Date()) {
+  const days = []
+  for (const entry of entries) {
+    const key = new Date(entry.started * 1000).toDateString()
+    if (days.at(-1)?.key !== key)
+      days.push({ key, label: dayName(entry.started, t, locale, now), rows: [] })
+    const rows = days.at(-1).rows
+    if (!isQuiet(entry)) rows.push({ key: entry.seq, entry })
+    else if (rows.at(-1)?.quiet) rows.at(-1).quiet.push(entry)
+    else rows.push({ key: entry.seq, quiet: [entry] })
+  }
+  const shown = []
+  for (const day of days) {
+    const newer = shown.at(-1)
+    if (!newer || !onlyQuiet(newer) || !onlyQuiet(day)) {
+      shown.push({ ...day, to: day.label })
+      continue
+    }
+    newer.label = t("gems.day.range", { from: day.label, to: newer.to })
+    newer.rows[0].quiet.push(...day.rows[0].quiet)
+    newer.rows[0].days = true
+  }
+  return shown.map(({ key, label, rows }) => ({ key, label, rows }))
+}
+
+/** One line for wakes that found nothing: how often, and within one day from when to when. */
+export function quietText({ quiet, days }, t) {
+  if (quiet.length === 1) return t("gems.diary.quiet")
+  const text = t("gems.diary.quietMany", { n: quiet.length })
+  if (days) return text
+  return t("gems.diary.within", {
+    from: clockTime(quiet.at(-1).started),
+    to: clockTime(quiet[0].started),
+    text,
+  })
+}
+
+/** What a wake told the user, the sessions it worked in, and everything else it did. */
+export function deeds(entry) {
+  const did = entry.did || []
+  const sessions = new Map()
+  for (const one of did) {
+    if (!["started", "continued"].includes(one.do)) continue
+    if (!sessions.has(one.session)) sessions.set(one.session, one)
+  }
+  return {
+    told: did.filter((one) => one.do === "told"),
+    sessions: [...sessions.values()],
+    others: did.filter((one) => !["told", "started", "continued"].includes(one.do)),
+  }
+}
+
+/** The last part of a path. */
+export const nameOf = (path) => path.split(/[\\/]/).filter(Boolean).at(-1) || path

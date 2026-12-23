@@ -1,7 +1,6 @@
 import { mount, flushPromises } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { defineComponent, h } from "vue"
-import { createMemoryHistory, createRouter, useRoute, useRouter } from "vue-router"
 import { afterEach, expect, it, vi } from "vitest"
 import SessionHistoryViewer from "./SessionHistoryViewer.vue"
 import { useChatStore } from "@/stores/chat"
@@ -15,16 +14,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 it("loads saved history through its scoped bounded source and refreshes without dropping older pages", async () => {
-  vi.stubGlobal("useRoute", useRoute)
-  vi.stubGlobal("useRouter", useRouter)
   const pinia = createPinia()
   setActivePinia(pinia)
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [{ path: "/sessions/:name", component: SessionHistoryViewer }],
-  })
-  await router.push("/sessions/saved-one")
-  await router.isReady()
+  const detail = useSessionDetailStore()
+  detail.name = "saved-one"
   vi.spyOn(sessionAPI, "getHistoryIndex").mockResolvedValue({ meta: {}, targets: ["root"] })
   const full = vi.spyOn(sessionAPI, "getHistory").mockResolvedValue({ messages: [], events: [] })
   const api = vi.spyOn(sessionAPI, "getHistoryPage").mockResolvedValue({
@@ -56,7 +49,7 @@ it("loads saved history through its scoped bounded source and refreshes without 
   })
   wrapper = mount(SessionHistoryViewer, {
     attachTo: document.body,
-    global: { plugins: [pinia, router], stubs: { ChatPanel: Panel } },
+    global: { plugins: [pinia], stubs: { ChatPanel: Panel } },
   })
   await flushPromises()
   expect(full).not.toHaveBeenCalled()
@@ -97,9 +90,9 @@ it("loads saved history through its scoped bounded source and refreshes without 
         release = r
       }),
   )
-  await router.push("/sessions/delayed")
+  detail.name = "delayed"
   await flushPromises()
-  await router.push("/sessions/current")
+  detail.name = "current"
   await flushPromises()
   const current = useChatStore("session:current")
   current.messagesByTab.root = [{ role: "user", content: "keep current" }]
@@ -118,16 +111,10 @@ it("loads saved history through its scoped bounded source and refreshes without 
 })
 
 it("re-derives the fallback reasoning panel across a materialized older page", async () => {
-  vi.stubGlobal("useRoute", useRoute)
-  vi.stubGlobal("useRouter", useRouter)
   const pinia = createPinia()
   setActivePinia(pinia)
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [{ path: "/sessions/:name", component: SessionHistoryViewer }],
-  })
-  await router.push("/sessions/reason-one")
-  await router.isReady()
+  const detail = useSessionDetailStore()
+  detail.name = "reason-one"
   const index = vi
     .spyOn(sessionAPI, "getHistoryIndex")
     .mockResolvedValue({ meta: {}, targets: ["root"] })
@@ -156,7 +143,7 @@ it("re-derives the fallback reasoning panel across a materialized older page", a
   })
   wrapper = mount(SessionHistoryViewer, {
     attachTo: document.body,
-    global: { plugins: [pinia, router], stubs: { ChatPanel: Panel } },
+    global: { plugins: [pinia], stubs: { ChatPanel: Panel } },
   })
   await flushPromises()
   expect(index).toHaveBeenCalledWith("reason-one")

@@ -130,8 +130,12 @@ session file that owns the run — including a custom `session=` path or a
 those differ. Predictable sibling paths: `generated_images/` for
 provider-generated images and `generated_videos/` for videos. Generic binary
 tool output remains under `tool_outputs/`. Existing artifact paths remain
-readable and are not migrated. Deleting session data does not delete its
-retained artifacts. Use `--no-session` to opt out of session persistence.
+readable and are not migrated. Deleting a session
+does not delete its artifacts unless you choose that: the question has a box for
+its pictures, videos and other files, not ticked at first, with their number and
+size. Even then they stay when another saved session may show them: a fork, a
+merged or split session, or one of the same team. The pearls of a session are
+deleted with it; a fork keeps its own. Use `--no-session` to opt out of session persistence.
 
 ### Runtime storage boundaries
 

@@ -55,7 +55,8 @@ export function sessionStatus(session) {
  * latest prompt; both read as plain text, and `summaryText` is the summary as it
  * was written. Plus the config, member count, working directory, the
  * project it belongs to (as the server says), its machine, status, origin,
- * who started it for the user, turn count and the latest exchange.
+ * the Gem that lives in it or who started it for the user, turn count and the
+ * latest exchange.
  */
 export function historyRow(session) {
   const recipe = savedSessionLabel(session)
@@ -88,6 +89,7 @@ export function historyRow(session) {
     turns: session?.turn_count || 0,
     node: originNode(session),
     status: sessionStatus(session),
+    gemId: session?.kept_by?.kind === "gem" ? session.kept_by.id : "",
     // The machine whose own part this is, when the session went on on another one.
     keptFrom: session?.kept_from || "",
     startedBy: session?.started_by || "",

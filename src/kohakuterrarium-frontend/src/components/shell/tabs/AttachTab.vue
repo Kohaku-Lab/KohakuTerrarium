@@ -2,14 +2,12 @@
   <div v-if="instance" class="h-full flex flex-col overflow-hidden">
     <SetupBar v-if="setupKind" :kind="setupKind" :instance="instance" />
     <div class="flex-1 min-h-0">
-      <SessionShellV2 v-if="isV2" :instance="instance" :instance-id="target" :machine="machine" :session-name="sessionName" :refresh="loadInstance" :focused="isKeyboardTarget" @stop="confirmStop = true" />
-      <CompactWorkspaceShell v-else-if="isCompact" :instance-id="target" />
-      <WorkspaceShell v-else :instance-id="target" @stop="confirmStop = true" />
+      <SessionShellV2 :instance="instance" :instance-id="target" :machine="machine" :session-name="sessionName" :refresh="loadInstance" :focused="isKeyboardTarget" @stop="confirmStop = true" />
     </div>
     <ConfirmStopDialog v-if="confirmStop" :instance="instance" @close="confirmStop = false" @stopped="onStopped" />
   </div>
   <div v-else class="h-full flex flex-col">
-    <TouchHeader v-if="isCompact && isV2" :root="alone" :title="tab.config_name || ''" @back="back" />
+    <TouchHeader v-if="isCompact" :root="alone" :title="tab.config_name || ''" @back="back" />
     <MachineNotice v-if="machine && !machine.silent" class="flex-1 min-h-0" :machine="machine" :session-id="target" :session-name="sessionName" :title="tab.config_name || ''" />
     <div v-else class="flex-1 flex flex-col items-center justify-center text-secondary text-sm gap-2">
       <span :class="waits ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-warning-alt'" class="text-2xl text-warm-400" />
@@ -21,11 +19,10 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, provide, ref, watch, watchEffect } from "vue"
+import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from "vue"
 import { ElMessage } from "element-plus"
 
 import { useSessionMachine } from "@/components/cluster/away/useSessionMachine"
-import { useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import { followed, isDemo } from "@/components/setup/state"
 import TouchHeader from "@/components/shell/touch/TouchHeader.vue"
 import { loadSessionShell } from "@/components/shell/touch/lazyParts"
@@ -39,21 +36,14 @@ import { useCanvasStore } from "@/stores/canvas"
 import { useChatStore } from "@/stores/chat"
 import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
-import { useEditorStore } from "@/stores/editor"
 import { useInstancesStore } from "@/stores/instances"
-import { useLayoutStore } from "@/stores/layout"
-import { DEFAULT_PRESET_ID } from "@/stores/layoutPanels"
 import { useTabsStore } from "@/stores/tabs"
-import { buildAttachPanelProps } from "@/utils/attachPanelProps"
 import { useI18n } from "@/utils/i18n"
 import { lazyView } from "@/utils/lazyView"
 import { createChangePoller, sessionKind } from "@/utils/serverChanges/poller"
 
 const MachineNotice = lazyView(() => import("@/components/cluster/away/MachineNotice.vue"), { prefetch: false })
 const SessionShellV2 = lazyView(loadSessionShell, { prefetch: false })
-const panels = { prefetch: () => !useUiVersion().isV2.value }
-const WorkspaceShell = lazyView(() => import("@/components/layout/WorkspaceShell.vue"), panels)
-const CompactWorkspaceShell = lazyView(() => import("@/components/shell/CompactWorkspaceShell.vue"), panels)
 const SetupBar = lazyView(() => import("@/components/setup/lessons/SetupBar.vue"), { prefetch: false })
 
 const props = defineProps({ tab: { type: Object, required: true } })
@@ -75,15 +65,11 @@ provideScope(target.value)
 // would return the default singleton in this very component, while
 // every descendant correctly resolves to the scoped store. The result
 // would be ``initForInstance`` populating the default store while
-// ChatPanel / StatusBar / AppHeader / ModelSwitcher read an empty
-// scoped one. Passing the scope in by hand keeps writes and reads on
+// the session read an empty scoped one. Passing the scope in by hand keeps writes and reads on
 // the same store.
 const chat = useChatStore(target.value)
-const editor = useEditorStore(target.value)
-const layout = useLayoutStore(target.value)
 const tabsStore = useTabsStore()
 const { isCompact } = useDensity()
-const { isV2 } = useUiVersion()
 const { back, alone } = useTouchBack()
 const { t } = useI18n()
 
@@ -94,12 +80,7 @@ const isKeyboardTarget = computed(() => {
   return focused ? focused.activeId === props.tab.id : isActiveAttachTab.value
 })
 
-// Per-scope artifact scanning. App.vue keeps its own (default-scope)
-// detector for the v1 page-routed flow; this one feeds the scoped
-// canvas store from the scoped chat store. Without it, image_url
-// parts from agent-side image generation never reach the macro
-// shell's Canvas panel because the global detector reads the empty
-// default chat store. Pass active state so returning to this macro tab
+// Feeds the scoped canvas store from the scoped chat store. Pass active state so returning to this macro tab
 // forces a catch-up scan for artifacts that arrived while hidden.
 useArtifactDetector(target.value, { active: isActiveAttachTab })
 provideCodePin((block) => useCanvasStore(target.value).pinBlock(block))
@@ -141,17 +122,6 @@ const instance = computed(() => {
   return instances.list.find((it) => _matchesInstance(it, id)) || null
 })
 
-// Provide panelProps for the existing WorkspaceShell zones, mirroring
-// pages/instances/[id].vue exactly (chat panel + status + files + …).
-const panelProps = computed(() =>
-  buildAttachPanelProps({
-    instance: instance.value,
-    onOpenTab: handleOpenTab,
-    onSelectFile: (path) => editor.openFile(path),
-  }),
-)
-provide("panelProps", panelProps)
-
 // A practice session carries its lesson over it, the first session what waits for its answer.
 const setupKind = computed(() => {
   const mine = followed.value && _matchesInstance(instance.value, followed.value.id)
@@ -170,7 +140,7 @@ async function loadInstance() {
       const cluster = useClusterStore()
       if (cluster.isCluster) await cluster.refreshAway()
       // What was shown stays readable while the session's machine is away.
-      if (!machine.value || !isV2.value) loadedInstance.value = null
+      if (!machine.value) loadedInstance.value = null
       return
     }
     loadedInstance.value = loaded
@@ -193,7 +163,6 @@ async function loadInstance() {
     const isFreshSwitch = !sameInstance
     const initialTab = isFreshSwitch ? props.tab.initialTab || null : null
     chat.initForInstance(loaded, { initialTab })
-    applyPreset()
   } finally {
     loading.value = false
   }
@@ -210,34 +179,6 @@ async function resumeSaved() {
   } finally {
     loading.value = false
   }
-}
-
-function applyPreset() {
-  const id = target.value
-  if (!id) return
-  layout.loadInstanceOverrides(id)
-  const remembered = layout.getInstancePresetId(id)
-  if (remembered && layout.allPresets[remembered]) {
-    layout.switchPreset(remembered)
-    return
-  }
-  // Every fresh tab lands on the default layout; the status rail carries
-  // the creature list, so a multi-creature graph needs no other preset.
-  layout.switchPreset(DEFAULT_PRESET_ID)
-}
-
-watch(
-  () => layout.activePresetId,
-  (id) => {
-    const instId = target.value
-    if (id && instId && !id.startsWith("legacy-")) {
-      layout.rememberInstancePreset(instId, id)
-    }
-  },
-)
-
-function handleOpenTab(tabKey) {
-  chat.openTab(tabKey)
 }
 
 watch(target, () => loadInstance())

@@ -105,7 +105,7 @@ tools:
 
 `web_search` 預設仍使用不需 Key 的 DuckDuckGo。若要明確使用 Codex
 訂閱託管搜尋，先執行 `kt login codex`，再設定 `backend: codex`，或透過
-`/module set web_search backend codex` 切換；此後端獨立於目前 Creature
+`/module set web_search backend codex` 切換；此後端獨立於目前生物
 的主模型。若要使用 DeepSeek，先執行 `kt config key set deepseek`，再選擇
 `backend: deepseek_api` 直連 Search，無需指定模型。舊 `backend: deepseek`
 保留 Responses 搜尋，預設模型為 `deepseek-v4-pro`；已儲存的 Flash 選項仍可讀取，
@@ -124,11 +124,11 @@ tools:
 ```
 
 可用 `/module set web_search backend deepseek_api` 與
-`/module set web_fetch backend deepseek` 切換執行中的 Creature。
+`/module set web_fetch backend deepseek` 切換執行中的生物。
 網頁版與桌面 GUI 的入口一致：
 
 - **工作階段設定 → 工具與外掛**：編輯所選代理目前的設定，修改自動儲存、對後續呼叫生效，並隨工作階段儲存及還原。
-- **全域設定 → 工具與外掛**：設定新建 Studio 工作階段的預設值，包括 Terrarium 成員和實驗室工作節點上的新工作階段。Creature 明確指定的選項和外掛開關優先。
+- **全域設定 → 工具與外掛**：設定新建 Studio 工作階段的預設值，包括生態瓶成員和實驗室工作節點上的新工作階段。生物明確指定的選項和外掛開關優先。
 
 全域預設值不影響既有、還原或分叉的工作階段。工作階段修改只更新所選代理和指定欄位，其他設定行為不變。
 預設值只設定既有元件，不會新增工具或安裝外掛。全域目錄包含可設定的內建工具和已發現的外掛；工作階段設定還包含該代理已載入的可設定自訂工具。

@@ -463,8 +463,9 @@ Response:
 Side effects: the index is rebuilt on first request or after 30 seconds.
 
 Each row also has `"project": {"id", "name"}` (the session's project, see
-[Projects](#projects)) or `null`. Under multi-user auth the list reads the
-calling user's session folder only.
+[Projects](#projects)) or `null`, and `"kept_by": {"kind": "gem", "id"}` for
+the session a [Gem](../guides/gems.md) lives in, else `null`. Under multi-user auth
+the list reads the calling user's session folder only.
 
 ### `GET /api/sessions/open`
 
@@ -472,7 +473,8 @@ The Conversations rail: live runtimes plus saved conversations still marked
 open. Returns a JSON array; each row has `id`, `conversation_id`,
 `runtime_id`, `saved_name`, `config_name`, `type`, `status`, `is_live`,
 `pwd`, `node_id`, `creatures`, `last_active`, and `project`
-(`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`). A live
+(`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`), and
+`kept_by` as there. A live
 row also has `turn` (`state`, `started_at`, `ended_at`, `creature`, and `job`,
 the name of the tool or sub-agent it runs now, or `null`; the whole is `null`
 when unknown), `waiting`, the names of its creatures that wait for an answer
@@ -483,8 +485,22 @@ question of that creature; `count` is how many it has.
 
 ### `DELETE /api/sessions/{session_name}`
 
-Delete a session file. Response: `{"status": "deleted", "name"}`. Accepts
-stem or full filename.
+Delete a session. Accepts stem or full filename. With `?artifacts=true` its
+pictures, videos and other files are deleted too, unless another saved session
+may show them; by default they stay. The copy on the machine that ran the session
+is deleted as well, with its files under the same rule: at once, or when that
+machine is back.
+
+Response: `{"status": "deleted", "name", "files", "artifacts", "node",
+"node_waits"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
+`node` names the machine with a copy (empty without one), and `node_waits` says
+that it still has to delete it.
+
+### `GET /api/sessions/{session_name}/deletion`
+
+What deleting a session concerns, for the question before it: `files` and `bytes`
+(its pictures, videos and other files), `shown_elsewhere` (another saved session
+may show them, so they stay), `pearls`, `node` and `node_away`.
 
 ### `POST /api/sessions/{session_name}/resume`
 
@@ -648,6 +664,8 @@ privileged), `first` and `ratio` the rule of the line. `null` is unlimited.
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | Remove a creature. Its children and channels go to its creator; with `?subtree=true` everything below it is removed too. |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `limit` (this creature; 400 for a privileged one), `first` and/or `ratio` (its whole line). Counts are a number from 0 or `"unlimited"`, `ratio` is from 0 to 1, and `"default"` clears one. Returns `{"spawn"}`. |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a channel: body `description` and/or `closed`. Returns the channel. |
+| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message: body `content`, `sender` (default `"human"`) and `reply_to`, the id of the message it answers. Returns `message_id`, with `held_for` / `not_delivered_to` naming machines that do not have it. |
+| `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | A page of the channel's messages; `around=<message_id>` gives the page that shows that message. A message that answers another has `reply_to` and `quote` (`sender`, `sender_id` and the first 120 characters). |
 
 ### Live creature jobs
 
@@ -751,7 +769,7 @@ logged in gets 401.
 
 | Method + path | Purpose |
 |---|---|
-| `GET /api/gems` | All Gems of the account: state, next wake, open entries, new results. |
+| `GET /api/gems` | All Gems of the account: state, next wake, open entries, new results, and `ringing` (`id`, `at`, `text`), the unread results whose time to ring has come. |
 | `POST /api/gems` | Set one up: `name`, `purpose`, `looks_after`, `creature`, `model`, `color`, `settings`. It wakes at once. |
 | `GET /api/gems/options` | Rhythms, accepted time forms and the default settings. |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | Read with all settings, change what is given, or remove. Sessions stay. |
@@ -1045,8 +1063,24 @@ Response: `{"status": "removed", "provider"}`.
 
 #### `POST /api/settings/codex-login`
 
-Run the Codex OAuth flow server-side (server must be local). Response:
+Sign in to Codex on the computer that runs the server and answer once that is
+done; the user sees the page or the code only there. Response:
 `{"status": "ok", "expires_at"}`.
+
+#### `POST /api/settings/codex-login-stream`
+
+Sign in to Codex and show the user what to do, as one JSON object per line.
+
+- Query: `way` = `code` (default) or `browser`; `node` = a worker, which always
+  uses the code. `browser` is for a page on the same computer as the server,
+  because the sign-in page comes back to port 1455 or 1457 there; when both are
+  taken the stream gives a code.
+- Events: `{"event": "browser_url", "url"}` or `{"event": "device_code",
+  "verification_url", "user_code", "expires_in"}`, `{"event": "ping"}` while
+  waiting, and at the end `{"event": "completed", "expires_at"}` or
+  `{"event": "error", "message"}`.
+- Closing the connection ends the sign-in, except on a worker, where the code
+  stays valid until it expires or a new sign-in begins.
 
 #### `GET /api/settings/codex-status`
 
@@ -1237,7 +1271,7 @@ Outbound frames:
 - `{"type": "text", "content", "source", "ts"}`: streaming text chunk.
 - `{"type": "processing_start", "source", "ts"}`.
 - `{"type": "processing_end", "source", "ts"}`.
-- `{"type": "channel_message", "source": "channel", "channel", "sender", "content", "message_id", "timestamp", "ts", "history"?: bool}`:
+- `{"type": "channel_message", "source": "channel", "channel", "sender", "sender_id", "content", "message_id", "reply_to", "quote", "timestamp", "ts", "history"?: bool}`:
   `history` is `true` for the replay of messages that pre-date the
   connection.
 - `{"type": "error", "content", "source"?, "ts"}`.

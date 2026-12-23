@@ -256,7 +256,7 @@ Any compose shape becomes a multi-user / locked-down host by adding
 the four-layer auth config via Docker secrets.  Worked example:
 
 ```yaml
-# examples/deployment/compose-host-auth.yml (abridged)
+# compose.yml
 services:
   kohakuterrarium:
     image: ghcr.io/kohaku-lab/kohakuterrarium:1.5.0
@@ -270,7 +270,7 @@ services:
       - host_token
       - admin_token
     volumes:
-      - kt-config:/root/.kohakuterrarium
+      - kt-config:/home/kt/.kohakuterrarium
     ports:
       - "127.0.0.1:8001:8001"        # bind to localhost; Caddy in front
     restart: unless-stopped

@@ -9,8 +9,9 @@ import httpx
 import pytest
 
 from kohakuterrarium.mcp_server.endpoint import Endpoint, EndpointStore
-from kohakuterrarium.mcp_server.management import manage
+from kohakuterrarium.mcp_server.management import manage, stop_requested
 from kohakuterrarium.mcp_server.records import write_json
+from kohakuterrarium.mcp_server.service import stop
 from kohakuterrarium.serving import mcp as serving_mcp
 from kohakuterrarium.serving.mcp import probe_public, serve
 
@@ -208,3 +209,22 @@ async def test_new_supervisor_fences_old_unconfirmed_commands(tmp_path):
         finally:
             write_json(store.stop_path, {"run_id": "new"})
             await asyncio.wait_for(task, 10)
+
+
+async def test_a_server_stopped_before_it_was_up_ends_at_once(tmp_path):
+    """``start`` was cut off, ``stop`` came, and only then the server was ready."""
+    store = EndpointStore(tmp_path / "home")
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        free = sock.getsockname()[1]
+    record = store.configure(
+        public_origin="https://example.com", tunnel="external", port=free
+    )
+    store.save_active("cut-off", record)
+    write_json(store.runtime_path, {"run_id": "cut-off", "state": "starting"})
+    assert stop(store)["state"] == "stopped"
+    with store.instance_lock:
+        await asyncio.wait_for(serve(store, "cut-off"), 20)
+        assert store.runtime()["state"] == "stopped"
+    # Only that start is over.
+    assert not stop_requested(store, "next")

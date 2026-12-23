@@ -1,6 +1,7 @@
 """A Gem in a real engine: scripted minds, a clock the test moves, a server's life."""
 
 import asyncio
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,8 @@ from kohakuterrarium.testing.llm_seam import install_llm_seam
 
 MONDAY = datetime(2027, 1, 4, tzinfo=timezone.utc).timestamp()
 HOUR, DAY = 3600, 86400
+# Nobody has moved for so many real seconds.
+QUIET_S = 0.03
 CREATURE = """\
 name: {name}
 system_prompt: You are {name}.
@@ -125,8 +128,8 @@ class Life:
 
     async def settled(self) -> None:
         """Wait until nobody thinks and every Gem waits for a time."""
-        quiet = 0
-        for _ in range(2000):
+        begun = quiet_since = time.perf_counter()
+        while time.perf_counter() < begun + 30:
             await asyncio.sleep(0.005)
             states = [
                 (c.turn_status() or {}).get("state")
@@ -137,8 +140,9 @@ class Life:
                 for g in self.host.living()
             )
             calm = self.clock.waiters >= len(self.host.living())
-            quiet = quiet + 1 if calm and not busy and "running" not in states else 0
-            if quiet >= 4:
+            if not calm or busy or "running" in states:
+                quiet_since = time.perf_counter()
+            elif time.perf_counter() >= quiet_since + QUIET_S:
                 return
         raise AssertionError(f"it does not settle: {states}")
 

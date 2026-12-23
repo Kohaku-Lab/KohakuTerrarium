@@ -24,5 +24,5 @@ import { useI18n } from "@/utils/i18n"
 const conversations = useConversationsStore()
 const cluster = useClusterStore()
 const { t } = useI18n()
-const rows = computed(() => conversations.rows.filter((row) => row.is_live || cluster.awayOf(row.saved_name)))
+const rows = computed(() => conversations.ownRows.filter((row) => row.is_live || cluster.awayOf(row.saved_name)))
 </script>

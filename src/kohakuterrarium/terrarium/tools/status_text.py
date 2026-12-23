@@ -5,6 +5,7 @@ from collections import Counter
 from datetime import datetime
 from typing import Any
 
+from kohakuterrarium.core.channel import short_id
 from kohakuterrarium.core.output_wiring import ROOT_TARGET
 
 NONE = "(none)"
@@ -52,8 +53,10 @@ def _elsewhere(snapshot: dict[str, Any]) -> str:
     lines = []
     own, *others = snapshot.get("machines") or [{}]
     if others:
-        machines = [f"{own['machine']} (yours)", *(_machine(part) for part in others)]
-        lines.append(f"This group runs on several machines: {', '.join(machines)}.")
+        named = {part["machine"]: _machine(part) for part in others}
+        machines = {**named, own["machine"]: f"{own['machine']} (yours)"}
+        first = [machines.pop(own["machine"]), *machines.values()]
+        lines.append(f"This group runs on several machines: {', '.join(first)}.")
         if any("away_since" in part or part.get("silent") for part in others):
             lines.append("Of a machine that is away you see what was known last.")
     unseen = snapshot.get("unseen") or {}
@@ -185,13 +188,12 @@ def _messages(channels: list[dict[str, Any]]) -> str:
         lines.append(f"### {ch['name']} (last {len(history)} of {total})")
         if not history:
             lines.append(NONE)
-        answered = {m["reply_to"] for m in history if m.get("reply_to")}
         for msg in history:
             head = str(msg["sender"])
-            if msg["message_id"] in answered:
-                head += f" #{msg['message_id']}"
+            if msg["message_id"]:
+                head += f" #{short_id(msg['message_id'])}"
             if msg.get("reply_to"):
-                head += f", reply to #{msg['reply_to']}"
+                head += f", reply to #{short_id(msg['reply_to'])}"
             lines.append(f"[{head}] {_body(msg['content'])}")
     return "\n".join(lines)
 

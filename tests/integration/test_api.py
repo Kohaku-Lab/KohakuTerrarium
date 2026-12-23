@@ -76,6 +76,7 @@ from kohakuterrarium.terrarium.service.node.stream import NodeStream
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.testing.mcp_http import bearer_mcp_server
+from kohakuterrarium.utils.logging import current_log_path, get_logger
 from tests.helpers.fake_drives import FakeDrives
 from tests.helpers.git_tree import Tree
 from tests.helpers.kt_biome import find_kt_biome_source
@@ -3338,10 +3339,14 @@ terrarium:
             assert frame["type"] == "error"
             assert "not found" in frame["content"]
 
-        # Log-tail WS: the test config dir holds no log file yet.
+        # Log-tail WS: this process's own log file, new lines included.
         with client.websocket_connect("/ws/logs") as ws:
             frame = ws.receive_json()
-            assert frame["type"] == "error"
+            assert frame["type"] == "meta"
+            assert frame["path"] == str(current_log_path())
+            get_logger("kohakuterrarium.log_tail").warning("a line for the page")
+            while "a line for the page" not in ws.receive_json()["text"]:
+                pass
 
         # A zero-backlog daemon stream closes without replaying historical logs.
         with client.websocket_connect("/ws/daemon/logs?follow=false&lines=0") as ws:

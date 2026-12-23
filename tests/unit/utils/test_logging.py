@@ -488,6 +488,7 @@ class TestGetLogger:
         path = Path(ktlog._handler.baseFilename)
         assert path.parent == second / "logs"
         assert f"pid{os.getpid()}_" in path.name
+        assert ktlog.current_log_path() == path
 
 
 class TestUnwritableLogDirectory:
@@ -506,6 +507,7 @@ class TestUnwritableLogDirectory:
         log = get_logger("kohakuterrarium.gl_readonly")
         log.info("still works")
         assert isinstance(ktlog._handler, logging.NullHandler)
+        assert ktlog.current_log_path() is None
         err = capsys.readouterr().err
         assert err.startswith("kohakuterrarium: no log file (")
         assert "Operation not permitted" in err

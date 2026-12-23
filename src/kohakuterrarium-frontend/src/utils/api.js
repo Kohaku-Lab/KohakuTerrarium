@@ -49,7 +49,6 @@ import axios from "axios"
 import { useAuthStore } from "@/stores/auth"
 import { useHostsStore } from "@/stores/hosts"
 import {
-  CODEX_LOGIN_TIMEOUT_MS,
   GROK_USAGE_TIMEOUT_MS,
   LLM_CALL_TIMEOUT_MS,
   SLOW_READ_TIMEOUT_MS,
@@ -1234,8 +1233,15 @@ export const sessionAPI = {
     return withBranchPaths(data)
   },
 
-  async delete(sessionName) {
-    const { data } = await detached.delete(`/sessions/${sessionName}`)
+  /** Delete a session; `artifacts` includes its pictures, videos and other files. */
+  async delete(sessionName, { artifacts = false } = {}) {
+    const { data } = await detached.delete(`/sessions/${sessionName}`, { params: { artifacts } })
+    return data
+  },
+
+  /** What deleting a session concerns: its other files, its pearls, its machine. */
+  async describeDeletion(sessionName) {
+    const { data } = await api.get(`/sessions/${sessionName}/deletion`)
     return data
   },
 
@@ -1415,11 +1421,9 @@ export const sessionAPI = {
  * src/kohakuterrarium/api/routes/identity/node_routing.py). Omit or
  * pass "_host" to hit the host's own store (the default standalone
  * behaviour). */
-// A node-routed request also outlasts the host's wait of ``hostWaitMs`` on that worker.
-const _nodeQuery = (node, hostWaitMs) =>
-  node && node !== "_host"
-    ? { params: { node }, timeout: nodeProxiedTimeout(1, hostWaitMs) }
-    : undefined
+// A node-routed request also outlasts the host's wait on that worker.
+const _nodeQuery = (node) =>
+  node && node !== "_host" ? { params: { node }, timeout: nodeProxiedTimeout() } : undefined
 export const settingsAPI = {
   /** Session one-line summary settings: `{source, every_n_turns, model, sources, source_override}`. */
   async getSessionSummary() {
@@ -1617,12 +1621,6 @@ export const settingsAPI = {
       ..._nodeQuery(node),
       timeout: GROK_USAGE_TIMEOUT_MS,
     })
-    return data
-  },
-  async codexLogin(node = "_host") {
-    const cfg = { timeout: CODEX_LOGIN_TIMEOUT_MS, ..._nodeQuery(node, CODEX_LOGIN_TIMEOUT_MS) }
-    const { data } = await api.post("/settings/codex-login", {}, cfg)
-    invalidateProviderModels()
     return data
   },
   async getUIPrefs() {

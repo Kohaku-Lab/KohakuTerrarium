@@ -10,6 +10,7 @@ from pathlib import Path
 
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.path import real_path
 
 
 class ScopeError(ValueError):
@@ -128,7 +129,7 @@ def _creature_pwd(creature) -> str | None:
 
 def _ensure_in_root(root: Path, rel: str) -> Path:
     """Resolve a relative path under a root and reject escaping inputs."""
-    root_resolved = root.resolve()
+    root_resolved = real_path(root)
     if not rel:
         return root_resolved
     p = Path(rel)
@@ -138,7 +139,7 @@ def _ensure_in_root(root: Path, rel: str) -> Path:
     parts = [seg for seg in str(p).replace("\\", "/").split("/") if seg]
     if ".." in parts:
         raise ScopeError(f"'..' segment not allowed in scope path: {rel!r}")
-    target = (root / os.path.join(*parts)).resolve()
+    target = real_path(root / os.path.join(*parts))
     try:
         target.relative_to(root_resolved)
     except ValueError as e:

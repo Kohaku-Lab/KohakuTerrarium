@@ -110,7 +110,7 @@ Full endpoint list: [Reference / HTTP API](../reference/http.md).
 
 ## When the server stops responding
 
-Every session in a server shares one event loop, so code that never yields holds up all of them. Server processes (`kt web`, `kt serve`, `kt app`, lab workers) watch their own loop. If it has not responded for 500 ms, they write a warning to `~/.kohakuterrarium/logs/kt.log` and to the server's stderr (`kt serve logs`):
+Every session in a server shares one event loop, so code that never yields holds up all of them. Server processes (`kt web`, `kt serve`, `kt app`, lab workers) watch their own loop. If it has not responded for 500 ms, they write a warning to the process's own file in `~/.kohakuterrarium/logs/` and to the server's stderr (`kt serve logs`):
 
 ```
 Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, stalled_ms=530, gc_pause_ms=0, busy_threads=kt-io_2: kohakuterrarium/session/history/replay.py:312:dedupe_adjacent_duplicate_events, stalls_not_logged=0]
@@ -139,7 +139,7 @@ Records contain file names, line numbers, function names, thread names and durat
 
 ## See also
 
-- [Frontend Layout](frontend-layout.md): what panels and presets are available in the UI.
+- [Frontend Layout](frontend-layout.md): the pages of a session and what opens beside the chat.
 - [Reference / HTTP API](../reference/http.md): REST + WebSocket endpoints.
 - [Reference / CLI](../reference/cli.md): `kt web`, `kt app`, `kt serve` flags.
 - [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md): planned daemon-backed workflows.

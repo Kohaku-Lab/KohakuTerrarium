@@ -60,7 +60,7 @@ COMMANDS: dict[str, Command] = {
     "setup": Command("model:add_setup_subparser", "setup.command:setup_cli"),
     "doctor": Command("model:add_doctor_subparser", "doctor:dispatch_doctor"),
     "attach": Command("run:add_attach", "entry.command:attach_command"),
-    "login": Command("model:add_login", "auth:login_cli", ("provider",)),
+    "login": Command("model:add_login", "auth:login_cli", ("provider", "device_auth")),
     "install": Command(
         "package:add_install",
         "packages:install_cli",

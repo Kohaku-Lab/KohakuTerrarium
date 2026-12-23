@@ -106,25 +106,28 @@ async def channel_history(
     name: str,
     *,
     limit: int | None = None,
+    recorded: bool = False,
 ) -> list[dict[str, Any]]:
     """Cluster channels record their messages independently on
     each member's session store (a send on worker-A's side fires the
     broadcast cross-sub to worker-B, but each side records the message
     into its own engine's channel object).  Asking only the cluster
     primary's home returns half the conversation.  Walk every cluster
-    member, merge by message timestamp, dedup by ``message_id`` when
+    member, merge by message time, dedup by ``message_id`` when
     present.
     """
     members = cluster_members_for(service, graph_id)
     if not members:
         node_id = await service._resolve_graph_home(graph_id)
         return await service.service_for(node_id).channel_history(
-            graph_id, name, limit=limit
+            graph_id, name, limit=limit, recorded=recorded
         )
     merged: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
     for member, hist in await _ask_members(
-        service, members, lambda svc, sid: svc.channel_history(sid, name, limit=limit)
+        service,
+        members,
+        lambda svc, sid: svc.channel_history(sid, name, limit=limit, recorded=recorded),
     ):
         if isinstance(hist, KeyError):
             continue
@@ -140,13 +143,9 @@ async def channel_history(
                     continue
                 seen_ids.add(mid)
             merged.append(msg)
-    merged.sort(
-        key=lambda m: (
-            m.get("timestamp")
-            if isinstance(m, dict) and m.get("timestamp") is not None
-            else 0
-        )
-    )
+    # An older worker gives only the written time.
+    clock = "ts" if all("ts" in m for m in merged) else "timestamp"
+    merged.sort(key=lambda m: m.get(clock) or ("" if clock == "timestamp" else 0))
     if limit is not None and limit >= 0:
         return merged[-limit:] if limit else []
     return merged

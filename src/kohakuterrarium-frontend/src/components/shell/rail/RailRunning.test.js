@@ -58,6 +58,17 @@ describe("RailRunning", () => {
     wrapper.unmount()
   })
 
+  it("leaves the session of a Gem to the Gem's own row, but not one the Gem started", () => {
+    useConversationsStore().rows = [
+      OPEN("home", { kept_by: { kind: "gem", id: "ruby" } }),
+      OPEN("work", { kept_by: null }),
+    ]
+    const wrapper = mountList()
+    expect(wrapper.findAll('[data-test="project-session-running"]')).toHaveLength(1)
+    expect(wrapper.text()).toContain("Config work")
+    wrapper.unmount()
+  })
+
   it("shows the header count and the empty hint when nothing is live", () => {
     const conversations = useConversationsStore()
     conversations.rows = [{ id: "gone", is_live: false, config_name: "Ended" }]

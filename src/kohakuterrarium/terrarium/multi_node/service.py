@@ -129,6 +129,7 @@ async def _send_to_channel(worker: TerrariumService, message: Message) -> Any:
         body["content"],
         sender=body["sender"],
         message_id=body["message_id"],
+        reply_to=body.get("reply_to"),
     )
 
 
@@ -528,9 +529,12 @@ class MultiNodeTerrariumService(
         name: str,
         *,
         limit: int | None = None,
+        recorded: bool = False,
     ) -> list[dict[str, Any]]:
         """Thin delegator to :func:`multi_node_channels.channel_history`."""
-        return await _cluster_channel_history(self, graph_id, name, limit=limit)
+        return await _cluster_channel_history(
+            self, graph_id, name, limit=limit, recorded=recorded
+        )
 
     def is_here(self, *, creature_id: str = "", graph_id: str = "") -> bool:
         """Whether the engine of this computer has the creature or the graph."""
@@ -556,6 +560,7 @@ class MultiNodeTerrariumService(
         content: str | list[dict[str, Any]],
         *,
         sender: str = "human",
+        reply_to: str | None = None,
     ) -> SentToChannel:
         """Send to a channel; for a worker that is silent or away the message waits."""
         node_id = self._record.holder(graph_id)
@@ -564,7 +569,7 @@ class MultiNodeTerrariumService(
             remote = self.service_for(node_id)
             if node_id == HOST_NODE or not remote.knows_message_ids:
                 return await remote.send_channel_message(
-                    graph_id, name, content, sender=sender
+                    graph_id, name, content, sender=sender, reply_to=reply_to
                 )
         message_id = generate_message_id()
         body = {
@@ -573,6 +578,7 @@ class MultiNodeTerrariumService(
             "content": content,
             "sender": sender,
             "message_id": message_id,
+            "reply_to": reply_to,
         }
         message = Message("channel", (graph_id, name), body, node_id, rights_here())
         if await self.messages.put(message) is Delivery.HELD:

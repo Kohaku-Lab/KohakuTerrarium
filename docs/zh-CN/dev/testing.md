@@ -40,7 +40,7 @@ stub）。**形状断言**（`isinstance`、`key in dict`、
 
 每个都是单个函数，模拟一次完整的用户 session（chat → 切换
 model → 切换 plugin → 中断 → resume → 分支 …）。约 10 个
-journey 覆盖 `{programmatic, HTTP+WS} × {creature, terrarium,
+journey 覆盖 `{programmatic, HTTP+WS} × {生物, 生态瓶,
 studio}` 加上多节点。e2e 回答一个问题：*系统端到端能跑起来
 吗？*
 

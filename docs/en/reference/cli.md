@@ -530,7 +530,7 @@ kt config key delete <provider>
 
 ### `kt config login`
 
-Alias of `kt login`. See [Auth](#auth).
+Alias of `kt login`, `--device-auth` included. See [Auth](#auth).
 
 ### `kt config mcp`
 
@@ -586,12 +586,16 @@ kt config drive {show | registrations | set <field> <value> | apply}
 Authenticate with a provider.
 
 ```
-kt login <provider>
+kt login <provider> [--device-auth]
 ```
 
-- For `codex` backend with no `base_url`: OAuth device-code flow. Tokens
-  stored at `~/.kohakuterrarium/codex-auth.json`. With a `base_url` set
-  (custom OpenAI-Responses endpoint), it prompts for an API key instead.
+- For `codex` backend with no `base_url`: signs in with ChatGPT in the
+  browser of this computer, which comes back to `127.0.0.1` port 1455 or
+  1457. Over SSH, without a desktop, or when both ports are taken, it prints
+  an address and a code to enter on any device; `--device-auth` asks for the
+  code directly. Tokens are stored at `~/.kohakuterrarium/codex-auth.json`.
+  With a `base_url` set (custom OpenAI-Responses endpoint), it prompts for an
+  API key instead.
 - For API-key backends: prompts (masked) and saves to
   `~/.kohakuterrarium/api_keys.yaml`.
 
@@ -718,7 +722,7 @@ kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect
 | Subcommand | Form | Notes |
 |---|---|---|
 | `list` | `list` | All Gems and when each wakes next. The default. |
-| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | Set one up; it wakes at once. `--folder` can be given several times. |
+| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | Set one up; it wakes at once. It sees the whole KT; `--folder` names a folder to pay special attention to and can be given several times. |
 | `show` | `show <gem>` | Its state and every setting. |
 | `open` | `open <gem>` | Talk to it in the terminal UI. |
 | `wake` | `wake <gem>` | Wake it now, also out of a rest. |

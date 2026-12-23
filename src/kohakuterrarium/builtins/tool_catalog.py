@@ -70,6 +70,7 @@ def register_builtin(name: str) -> Callable[[type[T]], type[T]]:
         target = TOOL_MODULES.get(name)
         if target is not None and cls.__module__ != "kohakuterrarium." + target[0]:
             _load_default_tool(name)
+        cls.builtin_name = name
         _BUILTIN_TOOLS[name] = cls
         logger.debug("Registered builtin tool", tool_name=name)
         return cls

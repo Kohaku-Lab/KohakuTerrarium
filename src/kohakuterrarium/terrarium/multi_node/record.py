@@ -11,6 +11,10 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.multi_node.cluster import groups_of
+from kohakuterrarium.terrarium.multi_node.deleted_channels import (
+    DeletedChannel,
+    DeletedChannels,
+)
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
@@ -75,8 +79,8 @@ class HostRecord:
     unheard: set[Bridge] = field(default_factory=set)
     # Graphs in a team that their workers, started again, do not run yet.
     awaited: set[tuple[str, str]] = field(default_factory=set)
-    # Graph that did not run when its team deleted channels -> name -> who used each.
-    deleted_channels: dict[str, dict[str, set[str]]] = field(default_factory=dict)
+    # What graphs that did not run have to delete when they are back.
+    deleted_channels: DeletedChannels = field(default_factory=DeletedChannels)
     # Worker -> the key of its process when it listed its creatures last.
     processes: dict[str, str] = field(default_factory=dict)
     # Workers that joined and are still asked what they run.
@@ -279,8 +283,7 @@ class HostRecord:
             if key[2] not in gone
         }
         self.awaited = {end for end in self.awaited if end[1] not in gone}
-        for graph_id in gone:
-            self.deleted_channels.pop(graph_id, None)
+        self.deleted_channels.forget(gone)
         self.unheard = {
             one
             for one in self.unheard
@@ -291,6 +294,11 @@ class HostRecord:
 def record_of(service: object) -> HostRecord:
     """The record of a service; an empty one for a service that has no workers."""
     return getattr(service, "_record", None) or HostRecord()
+
+
+def awaited_graphs(service: object) -> set[str]:
+    """Graphs of teams that ended with their worker's process and can be resumed."""
+    return {graph_id for _node, graph_id in record_of(service).awaited}
 
 
 def is_being_resumed(service: object, graph_id: str) -> bool:
@@ -306,19 +314,23 @@ class GraphHeld:
     graph_id: str
     away: dict[str, tuple[str, str]]
     resumed: Resumed | None
+    deleted_channels: tuple[DeletedChannel, ...] = ()
 
 
 def held_before(service: object, graph_id: str) -> GraphHeld:
     """What the record says of a graph now."""
     record = record_of(service)
     away = {one: held for one, held in record.away.items() if held[1] == graph_id}
-    return GraphHeld(graph_id, away, record.resumed.get(graph_id))
+    deleted = tuple(record.deleted_channels.of([graph_id]))
+    return GraphHeld(graph_id, away, record.resumed.get(graph_id), deleted)
 
 
 def put_back(service: object, held: GraphHeld) -> None:
-    """Undo :func:`resumed_on`."""
+    """Undo :func:`resumed_on`, and what was forgotten of the graph since."""
     record = record_of(service)
     record.away |= held.away
+    for note in held.deleted_channels:
+        record.deleted_channels.add(note)
     if held.resumed is None:
         record.resumed.pop(held.graph_id, None)
     else:
@@ -350,6 +362,7 @@ __all__ = [
     "GraphHeld",
     "HostRecord",
     "Resumed",
+    "awaited_graphs",
     "held_before",
     "is_being_resumed",
     "put_back",

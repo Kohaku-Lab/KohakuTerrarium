@@ -164,6 +164,28 @@ describe("LabPage on a desktop", () => {
     expect(w.findAll("[data-test='lab-new']")).toHaveLength(1)
   })
 
+  it("leaves out the session a Gem lives in, running or saved, and holds back until it knows them", async () => {
+    const conversations = useConversationsStore()
+    const kept_by = { kind: "gem", id: "ruby" }
+    sessionApi.list.mockResolvedValue({
+      sessions: [...SAVED, { name: "ruby_1", agents: ["a"], kept_by }],
+      total: 22,
+    })
+    const { w } = await mountLab({ graphs: [graph("g1", "alpha"), graph("g2", "ruby")] })
+    expect(w.find("[data-test='lab-tile-g2']").exists()).toBe(true)
+    conversations.rows = [{ id: "c2", runtime_id: "g2", is_live: true, kept_by }]
+    await flushPromises()
+    expect(w.find("[data-test='lab-tile-g1']").exists()).toBe(true)
+    expect(w.find("[data-test='lab-tile-g2']").exists()).toBe(false)
+    expect(w.find("[data-test='lab-count-running']").text()).toContain("1")
+    expect(w.find("[data-test='lab-recent-saved_ab12']").exists()).toBe(true)
+    expect(w.find("[data-test='lab-recent-ruby_1']").exists()).toBe(false)
+    conversations.asked = false
+    await flushPromises()
+    expect(w.find("[data-test='lab-tile-g1']").exists()).toBe(false)
+    expect(w.find("[data-test='lab-empty']").exists()).toBe(false)
+  })
+
   it("shows every graph however many sessions run, until the user turns the previews off, and remembers that", async () => {
     const fleet = (n) => ({ graphs: Array.from({ length: n }, (_, i) => graph(`g${i}`, `s${i}`)) })
     observed.size = { width: 3 * TILE.minWidth + 2 * TILE.gap, height: 300 }

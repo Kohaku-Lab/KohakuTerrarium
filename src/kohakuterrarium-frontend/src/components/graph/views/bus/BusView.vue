@@ -71,6 +71,7 @@ import { computed } from "vue"
 
 import GuestMark from "@/components/common/GuestMark.vue"
 import { groupIcon, groupTitle, statusStyle } from "@/components/graph/graphTheme"
+import FullBadge from "@/components/graph/team/FullBadge.vue"
 import { useGraphLiveStore } from "@/stores/graph/live"
 import { busModel, nextMembership } from "@/utils/graph/layout/place/bus"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/composables/useFloatingMenu"

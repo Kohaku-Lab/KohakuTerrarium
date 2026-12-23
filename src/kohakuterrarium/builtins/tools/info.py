@@ -17,6 +17,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
+from kohakuterrarium.modules.tool.identity import takes_builtin_doc
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -67,7 +68,9 @@ class InfoTool(BaseTool):
                 logger.debug("Loaded plugin doc", doc_name=name)
                 return ToolResult(output=doc, exit_code=0)
 
-        doc = get_builtin_tool_doc(name)
+        registry = getattr(getattr(context, "agent", None), "registry", None)
+        registered = registry.get_tool(name) if registry is not None else None
+        doc = get_builtin_tool_doc(name) if takes_builtin_doc(registered) else None
         if doc:
             logger.debug("Loaded tool doc", tool_name=name)
             self._mark_manual_read(name, context)

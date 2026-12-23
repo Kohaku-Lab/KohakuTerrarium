@@ -8,7 +8,7 @@ tags:
 
 # 前端架構
 
-Vue 3 web dashboard 的開發者參考。包含元件樹、store 設計、WebSocket 協定，以及怎麼加新 panel。
+Vue 3 web dashboard 的開發者參考。包含元件樹、store 設計、WebSocket 協定，以及怎麼加新的檢視。
 
 ## 開發迴圈
 
@@ -34,127 +34,49 @@ npm run test   --prefix src/kohakuterrarium-frontend
 ## 技術堆疊
 
 - **Vue 3.5+** 配 `<script setup>` composition API
-- **Pinia 3** 做狀態管理 (chat 用 options API store；layout/canvas/palette 用 composition API)
-- **Vite** (rolldown-vite) 配 UnoCSS、unplugin-auto-import、unplugin-vue-components、unplugin-vue-router
+- **Pinia 3** 做狀態管理 (chat 用 options API store；canvas/palette 用 composition API)
+- **Vite** (rolldown-vite) 配 UnoCSS、unplugin-auto-import、unplugin-vue-components
 - **Element Plus 2.11** 提供 dialog、dropdown、select、tooltip
 - **Monaco Editor** 用來編程式碼
 - **Vditor** 用來編 markdown
-- **xterm.js** 撐 terminal panel
+- **xterm.js** 撐 terminal
 - **highlight.js** 給 canvas code viewer
-- **splitpanes** (舊東西，只有老的 SplitPane.vue 還在用)
 
 ## 目錄結構
 
 ```
 src/kohakuterrarium-frontend/src/
-├── App.vue                    # 根元件：NavRail + router-view + 全域 composable
-├── main.js                    # Pinia + router + panel 註冊 (同步！)
-├── style.css                  # 主題變數、字型 stack
-├── components/
-│   ├── chat/                  # ChatPanel、ChatMessage、ToolCallBlock
-│   ├── chrome/                # AppHeader、StatusBar、ModelSwitcher、
-│   │                            CommandPalette、ToastCenter
-│   ├── common/                # StatusDot、SplitPane、GemBadge、MarkdownRenderer
-│   ├── editor/                # EditorMain、MonacoEditor、VditorEditor、
-│   │                            FileTree、FileTreeNode、EditorStatus
-│   ├── layout/                # WorkspaceShell、LayoutNode、EditModeBanner、
-│   │                            PanelHeader、PanelPicker、SavePresetModal、
-│   │                            NavRail、NavItem、Zone*.vue (舊)
-│   ├── panels/                # ActivityPanel、StatePanel、FilesPanel、
-│   │                            CreaturesPanel、CanvasPanel、SettingsPanel、
-│   │                            DebugPanel、TerminalPanel
-│   │   ├── canvas/            # CodeViewer、MarkdownViewer、HtmlViewer
-│   │   ├── debug/             # LogsTab、TraceTab、PromptTab、EventsTab
-│   │   └── settings/          # ModelTab、PluginsTab、ExtensionsTab…
-│   ├── registry/              # ConfigCard
-│   └── status/                # StatusDashboard (大的分頁狀態 panel)
-├── composables/
-│   ├── useKeyboardShortcuts.js  # Ctrl+1..6、Ctrl+Shift+L、Ctrl+K
-│   ├── useBuiltinCommands.js    # Palette command registry
-│   ├── useAutoTriggers.js       # Canvas 通知、error→debug
-│   ├── useArtifactDetector.js   # 掃 chat 裡的 code block → canvas store
-│   ├── useLogStream.js          # /ws/logs WebSocket composable
-│   └── useFileWatcher.js        # /ws/files WebSocket composable (Windows 上沒在用)
-├── stores/
-│   ├── chat.js                # WebSocket chat、messages、runningJobs、tokenUsage
-│   ├── layout.js              # Presets、panels、edit mode、split tree 變動
-│   ├── layoutPanels.js        # Panel + preset 註冊 (main.js 會呼叫)
-│   ├── canvas.js              # Artifact 偵測與儲存
-│   ├── files.js               # 從 chat 事件衍生出來的被動過的檔案
-│   ├── memory.js              # The notes in the creatures' memory
-│   ├── palette.js             # Command palette registry + 模糊搜尋
-│   ├── notifications.js       # Toast + 歷史紀錄
-│   ├── instances.js           # 執行中的 instance 清單
-│   ├── editor.js              # 開著的檔案、當前檔案、檔案樹
-│   ├── theme.js               # 暗色/亮色切換
-│   └── ...
-├── pages/
-│   ├── instances/[id].vue     # 主 instance view (WorkspaceShell)
-│   ├── editor/[id].vue        # 編輯器優先的 view (WorkspaceShell)
-│   ├── detached/[key].vue     # 彈出的單一 panel
-│   ├── panel-debug.vue        # Debug 頁：每個 panel 一個 tab
-│   ├── index.vue、new.vue、sessions.vue、registry.vue、settings.vue
-│   └── ...
-└── utils/
-    ├── api.js                 # Axios HTTP client (所有 REST 端點)
-    └── layoutEvents.js        # 跨元件動作用的 CustomEvent bus
+├── main.js, App.vue           # start, router, the frame of the page
+├── style.css, public.css      # theme variables, font stacks
+├── features/                  # one folder per subject, with its components, stores and helpers
+│   ├── session/               # a session: chat, graph, status, workspace, debug, settings, dock, side, touch
+│   ├── chat/                  # transcript, messages, tool calls, composer, markdown, widgets, the chat store
+│   ├── shell/                 # list on the left, tabs, phone shell, new session, palette, windows, updates
+│   ├── graph/ drives/ canvas/ memory/ models/ editor/ catalog/ studio/ history/ stats/
+│   ├── cluster/ lab/ accounts/ settings/ setup/ guests/ attention/
+│   └── …
+├── design/                    # controls and layout parts without a subject
+├── platform/                  # API client, sockets, preferences, languages, theme, hosts, desktop bridge
+├── ext/                       # the host of UI extensions and the SDK
+└── public/chat/               # what the shared chat package offers to other apps
 ```
 
-## 版面系統
+## 工作階段的版面
 
-### 二元 split tree
+`features/session/SessionShellV2.vue` 畫出工作階段的六個頁面。`features/session/model/registry.js` 記錄每個部分由哪個元件
+負責，元件在第一次使用時才載入：
 
-版面是一棵遞迴的二元樹，每個節點是：
+- `TABS`：工作階段的一整頁。
+- `WIDGETS`：工具列的浮動小工具；釘住後佔滿側邊檢視。
+- `SIDES`：聊天旁邊的檢視。
 
-```js
-// Split：兩個子節點加一個可拖的分隔線
-{ type: "split", direction: "horizontal"|"vertical", ratio: 0-100, children: [Node, Node] }
+`provideSessionV2` 把工作階段的 context (`features/session/model/sessionContext.js`) 交給每個部分：instance、目前頁面，以及打開
+小工具或側邊檢視的函式。
 
-// Leaf：渲染一個 panel
-{ type: "leaf", panelId: "chat" }
-```
+## 檔案放哪裡
 
-`LayoutNode.vue` 是遞迴的 renderer。遇到 split 就在 flex container 裡畫兩個子節點加一個 pointer-captured 的拖曳手把；遇到 leaf 就從 layout store 查出對應的 panel 元件，用 `<component :is>` 掛上去。
-
-### Panel 註冊
-
-Panel 在 app 啟動時於 `stores/layoutPanels.js` 註冊 (同步、在 `app.mount()` 之前)：
-
-```js
-layout.registerPanel({
-  id: "chat",
-  label: "Chat",
-  description: "The conversation with the focused creature.",
-  component: ChatPanel,
-});
-```
-
-`component` 會被包一層 `markRaw()`，讓 Vue 的 reactivity 不會把它包起來。`description` 是面板選擇器與命令面板顯示的英文回退文案；`utils/i18n.js` 會按面板 id 翻譯 label 與 description。舊 preset 仍引用、但不該再提供給使用者的別名傳 `hidden: true`：它仍可被解析，但不會出現在 `layout.visiblePanelList` 裡。
-
-### Presets
-
-Preset 是帶 id、label、與可選快捷鍵的 tree 定義：
-
-```js
-const CHAT_FOCUS = {
-  id: "chat-focus",
-  label: "Chat Focus",
-  shortcut: "Ctrl+1",
-  tree: hsplit(70, leaf("chat"), vsplit(40, leaf("status-tab"), leaf("state"))),
-};
-```
-
-`DEFAULT_PRESET_ID` 指定每個新 attach 頁落在的 preset；instance 的形狀不會換成別的。
-
-Helper 函式 `hsplit(ratio, left, right)`、`vsplit(ratio, top, bottom)`、`leaf(panelId)` 讓 tree 節點可以寫得精簡。
-
-### Panel props
-
-Route 頁面 (例如 `pages/instances/[id].vue`) 透過 Vue 的 `provide("panelProps", computed(() => ({...})))` 餵執行期 props。`LayoutNode` 把它 inject 進來，再依照 `panelId` 把對應的一塊切給每個 leaf 元件。
-
-### Edit mode
-
-`layout.enterEditMode()` 會深 clone 當前 preset。所有 tree 變動 (replace、split、close) 都跑在 clone 上。`layout.exitEditMode()` 還原原本；`layout.saveEditMode()` 把 clone 存起來 (只限 user preset)。
+檔案放在它所屬主題的 feature 裡。`design/` 放沒有主題的部件，`platform/` 放每個 feature 都需要、但不認識任何 feature 的東西。
+`platform` 只 import `platform`；`design` 只 import `design` 與 `platform`。一個資料夾大約最多 25 個檔案，超過前先依主題拆開。
 
 ## WebSocket 協定
 
@@ -172,31 +94,26 @@ Server 程序的 log tail。訊息：`{type: "meta"|"line"|"error", ...}`。Line
 ### Files (`/ws/files/{agent_id}`)
 檔案系統 watcher (watchfiles)。訊息：`{type: "ready"|"change"|"error", ...}`。Change 會帶 path + action (added/modified/deleted)。目前在 Windows 上不太可靠。
 
-## 加新 panel
+## 為工作階段加一個檢視
 
-1. 建 `components/panels/MyPanel.vue`
-2. 在 `stores/layoutPanels.js` 註冊：
-   ```js
-   import MyPanel from "@/components/panels/MyPanel.vue";
-   layout.registerPanel({ id: "my-panel", label: "My Panel", component: MyPanel });
-   ```
-3. 加進某個 preset 的 tree：
-   ```js
-   tree: hsplit(50, leaf("chat"), leaf("my-panel"))
-   ```
-4. 如果這個 panel 需要執行期 props (像 `instance`)，請在對應 route 頁面的 `panelProps` computed 裡加上一個 entry。
+1. 在 `features/session/` 下建立元件 (`dock/widgets/`、`side/`，或一個頁面自己的資料夾)。
+2. 在 `features/session/model/registry.js` 的 `WIDGETS`、`SIDES` 或 `TABS` 登記它。
+3. 在 `features/session/model/sessionModel.js` 加上按鈕 (`MORE_ITEMS`、`dockItems` 或 `SESSION_TABS`)。
+4. 在 `features/session/model/strings/` 加上每種語言的文字 (`widget.<id>.title`、`side.<id>.title` 或 `tab.<id>`)。
+
+屬於某個套件的檢視請做成 [UI 擴充](../guides/ui-extensions.md)。
 
 ## 可調整的檢視（`kt.view`）
 
-啟用 `ui.view` 外掛的 creature 可以對使用者開著的檢視提出變更（issue #626）。相關程式在 `components/chat/widgets/view/`：
+啟用 `ui.view` 外掛的生物可以對使用者開著的檢視提出變更（issue #626）。相關程式在 `components/chat/widgets/view/`：
 
 - `views.js` 是檢視註冊表，目前僅供內部使用。檢視在掛載期間註冊 `{id, kind, owner, title, state(), revision(), actions}`，卸載時註銷。`owner` 是檢視所屬的 chat scope；live inspector 透過 `provideViewOwner` 提供它，沒有 owner 的檢視不會註冊。action 是 `{title, args, describe(args) -> {from, to}, apply(args) -> undoArgs | null}`；`apply` 回傳時 `revision()` 必須已經反映這次變更。
-- `viewController.js` 是 `kt.view` renderer 的 `onOpen` / `onClose` / `onAck`。它只處理 `inputs` 由本 chat store 送出的 widget（`store.ownsInput(ids)`）；帶 `target()` 的檢視只提供給該 creature 的 chat 分頁（`store.creatureForTab(tab)` 會把 `root` 別名對應過去）。每個 widget 有一筆生命週期紀錄（open，送出成功後為 replied），關閉後留下墓碑，因此最多回覆一次。每個檢視最多一個待處理提議，新的提議會先取消舊的。
+- `viewController.js` 是 `kt.view` renderer 的 `onOpen` / `onClose` / `onAck`。它只處理 `inputs` 由本 chat store 送出的 widget（`store.ownsInput(ids)`）；帶 `target()` 的檢視只提供給該生物的 chat 分頁（`store.creatureForTab(tab)` 會把 `root` 別名對應過去）。每個 widget 有一筆生命週期紀錄（open，送出成功後為 replied），關閉後留下墓碑，因此最多回覆一次。每個檢視最多一個待處理提議，新的提議會先取消舊的。
 - 套用會立即變更檢視並回覆 `applied`；收到該回覆的 `widget_ack`（狀態 `accepted`）才算確認。送出失敗、`CONFIRM_GRACE_MS`（3 秒）內沒有 `accepted`、或 store 先斷線時，若檢視仍是套用後的狀態就回滾，提議列用一行說明。只有確認的變更才提供復原；revision 變動、關閉提示或套用下一個提議時復原消失。檢視 revision 來自 `nextViewRevision()`，同一視窗內只增不減。
 - `ViewProposalBar.vue` 顯示待處理的提議（套用 / 取消），套用後提供本地復原。檢視把它放在自己的控制項上方。
 - `register.js` 註冊 renderer。由 `main.js` 呼叫，所以 dashboard 會宣告 `kt.view`，共用 chat 套件不會。renderer 在所有視窗中都是 `hidden`：檢視上的提議列就是介面，工具呼叫區塊是聊天中的紀錄。
 
-目前唯一的檢視是 Trace 分頁（`components/sessions/trace/traceView.js`）：`session.trace:<owner>`，狀態 `{errors_only, agent}`，target 是選擇器目前顯示的 agent，action `set_errors_only`。任何 Trace 篩選條件（包括選擇器）變動或重新綁定 session 時 revision 都會前進。新增檢視照同樣的方式：在 setup 中註冊、卸載時註銷，並透過檢視自己的狀態套用變更，讓使用者和 creature 走同一條路。
+目前唯一的檢視是 Trace 分頁（`components/sessions/trace/traceView.js`）：`session.trace:<owner>`，狀態 `{errors_only, agent}`，target 是選擇器目前顯示的 agent，action `set_errors_only`。任何 Trace 篩選條件（包括選擇器）變動或重新綁定 session 時 revision 都會前進。新增檢視照同樣的方式：在 setup 中註冊、卸載時註銷，並透過檢視自己的狀態套用變更，讓使用者和生物走同一條路。
 
 ## 主題
 

@@ -1,0 +1,94 @@
+"""Delete the files that a node has of saved sessions."""
+
+import asyncio
+import shutil
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.staged import STAGING_FOLDER
+from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.studio.node.sessions.handles import has_session
+from kohakuterrarium.studio.node.sessions.stopping import stop_session
+from kohakuterrarium.studio.persistence.artifact_use import count_files
+from kohakuterrarium.studio.persistence.store import delete_session_files
+from kohakuterrarium.studio.persistence.viewer.paths import (
+    all_session_files,
+    normalize_session_stem,
+)
+from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.utils.config_dir import config_dir
+
+
+@node_op("sessions.delete_saved")
+async def delete_saved(
+    service: Any, *, session_ids: Sequence[str], artifacts: bool = False
+) -> dict[str, Any]:
+    """Delete the files of sessions, a running one after it was stopped.
+
+    ``artifacts`` includes their pictures, videos and other files.
+    """
+    engine = service.engine
+    files: set[Path] = set()
+    for session_id in session_ids:
+        if (store := engine._session_stores.get(session_id)) is not None:
+            files.add(Path(store.path))
+        if has_session(engine, session_id):
+            await stop_session(service, session_id=session_id, end_conversation=True)
+    files |= await asyncio.to_thread(_files_of, engine, session_ids)
+    return {"files": await asyncio.to_thread(_delete, files, artifacts)}
+
+
+@node_op("sessions.saved_files")
+async def saved_files(service: Any, *, session_ids: Sequence[str]) -> dict[str, int]:
+    """How many pictures, videos and other files sessions have here, and their size."""
+
+    def count() -> dict[str, int]:
+        paths = _files_of(service.engine, session_ids)
+        counts = [count_files(folder) for folder in {*map(artifacts_folder, paths)}]
+        return {
+            "files": sum(count for count, _size in counts),
+            "bytes": sum(size for _count, size in counts),
+        }
+
+    return await asyncio.to_thread(count)
+
+
+def _files_of(engine: Any, session_ids: Sequence[str]) -> set[Path]:
+    """The files of sessions made here, and the copies sent here to be resumed."""
+    wanted = set(session_ids)
+    found = {path for one in wanted if (path := engine._ended_session(one))}
+    if (folder := engine._session_dir or engine._split_dir) is not None:
+        own = all_session_files(Path(folder))
+        found |= {path for path in own if normalize_session_stem(path) in wanted}
+    for path in (config_dir() / STAGING_FOLDER).glob("*/*.kohakutr"):
+        if _session_id(path) in wanted:
+            found.add(path)
+    return {path for path in found if path.exists()}
+
+
+def _session_id(path: Path) -> str:
+    try:
+        meta = read_session_meta(path, keys=("session_id",))
+    except Exception:  # noqa: BLE001 - not a session that can be told apart
+        return ""
+    return str(meta.get("session_id") or path.stem)
+
+
+def _delete(files: set[Path], artifacts: bool) -> int:
+    deleted = 0
+    staging = (config_dir() / STAGING_FOLDER).resolve()
+    for path in sorted(files):
+        if path.exists():
+            stem = normalize_session_stem(path)
+            gone = delete_session_files(stem, path.parent, artifacts=artifacts)
+            deleted += len(gone)
+        folder = path.parent
+        if folder.parent.resolve() == staging and not artifacts_folder(path).exists():
+            # The folder was made for this copy.
+            shutil.rmtree(folder, ignore_errors=True)
+    return deleted
+
+
+__all__ = ["delete_saved", "saved_files"]

@@ -65,7 +65,7 @@ class GroupRemoveNodeTool(MemberTool):
             return err(refusal)
         heir = creatures.get(graph.parent_links.get(cid, ""))
         handed = [] if subtree else children_of(graph, cid)
-        away = gctx.changes.out_of_reach(map(creatures.get, (*going, *handed)))
+        away = gctx.changes.out_of_reach(map(creatures.get, going))
         if away:
             return err(away)
         await gctx.changes.remove(cid, subtree=subtree)

@@ -8,7 +8,6 @@ import {
   unregisterAllContributions,
 } from "@/ext/registry"
 import { extState } from "@/ext/state"
-import { useLayoutStore } from "@/stores/layout"
 
 const C = { template: "<div />" }
 
@@ -24,7 +23,7 @@ describe("dock panels", () => {
     unregisterAllContributions()
   })
 
-  it("docks every panel in order, a button only for the ones that ask, and keeps them in the layout store", () => {
+  it("docks every panel in order, a button only for the ones that ask", () => {
     declare([
       { kind: "panel", id: "b", label: "B", owner: "plugin:p", order: 2, dock: true },
       { kind: "panel", id: "a", label: "A", owner: "plugin:p", order: 1, dock: true, icon: "i-a" },
@@ -36,8 +35,6 @@ describe("dock panels", () => {
       ["Side", false],
     ])
     expect(dockPanelList()[0].icon).toBe("i-a")
-    expect(useLayoutStore().getPanel("ext:alpha/side").label).toBe("Side")
-    expect(useLayoutStore().getPanel("ext:alpha/a").label).toBe("A")
 
     unregisterAllContributions()
     expect(dockPanelList()).toEqual([])

@@ -26,10 +26,11 @@ import tempfile
 import time
 from dataclasses import dataclass
 
-import httpx
-
 from kohakuterrarium import __version__
 from kohakuterrarium.utils.config_dir import config_subdir
+from kohakuterrarium.utils.deferred import deferred_module
+
+httpx = deferred_module("httpx")
 
 _MODELS_DEV_URL = "https://models.dev/api.json"
 
@@ -457,7 +458,7 @@ def _read_disk() -> bool:
 
 
 async def load_index(
-    transport: httpx.AsyncBaseTransport | None = None,
+    transport: "httpx.AsyncBaseTransport | None" = None,
     *,
     refresh: bool = False,
 ) -> dict[str, VendorModel]:
@@ -490,7 +491,7 @@ async def load_index(
     return await _load_and_wait(transport, refresh=refresh)
 
 
-async def _check_async(transport: httpx.AsyncBaseTransport | None) -> None:
+async def _check_async(transport: "httpx.AsyncBaseTransport | None") -> None:
     """Start (or share) the one in-flight background check; never raises.
 
     The task is remembered on the cache, bound to the running loop, and
@@ -532,7 +533,7 @@ def _running_check() -> asyncio.Task | None:
 
 
 async def _load_and_wait(
-    transport: httpx.AsyncBaseTransport | None,
+    transport: "httpx.AsyncBaseTransport | None",
     *,
     refresh: bool = False,
 ) -> dict[str, VendorModel]:
@@ -577,7 +578,7 @@ async def _load_and_wait(
         return _cached_or_empty()
 
 
-async def _check(transport: httpx.AsyncBaseTransport | None) -> None:
+async def _check(transport: "httpx.AsyncBaseTransport | None") -> None:
     """One conditional request; updates memory and disk or the backoff.
 
     Raises nothing: network failure, timeout, non-2xx, or an invalid

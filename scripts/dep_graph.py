@@ -230,12 +230,13 @@ def extract_imports(tree: ast.AST, from_mod: str, file_path: Path) -> list[dict]
     return facts
 
 
-# Marks the import of a function written as ``deferred("package.module:name")``.
+# Marks an import written as ``deferred("package.module:name")`` or
+# ``deferred_module("package.module")``.
 DEFERRED = "<deferred>"
 
 
 def _deferred_imports(tree: ast.AST, from_mod: str, file: str) -> list[dict]:
-    """The modules that ``utils.deferred`` imports at the first call of a function."""
+    """The modules that ``utils.deferred`` imports at the first use of a name."""
     return [
         {
             "from_mod": from_mod,
@@ -245,12 +246,12 @@ def _deferred_imports(tree: ast.AST, from_mod: str, file: str) -> list[dict]:
             "in_function": DEFERRED,
             "try_import_error": False,
             "file": file,
-            "stmt": f"deferred({node.args[0].value!r})",
+            "stmt": f"{node.func.id}({node.args[0].value!r})",
         }
         for node in ast.walk(tree)
         if isinstance(node, ast.Call)
         and isinstance(node.func, ast.Name)
-        and node.func.id == "deferred"
+        and node.func.id in ("deferred", "deferred_module")
         and node.args
         and isinstance(node.args[0], ast.Constant)
         and isinstance(node.args[0].value, str)

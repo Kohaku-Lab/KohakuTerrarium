@@ -8,7 +8,8 @@ cost to one file open and one table scan instead of opening every
 Queries use FTS5 BM25 ranking. Exact-match facets such as ``status``,
 ``config_type``, ``node_id``, and ``project`` filter the FTS hit set without
 changing its relevance scores. Every row carries ``project`` (``{"id",
-"name"}`` or ``None``). The listing covers the folders the caller may open
+"name"}`` or ``None``) and ``kept_by`` (``{"kind", "id"}`` of the Gem whose own
+session it is, or ``None``). The listing covers the folders the caller may open
 sessions of (``SessionFolders``): an L4 user sees their own sessions, operators
 also the shared ones, and a user of a lab host those shared ones they started.
 
@@ -35,6 +36,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
+from kohakuterrarium.api.routes.persistence.kept import kept_names
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.persistence.worker_rows import judge_worker_rows
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
@@ -52,14 +54,18 @@ from kohakuterrarium.studio.persistence.session_index.refresh import (
 )
 from kohakuterrarium.studio.persistence.store import (
     all_versions_for_session,
-    delete_session_files,
     disk_usage,
     resolve_session_path_in,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import live as _live
+from kohakuterrarium.studio.sessions.deleting import delete_session as _delete
+from kohakuterrarium.studio.sessions.deleting import describe as _describe
 from kohakuterrarium.studio.sessions.lifecycle import end_session
 from kohakuterrarium.studio.sessions.registry import release_stale_store
+from kohakuterrarium.terrarium.multi_node.record import awaited_graphs
+from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
+from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -119,11 +125,16 @@ def _list_via_index(
     limit = max(1, min(limit, MAX_LIST_LIMIT))
     offset = max(0, offset)
     parts = []
-    for session_dir, owner in listed:
+    kept: dict[str, dict[str, str]] = {}
+    for session_dir, owner in reversed(listed):
         index = get_session_index_default(session_dir)
         if refresh or full_rescan:
             _reconcile_guarded(session_dir, index, full_rescan=full_rescan)
-        parts.append((index, owner))
+        parts.insert(0, (index, owner))
+        # A name means the first folder that has it.
+        taken = index.names() if kept else set()
+        kept = {name: by for name, by in kept.items() if name not in taken}
+        kept |= kept_names(session_dir)
     if len(parts) > 1 or parts[0][1] is not None:
         index = JoinedIndex(*parts)
     view, locations = session_scope(index, project, user_id=user_id)
@@ -144,6 +155,7 @@ def _list_via_index(
     # workers report their own ``pwd_exists`` value when resuming.
     for row in result.get("sessions", []):
         row.pop("owners", None)
+        row["kept_by"] = kept.get(row["name"])
         if row.get("node_id"):
             continue
         pwd = row.get("pwd") or ""
@@ -228,12 +240,37 @@ async def _stop_live_session_holders(
         # A store left open by a failed resume survives the stop above; closing
         # it here is what actually frees the writer lock.
         release_stale_store(service, path)
+        _release_copy(service, normalize_session_stem(path))
+
+
+def _release_copy(service: Any, session_id: str) -> None:
+    """Close the copy of a worker's session, unless a worker runs it."""
+    mirror = getattr(service, "mirror", None)
+    if mirror is not None and session_id not in graph_homes(service):
+        mirror.release(session_id)
+
+
+@router.get("/{session_name}/deletion")
+async def describe_deletion(
+    session_name: str,
+    service: Any = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
+):
+    """What deleting a session concerns: its other files, its pearls, its machine."""
+    session_dir = await run_in_persistence_executor(folders.folder_of, session_name)
+    found = await _describe(
+        service, session_name, session_dir, run=run_in_persistence_executor
+    )
+    if found is None:
+        raise HTTPException(404, f"Session not found: {session_name}")
+    return found
 
 
 @router.delete("/{session_name}")
 @detachable
 async def delete_session(
     session_name: str,
+    artifacts: bool = False,
     service: Any = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ):
@@ -242,13 +279,19 @@ async def delete_session(
     Versioned and rollback files are removed together. Raw stems are accepted
     through fuzzy lookup for session names that omit the canonical suffix.
     A session that is still running is stopped first so its writer lock is
-    released before the file family is detached.
+    released before the file family is detached. With ``artifacts`` its pictures,
+    videos and other files go too, unless another session may show them. The
+    copy on the machine that ran it goes now, or when that machine is back.
     """
     session_dir = await run_in_persistence_executor(folders.folder_of, session_name)
     await _stop_live_session_holders(session_name, session_dir, service)
     try:
-        deleted_paths = await run_in_persistence_executor(
-            delete_session_files, session_name, session_dir
+        done, complete = await _delete(
+            service,
+            session_name,
+            session_dir,
+            artifacts=artifacts,
+            run=run_in_persistence_executor,
         )
     except HTTPException:
         raise
@@ -262,6 +305,7 @@ async def delete_session(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Delete failed: {e}")
 
+    deleted_paths = done.files
     if not deleted_paths:
         raise HTTPException(
             status_code=404, detail=f"Session not found: {session_name}"
@@ -276,9 +320,13 @@ async def delete_session(
     if messages is not None:
         names = {normalize_session_stem(Path(path)) for path in deleted_paths}
         messages.forget(names | {session_name})
+        forget_graphs(service, names & awaited_graphs(service))
     # File deletion also removes the corresponding session-index entries.
     return {
         "status": "deleted",
         "name": session_name,
         "files": [p.name for p in deleted_paths],
+        "artifacts": done.artifacts,
+        "node": done.worker.node if done.worker else "",
+        "node_waits": not complete,
     }

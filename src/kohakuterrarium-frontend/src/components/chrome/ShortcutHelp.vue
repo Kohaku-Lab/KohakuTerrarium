@@ -20,13 +20,11 @@
 import { computed, onMounted, onUnmounted, ref } from "vue"
 
 import LaterDialog from "@/components/common/dialog/LaterDialog.vue"
-import { useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import { usePaletteStore } from "@/stores/palette"
 import { useI18n } from "@/utils/i18n"
 
 /** The keys that work on this page now, opened with "?". */
 const { t } = useI18n()
-const { isV2 } = useUiVersion()
 const palette = usePaletteStore()
 const open = ref(false)
 
@@ -42,8 +40,7 @@ const commandGroups = computed(() => {
   ].filter((group) => group.rows.length)
 })
 
-const groups = computed(() => allGroups.value.filter((group) => !group.v1 || !isV2.value))
-const allGroups = computed(() => [
+const groups = computed(() => [
   {
     label: t("shortcuts.global"),
     rows: [
@@ -52,19 +49,6 @@ const allGroups = computed(() => [
     ],
   },
   ...commandGroups.value,
-  {
-    label: t("shortcuts.layout"),
-    v1: true,
-    rows: [
-      { desc: t("shortcuts.preset", { n: 1 }), keys: [mod, "1"] },
-      { desc: t("shortcuts.preset", { n: 2 }), keys: [mod, "2"] },
-      { desc: t("shortcuts.preset", { n: 3 }), keys: [mod, "3"] },
-      { desc: t("shortcuts.preset", { n: 4 }), keys: [mod, "4"] },
-      { desc: t("shortcuts.preset", { n: 5 }), keys: [mod, "5"] },
-      { desc: t("shortcuts.preset", { n: 6 }), keys: [mod, "6"] },
-      { desc: t("shortcuts.editLayout"), keys: [mod, "Shift", "L"] },
-    ],
-  },
   {
     label: t("shortcuts.zoom"),
     rows: [

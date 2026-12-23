@@ -15,6 +15,7 @@ from kohakuterrarium.studio.gems.rhythm.times import local, zone_of
 from kohakuterrarium.studio.gems.talk.places import places_prompt
 from kohakuterrarium.studio.manage.caller import Outcome, Reach
 from kohakuterrarium.studio.manage.letters import LETTER_CHARS
+from kohakuterrarium.terrarium.session.event_copy import comparable_event
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.media_types import media_type
 
@@ -58,6 +59,8 @@ class GemPlaces:
         self._path = ""
         self._read_to: int | None = None
         self._last_ts = 0.0
+        # The events read last that carry that time, without their numbers.
+        self._last: list[dict[str, Any]] = []
 
     # Life
 
@@ -133,15 +136,35 @@ class GemPlaces:
             events = await store.run(store.get_events, agent, since)
             self._path = path
             self._read_to = max((e.get("event_id") or 0 for e in events), default=since)
-            events = [e for e in events if (e.get("ts") or 0) > after]
+            if after:
+                events = self._not_read(events, after)
             if not events:
                 return
             for found in self._conversation.read(events):
                 self._pass_on(found, path, live=self._last_ts > 0)
-            self._last_ts = events[-1].get("ts") or 0
+            last_ts = events[-1].get("ts") or 0
+            same = [comparable_event(e) for e in events if e.get("ts") == last_ts]
+            self._last = same + (self._last if last_ts == self._last_ts else [])
+            self._last_ts = last_ts
             if self._conversation.settled:
                 position.update(self._conversation.settled, path=path)
                 self.door.record.save()
+
+    def _not_read(
+        self, events: list[dict[str, Any]], after: float
+    ) -> list[dict[str, Any]]:
+        """What another file has that was not read in the one before.
+
+        Its numbers are others, so the time decides, and at the very time of the
+        last event read, what the event says.
+        """
+        known = self._last if after == self._last_ts else None
+        return [
+            event
+            for event in events
+            if (ts := event.get("ts") or 0) > after
+            or (ts == after and known and comparable_event(event) not in known)
+        ]
 
     def _pass_on(self, found: Said | TurnOver, path: str, *, live: bool) -> None:
         """``live``: it has happened in this process, so a stop was the user's."""

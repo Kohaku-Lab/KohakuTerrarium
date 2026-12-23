@@ -61,6 +61,7 @@ from kohakuterrarium.llm.recovery.errors import (
     classify_openai_error,
 )
 from kohakuterrarium.llm.responses.ws_options import request_max_bytes
+from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.stream.replay import ReplayFilter
 from kohakuterrarium.llm.stream.tool_progress import ToolCallProgress
 from kohakuterrarium.llm.stream.segments import inject_anthropic_segments
@@ -264,11 +265,11 @@ class AnthropicProvider(BaseLLMProvider):
         while True:
             replay.begin_attempt()
             try:
-                async for chunk in self._raw_stream_chat(
-                    current, tools=tools, **kwargs
-                ):
-                    if text := replay.feed(chunk):
-                        yield text
+                raw = self._raw_stream_chat(current, tools=tools, **kwargs)
+                async with closed_after(raw):
+                    async for chunk in raw:
+                        if text := replay.feed(chunk):
+                            yield text
                 return
             except Exception as exc:
                 if not binding_retried and is_binding_refusal(exc):
@@ -339,41 +340,44 @@ class AnthropicProvider(BaseLLMProvider):
         stop_details = None
         progress = ToolCallProgress()
 
-        async for event in stream:
-            event_type = getattr(event, "type", "")
-            if event_type == "message_start":
-                msg = getattr(event, "message", None)
-                self._last_usage = merge_usage(
-                    self._last_usage, getattr(msg, "usage", None)
-                )
-                continue
-            if event_type == "content_block_start":
-                idx = int(getattr(event, "index", len(blocks)))
-                blocks[idx] = normalise_started_block(
-                    block_to_dict(getattr(event, "content_block", None))
-                )
-                continue
-            if event_type == "content_block_delta":
-                idx = int(getattr(event, "index", len(blocks)))
-                piece = apply_delta(
-                    blocks.setdefault(idx, {}), getattr(event, "delta", None)
-                )
-                if piece:
-                    yield strip_surrogates(piece)
-                block = blocks[idx]
-                if block.get("type") == "tool_use":
-                    await progress.update(
-                        idx, block.get("name", ""), len(block.get("_partial_json", ""))
+        async with closed_after(stream):
+            async for event in stream:
+                event_type = getattr(event, "type", "")
+                if event_type == "message_start":
+                    msg = getattr(event, "message", None)
+                    self._last_usage = merge_usage(
+                        self._last_usage, getattr(msg, "usage", None)
                     )
-                continue
-            if event_type == "message_delta":
-                delta = getattr(event, "delta", None)
-                stop_reason = getattr(delta, "stop_reason", "") or stop_reason
-                stop_details = getattr(delta, "stop_details", None) or stop_details
-                usage = getattr(event, "usage", None)
-                if usage is not None:
-                    self._last_usage = merge_usage(self._last_usage, usage)
-                continue
+                    continue
+                if event_type == "content_block_start":
+                    idx = int(getattr(event, "index", len(blocks)))
+                    blocks[idx] = normalise_started_block(
+                        block_to_dict(getattr(event, "content_block", None))
+                    )
+                    continue
+                if event_type == "content_block_delta":
+                    idx = int(getattr(event, "index", len(blocks)))
+                    piece = apply_delta(
+                        blocks.setdefault(idx, {}), getattr(event, "delta", None)
+                    )
+                    if piece:
+                        yield strip_surrogates(piece)
+                    block = blocks[idx]
+                    if block.get("type") == "tool_use":
+                        await progress.update(
+                            idx,
+                            block.get("name", ""),
+                            len(block.get("_partial_json", "")),
+                        )
+                    continue
+                if event_type == "message_delta":
+                    delta = getattr(event, "delta", None)
+                    stop_reason = getattr(delta, "stop_reason", "") or stop_reason
+                    stop_details = getattr(delta, "stop_details", None) or stop_details
+                    usage = getattr(event, "usage", None)
+                    if usage is not None:
+                        self._last_usage = merge_usage(self._last_usage, usage)
+                    continue
 
         content_blocks = ordered_blocks(blocks)
         ensure_usable(

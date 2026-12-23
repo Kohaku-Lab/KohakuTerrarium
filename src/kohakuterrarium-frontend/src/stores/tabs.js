@@ -57,7 +57,6 @@ import {
 } from "@/utils/splitTree"
 
 const RECENTLY_CLOSED_MAX = 10
-const MIGRATION_KEY = "kt.tabs.migrationV1"
 const SNAPSHOT_VERSION = 2
 
 /** ID of the never-closeable home tab. */
@@ -913,26 +912,5 @@ export const useTabsStore = defineStore("tabs", {
     },
 
     // ─── persistence helpers ─────────────────────────────────
-
-    /**
-     * One-time migration: copy `kt.layout.preset.<id>` →
-     * `kt.attach.<id>.preset` so per-instance preset memory survives the
-     * macro-shell cutover. Idempotent.
-     */
-    migrateLayoutPresetKeys() {
-      try {
-        if (localStorage.getItem(MIGRATION_KEY)) return
-        for (let i = 0; i < localStorage.length; i++) {
-          const key = localStorage.key(i)
-          if (!key?.startsWith("kt.layout.preset.")) continue
-          const id = key.slice("kt.layout.preset.".length)
-          const value = localStorage.getItem(key)
-          localStorage.setItem(`kt.attach.${id}.preset`, value)
-        }
-        localStorage.setItem(MIGRATION_KEY, "true")
-      } catch {
-        /* swallow */
-      }
-    },
   },
 })

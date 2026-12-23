@@ -9,6 +9,7 @@ These exercise the concurrency-sensitive arms the engine-level tests in
 import asyncio
 from types import SimpleNamespace
 
+from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.terrarium.channels import channels as channels_mod
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
@@ -46,9 +47,9 @@ def _persist_callback(channel):
 
 
 class TestPersistTimestampFallback:
-    def test_message_without_timestamp_uses_walltime(self):
-        """A message object that lacks a ``timestamp`` attribute still
-        persists — the callback falls back to ``time.time()``."""
+    def test_message_without_a_time_uses_walltime(self):
+        """A message whose ``timestamp`` is no time still persists — the
+        callback falls back to ``time.time()``."""
         eng = _CapturingEngine()
 
         class _Store:
@@ -63,9 +64,7 @@ class TestPersistTimestampFallback:
         ch = _make_channel()
         channels_mod._ensure_channel_persistence(ch, eng, "g1")
         cb = _persist_callback(ch)
-        # A bare namespace — no ``timestamp`` attribute at all.
-        msg = SimpleNamespace(sender="a", content="x", message_id="m1")
-        cb("chat", msg)
+        cb("chat", ChannelMessage(sender="a", content="x", timestamp=None))
         assert store.saved
         assert isinstance(store.saved[0]["ts"], float)
 
@@ -93,7 +92,7 @@ class TestPersistTimestampFallback:
             raise RuntimeError("no running loop")
 
         monkeypatch.setattr(channels_mod.asyncio, "get_running_loop", _no_loop)
-        msg = SimpleNamespace(sender="a", content="x", message_id="m1")
+        msg = ChannelMessage(sender="a", content="x")
         # Must not raise — the RuntimeError is caught and the send dropped.
         cb("chat", msg)
         assert bc.forwarded == []

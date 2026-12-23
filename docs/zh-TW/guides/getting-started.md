@@ -31,7 +31,7 @@ curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manif
 irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
-裝完會接著開啟 `kt setup`，幫你接上模型並開始第一次對話。之後如果找不到 `kt`，請開一個新的終端機。用 `kt self-update` 更新，用 `kt self-uninstall` 移除；細節見[終端機指令（英文）](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/terminal-commands.md)。
+裝完會接著開啟 `kt setup`，幫你接上模型並開始第一次對話。之後如果找不到 `kt`，請開一個新的終端機。用 `kt self-update` 更新，用 `kt self-uninstall` 移除；細節見[終端機指令](terminal-commands.md)。
 
 目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 晶片的 macOS、Windows x64。其他平台請用 pip。
 
@@ -102,7 +102,7 @@ kt login codex
 kt model default codex/gpt-6-sol
 ```
 
-會開啟瀏覽器視窗；完成 device-code 流程後，token 會寫入 `~/.kohakuterrarium/codex-auth.json`。
+ChatGPT 的登入頁會在瀏覽器中開啟，完成後自動回到 KT；登入資訊存到 `~/.kohakuterrarium/codex-auth.json`。透過 SSH 或在沒有桌面的機器上，會改為給出一個網址和一個代碼，可在任何裝置上輸入；`kt login codex --device-auth` 可直接使用這種方式。
 
 **相容 OpenAI 的提供者（API key）**
 ```bash
@@ -116,21 +116,21 @@ kt model default <preset-name>
 ## 5. 執行一隻生物
 
 ```bash
-kt run @kt-biome/creatures/swe --mode cli
+kt-ui @kt-biome/creatures/swe
 ```
 
-你會進入 SWE agent 的互動式提示環境。輸入一個請求後，它會在目前工作目錄中使用 shell、檔案與編輯工具。Ctrl+C 會中斷正在執行的 turn；閒置時按兩次 Ctrl+C（或 Ctrl+D / `/exit`）可乾淨結束，並印出恢復提示。
+你會進入[終端機介面](ktui.md)，裡面是 SWE 生物。輸入一個請求後，它會在目前工作目錄中使用 shell、檔案與編輯工具。按兩次 Esc 停止正在執行的這一輪。沒有東西在執行時，按兩次 Ctrl+C 或輸入 `/exit` 離開；ktui 會印出恢復這個工作階段的指令。`F1` 列出按鍵。
 
-模式：
+沒有終端機時，例如腳本或 CI，可以直接給生物一件工作，回答會寫到 stdout：
 
-- `cli`：Rich 行內介面（TTY 時預設）
-- `tui`：全螢幕 Textual 應用程式
-- `plain`：純 stdout/stdin，適合 pipe 或 CI
+```bash
+kt run @kt-biome/creatures/swe --task "summarize the README"
+```
 
 覆寫單次執行的模型：
 
 ```bash
-kt run @kt-biome/creatures/swe --llm anthropic/claude-opus-4.7
+kt-ui @kt-biome/creatures/swe --llm anthropic/claude-opus-5.6
 ```
 
 ## 6. 恢復
@@ -143,7 +143,7 @@ kt resume                       # 互動式選擇器
 kt resume swe_20240101_1234     # 依名稱前綴
 ```
 
-agent 會根據儲存的設定重建、重播對話、重新註冊可恢復的觸發器，並還原 scratchpad 與頻道歷史。完整持久化模型請見[工作階段](sessions.md)。
+agent 會根據儲存的設定重建、重播對話、重新註冊可恢復的觸發器，並還原記憶與頻道歷史。完整持久化模型請見[工作階段](sessions.md)。
 
 ## 7. 搜尋工作階段歷史（提示）
 
@@ -176,7 +176,7 @@ kt serve stop
 
 ## 疑難排解
 
-- **`kt login codex` 沒有開啟瀏覽器。** 複製 CLI 印出的 URL，手動貼到瀏覽器中。如果 callback port 被占用，請先釋放再重試。
+- **`kt login codex` 沒有開啟瀏覽器。** 在同一台電腦的瀏覽器中開啟 CLI 印出的網址，或用 `kt login codex --device-auth`，在任何裝置上輸入代碼。瀏覽器會回到這台電腦的 1455 或 1457 埠；兩個都被占用時，KT 會自動改用代碼。
 - **`kt web` 沒有提供內容／`/` 回傳 404。** 前端尚未建置。執行 `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`。從 PyPI 安裝時通常已內建建置好的資產。
 - **寫入 `~/.kohakuterrarium/` 時出現 `Permission denied`。** 框架會在首次執行時建立該目錄。若它已存在但屬於其他使用者（常見於 `sudo pip install` 之後），請修正權限：`chown -R $USER ~/.kohakuterrarium`。
 - **`kt run` 顯示 "no model set"。** 你跳過了第 3 步。請執行 `kt model default <name>` 或傳入 `--llm <name>`。

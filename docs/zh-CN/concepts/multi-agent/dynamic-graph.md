@@ -1,6 +1,6 @@
 ---
 title: 动态图
-summary: terrarium 的图为何会在运行时变形：连通分量、自动合并 / 自动分裂、图内的「图编辑器」、以及 session 血缘的代价与好处。
+summary: 生态瓶的图为何会在运行时变形：连通分量、自动合并 / 自动分裂、图内的「图编辑器」、以及 session 血缘的代价与好处。
 tags:
   - concepts
   - multi-agent
@@ -12,23 +12,23 @@ tags:
 
 ## 它是什么
 
-[Terrarium](terrarium.md) 不是固定形状。运行中的 Creature 集合、它们
+[生态瓶](terrarium.md) 不是固定形状。运行中的生物集合、它们
 之间的频道、谁与谁共享一个 session，这一切都可以在运行时变化，**不
-需要重启**、不会重新建立未受影响的 Creature、也不会丢历史。
+需要重启**、不会重新建立未受影响的生物、也不会丢历史。
 
-引擎把活动系统建模为一张由 Creature 与频道组成的**图**。这张图的每个
+引擎把活动系统建模为一张由生物与频道组成的**图**。这张图的每个
 连通分量是一个独立的「graph id」，拥有自己的共享 environment 与自己
 的 session store。当拓扑变化时，引擎做出反应：
 
-- 加入一只新 Creature → 默认落在一个新的单点分量；若呼叫者明确指定，
+- 加入一只新生物 → 默认落在一个新的单点分量；若呼叫者明确指定，
   则加入指定分量。
 - 一条新接线跨越两个分量 → 它们**自动合并**为一个分量（与一个合并后
   的 session store）。
-- Creature 或频道被移除 → 若连通性断开，分量**自动分裂**为新的连通
+- 生物或频道被移除 → 若连通性断开，分量**自动分裂**为新的连通
   片段（session store 复制到每一边）。
 
 这一切都是引擎在收到 mutation 呼叫时确定性地执行的结构性工作。图内
-的 Creature 不做这些决定，引擎做。
+的生物不做这些决定，引擎做。
 
 ## 为什么它存在
 
@@ -38,25 +38,25 @@ tags:
   生成一只。
 - 两个并排独立运行的 session 在其中一方需要帮助时想合并成一段单一对
   话。
-- 一只 Creature 完成它的工作，应该在不影响他人的前提下被收掉；如果
+- 一只生物完成它的工作，应该在不影响他人的前提下被收掉；如果
   它原本是连接两半的桥，那两半也应该独立地继续运行。
 - 团队应该可以从外部观察，但团队内的人不知道自己被观察；而且观察必
-  须在 Creature 来去之间持续追踪它们的身份。
+  须在生物来去之间持续追踪它们的身份。
 
 让图变成动态的（并把记账责任交给引擎），让这四件事都不需要在每个
 recipe 里特殊处理。
 
 ## 心智模型
 
-每一个连通分量是一个**图**。两只 Creature 在同一个图里，当且仅当它们
+每一个连通分量是一个**图**。两只生物在同一个图里，当且仅当它们
 之间存在一条经由三种边之一的路径：共享（监听或送出）的频道、父子链
-（被另一只 Creature 生出来的）、或同一个会话成员组（用户通过热插或
-合并 recipe 放进同一个会话的 Creature）。图是以下这些事情的单位：
+（被另一只生物生出来的）、或同一个会话成员组（用户通过热插或
+合并 recipe 放进同一个会话的生物）。图是以下这些事情的单位：
 
 - **共享 environment。** 在一个图中宣告的频道活在该图的
-  `Environment` 里；只有图中的 Creature 看得见。
+  `Environment` 里；只有图中的生物看得见。
 - **Session。** 一个 `.kohakutr` 文件撑住一个图。同一个图里的
-  Creature 共享历史；不同图的不会。
+  生物共享历史；不同图的不会。
 - **组工具。** 生成、移除、频道 CRUD、输出接线 CRUD 都作用于呼叫者的图。
 
 分量不需宣告。它们是从任意当下的频道相邻关系**推导**出来的。一次连
@@ -67,7 +67,7 @@ recipe 里特殊处理。
 | 操作 | 拓扑影响 | Session store 影响 |
 |------|----------|---------------------|
 | `Terrarium.add_creature` | 新单点分量（默认），或加入指定图 | 当图已挂 store 时绑定 |
-| `Terrarium.remove_creature` | 若该 Creature 是桥，可能分裂 | 分裂侧的记账（复制） |
+| `Terrarium.remove_creature` | 若该生物是桥，可能分裂 | 分裂侧的记账（复制） |
 | `Terrarium.add_channel` | 不变更连通性 | 直接无影响 |
 | `Terrarium.remove_channel` | 若该频道是唯一路径，可能分裂 | 分裂侧的记账 |
 | `Terrarium.connect(a, b, ...)` | 若 `a`、`b` 在不同图 → 合并 | 合并 store；记下 `parent_session_ids` |
@@ -76,7 +76,7 @@ recipe 里特殊处理。
 同样的 mutation 也透过[组工具](../glossary.md#group-tools--组工具)
 （`group_add_node`、`group_remove_node`、`group_control_node`、
 `group_channel`、`group_wire`）暴露给图中的
-Creature。它们合在一起就是图内的**图编辑器**：Creature 靠呼叫工具在执行中
+生物。它们合在一起就是图内的**图编辑器**：生物靠呼叫工具在执行中
 演化自己的团队，[特权节点](privileged-node.md)则演化整张图，每一次 mutation
 都会发出 `EngineEvent`，让 observer 与运行时提示词保持同步。
 
@@ -84,13 +84,13 @@ Creature。它们合在一起就是图内的**图编辑器**：Creature 靠呼�
 
 合并发生在跨图 connect 时。引擎会：
 
-1. 在拓扑层联集两张图（creature id、频道宣告、listen / send 边）。
+1. 在拓扑层联集两张图（生物 id、频道宣告、listen / send 边）。
 2. 联集两个 `Environment`：每一个频道物件从被丢弃的图搬到存活的
    environment，已存在的频道触发器对着存活的 env 重新注入。
 3. 把两个 session store 合并为存活图路径下一个新的 store。每一个事
    件从两个旧 store 复制到新 store；新 store 的 meta 记下
    `parent_session_ids` 与 `merged_at` 时间戳。
-4. 把每一只受影响的 Creature 的 `graph_id` 重指向存活图。
+4. 把每一只受影响的生物的 `graph_id` 重指向存活图。
 5. 发出 `TOPOLOGY_CHANGED` 事件，附 `kind="merge"`、`old_graph_ids`、
    `new_graph_ids`、`affected_creatures`。
 
@@ -105,7 +105,7 @@ Creature。它们合在一起就是图内的**图编辑器**：Creature 靠呼�
 2. 最大分量保留原 graph id。其他分量铸造新 id。
 3. 为每一个新分量分配新的 `Environment`，并把该分量的拓扑频道注册到
    新 env 里。
-4. 对每一只受影响的 Creature：把 `creature.graph_id` 指向它的新分
+4. 对每一只受影响的生物：把 `creature.graph_id` 指向它的新分
    量、把它的 agent 与 executor 绑到新 env、把它的每一个频道监听触
    发器对着新 env 的频道物件拆掉重注入（让讯息在正确的活动 registry
    上流动）。
@@ -120,16 +120,16 @@ Creature。它们合在一起就是图内的**图编辑器**：Creature 靠呼�
 
 ## Resume：recipe 是真理来源
 
-当一份保存的多创造物 session 被 resume 时，引擎会**从 recipe 重建拓
+当一份保存的多生物 session 被 resume 时，引擎会**从 recipe 重建拓
 扑**，**不是**用图的冻结快照。session metadata 记着 `config_path`、
 `agents`，以及血缘（`parent_session_ids`、`merged_at`、`split_at`）；
-引擎播放磁盘上的 recipe 来重建 Creature、频道与接线，再把保存的对话
+引擎播放磁盘上的 recipe 来重建生物、频道与接线，再把保存的对话
 注入回去。
 
 意思是：
 
 - 在两次执行之间编辑 recipe 是被支持的。新频道会出现、被移除的
-  Creature 不见了、输出接线被更新。
+  生物不见了、输出接线被更新。
 - *分裂状态*的快照**不会**被保留。Resume 重建 recipe 自然形状的图；
   若保存当下 session 处于分裂状态，resume 会重建原本合并后的图。
 - 血缘 metadata 仍然存活。即使 resume 后的图回到 recipe 的拓扑，你
@@ -138,9 +138,9 @@ Creature。它们合在一起就是图内的**图编辑器**：Creature 靠呼�
 
 ## 谁可以变更什么
 
-Creature 变更自己的团队：它生成的 Creature、它们再生成的 Creature，以及它们建立的
+生物变更自己的团队：它生成的生物、它们再生成的生物，以及它们建立的
 频道。[特权节点](privileged-node.md)变更整张图，其他特权节点除外。用户加入的
-Creature 是特权；生成出来的不是，下面可以活着多少 Creature [有上限](privileged-node.md#团队可以长多大)。会把图切成
+生物是特权；生成出来的不是，下面可以活着多少生物 [有上限](privileged-node.md#团队可以长多大)。会把图切成
 两半的变更留给特权节点与用户。完整表格见
 [特权节点](privileged-node.md#谁可以做什么)。
 
@@ -152,12 +152,12 @@ Creature 是特权；生成出来的不是，下面可以活着多少 Creature [
 - `OUTPUT_WIRE_ADDED` / `OUTPUT_WIRE_REMOVED`
 - `PARENT_LINK_CHANGED`
 - `TOPOLOGY_CHANGED`（merge / split / nothing，附带新旧 graph id 与
-  受影响的 Creature）
+  受影响的生物）
 - `SESSION_FORKED` / `CREATURE_SESSION_ATTACHED`
 
-订阅者用 `EventFilter` 在 kind、creature id、graph id、channel 上过
+订阅者用 `EventFilter` 在 kind、生物 id、graph id、channel 上过
 滤。网页 dashboard 用这条流来驱动 live 面板；运行时提示词订阅器用它
-来在图变化时刷新受影响 Creature 的 system prompt（这样特权节点的
+来在图变化时刷新受影响生物的 system prompt（这样特权节点的
 「图感知」区块永远当前）。
 
 ## 不要被它框住
@@ -169,8 +169,8 @@ session 把另一个拉进来的临时救援、分支与合并并存的并行探
 
 ## 另见
 
-- [Terrarium](terrarium.md)：图所栖身的运行时引擎。
-- [特权节点](privileged-node.md)：使用组工具的特权 Creature。
+- [生态瓶](terrarium.md)：图所栖身的运行时引擎。
+- [特权节点](privileged-node.md)：使用组工具的特权生物。
 - [impl-notes / graph and sessions](../impl-notes/graph-and-sessions.md)：
   合并 / 分裂记账的实际实现方式。
 - [reference / builtins 的 group_* 工具](../../reference/builtins.md)：

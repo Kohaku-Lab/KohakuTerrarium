@@ -1,16 +1,5 @@
 /** The request behind a picked source or behind a way out of a problem. */
 
-const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"])
-
-/** Whether the browser runs on the computer that runs KT, as far as its address says. */
-export const sameComputer = (address) => {
-  try {
-    return LOOPBACK.has(new URL(address).hostname)
-  } catch {
-    return false
-  }
-}
-
 /** The request for `source`; `value` is the typed key or address. */
 export function requestFor(source, { value = "", same = false } = {}) {
   switch (source.kind) {

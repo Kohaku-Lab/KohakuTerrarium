@@ -277,7 +277,7 @@ asyncio.run(main())
 
 1. **共享檔案系統**：主機與 worker 掛載同一個網路 share；
    不需要 deploy。
-2. **`studio.deploy`**：透過 Lab 推送 creature 資料夾：
+2. **`studio.deploy`**：透過 Lab 推送生物資料夾：
 
 ```python
 from pathlib import Path
@@ -315,7 +315,7 @@ Recipe 檔案（目前）不包含每隻生物的節點指定。Studio 的
 會把整份 recipe 部署到一個已連線的 worker，並由該 worker 持有
 session 持久化。同一份 recipe 可以在多個 worker 上執行：一個生物 id
 同一時間只在一個 worker 上使用，第二個團隊會得到帶編號的 id（`coder_2`）。
-若要讓一個 terrarium 橫跨多個 worker，請用
+若要讓一個生態瓶橫跨多個 worker，請用
 命令式方式建構拓樸：
 
 ```python
@@ -462,9 +462,9 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
 要讓 worker 擁有自己的 Codex 登入，請在 worker 上登入：
 
 1. Settings → Providers → 把 **Manage on:** 設為你的 worker。
-2. 按 **Codex login**。OAuth 瀏覽器會*在 worker 的機器上*開啟
-   （headless 環境下會印出 device-code URL）。
-3. 完成流程。Token 會落在
+2. 按 **Codex login**。會顯示 worker 的網址和代碼；在任何裝置上
+   輸入代碼即可。
+3. 登入資訊會落在
    `<worker --home-dir>/codex-auth.json`。
 4. 在該 worker 上 spawn 任何使用 Codex-backed model 的生物；
    它透過 local-first IdentityCache 取得本地 token。

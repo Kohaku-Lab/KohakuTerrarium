@@ -1,0 +1,177 @@
+"""Delete the copy that another machine has of a deleted session."""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from functools import partial
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from kohakuterrarium.studio.persistence.deletion import (
+    Deletion,
+    WorkerCopy,
+    copy_deleted,
+    delete_saved,
+    describe_deletion,
+    waiting_copies,
+    worker_copy,
+)
+from kohakuterrarium.studio.persistence.store import session_targets_of
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.sessions.registry import meta_for
+from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
+from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.terrarium.multi_node.service import (
+        MultiNodeTerrariumService,
+    )
+
+logger = get_logger(__name__)
+
+_SECONDS = 60.0
+_ASK_SECONDS = 3.0
+
+Run = Callable[..., Awaitable[Any]]
+
+
+def mirror_of(service: Any, session_dir: Path) -> Any:
+    """The mirror writer of ``service``, if it writes below ``session_dir``."""
+    mirror = getattr(service, "mirror", None)
+    if mirror is None or mirror.folder.parent.resolve() != session_dir.resolve():
+        return None
+    return mirror
+
+
+def is_connected(service: Any, node: str) -> bool:
+    """Whether the machine ``node`` can be asked now."""
+    connected = getattr(service, "connected_nodes", None)
+    return callable(connected) and node in connected()
+
+
+async def describe(
+    service: Any, name: str, session_dir: Path, *, run: Run = asyncio.to_thread
+) -> dict[str, Any] | None:
+    """What deleting a session concerns, on this computer and on its machine.
+
+    ``node_away`` says that the copy there is deleted when the machine is back.
+    """
+    found = await run(describe_deletion, name, session_dir)
+    if found is None:
+        return None
+    ids, node = found.pop("session_ids"), found["node"]
+    connected = is_connected(service, node)
+    if node and connected and not found["files"]:
+        found |= await _files_there(service, node, ids)
+    return found | {"node_away": bool(node) and not connected}
+
+
+async def _files_there(service: Any, node: str, ids: list[str]) -> dict[str, int]:
+    try:
+        return await service.node_call(
+            "sessions.saved_files",
+            {"session_ids": ids},
+            node=node,
+            timeout=_ASK_SECONDS,
+        )
+    except Exception as exc:  # noqa: BLE001 - the count is only shown
+        logger.info("a machine does not tell its files", node_id=node, error=str(exc))
+        return {}
+
+
+async def delete_session(
+    service: Any,
+    name: str,
+    session_dir: Path,
+    *,
+    artifacts: bool = False,
+    run: Run = asyncio.to_thread,
+) -> tuple[Deletion, bool]:
+    """Delete a session that does not run, here and on the machine that ran it.
+
+    Returns what was deleted and whether nothing is left to do on that machine.
+    """
+    mirror = mirror_of(service, session_dir)
+    ids: tuple[str, ...] = ()
+    if mirror is not None:
+        targets = await run(session_targets_of, name, session_dir)
+        if targets and (copy := await run(worker_copy, targets, session_dir)):
+            ids = copy.session_ids
+            mirror.drop(ids)
+    try:
+        done = await run(partial(delete_saved, name, session_dir, artifacts=artifacts))
+    except BaseException:
+        if mirror is not None:
+            mirror.take_again(ids)
+        raise
+    gone = {normalize_session_stem(path) for path in done.files}
+    record_of(service).deleted_channels.forget(gone)
+    if done.worker is None:
+        return done, True
+    return done, await delete_copy(service, session_dir, done.worker)
+
+
+async def delete_copy(service: Any, session_dir: Path, copy: WorkerCopy) -> bool:
+    """Have a machine delete its copy; False when that has to wait."""
+    if mirror_of(service, session_dir) is None or not is_connected(service, copy.node):
+        return False
+    ids = list(copy.session_ids)
+    try:
+        await service.node_call(
+            "sessions.delete_saved",
+            {"session_ids": ids, "artifacts": copy.artifacts},
+            node=copy.node,
+            timeout=_SECONDS,
+        )
+    except Exception as exc:  # noqa: BLE001 - it is tried again at the next join
+        logger.warning(
+            "a machine did not delete its copy of a session",
+            node_id=copy.node,
+            session_ids=ids,
+            error=str(exc),
+        )
+        return False
+    await asyncio.to_thread(copy_deleted, session_dir, copy)
+    metas = meta_for(service)
+    for session_id in ids:
+        metas.pop(session_id, None)
+    forget_graphs(service, ids)
+    return True
+
+
+async def delete_waiting_copies(
+    service: "MultiNodeTerrariumService", node_id: str
+) -> None:
+    """Have a machine that joined delete the copies of sessions deleted meanwhile.
+
+    A session that is on this computer again is left alone.
+    """
+    mirror = getattr(service, "mirror", None)
+    if mirror is None:
+        return
+    session_dir = mirror.folder.parent
+    for copy in await asyncio.to_thread(waiting_copies, session_dir, node_id):
+        if any(mirror.path_of(one).exists() for one in copy.session_ids):
+            await asyncio.to_thread(copy_deleted, session_dir, copy)
+            mirror.take_again(copy.session_ids)
+            continue
+        mirror.drop(copy.session_ids)
+        await delete_copy(service, session_dir, copy)
+
+
+def refuse_deleted(service: "MultiNodeTerrariumService") -> None:
+    """Have the mirror take nothing of sessions whose deletion still waits."""
+    mirror = service.mirror
+    for copy in waiting_copies(mirror.folder.parent):
+        mirror.drop(copy.session_ids)
+
+
+__all__ = [
+    "delete_copy",
+    "delete_session",
+    "delete_waiting_copies",
+    "describe",
+    "is_connected",
+    "mirror_of",
+    "refuse_deleted",
+]

@@ -20,6 +20,7 @@ const SINGLETONS = new Set([
   "saved-sessions",
   "stats",
   "graph",
+  "gem",
   "symbiont",
 ])
 
@@ -74,6 +75,9 @@ export function parseTabId(id) {
   }
   if (id.startsWith("graph:")) {
     return { kind: "graph", id, target: id.slice("graph:".length) }
+  }
+  if (id.startsWith("gem:")) {
+    return { kind: "gem", id }
   }
   if (id.startsWith("symbiont:")) {
     return { kind: "symbiont", id }

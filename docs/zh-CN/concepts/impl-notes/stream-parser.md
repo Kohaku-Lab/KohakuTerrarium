@@ -1,6 +1,6 @@
 ---
 title: 串流剖析器
-summary: 以状态机将 LLM 输出解析为文字、工具调用、子 Agent派送与 framework commands。
+summary: 以状态机将 LLM 输出解析为文字、工具调用、子 Agent 派送与 framework commands。
 tags:
   - concepts
   - impl-notes
@@ -17,7 +17,7 @@ tags:
 
 1. **等到轮次结束**。 收集所有工具调用；一次批次派送；取得结果；
   然后可能再进行一次 LLM 调用。
-2.**区块一关闭就立刻派送**。 每个工具都会与 LLM 其余输出并行执行；
+2. **区块一关闭就立刻派送**。 每个工具都会与 LLM 其余输出并行执行；
   到 LLM 讲完时，有些工具可能已经完成。
 
 方案 2 的响应速度显着更好（尤其是在长串流轮次且包含多个工具调用时），
@@ -39,7 +39,7 @@ LLM 输出的串流会逐块送入 parser 状态机。Parser 会依照目前配�
 - **工具调用**：例如在 bracket（预设）格式中是
   `[/bash]@@command=ls\n[bash/]`；在 XML 中是 `<bash command="ls"></bash>`；
   在 native 中则是 LLM provider 自己的 function-calling envelope。
-- **子 Agent派送**：使用相同的格式家族，只是改用 Agent tag。
+- **子 Agent 派送**：使用相同的格式家族，只是改用 Agent tag。
 - **Framework commands**：`info`、`jobs`、`wait`
   （以及在 parser 的 DEFAULT_COMMANDS 集合中的 `read_job`）。
   这些和工具调用共享相同的 bracket/XML 框架。关于格式如何配置，
