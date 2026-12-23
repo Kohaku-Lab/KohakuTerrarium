@@ -5,10 +5,11 @@ creature or a recipe-built team. Lifecycle and topology mutations live in the
 neighboring session modules.
 """
 
-import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
+
+from kohakuterrarium.utils.file.look import is_dir
 
 
 def now_iso() -> str:
@@ -40,7 +41,7 @@ class Session:
     pwd_exists: bool = True
 
     def __post_init__(self) -> None:
-        self.pwd_exists = (not self.pwd) or os.path.isdir(self.pwd)
+        self.pwd_exists = (not self.pwd) or is_dir(self.pwd)
 
     def to_dict(self) -> dict[str, Any]:
         return {
