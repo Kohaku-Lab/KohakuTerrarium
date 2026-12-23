@@ -34,6 +34,12 @@ describe("plain text", () => {
     )
   })
 
+  it("reads a table cell by cell, and leaves other lines with a bar alone", () => {
+    const table = "| Team | **Days** |\n|:---|---:|\n| North | 3 |\n| a \\| b | |\n\nThen a | b"
+    expect(plainText(table)).toBe("Team Days\nNorth 3\na | b\n\nThen a | b")
+    expect(plainText("```\n| a | b |\n|---|---|\n```")).toBe("| a | b |\n|---|---|")
+  })
+
   it("puts several lines on one, and takes nothing for text", () => {
     expect(plainLine("## Plan\n\n- one\n- two")).toBe("Plan one two")
     expect([plainLine(undefined), plainLine(null), plainLine("  ")]).toEqual(["", "", ""])

@@ -35,6 +35,8 @@ class Splits:
         self.shell = shell
         # those in the session of the focus creature, by id
         self._team: set[str] = set()
+        # those that left an attached session together, for a chat drawn anew
+        self._told: list[list[str]] = []
 
     def follow(self) -> None:
         """Remembers who shares the focus creature's session now."""
@@ -45,14 +47,28 @@ class Splits:
 
     def tell(self, gone: list[str]) -> None:
         """Says who of the team is elsewhere now; ``gone`` are ids that left the shell."""
-        attached = hasattr(self.shell.engine, "moved")
-        if not attached and self.shell.focus_id in self.shell.entries:
+        if self.shell.focus_id not in self.shell.entries:
+            return
+        if not hasattr(self.shell.engine, "moved"):
             self._tell_here()
-        away = [self.moved[cid] for cid in gone if cid in self.moved]
-        for session_id in dict.fromkeys(one.session_id for one in away):
-            there = [one for one in away if one.session_id == session_id]
-            self._say([one.name for one in there], there[0].channels)
+        away: dict[str, list[str]] = {}
+        for cid in gone:
+            if cid in self.moved:
+                away.setdefault(self.moved[cid].session_id, []).append(cid)
+        for ids in away.values():
+            self._told.append(ids)
+            self._say_moved(ids)
         self.follow()
+
+    def tell_again(self) -> None:
+        """Says it once more in a chat that was drawn anew, as long as it is so."""
+        self._told = [ids for ids in self._told if self.moved.keys() >= set(ids)]
+        for ids in self._told:
+            self._say_moved(ids)
+
+    def _say_moved(self, ids: list[str]) -> None:
+        there = [self.moved[cid] for cid in ids]
+        self._say([one.name for one in there], there[0].channels)
 
     def _tell_here(self) -> None:
         """The part of the team that the engine of ktui has in another graph."""
@@ -74,10 +90,9 @@ class Splits:
     def _say(self, names: list[str], channels: list[str]) -> None:
         everyone = names + [f"#{name}" for name in channels]
         one = len(everyone) == 1
-        self.shell.app.notify(
+        self.shell.focused.view.tell(
             f"{listed(everyone)} now {'lives' if one else 'live'} in a session of "
-            f"{'its' if one else 'their'} own · @{names[0]} opens it",
-            "info",
+            f"{'its' if one else 'their'} own · @{names[0]} opens it"
         )
 
     def open(self, name: str, rest: str) -> bool:

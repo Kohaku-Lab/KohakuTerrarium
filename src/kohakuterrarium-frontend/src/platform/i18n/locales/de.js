@@ -922,8 +922,10 @@ export default {
   "cluster.wizard.hostUrl": "Host-URL (ws://…)",
   "cluster.wizard.token": "Kopplungs-Token",
   "cluster.wizard.tokenPlaceholder": "Das frisch erneuerte Token einfügen",
-  "cluster.wizard.tokenHint":
-    "Das Token wird über TLS übertragen – füge es nie in einen Chat ein und lege es in keinem Repository ab.",
+  "cluster.wizard.tokenHint": "Füge es nie in einen Chat ein und lege es in keinem Repository ab.",
+  "cluster.wizard.encrypted": "Diese Verbindung ist verschlüsselt.",
+  "cluster.wizard.unencrypted":
+    "Diese Verbindung ist nicht verschlüsselt: Andere im Netz dazwischen können Token, Unterhaltungen und Modell-Anmeldungen mitlesen. Im eigenen Netz oder in einem VPN ist das in Ordnung, sonst nimm eine wss://-Adresse.",
   "cluster.wizard.workerName": "Name des Workers",
   "cluster.wizard.command": "Befehl",
   "cluster.wizard.copy": "Kopieren",
@@ -931,8 +933,6 @@ export default {
   "cluster.wizard.copyFailed": "Zwischenablage nicht verfügbar – kopiere den Befehl von Hand.",
   "cluster.wizard.runHint":
     "Auf dem Worker ausführen. Er behält sein eigenes ~/.kohakuterrarium und verbindet sich, sobald er bereit ist.",
-  "cluster.wizard.atLogin":
-    "Damit der Worker bei jeder Anmeldung an diesem Computer von selbst startet, führe den Befehl noch einmal mit --at-login on am Ende aus (Windows, macOS). Unter Linux: kt service install --client.",
 
   "chat.file.outside":
     "Diese Datei liegt außerhalb des Arbeitsverzeichnisses der Kreatur und wird nicht angezeigt.",

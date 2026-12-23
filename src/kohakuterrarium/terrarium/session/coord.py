@@ -41,6 +41,12 @@ from kohakuterrarium.terrarium.session.precopy import (
     split_paths_for,
     store_path_for,
 )
+from kohakuterrarium.terrarium.session.split_name import (
+    base_name,
+    keep_name,
+    name_joined,
+    name_split_off,
+)
 from kohakuterrarium.terrarium.session.successor import stage_successor
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.attach.service import attached_outputs
@@ -506,6 +512,7 @@ def apply_merge(
             kept_owned = True
     # Observers read the metadata when the graph gets its store.
     try:
+        name_joined(kept, [_meta_of(old) for old in old_stores if old is not kept])
         _refresh_graph_meta(engine, keep_gid, kept)
     except BaseException:
         prepared.abandon()
@@ -587,6 +594,11 @@ def apply_split(
         _creature_names(engine, engine._topology.graphs[gid].creature_ids)
         for gid, _ in fresh
     ]
+    before = _meta_of(parent)
+    called = {*(before.get("agents") or ())}
+    for gid in delta.new_graph_ids:
+        called.update(_shown_names(engine, gid))
+    base = base_name(before, called)
     event_ids: list[EventIds] = []
     new_stores = (
         split_session_store(
@@ -596,6 +608,10 @@ def apply_split(
         else []
     )
     for (gid, _), store, copied in zip(fresh, new_stores, event_ids):
+        if gid == parent_gid:
+            keep_name(store, before)
+        else:
+            name_split_off(store, base, _shown_names(engine, gid))
         _refresh_meta_for_split_graph(engine, gid, store)
         engine._session_stores[gid] = store
     for (gid, _), store, copied in zip(fresh, new_stores, event_ids):
@@ -622,6 +638,22 @@ def apply_split(
         if reuse_gid is not None and parent_owned:
             owned.add(reuse_gid)
     _topo_leftovers.distribute_leftovers(engine, parent_gid, list(delta.new_graph_ids))
+
+
+def _meta_of(store: SessionStore) -> dict:
+    try:
+        return store.load_meta()
+    except Exception:
+        logger.warning("session meta unreadable", exc_info=True)
+        return {}
+
+
+def _shown_names(engine: "Terrarium", graph_id: str) -> list[str]:
+    """The names of a graph's own creatures, privileged ones first."""
+    ids = engine._topology.graphs[graph_id].resident_ids
+    creatures = [engine._creatures[cid] for cid in ids if cid in engine._creatures]
+    creatures.sort(key=lambda c: not getattr(c, "is_privileged", False))
+    return [name for c in creatures if (name := getattr(c, "name", ""))]
 
 
 def _creature_names(engine: "Terrarium", ids: Iterable[str]) -> list[str]:

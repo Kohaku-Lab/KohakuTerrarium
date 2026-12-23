@@ -72,6 +72,11 @@ class StoreHandleMixin:
         self._table_policy = resolve_table_policy(table_policy)
 
     @property
+    def read_only(self) -> bool:
+        """Whether this store was opened only to read."""
+        return self._readonly
+
+    @property
     def is_ready(self) -> bool:
         """Whether the tables finished opening (readers must wait until then)."""
         return self._ready

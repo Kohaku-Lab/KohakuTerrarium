@@ -239,7 +239,8 @@ A page is one HTML document. Inside it, `window.kt` gives:
 | `kt.on("theme" \| "data" \| "state", fn)` | changes pushed by the host |
 
 Style apps with the dashboard tokens: `--kt-bg`, `--kt-fg`, `--kt-muted`,
-`--kt-card`, `--kt-border`, `--kt-accent`, `--kt-font`, `--kt-mono`.
+`--kt-card`, `--kt-border`, `--kt-accent` (a button with white words),
+`--kt-accent-text` (words in the accent colour), `--kt-font`, `--kt-mono`.
 
 A message the tool is not waiting for reaches the creature as an ordinary
 `widget_event` trigger, marked as untrusted content. With `wait_for`, the
