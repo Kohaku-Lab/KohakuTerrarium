@@ -10,7 +10,7 @@
         <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full border-2 border-solid border-amber" />{{ t("gems.setup.dotFixed") }}</span>
         <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-aquamarine" />{{ t("gems.setup.dotOwn") }}</span>
       </span>
-      <span :class="HINT">{{ guess ? t("gems.setup.costHint", { model: guess }) : t("gems.setup.costUnknown") }}</span>
+      <span :class="HINT">{{ priced ? t("gems.setup.costHint", { model }) : t("gems.setup.costUnknown") }}</span>
     </div>
     <div class="flex flex-col gap-1.5">
       <span :class="LABEL">{{ t("gems.setup.times") }}</span>
@@ -29,7 +29,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { RHYTHMS, WAKES, costOf } from "@/features/gems/model/rhythm"
+import { RHYTHMS, WAKES, costOf, roughly } from "@/features/gems/model/rhythm"
 import ChoiceRow from "@/features/gems/setup/ChoiceRow.vue"
 import DayLine from "@/features/gems/setup/DayLine.vue"
 import { HINT, LABEL } from "@/features/gems/setup/words"
@@ -45,14 +45,14 @@ const draft = defineModel("draft", { type: Object, required: true })
 const { t } = useI18n()
 
 const model = computed(() => draft.value.model || props.standard)
-const guess = computed(() => costOf("day", model.value)?.name || "")
+const priced = computed(() => costOf("day", model.value) !== null)
 const own = (kind) => props.slots[kind] || ["09:00", "21:00"]
 const timesOf = (kind) => (kind === draft.value.settings.rhythm && draft.value.settings.slots.length ? draft.value.settings.slots : own(kind))
 const times = computed(() => timesOf(draft.value.settings.rhythm))
 
 function price(kind) {
   const cost = costOf(kind, model.value)
-  return cost ? t("gems.setup.aDay", { usd: cost.usd.toFixed(1) }) : t("gems.setup.wakes", { n: WAKES[kind] })
+  return cost !== null ? t("gems.setup.aDay", { usd: roughly(cost) }) : t("gems.setup.wakes", { n: WAKES[kind] })
 }
 
 function setSlots(next) {

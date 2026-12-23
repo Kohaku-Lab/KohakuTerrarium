@@ -26,7 +26,7 @@
         <template v-else-if="gem">
           <GemDiary v-if="view === 'diary'" class="max-w-2xl" :entries="entries" :more="more" :working="gem.state === 'working'" :unopened="seenNow" @open="openSession" @older="loadOlder" />
           <GemWork v-else-if="view === 'list'" :items="work" v-on="onWork" />
-          <GemSettings v-else :gem="gem" @save="(draft) => act(gemsAPI.change(id, draft))" @remove="remove" />
+          <GemSettings v-else :gem="gem" :begin-chat="beginChat" @save="(draft) => act(gemsAPI.change(id, draft))" @remove="remove" />
         </template>
       </main>
       <aside v-if="!isCompact && gem && view === 'diary'" class="kt-v2-panel kt-v2-edge w-72 shrink-0 border-l overflow-y-auto px-4 py-5"><GemWork :items="work" v-on="onWork" /></aside>
@@ -68,7 +68,10 @@ const gems = useGemsStore()
 const conversations = useConversationsStore()
 const { gem, entries, more, work, unopened, error, loadOlder, act, markOpened } = useGem(props.id)
 
-const view = ref("diary")
+// The setup asked for a chat app: this page begins there, once.
+const beginChat = gems.beginChat === props.id
+gems.beginChat = ""
+const view = ref(beginChat ? "settings" : "diary")
 const views = computed(() => (isCompact.value ? ["diary", "list", "settings"] : ["diary", "settings"]))
 watch(isCompact, () => views.value.includes(view.value) || (view.value = "diary"))
 

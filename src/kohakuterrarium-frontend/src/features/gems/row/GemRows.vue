@@ -21,6 +21,7 @@ import { useGemsStore } from "@/features/gems/store/gems"
 import { useLocaleStore } from "@/stores/locale"
 import { useTabsStore } from "@/stores/tabs"
 import { useI18n } from "@/utils/i18n"
+import "@/utils/i18n/gemsTexts"
 
 /** The line of each Gem: what it does now or when it wakes next. Without one, the way to set one up. */
 const props = defineProps({ touch: { type: Boolean, default: false } })

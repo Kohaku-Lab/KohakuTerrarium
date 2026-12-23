@@ -1,6 +1,6 @@
 /** The diary as the page shows it: days, and in each the wakes with something in them. */
 
-import { dayName } from "@/features/gems/model/times"
+import { clockTime, dayName } from "@/features/gems/model/times"
 
 const isQuiet = (entry) => entry.nothing && !entry.error
 
@@ -10,9 +10,12 @@ export const whyText = (why, t) =>
     ? why.text
     : t(`gems.why.${why.kind}${why.text ? "Text" : ""}`, { text: why.text })
 
+const onlyQuiet = (day) => day.rows.length === 1 && !!day.rows[0].quiet
+
 /**
  * `entries` (newest first) by day: `[{key, label, rows}]`. A row is `{key, entry}`,
- * or `{key, quiet: [entries]}` for wakes in a row that found nothing.
+ * or `{key, quiet: [entries]}` for wakes in a row that found nothing. Days in a row
+ * with nothing else in them are one, from the first to the last.
  */
 export function diaryDays(entries, t, locale, now = new Date()) {
   const days = []
@@ -25,7 +28,30 @@ export function diaryDays(entries, t, locale, now = new Date()) {
     else if (rows.at(-1)?.quiet) rows.at(-1).quiet.push(entry)
     else rows.push({ key: entry.seq, quiet: [entry] })
   }
-  return days
+  const shown = []
+  for (const day of days) {
+    const newer = shown.at(-1)
+    if (!newer || !onlyQuiet(newer) || !onlyQuiet(day)) {
+      shown.push({ ...day, to: day.label })
+      continue
+    }
+    newer.label = t("gems.day.range", { from: day.label, to: newer.to })
+    newer.rows[0].quiet.push(...day.rows[0].quiet)
+    newer.rows[0].days = true
+  }
+  return shown.map(({ key, label, rows }) => ({ key, label, rows }))
+}
+
+/** One line for wakes that found nothing: how often, and within one day from when to when. */
+export function quietText({ quiet, days }, t) {
+  if (quiet.length === 1) return t("gems.diary.quiet")
+  const text = t("gems.diary.quietMany", { n: quiet.length })
+  if (days) return text
+  return t("gems.diary.within", {
+    from: clockTime(quiet.at(-1).started),
+    to: clockTime(quiet[0].started),
+    text,
+  })
 }
 
 /** What a wake told the user, the sessions it worked in, and everything else it did. */

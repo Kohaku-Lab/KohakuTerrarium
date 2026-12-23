@@ -21,7 +21,7 @@
     </div>
     <div class="flex flex-col gap-1.5" role="radiogroup" :aria-label="t('gems.setup.ideas')">
       <span :class="LABEL">{{ t("gems.setup.ideas") }}</span>
-      <ChoiceRow v-for="way in ['branch', 'in_place']" :key="way" :picked="draft.settings.own_ideas === way" :title="t(`gems.setup.ideas.${way}`, { branch: `gem/${draft.name.trim().toLowerCase().replace(/\s+/g, '-') || 'gem'}` })" :data-test="`gem-ideas-${way}`" @pick="draft.settings.own_ideas = way" />
+      <ChoiceRow v-for="way in ['branch', 'in_place']" :key="way" :picked="draft.settings.own_ideas === way" :title="ideas(way)" :data-test="`gem-ideas-${way}`" @pick="draft.settings.own_ideas = way" />
       <span :class="HINT">{{ t("gems.setup.ideasHint") }}</span>
     </div>
     <FolderSheet v-if="picking && isCompact" initial="" @close="picking = false" @back="picking = false" @pick="add" />
@@ -35,6 +35,7 @@ import { computed, ref } from "vue"
 import DirectoryPickerDialog from "@/components/common/DirectoryPickerDialog.vue"
 import { FolderSheet } from "@/components/shell/touch/lazyParts"
 import { useDensity } from "@/composables/useDensity"
+import { branchOf } from "@/features/gems/model/draft"
 import ChoiceRow from "@/features/gems/setup/ChoiceRow.vue"
 import { HINT, LABEL } from "@/features/gems/setup/words"
 import { useI18n } from "@/utils/i18n"
@@ -47,6 +48,13 @@ const { t } = useI18n()
 const { isCompact } = useDensity()
 const picking = ref(false)
 const added = ref(draft.value.looks_after.filter((path) => !props.projects.some((one) => one.path === path)))
+
+/** The branch is named after the Gem, so it shows once the Gem has a name. */
+function ideas(way) {
+  const branch = branchOf(draft.value.name)
+  if (way !== "branch" || !branch) return t(`gems.setup.ideas.${way}`)
+  return t("gems.setup.ideas.branchNamed", { branch })
+}
 
 const nameOf = (path) => path.split(/[\\/]/).filter(Boolean).at(-1) || path
 const places = computed(() => {

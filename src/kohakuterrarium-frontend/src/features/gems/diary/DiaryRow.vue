@@ -1,7 +1,7 @@
 <template>
   <li class="kt-v2-line border-b last:border-b-0 py-2.5 grid grid-cols-[3.25rem_1fr] gap-x-3" :data-test="quiet ? 'diary-quiet' : 'diary-wake'">
-    <time class="pt-px font-mono text-[12.5px] leading-[21px] tabular-nums text-warm-600 dark:text-warm-400">{{ clockTime(entry.started) }}</time>
-    <div v-if="quiet" class="min-w-0 text-[14px] leading-[21px] text-warm-600 dark:text-warm-400">{{ quietText }}</div>
+    <time v-if="!many" class="pt-px font-mono text-[12.5px] leading-[21px] tabular-nums text-warm-600 dark:text-warm-400">{{ clockTime(entry.started) }}</time>
+    <div v-if="quiet" :class="many ? 'col-span-2' : ''" class="min-w-0 text-[14px] leading-[21px] text-warm-600 dark:text-warm-400">{{ quietText(quiet, t) }}</div>
     <div v-else class="min-w-0 text-[14px] leading-[21px] text-warm-800 dark:text-warm-100 break-words">
       <template v-if="entry.outcome === 'done'">
         <p v-for="one in done.told" :key="one.result" class="m-0 font-medium whitespace-pre-line">
@@ -37,14 +37,15 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { deeds, whyText } from "@/features/gems/model/diary"
+import { deeds, quietText, whyText } from "@/features/gems/model/diary"
 import { clockTime } from "@/features/gems/model/times"
 import { useI18n } from "@/utils/i18n"
 
 /** One wake of the diary: what it told or did, its sessions and why it woke; or several that found nothing. */
 const props = defineProps({
   entry: { type: Object, required: true },
-  quiet: { type: Array, default: null },
+  // `{quiet, days}` of the diary: the wakes that found nothing.
+  quiet: { type: Object, default: null },
   unopened: { type: Set, required: true },
 })
 defineEmits(["open"])
@@ -59,10 +60,7 @@ const took = computed(() => {
   const minutes = Math.max(1, Math.round((props.entry.ended - props.entry.started) / 60))
   return ` · ${t("gems.diary.took", { minutes, tokens: `${Math.round((read + out) / 1000)}k` })}`
 })
-const quietText = computed(() => {
-  const times = props.quiet.slice(1).map((entry) => clockTime(entry.started))
-  return times.length ? t("gems.diary.quietMany", { times: times.join(t("gems.diary.comma")) }) : t("gems.diary.quiet")
-})
+const many = computed(() => props.quiet?.quiet.length > 1)
 
 const KNOWN = ["noted", "finished", "wrote", "answered"]
 const deedText = (one) => (KNOWN.includes(one.do) ? t(`gems.did.${one.do}`, { what: one.text || "", where: one.session || "" }) : t("gems.did.changed", { what: [one.do, one.at].filter(Boolean).join(" "), where: one.session || "" }))

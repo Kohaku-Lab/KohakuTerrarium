@@ -21,6 +21,7 @@ import TabDragAvatar from "@/components/shell/TabDragAvatar.vue"
 import { useAppMode } from "@/components/shell/rail/useAppMode"
 import { StudioApp } from "@/components/shell/rail/useOpenStudio"
 import { TouchShell } from "@/components/shell/touch/lazyParts"
+import { startGemNotices } from "@/features/gems/lazy"
 import { useDensity } from "@/composables/useDensity"
 import { useTabsStore } from "@/stores/tabs"
 import { useInstancesStore } from "@/stores/instances"
@@ -41,6 +42,8 @@ const { appMode } = useAppMode()
 // AttachTab, etc. Calling this here is idempotent across HMR.
 registerBuiltinTabKinds()
 
+let stopGemNotices = null
+
 // Hydrate from + persist to localStorage.
 useTabPersistence()
 
@@ -59,6 +62,7 @@ onMounted(async () => {
     instances.fetchAll()
   }
   conversations.startPolling()
+  stopGemNotices = startGemNotices()
 
   // Cluster: hydrate mode + sites once, then poll only in lab-host
   // mode.  Standalone clients pay no polling cost.
@@ -68,6 +72,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   conversations.stopPolling()
+  stopGemNotices?.()
   cluster.stopPolling()
 })
 </script>

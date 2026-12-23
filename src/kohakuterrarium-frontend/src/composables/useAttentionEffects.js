@@ -101,7 +101,15 @@ export function useAttentionEffects() {
     }
   }
 
+  /** Whether the user wants to be notified of this; what a Gem tells is set at the Gem. */
+  const wanted = (event) =>
+    event.kind === "told" ||
+    (event.kind === "waiting-input" && prefs.state.notifyWaiting) ||
+    (event.kind === "completed" && prefs.state.notifyCompletion)
+
   function notificationContent(event) {
+    if (event.kind === "told")
+      return { title: event.title, body: prefs.state.notificationPreview ? event.body : "" }
     const waiting = event.kind === "waiting-input"
     const target = attentionTargetLabel(event)
     const title = waiting
@@ -128,16 +136,14 @@ export function useAttentionEffects() {
     ) {
       return
     }
-    const enabled =
-      (event.kind === "waiting-input" && prefs.state.notifyWaiting) ||
-      (event.kind === "completed" && prefs.state.notifyCompletion)
-    if (!enabled) return
+    if (!wanted(event)) return
 
     const { title, body } = notificationContent(event)
     const notification = new Notification(title, { body })
     notification.onclick = () => {
       window.focus()
-      navigateToAttention(event)
+      if (event.kind === "told") event.open()
+      else navigateToAttention(event)
       notification.close()
     }
   }
@@ -150,10 +156,7 @@ export function useAttentionEffects() {
     ) {
       return
     }
-    const enabled =
-      (event.kind === "waiting-input" && prefs.state.notifyWaiting) ||
-      (event.kind === "completed" && prefs.state.notifyCompletion)
-    if (!enabled) return
+    if (!wanted(event)) return
     const actions = toastActions(event)
     if (actions.length) {
       void notifyWithActions(event, actions)
@@ -207,12 +210,10 @@ export function useAttentionEffects() {
   }
 
   function forwardToChannels(event) {
-    const enabled =
-      (event.kind === "waiting-input" && prefs.state.notifyWaiting) ||
-      (event.kind === "completed" && prefs.state.notifyCompletion)
-    if (!enabled) return
+    if (!wanted(event)) return
     const { title, body } = notificationContent(event)
-    void dispatchToChannels({ kind: event.kind, title, body, target: attentionTargetLabel(event) })
+    const target = event.kind === "told" ? event.title : attentionTargetLabel(event)
+    void dispatchToChannels({ kind: event.kind, title, body, target })
   }
 
   function onEdge(event) {

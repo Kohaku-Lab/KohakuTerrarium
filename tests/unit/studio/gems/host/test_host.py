@@ -41,7 +41,8 @@ async def test_a_wrong_description_makes_nothing(life, ruby, tmp_path):
 async def test_a_result_rings_only_where_the_user_wants_it(life, ruby):
     assert view.row(ruby)["ringing"] == []
     ruby.folder.results.add("done", now=ruby.now(), settings=ruby.gem.settings)
-    assert view.row(ruby)["ringing"] == [{"id": "r1", "text": "done"}]
+    now = ruby.now()
+    assert view.row(ruby)["ringing"] == [{"id": "r1", "at": now, "text": "done"}]
     life.host.change("ruby", {"settings": {"app_notices": False}})
     assert view.row(ruby)["ringing"] == []
     assert view.row(ruby)["unopened_results"] == 1

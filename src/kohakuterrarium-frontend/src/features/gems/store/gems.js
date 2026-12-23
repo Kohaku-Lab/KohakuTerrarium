@@ -17,6 +17,8 @@ export const useGemsStore = defineStore("gems", {
     loaded: false,
     // This server has no Gems: a laboratory host, or an older KT.
     missing: false,
+    // The Gem whose page opens at connecting a chat app.
+    beginChat: "",
   }),
   getters: {
     byId: (state) => (id) => state.gems.find((gem) => gem.id === id) || null,

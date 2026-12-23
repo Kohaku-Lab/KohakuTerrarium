@@ -4,6 +4,7 @@
       <WhoPart v-model:draft="draft" :creatures="choices.creatures" :models="choices.models" :standard="choices.standard" />
       <CarePart v-model:draft="draft" :projects="choices.projects" />
       <DayPart v-model:draft="draft" :slots="choices.slots" :standard="choices.standard" />
+      <TellPart v-model:draft="draft"><ChatApps :id="gem.id" :begin="beginChat" /></TellPart>
       <div class="flex items-center gap-2">
         <button type="button" class="h-9 px-4 rounded-lg kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!changed || !canSend(draft)" data-test="gem-save" @click="$emit('save', draft)">{{ t("common.save") }}</button>
         <span class="kt-text-caption text-warm-600 dark:text-warm-400">{{ t("gems.settings.saveHint") }}</span>
@@ -23,11 +24,17 @@ import { canSend, draftOf, sameDraft } from "@/features/gems/model/draft"
 import CarePart from "@/features/gems/setup/CarePart.vue"
 import DayPart from "@/features/gems/setup/DayPart.vue"
 import WhoPart from "@/features/gems/setup/WhoPart.vue"
+import TellPart from "@/features/gems/tell/TellPart.vue"
+import ChatApps from "@/features/gems/tell/chat/ChatApps.vue"
 import { useChoices } from "@/features/gems/setup/useChoices"
 import { useI18n } from "@/utils/i18n"
 
 /** The setup of a Gem that lives, all parts on one page; what is changed holds from its next wake on. */
-const props = defineProps({ gem: { type: Object, required: true } })
+const props = defineProps({
+  gem: { type: Object, required: true },
+  // Begin at connecting a chat app.
+  beginChat: { type: Boolean, default: false },
+})
 defineEmits(["save", "remove"])
 
 const { t } = useI18n()

@@ -102,12 +102,12 @@ def options() -> dict[str, Any]:
     }
 
 
-def _ringing(living: LivingGem) -> list[dict[str, str]]:
+def _ringing(living: LivingGem) -> list[dict[str, Any]]:
     """What an app may show a notification for; it remembers itself what it showed."""
     if not living.gem.settings.app_notices:
         return []
     due = living.folder.results.ringing(living.now())
-    return [{"id": result["id"], "text": result["text"]} for result in due]
+    return [{key: result[key] for key in ("id", "at", "text")} for result in due]
 
 
 def _who(gem: Gem) -> dict[str, Any]:

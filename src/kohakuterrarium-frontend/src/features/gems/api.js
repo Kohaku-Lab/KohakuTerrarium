@@ -3,6 +3,8 @@
 import api from "@/utils/api"
 
 const one = (id, rest = "") => `/gems/${encodeURIComponent(id)}${rest}`
+const placePath = (bot, place) =>
+  `/chat/links/${encodeURIComponent(bot)}/places/${encodeURIComponent(place)}`
 const data = async (request) => (await request).data
 
 export const gemsAPI = {
@@ -25,5 +27,13 @@ export const gemsAPI = {
     data(api.patch(one(id, `/work/${encodeURIComponent(item)}`), values)),
   removeWork: (id, item) => data(api.delete(one(id, `/work/${encodeURIComponent(item)}`))),
   results: (id) => data(api.get(one(id, "/results"))),
+  /** `{apps, links}`: the chat apps to choose from, and the bots with their places. */
+  chat: (id) => data(api.get(one(id, "/chat"))),
+  /** `{app, token, language}`; answers with the row of the bot. */
+  addBot: (id, values) => data(api.post(one(id, "/chat/links"), values)),
+  checkBot: (id, bot) => data(api.post(one(id, `/chat/links/${encodeURIComponent(bot)}/check`))),
+  removeBot: (id, bot) => data(api.delete(one(id, `/chat/links/${encodeURIComponent(bot)}`))),
+  changePlace: (id, bot, place, values) => data(api.patch(one(id, placePath(bot, place)), values)),
+  removePlace: (id, bot, place) => data(api.delete(one(id, placePath(bot, place)))),
   opened: (id, result) => data(api.post(one(id, `/results/${encodeURIComponent(result)}/opened`))),
 }

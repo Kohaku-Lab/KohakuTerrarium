@@ -17,7 +17,8 @@
         <template v-if="ready">
           <WhoPart v-if="step === 0" v-model:draft="draft" v-bind="who" />
           <CarePart v-else-if="step === 1" v-model:draft="draft" :projects="choices.projects" />
-          <DayPart v-else v-model:draft="draft" :slots="choices.slots" :standard="choices.standard" />
+          <DayPart v-else-if="step === 2" v-model:draft="draft" :slots="choices.slots" :standard="choices.standard" />
+          <TellPart v-else v-model:draft="draft" v-model:chat="wantsChat" asks-for-chat />
         </template>
         <p v-if="error" class="m-0 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
       </div>
@@ -48,13 +49,16 @@ import CarePart from "@/features/gems/setup/CarePart.vue"
 import DayPart from "@/features/gems/setup/DayPart.vue"
 import WhoPart from "@/features/gems/setup/WhoPart.vue"
 import { useChoices } from "@/features/gems/setup/useChoices"
+import { useGemsStore } from "@/features/gems/store/gems"
+import TellPart from "@/features/gems/tell/TellPart.vue"
 import { apiErrorDetail } from "@/utils/apiErrors"
 import { useI18n } from "@/utils/i18n"
 
-/** A new Gem in three small steps, each filled in already: it can start from any of them. */
+/** A new Gem in four small steps, each filled in already: it can start from any of them. */
+// `made` brings the Gem, and whether the user wants to connect a chat app now.
 const emit = defineEmits(["made"])
 
-const STEPS = 3
+const STEPS = 4
 const BUTTON = "h-9 px-4 rounded-lg kt-text-body font-medium whitespace-nowrap disabled:opacity-50"
 const MAIN = `${BUTTON} bg-iolite text-white hover:bg-iolite-shadow`
 const QUIET = `${BUTTON} text-warm-700 dark:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50`
@@ -63,7 +67,13 @@ const { t } = useI18n()
 const { isCompact } = useDensity()
 const { choices, ready } = useChoices()
 const step = ref(0)
-const draft = ref(emptyDraft(t))
+const draft = ref(
+  emptyDraft(
+    t,
+    useGemsStore().gems.map((gem) => gem.name),
+  ),
+)
+const wantsChat = ref(false)
 const starting = ref(false)
 const error = ref("")
 const who = computed(() => ({ creatures: choices.creatures, models: choices.models, standard: choices.standard }))
@@ -76,7 +86,7 @@ async function start() {
   starting.value = true
   error.value = ""
   try {
-    emit("made", await gemsAPI.create(draft.value))
+    emit("made", await gemsAPI.create(draft.value), wantsChat.value)
   } catch (err) {
     error.value = apiErrorDetail(err)
   } finally {

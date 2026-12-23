@@ -1,15 +1,52 @@
 /** What the setup of a Gem edits, and what of it is sent. */
 
-export const emptyDraft = (t) => ({
-  name: "Gem",
+const NAMES = ["Opal", "Jade", "Topaz", "Garnet", "Onyx", "Beryl", "Citrine", "Ruby"]
+/** Quiet hours that begin when they end are none. */
+export const NO_QUIET = "00:00"
+export const QUIET = { quiet_from: "22:00", quiet_to: "08:00" }
+
+/** A gem no Gem is called after yet. */
+export function freeName(taken = []) {
+  const known = new Set(taken.map((name) => name.toLowerCase()))
+  for (let round = 1; ; round += 1) {
+    const free = NAMES.map((name) => (round > 1 ? `${name} ${round}` : name)).find(
+      (name) => !known.has(name.toLowerCase()),
+    )
+    if (free) return free
+  }
+}
+
+/** The branch the changes it thought of itself go to, as its prompt says it; "" without a name. */
+export function branchOf(name) {
+  const words = name.toLowerCase().split(/\s+/).filter(Boolean)
+  return words.length ? `gem/${words.join("-")}` : ""
+}
+
+export const emptyDraft = (t, taken) => ({
+  name: freeName(taken),
   creature: "",
   model: "",
   purpose: t("gems.setup.purposeStart"),
   looks_after: [],
-  settings: { rhythm: "day", slots: [], own_ideas: "branch", steady_minutes: 60 },
+  settings: {
+    rhythm: "day",
+    slots: [],
+    own_ideas: "branch",
+    steady_minutes: 60,
+    app_notices: true,
+    ...QUIET,
+  },
 })
 
-const SETTINGS = ["rhythm", "slots", "own_ideas", "steady_minutes"]
+const SETTINGS = [
+  "rhythm",
+  "slots",
+  "own_ideas",
+  "steady_minutes",
+  "app_notices",
+  "quiet_from",
+  "quiet_to",
+]
 
 const copy = (value) => (Array.isArray(value) ? [...value] : value)
 
