@@ -136,7 +136,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.get", session_id=sid)
     await ask("sessions.list")
     await ask("sessions.live_facts")
-    assert await ask("sessions.at_work") is False
+    assert await ask("sessions.at_work") == []
     await ask("sessions.records_sent", session_id=sid)
     assert await ask("sessions.bridges") == []
     await ask("sessions.path", name=sid)
@@ -389,6 +389,7 @@ async def _use_a_computer(ask, sid: str) -> FakePlace:
 def _own(name: str) -> bool:
     """Whether only the host asks this, of its own process (test_node_process.py)."""
     return name.startswith(("gems.", "node.", "symbionts.", "tutorial.")) or name in {
+        "package.call",
         "sessions.bring_one_back",
         "sessions.brought_back",
         "sessions.resume",

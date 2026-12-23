@@ -187,8 +187,8 @@ Switching pages or closing its chat tab preserves the pin; stopping or removing
 the creature invalidates it and offers a replacement. Changing modes never
 starts an LLM turn. The example also loads through
 `kt run @live2d-pet-demo/creatures/companion`, but visual control needs a visible UI
-attached to the same local engine. A separate CLI process cannot control an
-unrelated desktop engine.
+attached to the same KT server. `kt_live2d/node.py` (`ui.node`) runs where the
+creatures run. A separate CLI process cannot control an unrelated desktop KT.
 
 All three layers share an action catalog and player. `PetBehavior` owns observed
 work transitions; the action selector translates states or explicit requests

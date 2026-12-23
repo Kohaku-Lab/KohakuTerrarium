@@ -906,8 +906,9 @@ Response：`{"status": "deleted", "name"}`。
 #### `GET /api/settings/node`、`PUT /api/settings/node`
 
 [生物在哪里运行](configuration.md#节点进程-nodejson)：`{"process": "same" | "separate",
-"can_separate", "from_environment"}`。`from_environment` 是优先于设置的 `KT_NODE_PROCESS`
-的值，没有则为 `null`。`PUT` 的 body 是 `{"process"}`；`null` 恢复默认。下次启动服务器时生效。
+"idle_minutes", "can_separate", "from_environment"}`。`from_environment` 是优先于设置的 `KT_NODE_PROCESS`
+的值，没有则为 `null`。`PUT` 的 body 放要变更的值：`process` 或
+`idle_minutes`；`null` 恢复默认。下次启动服务器时生效。
 设有管理令牌时，`PUT` 需要它。
 
 #### `GET /api/settings/logs`、`PUT /api/settings/logs`
@@ -1110,15 +1111,15 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/logs`
 
-Server 程序 log 档的即时 tail。
+服务器的日志行；生物[在自己的进程里](configuration.md#节点进程-nodejson)运行时，也包含调用者的节点进程，按时间排序。
 
 送出：
 
-- `{"type": "meta", "path", "pid"}`：连上时送。
-- `{"type": "line", "ts", "level", "module", "text"}`：流式。
+- `{"type": "meta", "source", "path"}`：每个文件送一次；`source` 是 `server` 或 `creatures`。
+- `{"type": "line", "source", "ts", "level", "module", "text"}`：流式。
 - `{"type": "error", "text"}`。
 
-Server 会先重播最后 ~200 行，再开始流式新行。文件在写下第一行时才创建，在那之前只送 `meta`。
+先重播每个文件的最后 ~200 行，再开始流式新行。会跟随最近三个节点进程的文件，所以崩溃的那个最后写了什么也看得到。文件在写下第一行时才创建，在那之前只送 `meta`。
 
 ### `WS /ws/daemon/logs`
 

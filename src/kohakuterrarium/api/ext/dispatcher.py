@@ -10,7 +10,8 @@ take effect without remounting anything.
 from collections.abc import Callable
 from typing import Any
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
+from fastapi.dependencies.models import Dependant
 from starlette.requests import HTTPConnection
 from starlette.responses import FileResponse, JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -18,9 +19,9 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from kohakuterrarium.api.auth.asset_token import verify_asset_token
 from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
 from kohakuterrarium.api.auth.dependencies import get_optional_user
-from kohakuterrarium.api.ext import EXT_PACKAGE_SCOPE_KEY
+from kohakuterrarium.api.ext import EXT_PACKAGE_SCOPE_KEY, current_engine
 from kohakuterrarium.api.ext.policy import slot_enabled
-from kohakuterrarium.api.ext.refs import import_package_ref
+from kohakuterrarium.packages.slots.refs import import_package_ref
 from kohakuterrarium.packages.slots.ui import UISlot, get_package_ui, resolve_ui_asset
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.media_types import media_type
@@ -35,6 +36,21 @@ def _route_path(scope: Scope) -> str:
     if root and path.startswith(root):
         return path[len(root) :] or "/"
     return path
+
+
+def _asks_for(dependant: Dependant, wanted: Callable[..., Any]) -> bool:
+    return dependant.call is wanted or any(
+        _asks_for(one, wanted) for one in dependant.dependencies
+    )
+
+
+def _uses_engine(router: APIRouter) -> bool:
+    """Whether a route of ``router`` depends on ``current_engine``."""
+    return any(
+        _asks_for(route.dependant, current_engine)
+        for route in router.routes
+        if hasattr(route, "dependant")
+    )
 
 
 class ExtensionDispatcher:
@@ -141,7 +157,9 @@ class ExtensionDispatcher:
             return None, f"{type(e).__name__}: {e}"
         if isinstance(target, APIRouter):
             app = FastAPI(title=f"{slot.package} extension")
-            app.include_router(target)
+            # Its other routes would take the server's process for the creatures' too.
+            needs = [Depends(current_engine)] if _uses_engine(target) else []
+            app.include_router(target, dependencies=needs)
         elif isinstance(target, FastAPI):
             app = target
         else:

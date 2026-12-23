@@ -78,10 +78,12 @@ kt serve start --host 0.0.0.0 --port 8001 --dev --log-level INFO
 kt serve status                 # running/stopped/stale、PID、URL、uptime
 kt serve logs --follow          # 持续 tail daemon log
 kt serve logs --lines 200
-kt serve stop                   # SIGTERM + grace（默认 5s）后再 SIGKILL
-kt serve stop --timeout 30
+kt serve stop                   # 有序结束，30 秒后强制结束
+kt serve stop --timeout 60       # 给它更多时间
 kt serve restart                # 先 stop 再 start
 ```
+
+`stop` 和 `restart` 会让服务器保存会话，并结束它们正在运行的东西。有生物在工作时，命令会写出它们的名字。超过 `--timeout` 秒，服务器不管在做什么都会被结束。原来在运行的会话会在下次启动时回来，回合进行到一半的生物会继续做完。
 
 状态档（设置了 `KT_CONFIG_DIR` 时位于该目录下；`--home-dir` 只移动服务器的数据，不移动这些文件）：
 
@@ -149,7 +151,18 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 - **十分钟内结束三次，而找不到这样的会话。** 它会停下来，直到你在页面上按**重新启动**，或重新启动 KT。已保存的会话仍在列表里。
 - **你重新启动它**：设置 → 生物运行 → 重新启动生物。页面不受影响，正在工作的生物会自己接着做，和服务器重新启动之后一样。
 
-进程结束时的退出码写在服务器自己的日志文件里，位于 `~/.kohakuterrarium/logs/`。旧的日志文件[在 30 天后删除](../reference/configuration.md#日志文件-logsjson)。
+有[账号](authentication.md)时，账号的进程 15 分钟没有人需要就会结束（[`idle_minutes`](../reference/configuration.md#节点进程-nodejson)），把内存让出来。账号的下一个页面或请求会再启动它，会话和之前一样。只要里面有事在进行，或有什么可能自己醒来，它就不会结束：
+
+- 这个账号打开的页面、终端或已连接的机器
+- 正在工作的生物、还在运行的任务、等待中的消息或上下文压缩
+- Gem（休息中的也算），或受邀的 KT 外部 agent
+- 进行中、等待中或受阻的 Drive
+- 触发器，例如定时器（只有频道不算），或包提供的输入，例如聊天软件
+- 打开的浏览器、已连接的 MCP 服务器，或包启动的任务
+- 没有保存的会话
+- 用 `keeps_awake()` 表示需要的插件
+
+服务器和这个进程各写一个日志文件，位于 `~/.kohakuterrarium/logs/`；进程结束时的退出码在服务器的那个里。日志视图（会话的调试页）按时间一起显示两者，也可以只看其中一个。旧的日志文件[在 30 天后删除](../reference/configuration.md#日志文件-logsjson)。
 
 ## 疑难排解
 

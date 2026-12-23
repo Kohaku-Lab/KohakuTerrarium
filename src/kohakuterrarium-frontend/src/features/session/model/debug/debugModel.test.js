@@ -9,6 +9,7 @@ import {
   logRows,
   rowKinds,
   rowPayload,
+  rowSources,
   safeJson,
   traceRows,
 } from "./debugModel"
@@ -73,13 +74,16 @@ describe("debug rows", () => {
 
   it("filters by kind and case-insensitive text, and lists kinds", () => {
     const rows = logRows([
-      { level: "info", module: "kt.api", text: "Started" },
-      { level: "error", module: "kt.llm", text: "Rate limited" },
+      { level: "info", module: "kt.api", text: "Started", source: "server" },
+      { level: "error", module: "kt.llm", text: "Rate limited", source: "creatures" },
     ])
     expect(filterRows(rows, { query: "RATE" }).map((r) => r.module)).toEqual(["kt.llm"])
     expect(filterRows(rows, { kind: "info" }).map((r) => r.module)).toEqual(["kt.api"])
     expect(filterRows(rows)).toBe(rows)
     expect(rowKinds(rows)).toEqual(["error", "info"])
+    expect(filterRows(rows, { source: "creatures" }).map((r) => r.module)).toEqual(["kt.llm"])
+    expect(rowSources(rows)).toEqual(["server", "creatures"])
+    expect(rowSources(rows.slice(0, 1))).toEqual(["server"])
   })
 
   it("keys log rows by line sequence so a trimmed buffer keeps row identity", () => {

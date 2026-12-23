@@ -2,9 +2,12 @@
 
 ``process`` is ``separate`` for a process of their own beside the web server, or
 ``same``. A server reads it when it starts; ``KT_NODE_PROCESS`` goes before the file.
+With accounts, a process that has had nothing to do for ``idle_minutes`` ends until its
+account needs it again; 0 lets it run.
 """
 
 import json
+import math
 import os
 import sys
 from dataclasses import asdict, dataclass
@@ -18,11 +21,13 @@ SAME = "same"
 SEPARATE = "separate"
 CHOICES = (SAME, SEPARATE)
 VARIABLE = "KT_NODE_PROCESS"
+IDLE_MINUTES = 15
 
 
 @dataclass(frozen=True)
 class NodeSettings:
     process: str = SAME
+    idle_minutes: float = IDLE_MINUTES
 
 
 def settings_path() -> Path:
@@ -30,28 +35,40 @@ def settings_path() -> Path:
 
 
 def _parse(raw: Any) -> NodeSettings:
-    process = raw.get("process") if isinstance(raw, dict) else None
-    if process is None:
-        return NodeSettings()
+    given = raw if isinstance(raw, dict) else {}
+    process = SAME if given.get("process") is None else given["process"]
     if process not in CHOICES:
         raise ConfigError(f"node.process is {' or '.join(CHOICES)}, not {process!r}")
-    return NodeSettings(process)
+    minutes = given.get("idle_minutes")
+    minutes = IDLE_MINUTES if minutes is None else minutes
+    if type(minutes) not in (int, float) or not 0 <= minutes < math.inf:
+        raise ConfigError(f"node.idle_minutes is 0 or more, not {minutes!r}")
+    return NodeSettings(process, minutes)
+
+
+def _chosen() -> dict[str, Any]:
+    """What the file says, without what is left to the defaults; empty when it is bad."""
+    try:
+        raw = json.loads(settings_path().read_text("utf-8"))
+        _parse(raw)
+    except (OSError, ValueError):
+        return {}
+    known = asdict(NodeSettings())
+    given = raw if isinstance(raw, dict) else {}
+    return {k: v for k, v in given.items() if k in known and v is not None}
 
 
 def load_settings() -> NodeSettings:
     """The stored settings; a missing or bad file reads as the defaults."""
-    try:
-        return _parse(json.loads(settings_path().read_text("utf-8")))
-    except (OSError, ValueError):
-        return NodeSettings()
+    return _parse(_chosen())
 
 
 def save_settings(values: dict[str, Any]) -> NodeSettings:
     """Store ``values`` over the current settings; ``None`` brings a default back."""
-    settings = _parse({**asdict(load_settings()), **values})
-    (config_dir() / "node.json").write_text(
-        json.dumps(asdict(settings), indent=2), "utf-8"
-    )
+    merged = {**_chosen(), **values}
+    settings = _parse(merged)
+    stored = {key: value for key, value in merged.items() if value is not None}
+    (config_dir() / "node.json").write_text(json.dumps(stored, indent=2), "utf-8")
     return settings
 
 
@@ -73,6 +90,7 @@ def runs_separate() -> bool:
 
 __all__ = [
     "CHOICES",
+    "IDLE_MINUTES",
     "SAME",
     "SEPARATE",
     "VARIABLE",
