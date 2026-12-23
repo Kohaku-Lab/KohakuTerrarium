@@ -221,12 +221,13 @@ describe("ChatTranscriptSection", () => {
     )
   })
 
-  it("pulses the processing label, dot and reconnect icon with the same animation", () => {
+  it("pulses the dot of the working line and the reconnect icon, and never fades the text", () => {
     const css = fs.readFileSync("src/features/chat/message/row/chat-transcript-section.css", "utf8")
     const animated = css.match(
       /((?:\.kt-transcript-[\w-]+,?\s*)+)\{\s*animation:\s*kt-transcript-pulse[^}]*\}/,
     )
-    expect(animated?.[1]).toContain(".kt-transcript-processing__label")
+    expect(animated?.[1]).not.toContain(".kt-transcript-processing__label")
+    expect(css).toMatch(/\.kt-transcript-processing \{[^}]*color: var\(--kg-ink-amber\)/)
     expect(animated?.[1]).toContain(".kt-transcript-processing__dot")
     expect(animated?.[1]).toContain(".kt-transcript-reconnect__icon")
     expect(css).toMatch(

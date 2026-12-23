@@ -1040,6 +1040,12 @@ value of `KT_NODE_PROCESS`, which goes before the setting, or `null`. The body o
 is `{"process"}`; `null` brings the default back. The next server start reads it. `PUT`
 needs the admin token when one is set.
 
+#### `GET /api/settings/logs`, `PUT /api/settings/logs`
+
+After how many days KT deletes [its log files](configuration.md#log-files-logsjson):
+`{"keep_days": 30}`, `0` for never. In the body of `PUT`, `null` brings the default back;
+`400` for anything but a whole number from 0 on. `PUT` needs the admin token when one is set.
+
 #### `GET /api/settings/module-defaults`
 
 Returns `{"modules": [...]}`. Each entry includes `type`, `name`, `description`,
@@ -1183,6 +1189,8 @@ From the client:
   `{"type": "input_cancel", "event_id"}`: change or withdraw a message that
   waits. The answer (`input_edit_ack`, `input_cancel_ack`) has the `status`
   `edited`, `cancelled` or `already_sent`.
+- `{"type": "input_send", "event_id"}`: send a message that has `unsent: true` among
+  what waits. KT stopped before a turn took it. `input_cancel` takes it back.
 - `{"type": "ui_reply", "event_id", "action_id", "values"?}`: answer a question or
   an approval. The answer is `ui_reply_ack`.
 - `client_hello` (`{renderers: {...}}`), `widget_msg`, `widget_state` and

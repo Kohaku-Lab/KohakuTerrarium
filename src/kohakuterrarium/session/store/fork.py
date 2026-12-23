@@ -33,6 +33,7 @@ from kohakuterrarium.session.store.events.counters import (
 from kohakuterrarium.session.store.events.digest_store import is_digest_key
 from kohakuterrarium.session.store.joined.names import JOINED_KEY, MANIFEST_KEY
 from kohakuterrarium.session.store.protocol import SessionStoreLike
+from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
 from kohakuterrarium.session.vault.io import (
     copy_rows,
     read_prefix,
@@ -509,6 +510,8 @@ def perform_fork(
             and not is_checkpoint_key(k)
             and not k.endswith(":branch_view")
             and not stays_when_forked(k)
+            # What waits for its turn waits in the parent.
+            and not k.startswith(TYPED_PREFIX)
         ]
         _copy_table(source.state, dest.state, keys=state_keys)
         for agent in checkpointed_agents(_iter_keys(source.state)):

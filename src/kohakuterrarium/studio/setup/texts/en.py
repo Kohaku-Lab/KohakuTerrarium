@@ -250,4 +250,6 @@ TEXTS: dict[str, str] = {
     "cli.forgotten": "KT no longer uses the login of {source}.",
     "cli.model": "Model: ",
     "cli.or_choose": "Your choice: ",
+    "chat.restarted": "The server restarted. The creature goes on from there.",
+    "chat.unsent": "not sent · {said}  (ctrl+x puts it in the input)",
 }

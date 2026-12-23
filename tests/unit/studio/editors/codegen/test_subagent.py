@@ -4,7 +4,7 @@ import libcst as cst
 import pytest
 
 from kohakuterrarium.studio.editors.codegen import subagent as cg
-from kohakuterrarium.studio.editors.codegen.common import RoundTripError
+from kohakuterrarium.studio.editors.codegen.contract import RoundTripError
 
 # ── render_new ───────────────────────────────────────────────
 

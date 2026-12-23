@@ -883,6 +883,11 @@ Response：`{"status": "deleted", "name"}`。
 的值，没有则为 `null`。`PUT` 的 body 是 `{"process"}`；`null` 恢复默认。下次启动服务器时生效。
 设有管理令牌时，`PUT` 需要它。
 
+#### `GET /api/settings/logs`、`PUT /api/settings/logs`
+
+KT 几天后删除[自己的日志文件](configuration.md#日志文件-logsjson)：`{"keep_days": 30}`，`0` 表示不删。
+`PUT` 的 body 里 `null` 恢复默认；不是 0 以上的整数则返回 `400`。设有管理令牌时，`PUT` 需要它。
+
 #### `GET /api/settings/module-defaults`
 
 返回 `{"modules": [...]}`。每项包含 `type`、`name`、`description`、`schema`、
@@ -1009,6 +1014,8 @@ Response：`{"status": "removed", "name"}`。
   是你自己给它的 id。
 - `{"type": "input_edit", "event_id", "content"}` 与 `{"type": "input_cancel", "event_id"}`：修改或收回还在等待的
   消息。回答（`input_edit_ack`、`input_cancel_ack`）的 `status` 是 `edited`、`cancelled` 或 `already_sent`。
+- `{"type": "input_send", "event_id"}`：发送等待列表里带有 `unsent: true` 的消息。KT 在它被处理之前就停止了。
+  `input_cancel` 会收回它。
 - `{"type": "ui_reply", "event_id", "action_id", "values"?}`：回答问题或审批。回答是 `ui_reply_ack`。
 - `client_hello`（`{renderers: {...}}`）、`widget_msg`、`widget_state` 与 `inline_ui_state`：客户端能画哪些
   [小工具](../guides/chat-widgets.md)，以及里面发生的事。

@@ -125,12 +125,8 @@ class TestFoldedMessageNotes:
         ]
         assert folded_view(entries) == f"{FIRST}\n\nTASK B\n\n[Message 2]\n\nTASK C"
 
-    def test_resume_and_blank_messages_get_no_slip(self):
+    def test_blank_messages_get_no_slip(self):
         entries = [
-            (
-                create_user_input_event("The server restarted.", source="resume"),
-                "The server restarted.",
-            ),
             (create_user_input_event("   "), "   "),
             (
                 create_tool_complete_event(job_id="bash_1", content="out"),

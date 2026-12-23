@@ -1,8 +1,11 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it } from "vitest"
+import { defineComponent, h } from "vue"
 
+import RoomActions from "./RoomActions.vue"
 import RoomMessage from "./RoomMessage.vue"
+import { useRoom } from "@/features/room/model/room"
 import { mountInRoom, row } from "@/features/room/testing/roomHost"
 
 beforeEach(() => {
@@ -72,6 +75,22 @@ describe("a message of a channel", () => {
 
   it("has no hover actions on a touch screen", () => {
     expect(has(show(row("m1", "ann", "one"), { touch: true }).wrapper, "room-actions")).toBe(false)
+  })
+
+  it("held on a touch screen shows its text drawn, with a word for inline UI", async () => {
+    const message = row("m1", "ann", 'A **bold** word\n\n<ui>\n<button send="x">Go</button>\n</ui>')
+    const Held = defineComponent(() => {
+      const room = useRoom()
+      return () => room.menu.value && h(RoomActions)
+    })
+    const { wrapper, room, settle } = mountInRoom(Held, { touch: true })
+    expect(wrapper.find("[data-test=room-said]").exists()).toBe(false)
+    room.openMenu(message)
+    await settle()
+    const said = wrapper.find("[data-test=room-said]")
+    expect(said.find("strong").text()).toBe("bold")
+    expect(said.text()).toContain("[inline UI]")
+    expect(said.find("button").exists()).toBe(false)
   })
 
   it("only shows what was written where there is no room", async () => {

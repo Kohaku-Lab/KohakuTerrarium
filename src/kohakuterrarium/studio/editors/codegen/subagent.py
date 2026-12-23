@@ -21,7 +21,8 @@ import re
 
 import libcst as cst
 
-from kohakuterrarium.studio.editors.codegen.common import RoundTripError, parse
+from kohakuterrarium.studio.editors.codegen.common import parse
+from kohakuterrarium.studio.editors.codegen.contract import RoundTripError
 from kohakuterrarium.studio.editors.templates import render
 
 _FORM_FIELDS = (

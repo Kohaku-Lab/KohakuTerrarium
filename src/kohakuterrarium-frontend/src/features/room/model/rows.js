@@ -83,8 +83,28 @@ export function copyableOf(row) {
   return withoutUi(text, "").trim() || text
 }
 
+// `[inline UI]`, `[image map.png]` and `[file: notes.md]`, as the server and the page write them.
+const PART = /\[(inline UI|image|file|attachment)(?::? ([^\]]*))?\]/g
+const PART_TEXT = { "inline UI": "ui", image: "image", file: "file", attachment: "image" }
+
+/** `text` with the words for inline UI, pictures and files in the user's language (`t`). */
+export const inLanguage = (text, t) =>
+  text.replace(
+    PART,
+    (_, kind, name) => `[${t(`room.part.${PART_TEXT[kind]}`)}${name ? ` ${name}` : ""}]`,
+  )
+
+// The rows of a table have no form on one line: the bars go, with the line under the heading.
+const withoutTable = (text) =>
+  /\|\s*:?--/.test(text)
+    ? text.replace(/\|(?:\s*:?-+:?\s*(?:\||$))+/gm, "|").replace(/(?:\s*\|)+\s*/g, "  ")
+    : text
+
 const plain = (text) =>
-  text
+  withoutTable(text)
+    .replace(/!?\[([^\]]*)\]\([^)\s]*\)/g, "$1")
+    .replace(/(^|\s)(?:[-*] \[[ xX]\]|#{1,6})(?=\s)/g, "$1")
+    .replace(/^\s*>\s/gm, "")
     .replace(/```\w*/g, " ")
     .replace(/[*`]/g, "")
     .replace(/\s+/g, " ")
