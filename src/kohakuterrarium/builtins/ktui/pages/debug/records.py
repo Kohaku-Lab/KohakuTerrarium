@@ -63,6 +63,13 @@ class Record:
     def title(self) -> str:
         return "  ".join(p for p in (self.kind or self.text, self.time) if p)
 
+    @property
+    def words(self) -> str:
+        """All that finds it: what is shown of it, whole, and what it was read from."""
+        told = [f"{name} {value}" for name, value in self.fields]
+        raw = self.raw if isinstance(self.raw, str) else self.as_json()
+        return "\n".join((self.text, *told, self.body, raw))
+
     def as_json(self) -> str:
         return json.dumps(self.raw, ensure_ascii=False, indent=2, default=str)
 

@@ -19,6 +19,7 @@
 import { computed, h, nextTick, provide, watch } from "vue"
 
 import ChatMessage from "@/components/chat/ChatMessage.vue"
+import { SENDER_SCOPE_KEY } from "@/components/chat/shared/senderScope"
 import { useChatRenderWindow } from "@/components/chat/chatRenderWindow"
 import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
 import { tabLabel } from "@/components/session-v2/model/creatureKeys"
@@ -32,6 +33,7 @@ const props = defineProps({ payload: { type: Object, default: () => ({}) } })
 const ctx = useSessionV2()
 const t = useV2T()
 provide("chatStore", ctx.chat)
+provide(SENDER_SCOPE_KEY, SenderFiles)
 
 const key = computed(() => props.payload.key || "")
 provideConversationFiles(ctx, () => key.value, { inSide: true })
