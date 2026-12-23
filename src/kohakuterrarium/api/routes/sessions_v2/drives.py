@@ -138,6 +138,28 @@ class ProgressDriveBody(BaseModel):
     idempotency_key: str | None = None
 
 
+async def drive_rows(
+    service: TerrariumService,
+    session_id: str,
+    principal: tuple[ActorRef, bool, bool],
+    **filters: Any,
+) -> list[dict[str, Any]]:
+    """What ``principal`` may see of a graph's Drives; none without a Drive runtime."""
+    actor, is_privileged, _ = principal
+    try:
+        return await _drives.list_records(
+            service,
+            graph_id=session_id,
+            actor=actor,
+            is_privileged=is_privileged,
+            **filters,
+        )
+    except DriveError as exc:
+        if "Drive runtime is not enabled" not in str(exc):
+            raise
+        return []
+
+
 @router.get("/{session_id}/drives")
 async def list_drives(
     session_id: str,
@@ -151,24 +173,17 @@ async def list_drives(
     principal: tuple[ActorRef, bool, bool] = Depends(drive_principal),
 ):
     """Return filtered, redacted Drive rows for a session graph."""
-    actor, is_privileged, _ = principal
-    try:
-        rows = await _drives.list_records(
-            service,
-            graph_id=session_id,
-            actor=actor,
-            is_privileged=is_privileged,
-            statuses=status,
-            kinds=kind,
-            owner=owner,
-            assignee_creature_id=assignee,
-            mine=mine,
-            include_terminal=include_terminal,
-        )
-    except DriveError as exc:
-        if "Drive runtime is not enabled" not in str(exc):
-            raise
-        rows = []
+    rows = await drive_rows(
+        service,
+        session_id,
+        principal,
+        statuses=status,
+        kinds=kind,
+        owner=owner,
+        assignee_creature_id=assignee,
+        mine=mine,
+        include_terminal=include_terminal,
+    )
     return {"drives": rows}
 
 

@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  contextOfCreature,
-  conversationRows,
-  creatureOfTab,
-  modelOfCreature,
-  phoneTools,
-} from "./phoneModel"
+import { contextOfCreature, conversationRows, creatureOfTab, modelOfCreature } from "./phoneModel"
 
 const INSTANCE = {
   creatures: [
@@ -95,25 +89,6 @@ describe("phone conversations", () => {
     expect(creatureOfTab(INSTANCE, "ch:tasks", "lead")).toBe("")
     expect(creatureOfTab(INSTANCE, "ghost", "lead")).toBe("")
     expect(creatureOfTab(INSTANCE, null, "lead")).toBe("")
-  })
-})
-
-describe("phone tools", () => {
-  it("puts counted live tools first and never lists the graph (it is a tab)", () => {
-    const ids = (facts) => phoneTools(facts).map((t) => `${t.id}:${t.count}`)
-    expect(ids({ drives: 2, jobs: 0, artifacts: 1 })).toEqual([
-      "drives:2",
-      "canvas:1",
-      "usage:0",
-      "agents:0",
-      "channels:0",
-      "scratchpad:0",
-      "plugins:0",
-      "search:0",
-      "terminal:0",
-    ])
-    expect(ids()).not.toContain("graph:0")
-    expect(phoneTools().find((t) => t.id === "terminal").target).toBe("side")
   })
 })
 

@@ -80,6 +80,14 @@ class TestCreateSubAgentConfigBuiltin:
         finally:
             await agent.stop()
 
+    def test_interactive_builtin_warns_once_and_loads(self, caplog):
+        item = SubAgentConfigItem(name="explore", type="builtin", interactive=True)
+        cfg = create_subagent_config(item, loader=None)
+        assert cfg == create_subagent_config(
+            SubAgentConfigItem(name="explore", type="builtin"), loader=None
+        )
+        assert caplog.text.count("'explore' sets interactive") == 1
+
     def test_known_builtin_loads(self):
         # ``explore`` is a real builtin sub-agent — it MUST resolve.
         item = SubAgentConfigItem(name="explore", type="builtin")

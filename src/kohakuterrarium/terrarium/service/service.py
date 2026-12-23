@@ -85,6 +85,11 @@ from kohakuterrarium.terrarium.service.history import (
     HistoryServiceProtocol,
     LocalHistoryServiceMixin,
 )
+from kohakuterrarium.terrarium.service.pearls import (
+    LocalPearlServiceMixin,
+    PearlServiceProtocol,
+)
+from kohakuterrarium.terrarium.session.reading import readable_store
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.events import (
     ConnectionResult,
@@ -104,7 +109,11 @@ _normalize_command_args = normalize_command_args
 
 @runtime_checkable
 class TerrariumService(
-    HistoryServiceProtocol, DriveServiceProtocol, SubagentServiceProtocol, Protocol
+    HistoryServiceProtocol,
+    PearlServiceProtocol,
+    DriveServiceProtocol,
+    SubagentServiceProtocol,
+    Protocol,
 ):
     """Operations Studio needs from a terrarium runtime.
 
@@ -507,6 +516,7 @@ class TerrariumService(
 
 class LocalTerrariumService(
     LocalHistoryServiceMixin,
+    LocalPearlServiceMixin,
     LocalCommandServiceMixin,
     LocalSubagentServiceMixin,
     DriveServiceMixin,
@@ -775,7 +785,7 @@ class LocalTerrariumService(
         agent = creature.agent
         store = getattr(agent, "session_store", None)
         if store is None:
-            store = self._engine._session_stores.get(creature.graph_id)
+            store = readable_store(self._engine, creature.graph_id)
         if store is None:
             raise KeyError(creature_id)
         evt = await store.run(store.get_event_by_id, record_key(creature), event_id)

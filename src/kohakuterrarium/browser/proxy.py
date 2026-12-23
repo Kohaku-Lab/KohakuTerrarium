@@ -17,6 +17,7 @@ from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass
 from urllib.parse import SplitResult, urlsplit
 
+from kohakuterrarium.browser.dial import Dialer, DialError, Streams, dial_first
 from kohakuterrarium.browser.policy import (
     WEB_SCHEMES,
     Decision,
@@ -29,9 +30,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-Streams = tuple[asyncio.StreamReader, asyncio.StreamWriter]
 Resolver = Callable[[str, int], Awaitable[list[str]]]
-Dialer = Callable[[str, int], Awaitable[Streams]]
 
 BLOCKED_HEADER = "X-KT-Browser-Blocked"
 MAX_HEAD_BYTES = 64 * 1024
@@ -75,7 +74,10 @@ _CLIENT_ERRORS = frozenset({"malformed", "credentials", "control_char"})
 
 @dataclass(frozen=True)
 class EgressRecord:
-    """One proxy decision: target, request kind, outcome and the address used."""
+    """One proxy decision: target, request kind, outcome and the address used.
+
+    ``detail`` is why a connection the policy allowed could not be made.
+    """
 
     host: str
     port: int
@@ -83,6 +85,7 @@ class EgressRecord:
     blocked: bool
     code: str
     address: str | None = None
+    detail: str = ""
 
 
 class _Reject(Exception):
@@ -403,13 +406,21 @@ class FilteringProxy:
         self._blocked.extend(kept)
 
     def _record(
-        self, host: str, port: int, method: str, decision: Decision, address: str | None
+        self,
+        host: str,
+        port: int,
+        method: str,
+        decision: Decision,
+        address: str | None,
+        detail: str = "",
     ) -> None:
         blocked = not decision.allowed and decision.code not in (
             "upstream",
             "resolve_failed",
         )
-        record = EgressRecord(host, port, method, blocked, decision.code, address)
+        record = EgressRecord(
+            host, port, method, blocked, decision.code, address, detail
+        )
         self._count += 1
         self._log.append(record)
         if blocked:
@@ -534,18 +545,16 @@ class FilteringProxy:
             address, verdict = denied
             self._record(host, port, method, verdict, address)
             raise _Reject(403, verdict.code, verdict.reason)
-        for address in passed:
-            try:
-                streams = await asyncio.wait_for(
-                    self._dialer(address, port), self._connect_timeout
-                )
-            except (OSError, asyncio.TimeoutError):
-                continue
-            self._record(host, port, method, Decision(True, "ok", "allowed"), address)
-            return streams, address
-        failure = Decision(False, "upstream", f"cannot connect to {host}:{port}")
-        self._record(host, port, method, failure, passed[-1])
-        raise _Reject(502, failure.code, failure.reason)
+        try:
+            streams, address = await dial_first(
+                self._dialer, passed, port, self._connect_timeout
+            )
+        except DialError as exc:
+            failure = Decision(False, "upstream", f"cannot connect to {host}:{port}")
+            self._record(host, port, method, failure, passed[-1], str(exc))
+            raise _Reject(502, failure.code, failure.reason) from None
+        self._record(host, port, method, Decision(True, "ok", "allowed"), address)
+        return streams, address
 
     async def _respond(
         self,

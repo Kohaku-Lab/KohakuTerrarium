@@ -11,7 +11,12 @@ def utc_now() -> str:
 
 
 class TurnObserver(BaseOutputModule):
-    """Track existing processing markers without emitting output."""
+    """Track existing processing markers without emitting output.
+
+    ``outcome`` says how the last turn ended: ``completed``, ``interrupted``,
+    ``stopped`` (a plugin ended it) or ``failed``. An error outranks a stop,
+    and a stop outranks an interrupt.
+    """
 
     started_at: str | None = None
     ended_at: str | None = None
@@ -38,31 +43,35 @@ class TurnObserver(BaseOutputModule):
         if self.started_at is None or self.ended_at is not None:
             return
         if activity_type in ("processing_error", "turn_error"):
-            if metadata.get("error_type") != "CompactError":
+            if metadata.get("stopped"):
+                if self.outcome != "failed":
+                    self.outcome = "stopped"
+            elif metadata.get("error_type") != "CompactError":
                 self.outcome = "failed"
-        elif activity_type == "interrupt" and self.outcome != "failed":
+        elif activity_type == "interrupt" and self.outcome == "completed":
             self.outcome = "interrupted"
 
-    def read(
-        self, agent: Any, *, input_failed_at: str | None = None
-    ) -> dict[str, str | None]:
+    def read(self, agent: Any, *, input_failed_at: str | None = None) -> dict[str, Any]:
+        """The turn's state and times, the ``job`` it runs now, by name, and
+        the ``ask`` it waits with (``WidgetService.pending_question``)."""
         started_at, ended_at = self.started_at, self.ended_at
+        job_name = ask = None
         if input_failed_at is not None:
             state, ended_at = "failed", input_failed_at
             if self.ended_at is not None:
                 started_at = None
         elif agent.output_router.widgets.has_pending_reply():
             state, ended_at = "waiting", None
+            ask = agent.output_router.widgets.pending_question()
         elif started_at is None:
             state = "idle"
         else:
             jobs = agent.executor.job_store.get_all_statuses()
-            if (
-                ended_at is None
-                or any(not job.is_complete for job in jobs)
-                or _has_queued_results(agent)
-            ):
+            open_jobs = [job for job in jobs if not job.is_complete]
+            if ended_at is None or open_jobs or _has_queued_results(agent):
                 state, ended_at = "running", None
+                if open_jobs:
+                    job_name = max(open_jobs, key=lambda job: job.start_time).type_name
             else:
                 state = self.outcome
                 ended_at = max(
@@ -75,7 +84,13 @@ class TurnObserver(BaseOutputModule):
                         ),
                     ]
                 )
-        return {"state": state, "started_at": started_at, "ended_at": ended_at}
+        return {
+            "state": state,
+            "started_at": started_at,
+            "ended_at": ended_at,
+            "job": job_name,
+            "ask": ask,
+        }
 
 
 def _has_queued_results(agent: Any) -> bool:

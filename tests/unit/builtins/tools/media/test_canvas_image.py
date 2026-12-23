@@ -13,9 +13,15 @@ import pytest
 from PIL import Image
 
 from kohakuterrarium.llm.message import ImagePart
+from kohakuterrarium.session.pearls.read import (
+    find_version,
+    list_pearls,
+    version_content,
+)
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.builtins.tools.media.canvas_image import CanvasImageTool
 from kohakuterrarium.modules.tool.base import ToolContext
+from tests.helpers.pearl_agents import RecordedAgent
 
 
 class _Store:
@@ -102,6 +108,31 @@ class TestCanvasImagePromotes:
             assert _image_part(repeated).url == _image_part(updated).url
             relative = unquote(first_url.split("/artifacts/", 1)[1])
             assert (store.artifacts_dir / relative).read_bytes() == original
+        finally:
+            store.close()
+
+    async def test_every_new_content_of_a_path_is_a_version(self, tmp_path):
+        store = SessionStore(tmp_path / "run.kohakutr")
+        try:
+            agent = RecordedAgent(store)
+            ctx = _ctx(tmp_path, agent=agent)
+            for color in ("red", "red", "blue"):
+                Image.new("RGB", (2, 2), color).save(tmp_path / "chart.png")
+                result = await CanvasImageTool()._execute({"path": "chart.png"}, ctx)
+                assert result.error is None
+            await agent.recorder.drain()
+            (pearl,) = list_pearls(store, "alice")
+            assert pearl["kind"] == "image" and pearl["title"] == "chart.png"
+            assert [v["number"] for v in pearl["versions"]] == [1, 2]
+            _, latest = find_version(
+                store,
+                "alice",
+                pearl["pearl_id"],
+                pearl["versions"][-1]["version_id"],
+            )
+            assert (
+                version_content(store, latest) == (tmp_path / "chart.png").read_bytes()
+            )
         finally:
             store.close()
 

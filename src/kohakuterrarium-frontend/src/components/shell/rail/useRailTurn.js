@@ -1,7 +1,14 @@
 import { computed, ref, watch } from "vue"
 
 const activeStates = new Set(["waiting", "running"])
-const knownStates = new Set([...activeStates, "idle", "completed", "failed", "interrupted"])
+const knownStates = new Set([
+  ...activeStates,
+  "idle",
+  "completed",
+  "failed",
+  "stopped",
+  "interrupted",
+])
 const millis = (value) => (typeof value === "number" ? value : Date.parse(value))
 
 export function formatTurnElapsed(startedAt, endedAt) {

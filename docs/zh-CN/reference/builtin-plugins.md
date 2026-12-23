@@ -233,7 +233,8 @@ plugins:
   改变任何一个参数的调用照常执行。
 - **范围**：计数属于插件实例。每个 agent、每次子 agent 执行都有自己的实例，
   共用同一个工具也不会互相影响。被其他插件（`sandbox`、`budget`、`permgate`）
-  阻挡的调用没有执行，不算失败，而算拒绝。计数不随 session 保存。
+  阻挡的调用没有执行，不算失败，而算拒绝；`sandbox`
+  在 `bash` 内部拒绝启动的命令则两者都算。计数不随 session 保存。
 - **拒绝**：没有执行的工具或子 agent 调用：被插件阻挡（包含本插件）、工具不存在或已
   关闭，或子 agent 无法启动。拒绝按调用分别计数：两个被拒绝的调用交替出现时，各自都会
   达到上限；使用者拒绝多个不同的请求则不会结束回合。任何成功的调用、每个新回合都会把
@@ -243,8 +244,8 @@ plugins:
   `status == "stopped"` 的结果，agent 等待下一个输入。模型会连同该输入一起读到被拒绝的
   结果。子 agent 会结束该次执行，父 agent 会读到原因。`/persistent` 会暂停到使用者的
   下一条消息。
-- **不涵盖**：每次都改变参数的模型（请设置 `max_iterations`）、不带插件而以 `max_turns` 为限的
-  交互式子 agent，以及循环在外部程序中运行的 agent。
+- **不涵盖**：每次都改变参数的模型（请设置 `max_iterations`），以及循环在
+  外部程序中运行的 agent。
 
 ### 范例
 
@@ -351,7 +352,11 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 ### 行为
 
 `pre_tool_execute` 在设定的 `surface` 上发出可互动的 `confirm` 输出
-事件，写明工具名并摘要其参数，然后等待回覆。选项为 `allow_once`、
+事件，然后等待回覆。内容写明工具（`tool`）、提问的子代理（`subagent`，生物本身时为空）、执行的文件夹（`cwd`）与每一个
+参数：`detail` 是文字，`args` 是 `{name, value}` 的列表。看不见的字符与控制
+字符会写成转义序列。超过 64 KB 的值会截断：该项带有 `truncated: true` 与
+`size`（整个值的字节数），`detail` 在那个值的最后一行写明，整份内容的
+`truncated` 也为 true。选项为 `allow_once`、
 `allow_session`（「Always allow」）与 `deny`。`allow_session` 在这个插件
 实例存续期间不再询问该工具，不会持久化。其他任何结果（拒绝、取消、
 `timeout_s` 内没有回应、bus 错误）都会抛 `PluginBlockError`，让 agent
@@ -364,6 +369,14 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 子代理遵循父 agent 的把关：问题在父 agent 的输出上出现，并写明是哪个子代理。
 父 agent 没有 output router 时会拒绝该调用。见
 [父代理的策略](../guides/sub-agents.md#父代理的策略)。
+
+由带 permgate 的 creature 派生出来的 creature（`group_add_node`、
+`group_spawn_child`）也运行 permgate，它再派生的也一样。它以派生当下派生者的
+选项为起点，即使自身配置没有启用 permgate。自身配置只能更严格：只有两边都放行
+的工具才不询问，`timeout_s` 取较短的一方。「Always allow」不会传下去。问题出现在
+派生的 creature 自己的输出上，creature 列表会显示它在等待。没有人能回答时，调用
+会等到 `timeout_s` 到时为止。没有 permgate 的派生者不传递任何设置。由用户启动的
+creature 不受影响。
 
 网页 UI 与 TUI 把批准渲染成输出流上的内联 prompt；CLI 也透过同一个
 output bus 出场，并经由 input loop 回覆。没有使用者介面的无头部署应该

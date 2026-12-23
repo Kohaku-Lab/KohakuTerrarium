@@ -12,6 +12,7 @@ const props = defineProps({
   original: { type: String, default: "" },
   modified: { type: String, default: "" },
   language: { type: String, default: "plaintext" },
+  wrap: { type: Boolean, default: false },
 })
 
 const containerEl = ref(null)
@@ -38,6 +39,7 @@ onMounted(async () => {
     readOnly: true,
     automaticLayout: true,
     renderSideBySide: true,
+    wordWrap: props.wrap ? "on" : "off",
     minimap: { enabled: false },
     fontSize: 13,
     scrollBeyondLastLine: false,

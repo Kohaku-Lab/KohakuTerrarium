@@ -1,5 +1,24 @@
 # Multi-chat groups
 
+## Two conversations in a session (v2)
+
+In the v2 session page, the Chat tab shows a second conversation beside the
+first. Point at a creature or channel in the conversation list and press the
+split button on its row, or hold Ctrl (⌘ on a Mac) and click the row. Each
+column has its own transcript, scroll position, draft, attachments, model and
+queue; `Esc` stops the turn of the column you used last.
+
+- Picking the second conversation in the list lets the two change places.
+- The ✕ in the second column's head, or on its row, closes it.
+- The choice is remembered per session, in this browser.
+- It is offered in windows from 1100 px wide. In a narrower one the second
+  column is hidden and comes back with the room. A side view that leaves no
+  room for both hides the conversation you are not using until it closes.
+
+The tab groups below belong to the v1 chat panel.
+
+## Tab groups (v1)
+
 KohakuTerrarium's chat panel can be split into multiple side-by-side
 tab groups, VSCode-style. Each *group* is a full chat surface: its
 own tab strip, active tab, transcript, and composer. Drag a tab to
@@ -55,7 +74,7 @@ a drag mid-motion.
 | `Ctrl+W` | Close the active tab in the focused group. |
 | `Ctrl+Shift+W` | Close the focused group (or disable multi-group when only one group remains). |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Cycle focus to the next / previous group in tree order. |
-| `Ctrl+1` … `Ctrl+9` | Focus the Nth group in tree order. Active only while there are two or more groups; with one group these keys switch the layout preset. |
+| `Ctrl+1` … `Ctrl+9` | Focus the Nth group in tree order. Active only while there are two or more groups; with one group, or while a session has the focus, these keys go to the session tabs. |
 
 Shortcuts are swallowed when the focus is inside a text input or
 textarea, so you can still use `Ctrl+W` to delete a word in the

@@ -16,7 +16,8 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
 
 HEURISTIC_LIMIT = 80
 SUMMARY_LIMIT = 140
-LLM_MAX_TOKENS = 120
+# The cap covers the model's reasoning as well as the line it writes.
+LLM_MAX_TOKENS = 2048
 LLM_MARKER = "Write the one-line summary of this session."
 
 SUMMARY_PROMPT = (

@@ -55,10 +55,14 @@ def hop_note(record: EgressRecord, target: str) -> str:
 
 
 def unreachable(records: list[EgressRecord], url: str, code: str | None) -> str:
-    """``could not connect to <host>`` when the proxy recorded ``code`` for ``url``; else empty."""
+    """``could not connect to <host>: <why>`` when the proxy recorded ``code`` for ``url``.
+
+    Empty when it recorded no such failure.
+    """
     host, port = endpoint_of(url)
     verb = UNREACHABLE.get(code or "")
     for record in records:
         if verb and (record.host, record.port) == (host, port) and record.code == code:
-            return f"could not {verb} {host}"
+            why = f": {record.detail}" if record.detail else ""
+            return f"could not {verb} {host}{why}"
     return ""

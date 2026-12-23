@@ -34,8 +34,8 @@
     <div v-if="kind === 'pie' && labels.length" class="ktui-chart-labels">
       <span v-for="(label, i) in labels" :key="i" class="ktui-chart-label"><i class="ktui-chart-swatch" :style="{ background: color(i) }" />{{ toDisplay(label) }}</span>
     </div>
-    <div v-else-if="kind !== 'scatter' && labels.length" class="ktui-chart-axis-labels" data-test="ktui-chart-axis-labels">
-      <span v-for="(label, i) in labels" :key="i" class="ktui-chart-axis-tick" :style="{ left: `${tickPercent(i)}%` }">{{ toDisplay(label) }}</span>
+    <div v-else-if="kind !== 'scatter' && labels.length" ref="axisEl" class="ktui-chart-axis-labels" data-test="ktui-chart-axis-labels">
+      <span v-for="tick in ticks" :key="tick.i" class="ktui-chart-axis-tick" :style="{ left: `${tickPercent(tick.i)}%` }">{{ tick.text }}</span>
     </div>
     <div v-if="kind !== 'pie' && series.length > 1" class="ktui-chart-legend">
       <span v-for="(s, i) in series" :key="i" class="ktui-chart-label"><i class="ktui-chart-swatch" :style="{ background: color(i) }" />{{ s.name || `series ${i + 1}` }}</span>
@@ -44,7 +44,7 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, onBeforeUnmount, ref, watch } from "vue"
 
 import { toDisplay } from "./expr.js"
 
@@ -59,6 +59,9 @@ const props = defineProps({
 const W = 400
 const PAD = 8
 const PALETTE = ["#5b8def", "#e8a33d", "#4cb782", "#d9534f", "#9b6dd6", "#3fb5c4"]
+
+// Pixels of one narrow and one wide (CJK) character of a tick label, its longest width, and the gap.
+const TICK = { narrow: 6.5, wide: 11, max: 96, gap: 6 }
 
 const color = (i) => PALETTE[i % PALETTE.length]
 const finite = (v) => typeof v === "number" && Number.isFinite(v)
@@ -129,6 +132,38 @@ function tickPercent(i) {
   const x = props.kind === "bar" || props.kind === "stacked" ? PAD + (i + 0.5) * slot.value : xOf(i)
   return Number(((x / W) * 100).toFixed(3))
 }
+
+const axisEl = ref(null)
+const axisWidth = ref(0)
+let axisObserver = null
+watch(
+  axisEl,
+  (el) => {
+    axisObserver?.disconnect()
+    axisObserver = null
+    if (!el || typeof ResizeObserver === "undefined") return
+    axisObserver = new ResizeObserver(() => (axisWidth.value = el.clientWidth))
+    axisObserver.observe(el)
+  },
+  { flush: "post", immediate: true },
+)
+onBeforeUnmount(() => axisObserver?.disconnect())
+
+function tickWidth(text) {
+  let width = 0
+  for (const char of text) width += char.codePointAt(0) > 0x2e7f ? TICK.wide : TICK.narrow
+  return Math.min(width, TICK.max)
+}
+
+// The labels that fit side by side: every one, or every nth of them, always from the first.
+const ticks = computed(() => {
+  const all = props.labels.map((label, i) => ({ i, text: String(toDisplay(label) ?? "") }))
+  if (!axisWidth.value) return all
+  const widest = Math.max(...all.map((tick) => tickWidth(tick.text)))
+  const perSlot = (axisWidth.value * (1 - (2 * PAD) / W)) / count.value
+  const step = Math.max(1, Math.ceil((widest + TICK.gap) / perSlot))
+  return all.filter((tick) => tick.i % step === 0)
+})
 
 function linePoints(data) {
   return data.map((v, i) => `${xOf(i)},${yOf(v)}`).join(" ")

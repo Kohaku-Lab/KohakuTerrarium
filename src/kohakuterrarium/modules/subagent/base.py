@@ -28,6 +28,7 @@ from kohakuterrarium.core.tools.output import (
     normalize_tool_output,
     render_content_text,
 )
+from kohakuterrarium.core.tools.text_arguments import decode_tool_call
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
 from kohakuterrarium.llm.tools.build import build_tool_schemas
@@ -518,13 +519,13 @@ class SubAgent:
             assistant_content += chunk
             for event in self._parser.feed(chunk):
                 if isinstance(event, ToolCallEvent):
-                    tool_calls.append(event)
+                    tool_calls.append(decode_tool_call(event, self.registry))
                 elif isinstance(event, TextEvent):
                     output_parts.append(event.text)
 
         for event in self._parser.flush():
             if isinstance(event, ToolCallEvent):
-                tool_calls.append(event)
+                tool_calls.append(decode_tool_call(event, self.registry))
             elif isinstance(event, TextEvent):
                 output_parts.append(event.text)
 
@@ -855,7 +856,9 @@ class SubAgent:
                 ):
                     discard_raw_output_file(result_metadata)
                 self._note_call(
-                    tool_call, "" if result.success else result.error or "failed"
+                    tool_call,
+                    "" if result.success else result.error or "failed",
+                    ran=not result_metadata.get("refused"),
                 )
                 if result.success:
                     text_output = normalized.text

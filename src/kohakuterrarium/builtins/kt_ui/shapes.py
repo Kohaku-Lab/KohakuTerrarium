@@ -19,13 +19,33 @@ MAX_HTML_BYTES = 48 * 1024
 RESERVED_STATE_PREFIX = "__"
 
 _OUTWARD_URL = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
+_CONTROL = re.compile(r"[\x00-\x1f]")
+_SCHEME = re.compile(r"[a-z][a-z\d+.-]*:", re.IGNORECASE)
+_DRIVE = re.compile(r"[a-z]:[\\/]", re.IGNORECASE)
+_SERVER_ROUTE = re.compile(r"/api(?:/|$)", re.IGNORECASE)
+_ARTIFACT = re.compile(r"/api/sessions/[^/]+/artifacts/.")
+
+
+IMAGE_SRC_PROBLEM = "must be the path of an image file or a data:image/ URL"
+FILE_PROBLEM = "must be the path of a file in the working directory"
+
+
+def is_file_path(value: Any) -> bool:
+    """A local file path: no URL scheme, network share or server route but an artifact's."""
+    if not isinstance(value, str) or not value.strip() or _CONTROL.search(value):
+        return False
+    path = value.strip()
+    if path[:2].replace("\\", "/") == "//":
+        return False
+    if _SCHEME.match(path) and not _DRIVE.match(path):
+        return False
+    return not _SERVER_ROUTE.match(path) or bool(_ARTIFACT.match(path))
 
 
 def is_safe_src(value: Any) -> bool:
-    """An image source the client may load: a ``data:image/`` URL or a same-origin path."""
-    return isinstance(value, str) and (
-        value.startswith("data:image/")
-        or (value.startswith("/") and not value.startswith("//"))
+    """An image source the client may load: a ``data:image/`` URL or a file path."""
+    return is_file_path(value) or (
+        isinstance(value, str) and value.startswith("data:image/")
     )
 
 
@@ -119,7 +139,7 @@ def _gallery_shape(item: Any) -> str | None:
     if src is None:
         return "a gallery item is a src string or {src, alt, caption}"
     if template_expression(src) is None and not is_safe_src(src):
-        return "a gallery src is a data:image/ URL or a same-origin path"
+        return f"a gallery src {IMAGE_SRC_PROBLEM}"
     return None
 
 
@@ -176,6 +196,18 @@ def _html_checks(node: dict) -> list[tuple[str, str]]:
     return []
 
 
+def _table_checks(node: dict) -> list[tuple[str, str]]:
+    if "src" in node:
+        return []
+    return [(key, "is required") for key in ("columns", "rows") if key not in node]
+
+
+def _chart_checks(node: dict) -> list[tuple[str, str]]:
+    if "src" in node or "series" in node:
+        return []
+    return [("series", "is required")]
+
+
 def _form_checks(node: dict) -> list[tuple[str, str]]:
     if "send" not in node and "message" not in node:
         return [("send", "a form needs 'send' or 'message'")]
@@ -205,9 +237,11 @@ ITEM_SHAPES = {
 }
 
 NODE_CHECKS = {
+    "chart": _chart_checks,
     "form": _form_checks,
     "html": _html_checks,
     "quiz": _quiz_checks,
+    "table": _table_checks,
     "timer": _timer_checks,
 }
 
@@ -229,6 +263,8 @@ def json_size(value: Any) -> int:
 
 
 __all__ = [
+    "FILE_PROBLEM",
+    "IMAGE_SRC_PROBLEM",
     "ITEM_SHAPES",
     "MAX_HTML_BYTES",
     "MAX_TREE_DEPTH",
@@ -237,6 +273,7 @@ __all__ = [
     "NODE_ITEM_SHAPES",
     "NODE_LIST_CHECKS",
     "RESERVED_STATE_PREFIX",
+    "is_file_path",
     "is_outward_url",
     "is_safe_src",
     "json_size",

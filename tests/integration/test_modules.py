@@ -86,7 +86,6 @@ from kohakuterrarium.modules.plugin.base import (
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.subagent.base import SubAgent
 from kohakuterrarium.modules.subagent.config import (
-    ContextUpdateMode,
     OutputTarget,
     SubAgentConfig,
 )
@@ -1458,13 +1457,12 @@ class TestModulesIntegration:
                 }
             )
             assert from_dict_cfg.output_to is OutputTarget.EXTERNAL
-            assert from_dict_cfg.context_mode is ContextUpdateMode.QUEUE_APPEND
             assert from_dict_cfg.modifying_tools == {"write", "edit"}
             assert from_dict_cfg.extra == {"unknown_key": "lands-in-extra"}
             # to_dict round-trips the enums back to their string values.
             as_dict = from_dict_cfg.to_dict()
             assert as_dict["output_to"] == "external"
-            assert as_dict["context_mode"] == "queue_append"
+            assert "context_mode" not in as_dict
             assert as_dict["modifying_tools"] == ["edit", "write"]
 
             # ── Manager prompt projection ──
@@ -1601,14 +1599,13 @@ class TestModulesIntegration:
             await agent.stop()
             store.close()
 
-    async def test_interactive_subagent_stays_alive(self, tmp_path, monkeypatch):
-        """subagent protocol — an interactive sub-agent (``interactive:
-        true``) is started through the real :class:`SubAgentManager`,
-        stays alive across multiple ``push_context`` calls, and produces
-        output for each, then is stopped.
-
-        Mirrors: ``modules/subagent/interactive/manager.py`` +
-        ``modules/subagent/interactive/interactive.py`` lifecycle.
+    async def test_subagent_model_choice_and_interactive_config(
+        self, tmp_path, monkeypatch, caplog
+    ):
+        """subagent protocol — children resolve their model per creature,
+        then globally; a config file that says ``interactive: true`` loads
+        with one warning and its child runs as a normal task: it takes the
+        parent's workspace boundary, returns its result and ends.
         """
         selected = []
 
@@ -1642,135 +1639,56 @@ class TestModulesIntegration:
             assert selected == ["alpha", "beta", "global-first", "global-updated"]
         selected.clear()
 
-        agent = Agent(
-            AgentConfig(
-                name="interactive",
-                agent_path=tmp_path,
-                input=InputConfig(type="none"),
-                subagent_models={"watcher": "watcher-local"},
-            ),
-            llm=WatcherLLM(["interactive reply"]),
-        )
-
-        workspace = tmp_path / "interactive-workspace"
+        workspace = tmp_path / "watched-workspace"
         workspace.mkdir()
         (workspace / "inside.txt").write_text("inside workflow marker")
         outside = tmp_path / "outside.txt"
         outside.write_text("outside workflow marker")
-        agent.executor._working_dir = workspace
-        agent.executor._path_guard = PathBoundaryGuard(workspace, mode="block")
-        agent.registry.register_tool(ReadTool())
-
-        interactive_cfg = SubAgentConfig(
-            name="watcher",
-            description="Interactive watcher.",
-            tools=["read"],
-            system_prompt="You are a watcher. React to each context update.",
-            interactive=True,
-            stateless=False,
+        config_path = tmp_path / "config.yaml"
+        config_path.write_text(
+            "name: older\n"
+            "input: {type: none}\n"
+            "tool_format: bracket\n"
+            "tools: [{name: read, type: builtin}]\n"
+            "subagents:\n"
+            "  - name: scout\n"
+            "    type: custom\n"
+            "    description: Watches the workspace.\n"
+            "    tools: [read]\n"
+            "    interactive: true\n"
+            "    context_mode: interrupt_restart\n"
+            "    max_turns: 3\n",
+            encoding="utf-8",
         )
-        agent.subagent_manager.register(interactive_cfg)
-        # A second interactive sub-agent on a DIFFERENT context-update
-        # mode (QUEUE_APPEND vs the default INTERRUPT_RESTART) — both
-        # context modes must stay alive across updates.
-        queue_cfg = SubAgentConfig(
-            name="queuer",
-            description="Queue-append watcher.",
-            tools=[],
-            system_prompt="You are a queuer. Process updates in order.",
-            interactive=True,
-            stateless=False,
-            context_mode=ContextUpdateMode.QUEUE_APPEND,
-        )
-        agent.subagent_manager.register(queue_cfg)
-        # A plain (non-interactive) config — start_interactive must reject it.
-        agent.subagent_manager.register(
-            SubAgentConfig(name="plain", description="Not interactive.", tools=[])
-        )
-
-        await agent.start()
-        try:
-            outputs: list = []
-            sub = await agent.subagent_manager.start_interactive(
-                "watcher", on_output=outputs.append
-            )
-            # The sub-agent is alive and listed.
-            assert selected == ["watcher-local"]
-            assert sub.is_active is True
-            assert "watcher" in agent.subagent_manager.list_interactive()
-
-            # Push two context updates — it stays alive across both and
-            # fires the on_output callback once per processed update.
-            await agent.subagent_manager.push_context("watcher", {"event": "first"})
-            await _settle(agent, until=lambda: len(outputs) >= 1)
-            assert sub.is_active is True
-            await agent.subagent_manager.push_context("watcher", {"event": "second"})
-            await _settle(agent, until=lambda: len(outputs) >= 2)
-
-            # Both context updates were processed by the SAME live
-            # instance — proof it stayed alive between updates.
-            assert len(outputs) == 2
-            assert all(o.is_complete for o in outputs)
-            assert agent.subagent_manager.get_interactive("watcher") is sub
-            assert sub.is_active is True
-
-            # ── QUEUE_APPEND-mode interactive sub-agent ──
-            queue_outputs: list = []
-            queuer = await agent.subagent_manager.start_interactive(
-                "queuer", on_output=queue_outputs.append
-            )
-            assert queuer.config.context_mode is ContextUpdateMode.QUEUE_APPEND
-            assert set(agent.subagent_manager.list_interactive()) == {
-                "watcher",
-                "queuer",
-            }
-            # push_context_all fans one update to BOTH live instances.
-            await agent.subagent_manager.push_context_all({"event": "broadcast"})
-            await _settle(
-                agent,
-                until=lambda: len(outputs) >= 3 and len(queue_outputs) >= 1,
-            )
-            assert len(outputs) == 3  # watcher saw the broadcast too
-            assert len(queue_outputs) >= 1
-            # The QUEUE_APPEND instance processed its update and emitted a
-            # completion signal — proof it stayed alive in its own mode.
-            assert any(o.is_complete for o in queue_outputs)
-
-            # ── Error paths ──
-            with pytest.raises(ValueError, match="not interactive"):
-                await agent.subagent_manager.start_interactive("plain")
-            with pytest.raises(ValueError, match="not running"):
-                await agent.subagent_manager.push_context("ghost", {"x": 1})
-
-            sub.config.max_turns = 3
-            sub.llm = ScriptedLLM(
+        caplog.clear()
+        agent = await Agent.build(
+            config_path,
+            llm=ScriptedLLM(
                 [
                     "[/read]\n@@path=inside.txt\n[read/]",
                     f"[/read]\n@@path={outside.as_posix()}\n[read/]",
                     "guard workflow finished",
                 ]
-            )
-            completed = len([o for o in outputs if o.is_complete])
-            await agent.subagent_manager.push_context("watcher", {"event": "guard"})
-            await _settle(
-                agent,
-                until=lambda: len([o for o in outputs if o.is_complete]) > completed,
-            )
-            transcript = "\n".join(
-                m.get_text_content() for m in sub.conversation.get_messages()
-            )
+            ),
+            io="headless",
+            pwd=workspace,
+        )
+        assert caplog.text.count("sets interactive, which has no effect") == 1
+        assert "'scout'" in caplog.text
+        agent.executor._path_guard = PathBoundaryGuard(workspace, mode="block")
+
+        await agent.start()
+        try:
+            manager = agent.subagent_manager
+            job_id = await manager.spawn("scout", "look around", background=False)
+            result = manager.get_result(job_id)
+            assert result.success is True
+            assert result.output == "guard workflow finished"
+            transcript = str(manager.get_subagent_conversation(job_id))
             assert "inside workflow marker" in transcript
             assert "Access denied" in transcript
             assert "outside workflow marker" not in transcript
-
-            # Explicit stop tears watcher down; stop_all_interactive sweeps
-            # the rest.
-            await agent.subagent_manager.stop_interactive("watcher")
-            assert sub.is_active is False
-            assert "watcher" not in agent.subagent_manager.list_interactive()
-            await agent.subagent_manager.stop_all_interactive()
-            assert agent.subagent_manager.list_interactive() == []
-            assert queuer.is_active is False
+            assert not await manager.send_to_subagent("more", job_id=job_id)
         finally:
             await agent.stop()
 
@@ -2098,7 +2016,11 @@ class TestModulesIntegration:
             assert acks[-1]["status"] == "accepted"
             closed = await asyncio.wait_for(web_q.get(), 1)
             assert closed["type"] == "widget_close"
-            assert closed["payload"] == {"reason": "replied", "action_id": "yes"}
+            assert closed["payload"] == {
+                "reason": "replied",
+                "action_id": "yes",
+                "values": {"why": "ready"},
+            }
             ibus.remove_secondary(web)
         finally:
             await ibus.stop()

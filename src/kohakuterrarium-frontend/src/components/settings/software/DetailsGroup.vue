@@ -41,6 +41,7 @@ import ServerLogsModal from "@/components/diagnostics/ServerLogsModal.vue"
 import SettingsGroup from "@/components/settings/ui/SettingsGroup.vue"
 import SettingsRow from "@/components/settings/ui/SettingsRow.vue"
 import KButton from "@/components/common/ActionButton.vue"
+import { copyText } from "@/public/chat/clipboard"
 import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({
@@ -94,7 +95,7 @@ const processRows = computed(() => {
 
 async function copyDiagnostics() {
   try {
-    await navigator.clipboard.writeText(JSON.stringify(props.data, null, 2))
+    await copyText(JSON.stringify(props.data, null, 2))
     ElMessage.success(t("about.copied"))
   } catch {
     ElMessage.warning(t("about.copyFailed"))

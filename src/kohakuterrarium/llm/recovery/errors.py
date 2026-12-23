@@ -11,7 +11,11 @@ from email.utils import mktime_tz, parsedate_tz
 from enum import Enum
 from typing import Any
 
-from kohakuterrarium.errors import LLMNotConfiguredError, MediaReferenceError
+from kohakuterrarium.errors import (
+    LLMNotConfiguredError,
+    MediaReferenceError,
+    UnusableResponseError,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -179,11 +183,13 @@ def classify_openai_error(exc: BaseException) -> ErrorClass:
     """Classify SDK and compatible-provider errors without exact class coupling."""
     if isinstance(exc, (LLMNotConfiguredError, MediaReferenceError)):
         return ErrorClass.USER_ERROR
+    if isinstance(exc, UnusableResponseError):
+        return ErrorClass.OVERFLOW if exc.context_overflow else ErrorClass.USER_ERROR
     if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
         return ErrorClass.TRANSIENT
 
     status = getattr(exc, "status_code", None)
-    body = _extract_error_payload(exc)
+    body = error_payload(exc)
     metadata = body.get("metadata")
     # OpenRouter puts the canonical category in ``metadata.error_type``.
     error_type = metadata.get("error_type") if isinstance(metadata, dict) else None
@@ -239,14 +245,14 @@ def classify_openai_error(exc: BaseException) -> ErrorClass:
 
 def provider_error_text(exc: BaseException) -> str:
     """The provider's own refusal text, including a non-JSON response body."""
-    return " ".join(_error_fragments(exc, _extract_error_payload(exc)))
+    return " ".join(_error_fragments(exc, error_payload(exc)))
 
 
 def _contains_any(text: str, needles: tuple[str, ...]) -> bool:
     return any(needle in text for needle in needles)
 
 
-def _extract_error_payload(exc: BaseException) -> dict[str, Any]:
+def error_payload(exc: BaseException) -> dict[str, Any]:
     body = getattr(exc, "body", None)
     if isinstance(body, dict):
         err = body.get("error")

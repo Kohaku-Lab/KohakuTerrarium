@@ -1,0 +1,231 @@
+<template>
+  <div class="h-full flex flex-col min-h-0" data-test="v2-side-file">
+    <div v-if="!bare" class="shrink-0 flex items-center gap-1 px-2 h-9 border-b kt-v2-line text-[11px] text-warm-500">
+      <button v-if="payload.back" class="kt-file-btn" :title="t('side.file.back')" data-test="file-back" @click="ctx.openSide(payload.back.kind, payload.back.payload)"><span class="i-carbon-chevron-left" /></button>
+      <span class="min-w-0 truncate font-mono px-1" dir="rtl" :title="isArtifact ? label : fullPath"
+        ><bdi>{{ label }}</bdi></span
+      >
+      <span v-if="payload.line" class="shrink-0 rounded-full px-1.5 bg-amber/15 text-amber-shadow dark:text-amber-light font-mono text-[10px]" data-test="file-line">{{ lineLabel }}</span>
+      <span class="flex-1" />
+      <button v-if="canToggle" class="kt-file-btn" :class="{ 'text-iolite': source }" :title="source ? t('side.file.preview') : t('side.file.source')" data-test="file-source" @click="toggleSource"><span :class="source ? 'i-carbon-view' : 'i-carbon-code'" /></button>
+      <button class="kt-file-btn" :title="t('side.file.copyPath')" data-test="file-copy" @click="copyPath"><span :class="copied ? 'i-carbon-checkmark text-aquamarine' : 'i-carbon-copy'" /></button>
+      <button v-if="!error || error.code === 'binary'" class="kt-file-btn" :title="t('side.canvas.download')" data-test="file-download" @click="download"><span class="i-carbon-download" /></button>
+      <button v-if="text && !isCompact" class="kt-file-btn" :title="t('side.file.workspace')" data-test="file-workspace" @click="openInWorkspace"><span class="i-carbon-edit" /></button>
+      <button class="kt-file-btn" :title="t('side.file.reload')" data-test="file-reload" @click="load"><span class="i-carbon-renew" :class="{ 'animate-spin': loading }" /></button>
+    </div>
+    <div class="flex-1 min-h-0">
+      <div v-if="error" class="h-full flex flex-col items-center justify-center gap-2 px-6 text-center" role="alert" data-test="file-error">
+        <span class="i-carbon-document-unknown text-2xl text-warm-400" />
+        <span class="text-xs text-warm-600 dark:text-warm-300">{{ fileErrorText(error, tGlobal) }}</span>
+        <span class="text-[11px] text-warm-400 font-mono break-all">{{ readablePath(payload.path) }}</span>
+      </div>
+      <div v-else-if="loading && !text && !url" class="h-full flex items-center justify-center text-xs text-warm-400">{{ tGlobal("chat.file.loading") }}</div>
+      <template v-else-if="view === 'code' && text">
+        <CodeFileView :text="text.content" :language="text.language" :line="payload.line || null" :end-line="payload.endLine || null" :wrap="wrap" />
+      </template>
+      <div v-else-if="view === 'markdown' && text" class="kt-file-markdown h-full overflow-auto px-5 py-4 text-sm text-warm-800 dark:text-warm-200" data-test="file-markdown"><MarkdownRenderer :content="text.content" /></div>
+      <AppFrame v-else-if="view === 'html' && text" :key="text.modified" :html="text.content" :title="name" fill />
+      <template v-else-if="url || kind === 'binary'">
+        <div v-if="kind === 'image'" class="h-full overflow-auto flex p-4 bg-warm-100 dark:bg-warm-950"><img :src="url" :alt="name" class="m-auto rounded shadow-sm cursor-zoom-in" :class="actualSize ? 'max-w-none cursor-zoom-out' : 'max-w-full max-h-full object-contain'" data-test="file-image" @click="actualSize = !actualSize" /></div>
+        <iframe v-else-if="kind === 'pdf' && canShowPdf" :src="pdfUrl" :title="name" class="w-full h-full border-0" data-test="file-pdf" />
+        <div v-else-if="kind === 'video'" class="h-full flex items-center justify-center p-4 bg-warm-100 dark:bg-warm-950"><video :src="url" controls class="max-w-full max-h-full rounded" /></div>
+        <div v-else-if="kind === 'audio'" class="h-full flex items-center justify-center p-4"><audio :src="url" controls /></div>
+        <div v-else class="h-full flex flex-col items-center justify-center gap-3 text-xs text-warm-500">
+          <span>{{ t("side.file.noPreview") }}</span>
+          <button class="h-7 px-3 rounded-md bg-iolite text-white" @click="download">{{ t("side.canvas.download") }}</button>
+        </div>
+      </template>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, ref, watch } from "vue"
+
+import { MarkdownRenderer } from "@kohakuterrarium/chat-ui"
+import AppFrame from "@/components/chat/widgets/app/AppFrame.vue"
+import { readablePath } from "@/components/chat/widgets/ktui/fileSource"
+import { fileKind, hasSource } from "@/components/session-v2/model/files/fileKind"
+import { provideFileMedia, readBeside } from "@/components/session-v2/model/files/workspaceMedia"
+import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
+import { useV2T } from "@/components/session-v2/model/v2Strings"
+import { baseName } from "@/components/session-v2/model/workspace/languageOf"
+import CodeFileView from "@/components/session-v2/side/file/CodeFileView.vue"
+import { useDensity } from "@/composables/useDensity"
+import { copyText } from "@/public/chat/clipboard"
+import { provideFileLinks } from "@/public/chat/fileLinks"
+import { useEditorStore } from "@/stores/editor"
+import { useI18n } from "@/utils/i18n"
+import { fileErrorText, imageUrl, readWorkspaceBlob, readWorkspaceText } from "@/utils/workspaceFiles"
+
+/**
+ * One file named in the conversation, read-only beside the chat. `payload`:
+ * {path, line, endLine, scope: {session, creature}, from, back}. `from` is
+ * the file whose text named it, so the path is tried beside that file first;
+ * `back` is the side view ({kind, payload}) to return to. `bare` leaves out
+ * the toolbar for a page that has its own and drives the exposed actions;
+ * `wrap` breaks long lines of a text.
+ */
+const props = defineProps({
+  payload: { type: Object, required: true },
+  bare: { type: Boolean, default: false },
+  wrap: { type: Boolean, default: false },
+})
+
+const ctx = useSessionV2()
+const t = useV2T()
+const { t: tGlobal } = useI18n()
+const editor = useEditorStore()
+const { isCompact } = useDensity()
+
+const text = ref(null)
+const url = ref("")
+const error = ref(null)
+const loading = ref(false)
+const source = ref(false)
+const actualSize = ref(false)
+const copied = ref(false)
+const foundPath = ref("")
+
+const kind = computed(() => fileKind(props.payload.path))
+const name = computed(() => baseName(props.payload.path))
+const canToggle = computed(() => !error.value && hasSource(props.payload.path))
+const wantsText = computed(() => source.value || ["text", "markdown", "html"].includes(kind.value))
+const view = computed(() => (!source.value && ["markdown", "html"].includes(kind.value) ? kind.value : "code"))
+const shownPath = computed(() => foundPath.value || props.payload.path)
+const label = computed(() => readablePath(shownPath.value))
+const isArtifact = computed(() => label.value !== shownPath.value)
+const fullPath = computed(() => text.value?.path || shownPath.value)
+const lineLabel = computed(() => (props.payload.endLine ? `${props.payload.line}–${props.payload.endLine}` : `${props.payload.line}`))
+const canShowPdf = globalThis.navigator?.pdfViewerEnabled !== false
+const pdfUrl = computed(() => (props.payload.line ? url.value : `${url.value}#view=FitH`))
+
+// The page shows bytes only under a type it chose, so a mislabelled file never becomes a page.
+const BLOB_TYPES = { pdf: "application/pdf" }
+
+let request = null
+
+function dropUrl() {
+  if (url.value) URL.revokeObjectURL(url.value)
+  url.value = ""
+}
+
+const locate = (read) => readBeside(props.payload.from, props.payload.path, read)
+
+async function load() {
+  request?.abort()
+  const mine = new AbortController()
+  request = mine
+  if (kind.value === "binary") return
+  loading.value = true
+  const asText = wantsText.value
+  const { scope } = props.payload
+  const options = { signal: mine.signal, type: BLOB_TYPES[kind.value] || "" }
+  try {
+    const found = await locate((path) => (asText ? readWorkspaceText : readWorkspaceBlob)(scope, path, options))
+    const shown = asText ? "" : await imageUrl(found.value)
+    if (request !== mine) return void URL.revokeObjectURL(shown)
+    dropUrl()
+    text.value = asText ? found.value : null
+    url.value = shown
+    foundPath.value = found.path
+    error.value = null
+  } catch (cause) {
+    if (request !== mine) return
+    dropUrl()
+    text.value = null
+    error.value = cause
+  } finally {
+    if (request === mine) loading.value = false
+  }
+}
+
+watch(
+  () => props.payload,
+  (next, last) => {
+    // A line number means the text itself, not its rendered page.
+    source.value = !!next.line && hasSource(next.path)
+    actualSize.value = false
+    if (last && (last.path !== next.path || last.from !== next.from)) {
+      text.value = null
+      foundPath.value = ""
+      error.value = null
+      loading.value = false
+      dropUrl()
+    }
+    void load()
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => {
+  request?.abort()
+  request = null
+  dropUrl()
+})
+
+function toggleSource() {
+  source.value = !source.value
+  if (wantsText.value ? !text.value : !url.value) void load()
+}
+
+provideFileMedia(
+  () => props.payload.scope,
+  () => shownPath.value,
+)
+provideFileLinks((target) => ctx.openSide("file", { ...target, scope: props.payload.scope, from: shownPath.value, back: { kind: "file", payload: props.payload } }))
+
+async function copyPath() {
+  try {
+    await copyText(fullPath.value)
+  } catch {
+    return
+  }
+  copied.value = true
+  setTimeout(() => (copied.value = false), 1200)
+}
+
+async function download() {
+  try {
+    const { value } = await locate((path) => readWorkspaceBlob(props.payload.scope, path, { type: "application/octet-stream" }))
+    const link = document.createElement("a")
+    link.href = URL.createObjectURL(value)
+    link.download = name.value
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  } catch (cause) {
+    error.value = cause
+  }
+}
+
+defineExpose({ canToggle, source, toggleSource, copyPath, copied, download, load, fullPath, lineLabel, isCode: computed(() => view.value === "code" && !!text.value), canDownload: computed(() => !error.value || error.value.code === "binary") })
+
+function openInWorkspace() {
+  editor.openFile(text.value.path)
+  ctx.setTab("workspace")
+}
+</script>
+
+<style scoped>
+.kt-file-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.5rem;
+  border-radius: 0.25rem;
+}
+.kt-file-btn:hover {
+  background: rgb(120 110 98 / 0.14);
+}
+.kt-file-markdown :deep(.md-content img) {
+  max-width: 100%;
+  max-height: none;
+}
+@media (pointer: coarse) {
+  .kt-file-btn {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+}
+</style>

@@ -6,6 +6,7 @@ import {
   MEDIA_RESOLVER_KEY,
   createBrowserMediaResolver,
   createMarkdownMediaResolver,
+  safeImageUrl,
   useMediaResource,
 } from "./mediaResolver.js"
 
@@ -371,5 +372,22 @@ describe("createMarkdownMediaResolver", () => {
     await flush()
     expect(resolver.resolveImage).toHaveBeenCalledTimes(3)
     expect(second.querySelector("img").getAttribute("src")).toBe("vscode-webview://spool/3")
+  })
+})
+
+describe("safeImageUrl and the file routes", () => {
+  it("drops an image that would make the server open a network share", () => {
+    const share = encodeURIComponent("//evil.test/s/a.png")
+    for (const url of [
+      `/api/files/raw?path=${share}`,
+      `api/files/raw?path=${share}`,
+      `/x/../api/files/raw?path=${share}`,
+      `/api/files/r%61w?path=${share}`,
+      `http://localhost:8001/api/files/raw?path=${share}`,
+      "file:////evil.test/s/a.png",
+    ])
+      expect(safeImageUrl(url), url).toBe("")
+    const local = `/api/files/raw?path=${encodeURIComponent("/tmp/a.png")}`
+    expect(safeImageUrl(local)).toBe(local)
   })
 })

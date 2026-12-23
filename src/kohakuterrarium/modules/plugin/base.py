@@ -40,6 +40,8 @@ logger = get_logger(__name__)
 class PluginBlockError(Exception):
     """Block a tool or sub-agent call and expose the reason as its result."""
 
+    refused = True
+
 
 class PluginLockedError(ValueError):
     """A runtime request tried to disable or reconfigure a locked plugin."""
@@ -372,13 +374,14 @@ class BasePlugin(UIOwnerMixin):
         return False
 
     def options_for_child(
-        self, configured: dict[str, Any], working_dir: str
+        self, configured: dict[str, Any], working_dir: str, *, active: bool
     ) -> dict[str, Any] | None:
         """Options a creature spawned by this plugin's host must run it with.
 
         ``configured`` holds what the child's own config sets for this plugin,
-        ``working_dir`` the absolute directory the child works in. ``None``
-        passes nothing on and leaves the child as its config made it.
+        ``active`` whether that config runs it, ``working_dir`` the absolute
+        directory the child works in. ``None`` passes nothing on and leaves
+        the child as its config made it.
         """
         return None
 

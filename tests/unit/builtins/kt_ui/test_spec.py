@@ -1,6 +1,7 @@
 """kt.ui spec validation, generated JSON schema, scope building."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -11,6 +12,8 @@ from kohakuterrarium.builtins.kt_ui.spec import (
     json_schema,
     validate_spec,
 )
+
+SOURCES = Path(__file__).parents[3] / "fixtures" / "kt_ui_sources.json"
 
 BILL = {
     "title": "Bill {{ people }}",
@@ -134,11 +137,58 @@ class TestErrors:
         assert "message name" in errors["root.children[4].send"]
         assert "unknown name 'ghost'" in errors["root.children[5].value"]
         assert errors["root.children[5].colour"] == "unknown prop for text"
-        assert "same-origin" in errors["root.children[6].src"]
+        assert "path of an image file" in errors["root.children[6].src"]
         assert "'tab' nodes" in errors["root.children[7].children[0]"]
         assert "option" in errors["root.children[8].options[0]"]
         assert "not a key" in errors["root.children[9].set.nope"]
         assert "bad expression" in errors["root.children[10].items"]
+
+    def test_file_sources_are_paths_and_nothing_else(self):
+        sources = json.loads(SOURCES.read_text(encoding="utf-8"))
+        for src in sources["files"]:
+            nodes = [
+                {"type": "image", "src": src},
+                {"type": "gallery", "items": [src, {"src": src}]},
+                {"type": "table", "src": src},
+                {"type": "chart", "kind": "bar", "src": src, "x": "a", "y": ["b"]},
+            ]
+            validate_spec({"root": {"type": "stack", "children": nodes}})
+        for src in sources["refused"]:
+            nodes = [
+                {"type": "image", "src": src},
+                {"type": "gallery", "items": [src]},
+                {"type": "table", "src": src},
+                {"type": "chart", "kind": "bar", "src": src},
+            ]
+            errors = _errors({"root": {"type": "stack", "children": nodes}})
+            assert list(errors) == [
+                "root.children[0].src",
+                "root.children[1].items[0]",
+                "root.children[2].src",
+                "root.children[3].src",
+            ], src
+
+    def test_data_files_replace_rows_and_series(self):
+        nodes = [
+            {"type": "table"},
+            {"type": "chart", "kind": "bar"},
+            {"type": "table", "src": "data:text/csv,a"},
+            {"type": "table", "src": "data/{{ region }}.csv"},
+            {"type": "chart", "kind": "bar", "src": "data/{{ ghost }}.csv"},
+        ]
+        errors = _errors(
+            {
+                "state": {"region": "eu"},
+                "root": {"type": "stack", "children": nodes},
+            }
+        )
+        assert "unknown name 'ghost'" in errors.pop("root.children[4].src")
+        assert errors == {
+            "root.children[0].columns": "is required",
+            "root.children[0].rows": "is required",
+            "root.children[1].series": "is required",
+            "root.children[2].src": "must be the path of a file in the working directory",
+        }
 
     def test_new_component_shapes_have_their_paths(self):
         deep = {"label": "d"}
@@ -201,7 +251,7 @@ class TestErrors:
         errors = _errors(spec)
         assert "http://" in errors["root.children[0].href"]
         assert "http://" in errors["root.children[1].href"]
-        assert "same-origin" in errors["root.children[2].items[0]"]
+        assert "path of an image file" in errors["root.children[2].items[0]"]
         assert "src string" in errors["root.children[2].items[1]"]
         assert "at most 48" in errors["root.children[3].items"]
         assert "1-6 items" in errors["root.children[4].items"]

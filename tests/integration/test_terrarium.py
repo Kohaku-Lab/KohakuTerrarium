@@ -40,6 +40,7 @@ from kohakuterrarium.core.config.types import (
     OutputConfig,
 )
 from kohakuterrarium.core.conversation.continuation import live_branch_path
+from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session.history.replay import (
@@ -49,6 +50,7 @@ from kohakuterrarium.session.history.replay import (
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.occupancy.gate import try_fast
+from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.terrarium.drive.store.migration import _migrate_same_file_drives
 from kohakuterrarium.terrarium.drive.wire import pack_drive_record
 from kohakuterrarium.session.resume.target import resolve_resume_path
@@ -984,6 +986,67 @@ class TestTerrariumIntegration:
         )
         assert deny_ghost.error is not None
 
+        # 10. permgate follows the spawn line: the lead asks before `write`, so
+        # its child and grandchild ask too, each in its own name.
+        lead_agent.plugins.enable("permgate")
+        await lead_agent.plugins.load_pending()
+        lead_agent.plugin_options.set("permgate", {"gated_tools": ["write"]})
+        gated_yaml = tmp_path / "gated.yaml"
+        gated_yaml.write_text(
+            "name: gated\nsystem_prompt: You are gated.\n"
+            "tool_format: bracket\ninput:\n  type: none\n"
+            "output:\n  type: stdout\ntools:\n  - name: write\n"
+            "plugins:\n  - name: permgate\n    options:\n"
+            "      gated_tools: [bash]\n      allowlist: [write]\n",
+            encoding="utf-8",
+        )
+
+        async def asked_by(creature_id):
+            while True:
+                infos = {c.creature_id: c for c in await service.list_creatures()}
+                if infos[creature_id].turn["state"] == "waiting":
+                    return infos[creature_id].name
+                await asyncio.sleep(0.01)
+
+        kid = await GroupAddNodeTool()._execute(
+            {"config_path": str(gated_yaml), "name": "kid"}, context=ctx
+        )
+        assert kid.error is None, kid.error
+        kid_id = json.loads(kid.output)["creature_id"]
+        grandkid = await GroupSpawnChildTool()._execute(
+            {"config_ref": str(gated_yaml), "name": "grandkid"},
+            context=_ctx_for(service, kid_id),
+        )
+        assert grandkid.error is None, grandkid.error
+        grandkid_id = json.loads(grandkid.output)["creature_id"]
+        for creature_id, name, answer in (
+            (kid_id, "kid", "deny"),
+            (grandkid_id, "grandkid", "allow_once"),
+        ):
+            agent = engine.get_creature(creature_id).agent
+            target = tmp_path / f"{name}.txt"
+            agent.llm.script = [
+                ScriptEntry(f"[/write]\n@@path={target}\nhello\n[write/]"),
+                ScriptEntry("done"),
+            ]
+            agent.llm.call_count = 0
+            turn = asyncio.create_task(
+                engine.get_creature(creature_id).inject_input("write it")
+            )
+            assert await asyncio.wait_for(asked_by(creature_id), timeout=5) == name
+            assert not target.exists()
+            # Somebody watches the lead's page, so the question can be answered.
+            assert agent.output_router.attended is True
+            (question,) = agent.output_router.widgets.pending_replies
+            agent.output_router.submit_reply(
+                UIReply(event_id=question, action_id=answer)
+            )
+            await asyncio.wait_for(turn, timeout=5)
+            assert target.exists() is (answer == "allow_once")
+            saved = agent.session_store.state[f"{agent.config.name}:plugin_options"]
+            assert saved["permgate"]["gated_tools"] == ["bash", "write"]
+            assert saved["permgate"]["allowlist"] == []
+
         await service.shutdown()
 
     async def test_auto_split_on_bridge_removal_then_auto_merge(
@@ -1061,6 +1124,28 @@ class TestTerrariumIntegration:
                 **stamp,
             )
 
+        # Each side keeps the pearls of the creatures it holds.
+        for name in ("alice", "carol"):
+            artifact = f"canvas_images/{name}/a.png"
+            store.write_artifact(artifact, name.encode())
+            pearl = new_version(
+                f"i_{name}",
+                "image",
+                f"{name}.png",
+                artifact,
+                media_type="image/png",
+            )
+            store.append_event(name, "pearl_version", pearl, **stamp)
+
+        async def assert_pearl_kept(name):
+            (pearl,) = (await service.list_pearls(name))["pearls"]
+            assert pearl["pearl_id"] == f"i_{name}"
+            (version,) = pearl["versions"]
+            found = await service.read_pearl_content(
+                name, pearl_id=pearl["pearl_id"], version_id=version["version_id"]
+            )
+            assert found["content"] == name.encode()
+
         def assert_canonical_replay(current_store, name, after=False):
             raw = current_store.get_events(name)
             starts = [
@@ -1095,6 +1180,8 @@ class TestTerrariumIntegration:
         alice_info = await service.get_creature_info("alice")
         carol_info = await service.get_creature_info("carol")
         assert alice_info.graph_id != carol_info.graph_id
+        await assert_pearl_kept("alice")
+        await assert_pearl_kept("carol")
         # Each surviving component got its OWN environment object: one
         # keeps the original graph_id + env, the other is fresh.
         env_alice = engine._environments[alice_info.graph_id]
@@ -1164,6 +1251,7 @@ class TestTerrariumIntegration:
         assert merged_store.meta["format_version"] == FORMAT_VERSION
         for name in ("alice", "carol"):
             assert_canonical_replay(merged_store, name, after=True)
+            await assert_pearl_kept(name)
 
         # --- AUTO-SPLIT via disconnect (the other split trigger) -------
         # The merged graph has exactly one channel (``reunite``) joining

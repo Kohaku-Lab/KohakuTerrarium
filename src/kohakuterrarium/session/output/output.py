@@ -8,7 +8,9 @@ The synchronous hooks keep their signatures for producers that cannot await.
 """
 
 import asyncio
+import itertools
 import threading
+import time
 from concurrent.futures import Future
 from typing import Any, Callable
 
@@ -34,6 +36,10 @@ from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 
 logger = get_logger(__name__)
+
+# Shared by every session output and started from the clock, so the numbers of a
+# replacement output or a restarted process keep going upwards.
+_POSITIONS = itertools.count(time.time_ns() // 1000)
 
 
 class SessionOutput(
@@ -72,6 +78,8 @@ class SessionOutput(
         )
         self._recovered_open_text: bool = False
         self._chunk_seq: int = 0
+        # Number of the latest routed output handled here; see ``live_tail``.
+        self.position: int = 0
         # Ids of display-only widgets whose updates and close are not recorded.
         self._unrecorded_widgets: dict[str, None] = {}
         # Retain tasks for child runs that lack SubAgentManager persistence.
@@ -121,6 +129,7 @@ class SessionOutput(
         A routed non-text event defines a segment boundary, so buffered text
         must be persisted first to preserve event order.
         """
+        self.position = next(_POSITIONS)
         if event_type == "processing_start":
             self._checkpoint_turn_ok = True
         elif event_type in {"processing_error", "activity:interrupt"}:
@@ -258,12 +267,28 @@ class SessionOutput(
         """
         self._recover_open_text()
         if chunk:
+            self.position = next(_POSITIONS)
             self._run.touch()
             self._open_text.append(chunk)
 
     def open_text(self) -> str:
         """Streamed text of the segment still being written, not yet an event."""
         return self._open_text.peek()
+
+    def live_tail(self) -> dict[str, Any]:
+        """What a log read queued now leaves out: the text still being written.
+
+        ``position`` is the latest output the log and that text cover. Live
+        frames carry the same numbering, so a viewer that joins a log read to
+        its stream shows only the frames after it.
+        """
+        turn_index, branch_id = self._current_turn_branch()
+        return {
+            "position": self.position,
+            "text": self.open_text(),
+            "turn_index": turn_index,
+            "branch_id": branch_id,
+        }
 
     def _recover_open_text(self) -> None:
         """Flush a segment orphaned by a crashed process, exactly once.
@@ -581,6 +606,7 @@ class SessionOutput(
             )
 
     def on_activity(self, activity_type: str, detail: str) -> None:
+        self.position = next(_POSITIONS)
         if not self._capture_activity:
             return
         name, info = _parse_detail(detail)
@@ -615,6 +641,7 @@ class SessionOutput(
     def on_activity_with_metadata(
         self, activity_type: str, detail: str, metadata: dict
     ) -> None:
+        self.position = next(_POSITIONS)
         if not self._capture_activity:
             return
         name, info = _parse_detail(detail)
@@ -659,6 +686,7 @@ class SessionOutput(
                 # Replay batches are consumed by readers, not persisted again.
                 pass
             case _:
+                self.position = next(_POSITIONS)
                 if not self._capture_activity:
                     return
                 detail = event.content if isinstance(event.content, str) else ""

@@ -3,7 +3,7 @@
     <button type="button" class="text-[11px] text-warm-500 hover:text-iolite inline-flex items-center gap-1 self-start" @click="collapsed = !collapsed">
       <span :class="collapsed ? 'i-carbon-chevron-right' : 'i-carbon-chevron-down'" />
       {{ label }}
-      <span v-if="error" class="text-coral">· invalid</span>
+      <span v-if="error" class="text-coral">· {{ t("edit.invalid") }}</span>
     </button>
     <textarea v-if="!collapsed" class="input-field !text-[11px] font-mono" :class="{ 'border-coral': error }" rows="3" :value="modelValue" @input="onInput" />
   </div>
@@ -11,6 +11,8 @@
 
 <script setup>
 import { ref, watch } from "vue"
+
+import { useDriveText } from "@/composables/useDriveText"
 
 const props = defineProps({
   modelValue: { type: String, default: "{}" },
@@ -20,6 +22,7 @@ const props = defineProps({
 
 const emit = defineEmits(["update:modelValue", "error"])
 
+const { t } = useDriveText()
 const collapsed = ref(props.collapsedByDefault)
 const error = ref("")
 
@@ -40,7 +43,7 @@ function validate(text) {
     if (text != null && text.trim() !== "") JSON.parse(text)
     error.value = ""
   } catch {
-    error.value = `${props.label}: invalid JSON`
+    error.value = t("edit.invalidJson", { label: props.label })
   }
   emit("error", error.value)
 }

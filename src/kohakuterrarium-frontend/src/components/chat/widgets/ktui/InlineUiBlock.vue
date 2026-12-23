@@ -17,7 +17,7 @@
     </div>
     <template v-else-if="good">
       <div v-if="page && canOpenCanvas" class="kt-inline-ui-actions">
-        <el-button size="small" link type="primary" data-test="inline-ui-open-canvas" @click="openCanvas">Open in canvas</el-button>
+        <el-button size="small" link type="primary" data-test="inline-ui-open-canvas" @click="openCanvas">{{ t("chat.openInCanvas") }}</el-button>
       </div>
       <div v-if="skippedNote" class="text-[11px] text-amber px-1" data-test="inline-ui-skipped">Some parts of this UI block were skipped: {{ skippedNote }}</div>
       <UiTree :widget="widget" :host="host" />
@@ -34,13 +34,12 @@ import { ElButton } from "element-plus"
 import { MarkupError, convertMarkup } from "./markup.js"
 import UiTree from "./UiTree.vue"
 import { repairSpec } from "./repair.js"
-import { getActivePinia } from "pinia"
-import { translate, useI18n } from "@/utils/i18n"
+import { useSharedT } from "@/utils/i18n/sharedT"
 import { shareSpec } from "./shareSpec.js"
 
 const MAX_SHOWN_ERRORS = 3
 
-const t = getActivePinia() ? useI18n().t : (key, args) => translate("en", key, args)
+const t = useSharedT()
 
 const props = defineProps({
   source: { type: String, required: true },

@@ -102,7 +102,7 @@ describe("kt.ui renderer", () => {
     expect(wrapper.find('[data-test="ktui-chart"]').attributes("data-kind")).toBe("bar")
     expect(wrapper.findAll("rect.ktui-chart-mark")).toHaveLength(2)
     expect(wrapper.find("img").exists()).toBe(false)
-    expect(wrapper.text()).toContain("image not shown: remote")
+    expect(wrapper.text()).toContain("remote: Only an image inside the working directory")
   })
 
   it("starts from the saved widget state and follows later state updates", async () => {

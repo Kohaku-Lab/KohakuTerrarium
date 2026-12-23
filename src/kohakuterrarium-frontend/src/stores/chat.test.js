@@ -2201,6 +2201,40 @@ describe("chat store — interrupted task handling", () => {
     expect(chat.runningJobs.job_1).toBeUndefined()
   })
 
+  it.each([
+    ["text output", "3 passed\n1 failed", "Error: exit 2\n3 passed\n1 failed"],
+    ["no output", "", "exit 2"],
+    ["output that says it already", "[bash] FAILED: exit 2", "[bash] FAILED: exit 2"],
+    [
+      "output in parts",
+      [{ type: "text", text: "1 failed" }],
+      [
+        { type: "text", text: "Error: exit 2" },
+        { type: "text", text: "1 failed" },
+      ],
+    ],
+  ])("a failed tool shows its error with %s, live and from history", (_case, output, shown) => {
+    const chat = useChatStore()
+    chat.messagesByTab = { main: [{ id: "m1", role: "assistant", parts: [] }] }
+    const failed = { name: "bash", job_id: "job_1", error: "exit 2" }
+    const activity = { ...failed, activity_type: "tool_error", result: output }
+    chat._handleActivity("main", activity)
+    const live = chat._findToolPart("main", chat.messagesByTab.main, "bash", "job_1")
+    expect(live.status).toBe("error")
+    expect(live.result).toEqual(shown)
+
+    const start = { type: "processing_start" }
+    const call = { type: "tool_call", name: "bash", call_id: "job_1", args: {} }
+    const saved = { type: "tool_result", name: "bash", call_id: "job_1", error: "exit 2", output }
+    const stored = _replayEvents([], [start, call, saved]).messages[0].parts[0]
+    expect(stored.status).toBe("error")
+    expect(stored.result).toEqual(shown)
+
+    const begun = { type: "activity", ...failed, error: undefined, activity_type: "tool_start" }
+    const replayed = _replayEvents([], [start, begun, { type: "activity", ...activity }])
+    expect(replayed.messages[0].parts[0].result).toEqual(shown)
+  })
+
   it("tool_done mutates the reactive part the UI renders (index holds the proxy)", () => {
     const chat = useChatStore()
     chat.messagesByTab = { main: [{ id: "m1", role: "assistant", parts: [] }] }
@@ -7233,28 +7267,30 @@ describe("chat store — drive-turn transcript marker", () => {
     expect(marker.driveId).toBe("goal-abc")
   })
 
-  it("history replay renders the persisted drive_turn activity the same way", () => {
-    const events = [
-      { type: "processing_start" },
-      {
-        type: "activity",
-        activity_type: "drive_turn",
-        drive_id: "goal-abc",
-        drive_kind: "goal",
-        delivery_reason: "activated",
-        objective: "ship the release",
-      },
-      { type: "text", content: "working on it" },
-      { type: "processing_end" },
-    ]
-    const { messages: replayed } = _replayEvents([], events)
-    const marker = replayed.find((m) => m.role === "trigger")
-    expect(marker).toBeTruthy()
-    expect(marker.content).toBe("drive turn: goal goal-abc (activated)")
-    expect(marker.triggerContent).toBe("ship the release")
-    // The marker sits right after the turn shell processing_start opens.
-    expect(replayed.indexOf(marker)).toBe(1)
-  })
+  it.each([{ type: "activity", activity_type: "drive_turn" }, { type: "activity:drive_turn" }])(
+    "history replay renders the persisted $type of a drive turn the same way",
+    (stored) => {
+      const events = [
+        { type: "processing_start" },
+        {
+          ...stored,
+          drive_id: "goal-abc",
+          drive_kind: "goal",
+          delivery_reason: "activated",
+          objective: "ship the release",
+        },
+        { type: "text", content: "working on it" },
+        { type: "processing_end" },
+      ]
+      const { messages: replayed } = _replayEvents([], events)
+      const marker = replayed.find((m) => m.role === "trigger")
+      expect(marker).toBeTruthy()
+      expect(marker.content).toBe("drive turn: goal goal-abc (activated)")
+      expect(marker.triggerContent).toBe("ship the release")
+      // The marker sits right after the turn shell processing_start opens.
+      expect(replayed.indexOf(marker)).toBe(1)
+    },
+  )
 })
 
 describe("chat store — attention edge summaries", () => {

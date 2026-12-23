@@ -8,7 +8,7 @@ documents live in memory and the spec carries the HTML inline.
 
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from kohakuterrarium.core.tools.output import artifact_served_url
@@ -37,6 +37,11 @@ class AppDocument:
 
 def digest(html: str) -> str:
     return hashlib.sha256(html.encode("utf-8")).hexdigest()
+
+
+def document_path(sha256: str) -> str:
+    """Where a document lives inside the session's artifacts."""
+    return f"apps/docs/{sha256}.html"
 
 
 def apply_patch(html: str, edits: Any) -> str:
@@ -74,7 +79,7 @@ class AppDocumentStore:
         """Store a document version (content-addressed); return it with its URL."""
         sha = digest(html)
         if store is not None and hasattr(store, "write_artifact"):
-            rel = f"apps/docs/{sha}.html"
+            rel = document_path(sha)
             try:
                 path = store.write_artifact(rel, html.encode("utf-8"))
                 url = artifact_served_url(store, rel, path)
@@ -96,25 +101,44 @@ class AppDocumentStore:
             )
         except Exception as e:
             logger.warning("App index not stored", error=str(e))
+            self._memory[widget_id] = replace(doc, url="")
 
     def load(self, widget_id: str, store: Any) -> AppDocument | None:
-        """The current document of ``widget_id``, from memory or the session store."""
-        if widget_id in self._memory:
-            return self._memory[widget_id]
+        """The current document of ``widget_id``: the session's, or the one in memory."""
+        held = self._memory.get(widget_id)
+        if held is not None and not held.url:
+            return held
         base = getattr(store, "artifacts_dir", None) if store is not None else None
         if base is None:
-            return None
+            return held
         try:
-            index = json.loads((base / f"apps/widgets/{widget_id}.json").read_text())
+            path = base / f"apps/widgets/{widget_id}.json"
+            index = json.loads(path.read_text(encoding="utf-8"))
             sha = str(index["sha256"])
-            rel = f"apps/docs/{sha}.html"
+            if held is not None and (held.sha256, held.data) == (
+                sha,
+                index.get("data"),
+            ):
+                return held
+            rel = document_path(sha)
             html = (base / rel).read_text(encoding="utf-8")
         except (OSError, ValueError, KeyError, TypeError):
-            return None
+            return held
         url = artifact_served_url(store, rel, base / rel)
         doc = AppDocument(html=html, sha256=sha, url=url, data=index.get("data"))
         self._memory[widget_id] = doc
         return doc
+
+
+def recorded_document(version: dict[str, Any], store: Any) -> AppDocument:
+    """The document a recorded pearl version holds."""
+    rel = version["artifact"]
+    path = store.artifacts_dir / rel
+    html = path.read_bytes().decode("utf-8")
+    url = artifact_served_url(store, rel, path)
+    return AppDocument(
+        html=html, sha256=digest(html), url=url, data=version.get("data")
+    )
 
 
 def app_spec(doc: AppDocument, hosts: tuple[str, ...]) -> dict[str, Any]:

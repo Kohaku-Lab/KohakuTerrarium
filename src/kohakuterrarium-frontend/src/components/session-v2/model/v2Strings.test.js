@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { LOCALES, V2_STRINGS, translate } from "./v2Strings"
+import { V2_STRINGS, translate } from "./v2Strings"
+import { SUPPORTED_LOCALES } from "@/stores/locale"
 
 const SOURCES = Object.entries({
   ...import.meta.glob("../**/*.{vue,js}", { query: "?raw", import: "default", eager: true }),
@@ -48,7 +49,7 @@ const CALLED = SOURCES.flatMap(({ path, text }) =>
 describe("v2 strings", () => {
   it("has every English key in each locale", () => {
     const keys = Object.keys(V2_STRINGS.en)
-    for (const locale of LOCALES.filter((l) => l !== "en"))
+    for (const locale of SUPPORTED_LOCALES.filter((l) => l !== "en"))
       expect(
         keys.filter((k) => !V2_STRINGS[locale][k]),
         locale,
@@ -56,7 +57,7 @@ describe("v2 strings", () => {
   })
 
   it("has no locale-only keys and the same placeholders in every locale", () => {
-    for (const locale of LOCALES.filter((l) => l !== "en")) {
+    for (const locale of SUPPORTED_LOCALES.filter((l) => l !== "en")) {
       expect(
         Object.keys(V2_STRINGS[locale]).filter((k) => !(k in V2_STRINGS.en)),
         locale,
@@ -82,7 +83,7 @@ describe("v2 strings", () => {
   })
 
   it("falls back to English, then to the key, and fills placeholders", () => {
-    expect(translate("ja", "tab.chat")).toBe("Chat")
+    expect(translate("fr", "tab.chat")).toBe("Chat")
     expect(translate("zh-TW", "tab.chat")).toBe("聊天")
     expect(translate("en", "no.such.key")).toBe("no.such.key")
     expect(translate("en", "hero.title", { name: "root" })).toBe("What should root work on?")

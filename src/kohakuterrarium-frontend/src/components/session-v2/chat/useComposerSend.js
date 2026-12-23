@@ -12,6 +12,10 @@
 import { ElMessage, ElMessageBox } from "element-plus"
 import { computed, nextTick, ref, watch } from "vue"
 
+import {
+  attachmentErrorText,
+  namePastedFile,
+} from "@/components/session-v2/chat/composerAttachments"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useSideConversation } from "@/composables/useSideConversation"
 import { useSlashCommandCompletion } from "@/composables/useSlashCommandCompletion"
@@ -19,7 +23,7 @@ import { _parseSlashCommand } from "@/stores/chat"
 import { runsAsCommand } from "@/stores/chatCommandResults"
 import { useConversationsStore } from "@/stores/conversations"
 import { terrariumAPI } from "@/utils/api"
-import { buildMessageParts, formatBytes } from "@/utils/chatAttachments"
+import { buildMessageParts } from "@/utils/chatAttachments"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 import { useI18n } from "@/utils/i18n"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/utils/projectMove"
@@ -75,6 +79,7 @@ export function useComposerSend({
     return t("chat.messagePlaceholder")
   })
   const labels = computed(() => ({
+    attach: t("touch.attach.title"),
     attachFile: t("chat.attachFile"),
     attachImage: t("chat.attachImage"),
     clear: t("chat.clearContext"),
@@ -91,36 +96,7 @@ export function useComposerSend({
     chat.markSlashTarget(tabKey.value, null)
   }
 
-  function onAttachmentError(error) {
-    if (error.code === "too-large")
-      ElMessage.error(
-        t("chat.attachmentTooLarge", {
-          name: error.name,
-          size: formatBytes(error.size),
-          limit: formatBytes(error.limit),
-        }),
-      )
-    else if (error.code === "not-image")
-      ElMessage.error(t("chat.attachmentNotImage", { name: error.name }))
-    else ElMessage.error(error.error?.message || String(error.error || error.code))
-  }
-
-  // Pasted clipboard blobs arrive as "image.png" / "blob"; give them a timestamped name.
-  function transformAttachment(file, kind, source) {
-    if (source !== "paste" || (file.name && file.name !== "image.png" && file.name !== "blob"))
-      return file
-    const k = kind || ((file.type || "").startsWith("image/") ? "image" : "file")
-    const ts = new Date().toISOString().replace(/[:.]/g, "-").replace(/T/, "_").replace(/Z$/, "")
-    const ext = (file.type.split("/")[1] || (k === "image" ? "png" : "bin")).split("+")[0]
-    try {
-      return new File([file], `${k === "image" ? "pasted-image" : "pasted-file"}-${ts}.${ext}`, {
-        type: file.type,
-        lastModified: file.lastModified,
-      })
-    } catch {
-      return file
-    }
-  }
+  const onAttachmentError = (error) => ElMessage.error(attachmentErrorText(error, t))
 
   const sessionTarget = () => chat._instanceGraphId || chat._instanceId
 
@@ -209,7 +185,6 @@ export function useComposerSend({
         chat._instanceGraphId === graphId
       const sameComposer = () =>
         sameSession() &&
-        chat.activeTab === sendTab &&
         tabKey.value === sendTab &&
         inputText.value === sendText &&
         attachments.value.length === sendAttachments.length &&
@@ -273,7 +248,7 @@ export function useComposerSend({
           clearOwnedSlashTarget()
           return
         }
-        const pending = chat.send(parts)
+        const pending = chat.send(parts, { tab: sendTab })
         let outcome = viaHttp ? null : await pending
         if (composerRevision.value === revision && sameComposer()) {
           clearedDraft = true
@@ -301,7 +276,6 @@ export function useComposerSend({
             if (
               clearedDraft &&
               composerRevision.value === revision &&
-              chat.activeTab === sendTab &&
               tabKey.value === sendTab &&
               !inputText.value &&
               !attachments.value.length
@@ -387,6 +361,6 @@ export function useComposerSend({
     onInputChanged,
     onAttachmentsChanged: () => (composerRevision.value += 1),
     onAttachmentError,
-    transformAttachment,
+    transformAttachment: namePastedFile,
   }
 }

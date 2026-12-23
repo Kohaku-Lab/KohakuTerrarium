@@ -15,12 +15,13 @@
   </span>
   <div v-else-if="type === 'gallery'" class="ktui-gallery" :style="{ gridTemplateColumns: `repeat(${galleryColumns}, minmax(0, 1fr))` }" data-test="ktui-gallery">
     <figure v-for="(img, i) in galleryItems" :key="i" class="ktui-gallery-item">
-      <button v-if="img.src" type="button" class="ktui-gallery-open" :title="img.caption || img.alt" @click="zoomed = img"><img :src="img.src" :alt="img.alt" loading="lazy" /></button>
-      <div v-else class="ktui-note">{{ img.alt || "image not shown" }}</div>
+      <UiImage v-slot="{ url }" :src="img.src" :alt="img.alt">
+        <button type="button" class="ktui-gallery-open" :title="img.caption || img.alt" @click="zoomed = { ...img, url }"><img :src="url" :alt="img.alt" loading="lazy" /></button>
+      </UiImage>
       <figcaption v-if="img.caption">{{ img.caption }}</figcaption>
     </figure>
     <div v-if="zoomed" class="ktui-gallery-zoom" role="dialog" :aria-label="zoomed.caption || zoomed.alt" data-test="ktui-gallery-zoom" @click="zoomed = null">
-      <img :src="zoomed.src" :alt="zoomed.alt" />
+      <img :src="zoomed.url" :alt="zoomed.alt" />
       <button type="button" class="ktui-gallery-close" :title="t('chat.inlineUi.closeImage')"><span class="i-carbon-close" /></button>
     </div>
   </div>
@@ -78,15 +79,19 @@ let instances = 0
 import { getActivePinia } from "pinia"
 import { computed, ref } from "vue"
 import { ElButton, ElMessageBox } from "element-plus"
-import katex from "katex"
+// The same file markdown math uses, so one copy is loaded.
+import katex from "katex/dist/katex.js"
 
 import { translate, useI18n } from "@/utils/i18n"
 
 import AppFrame from "../app/AppFrame.vue"
+import { copyText } from "../../../../public/chat/clipboard.js"
 import { findWidgetRenderer } from "../../../../ext/widgets.js"
+import { BUILTIN_KEY } from "../builtin.js"
 import { useKtUi } from "./context.js"
 import { toDisplay, truthy } from "./expr.js"
-import { normalizeOptions, resolve, resolveText, safeImageSrc } from "./runtime.js"
+import { normalizeOptions, resolve, resolveText } from "./runtime.js"
+import UiImage from "./UiImage.vue"
 import UiTimer from "./UiTimer.vue"
 
 const ICON_CLASSES = {
@@ -141,7 +146,10 @@ const type = computed(() => props.node.type)
 const ui = computed(() => ctx.uiState?.(props.path) || {})
 const streaming = computed(() => ctx.streaming === true)
 // The host's ``kt.app`` renderer draws the frame, so a host without app frames shows its stand-in.
-const appFrame = computed(() => findWidgetRenderer("kt.app")?.component || AppFrame)
+const appFrame = computed(() => {
+  const entry = findWidgetRenderer("kt.app")
+  return !entry || entry.key === BUILTIN_KEY ? AppFrame : entry.component
+})
 const htmlSource = computed(() => (typeof props.node.source === "string" ? props.node.source : ""))
 const fixedHeight = computed(() => num(props.node.height, null))
 const mathDisplay = computed(() => flagValue(props.node.display))
@@ -154,7 +162,7 @@ const galleryColumns = computed(() => Math.min(6, Math.max(1, Math.round(num(pro
 const galleryItems = computed(() =>
   listOf(props.node.items).map((item) => {
     const raw = item && typeof item === "object" ? item : { src: item }
-    return { src: safeImageSrc(valueOf(raw.src)), alt: shown(raw.alt ?? ""), caption: shown(raw.caption ?? "") }
+    return { src: valueOf(raw.src), alt: shown(raw.alt ?? ""), caption: shown(raw.caption ?? "") }
   }),
 )
 const compareItems = computed(() =>
@@ -230,16 +238,10 @@ async function openLink() {
 }
 
 async function copy() {
-  const value = copyValue.value
   try {
-    await globalThis.navigator.clipboard.writeText(value)
+    await copyText(copyValue.value)
   } catch {
-    const area = document.createElement("textarea")
-    area.value = value
-    document.body.appendChild(area)
-    area.select()
-    document.execCommand?.("copy")
-    area.remove()
+    return
   }
   copied.value = true
   setTimeout(() => (copied.value = false), COPIED_MS)

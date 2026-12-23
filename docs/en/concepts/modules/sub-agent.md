@@ -54,17 +54,16 @@ A sub-agent is a creature config + a parent registry. When spawned:
 - its result is delivered as a `subagent_output` event on the parent,
   or streamed directly to the user if `output_to: external`.
 
-Three flavours matter:
+Two flavours matter:
 
 - **One-shot** (default): spawned, runs to completion, returns once.
 - **Output sub-agent** (`output_to: external`): its text streams to
   the parent's `OutputRouter` in parallel with (or instead of) the
   controller's text. Think: the controller silently orchestrates; the
   sub-agent is what the user reads.
-- **Interactive** (`interactive: true`): persists across turns,
-  receives context updates, can be fed new prompts. Useful for
-  specialists that benefit from conversation continuity (a running
-  reviewer, a persistent planner).
+
+Either kind takes messages while it runs: the web UI's sub-agent panel sends
+them, and the sub-agent reads them before its next model call.
 
 ## How we implement it
 
@@ -96,8 +95,6 @@ are skipped rather than preventing startup.
   `response` sub-agent. The controller does not emit text; only the
   sub-agent's reply reaches the user. This is how most kt-biome
   chat-style creatures work.
-- **Persistent specialist.** An `interactive: true` reviewer that sees
-  every turn and speaks only when it has something to say.
 - **Vertical-inside-horizontal.** A terrarium creature that itself
   uses sub-agents, mixing axes of multi-agent.
 

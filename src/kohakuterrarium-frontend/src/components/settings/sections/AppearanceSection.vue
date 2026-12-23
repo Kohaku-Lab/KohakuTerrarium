@@ -10,6 +10,9 @@
             <el-option v-for="option in localeOptions" :key="option.value" :label="option.label" :value="option.value" />
           </el-select>
         </SettingsRow>
+        <SettingsRow data-test="settings-layout" :title="t('density.layout')" :hint="t('density.layoutHint')">
+          <el-segmented :model-value="layout" :options="layoutOptions" size="small" @change="setOverride" />
+        </SettingsRow>
         <SettingsRow data-test="settings-ui-version" :title="v2t('settings.interface')" :hint="v2t('settings.interfaceHint')">
           <el-segmented :model-value="uiVersion" :options="uiVersionOptions" size="small" @change="setUiVersion" />
         </SettingsRow>
@@ -51,10 +54,13 @@ const theme = useThemeStore()
 const localeStore = useLocaleStore()
 const { t } = useI18n()
 const v2t = useV2T()
-const { isCompact } = useDensity()
+const { isCompact, override, setOverride } = useDensity()
 const { uiVersion, setUiVersion } = useUiVersion()
 
 const localeOptions = SUPPORTED_LOCALES.map((value) => ({ value, label: LOCALE_DISPLAY_NAMES[value] || value }))
+const LAYOUTS = ["auto", "compact", "desktop"]
+const layoutOptions = computed(() => LAYOUTS.map((value) => ({ value, label: t(`density.${value}`) })))
+const layout = computed(() => (LAYOUTS.includes(override.value) ? override.value : "desktop"))
 const uiVersionOptions = computed(() => UI_VERSIONS.map((value) => ({ value, label: v2t(`settings.interface.${value}`) })))
 const readingSizeOptions = computed(() => READING_SIZES.map((value) => ({ value, label: t(`settings.prefs.readingSize.${value}`) })))
 

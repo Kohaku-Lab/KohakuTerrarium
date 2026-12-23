@@ -10,11 +10,11 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
-import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
 import { useSessionDeleteStore } from "@/stores/sessionDelete"
 import { useTabsStore } from "@/stores/tabs"
 import { statsAPI } from "@/utils/api"
 import { useI18n } from "@/utils/i18n"
+import { createChangePoller } from "@/utils/serverChanges/poller"
 
 /**
  * The lab's numbers in one quiet line: saved sessions, disk, model p95 and
@@ -39,8 +39,10 @@ function loadDisk() {
 async function loadMetrics() {
   try {
     metrics.value = await statsAPI.metrics()
+    return true
   } catch {
-    /* keep the last numbers */
+    // Keep the last numbers and ask again.
+    return false
   }
 }
 
@@ -74,7 +76,7 @@ watch(
 onMounted(() => {
   loadDisk()
   loadMetrics()
-  timer = createVisibilityInterval(() => loadMetrics(), METRICS_MS)
+  timer = createChangePoller("metrics", () => loadMetrics(), METRICS_MS)
   timer.start()
 })
 onBeforeUnmount(() => timer?.stop())

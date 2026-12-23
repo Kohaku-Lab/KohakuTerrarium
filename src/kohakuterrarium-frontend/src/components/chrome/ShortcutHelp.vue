@@ -19,15 +19,30 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from "vue"
 
+import { useUiVersion } from "@/components/session-v2/model/useUiVersion"
+import { usePaletteStore } from "@/stores/palette"
 import { useI18n } from "@/utils/i18n"
 
+/** The keys that work on this page now, opened with "?". */
 const { t } = useI18n()
+const { isV2 } = useUiVersion()
+const palette = usePaletteStore()
 const open = ref(false)
 
 // Cmd on Mac, Ctrl elsewhere. Shown as the keycap label.
 const mod = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"
 
-const groups = computed(() => [
+/** The commands of the palette that have a key: those of the session on screen, and those of extensions. */
+const commandGroups = computed(() => {
+  const rows = (prefix) => palette.commands.filter((c) => c.shortcut && c.id.startsWith(prefix)).map((c) => ({ desc: c.label, keys: c.shortcut.split("+").map((key) => (key === "Ctrl" || key === "Meta" ? mod : key)) }))
+  return [
+    { label: t("shortcuts.session"), rows: rows("session:") },
+    { label: t("shortcuts.extensions"), rows: rows("ext:") },
+  ].filter((group) => group.rows.length)
+})
+
+const groups = computed(() => allGroups.value.filter((group) => !group.v1 || !isV2.value))
+const allGroups = computed(() => [
   {
     label: t("shortcuts.global"),
     rows: [
@@ -35,8 +50,10 @@ const groups = computed(() => [
       { desc: t("shortcuts.help"), keys: ["?"] },
     ],
   },
+  ...commandGroups.value,
   {
     label: t("shortcuts.layout"),
+    v1: true,
     rows: [
       { desc: t("shortcuts.preset", { n: 1 }), keys: [mod, "1"] },
       { desc: t("shortcuts.preset", { n: 2 }), keys: [mod, "2"] },

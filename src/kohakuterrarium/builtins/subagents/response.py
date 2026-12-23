@@ -26,21 +26,6 @@ RESPONSE_CONFIG = SubAgentConfig(
     system_prompt=RESPONSE_SYSTEM_PROMPT,
     can_modify=False,
     stateless=True,
-    interactive=False,
-    output_to=OutputTarget.EXTERNAL,
-    default_plugins=["auto-compact"],
-    plugins=[{"name": "budget", "options": dict(_BUDGET_PLUGIN_OPTS)}],
-    model="subagent-default",
-)
-
-INTERACTIVE_RESPONSE_CONFIG = SubAgentConfig(
-    name="response_interactive",
-    description="Interactive response agent (stays alive)",
-    tools=["read"],
-    system_prompt=RESPONSE_SYSTEM_PROMPT,
-    can_modify=False,
-    stateless=False,
-    interactive=True,
     output_to=OutputTarget.EXTERNAL,
     default_plugins=["auto-compact"],
     plugins=[{"name": "budget", "options": dict(_BUDGET_PLUGIN_OPTS)}],

@@ -4,7 +4,8 @@
  *
  * A subset of ``kohakuterrarium/builtins/kt_ui/spec.py``: known components and
  * props, required props, enum choices, ``bind`` targets and expression syntax
- * with known names. Returns ``[path, message]`` pairs; empty means drawable.
+ * with known names. A bad file or image ``src`` is left to the component, which
+ * says so in its place. Returns ``[path, message]`` pairs; empty means drawable.
  */
 
 import { freeNames, parse } from "./expr.js"
@@ -47,9 +48,6 @@ export const ICONS = [
 export const MAX_HTML_BYTES = 48 * 1024
 const WHOLE_TEMPLATE = /^\s*\{\{(?:(?!\}\})[\s\S])*\}\}\s*$/
 const OUTWARD_URL = /^https?:\/\/[^\s<>"']+$/i
-const SAFE_SRC = (v) =>
-  typeof v === "string" &&
-  (v.startsWith("data:image/") || (v.startsWith("/") && !v.startsWith("//")))
 
 /** type → {prop: kind}; a ``!`` suffix marks a required prop, ``|a|b`` lists enum choices. */
 const COMPONENTS = {
@@ -91,13 +89,16 @@ const COMPONENTS = {
   tree: { items: "value!", open: "bool" },
   kv: { fields: "value!" },
   list: { items: "value!", ordered: "bool" },
-  table: { columns: "value!", rows: "value!", sortable: "bool", filter: "bool" },
+  table: { columns: "value", rows: "value", src: "text", sortable: "bool", filter: "bool" },
   image: { src: "text!", alt: "text", width: "num" },
   code: { value: "text!", lang: "text" },
   chart: {
     kind: "enum!|bar|stacked|line|area|pie|scatter|radar|heatmap|gauge",
     labels: "value",
-    series: "value!",
+    series: "value",
+    src: "text",
+    x: "text",
+    y: "value",
     title: "text",
     height: "num",
     min: "num",
@@ -298,9 +299,16 @@ function nodeProblems(node) {
       if (Array.isArray(node.items))
         node.items.forEach((item, i) => {
           const src = item && typeof item === "object" ? item.src : item
-          if (typeof src !== "string" || (!src.includes("{{") && !SAFE_SRC(src)))
-            out.push([`items[${i}]`, "a gallery src is a data:image/ URL or a same-origin path"])
+          if (typeof src !== "string")
+            out.push([`items[${i}]`, "a gallery item is a src string or {src, alt, caption}"])
         })
+      break
+    case "table":
+      for (const key of ["columns", "rows"])
+        if (!(key in node) && !("src" in node)) out.push([key, "is required"])
+      break
+    case "chart":
+      if (!("series" in node) && !("src" in node)) out.push(["series", "is required"])
       break
     case "compare":
       if (Array.isArray(node.items) && (node.items.length < 1 || node.items.length > 6))

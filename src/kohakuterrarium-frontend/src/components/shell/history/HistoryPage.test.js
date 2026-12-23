@@ -44,6 +44,7 @@ vi.mock("@/components/sessions/modals/BuildEmbeddingsModal.vue", () => ({
 }))
 
 import HistoryPage from "./HistoryPage.vue"
+import { useConversationsStore } from "@/stores/conversations"
 import { useTabsStore } from "@/stores/tabs"
 import { installWorkspaceResumeResolver } from "@/utils/workdirPrompt"
 
@@ -112,6 +113,43 @@ afterEach(() => {
   uninstall?.()
   uninstall = undefined
   vi.useRealTimers()
+})
+
+const liveRow = (over = {}) => ({
+  id: "conv",
+  saved_name: "saved",
+  runtime_id: "graph_live",
+  is_live: true,
+  config_name: "Saved team",
+  type: "terrarium",
+  ...over,
+})
+
+describe("HistoryPage: a session that runs", () => {
+  it("offers Open, which goes to the running one and resumes nothing", async () => {
+    useConversationsStore().rows = [liveRow()]
+    const openSurface = vi.spyOn(useTabsStore(), "openSurface").mockResolvedValue()
+    const w = mountPage()
+    await flushPromises()
+    const button = row(w, "saved").find('[data-test="history-resume"]')
+    expect(button.text()).toBe("common.open")
+    await button.trigger("click")
+    await flushPromises()
+    expect(openSurface).toHaveBeenCalledWith("graph_live", "chat", expect.anything())
+    expect(api.preflightResume).not.toHaveBeenCalled()
+    expect(api.resume).not.toHaveBeenCalled()
+    expect(button.element.disabled).toBe(false)
+  })
+
+  it("offers Resume again once it stops", async () => {
+    const conversations = useConversationsStore()
+    conversations.rows = [liveRow()]
+    const w = mountPage()
+    await flushPromises()
+    conversations.rows = [liveRow({ is_live: false, runtime_id: null })]
+    await w.vm.$nextTick()
+    expect(row(w, "saved").find('[data-test="history-resume"]').text()).toBe("common.resume")
+  })
 })
 
 describe("HistoryPage: resume", () => {

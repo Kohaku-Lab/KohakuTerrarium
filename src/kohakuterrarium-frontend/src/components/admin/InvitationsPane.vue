@@ -97,6 +97,7 @@ import { ref } from "vue"
 import { ElButton, ElDialog, ElMessage, ElMessageBox, ElOption, ElSelect, ElTable, ElTableColumn, ElTag } from "element-plus"
 
 import { useAdminStore } from "@/stores/admin"
+import { copyText } from "@/public/chat/clipboard"
 import { useI18n } from "@/utils/i18n"
 
 const admin = useAdminStore()
@@ -160,7 +161,7 @@ async function reload() {
 
 async function copy(text) {
   try {
-    await navigator.clipboard.writeText(text)
+    await copyText(text)
     ElMessage.success(t("auth.account.copied"))
   } catch {
     ElMessage.warning(t("auth.account.copyFailed"))

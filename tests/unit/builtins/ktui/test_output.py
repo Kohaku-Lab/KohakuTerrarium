@@ -74,3 +74,22 @@ async def test_resumed_history_shows_the_selected_version(agent, shown, version)
     await output.on_resume(events)
     users = [args[1] for args in view.rendered if args[0] == "user_message"]
     assert (users, view.versions) == ([shown], {1: version})
+
+
+async def test_resumed_history_shows_how_a_turn_failed():
+    view = _View()
+    view.usage = SimpleNamespace()
+    output = KtuiOutput(SimpleNamespace(refresh=lambda: None), view, None)
+    events = [
+        {"type": "user_input", "content": "go"},
+        {"type": "text", "content": "trying"},
+        {
+            "type": "processing_error",
+            "error_type": "Stopped",
+            "error": "refused [10] times",
+        },
+        {"type": "processing_end"},
+    ]
+    await output.on_resume(events)
+    drawn = [args[:2] for args in view.rendered if args[0] in ("text", "error")]
+    assert drawn == [("text", "trying"), ("error", "Stopped: refused [10] times")]

@@ -144,9 +144,15 @@ class OutputRouter(
         """Get list of registered output target names."""
         return list(self.named_outputs.keys())
 
-    def add_secondary(self, output: OutputModule) -> None:
-        """Add a secondary output that receives copies of all text output."""
-        self._secondary_outputs.append(output)
+    def add_secondary(self, output: OutputModule, *, first: bool = False) -> None:
+        """Add a secondary output that receives copies of all text output.
+
+        With ``first`` it receives each output before the other secondaries.
+        """
+        if first:
+            self._secondary_outputs.insert(0, output)
+        else:
+            self._secondary_outputs.append(output)
         self._maybe_link_router(output)
         self.note_answerer(output)
         self.refresh_renderers()

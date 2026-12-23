@@ -1,5 +1,5 @@
 <template>
-  <FoldOut :title="t('studio.creature.advanced.compact')" icon="i-carbon-compress" :count="active ? 1 : 0">
+  <FoldOut :title="t('studio.creature.advanced.compact')" icon="i-carbon-collapse-all" :count="active ? 1 : 0">
     <div class="flex flex-col gap-3">
       <KField :label="t('studio.compact.enable')">
         <KCheckbox :model-value="enabled" :label="t('studio.compact.enableHint')" @update:model-value="onEnableToggle" />

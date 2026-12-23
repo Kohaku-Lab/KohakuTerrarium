@@ -1,0 +1,211 @@
+"""Fold recorded events into pearls and their numbered versions."""
+
+import json
+from pathlib import PurePosixPath, PureWindowsPath
+from typing import Any
+from urllib.parse import unquote
+
+from kohakuterrarium.session.pearls.record import (
+    EVENT_TYPE,
+    PAGE_RENDERER,
+    image_pearl_id,
+)
+
+_IMAGE_TYPES = {
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "gif": "image/gif",
+    "webp": "image/webp",
+}
+_VERSION_FIELDS = (
+    "kind",
+    "title",
+    "artifact",
+    "media_type",
+    "size",
+    "made_by",
+    "change",
+    "data",
+    "allowed_hosts",
+)
+
+
+def fold_pearls(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The pearls ``events`` describe, in the order they were first made.
+
+    ``events`` are one creature's records on one conversation branch, oldest
+    first. Sessions without ``pearl_version`` events are read from the widget
+    and image results that made the pearls.
+    """
+    fold = _Fold()
+    for event in events:
+        if isinstance(event, dict):
+            fold.add(event)
+    return fold.result()
+
+
+class _Fold:
+    def __init__(self) -> None:
+        self._pearls: dict[str, dict[str, Any]] = {}
+
+    def add(self, event: dict[str, Any]) -> None:
+        match event.get("type"):
+            case kind if kind == EVENT_TYPE:
+                self._recorded(event)
+            case "widget" if event.get("renderer") == PAGE_RENDERER:
+                pearl = self._pearl(str(event.get("widget_id") or ""), "page")
+                pearl["surface"] = event.get("surface") or "canvas"
+                pearl["state"] = dict(event.get("state") or {})
+                self._page(pearl, event, event.get("spec"), event.get("title"))
+            case "widget_update":
+                pearl = self._pearls.get(str(event.get("widget_id") or ""))
+                patch = event.get("patch")
+                if pearl is not None and isinstance(patch, dict):
+                    self._page(pearl, event, patch.get("spec"), patch.get("title"))
+            case "widget_state":
+                pearl = self._pearls.get(str(event.get("widget_id") or ""))
+                if pearl is not None and isinstance(event.get("state"), dict):
+                    pearl["state"] = dict(event["state"])
+            case "tool_result":
+                self._image(event)
+
+    def result(self) -> list[dict[str, Any]]:
+        pearls = [pearl for pearl in self._pearls.values() if pearl["versions"]]
+        for pearl in pearls:
+            numbers = {}
+            for number, version in enumerate(pearl["versions"], start=1):
+                version["number"] = number
+                numbers.update(dict.fromkeys(version["ids"], number))
+            for version in pearl["versions"]:
+                version["change"] = _shown_change(version, numbers)
+        return pearls
+
+    def _pearl(self, pearl_id: str, kind: str) -> dict[str, Any]:
+        return self._pearls.setdefault(
+            pearl_id,
+            {
+                "pearl_id": pearl_id,
+                "kind": kind,
+                "title": "",
+                "surface": "canvas",
+                "state": {},
+                "versions": [],
+            },
+        )
+
+    def _recorded(self, event: dict[str, Any]) -> None:
+        pearl_id, version_id = event.get("pearl_id"), event.get("version_id")
+        if not pearl_id or not version_id or not event.get("artifact"):
+            return
+        pearl = self._pearl(str(pearl_id), str(event.get("kind") or "page"))
+        if event.get("surface"):
+            pearl["surface"] = event["surface"]
+        version = {key: event[key] for key in _VERSION_FIELDS if key in event}
+        version["change"] = dict(event.get("change") or {"kind": "made"})
+        self._append(pearl, event, version, version_id, recorded=True)
+
+    def _page(
+        self, pearl: dict[str, Any], event: dict[str, Any], spec: Any, title: Any
+    ) -> None:
+        """A version read from an app widget, or a rename when only the title changed."""
+        if isinstance(title, str) and title:
+            pearl["title"] = title
+        sha = spec.get("sha256") if isinstance(spec, dict) else None
+        if not isinstance(sha, str) or not spec.get("document_url"):
+            return
+        version = {
+            "kind": "page",
+            "title": pearl["title"],
+            "artifact": f"apps/docs/{sha}.html",
+            "media_type": "text/html",
+            "size": None,
+            "made_by": "creature",
+            "change": {"kind": "made"},
+            "data": spec.get("data"),
+            "allowed_hosts": list(spec.get("allowed_hosts") or []),
+        }
+        self._append(pearl, event, version, _event_version_id(event), recorded=False)
+
+    def _image(self, event: dict[str, Any]) -> None:
+        preview = event.get("canvas_preview")
+        if not isinstance(preview, dict) or preview.get("kind") != "image":
+            return
+        path, url = str(preview.get("file_path") or ""), preview.get("content")
+        artifact = _artifact_of(url)
+        if not path or not artifact:
+            return
+        pearl = self._pearl(image_pearl_id(path), "image")
+        if any(v["recorded"] and v["artifact"] == artifact for v in pearl["versions"]):
+            return
+        version = {
+            "kind": "image",
+            "title": _file_name(path),
+            "artifact": artifact,
+            "media_type": _IMAGE_TYPES.get(str(preview.get("lang")), "image/png"),
+            "size": preview.get("bytes") or None,
+            "made_by": "creature",
+            "change": {"kind": "made"},
+        }
+        self._append(pearl, event, version, _event_version_id(event), recorded=False)
+
+    @staticmethod
+    def _append(
+        pearl: dict[str, Any],
+        event: dict[str, Any],
+        version: dict[str, Any],
+        version_id: str,
+        *,
+        recorded: bool,
+    ) -> None:
+        """Add ``version``; content equal to the newest version is that same version."""
+        if version.get("title"):
+            pearl["title"] = version["title"]
+        last = pearl["versions"][-1] if pearl["versions"] else None
+        if last is not None and _content(last) == _content(version):
+            last["ids"].append(version_id)
+            if recorded and not last["recorded"]:
+                last.update(version, version_id=version_id, recorded=True)
+            last["title"] = version.get("title") or last["title"]
+            return
+        pearl["versions"].append(
+            {
+                **version,
+                "version_id": version_id,
+                "ids": [version_id],
+                "recorded": recorded,
+                "made_at": event.get("ts"),
+            }
+        )
+
+
+def _shown_change(version: dict[str, Any], numbers: dict[str, int]) -> dict[str, Any]:
+    """The change with a restored version's number, and only the first one ``made``."""
+    change = version["change"]
+    if change.get("from") is not None:
+        return {"kind": "restored", "number": numbers.get(change["from"])}
+    if change.get("kind") == "made" and version["number"] > 1:
+        return {"kind": "updated"}
+    return change
+
+
+def _content(version: dict[str, Any]) -> tuple[str, str]:
+    data = json.dumps(version.get("data"), sort_keys=True, default=str)
+    return str(version.get("artifact")), data
+
+
+def _event_version_id(event: dict[str, Any]) -> str:
+    return f"e_{event.get('event_id')}"
+
+
+def _artifact_of(url: Any) -> str:
+    """The artifact path inside a served artifact URL, or an empty string."""
+    if not isinstance(url, str) or not url.startswith("/api/sessions/"):
+        return ""
+    _, found, path = url.partition("/artifacts/")
+    return unquote(path) if found else ""
+
+
+def _file_name(path: str) -> str:
+    parts = PureWindowsPath(path) if "\\" in path else PurePosixPath(path)
+    return parts.name or path

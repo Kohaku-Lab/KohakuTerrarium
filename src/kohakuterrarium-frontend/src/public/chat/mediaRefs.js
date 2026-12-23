@@ -21,6 +21,9 @@ export function safeArtifactUrl(value) {
   }
 }
 
+/** Whether a path names a network share, which loading would make the server connect to. */
+const isNetworkShare = (path) => /^[\\/]{2}/.test(path)
+
 /** Return the local path a ``file://`` media reference names, or an empty string. */
 export function fileReferencePath(value) {
   if (typeof value !== "string" || !value.startsWith("file://")) return ""
@@ -29,6 +32,7 @@ export function fileReferencePath(value) {
     if (parsed.protocol !== "file:" || (parsed.hostname && parsed.hostname !== "localhost"))
       return ""
     const path = decodeURIComponent(parsed.pathname)
+    if (isNetworkShare(path)) return ""
     // Windows references arrive as file:///C:/... whose pathname keeps a leading slash.
     return /^\/[A-Za-z]:\//.test(path) ? path.slice(1) : path
   } catch {
@@ -36,8 +40,16 @@ export function fileReferencePath(value) {
   }
 }
 
-/** An already-resolved raw file URL: ``mediaSourceUrl`` is idempotent over it. */
-const RAW_FILE_URL_RE = /^\/api\/files\/raw\?path=[^&#\s]+$/
+/** Whether `value` is an already-resolved raw file URL: ``mediaSourceUrl`` is idempotent over it. */
+function isRawFileUrl(value) {
+  const match = /^\/api\/files\/raw\?path=([^&#\s]+)$/.exec(value)
+  if (!match) return false
+  try {
+    return !isNetworkShare(decodeURIComponent(match[1].replace(/\+/g, " ")))
+  } catch {
+    return false
+  }
+}
 
 /**
  * Return the same-origin URL a browser can load a media reference from.
@@ -49,7 +61,7 @@ const RAW_FILE_URL_RE = /^\/api\/files\/raw\?path=[^&#\s]+$/
 export function mediaSourceUrl(value) {
   const artifact = safeArtifactUrl(value)
   if (artifact) return artifact
-  if (RAW_FILE_URL_RE.test(value)) return value
+  if (isRawFileUrl(value)) return value
   const path = fileReferencePath(value)
   if (path) return `/api/files/raw?path=${encodeURIComponent(path)}`
   return ""

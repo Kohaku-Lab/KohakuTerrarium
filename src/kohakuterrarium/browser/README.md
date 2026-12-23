@@ -220,7 +220,7 @@ anything for a model:
 |---|---|
 | `errors` | typed errors |
 | `options`, `policy`, `secrets` | options, the network policy, secret references and redaction |
-| `proxy`, `egress` | the filtering proxy every connection goes through; navigation endpoints and refusal reasons |
+| `proxy`, `dial`, `egress` | the filtering proxy every connection goes through; connecting to a host's addresses, again when this computer had no usable port; navigation endpoints and refusal reasons |
 | `launch`, `protocol`, `driver` | the launch plan, the driver protocol, its Playwright implementation |
 | `processes` | ending a browser's whole process tree when it no longer answers, and seeing that it ended |
 | `profiles` | one browser per persistent profile: a launch waits for the last browser on it to be known gone, or refuses |

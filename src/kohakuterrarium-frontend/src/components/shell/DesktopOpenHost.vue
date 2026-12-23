@@ -1,12 +1,12 @@
 <template>
-  <NewSessionDialog v-if="open" :key="dialogKey" :initial-pwd="workspace" @close="open = false" />
+  <NewSession v-if="open" :key="dialogKey" :initial-pwd="workspace" @close="open = false" />
 </template>
 
 <script setup>
 import { ElMessage } from "element-plus"
 import { onBeforeUnmount, onMounted, ref } from "vue"
 
-import NewSessionDialog from "@/components/shell/newSession/NewSessionDialog.vue"
+import NewSession from "@/components/shell/newSession/NewSession.vue"
 import { OPEN_WORKSPACE_EVENT, useDesktopOpen } from "@/composables/useDesktopOpen"
 import { useI18n } from "@/utils/i18n"
 

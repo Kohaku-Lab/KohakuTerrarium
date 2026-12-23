@@ -430,7 +430,7 @@ class TestStudioIntegration:
             # introspect: builtin schemas for each module kind expose
             # the curated param surface the editor's option form renders.
             sub_schema = studio.catalog.introspect.builtin_schema("subagents")
-            assert {"max_turns", "interactive", "can_modify"} <= {
+            assert {"max_turns", "timeout", "can_modify"} <= {
                 p["name"] for p in sub_schema["params"]
             }
             plug_schema = studio.catalog.introspect.builtin_schema("plugins")

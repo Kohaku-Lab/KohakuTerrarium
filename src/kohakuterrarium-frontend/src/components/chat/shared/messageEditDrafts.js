@@ -9,6 +9,8 @@ import {
   watch,
 } from "vue"
 
+import { registerUnsaved } from "@/utils/pageVersion/unsavedWork"
+
 const DRAFTS = Symbol("messageEditDrafts")
 
 function createDrafts() {
@@ -47,6 +49,7 @@ function createDrafts() {
   function discard(entry) {
     if (entries.get(entry.key) === entry) entries.delete(entry.key)
   }
+  registerUnsaved("messageEdit", () => [...entries.values()].some(({ state }) => state.editing))
   return { acquire, release, prune, discard, clear: () => entries.clear() }
 }
 

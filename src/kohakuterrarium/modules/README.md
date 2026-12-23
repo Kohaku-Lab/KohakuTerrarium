@@ -32,7 +32,7 @@ Automatic event generators that fire without user input.
 | `ContextUpdateTrigger` | `context.py` | Fire when external context changes                              |
 | `ChannelTrigger`       | `channel.py` | Fire when a named channel receives a message                    |
 
-### subagent/ (`config.py`, `manager.py`, `base.py`, `interactive.py`)
+### subagent/ (`config.py`, `manager.py`, `base.py`)
 
 Sub-agent lifecycle management.
 
@@ -40,9 +40,8 @@ Sub-agent lifecycle management.
 | ---------------------------------- | ---------------------------- | ---------------------------------------------------------- |
 | `SubAgentConfig`                   | `config.py`                  | Full config: tools, prompt, output routing, limits         |
 | `SubAgentManager`                  | `manager.py`                 | Spawn, track, and collect results from sub-agents          |
-| `SubAgent` / `InteractiveSubAgent` | `base.py` / `interactive.py` | Single-run and long-lived sub-agent execution              |
+| `SubAgent`                         | `base.py`                    | Single-run sub-agent execution                             |
 | `OutputTarget`                     | `config.py`                  | Enum: `CONTROLLER` or `EXTERNAL`                           |
-| `ContextUpdateMode`                | `config.py`                  | Enum: `INTERRUPT_RESTART`, `QUEUE_APPEND`, `FLUSH_REPLACE` |
 
 ### input/ (`base.py`)
 

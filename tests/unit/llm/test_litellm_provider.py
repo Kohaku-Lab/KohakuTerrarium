@@ -9,9 +9,11 @@ import importlib
 import sys
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.errors import UnusableResponseError
 from kohakuterrarium.llm.media.reference import session_media_scope
 
 # The first test in a worker imports litellm, which is slow under parallel load.
@@ -257,3 +259,87 @@ class TestCompleteReasoningCapture:
             ],
         }
         assert provider._last_usage["prompt_tokens"] == 10
+
+
+def _call():
+    function = SimpleNamespace(name="bash", arguments="{}")
+    return SimpleNamespace(id="c1", index=0, function=function)
+
+
+@pytest.mark.parametrize("streaming", [True, False])
+class TestOutcome:
+    """LiteLLM reports a declined answer as ``content_filter`` for every provider."""
+
+    async def _ask(self, lpm, monkeypatch, streaming, *, content, calls, **choice):
+        module, sdk = lpm
+        message = _Message(content, refusal=None)
+        message.tool_calls = calls
+
+        async def reply(**params):
+            if not streaming:
+                response = _Response(message)
+                response.choices = [SimpleNamespace(message=message, **choice)]
+                return response
+
+            async def chunks():
+                delta = _Delta(content, calls)
+                yield SimpleNamespace(
+                    choices=[SimpleNamespace(delta=delta, finish_reason=None)]
+                )
+                yield SimpleNamespace(
+                    choices=[SimpleNamespace(delta=_Delta(), **choice)]
+                )
+
+            return chunks()
+
+        monkeypatch.setattr(sdk, "acompletion", reply)
+        provider = module.LiteLLMProvider(model="anthropic/claude", api_key="k")
+        provider._last_tool_calls = ["from the previous turn"]
+        history = [{"role": "user", "content": "q"}]
+        if streaming:
+            text = "".join([chunk async for chunk in provider.chat(history)])
+        else:
+            text = (await provider.chat_complete(history)).content
+        return provider, text
+
+    async def test_a_filtered_answer_runs_no_tool(self, lpm, monkeypatch, streaming):
+        with pytest.raises(UnusableResponseError) as caught:
+            await self._ask(
+                lpm,
+                monkeypatch,
+                streaming,
+                content="partial",
+                calls=[_call()],
+                finish_reason="content_filter",
+                provider_specific_fields={"native_finish_reason": "refusal"},
+            )
+        assert caught.value.reason == "content_filter" and caught.value.keep_text
+        assert "anthropic/claude (content_filter, refusal)." in str(caught.value)
+
+    async def test_an_empty_truncated_answer_names_the_limit(
+        self, lpm, monkeypatch, streaming
+    ):
+        with pytest.raises(UnusableResponseError, match="whole output limit"):
+            await self._ask(
+                lpm,
+                monkeypatch,
+                streaming,
+                content="",
+                calls=None,
+                finish_reason="length",
+            )
+
+    @pytest.mark.parametrize("finish_reason", ["unheard_of", None, "tool_calls"])
+    async def test_other_reasons_keep_the_tool_calls(
+        self, lpm, monkeypatch, streaming, finish_reason
+    ):
+        provider, text = await self._ask(
+            lpm,
+            monkeypatch,
+            streaming,
+            content="ok",
+            calls=[_call()],
+            finish_reason=finish_reason,
+        )
+        assert text == "ok"
+        assert [call.name for call in provider.last_tool_calls] == ["bash"]

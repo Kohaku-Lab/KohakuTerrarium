@@ -13,6 +13,7 @@ from urllib.parse import unquote
 from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse
 
+from kohakuterrarium.api.content_headers import untrusted_content_headers
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.persistence.artifacts import (
@@ -65,8 +66,10 @@ async def get_session_artifact(
     candidate = await asyncio.to_thread(
         _resolve_artifact, session_name, decoded, folders
     )
-    mime, _ = mimetypes.guess_type(candidate.name)
-    return FileResponse(candidate, media_type=mime or "application/octet-stream")
+    mime = mimetypes.guess_type(candidate.name)[0] or "application/octet-stream"
+    return FileResponse(
+        candidate, media_type=mime, headers=untrusted_content_headers(mime)
+    )
 
 
 @router.get("/{session_name}/artifact-path/{filepath:path}")

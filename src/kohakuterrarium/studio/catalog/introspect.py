@@ -83,16 +83,6 @@ def builtin_schema(kind: str) -> dict:
                     "description": "Max execution seconds (0 = none).",
                 },
                 {
-                    "name": "interactive",
-                    "type_hint": "bool",
-                    "default": False,
-                    "required": False,
-                    "description": (
-                        "Keep the sub-agent alive between turns so it "
-                        "can receive context updates from the parent."
-                    ),
-                },
-                {
                     "name": "can_modify",
                     "type_hint": "bool",
                     "default": False,

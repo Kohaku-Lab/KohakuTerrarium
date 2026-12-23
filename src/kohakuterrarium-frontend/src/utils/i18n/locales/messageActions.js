@@ -1,13 +1,13 @@
-// Shared message-action strings for the one production message row
-// (``MessageRow.vue``) that both hosts render. Merged into each locale by
-// ``./index.js`` so a copy failure is surfaced in the reader's language rather
-// than as an English-only toast, and the English table remains the fallback.
-//
-// ``CONFLICT_CODE_TEXT`` maps the PR2 "clear the way" 409 detail codes to
-// user-facing lines; ``conflictCodeText`` resolves one for a locale and
-// returns null for unknown codes (callers then use ``apiErrorDetail``).
-export const CONFLICT_CODE_TEXT = {
+// Texts of the actions on a message, in both hosts. `chat.conflict.<code>`
+// answers the 409 codes of an edit or branch (`conflictCodeText`).
+export default {
   en: {
+    "chat.you": "You",
+    "chat.openInCanvas": "Open in canvas",
+    "chat.copy": "Copy",
+    "chat.copyDone": "Copied!",
+    "chat.copyMessage": "Copy message",
+    "chat.copyResponse": "Copy response",
     "chat.conflict.turn_active": "A reply is still streaming in this conversation.",
     "chat.conflict.input_queued": "Queued input is waiting ahead of this edit.",
     "chat.conflict.compaction_running": "A compaction is currently running.",
@@ -16,37 +16,6 @@ export const CONFLICT_CODE_TEXT = {
     "chat.conflict.turn_finishing": "The current turn is finishing up.",
     "chat.conflict.paused": "This conversation is paused.",
     "chat.conflict.not_running": "This conversation is not running.",
-  },
-  "zh-CN": {
-    "chat.conflict.turn_active": "此对话仍在生成回复。",
-    "chat.conflict.input_queued": "有排队的输入在这条编辑之前。",
-    "chat.conflict.compaction_running": "当前正在进行上下文压缩。",
-    "chat.conflict.jobs_running": "此对话仍有后台任务在运行。",
-    "chat.conflict.interrupt_settling": "当前回复仍在停止中。",
-    "chat.conflict.turn_finishing": "当前回合即将结束。",
-    "chat.conflict.paused": "此对话已暂停。",
-    "chat.conflict.not_running": "此对话未在运行。",
-  },
-  "zh-TW": {
-    "chat.conflict.turn_active": "此對話仍在生成回覆。",
-    "chat.conflict.input_queued": "有排隊的輸入在這次編輯之前。",
-    "chat.conflict.compaction_running": "目前正在進行上下文壓縮。",
-    "chat.conflict.jobs_running": "此對話仍有背景工作正在執行。",
-    "chat.conflict.interrupt_settling": "目前的回覆仍在停止中。",
-    "chat.conflict.turn_finishing": "目前的回合即將結束。",
-    "chat.conflict.paused": "此對話已暫停。",
-    "chat.conflict.not_running": "此對話未在執行。",
-  },
-}
-
-export function conflictCodeText(locale, code) {
-  if (!code) return null
-  const table = CONFLICT_CODE_TEXT[locale] || CONFLICT_CODE_TEXT.en
-  return table[`chat.conflict.${code}`] ?? CONFLICT_CODE_TEXT.en[`chat.conflict.${code}`] ?? null
-}
-
-export default {
-  en: {
     "chat.editUnsupportedParts":
       "This message contains unsupported content blocks and cannot be edited. The original history is unchanged.",
     "chat.copyFailed": "Copy failed — the clipboard is not available.",
@@ -58,6 +27,20 @@ export default {
     "chat.phase.stopping": "Stopping the current reply…",
   },
   "zh-CN": {
+    "chat.you": "你",
+    "chat.openInCanvas": "在画布中打开",
+    "chat.copy": "复制",
+    "chat.copyDone": "已复制！",
+    "chat.copyMessage": "复制消息",
+    "chat.copyResponse": "复制回复",
+    "chat.conflict.turn_active": "此对话仍在生成回复。",
+    "chat.conflict.input_queued": "有排队的输入在这条编辑之前。",
+    "chat.conflict.compaction_running": "当前正在进行上下文压缩。",
+    "chat.conflict.jobs_running": "此对话仍有后台任务在运行。",
+    "chat.conflict.interrupt_settling": "当前回复仍在停止中。",
+    "chat.conflict.turn_finishing": "当前回合即将结束。",
+    "chat.conflict.paused": "此对话已暂停。",
+    "chat.conflict.not_running": "此对话未在运行。",
     "chat.editUnsupportedParts": "此消息含有尚不支持的内容块，无法编辑。原始历史保持不变。",
     "chat.copyFailed": "复制失败 — 剪贴板不可用。",
     "chat.copied": "已复制到剪贴板",
@@ -68,6 +51,20 @@ export default {
     "chat.phase.stopping": "正在停止当前回复…",
   },
   "zh-TW": {
+    "chat.you": "你",
+    "chat.openInCanvas": "在畫布中開啟",
+    "chat.copy": "複製",
+    "chat.copyDone": "已複製！",
+    "chat.copyMessage": "複製訊息",
+    "chat.copyResponse": "複製回覆",
+    "chat.conflict.turn_active": "此對話仍在生成回覆。",
+    "chat.conflict.input_queued": "有排隊的輸入在這次編輯之前。",
+    "chat.conflict.compaction_running": "目前正在進行上下文壓縮。",
+    "chat.conflict.jobs_running": "此對話仍有背景工作正在執行。",
+    "chat.conflict.interrupt_settling": "目前的回覆仍在停止中。",
+    "chat.conflict.turn_finishing": "目前的回合即將結束。",
+    "chat.conflict.paused": "此對話已暫停。",
+    "chat.conflict.not_running": "此對話未在執行。",
     "chat.editUnsupportedParts": "此訊息含有尚未支援的內容區塊，無法編輯。原始歷史保持不變。",
     "chat.copyFailed": "複製失敗 — 剪貼簿無法使用。",
     "chat.copied": "已複製到剪貼簿",
@@ -76,5 +73,53 @@ export default {
     "chat.editMergedTextDisabled":
       "此訊息含有多段交錯文字。已停用合併文字編輯；仍可修改附件或原樣儲存。",
     "chat.phase.stopping": "正在停止目前的回覆…",
+  },
+  ja: {
+    "chat.you": "あなた",
+    "chat.openInCanvas": "キャンバスで開く",
+    "chat.copy": "コピー",
+    "chat.copyDone": "コピーしました",
+    "chat.copyMessage": "メッセージをコピー",
+    "chat.copyResponse": "返信をコピー",
+    "chat.conflict.turn_active": "この会話ではまだ返信を生成しています。",
+    "chat.conflict.input_queued": "この編集より先に、待機中の入力があります。",
+    "chat.conflict.compaction_running": "コンテキストを圧縮しています。",
+    "chat.conflict.jobs_running": "この会話のバックグラウンドジョブがまだ実行中です。",
+    "chat.conflict.interrupt_settling": "現在の返信を停止しています。",
+    "chat.conflict.turn_finishing": "現在のターンを終えるところです。",
+    "chat.conflict.paused": "この会話は一時停止中です。",
+    "chat.conflict.not_running": "この会話は実行されていません。",
+  },
+  ko: {
+    "chat.you": "나",
+    "chat.openInCanvas": "캔버스에서 열기",
+    "chat.copy": "복사",
+    "chat.copyDone": "복사됨",
+    "chat.copyMessage": "메시지 복사",
+    "chat.copyResponse": "답변 복사",
+    "chat.conflict.turn_active": "이 대화에서 아직 답변을 생성하고 있습니다.",
+    "chat.conflict.input_queued": "이 수정보다 먼저 대기 중인 입력이 있습니다.",
+    "chat.conflict.compaction_running": "컨텍스트를 압축하고 있습니다.",
+    "chat.conflict.jobs_running": "이 대화의 백그라운드 작업이 아직 실행 중입니다.",
+    "chat.conflict.interrupt_settling": "현재 답변을 중지하고 있습니다.",
+    "chat.conflict.turn_finishing": "현재 턴을 마무리하고 있습니다.",
+    "chat.conflict.paused": "이 대화는 일시 중지되어 있습니다.",
+    "chat.conflict.not_running": "이 대화는 실행 중이 아닙니다.",
+  },
+  de: {
+    "chat.you": "Du",
+    "chat.openInCanvas": "Im Canvas öffnen",
+    "chat.copy": "Kopieren",
+    "chat.copyDone": "Kopiert!",
+    "chat.copyMessage": "Nachricht kopieren",
+    "chat.copyResponse": "Antwort kopieren",
+    "chat.conflict.turn_active": "In diesem Gespräch läuft noch eine Antwort.",
+    "chat.conflict.input_queued": "Vor dieser Änderung wartet noch eine Eingabe.",
+    "chat.conflict.compaction_running": "Der Kontext wird gerade komprimiert.",
+    "chat.conflict.jobs_running": "Für dieses Gespräch laufen noch Hintergrundaufgaben.",
+    "chat.conflict.interrupt_settling": "Die aktuelle Antwort wird noch gestoppt.",
+    "chat.conflict.turn_finishing": "Der aktuelle Zug wird gerade beendet.",
+    "chat.conflict.paused": "Dieses Gespräch ist angehalten.",
+    "chat.conflict.not_running": "Dieses Gespräch läuft nicht.",
   },
 }

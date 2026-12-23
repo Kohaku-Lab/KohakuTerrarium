@@ -21,6 +21,7 @@ vi.mock("@/composables/useDensity", () => ({
 import ChatColumnSource from "./ChatColumn.vue?raw"
 import ChatTab from "./ChatTab.vue"
 import ChatTabSource from "./ChatTab.vue?raw"
+import { provideSessionCanvas } from "@/components/session-v2/model/canvas/sessionCanvas"
 import { createSessionV2, provideSessionV2 } from "@/components/session-v2/model/sessionContext"
 
 const stubs = {
@@ -75,6 +76,7 @@ function mountTab(extraStubs = {}) {
           chat: reactive({ activeTab: "alice", runningJobs: {}, _historyLoaded: false }),
         }),
       )
+      provideSessionCanvas(session, { phone: ref(false) })
       return () => h(ChatTab)
     },
   })

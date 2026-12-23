@@ -1,7 +1,8 @@
 """Migrate a v2 session to v3: branch paths stored once as lineage nodes.
 
 The destination is a whole-file copy, so every table the source carries
-arrives with it; only the event rows are rewritten (blocking I/O).
+arrives with it; only the event rows are rewritten. The Drives beside the
+source are copied too (blocking I/O).
 """
 
 import os
@@ -17,6 +18,7 @@ from kohakuterrarium.session.occupancy.gate import acquire_legacy
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.io import read_values, scan_keys
+from kohakuterrarium.utils.drive_migration_lock import drive_sidecar_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import report_progress
 
@@ -46,14 +48,35 @@ def _copy_file(source: Path, target: Path) -> None:
     lease = acquire_legacy(source, "migration_source_copy")
     released = False
     try:
-        with closing(
-            sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True)
-        ) as reader:
-            with closing(sqlite3.connect(target)) as writer:
-                reader.backup(writer)
+        _backup(source, target)
         released = True
     finally:
         lease.finish(source_released=released)
+
+
+def _backup(source: Path, target: Path) -> None:
+    with closing(
+        sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True)
+    ) as reader:
+        with closing(sqlite3.connect(target)) as writer:
+            reader.backup(writer)
+
+
+def _copy_drives(source: Path, building: Path) -> Path | None:
+    """Copy the Drives beside ``source`` to beside ``building``, if it has any."""
+    drives = Path(drive_sidecar_path(source))
+    if not drives.exists():
+        return None
+    copy = Path(drive_sidecar_path(building))
+    _backup(drives, copy)
+    return copy
+
+
+def _place(copy: Path, target: Path) -> None:
+    """Give a finished copy its final name, without another file's leftovers."""
+    for leftover in (*_sidecars(copy), *_sidecars(target)):
+        leftover.unlink(missing_ok=True)
+    os.replace(copy, target)
 
 
 def _weight(value: Any, limit: int) -> int:
@@ -206,13 +229,16 @@ def migrate(source_path: str, target_path: str) -> None:
         events, freed = _rewrite_events(building, lineage)
         report_progress("compacting")
         _seal(building, freed)
-        for sidecar in _sidecars(building):
-            sidecar.unlink(missing_ok=True)
+        drives = _copy_drives(source, building)
         if target.exists():
             raise FileExistsError(target)
-        os.replace(building, target)
+        # The session comes last: without it, a copy of its Drives is replaced.
+        if drives is not None:
+            _place(drives, Path(drive_sidecar_path(target)))
+        _place(building, target)
     except BaseException:
         _discard(building)
+        _discard(Path(drive_sidecar_path(building)))
         raise
     logger.info(
         "Migrated session branch paths",

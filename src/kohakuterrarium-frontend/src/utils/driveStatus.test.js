@@ -5,18 +5,15 @@ import {
   availabilityDisplay,
   isAttention,
   parseActor,
-  relativeTime,
   statusDisplay,
 } from "./driveStatus"
 
 describe("driveStatus helpers", () => {
   it("statusDisplay maps known + unknown statuses", () => {
-    expect(statusDisplay("active")).toMatchObject({ label: "Active", tone: "good" })
-    expect(statusDisplay("blocked")).toMatchObject({ label: "Blocked", tone: "bad" })
-    expect(statusDisplay("paused")).toMatchObject({ label: "Paused", tone: "warn" })
-    const unknown = statusDisplay("nonsense")
-    expect(unknown.label).toBe("nonsense")
-    expect(unknown.tone).toBe("neutral")
+    expect(statusDisplay("active")).toEqual({ icon: "i-carbon-play-filled-alt", tone: "good" })
+    expect(statusDisplay("blocked").tone).toBe("bad")
+    expect(statusDisplay("paused").tone).toBe("warn")
+    expect(statusDisplay("nonsense")).toEqual({ icon: "i-carbon-help", tone: "neutral" })
   })
 
   it("availabilityDisplay is null only when available", () => {
@@ -40,13 +37,5 @@ describe("driveStatus helpers", () => {
     expect(parseActor("bare")).toEqual({ kind: "", identity: "bare" })
     expect(actorLabel("creature:root")).toBe("root")
     expect(actorLabel(null)).toBe("—")
-  })
-
-  it("relativeTime renders past + future coarse buckets", () => {
-    expect(relativeTime("")).toBe("")
-    const past = new Date(Date.now() - 5 * 60000).toISOString()
-    expect(relativeTime(past)).toBe("5m ago")
-    const future = new Date(Date.now() + 2 * 3600000).toISOString()
-    expect(relativeTime(future)).toBe("in 2h")
   })
 })

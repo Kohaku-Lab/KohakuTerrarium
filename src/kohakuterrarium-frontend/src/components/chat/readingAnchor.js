@@ -35,6 +35,30 @@ export function captureReadingAnchor(viewport) {
   }
 }
 
+/**
+ * The anchor for content being added above the view: the line at the top when it belongs to a
+ * message row, and the distance to the end for when that line is drawn anew.
+ */
+export function capturePrependAnchor(viewport) {
+  if (!viewport) return null
+  const anchor = captureReadingAnchor(viewport)
+  const line = anchor?.element.closest?.("[data-message-key]") ? anchor : null
+  return {
+    line,
+    height: line ? line.element.getBoundingClientRect().height : 0,
+    fromEnd: viewport.scrollHeight - viewport.scrollTop,
+  }
+}
+
+/** Put the view back after content was added above it. */
+export function restorePrependAnchor(viewport, anchor) {
+  if (!viewport || !anchor) return
+  const { line, height, fromEnd } = anchor
+  const same = line && Math.abs(line.element.getBoundingClientRect().height - height) < 1
+  if (same && restoreReadingAnchor(viewport, line)) return
+  viewport.scrollTop = viewport.scrollHeight - fromEnd
+}
+
 /** Scroll `viewport` so the anchored line is back where it was; false when the anchor is gone. */
 export function restoreReadingAnchor(viewport, anchor) {
   if (!viewport || !anchor?.element?.isConnected || !viewport.contains(anchor.element)) return false

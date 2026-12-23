@@ -753,6 +753,30 @@ class TestStreamOutputWidgets:
         assert len(log) == 4
 
 
+class TestLogPosition:
+    async def test_frames_carry_the_position_the_session_log_reached(self):
+        queue: asyncio.Queue = asyncio.Queue()
+        session_output = SimpleNamespace(position=41)
+        agent = SimpleNamespace(_session_output=session_output)
+        stream = StreamOutput("alice", queue, [], agent=agent)
+        await stream.write_stream("a")
+        session_output.position = 42
+        stream.on_activity_with_metadata("tool_start", "[bash] x", {"job_id": "j"})
+        await stream.emit(OutputEvent(type="model_recovery", payload={}))
+        frames = [queue.get_nowait() for _ in range(queue.qsize())]
+        # A tool start is sent both as an activity and as its own frame type.
+        assert [f["log_position"] for f in frames[:-1]] == [41, 42, 42]
+        # A frame no log holds has no place in it.
+        assert frames[-1]["type"] == "model_recovery"
+        assert "log_position" not in frames[-1]
+
+    async def test_frames_of_an_agent_without_a_session_have_none(self):
+        queue: asyncio.Queue = asyncio.Queue()
+        stream = StreamOutput("alice", queue, [], agent=SimpleNamespace())
+        await stream.write_stream("a")
+        assert "log_position" not in queue.get_nowait()
+
+
 class TestOpenTextOnAttach:
     """A viewer attaching mid-segment is sent the text streamed before it."""
 
@@ -775,6 +799,7 @@ class TestOpenTextOnAttach:
             assert [f["content"] for f in frames] == ["Hello, wor", "ld"]
             assert (frames[0]["turn_index"], frames[0]["branch_id"]) == (3, 2)
             assert frames[0]["source"] == "alice"
+            assert frames[0]["log_position"] == output.position
             # Only the live chunk enters the replay ring.
             assert [f["content"] for f in log] == ["ld"]
 
