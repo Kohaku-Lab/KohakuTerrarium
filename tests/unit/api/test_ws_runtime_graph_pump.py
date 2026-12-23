@@ -189,7 +189,9 @@ class TestRuntimeGraphPump:
         # depth 1 so the overflow is deterministic.
         real_queue = asyncio.Queue
         monkeypatch.setattr(
-            ws_rg.asyncio, "Queue", lambda maxsize=0: real_queue(maxsize=1)
+            ws_rg.asyncio,
+            "Queue",
+            lambda maxsize=0: real_queue(maxsize=1 if maxsize else 0),
         )
         t = await TestTerrariumBuilder().with_creature("alice").build()
         svc = LocalTerrariumService(t)
@@ -278,7 +280,7 @@ class TestRuntimeGraphPump:
         real_queue = asyncio.Queue
 
         def _tiny_queue(maxsize=0):
-            return real_queue(maxsize=1)
+            return real_queue(maxsize=1 if maxsize else 0)
 
         monkeypatch.setattr(ws_rg.asyncio, "Queue", _tiny_queue)
 
