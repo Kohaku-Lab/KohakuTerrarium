@@ -6,6 +6,7 @@ of creatures whose topmost one does not state its own.
 """
 
 import json
+import math
 import weakref
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -14,11 +15,40 @@ from typing import Any, Protocol
 from kohakuterrarium.core.config.load import check_spawn_value
 from kohakuterrarium.utils.config_dir import config_dir
 
+# Generations ``by_generation`` lists at most.
+MOST_SHOWN = 12
+
 
 @dataclass(frozen=True)
 class SpawnSettings:
     first: int | str = 16
     ratio: float = 0.5
+
+    @property
+    def by_generation(self) -> list[int]:
+        """The limits of the generations one after another, empty when unlimited."""
+        if isinstance(self.first, str):
+            return []
+        found: list[int] = []
+        while len(found) < MOST_SHOWN and (not found or found[-1]):
+            found.append(limit_of(self.first, self.ratio, len(found) + 1))
+            if self.ratio == 1:
+                break
+        return found
+
+    @property
+    def in_words(self) -> str:
+        """``by_generation`` on one line."""
+        if isinstance(self.first, str):
+            return "no limit"
+        listed = ", ".join(map(str, self.by_generation))
+        return f"{listed} for each" if self.ratio == 1 else listed
+
+
+def limit_of(first: int, ratio: float, generation: int) -> int:
+    """How many creatures may live below one of ``generation``."""
+    # The small addend keeps 10 * 0.1 and the like at the whole number.
+    return math.floor(first * ratio ** (generation - 1) + 1e-9)
 
 
 class Watcher(Protocol):

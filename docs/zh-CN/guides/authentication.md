@@ -84,8 +84,9 @@ systemd ``LoadCredential=`` 指令传递，因此它们永远不会出现在
 家庭网络、VPN 地址，以及 ``my-pc``、``my-pc.local`` 这类名称不受影响。要用手机连到 KT，
 请使用[在外面使用](use-from-outside.md)，不要自己架设隧道。
 
-如果有其他机制检查访客，例如 Cloudflare Access、反向代理上的登录或 IP 允许列表，可以关闭
-这项拒绝：
+如果有其他机制检查访客，例如 Cloudflare Access、反向代理上的登录或 IP 允许列表，请在
+电脑上的 **设置 → 在外面使用** 按 **我自己有保护**，或运行 `kt serve tunnel allow-public`。
+两者都会写入这项设置：
 
 ```toml
 [auth]

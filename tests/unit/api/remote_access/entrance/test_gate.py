@@ -7,7 +7,12 @@ from starlette.testclient import WebSocketDenialResponse
 
 from kohakuterrarium.api.auth.entrance_mark import device_of
 from kohakuterrarium.api.remote_access.entrance.address import Address
-from kohakuterrarium.api.remote_access.entrance.gate import CHECK_HEADER, PROOF_HEADER
+from kohakuterrarium.api.remote_access.entrance.gate import (
+    CHECK_HEADER,
+    COOKIE_SECONDS,
+    PROOF_HEADER,
+)
+from kohakuterrarium.api.remote_access.pairing.devices import TOUCH_SECONDS
 
 from tests.helpers.entrance import Entrance
 
@@ -198,8 +203,11 @@ class TestPairedDevices:
         entrance.devices.remove(entrance.devices.all()[0].id)
         assert client.get("/api/x", headers=paired).status_code == 401
 
-    def test_only_requests_of_devices_count_as_use(self, client, entrance):
-        client.get("/")
-        assert entrance.uses == 0
-        client.get("/", headers=entrance.pair())
-        assert entrance.uses == 1
+    def test_a_device_that_is_used_gets_its_cookie_again(self, client, entrance):
+        paired = entrance.pair()
+        assert "set-cookie" not in client.get("/api/x", headers=paired).headers
+        clock = entrance.devices._clock
+        entrance.devices._clock = lambda: clock() + TOUCH_SECONDS
+        renewed = client.get("/api/x", headers=paired).headers["set-cookie"]
+        assert renewed.startswith(paired["Cookie"] + ";")
+        assert f"Max-Age={COOKIE_SECONDS}" in renewed and "HttpOnly" in renewed

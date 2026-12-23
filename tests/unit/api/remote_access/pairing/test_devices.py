@@ -57,20 +57,17 @@ def test_two_servers_of_one_folder_share_the_list(store, tmp_path, clock):
     assert store.find(cookie, "home") is None
 
 
-def test_an_unused_device_is_dropped_and_use_keeps_it(store, clock):
+def test_a_device_never_expires_and_long_unused_ones_are_marked(store, clock):
     device, cookie = store.add("iPhone, Safari", "home")
-    assert not store.needs_touch(device)
+    assert not store.needs_touch(device) and not store.is_unused(device)
     clock.now += TOUCH_SECONDS
     assert store.needs_touch(device)
-    clock.now += (UNUSED_DAYS - 1) * DAY
+    clock.now += UNUSED_DAYS * DAY
+    assert store.is_unused(device)
+    clock.now += 2000 * DAY
+    assert store.find(cookie, "home") == device
     store.touch(device.id)
-    clock.now += (UNUSED_DAYS - 1) * DAY
-    assert store.find(cookie, "home") is not None
-    clock.now += DAY
-    assert store.find(cookie, "home") is None and store.all() == []
-    # Being late to note a use does not bring it back.
-    store.touch(device.id)
-    assert store.all() == []
+    assert not store.is_unused(store.all()[0])
 
 
 def test_the_devices_of_an_address_that_is_gone_go_with_it(store):

@@ -21,6 +21,8 @@ PNG = "data:image/png;base64,iVBORw0KGgo="
 
 
 class _Client:
+    base_url = "https://images.example/v1"
+
     def __init__(self):
         self.calls = []
 

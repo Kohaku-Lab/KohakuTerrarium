@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.packages.locations import linked_folders, packages_dir, project_dir
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_dir, saved_sessions_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.file.scope import Access, FolderScope, Refusal
 
@@ -95,8 +95,7 @@ def without_private() -> FolderScope:
 
 
 def _private_places() -> list[str | Path]:
-    sessions = os.environ.get("KT_SESSION_DIR")
-    return [config_dir(), *([sessions] if sessions else [])]
+    return [config_dir(), saved_sessions_dir()]
 
 
 def _resolved(value: str | Path, base: Path | None = None) -> Path:

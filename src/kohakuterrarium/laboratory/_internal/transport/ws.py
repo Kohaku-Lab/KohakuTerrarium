@@ -1,9 +1,13 @@
 """Implement Laboratory framed transport over binary WebSocket messages."""
 
 import asyncio
+import time
 
 from websockets.asyncio.client import connect as _ws_connect
-from websockets.asyncio.server import serve as _ws_serve
+from websockets.asyncio.server import (
+    ServerConnection as _WSServerConnection,
+    serve as _ws_serve,
+)
 from websockets.exceptions import (
     ConnectionClosed as _WSConnectionClosed,
     InvalidHandshake,
@@ -38,6 +42,16 @@ def _parse_bind_addr(addr: str) -> tuple[str, int]:
     return host, port
 
 
+class _HeardConnection(_WSServerConnection):
+    """A server's connection that notes when bytes arrive, also those of a part."""
+
+    heard_at = 0.0
+
+    def data_received(self, data: bytes) -> None:
+        self.heard_at = time.monotonic()
+        super().data_received(data)
+
+
 class WebSocketConnection:
     """Adapt one WebSocket connection to the framed transport protocol."""
 
@@ -49,6 +63,10 @@ class WebSocketConnection:
     @property
     def is_alive(self) -> bool:
         return not self._closed_event.is_set()
+
+    @property
+    def heard_at(self) -> float:
+        return getattr(self._ws, "heard_at", 0.0)
 
     async def send_frame(self, data: bytes) -> None:
         if self._closed_event.is_set():
@@ -165,7 +183,11 @@ class WebSocketTransport:
                     await conn.close()
 
         server._ws_server = await _ws_serve(
-            handler, host, port, max_size=LAB_WS_MAX_SIZE
+            handler,
+            host,
+            port,
+            max_size=LAB_WS_MAX_SIZE,
+            create_connection=_HeardConnection,
         )
         local = None
         try:

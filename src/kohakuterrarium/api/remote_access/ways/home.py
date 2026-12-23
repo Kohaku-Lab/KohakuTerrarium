@@ -37,6 +37,7 @@ class HomeWay:
     id = "home"
     experimental = False
     temporary = False
+    reopens = False
     download = None
     setup = None
 

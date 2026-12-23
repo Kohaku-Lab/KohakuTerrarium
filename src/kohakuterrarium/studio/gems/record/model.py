@@ -1,0 +1,75 @@
+"""One Gem: who it is, what it is for, and where its life stands."""
+
+from dataclasses import asdict, dataclass, field, fields
+from typing import Any
+
+from kohakuterrarium.studio.gems.record.settings import GemSettings
+
+
+@dataclass
+class GemState:
+    """What the next wake-up is computed from, and what a restart must know."""
+
+    created: float = 0.0
+    session_path: str = ""
+    # Its creature in that session, which may have others in it.
+    creature_id: str = ""
+    last_wake: float | None = None
+    last_end: float | None = None
+    # Times up to here belong to a wake that has happened.
+    used_until: float = 0.0
+    chosen_at: float | None = None
+    chosen_for: str = ""
+    rest_until: float | None = None
+    # Failed or cut wakes in a row, and what they were for.
+    failures: int = 0
+    unfinished: list[str] = field(default_factory=list)
+    error: str = ""
+    # The wake that is running: {"at", "reasons"}.
+    open_wake: dict[str, Any] | None = None
+    # The last news a finished wake has told it.
+    news_seen: int = 0
+    # News up to here has already woken it, also if that wake failed.
+    news_tried: int = 0
+    # Later news that went straight into a turn it was in.
+    news_handed: list[int] = field(default_factory=list)
+    # Session files it hears from: "always", or "once" until the next end.
+    follows: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
+class Gem:
+    """A creature with a purpose of its own in the whole KT."""
+
+    id: str
+    name: str
+    creature: str = ""
+    model: str = ""
+    color: str = ""
+    purpose: str = ""
+    looks_after: list[str] = field(default_factory=list)
+    settings: GemSettings = field(default_factory=GemSettings)
+    state: GemState = field(default_factory=GemState)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, saved: dict[str, Any]) -> "Gem":
+        """A Gem from its file; fields this version does not know are left out."""
+        state = saved.get("state") if isinstance(saved.get("state"), dict) else {}
+        known = {f.name for f in fields(GemState)}
+        return cls(
+            id=str(saved["id"]),
+            name=str(saved.get("name") or saved["id"]),
+            creature=str(saved.get("creature") or ""),
+            model=str(saved.get("model") or ""),
+            color=str(saved.get("color") or ""),
+            purpose=str(saved.get("purpose") or ""),
+            looks_after=[str(place) for place in saved.get("looks_after") or []],
+            settings=GemSettings.from_dict(saved.get("settings")),
+            state=GemState(**{k: v for k, v in state.items() if k in known}),
+        )
+
+
+__all__ = ["Gem", "GemState"]

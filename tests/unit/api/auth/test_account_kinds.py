@@ -62,6 +62,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.files import _judge_sync
 from kohakuterrarium.packages import locations
 from kohakuterrarium.studio.attach.workspace import files as workspace_files
 from kohakuterrarium.studio.node.attach import terminal
+from kohakuterrarium.studio.persistence.viewer.paths import all_session_files
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 
@@ -149,6 +150,12 @@ def _closed(answer) -> bool:
         answer.status_code == 403
         and answer.json()["detail"].get("error") == "folder_not_open"
     )
+
+
+def _saved_file(folder: str) -> Path:
+    """The one saved session of a folder, whatever SQLite keeps beside it."""
+    [saved] = all_session_files(Path(folder))
+    return saved
 
 
 def _started(client, folder: Path, **body) -> str:
@@ -346,8 +353,8 @@ class TestSessions:
             assert _closed(refused)
             assert refused.json()["detail"]["folders"] == [str(host.work)]
 
-            target = next((host.root / "users/1/sessions").glob("*.kohakutr*"))
             folder = str(host.root / "users/1/sessions")
+            target = _saved_file(folder)
             assert str(host.work) in folder_refusal(app, folder, target)
 
             [creature] = gap["creature_ids"]
@@ -365,7 +372,7 @@ class TestSessions:
             sid = _started(ann, host.open, pwd=str(host.open))
             assert ann.delete(f"/api/sessions/active/{sid}").is_success
         folder = str(host.root / "users/1/sessions")
-        target = next(Path(folder).glob("*.kohakutr*"))
+        target = _saved_file(folder)
         assert folder_refusal(app, folder, target) == ""
         _change(ANN, folders=[])
         assert folder_refusal(app, folder, target)

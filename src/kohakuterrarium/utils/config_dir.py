@@ -47,6 +47,12 @@ def server_run_dir() -> Path:
     return coerce_fs_path(explicit) if explicit else config_path() / "run"
 
 
+def saved_sessions_dir() -> Path:
+    """Return where sessions are saved; ``KT_SESSION_DIR`` names another place."""
+    explicit = os.environ.get("KT_SESSION_DIR")
+    return coerce_fs_path(explicit) if explicit else config_dir() / "sessions"
+
+
 def config_dir() -> Path:
     """Return the user config directory, created if it doesn't exist."""
     path = config_path()
@@ -61,4 +67,4 @@ def config_subdir(*parts: str) -> Path:
     return path
 
 
-__all__ = ["config_dir", "config_subdir", "server_run_dir"]
+__all__ = ["config_dir", "config_subdir", "saved_sessions_dir", "server_run_dir"]

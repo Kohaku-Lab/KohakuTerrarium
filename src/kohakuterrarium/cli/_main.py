@@ -28,6 +28,7 @@ from kohakuterrarium.cli.entry.start import main as start_cli
 from kohakuterrarium.cli.entry.tui import main as tui_door
 from kohakuterrarium.cli.entry.ui import main as ui_door
 from kohakuterrarium.cli.drive import add_drive_subparser, drive_cli
+from kohakuterrarium.cli.gem import add_gem_subparser, gem_cli
 from kohakuterrarium.cli.extension.extension import (
     extension_info_cli,
     extension_list_cli,
@@ -497,6 +498,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
     add_drive_subparser(subparsers)
 
+    add_gem_subparser(subparsers)
+
     add_config_subparser(subparsers)
 
     add_serve_subparser(subparsers)
@@ -689,6 +692,7 @@ COMMANDS: dict[str, callable] = {
     "app": _dispatch_app,
     "model": lambda args: model_cli(args),
     "drive": drive_cli,
+    "gem": gem_cli,
     "config": lambda args: config_cli(args),
     "serve": lambda args: serve_cli(args),
     "__run-server": lambda args: serve_cli(

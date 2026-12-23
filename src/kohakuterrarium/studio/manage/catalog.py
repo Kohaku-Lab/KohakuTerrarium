@@ -1,0 +1,87 @@
+"""What a manager can start, and the folders it can start it in."""
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.studio.catalog.packages.scan import (
+    scan_creatures_in_dirs,
+    scan_terrariums_in_dirs,
+)
+from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.studio.persistence.projects import build_view
+from kohakuterrarium.studio.persistence.session_index import get_session_index_default
+
+OWN_KIND = Path(__file__).resolve().parent.parent / "gems" / "creature"
+TEAM_FILES = ("terrarium.yaml", "terrarium.yml")
+
+
+@dataclass(frozen=True)
+class Startable:
+    """A creature or a team, by the name a manager writes."""
+
+    name: str
+    ref: str
+    is_team: bool
+    description: str = ""
+
+
+def startables() -> list[Startable]:
+    """Every installed creature and team (requires blocking)."""
+    found = [(entry, False) for entry in scan_creatures_in_dirs([])]
+    found += [(entry, True) for entry in scan_terrariums_in_dirs([])]
+    return [
+        Startable(e["name"], str(e["path"]), team, str(e.get("description") or ""))
+        for e, team in found
+    ]
+
+
+def find_startable(name: str, reach: Reach) -> Startable:
+    """The creature or team ``name``: a name of the catalog, a ref or a folder."""
+    known = startables()
+    for fits in (lambda s: s.ref == name, lambda s: s.name == name):
+        found = [entry for entry in known if fits(entry)]
+        if len(found) > 1:
+            refs = ", ".join(entry.ref for entry in found)
+            raise InvalidRequestError(f"More than one is called {name!r}: {refs}")
+        if found:
+            return found[0]
+    folder = Path(name).expanduser()
+    if name.startswith("@") or not folder.is_dir() or reach.refuses(name):
+        raise InvalidRequestError(
+            f"There is no creature or team {name!r}. kt_look at='catalog' lists them"
+        )
+    team = any((folder / file).is_file() for file in TEAM_FILES)
+    return Startable(folder.name, str(folder), team)
+
+
+def projects(reach: Reach) -> list[dict[str, Any]]:
+    """The projects of the account, latest first (requires blocking)."""
+    index = get_session_index_default(reach.session_dir)
+    view = build_view(index, user_id=reach.user_id, strict=False)
+    return view.projects()
+
+
+def find_folder(project: str, reach: Reach) -> str:
+    """The folder of a project, by its name, its id or its path."""
+    for row in projects(reach):
+        if project in (row["name"], row["id"], row["path"]):
+            return row["path"]
+    folder = Path(project).expanduser()
+    if reach.refuses(project) or not folder.is_absolute() or not folder.is_dir():
+        raise InvalidRequestError(
+            f"There is no project or folder {project!r}. kt_look at='projects' "
+            "lists the projects; a folder needs its full path"
+        )
+    return str(folder)
+
+
+__all__ = [
+    "OWN_KIND",
+    "Startable",
+    "find_folder",
+    "find_startable",
+    "projects",
+    "startables",
+]
