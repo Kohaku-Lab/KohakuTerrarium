@@ -44,3 +44,14 @@ async def promote_job(
 ) -> bool:
     """Promote a running direct job to background.  Returns True on hit."""
     return await service.promote_job(creature_id, job_id)
+
+
+async def job_output(
+    service: "TerrariumService",
+    session_id: str,
+    creature_id: str,
+    job_id: str,
+    after: int | None = None,
+) -> dict | None:
+    """What a job has written from byte ``after`` on; None for an unknown job."""
+    return await service.job_output(creature_id, job_id, after)

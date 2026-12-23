@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted } from "vue"
+import { onBeforeUnmount, onMounted, watch } from "vue"
 
 import { useInstancesStore } from "@/stores/instances"
 import { usePaletteStore } from "@/stores/palette"
@@ -6,6 +6,7 @@ import { useTabsStore } from "@/stores/tabs"
 import { useSplitDrag } from "@/composables/useSplitDrag"
 import { openSessionScope } from "@/utils/attentionNavigation"
 import { popoutWindowsSupported } from "@/utils/hostBridge"
+import { useI18n } from "@/utils/i18n"
 import {
   POPOUT_HOVER_EVENT,
   POPOUT_RELEASE_EVENT,
@@ -57,18 +58,25 @@ export async function moveTabToWindow(tab, position = null) {
  * Offer "pop out" in the command palette where the shell can open session windows,
  * show a session again when its window hands it back, and follow a session window
  * dragged over the main window's tab strips.
- * Registered once and not from an effect: the palette's other registrations run in
- * effects that read the command list, and two such effects would retrigger each other.
+ * The command is registered again only when its label changes: a registration that
+ * read the command list in its effect would retrigger the palette's others.
  */
 export function useDesktopPopout() {
   if (!popoutWindowsSupported()) return
-  usePaletteStore().register({
-    id: POPOUT_COMMAND_ID,
-    label: "Session: pop out into its own window",
-    icon: "i-carbon-launch",
-    keywords: "detach window separate",
-    handler: () => void popOutFocusedSession(),
-  })
+  const palette = usePaletteStore()
+  const { t } = useI18n()
+  watch(
+    () => t("shell.popout.command"),
+    (label) =>
+      palette.register({
+        id: POPOUT_COMMAND_ID,
+        label,
+        icon: "i-carbon-launch",
+        keywords: "session pop out detach window separate",
+        handler: () => void popOutFocusedSession(),
+      }),
+    { immediate: true },
+  )
   const drag = useSplitDrag()
   const onReturn = (event) => {
     drag.onPopoutReturn(event.detail?.scope)

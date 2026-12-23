@@ -60,6 +60,7 @@ tools:
   - name: my_tool          # 新工具，會附加進去
     type: custom
     module: ./tools/my_tool.py
+    class: MyTool
 ```
 
 規則：所有欄位都遵循同一套統一模型：

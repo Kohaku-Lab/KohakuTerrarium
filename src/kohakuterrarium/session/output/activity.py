@@ -422,6 +422,11 @@ class SessionActivityMixin:
                 "error": metadata.get("error", detail),
                 **({"stopped": True} if metadata.get("stopped") else {}),
                 **(
+                    {"stop_parts": metadata["stop_parts"]}
+                    if isinstance(metadata.get("stop_parts"), dict)
+                    else {}
+                ),
+                **(
                     {"response_outcome": metadata["response_outcome"]}
                     if isinstance(metadata.get("response_outcome"), dict)
                     else {}

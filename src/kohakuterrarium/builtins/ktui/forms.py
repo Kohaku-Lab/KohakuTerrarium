@@ -1,36 +1,80 @@
 """Forms: several fields filled at once (add or edit a provider, a model, an MCP server, a
-goal). Full screen draws a form as a page where the chat is: the fields one under another
-(tab or ↓ moves on, ←/→ changes a choice), then Save / Cancel; esc leaves a field and esc
-again cancels. Inline asks the
-fields one at a time at the input (enter keeps the shown value, esc cancels).
+goal; a module's options). Full screen draws a form where the chat or a page's detail is: the
+fields one under another (tab, ↓ or enter moves on, ←/→ changes a choice), then Save /
+Cancel; esc cancels. Inline asks the fields one at a time at the input (enter keeps the shown value, esc
+cancels).
 
 A field is ``{"name", "label", "value", "control": "text" | "select", "options", "hint"}``.
 """
 
 import asyncio
-from typing import TYPE_CHECKING, Any
+from collections.abc import Awaitable, Callable
+from typing import TYPE_CHECKING
 
 from kohakutui import Event
-from kohakutui.ui import Button, Field, Node, Picker, Prompt, Text
+from kohakutui.ui import Button, Cell, Field, Node, Picker, Prompt, Text
+from rich.cells import cell_len, set_cell_size
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
+
+# takes the values and returns why some are refused, by field name ("" for the form as a
+# whole); nothing: they are saved
+Save = Callable[[dict[str, str]], Awaitable[dict[str, str]]]
+
+
+# a longer hint reads like a value inside an empty field; all of them are below the form
+PLACEHOLDER_MAX = 40
+
+
+def _placeholder(hint: str) -> str:
+    return hint if cell_len(hint) <= PLACEHOLDER_MAX else "(empty)"
 
 
 class Forms:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
-        self._open: dict[str, Any] | None = None
+        self._open: _Page | None = None
 
-    async def ask(self, title: str, fields: list[dict]) -> dict | None:
-        """The filled values (name → text), or None when cancelled."""
+    @property
+    def is_open(self) -> bool:
+        """A form page has the keys."""
+        return self._open is not None
+
+    def cancel(self) -> None:
+        """Closes the open form unsaved."""
+        if self._open is not None:
+            self._open.close(None)
+
+    async def ask(
+        self, title: str, fields: list[dict], save: Save | None = None
+    ) -> dict | None:
+        """The filled values (name → text), or None when cancelled. With ``save`` the form
+        stays open, saying why, until its values are taken."""
         if self.shell.mode != "fullscreen":
-            return await self._inline(title, fields)
-        return await self._page(title, fields)
+            return await self._inline(title, fields, save)
+        self.cancel()
+        page = self._open = _Page(self.shell, title, fields, save)
+        self.shell.refresh()
+        page.first.focus()
+        try:
+            return await page.done
+        finally:
+            if self._open is page:
+                self._open = None
+                self.shell.chrome.restore_document()
+            page.doc.remove()
+            self.shell.refresh()
+
+    def handle(self, ev: Event) -> bool:
+        """The open form's events; True when taken."""
+        return self._open is not None and self._open.handle(ev)
 
     # -- inline: one field at a time -------------------------------------
 
-    async def _inline(self, title: str, fields: list[dict]) -> dict | None:
+    async def _inline(
+        self, title: str, fields: list[dict], save: Save | None
+    ) -> dict | None:
         values: dict[str, str] = {}
         for f in fields:
             label = f"{title} · {f['label']}"
@@ -54,76 +98,114 @@ class Forms:
             if answer is None:
                 return None
             values[f["name"]] = str(answer)
-        return values
+        wrong = await save(dict(values)) if save is not None else {}
+        for name, why in wrong.items():
+            self.shell.app.notify(
+                f"not saved: {name} {why}".replace("  ", " "), "error"
+            )
+        return None if wrong else values
 
-    # -- full screen: a page --------------------------------------------
 
-    async def _page(self, title: str, fields: list[dict]) -> dict | None:
-        shell = self.shell
-        app = shell.app
-        doc = app.add_document()
-        doc.add(Text(title, bold=True))
-        nodes: dict[int, str] = {}
-        values = {f["name"]: str(f.get("value", "") or "") for f in fields}
-        first: Node | None = None
+class _Page:
+    """A form drawn in a document of its own."""
+
+    def __init__(
+        self, shell: "KtuiShell", title: str, fields: list[dict], save: Save | None
+    ):
+        self.shell, self._save = shell, save
+        self.done: asyncio.Future = asyncio.get_running_loop().create_future()
+        self.values = {f["name"]: str(f.get("value", "") or "") for f in fields}
+        self.doc: Node = shell.app.add_document()
+        self.doc.add(Text(title, bold=True))
+        self._names: dict[int, str] = {}
+        self._nodes: dict[int, Node] = {}
+        # each field's cell ("" the buttons'), where why its value is not taken is said
+        self._cells: dict[str, Node] = {}
+        self._notes: list[Node] = []
+        width = max(cell_len(f["label"]) for f in fields)
         for f in fields:
-            control = "select" if f.get("control") == "select" else "text"
-            spec = Field(
-                control=control,
-                label=f["label"],
-                value=values[f["name"]],
-                options=f.get("options") if control == "select" else None,
-                placeholder=f.get("hint") if control == "text" else None,
-            )
-            node = doc.add(spec)
-            nodes[node.id] = f["name"]
-            first = first or node
-        buttons = doc.add(
-            Button(
-                segments=[
-                    {"label": "Save", "value": "save"},
-                    {"label": "Cancel", "value": "cancel"},
-                ],
-                focused_hint="  ←→ choose · enter",
-            )
+            self._add(f, width)
+        buttons = Button(
+            segments=[
+                {"label": "Save", "value": "save"},
+                {"label": "Cancel", "value": "cancel"},
+            ],
+            focused_hint="  ←→ choose · enter",
         )
-        hint = "tab / ↓ next field · ←/→ change a choice · esc twice cancels"
-        doc.add(Text(hint, tone="faint"))
-        done: asyncio.Future = asyncio.get_running_loop().create_future()
-        self._open = {
-            "nodes": nodes,
-            "values": values,
-            "buttons": buttons.id,
-            "done": done,
-        }
-        app.show_document(doc, top=True)
-        if first is not None:
-            first.focus()
-        try:
-            return await done
-        finally:
-            self._open = None
-            shell.chrome.restore_document()
-            doc.remove()
-            if shell.composer is not None:
-                shell.composer.focus()
+        self._cells[""] = self.doc.add(Cell(role="output"))
+        self._buttons = self._cells[""].add(buttons)
+        self._explain([f for f in fields if f.get("hint")])
+        shell.app.show_document(self.doc, top=True)
+
+    def _add(self, f: dict, width: int) -> None:
+        select = f.get("control") == "select"
+        spec = Field(
+            control="select" if select else "text",
+            label=set_cell_size(f["label"], width),
+            value=self.values[f["name"]],
+            options=f.get("options") if select else None,
+            placeholder=None if select else _placeholder(f.get("hint") or ""),
+        )
+        # in a cell a document draws which control has the keys
+        cell = self._cells[f["name"]] = self.doc.add(Cell(role="output"))
+        node = cell.add(spec)
+        self._names[node.id] = f["name"]
+        self._nodes[node.id] = node
+        if len(self._names) == 1:
+            self.first = node
+
+    def _explain(self, fields: list[dict]) -> None:
+        """What each field is for, below the form: beside it there is no room."""
+        if fields:
+            lines = [f"{f['label']}: {f['hint']}" for f in fields]
+            self.doc.add(Text("\n" + "\n".join(lines), tone="faint"))
+
+    def close(self, values: dict | None) -> None:
+        if not self.done.done():
+            self.done.set_result(values)
 
     def handle(self, ev: Event) -> bool:
-        """The open form's events; True when taken."""
-        form = self._open
-        if form is None:
-            return False
-        done: asyncio.Future = form["done"]
-        if ev.id in form["nodes"]:
+        if ev.id in self._names:
             if ev.kind == "change" and ev.value is not None:
-                form["values"][form["nodes"][ev.id]] = str(ev.value)
+                self.values[self._names[ev.id]] = str(ev.value)
+            elif ev.kind == "submit":
+                self._next(ev.id)
             return True
-        if ev.id == form["buttons"] and ev.kind == "select":
-            if not done.done():
-                done.set_result(dict(form["values"]) if ev.value == "save" else None)
+        if ev.id == self._buttons.id and ev.kind == "select":
+            if ev.value == "save":
+                self.shell.spawn(self._submit())
+            else:
+                self.close(None)
             return True
         if ev.kind == "action" and ev.data.get("name") == "escape":
-            if not done.done():
-                done.set_result(None)
+            self.close(None)
             return True
         return False
+
+    def _next(self, node_id: int) -> None:
+        """Enter in a field: on to the next one, out of the last one saves."""
+        ids = list(self._nodes)
+        at = ids.index(node_id) + 1
+        if at < len(ids):
+            self._nodes[ids[at]].focus()
+        else:
+            self.shell.spawn(self._submit())
+
+    async def _submit(self) -> None:
+        values = dict(self.values)
+        wrong = await self._save(values) if self._save is not None else {}
+        if not wrong:
+            self.close(values)
+            return
+        with self.shell.app.batch():
+            for note in self._notes:
+                note.remove()
+            self._notes = [
+                self._cells[name].add(Text(f"  {why}", tone="error"))
+                for name, why in wrong.items()
+            ]
+        # the first one to put right has the keys
+        for node_id, name in self._names.items():
+            if name in wrong:
+                self._nodes[node_id].focus()
+                break

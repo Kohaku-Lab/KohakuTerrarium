@@ -1,6 +1,5 @@
 """Unit tests for ``api.auth.sessions``."""
 
-import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -93,18 +92,19 @@ class TestGetSessionUser:
 
 
 class TestTouchLastSeen:
-    def test_updates_field(self, db_with_user):
+    @pytest.mark.parametrize("age", [None, 11, 5])
+    def test_writes_only_what_is_out_of_date(self, db_with_user, age):
+        now = datetime.now(timezone.utc)
+        stored = None if age is None else (now - timedelta(seconds=age)).isoformat()
         with connection() as conn:
             sid, _ = create_session(conn, db_with_user.id, expire_hours=24)
-            before = conn.execute(
-                "SELECT last_seen FROM sessions WHERE session_id = ?", (sid,)
-            ).fetchone()["last_seen"]
-            time.sleep(0.01)
+            conn.execute("UPDATE sessions SET last_seen = ?", (stored,))
             touch_last_seen(conn, sid)
-            after = conn.execute(
-                "SELECT last_seen FROM sessions WHERE session_id = ?", (sid,)
-            ).fetchone()["last_seen"]
-        assert after > before
+            row = conn.execute("SELECT last_seen FROM sessions").fetchone()
+        if age == 5:
+            assert row["last_seen"] == stored
+        else:
+            assert row["last_seen"] >= now.isoformat()
 
     def test_empty_session_id_is_silent(self, db_with_user):
         # No raise; no DB write.

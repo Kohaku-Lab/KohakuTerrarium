@@ -40,6 +40,8 @@ class LogTail(logging.Handler):
         self.unseen = 0
         # lines added so far (a reader can tell whether anything new came)
         self.count = 0
+        # lines ever added: the number of the next one
+        self._total = 0
         self.setFormatter(FORMAT)
         self._saved: tuple[Any, Any] | None = None
         self._root: logging.Handler | None = None
@@ -53,7 +55,9 @@ class LogTail(logging.Handler):
 
     def add(self, line: str, alarm: bool = False) -> None:
         with self.guard:
-            self.lines.extend(line.splitlines() or [""])
+            added = line.splitlines() or [""]
+            self.lines.extend(added)
+            self._total += len(added)
             self.count += 1
             if alarm:
                 self.unseen += 1
@@ -62,6 +66,12 @@ class LogTail(logging.Handler):
     def snapshot(self, n: int) -> list[str]:
         with self.guard:
             return list(self.lines)[-n:]
+
+    def numbered(self, n: int) -> tuple[list[str], int]:
+        """The newest lines and the number of the first of them, which a line keeps."""
+        with self.guard:
+            lines = list(self.lines)[-n:]
+            return lines, self._total - len(lines)
 
     # -- capture --------------------------------------------------------
 

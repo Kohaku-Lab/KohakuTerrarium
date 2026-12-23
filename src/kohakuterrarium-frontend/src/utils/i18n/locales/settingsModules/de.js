@@ -1,9 +1,9 @@
 export default {
-  "settings.section.modules": "Werkzeuge und Plugins",
+  "settings.section.modules": "Werkzeuge & Plugins",
   "settings.desc.modules":
-    "Standardwerte nur für neue Sitzungen. Explizite Creature-Einstellungen haben Vorrang; bestehende Sitzungen bleiben unverändert.",
+    "Standardwerte nur für neue Sitzungen. Ausdrückliche Einstellungen einer Kreatur haben Vorrang; bestehende Sitzungen bleiben unverändert.",
   "settings.modules.sessionHint":
-    "Aktuelle Konfiguration der gewählten Creature bearbeiten. Änderungen werden in dieser Sitzung gespeichert.",
+    "Aktuelle Konfiguration der gewählten Kreatur bearbeiten. Änderungen werden in dieser Sitzung gespeichert.",
   "settings.modules.tools": "Werkzeuge",
   "settings.modules.plugins": "Plugins",
   "settings.modules.filter": "Werkzeuge und Plugins filtern…",

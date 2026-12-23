@@ -74,6 +74,25 @@ async def list_creature_jobs(
         raise HTTPException(404, f"creature {creature_id!r} not found")
 
 
+@router.get("/{session_id}/creatures/{creature_id}/jobs/{job_id}/output")
+async def creature_job_output(
+    session_id: str,
+    creature_id: str,
+    job_id: str,
+    after: int | None = None,
+    service: TerrariumService = Depends(get_service),
+):
+    """What a job has written from byte ``after`` on (without it: its last lines)."""
+    cid = await resolve_creature_id(service, creature_id, session_id)
+    try:
+        output = await creature_ctl.job_output(service, session_id, cid, job_id, after)
+    except KeyError:
+        raise HTTPException(404, f"creature {creature_id!r} not found")
+    if output is None:
+        raise HTTPException(404, f"job {job_id!r} not found")
+    return output
+
+
 @router.post("/{session_id}/creatures/{creature_id}/tasks/{job_id}/stop")
 async def stop_creature_job(
     session_id: str,

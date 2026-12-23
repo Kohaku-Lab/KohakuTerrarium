@@ -60,6 +60,10 @@ class _FakeService:
             raise self._stop_job_raises
         return self._stop_returns
 
+    async def job_output(self, cid, jid, after=None):
+        self.calls.append(("job_output", cid, jid, after))
+        return {"job_id": jid, "text": "out"} if jid == "j1" else None
+
     async def promote_job(self, cid, jid):
         self.calls.append(("promote_job", cid, jid))
         if self._promote_raises is not None:
@@ -72,6 +76,18 @@ def _client(service):
     app.dependency_overrides[get_service] = lambda: service
     app.include_router(ctl_mod.router)
     return TestClient(app)
+
+
+class TestJobOutput:
+    def test_reads_on_from_a_cursor(self):
+        svc = _FakeService()
+        resp = _client(svc).get("/sess/creatures/alice/jobs/j1/output?after=7")
+        assert resp.json()["text"] == "out"
+        assert svc.calls[-1][-1] == 7
+
+    def test_an_unknown_job_404s(self):
+        resp = _client(_FakeService()).get("/sess/creatures/alice/jobs/no/output")
+        assert resp.status_code == 404
 
 
 class TestInterrupt:

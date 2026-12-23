@@ -369,7 +369,9 @@ async def test_settings_writes_invalidate_the_process_cache(upstream, monkeypatc
     assert fetched.count("team") == 2
     fetched.clear()
 
-    async def fake_login(*, on_device_code=None, open_browser=True):
+    async def fake_login(
+        *, on_device_code=None, open_browser=True, on_browser_url=None
+    ):
         class Tokens:
             expires_at = 1
 

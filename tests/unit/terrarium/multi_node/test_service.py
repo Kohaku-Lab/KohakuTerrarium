@@ -136,6 +136,9 @@ class _FakeService:
     async def stop_job(self, cid, jid):
         return True
 
+    async def job_output(self, cid, jid, after=None):
+        return {"job_id": jid, "start": after}
+
     async def promote_job(self, cid, jid):
         return False
 
@@ -588,6 +591,7 @@ class TestPerCreatureRoutes:
         assert await svc.list_jobs("c1") == [{"id": "j1"}]
         assert await svc.stop_job("c1", "j1") is True
         assert await svc.promote_job("c1", "j1") is False
+        assert await svc.job_output("c1", "j1", 5) == {"job_id": "j1", "start": 5}
         assert (await svc.chat_history("c1"))["messages"] == []
         assert await svc.chat_branches("c1") == [{"t": 1}]
         assert (await svc.regenerate("c1"))["status"] == "completed"

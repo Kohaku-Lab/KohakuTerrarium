@@ -18,6 +18,7 @@ from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
+from kohakuterrarium.laboratory.identity_cache import IdentityCache
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -97,6 +98,38 @@ class TestMutationOps:
             # Setter path is taken — config is NOT mutated directly.
             assert switched == ["new"]
             assert creature.agent.config.model == "old"
+        finally:
+            await adapter._engine.shutdown()
+
+    async def test_switch_model_asks_the_host_for_its_present_preset(self):
+        """A preset changed on the host is not served from the worker's cache."""
+        host = {"provider": "acme", "name": "m", "model": "m", "max_context": 1000}
+        cache = IdentityCache(None)
+
+        async def request(op, body):
+            return {"profile": dict(host)} if op == "get_profile" else {}
+
+        cache._request = request
+        adapter = await _make_adapter()
+        adapter._identity_cache = cache
+        seen = []
+        adapter._stash_remote_preset = lambda name, profile: seen.append(
+            (name, profile["max_context"])
+        )
+        try:
+            creature = adapter._engine.get_creature("alice")
+            creature.agent = SimpleNamespace(
+                is_running=False,
+                switch_model=lambda m: m,
+                config=SimpleNamespace(model="old"),
+            )
+            message = _msg(
+                "switch_model", {"creature_id": "alice", "model": "acme/m@speed=fast"}
+            )
+            await adapter._dispatch(message)
+            host["max_context"] = 9000
+            await adapter._dispatch(message)
+            assert seen == [("acme/m", 1000), ("acme/m", 9000)]
         finally:
             await adapter._engine.shutdown()
 

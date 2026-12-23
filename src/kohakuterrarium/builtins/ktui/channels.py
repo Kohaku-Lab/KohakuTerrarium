@@ -9,8 +9,9 @@ import asyncio
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from kohakutui.ui import Cell, Markdown, Node
+from kohakutui.ui import Cell, Markdown, Text
 
+from kohakuterrarium.builtins.ktui.transcript import Transcript
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.utils.logging import get_logger
@@ -46,6 +47,12 @@ def _clock(when: Any) -> str | None:
     return when.astimezone().strftime("%H:%M")
 
 
+def open_channels(graph: Any) -> list[str]:
+    """The graph's channels by name, without the direct ones: a channel that only stands for
+    messaging one creature is not a conversation of its own."""
+    return sorted(name for name, info in graph.channels.items() if not info.direct)
+
+
 class ChannelView:
     """Draws one channel into its own document; unread counts while another tab is shown."""
 
@@ -55,7 +62,7 @@ class ChannelView:
         self.graph_id = shell.focused.creature.graph_id
         self.focused = False
         self.unread = 0
-        self.doc: Node = shell.app.add_document()
+        self.doc = Transcript.create(shell.app)
         self._seen: set[str] = set()
         # subscribed before the history is read, so nothing falls between (dupes are dropped)
         events = shell.engine.subscribe(
@@ -77,12 +84,12 @@ class ChannelView:
 
     @staticmethod
     def names(engine: Any, entry: Any) -> list[str]:
-        """Channel names of the graph ``entry``'s creature is in (none when unknown)."""
+        """:func:`open_channels` of the graph ``entry``'s creature is in (none when unknown)."""
         try:
             graph = engine.get_graph(entry.creature.graph_id)
         except (KeyError, AttributeError):
             return []
-        return sorted(graph.channels)
+        return open_channels(graph)
 
     def _channel(self) -> Any:
         try:
@@ -150,6 +157,29 @@ class ChannelView:
             self.shell.app.notify(f"#{self.name} is gone", "warning")
             return
         await channel.send(ChannelMessage(sender=HUMAN, content=text))
+
+    def shown(self, shown: bool) -> None:
+        """The channel's document is on screen from now on, or no longer."""
+        self.focused = shown
+        inline = self.shell.mode == "inline"
+        if shown:
+            self.unread = 0
+            if inline:
+                self.catch_up()
+            self.shell.app.show_document(self.doc, f"── #{self.name} ──")
+        self.doc.set_printing(shown and inline)
+
+    def catch_up(self) -> None:
+        """Before the document is shown inline: only the last messages scrollback lacks stay."""
+        self.doc.trim((), self._older)
+
+    def _older(self, turns: int, index: int) -> None:
+        text = "older messages not shown · the channel's history keeps them"
+        self.doc.add_mark(
+            Cell(role="system", icon="↑", children=[Text(text, tone="muted")]),
+            turns,
+            index,
+        ).seal()
 
     def close(self) -> None:
         if self._task is not None:

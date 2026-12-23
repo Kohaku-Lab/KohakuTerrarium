@@ -114,6 +114,8 @@ test('public entry owns the required API and component CSS', () => {
   assert.match(transcript, /import ['"]\.\/chat-transcript-section\.css['"]/)
 })
 
+const GUARD = 'typeof document === "undefined"'
+
 test('public Markdown graph is recursively host-neutral', () => {
   const publicRoot = path.join(frontendSource, 'public', 'chat')
   const pending = [path.join(publicRoot, 'MarkdownRenderer.vue')]
@@ -135,9 +137,18 @@ test('public Markdown graph is recursively host-neutral', () => {
     }
     if (!file.endsWith('MarkdownRenderer.vue')) {
       const executable = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
-      assert.doesNotMatch(executable, /\b(?:window|document)\b/, file)
+      assert.doesNotMatch(executable, /\bwindow\b/, file)
+      // The page is touched only where the module first asks whether there is one.
+      const [mention] = executable.match(/.*\bdocument\b.*/) || ['']
+      assert.match(mention || GUARD, new RegExp(GUARD), file)
     }
   }
+})
+
+test('the clipboard helper answers in a host without a page', async () => {
+  assert.equal(typeof document, 'undefined')
+  const { copyText } = await import(pathToFileURL(path.join(frontendSource, 'public', 'chat', 'clipboard.js')).href)
+  await assert.rejects(copyText('x'), /clipboard is unavailable/)
 })
 
 test('public aliases match only the package root and precede compatibility @', async () => {
