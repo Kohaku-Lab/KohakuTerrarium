@@ -10,6 +10,7 @@ import kohakuterrarium
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.identity.llm.backends import save_backend_record
 from kohakuterrarium.studio.identity.llm.profiles import save_profile_record
 from kohakuterrarium.studio.identity.mcp.servers import load_servers, save_servers
@@ -341,7 +342,14 @@ def test_the_page_has_words_for_every_value_a_manager_changes(tmp_path):
     labels = re.findall(
         r'^  "([a-z_.-]+)": "[\w.]+",$', CHANGED.read_text("utf-8"), re.M
     )
-    assert sorted(labels) == sorted(
+    # A Gem has rare settings without a label; a label without its value is an error.
+    of_gems = {one for one in labels if one.startswith("gems.")}
+    values = {
+        *next(e for e in ENTRIES if e.id == "gems").write.takes(here),
+        *GemSettings().to_dict(),
+    }
+    assert of_gems <= {f"gems.{name}" for name in values}
+    assert sorted(set(labels) - of_gems) == sorted(
         f"{entry.id}.{name}"
         for entry in ENTRIES
         if entry.write and entry.id not in NAMED_BY_THINGS

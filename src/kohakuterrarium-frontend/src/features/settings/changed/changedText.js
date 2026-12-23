@@ -1,6 +1,7 @@
 /** What a manager changed in the settings, in the words the page has for it. */
 
 import { LOCALE_DISPLAY_NAMES } from "@/platform/i18n/locale"
+import "@/platform/i18n/gemsTexts"
 import "@/platform/i18n/settingsTexts"
 
 // `group.value` as `kt_set` names them. What is missing here is a name itself: a
@@ -42,6 +43,14 @@ export const LABELS = {
   "computer-places.places": "computer.places.title",
   "computer-places.network": "computer.new.network",
   "computer-places.project_folder": "computer.new.project_folder",
+  "gems.name": "gems.setup.name",
+  "gems.purpose": "gems.setup.purpose",
+  "gems.model": "gems.setup.model",
+  "gems.looks_after": "gems.setup.attention",
+  "gems.creature": "gems.setup.creature",
+  "gems.rhythm": "gems.setup.rhythm",
+  "gems.slots": "gems.setup.times",
+  "gems.own_ideas": "gems.setup.ideas",
   "tray.tray": "settings.desktop.trayTitle",
   "tray.start_at_login": "settings.desktop.autostartTitle",
   "tray.start_hidden": "settings.desktop.startHiddenTitle",
@@ -76,6 +85,15 @@ const VALUES_OF = {
     compaction: "settings.sessionSummary.source.compaction",
     heuristic: "settings.sessionSummary.source.heuristic",
   },
+  "gems.rhythm": {
+    day: "gems.rhythm.day",
+    patrol: "gems.rhythm.patrol",
+    steady: "gems.rhythm.steady",
+  },
+  "gems.own_ideas": {
+    branch: "gems.setup.ideas.branch",
+    in_place: "gems.setup.ideas.in_place",
+  },
   "node.process": { same: "settings.node.same", separate: "settings.node.separate" },
   "updates.at_start": {
     manual: "software.mode.manual",
@@ -106,13 +124,20 @@ function valueText(id, value, t) {
   return key ? t(key) : value
 }
 
+/** Whose value it is and which: `Ruby slots` of a Gem is `["Ruby", "slots"]`. */
+function ownerAndKey(setting, name) {
+  const at = setting === "gems" ? name.lastIndexOf(" ") : -1
+  return at < 0 ? ["", name] : [name.slice(0, at), name.slice(at + 1)]
+}
+
 /** One `set` entry of a diary or a timeline, `label: old → new` for each value. */
 export function changedText(entry, t) {
   if (!entry.changes) return entry.text
   return entry.changes
     .map(({ name, was, now }) => {
-      const id = `${entry.setting}.${name}`
-      const label = LABELS[id] ? t(LABELS[id]) : name
+      const [owner, key] = ownerAndKey(entry.setting, name)
+      const id = `${entry.setting}.${key}`
+      const label = LABELS[id] ? [owner, t(LABELS[id])].filter(Boolean).join(" · ") : name
       return `${label}: ${valueText(id, was, t)} → ${valueText(id, now, t)}`
     })
     .join("; ")
