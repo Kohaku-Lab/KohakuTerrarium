@@ -111,9 +111,9 @@ const live = useGraphLiveStore()
 const conversations = useConversationsStore()
 const { store: drives } = useSessionDrives(ctx)
 const { activeContext } = useUsage(ctx)
-const title = useSessionTitle({ target: () => ctx.instanceId.value })
+const title = useSessionTitle({ target: () => ctx.instanceId.value, given: () => [ctx.instance.value?.config_name, ctx.instance.value?.creatures?.[0]?.name] })
 
-const name = computed(() => title.label.value || ctx.instance.value?.config_name || ctx.instanceId.value)
+const name = title.name
 const rows = computed(() => stripTabs(ctx.instance.value, chat, waitersOf(asks.value)))
 const creatures = computed(() => rows.value.filter((row) => row.kind === "creature"))
 const pending = computed(() => rosterPending(ctx.instance.value))

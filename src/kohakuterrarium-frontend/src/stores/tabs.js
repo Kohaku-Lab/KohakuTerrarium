@@ -43,6 +43,7 @@ import { useClusterStore } from "@/stores/cluster"
 import { attachAPI } from "@/utils/api"
 import { resumeWithImageChoices } from "@/utils/resumeImages"
 import { resumedTabMeta } from "@/utils/resumedTab"
+import { isSessionName } from "@/utils/sessionName"
 import { parseTabId } from "@/utils/tabsUrl"
 import {
   firstLeafId,
@@ -623,6 +624,8 @@ export const useTabsStore = defineStore("tabs", {
         if (tab.target !== target || !["attach", "inspector"].includes(tab.kind)) continue
         for (const key of ["config_name", "type"]) {
           const value = meta[key]
+          // An id takes no name away.
+          if (key === "config_name" && !isSessionName(value, target)) continue
           if (typeof value === "string" && value.trim() && value !== tab[key]) {
             tab[key] = value
             changed = true

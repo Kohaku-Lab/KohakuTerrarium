@@ -29,7 +29,7 @@ import { useV2T } from "@/components/session-v2/model/v2Strings"
 defineEmits(["stop"])
 
 const ctx = useSessionV2()
-const sessionTitle = useSessionTitle({ target: () => ctx.instanceId.value })
+const sessionTitle = useSessionTitle({ target: () => ctx.instanceId.value, given: () => [ctx.instance.value?.config_name, ctx.instance.value?.creatures?.[0]?.name] })
 const t = useV2T()
 const { asks } = useSessionWaits(ctx)
 
@@ -41,8 +41,5 @@ const STATUSES = new Set(["running", "away"])
 const status = computed(() => ctx.instance.value?.status)
 const away = computed(() => status.value === "away")
 const state = computed(() => (asks.value.length ? "waiting" : creatureState(STATUSES.has(status.value) ? status.value : "stopped", isSessionBusy(ctx.chat))))
-const name = computed(() => {
-  const inst = ctx.instance.value
-  return sessionTitle.label.value || inst?.config_name || inst?.creatures?.[0]?.name || ctx.instanceId.value
-})
+const name = sessionTitle.name
 </script>
