@@ -27,7 +27,8 @@ logger = get_logger(__name__)
 
 GROK_CLI_SOURCE = "grok-cli"
 OPENCODE_SOURCE = "opencode"
-XAI_BASE_URL = "https://api.x.ai/v1"
+XAI_HOST = "api.x.ai"
+XAI_BASE_URL = f"https://{XAI_HOST}/v1"
 GROK_CLI_BASE_URL = "https://cli-chat-proxy.grok.com/v1"
 _EXPIRY_SKEW_SECONDS = 30
 _GROK_CLI_REFRESH_WINDOW_SECONDS = 30 * 60

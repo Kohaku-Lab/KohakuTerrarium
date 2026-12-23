@@ -127,6 +127,7 @@ class GroupStatusTool(GroupTool):
             "output_edges": output_edges,
             "team": room_below(engine, gctx.caller),
             "max_creatures": graph.max_creatures,
+            "outside": group_hooks.outside_names(engine),
         }
 
         if include_spawnable:

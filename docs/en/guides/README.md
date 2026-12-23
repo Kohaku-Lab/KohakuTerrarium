@@ -45,6 +45,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Programmatic Usage](programmatic-usage.md): embedding `Terrarium`, `Studio`, `Creature`, and lower-level `Agent` objects.
 - [Programmatic Drive](programmatic-drive.md): the durable-commitment runtime — enable it, create/administer Drives, propose completion, sidecar persistence, resume.
 - [Goal](goal.md): `/goal` as an optional composition over Drive — the registration vs plugin toggles, command set, and completion semantics.
+- [Gems](gems.md): creatures that look after your whole KT and wake by themselves.
 
 ## Persist and search
 

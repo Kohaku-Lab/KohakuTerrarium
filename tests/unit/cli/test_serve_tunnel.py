@@ -36,7 +36,8 @@ def served(tmp_path, monkeypatch):
     app = create_app()
     app.state.auth_config = AuthConfig(multi_user="required", host_token="h")
     way = HomeWay(tmp_path / "remote-access", lambda: "127.0.0.1")
-    remote = app.state.remote_access = RemoteAccess(app, ways=[way])
+    public = app.state.remote_access.public
+    remote = app.state.remote_access = RemoteAccess(app, ways=[way], public=public)
     sock = socket.create_server(("127.0.0.1", 0))
     config = uvicorn.Config(
         ControlMiddleware(app, remote), log_level="warning", lifespan="on"
@@ -187,6 +188,23 @@ def test_an_ngrok_key_is_asked_for_without_showing_it(served, monkeypatch, capsy
     assert _run(url, "--way", "ngrok") == 1
     said = capsys.readouterr().out
     assert "ERR_NGROK_105" in said and key not in said
+
+
+def test_public_requests_are_allowed_and_refused_again(served, capsys):
+    url, remote = served
+    remote.public._state.auth_config = AuthConfig()
+    page = f"{url}/api/remote-access"
+    public = {"Host": "kt.example.com"}
+    assert httpx.get(page, headers=public).status_code == 403
+    assert _run(url, "status") == 0
+    said = capsys.readouterr().out
+    assert "kt.example.com was refused" in said and "allow-public" in said
+    assert _run(url, "allow-public") == 0
+    assert httpx.get(page, headers=public).status_code == 200
+    _run(url, "status")
+    assert "without a login (allow-public)" in capsys.readouterr().out
+    assert _run(url, "refuse-public") == 0
+    assert httpx.get(page, headers=public).status_code == 403
 
 
 def test_a_script_is_never_taken_for_a_yes(served, monkeypatch, capsys):

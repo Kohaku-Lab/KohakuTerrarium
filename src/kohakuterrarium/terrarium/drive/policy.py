@@ -6,6 +6,7 @@ policy pure gives repositories, managers, and dispatchers one canonical answer
 to each deterministic decision.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
@@ -19,6 +20,7 @@ from kohakuterrarium.terrarium.drive.errors import (
 from kohakuterrarium.terrarium.drive.models import (
     ActorRef,
     DriveAssignment,
+    DriveAuditRecord,
     DriveDelivery,
     DriveRecord,
     DriveStatus,
@@ -70,6 +72,27 @@ GENERIC_TRANSITIONS: frozenset[tuple[DriveStatus, DriveStatus]] = frozenset(
         (DriveStatus.CANCELLED, DriveStatus.RETIRED),
     }
 )
+
+
+# Audit operation of the pause that follows a turn the user interrupted.
+USER_INTERRUPT_OPERATION = "user_interrupt_pause"
+
+
+def paused_by_user(audit: Sequence[DriveAuditRecord]) -> bool:
+    """Whether a user's pause still holds, from the audit in order.
+
+    Interrupting the turn of a Drive pauses it too. A pause holds until the
+    Drive is active again or the user moves it on.
+    """
+    for row in reversed(audit):
+        by_user = row.actor.kind == "user" or row.operation == USER_INTERRUPT_OPERATION
+        if row.after_status is DriveStatus.PAUSED:
+            return by_user
+        if row.after_status is DriveStatus.ACTIVE:
+            return False
+        if row.after_status is not None and by_user:
+            return False
+    return False
 
 
 def is_terminal(status: DriveStatus) -> bool:

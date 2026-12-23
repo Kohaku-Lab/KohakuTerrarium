@@ -1,0 +1,181 @@
+"""``api/gems/keeper.py`` and the ``/api/gems`` routes of a server that runs."""
+
+import time
+from functools import partial
+
+import pytest
+from fastapi.testclient import TestClient
+
+from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.db import (
+    _reset_migration_state_for_tests,
+    connection,
+    ensure_migrated,
+)
+from kohakuterrarium.api.auth.engine_pool import EnginePool, user_is_admin
+from kohakuterrarium.api.auth.host_paths import creature_limits
+from kohakuterrarium.api.auth.tokens import create_token
+from kohakuterrarium.api.auth.users import create_user, set_folders
+from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.studio.persistence.session_index import close_session_index
+from tests.helpers.gem_life import CREATURE
+
+GEMS = "/api/gems"
+
+
+@pytest.fixture
+def folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "config" / "sessions"))
+    monkeypatch.delenv("KT_AUTH_DB", raising=False)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "jewel").mkdir()
+    text = CREATURE.format(name="jewel")
+    (tmp_path / "jewel" / "config.yaml").write_text(text, encoding="utf-8")
+    set_service(None)
+    yield tmp_path
+    set_service(None)
+    close_session_index()
+
+
+def _until(check, seconds=20):
+    end = time.monotonic() + seconds
+    while not (found := check()):
+        assert time.monotonic() < end, "it does not happen"
+        time.sleep(0.05)
+    return found
+
+
+def _wakes(client, gem="ruby"):
+    entries = client.get(f"{GEMS}/{gem}/diary").json()["entries"]
+    idle = client.get(f"{GEMS}/{gem}").json()["state"] != "working"
+    return entries if entries and idle else None
+
+
+def test_a_gem_over_http_and_after_a_restart(folder):
+    with TestClient(create_app()) as client:
+        keeper = client.app.state.gem_keeper
+        assert client.get(GEMS).json() == [] and not keeper.has_gems()
+        assert client.get(f"{GEMS}/options").json()["defaults"]["rhythm"] == "day"
+        assert client.post(GEMS, json={"name": ""}).status_code == 400
+        body = {"name": "Ruby", "creature": str(folder / "jewel")}
+        made = client.post(GEMS, json=body).json()
+        assert (made["id"], made["settings"]["rhythm"]) == ("ruby", "day")
+        (first,) = _until(lambda: _wakes(client))
+        assert first["reasons"] == ["your first wake-up"]
+        assert client.post(GEMS, json=body).status_code == 409
+
+        change = {"purpose": "tidy", "settings": {"rhythm": "steady"}}
+        shown = client.patch(f"{GEMS}/ruby", json=change).json()
+        assert (shown["purpose"], shown["settings"]["rhythm"]) == ("tidy", "steady")
+
+        work = f"{GEMS}/ruby/work"
+        added = client.post(work, json={"what": "mail", "wake": "daily 08:30"}).json()
+        assert (added["id"], added["wake_text"]) == ("g1", "daily 08:30")
+        assert client.post(work, json={"what": "x", "wake": "soon"}).status_code == 400
+        done = client.patch(f"{work}/g1", json={"wake": "", "note": "n"}).json()
+        assert (done["wake_text"], done["note"]) == ("", "n")
+        assert client.delete(f"{work}/g1").json() == {"status": "removed"}
+        assert client.get(work).json() == []
+
+        opened = client.post(f"{GEMS}/ruby/open").json()
+        rows = client.get("/api/sessions/active").json()
+        assert opened["session_id"] in [row["session_id"] for row in rows]
+        assert client.post(f"{GEMS}/ruby/rest").json()["state"] == "resting"
+        ended = client.post(f"{GEMS}/ruby/rest", json={"end": True}).json()
+        assert ended["state"] == "waiting"
+        client.post(f"{GEMS}/ruby/wake")
+        _until(lambda: len(_wakes(client) or ()) == 2)
+        assert client.get(f"{GEMS}/ruby/results").json() == []
+        assert client.post(f"{GEMS}/ruby/results/r1/opened").status_code == 404
+        assert client.get(f"{GEMS}/opal").status_code == 404
+
+    set_service(None)
+    with TestClient(create_app()) as client:
+        keeper = client.app.state.gem_keeper
+        assert _until(keeper.has_gems)
+        (row,) = client.get(GEMS).json()
+        assert row["purpose"] == "tidy" and row["error"] == ""
+        assert client.post(f"{GEMS}/ruby/open").json()["session_id"]
+        assert client.delete(f"{GEMS}/ruby").json() == {"status": "removed"}
+        assert not keeper.has_gems()
+        assert client.get(GEMS).json() == []
+
+
+@pytest.fixture
+def accounts(folder):
+    _reset_migration_state_for_tests()
+    ensure_migrated()
+    with connection() as conn:
+        for name in ("ann", "ben"):
+            create_user(conn, name, "x", bcrypt_rounds=4)
+    yield folder
+    _reset_migration_state_for_tests()
+
+
+def _headers(user_id):
+    with connection() as conn:
+        token, _row = create_token(conn, user_id, "test")
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_every_account_has_its_own_gems(accounts, monkeypatch):
+    ann, ben = _headers(1), _headers(2)
+    app = create_app()
+    with TestClient(app) as client:
+        app.state.engine_pool = EnginePool(max_active=4, admin_resolver=user_is_admin)
+        app.state.auth_config = AuthConfig(multi_user="optional", bcrypt_rounds=4)
+        assert client.get(GEMS).status_code == 401
+        assert client.post(GEMS, json={"name": "X"}).status_code == 401
+        made = client.post(GEMS, json={"name": "Ruby"}, headers=ann)
+        assert made.status_code == 200, made.text
+        assert [g["name"] for g in client.get(GEMS, headers=ann).json()] == ["Ruby"]
+        assert client.get(GEMS, headers=ben).json() == []
+        assert client.get(f"{GEMS}/ruby", headers=ben).status_code == 404
+        folder = accounts / "config" / "users" / "1" / "gems"
+        assert [path.name for path in folder.iterdir()] == ["ruby"]
+        body = {"name": "Opal", "looks_after": [str(folder)]}
+        refused = client.post(GEMS, json=body, headers=ben)
+        assert refused.status_code == 403
+        _until(lambda: client.get(f"{GEMS}/ruby/diary", headers=ann).json()["entries"])
+
+
+def test_the_gem_of_a_limited_account_stays_in_its_folders(accounts):
+    with connection() as conn:
+        create_user(conn, "cat", "x", bcrypt_rounds=4, kind="limited")
+    cat, app = _headers(3), create_app()
+    outside = accounts / "elsewhere"
+    outside.mkdir()
+    with TestClient(app) as client:
+        app.state.engine_pool = EnginePool(
+            max_active=4,
+            admin_resolver=user_is_admin,
+            limits_resolver=partial(creature_limits, app),
+        )
+        app.state.auth_config = AuthConfig(multi_user="optional", bcrypt_rounds=4)
+        body = {"name": "Agate", "looks_after": [str(outside)]}
+        assert client.post(GEMS, json=body, headers=cat).status_code == 403
+        assert client.post(GEMS, json={"name": "Agate"}, headers=cat).status_code == 200
+        entries = _until(
+            lambda: client.get(f"{GEMS}/agate/diary", headers=cat).json()["entries"]
+        )
+        assert entries[0]["outcome"] == "done", entries[0]
+        host = app.state.gem_keeper._hosts["3"]
+        (gem,) = host.living()
+        agent = gem.session.creature.agent
+        assert agent.limits is not None
+        assert agent.registry.get_tool("bash") is None
+        assert agent.registry.get_tool("kt_look") is not None
+        assert host._reach.refuses(str(outside))
+        # Its administrator opens the folder: it holds without a restart.
+        with connection() as conn:
+            set_folders(conn, 3, [str(outside)])
+        assert not host._reach.refuses(str(outside))
+
+
+def test_a_laboratory_host_has_none(folder):
+    app = create_app()
+    app.state.gem_keeper = None
+    answer = TestClient(app).get(GEMS)
+    assert answer.status_code == 409 and "server of its own" in answer.text

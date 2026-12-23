@@ -277,13 +277,18 @@ class TerrariumSessionAdapter:
         return {"ok": True, "removed": list(removed)}
 
     async def _op_set_aside(self, body: dict[str, Any]) -> dict[str, Any]:
-        """Stop a session that was resumed on another worker.
+        """Stop a session that was resumed on another worker, named ``resumed_on``.
 
         ``known`` counts the events that worker started with. What this copy has
         beyond them becomes a saved session of its own, named after ``label``.
         """
         graph_id = str(body.get("graph_id") or "")
         store = self._engine._session_stores.get(graph_id)
+        logger.warning(
+            "stopping session %s here: the user resumed it on machine %s",
+            graph_id,
+            body.get("resumed_on") or "another one",
+        )
         await self._op_unload({"graph_id": graph_id})
         if store is None or self._session_attacher is None:
             return {"ok": True, "saved_as": None}

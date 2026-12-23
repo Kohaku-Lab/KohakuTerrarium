@@ -69,6 +69,7 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.remote_access.ways.cloudflare.quick import CloudflareQuickWay
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 from kohakuterrarium.api.remote_access.ways.home import HomeWay
+from kohakuterrarium.api.remote_access.ways.ngrok import NgrokWay
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
 from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
@@ -1073,10 +1074,12 @@ def _a_phone_uses_this_computer(app, folder):
             assert made.status_code == 200, made.text
             session = made.json()["session_id"]
             assert session in computer.get("/api/sessions/active").text
-            for path in ("/api/settings/keys", "/api/setup/connect"):
-                kept = phone.post(path, json={"kind": "key", "provider": "x"})
-                assert kept.json()["detail"]["error"] == "only_at_computer"
-            assert phone.post(f"{base}/close").status_code == 403
+            key = {"provider": "openai", "key": "sk-from-the-phone"}
+            assert phone.post("/api/settings/keys", json=key).status_code == 200
+            assert "openai" in computer.get("/api/settings/keys").text
+            assert len(phone.get(base).json()["devices"]) == 1
+            kept = phone.post(f"{base}/requests/x", json=answer)
+            assert kept.json()["detail"]["error"] == "only_at_computer"
 
             name, secret = next(iter(phone.cookies.items()))
             cookie = {"Cookie": f"{name}={secret}"}
@@ -1123,7 +1126,7 @@ def _the_same_phone_through_a_tunnel(app, folder):
             allowed = phone.post("/pair/wait", json={"ticket": started["ticket"]})
             cookie = {"Cookie": allowed.headers["set-cookie"].partition(";")[0]}
             assert phone.get("/api/sessions/active", headers=cookie).status_code == 200
-            assert phone.get(base, headers=cookie).status_code == 403
+            assert phone.get(base, headers=cookie).json()["state"] == "open"
             url = f"ws://{public['Host']}/ws/changes"
             port = about(fake)["port"]
 
@@ -1142,6 +1145,35 @@ def _the_same_phone_through_a_tunnel(app, folder):
         assert closed["state"] == "closed" and closed["devices"] == []
         with pytest.raises(httpx.ConnectError):
             httpx.get(tunnel, trust_env=False)
+
+
+def _a_fixed_address_comes_back(app, folder):
+    """The server stops and starts; the phone gets in again without anybody's help."""
+    base, fake = "/api/remote-access", folder / "fake-ngrok"
+    program = str(launcher(fake, "ngrok"))
+    remote = app.state.remote_access
+    remote._ways["ngrok"] = NgrokWay(folder, name_known, lambda _: program)
+    remote._check = FakeInternet(fake).check
+    here = {"base_url": "http://127.0.0.1:8001", "client": ("127.0.0.1", 5000)}
+    with TestClient(app, **here) as computer:
+        key = {"key": "2abcDEF_" * 5}
+        assert computer.post(f"{base}/ways/ngrok/setup", json=key).status_code == 200
+        computer.post(f"{base}/open", json={"way": "ngrok"})
+        address = _eventually(lambda: computer.get(base).json()["code"])["link"]
+        address = address.partition("/#pair=")[0]
+        _, secret = remote.devices.add("iPhone, Safari", address)
+    phone = {
+        "Host": address.removeprefix("https://"),
+        "Cookie": f"__Host-kt_device={secret}",
+    }
+    (fake / "about.json").unlink()
+    with TestClient(app, **here) as computer:
+        _eventually(lambda: computer.get(base).json()["state"] == "open")
+        tunnel = f"http://127.0.0.1:{about(fake)['port']}/api/sessions/active"
+        assert httpx.get(tunnel, headers=phone, trust_env=False).status_code == 200
+        computer.post(f"{base}/close")
+    with TestClient(app, **here) as computer:
+        assert computer.get(base).json()["state"] == "closed"
 
 
 class TestAuthIntegrationOffMode:
@@ -1182,6 +1214,7 @@ class TestAuthIntegrationOffMode:
                 assert refused.json()["detail"]["error"] == "public_without_login"
             _a_phone_uses_this_computer(app, tmp_path)
             _the_same_phone_through_a_tunnel(app, tmp_path)
+            _a_fixed_address_comes_back(app, tmp_path)
         finally:
             set_service(None)
             _reset_migration_state_for_tests()

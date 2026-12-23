@@ -12,7 +12,8 @@ tags:
 A switch at the computer opens an address for other devices. You scan a QR code with the
 phone, compare a number, and allow the phone. No password is involved.
 
-The switch is off by default, and off again after KT restarts.
+The switch is off by default. After a restart of KT, only a [fixed address](#the-ways-in) that
+was open opens again by itself.
 
 ## Turn it on
 
@@ -29,6 +30,8 @@ kt serve tunnel status           # address and paired devices
 kt serve tunnel remove <id>      # remove a device
 kt serve tunnel close            # close it
 kt serve tunnel --way ngrok      # open another way than the home network
+kt serve tunnel allow-public     # let your own tunnel in without a login of KT
+kt serve tunnel refuse-public    # undo that
 ```
 
 KT has to be running (`kt serve start` or the desktop app). The commands work when KT asks
@@ -57,8 +60,8 @@ the computer lets Python accept connections on private networks.
   Cloudflare's releases on GitHub (20 to 56 MB) and starts it only when its fingerprint is
   the published one. A `cloudflared` you installed yourself is used as it is.
 - The address is a new one every time. Closing it, a restart of KT, or the end of
-  `cloudflared` ends it, and its devices have to pair again. It also closes when no device
-  used it for 12 hours.
+  `cloudflared` ends it, and its devices have to pair again. It does not close by itself
+  when nobody uses it.
 - Everything passes through Cloudflare, which can read it.
 - Cloudflare offers such addresses for testing, does not promise that they keep working, and
   allows 200 requests at a time. [Its terms](https://www.cloudflare.com/website-terms/)
@@ -88,8 +91,10 @@ the two can be open.
 
 For both fixed addresses:
 
-- They open only when you press **Open**, also after a restart of KT. They stay open when no
-  device uses them.
+- One that was open opens again by itself when KT starts, and when the connection was lost.
+  **Close** ends that.
+- When two KT servers share a config folder, only one of them has the address open. The other
+  one takes over when the first one stops.
 - Everything passes through the company, which can read it.
 - **Set up again** (`kt serve tunnel forget <way>`) closes the address and removes its setup
   and devices from KT. The tunnel and the DNS entry stay in your Cloudflare account, and the
@@ -98,22 +103,19 @@ For both fixed addresses:
 
 ## What a paired device can do
 
-Everything you do on the page, **the terminal included**. These stay at the computer:
+Everything you do at the computer: the terminal, API keys, accounts, MCP servers, updates, and
+this switch itself. Only one thing stays at the computer: allowing a new device. So allow only
+devices you would hand your keyboard to.
 
-- use from outside itself, and the list of devices
-- accounts, access tokens and the host token
-- API keys, provider logins, MCP servers and config files
-- updates
-
-This list guards the page and its API. Somebody with the terminal can change files on the
-computer, so allow only devices you would hand your keyboard to.
+A device that closes the address it uses, or opens another way, cuts itself off until somebody
+opens it again.
 
 If KT has [user accounts](authentication.md), pairing comes first and the login after it.
 
 ## Paired devices
 
 The list shows each device and when it was here last. **Remove** disconnects it at once. A
-device that is not used for 30 days is removed. On the device itself,
+device stays paired until you remove it; one that was not used for 90 days is marked. On the device itself,
 **Settings → Use from outside → Unpair** does the same.
 
 ## How it is guarded
@@ -131,3 +133,7 @@ device that is not used for 30 days is removed. On the device itself,
 Without a login, KT refuses requests that arrive from the internet, for example through your
 own `cloudflared` or `ngrok`. Otherwise anybody with the address could use your computer. See
 [Requests from the internet](authentication.md#requests-from-the-internet).
+
+If your tunnel or proxy already checks who gets in, open **Settings → Use from outside** at the
+computer after such a request was refused, and press **I protect it myself**. On a server
+without a screen, run `kt serve tunnel allow-public`. **Refuse again** undoes it.

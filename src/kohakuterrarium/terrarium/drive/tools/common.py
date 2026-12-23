@@ -1,6 +1,7 @@
 """Shared helpers and base tool for the self-service Drive tools."""
 
 from typing import Any
+from uuid import uuid4
 
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -8,6 +9,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
+from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.terrarium.channels.channels import DRIVE_SERVICE_KEY
 from kohakuterrarium.terrarium.drive.errors import (
     DriveConflictError,
@@ -24,6 +26,9 @@ from kohakuterrarium.terrarium.tools.context import (
     GroupToolError,
     resolve_group_context,
 )
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 class _DriveCall:
@@ -88,6 +93,8 @@ def _format_drive(summary: dict[str, Any]) -> str:
         lines.append(f"Durability: {summary['durability']}")
     if summary.get("proposal") is not None:
         lines.append(f"Proposal: {summary['proposal']}")
+    if summary.get("notice"):
+        lines.append(f"Notice: {summary['notice']}")
     actions = summary.get("allowed_actions") or []
     if actions:
         lines.append(f"Allowed actions: {_format_value(actions)}")
@@ -181,6 +188,30 @@ async def _summary_with_actions(
         )
     )
     return summary
+
+
+async def note_overridden_pause(call: Any, record: DriveRecord) -> str:
+    """Show the user that a creature resumed a drive they had paused.
+
+    Returns what the creature is told about it.
+    """
+    router = getattr(call.caller.agent, "output_router", None)
+    if router is not None:
+        # A card, because the session keeps it for a user who is away.
+        event = OutputEvent(
+            type="card",
+            id=f"drive_{uuid4().hex[:12]}",
+            payload={
+                "title": f"{call.caller.name} resumed a Drive you had paused",
+                "body": record.title,
+                "accent": "warning",
+            },
+        )
+        try:
+            await router.emit(event)
+        except Exception as exc:
+            logger.warning("Drive notice not shown", error=str(exc), exc_info=True)
+    return "The user had paused this drive. Tell them that you resumed it, and why."
 
 
 class _BaseDriveTool(BaseTool):

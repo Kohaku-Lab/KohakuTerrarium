@@ -35,6 +35,7 @@ from kohakuterrarium.terrarium.graph.identity_engine import (
     resolve_and_guard_connect,
 )
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
+from kohakuterrarium.terrarium.service.dto import SentToChannel
 from kohakuterrarium.terrarium.session.merge_keys import KeyChanges
 from kohakuterrarium.terrarium.session.precopy import topology_change
 from kohakuterrarium.utils.logging import get_logger
@@ -66,18 +67,17 @@ def register_drive_service(env: "Environment", service: Any) -> None:
     env.register(DRIVE_SERVICE_KEY, service)
 
 
-async def nodes_not_reached(message: Any) -> dict[str, list[str]]:
-    """The other machines with listeners that do not have a sent channel message yet.
-
-    Those it waits for are under ``held``, those that will not get it under ``lost``.
-    """
+async def send_and_confirm(channel: Any, message: Any) -> SentToChannel:
+    """Send a message, and wait until each machine with listeners has it or is away."""
+    await channel.send(message)
     forwarding = getattr(message, "_forwarding", None)
     outcomes = {} if forwarding is None else await asyncio.shield(forwarding)
-    missed: dict[str, list[str]] = {}
-    for node, outcome in outcomes.items():
-        if outcome.value != "arrived":
-            missed.setdefault(outcome.value, []).append(node)
-    return missed
+    fared = {node: outcome.value for node, outcome in outcomes.items()}
+    return SentToChannel(
+        message.message_id,
+        held_for=tuple(node for node, how in fared.items() if how == "held"),
+        not_delivered_to=tuple(node for node, how in fared.items() if how == "lost"),
+    )
 
 
 def register_channel_in_environment(

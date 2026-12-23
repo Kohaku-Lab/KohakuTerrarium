@@ -1,0 +1,268 @@
+"""Integration suite for ``kohakuterrarium.studio.gems`` and ``studio.manage``.
+
+One workflow: a Gem is set up and lives for some weeks of a clock that only the test
+moves, in a real engine with real session files. The model is scripted: a Gem answers
+from a queue, any other creature by what it is told.
+"""
+
+import asyncio
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+
+from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.studio.manage.unattended import started_by
+from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.live import live_sessions
+
+from tests.helpers.gem_life import DAY, HOUR, MONDAY, Life, Minds, call, new_life
+
+pytestmark = pytest.mark.timeout(180)
+
+
+class TestGemsIntegration:
+    async def test_a_gem_lives_through_weeks(self, tmp_path, monkeypatch):
+        life, minds = new_life(tmp_path, monkeypatch, MONDAY + 8 * HOUR)
+        jewel, helper = str(tmp_path / "jewel"), str(tmp_path / "helper")
+        clock = life.clock
+        await life.begin()
+
+        # Set up: it wakes at once, knows what it is, and keeps a list.
+        minds.gem = [
+            call("kt_work", what="look at the tests", wake="daily 15:00"),
+            call("kt_work", wake="in 365d", note="far away"),
+            "I have made a plan.",
+        ]
+        await life.host.create(
+            {
+                "name": "Ruby",
+                "creature": jewel,
+                "purpose": "keep the project tidy",
+                "looks_after": [str(tmp_path)],
+                "settings": {"timezone": "UTC", "worker": helper},
+            }
+        )
+        await life.settled()
+        (first,) = life.wakes()
+        assert first["reasons"] == ["your first wake-up"]
+        assert (first["outcome"], first["said"]) == ("done", "I have made a plan.")
+        assert [d["do"] for d in first["did"]] == ["noted"]
+        assert "keep the project tidy" in minds.prompts[0]
+        assert "gem/ruby" in minds.prompts[0]
+        assert "Monday, 2027-01-04 08:00" in minds.read[0]
+        ruby = life.ruby
+        assert ruby.gem.state.chosen_at == clock.now() + 365 * DAY
+        assert not ruby.session.creature.agent.plugins.is_enabled("permgate")
+        own_file = ruby.gem.state.session_path
+        assert own_file not in [row["path"] for row in live_sessions().rows()]
+
+        # A week in which nobody speaks: three wakes a day, each with its reason.
+        asked = len(minds.read)
+        await life.pass_time(7 * DAY)
+        week = life.wakes(MONDAY + 8.5 * HOUR)
+        assert [
+            datetime.fromtimestamp(e["started"], timezone.utc).hour for e in week
+        ] == [
+            9,
+            15,
+            21,
+        ] * 7
+        assert {e["outcome"] for e in week} == {"done"}
+        assert all(e["nothing"] and e["said"] == "Nothing to do." for e in week)
+        # Nothing found: one answer of the model per wake, no message, no session.
+        assert len(minds.read) - asked == len(week)
+        assert ruby.folder.results.newest(5) == []
+        assert len(life.engine.list_creatures()) == 1
+        assert week[1]["reasons"] == ["g1 is due: look at the tests"]
+        assert week[-1]["reasons"] == ["end of the week: look back at it"]
+        life.ruby.change(lambda: life.ruby.folder.work.remove("g1"))
+
+        # The model is away: tried again after 5 and 30 minutes, then all is well.
+        minds.down = True
+        start = clock.now()
+        await life.pass_time(1.2 * HOUR)
+        minds.down = False
+        await life.pass_time(HOUR)
+        outcomes = [(e["started"] - start, e["outcome"]) for e in life.wakes(start)]
+        assert [o for _, o in outcomes] == ["failed", "failed", "done"]
+        assert [round(at / 60) for at, _ in outcomes] == [60, 65, 95]
+        assert "not reachable" in life.wakes(start)[0]["error"]
+        assert "did not finish" in minds.read[-1]
+
+        # The model is away for days: it still wakes every day.
+        minds.down = True
+        start = clock.now()
+        await life.pass_time(3 * DAY)
+        days = {int((e["started"] - MONDAY) // DAY) for e in life.wakes(start)}
+        assert len(days) >= 3
+        assert len(life.wakes(start)) < 3 * 8
+        minds.down = False
+        await life.pass_time(DAY)
+        assert life.wakes()[-1]["outcome"] == "done"
+
+        # KT stops in the middle of a wake: noted, and done again after the start.
+        minds.hold = asyncio.Event()
+        life.ruby.wake_now()
+        while life.ruby.state() != "working":
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(0.1)
+        await life.end()
+        minds.hold = None
+        close_session_index()
+        await life.begin()
+        assert life.restored == []
+        await life.settled()
+        assert life.wakes()[-1]["error"] == "KT stopped in the middle of it"
+        assert life.ruby.session.id, "its session is loaded, so one can write to it"
+        await life.pass_time(6 * 60)
+        assert life.wakes()[-1]["outcome"] == "done"
+        assert "the user woke you" in minds.read[-1]
+        assert life.ruby.gem.state.session_path == own_file
+
+        # Three days off are one wake, which says how late it is.
+        await life.end()
+        clock._now += 3 * DAY
+        start = clock.now()
+        await life.begin()
+        await life.settled()
+        (late,) = life.wakes(start)
+        assert len(late["reasons"]) > 1
+        assert "This was due at" in minds.read[-1]
+
+        # Its session file is gone: it goes on in a new one and says so.
+        await life.end()
+        Path(own_file).unlink()
+        await life.begin()
+        await life.settled()
+        await life.pass_time(DAY)
+        assert life.wakes()[-1]["outcome"] == "done"
+        assert any("new_session" in entry for entry in life.wakes(start))
+        assert life.ruby.gem.state.session_path != own_file
+
+        # It starts two sessions; both end, and that is one wake. The user's own
+        # session makes none.
+        await self._sessions(life, minds)
+        await self._questions(life, minds)
+        await self._others(life, minds)
+
+        # Rest: nothing until the next morning; then removed, its session stays.
+        await life.pass_time(60)
+        start = clock.now()
+        await life.ruby.rest()
+        assert life.ruby.state() == "resting"
+        until = life.ruby.gem.state.rest_until
+        await life.pass_time(until - start - 1)
+        assert life.wakes(start) == []
+        await life.pass_time(2)
+        assert len(life.wakes(start)) == 1
+        kept, folder = life.ruby.gem.state.session_path, life.ruby.folder.path
+        await life.host.remove("Ruby")
+        assert Path(kept).exists() and not folder.exists()
+        assert life.host.living() == []
+        with pytest.raises(NotFoundError):
+            life.host.get("ruby")
+        await life.end()
+
+    async def _sessions(self, life: Life, minds: Minds) -> None:
+        minds.gem = [
+            call("kt_start", "sum it up", task="sum it up", title="Sum"),
+            call("kt_start", "count it", task="count it", title="Count"),
+            "Two sessions run.",
+            call("kt_send", to="user", text="Both are finished."),
+            "Told the user.",
+        ]
+        life.ruby.wake_now()
+        start = life.clock.now()
+        await life.settled()
+        own = life.ruby.watcher.own_sessions()
+        assert len(own) == 2
+        for session_id in own:
+            mark = started_by(life.engine._session_stores[session_id])
+            assert (mark["kind"], mark["id"]) == ("gem", "ruby")
+            for creature in life.members(session_id):
+                assert not creature.agent.plugins.is_enabled("permgate")
+        creature = await life.creature("helper", "Mine")
+        assert creature.agent.plugins.is_enabled("permgate")
+        await creature.agent.run("hello")
+        await life.pass_time(60)
+        began, news = life.wakes(start)
+        assert [d["do"] for d in began["did"]] == ["started", "started"]
+        assert news["reasons"] == ["something happened, see below"]
+        read = next(text for text in minds.read[::-1] if "What happened" in text)
+        assert read.count("has finished its turn") == 2
+        assert "Work finished: 42." in read and "Mine" not in read
+        assert [d["do"] for d in news["did"]] == ["told"]
+        (result,) = life.ruby.folder.results.newest(5)
+        assert (result["text"], result["opened"]) == ("Both are finished.", None)
+
+        # The user stops one of them: no wake, and its entry says so.
+        minds.gem = [
+            call("kt_work", what="wait for Sum", session=own[0], state="waiting"),
+            "Noted.",
+        ]
+        life.ruby.wake_now()
+        await life.settled()
+        (item,) = life.ruby.folder.work.open()
+        start = life.clock.now() + 1
+        await life.pass_time(2)
+        await lifecycle.stop_session(life.service, own[0])
+        await life.pass_time(120)
+        assert life.wakes(start) == []
+        assert life.ruby.folder.work.get(item.id).state == "stopped_by_user"
+
+    async def _questions(self, life: Life, minds: Minds) -> None:
+        def answer(text: str) -> str:
+            question = re.search(r"answer with kt_send to (\S+)", text)[1]
+            return call("kt_send", to=question, text="blue")
+
+        ask = call("kt_start", task="ask first, then go on", title="Asker")
+        minds.gem = [ask, "Started.", answer, "Answered.", "Fine."]
+        life.ruby.wake_now()
+        start = life.clock.now()
+        await life.settled()
+        await life.pass_time(300)
+        _, asked, ended = life.wakes(start)
+        assert [d["do"] for d in asked["did"]] == ["answered"]
+        assert "finished its turn" in minds.read[-1]
+        assert ended["said"] == "Fine."
+
+        # Nobody answers: after half an hour the creature goes on by itself.
+        minds.gem = [ask, "Started.", "I do not know.", "Fine."]
+        life.ruby.wake_now()
+        start = life.clock.now()
+        await life.settled()
+        await life.pass_time(29 * 60)
+        assert len(life.wakes(start)) == 2
+        await life.pass_time(3 * 60)
+        assert life.wakes(start)[-1]["said"] == "Fine."
+        assert len(life.wakes(start)) == 3
+
+    async def _others(self, life: Life, minds: Minds) -> None:
+        """A creature of the user writes to the Gem, which answers it."""
+        creature = await life.creature("helper", "Friend")
+        home = creature.graph_id
+        assert "Ruby" in (await _status(creature)), "it can see whom to write to"
+        await life.service.toggle_plugin(creature.creature_id, "permgate", False)
+        minds.gem = [
+            call("kt_look", at=home),
+            call("kt_send", to=f"{home}/Friend", text="Here I am."),
+            "Helped.",
+        ]
+        start = life.clock.now()
+        await creature.agent.run("call the gem")
+        await life.settled()
+        helped, *_ = life.wakes(start)
+        assert [d["do"] for d in helped["did"]] == ["wrote"]
+        read = next(text for text in minds.read[::-1] if "writes to you" in text)
+        assert '"please help me"' in read
+        history = creature.agent.controller.conversation.snapshot_messages()
+        assert any("[direct from Ruby] Here I am." in str(m) for m in history)
+
+
+async def _status(creature) -> str:
+    tool = creature.agent.registry.get_tool("group_status")
+    context = creature.agent.executor._build_tool_context()
+    return str((await tool.execute({}, context=context)).output)
