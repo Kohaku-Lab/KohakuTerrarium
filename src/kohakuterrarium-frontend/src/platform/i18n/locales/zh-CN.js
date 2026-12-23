@@ -753,6 +753,8 @@ export default {
   "studio.compact.maxTokensHint": "会话超过此值时触发压缩。自动 = 根据模型推算。",
   "studio.compact.threshold": "触发阈值",
   "studio.compact.thresholdHint": "达到最大 Token 的多少比例时触发压缩（0-1）。",
+  "studio.compact.atMost": "达到此数就压缩",
+  "studio.compact.atMostHint": "或先达到这个 Token 数时就压缩。留空只看阈值。",
   "studio.compact.target": "目标比例",
   "studio.compact.targetHint": "压缩到最大 Token 的多少比例（0-1）。",
   "studio.compact.keepRecentTurns": "保留最近回合数",

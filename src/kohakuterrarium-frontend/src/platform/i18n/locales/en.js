@@ -783,6 +783,9 @@ export default {
     "Compaction triggers when the conversation exceeds this. Auto = derive from model.",
   "studio.compact.threshold": "Threshold",
   "studio.compact.thresholdHint": "Fraction of max tokens that triggers compaction (0-1).",
+  "studio.compact.atMost": "Start at",
+  "studio.compact.atMostHint":
+    "Or already at this many tokens, when that comes first. Empty = only the threshold.",
   "studio.compact.target": "Target",
   "studio.compact.targetHint": "Fraction of max tokens to shrink to (0-1).",
   "studio.compact.keepRecentTurns": "Keep recent turns",

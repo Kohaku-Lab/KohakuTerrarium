@@ -1024,6 +1024,8 @@ export default {
     "대화가 이 값을 넘으면 압축을 시작합니다. 자동은 모델에서 값을 추정합니다.",
   "studio.compact.threshold": "임계값",
   "studio.compact.thresholdHint": "압축을 시작할 최대 토큰 대비 비율입니다(0-1).",
+  "studio.compact.atMost": "시작 토큰 수",
+  "studio.compact.atMostHint": "이 수에 먼저 도달해도 압축합니다. 비우면 임계값만 봅니다.",
   "studio.compact.target": "목표",
   "studio.compact.targetHint": "압축 후 줄일 최대 토큰 대비 비율입니다(0-1).",
   "studio.compact.keepRecentTurns": "최근 턴 유지",

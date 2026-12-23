@@ -34,6 +34,7 @@ export const emptyDraft = (t, taken) => ({
     own_ideas: "branch",
     steady_minutes: 60,
     app_notices: true,
+    compact_at: 100_000,
     ...QUIET,
   },
 })
@@ -44,6 +45,7 @@ const SETTINGS = [
   "own_ideas",
   "steady_minutes",
   "app_notices",
+  "compact_at",
   "quiet_from",
   "quiet_to",
 ]
