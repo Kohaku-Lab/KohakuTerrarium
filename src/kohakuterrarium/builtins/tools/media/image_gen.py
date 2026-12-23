@@ -8,6 +8,7 @@ from kohakuterrarium.builtins.tools.media.image_inputs import (
     file_data_url,
     recent_image_urls,
 )
+from kohakuterrarium.builtins.tools.network import policy_of, refusal
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.codex.image.client import (
@@ -43,6 +44,7 @@ class ImageGenTool(BaseTool):
     """Text-to-image and image editing with the model Codex uses."""
 
     needs_context = True
+    network_access = True
     path_arguments: ClassVar[dict[str, str]] = {"referenced_image_paths": "read"}
 
     def __init__(self, config=None, *, client: CodexImageClient | None = None):
@@ -144,6 +146,11 @@ class ImageGenTool(BaseTool):
         try:
             images = await self._input_images(args, context)
             client = self._client or _client_for(context)
+            with policy_of(context):
+                if reason := refusal(client.base_url):
+                    return ToolResult(
+                        error=f"SandboxViolation[network]: image_gen: {reason}"
+                    )
             if images:
                 parts = await client.edit(prompt, images, **options)
             else:

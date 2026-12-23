@@ -13,6 +13,7 @@ from kohakuterrarium.builtins.tools.files.read import MAX_IMAGE_BYTES, ReadTool
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.core.tools.output import artifact_served_url
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
+from kohakuterrarium.llm.grok.auth import XAI_HOST
 from kohakuterrarium.llm.grok.video import (
     DEFAULT_GROK_VIDEO_MODEL,
     GROK_VIDEO_MODEL_SUGGESTIONS,
@@ -34,6 +35,7 @@ class VideoGenTool(BaseTool):
     """Generate a video through xAI's asynchronous video API."""
 
     needs_context = True
+    network_hosts = (XAI_HOST,)
 
     def __init__(self, config=None, *, client: GrokVideoClient | None = None):
         super().__init__(config=config)

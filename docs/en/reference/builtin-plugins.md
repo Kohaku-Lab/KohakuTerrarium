@@ -101,11 +101,26 @@ presets: `src/kohakuterrarium/modules/sandbox/profile.py`.
   is set, only listed hosts pass the check; otherwise all hosts pass.
   When `network=deny`, all network tool calls raise `PluginBlockError`.
   The plugin keeps a built-in table by tool name (`web_fetch`: its
-  `url` argument; `web_search`: `duckduckgo.com`), and a tool's
+  `url` argument; `web_search`: `duckduckgo.com` unless it names its
+  own hosts), and a tool's
   `url_arguments`, `network_hosts` and `network_access` declarations
   add to it (see [Custom modules](../guides/custom-modules.md#network-use)).
   A tool with one of those names is gated even when it declares
   nothing; each host or argument is checked once per call.
+- **Hosts the built-in tools need on an allowlist**, besides the page itself:
+
+  | Tool | Host |
+  |---|---|
+  | `web_fetch`, `backend: auto` | none; `r.jina.ai` is used only when it is listed |
+  | `web_fetch`, `backend: deepseek` | `api.deepseek.com` |
+  | `web_search` | `duckduckgo.com`; with `backend: codex` `chatgpt.com`, with a DeepSeek backend `api.deepseek.com` |
+  | `image_gen` | `chatgpt.com`, or the host of the Codex backend's own `base_url` |
+  | `grok_image_gen`, `video_gen` | `api.x.ai` (results are downloaded from xAI's own hosts) |
+
+  `web_fetch` judges every redirect as well, and its browser (`crawl4ai`)
+  runs behind a filtering proxy, so scripts and embedded files follow the
+  policy too. DuckDuckGo search asks further engines only when their hosts
+  are listed.
 - **Network policy service**: while enabled, the plugin also publishes a
   `network_policy` service via `runtime_services()`, for components that
   open connections outside the tool hooks (such as a filtering proxy).
