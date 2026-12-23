@@ -3,10 +3,11 @@
 The rows come from the server's own schema: method, address, the first sentence
 of the docstring, and the fields a route takes. Run before a release:
 
-    python scripts/http_routes.py
+    python scripts/http_routes.py          (with --check: only say which are out of date)
 """
 
 import re
+import sys
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -303,13 +304,23 @@ def render(routes: Iterable[Route], language: str) -> str:
     return "\n".join(page)
 
 
-def main() -> None:
+def main() -> int:
+    """Write the pages; with ``--check`` only say which are out of date (exit code 1)."""
+    check = "--check" in sys.argv[1:]
     routes = routes_of(create_app())
+    behind = 0
     for language in PAGES:
         page = DOCS / language / "reference" / "http-routes.md"
-        page.write_text(render(routes, language), encoding="utf-8", newline="\n")
+        text = render(routes, language)
+        if check:
+            current = page.read_text(encoding="utf-8") == text
+            behind += not current
+            print(f"{page}: {'current' if current else 'out of date'}")
+            continue
+        page.write_text(text, encoding="utf-8", newline="\n")
         print(f"{page}: {len(routes)} routes")
+    return 1 if behind else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
