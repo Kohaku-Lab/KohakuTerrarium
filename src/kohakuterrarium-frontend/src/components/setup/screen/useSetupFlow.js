@@ -9,6 +9,7 @@ import { openFirstSession, openTutorial, errorOf } from "@/components/setup/sess
 import { changed, requestFor, sameComputer } from "@/components/setup/screen/requests"
 import { useAttempt } from "@/components/setup/screen/useAttempt"
 import { keepView, setup } from "@/components/setup/state"
+import { useAuditStore } from "@/stores/audit"
 import { useClusterStore } from "@/stores/cluster"
 import { useHostsStore } from "@/stores/hosts"
 import { useLocaleStore } from "@/stores/locale"
@@ -116,10 +117,17 @@ export function useSetupFlow({ again = false } = {}) {
       const approvals = await setupAPI.approvals(choice)
       keepView({ ...view.value, approvals })
       afterModel()
+      if (choice === "free") void useAuditStore().accept("approvals.off")
     })
 
   const start = (choice) =>
-    choice === "tutorial" ? tutorial() : guarded(choice || "start", () => openFirstSession(choice))
+    choice === "tutorial" ? tutorial() : guarded(choice || "start", () => begin(choice))
+
+  async function begin(choice) {
+    await openFirstSession(choice)
+    // The package it brings is the one KT recommends.
+    if (choice === "ready") void useAuditStore().accept("packages.full_access")
+  }
 
   const tutorial = (options) => guarded("tutorial", () => openTutorial(options))
 

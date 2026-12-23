@@ -31,6 +31,25 @@ describe("useConnectIntent", () => {
     expect(pendingUri.value).toBe("ktconnect://x:1/?token=t")
   })
 
+  it("takes a link out of the page's own address, at the start and later", () => {
+    const uri = "ktconnect://10.0.0.2:8001?scheme=http&code=ABCD"
+    window.location.hash = `#connect=${encodeURIComponent(uri)}`
+    const { pendingUri, consume } = useConnectIntent()
+    expect(pendingUri.value).toBe(uri)
+    expect(window.location.href).not.toContain("#")
+    consume()
+    window.history.replaceState(null, "", `#connect=${encodeURIComponent(uri)}`)
+    window.dispatchEvent(new Event("hashchange"))
+    expect(pendingUri.value).toBe(uri)
+    consume()
+    for (const bad of ["#connect=%E0%A4%A", "#connect=javascript%3Aalert(1)", "#other"]) {
+      window.history.replaceState(null, "", bad)
+      window.dispatchEvent(new Event("hashchange"))
+      expect(pendingUri.value).toBeNull()
+    }
+    window.history.replaceState(null, "", "/")
+  })
+
   it("ignores non-ktconnect URIs", () => {
     const { pendingUri } = useConnectIntent()
     window.__KT_PENDING_CONNECT_URI = "javascript:alert(1)"

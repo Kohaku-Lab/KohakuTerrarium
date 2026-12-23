@@ -73,6 +73,7 @@ class AgentStartupMixin:
         if self.plugins and self.compact_manager is not None:
             self.compact_manager._plugins = self.plugins
         await self._load_plugins()
+        await self.refresh_kept_notes()
         self._publish_session_info()
 
         # The single event consumer starts last: events queued while the

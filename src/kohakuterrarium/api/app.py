@@ -46,6 +46,7 @@ from kohakuterrarium.api.ext import routes as ext_ui_routes
 from kohakuterrarium.api.ext.dispatcher import ExtensionDispatcher
 from kohakuterrarium.api.remote_access.control import ControlMiddleware
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
+from kohakuterrarium.api.remote_access.pages.gate import PageGateMiddleware
 from kohakuterrarium.api.remote_access.routes import router as remote_access_router
 from kohakuterrarium.api.static_assets import HashedAssets
 from kohakuterrarium.errors import (
@@ -194,9 +195,13 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     subagents as sessions_creatures_subagents,
 )
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    waiting as sessions_creatures_waiting,
+)
 from kohakuterrarium.api.studio import build_studio_router
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.sessions.rejoined import learn_sessions
 from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.api.ws import daemon_logs as ws_daemon_logs
 from kohakuterrarium.api.ws import files as ws_files
@@ -322,6 +327,7 @@ async def lifespan(app: FastAPI):
         mirror_dir = Path(_session_dir()) / "mirror"
         mirror_writer = SessionMirrorWriter(host_engine, mirror_dir)
         record.saved_owner = mirror_writer.owner_of
+        record.saved_title = mirror_writer.title_of
         app.state.lab_record = record
         # Membership events are the source of truth for the service's remote registry.
         membership_task = asyncio.create_task(
@@ -556,16 +562,34 @@ async def _watch_membership(
     Lifecycle cancellation propagates, while subscriber failures are contained so
     they do not terminate the FastAPI application.
     """
+    learning: dict[str, asyncio.Task] = {}
     try:
         async for event, node_id in host_engine.membership.subscribe():
             if event == MembershipEvent.JOINED:
                 service.add_remote(node_id)
+                learning[node_id] = asyncio.create_task(
+                    _learn_sessions(service, node_id)
+                )
             elif event in (MembershipEvent.LEFT, MembershipEvent.LOST):
                 service.drop_remote(node_id)
+                if node_id in learning:
+                    learning.pop(node_id).cancel()
     except asyncio.CancelledError:
         raise
     except Exception:  # pragma: no cover - defensive
         logger.exception("membership watcher crashed; multi-node routing stale")
+    finally:
+        for task in learning.values():
+            task.cancel()
+        await asyncio.gather(*learning.values(), return_exceptions=True)
+
+
+async def _learn_sessions(service: "MultiNodeTerrariumService", node_id: str) -> None:
+    """Take in the sessions of a worker that joined; a failure is only logged."""
+    try:
+        await learn_sessions(service, node_id)
+    except Exception:
+        logger.exception("sessions of worker %s not read", node_id)
 
 
 class PollingAccessLogFilter(logging.Filter):
@@ -650,6 +674,10 @@ def create_app(
     # Signs the path-embedded tokens on package UI asset URLs.
     app.state.ui_asset_secret = new_asset_secret()
 
+    # Use from other devices: closed until somebody opens it.
+    public_requests = PublicRequests(app.state)
+    app.state.remote_access = RemoteAccess(app, public=public_requests)
+
     app.add_middleware(JsonCompressionMiddleware)
 
     app.add_middleware(CallerLimitsMiddleware)
@@ -676,6 +704,10 @@ def create_app(
     # L2 — host token gate (no-op when ``auth.host_token`` empty).
     app.add_middleware(HostTokenMiddleware)
 
+    # Pages of other websites, while neither L2 nor L4 protects the server: only paired
+    # ones get in. Inside CORS as well, so that a refused page can read why.
+    app.add_middleware(PageGateMiddleware, pages=app.state.remote_access.pages)
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -693,16 +725,15 @@ def create_app(
     )
 
     # Requests from the internet, while neither L2 nor L4 protects the server.
-    public_requests = PublicRequests(app.state)
     app.add_middleware(PublicRequestMiddleware, requests=public_requests)
 
     # Desktop shells set a per-launch token, checked before everything above.
     launch_gate = LaunchGate.from_env()
     if launch_gate is not None:
         app.add_middleware(LaunchTokenMiddleware, gate=launch_gate)
+        app.state.remote_access.pages.reachable = False
 
-    # Use from other devices: closed until somebody opens it.
-    app.state.remote_access = RemoteAccess(app, public=public_requests)
+    # `kt serve tunnel` proves itself with a key file.
     app.add_middleware(ControlMiddleware, remote_access=app.state.remote_access)
 
     # Configure config discovery directories on the new catalog scan routers.
@@ -1005,6 +1036,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_chat.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_creatures_waiting.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_creatures_memory.router, prefix="/api/sessions", tags=["sessions"]

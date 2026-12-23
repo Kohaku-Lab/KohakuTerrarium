@@ -13,7 +13,8 @@ from typing import Any
 from fastapi import WebSocket
 
 from kohakuterrarium.studio.attach.bridge import NODE_LOST_CLOSE_CODE
-from kohakuterrarium.studio.attach.inputs import ChatPlace, TypedInputs
+from kohakuterrarium.studio.attach.held_inputs import ChatPlace
+from kohakuterrarium.studio.attach.inputs import TypedInputs
 from kohakuterrarium.studio.attach.session_creature import earlier_names, pick_creature
 from kohakuterrarium.studio.node.attach.widget_frames import WIDGET_CLIENT_FRAMES
 from kohakuterrarium.terrarium import TerrariumService

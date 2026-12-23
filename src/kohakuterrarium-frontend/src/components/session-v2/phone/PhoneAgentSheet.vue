@@ -39,7 +39,7 @@
     </template>
     <template v-if="row" #footer>
       <div class="flex gap-3">
-        <template v-if="row.guest" />
+        <template v-if="row.guest || row.status === 'away'" />
         <button v-else-if="row.status === 'running'" type="button" class="kt-v2-b flex-1 h-11 rounded-xl border border-coral/40 text-coral text-[15px] disabled:opacity-40" :disabled="busy" data-test="phone-agent-stop" @click="lifecycle('stop')">{{ t("status.stop") }}</button>
         <button v-else type="button" class="kt-v2-b flex-1 h-11 rounded-xl border border-aquamarine/50 text-aquamarine-shadow dark:text-aquamarine-light text-[15px] disabled:opacity-40" :disabled="busy" data-test="phone-agent-start" @click="lifecycle('start')">{{ t("status.start") }}</button>
         <button type="button" class="flex-1 h-11 rounded-xl bg-iolite text-white text-[15px]" data-test="phone-agent-chat" @click="openChat">{{ t("status.openChat") }}</button>

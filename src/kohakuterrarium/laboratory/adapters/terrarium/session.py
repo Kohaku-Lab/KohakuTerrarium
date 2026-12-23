@@ -302,7 +302,8 @@ class TerrariumSessionAdapter:
         """Stop a session that was resumed on another worker, named ``resumed_on``.
 
         ``known`` counts the events that worker started with. What this copy has
-        beyond them becomes a saved session of its own, named after ``label``.
+        beyond them becomes a saved session of its own, kept from ``label``. ``title``
+        is what the user calls the session.
         """
         graph_id = str(body.get("graph_id") or "")
         store = self._engine._session_stores.get(graph_id)
@@ -322,11 +323,12 @@ class TerrariumSessionAdapter:
         meta = await asyncio.to_thread(read_session_meta, store.path)
         copy_id = new_child_id(graph_id)
         now = datetime.now(timezone.utc).isoformat()
-        name = name_in_meta(meta, graph_id)
+        name = body.get("title") or name_in_meta(meta, graph_id)
+        label = body.get("label") or "copy"
         changes = {
             "session_id": copy_id,
             "conversation_id": new_conversation_id(),
-            "name": f"{name} ({body.get('label') or 'copy'})",
+            "name": f"{name} ({label})",
             "status": "paused",
             "conversation_open": False,
             "lineage": {
@@ -335,6 +337,7 @@ class TerrariumSessionAdapter:
                     "parent_session_id": graph_id,
                     "fork_point": None,
                     "fork_created_at": now,
+                    "kept_from": label,
                 },
             },
         }

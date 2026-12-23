@@ -3,15 +3,14 @@
 from typing import Any
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
-from kohakuterrarium.core.conversation.locator import is_user_turn_message
+from kohakuterrarium.core.conversation.locator import turn_opening_index
 from kohakuterrarium.core.conversation.slips import placed_slips, put_slip
-from kohakuterrarium.core.notes.slips import (
-    NOTES_SOURCE,
+from kohakuterrarium.core.memory.slips import (
     block_slip,
+    mark_slip,
     note_slips,
-    slip_changes,
 )
-from kohakuterrarium.core.notes.store import notes_of
+from kohakuterrarium.core.memory.kept.notes import kept_of
 from kohakuterrarium.core.slips.model import SLIP_EVENT, Pair, Slip
 
 
@@ -71,10 +70,16 @@ class AgentSlipsMixin:
         turn, branch, _ = output_turn(self, SLIP_EVENT)
         return (turn, branch) if turn and branch else None
 
-    def before_model_request(self) -> None:
+    async def before_model_request(self) -> None:
         """Bring the system prompt up to date and place what waits for the model."""
         self.apply_pending_prompt_refresh()
+        await self.refresh_kept_notes()
         self.place_slips()
+
+    async def refresh_kept_notes(self) -> None:
+        """Read what other sessions, or people, changed in the kept notes."""
+        if (kept := kept_of(self)) is not None:
+            await kept.refresh()
 
     def place_slips(self) -> list[Slip]:
         """Put the waiting slips and those of the notes beside the newest message."""
@@ -102,9 +107,7 @@ class AgentSlipsMixin:
 
         Messages of others may follow it in the same turn.
         """
-        opening = len(messages) - 1
-        while opening > 0 and not is_user_turn_message(messages[opening]):
-            opening -= 1
+        opening = max(turn_opening_index(messages, self._turn_index), 0)
         self._carry_slips(messages[opening])
         return opening
 
@@ -112,5 +115,4 @@ class AgentSlipsMixin:
         output = getattr(self, "_session_output", None)
         if output is not None:
             output.record_slip(slip, *output_turn(self, SLIP_EVENT))
-        if slip.source == NOTES_SOURCE:
-            notes_of(self).mark_seen(slip_changes(self, slip), self._slip_pair())
+        mark_slip(self, slip, self._slip_pair())

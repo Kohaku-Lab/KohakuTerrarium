@@ -158,12 +158,13 @@ describe("history rows and projects", () => {
     const copy = {
       name: "s-fork-1",
       title: "Notes (desk)",
-      node_id: "desk",
+      node_id: "lab-pc",
       parent_session_id: "s",
+      kept_from: "desk",
     }
-    expect(historyRow(copy)).toMatchObject({ keptFrom: "desk", forkedFrom: "s", node: "desk" })
-    expect(historyRow({ ...copy, node_id: "lab-pc" }).keptFrom).toBe("")
-    expect(historyRow({ ...copy, title: "Another try" }).keptFrom).toBe("")
-    expect(historyRow({ ...copy, parent_session_id: null }).keptFrom).toBe("")
+    expect(historyRow(copy)).toMatchObject({ keptFrom: "desk", forkedFrom: "s" })
+    expect(historyRow({ ...copy, title: "Another try" }).keptFrom).toBe("desk")
+    const fork = { ...copy, node_id: "desk", kept_from: "" }
+    expect(historyRow(fork).keptFrom).toBe("")
   })
 })

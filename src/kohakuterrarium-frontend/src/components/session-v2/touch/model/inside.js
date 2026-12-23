@@ -2,25 +2,31 @@
 
 import { creatureStatus } from "@/components/session-v2/model/sessionModel"
 
-/** A creature's status in the graph's words: busy, idle or stopped. */
+const isAway = (creatures) => creatures.some((row) => row.status === "away")
+
+/** A creature's status in the graph's words: busy, idle, stopped or away. */
 export function insideStatus(creature, busy) {
-  if (creatureStatus(creature) === "stopped") return "stopped"
+  const status = creatureStatus(creature)
+  if (status !== "running") return status
   return busy ? "busy" : "idle"
 }
 
-/** What a whole session does, for its `CreatureMark`: "processing" while one of its creatures is, stopped when all are. */
+/** What a whole session does, for its `CreatureMark`: "processing" while one of its creatures is, stopped when all are, "away" with its machine. */
 export function sessionState(rows) {
   const creatures = rows.filter((row) => row.kind === "creature")
+  if (isAway(creatures)) return "away"
   if (creatures.some((row) => row.busy)) return "processing"
   return creatures.length && creatures.every((row) => row.status === "stopped") ? "stopped" : "idle"
 }
 
 /**
  * The session's state in one line as `[string key, params]`: how many work, or
- * that all are idle; one creature alone has just its status.
+ * that all are idle; one creature alone has just its status, and so has a
+ * session whose machine is away.
  */
 export function stateLine(rows) {
   const creatures = rows.filter((row) => row.kind === "creature")
+  if (isAway(creatures)) return ["machine.awayShort", {}]
   const busy = creatures.filter((row) => row.busy).length
   if (creatures.length === 1) {
     if (creatures[0].status === "stopped") return ["touch.session.stopped", {}]

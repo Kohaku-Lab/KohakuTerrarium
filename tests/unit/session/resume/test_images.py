@@ -220,7 +220,8 @@ async def test_a_missing_image_is_reported_by_the_one_read(resumable, monkeypatc
     reads = count_log_reads(monkeypatch)
     with pytest.warns(MissingResumeImagesWarning) as warned:
         parts = await resumed_parts(path)
-    assert warned[0].message.report == expected
+    told = [w for w in warned if w.category is MissingResumeImagesWarning]
+    assert [w.message.report for w in told] == [expected]
     assert parts[0] == image_part(original.as_uri())
     assert reads == ["alice"]
     reads.clear()

@@ -266,7 +266,11 @@ Interrupt current processing.
 
 ### `POST /api/agents/{agent_id}/regenerate`
 
-Re-run the last assistant response using current model/settings.
+Re-run the last assistant response using current model/settings. The new answer
+starts where the old one began: the question, the messages that joined the turn
+and the turn's earlier answers stay. The optional body fields `turn_index` and
+`target` name an older turn; the same rule holds for it, and the turns after it
+are not part of the new branch.
 Response: `{"status": "regenerating"}`.
 
 - Optional body field `on_busy`: `"reject"` (default) or `"clear"`. See the edit route below.
@@ -614,11 +618,15 @@ Read `{"type", "name", "schema", "options"}`, or apply
 
 The notes in a creature's memory, newest first: `{"notes": [{"name", "text",
 "where", "by", "at", "change_id", "secret", "after_web"}]}`. `by` is
-`creature`, `user`, or `earlier` for a note of an older session; `secret` is
+`creature`, `user`, or `earlier` for a note of an older session; for a kept note
+also `creature:<name>`, and `outside` when its file was edited by hand; `secret` is
 `masked` when a key was replaced and `maybe` when the text may hold a password; `after_web` says it was written after
-content from the web was read.
+content from the web was read. `where` is `session` or `kept`. Beside the notes,
+`kept` says who shares the kept ones: `{"kind": "project" | "creature" |
+"folder", "name"}`, or `null` when nothing can be kept.
 
-`PUT` takes `{"name", "text", "base"}` and returns the notes; `text: null`
+`PUT` takes `{"name", "text", "base", "where"}` and returns the notes; a note of
+the session saved with `"where": "kept"` moves there; `text: null`
 deletes the note. With `base`, the `change_id` you edited (`""` for a new
 note), a note that changed since is left as it is and comes back in `conflict`;
 without it the text is saved in any case. A name that cannot be used is a 400.

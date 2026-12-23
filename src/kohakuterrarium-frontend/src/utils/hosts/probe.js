@@ -5,6 +5,8 @@ import { hostHeaders } from "@/utils/hostHeaders"
 
 const TIMEOUT_MS = 8000
 const GATEWAY_ERRORS = [502, 503, 504]
+/** The refusal of a server that does not know the website this page comes from. */
+export const PAGE_NOT_ALLOWED = "page_not_allowed"
 
 /** The answer of a server, or null when none arrives. */
 async function ask(url, headers = {}) {
@@ -32,18 +34,20 @@ async function askForUser(base, headers) {
 }
 
 /**
- * @typedef {"ok" | "token" | "login" | "unreachable" | "mixed" | "notKt"} HostStatus
+ * @typedef {"ok" | "page" | "token" | "login" | "unreachable" | "mixed" | "notKt"} HostStatus
  * @typedef {{ status: HostStatus, wrong?: boolean, name?: string, version?: string, user?: object | null,
  *   adminToken?: "off" | "missing" | "wrong" | "valid", capabilities?: object }} HostAnswer
  *
- * @param {{ url: string, token?: string, adminToken?: string, userToken?: string }} host  an empty `url` is the page's own server
+ * @param {{ url: string, token?: string, adminToken?: string, userToken?: string, pageKey?: string }} host  an empty `url` is the page's own server
  * @returns {Promise<HostAnswer>}  `wrong` says that the login sent was refused
  */
 export async function probeHost(host) {
   const base = host.url || ""
   if (isMixedContent(base)) return { status: "mixed" }
-  const known = await ask(`${base}/api/auth/capabilities`)
+  const known = await ask(`${base}/api/auth/capabilities`, hostHeaders({ pageKey: host.pageKey }))
   if (!known) return { status: "unreachable" }
+  if (known.body?.detail?.error === PAGE_NOT_ALLOWED)
+    return { status: "page", wrong: Boolean(host.pageKey) }
   const capabilities = known.ok && known.body?.auth
   if (!capabilities) return { status: "notKt" }
 

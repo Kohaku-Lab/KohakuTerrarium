@@ -50,6 +50,8 @@ class HostRecord:
     subscriptions: dict[Subscription, int] = field(default_factory=dict)
     # The worker a saved session names, empty when none; asked in a dispute.
     saved_owner: Callable[[str], str] = lambda _graph_id: ""
+    # The name the user gave a session, empty when none.
+    saved_title: Callable[[str], str] = lambda _graph_id: ""
 
     def leave(self, service: "MultiNodeTerrariumService", node_id: str) -> None:
         """Keep what the service knows of a worker that goes away."""

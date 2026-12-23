@@ -33,7 +33,7 @@ from kohakuterrarium.core.events import (
     TriggerEvent,
     create_tool_complete_event,
 )
-from kohakuterrarium.core.notes.store import notes_of
+from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.pending_input import stamp_pending_id
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS

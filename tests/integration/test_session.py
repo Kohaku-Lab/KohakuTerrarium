@@ -40,6 +40,7 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.events import (
     create_tool_complete_event,
+    TriggerEvent,
     create_user_input_event,
 )
 from kohakuterrarium.llm.base import NativeToolCall
@@ -303,6 +304,99 @@ def _new_store(path, *, config_path: str, agents: list[str]) -> SessionStore:
         agents=agents,
     )
     return store
+
+
+async def _answer_a_tool_turn_again(path, tool_format):
+    """Regenerate a turn others or tools spoke in, go on, and resume what was saved.
+
+    The session is then saved the way a wrong branch label left it, first with
+    every message in place and then without the turns that a resume had dropped.
+    """
+
+    def plain(agent):
+        messages = agent.controller.conversation.to_messages()
+        return [(m["role"], m["content"]) for m in messages]
+
+    async def reopen(*script):
+        return await resume_agent_async(
+            path,
+            llm=ScriptedLLM([*script, "unused"]),
+            input_module=NoneInput(),
+            output_module=NoneOutput(),
+        )
+
+    async def saved(change=None):
+        """What a resume reads, after ``change`` was made to the last checkpoint."""
+        if change is not None:
+            store = SessionStore(path)
+            try:
+                [*others, record] = store.state["plain:branch_snapshots"]
+                change(record)
+                store.state["plain:branch_snapshots"] = [*others, record]
+            finally:
+                store.close(update_status=False)
+        agent, store = await reopen()
+        await agent.stop()
+        store.close(update_status=False)
+        return plain(agent)
+
+    by_tool = tool_format == "bracket"
+    first = "[/echo]looked up[echo/]" if by_tool else "early"
+    agent, store = await reopen(
+        first, "first try", "aside", "older try", "second try", "the end"
+    )
+    try:
+        agent.add_tool(_EchoTool())
+        await agent.start()
+        await agent.run("the question")
+        if not by_tool:
+            await agent.inject_event(
+                TriggerEvent(type="creature_output", content="a note")
+            )
+        turn = agent._turn_index
+        # The turn is retried once it is an older one, and then as the newest.
+        await agent.run("an aside")
+        await agent.regenerate_last_response(turn_index=turn)
+        assert plain(agent)[-1][1] == "older try"
+        assert "an aside" not in [text for _, text in plain(agent)]
+        await agent.regenerate_last_response()
+        assert (await agent.run("go on")).text == "the end"
+        spoken = plain(agent)
+    finally:
+        await agent.stop()
+        store.close(update_status=False)
+    tail = ["the question", "second try", "go on", "the end"]
+    if not by_tool:
+        tail[1:1] = ["early", "[creature_output] a note"]
+    assert [text for _, text in spoken][-len(tail) :] == tail
+    assert await saved() == spoken
+
+    results = {
+        "role": "user",
+        "content": "what the tool found",
+        "metadata": {"kind": "tool_results", "turn_index": turn, "branch_id": 3},
+    }
+
+    def question_on_the_old_branch(record):
+        assert record["path"][-2:] == [[turn, 3], [turn + 1, 2]]
+        messages = record["messages"]
+        question = next(m for m in messages if m["content"] == "the question")
+        question["metadata"]["branch_id"] = 1
+        if by_tool:
+            messages.insert(messages.index(question) + 1, results)
+
+    def without_the_turns(record):
+        texts = [message["content"] for message in record["messages"]]
+        del record["messages"][texts.index("the question") :]
+
+    kept = [text for _, text in await saved(question_on_the_old_branch)]
+    if by_tool:
+        tail.insert(1, "what the tool found")
+    assert kept[-len(tail) :] == tail
+    # The log has the turns when the checkpoint does not.
+    told = [text for _, text in await saved(without_the_turns)]
+    said = ["the question", "second try", "go on", "the end"]
+    assert [text for text in told if text in said] == said
 
 
 class TestSessionIntegration:
@@ -1593,6 +1687,7 @@ class TestSessionIntegration:
                 )
             finally:
                 verified.close(update_status=False)
+            await _answer_a_tool_turn_again(clean_path, tool_format)
 
         background_config = _write_agent_config(tmp_path / "undelivered", name="plain")
         background_path = tmp_path / "undelivered.kohakutr"

@@ -24,6 +24,7 @@ vi.mock("@/utils/remote/api", () => {
       forgetSetup: act("forgetSetup"),
       close: act("close"),
       newCode: act("newCode"),
+      newPageCode: act("newPageCode"),
       answer: act("answer"),
       setPublic: act("setPublic"),
       removeDevice: act("removeDevice"),
@@ -71,6 +72,7 @@ const CLOSED = {
   request: null,
   devices: [],
   ways: [{ id: "home", experimental: false, missing: null }],
+  pages: { offered: true, refused: null, code: null },
 }
 const OPEN = {
   ...CLOSED,
@@ -478,5 +480,78 @@ describe("who sees it", () => {
     expect(listed()).toBe(visible)
     expect(poller.running).toBe(follows)
     expect(useRemoteAccessStore().relevant).toBe(visible)
+  })
+})
+
+describe("a page of another website", () => {
+  const SITE = "https://kt.example.com"
+  const CODE = { text: "ABCD-EFGH", seconds_left: 300, link: null, qr: null, only_here: false }
+  const withPages = (pages) => ({ ...CLOSED, pages: { ...CLOSED.pages, ...pages } })
+
+  it("gets a code to type, and a link and picture only for an address", async () => {
+    await show(DeviceRequest)
+    const section = await show(RemoteSection)
+    server.status = withPages({ code: CODE })
+    await button(section, "page-code").trigger("click")
+    await flushPromises()
+    expect(server.asked.at(-1)).toEqual(["newPageCode", "", window.location.origin])
+    expect(section.get("[data-page-code]").text()).toBe("ABCD-EFGH")
+    expect(section.get('[data-test="remote-pages"]').text()).toContain("5:00")
+    expect(section.find("[data-page-qr]").exists()).toBe(false)
+
+    const link = `${SITE}/#connect=x`
+    const linked = { ...CODE, link, qr: { size: 29, path: "M2 2h1v1h-1z" } }
+    server.status = withPages({ code: linked })
+    await section.get("input[data-page-address]").setValue(` ${SITE} `)
+    await section.get("form:has([data-page-address])").trigger("submit")
+    await flushPromises()
+    expect(server.asked.at(-1)).toEqual(["newPageCode", SITE, window.location.origin])
+    expect(section.get("[data-page-link]").text()).toBe(link)
+    expect(section.find("[data-page-qr]").exists()).toBe(true)
+
+    // A link for this computer is no use to a camera.
+    server.status = withPages({ code: { ...linked, only_here: true } })
+    await poller.callback()
+    await flushPromises()
+    expect(section.find("[data-page-qr]").exists()).toBe(false)
+    expect(section.find("[data-page-link]").exists()).toBe(true)
+  })
+
+  it("is named in the question, the list and the line about refusals", async () => {
+    const used_at = Date.now() / 1000
+    const refused = { name: "https://evil.example", count: 3, at: used_at }
+    server.status = {
+      ...withPages({ refused }),
+      devices: [{ id: "p1", name: "Windows, Chrome", page: SITE, used_at, connected: true }],
+      request: { ...REQUEST, page: SITE },
+    }
+    const dialog = await show(DeviceRequest)
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(dialog.text()).toContain(SITE)
+    expect(dialog.get("[data-number]").text()).toBe("4821")
+    const section = await show(RemoteSection)
+    // Put off, the question waits in the settings, with no address open.
+    const { request } = server.status
+    useRemoteAccessStore().postpone(request.id)
+    await flushPromises()
+    expect(dialog.find("[data-number]").exists()).toBe(false)
+    expect(section.get('[data-test="remote-pages"]').text()).toContain(SITE)
+    await button(section, "answer-page").trigger("click")
+    await flushPromises()
+    expect(dialog.find("[data-number]").exists()).toBe(true)
+    expect(section.get('[data-device="p1"]').text()).toContain(`${SITE} (Windows, Chrome)`)
+    const line = section.get("[data-page-refused]")
+    expect(line.text()).toContain("https://evil.example")
+    expect(line.text()).toContain("3")
+    await button(section, "allow-pages").trigger("click")
+    await flushPromises()
+    expect(server.asked.at(-1)).toEqual(["setPublic", true])
+  })
+
+  it("is not offered where every page is refused or let in anyway", async () => {
+    server.status = withPages({ offered: false })
+    const section = await show(RemoteSection)
+    expect(section.find('[data-test="remote-pages"]').exists()).toBe(false)
   })
 })

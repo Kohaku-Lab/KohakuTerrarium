@@ -6,7 +6,8 @@ from typing import Any
 from fastapi import WebSocket
 
 from kohakuterrarium.studio.attach.bridge import bridge_stream
-from kohakuterrarium.studio.attach.inputs import ChatPlace, TypedInputs
+from kohakuterrarium.studio.attach.held_inputs import ChatPlace
+from kohakuterrarium.studio.attach.inputs import TypedInputs
 from kohakuterrarium.studio.attach.io_cluster import attach_io_cluster
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups

@@ -99,6 +99,7 @@ export default {
   "common.status.done": "完成",
   "common.status.error": "错误",
   "common.status.stopped": "已停止",
+  "common.status.away": "不在线",
   "common.status": "状态",
   "common.stop": "停止",
   "common.stopTask": "停止作业",

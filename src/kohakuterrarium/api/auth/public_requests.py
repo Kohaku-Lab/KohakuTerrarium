@@ -15,7 +15,7 @@ from ipaddress import ip_address
 from urllib.parse import urlsplit
 
 from starlette.datastructures import Headers, State
-from starlette.responses import JSONResponse, PlainTextResponse
+from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api.auth.config_write import write_auth_section
@@ -63,7 +63,7 @@ def host_name(netloc: str) -> str:
     return name.rstrip(".").lower()
 
 
-def _is_public_name(netloc: str) -> bool:
+def is_public_name(netloc: str) -> bool:
     """Whether a ``Host`` value is a name of the public internet; addresses are not."""
     name = host_name(netloc)
     try:
@@ -84,7 +84,8 @@ def _forwarded_addresses(headers: Headers) -> list[str]:
     return found
 
 
-def _is_public_address(text: str) -> bool:
+def is_public_address(text: str) -> bool:
+    """Whether ``text`` is an address of the public internet, with or without a port."""
     for candidate in (text, host_name(text)):
         try:
             return ip_address(candidate).is_global
@@ -99,8 +100,8 @@ def came_from_public(scope: Scope) -> bool:
     names = headers.getlist("host") + headers.getlist("x-forwarded-host")
     return (
         any(name in headers for name in _TUNNEL_HEADERS)
-        or any(_is_public_name(part) for name in names for part in name.split(","))
-        or any(_is_public_address(a) for a in _forwarded_addresses(headers))
+        or any(is_public_name(part) for name in names for part in name.split(","))
+        or any(is_public_address(a) for a in _forwarded_addresses(headers))
     )
 
 
@@ -109,7 +110,14 @@ def _public_name(scope: Scope) -> str:
     headers = Headers(scope=scope)
     names = headers.getlist("x-forwarded-host") + headers.getlist("host")
     parts = [part for name in names for part in name.split(",")]
-    return next((host_name(p) for p in parts if _is_public_name(p)), "")[:_MAX_NAME]
+    return next((host_name(p) for p in parts if is_public_name(p)), "")[:_MAX_NAME]
+
+
+def refusal(scope: Scope, error: str, message: str) -> Response:
+    """A 403 with its reason: plain text for a person, JSON for a program."""
+    if "text/html" in Headers(scope=scope).get("accept", ""):
+        return PlainTextResponse(message, 403)
+    return JSONResponse({"detail": {"error": error, "message": message}}, 403)
 
 
 class PublicRequests:
@@ -163,15 +171,7 @@ class PublicRequestMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] in ("http", "websocket") and self._refuses(scope):
             self._requests.note_refused(_public_name(scope))
-            wants_page = "text/html" in Headers(scope=scope).get("accept", "")
-            answer = (
-                PlainTextResponse(REFUSAL, 403)
-                if wants_page
-                else JSONResponse(
-                    {"detail": {"error": "public_without_login", "message": REFUSAL}},
-                    403,
-                )
-            )
+            answer = refusal(scope, "public_without_login", REFUSAL)
             await answer(scope, receive, send)
             return
         await self._app(scope, receive, send)
@@ -190,4 +190,7 @@ __all__ = [
     "PublicRequests",
     "came_from_public",
     "host_name",
+    "is_public_address",
+    "is_public_name",
+    "refusal",
 ]

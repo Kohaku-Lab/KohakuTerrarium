@@ -5,6 +5,7 @@ import { isLoopback, shownAddress } from "@/utils/hosts/address"
 
 const STATUS = {
   ok: { dot: "bg-aquamarine", key: "hosts.status.ok" },
+  page: { dot: "bg-amber", key: "hosts.status.page" },
   token: { dot: "bg-amber", key: "hosts.status.token" },
   login: { dot: "bg-amber", key: "hosts.status.login" },
   unreachable: { dot: "bg-coral", key: "hosts.status.unreachable" },
@@ -29,7 +30,7 @@ export function useHostWords() {
   /** Why a server cannot be added or used, in a sentence. */
   const hostProblem = (answer) => {
     if (answer.status === "token") return answer.wrong ? t("hosts.token.wrong") : ""
-    if (answer.status === "ok" || answer.status === "login") return ""
+    if (["ok", "login", "page"].includes(answer.status)) return ""
     return t(`hosts.problem.${answer.status}`)
   }
   return { hostName, hostStatus, hostProblem }

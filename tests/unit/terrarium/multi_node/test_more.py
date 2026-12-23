@@ -435,6 +435,39 @@ class TestRuntimeGraphSnapshot:
         assert out["graphs"][0]["name"] == "labelled"
         assert out["graphs"][0]["kind"] == "agent"
 
+    async def test_a_worker_graph_is_named_by_the_host_or_its_creature(self):
+        svc = _make_service()
+
+        def graph(graph_id, name, *creatures):
+            rows = [{"creature_id": n, "name": n, "is_root": r} for n, r in creatures]
+            return {"graph_id": graph_id, "name": name, "creatures": rows}
+
+        async def _snap():
+            return {
+                "version": 1,
+                "graphs": [
+                    graph("g1", "g1", ("a", True)),
+                    graph("g2", "g2", ("helper", False), ("lead", True)),
+                    graph("g3", "Own name", ("c", True)),
+                    graph("g4", "g4"),
+                ],
+            }
+
+        rem = _FakeService(node_id="w1")
+        rem.runtime_graph_snapshot = _snap
+        svc._remotes["w1"] = rem
+        svc.set_runtime_graph_meta_lookup(
+            lambda gid: {"name": "Meeting notes"} if gid == "g1" else {}
+        )
+        out = await svc.runtime_graph_snapshot()
+        names = {g["graph_id"]: g["name"] for g in out["graphs"]}
+        assert names == {
+            "g1": "Meeting notes",
+            "g2": "lead",
+            "g3": "Own name",
+            "g4": "g4",
+        }
+
 
 # ── chat + subscribe streaming ───────────────────────────────
 
