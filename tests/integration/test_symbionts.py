@@ -179,7 +179,9 @@ class TestSymbionts:
             waiting = asyncio.create_task(kt_link("wait"))
             await _is_waiting(page)
             await page("POST", f"/{row['id']}/messages", text="how is it going?")
-            assert "user -> you: how is it going?" in await waiting
+            said = await waiting
+            assert "user -> you: how is it going?" in said
+            assert 'kt_look "at=guide"' in said
             waiting = asyncio.create_task(kt_link("wait", "--only", work))
             worker.agent.post_event(create_user_input_event("call the gem"))
             assert f"{work}/Work -> you: please help me" in await waiting
