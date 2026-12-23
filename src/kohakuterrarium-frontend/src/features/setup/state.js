@@ -13,7 +13,8 @@ import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
 const FINE = "kt.setup.fine"
 const FOLLOWED = "kt.setup.session"
-const DEMO = "demo/"
+// A provider that the user named "demo" has other presets.
+const DEMO = /^demo\/demo-(en|zh-TW|zh-CN|ja|ko|de)$/
 
 export const setup = reactive({ view: null, failed: false })
 
@@ -73,7 +74,7 @@ export const unfinished = (view) => Boolean(view && (view.needed || view.fresh))
 /** Whether setup was over when this browser last asked. */
 export const wasFine = () => readLocalPref(accountKey(FINE)) === "1"
 
-export const isDemo = (instance) => Boolean(instance?.llm_name?.startsWith(DEMO))
+export const isDemo = (instance) => DEMO.test(instance?.llm_name || "")
 
 /** Follow session `id`, a `lesson` of the tutorial or the `first` one; null follows none. */
 export function follow(id, kind = "lesson") {
