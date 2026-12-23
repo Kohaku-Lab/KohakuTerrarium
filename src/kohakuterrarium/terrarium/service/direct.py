@@ -1,0 +1,131 @@
+"""Speak to a creature of this engine under one's own name, and answer what it asks."""
+
+import asyncio
+import time
+from dataclasses import dataclass, field
+from types import SimpleNamespace
+from typing import Any
+
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.modules.output.event import ACTION_TIMEOUT, UIReply
+from kohakuterrarium.terrarium.tools.deliver import deliver_direct
+
+_YES_NO = ({"id": "confirm", "label": "Yes"}, {"id": "cancel", "label": "No"})
+
+
+@dataclass(frozen=True)
+class Question:
+    """What a creature waits with; an approval has the ``tool`` it is about."""
+
+    id: str
+    creature: Any
+    text: str
+    tool: str = ""
+    # Ids and labels to choose from; empty when any words are an answer.
+    choices: tuple[dict[str, Any], ...] = field(default=())
+
+    @property
+    def is_approval(self) -> bool:
+        return bool(self.tool)
+
+
+def send_direct(creature: Any, message: str, *, sender: str, kind: str) -> asyncio.Task:
+    """Hand ``message`` to ``creature`` as words of ``sender``; the turn's task.
+
+    ``kind`` is stored with the message and names the way it came.
+    """
+    return deliver_direct(SimpleNamespace(name=sender), creature, message, kind)
+
+
+def question_of(creature: Any) -> Question | None:
+    """The oldest question ``creature`` waits with."""
+    ask = (creature.turn_status() or {}).get("ask")
+    if not ask:
+        return None
+    record = creature.agent.output_router.widgets.registry.get(ask["id"])
+    spec = record.spec if record is not None and isinstance(record.spec, dict) else {}
+    kind = record.legacy if record is not None else None
+    choices = spec.get("actions" if kind == "card" else "options") or ()
+    if kind == "confirm" and not choices:
+        choices = _YES_NO
+    return Question(
+        id=ask["id"],
+        creature=creature,
+        text=str(spec.get("prompt") or spec.get("title") or ask.get("text") or ""),
+        tool=ask.get("tool") or "",
+        choices=tuple(c for c in choices if isinstance(c, dict)),
+    )
+
+
+def find_question(engine: Any, question_id: str) -> Question:
+    """The waiting question with that id, in any graph of ``engine``."""
+    for creature in engine.list_creatures():
+        question = question_of(creature)
+        if question is not None and question.id == question_id:
+            return question
+    raise NotFoundError(f"Nobody waits with the question {question_id!r}")
+
+
+def answer_question(question: Question, text: str, *, user: str) -> None:
+    """Answer in words; where there are choices, by the id or label of one."""
+    action, values = "submit", {"text": text}
+    if question.choices:
+        chosen = _choice(question, text)
+        record = _record(question)
+        if record is not None and record.legacy == "selection":
+            many = isinstance(record.spec, dict) and record.spec.get("multi")
+            values = {"selected": [chosen] if many else chosen}
+        else:
+            action, values = chosen, {}
+    if not _submit(question, action, values, user):
+        raise NotFoundError("The question has been answered or closed already")
+
+
+async def close_question(question: Question, *, user: str) -> bool:
+    """End a question as if its time had run out; whether it was still open."""
+    if _submit(question, ACTION_TIMEOUT, {}, user):
+        return True
+    widgets = question.creature.agent.output_router.widgets
+    record = widgets.registry.get(question.id)
+    if record is None or record.closed:
+        return False
+    await widgets.close(question.id)
+    return True
+
+
+def _record(question: Question) -> Any:
+    return question.creature.agent.output_router.widgets.registry.get(question.id)
+
+
+def _choice(question: Question, text: str) -> str:
+    wanted = text.strip().casefold()
+    for choice in question.choices:
+        name = str(choice.get("id", ""))
+        if wanted in (name.casefold(), str(choice.get("label", "")).casefold()):
+            return name
+    names = ", ".join(str(c.get("label") or c.get("id")) for c in question.choices)
+    raise InvalidRequestError(f"Answer with one of: {names}")
+
+
+def _submit(question: Question, action: str, values: dict, user: str) -> bool:
+    reply = UIReply(
+        event_id=question.id,
+        action_id=action,
+        values=values,
+        user=user,
+        timestamp=time.time(),
+    )
+    accepted, _status = question.creature.agent.output_router.submit_reply_with_status(
+        reply
+    )
+    return accepted
+
+
+__all__ = [
+    "Question",
+    "answer_question",
+    "close_question",
+    "find_question",
+    "question_of",
+    "send_direct",
+]

@@ -1,0 +1,82 @@
+"""``gems``: gives a creature the tools and the words of a Gem.
+
+The host of the Gems puts a desk into the environment of the Gem's graph. A creature
+without one, in ``kt run`` or by a user's click, has no tool and no text of it.
+"""
+
+from typing import Any
+
+from kohakuterrarium.builtins.plugins.gems.specs import TOOL_NAMES, TOOL_SPECS, TOPICS
+from kohakuterrarium.builtins.plugins.gems.tool import GemTool
+from kohakuterrarium.modules.plugin.base import (
+    BasePlugin,
+    PluginContext,
+    ToolVisibility,
+)
+from kohakuterrarium.modules.tool.base import BaseTool
+
+DESK_KEY = "gems.desk"
+# A Gem never waits for an answer, wakes by its own clock, and works on whole
+# sessions where these tools work on one graph.
+REPLACED_TOOLS = frozenset(
+    {
+        "ask_user",
+        "wake_later",
+        "send_channel",
+        "group_send",
+        "group_status",
+        "group_add_node",
+        "group_remove_node",
+        "group_start_node",
+        "group_stop_node",
+        "group_pause_node",
+        "group_resume_node",
+        "group_kill_node",
+        "group_channel",
+        "group_wire",
+    }
+)
+
+
+class GemsPlugin(BasePlugin):
+    """The side of a Gem that is inside its creature."""
+
+    name = "gems"
+    description = "Makes a creature a Gem: it manages the whole KT and wakes by itself."
+    priority = 40
+    doc_prefix = "gems"
+
+    def __init__(self, **_options: Any) -> None:
+        super().__init__()
+        self._context: PluginContext | None = None
+        self._tools = [GemTool(self, spec) for spec in TOOL_SPECS]
+
+    async def on_load(self, context: PluginContext) -> None:
+        self._context = context
+
+    def desk(self, context: PluginContext | None = None) -> Any:
+        """The desk of the Gem this creature is, or ``None``."""
+        agent = getattr(context or self._context, "host_agent", None)
+        environment = getattr(agent, "environment", None)
+        desk = environment.get(DESK_KEY) if environment is not None else None
+        return desk if desk is not None and desk.belongs_to(agent) else None
+
+    def contribute_tools(self) -> list[BaseTool]:
+        return list(self._tools)
+
+    def get_prompt_content(self, context: PluginContext) -> str | None:
+        desk = self.desk(context)
+        return desk.prompt() if desk is not None else None
+
+    def get_tool_visibility(self, context: PluginContext) -> ToolVisibility | None:
+        hidden = REPLACED_TOOLS if self.desk(context) is not None else TOOL_NAMES
+        return ToolVisibility(hidden_tools=hidden)
+
+    def doc_topics(self, context: PluginContext | None) -> list[str]:
+        return list(TOPICS) if self.desk(context) is not None else []
+
+    def doc_topic(self, topic: str, context: PluginContext | None) -> str | None:
+        return TOPICS.get(topic) if self.desk(context) is not None else None
+
+
+__all__ = ["DESK_KEY", "REPLACED_TOOLS", "GemsPlugin"]

@@ -17,6 +17,8 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 _LISTENER_ATTR = "_kt_live_listener"
+# Files of the sessions that somebody else in this process loads after a restart.
+_kept: set[str] = set()
 
 
 def _store_path(store: Any) -> str | None:
@@ -26,10 +28,21 @@ def _store_path(store: Any) -> str | None:
     return str(path) if path else None
 
 
+def keep(path: str) -> None:
+    """The caller loads the session with that file itself whenever it is needed."""
+    _kept.add(path)
+    live_sessions().remove(path)
+
+
+def release(path: str) -> None:
+    """The session with that file is like every other one again."""
+    _kept.discard(path)
+
+
 def mark_live(engine: Any, graph_id: str, store: Any) -> dict | None:
     """Record ``store`` as a live session of ``engine`` (requires blocking)."""
     path = _store_path(store)
-    if path is None:
+    if path is None or path in _kept:
         return None
     run_state.thaw(store)
     try:

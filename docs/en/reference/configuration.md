@@ -773,7 +773,8 @@ spawns are generation 1. At 0 a creature has no `group_add_node`.
 - `limit`: the number for this creature alone, in place of the rule. A
   privileged creature has no limit and ignores it.
 
-The values of the whole KT are in Settings, under Agent runtime, stored in
+The values of the whole KT are in Settings (web: Agent runtime; `kt ui`: Spawned
+creatures) and in [`kt config spawn`](cli.md#kt-config-spawn), stored in
 `~/.kohakuterrarium/spawn.json`:
 
 ```json

@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.terrarium.service.dto import SentToChannel
 from kohakuterrarium.studio.sessions import topology as topology_mod
 from kohakuterrarium.terrarium.events import (
     ConnectionResult,
@@ -217,9 +218,9 @@ class TestSendToChannel:
         ch = _FakeChannel()
         env = _FakeEnv(channels={"ch": ch})
         eng = _FakeEngine(envs={"g1": env})
-        msg_id = await topology_mod.send_to_channel(eng, "g1", "ch", "hi", "alice")
+        sent = await topology_mod.send_to_channel(eng, "g1", "ch", "hi", "alice")
         assert ch.sent[0].content == "hi"
-        assert isinstance(msg_id, str)
+        assert sent == SentToChannel(ch.sent[0].message_id)
 
 
 # ── helpers ────────────────────────────────────────────────────
