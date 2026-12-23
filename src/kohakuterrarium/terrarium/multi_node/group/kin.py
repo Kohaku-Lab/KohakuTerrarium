@@ -11,8 +11,9 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
-from kohakuterrarium.terrarium.multi_node.bridges import hear_again
+from kohakuterrarium.terrarium.multi_node.bridges import end_subscriptions, hear_again
 from kohakuterrarium.terrarium.multi_node.group.node import CHANGE, KIN
+from kohakuterrarium.terrarium.multi_node.group.returned import ReturnedMachines
 from kohakuterrarium.terrarium.multi_node.left_behind import is_due
 from kohakuterrarium.terrarium.multi_node.record import Link
 from kohakuterrarium.terrarium.multi_node.replication import (
@@ -49,6 +50,11 @@ class KinAcrossMachines:
         # The creatures that were counted last, by machine.
         self._counted: dict[str, list["CreatureInfo"]] = {}
         self._orphans: list[Orphan] = []
+        self._returned = ReturnedMachines(service)
+
+    def returns(self, node: str) -> None:
+        """A machine that was away listed its creatures; call before they are taken in."""
+        self._returned.note(node)
 
     def forget(self, node: str) -> None:
         """Tell a machine anew, also when it is being told at this moment."""
@@ -57,7 +63,8 @@ class KinAcrossMachines:
     def follow(self) -> None:
         """Take in the last lists; machines are told of a change in the background."""
         there, away = self._there(), self._away()
-        due = is_due(self._service)
+        self._returned.compare()
+        due = is_due(self._service) or self._returned.is_due()
         if len(there) + len(away) < 2 and not self._told and not due:
             return
         self._counted = self._with_awaited(there | away)
@@ -182,15 +189,21 @@ class KinAcrossMachines:
         ]
 
     async def _tell(self) -> None:
-        """Do what was left behind, hand over orphans, tell machines what changed.
+        """Do what was left behind, settle the teams of machines that are back, hand
+        over orphans, tell machines what changed.
 
         What fails is done after the next list.
         """
         if is_due(self._service):
             await hear_again(self._service)
+        if self._returned.is_due():
+            await self._returned.settle()
+        await end_subscriptions(self._service)
         failed: set[str] = set()
         tried: set[str] = set()
         while True:
+            if self._returned.is_due():
+                await self._returned.settle()
             if orphans := [one for one in self._orphans if one.child not in tried]:
                 tried |= {one.child for one in orphans}
                 for one in orphans:
