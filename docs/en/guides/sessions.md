@@ -510,7 +510,7 @@ every store the engine minted, so files no longer get stuck at
 
 ### Resuming
 
-- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None)`:
+- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none")`:
   build a fresh engine and adopt the saved session.
 - `await engine.adopt_session(store_or_path, *, pwd=None, llm=None)`:
   resume into a running engine; returns the new `graph_id`.

@@ -673,7 +673,7 @@ Runnable 方法：`.map(f)` (后处理输出)、`.contramap(f)` (前处理输入
 
 ## MCP 接口
 
-内置的 MCP 元工具 (当有配置 `mcp_servers` 时暴露)：
+内置的 MCP 元工具。有 MCP 服务器的 Creature 会自动得到 `mcp_list` 与 `mcp_call`，服务器有资源时也会得到两个资源工具；最后两个需列在 `tools:` 中：
 
 - `mcp_list`：有界的 server 概览、单服务器工具摘要、关键词搜索，或查看单个工具的参数与 server instructions。
 - `mcp_call`：调用某个 server 上的某个工具。

@@ -217,3 +217,28 @@ async def test_non_blocking_stop_does_not_start_or_restart_reader(monkeypatch):
     await stopped_input.stop()
     assert await stopped_input.get_input() is None
     assert len(readers) == 1
+
+
+async def test_stop_ends_the_wait_and_a_restart_reads_the_line(monkeypatch):
+    typed = threading.Event()
+
+    class Keyboard:
+        def readline(self):
+            typed.wait(timeout=10)
+            return "typed after the restart\n"
+
+    monkeypatch.setattr(cli.sys, "stdin", Keyboard())
+    monkeypatch.setattr(cli.sys, "stdout", io.StringIO())
+    input_module = CLIInput()
+    await input_module.start()
+    waiting = asyncio.create_task(input_module.get_input())
+    await asyncio.sleep(0.02)
+
+    await input_module.stop()
+    assert await asyncio.wait_for(waiting, 1) is None
+    assert input_module.exit_requested is False
+
+    await input_module.start()
+    typed.set()
+    event = await asyncio.wait_for(input_module.get_input(), 5)
+    assert event.content == "typed after the restart"

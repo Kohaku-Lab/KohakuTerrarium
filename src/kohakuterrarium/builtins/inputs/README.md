@@ -30,6 +30,9 @@ input. While a prompt is open, the next line is its answer, including text that
 starts with `/btw`; slash dispatch resumes after the prompt closes. Cancelling or
 stopping a prompt releases its pending answer without cancelling side jobs.
 
+A stopped input never keeps the process alive: a line typed after the stop goes
+to the next reader of stdin (`utils/stdin_line.py`).
+
 ## Dependencies
 
 - `kohakuterrarium.core.events` (TriggerEvent, create_user_input_event)

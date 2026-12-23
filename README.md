@@ -41,7 +41,7 @@ The same agent, as a library, is four lines:
 ```python
 from kohakuterrarium import Agent
 
-agent = await Agent.build("@kt-biome/creatures/swe")
+agent = await Agent.build("@kt-biome/creatures/swe", io="headless")
 await agent.start()
 result = await agent.run("Explain what this codebase does.")  # -> TurnResult
 print(result.text, result.usage)
@@ -348,6 +348,7 @@ async def main():
         "@kt-biome/creatures/general",
         llm="default",            # profile name, preset, or a provider instance
         tools=[count_words],      # plain functions become agent tools
+        io="headless",            # the script prints the answer itself
     )
     await agent.start()
     result = await agent.run("How many words in the README?", timeout=300)

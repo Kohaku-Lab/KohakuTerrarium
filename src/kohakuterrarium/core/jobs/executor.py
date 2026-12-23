@@ -27,6 +27,7 @@ from kohakuterrarium.core.jobs.serial_lock import LockedCall, SerialLock
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
 from kohakuterrarium.core.tools.output import normalize_tool_result, with_note
 from kohakuterrarium.llm.media.reference import store_media_scope
+from kohakuterrarium.modules.output.event import NobodyAnsweredError
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.tool.base import BaseTool, Tool, ToolResult
 from kohakuterrarium.parsing.events import ToolCallEvent
@@ -386,9 +387,11 @@ class Executor(ExecutorContextMixin):
 
             return job_result
 
-        except asyncio.CancelledError:
+        except asyncio.CancelledError as cancelled:
             error_msg = "User manually interrupted this job."
-            logger.info("Tool cancelled by user", job_id=job_id)
+            if isinstance(cancelled, NobodyAnsweredError):
+                error_msg = f"This call was stopped: {cancelled}"
+            logger.info("Tool cancelled", job_id=job_id, reason=error_msg)
 
             self.job_store.update_status(
                 job_id,

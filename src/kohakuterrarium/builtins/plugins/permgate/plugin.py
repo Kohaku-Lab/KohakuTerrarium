@@ -17,6 +17,7 @@ from kohakuterrarium.builtins.plugins.permgate.arguments import (
 from kohakuterrarium.builtins.plugins.permgate.inherit import child_options
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.widgets.legacy import nobody_answered
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
@@ -282,6 +283,11 @@ class PermGatePlugin(BasePlugin):
         if action == "allow_once":
             return None
         if action == "__timeout__":
+            if not router.attended:
+                raise PluginBlockError(
+                    f"permgate: {tool_name} did not run, because "
+                    + nobody_answered(event.payload["prompt"])
+                )
             timeout_label = f"{self._timeout_s}s" if self._timeout_s else "timeout"
             raise PluginBlockError(
                 f"permgate: no response for {tool_name} within "
