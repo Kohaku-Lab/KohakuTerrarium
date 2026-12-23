@@ -3,7 +3,7 @@
 import shutil
 import sqlite3
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -93,6 +93,15 @@ def _of_no_team(manifest: Any) -> Any:
                 for one in out[part]
             ]
     return out
+
+
+def meta_of_its_own(parent_meta: Mapping[str, Any]) -> dict[str, Any]:
+    """The metadata that a copy of a session may keep once it is a session of its own."""
+    return {
+        key: _of_no_team(value) if key == MANIFEST_KEY else value
+        for key, value in parent_meta.items()
+        if key not in _PARENT_ONLY_META
+    }
 
 
 def _decode_key(key_bytes: bytes | str) -> str:
@@ -459,11 +468,7 @@ def perform_fork(
         # some records belong only to the parent.
         write_rows(
             dest.meta,
-            [
-                (key, _of_no_team(value) if key == MANIFEST_KEY else value)
-                for key, value in parent_meta.items()
-                if key not in _PARENT_ONLY_META
-            ],
+            list(meta_of_its_own(parent_meta).items()),
             what="child meta key",
         )
 

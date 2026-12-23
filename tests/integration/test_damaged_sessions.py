@@ -475,6 +475,9 @@ def _an_older_kt_writes(path, words, turn):
 
 async def test_words_an_older_kt_adds_become_a_session_of_their_own(tmp_path):
     path = await _new_session(tmp_path, 3)
+    team = [{"sid": "s", "on_node": "w1"}, {"sid": "other", "on_node": "w2"}]
+    with _store(path) as store:
+        store.meta["cluster_members"] = team
     new = ensure_latest_version(path)
     index = SessionIndex(tmp_path / ".index.kvault")
     try:
@@ -485,7 +488,9 @@ async def test_words_an_older_kt_adds_become_a_session_of_their_own(tmp_path):
         [older] = rows.keys() - {new.name}
         assert rows[older]["last_user"] == "written with 2.1"
         assert rows[older]["title"] and rows[older]["parent_session_id"] == "s"
-        assert read_session_meta(tmp_path / older)["session_id"] != "s"
+        apart = read_session_meta(tmp_path / older)
+        assert apart["session_id"] != "s" and "cluster_members" not in apart
+        assert read_session_meta(new)["cluster_members"] == team
         assert _listed(index, tmp_path).keys() == rows.keys()
 
         # Written on again before anyone opened it: the same session has it all.

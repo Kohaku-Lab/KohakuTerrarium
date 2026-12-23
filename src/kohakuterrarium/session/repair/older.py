@@ -31,6 +31,7 @@ from kohakuterrarium.session.repair.mark import (
     taken_events,
 )
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.fork import meta_of_its_own
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.unused import START_EVENTS
 from kohakuterrarium.utils.logging import get_logger
@@ -139,8 +140,12 @@ def _copy_as_own(store: SessionStore, old: Path, target: Path) -> str:
             title = f"{named or meta.get('terrarium_name') or agents[0]} (older KT)"
             lineage = meta.get("lineage")
             parent = store.meta.get("session_id")
+            own = meta_of_its_own(meta)
+            for key in meta.keys() - own.keys() - {"format_version"}:
+                copy.meta.pop(key, None)
             copy.meta.update(
-                {
+                own
+                | {
                     "session_id": target.name.removesuffix(".kohakutr"),
                     "conversation_id": new_conversation_id(),
                     "name": title,
