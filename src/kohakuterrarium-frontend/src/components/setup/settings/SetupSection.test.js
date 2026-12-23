@@ -61,6 +61,9 @@ describe("SetupSection", () => {
       { source: "codex-cli", title: said("ChatGPT login"), path: "~/.codex/auth.json" },
     ]
     const section = await open(view({ logins }))
+    expect(section.text()).toMatch(
+      /~\/\.codex\/auth\.json · .*setup\.loginKept|KT keeps this login fresh/,
+    )
     await click(section, "setup-withdraw-codex-cli", view())
     expect(api.withdraw).toHaveBeenCalledWith("codex-cli")
     expect(at(section, "setup-withdraw-codex-cli").exists()).toBe(false)
