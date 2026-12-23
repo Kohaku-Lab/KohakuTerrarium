@@ -245,6 +245,21 @@ class TestInitTools:
         for name in expected:
             assert registry.get_origin(name).kind == "builtin"
 
+    @pytest.mark.parametrize(
+        "listed",
+        [["show_app"], ["canvas_image"], ["show_app", "canvas_image"], ["canvas"] * 2],
+    )
+    def test_former_names_of_canvas_are_one_tool(self, listed):
+        registry = Registry()
+        tools = [ToolConfigItem(name=name) for name in listed]
+        tools[-1].options = {"max_document_kb": 7}
+        config = AgentConfig(name="t", tools=tools, memory={"enabled": False})
+        init_tools(config, registry, None)
+        assert registry.list_tools() == ["canvas"]
+        tool = registry.get_tool("canvas")
+        assert tool.requires_renderers == frozenset()
+        assert tool.max_document_bytes == 7 * 1024
+
     def test_skips_failed_tools(self):
         cfg = AgentConfig(
             name="a",

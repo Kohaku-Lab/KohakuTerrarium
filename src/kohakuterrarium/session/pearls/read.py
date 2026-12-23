@@ -19,6 +19,7 @@ _LISTED = (
     "made_at",
     "change",
     "recorded",
+    "artifact",
 )
 
 
@@ -67,14 +68,60 @@ def list_pearls(
     ]
 
 
-def current_version(
-    store: Any, agent: str, pearl_id: str, branch_view: dict | None = None
-) -> dict[str, Any] | None:
-    """The newest version of one pearl on a conversation branch."""
-    for pearl in fold_pearls(_events(store, agent, branch_view, every=False)):
-        if pearl["pearl_id"] == pearl_id:
-            return pearl["versions"][-1]
+def _agents(store: Any, first: str) -> list[str]:
+    """The creatures recorded in the session, ``first`` before the others."""
+    return list(dict.fromkeys([first, *(store.load_meta().get("agents") or [])]))
+
+
+def find_pearl(
+    store: Any,
+    agent: str,
+    pearl_id: str,
+    number: int | None = None,
+    branch_view: dict | None = None,
+) -> tuple[str, dict[str, Any], dict[str, Any], bytes] | None:
+    """``(creature, pearl, version, content)`` of a pearl of the session.
+
+    ``agent``'s own pearls are read on ``branch_view``, those of the others on the
+    branch they show. Without ``number`` the version is the newest one.
+    """
+    for name in _agents(store, agent):
+        view = branch_view if name == agent else None
+        for pearl in fold_pearls(_events(store, name, view, every=False)):
+            if pearl["pearl_id"] != pearl_id:
+                continue
+            for version in reversed(pearl["versions"]):
+                if number in (None, version["number"]):
+                    return name, pearl, version, version_content(store, version)
+            return None
     return None
+
+
+def session_pearls(
+    store: Any, agent: str, branch_view: dict | None = None
+) -> list[dict[str, Any]]:
+    """Id, kind, title, newest number and creature of every pearl of the session."""
+    return [
+        {
+            "pearl_id": pearl["pearl_id"],
+            "kind": pearl["kind"],
+            "title": pearl["title"],
+            "latest": pearl["versions"][-1]["number"],
+            "creature": name,
+        }
+        for name in _agents(store, agent)
+        for pearl in list_pearls(store, name, branch_view if name == agent else None)
+    ]
+
+
+def pearl_with_content(
+    store: Any, agent: str, digest: str, branch_view: dict | None = None
+) -> str:
+    """The id of ``agent``'s pearl with a version whose file has this content hash."""
+    for pearl in reversed(list_pearls(store, agent, branch_view)):
+        if any(f"/{digest}/" in (v["artifact"] or "") for v in pearl["versions"]):
+            return pearl["pearl_id"]
+    return ""
 
 
 def find_version(

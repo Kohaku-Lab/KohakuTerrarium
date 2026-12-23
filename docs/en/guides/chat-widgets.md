@@ -19,18 +19,18 @@ Two optional builtin plugins let the agent answer with more than text:
 | Plugin | How the agent uses it | Renderer | What the agent writes |
 |---|---|---|---|
 | `ui.declarative` | inline, in every reply | `kt.ui` | `<ui>` component tags mixed with Markdown |
-| `ui.apps` | the `show_app` tool | `kt.app` | one HTML document, run in a sandboxed frame |
+| `ui.apps` | the `canvas` tool | `kt.app` | pages (HTML run in a sandboxed frame), documents, code and images |
 
 Inline components are the everyday form: tables, charts, diagrams, stats and
-small calculators written straight into the reply. `show_app` is the
-full-page option for when inline UI is not enough: large interactions,
+small calculators written straight into the reply. A page made with `canvas`
+is the full-page option for when inline UI is not enough: large interactions,
 simulations, games and complex showcases.
 
 This guide covers:
 
 1. [Presenting your answer](#presenting-your-answer)
 2. [Inline UI](#inline-ui)
-3. [Instant apps (`show_app`)](#instant-apps-show_app)
+3. [The canvas (`canvas`)](#the-canvas-canvas)
 4. [What the canvas shows](#what-the-canvas-shows)
 5. [For package authors](#for-package-authors)
 
@@ -45,7 +45,7 @@ Markdown is for short answers and prose."
 - `ui.declarative` adds the inline-components part while a client reports
   `kt.ui`: when to use each component, the markup, the props of the common
   components and one example. `info("ui:<name>")` gives the rest.
-- `ui.apps` adds the full-page part while `show_app` is visible (a client
+- `ui.apps` adds the full-page part while `canvas` is visible (a client
   reports `kt.app`).
 
 The section follows the attached clients: it changes when a browser connects
@@ -195,9 +195,10 @@ The Rich CLI (`kt run --mode cli`) and the TUI print each closed block as its
 text form: stats, tables, lists, a chart as its series, buttons as `[label]`.
 
 While a block streams, terminals show "building UI" instead of the raw tags.
-`show_app` is not offered in terminals.
+Terminals draw no pages, so `ui.apps` does not offer `canvas` there; list
+`canvas` under `tools:` to have it in every client.
 
-## Instant apps (`show_app`)
+## The canvas (`canvas`)
 
 Enable the plugin on a creature:
 
@@ -213,12 +214,13 @@ plugins:
 The tool, its technical guidance and its part of
 [Presenting your answer](#presenting-your-answer) exist for the model only
 while a client that renders `kt.app` is attached (the web UI announces its
-renderers when it connects). A headless or CLI creature never sees
-`show_app`.
+renderers when it connects). With `canvas` listed under `tools:` it is offered
+in every client, and the options of the plugin still apply. What a creature
+makes while nobody looks, a page too, waits in the session.
 
-### What an app can do
+### What a page can do
 
-The app is one HTML document. Inside it, `window.kt` gives:
+A page is one HTML document. Inside it, `window.kt` gives:
 
 | Call | Meaning |
 |---|---|
@@ -251,27 +253,44 @@ app hit while the call was waiting.
   public package, so the list widens which code can run, never where data
   can go.
 
-### Changing an app
+### Changing a pearl
 
-`show_app(update=<id>, html=...)` replaces the document;
-`show_app(update=<id>, patch=[{find, replace}])` edits it, each `find`
-matching exactly once. After context compaction old documents are shortened
-in the conversation, and a patch is refused until the agent calls
-`show_app(read=<id>)` again. With a session store, documents are kept as
-session artifacts (`apps/docs/<sha256>.html`), so `read` and `patch` work
-after a resume.
+`canvas(action="edit", pearl=<id>, edits=[{find, replace}])` changes the text,
+each `find` matching exactly once; `content` or `path` replaces it as a whole.
+Each change is a version. `version` names the one the change starts from;
+without it the last one the creature saw counts. When a newer one exists, by the
+creature or the user, `edits` that fall on places it left alone are applied to
+it, and the call says what had changed meanwhile. Any other change changes
+nothing: the call returns the newer version, so the creature repeats its change
+on it and nobody's words are lost.
+
+`canvas(action="read", pearl=<id>, version=<n>)` returns one version, by
+default the newest; without `pearl` it lists all pearls of the session. Other
+creatures of the session can read a pearl, its maker changes it. After context
+compaction the content in old calls is shortened; `read` returns it.
+
+### Former names
+
+`show_app` and `canvas_image` are former names of `canvas`. Configs, permission
+lists, saved sessions and calls with their arguments (`html`, `update`,
+`patch`, `read`, `path`) keep working. A config that lists any of the three has
+the one tool, in every client.
 
 ## What the canvas shows
 
-The canvas holds only:
+The canvas holds only **pearls** and what the user pins: "Open in canvas" on a
+code block, or on a chat widget. A pearl is something a creature made, kept in
+the session with every version:
 
-- generated images (provider image output and `canvas_image`);
-- canvas-surface widgets such as `show_app`;
-- what the user pins: "Open in canvas" on a code block, or on a chat widget.
+| Kind | Made by |
+|---|---|
+| `page` | `canvas`: HTML that runs in a sandboxed frame |
+| `doc` | `canvas`: Markdown |
+| `code` | `canvas`: code or other plain text |
+| `image` | `canvas` with the `path` of a file, or image generation; an image generated from one that a pearl holds is that pearl's next version |
 
-Pages from `show_app` and images from `canvas_image` are **pearls**: things a
-creature made, kept in the session with every version. Each version has a card
-in the chat. The canvas header lists the versions; an earlier one can be
+Each version has a card in the chat, except pictures that the message shows
+itself. The canvas header lists the versions; an earlier one can be
 compared with the latest, or restored, which adds it as a new version. The
 canvas opens by itself only for the first pearl and only when the side is free,
 and what was open is open again after a reload.

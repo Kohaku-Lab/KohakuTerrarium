@@ -7,17 +7,11 @@ from urllib.parse import unquote
 
 from kohakuterrarium.session.pearls.record import (
     EVENT_TYPE,
+    IMAGE_TYPES,
     PAGE_RENDERER,
     image_pearl_id,
 )
 
-_IMAGE_TYPES = {
-    "png": "image/png",
-    "jpg": "image/jpeg",
-    "jpeg": "image/jpeg",
-    "gif": "image/gif",
-    "webp": "image/webp",
-}
 _VERSION_FIELDS = (
     "kind",
     "title",
@@ -135,14 +129,15 @@ class _Fold:
         artifact = _artifact_of(url)
         if not path or not artifact:
             return
-        pearl = self._pearl(image_pearl_id(path), "image")
+        known = preview.get("pearl_id")
+        pearl = self._pearl(str(known or image_pearl_id(path)), "image")
         if any(v["recorded"] and v["artifact"] == artifact for v in pearl["versions"]):
             return
         version = {
             "kind": "image",
             "title": _file_name(path),
             "artifact": artifact,
-            "media_type": _IMAGE_TYPES.get(str(preview.get("lang")), "image/png"),
+            "media_type": IMAGE_TYPES.get(str(preview.get("lang")), "image/png"),
             "size": preview.get("bytes") or None,
             "made_by": "creature",
             "change": {"kind": "made"},

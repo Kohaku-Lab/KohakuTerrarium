@@ -14,6 +14,8 @@ CALLS = [
     ("read_pearl_version", {"pearl_id": "p", "version_id": "v"}),
     ("read_pearl_content", {"pearl_id": "p", "version_id": "v"}),
     ("restore_pearl", {"pearl_id": "p", "version_id": "v"}),
+    ("save_pearl", {"pearl_id": "p", "based_on": "v", "content": "x", "title": None}),
+    ("make_pearl", {"kind": "doc", "title": "T", "content": "x", "artifact": None}),
 ]
 
 
@@ -54,5 +56,8 @@ async def test_local_without_a_session_lists_nothing_and_finds_nothing():
         assert await service.list_pearls("alice") == {"recorded": False, "pearls": []}
         with pytest.raises(NotFoundError):
             await service.read_pearl_version("alice", pearl_id="p", version_id="v")
+        for verb in ("save_pearl", "make_pearl"):
+            with pytest.raises(NotFoundError):
+                await getattr(service, verb)("alice", **dict(CALLS)[verb])
     finally:
         await engine.shutdown()

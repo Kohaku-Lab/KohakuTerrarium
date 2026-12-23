@@ -334,12 +334,14 @@ class WidgetService(LegacyWidgetsMixin):
         routing: Routing = "agent",
         version: int = 1,
         interactive: bool = True,
+        unseen: bool = False,
     ) -> WidgetHandle:
         """Emit a new widget and return its handle.
 
         Raises :class:`RendererUnavailable` when no attached output reports
-        ``renderer`` at ``version`` or higher. Cancelled while emitting, the
-        widget is closed.
+        ``renderer`` at ``version`` or higher, unless it may stay ``unseen``
+        until a client that draws it reads the session. Cancelled while
+        emitting, the widget is closed.
         """
         record, event = self._new_widget(
             renderer,
@@ -351,6 +353,7 @@ class WidgetService(LegacyWidgetsMixin):
             routing=routing,
             version=version,
             interactive=interactive,
+            unseen=unseen,
         )
         try:
             await self._router.emit_widget(event)
@@ -405,10 +408,11 @@ class WidgetService(LegacyWidgetsMixin):
         routing: Routing = "agent",
         version: int = 1,
         interactive: bool = True,
+        unseen: bool = False,
     ) -> tuple[WidgetRecord, OutputEvent]:
         """Register a widget record and build the event that opens it."""
         supported = self._router.ui_renderers().get(renderer, 0)
-        if supported < version:
+        if supported < version and not unseen:
             raise RendererUnavailable(
                 f"no attached output renders {renderer!r} v{version}"
             )

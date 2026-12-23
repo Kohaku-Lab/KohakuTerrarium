@@ -154,6 +154,12 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 - 参数：`expression`、`ref`。
 
 
+### Canvas
+
+**`canvas`**：制作、修改和读取珍珠：聊天旁边 canvas 上的网页（可运行的 HTML）、Markdown 文档、代码和图片，版本保存在会话里。`show_app` 和 `canvas_image` 是它的旧名，在配置和调用中仍然有效。连接 Web UI 时由 `ui.apps` 插件提供；写进 `tools:` 则在所有客户端都有。改动时若已有更新的版本（例如用户改过），互不相碰的修改会合在一起；有冲突时不改动任何内容，而是返回那个版本。
+
+- 参数：`action`（make、edit、read）；`kind`、`title`、`content` 或 `path`；`pearl`、`version`、`edits`；网页另有 `data`、`surface`、`wait_for`、`timeout_s`。
+
 ### 互动与记忆
 
 **`ask_user`**：在用户打开的界面里提出一个自由回答的问题，并等待回答。没有界面连着时立刻返回。
