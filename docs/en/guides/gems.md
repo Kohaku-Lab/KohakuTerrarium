@@ -56,6 +56,8 @@ It also wakes when
 
 - a session it started, or chose to watch, ends its turn, fails or asks something;
 - an entry of its list is due, or a time it chose itself;
+- you put something on its list: about a minute later, once for several entries. While it
+  rests, it reads them when the rest is over;
 - a creature writes to it. Every creature sees the Gems in `group_status` and
   reaches them with `group_send`;
 - you wake it.
