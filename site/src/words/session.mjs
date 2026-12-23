@@ -2,9 +2,9 @@
 export default {
   'ses.title': ['One session, from start to end', '一段 session，從頭到尾', '一段 session，从头到尾'],
   'ses.lead': [
-    'The story of the front page, laid out in time. A thick line is work, a thin one is sleep. In the middle two jars become one, and later part again.',
-    '首頁的那個故事，攤成一條時間線。粗的是在工作，細的是在睡。中間兩個瓶子接成一個，後來又分開。',
-    '首页的那个故事，摊成一条时间线。粗的是在工作，细的是在睡。中间两个瓶子接成一个，后来又分开。',
+    'One piece of work by five creatures, laid out in time. A thick line is work, a thin one is sleep. In the middle two jars become one, and later part again.',
+    '五隻生物的一段工作，攤成一條時間線。粗的是在工作，細的是在睡。中間兩個瓶子接成一個，後來又分開。',
+    '五只生物的一段工作，摊成一条时间线。粗的是在工作，细的是在睡。中间两个瓶子接成一个，后来又分开。',
   ],
   'ses.scrub': ['Move along it to go back and forth.', '沿著它滑，可以倒帶。', '沿着它滑，可以倒带。'],
   'ses.stage': ['Five creatures over time: who worked when, and who wrote to whom', '五隻生物的時間線：誰什麼時候在工作，誰寫給誰', '五只生物的时间线：谁什么时候在工作，谁写给谁'],

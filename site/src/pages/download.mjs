@@ -1,17 +1,15 @@
-import release from '../data/release.json'
+import release from '../data/release.json' with { type: 'json' }
 import { plain, wordsFor } from '../words/index.mjs'
 import { INSTALL, ORDER, command } from './bits.mjs'
-
-const size = (bytes) => `${Math.round(bytes / 1e6)} MB`
-const kind = (name) => `.${name.split('.').pop()}`
+import { extension, megabytes } from './install.mjs'
 
 function file(entry, t, main) {
-  return `<li><a class="file${main ? ' main' : ''}" href="${entry.url}"><b>${t(`file.${entry.kind}`)}</b><span>${kind(entry.name)} · ${size(entry.size)}</span></a></li>`
+  return `<li><a class="file${main ? ' main' : ''}" href="${entry.url}"><b>${extension(entry.name)}</b><span>${t(`file.${entry.kind}`)} · ${megabytes(entry.size)}</span></a></li>`
 }
 
 function system(name, t) {
   const files = release.files.filter((entry) => entry.system === name)
-  return `<section data-for="${name}"><h3>${t(name)}</h3><ul class="files">${files.map((entry, index) => file(entry, t, index === 0)).join('')}</ul><p class="small">${t(`app.${name}`)}</p></section>`
+  return `<section data-for="${name}"><h3>${t(name)}</h3><ul class="files">${files.map((entry, index) => file(entry, t, index === 0 || name === 'windows')).join('')}</ul><p class="small">${t(`app.${name}`)}</p></section>`
 }
 
 /** The download page in one language: two products side by side, then the phone, then the first steps. */

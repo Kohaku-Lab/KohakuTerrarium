@@ -1,12 +1,18 @@
-/** Plays a story on a World: a list of `[seconds, action]`, cut into scenes that can be entered directly. */
+/** Plays a story on a World: scenes of `[seconds, action]`, which can be entered directly. */
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export class Player {
-  constructor(world, { scenes, onScene, onTick, loop = true }) {
-    Object.assign(this, { world, onScene, onTick, loop })
+  constructor(world, { scenes, onScene, onTick, onPlay, loop = true }) {
+    Object.assign(this, { world, onScene, onTick, onPlay, loop })
     this.setScenes(scenes)
     this.playing = false
     this.visible = false
+    /** Somebody is looking closely: the story waits. */
+    this.held = false
+    /** The world moves by itself, without a story. */
+    this.free = false
+    /** The scene after which the story stops, or -1. */
+    this.last = -1
     new IntersectionObserver(([e]) => {
       this.visible = e.isIntersecting
       this.wake()
@@ -47,11 +53,30 @@ export class Player {
 
   play() {
     this.playing = true
+    this.last = -1
+    this.onPlay?.(true)
     this.wake()
+  }
+
+  /** Plays one scene and stays at its end. */
+  playScene(index) {
+    this.seek(this.scenes[index].start)
+    this.play()
+    this.last = index
   }
 
   pause() {
     this.playing = false
+    this.onPlay?.(false)
+  }
+
+  hold(value) {
+    this.held = value
+    this.wake()
+  }
+
+  get moves() {
+    return this.playing && !this.held
   }
 
   wake() {
@@ -61,20 +86,22 @@ export class Player {
       this.raf = 0
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
-      if (this.playing) this.advance(dt)
-      this.world.step(dt)
-      if (this.visible && !document.hidden && (this.playing || !this.world.still || this.world.beads.length || this.world.bubble)) this.raf = requestAnimationFrame(frame)
+      if (this.moves) this.advance(dt)
+      if (this.moves || this.free) this.world.step(dt)
+      if (this.visible && !document.hidden && (this.moves || (this.free && (!this.world.still || this.world.beads.length)))) this.raf = requestAnimationFrame(frame)
     }
     this.raf = requestAnimationFrame(frame)
   }
 
   advance(dt) {
-    this.time += dt
+    const { start, length } = this.scenes[this.last] ?? { start: 0, length: Infinity }
+    this.time = Math.min(this.time + dt, start + length - 0.001)
     while (this.next < this.steps.length && this.steps[this.next][0] <= this.time) this.steps[this.next++][1](this.world)
-    if (this.time >= this.length) {
-      if (this.loop) return this.seek(0)
-      this.playing = false
-    }
     this.report()
+    if (this.time >= start + length - 0.002) return this.pause()
+    if (this.time >= this.length) {
+      if (this.loop) this.seek(0)
+      else this.pause()
+    }
   }
 }

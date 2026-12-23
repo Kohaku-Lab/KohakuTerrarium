@@ -45,11 +45,11 @@ export function session({ code, asset }) {
   const moments = MOMENTS.map(([time, states], i) => `<article data-states="${states}"><header><time>${time || t('ses.later')}</time><h3>${t(`ses.${i + 1}`)}</h3><p>${t(`ses.${i + 1}.p`)}</p></header>${parts[i]}</article>`)
 
   const html = `<div class="site session">
-<header class="opening"><h1>${t('ses.title')}</h1><p class="lead">${t('ses.lead')}${gap}<span id="scrub" hidden>${t('ses.scrub')}</span></p></header>
+<header class="opening"><h1>${t('ses.title')}</h1><p class="lead">${t('ses.lead')}${gap}<span id="scrub" hidden>${t('ses.scrub')}</span></p><button type="button" class="button" id="play" hidden></button></header>
 <div id="timeline" role="img" aria-label="${plain(t('ses.stage'))}"></div>
 <section class="follow" aria-labelledby="follow-h"><header><h2 id="follow-h"><span>${t('ses.h.a')}</span>${gap}<span>${t('ses.h.b')}</span></h2><p class="lead">${t('ses.p')}</p></header>
 <div class="walk"><div class="now" id="now" aria-hidden="true" hidden><b></b><ul>${TEAM.map((name) => `<li><i></i><span>${name}</span><small></small></li>`).join('')}</ul></div><div class="moments">${moments.join('\n')}
 <p class="small">${t('ses.note')}</p><p class="on">${t('ses.back')} ${t('ses.get')}</p></div></div></section>
-${foot(t)}${data({ words: wordList(code, ['state', 'group', 'mark']) })}</div>`
+${foot(t)}${data({ words: wordList(code, ['state', 'group', 'mark', 'play']) })}</div>`
   return { route: '/session', title: plain(t('ses.title')), description: plain(t('ses.p')), html, script: './client/session.js' }
 }

@@ -148,7 +148,7 @@
 
 .file span {
   color: var(--kg-muted);
-  font: var(--kg-fs-caption) var(--kg-font-mono);
+  font-size: var(--kg-fs-caption);
 }
 
 .way [data-own] .file.main {

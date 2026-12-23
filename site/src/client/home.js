@@ -10,8 +10,8 @@ import { shelf } from './home/shelf.js'
 
 const part = (id) => document.getElementById(id)
 
-hero(part('stage'), part('scenes'), part('toy'))
 key(part('key'))
+hero(part('stage'), part('scenes'), part('toy'), part('key'))
 shelf(document.querySelector('.teams'))
 family(part('family'))
 birth(part('birth'))

@@ -2,8 +2,9 @@ import family from '../data/family.mjs'
 import recordings from '../data/recordings.json' with { type: 'json' }
 import teams from '../data/teams.json' with { type: 'json' }
 import { plain, wordList, wordsFor } from '../words/index.mjs'
-import { INSTALL, ORDER, command, config, data, escape, foot } from './bits.mjs'
+import { command, config, data, escape, foot } from './bits.mjs'
 import { read } from './build/source.mjs'
+import { install } from './install.mjs'
 
 /** The lines of the shortest Python piece on the build page. */
 const asking = read('ask.py').split('\n').filter((line) => line.trim()).length
@@ -18,10 +19,11 @@ const PACKAGES = [
 function hero(t, code) {
   return `<section class="hero" aria-labelledby="hero-h">
 <header><h1 id="hero-h"><span>${t('home.h1.a')}</span>${code === 'en' ? ' ' : ''}<span>${t('home.h1.b')}</span></h1>
-<div class="intro"><p>${t('home.lead')}</p><p class="ways-in"><a class="button main" href="#start">${t('home.terminal')}</a><a class="button" href="/${code}/download#app">${t('home.app')}</a></p></div></header>
+<p>${t('home.lead')}</p></header>
+${install(t, code)}
 <div class="stage" id="stage" role="group" aria-label="${plain(t('home.stage'))}"></div>
 <div class="under"><div id="scenes" hidden></div>
-<div id="toy" hidden><button type="button" class="button" data-on>${t('toy.on')}</button><button type="button" class="button" data-off>${t('toy.off')}</button><button type="button" class="button" data-add>${t('toy.add')}</button><button type="button" class="button" data-spawn disabled>${t('toy.spawn')}</button><p data-say aria-live="polite"></p></div>
+<div id="toy" hidden><button type="button" class="button" data-play></button><button type="button" class="button" data-on>${t('toy.on')}</button><button type="button" class="button" data-off>${t('toy.off')}</button><button type="button" class="button" data-add>${t('toy.add')}</button><button type="button" class="button" data-spawn disabled>${t('toy.spawn')}</button><p data-say aria-live="polite"></p></div>
 <noscript><p>${t('home.nojs')}</p><ol>${SCENES.map((name) => `<li>${t(`scene.${name}`)}</li>`).join('')}</ol></noscript></div>
 <ul class="key" id="key" aria-label="${plain(t('key.h'))}">${KEY.map((name) => `<li data-key="${name}">${t(`key.${name}`)}</li>`).join('')}</ul>
 </section>`
@@ -61,21 +63,15 @@ const more = (t) => `<section class="more" aria-labelledby="more-h"><h2 id="more
 const reasons = (t, numbers) => `<ul>${numbers.map((n) => `<li>${t(`why.${n}`)}</li>`).join('')}</ul>`
 const why = (t) => `<section class="why" aria-labelledby="why-h"><h2 id="why-h">${t('why.h')}</h2><div><h3>${t('why.yes')}</h3>${reasons(t, [1, 2, 3, 4, 5])}</div><div><h3>${t('why.no')}</h3>${reasons(t, [6, 7, 8])}<p>${t('why.more')}</p></div></section>`
 
-/** The two products, side by side and never mixed. */
-const start = (t, code) => `<section class="start" id="start" aria-labelledby="start-h"><h2 id="start-h">${t('start.h')}</h2>
-<div class="ways"><section class="way" id="start-terminal"><h3>${t('term.h')}</h3><p>${t('start.term.p')}</p>
-<div class="order"><div data-for="macos linux"><h4>${t('term.unix')}</h4>${command(INSTALL.unix, t)}</div><div data-for="windows"><h4>${t('term.windows')}</h4>${command(INSTALL.windows, t)}</div></div><p class="small">${t('start.term.more')}</p></section>
-<section class="way" id="start-app"><h3>${t('app.h')}</h3><p>${t('start.app.p')}</p><p class="get"><a class="button main" href="/${code}/download#app">${t('home.app')}</a> <span>${t('start.app.get')}</span></p></section></div><p class="small">${t('start.phone')}</p>${ORDER}</section>`
+const next = (t) => `<section class="next" aria-labelledby="next-h"><h2 id="next-h">${t('next.h')}</h2><ul>${['install', 'start', 'creature', 'team', 'build', 'code', 'talk'].map((name) => `<li>${t(`next.${name}`)}<p>${t(`next.${name}.p`)}</p></li>`).join('')}</ul></section>`
 
-const next = (t) => `<section class="next" aria-labelledby="next-h"><h2 id="next-h">${t('next.h')}</h2><ul>${['start', 'creature', 'team', 'build', 'code', 'talk'].map((name) => `<li>${t(`next.${name}`)}<p>${t(`next.${name}.p`)}</p></li>`).join('')}</ul></section>`
-
-/** The front page in one language: the living graph, what to build, how creatures evolve, and the ways in. */
+/** The front page in one language: the ways in, the living graph, what to build, and how creatures evolve. */
 export function home({ code }) {
   const t = wordsFor(code)
   const known = {
-    words: wordList(code, ['state', 'group', 'you', 'scene', 'say', 'toy', 'birth']),
+    words: wordList(code, ['state', 'group', 'you', 'scene', 'say', 'toy', 'birth', 'play']),
     teams: Object.fromEntries(Object.entries(teams).map(([key, { who, rows, rec }]) => [key, { who, rows, tape: recordings[rec ?? key]?.[code] ?? [] }])),
   }
-  const html = `<div class="site front">${hero(t, code)}${shelf(t, code)}${tree(t)}${birth(t)}${more(t)}${why(t)}${start(t, code)}${next(t)}${foot(t)}${data(known)}</div>`
+  const html = `<div class="site front">${hero(t, code)}${shelf(t, code)}${tree(t)}${birth(t)}${more(t)}${why(t)}${next(t)}${foot(t)}${data(known)}</div>`
   return { route: '', title: plain(t('home.title')), description: plain(t('home.lead')), html, script: './client/home.js' }
 }

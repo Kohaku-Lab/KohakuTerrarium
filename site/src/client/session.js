@@ -5,6 +5,7 @@ import '../styles/session.css'
 import { follow } from './session/follow.js'
 import { timeline } from './session/timeline.js'
 
-timeline(document.getElementById('timeline'))
-document.getElementById('scrub').hidden = false
+const button = document.getElementById('play')
+timeline(document.getElementById('timeline'), button)
+button.hidden = document.getElementById('scrub').hidden = false
 follow(document.getElementById('now'), [...document.querySelectorAll('.moments article')])

@@ -19,6 +19,10 @@
   letter-spacing: -0.01em;
 }
 
+#play {
+  margin-top: 18px;
+}
+
 /* The timeline. */
 #timeline {
   position: relative;
@@ -117,15 +121,15 @@ path.birth {
 .labels .channel {
   padding: 1px 7px;
   border-radius: 99px;
-  background: color-mix(in oklab, var(--kg-mark-aquamarine) 22%, var(--kg-card));
-  color: var(--kg-ink-aquamarine);
+  background: color-mix(in oklab, var(--kg-mark-aquamarine) 9%, var(--kg-canvas));
+  color: var(--kg-muted);
   font: 500 11.5px/1.5 var(--kg-font-mono);
-  opacity: 0.4;
   translate: -50% -50%;
 }
 
 .labels .channel.past {
-  opacity: 1;
+  background: color-mix(in oklab, var(--kg-mark-aquamarine) 22%, var(--kg-card));
+  color: var(--kg-ink-aquamarine);
 }
 
 .labels .mark {

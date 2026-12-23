@@ -88,6 +88,19 @@
   max-width: 56em;
 }
 
+/* The button that stops and starts a moving picture. */
+.playing {
+  white-space: nowrap;
+}
+
+.playing svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 8px;
+  fill: currentcolor;
+}
+
 @media (max-width: 760px) {
   .foot {
     grid-template-columns: minmax(0, 1fr);

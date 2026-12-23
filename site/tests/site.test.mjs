@@ -73,20 +73,77 @@ test('the download page keeps the two products apart and offers each file once',
   }
 })
 
-test('the front page shows the ways in apart, and everything on it can be read without its script', async () => {
+test('the front page begins with both ways to install, apart, and everything on it can be read without its script', async () => {
   for (const code of LANGUAGES) {
     const page = (await read(`${code}.html`)).replace(/<script\b.*?<\/script>/gs, '')
     const terminal = page.slice(page.indexOf('id="start-terminal"'), page.indexOf('id="start-app"'))
-    const app = page.slice(page.indexOf('id="start-app"'), page.indexOf('id="next-h"'))
-    assert.match(terminal, /install\.sh \| sh.*install\.ps1 \| iex/s)
+    const app = page.slice(page.indexOf('id="start-app"'), page.indexOf('id="start-phone"'))
+    const phone = page.slice(page.indexOf('id="start-phone"'), page.indexOf('class="graph'))
+    assert.ok(page.indexOf('<h1') < page.indexOf('id="start"') && page.indexOf('id="start-phone"') < page.indexOf('id="stage"'))
+    assert.match(terminal, /install\.ps1 \| iex.*install\.sh \| sh/s)
     assert.doesNotMatch(terminal, /#app/)
+    assert.doesNotMatch(terminal, /releases\/download/)
     assert.doesNotMatch(app, /install\.(?:sh|ps1)|kt-ui|kt serve/)
+    assert.doesNotMatch(phone, /install\.(?:sh|ps1)|\.(?:exe|msi|dmg)/)
+    const offers = (system) => app.slice(app.indexOf(`<div data-on="${system}">`)).split('</div>')[0]
+    for (const [system, kinds] of [['windows', ['exe', 'msi']], ['macos', ['dmg']], ['linux', ['appimage-x64', 'deb-x64', 'rpm-x64']]]) {
+      const urls = [...offers(system).matchAll(/<a class="button main" href="([^"]+)"/g)].map((match) => match[1])
+      assert.deepEqual(urls, kinds.map((kind) => release.files.find((file) => file.kind === kind).url), `${code} ${system}`)
+    }
+    assert.doesNotMatch(app.slice(app.indexOf('<div data-on="any">')), /releases\/download/)
     for (const [key, { cmd, src }] of Object.entries(teams)) {
       const item = page.slice(page.indexOf(`data-team="${key}"`)).split('</li>')[0]
       assert.ok(item.includes(cmd) && item.includes(`href="${src}"`), key)
     }
     assert.equal(page.split('data-creature=').length - 1, Object.keys(family).length)
   }
+})
+
+test('every sentence of the story and of the replays stays long enough to read, and nothing else happens meanwhile', async () => {
+  const dataOf = async (code) => JSON.parse(pick(await read(`${code}.html`), /id="page-data">([\s\S]*?)<\/script>/))
+  const first = JSON.stringify(await dataOf('en'))
+  globalThis.document = { getElementById: () => ({ textContent: first }) }
+  const { pageData, t } = await import('../src/client/data.js')
+  const { replay } = await import('../src/client/home/shelf.js')
+  const { story } = await import('../src/client/home/story.js')
+  const { World } = await import('../src/graph/world.js')
+  const seconds = (text) => (text.match(/[\u4e00-\u9fff]/g)?.length ?? 0) / 5 + (text.replace(/[\u4e00-\u9fff]/g, ' ').match(/\S*[A-Za-z]\S*/g)?.length ?? 0) / 3
+  /** Runs a scene against a world that only notes when something is said, and when anything else is done. */
+  const notes = (scene) => {
+    const nodes = new Map()
+    const list = []
+    let now = 0
+    const world = new Proxy({ w: 1200, nodes, edges: new Map() }, {
+      get: (own, name) => own[name] ?? ((...args) => {
+        assert.ok(name in World.prototype, String(name))
+        if (name === 'creature') nodes.set(args[0], { at: args[1] })
+        list.push({ name, args, now })
+      }),
+    })
+    for (const [time, act] of scene.steps) {
+      now = time
+      act(world)
+    }
+    return list
+  }
+  for (const code of LANGUAGES) {
+    Object.assign(pageData, await dataOf(code))
+    const recorded = Object.keys(pageData.teams).filter((key) => pageData.teams[key].tape.length)
+    const scenes = [...story(false, t), ...story(true, t), ...recorded.flatMap(replay)]
+    let said = 0
+    for (const scene of scenes) {
+      const list = notes(scene)
+      list.forEach(({ name, args, now }, i) => {
+        if (name !== 'say') return
+        const next = list.slice(i + 1).find((entry) => entry.now > now) ?? { name: 'end', now: scene.length }
+        assert.ok(['hush', 'end'].includes(next.name), `${code} ${scene.name}: ${next.name} during "${args[1]}"`)
+        assert.ok(next.now - now >= seconds(args[1]) + 1.9, `${code} ${scene.name}: "${args[1]}"`)
+        said += 1
+      })
+    }
+    assert.ok(said > 50, `${code}: ${said}`)
+  }
+  delete globalThis.document
 })
 
 test('the shelf and the family tree show no config of a team, and each creature says what is its own', async () => {

@@ -1,11 +1,15 @@
 import { drawCreature } from '../../../../art/creatures/index.mjs'
 import { glass } from '../../graph/field.js'
+import { LOOK, reading } from '../../graph/beats.js'
 import { calm } from '../../graph/player.js'
 import { t } from '../data.js'
+import { playButton } from '../hands.js'
 import { LENGTH, joined, letters, lives, marks } from './run.js'
 
 const LANES = 4.35
-const SPEED = 1.7
+/** Units a second: between two events a visitor can read the name of a channel and look at who wrote to whom. */
+const EVENTS = [...letters.map(({ at }) => at), ...marks.map(([at]) => at)].length
+const SPEED = LENGTH / (EVENTS * (LOOK + 1) + marks.reduce((sum, [, name]) => sum + reading(t(`mark.${name}`)), 0))
 const life = new Map(lives.map((creature) => [creature.id, creature]))
 const smooth = (u) => u * u * (3 - 2 * u)
 
@@ -76,10 +80,11 @@ function place({ lane, from, to, by }, at) {
   return { lane: parent + (lane - parent) * smooth(size), size }
 }
 
-/** Draws the run on `host` and moves along it; a pointer over it takes the time in hand. */
-export function timeline(host) {
+/** Draws the run on `host` and moves along it; a pointer over it takes the time in hand, `button` stops it. */
+export function timeline(host, button) {
   let at = calm() ? 22.4 : 0
   let held = false
+  let playing = !calm()
   let visible = false
   let frame = 0
   let map = null
@@ -131,17 +136,15 @@ export function timeline(host) {
   }
 
   const run = () => {
-    if (frame || !visible || document.hidden || calm()) return
+    if (frame || !visible || document.hidden || !playing || held) return
     let last = performance.now()
     const next = (now) => {
       frame = 0
-      if (!held) {
-        at += Math.min(0.05, (now - last) / 1000) * SPEED
-        if (at > LENGTH + 2) at = 0
-        show()
-      }
+      at += Math.min(0.05, (now - last) / 1000) * SPEED
+      if (at > LENGTH + 2) at = 0
+      show()
       last = now
-      if (visible && !document.hidden) frame = requestAnimationFrame(next)
+      if (visible && !document.hidden && playing && !held) frame = requestAnimationFrame(next)
     }
     frame = requestAnimationFrame(next)
   }
@@ -151,7 +154,15 @@ export function timeline(host) {
     at = map.when(event.clientX - box.left, event.clientY - box.top)
     show()
   }
-  const free = () => (held = false)
+  const free = () => {
+    held = false
+    run()
+  }
+  const shows = playButton(button, () => {
+    shows((playing = !playing))
+    run()
+  })
+  shows(playing)
   host.addEventListener('pointerdown', take)
   host.addEventListener('pointermove', (event) => {
     if (event.pointerType === 'mouse' || event.buttons) take(event)

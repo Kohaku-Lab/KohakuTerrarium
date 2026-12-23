@@ -103,11 +103,11 @@
   fill: var(--kg-mark-aquamarine);
 }
 
-.dot.tool {
+.dot.is-tool {
   fill: var(--kg-mark-sapphire);
 }
 
-.dot.timer {
+.dot.is-timer {
   fill: var(--kg-mark-amber);
 }
 
@@ -158,13 +158,13 @@ button.w-name {
   white-space: nowrap;
 }
 
-.w-pill.tool {
+.w-pill.is-tool {
   border-radius: 6px;
   background: color-mix(in oklab, var(--kg-mark-sapphire) 14%, var(--kg-card));
   color: var(--kg-ink-sapphire);
 }
 
-.w-pill.timer {
+.w-pill.is-timer {
   background: color-mix(in oklab, var(--kg-mark-amber) 18%, var(--kg-card));
   color: var(--kg-ink-amber);
 }
@@ -183,13 +183,25 @@ button.w-name {
   z-index: 2;
   top: 0;
   left: 0;
-  max-width: min(320px, 74%);
+  width: max-content;
+  max-width: 270px;
   padding: 8px 12px;
   border-radius: 12px;
   background: var(--kg-text);
   color: var(--kg-canvas);
-  font-size: 13.5px;
+  font-size: 14.5px;
   line-height: 1.5;
+}
+
+.w-say[data-side="top"] {
+  top: 10px;
+  left: 50%;
+  max-width: calc(100% - 28px);
+  transform: translateX(-50%);
+}
+
+.w-say[data-side="top"]::after {
+  content: none;
 }
 
 .w-say .who {
@@ -204,23 +216,36 @@ button.w-name {
   left: var(--tail);
   width: 10px;
   height: 10px;
-  margin-left: -5px;
+  margin: 0 0 0 -5px;
   background: inherit;
   transform: rotate(45deg);
 }
 
-.w-say.below::after {
+.w-say[data-side="below"]::after {
   top: -5px;
   bottom: auto;
 }
 
+.w-say:is([data-side="left"], [data-side="right"])::after {
+  top: var(--tail);
+  right: -5px;
+  bottom: auto;
+  left: auto;
+  margin: -5px 0 0;
+}
+
+.w-say[data-side="right"]::after {
+  right: auto;
+  left: -5px;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .water {
-    animation: water 5s linear infinite;
+    animation: water 9s linear infinite;
   }
 
   .w-say {
-    animation: say 0.2s;
+    animation: say 0.5s;
   }
 }
 

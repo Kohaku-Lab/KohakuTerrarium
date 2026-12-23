@@ -45,13 +45,30 @@ release, so they never need a deploy.
 
 ## Pages
 
-- `/{lang}` is the front page: the living graph, the shelf, the family tree, a creature that
-  writes a creature, and the two ways to install.
+- `/{lang}` is the front page: the two ways to install, the living graph, the shelf, the
+  family tree and a creature that writes a creature.
 - `/{lang}/session` is one session from start to end: a timeline of the same story, then six
   recorded moments on terminal, browser and phone.
 - `/{lang}/build` is KT as a foundation: what stands on which layer, the body of a creature,
   code for eleven jobs, and the places that take one's own code.
 - `/{lang}/download` has every file.
+
+## Installing, on the front page
+
+`src/pages/install.mjs` shows one system at a time. A small script checks the visitor's own
+system; without a script or with an unknown system both commands show and the app leads to
+the list of files, and a phone gets its own part. The switch above it is plain radio buttons.
+
+## Pace
+
+`src/graph/beats.js` sets every length: a sentence stays as long as it takes to read (five
+Chinese characters or three other words a second) and two seconds more, a message takes 1.7
+seconds along an edge, and one thing happens at a time. The story, the replays on the shelf,
+the creature that writes a creature and the timeline all take their lengths from it, and
+`npm test` checks the first two. Each has a button that pauses it; it also rests while the
+pointer or the keyboard is on it, and a chosen scene stays until the visitor goes on. On a
+wide stage a sentence stands where it covers nothing (`src/graph/bubble.js`), on a narrow one
+in its own place at the top.
 
 ## Snippets
 

@@ -1,5 +1,7 @@
 /** A stage that shows creatures, channels and wires, and the glass around each connected group, with one level of water in all of it. */
 import { drawCreature } from '../../../art/creatures/index.mjs'
+import { GROW, HOP } from './beats.js'
+import { bestSpot } from './bubble.js'
 import { glass } from './field.js'
 
 const NS = 'http://www.w3.org/2000/svg'
@@ -17,12 +19,14 @@ const div = (cls, parent, tag = 'div') => {
 }
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 const WAVE = 96
+/** How fast a creature gets to its new place. */
+const GLIDE = 2.6
 /** A creature is drawn larger than the circle that its edges end at. */
 const SPREAD = 2.45
 let worlds = 0
 
 export class World {
-  constructor(host, { r = 26, cell = 10, words, onTap, labels = true, glassPad = 24, groupName, level = null, headroom = -4 } = {}) {
+  constructor(host, { r = 26, cell = 10, words, onTap, labels = true, glassPad = 24, groupName, level = null, headroom = 0 } = {}) {
     Object.assign(this, { host, r, cell, words, onTap, labels, glassPad, groupName, level, headroom })
     host.classList.add('world')
     this.svg = svg('svg', 'w-svg', host)
@@ -52,7 +56,6 @@ export class World {
     this.beads = []
     this.groups = new Map()
     this.bubble = null
-    this.bubbleLeft = 0
     this.time = 0
     this.still = false
     if (this.w) this.fill()
@@ -78,7 +81,8 @@ export class World {
   }
 
   aim(n) {
-    n.tx = n.at[0] * this.w
+    const edge = n.kind === 'creature' ? 0 : n.hw + 8
+    n.tx = Math.max(edge, Math.min(this.w - edge, n.at[0] * this.w))
     n.ty = n.at[1] * this.h
   }
 
@@ -136,9 +140,9 @@ export class World {
 
   channel(id, at, { name = `#${id}`, home, from, kind = 'channel' } = {}) {
     if (this.nodes.has(id)) return this.move(id, at)
-    const el = div(`w-pill ${kind}`, this.html)
+    const el = div(`w-pill is-${kind}`, this.html)
     el.textContent = name
-    const g = this.labels ? null : svg('circle', `dot ${kind}`, this.gBodies)
+    const g = this.labels ? null : svg('circle', `dot is-${kind}`, this.gBodies)
     g?.setAttribute('r', 3.2)
     const [hw, hh] = this.labels ? [el.offsetWidth / 2, el.offsetHeight / 2] : [4, 4]
     const n = { id, kind, at, el, g, scale: 0, goal: 1, home, x: 0, y: 0, hw, hh }
@@ -225,14 +229,17 @@ export class World {
     this.still = false
   }
 
-  say(id, text, seconds = 3.2, who = '', below = false) {
+  /** A creature says something, until `hush`. The bubble goes where it covers no creature, name, channel or edge; on a narrow stage it has its own place at the top. */
+  say(id, text, who = '') {
     this.hush()
-    if (this.instant || !this.nodes.has(id)) return
+    if (!this.nodes.has(id)) return
+    const narrow = this.w < 900
     const el = div('w-say', this.html)
-    if (who) div('who', el).textContent = who
+    if (who || narrow) div('who', el).textContent = who || id
     div('txt', el).textContent = text
-    this.bubble = { id, el, below, w: el.offsetWidth, h: el.offsetHeight }
-    this.bubbleLeft = seconds
+    this.bubble = { id, el, ...(narrow ? { side: 'top', tail: 0 } : bestSpot(this, id, el.offsetWidth, el.offsetHeight)) }
+    el.dataset.side = this.bubble.side
+    el.style.setProperty('--tail', `${this.bubble.tail.toFixed(0)}px`)
     this.still = false
   }
 
@@ -260,11 +267,11 @@ export class World {
   // ── frame ──────────────────────────────────────────────────
 
   step(dt) {
-    if (this.still && !this.beads.length && !this.bubble) return
+    if (this.still && !this.beads.length) return
     this.time += dt
     let moving = false
-    const k = this.instant ? 1 : 1 - Math.exp(-dt * 5.2)
-    const grow = this.instant ? 1 : dt / 0.55
+    const k = this.instant ? 1 : 1 - Math.exp(-dt * GLIDE)
+    const grow = this.instant ? 1 : dt / GROW
     for (const n of this.nodes.values()) {
       const dx = n.tx - n.x
       const dy = n.ty - n.y
@@ -289,7 +296,6 @@ export class World {
         this.edges.delete(e.key)
       }
     }
-    if (this.bubble && (this.bubbleLeft -= dt) <= 0) this.hush()
     this.draw(dt)
     this.still = !moving
   }
@@ -314,7 +320,7 @@ export class World {
         n.kind === 'creature'
           ? this.reach(dx / len, dy / len) * n.scale + gap
           : Math.min((n.hw + gap) / Math.max(Math.abs(dx / len), 1e-3), (n.hh + gap) / Math.max(Math.abs(dy / len), 1e-3))
-      const m = Math.min(reach, Math.hypot(b.x - a.x, b.y - a.y) * 0.6)
+      const m = Math.min(reach, Math.hypot(b.x - a.x, b.y - a.y) * 0.72)
       return [n.x + (dx / len) * m, n.y + (dy / len) * m]
     }
     const [ax, ay] = trim(a, mx, my, e.kind === 'both' ? 6 : 3)
@@ -349,7 +355,7 @@ export class World {
       if (e.tip2) this.tip(e.tip2, c.mx, c.my, c.ax, c.ay, p < 0.98)
     }
     for (const b of this.beads) {
-      b.t += dt / 0.8
+      b.t += dt / HOP
       const c = b.e.c
       if (b.t >= 1 || !this.edges.has(b.e.key)) {
         b.el.remove()
@@ -376,16 +382,11 @@ export class World {
   }
 
   drawBubble() {
-    const { id, el, w, h, below } = this.bubble
+    const { id, el, dx, dy, side } = this.bubble
     const n = this.nodes.get(id)
     if (!n) return this.hush()
-    const x = Math.max(8, Math.min(this.w - w - 8, n.x - w / 2))
-    const above = n.y - this.r - 14 - h
-    const under = below || above <= -this.headroom
-    const y = under ? n.y + this.r + 44 : above
-    el.classList.toggle('below', under)
-    el.style.setProperty('--tail', `${Math.max(16, Math.min(w - 16, n.x - x)).toFixed(0)}px`)
-    el.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`
+    if (side === 'top') return
+    el.style.transform = `translate(${(n.x + dx).toFixed(0)}px,${(n.y + dy).toFixed(0)}px)`
   }
 
   drawGlass() {
@@ -448,7 +449,8 @@ export class World {
     if (g.tag.textContent !== text) g.tag.textContent = text
     let low = prims[0]
     for (const p of prims) if (p.by + p.r > low.by + low.r) low = p
-    const x = Math.max(60, Math.min(this.w - 60, (low.ax + low.bx) / 2))
+    const half = g.tag.offsetWidth / 2 + 8
+    const x = Math.max(half, Math.min(this.w - half, (low.ax + low.bx) / 2))
     g.tag.style.transform = `translate(${x.toFixed(0)}px,${Math.min(this.h - 24, low.by + low.r + 8).toFixed(0)}px) translate(-50%,0)`
   }
 

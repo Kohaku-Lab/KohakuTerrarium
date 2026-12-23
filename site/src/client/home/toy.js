@@ -1,4 +1,5 @@
 import { t } from '../data.js'
+import { showOnly } from './key.js'
 import { settle } from './settle.js'
 
 const WORKER = { tools: 18, triggers: 2 }
@@ -6,7 +7,7 @@ const CHANNELS = ['tasks', 'ideas', 'review', 'drafts', 'found', 'plans', 'asks'
 const CREATURES = ['writer', 'tester', 'planner', 'critic', 'watcher', 'editor']
 
 /** The visitor's own turn: pick two creatures to join or part them, add one, or let one spawn. */
-export function toy(world, player, hands, story) {
+export function toy(world, player, hands, story, legend) {
   let on = false
   let picked = null
   let count = 0
@@ -28,11 +29,13 @@ export function toy(world, player, hands, story) {
   const total = () => t('toy.count', { n: sessions() })
   const arrange = () => {
     settle(world)
+    showOnly(legend, world)
     player.wake()
   }
   const show = () => {
     for (const name of ['off', 'add', 'spawn', 'say']) part(name).hidden = !on
-    part('on').hidden = on
+    for (const name of ['on', 'play']) part(name).hidden = on
+    player.free = on
   }
 
   function enter() {

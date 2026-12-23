@@ -1,83 +1,98 @@
-/** The story of the front page: five scenes with two sessions, for a wide and for a tall stage. */
-import { t } from '../data.js'
+/** The story of the front page in five scenes: one session, and for one question a second one beside it. */
+import { GROW, LOOK, along, change, reading, says, scene, sends, wires } from '../../graph/beats.js'
 
-export const LEVEL = { wide: 0.39, tall: 0.34 }
+export const LEVEL = { wide: 0.37, tall: 0.375 }
 const LEAD = { tools: 3, privileged: true }
 const WORKER = { tools: 18, triggers: 2 }
 
+/** Where everybody is: alone in the middle, and beside a second jar. */
 const WIDE = {
-  root: [0.27, 0.235], swe: [0.09, 0.62], reviewer: [0.42, 0.62], tasks: [0.1, 0.31], feedback: [0.255, 0.9], tester: [0.255, 0.57],
-  researcher: [0.68, 0.46], critic: [0.91, 0.55], notes: [0.775, 0.87], docs: [0.49, 0.26], wire: -0.24, extra: 0.05,
+  alone: { root: [0.5, 0.24], tasks: [0.5, 0.52], swe: [0.31, 0.69], reviewer: [0.69, 0.69], feedback: [0.5, 0.9], tester: [0.74, 0.33] },
+  beside: { root: [0.31, 0.24], tasks: [0.31, 0.52], swe: [0.15, 0.69], reviewer: [0.47, 0.69], feedback: [0.31, 0.9], docs: [0.57, 0.2], researcher: [0.76, 0.42], critic: [0.9, 0.74] },
+  bends: { wire: -0.1, next: 0.12, docs: 0 },
 }
 const TALL = {
-  root: [0.47, 0.195], swe: [0.15, 0.46], reviewer: [0.72, 0.46], tasks: [0.13, 0.24], feedback: [0.43, 0.585], tester: [0.43, 0.42],
-  researcher: [0.8, 0.75], critic: [0.24, 0.78], notes: [0.53, 0.92], docs: [0.88, 0.23], wire: -0.36, extra: 0.1,
+  alone: { root: [0.5, 0.25], tasks: [0.5, 0.46], swe: [0.2, 0.61], reviewer: [0.8, 0.61], feedback: [0.5, 0.83], tester: [0.83, 0.34] },
+  beside: { root: [0.4, 0.22], tasks: [0.4, 0.4], swe: [0.15, 0.49], reviewer: [0.6, 0.51], feedback: [0.38, 0.66], docs: [0.87, 0.64], researcher: [0.72, 0.81], critic: [0.22, 0.85] },
+  bends: { wire: -0.12, next: 0.1, docs: 0.16 },
 }
 
-export const places = (tall) => (name) => (tall ? TALL : WIDE)[name]
+/** Moves the team to its places in `spots`. */
+const gather = (w, spots) => ['root', 'tasks', 'swe', 'reviewer', 'feedback'].forEach((id) => w.move(id, spots[id]))
 
-const team = (at) => (w) => {
-  const left = at('researcher')[0] > at('critic')[0]
-  w.creature('root', at('root'), { body: LEAD, land: true })
-  w.creature('swe', at('swe'), { body: WORKER })
-  w.creature('reviewer', at('reviewer'), { body: WORKER, flip: true })
-  w.channel('tasks', at('tasks'))
-  w.channel('feedback', at('feedback'))
+const team = ({ alone, bends }) => (w) => {
+  w.creature('root', alone.root, { body: LEAD, land: true })
+  w.creature('swe', alone.swe, { body: WORKER })
+  w.creature('reviewer', alone.reviewer, { body: WORKER, flip: true })
+  w.channel('tasks', alone.tasks)
+  w.channel('feedback', alone.feedback)
   w.edge('root', 'tasks', 'send')
   w.edge('tasks', 'swe', 'listen')
-  w.edge('swe', 'reviewer', 'wire', { bend: at('wire') })
+  w.edge('swe', 'reviewer', 'wire', { bend: bends.wire })
   w.edge('reviewer', 'feedback', 'send')
   w.edge('feedback', 'swe', 'listen')
-  w.creature('researcher', at('researcher'), { body: { ...WORKER, subagents: 2 }, state: 'working', flip: left })
-  w.creature('critic', at('critic'), { body: WORKER, flip: !left })
-  w.channel('notes', at('notes'))
-  w.edge('researcher', 'critic', 'wire', { bend: left ? 0.1 : -0.1 })
-  w.edge('critic', 'notes', 'send')
-  w.edge('notes', 'researcher', 'listen')
 }
 
-/** Ends as it begins, so that the loop has no seam. */
-export const story = (at) => [
-  { name: t('scene.work'), call: 'send_channel', length: 9.4, steps: [
-    [0, team(at)],
-    [0.6, (w) => { w.say('root', t('say.ask'), 2.4, t('you')); w.state('root', 'working') }],
-    [2, (w) => w.send('root', 'tasks')],
-    [3.4, (w) => { w.state('swe', 'working'); w.state('root', 'idle'); w.say('swe', t('say.swe'), 1.8) }],
-    [4, (w) => { w.parts('researcher', { subagents: 0 }); w.wire('researcher', 'critic'); w.state('researcher', 'idle') }],
-    [4.4, (w) => w.parts('swe', { subagents: 1 })],
-    [4.8, (w) => w.state('critic', 'working')],
-    [5.6, (w) => { w.wire('swe', 'reviewer'); w.parts('swe', { subagents: 0 }); w.state('swe', 'idle') }],
-    [6.2, (w) => { w.state('reviewer', 'working'); w.say('reviewer', t('say.no'), 2) }],
-    [7.2, (w) => w.send('reviewer', 'feedback')],
-    [7.8, (w) => { w.send('critic', 'notes'); w.state('critic', 'idle') }],
-    [8.7, (w) => { w.state('swe', 'working'); w.state('reviewer', 'idle') }],
-  ] },
-  { name: t('scene.spawn'), call: 'group_add_node', length: 5.4, steps: [
-    [0, (w) => { w.state('root', 'working'); w.say('root', t('say.more'), 1.6) }],
-    [1.2, (w) => { w.creature('tester', at('tester'), { from: 'root', body: WORKER }); w.edge('root', 'tester', 'parent') }],
-    [2, (w) => w.edge('tasks', 'tester', 'listen', { bend: at('extra') })],
-    [3, (w) => w.send('root', 'tasks')],
-    [4.5, (w) => { w.state('tester', 'working'); w.parts('researcher', { subagents: 2 }); w.state('researcher', 'working') }],
-  ] },
-  { name: t('scene.join'), call: 'group_channel wire', length: 8, steps: [
-    [0, (w) => w.say('root', t('say.which'), 2.6)],
-    [1.6, (w) => { w.channel('docs', at('docs')); w.edge('root', 'docs', 'both'); w.edge('researcher', 'docs', 'both') }],
-    [3.4, (w) => w.send('root', 'docs')],
-    [4.8, (w) => { w.state('root', 'idle'); w.say('researcher', t('say.rfc'), 2.2) }],
-    [6, (w) => w.send('researcher', 'docs')],
-    [7.5, (w) => w.state('root', 'working')],
-  ] },
-  { name: t('scene.part'), call: 'group_channel delete', length: 5, steps: [
-    [0.2, (w) => { w.hush(); w.cut('docs') }],
-    [1.8, (w) => w.send('root', 'tasks')],
-    [3.2, (w) => { w.wire('swe', 'reviewer'); w.state('swe', 'idle') }],
-    [4, (w) => w.state('reviewer', 'working')],
-  ] },
-  { name: t('scene.leave'), call: 'group_remove_node', length: 8, steps: [
-    [0, (w) => { w.state('tester', 'idle'); w.say('tester', t('say.tested'), 1.8) }],
-    [1.8, (w) => { w.move('tester', at('root')); w.cut('tester') }],
-    [2.6, (w) => { w.state('reviewer', 'idle'); w.state('root', 'waiting'); w.say('root', t('say.done'), 2.4) }],
-    [5.2, (w) => { w.say('root', t('say.yes'), 1.2, t('you')); w.state('root', 'working') }],
-    [7.4, (w) => w.state('root', 'idle')],
-  ] },
-]
+/** Ends as it begins, so that the loop has no seam. `t` gives the words. */
+export function story(tall, t) {
+  const at = tall ? TALL : WIDE
+  const { alone, beside, bends } = at
+  const state = (id, value) => (w) => w.state(id, value)
+  const title = (key, act = () => {}) => change(act, reading(t(key)) + 1)
+  return [
+    scene(t('scene.work'), [
+      title('scene.work', team(at)),
+      along(state('root', 'working'), says('root', t('say.ask'), t('you'))),
+      sends('root', 'tasks'),
+      along((w) => { w.state('swe', 'working'); w.state('root', 'idle') }, says('swe', t('say.swe'))),
+      wires('swe', 'reviewer'),
+      along((w) => { w.state('reviewer', 'working'); w.state('swe', 'idle') }, says('reviewer', t('say.no'))),
+      sends('reviewer', 'feedback'),
+      change((w) => { w.state('swe', 'working'); w.state('reviewer', 'idle') }),
+    ], { call: 'send_channel' }),
+    scene(t('scene.spawn'), [
+      title('scene.spawn'),
+      along(state('root', 'working'), says('root', t('say.more'))),
+      change((w) => {
+        w.creature('tester', alone.tester, { from: 'root', body: WORKER, flip: true })
+        w.edge('root', 'tester', 'parent')
+      }),
+      change((w) => w.edge('tasks', 'tester', 'listen', { bend: bends.next })),
+      sends('root', 'tasks'),
+      change((w) => { w.state('tester', 'working'); w.state('root', 'idle') }),
+    ], { call: 'group_add_node' }),
+    scene(t('scene.leave'), [
+      title('scene.leave'),
+      says('tester', t('say.tested')),
+      change(state('tester', 'idle'), 1.2),
+      change((w) => { w.move('tester', alone.root); w.cut('tester') }, GROW + LOOK),
+    ], { call: 'group_remove_node' }),
+    scene(t('scene.join'), [
+      title('scene.join'),
+      along(state('root', 'working'), says('root', t('say.which'))),
+      change((w) => gather(w, beside), 2.2),
+      change((w) => {
+        w.creature('researcher', beside.researcher, { body: { ...WORKER, subagents: 2 }, state: 'working', flip: true })
+        w.creature('critic', beside.critic, { body: WORKER, flip: !tall })
+        w.edge('researcher', 'critic', 'wire', { bend: tall ? -0.1 : 0.1 })
+      }, GROW + LOOK),
+      change((w) => {
+        w.channel('docs', beside.docs)
+        w.edge('root', 'docs', 'both', { bend: bends.docs })
+        w.edge('researcher', 'docs', 'both')
+      }, GROW + LOOK),
+      sends('root', 'docs'),
+      along(state('root', 'idle'), says('researcher', t('say.rfc'))),
+      sends('researcher', 'docs'),
+    ], { call: 'group_channel wire' }),
+    scene(t('scene.part'), [
+      title('scene.part', state('root', 'working')),
+      change((w) => w.cut('docs'), GROW + LOOK),
+      change((w) => { w.cut('researcher'); w.cut('critic') }, GROW + 0.7),
+      change((w) => gather(w, alone), 2.4),
+      along((w) => { w.state('swe', 'idle'); w.state('root', 'waiting') }, says('root', t('say.done'))),
+      along(state('root', 'working'), says('root', t('say.yes'), t('you'))),
+      change(state('root', 'idle')),
+    ], { call: 'group_channel delete' }),
+  ]
+}

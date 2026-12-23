@@ -6,6 +6,7 @@
 }
 
 .hero > header,
+.hero .install,
 .hero .under,
 .hero .key {
   max-width: 88rem;
@@ -14,11 +15,11 @@
 }
 
 .hero > header {
-  padding-top: clamp(20px, 3.4vh, 44px);
+  padding-top: clamp(14px, 2.6vh, 36px);
 }
 
 .hero h1 {
-  font-size: clamp(2.3rem, 1rem + 4.6vw, 5.2rem);
+  font-size: clamp(2.2rem, 1rem + 4.2vw, 4.8rem);
   font-weight: 750;
   line-height: 1.06;
   letter-spacing: -0.03em;
@@ -33,30 +34,232 @@
   display: inline-block;
 }
 
-.hero .intro {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 16px 48px;
-  margin-top: 12px;
-}
-
-.hero .intro > p:first-child {
-  max-width: 34em;
+.hero > header p {
+  max-width: 62em;
+  margin-top: 6px;
   color: var(--kg-text-2);
   font-size: var(--kg-fs-title);
 }
 
-.hero .ways-in {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+.hero .stage {
+  max-width: 88rem;
+  height: clamp(600px, 78svh, 680px);
+  margin-inline: auto;
+  overflow: visible;
 }
 
-.hero .stage {
-  height: clamp(440px, calc(100svh - 372px), 660px);
-  overflow: visible;
+/* Two products, for one system at a time. */
+.install {
+  scroll-margin-top: 72px;
+}
+
+.hero .install {
+  padding-top: 16px;
+}
+
+.install fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.install legend {
+  float: left;
+  margin-inline-end: 12px;
+  padding: 0;
+  color: var(--kg-muted);
+}
+
+.install label {
+  position: relative;
+  cursor: pointer;
+}
+
+.install label span {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: var(--kg-radius-control);
+  color: var(--kg-text-2);
+  font-weight: 500;
+}
+
+.install label:hover span {
+  background: var(--kg-press);
+}
+
+.install input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.install :checked + span {
+  background: var(--kg-text);
+  color: var(--kg-canvas);
+}
+
+.install label:hover :checked + span {
+  background: var(--kg-text);
+}
+
+.install :focus-visible + span {
+  outline: 2px solid var(--kg-mark-iolite);
+  outline-offset: 2px;
+}
+
+.install [data-on] {
+  display: none;
+}
+
+.install:has([value="windows"]:checked) [data-on~="windows"],
+.install:has([value="macos"]:checked) [data-on~="macos"],
+.install:has([value="linux"]:checked) [data-on~="linux"],
+.install:has([value="phone"]:checked) [data-on~="phone"],
+.install:not(:has(:checked)) [data-on~="any"] {
+  display: block;
+}
+
+.install .two {
+  margin-top: 10px;
+}
+
+.install:not(:has([value="phone"]:checked)) .two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+}
+
+.install .two > section,
+.install .mobile {
+  padding: 18px 22px 20px;
+  border: 1px solid var(--kg-line-strong);
+  background: var(--kg-card);
+}
+
+.install .mobile {
+  margin-top: 10px;
+  border-radius: var(--kg-radius-card);
+}
+
+.install .two > section:first-child {
+  border-radius: var(--kg-radius-card) 0 0 var(--kg-radius-card);
+}
+
+.install .two > section + section {
+  border-inline-start: 0;
+  border-radius: 0 var(--kg-radius-card) var(--kg-radius-card) 0;
+}
+
+.install h2 {
+  font-size: var(--kg-fs-h2);
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+
+.install h2 small {
+  margin-inline-start: 8px;
+  color: var(--kg-muted);
+  font-size: var(--kg-fs-body);
+  font-weight: 400;
+}
+
+.install [data-on] > p,
+.install .mobile > p {
+  margin-top: 4px;
+  color: var(--kg-text-2);
+}
+
+.install .line {
+  margin: 8px 0 0;
+  padding: 5px 5px 5px 14px;
+  container-type: inline-size;
+  border-color: var(--kg-line-strong);
+}
+
+.install .line + p {
+  margin-top: 10px;
+}
+
+.install .line pre {
+  padding: 6px 0;
+  font-size: 0.94rem;
+  font-variant-ligatures: none;
+}
+
+/* The longer command fits beside its button on one line. */
+@media (min-width: 640px) {
+  .install .line pre {
+    font-size: clamp(12px, calc((100cqw - 112px) / 34.6), 0.94rem);
+  }
+}
+
+.install .line [data-copy] {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  width: auto;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 6px;
+  background: var(--kg-solid-iolite);
+  color: var(--kg-on-solid);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.install .line [data-copy]:hover {
+  background: var(--kg-solid-iolite-hover);
+}
+
+.install .line [data-copy]::after {
+  content: attr(data-word);
+}
+
+.install .line [data-done]::after {
+  content: attr(aria-label);
+}
+
+.install ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-top: 10px;
+}
+
+.install #start-app ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+}
+
+.install li .button {
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+}
+
+.install li small {
+  display: block;
+  margin-top: 6px;
+  color: var(--kg-muted);
+  font-size: var(--kg-fs-caption);
+  line-height: 1.45;
+}
+
+.install > .small {
+  max-width: none;
+  margin-top: 8px;
+}
+
+:is(.show, .birth .stage) > .playing {
+  position: absolute;
+  z-index: 3;
+  right: 14px;
+  bottom: 14px;
 }
 
 #scenes:not([hidden]) {
@@ -124,16 +327,21 @@
 .key {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 22px;
-  padding-top: 18px;
-  color: var(--kg-text-2);
+  gap: 0 18px;
+  padding-top: 10px;
+  color: var(--kg-muted);
+  font-size: var(--kg-fs-caption);
+}
+
+.key .away {
+  display: none;
 }
 
 .key li {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 32px;
+  gap: 6px;
+  min-height: 28px;
 }
 
 .key i {
@@ -168,10 +376,16 @@
   padding-top: var(--row);
 }
 
-.shelf .stage {
-  height: 540px;
+.shelf .show {
+  position: relative;
   margin-top: 28px;
   border-radius: var(--kg-radius-card) var(--kg-radius-card) 0 0;
+  background: var(--kg-chrome);
+}
+
+.shelf .stage {
+  height: 600px;
+  border-radius: inherit;
 }
 
 .teams {
@@ -499,7 +713,7 @@
 }
 
 /* Lists of words. */
-:is(.more, .why, .next, .start) {
+:is(.more, .why, .next) {
   display: grid;
   gap: 24px clamp(24px, 5vw, 80px);
 }
@@ -534,8 +748,7 @@
   grid-column: 1 / -1;
 }
 
-.why h3,
-.start h3 {
+.why h3 {
   font-size: var(--kg-fs-title);
 }
 
@@ -552,41 +765,6 @@
 
 .why p {
   margin-top: 14px;
-}
-
-.start .ways {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-block: 1px solid var(--kg-line-strong);
-}
-
-.start .way {
-  padding: 28px 0 32px;
-}
-
-.start .way:first-child {
-  padding-inline-end: clamp(24px, 4vw, 56px);
-}
-
-.start .way + .way {
-  padding-inline-start: clamp(24px, 4vw, 56px);
-  border-inline-start: 1px solid var(--kg-line-strong);
-}
-
-.start .way > p {
-  color: var(--kg-text-2);
-}
-
-.start h4 {
-  margin: 18px 0 6px;
-}
-
-.start .get {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  margin-top: 42px;
 }
 
 .next ul {
@@ -612,6 +790,22 @@
   }
 }
 
+@media (max-width: 1099px) {
+  .install:not(:has([value="phone"]:checked)) .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .install .two > section:first-child {
+    border-radius: var(--kg-radius-card) var(--kg-radius-card) 0 0;
+  }
+
+  .install .two > section + section {
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--kg-line-strong);
+    border-radius: 0 0 var(--kg-radius-card) var(--kg-radius-card);
+  }
+}
+
 @media (max-width: 899px) {
   .teams.live {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -626,61 +820,48 @@
   #birth,
   .more,
   .why,
-  .next,
-  .start .ways {
+  .next {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .tree {
     height: 520px;
   }
-
-  .start .way:first-child {
-    padding-inline-end: 0;
-  }
-
-  .start .way + .way {
-    padding-inline-start: 0;
-    border-block-start: 1px solid var(--kg-line-strong);
-    border-inline-start: 0;
-  }
-
-  .start .get {
-    margin-top: 18px;
-  }
 }
 
 @media (max-width: 639px) {
   .hero .stage {
-    height: clamp(560px, calc(100svh - 190px), 680px);
+    height: 660px;
   }
 
-  .hero {
-    display: flex;
-    flex-direction: column;
+  .hero > header p {
+    font-size: var(--kg-fs-body);
+    line-height: 1.55;
   }
 
-  .hero > header {
-    display: contents;
+  .install .two > section,
+  .install .mobile {
+    padding: 12px 14px 14px;
   }
 
-  .hero h1 {
-    padding: 22px var(--gap) 0;
-  }
-
-  .hero .intro {
-    order: 1;
-    margin: 28px 0 0;
-    padding-inline: var(--gap);
-  }
-
-  .hero .under {
+  .install legend {
+    float: none;
     width: 100%;
   }
 
-  .hero .key {
-    order: 2;
-    width: 100%;
+  .install label span {
+    padding: 0 12px;
+  }
+
+  .install .line {
+    padding-inline-start: 12px;
+  }
+
+  .install .line pre {
+    overflow: visible;
+    font-size: 0.82rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   #scenes:not([hidden]) {
@@ -688,10 +869,25 @@
     gap: 6px 12px;
   }
 
-  .shelf .stage {
-    height: 500px;
+  .shelf .show {
     margin-inline: calc(-1 * var(--gap));
     border-radius: 0;
+  }
+
+  .shelf .stage {
+    height: 540px;
+  }
+
+  .birth .stage > .playing {
+    right: auto;
+    left: 14px;
+  }
+
+  .show > .playing:not([hidden]) {
+    position: static;
+    display: flex;
+    width: fit-content;
+    margin: 0 auto;
   }
 
   .teams.live {
@@ -724,5 +920,11 @@
 
   .strand {
     height: 46px;
+  }
+}
+
+@media (pointer: coarse) {
+  .install label span {
+    min-height: 44px;
   }
 }
