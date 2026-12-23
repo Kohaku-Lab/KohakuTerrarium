@@ -13,11 +13,21 @@ tags:
 
 **生態瓶** 是托管行程內所有執行中生物的執行期引擎。一隻獨立 agent 就是引擎裡只有一隻生物的圖；多生物團隊則是用頻道連起來的連通圖。引擎負責生命週期、共用頻道、熱插拔、輸出接線、以及在圖變化時跟著走的拓樸 + session 記帳。它本身不執行 LLM、也沒有推理迴圈；LLM 與推理都活在它內部的生物裡。引擎**真正決定**的是結構：哪些生物共享一個連通分量、哪個頻道觸發器在哪隻 agent 上點火、每個回合結束的輸出送往何處、哪個 session store 撐住哪個圖。生物本身不知道自己在生態瓶裡：它們只知道自己 listen 哪些頻道名字、能送到哪些頻道名字，而引擎讓那些名字變成真的。
 
-`terrarium.yaml` 設定檔則成為一份 **recipe**：「加這些生物、宣告這些頻道、接這些邊」的序列，套用到引擎上。它不再是一種獨立的實體。
+`terrarium.yaml` 設定檔是一份 **recipe**：「加這些生物、宣告這些頻道、接這些邊」的序列，套用到引擎上。
 
 觀念預備：[生態瓶](../concepts/multi-agent/terrarium.md)、[特權節點](../concepts/multi-agent/privileged-node.md)、[動態圖](../concepts/multi-agent/dynamic-graph.md)、[頻道](../concepts/modules/channel.md)。
 
 我們把生態瓶當作橫向多代理的**提案架構**：這些零件湊得起來 (接線 + 頻道 + 熱插拔 + 觀察 + 向 root 回報 lifecycle)，kt-biome 的四個生態瓶把它們完整跑過一輪。還在摸索的是慣用寫法；看下面的 [如實定位](#如實定位) 與 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+
+## 在哪裡設定
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列、檔案 |
+|---|---|---|---|
+| 把一個團隊寫成配方 | | | 含有 `terrarium.yaml` 的資料夾 |
+| 啟動 | **新工作階段** → **由設定** | | `kt run <recipe>`、`kt-ui <recipe>` |
+| 在執行中的工作階段加入生物或頻道 | 關係圖 → **新增** | Graph 頁（`alt+2`），或 `/spawn` | `kt run` 的 `--add`、`--channel` |
+| 改變誰聽得到誰 | 關係圖 | Graph 頁 | 配方裡的 `channels` 與 `output_wiring` |
+| 設定團隊能長多大 | 設定 → **生物執行**；單隻生物則在關係圖裡它的詳細資料 | Settings（`alt+5`）→ **Spawned creatures** | `kt config spawn` |
 
 ## 設定結構
 

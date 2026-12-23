@@ -15,6 +15,16 @@ running on remote **worker** machines. This guide is the practical
 how-to. For the design rationale see
 [Concepts → Laboratory](../concepts/laboratory.md).
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Let other machines join | | | `kt serve start --mode lab-host` on the first machine |
+| Join a machine | Settings → **Sites** → **Spawn client…** writes the command | | `kt lab-client` on the second machine |
+| Start a creature on it | **New session** → **Run on** | | |
+| Give it its own keys | Settings → **Providers** → **Manage on** | | `kt login` on that machine, with its `KT_CONFIG_DIR` |
+| Disconnect or block it | Settings → **Sites** → the machine's menu | | |
+
 ## When to use it
 
 Use lab-host mode when:

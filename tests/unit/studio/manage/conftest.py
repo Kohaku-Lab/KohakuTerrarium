@@ -12,6 +12,7 @@ from tests.helpers.gem_life import MONDAY, new_life
 class NoteBook:
     def __init__(self):
         self.told, self.follows = [], {}
+        self.hears = True
 
     def work(self, args):
         return Outcome(f"list {sorted(args)}")
@@ -30,6 +31,7 @@ class NoteBook:
 
     def follow(self, path, *, always):
         self.follows[path] = always
+        return self.hears
 
     def unfollow(self, path):
         self.follows.pop(path, None)

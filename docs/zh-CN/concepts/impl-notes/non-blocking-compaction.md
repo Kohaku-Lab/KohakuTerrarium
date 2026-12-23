@@ -78,6 +78,14 @@ prompt 会超出模型的上下文预算。标准解法是进行压缩：
 - **可针对个别生物停用自动压缩**。`compact.enabled: false` 会关闭自动
   触发，但显式 `/compact` 命令仍可使用。
 
+## 取消与终结事件
+
+设置了输出路由器时，每次派发的尝试都会发出 `compact_start`，接着恰好一个终结事件：`compact_complete` 或 `compact_skipped`。任务第一次运行之前就被取消时，仍会发出 `compact_skipped` 并释放该任务的 single-flight 租约。`compact_complete` 一旦发出，之后的取消或写入失败都不得再发出第二个终结事件，也不得把已应用的摘要改标为略过。任务在完成后的收尾期间仍算运行中。
+
+`CompactManager.cancel()` 取消它看到的那个任务并等待它结束。它的清理不能释放后继任务的租约。它不会回滚已应用的摘要，也不保证完成被中断的 checkpoint。
+
+`round` 字段是成功压缩的序号，不是每次尝试的唯一 ID：略过的尝试不会让计数增加，所以重试可能使用同一个号码。「恰好一个终结事件」的规则以每次派发的尝试计算。`too_short` 的事前检查可以只报告 `compact_skipped`，不派发新任务，也不发出 `compact_start`。
+
 ## 代码中的位置
 
 - `src/kohakuterrarium/core/compact/manager.py`：带有

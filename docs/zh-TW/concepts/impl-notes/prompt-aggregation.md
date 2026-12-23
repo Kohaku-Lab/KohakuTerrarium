@@ -1,95 +1,127 @@
 ---
 title: 提示詞聚合
-summary: 說明 system prompt 如何由人格、工具清單、框架提示與按需載入的技能組合而成。
+summary: 框架在一個回合裡加入什麼、依什麼順序，以及在什麼條件下加入。
 tags:
   - concepts
   - impl-notes
   - prompt
 ---
 
-> **注意**：本页描述的 prompt 组合流程已在 3.0 重写（分层工具文件、逐区块闸门、`tool_doc_mode`）。本文的英文版是權威版本：
-> [prompt-aggregation](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/concepts/impl-notes/prompt-aggregation.md)
-
 # 提示詞聚合
 
 ## 這要解決的問題
 
-代理的「system prompt」不是單一字串，而是由下列內容組合而成：
+代理的「system prompt」不是一個字串，甚至不只是一份內容。每個回合有兩樣東西會送到模型：
 
-- 生物的人格／角色，
-- 可用工具清單（名稱 + 描述），
-- 在這隻生物所選格式中，實際上該如何呼叫工具，
-- 任何頻道拓樸資訊（在生態瓶中），
-- 對具名輸出的說明（讓 LLM 知道何時該送到
-  Discord、何時該送到 stdout），
-- 由外掛貢獻的區段（專案規則、環境資訊等），
-- 每個工具的完整文件（若使用 `static` skill
-  模式），或者完全不包含這些內容（若使用 `dynamic` 模式）。
+1. 組裝好的 system prompt，以及
+2. 原生工具 schema，由提供者另外傳送。
 
-如果把這件事交給手寫 prompt，你就會把 bug 一起交付出去：
-工具清單過時、呼叫語法錯誤、區段重複。這個框架會以確定性的方式
-組裝整份內容。
+對有 20 個可呼叫項目的生物來說，schema 是比較大的那一半。只看 prompt 的計算，量到的是比較小的那一半。
+
+兩者都由框架負責。它加入的是生物作者無從得知的一切：工具如何派發、背景工作代表什麼、現在有哪些頻道、送達的訊息如何標記。生物自己負責的是「它是誰」。
+
+## 主導的規則
+
+**框架的每個區段都有條件，主題不存在的區塊就不輸出。** 不適用的區塊比缺少的區塊更糟，因為它教給模型錯的東西：對使用原生函式呼叫的生物講呼叫語法，或對沒有頻道的生物講頻道禮儀。
 
 ## 曾考慮的方案
 
-- **手寫 prompts。** 很脆弱。每次新增工具都可能壞掉。
-- **永遠使用完整靜態 prompts。** 很完整，但也非常大：光是工具文件
-  就可能有數萬 tokens。
-- **按需載入文件。** 只提供名稱；需要時再讓代理透過 `info`
-  framework command 拉取完整文件。
-- **可設定。** 每隻生物自行選擇取捨：`tool_doc_mode:
-  dynamic` 或 `tool_doc_mode: full`。這就是實際採用的方案。
+- **手寫 prompt。** 很脆弱，每加一個工具就會壞。
+- **永遠附上完整文件。** 完整但負擔不起：光是工具文件就有數萬 token。
+- **按需載入。** 只附名稱與描述，其餘讓代理用 `info` 取得。這是業界「逐步揭露」的做法，也就是 `standard` 模式。
+- **每個工具各自選擇。** 取捨並非對每個工具都相同：有三個互相影響的策略旗標的工具值得內嵌，讀檔工具則不必。
 
-## 我們實際怎麼做
+## 實際的做法
 
-`prompt/aggregator.py:aggregate_system_prompt(...)` 會依照以下順序
-串接各個區段：
+### 三個層級，依生物與工具選擇
 
-1. **基礎 prompt。** 使用 Jinja2 渲染（safe-undefined fallback）；
-   內容包含生物的人格，以及宣告在 `prompt_context_files`
-   底下的任何專案上下文檔案。
-2. **工具區段。**
-   - `tool_doc_mode: standard` → 工具*索引*：每個工具提供名稱 +
-     一行描述。代理會在需要時透過 `info` framework command
-     載入完整文件。
-   - `tool_doc_mode: full` → 直接內嵌每個工具的完整文件。
-3. **頻道拓樸區段**（僅限生態瓶中的生物）。描述
-   「你會監聽 X、Y；你可以傳送到 Z；另一端是誰。」
-   由 `terrarium/config.py:build_channel_topology_prompt`
-   產生。
-4. **框架提示。** 說明如何用這隻生物的格式呼叫工具
-   （bracket / XML / native）、如何使用內嵌 framework commands
-   （`read_job`、`info`、`jobs`、`wait`），以及輸出協定
-   長什麼樣子。
-5. **具名輸出區段。** 對每個 `named_outputs.<name>`，簡短說明
-   何時該把文字路由到該處。
-6. **外掛貢獻區段。** 每個已啟用的 plugin 透過
-   `get_prompt_content` 回傳的內容（依優先級排序，由低到高）。
+`tool_doc_mode` 決定預設，`tools:` 的項目可以覆寫。
 
-當 MCP 工具已連線時，還會額外插入一個名為
-「Available MCP Tools」的區段，依伺服器用條列方式列出工具。
+| 模式 | 描述 | 用法層 | 參數 schema |
+| --- | --- | --- | --- |
+| `brief` | 有 | 無 | 有，去掉說明文字；第一次使用前要先讀 `info` |
+| `standard`（預設） | 有 | 無 | 有，完整 |
+| `full` | 有 | **內嵌** | 有，完整 |
+
+層級直接對應到文件檔案。`builtin_skills/` 裡的每個檔案以 `## Reference` 分開：上面是 `full` 會內嵌的**用法**層，下面在任何模式都只能透過 `info` 取得。
+
+```yaml
+tool_doc_mode: standard          # creature default
+
+tools:
+  - { name: read,       type: builtin }
+  - { name: multi_edit, type: builtin, doc_mode: full }
+```
+
+### 區段的順序與條件
+
+`prompt/aggregator.py:aggregate_system_prompt` 依固定順序輸出這些區段，讓提供者端的 prompt 快取看到穩定的前綴：
+
+| # | 區段 | 輸出條件 |
+| --- | --- | --- |
+| 1 | 生物的基礎 prompt | 一律 |
+| 2 | `## Presenting your answer` | 有外掛透過 `presentation_contribution()` 回傳內容 |
+| 3 | `## Available Functions` | `tool_format != "native"` 或 `tool_doc_mode == "full"` |
+| 4 | `## Function Documentation` | 有工具的層級為 `full` |
+| 5 | `## Tool guidance` | 有工具回傳 `prompt_contribution()` |
+| 6 | 外掛貢獻 | 已註冊的外掛回傳內容 |
+| 7 | `## Skills` | 技能 registry 不是空的 |
+| 8 | `## Working with the group` | 生物所在的圖有頻道或 wire |
+| 9 | `## Your team` | 生物與其他生物同在一張圖 |
+| 10 | `## Untrusted content` | `include_hints_in_prompt` |
+| 11 | `## Calling functions` | `tool_format != "native"` |
+| 12 | `## Output format` | `include_hints_in_prompt` 且 `tool_format != "native"` |
+| 13 | `## Execution model` | `include_hints_in_prompt`，且有可見的工具或子代理；見下文 |
+
+第 8 與第 9 區段由 `terrarium/runtime_prompt.py` 產生，放在有標記包圍的區塊裡，並在每次拓樸改變時刷新，因此不會過時。單獨的生物在這兩段花費零位元組；一接上線，區塊就會出現。
+
+### schema 的建構
+
+`llm/tools/build.py` 只陳述一次框架語意，而不是每個工具各說一次：
+
+- `run_in_background` 只出現在宣告了 `supports_background` 的工具上。直接呼叫後才發現很慢的情況，由執行中的轉背景（`core/jobs/backgroundify.py`）處理。
+- 子代理的上下文隔離寫在 `## Execution model`，不在每個 `task` 參數裡重複。
+- 工具的 `description` 上限是 160 個字元；有容易混淆的相近工具時，帶有「Not for …」一句。它是永遠載入的一層，也是模型據以選擇的欄位。
+
+### 框架提示
+
+`prompt/framework_hints.py` 裡有六個標準、可覆寫的區塊：`framework.execution_model`、`framework.call_syntax`、`framework.output_model`、`framework.untrusted_content`、`framework.group_model`、`framework.group_growth`。`kohaku.yaml` 的套件層級 `framework_hints:` 會併在生物層級的 `framework_hint_overrides` 之下；空字串會完全省略該區塊。
+
+覆寫只取代區塊的文字，不取代它的條件：主題存在時區塊才會出現。`## Execution model` 由幾個部分組成，每個部分只在它的主題可見時保留（已扣除外掛可見性、缺少的 renderer 與關掉的工具）：
+
+| 部分 | 保留條件 |
+| --- | --- |
+| 工具結果在下一次呼叫模型時送達；呼叫紀律的那一句 | 一律（只要該區段存在） |
+| 子代理預設在背景執行 | 有可見的子代理 |
+| 接受 `run_in_background` 的工具 | 有宣告 `supports_background` 的可見工具 |
+| 背景工作不會多給一個回合；不要輪詢或重複做 | 上面兩者之一 |
+| 伺服器、監看程式與常駐程式可能永遠不會結束 | 有可在背景執行的可見工具 |
+| 子代理呼叫的上下文是隔離的 | 有可見的子代理 |
+
+`framework.execution_model` 的覆寫是原樣的文字。它取代以上所有部分，也不會再依各部分的條件拆開。
+
+呼叫語法的範例由使用中的格式定義**產生**，不是手寫的，所以不會與 parser 接受的內容脫節。
 
 ## 維持不變的條件
 
-- **具確定性。** 給定相同的 config + registry + plugin 集合，
-  產生的 prompt 在位元組層級上是穩定的。
-- **自動區段不會取代手寫區段。** 如果你在 `system.md` 裡自行放入
-  工具清單，aggregator 的工具清單仍然會被加入；框架不會依內容去重。
-- **Skill mode 是調節旋鈕，不是策略。** 系統中其他任何部分都不會因
-  `tool_doc_mode` 而改變，它純粹是 prompt 大小上的取捨。
-- **外掛順序是明確的。** 依優先級排序。若優先級相同，則保持穩定的
-  插入順序。
+- **具確定性。** 相同的設定、registry 與外掛集合，產生逐位元組穩定的 prompt。
+- **兩份內容不重複。** 提供者已經以 schema 傳送的東西，不在文字裡再說一次。
+- **條件是雙向的。** 每個區段的出現*與*不出現，都在 `tests/unit/prompt/test_aggregator.py` 中斷言。
+- **有預算。** 參考生物的框架內容超過目標時，`tests/integration/test_prompt_budget.py` 會讓建置失敗。
+- **文件不會脫節。** `tests/unit/test_tool_doc_shape.py` 斷言每個工具類別的描述等於它檔案裡的描述，並且每個有 schema 的工具都有文件檔案，反之亦然。
 
 ## 程式碼中的位置
 
 - `src/kohakuterrarium/prompt/aggregator.py`：組合函式。
-- `src/kohakuterrarium/prompt/templates.py`：Jinja 安全渲染。
-- `src/kohakuterrarium/terrarium/config.py`：頻道拓樸區塊。
-- `src/kohakuterrarium/core/agent/assembly.py`：`_init_controller()` 會在
-  啟動時呼叫 aggregator 一次。
+- `src/kohakuterrarium/prompt/framework_hints.py`：標準區塊。
+- `src/kohakuterrarium/prompt/tool_contributions.py`：`## Tool guidance`。
+- `src/kohakuterrarium/llm/tools/build.py`：建構原生 schema。
+- `src/kohakuterrarium/modules/tool/doc_mode.py`：決定層級。
+- `src/kohakuterrarium/terrarium/runtime_prompt.py`：即時的圖區塊。
+- `src/kohakuterrarium/builtin_skills/`：分層的文件。
 
 ## 另請參閱
 
-- [Plugin](../modules/plugin.md)：如何撰寫 plugin 與它的 prompt 貢獻。
-- [Tool](../modules/tool.md)：工具文件如何被註冊。
-- [reference/configuration.md：tool_doc_mode, tool_format, include_*](../../reference/configuration.md)：相關設定旋鈕。
+- [Plugin](../modules/plugin.md)：在執行時貢獻 prompt 區段。
+- [Tool](../modules/tool.md)：工具文件如何註冊。
+- [reference/configuration.md：tool_doc_mode, tool_format, include_*](../../reference/configuration.md)

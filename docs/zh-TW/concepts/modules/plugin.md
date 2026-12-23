@@ -45,25 +45,31 @@ plugin 是在 *不 fork 任何模組* 的前提下加行為的主要方式。
 
 ### Lifecycle hook
 
-一個 `BasePlugin` subclass，可以實作以下任意 hooks：
+一個 `BasePlugin` subclass，可以實作以下任意 hook：
 
-- `on_load(context)`, `on_unload()`, `on_disable()`（執行時被停用後呼叫；釋放外掛持有的資源）
+- `on_load(context)`、`on_unload()`、`on_disable()`（執行期間被停用後呼叫；釋放外掛持有的資源）
+- `should_apply(context) → bool`，或宣告式的 `applies_to = {agent_names, model_patterns}`
+- `contribute_commands()`：自訂的 `##command##` 處理函式
+- `contribute_termination_check()`：可插拔的停止條件
 - `pre_llm_call(messages, **kwargs) → list[dict] | None`
-- `post_llm_call(response) → ChatResponse | None`
-- `pre_tool_execute(name, args) → dict | None`
-- `post_tool_execute(name, result) → ToolResult | None`
-- `pre_subagent_run(name, context) → dict | None`
-- `post_subagent_run(name, output) → str | None`
-- Fire-and-forget：`on_tool_start`, `on_tool_end`, `on_llm_start`,
-  `on_llm_end`, `on_processing_start`, `on_processing_end`,
-  `on_startup`, `on_shutdown`, `on_compact_start`,
-  `on_compact_complete`, `on_event`。
+- `post_llm_call(messages, response, usage, **kwargs) → str | None`
+- `pre_tool_dispatch(call, context) → ToolCallEvent | None`
+- `pre_tool_execute(args, **kwargs) → dict | None`
+- `post_tool_execute(result, **kwargs) → ToolResult | None`
+- `pre_subagent_run(task, **kwargs) → str | None`
+- `post_subagent_run(result, **kwargs) → Any | None`
+- 只通知、不等結果的 callback，例如 `on_agent_start`、`on_agent_stop`、`on_event`、`on_interrupt`、`on_task_promoted`、`on_compact_start`、`on_compact_end`。
 
-`pre_*` hook 可以丟出 `PluginBlockError("message")` 來中止操作，那段訊息會成為該呼叫的結果，該輪會繼續。
+`pre_*` hook 可以丟出 `PluginBlockError("message")` 來中止操作，那段訊息會成為該呼叫的結果，該輪會繼續。`post_llm_call` 的改寫比較特別：外掛改了最終的助理文字時，執行期會發出 `assistant_message_edited` activity 標記，讓介面能顯示這段文字在產生之後被修改過。
 
 ## 我們怎麼實作它
 
-`PluginManager.notify(hook, **kwargs)` 會迭代所有已註冊且已啟用的 plugins，並依序 await 每一個有對應方法的實作。`bootstrap/plugins.py` 會在 agent 啟動時載入 config 宣告的 plugins；package 宣告的 plugins 則可透過 `kohaku.yaml` 被發現。
+`PluginManager` 在每次呼叫 hook 之前，依啟用狀態與 `should_apply(context)` 篩選外掛。`bootstrap/plugins.py` 會在 agent 啟動時載入 config 宣告的外掛；套件宣告的外掛可透過 `kohaku.yaml` 被發現。
+
+hook 之外還有兩個擴充點：
+
+- **控制器指令。** 外掛與套件可以在控制器的命名空間註冊自訂的 `##name##` 指令。
+- **終止投票者。** 外掛可以提供一個接收 `TerminationContext` 的檢查函式；任何一個檢查函式都能停止執行。
 
 ## 因此你可以做什麼
 
