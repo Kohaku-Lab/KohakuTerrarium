@@ -292,10 +292,15 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.move", **move, pwd=str(root / "not there"))
     await ask("sessions.clear_move_error", name=sid)
     here = script.service
-    made = await here.make_pearl(alice, kind="doc", title="Plan", content="# Plan")
-    pearl = {"creature": "alice", "pearl_id": made["pearl_id"]}
-    await ask("sessions.delete_pearl", name=sid, **pearl)
-    assert (await here.list_pearls(alice))["pearls"] == []
+    copies = {"session_ids": [sid], "version_id": "v_deleted"}
+    for operation, which in (
+        ("sessions.delete_pearl", {"name": sid}),
+        ("sessions.delete_pearl_copies", copies),
+    ):
+        made = await here.make_pearl(alice, kind="doc", title="Plan", content="# Plan")
+        pearl = {"creature": "alice", "pearl_id": made["pearl_id"]}
+        await ask(operation, **which, **pearl)
+        assert (await here.list_pearls(alice))["pearls"] == []
     chosen = {"creature_id": alice, "pwd": str(root / "elsewhere")}
     set_to = await ask("sessions.set_folder", **chosen, with_unused=True)
     assert Path(set_to["pwd"]) == root / "elsewhere"

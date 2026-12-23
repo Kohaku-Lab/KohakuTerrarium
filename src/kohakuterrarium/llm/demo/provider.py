@@ -22,10 +22,11 @@ _NO_USAGE = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
 
 
 class DemoProvider(BaseLLMProvider):
-    """Plays the reply that belongs to the last message of the conversation.
+    """Plays the replies that belong to what the conversation asked last.
 
-    The conversation alone decides which one, so a resumed session goes on
-    where it was. Anything outside the script gets one fixed line.
+    The conversation alone decides which, so a resumed session goes on where it
+    was. What arrived together is answered together; anything outside the script
+    gets one fixed line.
     """
 
     provider_name = "demo"
@@ -65,26 +66,33 @@ class DemoProvider(BaseLLMProvider):
         return ChatResponse(text, "stop", dict(_NO_USAGE), self.model)
 
     def _reply(self, messages: list[dict[str, str]]) -> Reply:
-        asked = next(
-            (i for i in range(len(messages) - 1, -1, -1) if _asks(messages[i])), None
-        )
-        said = messages[asked]["content"] if asked is not None else ""
-        replies = next(
-            (part.replies for part in self._script.parts if part.answers in said), None
-        )
-        if replies is None:
+        said, since = _asked(messages)
+        parts = [part for part in self._script.parts if part.answers in said]
+        if not parts:
             return Reply(self._script.free)
-        since = messages[asked + 1 :]
+        parts.sort(key=lambda part: said.index(part.answers))
         done = sum(message["role"] == "assistant" for message in since)
-        reply = replies[min(done, len(replies) - 1)]
-        results = [m["content"] for m in since if m["role"] == "tool"]
-        if reply.refused and results and _REFUSED in results[-1]:
-            return Reply(reply.refused)
-        return reply
+        turn = min(done, max(len(part.replies) for part in parts) - 1)
+        replies = [part.replies[turn] for part in parts if turn < len(part.replies)]
+        refused = any(_REFUSED in m["content"] for m in since if m["role"] == "tool")
+        texts = [r.refused if refused and r.refused else r.text for r in replies]
+        return Reply(
+            "\n\n".join(text for text in texts if text),
+            tuple(call for reply in replies for call in reply.calls),
+        )
 
 
-def _asks(message: dict[str, str]) -> bool:
-    return message["role"] == "user"
+def _asked(messages: list[dict[str, str]]) -> tuple[str, list[dict[str, str]]]:
+    """The user messages at the end that nothing separates, as one text, and what
+    came after them."""
+    end = len(messages)
+    while end and messages[end - 1]["role"] != "user":
+        end -= 1
+    start = end
+    while start and messages[start - 1]["role"] == "user":
+        start -= 1
+    said = "\n".join(message["content"] for message in messages[start:end])
+    return said, messages[end:]
 
 
 def _plain(message: Message | dict[str, Any]) -> dict[str, str]:

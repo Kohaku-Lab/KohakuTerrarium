@@ -30,6 +30,7 @@ from kohakuterrarium.session.history.replay import (
     normalize_resumable_events,
     resolve_selected_branches,
 )
+from kohakuterrarium.session.pearls.deletion import record_hidden
 from kohakuterrarium.session.resume.memory import restore_scratchpad
 from kohakuterrarium.session.resume.open import (
     # Re-exported for callers that import them from this module.
@@ -747,6 +748,7 @@ def _attach_resumed_agent(
     if mark_conversation_open:
         _mark_conversation_open(store)
         store.update_status("running")
+        record_hidden(store)
     agent.attach_session_store(store)
 
     logger.info("Agent resumed", agent=agent_name, session=str(session_path))

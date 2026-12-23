@@ -7,6 +7,7 @@ response handling outside the persistence layer.
 from pathlib import Path
 
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.store.records.artifacts import (
     artifacts_folder,
     resolve_artifact_file as resolve_artifact_file,
@@ -44,4 +45,8 @@ def resolve_artifacts_dir(
         sibling = artifacts_folder(session_path)
         if sibling.is_dir():
             return sibling
+    # The session is deleted, and its files stayed.
+    mirrored = session_dir / MIRROR_FOLDER / f"{session_name}.artifacts"
+    if mirrored.is_dir():
+        return mirrored
     raise NotFoundError("session artifacts not found")

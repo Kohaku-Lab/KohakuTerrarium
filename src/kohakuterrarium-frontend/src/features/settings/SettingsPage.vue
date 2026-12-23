@@ -167,9 +167,10 @@
         <!-- ════════════════════════ Software: version, updates, install details ════════════════════════ -->
         <SoftwareSection v-if="section.id === 'software'" />
 
-        <!-- ════════════════════════ Storage: config files ════════════════════════ -->
+        <!-- ════════════════════════ Storage: left files, config files ════════════════════════ -->
         <SectionShell v-if="section.id === 'storage'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <AdvancedPanel data-place="config-files" />
+          <LeftFilesGroup />
+          <AdvancedPanel v-if="auth.mayChangeHost" data-place="config-files" class="mt-6" />
         </SectionShell>
 
         <AuditSection v-if="section.id === 'audit'" data-place="audit" :title="sectionTitle(section)" :hint="sectionHint(section)" />
@@ -194,6 +195,7 @@ import AccountSection from "@/features/accounts/account/AccountSection.vue"
 import AccountUsagePanel from "@/features/settings/account/AccountUsagePanel.vue"
 import AdvancedPanel from "@/features/settings/sections/AdvancedPanel.vue"
 import ModuleSettings from "@/features/settings/modules/ModuleSettings.vue"
+import LeftFilesGroup from "@/features/settings/storage/LeftFilesGroup.vue"
 import AuditSection from "@/features/settings/audit/AuditSection.vue"
 import BackendForm from "@/features/settings/providers/BackendForm.vue"
 import CodexLoginModal from "@/features/settings/providers/CodexLoginModal.vue"

@@ -7,7 +7,9 @@ import pytest
 import yaml
 
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.llm.demo.script import CHECK_DONE, script
 from kohakuterrarium.studio.setup import readiness, state
 from kohakuterrarium.studio.setup.texts import LANGUAGES
@@ -81,6 +83,29 @@ async def test_two_presses_at_once_add_one_reviewer(monkeypatch):
         await asyncio.gather(*(lessons.add_reviewer(guide) for _ in range(2)))
         names = sorted(c.name for c in engine.list_creatures())
         assert names == [practice.GUIDE, practice.REVIEWER]
+
+
+@pytest.mark.real_llm_provider
+async def test_the_next_step_counts_while_the_reviewer_speaks(monkeypatch):
+    """The user goes on as soon as the reviewer spoke; both messages open one turn."""
+    monkeypatch.setattr(DemoProvider, "chunk_seconds", 0)
+    words = script("en")
+    async with Terrarium() as engine:
+        lessons = run.Tutorial(LocalTerrariumService(engine))
+        await lessons.start("en", demo=True)
+        agent = lessons.guide().agent
+        while state.load().lesson != "background":
+            run.go_on()
+        assert (await lessons.view("en"))["lesson"]["step"] == "check"
+        agent.pause()
+        found = f"[Channel 'review' from reviewer] {words.parts[4].answers}"
+        for said in (found, words.send["check"]):
+            agent.post_event(create_user_input_event(said))
+        agent.resume()
+        async with asyncio.timeout(20):
+            while not agent.executor.get_running_jobs():
+                await asyncio.sleep(0.01)
+        assert (await lessons.view("en"))["lesson"]["step"] == "meanwhile"
 
 
 def test_lessons_are_skipped_finished_and_left():
