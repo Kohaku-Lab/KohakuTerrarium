@@ -328,7 +328,7 @@ output_wiring:
 
 - 只有生物跑在生態瓶裡時才有意義。獨立生物設了 `output_wiring` 也不會發出任何東西 (resolver 是生態瓶 runtime 掛上去的；獨立代理拿到的是 no-op resolver，只會 log 一次)。
 - 未知 / 停掉的目標會被 log 然後跳過；不會往源頭生物的 turn finalisation 丟例外。
-- 源頭的 `_finalize_processing` 會立刻跑完：每個目標的 `_process_event` 各自在自己的 `asyncio.Task` 裡跑，不會因為某個接收者慢就把源頭卡住。
+- 源頭的 `_finalize_processing` 會立刻跑完：事件會立刻排進每個目標的佇列，不會因為某個接收者慢就把源頭卡住。
 
 ### 終止
 

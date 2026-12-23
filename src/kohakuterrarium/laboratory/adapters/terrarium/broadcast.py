@@ -50,7 +50,6 @@ class TerrariumBroadcastAdapter:
         self._targets: dict[tuple[str, str, str], dict[str | None, frozenset[str]]] = {}
         self._held = HeldMessages(self._deliver, self._give_up)
         self._seen = SeenMessages()
-        self._notices: set[asyncio.Task] = set()
         lab_node.register_app_extension(self.NAMESPACE, self._dispatch)
         # Engine discovery avoids an import cycle in the persistence hook.
         engine._broadcast_adapter = self
@@ -135,10 +134,7 @@ class TerrariumBroadcastAdapter:
             f"it stayed away too long or they no longer listen. The message was: "
             f"{str(message.get('content'))[:_QUOTED_CHARS]}"
         )
-        event = create_error_event("message_not_delivered", text)
-        task = asyncio.create_task(sender.agent._process_event(event))
-        self._notices.add(task)
-        task.add_done_callback(self._notices.discard)
+        sender.agent.post_event(create_error_event("message_not_delivered", text))
 
     def _unsubscribe(self, peer: str, graph_id: str, channel: str) -> None:
         """Send a peer no more messages of a channel."""

@@ -626,6 +626,10 @@ export default {
   "app.cancel": "取消",
   "chat.processingWaitingBg": "KohakUwUing...（等待 {n} 個背景任務）",
   "chat.queued": "排隊中",
+  "chat.waiting": "等待中",
+  "chat.waitingResult": "{name} 的結果",
+  "chat.waitingTrigger": "觸發器",
+  "chat.waitingDrive": "Drive",
   "chat.queueSendNow": "立即傳送（中斷目前回覆）",
   "chat.pendingBanner": ({ count }) =>
     count === 1 ? "有 1 個待處理請求等待回覆" : `有 ${count} 個待處理請求等待回覆`,
