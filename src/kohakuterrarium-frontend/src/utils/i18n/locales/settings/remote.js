@@ -12,8 +12,7 @@ export default {
     "remote.state.waiting": "Not reachable at the moment. KT tries again by itself.",
     "remote.reason.open_elsewhere": "Another KT on this computer has this address open.",
     "remote.reason.tunnel_ended": "Closed: the tunnel program ended. Open it again.",
-    "remote.devices.hint":
-      "A device stays paired until you remove it. A removed device is cut off at once and has to pair again.",
+    "remote.devices.hint": "A device stays paired until you remove it.",
     "remote.device.unused": "Not used for 90 days. Remove it if you no longer have it.",
     "remote.kept":
       "A paired device can do everything you do here, the terminal included. Only a new device has to be allowed at this computer.",
@@ -112,6 +111,8 @@ export default {
     "remote.device.connected": "Connected now",
     "remote.device.used": "Last used {time}",
     "remote.device.removeNamed": "Remove {name}",
+    "remote.device.removeTitle": "Remove this device?",
+    "remote.device.removeConfirm": "It is disconnected at once and has to pair again.",
     "remote.ask.title": "Allow {name}?",
     "remote.ask.compare": "The device must show the same number:",
     "remote.ask.means":
@@ -133,8 +134,7 @@ export default {
     "remote.state.waiting": "目前連不到，KT 會自己再試。",
     "remote.reason.open_elsewhere": "這台電腦上的另一個 KT 已經開啟了這個網址。",
     "remote.reason.tunnel_ended": "已關閉：通道程式結束了，請重新開啟。",
-    "remote.devices.hint":
-      "裝置配對後一直有效，直到你移除它。移除後它會立刻斷線，要再用就得重新配對。",
+    "remote.devices.hint": "裝置配對後一直有效，直到你移除它。",
     "remote.device.unused": "90 天沒有使用。如果已經不在你手上，請移除。",
     "remote.kept":
       "配對過的裝置能做你在這裡能做的所有事，包括使用終端機。只有允許新裝置要在這台電腦上按。",
@@ -223,6 +223,8 @@ export default {
     "remote.device.connected": "連線中",
     "remote.device.used": "上次使用：{time}",
     "remote.device.removeNamed": "移除 {name}",
+    "remote.device.removeTitle": "移除這台裝置？",
+    "remote.device.removeConfirm": "它會立刻斷線，之後需要重新配對。",
     "remote.ask.title": "允許 {name}？",
     "remote.ask.compare": "裝置上必須顯示相同的數字：",
     "remote.ask.means":
@@ -244,8 +246,7 @@ export default {
     "remote.state.waiting": "目前连不到，KT 会自己再试。",
     "remote.reason.open_elsewhere": "这台电脑上的另一个 KT 已经打开了这个网址。",
     "remote.reason.tunnel_ended": "已关闭：隧道程序结束了，请重新打开。",
-    "remote.devices.hint":
-      "设备配对后一直有效，直到你移除它。移除后它会立刻断开，要再用就得重新配对。",
+    "remote.devices.hint": "设备配对后一直有效，直到你移除它。",
     "remote.device.unused": "90 天没有使用。如果已经不在你手上，请移除。",
     "remote.kept":
       "配对过的设备能做你在这里能做的所有事，包括使用终端。只有允许新设备要在这台电脑上按。",
@@ -334,6 +335,8 @@ export default {
     "remote.device.connected": "连接中",
     "remote.device.used": "上次使用：{time}",
     "remote.device.removeNamed": "移除 {name}",
+    "remote.device.removeTitle": "移除这台设备？",
+    "remote.device.removeConfirm": "它会立刻断开，之后需要重新配对。",
     "remote.ask.title": "允许 {name}？",
     "remote.ask.compare": "设备上必须显示相同的数字：",
     "remote.ask.means":
@@ -356,8 +359,7 @@ export default {
     "remote.reason.open_elsewhere": "このコンピューターの別の KT がこのアドレスを開いています。",
     "remote.reason.tunnel_ended":
       "閉じました：トンネルのプログラムが終了しました。もう一度開いてください。",
-    "remote.devices.hint":
-      "端末は、削除するまでペアリングされたままです。削除した端末はすぐに切断され、使うにはもう一度ペアリングが必要です。",
+    "remote.devices.hint": "端末は、削除するまでペアリングされたままです。",
     "remote.device.unused": "90 日間使われていません。手元にない場合は削除してください。",
     "remote.kept":
       "ペアリング済みの端末は、ターミナルを含め、ここでできることをすべて行えます。新しい端末の許可だけは、このコンピューターで行います。",
@@ -459,6 +461,8 @@ export default {
     "remote.device.connected": "接続中",
     "remote.device.used": "最後の使用: {time}",
     "remote.device.removeNamed": "{name} を削除",
+    "remote.device.removeTitle": "この端末を削除しますか？",
+    "remote.device.removeConfirm": "すぐに切断され、もう一度ペアリングが必要になります。",
     "remote.ask.title": "{name} を許可しますか？",
     "remote.ask.compare": "端末に同じ番号が表示されている必要があります:",
     "remote.ask.means":
@@ -480,8 +484,7 @@ export default {
     "remote.state.waiting": "지금은 연결할 수 없습니다. KT가 스스로 다시 시도합니다.",
     "remote.reason.open_elsewhere": "이 컴퓨터의 다른 KT가 이 주소를 열고 있습니다.",
     "remote.reason.tunnel_ended": "닫혔습니다: 터널 프로그램이 끝났습니다. 다시 여세요.",
-    "remote.devices.hint":
-      "기기는 제거할 때까지 페어링된 상태로 남습니다. 제거한 기기는 바로 연결이 끊기며, 다시 쓰려면 새로 페어링해야 합니다.",
+    "remote.devices.hint": "기기는 제거할 때까지 페어링된 상태로 남습니다.",
     "remote.device.unused": "90일 동안 사용하지 않았습니다. 더 이상 갖고 있지 않다면 제거하세요.",
     "remote.kept":
       "페어링한 기기는 터미널을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다. 새 기기를 허용하는 것만 이 컴퓨터에서 해야 합니다.",
@@ -578,6 +581,8 @@ export default {
     "remote.device.connected": "지금 연결됨",
     "remote.device.used": "마지막 사용: {time}",
     "remote.device.removeNamed": "{name} 제거",
+    "remote.device.removeTitle": "이 기기를 제거할까요?",
+    "remote.device.removeConfirm": "바로 연결이 끊기며 다시 페어링해야 합니다.",
     "remote.ask.title": "{name}을(를) 허용할까요?",
     "remote.ask.compare": "기기에 같은 숫자가 표시되어야 합니다:",
     "remote.ask.means":
@@ -600,8 +605,7 @@ export default {
     "remote.reason.open_elsewhere":
       "Ein anderes KT auf diesem Computer hat diese Adresse geöffnet.",
     "remote.reason.tunnel_ended": "Geschlossen: Das Tunnelprogramm wurde beendet. Öffne es erneut.",
-    "remote.devices.hint":
-      "Ein Gerät bleibt gekoppelt, bis du es entfernst. Ein entferntes Gerät wird sofort getrennt und muss neu gekoppelt werden.",
+    "remote.devices.hint": "Ein Gerät bleibt gekoppelt, bis du es entfernst.",
     "remote.device.unused": "Seit 90 Tagen nicht genutzt. Entferne es, wenn du es nicht mehr hast.",
     "remote.kept":
       "Ein gekoppeltes Gerät kann alles, was du hier kannst, auch das Terminal nutzen. Nur ein neues Gerät muss an diesem Computer erlaubt werden.",
@@ -706,6 +710,8 @@ export default {
     "remote.device.connected": "Gerade verbunden",
     "remote.device.used": "Zuletzt genutzt: {time}",
     "remote.device.removeNamed": "{name} entfernen",
+    "remote.device.removeTitle": "Dieses Gerät entfernen?",
+    "remote.device.removeConfirm": "Es wird sofort getrennt und muss neu gekoppelt werden.",
     "remote.ask.title": "{name} erlauben?",
     "remote.ask.compare": "Das Gerät muss dieselbe Zahl zeigen:",
     "remote.ask.means":
