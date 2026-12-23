@@ -166,7 +166,10 @@ export function useAttentionEffects() {
     if (!inEditor() || !prefs.state.systemNotifications || !wanted(event)) return
     const id = shownByEditor.size + 1
     shownByEditor.set(id, event)
-    tellEditor("notify", { id, ...notificationContent(event) })
+    const { title, body } = notificationContent(event)
+    // The other bodies name their creature; here the title does.
+    const text = event.kind === "told" ? [title, body].filter(Boolean).join(": ") : body
+    tellEditor("notify", { id, text })
   }
 
   function notifyDesktop(event) {

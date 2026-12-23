@@ -77,12 +77,12 @@ class Status {
   }
 
   /** Tell the user of something in KT they do not have before them. */
-  async notify(page, { id, title, body }) {
+  async notify(page, { id, text }) {
     if (page !== this.latest) return
     const inSight = this.vscode.window.state.focused && [...this.pages].some(({ view }) => view.visible)
     if (inSight) return
     const show = this.t('Show')
-    const picked = await this.vscode.window.showInformationMessage(`KohakuTerrarium: ${body || title}`, show)
+    const picked = await this.vscode.window.showInformationMessage(`KohakuTerrarium: ${text}`, show)
     if (picked !== show) return
     await this.reveal(page)
     void page.post({ kt: 'notified', id })

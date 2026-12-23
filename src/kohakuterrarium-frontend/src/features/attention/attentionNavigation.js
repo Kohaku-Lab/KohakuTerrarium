@@ -65,5 +65,7 @@ export function attentionTargetLabel({ scope, tab }) {
   // creature's WS source name, so it is a safe label fallback.
   const creatureName = creature?.name || tab || ""
   if (!creatureName) return sessionName
+  // A session of one creature often has its name.
+  if (creatureName === sessionName) return creatureName
   return sessionName ? `${sessionName} · ${creatureName}` : creatureName
 }

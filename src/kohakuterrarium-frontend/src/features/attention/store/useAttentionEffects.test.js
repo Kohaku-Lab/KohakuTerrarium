@@ -521,6 +521,10 @@ describe("useAttentionEffects", () => {
     edgeState.listener({ scope: "graph-a", tab: "root", kind: "waiting-input" })
     const notes = told.filter(({ kind }) => kind === "notify")
     expect(notes).toHaveLength(1)
+    edgeState.listener({ kind: "told", eventId: "t1", title: "Amber", body: "The backup is done." })
+    const said = told.findLast(({ kind }) => kind === "notify")
+    expect(said.text).toContain("Amber")
+    expect(said.text).toContain("The backup is done.")
     heard.notified({ id: notes[0].id })
     expect(navigation.mock.calls.at(-1)[0]).toMatchObject({ scope: "graph-a", tab: "root" })
 
