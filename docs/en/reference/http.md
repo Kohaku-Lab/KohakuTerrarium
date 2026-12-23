@@ -1169,6 +1169,11 @@ From the server:
   for the running turn. `input_waits`: it waits for a machine that is away.
 - `processing_start`, `text` (a piece of the answer), `processing_end`, `idle`.
 - `activity`: tool calls, results, tokens and more; see [Event types](#event-types).
+- `tool_args_progress`: a tool call the model still writes: `index`, `name`, `chars`.
+  For `canvas` it has a `draft`: `kind`, `title`, `pearl` (the one it changes) and
+  `text`, the part numbered `part` to add to the parts before; part 0 begins the
+  text again. With `whole: true`, `text` is all of it, for a client that came later.
+  These frames are not kept.
 - `channel_message`: `channel`, `sender`, `content`, `message_id`, `reply_to`, `quote`, `timestamp`.
 - `widget`, `widget_state`, `widget_close`, `widget_ack`, `ui_supersede`,
   `pearl_version`: interfaces and [pearls](#pearls-what-a-creature-made-with-versions).

@@ -29,6 +29,7 @@ KohakuTerrarium 每个可扩展的介面都是一个 Python 协定。你实作�
 - 选用的类别属性：`needs_context`、`parallel_allowed`、`timeout`、`max_output`
 - 选用的 `get_full_documentation() -> str` (由 `info` 框架指令加载)
 - 如果调用只读取、与用户或队伍对话、或只记代理自己的笔记，设 `changes_nothing = True`；审批（开了 `skip_unchanging` 的 `permgate`）便不会询问它
+- 设 `shows_draft = True` 并实现 `draft(arguments)`，客户端便能在模型还在写调用时显示已写出的内容（例如 `canvas`）
 
 最小工具：
 

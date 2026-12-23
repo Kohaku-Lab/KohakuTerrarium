@@ -996,6 +996,9 @@ Response：`{"status": "removed", "name"}`。
 - `user_input`：一則訊息，也包含其他用戶端送的。`input_queued`：它在等執行中的這一輪。`input_waits`：它在等離線的機器。
 - `processing_start`、`text`（回答的一段）、`processing_end`、`idle`。
 - `activity`：工具呼叫、結果、token 等；見[事件型別](#事件型別)。
+- `tool_args_progress`：模型還在寫的工具呼叫：`index`、`name`、`chars`。`canvas` 另有 `draft`：`kind`、`title`、`pearl`
+  （要修改的那一顆）和 `text`，即第 `part` 段，接在前面各段之後；第 0 段表示文字重新開始。`whole: true` 時 `text` 是到目前為止的
+  全部，給較晚連上的用戶端。這些訊框不會保存。
 - `channel_message`：`channel`、`sender`、`content`、`message_id`、`reply_to`、`quote`、`timestamp`。
 - `widget`、`widget_state`、`widget_close`、`widget_ack`、`ui_supersede`、`pearl_version`：介面與
   [珍珠](#珍珠生物做出來的東西帶版本)。

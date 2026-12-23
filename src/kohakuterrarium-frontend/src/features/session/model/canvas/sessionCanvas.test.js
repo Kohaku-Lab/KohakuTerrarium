@@ -60,6 +60,9 @@ async function open({ phone = false, creatures = [{ name: "lead", creature_id: "
     pearlRevisionByTab: {},
     branchViewByTab: {},
     _browsedBranchByTab: {},
+    toolDraftByTab: {},
+    toolDraftForTab: (tab) => chat.toolDraftByTab[tab] || null,
+    dropToolDraft: (tab) => delete chat.toolDraftByTab[tab],
   })
   const instance = ref({ id: "g1", creatures })
   let ctx, canvas, pin, host
@@ -144,6 +147,90 @@ describe("session canvas", () => {
     await made()
     expect(canvas.entries.value).toHaveLength(2)
     expect(ctx.side.value).toBe(null)
+  })
+
+  describe("while the first pearl is written", () => {
+    const draft = (more) => ({
+      index: 0,
+      pearl: "",
+      kind: "page",
+      title: "New",
+      text: "<p>",
+      chars: 9,
+      ...more,
+    })
+
+    it("shows it, then the pearl it became, once the list has that version", async () => {
+      const { ctx, canvas, chat, made, host } = await open()
+      expect(host.draftKey("lead")).toBe("")
+      chat.toolDraftByTab.root = draft()
+      await flushPromises()
+      expect(ctx.side.value.kind).toBe("canvas")
+      expect(canvas.active.value).toMatchObject({ key: "draft:lead", name: "New" })
+      expect(host.isShown(host.draftKey("lead"))).toBe(true)
+      canvas.select("draft:lead")
+
+      chat.toolDraftByTab.root = draft({ finished: true, pearlId: "w1", versionId: "w1-v2" })
+      listed.c1 = [pearl("w1")]
+      await made()
+      expect(canvas.active.value.key).toBe("draft:lead")
+      listed.c1 = [pearl("w1", 2)]
+      await made()
+      expect(canvas.active.value.key).toBe("pearl:lead:w1")
+      expect(canvas.entries.value).toHaveLength(1)
+      expect(chat.toolDraftByTab).toEqual({})
+    })
+
+    it("closes again when the call was stopped, and opens for the next one", async () => {
+      const { ctx, chat } = await open()
+      chat.toolDraftByTab.root = draft()
+      await flushPromises()
+      delete chat.toolDraftByTab.root
+      await flushPromises()
+      expect(ctx.side.value).toBe(null)
+      chat.toolDraftByTab.root = draft()
+      await flushPromises()
+      expect(ctx.side.value.kind).toBe("canvas")
+    })
+
+    it("closes when nothing came of it, however it was opened, but keeps the other pearls", async () => {
+      const { ctx, canvas, chat, made } = await open({ phone: true })
+      chat.toolDraftByTab.root = draft()
+      await flushPromises()
+      expect(ctx.side.value).toBe(null)
+      canvas.show("draft:lead")
+      delete chat.toolDraftByTab.root
+      await flushPromises()
+      expect(ctx.side.value).toBe(null)
+
+      chat.toolDraftByTab.root = draft()
+      listed.c1 = [pearl("w1")]
+      await made()
+      canvas.show("draft:lead")
+      delete chat.toolDraftByTab.root
+      await flushPromises()
+      expect(ctx.side.value.kind).toBe("canvas")
+      expect(canvas.active.value.key).toBe("pearl:lead:w1")
+    })
+
+    it("takes no place from what the user looks at", async () => {
+      listed.c1 = [pearl("w1")]
+      const { ctx, canvas, chat, made } = await open()
+      canvas.show("pearl:lead:w1")
+      chat.toolDraftByTab.root = draft()
+      await flushPromises()
+      expect(canvas.entries.value.map((entry) => entry.key)).toEqual([
+        "draft:lead",
+        "pearl:lead:w1",
+      ])
+      expect(canvas.active.value.key).toBe("pearl:lead:w1")
+      chat.toolDraftByTab.root = draft({ finished: true, pearlId: "w2", versionId: "w2-v1" })
+      listed.c1 = [pearl("w1"), pearl("w2")]
+      await made()
+      expect(canvas.active.value.key).toBe("pearl:lead:w1")
+      expect(ctx.side.value.kind).toBe("canvas")
+      expect(chat.toolDraftByTab).toEqual({})
+    })
   })
 
   it("stays closed on a phone, over another side view, and for pearls made earlier", async () => {

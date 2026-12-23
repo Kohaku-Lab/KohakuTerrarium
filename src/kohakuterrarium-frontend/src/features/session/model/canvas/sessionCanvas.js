@@ -14,8 +14,9 @@ import { canvasEntries } from "@/features/session/model/canvas/canvasEntries"
 import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
 import { createPageErrors } from "@/features/canvas/store/pageErrors"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
-import { localKey, pearlKey, usePearlStore } from "@/features/canvas/store/pearls"
+import { draftKey, localKey, pearlKey, usePearlStore } from "@/features/canvas/store/pearls"
 import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
+import { useI18n } from "@/platform/i18n/i18n"
 
 const KEY = Symbol("kt-session-canvas")
 const RELOAD_DELAY_MS = 120
@@ -28,8 +29,18 @@ export function provideSessionCanvas(ctx, { phone }) {
     creatureNameFor(tab || ctx.chat.activeTab || "", ctx.chat._rootSourceName)
   const tabOf = (creature) => tabKeyFor(creature, ctx.chat._rootSourceName)
 
+  const { t } = useI18n()
+
+  /** What the creatures of the session write now, `[{creature, draft}]`. */
+  const drafts = computed(() =>
+    (ctx.instance.value?.creatures || [])
+      .map(({ name }) => ({ creature: name, draft: ctx.chat.toolDraftForTab?.(tabOf(name)) }))
+      .filter((one) => one.creature && one.draft),
+  )
   const entries = computed(() =>
     canvasEntries({
+      drafts: drafts.value,
+      untitled: t("pearl.untitled"),
       pearls: pearls.pearls,
       locals: locals.artifacts,
       recorded: pearls.recorded(creatureOf()),
@@ -133,10 +144,15 @@ export function provideSessionCanvas(ctx, { phone }) {
     store: pearls,
     creatureOf,
     errorsOf: chatErrorsOf,
+    draftKey: (creature) =>
+      drafts.value.some((one) => one.creature === creature) ? draftKey(creature) : "",
+    isShown: (key) => ctx.side.value?.kind === "canvas" && active.value?.key === key,
+    show,
     open: (creature, pearlId, versionId) => show(pearlKey(creature, pearlId), versionId),
   })
   openWhenFirst(ctx, canvas, loadPearls(ctx, pearls, tabOf), phone)
   showWanted(ctx, canvas)
+  followDrafts(canvas, drafts, ctx.chat)
   watch(
     () => locals.lastPinned,
     (pinned) => {
@@ -212,6 +228,23 @@ function loadPearls(ctx, pearls, tabOf) {
   )
 }
 
+/** Go on with the pearl a draft became, once the list has it. */
+function followDrafts({ pearls, select }, drafts, chat) {
+  watch(
+    () =>
+      drafts.value.filter(({ creature, draft }) => {
+        const pearl = draft.versionId && pearls.find(creature, draft.pearlId)
+        return pearl && pearl.versions.some((version) => version.ids.includes(draft.versionId))
+      }),
+    (kept) => {
+      for (const { creature, draft } of kept) {
+        if (pearls.activeKey === draftKey(creature)) select(pearlKey(creature, draft.pearlId))
+        chat.dropToolDraft(tabKeyFor(creature, chat._rootSourceName))
+      }
+    },
+  )
+}
+
 /** Show the pearl that somewhere else was chosen to be seen in this session. */
 function showWanted(ctx, canvas) {
   const wanted = useWantedPearl()
@@ -230,12 +263,14 @@ function showWanted(ctx, canvas) {
 
 /**
  * Open the canvas again when it was open before a reload, and for the first
- * entry a creature makes, but only while the side is free and never on a phone.
+ * entry a creature makes or begins, but only while the side is free and never on a
+ * phone. When nothing came of what it began, close it again.
  */
 function openWhenFirst(ctx, canvas, ready, phone) {
   const { pearls, entries, settled } = canvas
   let reopen = pearls.open
   let hadEntries = false
+  let onlyDrafts = false
   const free = () => !ctx.side.value && !phone.value
 
   watch(
@@ -246,8 +281,12 @@ function openWhenFirst(ctx, canvas, ready, phone) {
     },
   )
   watch(
-    () => [ready.value && !!ctx.chat._historyLoaded, entries.value.length > 0],
-    async ([loaded, has]) => {
+    () => [
+      ready.value && !!ctx.chat._historyLoaded,
+      entries.value.length > 0,
+      entries.value.some((entry) => !entry.draft),
+    ],
+    async ([loaded, has, kept]) => {
       if (!settled.value) {
         if (!loaded) return
         // The conversation is scanned a tick after its history lands.
@@ -255,11 +294,19 @@ function openWhenFirst(ctx, canvas, ready, phone) {
         if (settled.value) return
         settled.value = true
         hadEntries = entries.value.length > 0
+        onlyDrafts = hadEntries && entries.value.every((entry) => entry.draft)
         if (reopen && hadEntries && free()) ctx.openSide("canvas")
         reopen = false
         return
       }
-      if (!has || hadEntries) return
+      if (!has) {
+        hadEntries = false
+        if (onlyDrafts && ctx.side.value?.kind === "canvas") ctx.closeSide()
+        onlyDrafts = false
+        return
+      }
+      onlyDrafts = !kept
+      if (hadEntries) return
       hadEntries = true
       if (free()) canvas.show(entries.value[0].key)
     },

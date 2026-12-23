@@ -2,6 +2,9 @@
 export default {
   en: {
     "pearl.name": "Pearl",
+    "pearl.untitled": "Untitled",
+    "pearl.writing": "Being written… {size}",
+    "pearl.watch": "Watch",
     "pearl.what": "A pearl is something a creature made.",
     "pearl.empty": "No pearls yet",
     "pearl.emptyHint":
@@ -73,6 +76,9 @@ export default {
   },
   "zh-TW": {
     "pearl.name": "珍珠",
+    "pearl.untitled": "未命名",
+    "pearl.writing": "正在寫… {size}",
+    "pearl.watch": "看它寫",
     "pearl.what": "珍珠是生物做出來的東西。",
     "pearl.empty": "還沒有珍珠",
     "pearl.emptyHint": "生物做的網頁、文件、程式碼和圖片會出現在這裡，每一版都留著。",
@@ -143,6 +149,9 @@ export default {
   },
   "zh-CN": {
     "pearl.name": "珍珠",
+    "pearl.untitled": "未命名",
+    "pearl.writing": "正在写… {size}",
+    "pearl.watch": "看它写",
     "pearl.what": "珍珠是生物做出来的东西。",
     "pearl.empty": "还没有珍珠",
     "pearl.emptyHint": "生物做的网页、文档、代码和图片会出现在这里，每一版都留着。",
@@ -213,6 +222,9 @@ export default {
   },
   ja: {
     "pearl.name": "パール",
+    "pearl.untitled": "無題",
+    "pearl.writing": "作成中… {size}",
+    "pearl.watch": "見る",
     "pearl.what": "パールは、クリーチャーが作ったものです。",
     "pearl.empty": "パールはまだありません",
     "pearl.emptyHint":
@@ -284,6 +296,9 @@ export default {
   },
   ko: {
     "pearl.name": "진주",
+    "pearl.untitled": "제목 없음",
+    "pearl.writing": "작성 중… {size}",
+    "pearl.watch": "보기",
     "pearl.what": "진주는 크리처가 만든 것입니다.",
     "pearl.empty": "아직 진주가 없습니다",
     "pearl.emptyHint":
@@ -355,6 +370,9 @@ export default {
   },
   de: {
     "pearl.name": "Perle",
+    "pearl.untitled": "Ohne Titel",
+    "pearl.writing": "Wird geschrieben… {size}",
+    "pearl.watch": "Zusehen",
     "pearl.what": "Eine Perle ist etwas, das eine Kreatur gemacht hat.",
     "pearl.empty": "Noch keine Perlen",
     "pearl.emptyHint":

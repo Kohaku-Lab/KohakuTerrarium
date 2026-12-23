@@ -300,6 +300,11 @@ compared with the latest, or restored, which adds it as a new version. The
 canvas opens by itself only for the first pearl and only when the side is free,
 and what was open is open again after a reload.
 
+A page, document or code is on the canvas while the creature still writes it: a
+document as it reads, a page and code as source; the page is drawn once it is
+complete. **Watch** beside "Writing for the canvas…" opens it, on a phone too. A
+call that is stopped leaves no version.
+
 A document is drawn as the chat draws Markdown, or shown as source; code has
 line numbers and the colours of the language its title names (`rate.py`).
 

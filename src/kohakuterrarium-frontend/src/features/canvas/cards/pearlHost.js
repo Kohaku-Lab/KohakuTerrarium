@@ -1,7 +1,7 @@
 /**
  * What a layout with a canvas gives the chat's pearl cards: `{store, creatureOf(tab),
- * open(creature, pearlId, versionId), errorsOf(tab(), pearlId, digest())}`. Without
- * one, pearl versions draw no card.
+ * open(creature, pearlId, versionId), errorsOf(tab(), pearlId, digest()),
+ * draftKey(creature), isShown(key), show(key)}`. Without one, pearl versions draw no card.
  */
 
 import { inject, provide } from "vue"
