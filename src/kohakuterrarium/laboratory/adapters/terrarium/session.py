@@ -6,6 +6,7 @@ The adapter supports history, search, store discovery, and adoption of a
 
 import asyncio
 import os
+import shutil
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
@@ -24,6 +25,7 @@ from kohakuterrarium.session.occupancy.mutation import (
 from kohakuterrarium.session.readonly.ends import has_more_than
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.images import MissingResumeImagesError
+from kohakuterrarium.session.resume.staged import STAGING_FOLDER
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.fork import new_child_id
 from kohakuterrarium.session.store.identity import new_conversation_id
@@ -58,7 +60,7 @@ def _transfer_path(engine: Terrarium, raw_path: object) -> Path:
     if not isinstance(raw_path, str) or not raw_path:
         raise ValueError("session_path is required")
     path = Path(raw_path).expanduser().resolve(strict=False)
-    transfer_root = resolve_in_scope("config://", "resume", engine)
+    transfer_root = resolve_in_scope("config://", STAGING_FOLDER, engine)
     try:
         path.relative_to(transfer_root)
     except ValueError as exc:
@@ -73,6 +75,13 @@ def _transfer_path(engine: Terrarium, raw_path: object) -> Path:
 def _transfer_family(path: Path) -> list[Path]:
     """Explicit SQLite family for a transferred ``.kohakutr`` file."""
     return [path, Path(f"{path}-wal"), Path(f"{path}-shm")]
+
+
+def _remove_staging(engine: Terrarium, path: Path) -> None:
+    """Remove the folder made for the copy at ``path``, with its artifacts."""
+    root = resolve_in_scope("config://", STAGING_FOLDER, engine)
+    if path.parent.parent == root:
+        shutil.rmtree(path.parent, ignore_errors=True)
 
 
 def _unlink_transfer_family(path: Path) -> None:
@@ -328,6 +337,7 @@ class TerrariumSessionAdapter:
         path = _transfer_path(self._engine, body.get("session_path"))
         self._reject_active_transfer(path)
         _unlink_transfer_family(path)
+        _remove_staging(self._engine, path)
         return {"ok": True, "session_path": str(path)}
 
     async def _dispatch_delete_transfer(self, body: dict[str, Any]) -> dict[str, Any]:
@@ -343,6 +353,7 @@ class TerrariumSessionAdapter:
             self._reject_active_transfer(path)
             for candidate in family:
                 candidate.unlink(missing_ok=True)
+            _remove_staging(self._engine, path)
 
         await run_admitted_mutation(
             lambda: acquire_family(family, "delete_transfer"), mutate

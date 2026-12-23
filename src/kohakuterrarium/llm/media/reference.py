@@ -10,8 +10,12 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
 
-from kohakuterrarium.errors import MediaReferenceError
-from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
+from kohakuterrarium.errors import MediaReferenceError, NotFoundError
+from kohakuterrarium.session.store.records.artifacts import (
+    artifacts_folder,
+    carried_name,
+    resolve_artifact_file,
+)
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -85,17 +89,26 @@ def file_reference_path(url: str) -> Path | None:
 
 
 def session_media_path(url: str, *, session_path: Path) -> Path | None:
-    """Resolve local file or artifact URLs within an explicit session root."""
+    """Resolve local file or artifact URLs within an explicit session root.
+
+    A file that came along from another machine goes before one of this disk, and
+    the session's own copy stands in for an artifact of a session that is gone.
+    """
+    own = artifacts_folder(session_path)
     file_path = file_reference_path(url)
     if file_path is not None:
-        return file_path
+        carried = own / carried_name(url)
+        return carried if carried.is_file() else file_path
     reference = artifact_reference(url)
     if reference is None:
         return None
     namespace, filename = reference
-    return resolve_artifact_file(
-        session_path.parent / f"{namespace}.artifacts", filename
-    )
+    try:
+        return resolve_artifact_file(
+            session_path.parent / f"{namespace}.artifacts", filename
+        )
+    except NotFoundError:
+        return resolve_artifact_file(own, filename)
 
 
 def _image_mime(data: bytes) -> str | None:

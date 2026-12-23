@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from kohakuterrarium.api.deps import (
     get_service_factory,
 )
+from kohakuterrarium.api.routes.persistence.resume.artifacts import bring_pictures
 from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
     rollback_cluster_resume,
     snapshot_controller_state,
@@ -558,6 +559,8 @@ async def _resume_on_workers(
     choose = await asyncio.to_thread(choose_for_saved, path)
     models = await asyncio.to_thread(saved_models, path)
     known = await asyncio.to_thread(saved_event_ends, path)
+    mirror = getattr(request.app.state, "session_mirror", None)
+    await bring_pictures(service, mirror, work, path, on_node)
     (
         sid,
         meta,

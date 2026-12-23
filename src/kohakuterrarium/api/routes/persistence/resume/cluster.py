@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import HTTPException, Request
 from pydantic import BaseModel
 
+from kohakuterrarium.api.routes.persistence.resume.artifacts import bring_pictures
 from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
     rollback_cluster_resume,
     snapshot_controller_state,
@@ -288,6 +289,10 @@ async def resume_cluster(
             models = await asyncio.to_thread(saved_models, paths[member.sid])
             known[member.sid] = await asyncio.to_thread(
                 saved_event_ends, paths[member.sid]
+            )
+            mirror = getattr(request.app.state, "session_mirror", None)
+            await bring_pictures(
+                service, mirror, work, paths[member.sid], member.on_node
             )
             (
                 new_sid,

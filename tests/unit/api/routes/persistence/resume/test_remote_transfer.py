@@ -84,7 +84,7 @@ async def test_cancel_after_transfer_deletes_staged_store(monkeypatch, tmp_path)
 
     (upload,) = transferred
     rel = upload[3]
-    assert rel.startswith("resume/") and rel.endswith("-saved.kohakutr")
+    assert rel.startswith("resume/") and rel.endswith("/saved.kohakutr")
     assert upload == (host, "w1", "config://", rel, path)
     assert host.calls == [
         (
@@ -95,7 +95,7 @@ async def test_cancel_after_transfer_deletes_staged_store(monkeypatch, tmp_path)
         (
             "terrarium.files",
             "delete",
-            {"scope": "config://", "path": rel},
+            {"scope": "config://", "path": rel.removesuffix("/saved.kohakutr")},
         ),
     ]
 
