@@ -19,6 +19,7 @@ tags:
 | 输入密钥 | 设置 → **提供者** | Settings（`alt+5`）→ **API keys** | `kt config key set <provider>` |
 | 用订阅登录 | 设置 → **提供者** | `/login <provider>` | `kt login codex` |
 | 加入提供者，或自己的模型服务器 | 设置 → **提供者** | Settings → **Providers** | `kt config provider add` |
+| 删除提供者；每个地方都会问要不要连它的 preset 一起删 | 设置 → **提供者** | Settings → **Providers** | `kt config provider delete <name>` |
 | 把模型存成 preset | 设置 → **自定义模型** | Settings → **Your models** | `kt config llm add` |
 | 选择默认模型 | 设置 → **自定义模型** → 那个 preset → **设为默认** | Settings → **Default model** | `kt model default <name>` |
 | 更换运行中生物的模型 | 聊天里的模型名称 | `/model` | |

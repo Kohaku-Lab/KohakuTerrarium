@@ -24,6 +24,8 @@ Concept primer: [agent as a Python object](../concepts/python-native/agent-as-py
 | Read its log | A session's **Debug** page | `kt serve logs` |
 | Start it with the machine (Linux) | | `kt service install` |
 | Use it from other devices | Settings → **Use from outside** | `kt serve tunnel` |
+| [Run creatures in a process of their own](#creatures-in-a-process-of-their-own) | Settings → **Creature runtime** → **Where creatures run** | `kt config node set process separate` |
+| With their own process: restart the creatures, not the page | Settings → **Creature runtime** → **Restart the creatures** | |
 
 ## Which one do I want?
 
