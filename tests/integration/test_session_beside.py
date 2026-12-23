@@ -6,6 +6,7 @@ import pytest
 
 from kohakuterrarium.session.migrations import latest_readable_version
 from kohakuterrarium.session.migrations.v4.copying import copy_database
+from kohakuterrarium.session.repair.check import is_sound
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.fork import perform_fork
 from kohakuterrarium.studio.persistence.import_file import import_session_file
@@ -21,6 +22,10 @@ def _look_for_the_newest(store, folder):
     latest_readable_version(store.path)
 
 
+def _look_through(store, folder):
+    assert is_sound(folder / "s.kohakutr")
+
+
 def _copy(store, folder):
     copy_database(folder / "s.kohakutr", folder / "copy.db")
 
@@ -29,7 +34,9 @@ def _bring_in(store, folder):
     import_session_file(folder / "s.kohakutr", folder / "elsewhere")
 
 
-@pytest.mark.parametrize("act", [_bind_drives, _look_for_the_newest, _copy, _bring_in])
+@pytest.mark.parametrize(
+    "act", [_bind_drives, _look_for_the_newest, _look_through, _copy, _bring_in]
+)
 def test_another_program_does_not_part_a_live_session_from_its_file(tmp_path, act):
     path = tmp_path / "s.kohakutr"
     with closing(SessionStore(path)) as store:

@@ -23,6 +23,8 @@ from kohakuterrarium.session.files import (
         ("a.v2.kohakutr.v12", "a.v2"),
         ("a.v2.kohakutr", "a.v2"),
         ("a.kt", "a"),
+        ("a.kt.v3", "a"),
+        ("a.kt-v4", "a"),
     ],
 )
 def test_every_format_has_the_name_of_the_session(name, stem):

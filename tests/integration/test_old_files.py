@@ -82,6 +82,10 @@ def test_old_files_are_listed_with_their_size_and_only_safe_ones_are_deleted(
     shutil.copytree(tmp_path / "twice.artifacts", f"{twice}.artifacts")
     store_whole(twice, version=2)
     upgrade(second)
+    ancient = save(tmp_path / "ancient.kt", "k.png")
+    ancient_now = upgrade(ancient)
+    with closing(SessionStore(ancient_now)) as store:
+        store.append_event("alice", "user_input", {"content": "since then"})
     away = save(tmp_path / "mirror" / "away.kohakutr")
     away_now = upgrade(away)
     held = save(tmp_path / "held.kohakutr")
@@ -100,7 +104,7 @@ def test_old_files_are_listed_with_their_size_and_only_safe_ones_are_deleted(
 
     listed = client.get(OLD).json()
     rows = {row["name"]: row for row in listed["items"]}
-    assert set(rows) == {"done", "twice", "away", "held", "hurt"}
+    assert set(rows) == {"done", "twice", "ancient", "away", "held", "hurt"}
     assert rows["done"]["title"] == "About done"
     drives = Path(f"{done}.drives")
     assert rows["done"]["bytes"] == on_disk(done, drives) + 6
@@ -121,7 +125,7 @@ def test_old_files_are_listed_with_their_size_and_only_safe_ones_are_deleted(
     kept = {one["name"]: one["reason"] for one in after["kept"]}
     assert kept == {"held": "in_use", "hurt": "damaged", "wrote": "changed"}
     assert {row["name"] for row in after["items"]} == {"held", "hurt"}
-    for gone in (done, drives, twice, second, away):
+    for gone in (done, drives, twice, second, ancient, away):
         assert not gone.exists()
     for stays in (done_now, Path(f"{done_now}.drives"), away_now, held, hurt, wrote):
         assert stays.is_file()
@@ -133,6 +137,10 @@ def test_old_files_are_listed_with_their_size_and_only_safe_ones_are_deleted(
         assert shown.content == b"cat", name
         told = client.get(f"/api/sessions/{name}/history/alice").json()
         assert any(event.get("content") == "hello" for event in told["events"])
+    told = client.get("/api/sessions/ancient/history/alice").json()
+    assert "since then" in [event.get("content") for event in told["events"]]
+    listing = client.get("/api/sessions").json()["sessions"]
+    assert [one["name"] for one in listing].count("ancient") == 1
     # Whoever kept the path of an old file still gets to the session.
     assert resolve_session(str(done)) == done_now
     assert resolve_session(str(away)) == away_now
