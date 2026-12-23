@@ -63,6 +63,10 @@ class TestResolveStorePath:
 # ── resume_into_engine dispatch ───────────────────────────────
 
 
+async def _run_here(work, *args):
+    return work(*args)
+
+
 async def _async_noop(*_a, **_k):
     return None
 
@@ -175,6 +179,8 @@ class TestResumeIntoEngine:
             ),
             update_status=lambda value: captured.setdefault("final_status", value),
             checkpoint=lambda: None,
+            meta={},
+            run=_run_here,
         )
 
         async def _resume_agent(
@@ -666,6 +672,8 @@ class TestResumeIntoEngine:
             set_conversation_open=lambda _value: None,
             update_status=lambda _value: None,
             checkpoint=lambda: None,
+            meta={},
+            run=_run_here,
         )
 
         async def _fake_resume(*a, **k):

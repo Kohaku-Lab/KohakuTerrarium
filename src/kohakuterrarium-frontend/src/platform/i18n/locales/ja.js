@@ -1446,7 +1446,7 @@ export default {
   "settings.desc.account": "アカウントとプロバイダーの使用量。",
   "settings.desc.sites": "このラボに接続しているマシン。",
   "settings.desc.software": "バージョン、更新、インストール情報、診断。",
-  "settings.desc.storage": "設定ファイルとデータの保存場所。",
+  "settings.desc.storage": "KohakuTerrarium がディスクに置いているもの。",
   "settings.nav.search": "設定を検索",
   "settings.nav.empty": "一致する設定はありません。",
   "settings.appearance.look": "外観",

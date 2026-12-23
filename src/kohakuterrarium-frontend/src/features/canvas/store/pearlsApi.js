@@ -59,9 +59,9 @@ export const pearlsAPI = {
   async saved(pearl) {
     return (await api.get(saved(pearl))).data
   },
-  /** Delete a pearl of any session; 409 while the machine that may still run it is away. */
+  /** Delete a pearl of any session; with `node_waits`, the machines in `node` do it once they are back. */
   async removeSaved(pearl) {
-    await api.delete(saved(pearl))
+    return (await api.delete(saved(pearl))).data
   },
   /** Tell the creature the script errors `[{message, line}]` of its page; `false` for an earlier version. */
   async failed(scope, pearlId, versionId, errors) {
