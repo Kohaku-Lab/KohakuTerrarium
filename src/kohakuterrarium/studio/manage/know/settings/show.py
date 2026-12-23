@@ -27,7 +27,8 @@ _HEAD = (
 )
 _SET_NOW = (
     "## In this KT now\n\nThe user sets these. Tell what of them answers the question, "
-    "with its link and the name the page has for it, in the user's language."
+    "with its link and the name the page has for it, in the user's language. A place "
+    "that has no link here is told in words."
 )
 _OTHERS = "The other settings of this KT belong to whoever runs it."
 

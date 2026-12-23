@@ -263,6 +263,12 @@ export default {
     "이 단축키를 사용할 수 없습니다. 다른 앱이 이미 사용 중일 수 있습니다.",
   "settings.desktop.trayTitle": "트레이에서 계속 실행",
   "settings.desktop.trayGem": "여기에 Gem이 살고 있어서, 이 설정을 꺼도 KT는 트레이에 남습니다.",
+  "settings.desktop.stayTitle": "여기에 Gem이 살고 있습니다",
+  "settings.desktop.stayHint":
+    "창을 닫아도 KT는 계속 실행됩니다. KT를 종료하면 다시 열 때까지 Gem을 포함한 모든 것이 멈춥니다.",
+  "settings.desktop.stayQuit": "KT 종료",
+  "settings.desktop.stayAsk":
+    "KT가 종료되고, 다시 KT를 열 때까지 여기의 Gem은 잠듭니다. 종료할까요?",
   "settings.desktop.trayHint":
     "창을 닫아도 종료하지 않고 숨겨지므로 크리처가 계속 동작합니다. 트레이 아이콘에 대기 중인 항목이 표시되며, 종료는 트레이 메뉴에서 합니다.",
   "settings.desktop.updateTitle": "앱 업데이트",
@@ -507,6 +513,8 @@ export default {
   "chat.file.noData": "이 파일에는 표시할 데이터가 없습니다.",
   "app.loading": "앱 불러오는 중…",
   "app.scriptError": "앱 오류: {error}",
+  "app.errorAtLine": "{line}번째 줄: {message}",
+  "app.errorTold": "크리처도 이 오류를 봅니다.",
   "app.dismiss": "닫기",
   "app.sent": "앱이 보냄: {name}",
   "app.openLinkTitle": "앱의 링크를 열까요?",
@@ -1361,6 +1369,8 @@ export default {
   "cluster.wizard.copyFailed": "클립보드를 사용할 수 없습니다. 명령을 직접 복사하세요.",
   "cluster.wizard.runHint":
     "워커에서 실행하세요. 워커는 자신의 ~/.kohakuterrarium을 유지하며 준비되면 연결합니다.",
+  "cluster.wizard.atLogin":
+    "그 컴퓨터에 로그인할 때마다 워커가 스스로 시작되게 하려면 같은 명령 끝에 --at-login on을 붙여 한 번 더 실행하세요(Windows, macOS). Linux에서는 kt service install --client를 사용하세요.",
 
   "common.back": "뒤로",
   "resumeImages.title": "이전 이미지를 사용할 수 없음",

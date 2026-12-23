@@ -49,6 +49,7 @@ from kohakuterrarium.terrarium.creature.host import (
     Creature,
     _safe_creature_id,
 )
+from kohakuterrarium.terrarium.graph.attendance import forget_attendance
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
 from kohakuterrarium.terrarium.resume.manifest import (
     resume_manifest_into_engine as _resume_manifest_into_engine,
@@ -639,6 +640,7 @@ async def _resume_terrarium_body(
     # startup trigger must see the restored channels + wires, not the
     # bare recipe topology.
     await _topo_snap.replay(engine, sid)
+    forget_attendance(engine.get_graph(sid))
 
     # Saved state, session, and topology are in — NOW the creatures may
     # start (startup triggers and inbound input see the restored

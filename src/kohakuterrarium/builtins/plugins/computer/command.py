@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from kohakuterrarium.computer.desks import kept_desks
+from kohakuterrarium.computer.desks import kept_desks, remove_desk
 from kohakuterrarium.computer.errors import ComputerError
 from kohakuterrarium.computer.places.protocol import DeskInfo
 from kohakuterrarium.modules.user_command.base import (
@@ -64,7 +64,7 @@ class ComputerCommand(BaseUserCommand):
         places = self._plugin.known()
         for desk in await kept_desks(places.values(), sizes=False):
             if desk.id == desk_id:
-                await places[desk.place].remove(desk_id)
+                await remove_desk(places[desk.place], desk_id)
                 return UserCommandResult(output=f"{desk_id} is deleted.")
         return UserCommandResult(error=f"There is no desktop {desk_id!r}.")
 

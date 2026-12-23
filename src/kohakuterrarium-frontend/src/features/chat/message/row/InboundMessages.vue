@@ -20,7 +20,7 @@
         <span class="i-carbon-network-3 w-2.5 h-2.5" />
         {{ t("cluster.chat.crossSiteBadge") }}
       </span>
-      <span v-if="waiting" class="text-warm-300 dark:text-warm-600 text-xs shrink-0">{{ t("chat.queued") }}</span>
+      <span v-if="waiting" class="text-warm-500 text-xs shrink-0">{{ t("chat.queued") }}</span>
       <span v-if="opens" class="i-carbon-chevron-down text-[10px] shrink-0 opacity-60 transition-transform" :class="{ 'rotate-180': open }" />
     </div>
     <div v-if="open" class="px-3 py-2 border-t text-xs text-warm-700 dark:text-warm-300 max-h-96 overflow-y-auto flex flex-col gap-1" :class="waiting ? 'border-amber/20' : 'border-iolite/10 dark:border-iolite/15'" data-testid="inbound-list">

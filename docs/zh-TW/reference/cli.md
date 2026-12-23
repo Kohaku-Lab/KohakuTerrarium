@@ -63,7 +63,7 @@ Positional：
 
 - `@package/...` 會解析到 `~/.kohakuterrarium/packages/<pkg>/...`，遇到 `.link` 指標會跟 (給 editable 安裝用)。
 - 除非有 `--no-session`，會在 `~/.kohakuterrarium/sessions/` 自動建一個 `.kohakutr` 工作階段。
-- 離開時會印 `kt resume <name>` 提示。
+- 離開時會印 `kt resume <name>` 提示。什麼都沒發生的工作階段不會保留，也就沒有提示。
 - 在 Rich CLI 模式下，Ctrl+C 會中斷目前 turn；閒置時按兩次 Ctrl+C（或 Ctrl+D / `/exit`）會乾淨退出。
 
 執行一個任務後結束（`--task` / `--task-file`）：
@@ -200,7 +200,7 @@ kt setup --check [--json]
 - `--if-needed`：KT 已經設定過或用過時，什麼都不做。
 - `--json`：以 JSON 印出結果。
 - `--forget NAME`：不再使用另一個程式的登入。
-- `--lang`：`en`、`zh-TW` 或 `zh-CN`。預設為系統語言。
+- `--lang`：`en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。預設為系統語言。
 
 儲存之前，KT 會送一個簡短的請求給模型；沒有得到回答，就什麼都不改。結束代碼：`0` 已接上，`1` 失敗或離開，`2` 缺少資訊。
 
@@ -683,7 +683,11 @@ kt web [flags]
 
 ```
 kt app [--port 8001] [--log-level ...]
+kt app --quit
 ```
+
+- 裡面住著 Gem 時，關閉視窗後 KT 會繼續執行；下一次 `kt app` 會打開它的視窗。見[指南](../guides/desktop-app.md#kt-app-與-gem)。
+- `--quit`：結束沒有視窗的 KT。視窗還開著時不做任何事，並以 1 結束；請在視窗裡結束。
 
 ### `kt serve`
 
@@ -807,8 +811,9 @@ kt lab-client --host <ws-url> --token <token> --name <worker> [flags]
 | `--session-dir` | path | `<home-dir>/sessions` | 工作階段檔的位置。 |
 | `--heartbeat-interval` | 秒 | `5.0` | 心跳間隔。 |
 | `--log-level` | 同 `kt run` | | |
+| `--at-login` | `on`、`off` 或 `status` |（無）| 每次登入時自己啟動這個 worker（Windows、macOS）；`status` 說明目前狀態，不給值也一樣。見 [Laboratory](../guides/laboratory.md#登入時啟動-worker)。 |
 
-`kt lab-client` 也能從 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME` 取得 host、token 與名稱；`kt client` 則必須用旗標給。
+host、token 與名稱也能來自 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME`，或設定目錄裡的 `client.yaml`。
 
 ### `kt service`
 
@@ -875,7 +880,7 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-移除安裝器放置的指令、它們在 PATH 裡的項目與執行環境。
+移除安裝器放置的指令、它們在 PATH 裡的項目、worker 的登入啟動項目與執行環境。
 
 ```
 kt self-uninstall [--purge] [-y|--yes]

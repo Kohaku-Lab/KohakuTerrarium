@@ -17,8 +17,11 @@ These rules are how we earn the right to claim "covered."
 """
 
 import asyncio
+import atexit
 import ipaddress
+import logging
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -50,6 +53,16 @@ os.environ.setdefault("KT_TEST_REAL_HOME", str(Path.home()))
 _SESSION_HOME = Path(tempfile.mkdtemp(prefix="kt-test-session-home-"))
 for _name in ("HOME", "USERPROFILE"):
     os.environ[_name] = str(_SESSION_HOME)
+
+
+def _remove_session_folders() -> None:
+    logging.shutdown()  # Windows deletes no open log file.
+    for folder in (_SESSION_CONFIG_DIR, _SESSION_HOME):
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+atexit.register(_remove_session_folders)
+
 # Colours are compared exactly, so the emulated terminal has all of them everywhere.
 os.environ["COLORTERM"] = "truecolor"
 # LiteLLM reads its bundled cost map instead of retrying a blocked download.
@@ -82,10 +95,12 @@ from kohakuterrarium.testing.llm_seam import (  # noqa: E402
     forbid_real_providers,
     install_llm_seam,
 )
+from kohakuterrarium.cli.at_login import entries as login_entries  # noqa: E402
 from kohakuterrarium.utils import user_path  # noqa: E402
 from kohakuterrarium.utils.process_job import join_own_job  # noqa: E402
 from tests.helpers import resume_shadow, windows_runs  # noqa: E402
 from tests.helpers.browser_site import enforce_browser  # noqa: E402
+from tests.helpers.fake_winreg import FakeWinreg  # noqa: E402
 
 if sys.platform == "win32":
     # A test that is killed or over its time limit runs no cleanup; the servers it
@@ -425,6 +440,14 @@ def _no_real_user_path(monkeypatch):
     monkeypatch.setattr(
         user_path, "_write_registry_path", lambda new: value.__setitem__(0, new)
     )
+
+
+@pytest.fixture(autouse=True)
+def login_registry(monkeypatch):
+    """What starts at the login of whoever runs the tests is neither read nor written."""
+    fake = FakeWinreg()
+    monkeypatch.setattr(login_entries, "winreg", fake)
+    return fake
 
 
 @pytest.fixture(autouse=True)

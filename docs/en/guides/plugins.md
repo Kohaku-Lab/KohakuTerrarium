@@ -127,6 +127,10 @@ should survive session resume. New writes are private to the creature name and
 plugin name, even when several creatures share one session store. Without an
 attached store, reads return `None` and writes are no-ops.
 
+A fork of the session gets a copy of this state. A key that starts with
+`not-in-forks:` stays with the original, for state that names something which
+exists once.
+
 Older sessions used one record per plugin and key for the whole store. If no
 creature-scoped record exists, reads still return that legacy value. New writes
 leave the legacy record unchanged; an explicitly saved `None` also overrides

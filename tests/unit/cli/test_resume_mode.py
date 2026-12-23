@@ -29,6 +29,7 @@ from kohakuterrarium.cli import resume as resume_mod
 from kohakuterrarium.terrarium.engine import engine as engine_mod
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.identity.drive_settings.settings import save_settings
+from kohakuterrarium.studio.node.attach.kept_inputs import KeptInput
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -38,6 +39,9 @@ class _FakeEngine:
     def __init__(self):
         self._topology = types.SimpleNamespace(graphs={"g1": object()})
         self._session_stores = {"g1": _FakeStore("attached")}
+
+    def get_graph(self, graph_id):
+        return types.SimpleNamespace(creature_ids=set())
 
     async def __aenter__(self):
         return self
@@ -94,6 +98,9 @@ class TestResumeRunRouting:
                 start=True,
             )
             assert (await creature.run("saved question")).text == "saved reply"
+            kept = KeptInput(creature, "p1")
+            kept.entry = {"content": "typed, not sent"}
+            await kept.leave_unsent()
 
         save_settings(
             {
@@ -112,6 +119,9 @@ class TestResumeRunRouting:
                     "generic"
                 ]
             worker = engine.get_creature(focus)
+            await asyncio.sleep(0)
+            (unsent,) = worker.agent.waiting_events
+            assert unsent["unsent"] and unsent["preview"] == "typed, not sent"
             assert (await worker.run("next question")).text == "resumed reply"
             observed.append(store.get_events("worker"))
 

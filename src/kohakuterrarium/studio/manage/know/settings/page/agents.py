@@ -31,7 +31,10 @@ def _images(here: Here) -> str:
 
 
 def _spawn(here: Here) -> str:
-    return f"by generation: {spawn.load_settings().in_words}"
+    chosen = spawn.load_settings()
+    if isinstance(chosen.first, str):
+        return chosen.in_words
+    return f"{chosen.in_words} (the last number holds for each further generation)"
 
 
 def _process(here: Here) -> str:
@@ -114,7 +117,8 @@ ENTRIES = (
     setting(
         "runtime",
         "spawn",
-        "How many creatures a creature may have below it, by generation.",
+        "How many living creatures may be below one that a creature started. One the user "
+        "adds has no limit.",
         _spawn,
         "terrariums",
         words=("team", "limit"),

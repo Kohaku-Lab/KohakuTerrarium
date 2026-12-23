@@ -52,6 +52,10 @@ Say what you want to keep or use:
 The canvas opens by itself for the first pearl of a session when the space beside the chat is free.
 After that you open it, and each new version has a card in the chat.
 
+You need not wait until it is finished. While the creature writes, the canvas shows a document as it
+reads and a page or code as its text; a page is drawn when it is complete. **Watch**, beside **Writing for
+the canvas…** in the chat, opens it. If you stop the creature, nothing is kept of what it had not finished.
+
 ## Look at it
 
 The line at the top of the canvas holds:
@@ -68,6 +72,9 @@ The line at the top of the canvas holds:
 A page cannot reach the internet on its own, your files or the rest of KT. It loads scripts, styles and
 fonts from a [list of known hosts](chat-widgets.md#sandbox-and-network). What you do in it can reach the
 creature as a message, only after you click in the page.
+
+When a page does not work, a line above it says so; click it for the errors. You need not copy them: the
+creature reads them with your next message.
 
 ## Versions
 

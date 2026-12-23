@@ -10,6 +10,8 @@ tags:
 # Use from outside
 
 This page is for using your KT on a phone, a tablet or another computer, and for ending that again.
+The creatures stay on this computer; to let them run on a second one too, see
+[Laboratory](laboratory.md).
 
 A switch at the computer opens an address for other devices. You scan a QR code with the
 phone, compare a number, and allow the phone. No password is involved.

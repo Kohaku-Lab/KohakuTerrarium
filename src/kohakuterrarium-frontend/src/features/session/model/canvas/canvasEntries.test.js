@@ -26,6 +26,26 @@ describe("canvasEntries", () => {
     ui: { renderer: "kt.ui", spec: {} },
   }
   const widget = (id) => messages[id] || null
+  it("lists what is being written first, named after the pearl it changes", () => {
+    const draft = (more) => ({ pearl: "", kind: "", title: "", text: "x", ...more })
+    const old = { ...pearl("w1", 5), creature: "a", kind: "doc", title: "Plan" }
+    const entries = canvasEntries({
+      drafts: [
+        { creature: "a", draft: draft({ pearl: "w1" }) },
+        { creature: "b", draft: draft({ kind: "page" }) },
+        { creature: "c", draft: draft({ kind: "code", title: "a.py" }) },
+      ],
+      pearls: [old],
+      untitled: "Untitled",
+    })
+    expect(entries.map((one) => [one.key, one.name, one.draft?.kind])).toEqual([
+      ["draft:a", "Plan", "doc"],
+      ["draft:b", "Untitled", "page"],
+      ["draft:c", "a.py", "code"],
+      ["pearl:a:w1", "Plan", undefined],
+    ])
+  })
+
   const keys = (options) => canvasEntries(options).map((entry) => entry.key)
 
   it("lists pearls newest first, then only what has no record", () => {

@@ -127,11 +127,8 @@ const toggle = (id) => emit("select", props.selected === id ? null : id)
   stroke-dasharray: 6 4;
 }
 .kt-graph-map__wire {
-  stroke: var(--kt-color-sapphire);
+  stroke: var(--kg-mark-sapphire);
   stroke-width: 2;
-}
-.dark .kt-graph-map__wire {
-  stroke: #6f9be6;
 }
 .kt-graph-map__channel .is-full {
   fill: var(--kt-color-aquamarine);
@@ -148,11 +145,8 @@ const toggle = (id) => emit("select", props.selected === id ? null : id)
   stroke: none;
 }
 .kt-graph-map__wire :is(.is-head, .is-full) {
-  fill: var(--kt-color-sapphire);
+  fill: var(--kg-mark-sapphire);
   stroke: none;
-}
-.dark .kt-graph-map__wire :is(.is-head, .is-full) {
-  fill: #6f9be6;
 }
 .kt-graph-map {
   --kt-graph-map-ground: #fff;

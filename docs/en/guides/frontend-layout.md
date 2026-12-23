@@ -62,6 +62,11 @@ its own.
 The same pages in a shell made for touch: one page at a time, a strip of creatures above the composer,
 and a header with a way back.
 
+History lists every saved session under the day it was last active. A tap opens the chat of a running
+session, and any other one for reading, with **Resume** below it. The three dots hold everything else.
+Order, project and the machine to resume on are behind the button beside the search line; pulling the
+list down reads it again.
+
 ## Keyboard shortcuts
 
 | Shortcut | Action |

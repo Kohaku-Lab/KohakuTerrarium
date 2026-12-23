@@ -31,7 +31,7 @@ Path-form ``add_creature`` accepts worker-side absolute paths and package
 references. Local files must be deployed before passing their remote path.
 """
 
-from dataclasses import is_dataclass
+from dataclasses import astuple, is_dataclass
 from pathlib import Path
 from typing import Any
 
@@ -69,6 +69,7 @@ from kohakuterrarium.terrarium.events import (
 )
 from kohakuterrarium.terrarium.service.service import CreatureInfo
 from kohakuterrarium.terrarium.graph.topology import (
+    Attendance,
     ChannelInfo,
     GraphTopology,
     TopologyDelta,
@@ -161,6 +162,7 @@ def pack_channel_info(c: ChannelInfo) -> dict[str, Any]:
         "direct": c.direct,
         "creator": c.creator,
         "closed": c.closed,
+        "attendance": c.attendance and [list(astuple(one)) for one in c.attendance],
     }
 
 
@@ -171,6 +173,8 @@ def unpack_channel_info(d: dict[str, Any]) -> ChannelInfo:
         direct=bool(d.get("direct", False)),
         creator=d.get("creator"),
         closed=bool(d.get("closed", False)),
+        attendance=d.get("attendance")
+        and tuple(Attendance(*line) for line in d["attendance"]),
     )
 
 

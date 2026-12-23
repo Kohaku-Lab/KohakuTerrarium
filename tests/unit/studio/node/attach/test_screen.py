@@ -29,7 +29,10 @@ async def engine(place, tmp_path):
     await plugin.on_load(
         SimpleNamespace(
             session_store=None,
-            creature=SimpleNamespace(name="alice", working_dir=tmp_path),
+            agent_name="alice",
+            get_state={}.get,
+            set_state=lambda key, value: None,
+            creature=SimpleNamespace(called="alice", working_dir=tmp_path),
             model_identity=SimpleNamespace(model=""),
             environment=None,
         )

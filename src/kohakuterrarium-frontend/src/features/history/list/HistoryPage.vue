@@ -1,8 +1,8 @@
 <template>
   <div class="history-page kt-tap kt-v2 kt-v2-canvas h-full overflow-y-auto" data-test="history">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-col gap-3">
-      <header v-if="!isCompact || cluster.showPickers" class="flex items-center gap-3 flex-wrap">
-        <h1 v-if="!isCompact" class="text-lg font-semibold text-warm-800 dark:text-warm-100">{{ t("lab.history.title") }}</h1>
+      <header class="flex items-center gap-3 flex-wrap">
+        <h1 class="text-lg font-semibold text-warm-800 dark:text-warm-100">{{ t("lab.history.title") }}</h1>
         <span v-if="total" class="text-xs font-mono text-warm-500">{{ total }}</span>
         <span class="flex-1" />
         <label v-if="cluster.showPickers" class="flex items-center gap-2 text-xs text-warm-500">
@@ -12,7 +12,7 @@
             <el-option v-for="s in cluster.sites" :key="s.nodeId" :value="s.nodeId" :label="s.isHost ? t('cluster.site.host') : s.nodeId" />
           </el-select>
         </label>
-        <button v-if="!isCompact" type="button" :class="GHOST" :disabled="loading" :title="t('lab.history.refresh')" data-test="history-refresh" @click="fetchSessions(true)"><span class="i-carbon-renew" :class="loading ? 'animate-spin' : ''" /></button>
+        <button type="button" :class="GHOST" :disabled="loading" :title="t('lab.history.refresh')" data-test="history-refresh" @click="fetchSessions(true)"><span class="i-carbon-renew" :class="loading ? 'animate-spin' : ''" /></button>
       </header>
 
       <div class="flex items-center gap-2 flex-wrap">
@@ -31,7 +31,6 @@
         <button type="button" :class="[GHOST, grouped ? '!border-iolite text-iolite' : '']" :aria-pressed="grouped" data-test="history-group" @click="grouped = !grouped">
           <span class="i-carbon-folders" /><span class="history-word">{{ t("lab.history.groupByProject") }}</span>
         </button>
-        <button v-if="isCompact" type="button" :class="GHOST" :disabled="loading" :title="t('lab.history.refresh')" data-test="history-refresh" @click="fetchSessions(true)"><span class="i-carbon-renew" :class="loading ? 'animate-spin' : ''" /></button>
       </div>
 
       <div v-if="error" class="kt-v2-card p-6 text-center flex flex-col items-center gap-2" role="alert">
@@ -61,7 +60,7 @@
                 <span class="history-label text-[13px] font-medium text-warm-800 dark:text-warm-100" :title="r.label" data-test="history-label">{{ r.label }}</span>
                 <span v-if="r.status" class="shrink-0 text-[10px] px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[r.status]" :title="r.status === 'running' ? '' : t(`lab.history.status.${r.status}Hint`)" :data-test="`history-status-${r.status}`"><span class="w-1.5 h-1.5 rounded-full bg-current" />{{ t(`lab.history.status.${r.status}`) }}</span>
                 <span v-if="r.gemId" class="shrink-0 text-[10px] px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" data-test="history-gem">Gem</span>
-                <span v-if="r.startedBy" class="shrink-0 max-w-40 truncate text-[10px] px-1.5 rounded bg-taaffeite/10 text-taaffeite dark:text-taaffeite-light" data-test="history-started-by">{{ t("symbionts.startedBy", { name: r.startedBy }) }}</span>
+                <span v-if="r.startedBy" class="shrink-0 max-w-40 truncate text-[10px] px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" data-test="history-started-by">{{ t("symbionts.startedBy", { name: r.startedBy }) }}</span>
                 <span v-if="r.labelFrom !== 'recipe' && r.recipe" class="history-recipe kt-v2-edge max-w-40 truncate text-[10px] px-1.5 rounded border font-mono text-warm-500" :title="r.recipe">{{ r.recipe }}</span>
                 <KeptFromChip v-if="r.keptFrom" :machine="r.keptFrom" />
                 <span v-else-if="r.forkedFrom" class="shrink-0 text-[10px] px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" :title="r.forkedFrom">{{ t("lab.history.fork") }}</span>
@@ -84,11 +83,11 @@
             </div>
             <span class="history-when text-[11px] text-warm-500 tabular-nums" data-test="history-when" :title="r.lastActive">{{ whenLabel(r.lastActive, t) }}</span>
             <div class="history-actions flex items-center gap-1.5">
-              <button type="button" :class="GHOST" data-test="history-view" @click="view(r)">
+              <button type="button" :class="GHOST" data-test="history-view" @click="act('view', r)">
                 <span class="i-carbon-view" /><span class="history-word">{{ t("common.view") }}</span>
               </button>
-              <button type="button" class="h-8 px-3 rounded-lg text-xs bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 flex items-center justify-center gap-1.5" :disabled="!!resuming" data-test="history-resume" @click="resume(r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
-              <el-dropdown trigger="click" @command="(cmd) => onMore(cmd, r)">
+              <button type="button" class="h-8 px-3 rounded-lg text-xs bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 flex items-center justify-center gap-1.5" :disabled="!!resuming" data-test="history-resume" @click="act('resume', r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
+              <el-dropdown trigger="click" @command="(command) => act(command, r)">
                 <button type="button" :class="GHOST" :title="t('common.more')" data-test="history-more"><span class="i-carbon-overflow-menu-horizontal" /></button>
                 <template #dropdown>
                   <el-dropdown-menu>
@@ -116,33 +115,25 @@
         <button type="button" :class="GHOST" :disabled="loading || offset + PAGE >= total" data-test="history-next" @click="page(1)">{{ t("sessions.next") }}<span class="i-carbon-chevron-right" /></button>
       </footer>
     </div>
-    <BuildEmbeddingsModal v-if="buildTarget" v-model="buildOpen" :session-name="buildTarget.key" :rebuild="buildRebuild" @completed="fetchSessions(true)" />
+    <BuildEmbeddingsModal v-if="embeddings.row" v-model="embeddings.open" :session-name="embeddings.row.key" :rebuild="embeddings.rebuild" @completed="fetchSessions(true)" />
   </div>
 </template>
 
 <script setup>
-import { resumeLabel } from "@/platform/api/resumeProgress"
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
-import { ElMessage } from "element-plus"
+import { computed, ref } from "vue"
 
 import BuildEmbeddingsModal from "@/features/history/viewer/modals/BuildEmbeddingsModal.vue"
-import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"
-import { deleteSession } from "@/features/history/list/deletion/deleteSession"
-import { groupByProject, historyRow, resumeNode, whenLabel } from "@/features/history/list/historyRows"
-import { editSummary, regenerateSummary, renameSession } from "@/features/history/list/sessionLabelActions"
-import { useDensity } from "@/platform/device/useDensity"
-import { useClusterStore } from "@/features/cluster/store/cluster"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useInstancesStore } from "@/features/shell/store/instances"
-import { NO_PROJECT, useProjectsStore } from "@/features/shell/store/projects"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { sessionAPI } from "@/platform/api/api"
+import { groupByProject, whenLabel } from "@/features/history/list/historyRows"
+import { PAGE, SORTS, useSavedSessions } from "@/features/history/list/useSavedSessions"
+import { NO_PROJECT } from "@/features/shell/store/projects"
+import { resumeLabel } from "@/platform/api/resumeProgress"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * Every saved session: search, sort, then view its
+ * Every saved session on the desktop: search, sort, then view its
  * history or resume it (on the machine it last ran on unless another is
  * picked), or open it when it runs already. Each row shows the name, status, one-line summary and shape; its
  * chevron quotes the latest exchanges. Also renames, edits or regenerates the
@@ -151,154 +142,23 @@ import { useI18n } from "@/platform/i18n/i18n"
  * filtered and a reload keeps both.
  */
 const props = defineProps({ tab: { type: Object, default: null } })
-const PAGE = 30
 const GHOST = "kt-v2-edge kt-v2-panel h-8 px-2.5 rounded-lg border text-xs text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center justify-center gap-1.5 disabled:opacity-50"
 const STATUS_CHIP = {
   running: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
-  crashed: "bg-coral/10 text-coral",
+  crashed: "bg-coral/10 text-coral-shadow dark:text-coral-light",
   shutdown: "bg-amber/10 text-amber-shadow dark:text-amber-light",
   away: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
 }
-const SORTS = [
-  { value: "last_active", label: "lab.history.recent" },
-  { value: "created_at", label: "lab.history.created" },
-]
 
 const { t } = useI18n()
-const { awaySentence, onReturn } = useMachineTexts()
-const { isCompact } = useDensity()
-const tabs = useTabsStore()
-const instances = useInstancesStore()
-const conversations = useConversationsStore()
 const cluster = useClusterStore()
-const projects = useProjectsStore()
+const { rows, total, offset, loading, error, search, sort, project, projectOptions, grouped, resumeOn, resuming, embeddings, filtered, fetchSessions, page, takeoverOf, act } = useSavedSessions(() => props.tab)
 
-const sessions = ref([])
-const total = ref(0)
-const offset = ref(0)
-const loading = ref(false)
-const error = ref("")
-const search = ref("")
-const sort = ref("last_active")
-const resumeOn = ref("")
-const project = ref(props.tab?.project || "")
-const grouped = ref(Boolean(props.tab?.groupByProject))
-const resuming = ref("")
-const buildTarget = ref(null)
-const buildOpen = ref(false)
-const buildRebuild = ref(false)
 const expanded = ref(new Set())
-let generation = 0
-let searchTimer = null
-
-const rows = computed(() => sessions.value.map((s) => ({ ...historyRow(s), live: conversations.liveBySavedName.get(s.name) || null })))
-const filtered = computed(() => !!search.value.trim())
 const entries = computed(() => {
   if (!grouped.value) return rows.value.map((row) => ({ key: row.key, row }))
   return groupByProject(rows.value).flatMap((head) => [{ key: `head:${head.id}`, head }, ...head.rows.map((row) => ({ key: row.key, row }))])
 })
-const projectOptions = computed(() => {
-  const list = projects.projects.map((p) => ({ id: p.id, name: p.name || p.path }))
-  const current = project.value
-  if (current && current !== NO_PROJECT && !list.some((p) => p.id === current)) {
-    const named = rows.value.find((r) => r.projectId === current)
-    list.push({ id: current, name: named?.projectName || current })
-  }
-  return list
-})
-const byKey = computed(() => new Map(sessions.value.map((s) => [s.name, s])))
-
-/** What resuming this row on the picked machine means while its own is away, or "". */
-function takeoverOf(r) {
-  const machine = cluster.awayOf(r.key, r.status === "away" ? r.node : "")
-  if (!machine || !resumeOn.value || resumeOn.value === machine.nodeId) return ""
-  return `${awaySentence(machine)} ${onReturn(machine)}`
-}
-
-async function fetchSessions(refresh = false) {
-  const mine = ++generation
-  clearTimeout(searchTimer)
-  loading.value = true
-  error.value = ""
-  try {
-    const filter = project.value ? { project: project.value } : {}
-    const data = await sessionAPI.list({ limit: PAGE, offset: offset.value, search: search.value.trim(), refresh, sort: sort.value, ...filter })
-    if (mine !== generation) return
-    sessions.value = data?.sessions || []
-    total.value = data?.total || 0
-    // A session that came back with its machine can be running before the open list knows.
-    if (rows.value.some((row) => row.status === "running" && !row.live)) conversations.fetchAll()
-  } catch (err) {
-    if (mine === generation) error.value = err?.response?.data?.detail || err?.message || String(err)
-  } finally {
-    if (mine === generation) loading.value = false
-  }
-}
-
-// Typing waits for a pause; a sort change reloads at once. Either way older replies are dropped.
-watch(search, () => {
-  generation++
-  clearTimeout(searchTimer)
-  offset.value = 0
-  loading.value = true
-  searchTimer = setTimeout(() => fetchSessions(), 300)
-})
-watch(sort, () => {
-  offset.value = 0
-  fetchSessions()
-})
-watch(project, (value) => {
-  offset.value = 0
-  if (props.tab?.id) tabs.setHistoryView(props.tab.id, { project: value })
-  fetchSessions()
-})
-watch(
-  () => cluster.awayKey,
-  () => fetchSessions(true),
-)
-watch(grouped, (value) => {
-  if (props.tab?.id) tabs.setHistoryView(props.tab.id, { groupByProject: value })
-})
-watch(
-  () => props.tab?.projectRequest,
-  () => {
-    if (typeof props.tab?.project === "string") project.value = props.tab.project
-  },
-)
-
-function page(delta) {
-  offset.value = Math.max(0, offset.value + delta * PAGE)
-  fetchSessions()
-}
-
-function view(r) {
-  tabs.openTab({ kind: "session-viewer", id: `session:${r.key}`, name: r.key, config_name: r.label })
-}
-
-async function resume(r, attachMode = "chat") {
-  if (resuming.value) return
-  resuming.value = r.key
-  try {
-    if (r.live) {
-      await conversations.openSurface(r.live, "chat")
-      if (attachMode === "both") await conversations.openSurface(r.live, "inspector")
-      return
-    }
-    const id = await tabs.createSession({ kind: "resume", sessionName: r.key, attachMode, onNode: resumeNode(byKey.value.get(r.key), resumeOn.value) })
-    if (id) {
-      await instances.fetchAll()
-      ElMessage.success(t("sessions.resumed", { name: r.label }))
-    }
-  } catch (err) {
-    ElMessage.error(t("sessions.resumeFailed", { message: err?.response?.data?.detail || err?.message || String(err) }))
-  } finally {
-    resuming.value = ""
-  }
-}
-
-async function remove(r) {
-  if (await deleteSession(t, r.key, r.label)) await fetchSessions(true)
-}
 
 function toggle(key) {
   const next = new Set(expanded.value)
@@ -306,32 +166,6 @@ function toggle(key) {
   else next.add(key)
   expanded.value = next
 }
-
-async function relabel(action) {
-  if (await action) await fetchSessions(true)
-}
-
-function onMore(cmd, r) {
-  if (cmd === "resumeInspector") resume(r, "both")
-  else if (cmd === "delete") remove(r)
-  else if (cmd === "rename") relabel(renameSession(t, r.key, r.labelFrom === "title" ? r.label : ""))
-  else if (cmd === "editSummary") relabel(editSummary(t, r.key, r.summaryText))
-  else if (cmd === "regenerate") relabel(regenerateSummary(t, r.key))
-  else {
-    buildTarget.value = r
-    buildRebuild.value = cmd === "rebuildEmbeddings"
-    buildOpen.value = true
-  }
-}
-
-onMounted(() => {
-  fetchSessions()
-  if (!projects.loaded) void projects.load()
-})
-onBeforeUnmount(() => {
-  generation++
-  clearTimeout(searchTimer)
-})
 </script>
 
 <style scoped>

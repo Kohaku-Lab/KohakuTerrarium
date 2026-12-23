@@ -93,6 +93,29 @@ describe("a message of a channel", () => {
     expect(said.find("button").exists()).toBe(false)
   })
 
+  it("tells under it who left and joined, and names the sender anew after that", async () => {
+    const first = row("m1", "ann", "one")
+    const next = row("m2", "ann", "two", { timestamp: "2026-12-23T12:01:00" })
+    const mounted = show(first, { rows: [first, next] })
+    const { wrapper, instance, settle } = mounted
+    expect(has(wrapper, "room-coming")).toBe(false)
+    const ts = Date.parse(first.timestamp) / 1000 + 5
+    const attendance = [
+      { creature_id: "cy_1", name: "cy", ts, joined: false },
+      { creature_id: "bob_1", name: "bob", ts, joined: true },
+    ]
+    instance.value.channels = [{ name: "tasks", attendance }]
+    await settle()
+    const lines = wrapper.findAll("[data-test=room-coming]").map((line) => line.text())
+    expect(lines).toEqual(["cy left", "bob joined"])
+
+    const second = show(next, { prev: first, rows: [first, next] })
+    expect(has(second.wrapper, "room-sender")).toBe(false)
+    second.instance.value.channels = [{ name: "tasks", attendance }]
+    await second.settle()
+    expect(has(second.wrapper, "room-sender")).toBe(true)
+  })
+
   it("only shows what was written where there is no room", async () => {
     const quote = { sender: "human", sender_id: "", text: "Who?" }
     const message = row("m2", "ann", "I **do**", { replyTo: "m1", quote })

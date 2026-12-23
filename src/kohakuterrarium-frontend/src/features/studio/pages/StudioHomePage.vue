@@ -32,7 +32,7 @@
         <p class="text-[11px] text-warm-500 dark:text-warm-500">
           {{ t("studio.home.hint") }}
         </p>
-        <div v-if="error" class="mt-3 px-3 py-2 rounded bg-coral/10 text-coral text-xs border border-coral/20">{{ t("studio.home.errorOpen") }} {{ error }}</div>
+        <div v-if="error" class="mt-3 px-3 py-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light text-xs border border-coral/20">{{ t("studio.home.errorOpen") }} {{ error }}</div>
       </div>
 
       <!-- Recent -->

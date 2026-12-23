@@ -57,11 +57,16 @@ import { conflictCodeText, translate } from "@/platform/i18n/i18n"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
 import { ensureBuiltinWidgetRenderers } from "@/features/chat/widgets/builtin"
-import { legacyKindOf, widgetFromMessage } from "@/features/chat/widgets/widgetModel"
+import {
+  isOpenQuestion,
+  legacyKindOf,
+  widgetFromMessage,
+} from "@/features/chat/widgets/widgetModel"
 import { helloRenderers, watchHelloRenderers } from "@/ext/kinds/widgets"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 import { asShown, isRestartNote, RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { syncQueuedMessages } from "@/features/chat/store/inbound/waitingEvents"
+import { nextToolDraft } from "@/features/chat/tools/toolDraft"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
@@ -331,7 +336,9 @@ function _rememberSentInput(store, id) {
 function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
   const reason = close.reason || ""
   if (message.role === "ui_event") {
-    if (message.replied) return
+    const unanswered = reason === "timeout" || reason === "cancelled"
+    if (message.replied && (recorded || !unanswered)) return
+    if (unanswered) _takeBackAnswer(message)
     if (reason === "timeout") {
       message.timedOut = true
       return
@@ -351,6 +358,19 @@ function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
   message.closed = true
   message.closeReason = reason
   message.awaiting = false
+}
+
+/** Nobody got the answer that ``message`` shows as given. */
+function _takeBackAnswer(message) {
+  message.replied = false
+  message.repliedActionId = ""
+  message.repliedValues = null
+}
+
+/** The server knows of nobody who waits for the answer to ``message``. */
+function _answeredTooLate(message) {
+  _takeBackAnswer(message)
+  if (isOpenQuestion(message)) message.cancelled = true
 }
 
 /** Replay one recorded widget row onto its message. */
@@ -1166,6 +1186,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   const pendingJobs = {}
   const interactiveMessages = new Map()
   const widgetMessages = new Map()
+  // Closes that stand before the row of a widget: a new branch repeats that row.
+  const earlyCloses = new Map()
 
   // Positional ids ("h_" + result.length) shift whenever an earlier
   // event is hidden (compact_replace ranges, branch filtering), which
@@ -1623,14 +1645,17 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       addHistoryKey(message, evt)
       result.push(message)
       widgetMessages.set(message.eventId, message)
+      const close = earlyCloses.get(message.eventId)
+      if (close) _applyWidgetRow(message, "widget_close", close)
     } else if (
       t === "widget_update" ||
       t === "widget_state" ||
       t === "widget_message" ||
       t === "widget_close"
     ) {
-      const target = widgetMessages.get(evt.widget_id)
+      const target = widgetMessages.get(evt.widget_id) || interactiveMessages.get(evt.widget_id)
       if (target) _applyWidgetRow(target, t, evt)
+      else if (t === "widget_close") earlyCloses.set(evt.widget_id, evt)
     } else if (t === "pearl_version") {
       if (!evt.version_id) continue
       const message = _pearlMessage(evt)
@@ -2426,6 +2451,8 @@ const _chatStoreOptions = {
     processingByTab: {},
     modelRecoveryByTab: {},
     toolArgsProgressByTab: {},
+    // Tab -> what a tool call writes for the user to see, see `tools/toolDraft.js`.
+    toolDraftByTab: {},
     /** @type {Object<string, {prompt: number, completion: number, total: number, cached: number}>} Per-source token usage */
     tokenUsage: {},
     /**
@@ -2929,6 +2956,7 @@ const _chatStoreOptions = {
       this.processingByTab = {}
       this.modelRecoveryByTab = {}
       this.toolArgsProgressByTab = {}
+      this.toolDraftByTab = {}
       this._branchResyncPendingByTab = {}
       this._streamingBranchByTab = {}
       this._pendingBranchPathByTab = {}
@@ -3550,6 +3578,7 @@ const _chatStoreOptions = {
         // The follow-up marker only describes frames on this connection.
         this._queuedFollowUpByTab = {}
         this.toolArgsProgressByTab = {}
+        this.toolDraftByTab = {}
         this._releaseBranchOperations()
         if (event?.reason === "node lost") this._notifyWorkerDisconnect()
         if (!autoReconnect) {
@@ -3878,6 +3907,7 @@ const _chatStoreOptions = {
         }
         return
       }
+      if (source) this._updateToolDraft(source, data)
       if (source) this._updateModelRecovery(source, data)
       if (data.type === "model_recovery") return
       if (data.type === "tool_args_progress") {
@@ -4148,12 +4178,7 @@ const _chatStoreOptions = {
         }
         return
       }
-      // status === "unknown": agent already moved on (timeout,
-      // resume, etc.). Don't flag superseded — the user's reply was
-      // just too late, surface as timed out.
-      if (data.status === "unknown" && !target.replied) {
-        target.timedOut = true
-      }
+      if (data.status === "unknown") _answeredTooLate(target)
     },
 
     _findWidgetMessage(tab, eventId) {
@@ -4261,8 +4286,7 @@ const _chatStoreOptions = {
           if (!target.replied) target.superseded = true
           break
         case "unknown":
-          target.replied = false
-          target.timedOut = true
+          _answeredTooLate(target)
           break
         case "dropped":
         case "rate_limited":
@@ -5296,6 +5320,24 @@ const _chatStoreOptions = {
     toolArgsProgressForTab(tab) {
       const state = this.toolArgsProgressByTab[tab]
       return state && this._frameMatchesViewedBranch(tab, state) ? state : null
+    },
+
+    _updateToolDraft(tab, frame) {
+      const before = this.toolDraftByTab[tab] || null
+      const next = nextToolDraft(before, frame)
+      if (next) {
+        if (next !== before) this.toolDraftByTab[tab] = next
+      } else if (before) delete this.toolDraftByTab[tab]
+    },
+
+    /** The draft of the tool call being written in ``tab``, or null. */
+    toolDraftForTab(tab) {
+      const draft = this.toolDraftByTab[tab]
+      return draft && this._frameMatchesViewedBranch(tab, draft) ? draft : null
+    },
+
+    dropToolDraft(tab) {
+      delete this.toolDraftByTab[tab]
     },
 
     modelRecoveryForTab(tab) {
@@ -7247,6 +7289,7 @@ const _chatStoreOptions = {
       this.eventsByTab = {}
       this.modelRecoveryByTab = {}
       this.toolArgsProgressByTab = {}
+      this.toolDraftByTab = {}
       this._localCommandResultsByTab = {}
       this._pendingCommandResultContextsByTab = {}
       this._commandResultDispatchSeq = 0
@@ -7302,6 +7345,7 @@ const _chatStoreOptions = {
       this._browsedBranchByTab = {}
       this.modelRecoveryByTab = {}
       this.toolArgsProgressByTab = {}
+      this.toolDraftByTab = {}
       this.branchOperationErrorByTab = {}
       this._branchResyncPendingByTab = {}
       this._streamingBranchByTab = {}

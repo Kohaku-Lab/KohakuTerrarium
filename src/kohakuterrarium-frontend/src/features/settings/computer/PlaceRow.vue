@@ -27,8 +27,8 @@ const TELLS_HOW = new Set(["programs_missing", "xlib_missing"])
 const { t } = useI18n()
 const failed = computed(() => props.place.status === "can_set_up" && Boolean(props.place.detail))
 const status = computed(() => {
-  const { status: now, reason, detail, size_mb: size, walled } = props.place
-  if (now === "ready") return walled ? "" : t("computer.unwalled")
+  const { status: now, reason, detail, size_mb: size, walled, shared } = props.place
+  if (now === "ready") return [shared && t("computer.shared"), !walled && t("computer.unwalled")].filter(Boolean).join(" ")
   if (now === "setting_up") return [t("computer.settingUp"), detail].filter(Boolean).join(" ")
   if (failed.value) return t("computer.failed", { detail })
   const said = t(`computer.reason.${reason}`, { size: ((size || 0) / 1000).toFixed(1) })

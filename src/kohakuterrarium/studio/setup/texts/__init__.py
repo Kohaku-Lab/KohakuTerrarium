@@ -4,15 +4,20 @@ import locale
 import os
 from typing import Any
 
-from kohakuterrarium.studio.setup.texts import en, zh_cn, zh_tw
+from kohakuterrarium.studio.setup.texts import de, en, ja, ko, zh_cn, zh_tw
 
 LANGUAGES: dict[str, dict[str, str]] = {
     "en": en.TEXTS,
     "zh-CN": zh_cn.TEXTS,
     "zh-TW": zh_tw.TEXTS,
+    "ja": ja.TEXTS,
+    "ko": ko.TEXTS,
+    "de": de.TEXTS,
 }
 
 _TRADITIONAL = ("tw", "hk", "mo", "hant")
+# Windows names the language of a computer in words.
+_NAMES = {"japanese": "ja", "korean": "ko", "german": "de"}
 
 
 def language(name: str | None) -> str:
@@ -21,7 +26,9 @@ def language(name: str | None) -> str:
     if tag.startswith(("zh", "chinese")):
         traditional = any(part in _TRADITIONAL for part in tag.split("-"))
         return "zh-TW" if traditional or "traditional" in tag else "zh-CN"
-    return "en"
+    first = tag.split("-")[0]
+    found = _NAMES.get(first, first)
+    return found if found in LANGUAGES else "en"
 
 
 def system_language() -> str:

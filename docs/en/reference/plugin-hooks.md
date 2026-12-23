@@ -83,7 +83,7 @@ The types are exported from `kohakuterrarium.modules.plugin`.
 | Member | Gives |
 |---|---|
 | `await conversation()` | `list[ConversationRecord]`: what happened on the creature's current branch, oldest first. Empty when the session is not saved. |
-| `creature` | `CreatureInfo` with `name` (the name it was created with; a rename does not change it), `config_ref` (the reference it was built from, else the name of its config), `project_key` and `working_dir`. |
+| `creature` | `CreatureInfo` with `name` (the name it was created with; a rename does not change it), `config_ref` (the reference it was built from, else the name of its config), `project_key`, `working_dir` and `called` (the name it has now). |
 | `data_dir()` | A folder for the plugin's files that outlives sessions: `<account data>/plugins/<plugin name>`, created when missing. Without accounts it is in the config directory. A UI owner finds the same folder at `context.data_dir`. |
 | `background_model(selector="")` | `BackgroundModel` with `llm`, `name`, `is_own` and `parallel`, or `None` when the creature has no usable model. The caller closes `llm`. |
 | `record_usage(role, usage)` | Adds `prompt_tokens`, `completion_tokens`, `cached_tokens` and `total_tokens` of one request to the session totals under `role`. They do not count as the creature's context. |

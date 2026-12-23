@@ -32,6 +32,7 @@ from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, sto
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.utils.logging import get_logger
 
@@ -471,7 +472,10 @@ class SessionEventTee:
                     self._held[agent] = self._read_to[agent] = seq + 1
 
     async def _read(self, read: Callable[[SessionStore], Any]) -> Any:
-        """Run ``read`` off the loop on the store, or on its file once closed."""
+        """Run ``read`` off the loop on the store, or on its file once closed.
+
+        The file is closed again before a cancelled read ends.
+        """
         if not self._store._closed:
             try:
                 return await self._store.run(read, self._store)
@@ -486,7 +490,7 @@ class SessionEventTee:
             finally:
                 store.close(update_status=False)
 
-        return await asyncio.to_thread(from_file)
+        return await finish_owned(asyncio.to_thread(from_file))
 
     async def _send(self, wire_type: str, body: dict[str, Any]) -> None:
         """Deliver one item, retrying with bounded backoff until the link is up.
@@ -586,7 +590,7 @@ async def complete_mirror(
     ends = await mirror_ends(node, session_id)
     if ends is None:
         return True
-    store = await asyncio.to_thread(SessionStore.open_readonly, path)
+    store = await open_owned_store(SessionStore.open_readonly, path)
     try:
         if not await store.run(_continues, store, ends):
             logger.warning("session-sync: %r was continued elsewhere", session_id)

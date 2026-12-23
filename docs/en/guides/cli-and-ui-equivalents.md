@@ -60,7 +60,7 @@ Legend:
 | `kt install <git/local/pypi>` | Library → **Browse**, or **Install from source** for a URL or folder | ✅ |
 | `kt uninstall <name>` | Library → Installed → **Uninstall** | ✅ |
 | `kt update [target] [--all]` | Library → Installed → **Update**, or **Update all** | ✅ |
-| `kt edit @pkg/...` | Library → Installed → **Edit files** | ✅ |
+| `kt edit @pkg/...` | Library → Installed → **Edit files**, or **Open in Studio** for a linked package | ✅ |
 | `kt extension list` | Library → **Modules** | ✅ |
 | `kt extension info <name>` | Library → Modules → the module | ✅ |
 | `kt mcp list --agent <path>` | Settings → MCP → row **Edit** modal → "Used by" list | ✅ |

@@ -3,6 +3,7 @@
   <div v-else class="kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="session-v2">
     <SessionBar @stop="$emit('stop')" />
     <MachineNotice v-if="machine" strip :machine="machine" :session-name="sessionName" />
+    <SplitNotice />
     <div class="flex-1 min-h-0 relative overflow-hidden">
       <KeepAlive :include="kept">
         <component :is="current" :key="ctx.tab.value" class="absolute inset-0" />
@@ -16,6 +17,7 @@ import { computed, provide, toRef, watch } from "vue"
 
 import MachineNotice from "@/features/cluster/away/MachineNotice.vue"
 import SessionBar from "@/features/session/bar/SessionBar.vue"
+import SplitNotice from "@/features/session/SplitNotice.vue"
 import ChatTab from "@/features/session/chat/ChatTab.vue"
 import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { TABS } from "@/features/session/model/registry"

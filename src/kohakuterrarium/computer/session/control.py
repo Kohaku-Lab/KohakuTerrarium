@@ -24,6 +24,7 @@ class Control:
         self._clock = clock
         self._last_input: float | None = None
         self._left: float | None = None
+        self._panels = 0
         self.waiting = 0
 
     @property
@@ -43,9 +44,16 @@ class Control:
         if self.holder == USER:
             self.take()
 
-    def leave(self) -> None:
-        """The user's panel is gone."""
+    def come(self) -> None:
+        """The user opened a panel, or one that lost its connection is back."""
         if self.holder == USER:
+            self._left = None
+        self._panels += 1
+
+    def leave(self) -> None:
+        """One of the user's panels is gone; without the last one nobody is there."""
+        self._panels = max(0, self._panels - 1)
+        if self._panels == 0 and self.holder == USER:
             self._left = self._clock()
 
     def state(self) -> dict[str, Any]:

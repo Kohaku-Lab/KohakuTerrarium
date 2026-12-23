@@ -52,7 +52,7 @@ tags:
 | 成员 | 给什么 |
 |---|---|
 | `await conversation()` | `list[ConversationRecord]`：生物当前分支上发生的事，由旧到新。session 没有保存时为空。 |
-| `creature` | `CreatureInfo`：`name`（创建时的名字，改名不会变）、`config_ref`（创建时用的引用，没有就是设置的名字）、`project_key`、`working_dir`。 |
+| `creature` | `CreatureInfo`：`name`（创建时的名字，改名不会变）、`config_ref`（创建时用的引用，没有就是设置的名字）、`project_key`、`working_dir`、`called`（现在的名字）。 |
 | `data_dir()` | 插件放文件的文件夹，比 session 活得久：`<账户数据>/plugins/<插件名>`，不存在就创建。没有账户时在设置目录里。UI owner 用 `context.data_dir` 拿到同一个文件夹。 |
 | `background_model(selector="")` | `BackgroundModel`：`llm`、`name`、`is_own`、`parallel`；生物没有可用的模型时为 `None`。由调用者关闭 `llm`。 |
 | `record_usage(role, usage)` | 把一次请求的 `prompt_tokens`、`completion_tokens`、`cached_tokens`、`total_tokens` 以 `role` 的名义算进 session 总量，不算作生物的上下文。 |

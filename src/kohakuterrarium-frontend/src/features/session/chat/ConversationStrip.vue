@@ -10,7 +10,7 @@
           <InlineName v-else :value="o.name" :disabled="!ctx.canRenameChannel?.(o.channel)" :rename="(name) => ctx.renameChannel(o.channel, name)" />
           <span v-if="o.privileged" class="i-carbon-security text-iolite/80" />
           <GuestMark v-if="o.guest" />
-          <span v-if="chat.unreadCounts[o.key] && o.key !== chat.activeTab" class="px-1.5 rounded-full bg-amber text-white text-[9px] leading-4 font-bold">{{ chat.unreadCounts[o.key] }}</span>
+          <span v-if="chat.unreadCounts[o.key] && o.key !== chat.activeTab" class="px-1.5 rounded-full bg-amber-shadow text-white text-[9px] leading-4 font-bold">{{ chat.unreadCounts[o.key] }}</span>
         </button>
       </template>
     </div>

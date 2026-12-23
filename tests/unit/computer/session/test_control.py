@@ -53,10 +53,23 @@ def test_a_late_input_does_not_take_the_screen_back(control, clock):
 
 
 def test_a_closed_panel_gives_back_soon_unless_it_returns(control, clock):
+    control.come()
     control.take()
     control.leave()
     clock.now += module.LEFT_AFTER_S - 1
-    control.touch()
+    control.come()
+    clock.now += module.LEFT_AFTER_S
+    assert control.holder == USER
+    control.leave()
+    clock.now += module.LEFT_AFTER_S
+    assert control.holder == CREATURE
+
+
+def test_the_user_keeps_control_while_one_panel_is_open(control, clock):
+    control.come()
+    control.take()
+    control.come()
+    control.leave()
     clock.now += module.LEFT_AFTER_S
     assert control.holder == USER
     control.leave()

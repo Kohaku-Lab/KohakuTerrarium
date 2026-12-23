@@ -1,8 +1,11 @@
 """Unit tests for :mod:`kohakuterrarium.session.store.fork`."""
 
+from types import SimpleNamespace
+
 import pytest
 
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.errors import ForkNotStableError
 from kohakuterrarium.session.history.replay import (
@@ -22,6 +25,7 @@ from kohakuterrarium.session.store.fork import (
     check_fork_stability,
     perform_fork,
 )
+from kohakuterrarium.session.store.records.plugin_state import NOT_IN_FORKS
 
 # ── helpers ───────────────────────────────────────────────────────
 
@@ -558,6 +562,24 @@ class TestForkDriveTablePurge:
                 assert child.load_scratchpad("alice") == {"k": "v"}
                 assert child.load_turn_count("alice") == 3
                 assert child.get_channel_messages("ch")[0]["content"] == ("hello world")
+            finally:
+                child.close(update_status=False)
+        finally:
+            s.close()
+
+    def test_a_plugin_keeps_what_exists_once_out_of_the_child(self, tmp_path):
+        s = _store(tmp_path)
+        try:
+            s.append_event("alice", "x", {})
+            agent = SimpleNamespace(session_store=s)
+            plugin = PluginContext("alice", _host_agent=agent, _plugin_name="p")
+            for key in ("note", f"{NOT_IN_FORKS}desk"):
+                plugin.set_state(key, "mine")
+            child = perform_fork(s, str(tmp_path / "child.kohakutr"), at_event_id=1)
+            agent.session_store = child
+            try:
+                assert plugin.get_state("note") == "mine"
+                assert plugin.get_state(f"{NOT_IN_FORKS}desk") is None
             finally:
                 child.close(update_status=False)
         finally:

@@ -211,6 +211,7 @@ class LegacyWidgetsMixin:
         """Deliver a reply with ``accepted``, ``unknown`` or ``superseded`` status."""
         future = self.pending_replies.get(reply.event_id)
         if future is None:
+            self.close_abandoned(reply.event_id)
             return (False, "unknown")
         if future.done():
             # Losing renderers need an advisory signal to dim stale UI.
@@ -222,6 +223,24 @@ class LegacyWidgetsMixin:
             reply.event_id, "replied", action_id=reply.action_id, values=reply.values
         )
         return (True, "accepted")
+
+    def close_abandoned(self, event_id: str) -> bool:
+        """Close a question the session shows as open though nobody waits for its answer.
+
+        The process that asked it ended before it could.
+        """
+        record = self.registry.get(event_id)
+        if event_id in self.waited_for() or (record is not None and record.closed):
+            return False
+        agent = self.agent
+        store = getattr(agent, "session_store", None) if agent else None
+        find = getattr(store, "open_questions", None)
+        if find is None or event_id in self.closed_interactions:
+            return False
+        if event_id not in find(agent.config.name):
+            return False
+        self.close_legacy(event_id, "cancelled")
+        return True
 
     def close_legacy(
         self,
