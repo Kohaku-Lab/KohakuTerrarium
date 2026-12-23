@@ -3,7 +3,7 @@
     <!-- Header row: tab toggle + search + actions -->
     <div class="flex items-center gap-2 px-3 pt-3 shrink-0 flex-wrap">
       <div class="flex items-center gap-0.5 rounded bg-warm-100 dark:bg-warm-800 p-0.5">
-        <button v-for="tab in tabs" :key="tab.id" type="button" class="px-2.5 py-1 rounded text-[11px] font-medium transition-colors" :class="activeTab === tab.id ? 'bg-white dark:bg-warm-900 text-iolite dark:text-iolite-light shadow-sm' : 'text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200'" @click="activeTab = tab.id">
+        <button v-for="tab in tabs" :key="tab.id" type="button" :aria-pressed="activeTab === tab.id" :data-test="`library-${tab.id}`" class="px-2.5 py-1 rounded text-[11px] font-medium transition-colors" :class="activeTab === tab.id ? 'bg-white dark:bg-warm-900 text-iolite dark:text-iolite-light shadow-sm' : 'text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200'" @click="activeTab = tab.id">
           {{ tab.label }}
           <span v-if="tab.count != null" class="ml-1 text-[10px] text-warm-500 font-normal">({{ tab.count }})</span>
         </button>
@@ -134,6 +134,8 @@ import { relativeTime } from "@/platform/time/relativeTime"
 // ``tabRequest`` counts how often ``initialTab`` was asked for again.
 const props = defineProps({ initialTab: { type: String, default: "browse" }, tabRequest: { type: Number, default: 0 } })
 
+const emit = defineEmits(["view"])
+
 const { t, locale } = useI18n()
 const auth = useAuthStore()
 const marketplace = useMarketplaceStore()
@@ -144,6 +146,7 @@ watch(
   () => props.tabRequest,
   () => (activeTab.value = props.initialTab),
 )
+watch(activeTab, (view) => emit("view", view))
 const modulesEl = ref(null)
 const moduleCount = ref(null)
 const pearlsEl = ref(null)

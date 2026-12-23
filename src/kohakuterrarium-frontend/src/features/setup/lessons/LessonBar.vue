@@ -100,7 +100,7 @@ const ways = computed(() =>
     { id: "canvas" },
     { id: "gems", label: "setup.after.gems.go", go: () => tabs.openTab({ kind: "gem", id: "gem" }), absent: useGemsStore().missing },
     { id: "agents", label: "setup.after.agents.go", go: () => tabs.openTab({ kind: "symbiont", id: "symbiont" }), absent: useSymbiontsStore().missing },
-    { id: "more", label: "setup.library", go: () => tabs.openTab({ kind: "catalog", id: "catalog" }) },
+    { id: "more", label: "setup.library", go: () => tabs.openTab({ kind: "catalog", id: "catalog", view: "browse" }) },
   ].filter((way) => !way.absent),
 )
 let gone = false
