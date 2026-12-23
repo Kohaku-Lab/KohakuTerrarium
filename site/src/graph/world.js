@@ -257,7 +257,7 @@ export class World {
         n.kind === 'creature'
           ? this.reach(dx / len, dy / len) * n.scale + gap
           : Math.min((n.hw + gap) / Math.max(Math.abs(dx / len), 1e-3), (n.hh + gap) / Math.max(Math.abs(dy / len), 1e-3))
-      const m = Math.min(reach, len * 0.9)
+      const m = Math.min(reach, Math.hypot(b.x - a.x, b.y - a.y) * 0.6)
       return [n.x + (dx / len) * m, n.y + (dy / len) * m]
     }
     const [ax, ay] = trim(a, mx, my, e.kind === 'both' ? 6 : 3)
