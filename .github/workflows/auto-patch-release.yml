@@ -148,7 +148,7 @@ jobs:
         run: |
           tag="v${{ steps.decide.outputs.next_version }}"
           gh workflow run release.yml --ref "${tag}" \
-            -f channel=stable -R "${GITHUB_REPOSITORY}"
+            -f channel=stable -f dry_run=false -R "${GITHUB_REPOSITORY}"
           gh workflow run android.yml --ref "${tag}" \
             -f sign=true -R "${GITHUB_REPOSITORY}"
           echo "dispatched release.yml + android.yml on ${tag}" \
