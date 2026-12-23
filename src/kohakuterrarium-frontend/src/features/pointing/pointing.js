@@ -7,7 +7,8 @@
  * "next"; without it the usual end of that control holds. A step is left out when a control
  * of `unless` (a name or a list of names) is in view and its own is not, and one that only
  * opens the next step as soon as that is in view. While its control is not there yet, the
- * guide waits. Somebody who uses the control of a later step is led on from there.
+ * guide waits, or frames what has to be opened before it. Somebody who uses the control of
+ * a later step is led on from there.
  * Nothing is pressed or filled in here, and what the user types is never read.
  */
 
@@ -39,6 +40,18 @@ export function controlsInView() {
 /** The control `name` where it can be seen; a tab in the background may have it too. */
 export function elementOf(name) {
   return controlsInView().find(([known]) => known === name)?.[1] || null
+}
+
+/**
+ * The control to frame for `name`: its own, or while that is not in the page the one that
+ * has to be opened before, as `{element, first}`; null when neither is there.
+ */
+export function wayTo(name) {
+  const element = elementOf(name)
+  if (element) return { element, first: false }
+  const behind = controlOf(name)?.behind
+  const way = behind && wayTo(behind.endsWith(":") ? behind + name.split(":")[1] : behind)
+  return way ? { element: way.element, first: true } : null
 }
 
 /** Whether something that is there makes the step unnecessary. */

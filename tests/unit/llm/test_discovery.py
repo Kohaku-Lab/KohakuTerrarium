@@ -567,6 +567,68 @@ async def test_openrouter_catalog_respects_account_and_output_modality():
     ]
 
 
+@pytest.mark.parametrize(
+    ("facts", "levels", "default"),
+    [
+        (
+            {
+                "mandatory": False,
+                "default_enabled": True,
+                "supported_efforts": ["max", "high", "low", "none"],
+                "default_effort": "high",
+            },
+            ["none", "low", "high", "max"],
+            "high",
+        ),
+        (
+            {
+                "mandatory": True,
+                "supported_efforts": ["future", "high", "low"],
+                "default_effort": "low",
+            },
+            ["low", "high", "future"],
+            "low",
+        ),
+        # Thinking is off unless asked for: no level is written for the user.
+        (
+            {
+                "mandatory": False,
+                "default_enabled": False,
+                "supported_efforts": ["high", "none"],
+                "default_effort": "high",
+            },
+            ["none", "high"],
+            None,
+        ),
+        ({"mandatory": False}, ["none", "low", "medium", "high"], None),
+        ({"mandatory": True}, ["low", "medium", "high"], None),
+        (None, ["low", "medium", "high"], None),
+    ],
+)
+async def test_an_openrouter_preset_offers_the_levels_of_its_model(
+    facts, levels, default
+):
+    row = {
+        "id": "org/thinker",
+        "supported_parameters": ["reasoning"],
+        "reasoning": facts,
+    }
+    models = await discover_models(
+        "openrouter",
+        transport=httpx.MockTransport(
+            lambda req: httpx.Response(200, json={"data": [row]})
+        ),
+    )
+    (draft,) = suggested_presets("openrouter", models)
+    options = draft["variation_groups"]["reasoning"]
+    assert options == {
+        level: {"extra_body.reasoning.effort": level} for level in levels
+    }
+    assert list(options) == levels
+    chosen = {"reasoning": {"effort": default}} if default else None
+    assert draft.get("extra_body") == chosen
+
+
 async def test_subscription_catalog_uses_its_own_login(kt_home, monkeypatch):
     (kt_home / "codex-auth.json").write_text(
         json.dumps(

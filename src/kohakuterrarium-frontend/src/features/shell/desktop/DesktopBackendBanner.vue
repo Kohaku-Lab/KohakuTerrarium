@@ -11,6 +11,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue"
 
+import { backendState as state } from "@/features/shell/desktop/backendState"
 import { openLogs, restartBackend } from "@/platform/desktop/hostBridge"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -18,7 +19,6 @@ const BACKEND_EVENT = "kt:desktop-backend-state"
 const SHOWN = new Set(["restarting", "failed"])
 
 const { t } = useI18n()
-const state = ref("")
 const message = ref("")
 
 function onState(event) {

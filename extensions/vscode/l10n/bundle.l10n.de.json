@@ -1,0 +1,15 @@
+{
+  "KohakuTerrarium: the file could not be saved: {0}": "KohakuTerrarium: Die Datei konnte nicht gespeichert werden: {0}",
+  "No running KohakuTerrarium was found on this computer.": "Auf diesem Computer wurde kein laufendes KohakuTerrarium gefunden.",
+  "Start it in a terminal with: {0}": "Im Terminal starten mit: {0}",
+  "Try again": "Erneut versuchen",
+  "{0} removed lines here": "{0} hat hier Zeilen entfernt",
+  "{0} changed this": "{0} hat das geändert",
+  "Undo": "Zurücknehmen",
+  "What stood here": "Was hier stand",
+  "{0}: before {1} changed it": "{0}: bevor {1} es änderte",
+  "KohakuTerrarium at {0} wants its host token": "KohakuTerrarium unter {0} braucht sein Host-Token",
+  "Which one is your KohakuTerrarium? It gets your host token.": "Welches ist dein KohakuTerrarium? Es bekommt dein Host-Token.",
+  "Address of KohakuTerrarium on this computer": "Adresse von KohakuTerrarium auf diesem Computer",
+  "KohakuTerrarium: fix this problem": "KohakuTerrarium: Dieses Problem beheben"
+}

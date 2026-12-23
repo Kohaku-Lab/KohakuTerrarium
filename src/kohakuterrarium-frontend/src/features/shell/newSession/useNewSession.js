@@ -2,7 +2,7 @@
  * What a new session is made of and the start of it, for the dialog and the
  * phone's sheet: a creature or a recipe (`mode`, `configPath`), its name, the
  * machine and the working directory, which starts as the one last used on that
- * machine; what was last started there is chosen already. `initial` may give
+ * machine, or as the folder open in VS Code around the page; what was last started there is chosen already. `initial` may give
  * `{ mode, config, pwd, name }`.
  */
 
@@ -12,6 +12,8 @@ import { lastConfig, rememberConfig } from "@/features/shell/newSession/lastConf
 import { lastWorkdir, rememberWorkdir } from "@/features/shell/newSession/lastWorkdir"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { configAPI, projectsAPI } from "@/platform/api/api"
+import { editorFolder } from "@/platform/desktop/vscode/editor"
+import { besideEditor } from "@/platform/hosts/besideEditor"
 import { randomNameFor } from "@/features/shell/newSession/randomName"
 
 const KINDS = ["creature", "terrarium"]
@@ -66,7 +68,8 @@ export function useNewSession(initial = {}) {
   async function refreshPwd() {
     const request = ++pwdRequest
     if (!pwdTouched.value) {
-      pwd.value = lastWorkdir(onNode.value)
+      const open = onNode.value === "_host" && besideEditor() ? editorFolder() : ""
+      pwd.value = open || lastWorkdir(onNode.value)
       if (pwd.value) return
     }
     if (!onNode.value) return

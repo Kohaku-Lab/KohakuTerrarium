@@ -1,5 +1,6 @@
 import { LANGUAGES } from "@/platform/i18n/languages"
 import { loadLocale, localeReady } from "@/platform/i18n/locales"
+import { editorLanguage } from "@/platform/desktop/vscode/editor"
 import { getHybridPrefSync, setHybridPref } from "@/platform/prefs/uiPrefs"
 
 export const DEFAULT_LOCALE = "en"
@@ -26,7 +27,8 @@ function normalizeLocale(value) {
   return SUPPORTED_LOCALES.find((code) => code.toLowerCase() === primary) ?? DEFAULT_LOCALE
 }
 
-const preferred = () => normalizeLocale(getHybridPrefSync(LOCALE_PREF_KEY, DEFAULT_LOCALE))
+const preferred = () =>
+  normalizeLocale(getHybridPrefSync(LOCALE_PREF_KEY, editorLanguage() || DEFAULT_LOCALE))
 
 /** Load the language the user chose, so the first screen is drawn in it. */
 export function loadPreferredLocale() {

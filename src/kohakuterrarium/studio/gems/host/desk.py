@@ -113,6 +113,9 @@ class Desk:
     def post(self, address: str, text: str, files: list[str]) -> Outcome | None:
         return self.places.post(address, text, files)
 
+    def react(self, address: str, emoji: str) -> Outcome:
+        return self.places.react(address, emoji)
+
     def follow(self, path: str, *, always: bool) -> bool:
         """Hear from a session; one it only answers writes again when it wants more."""
         if path in self.wrote and not always:
@@ -138,7 +141,11 @@ class Desk:
         else:
             item = list_.add(values.pop("what"), now=now, by="gem", **values)
         self._listen(item)
-        return Outcome(f"{item.id} is {item.state}.", did=noted(item))
+        text = f"{item.id} is {item.state}."
+        if item.wake and item.is_open:
+            zone = zone_of(self._gem.settings.timezone)
+            text += f" It wakes you {say_rule(item.wake, zone)}."
+        return Outcome(text, did=noted(item))
 
     def show(self) -> str:
         """The open entries as the Gem reads them."""

@@ -64,6 +64,24 @@ function rows() {
   return { list, sections: list.findAll("section"), has }
 }
 
+it("says of a linked folder only that something newer is out", () => {
+  const list = mount(InstalledPackagesAccordion, {
+    props: {
+      packages: PACKAGES.slice(1),
+      marketplaceByName: () => ({ versions: [{ tag: "v2.0.0" }] }),
+      updatingSet: new Set(),
+    },
+    global: {
+      stubs: { "el-collapse": { template: "<div><slot /></div>" }, "el-collapse-item": Row },
+    },
+  })
+  const [mine, kept] = list.findAll("section")
+  expect(mine.find("[data-test=newer-than-link]").exists()).toBe(true)
+  expect(mine.text()).not.toContain("library.update.to")
+  expect(kept.find("[data-test=newer-than-link]").exists()).toBe(false)
+  expect(kept.text()).toContain("library.update.to")
+})
+
 it("the local project is called that, without the marks of a package", () => {
   const [project, mine] = rows().sections
   expect(project.text()).toContain("studioApp.ws.project")

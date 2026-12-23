@@ -47,6 +47,8 @@ directory:
 - Status codes: `200` success, `400` bad input, `404` missing resource,
   `409` conflict, `500` server error. Forking a session and making a creature
   or a module answer `201`, closing the workspace `204`.
+- A `404` with the header `X-KT-Unknown-Route: <version>` says that this
+  version of KT has no such route. A `404` without it is about the thing asked for.
 - Payloads are JSON unless otherwise noted.
 - Error bodies are `{"detail": "<message>"}`. The Studio layer raises
   typed `kohakuterrarium.errors` exceptions; a single adapter in
@@ -653,6 +655,7 @@ logged in gets 401.
 | `GET /api/gems/{gem_id}/results` | What it told the user, newest first. |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` | Mark a result as read. |
 | `GET /api/gems/{gem_id}/chat` | The chat apps that are installed with their steps, and the bots of this Gem with state, problems, places and who is heard. `pair` (`{code, url}`) is set until the owner has sent the code to the bot. |
+| `GET /api/gems/{gem_id}/chat/symbols` · `GET /api/gems/{gem_id}/chat/symbols/picture` | The emoji and stickers of its chat apps as `[{token, key}]`, and the picture of one (`key`) as it came. |
 | `POST /api/gems/{gem_id}/chat/links` | Connect a bot: `app`, `token`, `language`. 400 with a sentence that says what to click. |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | Ask the app again and reconnect; or remove the bot with its token. |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | Change `kind` (`mine`, `group`), `everybody`, `people` (`{id: name}`), `collect_seconds` (`null`: 2 in `mine`, 10 in `group`), `shows_typing`; or forget the place. |

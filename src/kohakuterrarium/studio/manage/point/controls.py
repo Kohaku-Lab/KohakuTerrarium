@@ -12,13 +12,17 @@ DONE = ("click", "filled", "gone", "next")
 
 @dataclass(frozen=True)
 class Control:
-    """``name`` ends with ':' when it is one of many and goes on with whose it is."""
+    """``name`` ends with ':' when it is one of many and goes on with whose it is.
+
+    ``behind`` names the control that has to be used before this one is in the page.
+    """
 
     name: str
     place: str
     done: str
     what: str
     opens: bool = False
+    behind: str = ""
 
 
 @cache

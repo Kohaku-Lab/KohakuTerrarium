@@ -1,11 +1,6 @@
 /**
  * Visibility-aware setInterval — the pure, framework-free core.
  *
- * This module is the single source of truth for the visibility-gated poller.
- * It holds no Vue import so the VS Code webview's alias boundary
- * (``shims/visibility.mjs``) can re-export the exact production
- * implementation instead of maintaining a second copy that can drift.
- *
  * Starts a polling interval that automatically stops while the page is
  * hidden (backgrounded tab, minimised window) and resumes when it
  * becomes visible again — running the callback once on resume so the

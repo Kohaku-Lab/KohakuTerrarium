@@ -4,8 +4,7 @@ import { ElMessage } from "element-plus"
 
 /**
  * Send ``text`` through ``send`` (default ``chat.send``); a leading ``/`` is
- * refused so a click never runs a command. A host passes its own ``send``
- * when user messages go through a host transport (the VS Code webview).
+ * refused so a click never runs a command.
  */
 export async function sayToChat(chat, text, t, send = null) {
   const message = String(text || "").trim()

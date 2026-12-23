@@ -943,6 +943,8 @@ class TestSessionIdsFromWorkers:
     async def test_anything_but_a_file_name_is_refused(
         self, tmp_path, caplog, kind, session_id
     ):
+        tmp_path /= "own"
+        tmp_path.mkdir()
         session_id = session_id.format(here=tmp_path)
         victim = tmp_path / "s.kohakutr"
         store = SessionStore(str(victim))

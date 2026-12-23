@@ -9,6 +9,7 @@ vi.mock("@/platform/api/api", async (load) => ({
 }))
 
 import ConfigPicker from "./ConfigPicker.vue"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 beforeEach(() => setActivePinia(createPinia()))
@@ -29,4 +30,16 @@ it("leads to the library where nothing is installed, not where the filter finds 
   await none.find("[data-test=add-library]").trigger("click")
   expect(useTabsStore().byId.catalog).toBeTruthy()
   expect(none.emitted("left")).toHaveLength(1)
+})
+
+it("asks an account that installs nothing here to talk to whoever runs the server", async () => {
+  configs.rows = []
+  useAuthStore().$patch({
+    capabilitiesByHost: { _same_origin: { multi_user: { enabled: true } } },
+    sameOriginUser: { id: 2, username: "tom", role: "user" },
+  })
+  const none = mount(ConfigPicker)
+  await flushPromises()
+  expect(none.find("[data-test=add-library]").exists()).toBe(false)
+  expect(none.text()).toContain("Ask the person who runs this server")
 })

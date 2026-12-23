@@ -195,6 +195,25 @@ class TestPlainGitRoute:
         assert not routed["pull"], "must not touch the tree when it is dirty"
 
 
+class TestChangedFiles:
+    """What Studio says about them is what an update then does."""
+
+    def test_a_marketplace_version_takes_their_place(self, tmp_path, routed):
+        _pkg(tmp_path, spec="@demo", pinned=False)
+        assert install_mod.changes_on_update("demo") == "lost"
+        install_mod.update_package("demo")
+        assert routed["swap"]
+
+    def test_a_plain_clone_is_not_updated(self, tmp_path, routed):
+        _pkg(tmp_path, ref=None)
+        assert install_mod.changes_on_update("demo") == "stop"
+
+    def test_a_copied_folder_and_none_have_no_updates(self, tmp_path, routed):
+        (tmp_path / "copied").mkdir()
+        assert install_mod.changes_on_update("copied") == ""
+        assert install_mod.changes_on_update("none") == ""
+
+
 class TestPreconditions:
     def test_missing_package_raises(self, tmp_path, routed):
         with pytest.raises(FileNotFoundError):

@@ -3,6 +3,8 @@
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { translate } from "@/platform/i18n/i18n"
+import { pageOrigin } from "@/platform/hosts/pageOrigin"
+import { reloadPage } from "@/platform/pageVersion/reloadPage"
 
 const TEXTS = {
   foreign_page: "remote.refused.foreignPage",
@@ -18,7 +20,7 @@ export function reasonOf(error) {
 }
 
 /** Goes to the pairing page, which the entrance answers a device it no longer knows. */
-export const toPairing = { go: () => window.location.reload() }
+export const toPairing = { go: () => reloadPage() }
 
 /** Put readable text into a refusal of the entrance; a device that was removed leaves the page. */
 export function readRefusal(error) {
@@ -26,5 +28,5 @@ export function readRefusal(error) {
   const code = data?.detail?.error
   if (code === "pairing_required" && !useHostsStore().activeHostId) toPairing.go()
   else if (code in TEXTS)
-    data.detail = translate(useLocaleStore().locale, TEXTS[code], { page: window.location.origin })
+    data.detail = translate(useLocaleStore().locale, TEXTS[code], { page: pageOrigin() })
 }

@@ -4,6 +4,7 @@
       <ValidationBanner class="max-w-3xl mx-auto max-h-40 overflow-y-auto" :errors="validationErrors" />
     </template>
     <div class="max-w-3xl mx-auto px-5 py-5 flex flex-col gap-4">
+      <slot name="note" />
       <ValidationBanner v-if="validationWarnings.length" :errors="validationWarnings" warning />
 
       <IdentitySection :config="config" :effective="effective" @patch="(path, value) => $emit('patch', path, value)" />

@@ -8,7 +8,6 @@ import {
   isBackendResourceUrl,
   isImageUrl,
   resolvePlatformLink,
-  shouldOpenThroughHost,
 } from "./externalLinks.js"
 
 // Browsers in this suite serve from http://localhost/ (see vitest.config.js).
@@ -78,29 +77,6 @@ describe("resolvePlatformLink — shared card/link policy", () => {
   it("treats a non-string / empty target as no link", () => {
     expect(resolvePlatformLink(null, DASHBOARD)).toEqual({ href: null })
     expect(resolvePlatformLink("   ", DASHBOARD)).toEqual({ href: null })
-  })
-})
-
-describe("shouldOpenThroughHost — who owns the click", () => {
-  it("routes a relative reference and an absolute http(s) URL to the host opener", () => {
-    expect(shouldOpenThroughHost("/sessions/abc")).toBe(true)
-    expect(shouldOpenThroughHost("cards/one?q=1#top")).toBe(true)
-    expect(shouldOpenThroughHost("https://example.test/docs")).toBe(true)
-    expect(shouldOpenThroughHost("http://example.test")).toBe(true)
-  })
-
-  it("keeps in-page hashes and OS schemes out of the host opener", () => {
-    expect(shouldOpenThroughHost("#section")).toBe(false)
-    expect(shouldOpenThroughHost("mailto:team@example.test")).toBe(false)
-    expect(shouldOpenThroughHost("tel:+123")).toBe(false)
-  })
-
-  it("never hands an unsafe scheme to the opener", () => {
-    expect(shouldOpenThroughHost("javascript:alert(1)")).toBe(false)
-    expect(shouldOpenThroughHost("data:text/html,x")).toBe(false)
-    expect(shouldOpenThroughHost("command:foo")).toBe(false)
-    expect(shouldOpenThroughHost("")).toBe(false)
-    expect(shouldOpenThroughHost(null)).toBe(false)
   })
 })
 

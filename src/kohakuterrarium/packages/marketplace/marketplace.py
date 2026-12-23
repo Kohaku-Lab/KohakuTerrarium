@@ -55,6 +55,7 @@ __all__ = [
     *("MarketplaceEntry", "MarketplaceSource", "MarketplaceVersion"),
     *("add_source", "remove_source", "reset_sources", "list_sources"),
     *("fetch_marketplace", "fetch_marketplace_sync", "invalidate_cache"),
+    "unanswered_sources",
     *("search", "search_sync", "resolve", "resolve_sync"),
     *("fits", "tried_with", "untried_note"),
     *("parse_spec", "is_spec", "install_url"),
@@ -92,6 +93,8 @@ class _CacheEntry:
 
 _memory_cache: dict[str, _CacheEntry] | None = None
 _memory_cache_at: float = 0.0
+# Why each source did not answer when the sources were last asked, by its URL.
+_unanswered: dict[str, str] = {}
 # Bumped by every invalidation; a fetch that started before one keeps its
 # result out of the in-memory cache.
 _cache_generation: int = 0
@@ -394,7 +397,7 @@ async def fetch_marketplace(*, force: bool = False) -> list[MarketplaceEntry]:
     call :func:`search` (which dedupes via :func:`_dedup_first_wins`)
     instead.
     """
-    global _memory_cache, _memory_cache_at
+    global _memory_cache, _memory_cache_at, _unanswered
     sources = list_sources()
     ttl = _cache_ttl()
     now = time.time()
@@ -423,6 +426,7 @@ async def fetch_marketplace(*, force: bool = False) -> list[MarketplaceEntry]:
     # any individual failure.
     new_cache = dict(cache)
     any_success = False
+    silent: dict[str, str] = {}
     async with httpx.AsyncClient(follow_redirects=True) as client:
         for source in sources:
             existing = cache.get(source.url)
@@ -430,6 +434,7 @@ async def fetch_marketplace(*, force: bool = False) -> list[MarketplaceEntry]:
             try:
                 new_etag, parsed = await _fetch_one(client, source, etag)
             except (httpx.HTTPError, MarketplaceError) as exc:
+                silent[source.url] = str(exc) or type(exc).__name__
                 if existing is not None:
                     logger.warning(
                         "Marketplace fetch failed; using cached copy",
@@ -457,6 +462,7 @@ async def fetch_marketplace(*, force: bool = False) -> list[MarketplaceEntry]:
             )
             any_success = True
 
+    _unanswered = silent
     if not any_success and not cache:
         raise MarketplaceUnavailableError(
             "Could not reach any configured marketplace source and no cache is available"
@@ -467,6 +473,11 @@ async def fetch_marketplace(*, force: bool = False) -> list[MarketplaceEntry]:
         _memory_cache = new_cache
         _memory_cache_at = now
     return _project(new_cache, sources)
+
+
+def unanswered_sources() -> list[tuple[MarketplaceSource, str]]:
+    """The configured sources that did not answer when last asked, each with why."""
+    return [(s, _unanswered[s.url]) for s in list_sources() if s.url in _unanswered]
 
 
 def _project(

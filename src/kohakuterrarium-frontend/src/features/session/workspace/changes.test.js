@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, reactive, ref } from "vue"
 
 vi.mock("@/platform/api/api", () => {
@@ -26,6 +26,7 @@ import TurnChanges from "@/features/session/chat/TurnChanges.vue"
 import { provideChanges } from "@/features/session/model/changes/provideChanges"
 import { useFileMarks } from "@/features/session/model/changes/fileMarks"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
+import { useEditorLink } from "@/features/session/model/editor/useEditorLink"
 import { useEditorStore } from "@/features/editor/store/editor"
 import { filesAPI, terrariumAPI } from "@/platform/api/api"
 
@@ -136,6 +137,15 @@ beforeEach(async () => {
     }
     return answer
   })
+  await open()
+})
+
+afterEach(() => {
+  wrapper.unmount()
+  delete window.ktEditor
+})
+
+async function open() {
   const Chat = defineComponent({
     setup() {
       provideChanges(() => "alice")
@@ -159,6 +169,7 @@ beforeEach(async () => {
         }),
       )
       ctx.setTab("workspace")
+      useEditorLink(ctx)
       return () => h(WorkspaceTab)
     },
   })
@@ -167,7 +178,28 @@ beforeEach(async () => {
   })
   wrapper.getComponent({ name: "FileColumn" }).vm.$emit("open-file", "cart.py")
   await flushPromises()
-})
+}
+
+/** Stand in for the extension: what the page told it, and a way to say something to the page. */
+function vsCode() {
+  const told = []
+  const heard = {}
+  window.ktEditor = {
+    tell: (kind, fields) => told.push({ kind, ...fields }),
+    ask: async (kind, fields) => told.push({ kind, ...fields }),
+    on: (kind, listener) => {
+      heard[kind] = listener
+      return () => delete heard[kind]
+    },
+  }
+  return {
+    last: (kind) => told.findLast((one) => one.kind === kind),
+    async say(kind, fields) {
+      heard[kind](fields)
+      await flushPromises()
+    },
+  }
+}
 
 const monaco = () => wrapper.getComponent(MonacoEditor)
 const marks = () =>
@@ -232,6 +264,32 @@ describe("what a creature changed", () => {
     const { changes } = terrariumAPI.undoChanges.mock.calls.at(-1)[2]
     expect(changes.map((one) => one.path)).toEqual([CART, "/w/new.py"])
     expect(changes[1].made.text).toBe("fresh\n")
+  })
+
+  it("is marked in VS Code's own editor and taken back there, around text that is not saved", async () => {
+    wrapper.unmount()
+    const code = vsCode()
+    await open()
+    expect(code.last("watch").paths).toContain(CART)
+
+    const text = `mine\n${AFTER}`
+    await code.say("text", { path: CART, version: 7, text, saved: AFTER, unsaved: true })
+    expect(code.last("marks")).toMatchObject({
+      path: CART,
+      version: 7,
+      marks: [
+        { id: "e1:0", from: 6, to: 6, by: "alice", before: "line 5\n" },
+        { id: "e1:1", from: 16, to: 15, by: "alice", before: "line 15\n" },
+      ],
+    })
+
+    await code.say("undo", { path: CART, id: "e1:0" })
+    expect(code.last("put-text")).toMatchObject({
+      path: CART,
+      was: text,
+      text: text.replace("LINE 5", "line 5"),
+    })
+    expect(disk[CART]).toBe(AFTER.replace("LINE 5", "line 5"))
   })
 
   it("has no marks once it is committed", async () => {

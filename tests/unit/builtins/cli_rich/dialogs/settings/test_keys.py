@@ -2,6 +2,8 @@
 
 from kohakuterrarium.builtins.cli_rich.dialogs.settings import settings
 from kohakuterrarium.builtins.cli_rich.dialogs.settings.settings import SettingsOverlay
+from kohakuterrarium.llm.profiles.resolve import load_backends, save_backend
+from kohakuterrarium.llm.profiles.types import LLMBackend
 
 
 class TestSettingsCredentialProviders:
@@ -19,6 +21,20 @@ class TestSettingsCredentialProviders:
         assert deepseek["has_key"] is True
         assert deepseek["env"] == "DEEPSEEK_API_KEY"
         assert "ds-secret" not in deepseek["masked"]
+
+
+class TestSettingsProviderForm:
+    def test_an_edit_keeps_what_the_form_does_not_show(self):
+        kept = {"provider_name": "openai", "provider_native_tools": ["image_gen"]}
+        save_backend(LLMBackend("relay", "openai", "https://old.example/v1", **kept))
+        overlay = SettingsOverlay()
+        row = next(r for r in overlay._load_providers() if r["name"] == "relay")
+        form = overlay._form = overlay._build_provider_form(row)
+        next(f for f in form.fields if f.key == "base_url").value = "https://new/v1"
+        overlay._form_submit()
+        saved = load_backends()["relay"]
+        assert saved.base_url == "https://new/v1"
+        assert {key: getattr(saved, key) for key in kept} == kept
 
 
 class TestSettingsMcpHeaders:

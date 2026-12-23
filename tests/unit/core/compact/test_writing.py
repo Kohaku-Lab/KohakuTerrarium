@@ -20,11 +20,13 @@ class _Model:
         self.config = types.SimpleNamespace(max_tokens=None)
         self.last_usage: dict[str, int] = {}
         self.asked: list[str] = []
-        self.breaks = False
+        self.breaks = self.answer_was_cut = False
+        self.most = 0
 
     async def chat(self, messages, *, max_tokens, **_):
         text = messages[1]["content"]
         self.asked.append(text)
+        self.most = max_tokens
         sent = sum(text_tokens(m["content"]) for m in messages)
         if sent + max_tokens > self._profile_max_context:
             raise RuntimeError("prompt is too long: 9 tokens > 5")
@@ -78,3 +80,32 @@ async def test_the_tokens_of_a_try_that_broke_off_are_counted_once(cheap):
     refused = SummaryWriting(own, 500, 1)
     assert await refused.write("a", "acme/cheap") == "<2>"
     assert refused.failed and refused.used["completion_tokens"] == 7
+
+
+async def test_a_summary_that_was_cut_is_written_by_the_creatures_own_model(cheap):
+    cheap.answer_was_cut = True
+    own = _Model("big", 256_000)
+    written = SummaryWriting(own, 16_000, 256_000)
+    assert await written.write("a", "acme/cheap") == "<1>" and own.asked
+    assert "cut off" in written.told()["failed_model"]["error"]
+    # Nobody else could do it better: half a summary is more than none.
+    own.model = "cheap"
+    written = SummaryWriting(own, 16_000, 256_000)
+    assert await written.write("a", "acme/cheap") == "<2>" and not written.failed
+
+
+@pytest.mark.parametrize(
+    "window, limit, most",
+    [
+        (256_000, 65_536, 64_000),
+        (256_000, 20_000, 20_000),
+        (256_000, None, 16_000),
+        (60_000, 65_536, 28_500),
+    ],
+)
+async def test_reasoning_has_room_beside_the_summary(window, limit, most):
+    own = _Model("big", window)
+    own.config.max_tokens = limit
+    text = "word " * 20_000 if window < 100_000 else "a"
+    await SummaryWriting(own, 16_000, window).write(text, "inherit")
+    assert most * 0.9 <= own.most <= most

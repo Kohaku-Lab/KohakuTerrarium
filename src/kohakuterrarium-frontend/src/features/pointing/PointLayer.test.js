@@ -117,6 +117,28 @@ it("leads through a setup that waits for the server, where the user already is",
   expect(opened).toEqual([])
 })
 
+it("shows first what has to be opened, when whoever made the guide left that out", async () => {
+  const list = put('<button data-control="keys.unfold" id="more">More</button>')
+  point([{ control: "key.field:openrouter", text: "Paste it here" }])
+  await nextTick()
+  await show()
+  await show()
+  expect(document.querySelector("[data-pointed]").id).toBe("more")
+  expect(shown("point-note")).toBe(true)
+  expect(find("point-note").textContent).not.toContain("Paste it here")
+  await click("#more")
+  put('<button data-control="key.edit:openrouter" id="edit">Set</button>')
+  await show()
+  expect(document.querySelector("[data-pointed]").id).toBe("edit")
+  await click("#edit")
+  put('<input data-control="key.field:openrouter" id="field">')
+  await show()
+  expect([...document.querySelectorAll("[data-pointed]")].map((one) => one.id)).toEqual(["field"])
+  expect(find("point-note").textContent).toContain("Paste it here")
+  expect(progress.value).toEqual({ at: 0, of: 1 })
+  list.remove()
+})
+
 it("opens the place of a control that is not in view, and a click beside ends it", async () => {
   point([{ control: "keys.unfold", text: "Here", done: "click" }])
   expect(opened).toEqual(["settings/providers"])

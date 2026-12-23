@@ -422,3 +422,39 @@ describe("installExternalLinkGuard in a native shell", () => {
     expect(browserOpened).toEqual(["https://example.test/y"])
   })
 })
+
+describe("installExternalLinkGuard in VS Code", () => {
+  const SERVER = "http://127.0.0.1:8001"
+
+  it("sends the web and KT's pages to the browser, and shows KT's pictures in the page", () => {
+    const browsed = []
+    window.ktEditor = { server: SERVER, tell: (_kind, { url }) => browsed.push(url) }
+    const uninstall = installExternalLinkGuard()
+    const click = (href) => {
+      const anchor = Object.assign(document.createElement("a"), { target: "_blank" })
+      anchor.setAttribute("href", href)
+      document.body.append(anchor)
+      const followed = anchor.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true }),
+      )
+      anchor.remove()
+      return followed
+    }
+    try {
+      for (const href of ["https://example.test/a", `${SERVER}/sessions/s`])
+        expect(click(href)).toBe(false)
+      expect(browsed).toEqual(["https://example.test/a", `${SERVER}/sessions/s`])
+
+      expect(click(`${SERVER}/api/sessions/s/artifacts/pose.png`)).toBe(false)
+      expect(document.querySelector("img").getAttribute("src")).toContain(
+        "/api/sessions/s/artifacts/pose.png",
+      )
+      expect(document.querySelector("img").getAttribute("src")).not.toContain(SERVER)
+      expect(browsed).toHaveLength(2)
+    } finally {
+      uninstall()
+      closeImageLightbox()
+      delete window.ktEditor
+    }
+  })
+})

@@ -86,6 +86,10 @@ async def list_packages() -> dict[str, Any]:
     return {
         "packages": [_entry_to_dict(e) for e in entries],
         "sources": [s.to_dict() for s in marketplace.list_sources()],
+        "unanswered": [
+            {**source.to_dict(), "error": why}
+            for source, why in marketplace.unanswered_sources()
+        ],
     }
 
 

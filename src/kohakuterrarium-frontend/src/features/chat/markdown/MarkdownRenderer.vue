@@ -13,14 +13,14 @@ import { useChatLabels } from "../message/chatLabels.js"
 import { copyText } from "../../../platform/clipboard/clipboard.js"
 import { codeLanguages, highlightCode } from "./codeHighlight.js"
 import { useCodePin } from "./codePin.js"
-import { applyExternalLinkRule, resolvePlatformLink, shouldOpenThroughHost } from "../../../platform/links/externalLinks.js"
+import { applyExternalLinkRule, resolvePlatformLink } from "../../../platform/links/externalLinks.js"
 import { applyFileLinkRule, fileLinkTarget, useFileLinks } from "./fileLinks.js"
 import { IncrementalMarkdownRenderer } from "./markdownIncremental.js"
 import { createMarkdownMediaResolver, useMediaResolver } from "./mediaResolver.js"
 import { applyMentionRule, mentionTarget, useMentions } from "./mentions.js"
 import { cachedMermaid, hydrateMermaid, mermaidFailure, pageTheme, redrawMermaid, watchPageTheme } from "./mermaidRender.js"
+import { applySymbolRule, useSymbols } from "./symbols.js"
 import { applyTaskListRule } from "./taskList.js"
-import { usePlatformLinkOpener } from "../../../platform/links/platformLink.js"
 import "../message/code-theme.css"
 
 const props = defineProps({
@@ -39,19 +39,10 @@ const rootEl = ref(null)
 const pinHandler = props.canPin ? useCodePin() : null
 const openFile = useFileLinks()
 const mentions = useMentions()
+const symbols = useSymbols()
 const label = useChatLabels()
 
-// A host that owns a backend URL installs a platform link opener (see
-// ``platformLink.js``); a Markdown link click is then handed to it instead of
-// navigating the document. The Dashboard installs none, so links keep the
-// browser's native behavior.
-const platformLinkOpener = usePlatformLinkOpener()
-
-// Artifact images inside markdown resolve through the same host-neutral media
-// resolver the shared leaves use: the browser keeps the direct same-origin URL
-// (a no-op swap), while the VS Code webview replaces the route with a
-// Host-spooled URI. This is a post-render pass on the shared renderer, not an
-// Extension-only DOM MutationObserver, so both hosts share one implementation.
+// Pictures inside the text take their address from the media resolver, like every other picture.
 const mediaImages = createMarkdownMediaResolver(useMediaResolver())
 function syncMedia() {
   nextTick(() => {
@@ -185,6 +176,7 @@ if (typeof katexPlugin === "function") {
 applyExternalLinkRule(md, props.origin)
 if (openFile) applyFileLinkRule(md)
 if (mentions) applyMentionRule(md, mentions)
+if (symbols) applySymbolRule(md, symbols)
 
 function onEnter(e) {
   const file = openFile && fileLinkTarget(e.target)
@@ -231,23 +223,12 @@ function onClick(e) {
     )
     return
   }
-  // Shared Markdown link guard. When the host installed a platform opener, a
-  // relative/external link click is handed to it (resolved Host-side against the
-  // backend URL) and the document never navigates; `#hash` and `mailto:`/`tel:`
-  // keep their default handling. Without an opener, a relative link the host
-  // cannot resolve locally (no explicit origin) is swallowed here so it never
-  // destroys the app, while the browser host keeps its normal in-app navigation.
-  // A backend file link (`/api/...`) is rendered `_blank`; a desktop shell's
-  // document link guard has already claimed it when `defaultPrevented` is set.
+  // A relative link that belongs to no known server leads nowhere instead of
+  // replacing the page.
   if (e.defaultPrevented) return
   const anchor = e.target.closest?.("a[href]")
   if (!anchor) return
   const href = anchor.getAttribute("href")
-  if (typeof platformLinkOpener === "function" && shouldOpenThroughHost(href)) {
-    e.preventDefault()
-    platformLinkOpener(href)
-    return
-  }
   if (resolvePlatformLink(href, props.origin).unavailable) {
     e.preventDefault()
   }
@@ -411,8 +392,9 @@ watch(
   (content) => scheduleRender(content),
 )
 
-// Code blocks get the colors of a language that has just loaded, and new labels.
-watch([codeLanguages, () => label("chat.copy") + label("chat.openInCanvas")], () => {
+// Code blocks get the colors of a language that has just loaded, and new labels;
+// names get their pictures.
+watch([codeLanguages, () => label("chat.copy") + label("chat.openInCanvas"), () => symbols?.value], () => {
   incremental.reset()
   doRender(props.content)
 })
@@ -670,6 +652,29 @@ html.dark .md-content code {
 }
 .md-content .kt-mention[data-mention]:hover {
   text-decoration: underline;
+}
+.md-content .kt-symbol {
+  display: inline-block;
+  width: auto;
+  height: 1.45em;
+  max-width: 6em;
+  max-height: none;
+  margin: 0 0.1em;
+  border-radius: 0;
+  vertical-align: -0.35em;
+  object-fit: contain;
+}
+.md-content .kt-symbol--alone {
+  height: 3rem;
+  max-width: 9rem;
+}
+.md-content .kt-symbol--picture {
+  height: auto;
+  max-width: min(100%, 10rem);
+  max-height: 10rem;
+  margin: 0.25rem 0.25rem 0.25rem 0;
+  border-radius: 8px;
+  vertical-align: bottom;
 }
 .md-content .kt-file-link {
   cursor: pointer;

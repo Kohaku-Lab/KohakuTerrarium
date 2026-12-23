@@ -1,9 +1,8 @@
 /**
  * Visibility-aware setInterval.
  *
- * The pure, framework-free poller lives in ``./visibilityInterval`` so the
- * VS Code webview's alias boundary can re-export the exact same
- * implementation. This module adds the Vue component-scoped wrapper on top.
+ * The poller itself is in ``./visibilityInterval``; this module ties it to a
+ * component.
  *
  * Usage inside a component:
  *

@@ -1,7 +1,7 @@
 /** What an account may do is one choice: when it is made, in an invitation, and later. */
 
 import { flushPromises, mount } from "@vue/test-utils"
-import { ElMessage } from "element-plus"
+import { ElMessage, ElMessageBox } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -12,9 +12,12 @@ vi.mock("@/platform/api/api", () => ({
 import AccountReach from "@/features/accounts/admin/AccountReach.vue"
 import InvitationsPane from "@/features/accounts/admin/InvitationsPane.vue"
 import UsersPane from "@/features/accounts/admin/UsersPane.vue"
+import { refusalText } from "@/features/accounts/refusal"
+import { translate } from "@/platform/i18n/i18n"
 import { SUPPORTED_LOCALES } from "@/platform/i18n/locale"
 import api from "@/platform/api/api"
-import words from "@/platform/i18n/locales/accountKinds"
+import { _resetShellKindForTests, useShellKind } from "@/platform/device/useShellKind"
+import words from "@/platform/i18n/locales/accounts/kinds"
 
 const user = (id, username, more) => ({ id, username, role: "user", is_active: true, ...more })
 const USERS = [
@@ -23,6 +26,8 @@ const USERS = [
   user(3, "ann", { kind: "limited", folders: ["/srv/team", "laptop: /code"] }),
   user(4, "old", {}),
 ]
+
+const INVITATIONS = [{ id: 7, role: "user", kind: "limited", folders: ["/srv/team"] }]
 
 let wrapper
 const find = (selector) => {
@@ -53,7 +58,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   for (const call of Object.values(api)) call.mockReset()
   api.get.mockImplementation(async (url) => ({
-    data: url.endsWith("/users") ? { users: USERS } : { invitations: [] },
+    data: url.endsWith("/users") ? { users: USERS } : { invitations: INVITATIONS },
   }))
   api.post.mockResolvedValue({ data: { user: {}, token: "t" } })
   api.patch.mockResolvedValue({ data: { user: {} } })
@@ -62,6 +67,7 @@ beforeEach(() => {
 
 afterEach(() => {
   wrapper.unmount()
+  _resetShellKindForTests()
   document.body.innerHTML = ""
   vi.restoreAllMocks()
 })
@@ -127,7 +133,8 @@ describe("the account list", () => {
     expect(said("tess")).toContain("Trusted")
     expect(said("old")).toContain("Trusted")
     expect(said("ann")).toContain("Limited")
-    expect(said("ann")).toContain("own work folder, /srv/team, laptop: /code")
+    for (const folder of ["own work folder", "/srv/team", "laptop: /code"])
+      expect(said("ann")).toContain(folder)
     expect(document.querySelector("[data-test='kind-edit-root']")).toBeNull()
   })
 
@@ -143,11 +150,55 @@ describe("the account list", () => {
   })
 
   it("keeps the dialog open with the reason when the host refuses a folder", async () => {
-    api.patch.mockRejectedValue({ response: { data: { detail: "Not a folder: x" } } })
+    const detail = { error: "folder_missing", folder: "x", message: "Not a folder: x" }
+    api.patch.mockRejectedValue({ response: { data: { detail } } })
     await open(UsersPane)
     await click("[data-test='kind-edit-ann']")
     await click("[data-test='kind-save']")
-    expect(find(".el-dialog [role='alert']").textContent).toBe("Not a folder: x")
+    expect(find(".el-dialog [role='alert']").textContent).toBe("x is not a folder on this server.")
+  })
+})
+
+describe("on a touch screen", () => {
+  beforeEach(() => useShellKind().setOverride("compact"))
+
+  it("an account is one row, and the rest of it opens behind the dots", async () => {
+    await open(UsersPane)
+    expect(find("[data-test='user-row-ann']").textContent).toContain("own work folder · /srv/team")
+    await click("[data-test='user-row-ann'] .el-switch__input")
+    expect(api.patch).toHaveBeenLastCalledWith("/auth/users/3", { is_active: false })
+
+    await click("[data-test='account-more-root']")
+    expect(document.querySelector("[data-test='user-access']")).toBeNull()
+    await click("[data-test='sheet-close']")
+
+    await click("[data-test='account-more-ann']")
+    expect(find("[data-test='user-sheet']").textContent).toContain("laptop: /code")
+    await click("[data-test='user-role-admin']")
+    expect(api.patch).toHaveBeenLastCalledWith("/auth/users/3", { role: "admin" })
+    await click("[data-test='user-access']")
+    expect(document.querySelector("[data-test='user-sheet']")).toBeNull()
+    await click("[data-test='kind-save']")
+    expect(api.patch.mock.lastCall[1]).toMatchObject({ kind: "limited" })
+  })
+
+  it("a deletion and a revoked invitation ask first and go to the chosen one", async () => {
+    const ask = vi.spyOn(ElMessageBox, "confirm").mockRejectedValueOnce("cancel")
+    ask.mockResolvedValue("confirm")
+    api.delete.mockResolvedValue({ data: {} })
+    await open(UsersPane)
+    for (const calls of [0, 1]) {
+      await click("[data-test='account-more-tess']")
+      await click("[data-test='user-delete']")
+      expect(api.delete).toHaveBeenCalledTimes(calls)
+    }
+    expect(api.delete).toHaveBeenLastCalledWith("/auth/users/2")
+    wrapper.unmount()
+
+    await open(InvitationsPane)
+    await click("[data-test^='account-more-']")
+    await click("[data-test='invitation-revoke']")
+    expect(api.delete).toHaveBeenLastCalledWith("/auth/invitations/7")
   })
 })
 
@@ -157,6 +208,17 @@ it("the security page lists who can read everything and who is limited", async (
   for (const name of ["root", "tess", "old"]) expect(everything).toContain(name)
   expect(everything).not.toContain("ann")
   expect(limited).toContain("ann")
+})
+
+it.each([
+  [{ error: "username_taken", username: "tom" }, "tom is taken"],
+  [{ error: "invitation_race", message: "server words" }, "already used"],
+  [[{ loc: ["body", "username"], msg: "too short" }], "2 to 64 characters"],
+  [{ error: "something_new", message: "server words" }, "server words"],
+  ["words of an older server", "words of an older server"],
+])("says why the server refused %o", (detail, said) => {
+  const t = (key, params) => translate("en", key, params)
+  expect(refusalText({ response: { data: { detail } } }, t)).toContain(said)
 })
 
 it.each(SUPPORTED_LOCALES)("has every word in %s", (locale) => {

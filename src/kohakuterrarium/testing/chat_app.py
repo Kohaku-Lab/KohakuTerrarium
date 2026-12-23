@@ -12,10 +12,14 @@ from kohakuterrarium.modules.chat_app.base import (
     ChatMessage,
     ChatRefused,
     ChatEvent,
+    ChatSymbol,
     Connected,
+    MessageRefused,
     Moved,
     Outgoing,
     PlaceInfo,
+    Reacted,
+    SymbolsChanged,
     Typing,
 )
 
@@ -30,6 +34,13 @@ class FakeChat:
         # The Outgoing of every message a bot sent, by message id.
         self.sent: dict[str, Outgoing] = {}
         self.typed: list[str] = []
+        # Pictures of emoji by the ``ref`` of their symbol.
+        self.pictures: dict[str, bytes] = {}
+        # The emoji of the server, and the reactions as place, message, emoji.
+        self.emoji: list[ChatSymbol] = []
+        self.reactions: list[tuple[str, str, str]] = []
+        # Places the bot can open to be alone with somebody, by that person.
+        self.private: dict[str, str] = {}
         # Taken one by one by the next sends: an error to raise; "lost" stores the
         # message and breaks before the answer.
         self.troubles: list[Any] = []
@@ -62,6 +73,7 @@ class FakeChat:
         to_bot: bool = False,
         automatic: bool = False,
         files: dict[str, bytes] | None = None,
+        symbols: tuple[ChatSymbol, ...] = (),
     ) -> ChatMessage:
         """Somebody writes; every bot that is connected hears it."""
         message = ChatMessage(
@@ -77,10 +89,22 @@ class FakeChat:
                 ChatFile(name, len(content), content)
                 for name, content in (files or {}).items()
             ),
+            symbols=symbols,
         )
         self.messages[place].append(message)
         self.tell(message)
         return message
+
+    def has_emoji(self, *symbols: ChatSymbol) -> None:
+        """The server has these emoji from now on."""
+        self.emoji = list(symbols)
+        for app in self.online:
+            app.events.put_nowait(SymbolsChanged())
+
+    def react(self, place: str, message: str, author: str, text: str) -> None:
+        """Somebody puts an emoji on a message."""
+        for app in self.online:
+            app.events.put_nowait(Reacted(place, message, author, text))
 
     def edit(self, message: ChatMessage, text: str) -> None:
         rows = self.messages[message.place]
@@ -187,6 +211,22 @@ class FakeChatApp(ChatApp):
 
     async def fetch(self, file: ChatFile) -> bytes:
         return file.ref
+
+    async def picture(self, symbol: ChatSymbol) -> bytes:
+        return self.chat.pictures[symbol.ref]
+
+    async def symbols(
+        self, place: str, seen: tuple[ChatSymbol, ...]
+    ) -> list[ChatSymbol]:
+        return self.chat.emoji
+
+    async def react(self, place: str, message: str, emoji: str) -> None:
+        if message not in {row.id for row in self.chat.messages[place]}:
+            raise MessageRefused("The message is gone.")
+        self.chat.reactions.append((place, message, emoji))
+
+    async def private_place(self, owner_id: str) -> str:
+        return self.chat.private.get(owner_id, "")
 
     async def typing(self, place: str) -> None:
         self.chat.typed.append(place)

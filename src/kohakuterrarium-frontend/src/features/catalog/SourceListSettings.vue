@@ -9,7 +9,7 @@
           <span class="i-carbon-link text-warm-400 dark:text-warm-500 text-[12px] shrink-0" aria-hidden="true" />
           <div class="flex-1 min-w-0">
             <div class="font-medium text-warm-700 dark:text-warm-300 text-[12px] truncate">{{ src.alias }}</div>
-            <div class="font-mono text-[10px] text-warm-500 truncate">{{ src.url }}</div>
+            <div class="font-mono text-[12px] text-warm-500 truncate">{{ src.url }}</div>
           </div>
           <button v-if="src.alias !== 'default'" type="button" class="btn-icon !w-6 !h-6" :title="t('library.sources.removeOf', { name: src.alias })" @click="onRemove(src)">
             <span class="i-carbon-trash-can text-[12px]" />
@@ -20,13 +20,13 @@
 
       <!-- Add form -->
       <section class="border-t border-warm-200 dark:border-warm-700 pt-3 flex flex-col gap-2">
-        <label class="text-[11px] uppercase tracking-wider text-warm-500">{{ t("library.sources.add") }}</label>
+        <label class="text-[12px] uppercase tracking-wider text-warm-500">{{ t("library.sources.add") }}</label>
         <input v-model="form.url" type="url" class="input-field font-mono" placeholder="https://raw.githubusercontent.com/<owner>/<repo>/main/registry.yaml" />
         <input v-model="form.alias" type="text" class="input-field" :placeholder="t('library.sources.alias')" />
         <p v-if="errorMessage" class="text-coral text-[12px]">{{ errorMessage }}</p>
         <div class="flex items-center justify-end gap-2">
           <el-button size="small" :disabled="!form.url.trim() || busy" :loading="busy" type="primary" @click="onAdd">
-            <span class="i-carbon-add text-[11px] mr-1" />
+            <span class="i-carbon-add text-[12px] mr-1" />
             {{ t("library.sources.addDo") }}
           </el-button>
         </div>

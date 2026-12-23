@@ -156,6 +156,11 @@ export const useAuthStore = defineStore("auth", {
     mayChangeHost() {
       return !this.multiUserEnabled || this.isAdmin || !!useHostsStore().activeAdminToken
     },
+
+    /** Whether the host refuses those changes and takes no admin token for them either. */
+    refusedForGood() {
+      return !this.mayChangeHost && !this.capabilities.admin_token?.enabled
+    },
   },
 
   actions: {

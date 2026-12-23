@@ -13,6 +13,9 @@
           <template v-else-if="standing"
             ><span v-if="standing.icon" :class="standing.icon" class="text-warm-500 align-[-2px] mr-1.5" /><span v-else :class="standing.dot" class="inline-block w-1.5 h-1.5 rounded-full align-[2px] mr-1.5" /><span class="inline-block align-bottom first-letter:uppercase" :class="[standing.words, standing.words ? 'font-medium' : '']" :data-test="`history-status-${standing.id}`">{{ t(standing.text) }}</span> ·
           </template>
+          <template v-if="row.failed && standing.id !== 'failed' && !asks.length && !resuming"
+            ><span class="text-coral" data-test="history-failed">{{ t("history.failed") }}</span> ·
+          </template>
           <span data-test="history-parts">{{ parts.join(" · ") }}</span>
         </span>
       </span>
