@@ -3,7 +3,7 @@
     <div v-if="!bare" class="shrink-0 flex items-center gap-2 px-3 h-9 border-b kt-v2-line text-[11px] text-warm-500">
       <span class="i-carbon-bot text-taaffeite" />
       <span class="font-mono truncate">{{ tabLabel(payload.parent || "root", ctx.chat._rootSourceName) }} / {{ payload.name || "?" }}</span>
-      <span v-if="payload.live && running" class="px-1.5 rounded-full bg-aquamarine/15 text-aquamarine text-[10px]">{{ t("side.subagent.live") }}</span>
+      <span v-if="payload.live && running" class="px-1.5 rounded-full bg-aquamarine/15 text-aquamarine-shadow dark:text-aquamarine-light text-[10px]">{{ t("side.subagent.live") }}</span>
       <span class="flex-1" />
       <span v-if="loading" class="i-carbon-circle-dash animate-spin" />
       <button class="i-carbon-renew hover:text-iolite" @click="load(false)" />

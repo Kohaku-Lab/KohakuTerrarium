@@ -13,7 +13,7 @@
         <KInput v-model="form.description" :placeholder="t('studio.newCreature.descriptionPlaceholder')" :disabled="submitting" />
       </KField>
 
-      <div v-if="serverError" class="px-3 py-2 rounded bg-coral/10 text-coral text-xs border border-coral/20">
+      <div v-if="serverError" class="px-3 py-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light text-xs border border-coral/20">
         {{ serverError }}
       </div>
     </form>

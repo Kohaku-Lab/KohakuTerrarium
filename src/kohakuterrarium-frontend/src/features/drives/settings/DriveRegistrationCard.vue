@@ -115,11 +115,11 @@ const borderClass = computed(() => {
 const stateChip = computed(() => {
   switch (props.reg.displayState) {
     case "enabled":
-      return { label: t("settings.drive.card.state.enabled"), icon: "i-carbon-checkmark-filled", class: "bg-aquamarine/15 text-aquamarine" }
+      return { label: t("settings.drive.card.state.enabled"), icon: "i-carbon-checkmark-filled", class: "bg-aquamarine/15 text-aquamarine-shadow dark:text-aquamarine-light" }
     case "conflict":
-      return { label: t("settings.drive.card.state.conflict"), icon: "i-carbon-warning-alt", class: "bg-coral/15 text-coral" }
+      return { label: t("settings.drive.card.state.conflict"), icon: "i-carbon-warning-alt", class: "bg-coral/15 text-coral-shadow dark:text-coral-light" }
     case "load-error":
-      return { label: t("settings.drive.card.state.loadError"), icon: "i-carbon-error", class: "bg-coral/15 text-coral" }
+      return { label: t("settings.drive.card.state.loadError"), icon: "i-carbon-error", class: "bg-coral/15 text-coral-shadow dark:text-coral-light" }
     default:
       return { label: t("settings.drive.card.state.available"), icon: "i-carbon-circle-dash", class: "bg-warm-200/60 dark:bg-warm-700/60 text-warm-500 dark:text-warm-400" }
   }

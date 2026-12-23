@@ -50,11 +50,11 @@ export const TONE_TEXT = {
 }
 
 export const TONE_CHIP = {
-  good: "bg-aquamarine/15 text-aquamarine",
+  good: "bg-aquamarine/15 text-aquamarine-shadow dark:text-aquamarine-light",
   done: "bg-sage/15 text-sage-ink",
   info: "bg-sapphire/15 text-sapphire dark:text-sapphire-light",
   warn: "bg-amber/15 text-amber-shadow dark:text-amber-light",
-  bad: "bg-coral/15 text-coral",
+  bad: "bg-coral/15 text-coral-shadow dark:text-coral-light",
   neutral: "bg-warm-200/60 dark:bg-warm-700/60 text-warm-500 dark:text-warm-400",
 }
 
