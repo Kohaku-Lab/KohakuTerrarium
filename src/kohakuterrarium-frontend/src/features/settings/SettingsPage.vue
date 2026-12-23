@@ -11,6 +11,10 @@
         <SectionShell v-if="section.id === 'providers'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
           <template #aside><NodeScope v-model="providerNode" /></template>
           <div class="flex flex-col gap-4">
+            <div v-if="providerNode === '_host'" class="flex flex-wrap items-center gap-x-4 gap-y-2" data-test="providers-show">
+              <p class="provider-section-hint flex-1 min-w-60">{{ t("connect.providers") }}</p>
+              <KButton @click="connectModel({ show: true })">{{ t("connect.show") }}</KButton>
+            </div>
             <section v-if="oauthBackends.length" class="kt-v2-card p-4 provider-section" data-place="subscriptions" data-provider-section="oauth">
               <h3 class="provider-section-title">{{ t("settings.providers.oauthTitle") }}</h3>
               <p class="provider-section-hint">{{ t("settings.providers.oauthHint") }}</p>
@@ -205,6 +209,7 @@ import OAuthProviderRow from "@/features/settings/providers/OAuthProviderRow.vue
 import PackageProviderRow from "@/features/settings/providers/PackageProviderRow.vue"
 import QwenEndpoint from "@/features/settings/providers/QwenEndpoint.vue"
 import ProviderKeyRow from "@/features/settings/providers/ProviderKeyRow.vue"
+import { connectModel } from "@/features/setup/state"
 import { deleteProvider } from "@/features/settings/providers/deletion/deleteProvider"
 import MCPServerEditModal from "@/features/settings/modals/MCPServerEditModal.vue"
 import SectionShell from "@/features/session/settings/SectionShell.vue"

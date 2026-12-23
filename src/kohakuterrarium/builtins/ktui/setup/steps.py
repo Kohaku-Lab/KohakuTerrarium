@@ -8,6 +8,7 @@ from kohakutui.ui import Card, Picker, Prompt
 from kohakuterrarium.builtins.ktui.format import literal
 from kohakuterrarium.builtins.ktui.setup.attempt import AttemptCard
 from kohakuterrarium.llm.sign_in.browser import has_browser
+from kohakuterrarium.studio.setup.connect.address import is_near
 from kohakuterrarium.studio.setup.connect.choice import (
     INFORM,
     PAGES,
@@ -23,6 +24,8 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
 DEMO = {"type": "demo"}
+# Whose key page is named where a key is asked for; more do not fit one line.
+_KEY_PAGES = ("openrouter", "openai")
 
 
 class Steps:
@@ -58,15 +61,58 @@ class Steps:
     async def _request(self, source: dict[str, Any]) -> ConnectRequest | None:
         match source["kind"]:
             case "key":
-                key = await self._ask("ktui.key", secret=True)
+                key = await self._ask("ktui.key", secret=True, hint=self._where(source))
                 return request_for(source, value=key) if key else None
             case "address":
-                address = await self._ask("ktui.address")
-                return request_for(source, value=address) if address else None
-        if source["kind"] == "grok" or source.get("usable") is False:
-            self._shell.app.notify(source["detail"]["text"], "info")
-            return None
+                return await self._address(source)
+            case "program" if not source["usable"]:
+                return await self._what_first(source)
+            case "grok":
+                self._shell.app.notify(source["detail"]["text"], "info")
+                return None
         return request_for(source, same_computer=has_browser())
+
+    async def _address(self, source: dict[str, Any]) -> ConnectRequest | None:
+        """The address, and for one outside this network its API and its key."""
+        address = await self._ask("ktui.address")
+        if not address:
+            return None
+        api, key = "", ""
+        if not is_near(address):
+            apis = source["apis"]
+            items = [
+                {"label": option["title"], "value": option["id"] or "auto"}
+                for option in apis["options"]
+            ]
+            picked = await self._shell.panel(Picker(items=items, title=apis["title"]))
+            if not picked:
+                return None
+            api = "" if picked == "auto" else str(picked)
+            question = text("ktui.key_optional", self._lang)
+            typed = await self._shell.panel(Prompt(question=question, secret=True))
+            if typed is None:
+                return None
+            key = str(typed).strip()
+        return request_for(source, value=address, key=key, api=api)
+
+    async def _what_first(self, source: dict[str, Any]) -> None:
+        """What has to be done outside KT before the program can be used."""
+        copy = {"id": "copy", "label": text("action.copy_command", self._lang)}
+        back = {"id": "back", "label": text("ktui.back", self._lang)}
+        title = source["title"]["text"]
+        card = Card(title=title, body=source["how"], actions=[copy, back])
+        if await self._shell.panel(card) == "copy":
+            self._inform(source)
+
+    def _where(self, source: dict[str, Any]) -> str:
+        """The pages of the most used keys, for somebody who has none yet."""
+        pages = [
+            page["url"].split("://")[1]
+            for name in _KEY_PAGES
+            for page in source["pages"]
+            if page["id"] == name
+        ]
+        return text("ktui.key_where", self._lang, pages=" · ".join(pages))
 
     async def _after_problem(
         self, request: ConnectRequest, problem: dict[str, Any]
@@ -128,10 +174,16 @@ class Steps:
             return await self._pick(action["label"], models)
         return await self._ask("cli.model")
 
-    async def _ask(self, key: str, *, secret: bool = False, value: str = "") -> str:
-        question = text(key, self._lang)
+    async def _ask(
+        self, key: str, *, secret: bool = False, value: str = "", hint: str = ""
+    ) -> str:
         answer = await self._shell.panel(
-            Prompt(question=question, secret=secret or None, value=value or None)
+            Prompt(
+                question=text(key, self._lang),
+                secret=secret or None,
+                value=value or None,
+                placeholder=hint or None,
+            )
         )
         return str(answer or "").strip()
 

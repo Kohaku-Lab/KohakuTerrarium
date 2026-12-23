@@ -192,3 +192,33 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER]
         page.close()
     assert errors == []
+
+
+def test_each_lesson_to_a_model_finds_where_it_begins(tmp_path, browser):
+    """The names in the page's lessons are those of the ways the server offers."""
+    ways = {
+        "codex": "codex",
+        "claude": "program:claude-code",
+        "agy": "program:agy",
+        "openrouter": "key",
+        "own": "address",
+    }
+    show = "[data-test=setup-show]"
+    begins = {}
+    with Kt(tmp_path / "home", SCRIPT).serve() as server:
+        page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
+        page.goto(f"{server.url}/?place=settings/providers")
+        page.get_by_text("Settings", exact=True).last.click()
+        page.locator("[data-test=providers-show] button").click()
+        for lesson in ways:
+            if page.locator(show).get_attribute("aria-expanded") != "true":
+                page.locator(show).click()
+            page.locator(f"[data-test=setup-pick-{lesson}]").click()
+            page.locator("[data-test=point-note], [data-test=point-wait]").locator(
+                "visible=true"
+            ).first.wait_for(timeout=SHOWN)
+            framed = page.locator("[data-pointed]")
+            begins[lesson] = framed.count() and framed.get_attribute("data-control")
+            page.keyboard.press("Escape")
+        page.close()
+    assert begins == {lesson: f"setup.way:{way}" for lesson, way in ways.items()}

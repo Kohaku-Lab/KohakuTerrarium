@@ -67,6 +67,7 @@ def _request(args: argparse.Namespace) -> ConnectRequest:
         key=os.environ.get(args.key_env or "", ""),
         base_url=args.url or "",
         model=args.model or "",
+        api=args.api or "",
     )
 
 

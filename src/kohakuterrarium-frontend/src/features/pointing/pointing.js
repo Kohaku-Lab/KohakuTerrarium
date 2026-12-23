@@ -5,9 +5,9 @@
  * `controls.js`, `done` says what ends the step: "click" on it, "filled" when something
  * was put in, "gone" when the control left the page, because something was chosen in it, or
  * "next"; without it the usual end of that control holds. A step is left out when a control
- * of `unless` (a name or a list of names) is in view before the step has begun, and one that
- * only opens the next step when that is in view. While its control is not there yet, the
- * guide waits.
+ * of `unless` (a name or a list of names) is in view and its own is not, and one that only
+ * opens the next step as soon as that is in view. While its control is not there yet, the
+ * guide waits. Somebody who uses the control of a later step is led on from there.
  * Nothing is pressed or filled in here, and what the user types is never read.
  */
 
@@ -41,8 +41,9 @@ export function elementOf(name) {
   return controlsInView().find(([known]) => known === name)?.[1] || null
 }
 
-/** Whether something else is there that makes the step unnecessary. */
-export const isPassed = ({ unless }) => unless.some(elementOf)
+/** Whether something that is there makes the step unnecessary. */
+export const isPassed = ({ control, unless, reveals }) =>
+  Boolean(elementOf(reveals)) || (!elementOf(control) && unless.some(elementOf))
 
 /** Begin a guide; false when a step names a control that no page has. */
 export function point(steps, id = "") {
@@ -59,8 +60,8 @@ function complete(step, i, steps) {
   const known = controlOf(step.control)
   const done = step.done || known?.done
   if (!known || !DONE.includes(done)) return null
-  const reveals = known.opens && steps[i + 1] ? [steps[i + 1].control] : []
-  return { ...step, done, unless: [...[step.unless || []].flat(), ...reveals] }
+  const reveals = (known.opens && steps[i + 1]?.control) || ""
+  return { ...step, done, unless: [step.unless || []].flat(), reveals }
 }
 
 /** The step is over: go on to the next one, or end after the last. */
@@ -69,6 +70,16 @@ export function next() {
   if (state.at + 1 >= state.steps.length) return close("done")
   state.at += 1
   go(controlOf(control).place)
+}
+
+/** Go on from a later step whose control has `target`; false when none has it. */
+export function skipTo(target) {
+  const { control, controlAs } = target.closest?.("[data-control]")?.dataset || {}
+  const ahead = state.steps.findIndex(
+    (one, i) => i > state.at && [control, controlAs].includes(one.control),
+  )
+  if (ahead > 0) state.at = ahead
+  return ahead > 0
 }
 
 export const end = () => close("closed")

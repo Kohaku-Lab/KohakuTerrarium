@@ -3,10 +3,10 @@ import { join } from "node:path"
 
 import { expect, it } from "vitest"
 
-import { CONTROLS } from "@/features/pointing/controls"
+import { CONTROLS, controlOf } from "@/features/pointing/controls"
 import { DONE } from "@/features/pointing/pointing"
 
-const NAMES = /data-control(?:-as)?="(?:`([^`$]*)\$\{|[^"]*?'([^']+)'|([^"`?]+)")/g
+const NAMES = /data-control(?:-as)?="(?:[^"`]*`([^`$]*)\$\{|[^"]*?'([^']+)'|([^"`?]+)")/g
 
 function namesInPages(folder = join(process.cwd(), "src")) {
   return readdirSync(folder, { recursive: true })
@@ -16,10 +16,12 @@ function namesInPages(folder = join(process.cwd(), "src")) {
 }
 
 it("finds every listed control in a page, and lists every control of the pages", () => {
-  // Those of the setup come with its lessons.
-  const listed = Object.keys(CONTROLS).filter((name) => !name.startsWith("setup."))
-  const inPages = [...new Set(namesInPages())].filter((name) => !name.startsWith("setup."))
-  expect(inPages.sort()).toEqual(listed.sort())
+  const listed = Object.keys(CONTROLS)
+  // `setup.value:key` written out is one of `setup.value:`.
+  const inPages = namesInPages().map(
+    (name) => listed.find((one) => CONTROLS[one] === controlOf(name)) || name,
+  )
+  expect([...new Set(inPages)].sort()).toEqual(listed.sort())
 })
 
 it("knows for every control where it is, what it does and what ends a step on it", () => {

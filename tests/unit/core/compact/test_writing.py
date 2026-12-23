@@ -1,6 +1,8 @@
 """The model that writes a summary when it reads less than the creature's own."""
 
+import re
 import types
+from collections import Counter
 
 import pytest
 
@@ -46,7 +48,7 @@ async def test_a_window_thirty_times_smaller_reads_everything_unrefused(cheap):
     summary = await written.write("\n".join(lines), "acme/cheap")
     assert summary.startswith(f"<{len(cheap.asked)}>") and not written.failed
     asked = "\n".join(cheap.asked)
-    assert [asked.count(line[:10]) for line in lines] == [1] * len(lines)
+    assert Counter(re.findall(r"line \d{5}", asked)) == {line[:10]: 1 for line in lines}
     assert written.used["completion_tokens"] == 7 * len(cheap.asked) and not own.asked
 
 

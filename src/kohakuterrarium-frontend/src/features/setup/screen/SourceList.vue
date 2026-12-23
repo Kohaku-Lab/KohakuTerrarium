@@ -5,8 +5,8 @@
       <section class="flex flex-col gap-2">
         <h3 class="kt-text-caption m-0 uppercase tracking-wider text-warm-500">{{ part.title }}</h3>
         <div class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden">
-          <div v-for="source in part.sources" :key="source.id" :data-test="`setup-source-${source.id}`">
-            <button type="button" :class="ROW" :disabled="disabled(source)" :aria-expanded="typed(source) ? open === source.id : undefined" @click="pick(source)">
+          <div v-for="source in part.sources" :key="source.id" :data-control="source.usable ? `setup.use:${source.id}` : undefined" :data-test="`setup-source-${source.id}`">
+            <button type="button" :class="ROW" :disabled="disabled(source)" :aria-expanded="opens(source) ? open === source.id : undefined" :data-control="`setup.way:${source.id}`" @click="pick(source)">
               <span :class="[ICONS[source.kind] || 'i-carbon-password', disabled(source) ? 'text-warm-400' : 'text-iolite']" class="mt-0.5 shrink-0 text-lg" aria-hidden="true" />
               <span class="flex-1 min-w-0">
                 <span class="block text-sm font-medium" :class="disabled(source) ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">{{ source.title.text }}</span>
@@ -16,9 +16,16 @@
                 <span v-if="source.usable" class="block mt-1 text-[13px] leading-5 text-iolite">{{ source.button }}</span>
                 <span v-if="source.usable" class="block text-[13px] leading-5 text-warm-500">{{ source.terms }}</span>
               </span>
-              <span v-if="!disabled(source)" :class="typed(source) ? (open === source.id ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down') : 'i-carbon-chevron-right'" class="mt-1 shrink-0 text-warm-400" aria-hidden="true" />
+              <span v-if="!disabled(source)" :class="opens(source) ? (open === source.id ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down') : 'i-carbon-chevron-right'" class="mt-1 shrink-0 text-warm-400" aria-hidden="true" />
             </button>
-            <ValueForm v-if="typed(source) && open === source.id" class="px-4 pt-3 pb-4" :kind="source.kind" @send="(value) => $emit('pick', source, value)" />
+            <div v-if="opens(source) && open === source.id" class="px-4 pt-3 pb-4 flex flex-col gap-3">
+              <AddressForm v-if="source.kind === 'address'" :apis="source.apis" @send="$emit('pick', source, $event)" />
+              <ProgramSteps v-else-if="source.kind === 'program'" :source="source" :searching="searching" @search="$emit('search')" />
+              <template v-else>
+                <ValueForm kind="key" @send="(value) => $emit('pick', source, { value })" />
+                <KeyPages v-if="source.pages" :pages="source.pages" />
+              </template>
+            </div>
           </div>
         </div>
       </section>
@@ -29,15 +36,22 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import AddressForm from "@/features/setup/screen/AddressForm.vue"
+import KeyPages from "@/features/setup/screen/KeyPages.vue"
+import ProgramSteps from "@/features/setup/screen/ProgramSteps.vue"
 import ValueForm from "@/features/setup/screen/ValueForm.vue"
 
 /**
- * Every way to a model: what was found on the host, then the others. A key or
- * an address is typed under its row. `pick` carries the source and that value.
+ * Every way to a model: what was found on the host, then the others. What is
+ * typed, or done outside KT first, opens under its row. `pick` carries the source
+ * and what was typed, `{value, api, key}`; `search` looks at the host again.
  * The default slot stands before the other ways.
  */
-const props = defineProps({ view: { type: Object, required: true } })
-const emit = defineEmits(["pick"])
+const props = defineProps({
+  view: { type: Object, required: true },
+  searching: { type: Boolean, default: false },
+})
+const emit = defineEmits(["pick", "search"])
 
 const ROW = "w-full min-h-14 px-4 py-3 flex items-start gap-3 border-none bg-transparent text-left enabled:hover:bg-warm-100 dark:enabled:hover:bg-warm-800/60 disabled:cursor-default"
 const ICONS = {
@@ -53,12 +67,12 @@ const ICONS = {
 const open = ref("")
 const parts = computed(() => ["found", "other"].map((id) => ({ id, title: props.view.texts[id].text, sources: props.view[id] })).filter((part) => part.sources.length))
 
-const typed = ({ kind }) => kind === "key" || kind === "address"
+const opens = ({ kind, usable, command }) => kind === "key" || kind === "address" || Boolean(usable === false && command)
 // Its text says what has to be done outside KT first.
-const disabled = (source) => source.kind === "grok" || source.usable === false || (source.kind === "server" && !source.models.length)
+const disabled = (source) => source.kind === "grok" || (source.usable === false && !source.command) || (source.kind === "server" && !source.models.length)
 
 function pick(source) {
-  if (typed(source)) open.value = open.value === source.id ? "" : source.id
-  else emit("pick", source, "")
+  if (opens(source)) open.value = open.value === source.id ? "" : source.id
+  else emit("pick", source, {})
 }
 </script>
