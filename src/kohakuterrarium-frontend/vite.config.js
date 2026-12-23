@@ -10,6 +10,7 @@ import { fileURLToPath, URL } from "node:url"
 import { controlsOfPage } from "./scripts/vite-controls.mjs"
 import { elementParts } from "./scripts/vite-element-parts.mjs"
 import extSharedPlugin from "./scripts/vite-ext-shared.mjs"
+import { firstShell } from "./scripts/vite-first-shell.mjs"
 import { sheetOrder } from "./scripts/vite-sheet-order.mjs"
 import { startupGuard } from "./scripts/vite-startup-guard.mjs"
 import { texts, textsChunk } from "./scripts/vite-texts.mjs"
@@ -82,6 +83,7 @@ export default defineConfig({
     texts({ first: FIRST_SCREEN }),
     views.plugin,
     sheetOrder(),
+    firstShell(),
     startupGuard(),
   ],
   resolve: {

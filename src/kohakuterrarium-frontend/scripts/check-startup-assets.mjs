@@ -1,11 +1,12 @@
 /**
  * Fails when index.html loads a chunk that belongs to a lazily opened
- * surface (a session, the touch screens, dialogs, the code editor, diagrams, graphs, the
- * terminal, the styles, texts and Element Plus parts of any of them),
- * loads more than the first screen is allowed, loads anything from another
- * host, or does not end its stylesheets with the utility classes, which must
- * win over component styles. The code editor may not come with a view either,
- * only once one opens.
+ * surface (a session, the screens of only one kind of device, dialogs, the
+ * code editor, diagrams, graphs, the terminal, the styles, texts and Element
+ * Plus parts of any of them), loads more than the first screen of a desktop or
+ * a phone is allowed, does not ask for the shell of both, loads anything from
+ * another host, or does not end its stylesheets with the utility classes, which
+ * must win over component styles. The code editor may not come with a view
+ * either, only once one opens.
  * Follows static imports from the entry script, so a chunk pulled in by
  * another startup chunk is found too.
  *
@@ -25,6 +26,7 @@ const LAZY = [
   "highlight",
   "vue-flow",
   "touch",
+  "desk",
   "session",
   "page",
   "views",
@@ -56,14 +58,32 @@ function loadedWith(dist, files) {
   return [...seen].sort()
 }
 
-/** Asset paths, relative to `dist`, that load before the app's first paint. */
-export function startupAssets(dist) {
+const ASSET = /(?:src|href)="\/(assets\/[^"]+\.(?:js|css))"/
+
+/** The scripts and sheets `index.html` names, each with the kind of screen it is for, or "". */
+function named(dist) {
   const html = readFileSync(join(dist, "index.html"), "utf8")
-  const listed = [...html.matchAll(/(?:src|href)="\/(assets\/[^"]+\.(?:js|css))"/g)]
+  return [...html.matchAll(/<[^>]+>/g)].flatMap(([tag]) => {
+    const [, file] = ASSET.exec(tag) || []
+    return file ? [{ file, media: /\smedia="([^"]+)"/.exec(tag)?.[1] || "" }] : []
+  })
+}
+
+/** Asset paths, relative to `dist`, that load before the app's first paint, whatever the screen. */
+export function startupAssets(dist) {
   return loadedWith(
     dist,
-    listed.map((m) => m[1]),
+    named(dist)
+      .filter(({ media }) => !media)
+      .map(({ file }) => file),
   )
+}
+
+/** What each kind of screen loads besides, by the media query it is asked for with. */
+export function shellAssets(dist) {
+  const shells = {}
+  for (const { file, media } of named(dist)) if (media) (shells[media] ??= []).push(file)
+  return shells
 }
 
 /** The same for the chunks called `name`; `soon` is drawn right after, on every page. */
@@ -84,9 +104,8 @@ export function lazyAtStartup(assets) {
 
 /** Whether the utility classes come after every other stylesheet of the page. */
 export function utilitiesLast(dist) {
-  const html = readFileSync(join(dist, "index.html"), "utf8")
-  const sheets = [...html.matchAll(/href="\/assets\/([^"]+\.css)"/g)].map((m) => m[1])
-  return sheets.length > 0 && sheets.at(-1).startsWith("utilities-")
+  const sheets = named(dist).filter(({ file, media }) => !media && file.endsWith(".css"))
+  return sheets.length > 0 && posix.basename(sheets.at(-1).file).startsWith("utilities-")
 }
 
 /** What the page itself loads from another host. */
@@ -100,7 +119,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const dist = process.argv[2] || join(here, "../../kohakuterrarium/web_dist")
   const assets = startupAssets(dist)
   const wrong = lazyAtStartup([...new Set([...assets, ...assetsOf(dist, "soon")])])
-  const bytes = assets.reduce((sum, file) => sum + statSync(join(dist, file)).size, 0)
+  const sizeOf = (files) => files.reduce((sum, file) => sum + statSync(join(dist, file)).size, 0)
+  const shells = Object.values(shellAssets(dist))
+  const bytes = sizeOf(assets) + Math.max(0, ...shells.map(sizeOf))
   if (wrong.length) {
     console.error(`startup loads lazy chunks:\n  ${wrong.join("\n  ")}`)
     process.exit(1)
@@ -119,9 +140,13 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     console.error("index.html does not load the utilities stylesheet last")
     process.exit(1)
   }
+  if (shells.length !== 2) {
+    console.error("index.html does not ask for the shell of a desktop and of a touch screen")
+    process.exit(1)
+  }
   if (bytes > MAX_STARTUP_KB * 1024) {
     console.error(`startup loads ${Math.round(bytes / 1024)} KB, more than ${MAX_STARTUP_KB} KB`)
     process.exit(1)
   }
-  console.log(`startup assets: ${assets.length} files, ${Math.round(bytes / 1024)} KB`)
+  console.log(`startup assets: ${assets.length} files, with a shell ${Math.round(bytes / 1024)} KB`)
 }

@@ -9,12 +9,15 @@ import {
   foreignAssets,
   lazyAtStartup,
   assetsOf,
+  shellAssets,
   startupAssets,
   utilitiesLast,
 } from "../scripts/check-startup-assets.mjs"
 import { compressAssets } from "../scripts/compress-assets.mjs"
+import { shellHints } from "../scripts/vite-first-shell.mjs"
 import { startupLeaks } from "../scripts/vite-startup-guard.mjs"
 import { viewStages } from "../scripts/vite-view-chunks.mjs"
+import { DESKTOP_MEDIA, TOUCH_MEDIA } from "@/platform/device/shellRule"
 
 /** Module info from `{id: [static imports, dynamic imports]}`; the first id is the entry. */
 function described(modules) {
@@ -55,7 +58,7 @@ describe("chunks by when they are needed", () => {
   })
 
   it("keeps the first touch screen apart from both, with what a session shares with it", () => {
-    const TOUCH = "/app/src/features/shell/touch/TouchShell.vue"
+    const TOUCH = "/app/src/features/shell/touch/touchScreen.js"
     const apart = graph({
       "/app/src/main.js": [["/app/src/shell.js"], [ATTACH, TOUCH]],
       "/app/src/shell.js": [[], []],
@@ -68,6 +71,36 @@ describe("chunks by when they are needed", () => {
     expect(apart("/app/src/sheet.js")).toBe("touch")
     expect(apart("/app/src/chat.js")).toBe("session")
     expect(apart("/app/src/shell.js")).toBe("startup")
+  })
+
+  it("keeps the shell of a desktop away from a phone, whatever that opens", () => {
+    const TOUCH = "/app/src/features/shell/touch/touchScreen.js"
+    const DESK = "/app/src/features/shell/macro/desktopScreen.js"
+    const apart = graph({
+      "/app/src/main.js": [[], [TOUCH, DESK, ATTACH]],
+      [TOUCH]: [["/app/src/banner.js"], []],
+      [DESK]: [
+        [
+          "/app/src/banner.js",
+          "/app/src/rail.js",
+          "/app/src/map.js",
+          "/app/src/Rail.vue?vue&type=style&index=0&lang.css",
+        ],
+        [],
+      ],
+      [ATTACH]: [["/app/src/map.js"], []],
+      "/app/src/banner.js": [[], []],
+      "/app/src/rail.js": [[], []],
+      "/app/src/Rail.vue?vue&type=style&index=0&lang.css": [[], []],
+      "/app/src/map.js": [["/app/src/lines.js"], []],
+      "/app/src/lines.js": [[], []],
+    })
+    expect(apart("/app/src/banner.js")).toBe("startup")
+    expect(apart(DESK)).toBe("desk")
+    expect(apart("/app/src/Rail.vue?vue&type=style&index=0&lang.css")).toBe("startup")
+    expect(apart("/app/src/rail.js")).toBe("desk")
+    expect(apart("/app/src/map.js")).toBe("desk-parts")
+    expect(apart("/app/src/lines.js")).toBe("desk-parts")
   })
 
   it("keeps what only a touch screen draws a session with out of the session", () => {
@@ -201,6 +234,7 @@ function files() {
 describe("what must not load with the first screen", () => {
   const part = (name) => `C:\\app\\node_modules\\element-plus\\es\\components\\${name}\\index.mjs`
   const later = {
+    "shell of one kind of device": "/app/src/features/shell/rail/RailPane.vue",
     settings: "/app/src/features/settings/SettingsPage.vue",
     "setup guide": "/app/src/features/setup/screen/SetupScreen.vue",
     "host dialogs": "/app/src/features/accounts/hosts/add/AddHost.vue",
@@ -257,6 +291,15 @@ describe("what must not load with the first screen", () => {
 })
 
 describe("startup check", () => {
+  const chunk = (name, moduleIds, { isEntry = false, imports = [], root } = {}) => ({
+    type: "chunk",
+    fileName: `assets/${name}`,
+    moduleIds,
+    isEntry,
+    imports,
+    facadeModuleId: root,
+  })
+
   it("wants the utility classes after every other stylesheet", () => {
     const put = files()
     const link = (name) => `<link rel="stylesheet" href="/assets/${name}-x1.css">`
@@ -266,6 +309,9 @@ describe("startup check", () => {
     expect(utilitiesLast(put.dist)).toBe(false)
     put("index.html", "")
     expect(utilitiesLast(put.dist)).toBe(false)
+    const hint = '<link media="(pointer: coarse)" href="/assets/styles-touch-x1.css">'
+    put("index.html", link("startup") + link("utilities") + hint)
+    expect(utilitiesLast(put.dist)).toBe(true)
   })
 
   it("finds what the page loads from another host", () => {
@@ -289,6 +335,36 @@ describe("startup check", () => {
     expect(lazyAtStartup(assets)).toEqual(["assets/session-c.js"])
     const names = ["element-views-a.js", "styles-session-a.css", "dialogs-a.js", "startup-a.css"]
     expect(lazyAtStartup(["element-plus-a.js", ...names])).toEqual(names.slice(0, 3))
+  })
+
+  it("tells what every screen loads from the shell only one kind of screen asks for", () => {
+    const put = files()
+    const { dist } = put
+    const html = shellHints(
+      {
+        start: chunk("startup-a.js", ["/app/src/main.js"], { isEntry: true, imports: ["lib"] }),
+        lib: chunk("vue-a.js", []),
+        phone: chunk("touch-a.js", ["C:\\app\\src\\features\\shell\\touch\\touchScreen.js"], {
+          imports: ["lib"],
+        }),
+        name: chunk("touchScreen-a.js", [], {
+          imports: ["phone"],
+          root: "C:\\app\\src\\features\\shell\\touch\\touchScreen.js",
+        }),
+        parts: chunk("desk-parts-a.js", []),
+        desk: chunk("desk-a.js", ["/app/src/features/shell/macro/desktopScreen.js"], {
+          imports: ["lib", "parts"],
+        }),
+      },
+      "/",
+    ).map(({ attrs: { media, href } }) => `<link media="${media}" href="${href}">`)
+    put("index.html", `<script src="/assets/startup-a.js"></script>${html.join("")}`)
+    put("assets/startup-a.js", "")
+    expect(startupAssets(dist)).toEqual(["assets/startup-a.js"])
+    expect(shellAssets(dist)).toEqual({
+      [TOUCH_MEDIA]: ["assets/touchScreen-a.js", "assets/touch-a.js"],
+      [DESKTOP_MEDIA]: ["assets/desk-a.js", "assets/desk-parts-a.js"],
+    })
   })
 })
 
