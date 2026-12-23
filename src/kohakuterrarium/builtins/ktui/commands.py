@@ -90,7 +90,7 @@ def help_text(entry: Any, remote: bool = False) -> str:
         f"- `/{c['name']}{' ' + c['args'] if c.get('args') else ''}` {c['desc']}"
         for c in command_list(entry, remote)
     ]
-    return "\n".join(["F1 lists every key.", "", *lines])
+    return "\n".join([*lines, "", "F1 lists every key."])
 
 
 async def stop_remote(shell: Any) -> None:

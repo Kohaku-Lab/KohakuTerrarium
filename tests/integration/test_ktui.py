@@ -33,6 +33,7 @@ from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.builtins.tools.bash.bash import BashTool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.core.jobs.job import JobState
 from kohakuterrarium.llm.codex import auth as codex_auth
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import load_presets, save_backend
@@ -411,6 +412,13 @@ async def _read_a_running_job(shell: KtuiShell, app: App, name: str) -> None:
     app.inject({"key": "esc"})
     await _until(lambda: shell.chrome.page == "chat", "the conversation again")
     assert shell.focused.view.name == name and "> xyz" not in "\n".join(app.screen())
+
+
+def _kept_output(engine: Terrarium, name: str) -> Path:
+    """Where what the stopped call of :func:`_read_a_running_job` wrote is."""
+    jobs = engine.get_creature(name).agent.executor.job_store.get_all_statuses()
+    (path,) = [job.output_file for job in jobs if job.state is JobState.CANCELLED]
+    return path
 
 
 class TestKtuiWorkflow:
@@ -1373,8 +1381,11 @@ class TestKtuiWorkflow:
             await _until(
                 lambda: "helper: no channels" in "\n".join(app.screen()), "/channels"
             )
+            kept = _kept_output(engine, "helper")
+            assert kept.exists()
             await _type(app, "/stop")
             await _until(lambda: not helper.is_running, "helper stopped")
+            await _until(lambda: not kept.exists(), "what its stopped call wrote gone")
             await _type(app, "/start")
             await _until(lambda: helper.is_running, "helper started again")
 
@@ -1580,10 +1591,9 @@ class TestKtuiWorkflow:
         app.inject(*[{"key": "backspace"}] * 8)
 
         await _type(app, "/help")
-        await _until(
-            lambda: "Show or switch the agent's" in screen(),
-            "a command run in the server",
-        )
+        await _until(lambda: "F1 lists every key" in screen(), "ktui's own help")
+        await _type(app, "/jobs")
+        await _until(lambda: "No running jobs" in screen(), "one run in the server")
 
         # /export writes the whole conversation, read from the server: the chosen version
         saved = tmp_path / "attached.md"
