@@ -12,10 +12,14 @@ from typing import TYPE_CHECKING, Any
 import kohakuterrarium.terrarium.channels.channels as _channels
 import kohakuterrarium.terrarium.channels.lifecycle as _lifecycle
 import kohakuterrarium.terrarium.graph.topology as _topo
+from kohakuterrarium.core.channel import is_message
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.session.store.records.channels import message_window
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.session.precopy import topology_change
+from kohakuterrarium.terrarium.service.dto import _channel_message_to_dict
+from kohakuterrarium.terrarium.session.reading import readable_store
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
 
 if TYPE_CHECKING:
@@ -158,6 +162,7 @@ class LocalChanges:
                 )
             if channel not in target.listen_channels:
                 target.listen_channels.append(channel)
+                _channels.tell_of_earlier(engine, target, channel)
         else:
             _topo.set_send(engine._topology, creature_id, channel, sending=True)
             if channel not in target.send_channels:
@@ -191,6 +196,21 @@ class LocalChanges:
             await engine.checkpoint_graph(changed)
         await engine._drain_drive_topology()
         return {"delta_kind": delta.kind, "graph_ids": list(graph_ids)}
+
+    async def read_channel(
+        self, graph_id: str, name: str, limit: int, *, before: str, around: str
+    ) -> dict[str, Any]:
+        """``messages`` of a channel, whether there are ``older`` and ``newer`` ones,
+        and what is ``missing``. Raises ``KeyError`` for an unknown message id."""
+        store = readable_store(self._engine, graph_id)
+        if store is None:
+            channel = self._engine._environments[graph_id].shared_channels.get(name)
+            rows = [_channel_message_to_dict(m) for m in channel.history]
+            return pick_messages(rows, limit, before=before, around=around)
+        rows, older, newer = await store.run(
+            store.read_channel_messages, name, limit, before=before, around=around
+        )
+        return {"messages": rows, "older": older, "newer": newer, "missing": []}
 
     def output_wires(self, creature_id: str) -> list[dict[str, Any]]:
         return self._engine.list_output_wiring(creature_id)
@@ -232,6 +252,25 @@ class LocalChanges:
                 },
             )
         )
+
+
+def pick_messages(
+    rows: list[dict[str, Any]], limit: int, *, before: str, around: str
+) -> dict[str, Any]:
+    """The answer of :meth:`LocalChanges.read_channel` from all messages in order."""
+    position = None
+    if wanted := before or around:
+        places = [i for i, m in enumerate(rows) if is_message(m["message_id"], wanted)]
+        if not places:
+            raise KeyError(wanted)
+        position = places[-1]
+    shown = message_window(len(rows), limit, position, around=bool(around))
+    return {
+        "messages": rows[shown.start : shown.stop],
+        "older": shown.start > 0,
+        "newer": shown.stop < len(rows),
+        "missing": [],
+    }
 
 
 def drop_edges(

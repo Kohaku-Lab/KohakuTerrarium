@@ -16,7 +16,7 @@ from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
 from kohakuterrarium.terrarium.multi_node.group.settle import Settled, settle
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
-from kohakuterrarium.terrarium.tools.changes import ChangeRefused
+from kohakuterrarium.terrarium.tools.changes import ChangeRefused, pick_messages
 from kohakuterrarium.terrarium.tools.context import GroupContext
 from kohakuterrarium.terrarium.tools.status_text import away_since
 
@@ -169,6 +169,19 @@ class ClusterChanges:
             creature_id, "unwire", channel=channel, direction=direction
         )
         return {"delta_kind": _kind(await self._settle(done["graph_ids"]))}
+
+    async def read_channel(
+        self, _graph_id: str, name: str, limit: int, *, before: str, around: str
+    ) -> dict[str, Any]:
+        """Read what the machines of the channel recorded, each message once."""
+        # One more than asked for tells whether there are older ones.
+        most = None if before or around else limit + 1
+        rows = await self._service.channel_history(
+            self._gctx.caller.graph_id, name, limit=most, recorded=True
+        )
+        found = pick_messages(rows, limit, before=before, around=around)
+        absent = [absence(part) for part in self._having(name)]
+        return {**found, "missing": [why for why in absent if why]}
 
     def output_wires(self, creature_id: str) -> list[dict[str, Any]]:
         edges = self._part_of(creature_id)["output_edges"]
