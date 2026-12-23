@@ -865,6 +865,41 @@ export const filesAPI = {
     const { data } = await api.post("/files/write", { path, content })
     return data
   },
+
+  /** Save a file's bytes; 409 when `path` exists and `replace` is not set. */
+  async upload(path, body, { replace = false } = {}) {
+    const { data } = await api.post("/files/upload", body, {
+      params: replace ? { path, replace } : { path },
+      headers: { "Content-Type": "application/octet-stream" },
+      timeout: 0,
+    })
+    return data
+  },
+
+  async readBlob(path) {
+    const { data } = await api.get("/files/raw", {
+      params: { path },
+      responseType: "blob",
+      timeout: 0,
+    })
+    return data
+  },
+
+  async makeFolder(path) {
+    const { data } = await api.post("/files/mkdir", { path })
+    return data
+  },
+
+  async rename(path, to) {
+    const { data } = await api.post("/files/rename", { old_path: path, new_path: to })
+    return data
+  },
+
+  /** Delete a file, or a folder with all it holds. */
+  async remove(path) {
+    const { data } = await api.post("/files/delete", { path })
+    return data
+  },
 }
 
 /** Sessions API — covers both **active runtime sessions** (``listActive``

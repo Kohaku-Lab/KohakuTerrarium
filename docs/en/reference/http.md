@@ -364,7 +364,9 @@ List discoverable terrarium configs (same shape as above).
 
 ### `GET /api/configs/server-info`
 
-Return `{"cwd", "platform"}`.
+Return `{"cwd", "workdir", "platform"}`. `workdir` is where a new session starts
+unless another folder is chosen: the account's own work folder with accounts on,
+otherwise the same as `cwd`.
 
 ### `GET /api/configs/models`
 
@@ -741,7 +743,8 @@ Response: recursive object
 
 ### `GET /api/files/browse`
 
-Directory-browse view for filesystem UI.
+Directory-browse view for filesystem UI. With accounts on, the caller's own work
+folder is the first of the `roots`.
 
 Query params: `path` (optional).
 
@@ -782,6 +785,15 @@ A file's bytes with its media type. Same query params, confinement and errors as
 - Response: `{"success": true, "size"}`.
 - Side effects: parent directories created.
 
+### `POST /api/files/upload`
+
+Save the request body, the bytes of one file. The file appears once it is
+complete.
+
+- Query params: `path` (required), `replace` (default `false`).
+- Response: `{"success": true, "size"}`.
+- Errors: `path` exists and `replace` is not set → `409`; over 512 MB → `413`.
+
 ### `POST /api/files/rename`
 
 - Body: `FileRename` (`old_path`, `new_path`).
@@ -789,7 +801,7 @@ A file's bytes with its media type. Same query params, confinement and errors as
 
 ### `POST /api/files/delete`
 
-Delete a file or empty directory.
+Delete a file, or a directory with all it holds.
 
 - Body: `FileDelete` (`path`).
 - Response: `{"success": true}`.

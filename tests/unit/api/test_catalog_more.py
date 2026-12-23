@@ -379,9 +379,7 @@ class TestModulesRoute:
         client = _client(modules_mod.router)
         client.post(PREFIX + "/tools", json={"name": "rttool"})
         # Corrupt the scaffolded file so update_existing has no class.
-        from kohakuterrarium.api.routes.catalog import _deps as cd
-
-        ws = cd.get_workspace()
+        ws = catalog_deps.open_workspace_of()
         py = ws.module_kind_dir("tools") / "rttool.py"
         py.write_text("# no class here\nx = 1\n", encoding="utf-8")
         r = client.put(

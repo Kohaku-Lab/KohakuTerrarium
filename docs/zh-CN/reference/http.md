@@ -319,7 +319,8 @@ Creature名称到状态 dict 的 map。
 
 ### `GET /api/configs/server-info`
 
-回 `{"cwd", "platform"}`。
+回 `{"cwd", "workdir", "platform"}`。`workdir` 是没有选择其他文件夹时新会话开始的位置：
+启用账户时是账户自己的工作文件夹，否则与 `cwd` 相同。
 
 ### `GET /api/configs/models`
 
@@ -649,7 +650,7 @@ Response：递回对象 `{"name", "path", "type": "directory"|"file", "children"
 
 ### `GET /api/files/browse`
 
-文件系统 UI 用的目录浏览。
+文件系统 UI 用的目录浏览。启用账户时，调用者自己的工作文件夹排在 `roots` 的第一位。
 
 Query 参数：`path` (选用)。
 
@@ -684,6 +685,14 @@ creature 只在发出请求的用户自己的 engine 中查找。错误会带 `{
 - Response：`{"success": true, "size"}`。
 - Side effect：会自动建父层目录。
 
+### `POST /api/files/upload`
+
+保存请求正文，也就是一个文件的字节。文件在传输完成后才会出现。
+
+- Query 参数：`path` (必填)、`replace` (默认 `false`)。
+- Response：`{"success": true, "size"}`。
+- 错误：`path` 已存在且没有设置 `replace` → `409`；超过 512 MB → `413`。
+
 ### `POST /api/files/rename`
 
 - Body：`FileRename` (`old_path`、`new_path`)。
@@ -691,7 +700,7 @@ creature 只在发出请求的用户自己的 engine 中查找。错误会带 `{
 
 ### `POST /api/files/delete`
 
-删档或空目录。
+删除一个文件，或一个目录及其全部内容。
 
 - Body：`FileDelete` (`path`)。
 - Response：`{"success": true}`。
