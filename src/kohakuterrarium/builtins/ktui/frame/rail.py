@@ -13,6 +13,7 @@ from kohakuterrarium.builtins.ktui.frame.widths import MIN_WIDTH, RAIL, clamped
 from kohakuterrarium.builtins.ktui.pages.graph.picture import state
 from kohakuterrarium.builtins.ktui.pages.work.items import running
 from kohakuterrarium.builtins.ktui.palette.entry import Entry, row
+from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -33,7 +34,7 @@ class Rail:
 
     def build(self) -> None:
         app = self.shell.app
-        spec = Pane(side="left", min=MIN_WIDTH[RAIL], title="Chats", hidden=True)
+        spec = Pane(side="left", min=MIN_WIDTH[RAIL], title=say("Chats"), hidden=True)
         spec.background = FRAME
         self.pane = app.panels.add(spec)
         self.tree = self.pane.add(Tree(items=[]))
@@ -49,6 +50,10 @@ class Rail:
         else:
             self.pane.update(hidden=True)
         self.strip.update(hidden=not tabs)
+
+    def relabel(self) -> None:
+        """The language of the user changed."""
+        self.pane.update(title=say("Chats"))
 
     def owns(self, node_id: int) -> bool:
         return any(n is not None and n.id == node_id for n in (self.tree, self.strip))
@@ -100,7 +105,9 @@ class Rail:
             ("running", running(self.shell)),
         ):
             if entries:
-                items.append({"label": title, "value": HEAD + title, "tone": "faint"})
+                items.append(
+                    {"label": say(title), "value": HEAD + title, "tone": "faint"}
+                )
             for e in entries:
                 item = row(e, e.action, cells, e.action == at, LEAST)
                 if title == "creatures":

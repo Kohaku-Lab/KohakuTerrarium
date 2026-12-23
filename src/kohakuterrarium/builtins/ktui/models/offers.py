@@ -7,6 +7,7 @@ saved under, or the draft it would be saved as.
 from typing import Any
 
 from kohakuterrarium.builtins.ktui.models.items import model_items, selector_of
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.profiles.context import format_context_size
 
 OFFER = "offer:"
@@ -16,7 +17,7 @@ READ_AGAIN = "read this list again"
 
 
 def group_of(provider: str) -> str:
-    return f"{provider} · all"
+    return say("{provider} · all", provider=provider)
 
 
 def model_label(name: str, model_id: str) -> str:
@@ -60,16 +61,17 @@ def _context(preset: dict[str, Any]) -> str:
     if not used:
         return ""
     size = format_context_size(used)
-    if window and window > used:
-        size += f" of {format_context_size(window)}"
-    return f"{size} context"
+    if not window or window <= used:
+        return say("{size} context", size=size)
+    window = format_context_size(window)
+    return say("{size} of {window} context", size=size, window=window)
 
 
 def _saved(row: dict[str, Any]) -> str:
     if row.get("latest_preset"):
-        return f"updates {row['latest_preset']['name']}"
+        return say("updates {name}", name=row["latest_preset"]["name"])
     if row.get("has_preset"):
-        return f"saved as {row['preset']['name']}"
+        return say("saved as {name}", name=row["preset"]["name"])
     return ""
 
 
@@ -77,7 +79,7 @@ def notice_item(provider: str, text: str) -> dict[str, Any]:
     """The one line of a provider that gives no list; choosing it asks again."""
     return {
         "label": text,
-        "detail": "enter asks again",
+        "detail": say("enter asks again"),
         "value": f"{AGAIN}{provider}",
         "group": group_of(provider),
     }
@@ -85,7 +87,7 @@ def notice_item(provider: str, text: str) -> dict[str, Any]:
 
 def unread_item(text: str) -> dict[str, Any]:
     """The line in place of every provider's list, when the providers are not known."""
-    return {**notice_item("", text), "group": "providers"}
+    return {**notice_item("", text), "group": say("providers")}
 
 
 def with_lists(items: list[dict[str, Any]], names: list[str]) -> list[dict[str, Any]]:
@@ -93,7 +95,7 @@ def with_lists(items: list[dict[str, Any]], names: list[str]) -> list[dict[str, 
     presets. A group starts with the line that reads the list again."""
     out = list(items)
     for name in names:
-        line = {**notice_item(name, READ_AGAIN), "detail": None}
+        line = {**notice_item(name, say(READ_AGAIN)), "detail": None}
         last = max((i for i, it in enumerate(out) if it["group"] == name), default=None)
         out.insert(len(out) if last is None else last + 1, line)
     return out

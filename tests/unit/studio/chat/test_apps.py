@@ -25,6 +25,7 @@ def test_an_app_of_a_package(chat):
         "title": "Fake",
         "package": "chat-package",
         "steps": ["Make a bot.", "Copy its token."],
+        "steps_i18n": {"zh-TW": ["建立機器人。", "複製它的 token。"]},
     }
 
 

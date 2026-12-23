@@ -1,5 +1,6 @@
 """The start at login of either system, wherever a test runs, and a host to join."""
 
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -11,12 +12,17 @@ from kohakuterrarium.serving.at_login import entries, here, worker
 from tests.helpers.lab_sockets import address_of
 
 SYSTEMS = {"win32": entries.RunKey, "darwin": entries.LaunchAgents}
+if os.name == "posix":
+    # systemd wants a link, which a user of Windows may not make.
+    SYSTEMS["linux"] = entries.UserUnits
 
 
 def use_system(monkeypatch, name: str):
     """Keep entries as ``name`` does; returns them."""
     for module in (service, worker):
         monkeypatch.setattr(module, "login_entries", SYSTEMS[name])
+    if name == "linux":
+        monkeypatch.setattr(service, "_is_supported_platform", lambda: True)
     # The folder of a test has a long path.
     monkeypatch.setattr(entries, "LONGEST_COMMAND", 2000)
     monkeypatch.setattr(here, "_worker", None)

@@ -1,5 +1,7 @@
 """Expose session channel and graph-topology operations."""
 
+from typing import Any, Literal
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -17,6 +19,7 @@ from kohakuterrarium.api.schemas import (
     WireChannel,
 )
 from kohakuterrarium.studio.sessions import topology as topology_lib
+from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
@@ -48,17 +51,28 @@ async def merge_sessions(
     a_session_id: str,
     b_session_id: str,
     channel: str | None = None,
+    creature: str | None = None,
+    direction: Literal["send", "listen"] | None = None,
     service: TerrariumService = Depends(get_service),
 ):
-    """Bridge two sessions through representative creatures.
+    """Make one session of two.
+
+    ``creature`` is one of session b that is to ``send`` or ``listen`` on
+    ``channel`` of session a: only it is wired, and only that way. It may be in
+    session a already. Without it a creature of each session is connected.
 
     An explicit ``channel`` reuses an existing channel instead of creating a
-    parallel auto-named bridge. Same-node creatures merge into one engine graph;
-    cross-node creatures use a broadcast bridge because process-local graphs
-    cannot merge across workers.
+    parallel auto-named bridge. Graphs of one machine become one; those of two
+    machines are linked.
     """
     if not a_session_id or not b_session_id:
         raise HTTPException(400, "both session ids are required")
+    if creature is not None:
+        if not channel or direction is None:
+            raise HTTPException(400, "a creature needs a channel and a direction")
+        return await _join_by_channel(
+            service, a_session_id, b_session_id, creature, channel, direction
+        )
     if a_session_id == b_session_id:
         return {"session_id": a_session_id, "merged": False}
     a_graph = await service.get_graph(a_session_id)
@@ -77,6 +91,27 @@ async def merge_sessions(
         raise HTTPException(400, error_text(e))
     keep_gid = getattr(result, "graph_id", None) or a_session_id
     return {"session_id": keep_gid, "merged": True}
+
+
+async def _join_by_channel(
+    service: TerrariumService,
+    session_id: str,
+    other_id: str,
+    creature: str,
+    channel: str,
+    direction: str,
+) -> dict[str, Any]:
+    if await service.get_graph(session_id) is None:
+        raise HTTPException(404, f"session {session_id!r} not found")
+    cid = await resolve_creature_id(service, creature, other_id, by_id=True)
+    apart = other_id not in session_scope(service, session_id)
+    try:
+        await topology_lib.wire_creature(
+            service, session_id, cid, channel, direction, join=True
+        )
+    except (KeyError, ValueError) as e:
+        raise HTTPException(400, error_text(e))
+    return {"session_id": session_id, "merged": apart}
 
 
 @router.get("/{session_id}/channels")

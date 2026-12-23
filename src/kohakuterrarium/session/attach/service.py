@@ -246,6 +246,7 @@ def detach_agent_from_session(agent: "Agent") -> None:
     router = getattr(agent, "output_router", None)
     if router is not None and hasattr(router, "remove_secondary"):
         router.remove_secondary(output)
+    output.stop_watching()
 
     try:
         if hasattr(store, "flush"):

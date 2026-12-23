@@ -1,5 +1,5 @@
 <template>
-  <span v-if="!state?.supported" class="text-warm-500" :title="state ? t('cluster.login.linux') : undefined">—</span>
+  <span v-if="!state?.supported" class="text-warm-500">—</span>
   <span v-else class="inline-flex items-center gap-2">
     <el-switch size="small" :model-value="state.on" :disabled="away" :loading="busy" :title="away ? t('cluster.login.away') : undefined" :aria-label="t('cluster.login.header')" :data-test="`login-${nodeId}`" @change="change" />
     <span v-if="state.gone && !bare" class="kt-text-caption text-amber-shadow dark:text-amber-light" :title="state.gone">{{ t("cluster.login.gone") }}</span>

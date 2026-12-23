@@ -1,7 +1,7 @@
 """Settings outside the model file that name a model, and how to tell of them."""
 
 import json
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +17,7 @@ from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 from kohakuterrarium.studio.identity.module_defaults import load_defaults
 from kohakuterrarium.studio.identity.session_summary import load_settings
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.language import english
 from kohakuterrarium.utils.logging import get_logger
 
 GemFolder = deferred("kohakuterrarium.studio.gems.record.folder:GemFolder")
@@ -27,6 +28,16 @@ SUMMARY = "summary"
 GEM = "gem"
 PLUGIN = "plugin"
 TOOL = "tool"
+_WHAT = {
+    DEFAULT: "The default model",
+    SUBAGENT: "The model of the sub-agent {name}",
+    CHILD: "The model of child creatures ({name})",
+    COMPACT: "The model for compactions",
+    SUMMARY: "The model of the session summaries",
+    GEM: "The model of the Gem {name}",
+    PLUGIN: "A model of the plugin {name}",
+    TOOL: "A model of the tool {name}",
+}
 
 
 def uses_elsewhere(session_dirs: Iterable[Path]) -> list[ModelUse]:
@@ -66,36 +77,34 @@ def _selectors(value: Any) -> Iterator[str]:
         yield value
 
 
-def told(deleted: DeletedProvider) -> list[str]:
-    """What the deletion changed besides the provider, one line each."""
+def told(deleted: DeletedProvider, say: Callable[..., str] = english) -> list[str]:
+    """What the deletion changed besides the provider, one line each, as ``say`` says it."""
     lines = []
     if deleted.presets:
-        lines.append(f"Deleted presets: {', '.join(deleted.presets)}")
+        names = ", ".join(deleted.presets)
+        lines.append(say("Deleted presets: {names}", names=names))
     if deleted.kept_presets:
         lines.append(
-            f"Presets without a provider now: {', '.join(deleted.kept_presets)}. "
-            f"They work again when a provider named {deleted.name} is added."
+            say(
+                "Presets without a provider now: {names}. "
+                "They work again when a provider named {provider} is added.",
+                names=", ".join(deleted.kept_presets),
+                provider=deleted.name,
+            )
         )
-    return lines + [_told_use(use, deleted) for use in deleted.without_model]
+    return lines + [_told_use(use, deleted, say) for use in deleted.without_model]
 
 
-def _told_use(use: ModelUse, deleted: DeletedProvider) -> str:
+def _told_use(use: ModelUse, deleted: DeletedProvider, say: Callable[..., str]) -> str:
     cleared = bool(deleted.presets) and use.kind in (DEFAULT, SUBAGENT, CHILD, COMPACT)
-    what = {
-        DEFAULT: "The default model",
-        SUBAGENT: f"The model of the sub-agent {use.name}",
-        CHILD: f"The model of child creatures ({use.name})",
-        COMPACT: "The model for compactions",
-        SUMMARY: "The model of the session summaries",
-        GEM: f"The model of the Gem {use.name}",
-        PLUGIN: f"A model of the plugin {use.name}",
-        TOOL: f"A model of the tool {use.name}",
-    }[use.kind]
+    what = say(_WHAT[use.kind], name=use.name)
     if not cleared:
-        return f"{what} is {use.model}, which does not work now: choose another one."
-    if use.kind == DEFAULT:
-        return f"{what} was {use.model}: choose another one."
-    return f"{what} was {use.model}: it follows the creature's again."
+        said = "{what} is {model}, which does not work now: choose another one."
+    elif use.kind == DEFAULT:
+        said = "{what} was {model}: choose another one."
+    else:
+        said = "{what} was {model}: it follows the creature's again."
+    return say(said, what=what, model=use.model)
 
 
 __all__ = ["GEM", "PLUGIN", "SUMMARY", "TOOL", "told", "uses_elsewhere"]

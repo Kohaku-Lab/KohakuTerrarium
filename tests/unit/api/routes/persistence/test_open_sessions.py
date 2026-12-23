@@ -18,6 +18,7 @@ from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.routes.persistence import open_sessions, saved
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.profiles.resolve import set_default_model
+from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.live import live_facts
@@ -31,7 +32,6 @@ from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-from kohakuterrarium.utils.file.look import file_key
 
 
 def _saved_store(
@@ -299,8 +299,8 @@ class TestOpenSessions:
 
         assert len(rows) == 1
         assert live_paths == {
-            file_key(primary_path),
-            file_key(peer_path),
+            session_key(primary_path),
+            session_key(peer_path),
         }
         assert conversation_ids == {
             "conversation-primary",

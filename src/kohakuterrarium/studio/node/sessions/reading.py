@@ -83,7 +83,9 @@ async def session_messages(service: Any, *, name: str, agent: str | None) -> tup
 async def session_history_index(service: Any, *, name: str) -> dict[str, Any]:
     """Metadata and history targets of a running session."""
     _, store = require_open_store(service.engine, name)
-    return await store.run(history_index_from_store, store, Path(store.path).stem)
+    return await store.run(
+        history_index_from_store, store, normalize_session_stem(Path(store.path))
+    )
 
 
 @node_op("sessions.history_page")
@@ -101,7 +103,7 @@ async def session_history_page(
         history_page_from_store,
         store,
         session_id=graph_id,
-        session_name=Path(store.path).stem,
+        session_name=normalize_session_stem(Path(store.path)),
         target=target,
         live_job_ids=live_job_ids,
         is_processing=_is_processing(members, target),

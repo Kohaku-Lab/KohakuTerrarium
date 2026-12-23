@@ -8,7 +8,8 @@ from kohakuvault.errors import KohakuVaultError
 
 from kohakuterrarium.session.occupancy.gate import ResourceReleaseError, acquire_legacy
 from kohakuterrarium.session.vault.handles import dispose
-from kohakuterrarium.session.vault.io import read_prefix
+from kohakuterrarium.session.vault.io import key_text, read_prefix
+from kohakuterrarium.session.vault.lenient import is_damage, is_damaged_value
 from kohakuterrarium.session.vault.read import open_read_table
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.path import coerce_fs_path
@@ -22,7 +23,7 @@ logger = get_logger(__name__)
 
 
 class MetaDecodeError(ValueError):
-    """A strict metadata read met a key or value it cannot decode."""
+    """A strict metadata read met a value it cannot decode."""
 
 
 def validate_metadata_keys(keys: tuple[str, ...] | None) -> None:
@@ -33,24 +34,21 @@ def validate_metadata_keys(keys: tuple[str, ...] | None) -> None:
         raise TypeError("metadata keys must be a tuple of strings or None")
 
 
-def _strict_key(key: Any) -> str:
-    if isinstance(key, bytes):
-        try:
-            return key.decode("utf-8")
-        except UnicodeDecodeError as exc:
-            raise MetaDecodeError("Metadata key is not UTF-8 text") from exc
-    if isinstance(key, str):
-        return key
-    raise MetaDecodeError("Metadata key is not UTF-8 text")
+def _without_damage(key: Any, error: Exception) -> None:
+    """Leave out a damaged row; any other failure ends the read."""
+    if not (is_damage(error) or isinstance(error, ValueError)):
+        raise error
+    logger.warning("Damaged metadata left out", key=key_text(key), error=str(error))
 
 
 class MetaTableRead:
     """One read of a session's ``meta`` table that records handle release.
 
     ``released`` is False only while a native handle may still be open, which
-    is what an occupancy lease must report when it finishes. Any undecodable
-    key or value fails the read. A missing table reads as ``{}`` when
-    ``missing_ok`` or when strict admission recognizes a search index file.
+    is what an occupancy lease must report when it finishes. A damaged row is
+    left out; ``strict_values`` raises :class:`MetaDecodeError` for a damaged one
+    among ``keys``. A missing table reads as ``{}`` when ``missing_ok`` or when strict
+    admission recognizes a search index file.
     """
 
     def __init__(
@@ -59,6 +57,7 @@ class MetaTableRead:
         *,
         missing_ok: bool,
         strict_open: bool = False,
+        strict_values: bool = False,
         keys: tuple[str, ...] | None = None,
     ) -> None:
         validate_metadata_keys(keys)
@@ -66,6 +65,7 @@ class MetaTableRead:
         self.source = source
         self.missing_ok = missing_ok
         self.strict_open = strict_open
+        self.strict_values = strict_values
         self.released = True
         self.close_error: BaseException | None = None
 
@@ -112,19 +112,38 @@ class MetaTableRead:
             if self.keys is not None:
                 selected = {}
                 for key in dict.fromkeys(self.keys):
-                    try:
-                        selected[key] = vault[key]
-                    except KeyError:
-                        pass
+                    found = self._selected(vault, key)
+                    if found is not None:
+                        selected[key] = found[0]
                 return selected
-            rows = read_prefix(vault, what="session metadata", strict=True)
-            return {_strict_key(key): value for key, value in rows}
+            rows = read_prefix(
+                vault, what="session metadata", on_unreadable=_without_damage
+            )
+            return {key_text(key): value for key, value in rows}
         finally:
             try:
                 self.released = dispose(vault)
             except BaseException as exc:
                 self.close_error = exc
                 self.released = False
+
+    def _selected(self, vault: KVault, key: str) -> tuple[Any] | None:
+        """The value of ``key`` in a tuple; None when it is absent or damaged."""
+        try:
+            value = vault[key]
+            if not is_damaged_value(value):
+                return (value,)
+            problem: Exception = ValueError("cut short")
+        except KeyError:
+            return None
+        except Exception as exc:
+            if not is_damage(exc):
+                raise
+            problem = exc
+        if self.strict_values:
+            raise MetaDecodeError(f"Damaged metadata: {key}") from problem
+        _without_damage(key, problem)
+        return None
 
 
 def read_strict_session_meta(
@@ -134,7 +153,9 @@ def read_strict_session_meta(
     validate_metadata_keys(keys)
     source = coerce_fs_path(path).expanduser().resolve(strict=True)
     lease = acquire_legacy(source, "read_format")
-    read = MetaTableRead(source, missing_ok=False, strict_open=True, keys=keys)
+    read = MetaTableRead(
+        source, missing_ok=False, strict_open=True, strict_values=True, keys=keys
+    )
     primary = None
     try:
         try:
@@ -164,16 +185,22 @@ def read_strict_session_meta(
 
 
 def read_session_meta(
-    path: str | Path, *, keys: tuple[str, ...] | None = None
+    path: str | Path,
+    *,
+    keys: tuple[str, ...] | None = None,
+    strict_values: bool = False,
 ) -> dict[str, Any]:
     """Return metadata without creating WAL, SHM, schema, or status writes.
 
+    A damaged row is left out, or raises with ``strict_values`` when selected.
     A failed handle close is logged and leaves the file's occupancy uncertain.
     """
     validate_metadata_keys(keys)
     source = coerce_fs_path(path).expanduser().resolve(strict=True)
     lease = acquire_legacy(source, "read_meta")
-    read = MetaTableRead(source, missing_ok=True, keys=keys)
+    read = MetaTableRead(
+        source, missing_ok=True, strict_values=strict_values, keys=keys
+    )
     try:
         meta = read.run()
         if read.close_error is not None:

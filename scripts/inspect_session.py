@@ -272,16 +272,27 @@ def print_conversations(
     print()
 
 
+def _said(row: object) -> str:
+    """The text of a stored event or channel message."""
+    if not isinstance(row, dict):
+        return ""
+    text = row.get("content") or row.get("output") or row.get("text") or ""
+    return text if isinstance(text, str) else json.dumps(text, ensure_ascii=False)
+
+
 def print_search(store: SessionStore, query: str) -> None:
-    """Print ranked full-text search results for the session."""
-    results = store.search(query, k=10)
-    print(f"=== Search: '{query}' ({len(results)} results) ===")
-    for r in results:
-        score = r["score"]
-        meta = r["meta"]
-        key = meta.get("event_key") or meta.get("channel_key") or "?"
-        etype = meta.get("type", "?")
-        print(f"  [{score:.3f}] {key} ({etype})")
+    """Print the events and channel messages that contain every word of ``query``."""
+    words = query.casefold().split()
+    found = []
+    for table in (store.events, store.channels):
+        for raw_key, row in table.items():
+            text = _said(row)
+            if words and all(word in text.casefold() for word in words):
+                key = raw_key.decode() if isinstance(raw_key, bytes) else raw_key
+                found.append((key, row.get("type") or "channel", text))
+    print(f"=== Search: '{query}' ({len(found)} results) ===")
+    for key, kind, text in found:
+        print(f"  {key} ({kind}) {' '.join(text.split())[:60]}")
     print()
 
 

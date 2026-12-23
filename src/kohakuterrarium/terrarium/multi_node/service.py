@@ -68,6 +68,7 @@ from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim
 from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
 from kohakuterrarium.terrarium.multi_node.group.settle import change_one_machine
+from kohakuterrarium.terrarium.multi_node.joining import wire_from_elsewhere
 from kohakuterrarium.terrarium.multi_node.names import NodeNames
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
@@ -902,6 +903,7 @@ class MultiNodeTerrariumService(
         direction: str,
         *,
         enabled: bool = True,
+        join: bool = False,
     ) -> None:
         """Wire one creature half of a channel edge on its home node.
 
@@ -920,6 +922,12 @@ class MultiNodeTerrariumService(
         back to an auto-named ``a_to_b`` channel that ignored the
         user's name.
         """
+        if join and enabled:
+            async with self._cluster_lock():
+                await wire_from_elsewhere(
+                    self, graph_id, creature_id, channel, direction
+                )
+            return
         if creature_id == "root":
             node_id = await self._resolve_graph_home(graph_id)
             if enabled:

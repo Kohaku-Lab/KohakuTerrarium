@@ -13,6 +13,7 @@ from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.texts import text
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.language import system_language
 
 run = deferred_module("kohakuterrarium.studio.setup.tutorial.run")
 
@@ -34,15 +35,17 @@ class Lessons:
         self,
         shell: "KtuiShell",
         flow: SetupFlow,
-        lang: str,
         leave_for: Callable[[str], None],
         connect: Callable[[], Awaitable[None]],
     ) -> None:
         self._shell = shell
         self._flow = flow
-        self._lang = lang
         self._leave_for = leave_for
         self._connect = connect
+
+    @property
+    def _lang(self) -> str:
+        return system_language()
 
     async def lead(self) -> bool:
         """Whether this is the practice session; returns once its lessons ended."""

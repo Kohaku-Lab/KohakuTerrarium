@@ -133,7 +133,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，内容相同。 |
 | `POST {topology}/connect` | 连接两只生物：`{sender, receiver, channel?}`。来自两个会话的生物会让它们合成一个。 |
 | `POST {topology}/disconnect` | 切断连接，内容相同。 |
-| `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把两个会话合成一个。查询参数：`channel`，要使用的现有频道。返回 `{"session_id", "merged"}`。 |
+| `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把两个会话合成一个。查询参数：`channel`，要使用的现有频道；再给 `creature`（会话 b 的一个生物）和 `direction`（`send` 或 `listen`），就只把这个生物接到会话 a 的频道上，而且只接这一个方向。不给 `creature` 时，两个会话各取一个生物相连。返回 `{"session_id", "merged"}`。 |
 | `GET \| POST {wiring}/outputs` | 生物的[输出接线](../guides/terrariums.md#输出接线)，或新增一条：`{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`。 |
 | `DELETE {wiring}/outputs/{edge_id}` | 删除一条接线。 |
 | `GET {wiring}/sinks`、`DELETE {wiring}/sinks/{sink_id}` | 接在生物上的其他输出。列表永远是空的。 |
@@ -298,6 +298,14 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 删除会话会涉及什么，用于删除前的确认：`files` 与 `bytes`（图片、视频和其他文件）、`shown_elsewhere`（另一个已保存的会话可能还要显示它们，因此会保留）、`pearls`、`node`（有副本的机器）和 `node_away`（为真时 `node` 只列出不在线的机器）。
 
+### `GET /api/sessions/left-files`
+
+会话留在磁盘上、已不属于任何已保存会话的文件：`{"items", "files", "bytes"}`，最大的排在最前。每一项有 `id`、`kind`、`name`、`title`、`files`、`bytes`、`last_changed`、`maybe_shown` 和 `samples`（最多四张图片，形式为 `{"session", "artifact"}`）。`kind` 是 `deleted_session`；如果会话已在新文件里继续，而最初的会话文件已经不在，剩下的旧副本则是 `before_upgrade`。`maybe_shown` 为真时，另一个已保存的会话可能还会显示其中一些。
+
+### `POST /api/sessions/left-files/delete`
+
+删除 `{"ids": [...]}` 所列各项的文件。返回新的列表，没能删除的 id 在 `kept` 里。
+
 ### `POST /api/sessions/{session_name}/resume`
 
 恢复一个已存的会话，以及团队中机器已连接的其他成员。
@@ -449,7 +457,7 @@ job 不存在时返回 404。
 | `GET /api/sessions/{session_id}/pearls` | 一次取得会话中所有生物的列表：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。几秒内读不到的生物不会列出。 |
 | `GET /api/pearls` | 所有已保存会话里每颗珍珠的最新版本，最近修改的在前：`{"pearls", "sessions", "total", "unread"}`。查询参数：`search`、`kind`、`limit`（默认 60，最多 1000）、`offset`，以及先查找新会话文件的 `refresh`。`unread` 是这次来不及读取的会话数；再请求一次就会接着读。 |
 | `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 这台电脑保存的珍珠最新版本，用 `GET /api/pearls` 中该行的 `session` 和 `creature` 指定：一个版本的字段，另有 `kind`、`number` 和 `artifact`。 |
-| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 用同样的名称删除，不论会话是否在运行。返回 `204`；可能还在运行该会话的机器不在线时返回 `409`。 |
+| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 用同样的名称删除，不论会话是否在运行。返回 `node` 与 `node_waits`：为真时，`node` 中的机器不在线或没有回应，会在回来后从自己的副本里删除它。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把该版本追加为最新版本，返回更新后的列表。已经是最新版本时返回 `409`。 |
 | `POST {base}/{pearl_id}/versions` | 追加用户自己的版本。Body `{"based_on": "<version_id>", "content"?, "title"?}`，返回更新后的列表。`based_on` 不是最新版本时返回 `409`，不保存任何内容。 |
 | `POST {base}` | 新建珍珠。Body `{"kind", "title", "content"}`；图片用 `{"kind": "image", "artifact"}`，`artifact` 是会话 artifacts 中图片的路径。返回更新后的列表和新的 `pearl_id`。已有珍珠包含该图片时返回那个珍珠。 |

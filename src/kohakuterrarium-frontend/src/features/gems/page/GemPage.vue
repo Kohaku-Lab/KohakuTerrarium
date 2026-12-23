@@ -15,20 +15,20 @@
         </div>
       </div>
       <nav class="mt-2 flex" role="tablist">
-        <button v-for="one in views" :key="one" type="button" role="tab" :aria-selected="view === one" class="kt-v2-tab h-9 px-4 kt-text-body" :class="view === one ? 'kt-v2-tab--active text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-400'" :data-test="`gem-view-${one}`" @click="view = one">{{ t(`gems.page.${one}`) }}</button>
+        <button v-for="one in views" :key="one" type="button" role="tab" :aria-selected="view === one" class="kt-v2-tab h-9 px-4 kt-text-body" :class="view === one ? 'kt-v2-tab--active text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-400'" :data-control="{ settings: 'gem.settings' }[one]" :data-test="`gem-view-${one}`" @click="view = one">{{ t(`gems.page.${one}`) }}</button>
       </nav>
     </header>
     <div class="flex-1 min-h-0 flex">
       <main :key="view" class="flex-1 min-w-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-5">
         <p v-if="error && !serverSilent" class="m-0 mb-3 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
         <p v-if="gem?.failures" class="m-0 mb-3 kt-text-body text-warm-700 dark:text-warm-200" data-test="gem-failed">
-          <span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.page.failed", { when: whenNext(gem.next_wake.at, t, locale.locale), error: troubleText(gem.trouble, t) }) }} <a v-if="gem.trouble?.kind === 'model'" :href="CONNECT" :class="LINK" data-test="gem-connect">{{ t("gems.setup.connect") }}</a>
+          <span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.page.failed", { when: whenNext(gem.next_wake.at, t, locale.locale), error: troubleText(gem.trouble, t) }) }} <button v-if="gem.trouble?.kind === 'model'" type="button" :class="LINK" data-test="gem-connect" @click="connectModel({ from: { kind: 'gem', id: `gem:${id}`, name: gem.name } })">{{ t("gems.setup.connect") }}</button>
         </p>
         <p v-if="gem?.state === 'elsewhere'" class="m-0 kt-text-body text-warm-600 dark:text-warm-400">{{ t("gems.page.elsewhere") }}</p>
         <template v-else-if="gem">
           <GemDiary v-if="view === 'diary'" class="max-w-2xl" :entries="entries" :more="more" :working="gem.state === 'working'" :loaded="loaded" :unopened="seenNow" @open="openSession" @file="fetchFile" @older="loadOlder" />
           <GemWork v-else-if="view === 'list'" :items="work" v-on="onWork" />
-          <GemSettings v-else-if="gem.settings" :gem="gem" :begin-chat="beginChat" @save="(draft) => act(gemsAPI.change(id, draft))" @remove="remove" />
+          <GemSettings v-else-if="gem.settings" :gem="gem" :begin-chat="beginChat" @chat-begun="beginChat = false" @save="(draft) => act(gemsAPI.change(id, draft))" @remove="remove" />
         </template>
       </main>
       <aside v-if="!isCompact && gem && view === 'diary'" class="kt-v2-panel kt-v2-edge w-72 shrink-0 border-l overflow-y-auto px-4 py-5"><GemWork :items="work" v-on="onWork" /></aside>
@@ -46,7 +46,8 @@ import GemDiary from "@/features/gems/diary/GemDiary.vue"
 import GemFace from "@/features/gems/face/GemFace.vue"
 import { nameOf, troubleText, whyText } from "@/features/gems/model/diary"
 import { whenNext } from "@/features/gems/model/times"
-import { CONNECT, LINK } from "@/features/gems/setup/words"
+import { LINK } from "@/features/gems/setup/words"
+import { connectModel } from "@/features/setup/state"
 import GemSettings from "@/features/gems/setup/GemSettings.vue"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { useGem } from "@/features/gems/store/useGem"
@@ -74,10 +75,19 @@ const gems = useGemsStore()
 const conversations = useConversationsStore()
 const { gem, entries, more, work, unopened, loaded, error, gone, loadOlder, act, leave, markOpened } = useGem(props.id)
 
-// The setup asked for a chat app: this page begins there, once.
-const beginChat = gems.beginChat === props.id
-gems.beginChat = ""
-const view = ref(beginChat ? "settings" : "diary")
+const view = ref("diary")
+// Somebody asked for a chat app: the page goes there, once.
+const beginChat = ref(false)
+watch(
+  () => gems.beginChat,
+  (asked) => {
+    if (asked !== props.id) return
+    gems.beginChat = ""
+    beginChat.value = true
+    view.value = "settings"
+  },
+  { immediate: true },
+)
 const views = computed(() => (isCompact.value ? ["diary", "list", "settings"] : ["diary", "settings"]))
 watch(isCompact, () => views.value.includes(view.value) || (view.value = "diary"))
 

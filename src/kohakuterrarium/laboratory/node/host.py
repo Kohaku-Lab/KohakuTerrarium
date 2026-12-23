@@ -121,6 +121,7 @@ class HostNode:
         With ``on_start``, a process of their own starts when something needs it, and
         this is called then.
         """
+        self._read_waiting()
         self.engine._runtime_prompt.attach()
 
     @property
@@ -153,9 +154,16 @@ class HostNode:
             self._read_notes()
             await self.laboratory.start(listen=False)
             self.service.messages.restore()
-            for sender in self._senders:
-                sender.keep_on(self._shelf)
+            self._read_waiting()
         return self.laboratory
+
+    def _read_waiting(self) -> None:
+        """Go on with what creatures here said to other machines before.
+
+        Before any of them speaks, and again before the first worker joins.
+        """
+        for sender in self._senders:
+            sender.keep_on(self._shelf)
 
     def _read_notes(self) -> None:
         """Know what is on disk about machines that are away or blocked.

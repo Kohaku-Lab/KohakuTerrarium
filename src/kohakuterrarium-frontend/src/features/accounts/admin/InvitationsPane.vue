@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-3">
-    <div class="flex items-center justify-between gap-2">
-      <p class="text-[12px] text-warm-400">{{ t("admin.invitations.subtitle") }}</p>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <p class="flex-[1_1_12rem] text-[12px] text-warm-400">{{ t("admin.invitations.subtitle") }}</p>
       <div class="flex items-center gap-2">
         <el-button size="small" plain @click="reload">
           <span class="i-carbon-renew mr-1" />

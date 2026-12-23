@@ -333,6 +333,22 @@ describe("chat store — websocket ownership", () => {
     expect(rooted.url).toContain("/ws/sessions/graph_rooted/creatures/root/chat")
     expect(chat._rootSourceName).toBe("root")
     expect(chat.modelByTab.root.llmName).toBe("p/root")
+
+    chat.resetForRouteSwitch()
+    // Without a root the one the server names leads, wherever it stands in the list.
+    vi.spyOn(sessionAPI, "getActive").mockResolvedValueOnce({
+      session_id: "graph_led",
+      name: "led",
+      creatures: [
+        peer("aide"),
+        { ...peer("boss"), is_privileged: true, is_root: false },
+        { ...peer("chief"), is_privileged: true, is_root: true },
+      ],
+      channels: [],
+    })
+    chat.initForInstance(await useInstancesStore().fetchOne("graph_led"))
+    expect(chat.activeTab).toBe("chief")
+    expect(sockets[sockets.length - 1].url).toContain("/graph_led/creatures/chief/chat")
   })
 
   it("seeds capabilitiesByTab from the roster including the root alias copy", async () => {
@@ -1876,6 +1892,25 @@ describe("chat store — interrupted task handling", () => {
     const tool = replayed[0].parts[0]
     expect(tool.llm_name).toBe("anthropic/worker@reasoning=high")
     expect(tool.model).toBe("claude-actual")
+  })
+
+  it("shows a note about the session file between the turns, not inside an answer", () => {
+    const { messages } = _replayEvents(
+      [],
+      [
+        { type: "user_message", event_id: 1, content: "one", turn_index: 1, branch_id: 1 },
+        { type: "text_chunk", event_id: 2, content: "answer", turn_index: 1, branch_id: 1 },
+        { type: "file_note", event_id: 3, kind: "unreadable", entries: 2, file: "/s.kohakutr" },
+        { type: "user_message", event_id: 4, content: "two", turn_index: 2, branch_id: 1 },
+      ],
+    )
+    expect(messages.map((message) => message.role)).toEqual([
+      "user",
+      "assistant",
+      "file_note",
+      "user",
+    ])
+    expect(messages[2].note).toMatchObject({ entries: 2, file: "/s.kohakutr" })
   })
 
   it("accepts model identity from a replay terminal when the start is missing", () => {
@@ -7390,6 +7425,15 @@ describe("chat store — concurrent history resyncs apply in order", () => {
     chat._clearBranchResyncTimers()
     getHistorySpy.mockRestore()
   })
+})
+
+it("shows at once that a session could not be saved", () => {
+  const chat = useChatStore()
+  chat.messagesByTab = { main: [{ id: "m1", role: "assistant", parts: [] }] }
+  chat.activeTab = "main"
+  const note = { kind: "not_saved", error: "the disk is full" }
+  chat._handleActivity("main", { type: "activity", activity_type: "file_note", note })
+  expect(chat.messagesByTab.main.at(-1)).toMatchObject({ role: "file_note", note })
 })
 
 describe("chat store — drive-turn transcript marker", () => {

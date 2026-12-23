@@ -1423,22 +1423,96 @@ class TestWaveBHandlers:
         finally:
             store.close()
 
-    async def test_plugin_hook_timing(self, tmp_path):
+    async def test_plugin_hook_timings_are_one_record_a_turn(self, tmp_path):
         store, out = _make(tmp_path)
-        try:
+
+        def call(hook, ms, plugin="p", blocked=False):
             out.on_activity_with_metadata(
                 "plugin_hook_timing",
                 "[name]",
-                {"hook": "pre_tool_execute", "duration_ms": 12},
+                {"hook": hook, "plugin": plugin, "duration_ms": ms, "blocked": blocked},
             )
-            await out.drain()
+
+        def timings():
             store.flush()
-            evt = next(
+            return [
                 e
                 for e in store.get_events("alice")
-                if e["type"] == "plugin_hook_timing"
+                if e["type"] in ("plugin_hook_timing", "processing_end")
+            ]
+
+        try:
+            call("on_agent_start", 1)
+            await out.on_processing_start()
+            call("pre_tool_execute", 2)
+            call("pre_tool_execute", 5)
+            call("on_event", 0.5, plugin="q")
+            await out.drain()
+            assert timings() == []
+            call("pre_tool_execute", 9, blocked=True)
+            await out.on_processing_end()
+            blocked, summed, ended = timings()
+            assert (blocked["hook"], blocked["duration_ms"]) == ("pre_tool_execute", 9)
+            assert blocked["blocked"] is True
+            assert ended["type"] == "processing_end"
+            rows = {(r["plugin"], r["hook"]): r for r in summed["hooks"]}
+            assert rows["p", "pre_tool_execute"] == {
+                "plugin": "p",
+                "hook": "pre_tool_execute",
+                "count": 2,
+                "total_ms": 7,
+                "longest_ms": 5,
+            }
+            assert rows["q", "on_event"]["count"] == 1
+            assert summed["duration_ms"] == 8.5
+            call("on_agent_stop", 3)
+            await out.stop()
+            assert timings()[-1]["hooks"][0]["hook"] == "on_agent_stop"
+            assert len(timings()) == 4
+        finally:
+            store.close()
+
+    async def test_the_hooks_of_a_start_are_recorded_when_it_is_over(self, tmp_path):
+        store, out = _make(tmp_path, _FakeAgent())
+        try:
+            out.on_activity_with_metadata(
+                "plugin_hook_timing",
+                "",
+                {"hook": "on_agent_start", "plugin": "p", "duration_ms": 1},
             )
-            assert evt["duration_ms"] == 12
+            out.on_activity_with_metadata("session_info", "s", {"model": "m"})
+            await out.on_processing_start()
+            await out.drain()
+            store.flush()
+            assert [e["type"] for e in store.get_events("alice")] == [
+                "plugin_hook_timing",
+                "activity:session_info",
+                "processing_start",
+            ]
+        finally:
+            store.close()
+
+    async def test_hook_timings_keep_the_turn_they_were_taken_in(self, tmp_path):
+        agent = _FakeAgent()
+        store, out = _make(tmp_path, agent)
+        try:
+            for turn, hook in ((None, "on_load"), (1, "on_event"), (1, "on_turn_end")):
+                agent._turn_index, agent._branch_id = turn, 1
+                if hook == "on_turn_end":
+                    await out.on_processing_start()
+                out.on_activity_with_metadata(
+                    "plugin_hook_timing",
+                    "",
+                    {"hook": hook, "plugin": "p", "duration_ms": 1},
+                )
+            await out.on_processing_end()
+            store.flush()
+            found = [
+                (e.get("turn_index"), [r["hook"] for r in e["hooks"]])
+                for e in store.get_events("alice")
+                if e["type"] == "plugin_hook_timing"
+            ]
+            assert found == [(None, ["on_load"]), (1, ["on_event", "on_turn_end"])]
         finally:
             store.close()
 

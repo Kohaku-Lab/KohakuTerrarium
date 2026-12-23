@@ -438,6 +438,8 @@ class MyChat(ChatApp):
         )
 ```
 
+`steps` 是页面给还没有机器人的人看的步骤，一项一句，可以用 Markdown 写链接和粗体。`steps_i18n` 按语言（例如 `zh-TW`）放同样的句子；没有用户的语言时，页面显示 `steps`。
+
 - `receive()` 建立连接并产出消息。每次新连接后先产出 `Connected()`，KT 会用 `history()`
   读回错过的消息。也可以产出 `Typing(place, author_id)`，让 KT 等还在输入的人；地点换了
   id 时产出 `Moved(place, to)`。

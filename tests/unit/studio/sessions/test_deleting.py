@@ -16,11 +16,18 @@ from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.protocol import Desk
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.session.machines import given_to
+from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.sync import SAVED_PATHS_FILE
 from kohakuterrarium.studio.node.sessions import deleting as on_node
-from kohakuterrarium.studio.persistence.deletion import delete_saved, waiting_copies
+from kohakuterrarium.studio.persistence.deletion import (
+    delete_saved,
+    describe_deletion,
+    waiting_copies,
+)
 from kohakuterrarium.studio.persistence.store import delete_session_files
 from kohakuterrarium.studio.sessions import deleting, lifecycle
 from kohakuterrarium.studio.sessions.deleting import delete_waiting_copies
@@ -28,6 +35,7 @@ from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium import Terrarium
 from tests.helpers.fake_computer import FakePlace
 from tests.helpers.host_and_worker import host_and_worker
+from tests.helpers.old_sessions import OLD_FORMAT
 from tests.helpers.waiting import wait_until
 
 PICTURE = "generated_images/cat.png"
@@ -335,6 +343,55 @@ def test_a_deletion_without_a_server_leaves_a_note_for_it(tmp_path):
     assert (noted.node, noted.session_ids, noted.artifacts) == ("w1", ("far",), True)
     assert waiting_copies(tmp_path, "w2") == []
     assert delete_session_files("far", tmp_path) == []
+
+
+def _in_two_formats(folder: Path, name: str, node: str) -> tuple[Path, Path]:
+    """A session of ``node`` with a picture, and its file here in the new format."""
+    old = folder / f"{name}.kohakutr"
+    new = old.with_name(f"{old.name}-v{FORMAT_VERSION}")
+    ran_there = given_to({}, node)
+    for path, version, machines, pictures in (
+        (old, OLD_FORMAT, ran_there, ["cat"]),
+        (new, FORMAT_VERSION, given_to(ran_there, "_host"), ["cat", "dog"]),
+    ):
+        store = SessionStore(path)
+        store.init_meta(name, "agent", "/cfg", str(folder), ["ann"])
+        store.meta.update(machines)
+        store.meta["format_version"] = version
+        for picture in pictures:
+            store.write_artifact(f"generated_images/{picture}.png", b"cat!")
+        store.close()
+    return old, new
+
+
+def test_a_converted_session_is_counted_and_deleted_as_one(tmp_path):
+    old, new = _in_two_formats(tmp_path, "s", "w1")
+    (tmp_path / "mirror").mkdir()
+    PathList(tmp_path / "mirror" / SAVED_PATHS_FILE).add("s", old)
+    store = SessionStore(new)
+    store.meta.update(given_to(store.meta, "w2"))
+    store.close()
+    about = describe_deletion("s", tmp_path)
+    assert (about["files"], about["bytes"]) == (2, 12), "the old folder is freed too"
+    assert about["nodes"] == ["w2", "w1"], "it went on here, then on w2"
+    done = delete_saved("s", tmp_path, artifacts=True)
+    assert {*done.files} >= {old, new} and done.artifacts == "deleted"
+    assert not [*tmp_path.glob("s.*artifacts")]
+
+
+async def test_a_worker_keeps_the_pictures_of_a_copy_it_converted(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+    folder = (tmp_path / "config" / staged_path("1" * 32, "s.kohakutr")).parent
+    folder.mkdir(parents=True)
+    old, new = _in_two_formats(folder, "s", "w1")
+    shutil.rmtree(artifacts_folder(old))
+    async with Terrarium() as engine:
+        asked = {"session_ids": ["s"], "artifacts": False}
+        await on_node.delete_saved(SimpleNamespace(engine=engine), **asked)
+    assert not old.exists() and not new.exists()
+    assert (artifacts_folder(new) / "generated_images/dog.png").is_file()
 
 
 @pytest.mark.parametrize("now", ["w1", "_host"])

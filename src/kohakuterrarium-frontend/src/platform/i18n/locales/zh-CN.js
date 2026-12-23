@@ -232,7 +232,7 @@ export default {
   "settings.desc.account": "你的账户与提供者用量。",
   "settings.desc.sites": "连接到此实验室的机器。",
   "settings.desc.software": "版本、更新、安装信息与诊断。",
-  "settings.desc.storage": "配置文件与数据位置。",
+  "settings.desc.storage": "KohakuTerrarium 放在磁盘上的东西。",
   "settings.nav.search": "搜索设置",
   "settings.nav.empty": "没有匹配的设置。",
   "settings.appearance.look": "外观",

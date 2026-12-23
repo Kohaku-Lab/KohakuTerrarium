@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.options import (
     plain,
 )
 from kohakuterrarium.builtins.ktui.pages.settings.rows import Row
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -23,7 +24,6 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-LOADING = Row("loading…", faint=True)
 PLUGIN = "plugin"
 TOOLS = ("native_tool", "tool")
 # the one field of a module that keeps values it has no schema for
@@ -61,7 +61,7 @@ class Modules:
             if cid not in self._loading:
                 self._loading.add(cid)
                 self.shell.spawn(self.load(cid))
-            return [LOADING]
+            return [Row(say("loading…"), faint=True)]
         return [
             Row(
                 label=m["name"],
@@ -103,14 +103,16 @@ class Modules:
             return
         actions = []
         if module.get("enabled") is not None:
-            verb = "switch off" if module["enabled"] else "switch on"
+            verb = say("switch off") if module["enabled"] else say("switch on")
             actions.append({"label": verb, "value": "toggle"})
         if module.get("schema") or module.get("options"):
-            actions.append({"label": "edit options…", "value": "options"})
+            actions.append({"label": say("edit options…"), "value": "options"})
         if not actions:
-            self.shell.app.notify(f"{module['name']} has nothing to set", "info")
+            self.shell.app.notify(
+                say("{name} has nothing to set", name=module["name"]), "info"
+            )
             return
-        title = f"{module['type']} · {module['name']}"
+        title = f"{say(module['type'].replace('_', ' '))} · {module['name']}"
         match await self.shell.panel(Picker(items=actions, title=title)):
             case "toggle":
                 await self.toggle(entry, what)
@@ -126,7 +128,10 @@ class Modules:
             shell.app.notify(f"{name}: {one_line(str(exc), 120)}", "error")
         else:
             state = "on" if result.get("enabled") else "off"
-            shell.app.notify(f"{name}: {state} for {entry.view.name}", "success")
+            said = say(
+                f"{{name}}: {state} for {{whom}}", name=name, whom=entry.view.name
+            )
+            shell.app.notify(said, "success")
             if result.get("warning"):
                 shell.app.notify(one_line(result["warning"], 120), "warning")
         await self.load(cid)
@@ -143,7 +148,7 @@ class Modules:
         if not schema and values:
             schema, values = {ALL_OPTIONS: {"type": "dict"}}, {ALL_OPTIONS: values}
         if not schema:
-            shell.app.notify(f"{name} has no options", "info")
+            shell.app.notify(say("{name} has no options", name=name), "info")
             return
         fields = [field(key, spec, values.get(key)) for key, spec in schema.items()]
 
@@ -156,10 +161,13 @@ class Modules:
                 await service.set_module_options(cid, kind, name, sent or changed)
             except Exception as exc:
                 return _blame(str(exc), schema)
-            shell.app.notify(f"{name}: saved for {entry.view.name}", "success")
+            shell.app.notify(
+                say("{name}: saved for {whom}", name=name, whom=entry.view.name),
+                "success",
+            )
             return {}
 
-        title = f"{name} · options for {entry.view.name}"
+        title = say("{name} · options for {whom}", name=name, whom=entry.view.name)
         if await shell.forms.ask(title, fields, save) is not None:
             await self.load(cid)
 
@@ -181,7 +189,7 @@ def _changed(
             wrong[key] = str(exc)
             continue
         if value is NO_VALUE:
-            wrong[key] = "needs a value"
+            wrong[key] = say("needs a value")
         else:
             changed[key] = value
     return changed, wrong

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from kohakutui.ui import Card, Confirm, Node, Picker, Prompt
 
 from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.profiles.resolve import load_backends
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.llm.sign_in.browser import has_browser
@@ -59,15 +60,15 @@ def provider_items() -> list[dict]:
     items = [
         {
             "label": row["provider"],
-            "detail": "has a key" if row["has_key"] else None,
+            "detail": say("has a key") if row["has_key"] else None,
             "value": row["provider"],
         }
         for row in rows
     ]
     items.append(
         {
-            "label": "+ another server",
-            "detail": "a base URL of your own",
+            "label": say("+ another server"),
+            "detail": say("a base URL of your own"),
             "value": ANOTHER,
             "tone": "info",
         }
@@ -85,8 +86,8 @@ class SignIn:
         name = await shell.panel(
             Picker(
                 items=provider_items(),
-                title="API key · which provider?",
-                placeholder="type to search",
+                title=say("API key · which provider?"),
+                placeholder=say("type to search"),
             )
         )
         if name == ANOTHER:
@@ -100,13 +101,14 @@ class SignIn:
         """Signs in to ``name`` as ``kt login`` does; True when there are credentials now."""
         backend = load_backends().get(name)
         if backend is None:
-            self.shell.app.notify(f"unknown provider: {name}", "error")
+            self.shell.app.notify(say("unknown provider: {name}", name=name), "error")
             return False
         if signs_in_with_browser(backend):
             return await self._codex()
         if not any(row["provider"] == name for row in list_keys_payload()):
             self.shell.app.notify(
-                f"{name} keeps its own sign-in: KT stores no key for it", "info"
+                say("{name} keeps its own sign-in: KT stores no key for it", name=name),
+                "info",
             )
             return False
         return await self.key(name)
@@ -116,15 +118,18 @@ class SignIn:
     async def key(self, provider: str) -> bool:
         """Asks for ``provider``'s key; an empty answer removes a stored one."""
         shell = self.shell
-        hint = " · empty removes it" if get_existing_key(provider) else ""
+        removable = bool(get_existing_key(provider))
+        question = say("API key for {provider}") + (
+            " · empty removes it" if removable else ""
+        )
         key = await shell.panel(
             Prompt(
-                question=f"API key for {provider}{hint}",
-                placeholder="paste the key",
+                question=say(question, provider=provider),
+                placeholder=say("paste the key"),
                 secret=True,
             )
         )
-        if key is None or not (key.strip() or hint):
+        if key is None or not (key.strip() or removable):
             return False
         try:
             if key.strip():
@@ -132,19 +137,24 @@ class SignIn:
             else:
                 remove_key(provider)
         except Exception as exc:
-            shell.app.notify(f"key not saved: {exc}", "error")
+            shell.app.notify(say("key not saved: {why}", why=exc), "error")
             return False
         if key.strip():
-            shell.app.notify(f"{provider}: key saved", "success")
+            shell.app.notify(say("{provider}: key saved", provider=provider), "success")
             return True
         if get_existing_key(provider):
             # the stored key is gone, but the environment still provides one
             shell.app.notify(
-                f"{provider}: stored key removed · still set from the environment",
+                say(
+                    "{provider}: stored key removed · still set from the environment",
+                    provider=provider,
+                ),
                 "warning",
             )
         else:
-            shell.app.notify(f"{provider}: key removed", "success")
+            shell.app.notify(
+                say("{provider}: key removed", provider=provider), "success"
+            )
         return False
 
     # -- Codex ----------------------------------------------------------
@@ -154,7 +164,7 @@ class SignIn:
         status = get_status()
         if status["authenticated"] and not status.get("expired"):
             if not await shell.panel(
-                Confirm(question="Already signed in to codex. Sign in again?")
+                Confirm(question=say("Already signed in to codex. Sign in again?"))
             ):
                 return True
         waiting = _Waiting()
@@ -183,17 +193,18 @@ class SignIn:
                     await asyncio.gather(login, return_exceptions=True)
                     login = waiting.begin("code")
                 elif answer != "copy" and not login.done():
-                    shell.app.notify("codex: sign-in cancelled", "info")
+                    shell.app.notify(say("codex: sign-in cancelled"), "info")
                     return False
             try:
                 await login
             except Exception as exc:
                 logger.warning("ktui sign-in failed", error=str(exc))
                 shell.app.notify(
-                    f"codex: not signed in · {one_line(str(exc), 90)}", "error"
+                    say("codex: not signed in · {why}", why=one_line(str(exc), 90)),
+                    "error",
                 )
                 return False
-            shell.app.notify("codex: signed in", "success")
+            shell.app.notify(say("codex: signed in"), "success")
             return True
         finally:
             login.cancel()
@@ -233,26 +244,34 @@ class _Waiting:
 
     def card(self) -> Card:
         return Card(
-            title="Sign in to Codex with your ChatGPT account",
+            title=say("Sign in to Codex with your ChatGPT account"),
             body=self._body(),
             actions=[
-                {"id": "copy", "label": "Copy the address"},
-                *([] if self.way == "code" else [BY_CODE]),
-                {"id": "cancel", "label": "Cancel"},
+                {"id": "copy", "label": say("Copy the address")},
+                *(
+                    []
+                    if self.way == "code"
+                    else [{**BY_CODE, "label": say(BY_CODE["label"])}]
+                ),
+                {"id": "cancel", "label": say("Cancel")},
             ],
         )
 
     def _body(self) -> str:
         if self.code:
             parts = [
-                f"On any device: open {self.url} and enter **{self.code}**.",
-                CODE_WARNING,
+                say(
+                    "On any device: open {url} and enter **{code}**.",
+                    url=self.url,
+                    code=self.code,
+                ),
+                say(CODE_WARNING),
             ]
         elif self.url:
-            parts = [f"Your browser opens [the sign-in page]({self.url})."]
+            parts = [say("Your browser opens [the sign-in page]({url}).", url=self.url)]
         else:
-            return "Starting the sign-in · esc cancels"
-        parts.append("Waiting for you to finish there · esc cancels")
+            return say("Starting the sign-in · esc cancels")
+        parts.append(say("Waiting for you to finish there · esc cancels"))
         return "\n\n".join(parts)
 
     def _redraw(self) -> None:

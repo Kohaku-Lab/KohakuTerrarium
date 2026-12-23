@@ -27,10 +27,14 @@ import { end, isPassed, next, progress, skipTo, step, wayTo } from "@/features/p
 import { aboveBars, around } from "@/features/pointing/where"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useShellKind } from "@/platform/device/useShellKind"
+import { useSoftKeyboard } from "@/platform/device/useSoftKeyboard"
 
 /** The frame around the control of the step, with its line of text; everything stays usable. */
 const { t } = useI18n()
 const { byFinger } = useShellKind()
+// The part of the page under a keyboard that lies over it.
+const { covered } = useSoftKeyboard()
+const heightInView = () => window.innerHeight - covered.value
 // Something has to be opened before the control of the step is there.
 const first = ref(false)
 const last = computed(() => !first.value && step.value?.done === "next" && progress.value.at === progress.value.of - 1)
@@ -63,7 +67,7 @@ function follow() {
     const bars = [...document.querySelectorAll("[data-bottom-bar]")]
     waitAt.value = aboveBars(
       bars.map((bar) => bar.getBoundingClientRect()),
-      window.innerHeight,
+      heightInView(),
     )
     return (box.value = null)
   }
@@ -74,7 +78,7 @@ function follow() {
   if (control !== found) meet(control)
   // What is above it may load later and push it away.
   else if (!moved && !isWhole(rect) && performance.now() - broughtAt > AGAIN_MS) bring(control)
-  const places = around(rect, note.value?.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight, field: step.value.done === "filled" })
+  const places = around(rect, note.value?.getBoundingClientRect(), { width: window.innerWidth, height: heightInView(), field: step.value.done === "filled" })
   if (JSON.stringify(places) !== JSON.stringify(box.value)) box.value = places
 }
 
@@ -98,7 +102,7 @@ function bring(control) {
 }
 
 /** Whether it can be seen from top to bottom, or is too tall for that. */
-const isWhole = ({ top, bottom }) => (top >= 0 && bottom <= window.innerHeight) || bottom - top > window.innerHeight
+const isWhole = ({ top, bottom }) => (top >= 0 && bottom <= heightInView()) || bottom - top > heightInView()
 
 function leave() {
   if (found) delete found.dataset.pointed
@@ -173,7 +177,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .kt-point {
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--kt-keyboard, 0px);
   z-index: 4000;
   overflow: hidden;
   pointer-events: none;

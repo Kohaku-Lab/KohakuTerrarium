@@ -34,8 +34,10 @@ from kohakuterrarium.builtins.ktui.servers import running_sessions
 from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.builtins.ktui.everywhere import LOOKS_EVERY
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
+from kohakuterrarium.builtins.ktui import shell as ktui_shell
 from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
+from kohakuterrarium.builtins.ktui.words import WORDS, say
 from kohakuterrarium.builtins.tools.bash.bash import BashTool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
@@ -54,7 +56,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import Creature
-from kohakuterrarium.terrarium.engine.cli.ktui_remote import draw
+from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_ktui, draw
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
@@ -67,6 +69,7 @@ from kohakuterrarium.studio.setup.tutorial import run as tutorial
 from kohakuterrarium.terrarium.spawn.budget import spawn_limit
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
+from kohakuterrarium.utils.language import LANGUAGES, prefer
 from tests.helpers.fake_model_server import fake_model_server
 
 
@@ -126,6 +129,8 @@ for i in itertools.count():
 @pytest.fixture(autouse=True)
 def _english(monkeypatch):
     monkeypatch.setenv("LC_ALL", "C.UTF-8")
+    yield
+    prefer(None)
 
 
 def _printer(folder: Path) -> str:
@@ -170,6 +175,167 @@ async def _go_on_there(url: str, session_id: str) -> None:
         await asyncio.wait_for(run, 10)
         link.cancel()
         await session.close()
+
+
+async def _begins_with_the_leader(url: str, folder: Path) -> None:
+    """``kt attach`` without a creature's name opens a team on root, one without a root on its
+    privileged creature, wherever they stand in the list, and of several on the first
+    that joined, which the server names to the page too."""
+    alone = (folder / "alice" / "config.yaml").read_text(encoding="utf-8")
+    for lead, recipe in (
+        ("root", "  root:\n    base_config: ./root\n"),
+        ("chief", "    - {name: chief, base_config: ./chief, privileged: true}\n"),
+        ("zoe", "    - {name: zoe, base_config: ./zoe, privileged: true}\n"),
+    ):
+        team = folder / f"team-{lead}"
+        for name in ("aide", lead):
+            (team / name).mkdir(parents=True)
+            config = alone.replace("alice", name)
+            (team / name / "config.yaml").write_text(config, encoding="utf-8")
+        members = "  creatures:\n    - {name: aide, base_config: ./aide}\n"
+        if lead == "zoe":
+            members = "    - {name: aide, base_config: ./aide, privileged: true}\n"
+            recipe = "  creatures:\n" + recipe
+        blocks = [members, recipe] if lead == "chief" else [recipe, members]
+        (team / "terrarium.yaml").write_text(
+            f"terrarium:\n  name: {lead}s-team\n" + "".join(blocks), encoding="utf-8"
+        )
+        async with httpx.AsyncClient(base_url=url, timeout=30) as http:
+            made = await http.post(
+                "/api/sessions/active/terrariums", json={"config_path": str(team)}
+            )
+            assert made.status_code == 200, made.text
+            session_id = made.json()["terrarium_id"]
+            shown = (await http.get(f"/api/sessions/active/{session_id}")).json()
+        assert [c["name"] for c in shown["creatures"] if c["is_root"]] == [lead]
+        apps = []
+
+        def terminal(**given) -> App:
+            apps.append(App(backend="test", size=(100, 30), **given))
+            return apps[-1]
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(ktui_shell, "App", terminal)
+            run = asyncio.create_task(
+                attach_ktui(url, session_id, renderer="fullscreen")
+            )
+            await _until(
+                lambda: apps and f"message {lead}" in "\n".join(apps[0].screen()),
+                f"{lead}'s chat",
+            )
+            assert "aide" in "\n".join(apps[0].screen())
+            await _type(apps[0], "/exit")
+            assert await asyncio.wait_for(run, 10) == 0
+
+
+def _left_in_english(rows: list[str]) -> list[str]:
+    """What the rows say in English though it has a translation: whole sentences of ktui,
+    and the one-word labels that stand between two gaps."""
+    screen = "\n".join(rows)
+    parts = {part.strip() for part in re.split(r"\s{2,}|[│·\n]", screen)}
+    found = []
+    for sentence, translated in WORDS.items():
+        if sentence in translated or "{" in sentence or sentence.isascii() is False:
+            continue
+        if sentence in parts or (" " in sentence and sentence in screen):
+            found.append(sentence)
+    return found
+
+
+async def _speak_another_language(shell: KtuiShell, app: App) -> None:
+    """The language chosen on the Settings page is the one of the whole screen at once: tabs,
+    input, key line, every page, an approval and its dialog, all within 80 columns. Ends in
+    the language of the computer."""
+
+    def screen() -> str:
+        return "\n".join(app.screen())
+
+    async def shows(*words: str) -> None:
+        try:
+            await _until(lambda: all(w in screen() for w in words), " and ".join(words))
+        except AssertionError as late:
+            raise AssertionError(f"{late}; it shows:\n{screen()}")
+
+    def chosen(language: str) -> bool:
+        row = next((r for r in app.screen() if r.startswith("  ›")), "")
+        return f"‹ {language} ›" in row
+
+    async def turn_to(row: str, language: str) -> None:
+        """Finds the setting by its present name and goes on to ``language``."""
+        app.inject({"key": "alt+5"})
+        await _until(lambda: shell.chrome.page == "settings", "the Settings page")
+        app.inject({"key": "/"})
+        await shows("│ › ")
+        app.inject({"text": row})
+        await shows(f"› {row}")
+        app.inject({"key": "enter"})
+        await _until(lambda: "╭" not in screen(), "the row")
+        for _ in LANGUAGES:
+            if chosen(language):
+                break
+            before = screen()
+            app.inject({"key": "right"})
+            await _until(lambda: screen() != before, "the next language")
+        await _until(lambda: chosen(language), language)
+
+    async def deny(prompt: str, no: str) -> None:
+        event = OutputEvent(
+            type="confirm",
+            interactive=True,
+            id=f"ask-{no}",
+            payload={
+                "prompt": "Allow tool: bash?",
+                "tool": "bash",
+                "detail": "rm -rf build",
+                "options": [
+                    {"id": "allow_once", "label": "Allow once", "style": "primary"},
+                    {"id": "deny", "label": "Deny", "style": "danger"},
+                ],
+            },
+        )
+        router = shell.focused.agent.output_router
+        answer = asyncio.create_task(router.emit_and_wait(event, timeout_s=60))
+        await shows(prompt, "F2 ")
+        await asyncio.sleep(0.5)
+        app.inject({"key": "f2"})
+        await shows(f"✗  {no}")
+        assert "Allow" not in screen() and "Deny" not in screen()
+        assert say("enter select · esc cancel") in screen(), "the engine's own hint"
+        box = [row for row in app.screen() if row.startswith("│")]
+        assert not _left_in_english(box), screen()
+        app.inject({"key": "enter"})
+        assert (await asyncio.wait_for(answer, 10)).action_id == "deny"
+
+    app.inject({"resize": (80, 30)})
+    await _until(lambda: shell.size[0] == 80, "80 columns")
+    await turn_to("Language", "Deutsch")
+    for row, to, tab, talk, back, prompt, no in (
+        (
+            "Sprache",
+            "繁體中文",
+            "Arbeit",
+            "Nachricht an",
+            "esc zurück",
+            "Werkzeug bash erlauben?",
+            "Ablehnen",
+        ),
+        ("語言", "auto", "工作", "傳訊息給", "esc 返回", "允許工具 bash？", "拒絕"),
+    ):
+        for number, page in enumerate(("graph", "work", "debug", "settings"), 2):
+            app.inject({"key": f"alt+{number}"})
+            await _until(lambda: shell.chrome.page == page, page)
+            await asyncio.sleep(0.2)
+            await shows(back, tab)
+            assert not _left_in_english(app.screen()), screen()
+        app.inject({"key": "alt+1"})
+        await shows(talk, tab)
+        await deny(prompt, no)
+        await turn_to(row, to)
+    assert KtuiConfig.load().language == "auto"
+    app.inject({"key": "alt+1"})
+    await shows("message ", "Work")
+    app.inject({"resize": (100, 30)})
+    await _until(lambda: shell.size[0] == 100, "100 columns")
 
 
 async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
@@ -1646,7 +1812,7 @@ class TestKtuiWorkflow:
             await _until(lambda: "other" in shell.entries, "another creature")
             graph = engine.get_graph(helper.graph_id)
             app.inject({"key": "alt+2"})
-            await says("Session", "x remove", "● other")
+            await says("Session", "x remove   enter open", "esc back", "● other")
             app.inject({"key": "down"})
             await says("helper is not on #review.")
             app.inject({"key": "s"})
@@ -1818,6 +1984,7 @@ class TestKtuiWorkflow:
 
             await _same_place_whatever_runs(shell, app)
             await _one_area_has_the_keys(shell, app)
+            await _speak_another_language(shell, app)
 
             # /resume: a session is found by words said in it, and takes this one's place
             sessions = tmp_path / "sessions"
@@ -2173,6 +2340,7 @@ class TestKtuiWorkflow:
         ((_, there),) = session.moved.items()
         assert there.session_id not in ("", session_id)
         await _go_on_there(url, there.session_id)
+        await _begins_with_the_leader(url, tmp_path)
 
         # /stop: confirmed, the session stops in the server (it stays saved), ktui leaves;
         # /exit would have left it running

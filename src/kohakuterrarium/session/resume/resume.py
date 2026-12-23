@@ -23,12 +23,14 @@ from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.packages.resolve import resolve_any_path
+from kohakuterrarium.session.repair.note import note_unreadable
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     index_parent_paths,
     normalize_resumable_events,
     resolve_selected_branches,
 )
+from kohakuterrarium.session.pearls.deletion import record_hidden
 from kohakuterrarium.session.resume.memory import restore_scratchpad
 from kohakuterrarium.session.resume.open import (
     # Re-exported for callers that import them from this module.
@@ -114,6 +116,16 @@ class _LoadedConversation(NamedTuple):
     branch_view: dict[int, int] | None = None
 
 
+def _unread_events(
+    store: SessionStore, agent_name: str, log: list[dict] | None = None
+) -> int:
+    """How many rows of the log are damaged; ``log`` is what was read of it."""
+    if log is None:
+        log = store.get_events(agent_name)
+    end = store.event_sequence(agent_name)
+    return len(store.event_seqs(agent_name, 0, end)) - len(log)
+
+
 def _load_conversation_with_replay_fallback(
     store: SessionStore,
     agent_name: str,
@@ -149,7 +161,10 @@ def _load_conversation_result(
             replayed = replayed_messages_for(
                 store, agent_name, events, branch_view=branch_view
             )
-            return _LoadedConversation(replayed, bool(replayed), branch_view)
+            # A conversation that was emptied stays empty; one whose events are
+            # damaged is what was saved of it.
+            if replayed or snapshot is None or not _unread_events(store, agent_name):
+                return _LoadedConversation(replayed, bool(replayed), branch_view)
     except (KeyError, TypeError, AttributeError):
         pass
     if not events:
@@ -282,6 +297,13 @@ class SavedConversation:
     def log(self) -> list[dict]:
         """The whole event log."""
         return self._store.get_events(self._namespace)
+
+    @property
+    def unread_events(self) -> int:
+        """How many rows of the whole log are damaged; 0 when only a part was read."""
+        if self.window is not None:
+            return 0
+        return _unread_events(self._store, self._namespace, self.log)
 
     @property
     def events(self) -> list[dict]:
@@ -606,6 +628,10 @@ def inject_saved_state(
     rebuild_system_prompt(agent, store)
 
     stage_resume_compact_state(agent, store, agent_name, prepared)
+    unread = 0 if clean_checkpoint else saved.unread_events
+    note = note_unreadable(store, agent_name, entries=unread)
+    if note is not None and window is None:
+        agent._pending_resume_events = [*resume_events, note]
 
 
 def _rebuild_agent(
@@ -722,6 +748,7 @@ def _attach_resumed_agent(
     if mark_conversation_open:
         _mark_conversation_open(store)
         store.update_status("running")
+        record_hidden(store)
     agent.attach_session_store(store)
 
     logger.info("Agent resumed", agent=agent_name, session=str(session_path))

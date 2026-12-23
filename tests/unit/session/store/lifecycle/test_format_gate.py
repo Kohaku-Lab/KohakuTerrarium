@@ -67,7 +67,7 @@ def test_unsupported_format_never_opens_writable(
 @pytest.mark.parametrize("consumer", [SessionStore, HistoryIndex])
 def test_future_family_cannot_fall_back(tmp_path, consumer):
     path = tmp_path / "session.kohakutr.v1"
-    future = tmp_path / f"session.kohakutr.v{FUTURE}"
+    future = tmp_path / f"session.kohakutr-v{FUTURE}"
     _meta(path, 1)
     _meta(future, FUTURE)
     before = (_snapshot(path), _snapshot(future))

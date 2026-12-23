@@ -3,7 +3,7 @@
 from typing import Any
 
 from kohakuterrarium.studio.setup.texts import de, en, ja, ko, zh_cn, zh_tw
-from kohakuterrarium.utils.language import closest, system_locale
+from kohakuterrarium.utils.language import closest, system_language
 
 LANGUAGES: dict[str, dict[str, str]] = {
     "en": en.TEXTS,
@@ -18,11 +18,6 @@ LANGUAGES: dict[str, dict[str, str]] = {
 def language(name: str | None) -> str:
     """The closest language setup has for a tag such as ``zh_TW.UTF-8``."""
     return closest(name, LANGUAGES)
-
-
-def system_language() -> str:
-    """The language of this computer's user."""
-    return language(system_locale())
 
 
 def text(key: str, lang: str = "en", **values: Any) -> str:

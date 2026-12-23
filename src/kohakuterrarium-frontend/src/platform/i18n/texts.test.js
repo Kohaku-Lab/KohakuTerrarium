@@ -6,11 +6,13 @@ import { join } from "node:path"
 import { parseAst } from "vite"
 import { describe, expect, it, onTestFinished } from "vitest"
 
+import { keysAskedFor } from "../../../scripts/vite-first-words.mjs"
 import {
   languageOf,
   misplacedTexts,
   textsChunk,
   textsOf,
+  textsWhere,
   topicFiles,
 } from "../../../scripts/vite-texts.mjs"
 
@@ -59,6 +61,38 @@ describe("the texts of one language", () => {
   })
 })
 
+describe("the texts of the first screen", () => {
+  const code = `
+    t("lab.empty"); t(\`lab.state.\${state}\`); t("rail." + name); t(ok ? 'nav.a' : 'nav.b')
+    label(ids, "graph.mode"); store("lab")`
+  const asked = keysAskedFor([code])
+
+  it.each([
+    ["written out", "lab.empty", true],
+    ["put together after a dot", "lab.state.busy", true],
+    ["joined to a beginning", "rail.open", true],
+    ["one of two", "nav.b", true],
+    ["below a key handed on", "graph.mode.force", true],
+    ["of the same page, never named", "lab.other", false],
+    ["with a named key as its beginning only", "lab.emptyHint", false],
+  ])("knows a key %s", (_how, key, first) => expect(asked(key)).toBe(first))
+
+  it("and all others are the whole table, whatever its values are", () => {
+    const table = `const base = { "c.d": "x" }
+      export default {
+        "lab.empty": "Nothing, yet", "lab.other": ({ n }) => \`\${n}, more\`,
+        ...base,
+        "nav.a": \`a\`, "z.last": "}" }`
+    const part = (first) => {
+      const text = textsWhere(table, parseAst(table), (key) => asked(key) === first, first)
+      return new Function(text.replace("export default", "return"))()
+    }
+    expect(part(true)).toEqual({ "lab.empty": "Nothing, yet", "c.d": "x", "nav.a": "a" })
+    expect(Object.keys(part(false))).toEqual(["lab.other", "z.last"])
+    expect(part(false)["lab.other"]({ n: 2 })).toBe("2, more")
+  })
+})
+
 describe("the topics", () => {
   const app = import.meta.glob(["./locales/*.js", "!**/*.test.js"], { eager: true })
   const session = import.meta.glob("../../features/session/model/strings/*.js", {
@@ -100,13 +134,16 @@ describe("the check of the build", () => {
     expect(languageOf(`${src}features/chat/store/chat.js`)).toBe(null)
     expect(textsChunk(`${LOCALES}/pearls.js?texts=ja`)).toBe("texts-ja")
     expect(textsChunk(`${LOCALES}/pearls.js?texts=en`)).toBe(null)
+    expect(textsChunk(`${LOCALES}/pearls.js?texts=ja&when=later`)).toBe("texts-ja-later")
+    expect(textsChunk(`${LOCALES}/pearls.js?texts=en&when=later`)).toBe("texts-en-later")
   })
 
   it("accepts English anywhere and a language in its own chunk", () => {
     expect(
       misplacedTexts([
         chunk("startup", `${LOCALES}/en.js`, `${LOCALES}/pearls.js?texts=en`),
-        chunk("texts-ja", `${LOCALES}/ja.js`, `${SESSION}/core.js?texts=ja`),
+        chunk("texts-ja", `${LOCALES}/ja.js`),
+        chunk("texts-ja-later", `${SESSION}/core.js?texts=ja`),
       ]),
     ).toEqual([])
   })

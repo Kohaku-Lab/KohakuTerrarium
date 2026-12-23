@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.attach.service import attach_agent_to_session
 from kohakuterrarium.session.attach.service import detach_agent_from_session
 from kohakuterrarium.session.attach.service import get_attach_state
@@ -28,15 +29,9 @@ def _derive_fork_path(parent_path: str, name: str | None) -> Path:
     the stem, and targets the current format's versioned path.
     """
     parent = Path(parent_path)
-    bare_stem = parent.stem
-    # Versioned paths retain ``.kohakutr`` in ``Path.stem``.
     suffix = name or f"fork-{uuid.uuid4().hex[:8]}"
     # The fork tag belongs before the session extension.
-    if parent.suffixes and parent.suffixes[0] == ".kohakutr":
-        base = parent.name.split(".kohakutr", 1)[0]
-        child_bare = parent.parent / f"{base}-{suffix}.kohakutr"
-    else:
-        child_bare = parent.parent / f"{bare_stem}-{suffix}.kohakutr"
+    child_bare = parent.with_name(f"{normalize_session_stem(parent)}-{suffix}.kohakutr")
     return path_for_version(child_bare, FORMAT_VERSION)
 
 

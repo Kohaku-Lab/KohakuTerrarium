@@ -8,6 +8,8 @@ session for theirs.
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from kohakuterrarium.builtins.ktui.words import say
+
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
@@ -26,8 +28,10 @@ class Moved:
 def listed(names: list[str]) -> str:
     """``a, b and c``; a long list ends in how many more there are."""
     if len(names) > NAMES:
-        names = [*names[:NAMES], f"{len(names) - NAMES} more"]
-    return " and ".join(p for p in (", ".join(names[:-1]), names[-1]) if p)
+        names = [*names[:NAMES], say("{n} more", n=len(names) - NAMES)]
+    if len(names) < 2:
+        return "".join(names)
+    return say("{names} and {last}", names=", ".join(names[:-1]), last=names[-1])
 
 
 class Splits:
@@ -89,10 +93,13 @@ class Splits:
 
     def _say(self, names: list[str], channels: list[str]) -> None:
         everyone = names + [f"#{name}" for name in channels]
-        one = len(everyone) == 1
+        said = (
+            say("{everyone} now lives in a session of its own · @{name} opens it")
+            if len(everyone) == 1
+            else say("{everyone} now live in a session of their own · @{name} opens it")
+        )
         self.shell.focused.view.tell(
-            f"{listed(everyone)} now {'lives' if one else 'live'} in a session of "
-            f"{'its' if one else 'their'} own · @{names[0]} opens it"
+            say(said, everyone=listed(everyone), name=names[0])
         )
 
     def open(self, name: str, rest: str) -> bool:

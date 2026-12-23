@@ -11,8 +11,8 @@
     <MachineNotice v-if="machine && !machine.silent" class="flex-1 min-h-0" :machine="machine" :session-id="target" :session-name="sessionName" :title="title" />
     <div v-else class="flex-1 flex flex-col items-center justify-center text-secondary text-sm gap-2">
       <span :class="waits ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-warning-alt'" class="text-2xl text-warm-400" />
-      <div>{{ t(waits ? "touch.session.loading" : removed ? "machine.removed" : deleted ? "touch.session.deleted" : "touch.session.gone") }}</div>
-      <template v-if="waits || removed || deleted" />
+      <div>{{ t(waits ? "touch.session.loading" : removed ? "machine.removed" : unsaved ? "touch.session.unsaved" : "touch.session.gone") }}</div>
+      <template v-if="waits || removed || unsaved" />
       <button v-else-if="savedRow" class="kt-tap-around text-sm text-iolite hover:underline" data-test="attach-resume" @click="resumeSaved">{{ t("common.resume") }}</button>
       <button v-else class="kt-tap-around text-sm text-iolite hover:underline" data-test="attach-retry" @click="retry">{{ t("common.retry") }}</button>
     </div>
@@ -95,7 +95,7 @@ const loading = ref(true)
 const waits = computed(() => loading.value || Boolean(followed.value?.returning && followed.value.id === target.value))
 const gone = ref(false)
 /** Whether nothing is saved of it any more; null until the server was asked. */
-const deleted = ref(null)
+const unsaved = ref(null)
 const confirmStop = ref(false)
 let refreshTimer = null
 let disposed = false
@@ -147,10 +147,10 @@ async function loadInstance() {
       if (cluster.isCluster) await cluster.refreshAway()
       // What was shown stays readable while the session's machine is away.
       if (!machine.value) loadedInstance.value = null
-      if (!machine.value && deleted.value === null) deleted.value = await isDeleted()
+      if (!machine.value && unsaved.value === null) unsaved.value = await isUnsaved()
       return
     }
-    deleted.value = null
+    unsaved.value = null
     if (loaded.id !== id && !_matchesInstance(loaded, id)) {
       // A merge ended it: the tab shows the session it is part of now, at its creature.
       const [only, ...others] = loadedInstance.value?.creatures || []
@@ -184,7 +184,7 @@ async function loadInstance() {
   }
 }
 
-async function isDeleted() {
+async function isUnsaved() {
   try {
     await sessionAPI.describeDeletion(sessionName.value)
     return false
@@ -195,7 +195,7 @@ async function isDeleted() {
 }
 
 function retry() {
-  deleted.value = null
+  unsaved.value = null
   return loadInstance()
 }
 

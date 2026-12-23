@@ -5,6 +5,7 @@ from typing import TextIO
 
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
+from kohakuterrarium.session.file_note import FILE_NOTE, file_note_text
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
@@ -150,6 +151,8 @@ class StdoutOutput(BaseOutputModule):
         self, activity_type: str, detail: str, metadata: dict
     ) -> None:
         """Present side-conversation notices independently of assistant framing."""
+        if activity_type == FILE_NOTE:
+            _write_safe(sys.stderr, f"\n{detail}\n")
         if activity_type not in ("btw_started", "btw_result"):
             return
         job_id = metadata.get("job_id", "")
@@ -182,6 +185,9 @@ class StdoutOutput(BaseOutputModule):
                 if turn["tools"]:
                     tools_str = f" [used {', '.join(turn['tools'])}]"
                 _write_safe(sys.stdout, f"Assistant:{tools_str} {text_preview}\n")
+        for event in events:
+            if event.get("type") == FILE_NOTE:
+                _write_safe(sys.stdout, f"{file_note_text(event)}\n")
         _write_safe(sys.stdout, "--- End of history ---\n\n")
         sys.stdout.flush()
 

@@ -11,6 +11,12 @@ from operator import attrgetter
 from pathlib import Path
 from types import ModuleType
 
+from kohakuterrarium.utils.deferred import deferred
+
+normalize_session_stem = deferred(
+    "kohakuterrarium.session.files:normalize_session_stem"
+)
+
 # what ktui uses of kohakutui: names, and parameters of ``App``
 REQUIRED = ("Matrix", "Frame", "Heatmap", "App.open_url", "App(report_keys)")
 INSTALL = (
@@ -52,7 +58,11 @@ def resume_command(io_mode: str | None) -> str:
 def resume_note(io_mode: str | None, path: Path, root: Path, title: str = "") -> str:
     """What is said about a saved session on the way out: its title and the command that
     resumes it, by name when it is in the session folder ``root``, else by path."""
-    session = path.stem if path.parent.resolve() == root.resolve() else str(path)
+    session = (
+        normalize_session_stem(path)
+        if path.parent.resolve() == root.resolve()
+        else str(path)
+    )
     if any(c.isspace() for c in session):
         session = f'"{session}"'
     named = f' "{title}"' if title else ""

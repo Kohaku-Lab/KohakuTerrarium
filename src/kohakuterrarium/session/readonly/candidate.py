@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.readonly.metadata import (
-    MetaDecodeError,
     MetaTableRead,
     read_session_meta,
     validate_metadata_keys,
@@ -71,8 +70,6 @@ def read_metadata_candidate(
             raise primary
         if not read.released:
             stage = "resource"
-        elif isinstance(primary, MetaDecodeError):
-            stage = "decode"
         else:
             stage = "sql"
         raise MetadataReadError(stage, primary, cleanup) from primary

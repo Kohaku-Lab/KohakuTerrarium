@@ -2078,6 +2078,9 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         },
         evt,
       )
+    } else if (t === "file_note") {
+      cur = null
+      pushKeyed({ id: stableId("note_"), role: "file_note", note: evt, timestamp: "" }, evt)
     } else if (t === "context_cleared") {
       cur = null
       pushKeyed(
@@ -3148,7 +3151,8 @@ const _chatStoreOptions = {
       if (instance.has_root) {
         defaultTab = "root"
       } else if (instance.creatures && instance.creatures.length > 0) {
-        defaultTab = instance.creatures[0].name
+        const { creatures } = instance
+        defaultTab = (creatures.find((c) => c.is_lead) || creatures[0]).name
       } else if (instance.channels && instance.channels.length > 0) {
         defaultTab = `ch:${instance.channels[0].name}`
       } else {
@@ -5015,6 +5019,11 @@ const _chatStoreOptions = {
           ...(typeof data.branch_id === "number" ? { branchId: data.branch_id } : {}),
         })
         if (source) this.processingByTab[source] = false
+        return
+      }
+
+      if (at === "file_note") {
+        msgs.push({ id: "note_" + Date.now(), role: "file_note", note: data.note, timestamp: "" })
         return
       }
 

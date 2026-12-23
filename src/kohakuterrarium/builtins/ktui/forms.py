@@ -4,7 +4,8 @@ fields one under another (tab, ↓ or enter moves on, ←/→ changes a choice),
 Cancel; esc cancels. Inline asks the fields one at a time at the input (enter keeps the shown value, esc
 cancels).
 
-A field is ``{"name", "label", "value", "control": "text" | "select", "options", "hint"}``.
+A field is ``{"name", "label", "value", "control": "text" | "select", "options", "hint"}``; an option is
+a value or ``{"label", "value"}``.
 """
 
 import asyncio
@@ -14,6 +15,8 @@ from typing import TYPE_CHECKING
 from kohakutui import Event
 from kohakutui.ui import Button, Cell, Field, Node, Picker, Prompt, Text
 from rich.cells import cell_len, set_cell_size
+
+from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -28,7 +31,13 @@ PLACEHOLDER_MAX = 40
 
 
 def _placeholder(hint: str) -> str:
-    return hint if cell_len(hint) <= PLACEHOLDER_MAX else "(empty)"
+    return hint if cell_len(hint) <= PLACEHOLDER_MAX else say("(empty)")
+
+
+def _choices(field: dict) -> list[dict]:
+    """The options of a select, each with what is shown for it."""
+    options = field.get("options") or []
+    return [o if isinstance(o, dict) else {"label": o, "value": o} for o in options]
 
 
 class Forms:
@@ -80,10 +89,7 @@ class Forms:
             label = f"{title} · {f['label']}"
             current = str(f.get("value", "") or "")
             if f.get("control") == "select":
-                items = [
-                    {"label": o, "value": o, "current": o == current}
-                    for o in f.get("options") or []
-                ]
+                items = [{**o, "current": o["value"] == current} for o in _choices(f)]
                 answer = await self.shell.panel(Picker(items=items, title=label))
             else:
                 hint = f.get("hint") or ""
@@ -101,7 +107,8 @@ class Forms:
         wrong = await save(dict(values)) if save is not None else {}
         for name, why in wrong.items():
             self.shell.app.notify(
-                f"not saved: {name} {why}".replace("  ", " "), "error"
+                say("not saved: {name} {why}", name=name, why=why).replace("  ", " "),
+                "error",
             )
         return None if wrong else values
 
@@ -119,6 +126,8 @@ class _Page:
         self.doc.add(Text(title, bold=True))
         self._names: dict[int, str] = {}
         self._nodes: dict[int, Node] = {}
+        # the values of a select, by what is shown for them
+        self._values: dict[int, dict[str, str]] = {}
         # each field's cell ("" the buttons'), where why its value is not taken is said
         self._cells: dict[str, Node] = {}
         self._notes: list[Node] = []
@@ -127,10 +136,10 @@ class _Page:
             self._add(f, width)
         buttons = Button(
             segments=[
-                {"label": "Save", "value": "save"},
-                {"label": "Cancel", "value": "cancel"},
+                {"label": say("Save"), "value": "save"},
+                {"label": say("Cancel"), "value": "cancel"},
             ],
-            focused_hint="  ←→ choose · enter",
+            focused_hint=say("  ←→ choose · enter"),
         )
         self._cells[""] = self.doc.add(Cell(role="output"))
         self._buttons = self._cells[""].add(buttons)
@@ -139,11 +148,15 @@ class _Page:
 
     def _add(self, f: dict, width: int) -> None:
         select = f.get("control") == "select"
+        value, values = self.values[f["name"]], {}
+        if select:
+            values = {o["label"]: o["value"] for o in _choices(f)}
+            value = next((shown for shown, v in values.items() if v == value), value)
         spec = Field(
             control="select" if select else "text",
             label=set_cell_size(f["label"], width),
-            value=self.values[f["name"]],
-            options=f.get("options") if select else None,
+            value=value,
+            options=list(values) if select else None,
             placeholder=None if select else _placeholder(f.get("hint") or ""),
         )
         # in a cell a document draws which control has the keys
@@ -151,6 +164,7 @@ class _Page:
         node = cell.add(spec)
         self._names[node.id] = f["name"]
         self._nodes[node.id] = node
+        self._values[node.id] = values
         if len(self._names) == 1:
             self.first = node
 
@@ -167,7 +181,8 @@ class _Page:
     def handle(self, ev: Event) -> bool:
         if ev.id in self._names:
             if ev.kind == "change" and ev.value is not None:
-                self.values[self._names[ev.id]] = str(ev.value)
+                typed = str(ev.value)
+                self.values[self._names[ev.id]] = self._values[ev.id].get(typed, typed)
             elif ev.kind == "submit":
                 self._next(ev.id)
             return True

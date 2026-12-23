@@ -1,11 +1,11 @@
-"""Release and inspect native KohakuVault table handles."""
+"""Release and inspect native KohakuVault table handles.
+
+A wrapper names the table it stands for ``raw``.
+"""
 
 from typing import Any
 
 from kohakuvault import KVault, TextVault, VectorKVault
-
-from kohakuterrarium.session.vault.coded import CodedTable
-from kohakuterrarium.session.vault.joined import JoinedTable
 
 
 def dispose(handle: Any) -> bool:
@@ -15,8 +15,8 @@ def dispose(handle: Any) -> bool:
     still alive, so the caller cannot prove the file was released.
     """
     match handle:
-        case CodedTable() | JoinedTable():
-            return dispose(handle.raw)
+        case object(raw=inner):
+            return dispose(inner)
         case TextVault():
             # TextVault has no close(); its native object owns the connection.
             try:
@@ -39,8 +39,8 @@ def dispose(handle: Any) -> bool:
 def is_disposed(handle: Any) -> bool:
     """Whether ``handle`` no longer holds a native connection."""
     match handle:
-        case CodedTable() | JoinedTable():
-            return is_disposed(handle.raw)
+        case object(raw=inner):
+            return is_disposed(inner)
         case TextVault():
             return not hasattr(handle, "_vault")
         case KVault():

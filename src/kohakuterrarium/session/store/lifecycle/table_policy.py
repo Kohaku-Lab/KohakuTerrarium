@@ -42,6 +42,7 @@ DEFAULT_TABLE_POLICY: Mapping[str, TablePolicy] = {
     "subagents": TablePolicy(),
     "jobs": SMALL_TABLE,
     "conversation": BULK_TABLE,
+    "messages": BULK_TABLE,
     "turn_rollup": SMALL_TABLE,
 }
 

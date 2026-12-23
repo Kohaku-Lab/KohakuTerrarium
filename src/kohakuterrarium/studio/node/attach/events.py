@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import SessionNotFoundError
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.registry import stores_for
 from kohakuterrarium.terrarium.service.node.registry import node_stream
@@ -32,8 +33,7 @@ def _with_stem(name: str, stores: Iterable[SessionStore | None]) -> SessionStore
     for store in stores:
         if store is None:
             continue
-        stem = Path(store.path).name.split(".kohakutr.v", 1)[0]
-        if stem.removesuffix(".kohakutr").removesuffix(".kt") == name:
+        if normalize_session_stem(Path(store.path)) == name:
             return store
     return None
 

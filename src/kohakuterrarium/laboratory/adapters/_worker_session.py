@@ -104,6 +104,7 @@ class WorkerSessionAttacher:
         )
         engine._ended_session = self._listed.get
         engine._records_sent = self.records_sent
+        engine._send_added = self.send_added
         engine._deleting_ended = self.deleting
         # adopt_session bypasses the per-creature attach hook, so observe direct
         # store registration to install a tee for resumed graphs.
@@ -220,11 +221,25 @@ class WorkerSessionAttacher:
         if ending is not None:
             await ending.records.wait()
 
+    def send_added(self, session_id: str, path: Path) -> None:
+        """Send the controller what was added to the file of a session that ended here."""
+        self._listed.add(session_id, path)
+        self._complete(session_id, path)
+
     def _complete(self, session_id: str, path: Path) -> _Ending:
-        """Bring the mirror of a session up to date from its file."""
+        """Bring the mirror of a session up to date from its file.
+
+        What is still on its way is sent before.
+        """
         records = asyncio.Event()
+        before = self._ending.get(session_id)
 
         async def complete() -> None:
+            if before is not None:
+                await asyncio.wait([before.task])
+                if session_id in self._graph_tees:
+                    return
+                self._listed.add(session_id, path)
             whole = await complete_mirror(
                 self._node,
                 session_id,

@@ -15,6 +15,7 @@ from urllib.parse import urlencode
 from kohakutui.ui import Cell, Component, Diff, Image, Stack, Text
 
 from kohakuterrarium.builtins.ktui.format import one_line, result_summary
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.media.reference import (
     artifact_reference,
     file_reference_path,
@@ -178,7 +179,7 @@ def image_cell(
     artifact included), with a link to open it; else only the link."""
     source: Any = None
     path = None
-    label = name or "image"
+    label = name or say("image")
     if url.startswith("data:") and "," in url:
         try:
             source = base64.b64decode(url.split(",", 1)[1], validate=False)
@@ -193,7 +194,9 @@ def image_cell(
         children.append(Image.from_file(source, width=width, alt=label))
     if not url.startswith("data:"):
         target = _target(url, path, place)
-        children.append(Text(f"{label} · open", link=target, tone="muted"))
+        children.append(
+            Text(say("{label} · open", label=label), link=target, tone="muted")
+        )
     return Cell(role="system", icon="🖼", title=label, children=children)
 
 
@@ -205,9 +208,13 @@ def media_cell(url: str, name: str, kind: str, place: MediaPlace | None = None) 
     label = name or (path.name if path else url.rsplit("/", 1)[-1]) or kind
     shown = str(path) if path is not None else url
     children: list[Component] = [
-        Text(f"{shown} · open it in a player", link=target, tone="muted")
+        Text(
+            say("{shown} · open it in a player", shown=shown), link=target, tone="muted"
+        )
     ]
-    return Cell(role="system", icon=icon, title=f"{kind} · {label}", children=children)
+    return Cell(
+        role="system", icon=icon, title=f"{say(kind)} · {label}", children=children
+    )
 
 
 def media_of(content: Any) -> list[tuple[str, str, str]]:

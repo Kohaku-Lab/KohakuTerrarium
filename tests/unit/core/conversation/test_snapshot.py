@@ -324,7 +324,7 @@ def test_prepare_snapshot_uses_preloaded_records_without_reading_store(
         assert outcome["messages"] == _MSGS_A
         outcome["messages"][0]["content"] = "changed result"
     assert records == original_records
-    assert store.state["alice:branch_snapshots"][0]["messages"] == _MSGS_A
+    assert load_records(store, "alice")[0]["messages"] == _MSGS_A
 
 
 @pytest.mark.parametrize(

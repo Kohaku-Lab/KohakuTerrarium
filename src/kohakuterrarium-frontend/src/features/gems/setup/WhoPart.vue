@@ -19,7 +19,7 @@
         <el-option v-for="name in models" :key="name" :value="name" :label="name" />
       </el-select>
       <span v-if="!standard && !draft.model && !draft.creature" :class="HINT" data-test="gem-no-model"
-        >{{ t("gems.setup.noModelHint") }} <a :href="CONNECT" :class="LINK">{{ t("gems.setup.connect") }}</a></span
+        >{{ t("gems.setup.noModelHint") }} <button type="button" :class="LINK" data-test="gem-connect" @click="connectModel({ from: { kind: 'gem', id: 'gem' } })">{{ t("gems.setup.connect") }}</button></span
       >
     </div>
     <div class="flex flex-col gap-1.5">
@@ -35,7 +35,8 @@
 <script setup>
 import { computed } from "vue"
 
-import { CONNECT, HINT, LABEL, LINK } from "@/features/gems/setup/words"
+import { HINT, LABEL, LINK } from "@/features/gems/setup/words"
+import { connectModel } from "@/features/setup/state"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Who the Gem is: its name, the creature it is made from and its model. */

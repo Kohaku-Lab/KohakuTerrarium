@@ -45,6 +45,7 @@ from kohakuterrarium.builtins.ktui.view_state import (
     VERSION_ACTIONS,
     Job,
     Message,
+    named,
 )
 from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE, ToolRuns, output_box
 from kohakuterrarium.builtins.ktui.trace import Traces
@@ -54,6 +55,7 @@ from kohakuterrarium.builtins.ktui.tool_bodies import (
     tool_body,
     tool_summary,
 )
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.utils.logging import get_logger
 
@@ -342,9 +344,11 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         shown, count = self.versions.get(turn, (0, 0)) if turn is not None else (0, 0)
         if count > 1:
             actions += VERSION_ACTIONS
-            trailer = f"version {shown}/{count} · [ ] switch"
+            trailer = say(
+                "version {shown}/{count} · [ ] switch", shown=shown, count=count
+            )
         spec = Cell(
-            role="user", children=[Text(text)], actions=actions, trailer=trailer
+            role="user", children=[Text(text)], actions=named(actions), trailer=trailer
         )
         node = self.doc.add(spec)
         node.seal()
@@ -361,7 +365,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         if last is None or last.turn is not None:
             return
         last.turn = turn
-        last.node.update(actions=list(USER_ACTIONS))
+        last.node.update(actions=named(USER_ACTIONS))
         self._turn = turn
 
     def _text(self, chunk: str) -> None:
@@ -387,7 +391,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
             self._reply.close()
             if self._reply.text.strip():
                 self._assistant.update(
-                    actions=(
+                    actions=named(
                         REPLY_ACTIONS if self._turn is not None else REPLY_ACTIONS[:1]
                     )
                 )
@@ -422,7 +426,9 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
             self._row.start()
 
     def _args_progress(self, name: str, chars: int) -> None:
-        self._row.say(f"writing {name} · {tokens(chars)} chars")
+        self._row.say(
+            say("writing {name} · {chars} chars", name=name, chars=tokens(chars))
+        )
 
     def _status_label(self) -> None:
         if self.focused:
@@ -443,7 +449,10 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
 
     def _queue_add(self, pending_id: str, text: str) -> None:
         row = Text(
-            f"  queued · {one_line(text, 70)}  (ctrl+x cancels the last)", tone="faint"
+            say(
+                "  queued · {text}  (ctrl+x cancels the last)", text=one_line(text, 70)
+            ),
+            tone="faint",
         )
         node = self.app.live.add(row) if self.focused else None
         self._queued[pending_id] = (text, node)
@@ -487,7 +496,12 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self._status_label()
         if background:
             self._notice(
-                f"⏵ {name}  {detail} · running in background (ctrl+b)", tone="running"
+                say(
+                    "⏵ {name}  {detail} · running in background (ctrl+b)",
+                    name=name,
+                    detail=detail,
+                ),
+                tone="running",
             )
             return
         spec = Cell(
@@ -504,7 +518,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         """The call waits for another job, or goes on when ``waiting_for`` is empty."""
         cell = self._cells.get(job_id)
         if cell is not None:
-            note = f"waiting for {waiting_for}" if waiting_for else ""
+            note = say("waiting for {name}", name=waiting_for) if waiting_for else ""
             cell.update(summary=note)
 
     def _tool_end(
@@ -554,11 +568,15 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self._children.pop(job_id, None)
         self._sub_batch.pop(job_id, None)
         if cell is not None:
-            cell.update(status="background", summary="moved to the background (ctrl+b)")
+            cell.update(
+                status="background", summary=say("moved to the background (ctrl+b)")
+            )
             cell.seal()
             self._runs.done(job_id)
         else:
-            self._notice(f"⏵ {name} moved to the background", tone="running")
+            self._notice(
+                say("⏵ {name} moved to the background", name=name), tone="running"
+            )
 
     def _close_open(self, reason: str) -> None:
         """Seals every still-open call cell (children seal with their parent)."""
@@ -580,11 +598,14 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         if cell is not None:
             cell.update(
                 status="interrupted",
-                summary="cancelled by user",
+                summary=say("cancelled by user"),
                 trailer=duration(took),
             )
             cell.seal()
             self._runs.done(job_id)
             return
         icon = "◆" if kind == "subagent" else "○"
-        self._notice(f"{icon} {name} cancelled by user", tone="attention")
+        self._notice(
+            say("{icon} {name} cancelled by user", icon=icon, name=name),
+            tone="attention",
+        )

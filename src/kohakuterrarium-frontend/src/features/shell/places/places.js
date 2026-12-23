@@ -55,15 +55,7 @@ const PLACES = {
   library: (tabs, view) =>
     tabs.openTab({ kind: "catalog", id: "catalog", view: LIBRARY.includes(view) ? view : "" }),
   history: (tabs) => tabs.openTab({ kind: "saved-sessions", id: "saved-sessions" }),
-  gems: async (tabs) => {
-    const store = useGemsStore()
-    // Of a page that has just begun nobody knows yet whether there is a Gem.
-    if (!store.loaded) await store.load()
-    const [gem] = store.gems
-    tabs.openTab(
-      gem ? { kind: "gem", id: `gem:${gem.id}`, name: gem.name } : { kind: "gem", id: "gem" },
-    )
-  },
+  gems: () => useGemsStore().openFirst(),
   admin: (tabs) => tabs.openTab({ kind: "admin", id: "admin" }),
   studio: () => {},
   guide: (_tabs, ...page) =>

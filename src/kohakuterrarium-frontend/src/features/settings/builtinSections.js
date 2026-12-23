@@ -168,9 +168,8 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-folder",
     group: "system",
     order: 20,
-    keywords: ["config", "files", "paths", "yaml"],
+    keywords: ["config", "files", "paths", "yaml", "deleted", "disk", "pictures"],
     width: "wide",
-    visible: mayChangeHost,
   },
   {
     id: "audit",

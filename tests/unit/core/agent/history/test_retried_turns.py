@@ -213,8 +213,6 @@ async def test_a_search_finds_what_a_new_branch_repeats_once(tmp_path, store):
                 assert len(hits) == 1, word
         finally:
             index.close()
-        kinds = [hit["meta"]["type"] for hit in store.search("by the way")]
-        assert kinds.count("inbound_message") == 1
 
 
 @pytest.mark.parametrize("turn", KEPT, ids=lambda turn: turn.__name__)

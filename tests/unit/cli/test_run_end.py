@@ -1,6 +1,8 @@
 """What ``kt run`` does with its session file when the run ends."""
 
 import asyncio
+import sqlite3
+from contextlib import closing
 
 import pytest
 import yaml
@@ -206,6 +208,33 @@ def test_a_look_that_is_cancelled_keeps_the_file(
     assert "Session saved" in capsys.readouterr().out
 
 
+def test_a_mere_start_fills_no_table_that_counts_as_use(
+    sessions, creature, monkeypatch
+):
+    filled = set()
+
+    async def look(engine, host, store):
+        await asyncio.sleep(0)
+        await store.run(store.flush)
+        with closing(sqlite3.connect(store.path)) as db:
+            names = [
+                name
+                for (name,) in db.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            ]
+            filled.update(
+                name
+                for name in names
+                if db.execute(f'SELECT EXISTS (SELECT 1 FROM "{name}")').fetchone()[0]
+            )
+
+    _run(monkeypatch, creature, look)
+    assert filled <= {"kohakuvault_meta", "meta", "state", "events"}
+    assert "events" in filled
+    assert not list(sessions.glob("*.kohakutr*"))
+
+
 class TestRemoveUnused:
     def _file(self, folder):
         path = folder / "graph_1_abcdef01.kohakutr"
@@ -219,6 +248,14 @@ class TestRemoveUnused:
         path = self._file(tmp_path)
         store = SessionStore(path)
         store.append_event("a", "processing_start", {})
+        store.close()
+        assert run_end.remove_unused(path) is False
+        assert path.exists()
+
+    def test_a_conversation_without_any_event_keeps_it(self, tmp_path):
+        path = self._file(tmp_path)
+        store = SessionStore(path)
+        store.save_conversation("a", [{"role": "user", "content": "hi"}])
         store.close()
         assert run_end.remove_unused(path) is False
         assert path.exists()

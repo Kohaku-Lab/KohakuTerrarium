@@ -16,6 +16,7 @@ from kohakutui.ui import Node, Stack, Text
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
 from kohakuterrarium.builtins.ktui.transcript import Transcript
 from kohakuterrarium.builtins.ktui.ui.block import BlockView, UiContext, WidgetLink
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.utils.logging import get_logger
 
@@ -86,7 +87,9 @@ class ToolWidgets:
         try:
             block.show(validate_spec(spec), dict(payload.get("state") or {}))
         except SpecError as error:
-            holder.add(Text(f"widget could not be shown: {error}", tone="danger"))
+            holder.add(
+                Text(say("widget could not be shown: {why}", why=error), tone="danger")
+            )
         self.open[widget_id] = _Open(holder, block, getattr(source, "view", None))
         if ctx is not None:
             ctx.host.in_front(block, True)

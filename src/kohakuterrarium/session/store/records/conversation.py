@@ -20,6 +20,16 @@ from kohakuterrarium.session.store.records.snapshot import (
 )
 
 
+def _parsed(value: str | bytes) -> list[dict] | None:
+    """The messages of a conversation saved as JSON text."""
+    if isinstance(value, bytes):
+        value = value.decode("utf-8", errors="replace")
+    data = json.loads(value)
+    if isinstance(data, dict) and "messages" in data:
+        return data["messages"]
+    return data if isinstance(data, list) else None
+
+
 class ConversationRecordsMixin:
     """Persist what a resumed agent needs besides its event log."""
 
@@ -37,19 +47,25 @@ class ConversationRecordsMixin:
         """Say that checkpoint rows were written other than by a save here."""
         with self._checkpoint_lock:
             self._saved_checkpoints.clear()
+            if (segments := self.conversation.segments) is not None:
+                segments.forget()
 
     def save_conversation(self, agent: str, messages: list[dict] | str) -> None:
         """Save a conversation snapshot (overwritten each time).
 
-        Accepts either a list of message dicts (preferred, stored via msgpack)
-        or a JSON string (legacy, stored as-is).
+        Accepts either a list of message dicts (preferred) or a JSON string.
         """
         with self._checkpoint_lock:
             self._resume_candidate = None
             self._resume_point = None
             self._saved_checkpoints.pop(agent, None)
-            clear_checkpoints(self, agent)
-            self.conversation[agent] = messages
+            if (segments := self.conversation.segments) is None:
+                clear_checkpoints(self, agent)
+                self.conversation[agent] = messages
+                return
+            if isinstance(messages, str):
+                messages = _parsed(messages) or []
+            segments.save(agent, messages)
 
     def save_branch_snapshot(
         self,
@@ -116,16 +132,8 @@ class ConversationRecordsMixin:
                 return loaded_messages(val)
             # Older sessions may contain JSON rather than auto-packed lists.
             if isinstance(val, (str, bytes)):
-                s = (
-                    val.decode("utf-8", errors="replace")
-                    if isinstance(val, bytes)
-                    else val
-                )
-                data = json.loads(s)
-                if isinstance(data, dict) and "messages" in data:
-                    return loaded_messages(data["messages"])
-                if isinstance(data, list):
-                    return loaded_messages(data)
+                val = _parsed(val)
+                return None if val is None else loaded_messages(val)
             return None
         except KeyError:
             return None
