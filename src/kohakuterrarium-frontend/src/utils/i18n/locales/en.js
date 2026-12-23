@@ -267,9 +267,10 @@ export default {
   "software.rollbackFailed": "Could not roll back.",
   "software.rolledBack": "Reverted to {version}. Restart the app to use it.",
   "software.progress.starting": "Starting…",
+  "software.progress.background": "Continue in background",
+  "software.progress.line": "Updating KT, {percent}%",
   "software.progress.lost":
     "The connection was lost, so the progress no longer shows. Reload the page to see which version is installed.",
-  "software.progress.working": "Working…",
   "software.restart": "Quit and relaunch the app to use the new version.",
   "software.build": "build {id}",
   "software.status.current": "You're up to date",

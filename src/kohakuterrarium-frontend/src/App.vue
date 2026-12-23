@@ -16,6 +16,7 @@
     <DesktopFirstRun v-if="desktop" />
     <DesktopBackendBanner />
     <UpdateBar />
+    <UpdateProgress />
     <DeepLinkInstallDialog />
     <ToastCenter />
     <HostsSheet v-if="hostPickerOpen" @close="hostPickerOpen = false" />
@@ -34,6 +35,7 @@ import CommandPalette from "@/components/chrome/CommandPalette.vue"
 import DesktopBackendBanner from "@/components/chrome/DesktopBackendBanner.vue"
 import ShortcutHelp from "@/components/chrome/ShortcutHelp.vue"
 import UpdateBar from "@/components/chrome/update/UpdateBar.vue"
+import UpdateProgress from "@/components/chrome/update/UpdateProgress.vue"
 import ToastCenter from "@/components/chrome/ToastCenter.vue"
 import DeviceRequest from "@/components/settings/remote/DeviceRequest.vue"
 import DeepLinkInstallDialog from "@/components/shell/DeepLinkInstallDialog.vue"
