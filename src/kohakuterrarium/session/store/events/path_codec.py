@@ -89,8 +89,13 @@ class BranchPathCodec:
         return coded
 
     def decode_many(self, values: list[Any]) -> list[Any]:
-        """``values`` with every node id replaced by the path it stands for."""
+        """``values`` with every node id replaced by the path it stands for.
+
+        A path that extends the one before it shares that path's pairs.
+        """
         shared: dict[int, list[list[int]]] = {}
+        pairs: tuple[Pair, ...] = ()
+        path: list[list[int]] = []
         for value in values:
             if (
                 not isinstance(value, dict)
@@ -99,12 +104,15 @@ class BranchPathCodec:
             ):
                 continue
             node = value.pop(NODE_FIELD)
-            path = shared.get(node) if type(node) is int else None
-            if path is None:
+            known = shared.get(node) if type(node) is int else None
+            if known is None:
                 with self._lock:
-                    path = [list(pair) for pair in self._path(node)]
-                shared[node] = path
-            value[PATH_FIELD] = path
+                    wanted = self._path(node)
+                start = len(pairs) if wanted[: len(pairs)] == pairs else 0
+                path = path[:start] + [[t, b] for t, b in wanted[start:]]
+                known = shared[node] = path
+                pairs = wanted
+            value[PATH_FIELD] = known
         return values
 
     def _node_for(self, path: Any) -> int | None:
