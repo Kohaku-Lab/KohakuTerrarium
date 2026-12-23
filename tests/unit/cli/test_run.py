@@ -9,32 +9,6 @@ from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.cli import approvals, run
 
 
-class _FailingPreviewStore:
-    def __init__(self) -> None:
-        self.closed = False
-
-    def load_meta(self) -> dict:
-        raise RuntimeError("broken metadata")
-
-    def close(self) -> None:
-        self.closed = True
-
-
-class TestSessionPreview:
-    def test_store_closes_when_metadata_loading_fails(
-        self, monkeypatch, tmp_path
-    ) -> None:
-        from kohakuterrarium.session import store as store_module
-
-        store = _FailingPreviewStore()
-        monkeypatch.setattr(
-            store_module.SessionStore, "open_readonly", lambda _path: store
-        )
-
-        assert run._session_preview(tmp_path / "broken.kohakutr") == ""
-        assert store.closed is True
-
-
 class TestCliTopology:
     @pytest.mark.asyncio
     async def test_channel_updates_creature_channel_lists(self, monkeypatch):
@@ -195,21 +169,3 @@ class TestRunStartupTrace:
 
 async def _async_none():
     return None
-
-
-class TestSessionDir:
-    def test_explicit_session_dir_has_precedence(self, monkeypatch, tmp_path):
-        explicit = tmp_path / "explicit"
-        monkeypatch.setenv("KT_SESSION_DIR", str(explicit))
-        monkeypatch.setattr(run, "_SESSION_DIR", tmp_path / "patched-default")
-
-        assert run._session_dir() == explicit
-
-    def test_config_dir_supplies_default_root(self, monkeypatch, tmp_path):
-        # HOME is redirected after import (conftest), so the import-time default
-        # no longer equals a HOME read now; it must still count as unreplaced.
-        monkeypatch.delenv("KT_SESSION_DIR", raising=False)
-        monkeypatch.setattr(run, "config_dir", lambda: tmp_path / "config")
-        assert run.Path.home() / ".kohakuterrarium" / "sessions" != run._SESSION_DIR
-
-        assert run._session_dir() == tmp_path / "config" / "sessions"

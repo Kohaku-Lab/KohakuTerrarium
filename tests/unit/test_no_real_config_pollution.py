@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.cli import run as run_module
+from kohakuterrarium.studio.persistence import store as store_module
 from kohakuterrarium.llm.profiles.api_keys import (
     KT_DIR,
     PROVIDER_KEY_MAP,
@@ -175,5 +175,5 @@ def test_the_real_folders_are_the_protected_ones():
 
 
 def test_paths_computed_at_import_stay_out_of_the_real_home():
-    for path in (KT_DIR, run_module._SESSION_DIR, DEFAULT_LOG_DIR):
+    for path in (KT_DIR, store_module._SESSION_DIR, DEFAULT_LOG_DIR):
         assert not path.is_relative_to(real_config_guard.REAL_CONFIG_DIR), path

@@ -9,7 +9,7 @@ module is strictly the rich-CLI presentation layer.
 import argparse
 import sys
 
-from kohakuterrarium.cli.run import _resolve_session
+from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.session.search.embedding import BaseEmbedder, create_embedder
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.rebuild import (
@@ -31,7 +31,7 @@ def embedding_cli(
     dimensions: int | None = None,
 ) -> int:
     """Build embeddings for a session (offline)."""
-    path = _resolve_session(session_query)
+    path = resolve_session(session_query)
     if path is None:
         print(f"Session not found: {session_query}")
         return 1
@@ -87,7 +87,7 @@ def rebuild_index_cli(
     Interactive users can choose how to treat existing vectors; automation
     must provide an explicit choice when semantic rows are present.
     """
-    path = _resolve_session(session_query)
+    path = resolve_session(session_query)
     if path is None:
         print(f"Session not found: {session_query}")
         return 1
@@ -182,7 +182,7 @@ def search_cli(
     tool: str | None = None,
 ) -> int:
     """Search a session's history."""
-    path = _resolve_session(session_query)
+    path = resolve_session(session_query)
     if path is None:
         print(f"Session not found: {session_query}")
         return 1
