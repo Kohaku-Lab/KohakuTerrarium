@@ -1,7 +1,7 @@
 /** Classes shared by the fields and buttons of the server pages. */
 
 export const INPUT =
-  "kt-v2-edge bg-[var(--v2-card)] w-full min-w-0 h-11 sm:h-10 px-3 rounded-lg border text-sm text-warm-800 dark:text-warm-100 placeholder-warm-400 dark:placeholder:text-warm-500 focus:outline-none focus:border-iolite"
+  "kt-v2-edge bg-[var(--v2-card)] w-full min-w-0 h-11 sm:h-10 px-3 rounded-lg border text-sm text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite"
 const ACTION =
   "kt-v2-b min-h-11 sm:min-h-9 px-4 rounded-lg text-sm font-medium flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
 export const PRIMARY = `${ACTION} border-none bg-iolite text-white hover:bg-iolite-shadow`
