@@ -811,7 +811,7 @@ html.dark .provider-tabs {
   background: var(--kg-mark-iolite);
 }
 .provider-tab.is-unavailable:not(.is-active) {
-  color: #a09a92;
+  color: var(--kt-color-warm-500, #8a8480);
 }
 .provider-tab-count {
   flex-shrink: 0;
@@ -828,7 +828,7 @@ html.dark .provider-tab:hover {
   color: #efece7;
 }
 html.dark .provider-tab.is-unavailable:not(.is-active) {
-  color: #6a645f;
+  color: var(--kt-color-warm-500, #8a8480);
 }
 @container (min-width: 31.5rem) {
   .provider-tabs {
@@ -940,7 +940,7 @@ html.dark .source-tab.is-active {
   border-color: var(--kg-edge-iolite);
 }
 .model-row.is-unavailable {
-  opacity: 0.4;
+  opacity: 0.6;
 }
 
 .model-switcher-body .context-input {

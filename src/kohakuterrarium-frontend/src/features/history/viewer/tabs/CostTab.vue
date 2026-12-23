@@ -53,8 +53,8 @@
           <button class="grid grid-cols-[3rem_1fr_5rem_5rem_5rem_5rem_2rem] items-center gap-2 text-[12px] text-left px-1 py-1.5 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" @click="toggleTurn(t2.turn_index)">
             <span class="font-mono text-warm-500">#{{ t2.turn_index }}</span>
             <span class="flex items-center gap-2 min-w-0">
-              <span v-if="t2.has_error" class="px-1 py-0 rounded bg-coral/15 text-coral text-[10px] font-mono">{{ t("sessionViewer.mark.error") }}</span>
-              <span v-if="t2.compacted" class="px-1 py-0 rounded bg-amber/15 text-amber text-[10px] font-mono">{{ t("sessionViewer.mark.compact") }}</span>
+              <span v-if="t2.has_error" class="px-1 py-0 rounded bg-coral/15 text-coral-shadow dark:text-coral-light text-[10px] font-mono">{{ t("sessionViewer.mark.error") }}</span>
+              <span v-if="t2.compacted" class="px-1 py-0 rounded bg-amber/15 text-amber-shadow dark:text-amber-light text-[10px] font-mono">{{ t("sessionViewer.mark.compact") }}</span>
               <span v-if="(t2.breakdown || []).length > 1" class="text-warm-400 text-[10px]">{{ t("sessionViewer.cost.nAgents", { n: t2.breakdown.length }) }}</span>
             </span>
             <span class="text-right font-mono text-warm-700 dark:text-warm-300">{{ formatTokens(t2.tokens_in) }}</span>
@@ -151,7 +151,7 @@ function heightFor(turn) {
 
 function barClass(turn) {
   if (turn.has_error) return "bg-coral hover:bg-coral/90"
-  return "bg-iolite/70 hover:bg-iolite"
+  return "bg-iolite-mark opacity-70 hover:opacity-100"
 }
 
 const KINDS = { main: "sessionViewer.trace.filters.agent", attached: "sessionViewer.overview.attached", subagent: "sessionViewer.type.subagent" }

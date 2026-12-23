@@ -64,7 +64,7 @@ const flowing = computed(() => laid.value.links.filter((l) => l.sends && !l.cont
 }
 .kt-lab-mini-wire {
   fill: none;
-  stroke: var(--kt-color-sapphire);
+  stroke: var(--kg-mark-sapphire);
   stroke-opacity: 0.55;
   stroke-width: 1;
 }
