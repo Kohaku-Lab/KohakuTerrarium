@@ -31,7 +31,7 @@ logger = get_logger(__name__)
 
 BUILTIN_BACKEND_TYPES = frozenset({"openai", "anthropic", "codex", "grok-subscription"})
 # Types bootstrap builds that are not offered for new backend records.
-INTERNAL_BACKEND_TYPES = frozenset({"litellm", "fake_test", "codex-oauth"})
+INTERNAL_BACKEND_TYPES = frozenset({"litellm", "fake_test", "codex-oauth", "demo"})
 CREDENTIAL_MODES = ("api_key", "external", "none")
 SELECTION_FLAGS = ("exclusive_models", "locked_creature")
 

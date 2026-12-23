@@ -804,6 +804,10 @@ class SubAgent:
                 context = (
                     self._build_tool_context() if self._build_tool_context else None
                 )
+                if context is not None:
+                    context.subagent = self.config.name
+                    if context.session is not None:
+                        context.session.scratchpad.notes.tool_used(tool_call.name)
                 # Per-call wrapping prevents child hooks from leaking onto shared tools.
                 exec_fn = (
                     self._fork_policy.wrap(

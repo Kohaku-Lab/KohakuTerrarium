@@ -84,7 +84,7 @@ const props = defineProps({
   storeKey: { type: String, required: true },
   compact: { type: Boolean, default: false },
 })
-const emit = defineEmits(["fit", "quick-add", "new-session"])
+const emit = defineEmits(["fit", "quick-add", "invite", "new-session"])
 
 const { t } = useI18n()
 const view = useGraphViewStore(props.storeKey)
@@ -161,12 +161,14 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", closeOutside))
 const addItems = computed(() => [
   { id: "creature", label: t("graph.action.addCreature"), icon: "i-carbon-bot", disabled: !view.model.sessions.length || view.isSample },
   { id: "channel", label: t("graph.action.addChannel"), icon: "i-carbon-flow-stream", disabled: !view.model.sessions.length || view.isSample },
+  { id: "guest", label: t("guests.title"), icon: "i-carbon-partnership", disabled: !view.model.sessions.length || view.isSample },
   { id: "session", label: t("graph.action.newSession"), icon: "i-carbon-network-4", disabled: view.lockedSession },
 ])
 
 function pickAdd(id) {
   addOpen.value = false
   if (id === "session") emit("new-session")
+  else if (id === "guest") emit("invite")
   else emit("quick-add", id)
 }
 

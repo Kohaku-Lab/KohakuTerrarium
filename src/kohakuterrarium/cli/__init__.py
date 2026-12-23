@@ -23,6 +23,8 @@ def _version_requested(argv: list[str]) -> bool:
 
 # ``kt ui|cli|tui``: the same front doors as ``kt-ui`` / ``kt-cli`` / ``kt-tui``
 TERMINAL_DOORS = ("ui", "cli", "tui")
+# ``kt link`` with any other word is the ``kt-link`` command.
+LINK_USER_COMMANDS = ("invite", "list", "remove", "-h", "--help")
 
 
 def _terminal_door(name: str, argv: list[str]) -> int:
@@ -122,6 +124,10 @@ def main() -> int:
         # the terminal front doors parse the rest themselves (their --help included)
         mark_startup("dispatch_selected", surface=argv[0], command=argv[0])
         return _terminal_door(argv[0], argv[1:])
+    if argv[0] == "link" and argv[1:] and argv[1] not in LINK_USER_COMMANDS:
+        from kohakuterrarium.link.client import main as guest_side
+
+        return guest_side(argv[1:])
     if argv[0] in {"web", "app"}:
         command = argv[0]
         args = _build_surface_parser(command).parse_args(argv[1:])

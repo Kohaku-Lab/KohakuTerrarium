@@ -5,7 +5,7 @@
   <strong>建造 agent 的機器，讓你不用每次想做新 agent 都從頭打造機器。</strong>
 </p>
 <p align="center">
-  <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/python-3.12%2B-blue" alt="Python 3.12+">
   <img src="https://img.shields.io/badge/license-KohakuTerrarium--1.0-green" alt="License">
   <img src="https://img.shields.io/badge/version-2.0.0-orange" alt="Version">
 </p>
@@ -41,7 +41,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 ```python
 from kohakuterrarium import Agent
 
-agent = await Agent.build("@kt-biome/creatures/swe")
+agent = await Agent.build("@kt-biome/creatures/swe", io="headless")
 await agent.start()
 result = await agent.run("Explain what this codebase does.")  # -> TurnResult
 print(result.text, result.usage)
@@ -111,7 +111,7 @@ KohakuTerrarium 把那套底層放在一個地方，這樣下一個新形態的 
 > 已安裝桌面應用程式（Windows 安裝包或 macOS `.dmg`）？終端機指令 `kt`、`kt-cli` 和 `kt-tui`
 > 隨應用一起提供，但預設關閉，需要手動打開一個開關——見下文[桌面 app](#桌面-app)。
 
-一行指令，只裝給目前的使用者，不需要系統管理員權限，也不需要先裝 Python（下載約 200 MB，占用約 800 MB 磁碟空間）：
+一行指令，只裝給目前的使用者，不需要系統管理員權限，也不需要先裝 Python（下載約 150 MB，占用約 600 MB 磁碟空間）：
 
 ```bash
 # Linux / macOS
@@ -127,7 +127,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 
 目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 晶片的 macOS、Windows x64。其他平台請用 pip。
 
-要把 KohakuTerrarium 當 Python 函式庫用，或已經有自己管理的環境？用 pip 安裝（建議 Python 3.12 以上；CI 驗證 3.12+，3.10 與 3.11 屬於 best-effort 支援）：
+要把 KohakuTerrarium 當 Python 函式庫用，或已經有自己管理的環境？用 pip 安裝（只有 Python 3.12 以上經過測試）：
 
 ```bash
 pip install kohakuterrarium
@@ -322,7 +322,7 @@ kt run @package/path/to/creature
 ### 環境與工作階段
 
 - **環境 (Environment)**：生態瓶的共享狀態 (共用頻道)。
-- **工作階段 (Session)**：生物的私有狀態 (scratchpad、私有頻道、子代理狀態)。
+- **工作階段 (Session)**：生物的私有狀態 (記憶、私有頻道、子代理狀態)。
 
 預設私有，共享需明確 opt-in。
 
@@ -346,6 +346,7 @@ async def main():
         "@kt-biome/creatures/general",
         llm="default",            # profile 名稱、preset，或一個 provider 實例
         tools=[count_words],      # 普通函式直接變成 agent 工具
+        io="headless",            # 由腳本自己印出答案
     )
     await agent.start()
     result = await agent.run("How many words in the README?", timeout=300)
@@ -475,7 +476,7 @@ with SessionReader("runs/student-42.kohakutr") as r:
         print(turn.user_text, "->", turn.assistant_text[:80], turn.tool_calls)
 ```
 
-`.kohakutr` 檔案儲存對話、工具呼叫、事件、scratchpad、子代理狀態、頻道訊息、job、可恢復的觸發器與設定 metadata。
+`.kohakutr` 檔案儲存對話、工具呼叫、事件、記憶、子代理狀態、頻道訊息、job、可恢復的觸發器與設定 metadata。
 
 見[工作階段](docs/zh-TW/guides/sessions.md)、[歷史搜尋](docs/zh-TW/guides/history-search.md)。
 
@@ -600,7 +601,7 @@ Copyright 2024-2026 Shih-Ying Yeh (KohakuBlueLeaf) 與貢獻者。
 ### 安裝與設定
 
 **需要什麼 Python 版本？**
-用一行指令安裝時不需要，安裝程式自帶 Python。用 `pip install kohakuterrarium` 安裝時需要 3.10 以上，**建議 3.12+** (CI 驗證的就是這個範圍)。
+用一行指令安裝時不需要，安裝程式自帶 Python。用 `pip install kohakuterrarium` 安裝時，只有 Python 3.12 以上經過測試。
 
 **支援哪些 LLM 提供者？**
 Codex OAuth、OpenAI/OpenRouter 式提供者、原生 Anthropic、Google Gemini、Kimi Code、GLM Coding Plan、本地 OpenAI 相容伺服器 (Ollama、vLLM)，以及其他 OpenAI 相容的雲端供應商。用 `kt login`、`kt config llm add` 或 API 金鑰設定。`kt doctor` 可以驗證設定。

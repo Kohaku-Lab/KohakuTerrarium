@@ -32,11 +32,23 @@ stderr, truncated to a cap. Direct execution.
 
 - Args: `command` (required), `type` (shell, default `bash`),
   `timeout` (seconds), `allow_concurrent` (skip the one-at-a-time lock).
+- Without `timeout`, a command still running after 60 seconds goes on in the
+  background and its result arrives in a later turn; `timeout` ends it instead.
+  Nothing moves to the background in a sub-agent, with `background_jobs: false`,
+  under an outside agent or in `kt mcp-serve`: there such a command ends after
+  60 seconds.
+- One `bash`, `write`, `edit`, `multi_edit` or `notebook_edit` call runs at a
+  time, and a command in the background still counts. A call that waits 60
+  seconds for its turn does not start (the wait takes nothing from its
+  `timeout`); it answers with the job it waited for, so the creature can wait, use `stop_task`, or repeat the call with
+  `allow_concurrent=true`. The page and the terminal UI show "waiting for" with
+  that job meanwhile.
 
 **`python`**: Run a Python subprocess in the creature's working directory.
 Direct.
 
-- Args: `code` (required), `timeout` (seconds).
+- Args: `code` (required), `timeout` (seconds). Without `timeout`, long code
+  moves to the background like a shell command, but it takes no turn.
 
 ### File operations
 
@@ -215,10 +227,15 @@ Stateful.
 - Args: `question` (required), `placeholder`, `multiline`,
   `timeout_s` (default: no limit), `surface` (`chat` or `modal`).
 
-**`scratchpad`**: Session-scoped KV store. Shared across agents in a
-session.
+**`memory`**: The creature's memory: named notes that return word for word
+after older messages are summarized. Every creature has it unless its config
+says `memory: false`. `scratchpad` is its former name; a config that lists it
+gets the former tool (`action` `get` | `set` | `delete` | `list`, `key`,
+`value`) on the same notes.
 
-- Args: `action` (`get` | `set` | `delete` | `list`), `key`, `value`.
+- Args: `action` (`write` | `edit` | `read` | `delete`), `name`, `content`,
+  `old` (for `edit`: the text to replace).
+- Keys in a known format are masked when a note is saved.
 
 **`search_history`**: Search what the session said and did before. Each hit
 comes with the events around it; tool events are one line each.
@@ -332,9 +349,9 @@ Shipped sub-agent configs under
 config under `subagents:` by name.
 
 The task helpers `explore` and `critic` use inspection-only tools and the `budget`
-plugin: soft/hard model calls `8/12`, tool calls `24/40`, absolute `max_turns: 14`,
-and whole-run `timeout: 600` seconds. Neither opts into automatic compaction.
-The default-on `fork` uses the same limits and tools but starts from a detached
+plugin for a reminder to finish every 12 model calls and every 40 tool calls; nothing
+stops them. Neither opts into automatic compaction.
+The default-on `fork` uses the same reminders and tools but starts from a detached
 parent context snapshot and inherits the model through an isolated provider.
 Providers unable to return a distinct instance from `fork()` are rejected, not
 shared. `fork_enabled: false` disables context forks and `/btw`; an explicit
@@ -836,7 +853,7 @@ Runnable methods: `.map(f)` (post-transform output),
 
 ## MCP surface
 
-Built-in MCP meta-tools (exposed when `mcp_servers` is configured):
+Built-in MCP meta-tools. A creature with MCP servers gets `mcp_list` and `mcp_call` by itself, and the resource tools when a server has resources; list the last two under `tools:`:
 
 - `mcp_list`: bounded server overview, per-server tool summaries, keyword search, or one tool's parameters and server instructions.
 - `mcp_call`: invoke a tool on a specific server.

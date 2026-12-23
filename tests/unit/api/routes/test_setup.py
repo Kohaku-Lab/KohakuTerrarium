@@ -21,6 +21,7 @@ from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup.connect import attempt, openrouter
+from kohakuterrarium.studio.setup.flow import SetupFlow
 from tests.helpers.fake_model_server import fake_model_server
 
 KEY = "sk-canary-0123456789"
@@ -33,6 +34,7 @@ CHANGES = (
     "answered",
     "dismiss",
     "reopen",
+    "tutorial",
 )
 
 
@@ -99,7 +101,8 @@ def test_the_admin_token_is_asked_for_when_there_is_one(host):
     guest = host(multi_user="optional", admin_token="secret")
     ann, root = _account("ann"), _account("root", "admin")
     assert guest.get("/api/setup", headers=ann).json()["reason"] == "not_ready"
-    assert guest.get("/api/setup", headers=root).json()["reason"] == "admin_token"
+    assert guest.get("/api/setup", headers=root).json()["audience"] == "owner"
+    assert guest.get("/api/setup").json()["reason"] == "admin_token"
     client = host(admin_token="secret")
     assert client.get("/api/setup").json()["reason"] == "admin_token"
     token = {"X-Admin-Token": "secret"}
@@ -112,6 +115,8 @@ def test_the_admin_token_is_asked_for_when_there_is_one(host):
 @pytest.mark.real_llm_provider
 def test_a_server_is_connected_and_the_first_creature_prepared(host):
     client = host()
+    assert not client.get("/api/setup").json()["fresh"]
+    SetupFlow().begin()
     with fake_model_server() as server:
         server.key = KEY
         body = {"kind": "server", "base_url": server.base_url, "key": "sk-wrong-123456"}
@@ -127,8 +132,12 @@ def test_a_server_is_connected_and_the_first_creature_prepared(host):
     started = client.post("/api/setup/start", json={"choice": "own"}).json()
     assert started["creature"] == "@/creatures/my-creature"
     assert Path(started["folder"]).is_dir() and started["message"]
+    kept = client.post("/api/setup/start", json={}).json()
+    assert kept["creature"] == started["creature"]
+    assert client.get("/api/setup").json()["fresh"]
     client.post("/api/setup/answered")
-    assert client.get("/api/setup").json()["step"] == "done"
+    view = client.get("/api/setup").json()
+    assert (view["step"], view["fresh"]) == ("done", False)
 
 
 def test_the_pasted_code_reaches_the_waiting_sign_in(host, monkeypatch):
@@ -174,8 +183,52 @@ def test_the_approvals_question_is_answered_for_the_whole_kt(host):
     assert client.get("/api/setup").json()["approvals"]["chosen"] == "ask"
 
 
+@pytest.mark.real_llm_provider
+def test_the_tutorial_opens_a_practice_session_and_ends(host):
+    client = host()
+
+    def do(action, **more):
+        answer = client.post("/api/setup/tutorial", json={"action": action, **more})
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+    with client:
+        view = do("start", demo=True)
+        assert view["lesson"]["id"] == "creature" and view["session_id"]
+        assert client.get("/api/setup").json()["step"] == "tutorial"
+        todo = do("act")["todo"]
+        assert (todo["send"], todo["card"]) == ("What is in this folder?", None)
+        assert Path(client.get("/api/setup").json()["practice"]).is_dir()
+        assert do("done", lesson="creature")["lesson"]["done"]
+        assert do("next")["lesson"]["number"] == 2
+        assert do("leave")["lesson"] is None
+        assert client.get("/api/setup/tutorial").json()["session_id"]
+        assert not do("remove")["session_id"]
+        assert client.get("/api/setup").json()["practice"] == ""
+
+
+def test_the_view_lists_the_logins_in_use_until_they_are_withdrawn(host):
+    client = host()
+
+    def logins():
+        return client.get("/api/setup").json()["logins"]
+
+    login = login_consent.login_path("codex-cli")
+    login.parent.mkdir(parents=True, exist_ok=True)
+    login.write_text("{}", "utf-8")
+    assert logins() == []
+    login_consent.allow("codex-cli")
+    [used] = logins()
+    assert used["source"] == "codex-cli" and used["title"]["text"]
+    assert used["path"] == login_consent.shown_path("codex-cli")
+    client.post("/api/setup/withdraw", json={"source": "codex-cli"})
+    assert logins() == []
+
+
 def test_wrong_choices_are_refused(host):
     client = host()
+    body = {"action": "x"}
+    assert client.post("/api/setup/tutorial", json=body).status_code == 400
     assert client.post("/api/setup/approvals", json={"choice": "x"}).status_code == 400
     assert client.post("/api/setup/connect", json={"kind": "x"}).status_code == 400
     assert client.post("/api/setup/start", json={"choice": "x"}).status_code == 400

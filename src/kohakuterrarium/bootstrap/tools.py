@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.bootstrap.problems import config_problem
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.loader import (
@@ -16,6 +17,7 @@ from kohakuterrarium.core.loader import (
     ModuleLoader,
     ModuleLoadError,
 )
+from kohakuterrarium.core.notes.model import FORMER_TOOL_NAME, TOOL_NAME
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.tool.base import BaseTool, ToolConfig
 from kohakuterrarium.modules.tool.origin import BUILTIN_ORIGIN, ToolOrigin
@@ -29,13 +31,6 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-def _fail(strict: bool, message: str, **log_fields: Any) -> None:
-    """Raise configuration failures in strict mode and log them otherwise."""
-    if strict:
-        raise ConfigError(message)
-    logger.warning(message, **log_fields)
-
-
 def _coerce_tool_config_value(key: str, value: Any) -> Any:
     """Normalize typed ToolConfig fields loaded from serialized values."""
     if key == "max_output":
@@ -46,13 +41,13 @@ def _coerce_tool_config_value(key: str, value: Any) -> Any:
         if coerced < 0:
             raise ValueError("max_output must be >= 0")
         return coerced
-    if key == "timeout":
+    if key in ("timeout", "background_after"):
         try:
             coerced_float = float(value)
         except (TypeError, ValueError):
-            raise ValueError(f"timeout must be numeric, got {value!r}")
+            raise ValueError(f"{key} must be numeric, got {value!r}")
         if coerced_float < 0:
-            raise ValueError("timeout must be >= 0")
+            raise ValueError(f"{key} must be >= 0")
         return coerced_float
     return value
 
@@ -87,12 +82,15 @@ def create_tool(
         try:
             replay_override = validate_request_replay(raw_options.pop("request_replay"))
         except ValueError as exc:
-            _fail(strict, f"Invalid config value for tool {tool_config.name!r}: {exc}")
+            config_problem(
+                strict, f"Invalid config value for tool {tool_config.name!r}: {exc}"
+            )
             return None
     match tool_config.type:
         case "builtin":
             tool_cfg_keys = {
                 "timeout",
+                "background_after",
                 "max_output",
                 "working_dir",
                 "env",
@@ -106,7 +104,7 @@ def create_tool(
                             key, raw_options.pop(key)
                         )
             except ValueError as exc:
-                _fail(
+                config_problem(
                     strict,
                     f"Invalid config value for tool " f"{tool_config.name!r}: {exc}",
                     tool_name=tool_config.name,
@@ -120,7 +118,7 @@ def create_tool(
             )
             tool = get_builtin_tool(tool_config.name, config=tool_cfg)
             if tool is None:
-                _fail(
+                config_problem(
                     strict,
                     f"Unknown built-in tool: {tool_config.name!r}",
                     tool_name=tool_config.name,
@@ -129,7 +127,7 @@ def create_tool(
                 try:
                     tool.validate_runtime_options()
                 except ValueError as exc:
-                    _fail(
+                    config_problem(
                         strict,
                         f"Invalid runtime options for tool "
                         f"{tool_config.name!r}: {exc}",
@@ -143,7 +141,7 @@ def create_tool(
                 available = ", ".join(
                     cls.setup_tool_name for cls in _universal_trigger_classes()
                 )
-                _fail(
+                config_problem(
                     strict,
                     f"Unknown setup-able trigger {tool_config.name!r} "
                     f"(available: {available})",
@@ -156,14 +154,14 @@ def create_tool(
 
         case "custom" | "package":
             if not tool_config.module or not tool_config.class_name:
-                _fail(
+                config_problem(
                     strict,
                     f"Custom tool {tool_config.name!r} is missing " "module or class",
                     tool_name=tool_config.name,
                 )
                 return None
             if loader is None:
-                _fail(
+                config_problem(
                     strict,
                     f"No module loader available for custom tool "
                     f"{tool_config.name!r}",
@@ -194,7 +192,7 @@ def create_tool(
                 return None
 
         case _:
-            _fail(
+            config_problem(
                 strict,
                 f"Unknown tool type {tool_config.type!r} for tool "
                 f"{tool_config.name!r}",
@@ -259,3 +257,17 @@ def init_tools(
             continue
         if tool:
             registry.register_tool(tool, origin=config_tool_origin(tool_config, config))
+    if wants_memory_tool(config):
+        registry.register_tool(get_builtin_tool(TOOL_NAME), origin=BUILTIN_ORIGIN)
+
+
+def wants_memory_tool(config: AgentConfig) -> bool:
+    """Whether a creature gets the memory tool without listing it.
+
+    One that lists the tool, or its former name, keeps what it lists.
+    """
+    listed = {tool.name for tool in config.tools}
+    return config.memory.get("enabled", True) and not listed & {
+        TOOL_NAME,
+        FORMER_TOOL_NAME,
+    }

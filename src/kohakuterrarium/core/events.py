@@ -10,9 +10,22 @@ from kohakuterrarium.llm.message import ContentPart, normalize_content_parts
 EventContent = str | list[ContentPart]
 
 
+@dataclass(frozen=True)
+class EventNotice:
+    """The activity that shows an event at the point where a turn takes it."""
+
+    activity: str
+    detail: str
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+
 @dataclass
 class TriggerEvent:
-    """Carry typed event content, context, and batching behavior across modules."""
+    """Carry typed event content, context, and batching behavior across modules.
+
+    A ``stackable`` event joins the running turn at its next round boundary, or
+    shares a new turn with the others that wait; any other opens its own turn.
+    """
 
     type: str
     content: EventContent = ""
@@ -21,6 +34,7 @@ class TriggerEvent:
     job_id: str | None = None
     prompt_override: str | None = None
     stackable: bool = True
+    notice: EventNotice | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         """Reject events without a routing type."""
@@ -46,6 +60,7 @@ class TriggerEvent:
             job_id=self.job_id,
             prompt_override=self.prompt_override,
             stackable=self.stackable,
+            notice=self.notice,
         )
 
     def __repr__(self) -> str:
@@ -98,6 +113,13 @@ def create_user_input_event(
         context={"source": source, **extra_context},
         stackable=True,
     )
+
+
+def message_source(event: TriggerEvent) -> str:
+    """Where a message came in (``web``, ``cli``, ...), or how it arose."""
+    if event.type != EventType.USER_INPUT:
+        return str(event.type)
+    return str((event.context or {}).get("source") or "")
 
 
 def create_tool_complete_event(

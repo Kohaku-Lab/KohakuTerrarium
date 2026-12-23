@@ -15,6 +15,7 @@
       </ol>
       <p class="m-0 px-4 pb-3 text-center text-[13px] text-warm-500" data-test="prompt-end">{{ t(approval.truncated ? "touch.ask.endCut" : "touch.ask.end") }}</p>
       <button v-if="approval.always" type="button" class="kt-v2-line shrink-0 min-h-[46px] mt-auto px-4 border-x-0 border-b-0 border-t text-sm text-iolite dark:text-iolite-light" data-test="prompt-always" @click="guard(() => $emit('answer', approval.always))">{{ t(approval.subagent ? "touch.ask.alwaysRun" : "touch.ask.always", { tool: approval.tool }) }}</button>
+      <button v-if="approval.never" type="button" class="kt-v2-line shrink-0 min-h-[46px] px-4 border-x-0 border-b-0 border-t text-sm text-iolite dark:text-iolite-light" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t("touch.ask.never") }}</button>
     </template>
     <template v-if="approval" #footer>
       <div class="flex gap-2.5">

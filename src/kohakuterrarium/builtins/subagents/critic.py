@@ -35,14 +35,12 @@ CRITIC_CONFIG = SubAgentConfig(
     system_prompt=CRITIC_SYSTEM_PROMPT,
     can_modify=False,
     stateless=True,
-    max_turns=14,
-    timeout=600,
     plugins=[
         {
             "name": "budget",
             "options": {
-                "turn_budget": [8, 12],
-                "tool_call_budget": [24, 40],
+                "turn_budget": [12, 0],
+                "tool_call_budget": [40, 0],
             },
         },
     ],

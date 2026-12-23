@@ -101,7 +101,7 @@ on the receiving creature see it through the normal `on_event` hook.
 
 ## Session
 
-Per-creature **private** state: the scratchpad, private channels, TUI
+Per-creature **private** state: its memory, private channels, TUI
 reference, a store of running jobs. Serialised to `.kohakutr` files.
 One session per creature instance. Full:
 [session and environment](modules/session-and-environment.md).
@@ -114,11 +114,20 @@ shared-by-opt-in behaviour: they only see shared channels they
 explicitly listen on. Full:
 [session and environment](modules/session-and-environment.md).
 
-## Scratchpad
+## Memory
 
-A key-value store inside a creature's session. Lives across turns; can
-be read and written by the `scratchpad` tool. Useful as working
-memory, or as a rendezvous between cooperating tools.
+The notes of a creature: short named texts it writes with the `memory`
+tool. When older messages are summarized, the notes stand behind the
+summary word for word. You see and change them in the Memory panel or
+with `/memory`. They belong to one session. Full:
+[history and compaction](modules/history-and-compaction.md#the-creatures-memory).
+
+## Slip
+
+Text for the model that stands beside a message and that the
+conversation shown to you does not contain. KT uses slips to tell a
+creature that you changed a note; plugins add them with
+`PluginContext.add_slip()`.
 
 ## Plugin
 

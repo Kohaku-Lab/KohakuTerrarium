@@ -31,8 +31,10 @@ Constraints:
   every agent.
 """
 
+import time
+from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.modules.plugin.base import PluginLockedError
@@ -54,6 +56,20 @@ class WorkspaceController:
         self._agent = agent
         self.move_pending = False
         self.move_boundary = None
+        # When the pending move was asked for, on the inbox's clock.
+        self.move_requested_at: float | None = None
+
+    def request_move(self, boundary: Callable[[], Awaitable[Any]]) -> None:
+        """Hold back new events until the move at the end of the turn is done."""
+        self.move_pending = True
+        self.move_boundary = boundary
+        self.move_requested_at = time.monotonic()
+
+    def release_move(self) -> None:
+        """Let events through again once the move has succeeded or failed."""
+        self.move_pending = False
+        self.move_boundary = None
+        self.move_requested_at = None
 
     def require_input_available(self) -> None:
         if self.move_pending:

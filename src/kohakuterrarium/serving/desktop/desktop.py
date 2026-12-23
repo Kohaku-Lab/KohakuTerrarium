@@ -36,6 +36,9 @@ from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import configure_utf8_stdio
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
+# The first start after an install also writes Python's compiled caches.
+_START_SECONDS = 180.0
+
 LOADING_HTML = """<!doctype html>
 <html><head><meta charset="utf-8"><style>
 html,body{height:100%;margin:0;background:BACKGROUND;color:FOREGROUND;font:16px system-ui,sans-serif}
@@ -270,7 +273,7 @@ def _start_server(*, port: int, log_level: str, state_path: Path, token: str = "
     )
 
 
-def _wait_for_server(child, state_path: Path, timeout: float = 30.0) -> dict:
+def _wait_for_server(child, state_path: Path, timeout: float = _START_SECONDS) -> dict:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:

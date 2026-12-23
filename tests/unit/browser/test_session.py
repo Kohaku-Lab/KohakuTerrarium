@@ -72,7 +72,8 @@ def shop(browser) -> None:
 
 
 def make(tmp_path, setup=shop, **options) -> tuple[BrowserSession, ScriptedDriver]:
-    values = {"action_timeout_s": 0.3, "nav_timeout_s": 0.5, **options}
+    closed = {"allow_loopback": False, "allow_private": False}
+    values = {"action_timeout_s": 0.3, "nav_timeout_s": 0.5, **closed, **options}
     driver = ScriptedDriver(setup)
     session = BrowserSession(
         BrowserOptions.from_mapping(values),
@@ -149,7 +150,9 @@ class TestLifecycle:
 
         driver = ScriptedDriver(shop)
         session = BrowserSession(
-            BrowserOptions.from_mapping({"block_hosts": ["bad.test"]}),
+            BrowserOptions.from_mapping(
+                {"block_hosts": ["bad.test"], "allow_loopback": False}
+            ),
             downloads_dir=tmp_path,
             driver=driver,
             external_check=check,

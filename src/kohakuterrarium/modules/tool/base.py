@@ -30,11 +30,18 @@ class ExecutionMode(Enum):
     STATEFUL = "stateful"
 
 
+class DefaultTimeout(float):
+    """A time limit nobody asked for; an asked-for limit is an ordinary number."""
+
+
 @dataclass
 class ToolConfig:
     """Configure execution limits, environment, and background notification."""
 
-    timeout: float = 60.0
+    timeout: float = DefaultTimeout(60.0)
+    # Seconds after which a call without a time limit of its own moves to the
+    # background; 0 keeps it in its turn, where the default limit ends it.
+    background_after: float = 60.0
     max_output: int = 256 * 1024
     working_dir: str | None = None
     env: dict[str, str] = field(default_factory=dict)
@@ -58,8 +65,12 @@ class ToolContext:
     agent: Any = None
     file_read_state: Any = None
     path_guard: Any = None
+    # The call has no time limit: it moves to the background instead.
+    open_ended: bool = False
     runtime_services: dict[str, Any] = field(default_factory=dict)
     creature_id: str = ""
+    # Name of the sub-agent that makes the call; empty for the creature itself.
+    subagent: str = ""
     # a tool whose command writes to a file tells which one, so its output can be read live
     report_output_file: Callable[[Path], None] | None = None
 
@@ -209,6 +220,9 @@ class BaseTool(UIOwnerMixin):
     # False drops the ``run_in_background`` argument from this tool's schema.
     supports_background: bool = False
 
+    # A call that takes long goes on in the background instead of being ended.
+    moves_to_background: bool = False
+
     # How inline media in results is transported and shown; a result may
     # override it through ``ToolResult.metadata["media_policy"]``.
     media_policy: MediaPolicy = MediaPolicy()
@@ -234,6 +248,14 @@ class BaseTool(UIOwnerMixin):
     def __init__(self, config: ToolConfig | None = None):
         self.config = config or ToolConfig()
         self._manual_read = False
+
+    def has_time_limit(self, args: dict[str, Any]) -> bool:
+        """Whether the call or the tool's configuration sets a time limit."""
+        return (
+            args.get("timeout") not in (None, "")
+            or not isinstance(self.config.timeout, DefaultTimeout)
+            or self.config.background_after <= 0
+        )
 
     def validate_runtime_options(
         self, values: dict[str, Any] | None = None

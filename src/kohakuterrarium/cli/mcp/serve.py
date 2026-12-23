@@ -2,12 +2,14 @@
 
 import json
 import os
+import re
 from pathlib import Path
 
 from kohakuterrarium.cli.mcp.setup import add_setup_arguments, setup_cli
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.management import manage
 from kohakuterrarium.mcp_server.migration import migrate
+from kohakuterrarium.mcp_server.records import workspace_identity
 from kohakuterrarium.utils.logging import enable_file_logging
 from kohakuterrarium.mcp_server.service import (
     connection_url,
@@ -88,6 +90,30 @@ def add_mcp_serve_subparser(subparsers):
             add_setup_arguments(child)
 
 
+def _register_current_folder(store: EndpointStore) -> str | None:
+    """Make the folder ``start`` runs in a workspace; what to say about it.
+
+    The home folder, the top of a drive and what lies inside a workspace are not
+    added.
+    """
+    here = Path.cwd()
+    identity = Path(workspace_identity(here))
+    if identity in (Path(workspace_identity(Path.home())), Path(identity.anchor)):
+        return None
+    entries = store.registry.read()
+    if any(identity.is_relative_to(entry.path) for entry in entries.values()):
+        return None
+    base = re.sub(r"[^A-Za-z0-9_.-]+", "-", here.name).strip("-_.")[:60] or "workspace"
+    name, number = base, 2
+    while name in entries:
+        name, number = f"{base}-{number}", number + 1
+    try:
+        manage(store, "add", name=name, path=here)
+    except (RuntimeError, ValueError, OSError) as exc:
+        return f"This folder was not registered as a workspace: {exc}"
+    return f"This folder is now the workspace {name}."
+
+
 def mcp_serve_cli(args) -> int:
     try:
         if args.home_dir:
@@ -121,7 +147,10 @@ def mcp_serve_cli(args) -> int:
         if command == "url":
             print(connection_url(store, configured=args.configured))
             return 0
+        folder_note = None
         if command == "start":
+            store.load()
+            folder_note = _register_current_folder(store)
             result = start(
                 store,
                 wait=args.wait,
@@ -148,6 +177,8 @@ def mcp_serve_cli(args) -> int:
                 f"MCP: {result['state']}; local={result.get('local_ready', False)}; public={result.get('public_ready', False)}"
             )
             print(f"Configuration environment: {result['home_dir']}")
+            if folder_note:
+                print(folder_note)
             management = result.get("management")
             if management:
                 print(f"Management: {management['state']}")

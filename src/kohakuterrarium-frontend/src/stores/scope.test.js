@@ -81,15 +81,6 @@ describe("per-scope chat store", () => {
 })
 
 describe("per-scope status store", () => {
-  it("scratchpad doesn't bleed between scopes", () => {
-    const a = useStatusStore("c1")
-    const b = useStatusStore("c2")
-    a.scratchpad.k = "100"
-    b.scratchpad.k = "999"
-    expect(a.scratchpad.k).toBe("100")
-    expect(b.scratchpad.k).toBe("999")
-  })
-
   it("running jobs don't bleed between scopes", () => {
     const a = useStatusStore("c1")
     const b = useStatusStore("c2")

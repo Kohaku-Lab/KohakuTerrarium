@@ -72,17 +72,12 @@ class _Agent:
         self.subagent_manager = _Jobs()
         self.session_store = SimpleNamespace(state={})
         self.injected: list[TriggerEvent] = []
-        self.notices: list[tuple] = []
         self.refreshed = 0
         self.arrived = asyncio.Event()
 
-    async def inject_event(self, event: TriggerEvent) -> bool:
+    def post_event(self, event: TriggerEvent) -> None:
         self.injected.append(event)
         self.arrived.set()
-        return True
-
-    def _stage_trigger_notice(self, event, detail, metadata) -> None:
-        self.notices.append((event, detail, metadata))
 
     def refresh_system_prompt(self) -> None:
         self.refreshed += 1
@@ -316,11 +311,11 @@ class TestScheduling:
             "check deploy",
             "nudge the scheduler",
         ]
-        ((noticed, detail, metadata),) = agent.notices
-        assert noticed is event and detail == "[persistent] wake"
-        assert metadata["trigger_id"] == "persistent"
+        assert event.notice.activity == "trigger_fired"
+        assert event.notice.detail == "[persistent] wake"
+        assert event.notice.metadata["trigger_id"] == "persistent"
 
-    async def test_a_due_wake_waits_for_the_running_turn(self):
+    async def test_a_due_wake_is_queued_for_the_running_turn(self):
         agent, clock = _Agent(), _Clock()
         plugin = await _loaded(agent, clock)
         plugin.set_mode(True)
@@ -328,10 +323,18 @@ class TestScheduling:
         agent._processing_lock.held = True
         clock.now += 20
         plugin.schedule_wake(900, "y")
-        await _quiet(agent)
-        assert len(plugin.state.wakes) == 2
-        agent._processing_lock.held = False
         assert '"x"' in (await _next_wake(agent)).content
+        assert [wake.note for wake in plugin.state.wakes] == ["y"]
+
+    async def test_a_check_waits_for_an_idle_agent(self):
+        agent, clock = _Agent(), _Clock()
+        plugin = await _loaded(agent, clock)
+        plugin.set_mode(True)
+        agent._processing_lock.held = True
+        await _turn(plugin, create_user_input_event("do the task"), tools=1)
+        await _quiet(agent)
+        agent._processing_lock.held = False
+        assert (await _next_wake(agent)).context[WAKE_CONTEXT_KEY] == CONFIRM
 
     async def test_a_stopped_agent_is_not_woken(self):
         agent, clock = _Agent(), _Clock()

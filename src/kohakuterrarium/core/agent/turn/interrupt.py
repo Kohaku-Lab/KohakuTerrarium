@@ -1,6 +1,7 @@
 """Agent interrupt, per-job cancel and foreground-to-background promotion."""
 
 import asyncio
+from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.core.asyncio_compat import request_cancellation
@@ -124,6 +125,13 @@ class AgentInterruptMixin:
                 metadata={"job_id": job_id, "job_name": job_name},
             )
 
+    def _background_mover(self, job_id: str) -> Callable[[], bool] | None:
+        """What moves a call of this turn to the background, if that is possible."""
+        handle = self._active_handles.get(job_id)
+        if handle is None or not self.config.background_jobs:
+            return None
+        return lambda: handle.promoted or self._promote_handle(job_id)
+
     def _promote_handle(self, job_id: str) -> bool:
         """Promote a direct task to background. Thread-safe (TUI + API)."""
         handle = self._active_handles.get(job_id)
@@ -144,7 +152,7 @@ class AgentInterruptMixin:
                 f"[{job_id}] Moved to background",
                 metadata={"job_id": job_id},
             )
-            logger.info("Task promoted via UI", job_id=job_id)
+            logger.info("Task promoted", job_id=job_id)
             return True
 
         # Thread-safe promotion: asyncio.Event.set() must run on the

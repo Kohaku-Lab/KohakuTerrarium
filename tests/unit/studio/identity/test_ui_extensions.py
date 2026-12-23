@@ -17,16 +17,15 @@ def _fresh_cache():
 
 def test_choices_round_trip_and_default_fallback():
     assert ui_extensions.load_choices() == {}
-    assert ui_extensions.is_enabled("pkg", default=True) is True
-    assert ui_extensions.is_enabled("pkg", default=False) is False
+    assert ui_extensions.is_enabled("pkg") is True
 
     ui_extensions.set_enabled("pkg", False)
-    assert ui_extensions.is_enabled("pkg", default=True) is False
+    assert ui_extensions.is_enabled("pkg") is False
     ui_extensions.set_enabled("other", True)
     assert ui_extensions.load_choices() == {"pkg": False, "other": True}
 
     ui_extensions.set_enabled("pkg", None)
-    assert ui_extensions.is_enabled("pkg", default=True) is True
+    assert ui_extensions.is_enabled("pkg") is True
     assert json.loads(ui_extensions.ui_extensions_path().read_text()) == {"other": True}
 
 

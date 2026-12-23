@@ -5,7 +5,7 @@
   <strong>The machine for building agents, so you stop rebuilding the machine every time you want a new one.</strong>
 </p>
 <p align="center">
-  <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/python-3.12%2B-blue" alt="Python 3.12+">
   <img src="https://img.shields.io/badge/license-KohakuTerrarium--1.0-green" alt="License">
   <img src="https://img.shields.io/badge/version-2.0.0-orange" alt="Version">
 </p>
@@ -41,7 +41,7 @@ The same agent, as a library, is four lines:
 ```python
 from kohakuterrarium import Agent
 
-agent = await Agent.build("@kt-biome/creatures/swe")
+agent = await Agent.build("@kt-biome/creatures/swe", io="headless")
 await agent.start()
 result = await agent.run("Explain what this codebase does.")  # -> TurnResult
 print(result.text, result.usage)
@@ -113,7 +113,7 @@ A terrarium composes multiple creatures horizontally through channels, lifecycle
 > `kt`, `kt-cli` and `kt-tui` come with the app but stay off until you flip one switch —
 > see [Desktop app](#desktop-app) below.
 
-One line, for your user only, no administrator rights and no Python of your own needed (it downloads about 200 MB and uses about 800 MB on disk):
+One line, for your user only, no administrator rights and no Python of your own needed (it downloads about 150 MB and uses about 600 MB on disk):
 
 ```bash
 # Linux / macOS
@@ -129,7 +129,7 @@ At the end it opens `kt setup`, which connects a model and starts your first ses
 
 Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04, RHEL 8 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
 
-Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip (Python 3.12 or newer recommended; CI validates 3.12+, 3.10 and 3.11 are best-effort):
+Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip (only Python 3.12 and newer is tested):
 
 ```bash
 pip install kohakuterrarium
@@ -324,7 +324,7 @@ Plus **plugins**, which modify the connections *between* modules without forking
 ### Environment and session
 
 - **Environment**: shared terrarium state (shared channels).
-- **Session**: private creature state (scratchpad, private channels, sub-agent state).
+- **Session**: private creature state (memory, private channels, sub-agent state).
 
 Private by default, shared by opt-in.
 
@@ -348,6 +348,7 @@ async def main():
         "@kt-biome/creatures/general",
         llm="default",            # profile name, preset, or a provider instance
         tools=[count_words],      # plain functions become agent tools
+        io="headless",            # the script prints the answer itself
     )
     await agent.start()
     result = await agent.run("How many words in the README?", timeout=300)
@@ -481,7 +482,7 @@ with SessionReader("runs/student-42.kohakutr") as r:
         print(turn.user_text, "->", turn.assistant_text[:80], turn.tool_calls)
 ```
 
-`.kohakutr` files store conversation, tool calls, events, scratchpad, sub-agent state, channel messages, jobs, resumable triggers, and config metadata.
+`.kohakutr` files store conversation, tool calls, events, memory, sub-agent state, channel messages, jobs, resumable triggers, and config metadata.
 
 See [Sessions](docs/en/guides/sessions.md), [History search](docs/en/guides/history-search.md).
 
@@ -606,7 +607,7 @@ Responsibilities stay separated: creatures own reasoning and tools, the engine o
 ### Installation & Setup
 
 **What Python version is required?**
-None with the one-line installer, which brings its own Python. For `pip install kohakuterrarium`: 3.10 or higher, **3.12+ recommended** (that's what CI validates).
+None with the one-line installer, which brings its own Python. For `pip install kohakuterrarium`, only Python 3.12 and newer is tested.
 
 **Which LLM providers are supported?**
 Codex OAuth, OpenAI/OpenRouter-style providers, native Anthropic, Google Gemini, Kimi Code, GLM Coding Plan, local OpenAI-compatible servers (Ollama, vLLM), and other OpenAI-compatible cloud providers. Configure with `kt login`, `kt config llm add`, or provider API keys. `kt doctor` verifies the setup.

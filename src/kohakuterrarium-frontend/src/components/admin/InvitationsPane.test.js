@@ -21,7 +21,8 @@ vi.mock("@/utils/authApi", () => {
 
 import InvitationsPane from "./InvitationsPane.vue"
 import { authApi } from "@/utils/authApi"
-import { _resetHostsStorageForTests } from "@/stores/hosts"
+import { useAuthStore } from "@/stores/auth"
+import { _resetHostsStorageForTests, useHostsStore } from "@/stores/hosts"
 
 let storage
 let pinia
@@ -91,5 +92,42 @@ describe("InvitationsPane — revoke", () => {
     await buttonByText(wrapper, "Revoke").trigger("click")
     await flushPromises()
     expect(authApi.revokeInvitation).not.toHaveBeenCalled()
+  })
+})
+
+describe("InvitationsPane: a new invitation", () => {
+  async function create(registration) {
+    useAuthStore().capabilitiesByHost = {
+      _same_origin: { multi_user: { enabled: true, mode: "required", registration } },
+    }
+    authApi.createInvitation.mockResolvedValue({ id: 8, token: "a+b" })
+    const wrapper = await mountWith([])
+    await buttonByText(wrapper, "Create invitation").trigger("click")
+    await flushPromises()
+    const buttons = [...document.querySelectorAll(".el-dialog button")]
+    buttons.find((b) => b.textContent.includes("Create invitation")).click()
+    await flushPromises()
+    return wrapper
+  }
+
+  it("is shown as a link, and says when only this computer can open it", async () => {
+    const wrapper = await create("invite_only")
+    expect(wrapper.find("code").text()).toBe(`${window.location.origin}/#invite=a%2Bb`)
+    expect(wrapper.find('[data-test="link-only-here"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="invitations-closed"]').exists()).toBe(false)
+  })
+
+  it("carries the address of another server, and says when links do not work", async () => {
+    const hosts = useHostsStore()
+    hosts.setActive(hosts.addHost({ name: "K", url: "http://kt.lan:8001" }))
+    const wrapper = await create("invite_only")
+    expect(wrapper.find("code").text()).toBe("http://kt.lan:8001/#invite=a%2Bb")
+    expect(wrapper.find('[data-test="link-only-here"]').exists()).toBe(false)
+    hosts.setActive(null)
+    useAuthStore().capabilitiesByHost = {
+      _same_origin: { multi_user: { enabled: true, mode: "required", registration: "admin_only" } },
+    }
+    await flushPromises()
+    expect(wrapper.find('[data-test="invitations-closed"]').exists()).toBe(true)
   })
 })

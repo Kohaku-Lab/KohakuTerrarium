@@ -606,21 +606,6 @@ export const terrariumAPI = {
     return data
   },
 
-  async getScratchpad(id, target) {
-    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/scratchpad`)
-    return data
-  },
-
-  async patchScratchpad(id, target, updates) {
-    const { data } = await api.patch(
-      `/sessions/${id}/creatures/${encodeTarget(target)}/scratchpad`,
-      {
-        updates,
-      },
-    )
-    return data
-  },
-
   async getEnv(id, target) {
     const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/env`)
     return data
@@ -894,6 +879,16 @@ export const filesAPI = {
   async upload(path, body, { replace = false } = {}) {
     const { data } = await api.post("/files/upload", body, {
       params: replace ? { path, replace } : { path },
+      headers: { "Content-Type": "application/octet-stream" },
+      timeout: 0,
+    })
+    return data
+  },
+
+  /** Save a file attached to a message of `scope.creature`; answers its `path`. */
+  async saveAttachment({ session, creature }, file) {
+    const { data } = await api.post("/files/upload", file, {
+      params: { path: file.name, session, creature },
       headers: { "Content-Type": "application/octet-stream" },
       timeout: 0,
     })

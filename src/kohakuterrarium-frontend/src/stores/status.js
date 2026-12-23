@@ -1,13 +1,13 @@
 /**
  * Status dashboard store.
  *
- * Tracks running jobs, scratchpad state and a recent-activity ring.
+ * Tracks running jobs and a recent-activity ring.
  * Populated from WebSocket activity events forwarded by the chat store.
  * Per-creature model, context and token usage live in the chat store
  * (``modelByTab`` / ``tokenUsage``), which is keyed by creature.
  *
  * Per-attach scope: each running creature has its own running-jobs
- * list, token usage, scratchpad, etc. Two attach tabs for two
+ * list, token usage, etc. Two attach tabs for two
  * creatures of the same config must NOT share status state.
  * AttachTab provides ``kt:scope`` once at the top of its setup;
  * descendants that call :func:`useStatusStore` automatically pick
@@ -23,8 +23,6 @@ const _options = {
   state: () => ({
     /** @type {{ jobId: string, name: string, type: string, startTime: number, elapsed: number }[]} */
     runningJobs: [],
-    /** @type {Object<string, string>} */
-    scratchpad: {},
     /** @type {number | null} */
     _elapsedTimer: null,
     /**
@@ -81,16 +79,6 @@ const _options = {
         this._removeJob(data.name, data.job_id)
       } else if (at === "subagent_done" || at === "subagent_error") {
         this._removeJob(data.name, data.job_id)
-      } else if (at === "scratchpad_update") {
-        if (data.key) {
-          if (data.value === null || data.value === undefined) {
-            delete this.scratchpad[data.key]
-          } else {
-            this.scratchpad[data.key] = data.value
-          }
-        } else if (data.entries) {
-          this.scratchpad = { ...data.entries }
-        }
       }
     },
 
@@ -130,7 +118,6 @@ const _options = {
     reset() {
       this._clearElapsedTimer()
       this.runningJobs = []
-      this.scratchpad = {}
       this.recentEvents = []
     },
   },

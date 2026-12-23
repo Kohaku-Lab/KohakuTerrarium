@@ -42,7 +42,7 @@ def test_a_local_session_file_is_imported_and_named(sessions, tmp_path):
     assert (sessions / "shared.kohakutr").is_file()
 
 
-def test_other_machines_cannot_ask_the_server_to_read_its_files(sessions, tmp_path):
+def test_it_works_from_another_machine(sessions, tmp_path):
     source = tmp_path / "shared.kohakutr"
     _session_file(source)
 
@@ -50,8 +50,7 @@ def test_other_machines_cannot_ask_the_server_to_read_its_files(sessions, tmp_pa
         "/api/app/open-session", json={"path": str(source)}
     )
 
-    assert response.status_code == 403
-    assert not sessions.exists()
+    assert response.json() == {"session_name": "shared"}
 
 
 def test_a_bad_file_is_a_client_error(sessions, tmp_path):

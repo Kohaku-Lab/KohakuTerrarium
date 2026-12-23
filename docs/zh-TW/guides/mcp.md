@@ -66,7 +66,7 @@ kt config mcp edit sqlite
 kt config mcp delete sqlite
 ```
 
-全域伺服器可被任何有參照它的生物使用。
+每隻生物都會得到全域伺服器。生物自己的設定裡有同名伺服器時，以它自己的為準。
 
 註冊表條目的 `command`、`args`、`env`、`url` 和 `headers` 可以使用 `${VAR}` 與
 `${VAR:default}`，這樣權杖不必寫在檔案裡：
@@ -108,6 +108,17 @@ kt config mcp delete sqlite
 - `mcp_list_resources` / `mcp_read_resource`：尋找並讀取伺服器的資源。
 - `mcp_connect` / `mcp_disconnect`：執行時管理連線。
 
+只要生物有 MCP 伺服器（來自自己的設定或全域宣告），就會自動得到 `mcp_list` 和
+`mcp_call`；已連線的伺服器有資源時，也會得到兩個資源工具。沒有伺服器的生物一個都不會有。
+需要自己管理連線的生物，請在 `tools:` 中列出 `mcp_connect` 與 `mcp_disconnect`。
+
+其他幾個仍可列在 `tools:` 中，例如用來設定 `doc_mode`。不想要其中某一個，就寫進
+`disable_provider_tools`：
+
+```yaml
+disable_provider_tools: [mcp_read_resource]
+```
+
 預設（`mcp_tool_listing: compact`）會在 system prompt 放入有界的「Available MCP Tools」區段：每台已連線伺服器的名稱、instructions 的第一個非空行摘要，以及簡短的探索指引。工具清單與參數細節不會塞進 prompt，模型按需用 `mcp_list` 探索：
 
 - `mcp_list()` 回傳有界的已連線伺服器概覽。
@@ -134,15 +145,7 @@ kt config mcp delete sqlite
 ## 讀取資源
 
 有些伺服器把可讀的狀態和文件做成 MCP **資源**，而不是工具，例如編輯器目前選取的物件。
-替生物加上兩個資源工具就能讀到它們：
-
-```yaml
-tools:
-  - mcp_list
-  - mcp_call
-  - mcp_list_resources
-  - mcp_read_resource
-```
+生物用兩個工具讀取它們：
 
 - `mcp_list_resources(server="unity")` 列出資源的 URI 與描述，和 `mcp_list` 一樣用
   `offset` / `limit` 分頁。標有 `(template)` 的條目，URI 裡帶有 `{預留位置}`，讀取前要先填好。

@@ -49,9 +49,8 @@ export default {
       "From anywhere, at the fixed address of your free ngrok account. The free plan has 20,000 requests and 1 GB a month and shows a notice on the first visit. Everything passes through ngrok, which can read it.",
     "remote.setup.start": "Set up",
     "remote.setup.busy": "Working…",
-    "remote.setup.again": "Set up again",
-    "remote.setup.againConfirm":
-      "The address is closed and its devices are removed here. What was created stays in your account at the company.",
+    "remote.setup.again": "Set up again: removes this address",
+    "remote.setup.againDevices": "Set up again: removes this address and its paired devices ({n})",
     "remote.setup.login.hint":
       "Log in at Cloudflare in the browser and choose your domain. The login is kept in the .cloudflared folder of your user.",
     "remote.setup.login.link": "No browser window?",
@@ -170,9 +169,8 @@ export default {
       "在任何地方都能用，網址是你免費 ngrok 帳號的固定網址。免費方案每月 20,000 個請求、1 GB，第一次開啟會先看到提醒頁。所有內容都會經過 ngrok，它看得到。",
     "remote.setup.start": "設定",
     "remote.setup.busy": "處理中…",
-    "remote.setup.again": "重新設定",
-    "remote.setup.againConfirm":
-      "網址會關閉，它的裝置會從這裡移除。已經建立的東西會留在你在該公司的帳號裡。",
+    "remote.setup.again": "重新設定：移除這個網址",
+    "remote.setup.againDevices": "重新設定：移除這個網址和它的 {n} 台裝置",
     "remote.setup.login.hint":
       "在瀏覽器登入 Cloudflare，並選擇你的網域。登入資料會存在你使用者的 .cloudflared 資料夾。",
     "remote.setup.login.link": "沒有出現瀏覽器視窗？",
@@ -284,9 +282,8 @@ export default {
       "在任何地方都能用，网址是你免费 ngrok 账号的固定网址。免费方案每月 20,000 个请求、1 GB，第一次打开会先看到提醒页。所有内容都会经过 ngrok，它看得到。",
     "remote.setup.start": "设置",
     "remote.setup.busy": "处理中…",
-    "remote.setup.again": "重新设置",
-    "remote.setup.againConfirm":
-      "网址会关闭，它的设备会从这里移除。已经创建的东西会留在你在该公司的账号里。",
+    "remote.setup.again": "重新设置：移除这个网址",
+    "remote.setup.againDevices": "重新设置：移除这个网址和它的 {n} 台设备",
     "remote.setup.login.hint":
       "在浏览器登录 Cloudflare，并选择你的域名。登录信息会存在你用户的 .cloudflared 文件夹。",
     "remote.setup.login.link": "没有出现浏览器窗口？",
@@ -402,9 +399,8 @@ export default {
       "どこからでも、無料の ngrok アカウントの固定アドレスで使えます。無料プランは月 20,000 リクエストと 1 GB までで、最初に開くときに注意のページが出ます。通信はすべて ngrok を通り、ngrok はその内容を読めます。",
     "remote.setup.start": "設定",
     "remote.setup.busy": "処理中…",
-    "remote.setup.again": "設定し直す",
-    "remote.setup.againConfirm":
-      "アドレスは閉じられ、その端末はここから削除されます。作成したものは、その会社のアカウントに残ります。",
+    "remote.setup.again": "設定し直す：このアドレスを削除",
+    "remote.setup.againDevices": "設定し直す：このアドレスと端末 {n} 台を削除",
     "remote.setup.login.hint":
       "ブラウザーで Cloudflare にログインし、ドメインを選んでください。ログイン情報はユーザーの .cloudflared フォルダーに保存されます。",
     "remote.setup.login.link": "ブラウザーが開かない場合：",
@@ -529,9 +525,8 @@ export default {
       "어디서나 무료 ngrok 계정의 고정 주소로 쓸 수 있습니다. 무료 요금제는 한 달에 요청 20,000개와 1 GB이며 처음 열 때 안내 페이지가 나옵니다. 모든 내용이 ngrok을 거치며 ngrok이 읽을 수 있습니다.",
     "remote.setup.start": "설정",
     "remote.setup.busy": "처리 중…",
-    "remote.setup.again": "다시 설정",
-    "remote.setup.againConfirm":
-      "주소를 닫고 그 기기를 여기서 제거합니다. 만들어진 것은 해당 회사의 계정에 남습니다.",
+    "remote.setup.again": "다시 설정: 이 주소를 제거",
+    "remote.setup.againDevices": "다시 설정: 이 주소와 기기 {n}대를 제거",
     "remote.setup.login.hint":
       "브라우저에서 Cloudflare에 로그인하고 도메인을 선택하세요. 로그인 정보는 사용자의 .cloudflared 폴더에 저장됩니다.",
     "remote.setup.login.link": "브라우저 창이 없나요?",
@@ -652,9 +647,9 @@ export default {
       "Von überall, unter der festen Adresse deines kostenlosen ngrok-Kontos. Der kostenlose Tarif hat 20.000 Anfragen und 1 GB im Monat und zeigt beim ersten Besuch einen Hinweis. Alles läuft über ngrok, das mitlesen kann.",
     "remote.setup.start": "Einrichten",
     "remote.setup.busy": "Wird ausgeführt…",
-    "remote.setup.again": "Neu einrichten",
-    "remote.setup.againConfirm":
-      "Die Adresse wird geschlossen und ihre Geräte werden hier entfernt. Was angelegt wurde, bleibt in deinem Konto beim Anbieter.",
+    "remote.setup.again": "Neu einrichten: entfernt diese Adresse",
+    "remote.setup.againDevices":
+      "Neu einrichten: entfernt diese Adresse und ihre gekoppelten Geräte ({n})",
     "remote.setup.login.hint":
       "Melde dich im Browser bei Cloudflare an und wähle deine Domain. Die Anmeldung wird im Ordner .cloudflared deines Benutzers gespeichert.",
     "remote.setup.login.link": "Kein Browserfenster?",

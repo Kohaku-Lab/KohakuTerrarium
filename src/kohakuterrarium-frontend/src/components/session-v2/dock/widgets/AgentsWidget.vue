@@ -8,12 +8,14 @@
         <div class="flex items-center gap-1.5 text-[13px] text-warm-800 dark:text-warm-100 min-w-0">
           <InlineName class="truncate font-medium" :value="c.name" :disabled="!ctx.canRenameCreature(c)" :rename="(name) => ctx.renameCreature(c, name)" />
           <span v-if="isPrivileged(c)" class="i-carbon-security text-iolite text-xs shrink-0" :title="t('privileged')" />
+          <GuestMark v-if="c.guest" class="text-xs" />
           <SiteChip v-if="mode === 'side'" :node-id="c.home_node || '_host'" />
         </div>
-        <div class="text-[11px] text-warm-500 truncate font-mono">{{ creatureModel(c) || t("widget.noModel") }}</div>
+        <div class="text-[11px] text-warm-500 truncate font-mono">{{ c.guest ? it("guests.mark") : creatureModel(c) || t("widget.noModel") }}</div>
       </div>
       <button class="h-6 max-md:h-10 px-2 max-md:px-3 rounded text-[11px] max-md:text-sm text-iolite dark:text-iolite-light hover:bg-iolite/10 shrink-0" :data-test="`v2-agent-chat-${c.name}`" @click="openChat(c)">{{ t("widget.openChat") }}</button>
-      <button v-if="creatureStatus(c) === 'running'" class="h-6 max-md:h-10 px-2 max-md:px-3 rounded text-[11px] max-md:text-sm text-coral hover:bg-coral/10 shrink-0 disabled:opacity-40" :disabled="!!pending[c.name]" @click="lifecycle(c, 'stop')">{{ t("widget.stop") }}</button>
+      <template v-if="c.guest" />
+      <button v-else-if="creatureStatus(c) === 'running'" class="h-6 max-md:h-10 px-2 max-md:px-3 rounded text-[11px] max-md:text-sm text-coral hover:bg-coral/10 shrink-0 disabled:opacity-40" :disabled="!!pending[c.name]" @click="lifecycle(c, 'stop')">{{ t("widget.stop") }}</button>
       <button v-else class="h-6 max-md:h-10 px-2 max-md:px-3 rounded text-[11px] max-md:text-sm text-aquamarine-shadow dark:text-aquamarine-light hover:bg-aquamarine/10 shrink-0 disabled:opacity-40" :disabled="!!pending[c.name]" @click="lifecycle(c, 'start')">{{ t("widget.start") }}</button>
     </div>
   </div>
@@ -24,6 +26,7 @@ import { computed, reactive, ref } from "vue"
 
 import SiteChip from "@/components/cluster/SiteChip.vue"
 import CreatureMark from "@/components/common/CreatureMark.vue"
+import GuestMark from "@/components/common/GuestMark.vue"
 import InlineName from "@/components/common/InlineName.vue"
 import { tabKeyFor } from "@/components/session-v2/model/creatureKeys"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
@@ -31,12 +34,14 @@ import { creatureState, creatureStatus, isCreatureBusy, isPrivileged } from "@/c
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { creatureModel } from "@/components/session-v2/model/widgets/widgetData"
 import { terrariumAPI } from "@/utils/api"
+import { useI18n } from "@/utils/i18n"
 
 /** The session's creatures: status, model, busy state; open a creature's chat or start / stop it. */
 defineProps({ mode: { type: String, default: "widget" } })
 
 const ctx = useSessionV2()
 const t = useV2T()
+const { t: it } = useI18n()
 const pending = reactive({})
 const error = ref("")
 

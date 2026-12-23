@@ -53,8 +53,8 @@ Agent 系统时，用 [Terrarium](terrariums.md)。
 两个 Agent 包装器，接受同样的关键字参数：
 
 ```python
-await agent(config, *, engine=None, pwd=None, llm=None)   # -> AgentRunnable
-factory(config, *, engine=None, pwd=None, llm=None)       # -> AgentFactory
+await agent(config, *, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
+factory(config, *, engine=None, pwd=None, llm=None, io="none")       # -> AgentFactory
 ```
 
 - `config`：`AgentConfig`、文件系统路径，或
@@ -66,6 +66,8 @@ factory(config, *, engine=None, pwd=None, llm=None)       # -> AgentFactory
 - `pwd`：生物的工作目录（无全局 chdir）。
 - `llm`：profile 名、`LLMProfile` 或提供商实例，与
   `Agent.build` / `Terrarium.add_creature` 的语法相同。
+- `io`：`"none"`（默认）不启动配置里的输入，`"headless"` 连输出也静音，
+  `"config"` 两者都启动。
 
 `agent(...)` 是**持久的**：立即启动，对话跨调用累积，必须关闭
 （用 `async with`）。`factory(...)` 是**按调用的**：每次调用一个全新

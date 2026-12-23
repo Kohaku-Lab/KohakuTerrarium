@@ -571,7 +571,6 @@ const App = {
                   contextActionsDisabled: busy.value || contextBusy.value || !available.value || !!chat.processingByTab[tab.value],
                   managedSubmit: true,
                   maxAttachmentBytes: 10 * 1024 * 1024,
-                  maxImageBytes: 5 * 1024 * 1024,
                   attachmentTransform,
                   showContextActions: true,
                   placeholder: 'Send to selected Creature',

@@ -15,7 +15,7 @@ tags:
 ## 前置條件
 
 - Linux（systemd ≥ 240 的任意發行版，Ubuntu 20.04+、Debian 11+、Fedora 36+、RHEL 9+ 均可）。
-- Python ≥ 3.10,並已安裝 `kohakuterrarium` 與 `kt` / `kt-aio` 指令腳本（在 `PATH` 中）：
+- Python（只有 Python 3.12 以上經過測試），並已安裝 `kohakuterrarium` 與 `kt` / `kt-aio` 指令腳本（在 `PATH` 中）：
 
   ```bash
   sudo pip install --break-system-packages kohakuterrarium==1.5.0

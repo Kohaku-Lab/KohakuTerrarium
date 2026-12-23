@@ -1,9 +1,8 @@
-"""Single event consumer + batch-turn driver (queue-first event system).
+"""The single event consumer and the driver of one turn.
 
-Single-consumer event batching and serialized turn execution for agents.
-
-Each inbox claim is segmented into maximal stackable runs, with one turn driven
-per run. The processing lock allows shutdown to join an in-flight turn.
+A turn claims from the inbox what it opens with; the rest stays queued for the
+round boundaries of that turn (``turn/mid_turn.py``) or for a later one. The
+processing lock allows shutdown to join an in-flight turn.
 """
 
 import asyncio
@@ -12,15 +11,18 @@ from typing import Any
 from kohakuterrarium.core.agent.restore_hold import RestoreHold
 from kohakuterrarium.core.agent.turn.inbound import (
     inbound_metadata,
-    is_inbound,
-    record_inbound,
 )
 from kohakuterrarium.core.agent.turn.mid_turn import _to_serializable_content
 from kohakuterrarium.core.agent.turn.startup_output import StartupOutput, output_turn
 from kohakuterrarium.core.controller.context import declare_message_origin
 from kohakuterrarium.core.agent.tools.runtime_tools import _make_job_label
-from kohakuterrarium.core.event_inbox import EventEnvelope, EventInbox, TurnOutcome
-from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.event_inbox import (
+    EventEnvelope,
+    EventInbox,
+    TurnOutcome,
+    keeps_own_turn,
+)
+from kohakuterrarium.core.events import EventType, TriggerEvent, message_source
 from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.core.turn import ReplyCapture
@@ -40,38 +42,11 @@ logger = get_logger(__name__)
 _COALESCE_HOPS = 3
 
 
-# Notices kept for fired triggers whose events no turn has claimed yet.
-MAX_TRIGGER_NOTICES = 256
-
-
 def _is_fresh_user_input(event) -> bool:
     """A user_input that opens a NEW user turn (not a regen/edit rerun,
     whose branch was pre-incremented by its caller)."""
     ctx = event.context or {}
     return event.type == "user_input" and not ctx.get("rerun")
-
-
-def segment_stackable(batch: list[EventEnvelope]) -> list[list[EventEnvelope]]:
-    """Split a claimed batch into maximal stackable runs.
-
-    An awaited request or non-stackable event (startup / shutdown / error /
-    Drive / rerun) becomes its own singleton run and sole primary. A maximal
-    span of other stackable events becomes one run folded into one turn.
-    Mirrors the controller's break-on-non-stackable batching.
-    """
-    runs: list[list[EventEnvelope]] = []
-    cur: list[EventEnvelope] = []
-    for env in batch:
-        if env.event.stackable and not env.event.context.get("await_turn"):
-            cur.append(env)
-        else:
-            if cur:
-                runs.append(cur)
-                cur = []
-            runs.append([env])
-    if cur:
-        runs.append(cur)
-    return runs
 
 
 class AgentEventLoopMixin:
@@ -92,9 +67,10 @@ class AgentEventLoopMixin:
         # span of a turn so ``stop()`` can join an in-flight turn.
         self._processing_lock = asyncio.Lock()
         self._turn_lock_holder: asyncio.Task | None = None
-        # False while a NON-stackable turn (startup / error / Drive) holds
-        # the mutex, so nothing folds into it.
-        self._active_turn_stackable = True
+        # False during the startup turn, which no event joins.
+        self._active_turn_open = True
+        # The envelope number of the rerun that opened the running turn, or 0.
+        self._rerun_number = 0
         self._startup_output = StartupOutput()
         # Live chat reply captures this agent still writes into.
         self._reply_captures: set[ReplyCapture] = set()
@@ -121,17 +97,12 @@ class AgentEventLoopMixin:
         self._consumer_quiescent = asyncio.Event()
         # Set when the consumer parks or ends and when awaited work changes.
         self._settle_wake = asyncio.Event()
-        # A trigger's drained backlog stashed by ``admit_ready_events`` and
-        # flushed onto the inbox right after its primary (UXI-08b).
-        self._trigger_backlog_stash: list[TriggerEvent] = []
-        # Fired triggers not yet announced: shown when their event is claimed.
-        self._trigger_notices: list[tuple[TriggerEvent, str, dict]] = []
         self._bg_dispatch_acks: list[str] = []
-        self.trigger_manager = TriggerManager(self._process_event)
+        self.trigger_manager = TriggerManager(
+            self._process_event, post_event=self.post_event
+        )
         self.trigger_manager.set_host_agent(self)
-        # A trigger drains its whole ready backlog on fire and admits the
-        # extras here so the burst is absorbed in ONE turn (UXI-08b).
-        self.trigger_manager.admit_ready = self.admit_ready_events
+        self._init_waiting_state()
 
     @property
     def turn_input_ids(self) -> tuple[str, ...]:
@@ -147,19 +118,6 @@ class AgentEventLoopMixin:
             if not env.withdrawn and _is_fresh_user_input(env.event)
         )
         return tuple(pid for pid in ids if isinstance(pid, str) and pid)
-
-    def _flush_trigger_backlog_stash(self) -> None:
-        """Place a trigger's stashed backlog immediately after its primary.
-
-        The synchronous flush admits no scheduling point, preserving adjacency
-        and order in the inbox.
-        """
-        stash = getattr(self, "_trigger_backlog_stash", None)
-        if not stash:
-            return
-        for event in stash:
-            self._event_inbox.put(EventEnvelope(event))
-        stash.clear()
 
     def _track_reply_capture(self, capture: Any) -> None:
         registry = getattr(self, "_reply_captures", None)
@@ -203,16 +161,14 @@ class AgentEventLoopMixin:
         capture.mark_queued(False)
 
     async def _run_event_consumer(self) -> None:
-        """Drain the inbox forever: claim ALL → one turn per stackable run.
+        """Run turns until the agent stops, each opened by one claim.
 
-        The only park is ``inbox.wait_nonempty()`` (woken by ``put``) plus
-        the warm-pause gate; both re-checked each loop so an event landing
-        at any boundary is never lost and a paused agent processes nothing
-        until resume. A ``_consumer_hold`` ("clear the way" for edit /
-        regenerate) parks the consumer BEFORE it drains, and re-queues any
-        runs already drained into the local batch back to the inbox front
-        so the mutation can install its rerun envelope ahead of them."""
-        batch: list[EventEnvelope] = []
+        A turn claims only what it opens with; everything else stays in the
+        inbox, where the round boundaries of that turn can take it. The consumer
+        parks while the inbox is empty, turns are paused, a workspace move waits
+        for the agent, or ``_consumer_hold`` keeps the way clear for an edit."""
+        passed_boundary = None
+        turn_ended = False
         try:
             while self._running:
                 self._consumer_quiescent.set()
@@ -220,87 +176,49 @@ class AgentEventLoopMixin:
                 await self._consumer_resume.wait()
                 if not self._running:
                     break
+                # What waited for the last turn to end starts without a gap.
+                follows = turn_ended and self._event_inbox.opens_own_turn()
+                turn_ended = False
                 await self._event_inbox.wait_nonempty()
-                if not self._running:
-                    break
-                # Settle window: yield a small FIXED number of times so
-                # simultaneous producers whose event reaches the inbox across
-                # several create_task / done-callback hops (bg tool vs
-                # sub-agent completion) accumulate, THEN claim them all in one
-                # drain → ONE turn. Yielding BEFORE the drain keeps the inbox
-                # non-empty throughout (no spurious-empty window). Bounded —
-                # never a poll (see ``_COALESCE_HOPS``).
-                for _ in range(_COALESCE_HOPS):
+                # Completions of one moment reach the inbox over several
+                # scheduling hops; a fixed number of yields lets them share a turn.
+                for _ in range(0 if follows else _COALESCE_HOPS):
                     await asyncio.sleep(0)
                 if not self._running:
                     break
-                # Paused between the wake and here — re-park (invariant: the
-                # queue may hold events while paused; they drain on resume).
                 if not self._consumer_resume.is_set():
                     continue
                 if self._consumer_hold is not None:
-                    self._consumer_quiescent.set()
                     await self._consumer_hold.wait()
-                    self._consumer_quiescent.clear()
                     continue
+                workspace = getattr(self, "workspace", None)
+                boundary = getattr(workspace, "move_boundary", None)
+                if boundary is not None and boundary is not passed_boundary:
+                    self._schedule_waiting()
+                    await boundary()
+                    passed_boundary = boundary
+                    continue
+                passed_boundary = None
                 self._consumer_quiescent.clear()
-                batch = self._event_inbox.drain_all()
-                for run in segment_stackable(batch):
-                    while self._running:
-                        await self._consumer_resume.wait()
-                        if not self._running or not self._consumer_resume.is_set():
-                            continue
-                        workspace = getattr(self, "workspace", None)
-                        boundary = getattr(workspace, "move_boundary", None)
-                        if boundary is None:
-                            break
-                        await boundary()
-                        if (
-                            self._consumer_resume.is_set()
-                            and workspace.move_boundary is boundary
-                        ):
-                            break
-                    if not self._running:
-                        self._reject_run(run, status="rejected")
-                        continue
-                    if self._consumer_hold is not None:
-                        remaining = self._requeue_in_front(batch, run)
-                        batch = remaining
-                        break
-                    try:
-                        with counting(self._turn_waits):
-                            await self._run_turn_for_batch(run)
-                    except asyncio.CancelledError:
-                        self._reject_run(run, status="interrupted")
-                        raise
-                    except Exception as e:
-                        logger.error("Turn crashed in event consumer", exc_info=True)
-                        self._record_rerun_execution_error(run[0].event, e)
-                        self._reject_run(run, status="error")
+                run = self._event_inbox.claim_run()
+                if not run:
+                    continue
+                try:
+                    with counting(self._turn_waits):
+                        await self._run_turn_for_batch(run)
+                except asyncio.CancelledError:
+                    self._reject_run(run, status="interrupted")
+                    raise
+                except Exception as e:
+                    logger.error("Turn crashed in event consumer", exc_info=True)
+                    self._record_rerun_execution_error(run[0].event, e)
+                    self._reject_run(run, status="error")
+                turn_ended = True
         except asyncio.CancelledError:
             pass
         finally:
-            self._reject_run(batch)
             self._drain_and_reject_inbox()
             self._settle_wake.set()
-
-    def _requeue_in_front(
-        self, batch: list[EventEnvelope], run: list[EventEnvelope]
-    ) -> list[EventEnvelope]:
-        """Return ``run`` and everything after it to the inbox front, order kept.
-
-        The consumer must never park on the hold while still holding drained
-        envelopes: a rerun envelope installed at the front while it parks
-        must run before every re-queued run."""
-        start = len(batch)
-        if run:
-            first = run[0]
-            for i, env in enumerate(batch):
-                if env is first:
-                    start = i
-                    break
-        self._event_inbox.put_front(batch[start:])
-        return []
 
     async def _run_turn_for_batch(self, run: list[EventEnvelope]) -> None:
         """Run ONE turn for a stackable run and resolve its futures.
@@ -311,8 +229,7 @@ class AgentEventLoopMixin:
         run = [env for env in run if not env.withdrawn]
         if not run:
             return
-        events = [env.event for env in run]
-        primary = events[0]
+        primary = run[0].event
         captures = [env.capture for env in run if env.capture is not None]
         completion = asyncio.get_running_loop().create_future()
         self._turn_completion = completion
@@ -354,13 +271,21 @@ class AgentEventLoopMixin:
             attached = True
             async with self._processing_lock:
                 self._turn_lock_holder = asyncio.current_task()
-                self._active_turn_stackable = primary.stackable
+                self._active_turn_open = primary.type != EventType.STARTUP
+                self._rerun_number = (
+                    run[0].number if primary.context.get("rerun") else 0
+                )
                 try:
                     if not self._running:
                         self._reject_run(run, status="rejected")
                         return
                     self._startup_output.begin_turn(run)
+                    if not keeps_own_turn(primary):
+                        self._join_claimed(self._claim_foldable())
+                    events = [env.event for env in run]
                     await self._begin_batch(events)
+                    if not keeps_own_turn(primary):
+                        await self._take_late_arrivals(events)
                     await self._process_batch_with_controller(events, self.controller)
                     interrupted = bool(
                         primary.context.get("interrupted_by_user")
@@ -368,9 +293,8 @@ class AgentEventLoopMixin:
                 finally:
                     self._startup_output.end_turn()
                     self._turn_lock_holder = None
-                    self._active_turn_stackable = True
-                if interrupted:
-                    self._flush_trigger_backlog_stash()
+                    self._active_turn_open = True
+                    self._rerun_number = 0
         finally:
             if attached:
                 for cap in list(captures):
@@ -393,6 +317,14 @@ class AgentEventLoopMixin:
             status="interrupted" if interrupted else "ok",
             interrupted=bool(primary.context.get("interrupted_by_user")),
         )
+
+    async def _take_late_arrivals(self, events: list[TriggerEvent]) -> None:
+        """Add what arrived while the turn was opening to its first model call."""
+        while claimed := self._claim_foldable():
+            self._join_claimed(claimed)
+            late = [env.event for env in claimed]
+            events.extend(late)
+            await self._show_claimed(late)
 
     def _resolve_run(
         self, run: list[EventEnvelope], *, status: str, interrupted: bool = False
@@ -481,40 +413,7 @@ class AgentEventLoopMixin:
         ):
             inject_skill_path_hint(self)
 
-        # Folded events get their own injected record + queued-banner-clear
-        # frame (only user-facing kinds — background completions get the
-        # combined delivery banner below instead).
-        for evt in events:
-            if evt is not primary and evt.type in ("user_input", "trigger"):
-                await self._record_folded_user_event(evt, opens_turn=evt is opener)
-            elif is_inbound(evt):
-                await record_inbound(self, evt)
-
-        self._announce_claimed_triggers(events)
-        self._emit_batch_background_banner(events)
-
-    def _stage_trigger_notice(
-        self, event: TriggerEvent, detail: str, metadata: dict
-    ) -> None:
-        """Hold a fired trigger's notice until a turn claims its event."""
-        self._trigger_notices.append((event, detail, metadata))
-        del self._trigger_notices[:-MAX_TRIGGER_NOTICES]
-
-    def _announce_claimed_triggers(self, events: list) -> None:
-        """Emit ``trigger_fired`` for each claimed event a trigger produced."""
-        if not self._trigger_notices:
-            return
-        claimed = {id(event) for event in events}
-        waiting = []
-        for notice in self._trigger_notices:
-            event, detail, metadata = notice
-            if id(event) in claimed:
-                self.output_router.notify_activity(
-                    "trigger_fired", detail, metadata=metadata
-                )
-            else:
-                waiting.append(notice)
-        self._trigger_notices = waiting
+        await self._show_claimed(events, primary=primary, opener=opener)
 
     def _advance_turn_for_user_input(self) -> None:
         """Bump turn_index + allocate a collision-safe branch_id for a fresh
@@ -540,6 +439,8 @@ class AgentEventLoopMixin:
         pending_id = pending_id_of(event)
         if pending_id:
             payload["pending_id"] = pending_id
+        if source := message_source(event):
+            payload["source"] = source
         await self.session_store.run(
             append_user_event_pair,
             self.session_store,
@@ -560,7 +461,9 @@ class AgentEventLoopMixin:
         content = _to_serializable_content(self._resolve_injected_content(evt))
         pending_id = pending_id_of(evt)
         if not opens_turn:
-            await self._record_injected_input_event(content, pending_id=pending_id)
+            await self._record_injected_input_event(
+                content, pending_id=pending_id, source=message_source(evt)
+            )
         metadata = {
             "content": content,
             "turn_index": self._turn_index,
@@ -706,7 +609,10 @@ class AgentEventLoopMixin:
         if primary.type.startswith("drive_"):
             self._notify_drive_turn(primary)
 
-        if any(env.withdrawn for env in getattr(self, "_active_event_run", None) or []):
+        # A stop that came while the turn was opening holds for its first round.
+        if primary.context.get("interrupted_by_user") or any(
+            env.withdrawn for env in getattr(self, "_active_event_run", None) or []
+        ):
             self._interrupt_active_turn()
         all_round_text: list[str] = []
         loop_task = asyncio.create_task(

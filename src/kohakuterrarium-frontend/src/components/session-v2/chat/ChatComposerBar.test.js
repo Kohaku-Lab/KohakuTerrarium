@@ -1,4 +1,4 @@
-import { flushPromises, shallowMount } from "@vue/test-utils"
+import { flushPromises, mount, shallowMount } from "@vue/test-utils"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { nextTick, reactive, ref } from "vue"
 
@@ -55,6 +55,34 @@ describe("ChatComposerBar", () => {
       wrapper.find("button[title='Send now (stops the current reply)']").attributes("aria-label"),
     ).toBe("Send now (stops the current reply)")
     wrapper.unmount()
+  })
+
+  it("shows what else waits in the order it is taken, without actions of its own", () => {
+    const chat = reactive({
+      queuedMessagesByTab: { alice: [{ id: "u_1", eventId: "c_1", content: "hi" }] },
+      waitingByTab: {
+        alice: [
+          { id: "e1", kind: "message", from: "bob", preview: "look here" },
+          { id: "c_1", kind: "user", preview: "hi", editable: true },
+          { id: "e2", kind: "channel", from: "carol", channel: "team", preview: "news" },
+        ],
+      },
+      messagesByTab: {},
+    })
+    const wrapper = mount(ChatComposerBar, {
+      props: { composer: makeComposer(), chat, tabKey: "alice" },
+      shallow: true,
+      global: { stubs: { WaitingEventRow: false } },
+    })
+    const events = wrapper.findAll("[data-testid='waiting-event']")
+    expect(events.map((row) => row.text())).toEqual([
+      "boblook herewaiting",
+      "#team · carolnewswaiting",
+    ])
+    expect(events.some((row) => row.find("button").exists())).toBe(false)
+    const text = wrapper.text()
+    expect(text.indexOf("look here")).toBeLessThan(text.indexOf("hi"))
+    expect(wrapper.findAll("button[title='Send now (stops the current reply)']")).toHaveLength(1)
   })
 
   it("does not send a message while its cancellation is pending", async () => {

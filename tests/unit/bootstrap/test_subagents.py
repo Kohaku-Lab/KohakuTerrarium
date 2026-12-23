@@ -15,6 +15,7 @@ from kohakuterrarium.core.config.types import (
 )
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.modules.subagent import SubAgentManager
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -335,3 +336,44 @@ class TestInitSubAgents:
         # ghost skipped; inline_sa registered.
         assert "ghost" not in manager.list_subagents()
         assert "inline_sa" in manager.list_subagents()
+
+
+# ── strict mode ─────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "item, says",
+    [
+        (
+            SubAgentConfigItem(name="mapper", options={"system_prompt": "Map."}),
+            r"'mapper' defines `system_prompt` .*`type: custom`",
+        ),
+        (
+            SubAgentConfigItem(name="mapper", options={"prompt": "Map."}),
+            r"'mapper' defines `prompt` .*`type: custom`",
+        ),
+        (
+            SubAgentConfigItem(name="mapper", module="./mapper.py", tools=["read"]),
+            r"'mapper' defines `module`, `tools` .*`type: custom`",
+        ),
+        (
+            SubAgentConfigItem(
+                name="mapper", type="custom", module="./gone.py", config_name="C"
+            ),
+            r"Failed to load custom sub-agent 'mapper': .*gone\.py",
+        ),
+        (SubAgentConfigItem(name="mapper", type="inline"), r"'inline' .*'mapper'"),
+    ],
+)
+def test_an_entry_that_would_be_dropped_is_an_error_in_strict_mode(
+    tmp_path, caplog, item, says
+):
+    config = AgentConfig(
+        name="a", agent_path=tmp_path, subagents=[item], fork_enabled=False
+    )
+    with pytest.raises(ConfigError, match=says):
+        Agent(config, llm=ScriptedLLM(["ok"]))
+
+    lenient = Agent(config, llm=ScriptedLLM(["ok"]), strict=False)
+    assert lenient.subagent_manager.list_subagents() == []
+    assert "mapper" in caplog.text

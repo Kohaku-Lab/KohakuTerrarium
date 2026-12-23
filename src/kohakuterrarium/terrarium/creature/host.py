@@ -38,6 +38,7 @@ from kohakuterrarium.core.token_ledger import (
 )
 from kohakuterrarium.core.turn import AgentEventStream, ReplyCapture, TurnResult
 from kohakuterrarium.external.access import creature_capabilities, selection_status
+from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.llm.profiles.resolve import _login_provider_for
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.modules.output.router.router import OutputRouter
@@ -132,6 +133,8 @@ class Creature:
     # Names shown before a rename, oldest first; they still resolve to this
     # creature while no other one is called by them.
     former_names: list[str] = field(default_factory=list)
+    # The name before the first rename; empty until there is one.
+    created_name: str = ""
     # Ids the creature had in earlier runs; they mean it only in its own graph.
     former_ids: tuple[str, ...] = ()
     # The session file that was created when this creature was added, if any.
@@ -733,6 +736,7 @@ class Creature:
             "spawn": spawn_facts(self),
             "recipe_root_id": self.recipe_root_id,
             "capabilities": creature_capabilities(agent),
+            **({"guest": agent.presence()} if is_guest(agent) else {}),
             **selection_status(agent),
         }
 

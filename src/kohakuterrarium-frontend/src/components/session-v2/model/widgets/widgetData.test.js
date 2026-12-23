@@ -8,7 +8,6 @@ import {
   elapsedLabel,
   focusedCreature,
   moduleGroups,
-  scratchpadRows,
 } from "./widgetData"
 
 const instance = {
@@ -82,12 +81,8 @@ describe("moduleGroups", () => {
 })
 
 describe("misc", () => {
-  it("reads models and scratchpad rows", () => {
+  it("reads models", () => {
     expect(creatureModel(instance.creatures[1])).toBe("gpt")
     expect(creatureModel({})).toBe("")
-    expect(scratchpadRows({ b: "2", a: { x: 1 } })).toEqual([
-      ["a", '{"x":1}'],
-      ["b", "2"],
-    ])
   })
 })

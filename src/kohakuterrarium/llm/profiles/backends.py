@@ -83,7 +83,7 @@ def is_builtin_backend(backend: LLMBackend) -> bool:
         return backend.name in _BUILTIN_PROVIDER_NAMES
     default = catalog_backend(backend.name)
     return catalog_kind(backend.base_url) == backend.name and backend == replace(
-        default, base_url=backend.base_url
+        default, base_url=backend.base_url, parallel=backend.parallel
     )
 
 

@@ -32,11 +32,48 @@ tags:
 | `on_unload` | `async on_unload() -> None` | 外掛被卸載，或 agent 停止時。 | 忽略 |
 | `on_disable` | `def on_disable() -> None` | 執行時 `PluginManager.disable()` 生效後（狀態確實改變、清單已刷新）；此時不會呼叫 `on_unload`。每次實際生效的停用只呼叫一次：未改變狀態的停用與卸載時都不會呼叫。同步執行（`async def` 的 hook不會被執行，只記錄警告）且必須盡快返回。它只是生命週期通知，不是拆除屏障：管理器不會等待在此啟動的清理，已在進行中的 hook 呼叫也可能仍在執行。重新啟用會再次呼叫 `on_load`，此時清理可能尚未完成，因此持有資源的外掛需自行安排清理與之後 `on_load` 的先後順序，並在 `on_unload` 中等待清理完成。拋出的例外只記錄日誌，不會撤銷停用。 | 忽略 |
 
-`PluginContext` 讓外掛能存取 agent、其設定、scratchpad 與 logger。詳細結構請看 `kohakuterrarium.modules.plugin.base`。
+`PluginContext` 讓外掛能存取 agent、其設定、記憶（`context.scratchpad`）與 logger。詳細結構請看 `kohakuterrarium.modules.plugin.base`。
+
+`add_slip(text, key=None, in_summary=False, meta=None)` 讓模型在下一次請求時讀到一段文字，使用者看到的對話裡不會出現；回傳的 id 可以交給 `withdraw_slip(id)`，在放進對話之前收回。它不會開始新的回合。同一個 `key` 還在等待的紙條會被取代，離開分支時那個分支的紙條會丟掉。紙條隨工作階段記錄，下次壓縮時離開上下文；`in_summary=True` 讓摘要可以使用它。文字本身要說明它從哪裡來。
 
 在 hook 中讀取 `context.model_identity` 可取得宿主 Controller 目前選用的唯讀 `ModelIdentity`，包括只切換變體的情況。它包含 `provider`（設定識別碼）、`provider_name`（設定的名稱）、`preset`（預設名稱）、`model`（請求的模型名稱）和 `selected_variations`（正規化的變體選擇）。未知值為 `None`；空映射表示已知預設未選擇變體。切換後請重新讀取，先前取得的物件不會改變。此屬性不代表獨立子代理或壓縮請求所用的模型。
 
 沒有預設設定的用戶端可能只提供模型名稱。對於外部 Creature，即使外部執行器尚未確認切換，此屬性也會反映 KT 目前的選擇。若執行器拒絕切換，再次讀取時會得到還原後的選擇。
+
+---
+
+## 外掛可以向生物要什麼
+
+`PluginContext` 也提供自帶模型或檔案的外掛所需的東西。型別由 `kohakuterrarium.modules.plugin` 匯出。
+
+| 成員 | 給什麼 |
+|---|---|
+| `await conversation()` | `list[ConversationRecord]`：生物目前分支上發生的事，由舊到新。session 沒有儲存時為空。 |
+| `creature` | `CreatureInfo`：`name`（建立時的名字，改名不會變）、`config_ref`（建立時用的引用，沒有就是設定的名字）、`project_key`、`working_dir`。 |
+| `data_dir()` | 外掛放檔案的資料夾，比 session 活得久：`<帳號資料>/plugins/<外掛名>`，不存在就建立。沒有帳號時在設定目錄裡。UI owner 用 `context.data_dir` 拿到同一個資料夾。 |
+| `background_model(selector="")` | `BackgroundModel`：`llm`、`name`、`is_own`、`parallel`；生物沒有可用的模型時為 `None`。由呼叫者關閉 `llm`。 |
+| `record_usage(role, usage)` | 把一次請求的 `prompt_tokens`、`completion_tokens`、`cached_tokens`、`total_tokens` 以 `role` 的名義算進 session 總量，不算作生物的上下文。 |
+
+`ConversationRecord` 的欄位：
+
+| 欄位 | 意思 |
+|---|---|
+| `event_id`、`time`、`turn` | 在 session 中的位置。 |
+| `kind` | `message`、`tool`、`slip`、`memory` 或 `compaction`。 |
+| `sender` | `user`、`creature` 或另一隻生物的名字。不是誰寫的（例如計時器）則為空。 |
+| `text` | 訊息、工具的主要參數，或記憶條目的新內容。絕不含工具輸出。 |
+| `name` | 工具、記憶條目，或 slip 的 key。 |
+| `source` | slip 是誰加的：外掛或 KT 某部分的名字。使用者的訊息則是從哪裡來：`chat`、`cli`、`mcp`、`programmatic`，或其他前端給的名字。沒有記錄的 session 為 `unknown`。 |
+| `ok` | 呼叫失敗或被停止時為 `False`。 |
+| `visible` | 生物的上下文裡是否還有它：沒有被壓縮掉，也沒有被清除。 |
+
+其他生物的訊息就是這隻生物讀到的原文。KT 3.0 之前記錄的 session 只有縮短過的內容。
+
+同一個專案的所有子資料夾與 Git worktree 的 `project_key` 都相同，可以當資料夾名。
+
+把使用者在選項裡選的 `provider/model` 交給 `background_model()`，它就用那一個，不能用時會拋出錯誤。沒有給的時候只用生物自己的供應商，所以內容不會送給還沒看過它的人。順序是：你標了 `background: true` 的模型（[設定](configuration.md)）、KT 所知該供應商與廠商的小模型、生物自己的模型並用最少的推理（`is_own`）。`parallel` 為 `False` 表示伺服器不該同時收到另一個請求，請等回合結束。
+
+`examples/plugins/turn_journal.py` 用到全部五項。
 
 ---
 

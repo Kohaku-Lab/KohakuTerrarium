@@ -91,22 +91,22 @@ async def run_debate(topic: str, max_rounds: int = 4) -> None:
     # Persistent agents retain prior arguments across rounds.
     async with (
         await agent(
-            make_debater_config("Proposer", "ARGUE IN FAVOR OF", topic)
+            make_debater_config("Proposer", "ARGUE IN FAVOR OF", topic), io="headless"
         ) as proposer,
         await agent(
-            make_debater_config("Opponent", "ARGUE AGAINST", topic)
+            make_debater_config("Opponent", "ARGUE AGAINST", topic), io="headless"
         ) as opponent,
-        await agent(make_judge_config(topic)) as judge,
+        await agent(make_judge_config(topic), io="headless") as judge,
     ):
 
         scores = {"PROPOSER": 0, "OPPONENT": 0, "TIE": 0}
 
-        # The transform makes the proposer's output the opponent's next prompt.
-        debate_round = (
-            proposer
-            >> (lambda prop_arg: f"Your opponent argued:\n\n{prop_arg}\n\nRespond:")
-            >> opponent
-        )
+        def hand_over(prop_arg: str) -> str:
+            """Print the proposer's argument and make it the opponent's prompt."""
+            print(f"PROPOSER: {prop_arg}\n")
+            return f"Your opponent argued:\n\n{prop_arg}\n\nRespond:"
+
+        debate_round = proposer >> hand_over >> opponent
 
         prompt = f"The debate begins. State your opening argument for: {topic}"
         round_num = 0

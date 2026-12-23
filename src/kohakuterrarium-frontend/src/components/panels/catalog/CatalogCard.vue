@@ -37,7 +37,7 @@
         <span class="i-carbon-checkmark text-[10px] mr-1" />
         {{ t("library.installed") }}
       </button>
-      <button v-else type="button" class="btn-primary !py-1 !px-2 !text-[11px]" @click="$emit('install', pkg)">
+      <button v-else-if="auth.mayChangeHost" type="button" class="btn-primary !py-1 !px-2 !text-[11px]" @click="$emit('install', pkg)">
         <span class="i-carbon-download text-[10px] mr-1" />
         {{ t("library.install") }}
       </button>
@@ -49,6 +49,7 @@
 import { computed } from "vue"
 
 import TagBadge from "@/components/panels/catalog/TagBadge.vue"
+import { useAuthStore } from "@/stores/auth"
 import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({
@@ -58,6 +59,7 @@ const props = defineProps({
 })
 
 defineEmits(["install", "tag-click"])
+const auth = useAuthStore()
 const { t } = useI18n()
 
 const isOfficial = computed(() => (props.pkg.tags || []).includes("official"))

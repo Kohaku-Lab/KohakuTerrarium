@@ -18,17 +18,17 @@
         <span class="i-carbon-renew text-[13px]" :class="{ 'kohaku-pulse': loading }" />
       </button>
 
-      <button v-if="activeTab === 'installed'" type="button" class="btn-secondary !py-1 !px-2 !text-[11px]" :disabled="updatingAll || gitInstalled.length === 0" :title="gitInstalled.length === 0 ? t('library.updateAll.none') : t('library.updateAll.hint', { n: gitInstalled.length })" @click="onUpdateAll">
+      <button v-if="auth.mayChangeHost && activeTab === 'installed'" type="button" class="btn-secondary !py-1 !px-2 !text-[11px]" :disabled="updatingAll || gitInstalled.length === 0" :title="gitInstalled.length === 0 ? t('library.updateAll.none') : t('library.updateAll.hint', { n: gitInstalled.length })" @click="onUpdateAll">
         <span class="i-carbon-renew text-[10px] mr-1" :class="{ 'kohaku-pulse': updatingAll }" />
         {{ t("library.updateAll") }}
       </button>
 
-      <button type="button" class="btn-secondary !py-1 !px-2 !text-[11px]" :title="t('library.fromSource.hint')" @click="installFromSourceOpen = true">
+      <button v-if="auth.mayChangeHost" type="button" class="btn-secondary !py-1 !px-2 !text-[11px]" :title="t('library.fromSource.hint')" @click="installFromSourceOpen = true">
         <span class="i-carbon-add text-[10px] mr-1" />
         {{ t("library.fromSource") }}
       </button>
 
-      <button type="button" class="btn-icon !w-7 !h-7" :title="t('library.sources')" @click="sourcesOpen = true">
+      <button v-if="auth.mayChangeHost" type="button" class="btn-icon !w-7 !h-7" :title="t('library.sources')" @click="sourcesOpen = true">
         <span class="i-carbon-settings text-[13px]" />
       </button>
     </div>
@@ -120,6 +120,7 @@ import InstalledPackagesAccordion from "@/components/panels/catalog/InstalledPac
 import LibraryModules from "@/components/panels/catalog/LibraryModules.vue"
 import SourceListSettings from "@/components/panels/catalog/SourceListSettings.vue"
 import PackageFilesDrawer from "@/components/registry/PackageFilesDrawer.vue"
+import { useAuthStore } from "@/stores/auth"
 import { useMarketplaceStore } from "@/stores/marketplace"
 import { packagesAPI, registryAPI } from "@/utils/api"
 import { useI18n } from "@/utils/i18n"
@@ -128,6 +129,7 @@ import { relativeTime } from "@/utils/relativeTime"
 const props = defineProps({ initialTab: { type: String, default: "browse" } })
 
 const { t, locale } = useI18n()
+const auth = useAuthStore()
 const marketplace = useMarketplaceStore()
 
 const activeTab = ref(["browse", "installed", "modules"].includes(props.initialTab) ? props.initialTab : "browse")

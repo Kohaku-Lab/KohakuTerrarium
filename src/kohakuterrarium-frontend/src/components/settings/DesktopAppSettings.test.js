@@ -25,7 +25,6 @@ const COMMANDS = ["kt", "kt-cli", "kt-tui"]
 
 function status(overrides = {}) {
   return {
-    local: true,
     supported: true,
     commands: COMMANDS,
     installed: [],
@@ -128,13 +127,6 @@ describe("DesktopAppSettings", () => {
     expect(wrapper.find("[data-desktop-app-settings]").exists()).toBe(false)
   })
 
-  it("hides the terminal command for a browser on another machine", async () => {
-    shimsApi.status.mockResolvedValue(status({ local: false }))
-    const wrapper = mountSettings()
-    await flushPromises()
-    expect(wrapper.find("[data-setting='terminal-command']").exists()).toBe(false)
-  })
-
   it("installs the commands when switched on and tells the user to open a new terminal", async () => {
     shimsApi.status.mockResolvedValue(status())
     shimsApi.install.mockResolvedValue(status({ installed: COMMANDS, on_path: true }))
@@ -206,14 +198,12 @@ describe("DesktopAppSettings", () => {
   it("offers the system keychain only where one is reachable, and moves the keys both ways", async () => {
     shimsApi.status.mockResolvedValue(status({ supported: false }))
     secretsApi.status.mockResolvedValue({
-      local: true,
       mode: "file",
       active: false,
       available: true,
       backend: "WinVaultKeyring",
     })
     secretsApi.setMode.mockResolvedValue({
-      local: true,
       mode: "keychain",
       available: true,
       backend: "WinVaultKeyring",
@@ -230,7 +220,6 @@ describe("DesktopAppSettings", () => {
     expect(toggle().attributes("data-on")).toBe("true")
 
     secretsApi.setMode.mockResolvedValue({
-      local: true,
       mode: "file",
       available: true,
       backend: "WinVaultKeyring",
@@ -244,7 +233,6 @@ describe("DesktopAppSettings", () => {
   it("keeps the switch where it was and says why when the keys cannot be moved", async () => {
     shimsApi.status.mockResolvedValue(status({ supported: false }))
     secretsApi.status.mockResolvedValue({
-      local: true,
       mode: "file",
       available: true,
       backend: "Vault",
@@ -260,18 +248,12 @@ describe("DesktopAppSettings", () => {
     expect(wrapper.find("[data-setting='keychain'] .switch").attributes("data-on")).toBe("false")
   })
 
-  it("hides the keychain option when none is available or the server is another machine", async () => {
+  it("hides the keychain option when none is available", async () => {
     shimsApi.status.mockResolvedValue(status({ supported: false }))
-    for (const reply of [
-      { local: true, mode: "file", available: false, backend: "" },
-      { local: false, mode: "file", available: true, backend: "Vault" },
-    ]) {
-      secretsApi.status.mockResolvedValue(reply)
-      const wrapper = mountSettings()
-      await flushPromises()
-      expect(wrapper.find("[data-setting='keychain']").exists()).toBe(false)
-      wrapper.unmount()
-    }
+    secretsApi.status.mockResolvedValue({ mode: "file", available: false, backend: "" })
+    const wrapper = mountSettings()
+    await flushPromises()
+    expect(wrapper.find("[data-setting='keychain']").exists()).toBe(false)
   })
 
   it("offers keep-running-in-the-tray only when the shell has a tray, and applies its answer", async () => {

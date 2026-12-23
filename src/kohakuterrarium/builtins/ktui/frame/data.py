@@ -39,12 +39,13 @@ def jobs(shell: "KtuiShell") -> list[dict]:
             if job.kind != "tool":
                 continue
             where = f" · {entry.view.name}" if many else ""
+            waits = f" · {job.where}" if job.waiting_for else ""
             out.append(
                 {
                     "label": job.name,
                     "icon": "⏵" if job.background else "⚙",
                     "tone": "info",
-                    "detail": f"{duration(now - job.started)}{where}",
+                    "detail": f"{duration(now - job.started)}{waits}{where}",
                     "value": f"job:{cid}:{job.job_id}",
                 }
             )

@@ -147,6 +147,10 @@ class TokenAccountant(BasePlugin):
         return None   # 不取代回应
 ```
 
+## 示例：插件自己的模型与文件
+
+`examples/plugins/turn_journal.py` 为每个回合写一行，每个项目一个文件。它读 `context.conversation()`，问 `context.background_model()`，用 `context.record_usage("journal", usage)` 报告 token，并写在 `context.data_dir()` 下面。见[插件可以向生物要什么](../reference/plugin-hooks.md#插件可以向生物要什么)。
+
 ## 示例：seamless memory（在插件里用 agent）
 
 做一个 `pre_llm_call` 插件，先取回相关的历史事件，再把它们 prepend 到 messages 前面。你甚至可以调用一个小型巢状 agent 来判断哪些内容相关；plugin 就是普通 Python，所以里面用 agent 完全合法。可参考 [concepts/python-native/agent-as-python-object 概念](../concepts/python-native/agent-as-python-object.md)。
