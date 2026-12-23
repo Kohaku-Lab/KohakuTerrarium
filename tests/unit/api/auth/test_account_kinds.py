@@ -427,6 +427,24 @@ class TestStudio:
         assert ann.post("/api/studio/module_schema", json=asked).is_success
         assert not (host.root / "project" / "creatures" / "helper").exists()
 
+    @pytest.mark.parametrize("key", ["fork_from", "base_config"])
+    def test_a_creature_is_made_from_an_open_folder_only(self, host, key):
+        app = _app()
+        ann, tess = _as(app, ANN), _as(app, TESS)
+        for client in (ann, tess):
+            assert client.post(self.OPEN, json={"path": "@"}).is_success
+
+        def make(client, name, folder):
+            source = {"name": name, key: str(folder / "probe")}
+            return client.post("/api/studio/creatures", json=source)
+
+        assert _closed(make(ann, "taken", host.closed))
+        assert not (host.root / "users/1/project/creatures/taken").exists()
+        assert make(ann, "mine", host.open).is_success
+        assert make(tess, "hers", host.closed).is_success
+        body = {"config": {"name": "mine", "base_config": str(host.closed / "probe")}}
+        assert _closed(ann.put("/api/studio/creatures/mine", json=body))
+
     def test_without_accounts_there_is_one(self, host):
         app = _app("off")
         assert _as(app, None).post(self.OPEN, json={"path": "@"}).is_success

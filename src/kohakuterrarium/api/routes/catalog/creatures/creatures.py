@@ -1,11 +1,16 @@
 """Manage workspace creatures and prompt files without blocking the event loop."""
 
 import asyncio
+from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.routes.catalog._deps import get_workspace
+from kohakuterrarium.errors import PackageError
+from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.editors.starters import UnknownStarterError
 from kohakuterrarium.studio.editors.utils_paths import UnsafePath
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
@@ -39,6 +44,17 @@ class PromptBody(BaseModel):
     content: str
 
 
+def _check_source(paths: HostPaths, ws: Workspace, name: str, source: Any) -> None:
+    """403 when the caller may not read the creature ``source`` that ``name`` is made of."""
+    if not source or not isinstance(source, str):
+        return
+    try:
+        folder = resolve_any_path(source)
+    except PackageError:
+        return
+    paths.check(Path(ws.root) / "creatures" / name / folder)
+
+
 @router.get("")
 async def list_creatures(ws: Workspace = Depends(get_workspace)) -> list[dict]:
     return await asyncio.to_thread(ws.list_creatures)
@@ -64,8 +80,12 @@ async def load_creature(name: str, ws: Workspace = Depends(get_workspace)) -> di
 
 @router.post("", status_code=201)
 async def scaffold_creature(
-    body: ScaffoldBody, ws: Workspace = Depends(get_workspace)
+    body: ScaffoldBody,
+    ws: Workspace = Depends(get_workspace),
+    paths: HostPaths = Depends(get_host_paths),
 ) -> dict:
+    for source in (body.fork_from, body.base_config):
+        _check_source(paths, ws, body.name, source)
     try:
         if body.fork_from:
             return await asyncio.to_thread(
@@ -101,7 +121,9 @@ async def save_creature(
     name: str,
     body: SaveBody,
     ws: Workspace = Depends(get_workspace),
+    paths: HostPaths = Depends(get_host_paths),
 ) -> dict:
+    _check_source(paths, ws, name, body.config.get("base_config"))
     try:
         return await asyncio.to_thread(
             ws.save_creature,
