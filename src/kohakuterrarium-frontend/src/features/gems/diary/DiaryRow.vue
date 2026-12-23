@@ -46,7 +46,7 @@ import { computed, ref } from "vue"
 
 import { deeds, nameOf, quietText, whyText } from "@/features/gems/model/diary"
 import { clockTime } from "@/features/gems/model/times"
-import { useI18n } from "@/utils/i18n"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** One wake of the diary: what it told or did, its sessions and why it woke; or several that found nothing. */
 const props = defineProps({

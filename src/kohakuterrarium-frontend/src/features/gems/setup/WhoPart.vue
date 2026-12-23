@@ -24,7 +24,7 @@
 
 <script setup>
 import { HINT, LABEL } from "@/features/gems/setup/words"
-import { useI18n } from "@/utils/i18n"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** Who the Gem is: its name, the creature it is made from and its model. */
 defineProps({

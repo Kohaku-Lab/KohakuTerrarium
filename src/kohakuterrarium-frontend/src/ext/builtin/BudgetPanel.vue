@@ -18,7 +18,7 @@
 import { computed } from "vue"
 
 import { useOwner } from "@/ext/sdk/index"
-import { useI18n } from "@/utils/i18n"
+import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()
 const owner = useOwner()

@@ -24,10 +24,10 @@ import {
   showOverlay,
   toggleOverlay,
   viewport,
-} from "@/ext/overlays"
-import { setOverlayContentReady, windowLabel } from "@/ext/overlayWindows"
-import { beginOverlayMove, useOverlayPointer } from "@/ext/overlayInput"
-import { openExtensionTab } from "@/ext/registry"
+} from "@/ext/overlay/overlays"
+import { setOverlayContentReady, windowLabel } from "@/ext/overlay/overlayWindows"
+import { beginOverlayMove, useOverlayPointer } from "@/ext/overlay/overlayInput"
+import { openExtensionTab } from "@/ext/host/registry"
 import {
   EXTENSION_INJECT_KEY,
   FILE_VIEW_INJECT_KEY,
@@ -39,15 +39,15 @@ import {
   OWNER_INJECT_KEY,
 } from "@/ext/sdk/keys"
 import { THEME_TOKENS } from "@/ext/sdk/theme"
-import { injectScope } from "@/composables/useScope"
-import { useChatStore } from "@/stores/chat"
-import { useHostsStore } from "@/stores/hosts"
-import { useInstancesStore } from "@/stores/instances"
-import { getRuntimeScope } from "@/stores/runtimeScope"
-import { useLocaleStore } from "@/stores/locale"
-import { useTabsStore } from "@/stores/tabs"
-import { useAuthStore } from "@/stores/auth"
-import { useThemeStore } from "@/stores/theme"
+import { injectScope } from "@/platform/scope/useScope"
+import { useChatStore } from "@/features/chat/store/chat"
+import { useHostsStore } from "@/platform/hosts/hosts"
+import { useInstancesStore } from "@/features/shell/store/instances"
+import { getRuntimeScope } from "@/platform/scope/runtimeScope"
+import { useLocaleStore } from "@/platform/i18n/locale"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useAuthStore } from "@/platform/hosts/auth"
+import { useThemeStore } from "@/platform/theme/theme"
 import {
   navigateMain,
   closeOverlayWindow,
@@ -57,15 +57,15 @@ import {
   getOverlayViewport,
   resizeOverlayWindow,
   startOverlayDrag,
-} from "@/utils/hostBridge"
+} from "@/platform/desktop/hostBridge"
 
-export { default as ActionButton } from "@/components/common/ActionButton.vue"
-export { default as SettingsGroup } from "@/components/settings/ui/SettingsGroup.vue"
-export { default as SettingsRow } from "@/components/settings/ui/SettingsRow.vue"
-export { NewSessionDialog } from "@/components/shell/newSession/lazyDialog"
-export { OwnerCallError } from "@/ext/ownerClient"
-export { useWidget } from "@/components/chat/widgets/useWidget"
-export { useWorkContext } from "@/ext/workContext"
+export { default as ActionButton } from "@/design/ActionButton.vue"
+export { default as SettingsGroup } from "@/design/settings/SettingsGroup.vue"
+export { default as SettingsRow } from "@/design/settings/SettingsRow.vue"
+export { NewSessionDialog } from "@/features/shell/newSession/lazyDialog"
+export { OwnerCallError } from "@/ext/host/ownerClient"
+export { useWidget } from "@/features/chat/widgets/useWidget"
+export { useWorkContext } from "@/ext/host/workContext"
 export { SDK_VERSION, satisfiesRange } from "@/ext/sdk/version"
 export {
   FRAME_MESSAGES,
@@ -296,7 +296,7 @@ export function useTheme() {
   return { dark: computed(() => theme.dark), tokens: THEME_TOKENS }
 }
 
-export { hostInfo, notifyDesktop, openExternal } from "@/ext/hostServices"
+export { hostInfo, notifyDesktop, openExternal } from "@/ext/host/hostServices"
 
 /** Show a toast. ``type`` is ``info`` | ``success`` | ``warning`` | ``error``. */
 export function notify(message, type = "info") {

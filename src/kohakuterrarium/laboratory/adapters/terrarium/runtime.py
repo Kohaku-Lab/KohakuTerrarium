@@ -165,6 +165,7 @@ class TerrariumRuntimeAdapter:
                 unpack_content(body["content"]),
                 sender=body.get("sender", "human"),
                 message_id=message_id,
+                reply_to=body.get("reply_to"),
             )
         return sent.to_dict()
 

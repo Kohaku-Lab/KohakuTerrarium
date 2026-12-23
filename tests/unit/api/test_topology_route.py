@@ -309,15 +309,19 @@ class TestRemoveChannel:
 
 class TestSendChannel:
     def test_success(self, monkeypatch):
-        async def fake_send(eng, sid, ch, content, sender):
+        answered = []
+
+        async def fake_send(eng, sid, ch, content, sender, *, reply_to):
+            answered.append(reply_to)
             return SentToChannel("msg-1", held_for=("w2",))
 
         monkeypatch.setattr(topology_mod.topology_lib, "send_to_channel", fake_send)
         client = TestClient(_app())
         resp = client.post(
             "/topology/g1/channels/ch/send",
-            json={"content": "hi", "sender": "alice"},
+            json={"content": "hi", "sender": "alice", "reply_to": "msg-0"},
         )
+        assert answered == ["msg-0"]
         assert resp.status_code == 200
         assert resp.json() == {
             "message_id": "msg-1",
@@ -328,7 +332,7 @@ class TestSendChannel:
     def test_multipart_content_reaches_channel_as_plain_dicts(self, monkeypatch):
         received = {}
 
-        async def fake_send(eng, sid, ch, content, sender):
+        async def fake_send(eng, sid, ch, content, sender, *, reply_to):
             received["content"] = content
             return SentToChannel("msg-2")
 
@@ -353,7 +357,7 @@ class TestSendChannel:
         json.dumps(received["content"])
 
     def test_value_error(self, monkeypatch):
-        async def boom(eng, sid, ch, content, sender):
+        async def boom(eng, sid, ch, content, sender, *, reply_to):
             raise ValueError("bad payload")
 
         monkeypatch.setattr(topology_mod.topology_lib, "send_to_channel", boom)

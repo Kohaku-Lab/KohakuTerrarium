@@ -1,4 +1,4 @@
-"""``group_channel`` — channel CRUD + per-creature wiring.
+"""``group_channel`` — channel CRUD, per-creature wiring and reading.
 
 The ``direction`` argument toggles the target's edge: ``"listen"`` makes it
 listen, ``"send"`` lets it send, ``"both"`` does the two in one call. The
@@ -12,27 +12,34 @@ when target listens; caller listens when target sends).
 """
 
 import json
+from itertools import chain
 from typing import Any
 
 import kohakuterrarium.terrarium.graph.topology as _topo
 from kohakuterrarium.builtins.tool_catalog import register_builtin
+from kohakuterrarium.core.channel import short_id
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.tools.base import GroupTool
-from kohakuterrarium.terrarium.tools.changes import drop_edges
+from kohakuterrarium.terrarium.tools.changes import LocalChanges, drop_edges
 from kohakuterrarium.terrarium.tools.common import (
+    HOST_SILENT,
     err,
     missing_channel_error,
     ok,
     resolve_target_or_error,
 )
-from kohakuterrarium.terrarium.tools.context import GroupContext
+from kohakuterrarium.terrarium.tools.context import GroupContext, machine_links
+from kohakuterrarium.terrarium.tools.messages_text import message_lines
 from kohakuterrarium.terrarium.tools.permission import (
     change_channel_refusal,
     join_refusal,
     leave_refusal,
     outsiders_on,
+    read_refusal,
     split_refusal,
 )
+
+READ_LIMIT = 20
 
 
 @register_builtin("group_channel")
@@ -46,8 +53,9 @@ class GroupChannelTool(GroupTool):
     @property
     def description(self) -> str:
         return (
-            "Create, change, delete, join or leave channels. Use it to set up broadcast "
-            "routes between creatures. Not for output wires - use group_wire."
+            "Create, change, delete, join, leave or read channels. Use it to set up "
+            "broadcast routes or read earlier messages. Not for output wires - use "
+            "group_wire."
         )
 
     def get_parameters_schema(self) -> dict:
@@ -56,7 +64,7 @@ class GroupChannelTool(GroupTool):
             "properties": {
                 "action": {
                     "type": "string",
-                    "enum": ["create", "update", "delete", "wire", "unwire"],
+                    "enum": ["create", "update", "delete", "wire", "unwire", "read"],
                 },
                 "channel": {"type": "string"},
                 "description": {"type": "string"},
@@ -70,9 +78,15 @@ class GroupChannelTool(GroupTool):
                 },
                 "creature_ids": {"type": "array", "items": {"type": "string"}},
                 "direction": {"type": "string", "enum": ["send", "listen", "both"]},
+                "limit": {"type": "integer", "description": "To read; default 20"},
+                "before": {"type": "string", "description": "Read up to this id"},
+                "around": {"type": "string", "description": "Read near this id"},
             },
             "required": ["action", "channel"],
         }
+
+    def only_reads(self, args: dict[str, Any]) -> bool:
+        return (args.get("action") or "").strip() == "read"
 
     async def _run(self, gctx: GroupContext, args: dict[str, Any]) -> ToolResult:
         action = (args.get("action") or "").strip()
@@ -88,6 +102,8 @@ class GroupChannelTool(GroupTool):
                 return await _delete(gctx, channel)
             case "wire" | "unwire":
                 return await _rewire(gctx, action, channel, args)
+            case "read":
+                return await _read(gctx, channel, args)
         return err(f"unknown action {action!r}")
 
 
@@ -168,6 +184,41 @@ async def _delete(gctx: GroupContext, channel: str) -> ToolResult:
             **({"told": told} if told else {}),
         }
     )
+
+
+async def _read(gctx: GroupContext, channel: str, args: dict[str, Any]) -> ToolResult:
+    if channel not in gctx.graph.channels:
+        return _unknown_channel(gctx, channel)
+    if refusal := read_refusal(gctx, channel):
+        return err(refusal)
+    before, around = (
+        str(args.get(name) or "").strip().removeprefix("#")
+        for name in ("before", "around")
+    )
+    try:
+        found = await gctx.changes.read_channel(
+            gctx.caller.graph_id,
+            channel,
+            max(1, int(args.get("limit") or READ_LIMIT)),
+            before=before,
+            around=around,
+        )
+    except KeyError:
+        return err(f"no message {before or around!r} in channel {channel!r}")
+    messages, missing = found["messages"], found["missing"]
+    # Only the host reads for all machines.
+    if isinstance(gctx.changes, LocalChanges) and channel in chain.from_iterable(
+        machine_links(gctx.engine, gctx.graph.graph_id).values()
+    ):
+        missing = [HOST_SILENT]
+    lines = [f"Channel `{channel}`, messages: {len(messages)}."]
+    if messages and found["older"]:
+        lines[0] += f" Older ones: before={short_id(messages[0]['message_id'])}."
+    if messages and found["newer"]:
+        lines[0] += f" Newer ones: around={short_id(messages[-1]['message_id'])}."
+    if missing:
+        lines.append(f"Some messages may be missing: {'; '.join(missing)}")
+    return ToolResult(output="\n".join([*lines, *message_lines(messages)]), exit_code=0)
 
 
 async def _rewire(

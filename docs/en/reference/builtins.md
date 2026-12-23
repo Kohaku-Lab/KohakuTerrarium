@@ -361,7 +361,7 @@ They reach members on other machines too; one that is away is not changed.
   hangs and shows it as killed.
   Args: `creature_id` (required), `action` (required: `pause`, `resume`,
   `stop`, `start` or `kill`).
-- **`group_channel`**: Create, change or delete channels, join or leave them.
+- **`group_channel`**: Create, change or delete channels, join or leave them, read their earlier messages.
   Args: `action` (required: `create`, `update`, `delete`, `wire` or `unwire`),
   `channel` (required), `description`, `closed`, `creature_id`,
   `creature_ids`, `direction` (`send`, `listen` or `both`).

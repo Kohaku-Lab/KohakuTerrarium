@@ -157,7 +157,7 @@ def test_skill_without_frontmatter_gets_empty_localized_descriptions():
 
 
 # The frontend guard in
-# src/kohakuterrarium-frontend/src/utils/i18n.test.js mirrors these names (plus
+# src/kohakuterrarium-frontend/src/platform/i18n/i18n.test.js mirrors these names (plus
 # the /goal command contributed by the built-in goal plugin).
 _BUILTIN_COMMAND_NAMES = {
     "branch",

@@ -35,14 +35,14 @@ describe("parts of Element Plus", () => {
   })
 
   it("bring what lets Back close a dialog or drawer, also when the build names them", () => {
-    const back = 'import "@/nav/dialogBack";'
+    const back = 'import "@/platform/navigation/dialogBack";'
     const serve = (code, id) => elementParts().transform(code, id)?.code
     for (const line of [
       'import { ElButton, ElDialog } from "element-plus"',
       "import { ElDrawer as __unplugin_components_0 } from 'element-plus/es'",
     ]) {
       expect(serve(line, "C:\\src\\components\\A.vue")).toContain(back)
-      expect(serve(line, "C:\\src\\nav\\dialogBack.js")).not.toContain(back)
+      expect(serve(line, "C:\\src\\platform\\navigation\\dialogBack.js")).not.toContain(back)
     }
     expect(serve('import { ElButton } from "element-plus"', "/src/A.vue")).not.toContain(back)
     expect(backImport(["ElMessageBox"])).toBe("")

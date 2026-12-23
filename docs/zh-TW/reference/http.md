@@ -539,6 +539,8 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一隻生物。它的孩子與頻道交給它的創建者；加上 `?subtree=true` 會把它底下的全部一起移除。 |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 變更它的上限：body 為 `limit`（這隻生物；特權生物回 400）、`first` 與／或 `ratio`（整條線）。數量是從 0 起的整數或 `"unlimited"`，`ratio` 為 0 到 1，`"default"` 清除設定。回傳 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 變更頻道：body 為 `description` 與／或 `closed`。回傳該頻道。 |
+| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 送出訊息：body 為 `content`、`sender`（預設 `"human"`）與 `reply_to`（所回覆訊息的 id）。回傳 `message_id`，以及還沒收到的機器 `held_for` / `not_delivered_to`。 |
+| `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | 頻道訊息的一頁；`around=<message_id>` 回傳含有該訊息的那一頁。回覆其他訊息的訊息帶有 `reply_to` 與 `quote`（`sender`、`sender_id` 與前 120 個字元）。 |
 
 ### 執行中生物的 job
 
@@ -906,6 +908,7 @@ Response：`{"status": "removed", "provider"}`。
 
 - Query：`way` = `code` (預設) 或 `browser`；`node` = 某個 worker，worker 一律使用代碼。`browser` 用於與 server 在同一台電腦上的頁面，因為登入頁會回到那裡的 1455 或 1457 埠；兩個都被占用時會改給代碼。
 - 事件：`{"event": "browser_url", "url"}` 或 `{"event": "device_code", "verification_url", "user_code", "expires_in"}`，等待期間有 `{"event": "ping"}`，最後是 `{"event": "completed", "expires_at"}` 或 `{"event": "error", "message"}`。
+- 同一時間只進行一次登入：新的登入會結束先前的，先前的會收到 `error` 事件。
 - 關閉連線會結束登入；worker 例外，代碼會一直有效，直到過期或開始新的登入。
 
 #### `GET /api/settings/codex-status`
@@ -1071,7 +1074,7 @@ Response：`{"status": "removed", "name"}`。
 - `{"type": "text", "content", "source", "ts"}`：串流文字 chunk。
 - `{"type": "processing_start", "source", "ts"}`。
 - `{"type": "processing_end", "source", "ts"}`。
-- `{"type": "channel_message", "source": "channel", "channel", "sender", "content", "message_id", "timestamp", "ts", "history"?: bool}`：重播連線前的舊訊息時 `history` 為 `true`。
+- `{"type": "channel_message", "source": "channel", "channel", "sender", "sender_id", "content", "message_id", "reply_to", "quote", "timestamp", "ts", "history"?: bool}`：重播連線前的舊訊息時 `history` 為 `true`。
 - `{"type": "error", "content", "source"?, "ts"}`。
 - `{"type": "idle", "source"?, "ts"}`。
 

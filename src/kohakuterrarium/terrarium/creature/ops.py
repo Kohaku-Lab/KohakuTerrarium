@@ -503,6 +503,7 @@ def wire_creature_on_engine(
             )
             if channel not in creature.listen_channels:
                 creature.listen_channels.append(channel)
+                _channels.tell_of_earlier(engine, creature, channel)
         else:
             _channels.remove_channel_trigger(
                 creature.agent,

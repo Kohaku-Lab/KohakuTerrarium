@@ -33,7 +33,7 @@ import { RHYTHMS, WAKES, costOf, roughly } from "@/features/gems/model/rhythm"
 import ChoiceRow from "@/features/gems/setup/ChoiceRow.vue"
 import DayLine from "@/features/gems/setup/DayLine.vue"
 import { HINT, LABEL } from "@/features/gems/setup/words"
-import { useI18n } from "@/utils/i18n"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** How the Gem spends its day: the rhythm, what that costs about, and the times that are fixed. */
 const props = defineProps({

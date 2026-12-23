@@ -6,10 +6,10 @@ import unoConfig from "../uno.config.js"
 
 const THEME_COLORS = unoConfig.theme.colors
 const SHARED_CSS = [
-  "src/components/chat/shared/conversation-message.css",
-  "src/components/chat/shared/chat-transcript-section.css",
-  "src/components/chat/chat-panel.css",
-  "src/public/chat/chat-composer.css",
+  "src/features/chat/message/row/conversation-message.css",
+  "src/features/chat/message/row/chat-transcript-section.css",
+  "src/features/chat/panel/chat-panel.css",
+  "src/features/chat/composer/chat-composer.css",
 ]
 
 function flattenTheme() {
@@ -68,7 +68,7 @@ describe("gem colour variables", () => {
   })
 
   it("declares no custom rgb colour in the style block of the shared message row", () => {
-    const source = readFileSync("src/components/chat/shared/MessageRow.vue", "utf8")
+    const source = readFileSync("src/features/chat/message/row/MessageRow.vue", "utf8")
     const styles = [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1])
     expect(styles.length).toBeGreaterThan(0)
     const rgbs = styles

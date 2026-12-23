@@ -9,7 +9,11 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2.creatures import chat as chat_mod
 from kohakuterrarium.api.schemas import MessageEdit, RegenerateRequest
-from kohakuterrarium.errors import ConflictError, HistoryMutationConflictError
+from kohakuterrarium.errors import (
+    ConflictError,
+    HistoryMutationConflictError,
+    NotFoundError,
+)
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import (
     CreatureInfo,
@@ -572,6 +576,24 @@ class TestHistoryBranches:
             "from-w1",
             "from-w2",
         ]
+
+    def test_history_channel_around_a_message(self):
+        asked = []
+
+        async def page(gid, name, **kwargs):
+            asked.append(kwargs.get("around"))
+            if kwargs.get("around") == "gone":
+                raise NotFoundError("message 'gone' is not in this channel")
+            return {"events": []}
+
+        svc = _FakeService()
+        svc.channel_history_page = page
+        client = _client(svc)
+        url = "/sessions/g/creatures/ch:room/history"
+        assert client.get(url, params={"around": "msg_1"}).status_code == 200
+        assert client.get(url).status_code == 200
+        assert client.get(url, params={"around": "gone"}).status_code == 404
+        assert asked == ["msg_1", None, "gone"]
 
     def test_history_keyerror(self):
         svc = _FakeService(raise_on={"chat_history": KeyError("no")})

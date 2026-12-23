@@ -34,7 +34,7 @@
 <script setup>
 import ChoiceRow from "@/features/gems/setup/ChoiceRow.vue"
 import { HINT } from "@/features/gems/setup/words"
-import { useI18n } from "@/utils/i18n"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** One place in a chat app: how much of the conversation is there, who is heard, and how it answers. */
 const props = defineProps({ place: { type: Object, required: true } })

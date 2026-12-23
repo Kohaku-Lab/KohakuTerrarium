@@ -91,8 +91,11 @@ def test_a_channel_message_event_becomes_a_flat_frame():
         channel="chat",
         payload={
             "sender": "alice",
+            "sender_id": "alice_1",
             "content": "hi\nthere",
             "message_id": "m1",
+            "reply_to": "m0",
+            "quote": {"sender": "human", "sender_id": None, "text": "hello?"},
             "timestamp": datetime(2026, 1, 1, tzinfo=timezone.utc),
         },
     )
@@ -103,9 +106,12 @@ def test_a_channel_message_event_becomes_a_flat_frame():
         "graph_id": "g1",
         "channel": "chat",
         "sender": "alice",
+        "sender_id": "alice_1",
         "content": "hi\nthere",
         "content_preview": "hi there",
         "message_id": "m1",
+        "reply_to": "m0",
+        "quote": {"sender": "human", "sender_id": None, "text": "hello?"},
         "timestamp": "2026-01-01T00:00:00+00:00",
     }
 

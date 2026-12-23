@@ -541,6 +541,8 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一只生物。它的孩子与频道交给它的创建者；加上 `?subtree=true` 会把它下面的全部一起移除。 |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 变更它的上限：body 为 `limit`（这只生物；特权生物返回 400）、`first` 与／或 `ratio`（整条线）。数量是从 0 起的整数或 `"unlimited"`，`ratio` 为 0 到 1，`"default"` 清除设定。返回 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 变更频道：body 为 `description` 与／或 `closed`。返回该频道。 |
+| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 发送消息：body 为 `content`、`sender`（默认 `"human"`）与 `reply_to`（所回复消息的 id）。返回 `message_id`，以及尚未收到的机器 `held_for` / `not_delivered_to`。 |
+| `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | 频道消息的一页；`around=<message_id>` 返回包含该消息的那一页。回复其他消息的消息带有 `reply_to` 与 `quote`（`sender`、`sender_id` 与前 120 个字符）。 |
 
 ### 运行中生物的 job
 
@@ -908,6 +910,7 @@ Response：`{"status": "removed", "provider"}`。
 
 - Query：`way` = `code` (默认) 或 `browser`；`node` = 某个 worker，worker 一律使用代码。`browser` 用于与 server 在同一台电脑上的页面，因为登录页会回到那里的 1455 或 1457 端口；两个都被占用时会改给代码。
 - 事件：`{"event": "browser_url", "url"}` 或 `{"event": "device_code", "verification_url", "user_code", "expires_in"}`，等待期间有 `{"event": "ping"}`，最后是 `{"event": "completed", "expires_at"}` 或 `{"event": "error", "message"}`。
+- 同一时间只进行一次登录：新的登录会结束先前的，先前的会收到 `error` 事件。
 - 关闭连接会结束登录；worker 例外，代码会一直有效，直到过期或开始新的登录。
 
 #### `GET /api/settings/codex-status`
@@ -1073,7 +1076,7 @@ Response：`{"status": "removed", "name"}`。
 - `{"type": "text", "content", "source", "ts"}`：流式文本 chunk。
 - `{"type": "processing_start", "source", "ts"}`。
 - `{"type": "processing_end", "source", "ts"}`。
-- `{"type": "channel_message", "source": "channel", "channel", "sender", "content", "message_id", "timestamp", "ts", "history"?: bool}`：重播连线前的旧消息时 `history` 为 `true`。
+- `{"type": "channel_message", "source": "channel", "channel", "sender", "sender_id", "content", "message_id", "reply_to", "quote", "timestamp", "ts", "history"?: bool}`：重播连线前的旧消息时 `history` 为 `true`。
 - `{"type": "error", "content", "source"?, "ts"}`。
 - `{"type": "idle", "source"?, "ts"}`。
 

@@ -1,7 +1,7 @@
 import HudOverlay from "@/ext/hud/HudOverlay.vue"
 import { HUD_KEY } from "@/ext/hud/hudModel"
-import { registerOverlay, toggleOverlay } from "@/ext/overlays"
-import { useI18n } from "@/utils/i18n"
+import { registerOverlay, toggleOverlay } from "@/ext/overlay/overlays"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** Add the agents HUD to the overlay registry: a desktop window where the shell has them, else in the app. */
 export function registerHud() {

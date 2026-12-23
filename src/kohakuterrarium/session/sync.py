@@ -910,10 +910,14 @@ class SessionMirrorWriter:
         }
 
     def _is_from(self, session_id: Any, sender: str) -> bool:
-        """Whether there is a mirror of ``session_id`` and it came from ``sender``."""
+        """Whether there is a mirror of ``session_id`` and it came from ``sender``.
+
+        One that is being deleted counts as gone.
+        """
         return (
             bool(sender)
             and _is_file_name(session_id)
+            and session_id not in self._deleted
             and self.path_of(session_id).exists()
             and self.owner_of(session_id) == sender
         )
@@ -935,7 +939,9 @@ class SessionMirrorWriter:
         if not isinstance(names, list):
             return
         path = self._mirror_dir / f"{session_id}.kohakutr"
-        if session_id in self._saved_paths or not path.exists():
+        if session_id in self._saved_paths or session_id in self._deleted:
+            return
+        if not path.exists():
             return
         try:
             store = self.store_for(session_id)

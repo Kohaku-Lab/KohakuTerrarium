@@ -31,8 +31,8 @@
 import { computed, ref } from "vue"
 
 import { ruleText } from "@/features/gems/model/times"
-import { useLocaleStore } from "@/stores/locale"
-import { useI18n } from "@/utils/i18n"
+import { useLocaleStore } from "@/platform/i18n/locale"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** The list of a Gem, which the user edits as it does itself. */
 const props = defineProps({ items: { type: Array, required: true } })

@@ -83,6 +83,8 @@ class Wire:
         # Bytes that pass at once, and the seconds between.
         self.pace = (65536, 0.0)
         self._lines: list[tuple] = []
+        # Lines on which one end never learns that the other is gone.
+        self._dead: list[tuple] = []
         self._tasks: list[asyncio.Task] = []
 
     async def __aenter__(self) -> "Wire":
@@ -116,9 +118,16 @@ class Wire:
     async def _carry(self, line, source, target) -> None:
         while data := await source.read(self.pace[0]):
             await asyncio.sleep(self.pace[1])
-            lost = self._mute and target is line[1]
-            if self._through.is_set() and line in self._lines[-1:] and not lost:
+            if self._carries(line, target):
                 target.write(data)
+        if self._carries(line, target):
+            target.close()
+
+    def _carries(self, line, target) -> bool:
+        """Whether ``target`` gets what the other end of a line does."""
+        lost = self._mute and target is line[1]
+        current = line in self._lines[-1:] and line not in self._dead
+        return self._through.is_set() and current and not lost
 
     def mute_worker(self) -> None:
         """Swallow what the worker sends; it still gets what the host sends."""
@@ -130,7 +139,8 @@ class Wire:
 
     def cut_at_worker(self) -> None:
         """End the connection for the worker; the host still takes it for alive."""
-        self._through.clear()
+        self.go_dead()
+        self._dead.append(self._lines[-1])
         self._lines[-1][0].close()
 
     def cut(self) -> None:

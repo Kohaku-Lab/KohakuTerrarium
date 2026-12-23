@@ -55,14 +55,14 @@ built bundle as part of the installed package.
 ```
 src/kohakuterrarium-frontend/src/
 ├── main.js, App.vue           # start, router, the frame of the page
-├── style.css, public.css      # theme variables, font stacks
+├── style.css, print.css, fonts.css  # theme variables, the printed page, fonts
 ├── features/                  # one folder per subject, with its components, stores and helpers
 │   ├── session/               # a session: chat, graph, status, workspace, debug, settings, dock, side, touch
 │   ├── chat/                  # transcript, messages, tool calls, composer, markdown, widgets, the chat store
 │   ├── shell/                 # list on the left, tabs, phone shell, new session, palette, windows, updates
-│   ├── graph/ drives/ canvas/ memory/ models/ editor/ catalog/ studio/ history/ stats/
+│   ├── graph/ drives/ canvas/ memory/ models/ editor/ catalog/ studio/ history/
 │   ├── cluster/ lab/ accounts/ settings/ setup/ guests/ attention/
-│   └── …
+│   └── gems/ symbionts/
 ├── design/                    # controls and layout parts without a subject
 ├── platform/                  # API client, sockets, preferences, languages, theme, hosts, desktop bridge
 ├── ext/                       # the host of UI extensions and the SDK
@@ -90,7 +90,7 @@ feature needs and that knows none of them. `platform` imports only `platform`; `
 ## WebSocket protocols
 
 ### Chat (`/ws/creatures/{agent_id}` or `/ws/terrariums/{id}`)
-Existing; managed by `stores/chat.js`. Streams text chunks, tool
+Existing; managed by `features/chat/store/chat.js`. Streams text chunks, tool
 start/done, token usage, session info, compaction events.
 
 Upstream model recovery uses transient `type: "model_recovery"` frames with
@@ -143,7 +143,7 @@ message IDs, so their dismissal across live-to-history rekeying is best effort.
 
 A creature with the `ui.view` plugin can propose a change to a view the
 user has open (issue #626). The pieces live in
-`components/chat/widgets/view/`:
+`features/chat/widgets/view/`:
 
 - `views.js` is the view registry, internal for now. A view registers
   `{id, kind, owner, title, state(), revision(), actions}`, and optionally
@@ -181,7 +181,7 @@ user has open (issue #626). The pieces live in
   The renderer is `hidden` in every window: the bar on the view is the UI
   and the tool-call block is the chat's record.
 
-The Trace tab is the one view today (`components/sessions/trace/traceView.js`):
+The Trace tab is the one view today (`features/history/viewer/trace/traceView.js`):
 `session.trace:<owner>`, state `{errors_only, agent}`, target the agent
 its picker shows, action `set_errors_only`. Its revision moves on every
 Trace filter change (the picker included) or rebinding. Picker values are
@@ -193,7 +193,7 @@ same way.
 
 ## Theme
 
-`stores/theme.js` manages dark/light mode. Components use
+`platform/theme/theme.js` manages dark/light mode. Components use
 `useThemeStore().dark` reactively. CSS uses `html.dark` class for dark
 mode overrides. UnoCSS `dark:` prefix works throughout.
 

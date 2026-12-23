@@ -256,7 +256,7 @@ plugins:
 - **前端。** 用 `kind: widget` 貢獻與 `kt.registerWidgetRenderer(id, component, {version, surfaces})` 註冊渲染器（見
   [UI 擴充](ui-extensions.md)）。元件會得到 `widget`（`id`、`spec`、`state`、`surface`……）與 `host`（`send`、
   `setState`、`openInCanvas`、`theme`）。
-- **渲染器的掛鉤。** 在應用程式本身註冊的渲染器（`src/ext/widgets.js` 的 `registerWidgetRenderer`，共用聊天套件也有匯出）
+- **渲染器的掛鉤。** 在應用程式本身註冊的渲染器（`src/ext/kinds/widgets.js` 的 `registerWidgetRenderer`，共用聊天套件也有匯出）
   還可以提供其他函式。下面前三個以 `{widget, store, tab}` 呼叫。`store` 是帶來這個小工具的連線所屬的聊天 store；它的
   `submitWidgetMessage(tab, widget.id, name, data)` 回覆生物，`ownsInput(ids)` 說明那些輸入 id 裡有沒有這個 store 送出的。
   - `onOpen`：每個小工具一次，在它的 open 訊框從即時連線到達時執行，不論聊天裡是否已經有它的一列。

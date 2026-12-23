@@ -167,6 +167,8 @@ def recorded_channel_message(channel: str, row: dict[str, Any]) -> dict[str, Any
     return {
         "message_id": "",
         "sender_id": None,
+        "reply_to": None,
+        "quote": None,
         **row,
         "channel": channel,
         "timestamp": datetime.fromtimestamp(ts).isoformat() if ts else "",
@@ -182,10 +184,7 @@ def _channel_message_to_dict(m: Any) -> dict[str, Any]:
     is passed through verbatim (string or list-of-parts).
     """
     return {
-        "message_id": m.message_id,
-        "sender": m.sender,
-        "sender_id": m.sender_id,
-        "content": m.content,
+        **m.fields(),
         "channel": m.channel,
         "timestamp": m.timestamp.isoformat(),
         "ts": m.timestamp.timestamp(),

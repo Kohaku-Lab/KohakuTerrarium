@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url"
 
 const LIBRARY = fileURLToPath(new URL("../node_modules/element-plus/es/", import.meta.url))
 const WHOLE = new Set(["element-plus", "element-plus/es"])
-const BACK = "/src/nav/dialogBack.js"
+const BACK = "/src/platform/navigation/dialogBack.js"
 const CLOSED_BY_BACK = new Set(["ElDialog", "ElDrawer"])
 
 const posix = (id) => id.replaceAll("\\", "/")
@@ -53,7 +53,7 @@ export function styleImports(names) {
 /** The import that lets Back close the dialogs and drawers among `names`, for the file `id`. */
 export function backImport(names, id = "") {
   const needed = names.some((name) => CLOSED_BY_BACK.has(name)) && !posix(id).endsWith(BACK)
-  return needed ? 'import "@/nav/dialogBack";' : ""
+  return needed ? 'import "@/platform/navigation/dialogBack";' : ""
 }
 
 /** The names a file imports from the library, whatever it calls them. */

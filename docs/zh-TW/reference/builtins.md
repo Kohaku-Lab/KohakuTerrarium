@@ -262,7 +262,7 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
   `start` 讓它回來；`kill` 停止卡住的生物，並標示為已終止。
   參數：`creature_id`（必填）、`action`（必填：`pause`、`resume`、`stop`、
   `start` 或 `kill`）。
-- **`group_channel`**：建立、變更或刪除頻道，加入或離開頻道。
+- **`group_channel`**：建立、變更或刪除頻道，加入或離開頻道，讀取較早的訊息。
   參數：`action`（必填：`create`、`update`、`delete`、`wire` 或 `unwire`）、
   `channel`（必填）、`description`、`closed`、`creature_id`、`creature_ids`、
   `direction`（`send`、`listen` 或 `both`）。

@@ -141,10 +141,9 @@ async def channel_history(
         messages = []
     events = [
         {
+            **message,
             "type": "channel_message",
             "channel": channel,
-            "sender": message.get("sender", ""),
-            "content": message.get("content", ""),
             "ts": message.get("timestamp", message.get("ts", 0)),
         }
         for message in messages

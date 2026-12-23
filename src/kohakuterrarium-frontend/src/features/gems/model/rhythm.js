@@ -1,6 +1,6 @@
 /** What a rhythm costs a day in US dollars, from the price of the model and guessed amounts of tokens. */
 
-import { priceFor } from "@/components/session-v2/model/settings/settingsModel"
+import { priceFor } from "@/features/session/model/settings/settingsModel"
 
 /**
  * Guesses in tokens, not measured: what a wake reads anew at its start, its calls,

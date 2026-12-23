@@ -41,6 +41,21 @@ def test_list_and_errors(server, capsys):
     assert json.loads(capsys.readouterr().out) == []
 
 
+def test_without_a_folder_it_is_said_to_see_the_whole_kt(server, capsys, tmp_path):
+    asked, answers = server
+    answers["/api/gems"] = (200, WHOLE)
+    assert _run("new", "Ruby") == 0
+    assert not asked[-1][2].get("looks_after")
+    answers["/api/gems/ruby"] = (200, WHOLE)
+    assert _run("show", "ruby") == 0
+    assert "looks_after: (the whole KT alike)" in capsys.readouterr().out
+    named = {**WHOLE, "looks_after": [str(tmp_path)]}
+    answers["/api/gems/ruby"] = (200, named)
+    assert _run("show", "ruby") == 0
+    out = capsys.readouterr().out
+    assert f"looks_after: {tmp_path}" in out and "whole KT" not in out
+
+
 def test_new_set_and_work(server, capsys, tmp_path, monkeypatch):
     asked, answers = server
     monkeypatch.chdir(tmp_path)

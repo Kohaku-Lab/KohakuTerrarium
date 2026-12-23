@@ -260,7 +260,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
   `start` 让它回来；`kill` 停止卡住的生物，并标示为已终止。
   参数：`creature_id`（必填）、`action`（必填：`pause`、`resume`、`stop`、
   `start` 或 `kill`）。
-- **`group_channel`**：建立、变更或删除频道，加入或离开频道。
+- **`group_channel`**：建立、变更或删除频道，加入或离开频道，读取较早的消息。
   参数：`action`（必填：`create`、`update`、`delete`、`wire` 或 `unwire`）、
   `channel`（必填）、`description`、`closed`、`creature_id`、`creature_ids`、
   `direction`（`send`、`listen` 或 `both`）。

@@ -177,7 +177,7 @@ The full conventions live in **[CLAUDE.md](CLAUDE.md)**. Read it before submitti
 
 ### Frontend
 
-The Vue 3 frontend lives in [`src/kohakuterrarium-frontend/`](src/kohakuterrarium-frontend/). It is JavaScript only, **no TypeScript**. Run `npm run format:check` and `npm run build` before pushing.
+The Vue 3 frontend lives in [`src/kohakuterrarium-frontend/`](src/kohakuterrarium-frontend/). It is JavaScript only, **no TypeScript**. Run `npm run format:check` and `npm run build` before pushing. Its [README](src/kohakuterrarium-frontend/README.md) says where a new file goes.
 
 ### Architecture rules
 

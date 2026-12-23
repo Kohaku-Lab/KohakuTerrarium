@@ -908,6 +908,21 @@ class TestTheLastMetadata:
         assert await ask("new", "w1") == {}
         assert await ask("old", "w2") is await ask("unknown", "w1") is None
 
+    @pytest.mark.parametrize("kind", ["meta", "event", "ends", "withdraw", "artifacts"])
+    async def test_nothing_opens_a_copy_that_is_being_deleted(
+        self, mirror, tmp_path, kind
+    ):
+        await mirror._dispatch(_message("event", _event("old", "a")))
+        path, body = tmp_path / "old.kohakutr", _event("old", "a")
+        body |= {"meta": {"title": "x"}, "names": ["a"], "files": []}
+        mirror.drop(["old"])
+        await mirror._dispatch(_message(kind, body))
+        assert "old" not in mirror._stores and path.exists()
+        # The deletion failed: the worker is answered again.
+        mirror.take_again(["old"])
+        answer = await mirror._dispatch(_message("ends", body))
+        assert answer["ends"]["a"][0] == 1
+
 
 class TestSessionIdsFromWorkers:
     """A session id names a file in the mirror folder and never one elsewhere."""

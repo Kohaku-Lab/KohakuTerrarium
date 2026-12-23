@@ -15,7 +15,7 @@ Publishes onto a named group channel.
 | --- | --- | --- | --- |
 | channel | string | yes | Channel you are allowed to send on |
 | message | string | yes | Body to send |
-| reply_to | string | no | Id of the message this answers |
+| reply_to | string | no | Id of the message this answers, as shown in its tag; the start of that message goes along |
 | metadata | object | no | Extra data sent along with the message |
 
 ## Behavior
