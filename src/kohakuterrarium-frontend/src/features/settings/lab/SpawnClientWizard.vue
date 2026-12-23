@@ -31,6 +31,7 @@
       </div>
 
       <p class="text-[11px] text-warm-400">{{ t("cluster.wizard.runHint") }}</p>
+      <p class="text-[11px] text-warm-400">{{ t("cluster.wizard.atLogin") }}</p>
     </div>
 
     <template #footer>

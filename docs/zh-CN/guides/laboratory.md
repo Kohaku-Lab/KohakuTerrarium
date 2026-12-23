@@ -120,6 +120,37 @@ KohakuTerrarium on the host"。所以更新时先更新主机。`GET
 /api/lab/status` 会给出主机和每个已连接工作节点的 `lab_version` 与
 `kt_version`。
 
+## 登录时启动工作节点
+
+在 Windows 和 macOS 上，工作节点可以在你每次登录那台电脑时自己启动。把它的
+命令再运行一次，最后加上 `--at-login on`；设置已经保存在文件夹里时，只要指明
+文件夹：
+
+```bash
+kt lab-client --host ws://192.168.1.10:8100 --token <token> --name gpu1 \
+  --home-dir ~/.kohakuterrarium-workers/gpu1 --at-login on
+
+kt lab-client --home-dir ~/.kohakuterrarium-workers/gpu1 --at-login       # 开着还是关着？
+kt lab-client --home-dir ~/.kohakuterrarium-workers/gpu1 --at-login off
+```
+
+- 需要登录：电脑重启后，在你登录之前工作节点不会在线。没有打开之前它是关着的，
+  也不需要管理员权限。
+- 地址、token 和名称保存在该文件夹的 `client.yaml`。系统的启动项和命令行里都
+  没有 token。在 macOS 上只有你能读这个文件；在 Windows 上它的访问权限和所在
+  文件夹相同。
+- 每个文件夹有自己的启动项，所以同一台电脑的多个工作节点都能启动。`off` 只移除
+  该文件夹的启动项。运行中的工作节点会继续到你注销；`--at-login` 会显示结束它的
+  命令。
+- 它不开窗口，输出写到文件夹里的 `at-login/worker.log`。失败或被主机拒绝时，
+  5 秒后重新启动，之后每次等待加倍，最长 10 分钟。
+- 更新 KohakuTerrarium 不影响它。当初安装用的 Python 不见时，`--at-login` 会说
+  这个启动项指向不存在的东西；再运行 `--at-login on` 就会重新设好。
+
+Windows 把启动项保存在你用户的 `Run` 注册表项，也可以在“启动应用”列表里关掉它；
+macOS 保存在 `~/Library/LaunchAgents`。Linux 上由 [systemd unit](deployment-systemd.md)
+随电脑启动工作节点。
+
 ## 机器之间的加密
 
 主机的端口本身没有加密。两台电脑之间用 `ws://` 时，中间网络上的其他

@@ -1212,6 +1212,8 @@ export default {
   "cluster.wizard.copyFailed": "剪貼簿無法使用 — 請手動複製指令。",
   "cluster.wizard.runHint":
     "在工作節點上執行此指令。工作節點會保留自己的 ~/.kohakuterrarium，並在準備好時連線。",
+  "cluster.wizard.atLogin":
+    "想讓這個工作節點在你登入那台電腦時自己啟動，就把同一個指令再執行一次，最後加上 --at-login on（Windows、macOS）。Linux 請用 kt service install --client。",
 
   // ── Codex 登入模態 ───────────────────────────────────────────────
   "codexLogin.title": "登入 Codex",

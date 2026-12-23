@@ -1212,6 +1212,8 @@ export default {
   "cluster.wizard.copyFailed": "剪贴板不可用 — 请手动复制命令。",
   "cluster.wizard.runHint":
     "在 worker 上运行此命令。worker 保留自己的 ~/.kohakuterrarium 并在就绪时连接。",
+  "cluster.wizard.atLogin":
+    "想让这个 worker 在你登录那台电脑时自己启动，就把同一条命令再运行一次，最后加上 --at-login on（Windows、macOS）。Linux 请用 kt service install --client。",
 
   // ── Codex 登录模态 ───────────────────────────────────────────────
   "codexLogin.title": "登录 Codex",
