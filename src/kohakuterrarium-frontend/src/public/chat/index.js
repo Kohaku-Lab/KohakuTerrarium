@@ -19,6 +19,8 @@ export {
 export { default as ConversationMessage } from "../../components/chat/shared/ConversationMessage.js"
 // Shared message row with injected platform actions and site context.
 export { default as MessageRow } from "../../components/chat/shared/MessageRow.vue"
+// One message or event that waits for its turn.
+export { default as WaitingEventRow } from "../../components/chat/shared/WaitingEventRow.vue"
 // The production command-result leaf is reused verbatim by the Dashboard and
 // the VS Code webview through this package boundary; it keeps importing the
 // host i18n seam so each build graph supplies the real dictionary provider.
