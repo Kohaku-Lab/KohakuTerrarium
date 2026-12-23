@@ -25,6 +25,8 @@ import { bringCode, waitForAnswer } from "@/utils/hosts/pairPage"
 import { useI18n } from "@/utils/i18n"
 
 /** Asks for the code that the server at `url` shows, then waits until this page is allowed there. A `code` that is already known is brought at once. */
+const SETTLE_MS = 4000
+
 const props = defineProps({
   url: { type: String, required: true },
   code: { type: String, default: "" },
@@ -53,7 +55,12 @@ async function send() {
     number.value = started.number
     const answer = await waitForAnswer(props.url, started.ticket, () => left)
     if (!answer) return
-    if (answer.state === "allowed" && answer.key) return emit("allowed", answer.key)
+    if (answer.state === "allowed" && answer.key) {
+      emit("allowed", answer.key)
+      // Whoever holds this field takes it away once the key works.
+      await new Promise((done) => setTimeout(done, SETTLE_MS))
+      if (left) return
+    }
     text.value = number.value = ""
     error.value = t(answer.state === "refused" ? "hosts.page.refused" : "hosts.page.over")
   } catch {

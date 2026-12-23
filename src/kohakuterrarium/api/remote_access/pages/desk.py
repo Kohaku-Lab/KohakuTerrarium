@@ -13,11 +13,15 @@ from kohakuterrarium.api.remote_access.pairing.desk import (
     PairingDesk,
     PairingRequest,
 )
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 # Without signs that are easily taken for one another.
 _SIGNS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 _CODE_CHARS = 8
 _MAX_WEBSITES = 1000
+_MAX_NAME = 253
 
 
 def shown(code: str) -> str:
@@ -47,6 +51,7 @@ class PageDesk(PairingDesk):
         if len(self._wrong) >= _MAX_WEBSITES:
             self._wrong.clear()
         self._wrong[page] += 1
+        logger.warning("A website brought a wrong code", website=page[:_MAX_NAME])
 
 
 __all__ = ["PageDesk", "shown"]

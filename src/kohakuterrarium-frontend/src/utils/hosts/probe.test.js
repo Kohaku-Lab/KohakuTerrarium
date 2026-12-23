@@ -88,3 +88,12 @@ it("findHost goes on to the next address until a KT server answers", async () =>
   })
   expect((await findHost(["http://a", "http://none"], {})).status).toBe("unreachable")
 })
+
+it("tells a server that does not know this website, and sends it only the key of the page", async () => {
+  const pages = { key: "k" }
+  expect(await probe({ pages })).toMatchObject({ status: "page", wrong: false })
+  const old = await probe({ pages }, { pageKey: "old", token: "t", userToken: "b" })
+  expect(old).toMatchObject({ status: "page", wrong: true })
+  expect(old.fetch.mock.calls.map((call) => call[1].headers)).toEqual([{ "X-KT-Page-Key": "old" }])
+  expect((await probe({ pages }, { pageKey: "k" })).status).toBe("ok")
+})

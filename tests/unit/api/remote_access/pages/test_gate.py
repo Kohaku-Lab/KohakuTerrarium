@@ -88,10 +88,15 @@ def _pair(client, origin=PAGE, name="Chrome/1 Windows") -> dict[str, str]:
 def test_a_foreign_page_reads_changes_and_starts_nothing(make, origin):
     page = {"Origin": origin}
     with make() as client:
-        for method, path, body in REQUESTS:
-            assert _refused(client.request(method, path, headers=page, **body)), path
-        assert _socket_refused(client, page)
-        assert _socket_refused(client, page, TERMINAL)
+        let_in = [
+            f"{method} {path}"
+            for method, path, body in REQUESTS
+            if not _refused(client.request(method, path, headers=page, **body))
+        ]
+        for path in (CHANGES, TERMINAL):
+            if not _socket_refused(client, page, path):
+                let_in.append(path)
+        assert let_in == []
         assert client.get("/healthz", headers=page).status_code == 200
 
 
@@ -238,6 +243,11 @@ def test_with_a_login_or_own_protection_no_page_needs_a_code(make, cfg):
         app.state.auth_config = AuthConfig(refuse_public_without_login=False)
         asked = client.post(f"{BASE}/pages/code", json={})
         assert asked.json()["detail"]["error"] == "not_needed"
+
+
+def test_accounts_that_nobody_has_to_use_are_no_login(make):
+    with make(AuthConfig(multi_user="optional")) as client:
+        assert _refused(client.get("/api/settings/keys", headers=PAGE))
 
 
 def test_the_last_refused_website_is_counted_without_a_question(make):

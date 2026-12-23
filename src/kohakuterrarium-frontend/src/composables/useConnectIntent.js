@@ -74,6 +74,9 @@ function _initialize() {
   })
 }
 
+/** Take the link out of the address before the router remembers it. */
+export const takeConnectLink = _initialize
+
 export function useConnectIntent() {
   _initialize()
   function consume() {

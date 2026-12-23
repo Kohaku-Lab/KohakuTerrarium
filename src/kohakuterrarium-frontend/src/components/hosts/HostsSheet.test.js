@@ -69,6 +69,41 @@ describe("the list", () => {
   })
 })
 
+describe("a server that does not know this website", () => {
+  const pages = () => ({ code: "ABCDEFGH", key: "k", answer: "allowed" })
+
+  it("takes the code of its link, and saves the key with the server", async () => {
+    stubServers({ [FAR]: { name: "studio", pages: pages() } })
+    const uri = `ktconnect://10.0.0.2:8001?scheme=http&code=ABCDEFGH`
+    window.location.hash = `#connect=${encodeURIComponent(uri)}`
+    await open()
+    await vi.waitFor(() => expect(at("host-save")).not.toBeNull())
+    expect(window.location.hash).toBe("")
+    expect(input("host-name").value).toBe("studio")
+    await submit("host-save")
+    const [saved] = useHostsStore().hosts
+    expect(saved).toMatchObject({ url: FAR, pageKey: "k", token: "" })
+  })
+
+  it("asks again in its own page after it forgot the key, and is told when it is removed", async () => {
+    const fetch = stubServers({ [FAR]: { pages: pages() } })
+    const hosts = useHostsStore()
+    const id = hosts.addHost({ name: "Far", url: FAR, pageKey: "old" })
+    await open()
+    await vi.waitFor(() => expect(at(`host-${id}`).textContent).toContain("Does not know"))
+    at(`host-${id}`).querySelector("[data-test=host-edit]").click()
+    await flushPromises()
+    await enter("page-code", "ABCDEFGH")
+    await submit("page-code")
+    await vi.waitFor(() => expect(hosts.hosts[0].pageKey).toBe("k"))
+    await click("host-remove")
+    await click("host-remove-yes")
+    const left = fetch.mock.calls.find(([url]) => url.endsWith("/self/leave"))
+    expect(left[0]).toBe(`${FAR}/api/remote-access/self/leave`)
+    expect(left[1].headers["X-KT-Page-Key"]).toBe("k")
+  })
+})
+
 describe("adding", () => {
   it("asks for token, login and name in turn, and saves nothing before the end", async () => {
     stubServers({ [FAR]: { token: "t", accounts: "required", name: "studio", users: { b: ANN } } })

@@ -24,8 +24,9 @@ PAGE_KEY_HEADER = "x-kt-page-key"
 # Sets the place of a page apart from the places of devices, which are addresses too.
 _PLACE = "page:"
 _MAX_NAME = 253
-# Pages that show the refusals are told again about the same website after this long.
+# Pages that show the refusals are told about the same website, and about any, this often.
 _SAME_SECONDS = 60
+_ANY_SECONDS = 1
 
 
 def website_of(device: Device) -> str | None:
@@ -94,12 +95,13 @@ class ForeignPages:
     def note_refused(self, website: str) -> None:
         """Count a refused request of the website that was refused last."""
         name, now = website[:_MAX_NAME], time.time()
+        wait = _SAME_SECONDS
         if self._refused is None or self._refused["name"] != name:
             self._refused = {"name": name, "count": 0}
-            self._told_at = 0.0
+            wait = _ANY_SECONDS
         self._refused = {**self._refused, "count": self._refused["count"] + 1}
         self._refused["at"] = now
-        if now - self._told_at >= _SAME_SECONDS:
+        if now - self._told_at >= wait:
             self._told_at = now
             self._changed()
 

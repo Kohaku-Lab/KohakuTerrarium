@@ -28,7 +28,7 @@ _OPEN_PATHS = frozenset({"/healthz"})
 REFUSED = "page_not_allowed"
 _OTHER_WAYS = (
     "Setting a host token or accounts there works too, and so does 'I protect it "
-    "myself' in the same place."
+    "myself' under Settings > Use from outside."
 )
 _UNKNOWN = (
     "This KohakuTerrarium does not know the website {page}: on its computer, open "
@@ -98,7 +98,6 @@ class PageGateMiddleware:
         agent = device_name(Headers(scope=request.scope).get("user-agent", ""))
         waiting = self._pages.desk.claim(code, agent, website)
         if waiting is None:
-            logger.warning("A website tried a code that is not valid", website=website)
             return JSONResponse({"error": "code_not_valid"}, 401)
         return JSONResponse({"ticket": waiting.ticket, "number": waiting.number})
 

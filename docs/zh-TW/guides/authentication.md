@@ -94,6 +94,23 @@ systemd ``LoadCredential=`` 指令傳遞，它們永遠不會出現在
 refuse_public_without_login = false
 ```
 
+### 其他網站的網頁
+
+你電腦上的瀏覽器不管顯示哪個網站，也都連得到 KT。因此在同樣的條件下，如果網頁的網址
+（``Origin`` 標頭）是公開的名稱或位址，而且不是請求所連的位址，KT 也會拒絕它的請求和
+WebSocket（403，``page_not_allowed``）；沒有網址的網頁（``Origin: null``）也一樣。沒有
+``Origin`` 的請求（程式），以及 ``localhost``、家中或 VPN 位址、``my-pc.local`` 這類名稱的
+網頁，都會得到回應。
+
+另一個 KT 的網頁用代碼放行，見
+[其他 KohakuTerrarium 的網頁](use-from-outside.md#其他-kohakuterrarium-的網頁)。之後它會在
+``X-KT-Page-Key`` 標頭中送出自己的金鑰；KT 只儲存金鑰的雜湊值。這把金鑰只對那個網站有效。
+
+如果反向代理轉送請求時改掉了瀏覽器中的 ``Host``，KT 自己的網頁看起來就像別的網站。請讓代理
+保留 ``Host``；如果代理會檢查訪客，也可以按 **我自己有擋**。
+
+### 通道後面的主機權杖
+
 ``loopback_bypass`` 也不適用於來自網際網路的請求：經由同一台機器上的通道時，一律需要主機
 權杖。
 

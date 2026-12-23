@@ -6,6 +6,7 @@ from starlette.datastructures import State
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.public_requests import PublicRequests
 from kohakuterrarium.api.remote_access.pages import desk as desk_module
+from kohakuterrarium.api.remote_access.pages import pages as pages_module
 from kohakuterrarium.api.remote_access.pages.pages import ForeignPages
 from kohakuterrarium.api.remote_access.pairing.devices import DeviceStore
 from kohakuterrarium.api.remote_access.ways.base import WayError
@@ -46,10 +47,14 @@ def test_a_wrong_address_leaves_the_shown_code_alone(pages):
     assert wrong.value.reason == "page_invalid" and pages.desk.code == code
 
 
-def test_many_refusals_of_one_website_are_told_once(pages):
+def test_many_refusals_are_told_seldom(pages, monkeypatch):
+    now = 1000.0
+    monkeypatch.setattr(pages_module.time, "time", lambda: now)
     for _ in range(50):
         pages.note_refused("https://evil.example")
+        pages.note_refused("null")
     assert len(pages.changes) == 1
+    now += 2
     pages.note_refused("https://" + "a" * 5000)
     refused = pages.status()["refused"]
     assert len(pages.changes) == 2 and refused["count"] == 1
