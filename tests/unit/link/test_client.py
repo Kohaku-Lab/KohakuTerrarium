@@ -343,6 +343,20 @@ def test_no_command_that_is_taught_has_a_bare_at_or_hash_sign():
     assert re.findall(r"(?<!['\w/])[@#]\w+", client.SKILL) == []
 
 
+def test_codex_is_told_that_its_sandbox_has_no_network(monkeypatch):
+    def refused(*args, **kwargs):
+        raise OSError("refused")
+
+    monkeypatch.setattr(client.urllib.request.OpenerDirector, "open", refused)
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    with pytest.raises(Unreachable) as plain:
+        client.post("http://127.0.0.1:1", "join", {})
+    assert "sandbox" not in str(plain.value)
+    monkeypatch.setenv("CODEX_THREAD_ID", "t")
+    with pytest.raises(Unreachable, match="outside the sandbox"):
+        client.post("http://127.0.0.1:1", "join", {})
+
+
 class TestOther:
     @pytest.fixture(autouse=True)
     def joined(self, kt, capsys):
@@ -383,6 +397,12 @@ class TestOther:
         assert kt.asked[-1] == ("send", asked)
         main(["send", "#plans", "I do", "--reply", "#1a2b3c"])
         assert "there is no message #1a2b3c" in capsys.readouterr().out
+
+    def test_a_name_in_the_quotes_that_cmd_leaves_there(self, kt):
+        kt.answers["send"] = [{"to": "#plans", "quoted": True}]
+        main(["send", "'#plans'", "'hi'", "--reply", "'#1a2b3c'"])
+        asked = {"to": "#plans", "text": "'hi'", "reply_to": "#1a2b3c"}
+        assert kt.asked[-1] == ("send", asked)
 
     def test_a_wrong_time_is_explained(self, capsys):
         with pytest.raises(SystemExit):

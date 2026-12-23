@@ -9,9 +9,12 @@ export const guestsAPI = {
   async list(sessionId) {
     return (await api.get(base(sessionId))).data
   },
-  /** `{code, guest_id, privileged, expires_at, session}`; the code is in this answer only. */
-  async invite(sessionId, { privileged = false } = {}) {
-    return (await api.post(`${base(sessionId)}/invitations`, { privileged })).data
+  /**
+   * `{code, text, guest_id, privileged, expires_at, session}`, in this answer only. `text` is
+   * for the agent; `at` is the address where it reaches the server.
+   */
+  async invite(sessionId, { privileged = false, at } = {}) {
+    return (await api.post(`${base(sessionId)}/invitations`, { privileged, at })).data
   },
   /** Take out a guest, here or away, or take back an invitation. */
   async remove(sessionId, guestId) {
@@ -19,18 +22,7 @@ export const guestsAPI = {
   },
 }
 
-const LOOPBACK = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):8001$/
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"])
 
-/**
- * The lines the user gives to the agent: `join` for a machine with KT, and
- * `fetch` + `run` for one that has only Python. `address` is where the agent
- * reaches the server; the usual local one is left out of `join`.
- */
-export function joinLines(code, address) {
-  const at = address.replace(/\/+$/, "")
-  return {
-    join: LOOPBACK.test(at) ? `kt-link join ${code}` : `kt-link join ${code} --at ${at}`,
-    fetch: `curl -fsSO ${at}/api/link/kt-link.py`,
-    run: `python kt-link.py join ${code} --at ${at}`,
-  }
-}
+/** Whether only programs on this computer reach `address`. */
+export const isLoopback = (address) => LOOPBACK.has(new URL(address).hostname)

@@ -9,9 +9,9 @@ export const symbiontsAPI = {
   async list() {
     return (await api.get("/symbionts")).data
   },
-  /** `{code, guest_id, expires_at}`; the code is in this answer only. */
-  async invite() {
-    return (await api.post("/symbionts/invitations")).data
+  /** `{code, text, guest_id, expires_at}`, as `guestsAPI.invite` gives it. */
+  async invite({ at } = {}) {
+    return (await api.post("/symbionts/invitations", { at })).data
   },
   /** End its stay, or take back an invitation. What it did stays readable. */
   async end(id) {

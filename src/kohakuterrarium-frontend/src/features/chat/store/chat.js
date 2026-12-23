@@ -4033,7 +4033,8 @@ const _chatStoreOptions = {
         if (source) {
           this.processingByTab[source] = false
           delete this._queuedFollowUpByTab[source]
-          this._failBranchOperation(source, data.content || "Branch operation failed")
+          if (this.branchOperationByTab[source])
+            this._failBranchOperation(source, data.content || "Branch operation failed")
           delete this._pendingBranchPathByTab[source]
         }
       }

@@ -530,6 +530,7 @@ export default {
   "chat.selectTab": "タブを選択...",
   "chat.sendToChannel": "{channel} チャンネルに送信...",
   "chat.messagePlaceholder": "メッセージを入力...",
+  "chat.creatureGone": "{name} はもうこのセッションにいません",
   "chat.closeTab": "{tab} タブを閉じる",
   "chat.compactContext": "コンテキストを圧縮",
   "chat.clearContext": "コンテキストを消去",

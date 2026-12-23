@@ -20,6 +20,7 @@ def kt(monkeypatch, capsys):
         ("GET", "sessions/active"): [{"session_id": "g1", "name": "ada"}],
         ("POST", "sessions/g1/guests/invitations"): {
             "code": "aa-bb",
+            "text": "Join:\n\nkt-link join aa-bb --at X\n",
             "privileged": False,
         },
         ("GET", "sessions/g1/guests"): {
@@ -34,7 +35,10 @@ def kt(monkeypatch, capsys):
             "invitations": [{"guest_id": "guest_2"}],
         },
         ("DELETE", "sessions/g1/guests/guest_1"): {"removed": "guest_1"},
-        ("POST", "symbionts/invitations"): {"code": "cc-dd"},
+        ("POST", "symbionts/invitations"): {
+            "code": "cc-dd",
+            "text": "kt-link join cc-dd\n",
+        },
         ("GET", "symbionts"): {
             "symbionts": [
                 {"id": "guest_3", "name": "codex", "left": False, "here": False},
@@ -69,26 +73,25 @@ def kt(monkeypatch, capsys):
     return run
 
 
-def test_the_line_for_the_agent_is_short_on_this_machine(kt):
+def test_the_text_for_the_agent_is_shown_as_the_server_wrote_it(kt):
     code, said = kt("invite")
     assert code == 0
-    assert "  kt-link join aa-bb\n" in said
+    assert "\n\n  Join:\n\n  kt-link join aa-bb --at X\n" in said
     assert kt.asked[-1][:4] == (
         "POST",
         "http://127.0.0.1:8001",
         "sessions/g1/guests/invitations",
-        {"privileged": False},
+        {"privileged": False, "at": "http://127.0.0.1:8001"},
     )
-    # Without KT the address cannot be guessed.
-    assert "python kt-link.py join aa-bb --at http://127.0.0.1:8001" in said
+    assert "on another machine: --at" in said
 
 
 def test_an_address_for_another_machine(kt, monkeypatch):
     monkeypatch.setenv("KT_HOST_TOKEN", "secret")
     _code, said = kt("invite", "--privileged", "--at", "http://box:9/")
-    assert "  kt-link join aa-bb --at http://box:9\n" in said
-    assert "curl -fsSO http://box:9/api/link/kt-link.py" in said
-    assert kt.asked[-1][3:] == ({"privileged": True}, {"X-KT-Host-Token": "secret"})
+    assert "on another machine" not in said
+    body = {"privileged": True, "at": "http://box:9/"}
+    assert kt.asked[-1][3:] == (body, {"X-KT-Host-Token": "secret"})
 
 
 def test_list_and_remove(kt):

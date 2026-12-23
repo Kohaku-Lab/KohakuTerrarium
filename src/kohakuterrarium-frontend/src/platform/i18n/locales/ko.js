@@ -520,6 +520,7 @@ export default {
   "chat.selectTab": "탭 선택...",
   "chat.sendToChannel": "{channel} 채널로 보내기...",
   "chat.messagePlaceholder": "메시지 입력...",
+  "chat.creatureGone": "{name}은(는) 더 이상 이 세션에 없습니다",
   "chat.closeTab": "{tab} 탭 닫기",
   "chat.compactContext": "컨텍스트 압축",
   "chat.clearContext": "컨텍스트 지우기",

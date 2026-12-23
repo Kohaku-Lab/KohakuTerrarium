@@ -10,6 +10,7 @@ let wrapper
 let chat
 let instance
 let text
+let placeholder
 
 const saved = (session, tab) => localStorage.getItem(draftKeyFor(session, tab))
 const open = async (session, tab) => {
@@ -27,7 +28,9 @@ beforeEach(() => {
   wrapper = mount(
     defineComponent({
       setup() {
-        text = useComposerSend({ chat, tabKey: computed(() => chat.activeTab), instance }).inputText
+        const composer = useComposerSend({ chat, tabKey: computed(() => chat.activeTab), instance })
+        text = composer.inputText
+        placeholder = composer.placeholder
         return () => h("div")
       },
     }),
@@ -44,6 +47,24 @@ it("keeps what was typed while the session was loading", async () => {
   expect(text.value).toBe("hello")
   await nextTick()
   expect(saved("one", "root")).toBe("hello")
+})
+
+it("says that the creature of the open conversation has left", async () => {
+  await open("one", "claude")
+  const [ada, claude] = [{ name: "ada" }, { name: "claude", guest: {} }]
+  // Not known yet is not gone.
+  instance.value = { id: "one", creatures: [ada] }
+  await nextTick()
+  expect(placeholder.value).toBe("Message ...")
+  instance.value = { id: "one", creatures: [ada, claude] }
+  await nextTick()
+  expect(placeholder.value).toBe("Message claude")
+  instance.value = { id: "one", creatures: [ada] }
+  await nextTick()
+  expect(placeholder.value).toBe("claude is no longer in this session")
+  chat.activeTab = "ada"
+  await nextTick()
+  expect(placeholder.value).toBe("Message ...")
 })
 
 it("puts it under the draft that was saved before", async () => {
