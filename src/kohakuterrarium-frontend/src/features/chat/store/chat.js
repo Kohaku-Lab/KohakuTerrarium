@@ -3135,7 +3135,8 @@ const _chatStoreOptions = {
       if (instance.has_root) {
         defaultTab = "root"
       } else if (instance.creatures && instance.creatures.length > 0) {
-        defaultTab = instance.creatures[0].name
+        const { creatures } = instance
+        defaultTab = (creatures.find((c) => c.is_privileged) || creatures[0]).name
       } else if (instance.channels && instance.channels.length > 0) {
         defaultTab = `ch:${instance.channels[0].name}`
       } else {
