@@ -58,6 +58,7 @@ from kohakuterrarium.laboratory._internal.membership import MembershipEvent
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
+from kohakuterrarium.utils import host_api
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
@@ -251,6 +252,7 @@ async def lifespan(app: FastAPI):
             WebSocketTransport(),
         )
         await host_engine.start()
+        host_api.announce(bind_port, host_api.LAB)
         # The host's Terrarium stores only cross-node channel and output-wire
         # coordination state. Creatures and Drive runtimes remain worker-local.
         coordination_engine = Terrarium(
@@ -383,6 +385,7 @@ async def lifespan(app: FastAPI):
                 logger.exception("engine.shutdown failed")
         if host_engine is not None:
             try:
+                host_api.withdraw(_parse_bind(app.state.lab_bind)[1])
                 await host_engine.stop()
             except Exception:  # pragma: no cover - defensive
                 logger.exception("host_engine.stop failed")

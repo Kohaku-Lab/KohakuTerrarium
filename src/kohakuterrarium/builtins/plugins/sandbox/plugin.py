@@ -32,7 +32,7 @@ from kohakuterrarium.modules.plugin.base import (
     PluginContext,
     PluginLockedError,
 )
-from kohakuterrarium.modules.sandbox.host_api import ports as host_api_ports
+from kohakuterrarium.utils.host_api import ports as host_api_ports
 from kohakuterrarium.modules.sandbox.inherit import child_options
 from kohakuterrarium.modules.sandbox.parse import parse_profile
 from kohakuterrarium.modules.sandbox.presets import WORKSPACE

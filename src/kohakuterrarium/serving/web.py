@@ -29,8 +29,8 @@ from kohakuterrarium.utils.logging import (
     set_level,
 )
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
-from kohakuterrarium.modules.sandbox.host_api import announce as announce_host_api
-from kohakuterrarium.modules.sandbox.host_api import withdraw as withdraw_host_api
+from kohakuterrarium.utils.host_api import announce as announce_host_api
+from kohakuterrarium.utils.host_api import withdraw as withdraw_host_api
 
 logger = get_logger(__name__)
 
