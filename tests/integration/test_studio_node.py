@@ -24,6 +24,7 @@ from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.service.node.registry import operation_names
+from kohakuterrarium.utils.file.change import text_change
 from kohakuterrarium.utils.file.look import file_key
 from tests.helpers.fake_computer import FakePlace
 from tests.helpers.node_link import node_under_test
@@ -213,6 +214,12 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     tree = await ask("files.tree", root=folder, depth=1, **closed)
     assert [entry["name"] for entry in tree["children"]] == ["a.txt2"]
     assert (await ask("files.space", path=folder, **closed))["free"] > 0
+    change = text_change(note + "2", "hi", "hello")
+    taken = {"creature_id": alice, "changes": [change], "texts": {}, **closed}
+    done = await ask("files.undo", **taken, again=False)
+    assert done["done"] == [f"{change['id']}:0"]
+    assert Path(note + "2").read_text(encoding="utf-8") == "hi"
+    assert await ask("files.undone", creature_id=alice) == done["done"]
     await ask("files.delete", path=folder, **closed)
     assert not Path(folder).exists()
     await ask("files.read", path=note, **closed)

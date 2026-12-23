@@ -669,6 +669,9 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         canvas_preview = tool_metadata.get("canvas_preview")
         if canvas_preview:
             metadata["canvas_preview"] = canvas_preview
+        # A call that failed in part has changed its file as well.
+        if change := tool_metadata.get("change"):
+            metadata["change"] = change
         session_metadata = tool_metadata.get("session_metadata")
         if isinstance(session_metadata, dict):
             metadata["tool_metadata"] = dict(session_metadata)

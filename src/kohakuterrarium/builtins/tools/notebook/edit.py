@@ -30,6 +30,7 @@ from kohakuterrarium.modules.tool.base import (
     resolve_tool_path,
 )
 from kohakuterrarium.utils.file.guard import check_read_before_write
+from kohakuterrarium.utils.file.change import text_change
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -375,9 +376,19 @@ class NotebookEditTool(BaseTool):
                 final_content,
                 file_changed=file_changed,
             )
+            metadata = (
+                {
+                    "change": await asyncio.to_thread(
+                        text_change, file_path, original, final_content
+                    )
+                }
+                if file_changed
+                else {}
+            )
             if stats.failed:
                 return ToolResult(
                     output=output,
+                    metadata=metadata,
                     error=f"notebook_edit completed with {stats.failed} failed edit(s)",
                 )
             logger.debug(
@@ -387,7 +398,7 @@ class NotebookEditTool(BaseTool):
                 edits=len(edits),
                 changed=file_changed,
             )
-            return ToolResult(output=output, exit_code=0)
+            return ToolResult(output=output, exit_code=0, metadata=metadata)
         except NotebookError as e:
             return ToolResult(error=str(e))
         except PermissionError:
