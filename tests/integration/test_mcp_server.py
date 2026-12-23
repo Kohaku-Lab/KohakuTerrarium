@@ -186,6 +186,10 @@ class TestMCPServer:
             )
             assert not started["public_ready"]
             assert first_start["run_id"] == racing["run_id"] == started["run_id"]
+            # ``start`` made the folder it ran in a workspace, once.
+            (here,) = (await call("workspaces")).structuredContent["workspaces"]
+            assert Path(here["path"]).samefile(tmp_path)
+            assert cli("workspace remove", here["workspace_id"])[0] == 0
             assert (await call("workspaces")).structuredContent["workspaces"] == []
             original = store.load()
             registered = cli("workspace add", "first", "./project")
@@ -267,7 +271,10 @@ class TestMCPServer:
             peer_workspaces = (await call("workspaces", owner=other)).structuredContent[
                 "workspaces"
             ]
-            assert [entry["workspace_id"] for entry in peer_workspaces] == ["legacy"]
+            assert {entry["workspace_id"] for entry in peer_workspaces} == {
+                "legacy",
+                here["workspace_id"],
+            }
             migrated_read = await call(
                 "read", {"workspace_id": "legacy", "path": "note.txt"}, owner=other
             )
