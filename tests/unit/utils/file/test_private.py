@@ -20,6 +20,7 @@ from kohakuterrarium.api.auth.db import connection, ensure_migrated
 from kohakuterrarium.api.routes.identity import config_files
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.llm.codex.auth import CodexTokens
+from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles import api_keys
 from kohakuterrarium.studio.identity.mcp.servers import save_servers
 from kohakuterrarium.utils.file.private import (
@@ -190,12 +191,12 @@ def test_older_auth_db_and_its_journals_become_private(config):
 
 @posix_only
 def test_another_programs_codex_file_is_left_alone(config, tmp_path, monkeypatch):
-    other = tmp_path / "codex-cli.json"
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex"))
+    login_consent.allow(login_consent.CODEX_CLI)
+    other = tmp_path / "codex" / "auth.json"
+    other.parent.mkdir()
     other.write_text('{"access_token": "a", "refresh_token": "r"}')
     other.chmod(0o644)
-    monkeypatch.setattr(
-        "kohakuterrarium.llm.codex.auth.codex_cli_token_path", lambda: other
-    )
     assert CodexTokens.load().access_token == "a"
     assert _mode(other) == 0o644
 

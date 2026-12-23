@@ -19,8 +19,11 @@ from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions import summary as _summary
-from kohakuterrarium.studio.identity.module_defaults import load_defaults
-from kohakuterrarium.studio.sessions.module_defaults import initialize_modules
+from kohakuterrarium.studio.sessions.module_defaults import (
+    initialize_modules,
+    session_defaults,
+)
+from kohakuterrarium.studio.setup.approvals import gate_defaults
 from kohakuterrarium.studio.sessions.find import (
     find_creature,  # noqa: F401 — re-export for external callers
 )
@@ -106,8 +109,12 @@ async def start_creature(
     pwd: str | None = None,
     name: str | None = None,
     on_node: str = "_host",
+    watched: bool = False,
 ) -> Session:
     """Create and start a standalone creature.  Returns a Session handle.
+
+    ``watched`` says that a person sees the session, who may be asked before
+    it changes something.
 
     ``config_path`` may be a path or a ``@pkg/...`` reference; ``config``
     is an already-loaded :class:`AgentConfig`.  Exactly one is required.
@@ -118,7 +125,7 @@ async def start_creature(
     paths; host-local files can first be copied via
     ``POST /api/nodes/{node_id}/deploy/creature``.
     """
-    defaults = load_defaults()
+    defaults = session_defaults(watched)
     # Only host-targeted paths can be validated against the host filesystem;
     # remote workers validate their own paths during creature creation.
     if on_node == "_host":
@@ -312,8 +319,11 @@ async def start_terrarium(
     name: str | None = None,
     llm: str | None = None,
     on_node: str = "_host",
+    watched: bool = False,
 ) -> Session:
     """Apply a recipe into a fresh graph; start every creature.
+
+    ``watched`` is the one of :func:`start_creature`.
 
     ``llm`` forwards to ``engine.apply_recipe`` so the
     ``TerrariumCreate.llm`` API field takes effect (previously ignored).
@@ -336,9 +346,10 @@ async def start_terrarium(
             pwd=pwd,
             llm=llm,
             on_node=on_node,
+            watched=watched,
         )
 
-    defaults = load_defaults()
+    defaults = session_defaults(watched)
     engine = _resolve_engine_for_recipe(service)
     pwd = _normalize_pwd(pwd)
     if config_path:
@@ -485,6 +496,7 @@ async def _start_remote_terrarium(
     pwd: str | None,
     llm: str | None,
     on_node: str,
+    watched: bool,
 ) -> Session:
     """Delegate remote recipe startup to its worker-specific lifecycle."""
     return await remote_terrarium.start_remote_terrarium(
@@ -494,6 +506,7 @@ async def _start_remote_terrarium(
         pwd=pwd,
         llm=llm,
         on_node=on_node,
+        watched=watched,
     )
 
 
@@ -794,8 +807,9 @@ async def add_creature(
     session_id: str,
     config: CreatureConfig,
     *,
-    is_privileged: bool = False,
+    is_privileged: bool | None = None,
     start: bool = True,
+    watched: bool = False,
 ) -> str:
     """Hot-plug a creature into an existing session.  Returns creature_id.
 
@@ -810,7 +824,8 @@ async def add_creature(
     wiring in the config raise ``InvalidRequestError``.
 
     The creature joins the session's member group, so it stays in the
-    session until removed.
+    session until removed. ``is_privileged`` None makes it privileged, as any
+    creature the user adds.
     """
     pwd = session_pwd(service, session_id)
     engine = host_engine_or_none(service)
@@ -838,6 +853,8 @@ async def add_creature(
                     await service.wire_creature(
                         session_id, creature.creature_id, channel, direction
                     )
+            if watched:
+                await initialize_modules(service, creature.creature_id, gate_defaults())
             if start:
                 await engine.start(creature.creature_id)
         except BaseException:
@@ -861,10 +878,14 @@ async def add_creature(
         on_node=meta["on_node"],
         name=config.name,
         is_privileged=is_privileged,
-        start=start,
+        start=start and not watched,
         pwd=pwd,
         enroll=True,
     )
+    if watched:
+        await initialize_modules(service, info.creature_id, gate_defaults())
+        if start:
+            await service.start_creature(info.creature_id)
     return info.creature_id
 
 
@@ -935,9 +956,16 @@ def list_creatures(service: "TerrariumService", session_id: str) -> list[dict]:
 
 
 async def remove_creature(
-    service: "TerrariumService", session_id: str, creature_id: str
+    service: "TerrariumService",
+    session_id: str,
+    creature_id: str,
+    *,
+    subtree: bool = False,
 ) -> bool:
     """Remove a creature from a running session.
+
+    The creatures it spawned stay and go to its own creator; ``subtree=True``
+    removes them as well.
 
     Lab-host path: route through ``service.remove_creature`` so the
     worker hosting the creature gets the removal RPC.  Without this
@@ -954,7 +982,7 @@ async def remove_creature(
             return False
         if creature.graph_id != session_id:
             return False
-        await engine.remove_creature(creature_id)
+        await engine.remove_creature(creature_id, subtree=subtree)
         return True
 
     # Remote removal requires tracked ownership and service routing to the worker.
@@ -965,7 +993,7 @@ async def remove_creature(
         creature = await service.get_creature_info(creature_id)
         if creature is None or creature.graph_id != session_id:
             return False
-        await service.remove_creature(creature_id)
+        await service.remove_creature(creature_id, subtree=subtree)
     except KeyError:
         return False
     return True

@@ -1,9 +1,13 @@
-"""Open, summarize, and close the active catalog workspace."""
+"""Open, summarize, and close the catalog workspace of the caller."""
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from kohakuterrarium.api.routes.catalog._deps import get_workspace, set_workspace
+from kohakuterrarium.api.routes.catalog._deps import (
+    get_workspace,
+    get_workspace_owner,
+    set_workspace,
+)
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages.locations import (
     ensure_local_project,
@@ -45,7 +49,9 @@ async def get_project() -> dict:
 
 
 @router.post("/open")
-async def open_workspace(body: OpenBody) -> dict:
+async def open_workspace(
+    body: OpenBody, owner: int | None = Depends(get_workspace_owner)
+) -> dict:
     try:
         ws = LocalWorkspace.open(_resolve_root(body.path))
     except FileNotFoundError as e:
@@ -64,11 +70,11 @@ async def open_workspace(body: OpenBody) -> dict:
                 "message": str(e),
             },
         )
-    set_workspace(ws)
+    set_workspace(ws, owner)
     return ws.summary()
 
 
 @router.post("/close", status_code=204)
-async def close_workspace() -> None:
-    set_workspace(None)
+async def close_workspace(owner: int | None = Depends(get_workspace_owner)) -> None:
+    set_workspace(None, owner)
     return None

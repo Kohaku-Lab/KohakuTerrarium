@@ -10,10 +10,12 @@ import sys
 import time
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _pkg_version
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
 
+from kohakuterrarium.api.account_folder import get_account_folder
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.utils.config_dir import config_dir
@@ -47,8 +49,12 @@ def _install_kind() -> str:
 async def server_info(
     on_node: str | None = None,
     service: Any = Depends(get_service),
+    folder: Path | None = Depends(get_account_folder),
 ) -> dict[str, str]:
     """Return server environment info (cwd, platform, etc.).
+
+    ``workdir`` is where a new session of the caller works unless another folder is
+    chosen: with accounts on their own folder, otherwise ``cwd``.
 
     With ``on_node`` set to a connected worker's name, asks that
     worker for its default working directory via the
@@ -74,10 +80,12 @@ async def server_info(
             cwd = info.get("home") or info.get("cwd") or ""
             return {
                 "cwd": cwd,
+                "workdir": cwd,
                 "platform": info.get("platform") or sys.platform,
             }
     return {
         "cwd": os.getcwd(),
+        "workdir": str(folder or os.getcwd()),
         "platform": sys.platform,
     }
 

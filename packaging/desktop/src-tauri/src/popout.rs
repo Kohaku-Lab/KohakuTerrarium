@@ -8,7 +8,7 @@ use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowB
 use url::Url;
 
 use crate::backend::Backend;
-use crate::commands::Args;
+use crate::commands::{string_arg, Args};
 use crate::navigation::is_internal;
 use crate::overlay::is_label;
 use crate::settings::ShellSettings;
@@ -16,6 +16,8 @@ use crate::smoke;
 use crate::window::{self, THEME_SYNC};
 
 pub const LABEL_PREFIX: &str = "popout-";
+/// Label and title of the Windows window that follows the pointer while a tab is dragged out.
+pub const CHIP_LABEL: &str = "kt-drag-chip";
 /// Query parameter that makes the app page show one session instead of the whole app.
 pub const POPOUT_PARAM: &str = "kt_popout";
 /// Page event that asks the main window to show the session a window was holding.
@@ -66,6 +68,15 @@ impl PopoutRegistry {
         self.remove(label);
     }
 
+    /// The label of the window showing `scope`.
+    pub fn label_of(&self, scope: &str) -> Option<String> {
+        let windows = self.0.lock().unwrap();
+        windows
+            .iter()
+            .find(|known| known.scope == scope)
+            .map(|known| known.label.clone())
+    }
+
     /// The session the window `label` shows.
     pub fn scope_of(&self, label: &str) -> Option<String> {
         let windows = self.0.lock().unwrap();
@@ -112,7 +123,8 @@ pub fn position_of(spec: &Value) -> Option<(f64, f64)> {
     Some((coordinate("x")?, coordinate("y")?))
 }
 
-/// Open the window described by `spec` (`label`, `scope`, optional `title`, `x`, `y`), or show it if open.
+/// Open the window described by `spec` (`label`, `scope`, optional `title`, `x`, `y`), or show
+/// it if open.
 pub fn open(app: &AppHandle, spec: &Value) -> bool {
     let (Some(label), Some(scope)) = (
         spec.get("label").and_then(Value::as_str),
@@ -200,6 +212,31 @@ pub async fn open_popout_window(app: AppHandle, args: Args) -> bool {
         .is_some_and(|spec| open(&app, spec))
 }
 
+/// Runs `detail` as the payload of the page event `event` in the main window.
+pub fn notify_main(app: &AppHandle, event: &str, detail: Value) {
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.eval(format!(
+            "window.dispatchEvent(new CustomEvent('{event}', {{ detail: {detail} }}))"
+        ));
+    }
+}
+
+/// Shows the main window with the session of `entry` and tells its page about it.
+pub fn hand_back(app: &AppHandle, entry: &Entry) {
+    window::focus(app);
+    notify_main(app, RETURN_EVENT, json!({ "scope": entry.scope }));
+}
+
+/// The user closed the session window `label`: one still registered hands its session back
+/// to the main window, one already taken by `popout_return` or `popout_dock` stays gone.
+pub fn close_requested(app: &AppHandle, label: &str) {
+    let Some(entry) = app.state::<PopoutRegistry>().remove(label) else {
+        return;
+    };
+    hand_back(app, &entry);
+    remember(app);
+}
+
 /// Close the calling session window; with `[true]` the main window first shows that session.
 #[tauri::command]
 pub fn popout_return(app: AppHandle, window: WebviewWindow, args: Args) -> bool {
@@ -212,14 +249,82 @@ pub fn popout_return(app: AppHandle, window: WebviewWindow, args: Args) -> bool 
         .and_then(Value::as_bool)
         .unwrap_or(false);
     let entry = app.state::<PopoutRegistry>().remove(window.label());
-    if let (true, Some(entry), Some(main)) = (show_in_main, entry, app.get_webview_window("main")) {
-        window::focus(&app);
-        let scope = serde_json::to_string(&entry.scope).unwrap_or_else(|_| "\"\"".into());
-        let _ = main.eval(format!(
-            "window.dispatchEvent(new CustomEvent('{RETURN_EVENT}', {{ detail: {{ scope: {scope} }} }}))"
-        ));
+    if let (true, Some(entry)) = (show_in_main, entry) {
+        hand_back(&app, &entry);
     }
     window.close().is_ok()
+}
+
+/// Move the session window showing `scope` (`[scope]`) back into the main window: the
+/// window closes without handing the session back.
+#[tauri::command]
+pub fn popout_dock(app: AppHandle, args: Args) -> bool {
+    let Some(scope) = string_arg(&args, 0) else {
+        return false;
+    };
+    let registry = app.state::<PopoutRegistry>();
+    let Some(label) = registry.label_of(scope) else {
+        return false;
+    };
+    registry.forget(&label);
+    remember(&app);
+    app.get_webview_window(&label)
+        .is_some_and(|window| window.close().is_ok())
+}
+
+/// Make the session window showing `scope` translucent (`[scope, true]`) or solid again.
+#[tauri::command]
+pub fn popout_ghost(app: AppHandle, args: Args) -> bool {
+    let Some(scope) = string_arg(&args, 0) else {
+        return false;
+    };
+    let ghosted = args
+        .as_ref()
+        .and_then(|values| values.get(1))
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let Some(label) = app.state::<PopoutRegistry>().label_of(scope) else {
+        return false;
+    };
+    let Some(window) = app.get_webview_window(&label) else {
+        return false;
+    };
+    ghost(&window, ghosted)
+}
+
+/// The chip spec of one `popout_chip` call: the first value of `args`, unless it is missing or
+/// null (which hides the chip).
+fn chip_spec(args: &Args) -> Option<&Value> {
+    args.as_ref()
+        .and_then(|values| values.first())
+        .filter(|value| !value.is_null())
+}
+
+/// Shows or hides the small window that follows the pointer while a tab is dragged outside:
+/// `args` is `[spec]` (`[null]` or nothing hides the chip).
+#[tauri::command]
+pub async fn popout_chip(app: AppHandle, args: Args) -> bool {
+    let spec = chip_spec(&args);
+    #[cfg(not(windows))]
+    let _ = (&app, spec);
+    #[cfg(windows)]
+    {
+        crate::popout_chip::apply(&app, spec)
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+#[cfg(windows)]
+fn ghost(window: &WebviewWindow, ghosted: bool) -> bool {
+    crate::popout_drag::set_ghost(window, ghosted)
+}
+
+#[cfg(not(windows))]
+fn ghost(_window: &WebviewWindow, _ghosted: bool) -> bool {
+    false
 }
 
 /// Marks that a session window's page could call a native command (used by the self-check).
@@ -230,6 +335,90 @@ pub fn popout_ack(window: WebviewWindow, backend: State<Backend>) -> bool {
     }
     backend.confirm_popout_ipc();
     true
+}
+
+/// The pointer position inside a window's client area in CSS pixels, or `None` outside it.
+/// `cursor` and `origin` are screen physical pixels; `size` is the client area in physical pixels.
+#[cfg(any(windows, test))]
+pub fn client_point(
+    cursor: (f64, f64),
+    origin: (i32, i32),
+    size: (u32, u32),
+    scale: f64,
+) -> Option<(f64, f64)> {
+    let (left, top) = (f64::from(origin.0), f64::from(origin.1));
+    let (width, height) = (f64::from(size.0), f64::from(size.1));
+    if scale <= 0.0
+        || cursor.0 < left
+        || cursor.1 < top
+        || cursor.0 >= left + width
+        || cursor.1 >= top + height
+    {
+        return None;
+    }
+    Some(((cursor.0 - left) / scale, (cursor.1 - top) / scale))
+}
+
+/// A window's outer position (physical pixels) and inner size (logical pixels, rounded).
+#[cfg(any(windows, test))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Frame {
+    pub position: (i32, i32),
+    pub size: (u32, u32),
+}
+
+/// A physical size converted to logical pixels, rounded; a zero or negative scale counts as 1.
+#[cfg(any(windows, test))]
+pub fn logical_size(size: (u32, u32), scale: f64) -> (u32, u32) {
+    let scale = if scale > 0.0 { scale } else { 1.0 };
+    (
+        (f64::from(size.0) / scale).round() as u32,
+        (f64::from(size.1) / scale).round() as u32,
+    )
+}
+
+/// Whether the window changed its logical size since the drag began, as a border resize does.
+#[cfg(any(windows, test))]
+pub fn resized(before: Option<Frame>, now: Option<Frame>) -> bool {
+    match (before, now) {
+        (Some(a), Some(b)) => a.size != b.size,
+        _ => false,
+    }
+}
+
+/// Where a released drag drops, if it does: the window changed place and kept its logical size
+/// (a border resize is not a drop, a double-click that maximized it is not a drag) and the
+/// pointer ended over the main window.
+#[cfg(any(windows, test))]
+pub fn release_point(
+    before: Option<Frame>,
+    after: Option<Frame>,
+    last: Option<(f64, f64)>,
+) -> Option<(f64, f64)> {
+    match (before, after) {
+        (Some(a), Some(b)) if a.position != b.position && a.size == b.size => last,
+        _ => None,
+    }
+}
+
+/// Remembers the last hover point told to the main window, so only changes are sent.
+#[cfg(any(windows, test))]
+#[derive(Default)]
+pub struct Hover {
+    last: Option<(f64, f64)>,
+}
+
+#[cfg(any(windows, test))]
+impl Hover {
+    /// The point to tell the main window now (`None` when outside it), when it changed since
+    /// the last notice.
+    pub fn notice(&mut self, point: Option<(f64, f64)>) -> Option<Option<(f64, f64)>> {
+        if point == self.last {
+            return None;
+        }
+        self.last = point;
+        Some(point)
+    }
 }
 
 #[cfg(test)]
@@ -314,9 +503,130 @@ mod tests {
     }
 
     #[test]
+    fn a_window_is_found_by_its_scope() {
+        let registry = PopoutRegistry::default();
+        registry.add(entry("popout-a", "scope-a"));
+        registry.add(entry("popout-b", "scope-b"));
+        assert_eq!(registry.label_of("scope-b").as_deref(), Some("popout-b"));
+        assert_eq!(registry.label_of("scope-x"), None);
+    }
+
+    #[test]
     fn windows_takes_file_drops_through_the_page_for_main_and_session_windows() {
         assert_eq!(page_drops("main"), cfg!(windows));
         assert_eq!(page_drops("popout-a"), cfg!(windows));
         assert!(!page_drops("overlay-a"));
+    }
+
+    #[test]
+    fn a_session_is_handed_back_only_while_its_window_is_registered() {
+        let registry = PopoutRegistry::default();
+        registry.add(entry("popout-a", "a"));
+        assert_eq!(registry.remove("popout-a"), Some(entry("popout-a", "a")));
+        assert_eq!(registry.remove("popout-a"), None);
+    }
+
+    #[test]
+    fn the_client_point_is_in_css_pixels_and_outside_the_window_is_none() {
+        let origin = (100, 50);
+        let size = (800, 600);
+        assert_eq!(
+            client_point((300.0, 250.0), origin, size, 2.0),
+            Some((100.0, 100.0))
+        );
+        assert_eq!(
+            client_point((100.0, 50.0), origin, size, 2.0),
+            Some((0.0, 0.0))
+        );
+        assert_eq!(
+            client_point((899.0, 649.0), origin, size, 1.0),
+            Some((799.0, 599.0))
+        );
+        assert_eq!(client_point((99.0, 50.0), origin, size, 1.0), None);
+        assert_eq!(client_point((100.0, 650.0), origin, size, 1.0), None);
+        assert_eq!(client_point((900.0, 50.0), origin, size, 1.0), None);
+        assert_eq!(client_point((300.0, 250.0), origin, size, 0.0), None);
+    }
+
+    fn frame(x: i32, y: i32, width: u32, height: u32) -> Frame {
+        Frame {
+            position: (x, y),
+            size: (width, height),
+        }
+    }
+
+    #[test]
+    fn a_drop_needs_a_moved_window_of_the_same_size_and_a_pointer_over_the_main_window() {
+        let start = frame(100, 100, 1000, 760);
+        let moved = frame(140, 120, 1000, 760);
+        assert_eq!(
+            release_point(Some(start), Some(moved), Some((10.0, 20.0))),
+            Some((10.0, 20.0))
+        );
+        assert_eq!(
+            release_point(Some(start), Some(start), Some((10.0, 20.0))),
+            None
+        );
+        assert_eq!(
+            release_point(
+                Some(start),
+                Some(frame(140, 120, 1200, 760)),
+                Some((10.0, 20.0))
+            ),
+            None
+        );
+        assert_eq!(release_point(Some(start), Some(moved), None), None);
+        assert_eq!(release_point(None, Some(moved), Some((10.0, 20.0))), None);
+    }
+
+    #[test]
+    fn a_scale_change_keeps_the_logical_size_and_a_real_resize_does_not() {
+        assert_eq!(logical_size((1500, 1140), 1.5), (1000, 760));
+        assert_eq!(logical_size((1000, 760), 1.0), (1000, 760));
+        assert_eq!(logical_size((1000, 760), 0.0), (1000, 760));
+        let before = Some(Frame {
+            position: (100, 100),
+            size: logical_size((1000, 760), 1.0),
+        });
+        let scaled = Some(Frame {
+            position: (140, 120),
+            size: logical_size((1500, 1140), 1.5),
+        });
+        assert!(!resized(before, scaled));
+        assert_eq!(
+            release_point(before, scaled, Some((10.0, 20.0))),
+            Some((10.0, 20.0))
+        );
+        let dragged = Some(Frame {
+            position: (140, 120),
+            size: logical_size((1800, 1140), 1.5),
+        });
+        assert!(resized(before, dragged));
+        assert_eq!(release_point(before, dragged, Some((10.0, 20.0))), None);
+        assert!(!resized(None, before));
+        assert!(!resized(before, None));
+    }
+
+    #[test]
+    fn hover_notices_follow_the_pointer_and_leave_once() {
+        let mut hover = Hover::default();
+        assert_eq!(hover.notice(Some((1.0, 2.0))), Some(Some((1.0, 2.0))));
+        assert_eq!(hover.notice(Some((1.0, 2.0))), None);
+        assert_eq!(hover.notice(Some((3.0, 4.0))), Some(Some((3.0, 4.0))));
+        assert_eq!(hover.notice(None), Some(None));
+        assert_eq!(hover.notice(None), None);
+        assert_eq!(hover.notice(Some((3.0, 4.0))), Some(Some((3.0, 4.0))));
+    }
+
+    #[test]
+    fn the_chip_spec_is_the_first_arg_unless_it_is_missing_or_null() {
+        let spec = json!({
+            "visible": true, "title": "notes", "width": 140.0, "height": 32.0,
+            "grabX": 40.0, "grabY": 12.0
+        });
+        assert_eq!(chip_spec(&Some(vec![spec.clone()])), Some(&spec));
+        assert_eq!(chip_spec(&Some(vec![Value::Null])), None);
+        assert_eq!(chip_spec(&Some(vec![])), None);
+        assert_eq!(chip_spec(&None), None);
     }
 }

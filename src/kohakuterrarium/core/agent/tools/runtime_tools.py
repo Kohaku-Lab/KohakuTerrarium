@@ -197,9 +197,9 @@ class AgentRuntimeToolsMixin:
 
     def _on_bg_complete(self, event: TriggerEvent) -> None:
         """Handle background tool/sub-agent completion."""
+        job_id = getattr(event, "job_id", "")
         if not self._running:
             return
-        job_id = getattr(event, "job_id", "")
         self._end_call(job_id, event)
         is_subagent = job_id.startswith("agent_")
         context = event.context or {}

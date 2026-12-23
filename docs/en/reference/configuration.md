@@ -70,6 +70,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `plugins` | list | `[]` | no | Plugins. See [Plugins](#plugins). |
 | `no_inherit` | list[str] | `[]` | no | Keys that replace (not merge) base values. E.g. `[tools, subagents]`. |
 | `memory` | dict | `{}` | no | `memory.embedding.{provider,model}`. See [Memory](#memory). |
+| `spawn` | dict | `{}` | no | How far the creatures this one spawns may grow: `generations`, `total`. See [Spawn limits](#spawn-limits). |
 | `output_wiring` | list | `[]` | no | Per-creature automatic round-output routing. See [Output wiring](#output-wiring). |
 | `skills` | list[str] | `[]` | no | Package-skill opt-in list. Package skills default disabled unless named here; `"*"` enables all discovered package skills. |
 | `skill_index_budget_bytes` | int | `4096` | no | Byte budget for the auto-invoke procedural-skill index in the system prompt. |
@@ -475,6 +476,7 @@ tools:
 | `tools` | list[str] | `[]` | Tools this sub-agent is allowed to use. |
 | `can_modify` | bool | `false` | Whether the sub-agent can perform mutating operations. |
 | `interactive` | bool | `false` | No effect. An older config with `true` loads with a warning, and the sub-agent runs as a normal one. |
+| `output_to`, `output_module` | str | — | No effect. An older config that sets them loads with a warning; the result goes to the parent. |
 | Additional inline fields | varies | varies | YAML fields such as `model`, `timeout`, `max_turns`, `plugins`, and `notify_controller_on_background_complete` are collected into `SubAgentConfigItem.options` by the loader. Put them directly on the entry, not under a nested YAML `options:` block. |
 
 Shorthand: a bare string is treated as a builtin sub-agent name:
@@ -508,7 +510,7 @@ The inspection presets `explore`, `critic`, and `fork` use only `read`, `glob`,
 without an explicit entry unless `fork_enabled: false`; it captures the parent's
 effective context and defaults to `model: inherit` with an isolated provider.
 `explore` and `critic` still start with fresh task contexts. Service presets
-(`response`, `summarize`, `memory_read`, `memory_write`) retain
+(`summarize`, `memory_read`, `memory_write`) retain
 `default_plugins: ["auto-compact"]`, `turn_budget: [40, 60]`, and
 `tool_call_budget: [75, 100]`. See the [sub-agent guide](../guides/sub-agents.md).
 
@@ -747,6 +749,24 @@ These subfolder names are conventions only. The loader resolves each
 is no auto-scan of `tools/` or `subagents/`, so every custom module
 must be declared in `config.yaml`.
 
+### Spawn limits
+
+```yaml
+spawn:
+  generations: 2       # default; a number from 0, or unlimited
+  total: 20            # default; a number from 0, or unlimited
+```
+
+- `generations`: how many generations may grow below a creature. For a
+  privileged creature it is what each of its children starts with; every
+  further child gets one less. At 0 a creature has no `group_add_node`.
+- `total`: how many creatures may live at the same time below this one. The
+  value of the topmost creature of a line always counts; one further down adds
+  its own limit when its config sets it.
+
+A spawned creature's config can only lower what its creator gives it. See
+[privileged node](../concepts/multi-agent/privileged-node.md#how-far-a-team-may-grow).
+
 ---
 
 ## Terrarium config (`terrarium.yaml`)
@@ -756,12 +776,14 @@ Loaded by `kohakuterrarium.terrarium.config.load_terrarium_config`.
 ```yaml
 terrarium:
   name: str
+  max_creatures: int     # default 0: no cap
   root:                  # optional: designate the privileged user-facing node
     base_config: str     # or any AgentConfig field inline
     ...
   creatures:
     - name: str
       base_config: str   # legacy alias: `config:`
+      privileged: bool   # default false
       channels:
         listen: [str]
         can_send: [str]
@@ -794,7 +816,8 @@ Terrarium field summary:
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `name` | str | (none) | Terrarium name. |
-| `root` | object | `null` | Optional inline agent config promoted to the privileged user-facing node; it receives the group tools and the standard `report_to_root` wiring. |
+| `max_creatures` | int | `0` | How many creatures the graph may hold before spawning is refused. `0`: no cap. |
+| `root` | object | `null` | Optional inline agent config promoted to the privileged user-facing node, with the standard `report_to_root` wiring. |
 | `creatures` | list | `[]` | Creatures that run inside the terrarium. |
 | `channels` | dict | `{}` | Shared channel declarations. |
 
@@ -805,6 +828,7 @@ Creature entry fields (also accepts any AgentConfig field inline, e.g.
 |---|---|---|---|
 | `name` | str | (none) | Creature name. |
 | `base_config` (or `config`) | str | (none) | Config path (agent config). |
+| `privileged` | bool | `false` | Make this member a [privileged node](../concepts/multi-agent/privileged-node.md). Without it the member manages only the creatures it spawns. |
 | `channels.listen` | list[str] | `[]` | Channels the creature consumes. |
 | `channels.can_send` | list[str] | `[]` | Channels the creature can publish to. |
 | `output_log` | bool | `false` | Capture stdout per creature. |
@@ -830,10 +854,8 @@ Auto-created channels:
 
 Root (privileged user-facing node):
 
-- Force-registered with the privileged
-  [group tools](../concepts/glossary.md#group-tools)
-  (`group_add_node`, `group_remove_node`, `group_start_node`,
-  `group_stop_node`, `group_channel`, `group_wire`, `group_status`).
+- Privileged: uses the [group tools](../concepts/glossary.md#group-tools) on
+  the whole graph.
 - Auto-listens to every creature channel; receives `report_to_root`.
 - Inheritance / merge rules are the same as for creatures.
 
@@ -1010,8 +1032,8 @@ subagent_models:
   explore: openrouter/mimo-v2.6-pro
   worker: codex/gpt-6-sol
 
-# Optional defaults for creatures spawned by group_add_node and
-# group_spawn_child. Keys are normalized @pkg/... refs; default is global.
+# Optional defaults for creatures spawned by group_add_node.
+# Keys are normalized @pkg/... refs; default is global.
 child_models:
   default: openrouter/mimo-v2.6-pro
   "@kt-biome/creatures/swe": codex/gpt-6-sol
@@ -1101,7 +1123,7 @@ to each new job, preferring its canonical profile selector and falling back to
 the raw model id.
 
 `child_models` supplies the same kind of user default for creatures spawned by
-`group_add_node` and `group_spawn_child`. It does not affect `kt run`, Studio,
+`group_add_node`. It does not affect `kt run`, Studio,
 recipes, or direct Python API calls. An explicit `llm` argument wins. A named
 `@pkg/...` entry overrides a concrete config model, while table `default` does not;
 it applies only to an absent model or `parent`, `inherit`, or `default`. The result

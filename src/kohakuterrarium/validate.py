@@ -18,7 +18,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.bootstrap.llm import _create_from_profile, coerce_llm_provider
+from kohakuterrarium.bootstrap.llm import (
+    _create_from_profile,
+    coerce_llm_provider,
+    create_llm_provider,
+)
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import Agent
@@ -26,9 +30,11 @@ from kohakuterrarium.errors import (
     ConfigError,
     ExternalBackendBindingError,
     LLMNotConfiguredError,
+    UnusableResponseError,
 )
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.external.assembly import ExternalCreature
+from kohakuterrarium.llm.base import BaseLLMProvider
 from kohakuterrarium.llm.profiles.backend_registry import (
     bound_backend,
     ensure_unbound,
@@ -168,6 +174,30 @@ def _check_native_tool_support(cfg: AgentConfig, llm_binding: Any) -> None:
         "support native tool calling. Set 'tool_format: bracket' on the "
         "controller, or bind a model that does."
     )
+
+
+async def answers(selector: str, *, timeout: float = 20.0) -> str:
+    """Send one short request to ``selector`` and return the first text it says.
+
+    The request carries no tools and is not repeated on failure; the rest of the
+    reply is not awaited.
+    """
+    provider = create_llm_provider(AgentConfig(name="_kt_answers"), selector)
+    if isinstance(provider, BaseLLMProvider):
+        provider.stop_retrying()
+    replies = provider.chat([{"role": "user", "content": "Reply with exactly: ok"}])
+
+    async def first() -> str:
+        async for piece in replies:
+            if isinstance(piece, str) and piece.strip():
+                return piece
+        raise UnusableResponseError("The model returned no text.", reason="empty")
+
+    try:
+        return await asyncio.wait_for(first(), timeout)
+    finally:
+        await replies.aclose()
+        await provider.close()
 
 
 async def ping(selector_or_provider: Any = None, *, timeout: float = 30.0) -> str:

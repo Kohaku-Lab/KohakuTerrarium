@@ -8,9 +8,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.tools.output import render_content_text
+from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.llm.message import ContentPart
+
+logger = get_logger(__name__)
 
 
 class JobType(Enum):
@@ -47,7 +50,8 @@ class JobStatus:
     preview: str = ""
     error: str | None = None
     context: dict[str, Any] = field(default_factory=dict)
-    # where the job's command writes its output while it runs
+    # where the job's command writes its output while it runs; a stopped one's stays readable
+    # there until ``JobStore`` lets go of the job
     output_file: Path | None = None
 
     @property
@@ -176,6 +180,22 @@ def running_jobs(agent: Any) -> list["JobStatus"]:
     return list(found.values())
 
 
+def _discard_output(job: JobStatus) -> None:
+    """Deletes what a stopped command had written. A finished command's file is gone already,
+    or named in its result because the result was cut."""
+    if job.state is not JobState.CANCELLED or job.output_file is None:
+        return
+    try:
+        job.output_file.unlink(missing_ok=True)
+        job.output_file = None
+    except OSError as e:
+        logger.warning(
+            "Output of a stopped command not deleted",
+            file_path=str(job.output_file),
+            error=str(e),
+        )
+
+
 class JobStore:
     """Retain active jobs and a bounded history of completed results."""
 
@@ -257,6 +277,12 @@ class JobStore:
             for job in to_remove:
                 self._statuses.pop(job.job_id, None)
                 self._results.pop(job.job_id, None)
+                _discard_output(job)
+
+    def discard_outputs(self) -> None:
+        """Deletes the output files of stopped commands, when their agent ends."""
+        for job in self._statuses.values():
+            _discard_output(job)
 
     def format_context(self, include_completed: bool = False) -> str:
         """Format all jobs for controller context."""

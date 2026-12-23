@@ -88,6 +88,7 @@ Thumbs.db
 plans/
 src/kohakuterrarium-frontend/node_modules/
 src/kohakuterrarium/web_dist/
+src/kohakuterrarium/bundled_packages/
 
 kt-biome/
 kt-template/

@@ -1,35 +1,25 @@
-"""Register communication and team tools for all creatures, the rest by privilege."""
+"""Give every creature in a graph the group tools it may use."""
 
 from typing import Any
 
-# Direct submodule imports trigger registration without cycling through package init.
+# Importing a tool module registers its tools in the catalog.
 import kohakuterrarium.terrarium.tools.channel as _channel_mod  # noqa: F401
 import kohakuterrarium.terrarium.tools.lifecycle as _lifecycle_mod  # noqa: F401
 import kohakuterrarium.terrarium.tools.send as _send_mod  # noqa: F401
+import kohakuterrarium.terrarium.tools.spawn as _spawn_mod  # noqa: F401
 import kohakuterrarium.terrarium.tools.status as _status_mod  # noqa: F401
 import kohakuterrarium.terrarium.tools.wire as _wire_mod  # noqa: F401
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
+from kohakuterrarium.terrarium.spawn.budget import may_spawn
 
-#: Communication tools that enforce authorization per call.
-ENGINE_BASIC_TOOL_NAMES: tuple[str, ...] = (
+SPAWN_TOOL_NAME = "group_add_node"
+
+#: Every group tool; each call asks ``tools/permission.py`` what it may do.
+GROUP_TOOL_NAMES: tuple[str, ...] = (
     "send_channel",
     "group_send",
-)
-
-#: Tools every creature holds to build and retire a team of its own children.
-TEAM_TOOL_NAMES: tuple[str, ...] = (
-    "group_spawn_child",
-    "group_remove_node",
-    "group_start_node",
-    "group_stop_node",
-    "group_channel",
-)
-
-#: Graph mutation tools registered on privileged creatures.
-PRIVILEGED_TOOL_NAMES: tuple[str, ...] = (
     "group_status",
-    "group_add_node",
-    "group_spawn_child",
+    SPAWN_TOOL_NAME,
     "group_remove_node",
     "group_start_node",
     "group_stop_node",
@@ -40,24 +30,43 @@ PRIVILEGED_TOOL_NAMES: tuple[str, ...] = (
     "group_wire",
 )
 
-#: Complete group tool surface for compatibility and introspection.
-GROUP_TOOL_NAMES: tuple[str, ...] = ENGINE_BASIC_TOOL_NAMES + PRIVILEGED_TOOL_NAMES
 
+def sync_group_tools(creature: Any) -> None:
+    """Register the group tools, the spawn tool only while it may spawn.
 
-def _register_named(agent: Any, names: tuple[str, ...]) -> None:
-    """Register missing tools and refresh the prompt when its surface changes.
-
-    Unsupported registries and individual registration failures are tolerated for
-    lightweight hosts; executor registration mirrors the agent registry when present.
+    A host whose registry or executor cannot take a tool keeps what it has.
     """
+    spawns = may_spawn(creature)
+    names = [name for name in GROUP_TOOL_NAMES if spawns or name != SPAWN_TOOL_NAME]
+    changed = _register_named(creature.agent, tuple(names))
+    if not spawns:
+        changed = _unregister(creature.agent, SPAWN_TOOL_NAME) or changed
+    refresh = getattr(creature.agent, "refresh_system_prompt", None)
+    if changed and callable(refresh):
+        try:
+            refresh()
+        except Exception:
+            pass
+
+
+def _unregister(agent: Any, name: str) -> bool:
+    """Take a tool off the agent's registry and executor."""
+    removed = False
+    for owner in (getattr(agent, "registry", None), getattr(agent, "executor", None)):
+        unregister = getattr(owner, "unregister_tool", None)
+        if callable(unregister):
+            removed = bool(unregister(name)) or removed
+    return removed
+
+
+def _register_named(agent: Any, names: tuple[str, ...]) -> bool:
+    """Register missing tools with the registry and executor; report any change."""
     registry = getattr(agent, "registry", None)
     executor = getattr(agent, "executor", None)
-    if registry is None:
-        return
     register = getattr(registry, "register_tool", None)
     get_tool = getattr(registry, "get_tool", None)
     if not callable(register):
-        return
+        return False
     registered_any = False
     for name in names:
         if callable(get_tool) and get_tool(name) is not None:
@@ -75,25 +84,4 @@ def _register_named(agent: Any, names: tuple[str, ...]) -> None:
                 executor.register_tool(tool)
             except Exception:
                 pass
-    if registered_any:
-        refresh = getattr(agent, "refresh_system_prompt", None)
-        if callable(refresh):
-            try:
-                refresh()
-            except Exception:
-                pass
-
-
-def force_register_basic_tools(agent: Any) -> None:
-    """Register communication and team tools on an engine-backed creature."""
-    _register_named(agent, ENGINE_BASIC_TOOL_NAMES + TEAM_TOOL_NAMES)
-
-
-def force_register_privileged_tools(agent: Any) -> None:
-    """Register graph mutation tools on a privileged creature."""
-    _register_named(agent, PRIVILEGED_TOOL_NAMES)
-
-
-def force_register_group_tools(agent: Any) -> None:
-    """Register both tool tiers for backward compatibility."""
-    _register_named(agent, GROUP_TOOL_NAMES)
+    return registered_any

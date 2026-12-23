@@ -4,9 +4,11 @@
       <div class="flex items-center gap-2 min-w-0">
         <span class="text-aquamarine-shadow dark:text-aquamarine-light text-lg leading-none">≋</span>
         <span class="text-base font-semibold font-mono text-warm-800 dark:text-warm-100 truncate">{{ channel.name }}</span>
+        <span v-if="channel.closed" class="i-carbon-locked text-sm text-warm-500 shrink-0" :title="t('graph.team.closed')" />
       </div>
       <div class="text-xs text-warm-500">{{ t("graph.channel.summary", { senders: channel.senders.length, listeners: channel.listeners.length, messages: messageCount }) }}</div>
       <div v-if="channel.description" class="text-xs text-warm-600 dark:text-warm-300">{{ channel.description }}</div>
+      <button v-if="owner" class="text-xs text-left text-warm-500 hover:underline" data-test="channel-owner" @click="view.select('creature', owner.id)">{{ t("graph.team.madeBy", { name: owner.name }) }}</button>
     </header>
 
     <div class="flex flex-wrap gap-1.5">
@@ -32,6 +34,10 @@
         <span class="font-mono text-[10px] text-aquamarine-shadow dark:text-aquamarine-light">{{ m.mode }}</span>
       </div>
       <div v-if="!members.length" class="text-xs text-warm-400">{{ t("graph.channel.noMembers") }}</div>
+      <label class="flex items-start gap-2 text-xs text-warm-600 dark:text-warm-300 cursor-pointer">
+        <input :key="nonce" type="checkbox" class="mt-0.5 accent-iolite" :checked="channel.closed" data-test="channel-closed" @change="setClosed($event.target.checked)" />
+        <span>{{ t("graph.team.closed") }}</span>
+      </label>
     </section>
 
     <section class="pt-2 border-t border-warm-200 dark:border-warm-700">
@@ -59,9 +65,11 @@ const { t } = useI18n()
 const live = useGraphLiveStore()
 const draft = ref("")
 const posting = ref(false)
+const nonce = ref(0)
 
 const last = computed(() => live.lastMessages[props.channel.id] || null)
 const messageCount = computed(() => props.channel.messageCount)
+const owner = computed(() => props.view.model.creatures.find((c) => c.id === props.channel.creatorId) || null)
 
 const members = computed(() => {
   const ids = new Set([...props.channel.senders, ...props.channel.listeners])
@@ -73,6 +81,12 @@ const members = computed(() => {
       return { ...c, mode: send && listen ? "send+listen" : send ? "send" : "listen" }
     })
 })
+
+async function setClosed(closed) {
+  await props.actions.updateChannel(props.channel, { closed })
+  // Shows the server's value again when the change was refused.
+  nonce.value += 1
+}
 
 async function post() {
   const content = draft.value.trim()

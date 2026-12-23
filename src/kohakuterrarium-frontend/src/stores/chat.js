@@ -3292,7 +3292,9 @@ const _chatStoreOptions = {
         const tabInfo = this.tabs[tab]
         const target = this._slashTargetByTab[tab]
         delete this._slashTargetByTab[tab]
-        if (runsAsCommand(slashCommand, target)) {
+        // A host page without a route for the command sends it as text, which runs it too.
+        const hasRoute = terrariumAPI.hasCommandRoute?.(slashCommand.command) ?? true
+        if (hasRoute && runsAsCommand(slashCommand, target)) {
           const result = await terrariumAPI.executeCreatureCommand(
             this._instanceGraphId || this._instanceId,
             tabInfo?.creature || tab,

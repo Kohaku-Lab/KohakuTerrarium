@@ -24,7 +24,8 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 
 class TestCreateSubAgentConfigBuiltin:
     @pytest.mark.parametrize(
-        "name", ["no_such_subagent", "worker", "plan", "research", "coordinator"]
+        "name",
+        ["no_such_subagent", "worker", "plan", "research", "coordinator", "response"],
     )
     def test_unknown_builtin_warns_and_returns_none(self, name, caplog):
         item = SubAgentConfigItem(name=name, type="builtin")
@@ -63,16 +64,14 @@ class TestCreateSubAgentConfigBuiltin:
             assert set(agent.subagent_manager.list_subagents()) == {
                 "explore",
                 "critic",
-                "response",
                 "fork",
             }
             assert set(agent.registry.list_subagents()) == {
                 "explore",
                 "critic",
-                "response",
                 "fork",
             }
-            for name in ("worker", "plan", "research", "coordinator"):
+            for name in ("worker", "plan", "research", "coordinator", "response"):
                 assert f"Skipping unavailable builtin sub-agent {name!r}" in caplog.text
             await agent.start()
             result = await agent.run("Check startup.")
@@ -87,6 +86,16 @@ class TestCreateSubAgentConfigBuiltin:
             SubAgentConfigItem(name="explore", type="builtin"), loader=None
         )
         assert caplog.text.count("'explore' sets interactive") == 1
+
+    def test_output_to_on_a_builtin_warns_once_and_loads(self, caplog):
+        item = SubAgentConfigItem(
+            name="explore", type="builtin", options={"output_to": "external"}
+        )
+        cfg = create_subagent_config(item, loader=None)
+        assert cfg == create_subagent_config(
+            SubAgentConfigItem(name="explore", type="builtin"), loader=None
+        )
+        assert caplog.text.count("'explore' sets output_to") == 1
 
     def test_known_builtin_loads(self):
         # ``explore`` is a real builtin sub-agent — it MUST resolve.
@@ -191,6 +200,25 @@ class TestCreateSubAgentConfigCustomModule:
         assert cfg is not None
         assert cfg.model == "codex/gpt-5.5"
 
+    @pytest.mark.parametrize("where", ["module", "entry"])
+    def test_older_output_to_warns_once_and_loads(self, tmp_path, caplog, where):
+        setting = ", output_to=OutputTarget.EXTERNAL" if where == "module" else ""
+        (tmp_path / "sa.py").write_text(
+            "from kohakuterrarium.modules.subagent.config import (\n"
+            "    OutputTarget,\n    SubAgentConfig,\n)\n\n"
+            f'MY_CFG = SubAgentConfig(name="my_sa", description="d"{setting})\n'
+        )
+        item = SubAgentConfigItem(
+            name="my_sa",
+            type="custom",
+            module="sa.py",
+            config_name="MY_CFG",
+            options={"output_to": "external"} if where == "entry" else {},
+        )
+        cfg = create_subagent_config(item, loader=ModuleLoader(agent_path=tmp_path))
+        assert cfg == SubAgentConfig(name="my_sa", description="d")
+        assert caplog.text.count("'my_sa' sets output_to") == 1
+
 
 # ── create_subagent_config: inline custom config from options ───
 
@@ -213,6 +241,14 @@ class TestCreateSubAgentConfigInline:
         assert cfg.system_prompt == "You are inline."
         assert cfg.max_turns == 5
         assert cfg.tools == ["read", "write"]
+
+    def test_inline_output_to_warns_once(self, caplog):
+        item = SubAgentConfigItem(
+            name="voice", type="custom", options={"output_to": "external"}
+        )
+        cfg = create_subagent_config(item, loader=None)
+        assert cfg == SubAgentConfig(name="voice", description="voice sub-agent")
+        assert caplog.text.count("'voice' sets output_to") == 1
 
     def test_inline_model_selector_threads_through(self):
         # A per-sub-agent ``model`` (config-loading folds a top-level key

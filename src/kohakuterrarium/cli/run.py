@@ -11,6 +11,7 @@ for a focused single-creature stream.
 """
 
 import asyncio
+import math
 import os
 import sys
 from pathlib import Path
@@ -45,13 +46,16 @@ from kohakuterrarium.terrarium.engine.cli.terminal_input import (
 logger = get_logger(__name__)
 
 if TYPE_CHECKING:
+    from kohakuterrarium.cli.approvals import TerminalApprovals
     from kohakuterrarium.session.store import SessionStore
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
-# Exit codes of ``kt run --task``: the turn failed, timed out, was interrupted.
+# Exit codes of ``kt run --task``: the run failed, timed out, was interrupted.
 TASK_FAILED = 1
 TASK_TIMED_OUT = 124
 TASK_INTERRUPTED = 130
+# Seconds ``kt run --task`` waits while only background jobs are running.
+TASK_BACKGROUND_WAIT = 3600.0
 
 _SESSION_DIR = Path.home() / ".kohakuterrarium" / "sessions"
 _IMPORT_SESSION_DIR = _SESSION_DIR
@@ -79,13 +83,15 @@ def run_agent_cli(
     extra_channels: list[str] | None = None,
     task: str | None = None,
     task_timeout: float | None = None,
+    task_background_wait: float = TASK_BACKGROUND_WAIT,
     task_foreground: bool = False,
 ) -> int:
     """Run a creature or recipe from the CLI through the engine.
 
-    ``task`` runs one creature on that input for a single turn and exits:
-    the reply goes to stdout, everything else to stderr, and the exit code
-    is 0, ``TASK_FAILED``, ``TASK_TIMED_OUT`` or ``TASK_INTERRUPTED``.
+    ``task`` runs one creature on that input and exits once its background
+    jobs have reported back: the reply goes to stdout, everything else to
+    stderr, and the exit code is 0, ``TASK_FAILED``, ``TASK_TIMED_OUT`` or
+    ``TASK_INTERRUPTED``.
 
     ``io_mode`` is an *override* — when given, it replaces the focus
     creature's configured input/output modules with a user-facing
@@ -114,7 +120,7 @@ def run_agent_cli(
 
         kt run general --add critic --add planner --channel reviews
 
-    Each ``--add`` spawns a non-privileged creature into the same
+    Each ``--add`` spawns a privileged creature into the same
     graph; each ``--channel`` declares a shared channel and wires
     every creature as both listener and sender.
     """
@@ -165,6 +171,7 @@ def run_agent_cli(
                 extra_channels=extra_channels or [],
                 task=task,
                 task_timeout=task_timeout,
+                task_background_wait=task_background_wait,
                 task_foreground=task_foreground,
             )
         )
@@ -191,9 +198,37 @@ def _task_refusal(task: str, path: str, io_mode: str | None) -> str:
     return ""
 
 
-async def _run_task(agent, task: str, timeout: float | None) -> int:
-    """Run ``task`` as one turn: reply on stdout, failure on stderr."""
-    result = await agent.run(task, timeout=timeout, source="task", raise_on_error=False)
+async def _run_task(
+    agent, task: str, timeout: float | None, background_wait: float
+) -> int:
+    """Run ``task`` and what its background jobs bring back: reply on stdout.
+
+    ``background_wait`` caps the wait while only background jobs are running;
+    ``0`` ends the run with the first turn, ``inf`` sets no limit.
+    """
+    unlimited = math.isinf(background_wait)
+
+    def tell_wait(jobs: list[str]) -> None:
+        limit = "" if unlimited else f" for up to {background_wait:g} s"
+        print(
+            f"Waiting{limit} for background work (--task-background-wait): "
+            + ", ".join(jobs),
+            file=sys.stderr,
+        )
+
+    if background_wait == 0:
+        result = await agent.run(
+            task, timeout=timeout, source="task", raise_on_error=False
+        )
+    else:
+        result = await agent.run_until_settled(
+            task,
+            timeout=timeout,
+            idle_timeout=None if unlimited else background_wait,
+            on_wait=tell_wait,
+            source="task",
+            raise_on_error=False,
+        )
     if result.text:
         print(result.text)
     if result.ok:
@@ -256,8 +291,10 @@ async def _run(
     extra_channels: list[str],
     task: str | None = None,
     task_timeout: float | None = None,
+    task_background_wait: float = TASK_BACKGROUND_WAIT,
     task_foreground: bool = False,
 ) -> int:
+    from kohakuterrarium.cli.approvals import TerminalApprovals
     from kohakuterrarium.session.store import SessionStore
     from kohakuterrarium.studio.identity.drive_settings import (
         settings as drive_settings,
@@ -268,6 +305,8 @@ async def _run(
     register_group_hooks()
     pwd = str(Path.cwd())
     is_recipe = _looks_like_recipe(agent_path)
+    on_screen = io_mode in ("cli", "tui", "ktui")
+    approvals = TerminalApprovals(io_mode)
 
     # Resolve node-local Drive settings once; absent or disabled settings keep
     # the engine Drive-free.
@@ -290,7 +329,7 @@ async def _run(
                 pwd=pwd,
                 llm=llm,
                 strict=False,
-                start=not talk,
+                start=not (talk or on_screen),
                 created_ids=member_ids,
             )
             focus_creature_id = _pick_focus_creature(engine, graph.graph_id)
@@ -299,8 +338,6 @@ async def _run(
                 members = [engine.get_creature(member) for member in member_ids]
                 focus = engine.get_creature(focus_creature_id)
                 let_person_talk(members, focus)
-                for member in members:
-                    await engine.start(member)
             if session is not None:
                 store = await _attach_session_store(
                     engine,
@@ -325,7 +362,7 @@ async def _run(
                 # Terminal-owning surfaces must replace CLIInput before startup;
                 # otherwise both consumers race for stdin. Configured I/O modes
                 # require the creature to start immediately.
-                start=(io_mode not in ("cli", "tui", "ktui")),
+                start=not on_screen,
                 # A task is the only input and its reply is printed once at the
                 # end: the configured input and default output stay unmounted.
                 io="headless" if task is not None else "config",
@@ -347,6 +384,11 @@ async def _run(
                     config_type="agent",
                 )
 
+        await approvals.apply_to_graph(engine, graph_id)
+        if is_recipe and (talk or on_screen):
+            for member in member_ids:
+                await engine.start(member)
+
         await _apply_cli_topology(
             engine,
             graph_id=graph_id,
@@ -354,12 +396,13 @@ async def _run(
             llm=llm,
             extra_creatures=extra_creatures,
             extra_channels=extra_channels,
+            approvals=approvals,
         )
 
         try:
             if task is not None:
                 agent = engine.get_creature(focus_creature_id).agent
-                return await _run_task(agent, task, task_timeout)
+                return await _run_task(agent, task, task_timeout, task_background_wait)
             if io_mode == "cli":
                 from kohakuterrarium.terrarium.engine.cli.rich import (
                     run_engine_with_rich_cli,
@@ -424,6 +467,7 @@ async def _apply_cli_topology(
     llm: str | None,
     extra_creatures: list[str],
     extra_channels: list[str],
+    approvals: "TerminalApprovals | None" = None,
 ) -> None:
     """Compose the on-the-fly team described by ``--add`` / ``--channel``.
 
@@ -447,12 +491,13 @@ async def _apply_cli_topology(
                 graph=graph_id,
                 pwd=pwd,
                 llm=llm,
-                is_privileged=False,
                 strict=False,
                 start=False,
             )
             if reads_terminal(added.agent.input):
                 replace_input(added.agent)
+            if approvals is not None:
+                await approvals.apply(engine, [added.creature_id])
             await engine.start(added)
         except Exception as exc:
             logger.warning(

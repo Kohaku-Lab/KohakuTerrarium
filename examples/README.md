@@ -14,7 +14,7 @@ kt run examples/agent-apps/<name>
 | discord_bot | Group chat bot | Custom Discord I/O, ephemeral, native tool calling |
 | planner_agent | Plan-execute-reflect | Scratchpad tracking, critic review |
 | monitor_agent | Trigger-driven monitoring | No user input, timer triggers |
-| conversational | Streaming ASR/TTS | Whisper input, interactive output sub-agent |
+| conversational | Streaming ASR/TTS | Whisper input, TTS output, memory |
 | rp_agent | Character roleplay | Memory-first, startup trigger |
 | compact_test | Compaction stress test | Auto-compact with small context |
 | web_tester | Browser QA | `browser` plugin limited to localhost, native tool calls |

@@ -9,6 +9,7 @@ from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.base import ToolSchema
 from kohakuterrarium.llm.grok.auth import GrokToken, GrokTokens
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
+from kohakuterrarium.llm.profiles.login_consent import unread_hint
 from kohakuterrarium.llm.recovery.errors import RetryPolicy
 from kohakuterrarium.utils.logging import get_logger
 
@@ -176,6 +177,7 @@ def _missing_login_error() -> LLMNotConfiguredError:
         "No usable Grok subscription login was found. Log in with Grok CLI "
         "or refresh the xAI login in OpenCode. KT does not fall back to "
         "XAI_API_KEY for the grok-subscription backend."
+        + unread_hint("grok-subscription")
     )
 
 

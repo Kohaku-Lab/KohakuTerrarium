@@ -9,8 +9,12 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2 import active as active_mod
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.sessions.handles import Session, SessionListing
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.testing.llm import ScriptedLLM
 
 _SENTINEL = object()
 
@@ -707,7 +711,8 @@ class TestSessionCreatureCrud:
         assert cfg.name == "alice"
         assert cfg.config_data["base_config"] == "/x"
         assert cfg.base_dir == Path("/work/team")
-        assert captured["kw"] == {"is_privileged": True}
+        # Whether it is privileged is the engine's default to choose.
+        assert captured["kw"] == {"watched": False}
 
     @pytest.mark.parametrize(
         "error, status",
@@ -731,11 +736,39 @@ class TestSessionCreatureCrud:
         )
         assert resp.status_code == status
 
+    async def test_set_the_spawn_budget(self):
+        engine = Terrarium()
+        async with engine:
+            made = await engine.add_creature(
+                AgentConfig(name="worker"),
+                creature_id="worker",
+                llm=ScriptedLLM(["ok"]),
+                io="none",
+                start=False,
+                is_privileged=False,
+            )
+            app = self._app()
+            service = LocalTerrariumService(engine)
+            app.dependency_overrides[get_service] = lambda: service
+            client = TestClient(app)
+            url = f"/active/{made.graph_id}/creatures/worker/spawn"
+            answer = client.put(url, json={"generations": 1, "total": 5})
+            assert answer.status_code == 200
+            assert answer.json() == {
+                "generations_left": 1,
+                "spawn": {"child_generations": 0, "total": 5},
+            }
+            answer = client.put(url, json={"generations": "unlimited"})
+            assert answer.json()["generations_left"] is None
+            assert client.put(url, json={}).status_code == 400
+            for bad in ({"generations": -1}, {"total": "many"}):
+                assert client.put(url, json=bad).status_code == 422
+
     def test_remove_creature_success(self, monkeypatch):
         removed = []
 
-        async def fake_remove(svc, sid, cid):
-            removed.append((sid, cid))
+        async def fake_remove(svc, sid, cid, *, subtree):
+            removed.append((sid, cid, subtree))
             return True
 
         async def resolve(svc, name_or_id, session_id=None, *, by_id=False):
@@ -745,14 +778,14 @@ class TestSessionCreatureCrud:
         monkeypatch.setattr(active_mod, "resolve_creature_id", resolve)
         client = TestClient(self._app())
         assert client.delete("/active/g1/creatures/cid-1").status_code == 200
-        resp = client.delete("/active/g1/creatures/alice")
+        resp = client.delete("/active/g1/creatures/alice?subtree=true")
         assert resp.status_code == 200
         assert resp.json() == {"status": "removed"}
         # A display name reaches the lifecycle op as the canonical id.
-        assert removed == [("g1", "cid-1"), ("g1", "cid-1")]
+        assert removed == [("g1", "cid-1", False), ("g1", "cid-1", True)]
 
     def test_remove_creature_not_removed(self, monkeypatch):
-        async def fake_remove(svc, sid, cid):
+        async def fake_remove(svc, sid, cid, *, subtree):
             return False
 
         async def resolve(svc, name_or_id, session_id=None, *, by_id=False):
@@ -765,7 +798,7 @@ class TestSessionCreatureCrud:
         assert resp.status_code == 404
 
     def test_remove_creature_key_error(self, monkeypatch):
-        async def boom(svc, sid, cid):
+        async def boom(svc, sid, cid, *, subtree):
             raise KeyError("no")
 
         async def resolve(svc, name_or_id, session_id=None, *, by_id=False):

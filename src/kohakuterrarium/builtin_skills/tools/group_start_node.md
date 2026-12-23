@@ -1,13 +1,13 @@
 ---
 name: group_start_node
-description: 'Start a stopped member of your group. Use it to bring a stopped member back to work. Not for adding a new one - use group_spawn_child.'
+description: 'Start a stopped member of your team. Use it to put it back to work.'
 category: builtin
 tags: [group]
 ---
 
 # group_start_node
 
-Starts a member that is registered but not running.
+Starts a creature that is in the graph but not running.
 
 ## Arguments
 
@@ -17,4 +17,4 @@ Starts a member that is registered but not running.
 
 ## Behavior
 
-- Starting an already-running member is a no-op.
+- An already running member is refused.

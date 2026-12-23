@@ -15,8 +15,8 @@ from kohakuterrarium.modules.subagent.manager import SubAgentManager
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 
-REMOVED = ("worker", "plan", "research", "coordinator")
-SERVICES = {"response", "summarize", "memory_read", "memory_write"}
+REMOVED = ("worker", "plan", "research", "coordinator", "response")
+SERVICES = {"summarize", "memory_read", "memory_write"}
 
 
 def test_catalog_contains_only_inspection_and_service_presets():

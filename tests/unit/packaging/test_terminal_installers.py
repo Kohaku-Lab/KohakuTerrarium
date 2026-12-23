@@ -1,5 +1,6 @@
 """The one-line installers, run against an archive made here and served from disk."""
 
+import contextlib
 import hashlib
 import io
 import os
@@ -12,6 +13,11 @@ import zipfile
 from pathlib import Path
 
 import pytest
+
+from kohakuterrarium.cli.shell_path import PATH_MARK, remove_from_path
+
+if sys.platform != "win32":
+    import pty
 
 ROOT = Path(__file__).resolve().parents[3]
 INSTALL_SH = ROOT / "packaging" / "terminal" / "install.sh"
@@ -61,23 +67,40 @@ class TestInstallSh:
             )
             return digest
 
+        def environment(env):
+            return {
+                "PATH": f"{commands}:{os.environ['PATH']}",
+                "HOME": str(home),
+                "SHELL": "/bin/bash",
+                **env,
+            }
+
         def run(**env):
             return subprocess.run(
                 ["sh", str(INSTALL_SH), "--base", release.as_uri()],
-                env={
-                    "PATH": f"{commands}:{os.environ['PATH']}",
-                    "HOME": str(home),
-                    "SHELL": "/bin/bash",
-                    **env,
-                },
+                env=environment(env),
                 capture_output=True,
                 text=True,
+                start_new_session=True,
             )
+
+        def in_terminal(typed, **env):
+            """Pipe the script to ``sh`` in a terminal, as ``curl | sh`` does."""
+            pid, terminal = pty.fork()
+            if pid == 0:
+                script = f"cat {INSTALL_SH} | sh -s -- --base {release.as_uri()}"
+                os.execvpe("sh", ["sh", "-c", script], environment(env))
+            os.write(terminal, typed.encode())
+            with contextlib.suppress(OSError):
+                while os.read(terminal, 4096):
+                    pass
+            return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
 
         command("uname", 'case "$1" in -s) echo Linux ;; -m) echo x86_64 ;; esac')
         command("getconf", 'echo "glibc 2.39"')
         publish("one")
         run.home, run.command, run.publish = home, command, publish
+        run.in_terminal = in_terminal
         return run
 
     def test_a_second_run_downloads_only_a_new_runtime(self, machine):
@@ -107,21 +130,65 @@ class TestInstallSh:
         assert sorted(p.name for p in terminal.parent.iterdir()) == ["terminal"]
 
     @pytest.mark.parametrize(
-        ("shell", "line"),
+        ("shell", "name"),
         [
-            ("/bin/bash", ">> ~/.bashrc"),
-            ("/usr/bin/zsh", ">> ~/.zshrc"),
-            ("/usr/bin/fish", "fish_add_path ~/.local/bin"),
-            ("/bin/dash", ">> ~/.profile"),
+            ("/bin/bash", ".bashrc"),
+            ("/usr/bin/zsh", ".zshrc"),
+            ("/usr/bin/fish", ".config/fish/conf.d/kohakuterrarium.fish"),
+            ("/bin/dash", ".profile"),
         ],
     )
-    def test_the_last_lines_start_it_without_a_path_entry(self, machine, shell, line):
+    def test_one_line_puts_the_commands_on_path_and_can_be_taken_back(
+        self, machine, monkeypatch, shell, name
+    ):
+        for variable in ("ZDOTDIR", "XDG_CONFIG_HOME"):
+            monkeypatch.delenv(variable, raising=False)
+        file = machine.home / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("alias x=y")
         out = machine(SHELL=shell).stdout
-        assert f"    {machine.home}/.local/bin/kt-ui\n" in out
-        assert out.rstrip().endswith(line)
+        assert out.rstrip().endswith(f"Start with:  {machine.home}/.local/bin/kt-ui")
+        assert str(file) in out
         assert "wrote kt\n" in out and "advice" not in out
+        machine(SHELL=shell)
+        added = [row for row in file.read_text().splitlines() if PATH_MARK in row]
+        assert len(added) == 1 and "$HOME/.local/bin" in added[0]
         if "fish" not in shell:
-            assert """echo 'export PATH="$HOME/.local/bin:$PATH"'""" in out
+            check = f'. {file}; printf %s "$PATH"'
+            path = subprocess.run(
+                ["sh", "-c", check],
+                env={"HOME": str(machine.home), "PATH": "/bin"},
+                capture_output=True,
+                text=True,
+            ).stdout
+            assert path == f"{machine.home}/.local/bin:/bin"
+        assert remove_from_path(machine.home) == [file]
+        assert file.read_text().rstrip("\n") == "alias x=y"
+
+    def test_the_start_file_is_left_alone_on_request(self, machine):
+        out = machine(KT_NO_MODIFY_PATH="1").stdout
+        assert not (machine.home / ".bashrc").exists()
+        assert f"add this line to {machine.home}/.bashrc:" in out
+        assert PATH_MARK in out
+
+    @pytest.mark.parametrize("answer", ["0", "1"])
+    def test_in_a_terminal_the_setup_opens_and_its_end_is_no_failure(
+        self, machine, answer
+    ):
+        ran = machine.home / "setup.log"
+        kt = machine.home / ".local" / "bin" / "kt"
+        kt.parent.mkdir(parents=True)
+        kt.write_text(
+            f'#!/bin/sh\nread typed\necho "$* $typed [${{PYTHONPATH:-}}]" > {ran}\n'
+            f"exit {answer}\n"
+        )
+        kt.chmod(0o755)
+        assert machine().returncode == 0
+        assert not ran.exists()
+        assert machine.in_terminal("hello\n", KT_NO_SETUP="1") == 0
+        assert not ran.exists()
+        assert machine.in_terminal("hello\n") == 0
+        assert ran.read_text() == "setup --if-needed hello []\n"
 
     def test_the_last_line_is_short_when_the_folder_is_on_path(self, machine):
         path = f"{machine.home}/../commands:{os.environ['PATH']}"

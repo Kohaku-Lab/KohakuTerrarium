@@ -62,9 +62,6 @@ sink 可以不只一個。生物可以同時輸出到 stdout、串流到 TTS、�
 
 ## 因此你可以做什麼
 
-- **安靜的控制器，串流的子代理。** 把子代理標記為 `output_to: external`，
-  它的文字會直接串流給使用者，而父控制器則維持內部運作。使用者會看到一段
-  由專家型子代理組成的連貫回覆。
 - **依用途分流 sink。** 把給使用者看的回答送到 stdout，把除錯筆記送到
   寫檔的 `logs` named output，把最終產物送到 Discord webhook。
 - **後處理文字。** 設定 `controller_direct: false`，再加上一個自訂輸出，
@@ -81,7 +78,6 @@ sink 可以不只一個。生物可以同時輸出到 stdout、串流到 TTS、�
 
 ## 另見
 
-- [子代理](sub-agent.md)：`output_to: external` 會直接經過 router 串流。
 - [控制器](controller.md)：真正餵資料給 router 的地方。
 - [reference/builtins.md：Outputs](../../reference/builtins.md)：內建列表。
 - [guides/custom-modules.md](../../guides/custom-modules.md)：如何撰寫你自己的模組。

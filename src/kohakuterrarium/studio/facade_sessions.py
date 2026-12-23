@@ -54,6 +54,7 @@ class _SessionsNS:
         llm: str | None = None,
         name: str | None = None,
         on_node: str = "_host",
+        watched: bool = False,
     ) -> _session_handles.Session:
         return await _session_lifecycle.start_creature(
             self._studio._service,
@@ -62,6 +63,7 @@ class _SessionsNS:
             llm=llm,
             name=name,
             on_node=on_node,
+            watched=watched,
         )
 
     async def start_terrarium(
@@ -72,6 +74,7 @@ class _SessionsNS:
         llm: str | None = None,
         name: str | None = None,
         on_node: str = "_host",
+        watched: bool = False,
     ) -> _session_handles.Session:
         return await _session_lifecycle.start_terrarium(
             self._studio._service,
@@ -80,6 +83,7 @@ class _SessionsNS:
             llm=llm,
             name=name,
             on_node=on_node,
+            watched=watched,
         )
 
     def list(self) -> "list[_session_handles.SessionListing]":
@@ -112,9 +116,30 @@ class _SessionsNS:
     def list_creatures(self, session_id: str) -> "list[dict]":
         return _session_lifecycle.list_creatures(self._studio._service, session_id)
 
-    async def remove_creature(self, session_id: str, creature_id: str) -> bool:
+    async def remove_creature(
+        self, session_id: str, creature_id: str, *, subtree: bool = False
+    ) -> bool:
         return await _session_lifecycle.remove_creature(
-            self._studio._service, session_id, creature_id
+            self._studio._service, session_id, creature_id, subtree=subtree
+        )
+
+    async def set_spawn_budget(self, creature_id: str, **limits: int | str) -> None:
+        await self._studio._service.set_spawn_budget(creature_id, **limits)
+
+    async def update_channel(
+        self,
+        session_id: str,
+        name: str,
+        *,
+        description: str | None = None,
+        closed: bool | None = None,
+    ) -> dict[str, Any]:
+        return await _session_topology.update_channel(
+            self._studio._service,
+            session_id,
+            name,
+            description=description,
+            closed=closed,
         )
 
     async def add_channel(
