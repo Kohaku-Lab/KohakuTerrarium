@@ -12,6 +12,7 @@ from kohakuterrarium.laboratory.file_transfer import (
     FileTransferSourceError,
     stream_write_path,
 )
+from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.limited import addressed, require_limits_known
 
@@ -44,7 +45,7 @@ async def push_and_resume_member(
         mirror.hand_over(saved_id, on_node, by=request)
 
     resume_token = uuid4().hex
-    rel = f"resume/{resume_token}-{path.name}"
+    rel = staged_path(resume_token, path.name)
     worker_path = ""
     transferred = False
     resumed_sid = ""

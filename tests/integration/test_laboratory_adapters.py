@@ -43,7 +43,7 @@ from kohakuterrarium.api.deps import (
     get_service_factory,
     resolve_request_session_dir,
 )
-from kohakuterrarium.api.routes.persistence import summary_edit
+from kohakuterrarium.api.routes.persistence import open_sessions, summary_edit
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.api.routes.sessions_v2.creatures import chat
@@ -604,6 +604,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
     app.dependency_overrides[get_service_factory] = lambda: lambda: service
     app.dependency_overrides[resolve_request_session_dir] = lambda: sessions
     app.include_router(persistence_resume.router, prefix="/sessions")
+    app.include_router(open_sessions.router, prefix="/sessions")
     app.include_router(summary_edit.router, prefix="/sessions")
     app.include_router(active.router, prefix="/active")
     app.include_router(chat.router, prefix="/active")
@@ -789,6 +790,14 @@ class TestWorkerSessionResume:
                 graph_id = moved.json()["session"]["session_id"]
                 rows = (await http.get("/active")).json()
                 assert [r["name"] for r in rows] == ["Meeting notes"]
+                graphs = (await service.runtime_graph_snapshot())["graphs"]
+                assert [g["session_name"] for g in graphs] == [sid]
+                opened = (await http.get("/sessions/open")).json()
+                [live] = [row for row in opened if row["is_live"]]
+                assert (live["saved_name"], live["config_name"]) == (
+                    sid,
+                    "Meeting notes",
+                )
                 shown = [
                     lifecycle.get_session(service, graph_id).creatures,
                     lifecycle.list_creatures(service, graph_id),
