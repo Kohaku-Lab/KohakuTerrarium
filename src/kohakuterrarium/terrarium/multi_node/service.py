@@ -51,6 +51,10 @@ from kohakuterrarium.terrarium.events import (
     EngineEvent,
     EventFilter,
 )
+from kohakuterrarium.terrarium.multi_node.channel_edits import (
+    remove_channel as _cluster_remove_channel,
+    update_channel as _cluster_update_channel,
+)
 from kohakuterrarium.terrarium.multi_node.channels import (
     channel_history as _cluster_channel_history,
     cluster_members_for as _cluster_members_for_fn,
@@ -507,14 +511,12 @@ class MultiNodeTerrariumService(
         description: str | None = None,
         closed: bool | None = None,
     ) -> ChannelInfo:
-        node_id = await self._resolve_graph_home(graph_id)
-        return await self.service_for(node_id).update_channel(
-            graph_id, name, description=description, closed=closed
+        return await _cluster_update_channel(
+            self, graph_id, name, description=description, closed=closed
         )
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta:
-        node_id = await self._resolve_graph_home(graph_id)
-        return await self.service_for(node_id).remove_channel(graph_id, name)
+        return await _cluster_remove_channel(self, graph_id, name)
 
     async def channel_history(
         self,
