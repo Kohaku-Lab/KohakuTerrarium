@@ -7,6 +7,8 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 NAMESPACE = "terrarium.broadcast"
+# The questions of the machines to the host about their teams.
+GROUP_NAMESPACE = "terrarium.group"
 REQUEST_SECONDS = 30.0
 
 
@@ -73,4 +75,4 @@ class SubscribesOthers:
             )
 
 
-__all__ = ["NAMESPACE", "REQUEST_SECONDS", "SubscribesOthers"]
+__all__ = ["GROUP_NAMESPACE", "NAMESPACE", "REQUEST_SECONDS", "SubscribesOthers"]
