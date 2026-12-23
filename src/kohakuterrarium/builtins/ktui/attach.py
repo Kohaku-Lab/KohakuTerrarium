@@ -18,6 +18,7 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.builtins.ktui.format import size_text
 from kohakuterrarium.llm.media.preparation import shrink_image
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.utils.logging import get_logger
@@ -88,14 +89,9 @@ def path_suggestions(root: Path, query: str) -> list[dict]:
 
 def _size(path: Path) -> str:
     try:
-        n = path.stat().st_size
+        return size_text(path.stat().st_size)
     except OSError:
         return ""
-    for unit in ("B", "KB", "MB"):
-        if n < 1024:
-            return f"{n:.0f} {unit}"
-        n /= 1024
-    return f"{n:.1f} GB"
 
 
 def mentioned_files(text: str, root: Path) -> list[Path]:

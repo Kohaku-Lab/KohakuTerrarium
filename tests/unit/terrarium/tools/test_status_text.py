@@ -234,6 +234,7 @@ def test_the_machines_of_a_group_come_with_the_time_they_left():
                 {"machine": "box4", "away_since": 0.0},
                 {"machine": "box5", "silent": True},
                 {"machine": "box6"},
+                {"machine": "box6"},
             ]
         )
     )

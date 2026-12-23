@@ -336,6 +336,8 @@ session = await studio.persistence.resume("alice")
 deleted_paths = studio.persistence.delete("alice")
 ```
 
+加上 `artifacts=True` 时，图片、视频和其他文件也会删除，除非另一个已保存的会话可能还要显示它们；`describe_deletion("alice")` 会告诉你有多少。
+
 查看器辅助方法构建 Web 会话查看器用的载荷：
 
 ```python

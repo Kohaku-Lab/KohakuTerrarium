@@ -108,12 +108,22 @@ describe("requests that may outlast one response", () => {
       { status: 202, data: { status: "running", operation: "op9", phase: "starting" } },
       { status: 200, data: { status: "deleted" } },
     ])
-    const result = sessionAPI.delete("s1")
+    const result = sessionAPI.delete("s1", { artifacts: true })
     await vi.advanceTimersByTimeAsync(OPERATION_POLL_MS)
     await result
     expect(requests).toEqual([
-      { method: "delete", url: "/api/sessions/s1", params: { wait: false }, timeout: 0 },
-      { method: "delete", url: "/api/sessions/s1", params: { operation: "op9" }, timeout: 30000 },
+      {
+        method: "delete",
+        url: "/api/sessions/s1",
+        params: { artifacts: true, wait: false },
+        timeout: 0,
+      },
+      {
+        method: "delete",
+        url: "/api/sessions/s1",
+        params: { artifacts: true, operation: "op9" },
+        timeout: 30000,
+      },
     ])
   })
 

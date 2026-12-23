@@ -93,9 +93,8 @@ export default {
   "sessions.daysAgo": ({ count }) => `vor ${count} T.`,
   "sessions.resumed": "Sitzung fortgesetzt: {name}",
   "sessions.resumeFailed": "Fortsetzen fehlgeschlagen: {message}",
-  "sessions.deleteConfirm":
-    'Sitzungsdaten für "{name}" löschen? Erzeugte Dateien bleiben erhalten.',
-  "sessions.deleted": "Sitzung gelöscht; erzeugte Dateien bleiben erhalten",
+  "sessions.deleteConfirm": 'Sitzung "{name}" löschen?',
+  "sessions.deleted": "Sitzung gelöscht",
   "sessions.deleteFailed": "Löschen fehlgeschlagen: {message}",
   "sessions.buildEmbeddings": "Embeddings erstellen",
   "sessions.rebuildEmbeddings": "Embeddings neu erstellen",

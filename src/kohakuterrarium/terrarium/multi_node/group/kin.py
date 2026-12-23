@@ -6,11 +6,11 @@ each machine which of its creatures have a creator or children elsewhere.
 
 import asyncio
 from collections.abc import Iterable, Mapping
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
-from kohakuterrarium.terrarium.multi_node.group.node import KIN
+from kohakuterrarium.terrarium.multi_node.group.node import CHANGE, KIN
 from kohakuterrarium.terrarium.multi_node.record import Link
 from kohakuterrarium.terrarium.multi_node.replication import (
     drop_cluster_link,
@@ -43,6 +43,11 @@ class KinAcrossMachines:
         # Without a machine that may hold what it was told in an earlier connection.
         self._told: dict[str, KinOnMachine] = {}
         self._telling: asyncio.Task[None] | None = None
+        # The creatures that were counted last, by machine.
+        self._counted: dict[str, list["CreatureInfo"]] = {}
+        # Removed creature -> who has its children now.
+        self._heirs: dict[str, str | None] = {}
+        self._orphans: list[Orphan] = []
 
     def forget(self, node: str) -> None:
         """A machine that left is told anew when it is back."""
@@ -53,10 +58,17 @@ class KinAcrossMachines:
         there, away = self._there(), self._away()
         if len(there) + len(away) < 2 and not self._told:
             return
-        links, self._now = find_kin(there | away)
+        self._counted = self._with_awaited(there | away)
+        links, self._now = find_kin(self._counted)
         self._follow_links(links, there)
-        if self._untold() and (self._telling is None or self._telling.done()):
+        self._orphans = find_orphans(there, self._counted, self._heirs)
+        behind = self._untold() or self._orphans
+        if behind and (self._telling is None or self._telling.done()):
             self._telling = asyncio.create_task(self._tell())
+
+    def removed(self, ids: Iterable[str], heir: str | None) -> None:
+        """A creature is gone; children that cannot be reached now follow later."""
+        self._heirs |= dict.fromkeys(ids, heir)
 
     async def settled(self) -> None:
         """Return once the machines were told what is known now."""
@@ -95,14 +107,34 @@ class KinAcrossMachines:
             if node not in self._service._remotes
         }
 
+    def _with_awaited(
+        self, known: dict[str, list["CreatureInfo"]]
+    ) -> dict[str, list["CreatureInfo"]]:
+        """Add those that ended with their machine's process and can be resumed."""
+        record = self._service._record
+        running = {one.creature_id for listed in known.values() for one in listed}
+        everyone = {node: list(listed) for node, listed in known.items()}
+        for node, graph in record.awaited:
+            if record.is_elsewhere(graph, node):
+                continue
+            everyone.setdefault(node, []).extend(
+                one
+                for one in self._counted.get(node, ())
+                if one.graph_id == graph and one.creature_id not in running
+            )
+        return everyone
+
     def _follow_links(self, links: set[Link], listed: Mapping[str, Any]) -> None:
         """Record new links; one is dropped only when both machines show it is gone.
 
         One in the host's record waits for a machine, or for a session to be resumed.
         """
-        service, waiting = self._service, self._service._record.links
+        service, record = self._service, self._service._record
+        waiting = record.links
         for link in links:
-            connected = all(node in listed for node, _graph in link)
+            connected = all(
+                end[0] in listed and end not in record.awaited for end in link
+            )
             new = link not in self._links or link not in service._cluster_links
             if connected and new and link not in waiting:
                 record_cluster_link(service, link)
@@ -124,9 +156,22 @@ class KinAcrossMachines:
         ]
 
     async def _tell(self) -> None:
-        """Tell every machine what changed; one that fails is told after the next list."""
+        """Hand over orphans and tell every machine what changed.
+
+        What fails is done after the next list.
+        """
         failed: set[str] = set()
-        while waiting := [node for node in self._untold() if node not in failed]:
+        tried: set[str] = set()
+        while True:
+            if orphans := [one for one in self._orphans if one.child not in tried]:
+                tried |= {one.child for one in orphans}
+                for one in orphans:
+                    await self._hand_over(one)
+                await self._service.list_creatures()
+                continue
+            waiting = [node for node in self._untold() if node not in failed]
+            if not waiting:
+                return
             node, service = waiting[0], self._service
             kin = self._now[node]
             call = service.node_call(KIN, {"kin": kin}, node=node, timeout=TELL_SECONDS)
@@ -139,6 +184,49 @@ class KinAcrossMachines:
                 failed.add(node)
                 continue
             self._told[node] = kin
+
+    async def _hand_over(self, orphan: "Orphan") -> None:
+        """Have the machine of a child give it to the heir of its creator."""
+        node, service = orphan.machine, self._service
+        args = {"creature_id": orphan.child, "parent_id": orphan.heir}
+        body = {"change": "adopt", "args": args}
+        call = service.node_call(CHANGE, body, node=node, timeout=TELL_SECONDS)
+        try:
+            await while_heard(service._host, node, call)
+        except Exception as exc:  # noqa: BLE001 - it is tried after the next list
+            logger.info("child not handed over", child=orphan.child, error=str(exc))
+
+
+class Orphan(NamedTuple):
+    """A creature whose creator was removed while its machine was out of reach."""
+
+    machine: str
+    child: str
+    heir: str | None
+
+
+def find_orphans(
+    there: Mapping[str, Iterable["CreatureInfo"]],
+    known: Mapping[str, Iterable["CreatureInfo"]],
+    heirs: Mapping[str, str | None],
+) -> list[Orphan]:
+    """The creatures in ``there`` whose creator is gone, with who has them now."""
+    alive = {
+        one_id
+        for listed in known.values()
+        for one in listed
+        for one_id in (one.creature_id, *one.former_ids)
+    }
+    found = []
+    for node, listed in there.items():
+        for one in listed:
+            above, passed = one.parent_creature_id, set()
+            while above in heirs and above not in alive and above not in passed:
+                passed.add(above)
+                above = heirs[above]
+            if passed:
+                found.append(Orphan(node, one.creature_id, above))
+    return found
 
 
 def find_kin(
@@ -168,4 +256,4 @@ def _entry(on_machine: KinOnMachine, creature_id: str, machine: str) -> dict[str
     return entry
 
 
-__all__ = ["KinAcrossMachines", "find_kin"]
+__all__ = ["KinAcrossMachines", "Orphan", "find_kin", "find_orphans"]
