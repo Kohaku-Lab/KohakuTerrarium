@@ -23,32 +23,42 @@ export function useModelPresets() {
   )
 
   let loadVersion = 0
+  let latest = null
   let disposed = false
   onScopeDispose(() => {
     disposed = true
     loadVersion++
   }, true)
-  async function load() {
-    if (disposed) return
-    const version = ++loadVersion
+  /** Read the list; done when the newest reading is, also when that began later. */
+  function load() {
+    if (!disposed) latest = read(++loadVersion)
+    return latest
+  }
+
+  async function read(version) {
     try {
       const data = await configAPI.getModels()
-      if (version !== loadVersion) return
+      if (version !== loadVersion) return disposed ? undefined : latest
       if (!Array.isArray(data)) throw new Error(t("discovery.failed"))
       presets.value = data
       const match =
         selectedKey.value && presets.value.find((p) => presetKey(p) === selectedKey.value)
-      if (match) editing.value = match
+      if (match) show(match)
     } catch (err) {
-      if (version === loadVersion)
-        ElMessage.error(err?.response?.data?.detail || err?.message || t("discovery.failed"))
+      if (version !== loadVersion) return disposed ? undefined : latest
+      ElMessage.error(err?.response?.data?.detail || err?.message || t("discovery.failed"))
     }
+  }
+
+  /** Put a saved preset into the editor. */
+  function show(preset) {
+    editing.value = preset
+    mode.value = preset.source === "user" ? "edit" : "view"
   }
 
   function select(preset) {
     selectedKey.value = presetKey(preset)
-    editing.value = preset
-    mode.value = preset.source === "user" ? "edit" : "view"
+    show(preset)
     open.value = true
   }
 
