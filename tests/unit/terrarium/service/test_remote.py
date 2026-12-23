@@ -350,6 +350,21 @@ class TestLifecycle:
     async def test_remove_creature_returns_none(self):
         svc = _make_service({"remove_creature": {}})
         assert await svc.remove_creature("cid") is None
+        await svc.remove_creature("cid", subtree=True)
+        assert [body for _, _, body in svc._sender.calls] == [
+            {"creature_id": "cid"},
+            {"creature_id": "cid", "subtree": True},
+        ]
+
+    async def test_set_spawn_budget(self):
+        svc = _make_service({"set_spawn_budget": {}})
+        await svc.set_spawn_budget("cid", generations="unlimited", total=4)
+        _, typ, body = svc._sender.calls[-1]
+        assert typ == "set_spawn_budget"
+        assert body == {
+            "creature_id": "cid",
+            "limits": {"generations": "unlimited", "total": 4},
+        }
 
     async def test_start_stop_creature(self):
         svc = _make_service({"start_creature": {}, "stop_creature": {}})
@@ -727,6 +742,20 @@ class TestChannels:
         _, typ, body = svc._sender.calls[-1]
         assert typ == "add_channel"
         assert body == {"graph_id": "g", "name": "ch", "description": "d"}
+
+    async def test_update_channel(self):
+        channel = {"name": "ch", "description": "d", "creator": "a", "closed": True}
+        svc = _make_service({"update_channel": {"channel": channel}})
+        out = await svc.update_channel("g", "ch", closed=True)
+        assert out == ChannelInfo("ch", "d", creator="a", closed=True)
+        _, typ, body = svc._sender.calls[-1]
+        assert typ == "update_channel"
+        assert body == {
+            "graph_id": "g",
+            "name": "ch",
+            "description": None,
+            "closed": True,
+        }
 
     async def test_remove_channel(self):
         svc = _make_service(

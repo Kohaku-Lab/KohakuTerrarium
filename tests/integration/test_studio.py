@@ -1501,6 +1501,9 @@ class TestStudioIntegration:
                 "name": "ops",
                 "type": "broadcast",
                 "description": "ops channel",
+                "scope": "shared",
+                "creator": None,
+                "closed": False,
             }
             from kohakuterrarium.studio.sessions import topology as _topology
 

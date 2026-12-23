@@ -142,6 +142,35 @@ class TestRenameChannel:
             await engine.shutdown()
 
 
+class TestUpdateChannel:
+    async def test_only_the_given_fields_change(self):
+        engine = await TestTerrariumBuilder().with_creature("alice").build()
+        try:
+            gid = engine.get_creature("alice").graph_id
+            await engine.add_channel(gid, "work", "old", creator="alice")
+            client = TestClient(_app(engine, LocalTerrariumService(engine)))
+            url = f"/topology/{gid}/channels"
+            closed = client.patch(f"{url}/work", json={"closed": True})
+            assert closed.status_code == 200
+            assert closed.json() == {
+                "name": "work",
+                "type": "broadcast",
+                "description": "old",
+                "scope": "shared",
+                "creator": "alice",
+                "closed": True,
+            }
+            client.patch(f"{url}/work", json={"description": "new"})
+            listed = {c["name"]: c for c in client.get(url).json()}
+            assert listed["work"]["description"] == "new"
+            assert listed["work"]["closed"] is True
+            assert client.patch(f"{url}/none", json={}).status_code == 404
+            missing = client.patch("/topology/none/channels/work", json={})
+            assert missing.status_code == 404
+        finally:
+            await engine.shutdown()
+
+
 class TestListChannels:
     def test_success(self, monkeypatch):
         # ``list_channels`` is now async + service-routed.

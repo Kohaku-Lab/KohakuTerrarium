@@ -61,7 +61,14 @@ class TestAddChannel:
     async def test_basic(self):
         svc = _FakeService()
         out = await topology_mod.add_channel(svc, "g1", "ch", description="d")
-        assert out == {"name": "ch", "type": "broadcast", "description": "d"}
+        assert out == {
+            "name": "ch",
+            "type": "broadcast",
+            "description": "d",
+            "scope": "shared",
+            "creator": None,
+            "closed": False,
+        }
 
     async def test_passthrough(self):
         svc = _FakeService()

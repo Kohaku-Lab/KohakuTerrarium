@@ -114,7 +114,7 @@ def run_agent_cli(
 
         kt run general --add critic --add planner --channel reviews
 
-    Each ``--add`` spawns a non-privileged creature into the same
+    Each ``--add`` spawns a privileged creature into the same
     graph; each ``--channel`` declares a shared channel and wires
     every creature as both listener and sender.
     """
@@ -448,7 +448,6 @@ async def _apply_cli_topology(
                 graph=graph_id,
                 pwd=pwd,
                 llm=llm,
-                is_privileged=False,
                 strict=False,
                 start=False,
             )

@@ -10,7 +10,12 @@ from kohakuterrarium.api.routes.sessions_v2._helpers import (
     resolve_connect_target_id,
     resolve_creature_id,
 )
-from kohakuterrarium.api.schemas import ChannelAdd, ChannelSend, WireChannel
+from kohakuterrarium.api.schemas import (
+    ChannelAdd,
+    ChannelSend,
+    ChannelUpdate,
+    WireChannel,
+)
 from kohakuterrarium.studio.sessions import topology as topology_lib
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -149,6 +154,28 @@ async def rename_session_channel(
         return await topology_lib.rename_channel(service, session_id, channel, name)
     except ChannelRenameError as exc:
         return JSONResponse(status_code=409, content=exc.payload())
+
+
+@router.patch("/{session_id}/channels/{channel}")
+async def update_session_channel(
+    session_id: str,
+    channel: str,
+    req: ChannelUpdate,
+    service: TerrariumService = Depends(get_service),
+):
+    """Change a shared channel's description, or close or open it."""
+    if await service.get_graph(session_id) is None:
+        raise HTTPException(404, f"session {session_id!r} not found")
+    try:
+        return await topology_lib.update_channel(
+            service,
+            session_id,
+            channel,
+            description=req.description,
+            closed=req.closed,
+        )
+    except KeyError as e:
+        raise HTTPException(404, str(e))
 
 
 @router.delete("/{session_id}/channels/{channel}")

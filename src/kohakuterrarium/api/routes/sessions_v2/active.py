@@ -26,6 +26,7 @@ from kohakuterrarium.api.schemas import (
     CreatureAdd,
     RecipeApply,
     RenameRequest,
+    SpawnBudget,
     TerrariumCreate,
 )
 from kohakuterrarium.api.session_folders import get_session_owner
@@ -483,7 +484,7 @@ async def add_session_creature(
         send_channels=req.send_channels,
     )
     try:
-        cid = await lifecycle.add_creature(service, session_id, cfg, is_privileged=True)
+        cid = await lifecycle.add_creature(service, session_id, cfg)
     except NotFoundError as e:
         raise HTTPException(404, str(e))
     except (ValueError, KeyError, FileNotFoundError, TypeError, AttributeError) as e:
@@ -511,16 +512,42 @@ async def apply_session_recipe(
 @router.delete("/{session_id}/creatures/{creature_id}")
 @detachable
 async def remove_session_creature(
-    session_id: str, creature_id: str, service: TerrariumService = Depends(get_service)
+    session_id: str,
+    creature_id: str,
+    subtree: bool = False,
+    service: TerrariumService = Depends(get_service),
 ):
+    """Remove a creature, with ``subtree`` also everything spawned below it."""
     cid = await resolve_creature_id(service, creature_id, session_id, by_id=True)
     try:
-        removed = await lifecycle.remove_creature(service, session_id, cid)
+        removed = await lifecycle.remove_creature(
+            service, session_id, cid, subtree=subtree
+        )
     except KeyError as e:
         raise HTTPException(404, str(e))
     if not removed:
         raise HTTPException(404, f"creature {creature_id!r} not found in session")
     return {"status": "removed"}
+
+
+@router.put("/{session_id}/creatures/{creature_id}/spawn")
+async def set_creature_spawn_budget(
+    session_id: str,
+    creature_id: str,
+    req: SpawnBudget,
+    service: TerrariumService = Depends(get_service),
+):
+    """Change how many generations and creatures a creature may still spawn."""
+    limits = req.model_dump(exclude_none=True)
+    if not limits:
+        raise HTTPException(400, "give generations or total")
+    cid = await resolve_creature_id(service, creature_id, session_id, by_id=True)
+    try:
+        await service.set_spawn_budget(cid, **limits)
+    except KeyError as e:
+        raise HTTPException(404, str(e))
+    status = await service.creature_status(cid) or {}
+    return {key: status.get(key) for key in ("generations_left", "spawn")}
 
 
 def _session_legacy_agent_response(sess) -> dict:

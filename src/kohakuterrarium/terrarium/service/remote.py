@@ -280,7 +280,7 @@ class RemoteTerrariumService(
         *,
         graph_id: str | None = None,
         creature_id: str | None = None,
-        is_privileged: bool = False,
+        is_privileged: bool | None = None,
         parent_creature_id: str | None = None,
         start: bool = True,
         pwd: str | None = None,
@@ -325,8 +325,15 @@ class RemoteTerrariumService(
         body = _maybe_raise(await self._req("add_creature", payload))
         return unpack_creature_info(body["creature_info"])
 
-    async def remove_creature(self, creature_id: str) -> None:
-        _maybe_raise(await self._req("remove_creature", {"creature_id": creature_id}))
+    async def remove_creature(self, creature_id: str, *, subtree: bool = False) -> None:
+        payload: dict[str, Any] = {"creature_id": creature_id}
+        if subtree:
+            payload["subtree"] = True
+        _maybe_raise(await self._req("remove_creature", payload))
+
+    async def set_spawn_budget(self, creature_id: str, **limits: int | str) -> None:
+        payload = {"creature_id": creature_id, "limits": limits}
+        _maybe_raise(await self._req("set_spawn_budget", payload))
 
     async def start_creature(self, creature_id: str) -> None:
         _maybe_raise(await self._req("start_creature", {"creature_id": creature_id}))
@@ -831,6 +838,27 @@ class RemoteTerrariumService(
         raise ChannelRenameError(
             "remote_node_unsupported", "The session is owned by a remote node"
         )
+
+    async def update_channel(
+        self,
+        graph_id: str,
+        name: str,
+        *,
+        description: str | None = None,
+        closed: bool | None = None,
+    ) -> ChannelInfo:
+        body = _maybe_raise(
+            await self._req(
+                "update_channel",
+                {
+                    "graph_id": graph_id,
+                    "name": name,
+                    "description": description,
+                    "closed": closed,
+                },
+            )
+        )
+        return unpack_channel_info(body["channel"])
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta:
         body = _maybe_raise(
