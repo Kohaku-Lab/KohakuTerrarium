@@ -254,6 +254,7 @@ async def test_a_picture_is_read_with_the_path_of_its_file(engine, tmp_path):
     kept = re.search(r"\[image map\.png: (.+?)\]", lines[0])[1]
     assert Path(kept).read_bytes() == b"\x89PNG map"
     assert Path(kept).is_relative_to(tmp_path / "team.artifacts")
+    assert Path(kept).name == "map.png"
     assert lines[0].endswith(
         f"] Look: [image map.png: {kept}] [image gone.png] [image far.png] "
         f"[file plan.txt: {note}] [file no.txt]"

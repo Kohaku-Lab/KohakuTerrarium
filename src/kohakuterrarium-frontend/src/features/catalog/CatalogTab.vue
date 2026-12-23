@@ -122,6 +122,7 @@ import InstalledPackagesAccordion from "@/features/catalog/InstalledPackagesAcco
 import LibraryModules from "@/features/catalog/LibraryModules.vue"
 import SourceListSettings from "@/features/catalog/SourceListSettings.vue"
 import PackageFilesDrawer from "@/features/catalog/PackageFilesDrawer.vue"
+import { packageName } from "@/features/catalog/packageName"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
 import { packagesAPI, registryAPI } from "@/platform/api/api"
@@ -206,7 +207,7 @@ const currentList = computed(() => {
   const q = query.value.trim().toLowerCase()
   return installed.value.filter((pkg) => {
     if (!q) return true
-    return (pkg.name || "").toLowerCase().includes(q) || (pkg.description || "").toLowerCase().includes(q)
+    return (packageName(pkg, t) || "").toLowerCase().includes(q) || (pkg.description || "").toLowerCase().includes(q)
   })
 })
 

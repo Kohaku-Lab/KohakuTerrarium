@@ -9,6 +9,7 @@ The same picker as ``/model``, docked at the input with a section column:
     providers  backends: enter signs in, edits or deletes; "+ add a provider"
     your models  presets: default, edit, delete; "+ add a model"
     spawning   how many creatures may live below one: enter opens a form
+    logs       after how many days log files are deleted: enter opens a form
     mcp        MCP servers: edit, delete; "+ add an MCP server"
 
 Everything persists through the same functions as ``kt config`` and the web settings page
@@ -48,6 +49,7 @@ from kohakuterrarium.terrarium.spawn.settings import (
     load_settings,
     save_settings,
 )
+from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -77,6 +79,7 @@ class Settings:
                 "models",
                 "approvals",
                 "spawning",
+                "logs",
                 "keys",
                 "providers",
                 "your models",
@@ -96,6 +99,8 @@ class Settings:
                 return [self._approvals_item()]
             case "spawning":
                 return [_spawning_item()]
+            case "logs":
+                return [_logs_item()]
             case "keys":
                 return self._key_items()
         rows = {"providers": provider_rows, "your models": model_rows, "mcp": mcp_rows}
@@ -249,6 +254,8 @@ class Settings:
                 await self.set_approvals(rest)
             case "spawning":
                 await self.set_spawning()
+            case "logs":
+                await self.set_logs()
 
     async def set_approvals(self, choice: str) -> None:
         """Whether creatures ask before changes, in the KT that runs this session."""
@@ -281,6 +288,34 @@ class Settings:
             told = asdict(save_settings(limits))
         said = SpawnSettings(**told).in_words
         self.shell.app.notify(f"below each, by generation: {said}", "success")
+
+    async def set_logs(self) -> None:
+        """How long log files are kept, by the KT that runs this session."""
+        engine = self.shell.engine
+        remote = engine.session if getattr(engine, "keeps_running", False) else None
+        path = "/api/settings/logs"
+        if remote:
+            days = (await remote.get(path))["keep_days"]
+        else:
+            days = log_files.load_settings().keep_days
+        hint = "days after its last line; 0 keeps all"
+        field = {"name": "keep_days", "label": "Days", "value": str(days), "hint": hint}
+
+        async def save(values: dict[str, str]) -> dict[str, str]:
+            typed = values["keep_days"].strip()
+            if not typed.isdecimal():
+                return {"keep_days": "is a whole number of days, or 0"}
+            told = {"keep_days": int(typed)}
+            if remote:
+                await remote.put(path, told)
+            else:
+                log_files.save_settings(told)
+            return {}
+
+        values = await self.shell.forms.ask("Log files", [field], save)
+        if values:
+            said = _kept(int(values["keep_days"]))
+            self.shell.app.notify(f"log files: {said}", "success")
 
     async def apply(self, name: str, option: str) -> None:
         """Sets a display choice (``renderer``, ``theme``, ``verbosity``, ``links``)."""
@@ -394,6 +429,22 @@ def _spawning_item() -> dict:
         "value": "spawning:",
         "group": "spawning",
     }
+
+
+def _logs_item() -> dict:
+    return {
+        "label": "Log files",
+        "detail": _kept(log_files.load_settings().keep_days),
+        "value": "logs:",
+        "group": "logs",
+    }
+
+
+def _kept(days: int) -> str:
+    """What becomes of old log files, in words."""
+    if days == log_files.KEEP_ALL:
+        return "all are kept"
+    return f"deleted {days} {'day' if days == 1 else 'days'} after their last line"
 
 
 def _choice(label: str, name: str, options: Any, current: str, detail: str) -> dict:

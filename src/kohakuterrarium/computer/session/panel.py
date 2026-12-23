@@ -93,7 +93,7 @@ class Panel:
                 control.give_back()
             case "keep":
                 control.touch()
-            case "input" if control.holder == USER:
+            case "input" if control.holder == USER and self._session.running:
                 control.touch()
                 await self._input(message.get("step"))
 

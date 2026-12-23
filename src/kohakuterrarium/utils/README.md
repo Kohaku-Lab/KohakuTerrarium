@@ -11,6 +11,7 @@ for timeouts, retries, concurrency limiting, and thread offloading.
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `__init__.py`    | Re-exports logging and async utility functions                                                                                    |
 | `logging.py`     | `get_logger`, `set_level`, `disable_colors`: colored structured logging with ANSI codes                                           |
+| `log_files.py`  | How long log files are kept, and the daily removal of older ones in the background                                                |
 | `kt_logger.py`   | `KTLogger`: `Logger` subclass whose level methods take structured fields as keyword arguments                                     |
 | `async_utils.py` | `run_with_timeout`, `gather_with_concurrency`, `retry_async`, `collect_async_iterator`, `first_result`, `AsyncQueue`, `to_thread`, `start_in_daemon_thread` |
 | `stdin_line.py` | `next_line`: one line of stdin; a read that nobody waits for any more never holds the process, and its line goes to the next caller |
