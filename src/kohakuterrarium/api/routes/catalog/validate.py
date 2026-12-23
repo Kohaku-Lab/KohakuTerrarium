@@ -4,8 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, ValidationError
 
 from kohakuterrarium.api.routes.catalog._deps import get_workspace_to_read
+from kohakuterrarium.bootstrap.subagents import unused_settings
 from kohakuterrarium.builtins.subagent_catalog import list_builtin_subagents
 from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
+from kohakuterrarium.core.config.load import parse_subagent_config
 from kohakuterrarium.studio.editors.validators import AgentConfigIn
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 from kohakuterrarium.utils.tool_names import current_tool_name
@@ -26,7 +28,10 @@ class ValidateModuleBody(BaseModel):
 async def validate_creature(
     body: ValidateCreatureBody, ws: Workspace = Depends(get_workspace_to_read)
 ) -> dict:
-    """Run pydantic + reference validation over a creature config."""
+    """Run pydantic + reference validation over a creature config.
+
+    ``warnings`` name settings that change nothing; they do not make it invalid.
+    """
     errors: list[dict] = []
 
     # Reference checks rely on the normalized schema model.
@@ -41,7 +46,7 @@ async def validate_creature(
                     "message": err["msg"],
                 }
             )
-        return {"ok": False, "errors": errors}
+        return {"ok": False, "errors": errors, "warnings": []}
 
     builtin_tools = set(list_builtin_tools())
     builtin_subagents = set(list_builtin_subagents())
@@ -91,7 +96,18 @@ async def validate_creature(
                 }
             )
 
-    return {"ok": not errors, "errors": errors}
+    warnings = [
+        {
+            "code": "unused_setting",
+            "field": f"subagents[{i}]",
+            "value": item.name,
+            "message": note,
+        }
+        for i, entry in enumerate(body.config.get("subagents") or [])
+        for item in [parse_subagent_config(entry)]
+        for note in unused_settings(item)
+    ]
+    return {"ok": not errors, "errors": errors, "warnings": warnings}
 
 
 @router.post("/module")

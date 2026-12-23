@@ -65,6 +65,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
   const saving = ref(false)
   const error = ref(null)
   const validationErrors = ref([])
+  const validationWarnings = ref([])
 
   const saved = ref(null)
   const draft = ref(null)
@@ -165,6 +166,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     loading.value = true
     error.value = null
     validationErrors.value = []
+    validationWarnings.value = []
     try {
       const data = await creatureAPI.load(creatureName)
       saved.value = data
@@ -189,6 +191,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     name.value = ""
     error.value = null
     validationErrors.value = []
+    validationWarnings.value = []
   }
 
   /**
@@ -382,8 +385,10 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     saving.value = true
     error.value = null
     validationErrors.value = []
+    validationWarnings.value = []
     try {
       const res = await validateAPI.creature(draft.value.config)
+      validationWarnings.value = res?.warnings || []
       if (!res?.ok) {
         validationErrors.value = res?.errors || []
         return { ok: false, errors: validationErrors.value }
@@ -409,6 +414,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     draft.value = cloneJSON(saved.value)
     clearLocalDraft()
     validationErrors.value = []
+    validationWarnings.value = []
   }
 
   return {
@@ -418,6 +424,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     saving,
     error,
     validationErrors,
+    validationWarnings,
     saved,
     draft,
     // derived

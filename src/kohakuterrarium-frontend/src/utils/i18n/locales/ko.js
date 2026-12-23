@@ -1252,6 +1252,7 @@ export default {
   "studio.creature.detail.remove": "제거",
   "studio.creature.detail.wired": "연결됨",
 
+  "studio.creature.validation.warnings": ({ count }) => `효과가 없는 설정 ${count}개`,
   "studio.creature.validation.title": ({ count }) =>
     `${count}개의 검증 오류 — 저장하기 전에 수정하세요`,
 

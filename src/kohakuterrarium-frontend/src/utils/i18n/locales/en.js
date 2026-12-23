@@ -1005,6 +1005,8 @@ export default {
   "studio.creature.detail.remove": "Remove",
   "studio.creature.detail.wired": "wired",
 
+  "studio.creature.validation.warnings": ({ count }) =>
+    `${count} setting${count === 1 ? "" : "s"} without effect`,
   "studio.creature.validation.title": ({ count }) =>
     `${count} validation ${count === 1 ? "error" : "errors"} — fix before saving`,
 

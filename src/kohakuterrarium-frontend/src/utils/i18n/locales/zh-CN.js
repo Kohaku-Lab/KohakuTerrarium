@@ -1005,6 +1005,7 @@ export default {
   "studio.creature.detail.remove": "移除",
   "studio.creature.detail.wired": "已接入",
 
+  "studio.creature.validation.warnings": ({ count }) => `${count} 项设置没有作用`,
   "studio.creature.validation.title": ({ count }) => `${count} 项验证错误——请在保存前修正`,
 
   "studio.creature.confirm.unsavedLeave": "有尚未保存的更改。要不保存就离开吗？",

@@ -11,6 +11,8 @@ from kohakuterrarium.api.routes.catalog import (
     skills as skills_mod,
     validate as validate_mod,
 )
+from kohakuterrarium.bootstrap.subagents import unused_settings
+from kohakuterrarium.core.config.load import parse_subagent_config
 
 PREFIX = "/x"
 
@@ -519,6 +521,27 @@ class TestValidateRoute:
         )
         body = r.json()
         assert any(err["code"] == "unknown_builtin_tool" for err in body["errors"])
+
+    def test_validate_creature_names_settings_without_effect(self, _workspace):
+        entries = [
+            {"name": "explore"},
+            {"name": "critic", "options": {"max_turn": 4}},
+            {"name": "plan", "interactive": True, "type": "custom", "module": "p"},
+        ]
+        r = _client(validate_mod.router).post(
+            PREFIX + "/creature",
+            json={"config": {"name": "x", "subagents": entries}},
+        )
+        body = r.json()
+        assert body["ok"] is True and body["errors"] == []
+        parsed = [parse_subagent_config(entry) for entry in entries]
+        expected = [
+            (f"subagents[{i}]", note)
+            for i, item in enumerate(parsed)
+            for note in unused_settings(item)
+        ]
+        assert len(expected) == 3
+        assert [(w["field"], w["message"]) for w in body["warnings"]] == expected
 
     def test_validate_creature_custom_tool_missing_module(self, _workspace):
         r = _client(validate_mod.router).post(

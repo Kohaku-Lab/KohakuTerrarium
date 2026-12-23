@@ -785,6 +785,8 @@ export default {
   "studio.creature.detail.remove": "Entfernen",
   "studio.creature.detail.wired": "eingebunden",
 
+  "studio.creature.validation.warnings": ({ count }) =>
+    count === 1 ? "1 Einstellung ohne Wirkung" : `${count} Einstellungen ohne Wirkung`,
   "studio.creature.validation.title": ({ count }) =>
     count === 1
       ? "1 Fehler – vor dem Speichern beheben"

@@ -217,11 +217,13 @@ describe("creature store — save / discard", () => {
       ...FIXTURE,
       config: { ...FIXTURE.config, ...models, description: "edited" },
     }
-    validateAPI.creature.mockResolvedValueOnce({ ok: true, errors: [] })
+    const warnings = [{ code: "unused_setting", field: "subagents[0]", message: "unused" }]
+    validateAPI.creature.mockResolvedValueOnce({ ok: true, errors: [], warnings })
     creatureAPI.save.mockResolvedValueOnce(freshCopy)
 
     const r = await s.save()
     expect(r.ok).toBe(true)
+    expect(s.validationWarnings).toEqual(warnings)
     expect(validateAPI.creature).toHaveBeenCalledOnce()
     expect(creatureAPI.save).toHaveBeenCalledOnce()
     expect(creatureAPI.save.mock.calls[0][1].config).toMatchObject(models)
