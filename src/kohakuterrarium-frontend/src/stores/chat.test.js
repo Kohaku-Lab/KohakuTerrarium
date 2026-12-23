@@ -1766,6 +1766,23 @@ describe("chat store — interrupted task handling", () => {
     expect(pendingJobs).toEqual({})
   })
 
+  it("replays a call that never started as that", () => {
+    useChatStore().messagesByTab = { main: [] }
+    const result = { type: "tool_result", name: "bash", call_id: "job_1", error: "Not started." }
+    for (const final_state of ["not_started", "error"]) {
+      const { messages } = _replayEvents(
+        [],
+        [
+          { type: "processing_start" },
+          { type: "tool_call", name: "bash", call_id: "job_1", args: {} },
+          { ...result, final_state },
+          { type: "processing_end" },
+        ],
+      )
+      expect(!!messages[0].parts[0].notStarted).toBe(final_state === "not_started")
+    }
+  })
+
   it("replays interrupted subagent_result as interrupted instead of running", () => {
     const chat = useChatStore()
     chat.messagesByTab = { main: [] }

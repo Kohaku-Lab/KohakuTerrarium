@@ -595,6 +595,29 @@ it("names the job a call waits for as its own row does, and stops that job, not 
   vi.restoreAllMocks()
 })
 
+it("shows a call that never started as that, not as a failed one, without opening it", async () => {
+  const chat = useChatStore()
+  chat.messagesByTab = { root: [] }
+  const end = (job_id, final_state) => {
+    const call = { name: "bash", job_id }
+    chat._handleActivity("root", { activity_type: "tool_start", ...call })
+    chat._handleActivity("root", {
+      activity_type: "tool_error",
+      error: "Not started. The lock is held.",
+      final_state,
+      ...call,
+    })
+    const parts = chat.messagesByTab.root.flatMap((m) => m.parts)
+    return mountBlock(parts.find((part) => part.jobId === job_id))
+  }
+  const never = end("bash_1", "not_started")
+  expect(never.get("[data-testid='tool-not-started']").text()).toBe("not started")
+  expect(never.text()).not.toContain("\u2717")
+  const failed = end("bash_2", "error")
+  expect(failed.find("[data-testid='tool-not-started']").exists()).toBe(false)
+  expect(failed.text()).toContain("\u2717")
+})
+
 it("takes the waits of a history read, unless the stream has said something newer", () => {
   const chat = useChatStore()
   const now = Date.now()

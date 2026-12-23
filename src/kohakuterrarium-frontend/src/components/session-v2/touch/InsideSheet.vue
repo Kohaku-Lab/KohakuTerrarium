@@ -77,7 +77,7 @@ import { useSessionDrives } from "@/components/session-v2/model/useSessionDrives
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { asksOf, waitersOf } from "@/components/session-v2/touch/model/asks"
 import { INSIDE_TOOLS } from "@/components/session-v2/touch/model/inside"
-import { newestJob, stripTabs } from "@/components/session-v2/touch/model/strip"
+import { shownJob, stripTabs } from "@/components/session-v2/touch/model/strip"
 import { renameSession } from "@/components/shell/history/sessionLabelActions"
 import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { useSessionTitle } from "@/composables/useSessionTitle"
@@ -138,7 +138,7 @@ const actions = computed(() => [{ id: "compact", icon: "i-carbon-collapse-all", 
 function doing(row) {
   if (row.waits) return t("touch.ask.waits")
   if (row.status === "stopped") return t("touch.session.stopped")
-  const job = newestJob(Object.fromEntries(Object.entries(chat.runningJobs || {}).filter(([, j]) => j.tab === row.key)))
+  const job = shownJob(Object.fromEntries(Object.entries(chat.runningJobs || {}).filter(([, j]) => j.tab === row.key)))
   return [job?.name || t(row.busy ? "touch.session.busy" : "touch.session.idle"), row.detail].filter(Boolean).join(" · ")
 }
 

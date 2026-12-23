@@ -39,6 +39,12 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+# How a call ended, by its final state; other states go by whether there is an error.
+ENDED = {
+    "interrupted": "interrupted",
+    "cancelled": "interrupted",
+    "not_started": "not_started",
+}
 INTERACTIVE = {"confirm", "ask_text", "selection"}
 LEVEL_TONE = {"error": "error", "warning": "warning", "success": "success"}
 # why a question left the screen without an answer given here
@@ -199,11 +205,11 @@ class KtuiOutput(BaseOutputModule):
             case "tool_done" | "tool_error":
                 error = rest if kind == "tool_error" else ""
                 output = str(md.get("output_preview") or md.get("output") or rest)
-                stopped = md.get("final_state") in ("interrupted", "cancelled")
-                status = "error" if error else "ok"
-                job = view.end_job(job_id, "interrupted" if stopped else status, output)
+                status = ENDED.get(md.get("final_state"), "error" if error else "ok")
+                job = view.end_job(job_id, status, output)
                 args = job.args if job is not None else None
-                view.render("tool_end", job_id, name, output, error, _took(job), args)
+                ended = (name, output, error, _took(job), args, status)
+                view.render("tool_end", job_id, *ended)
                 for media, url, label in media_of(md.get("result")):
                     if media == "image":
                         view.render("image", url, label)

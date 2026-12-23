@@ -1587,7 +1587,9 @@ and `ts` (Unix seconds).
     it), `round`, `summary`, `messages_compacted`,
     `session_id`, `model`, `agent_name`, `max_context`,
     `compact_threshold`, `error_type`, `error`, `messages_cleared`,
-    `background`, `subagent`, `tool`, `interrupted`, `final_state`.
+    `background`, `subagent`, `tool`, `interrupted`, `final_state`
+    (`error`, `interrupted`, `cancelled` or `not_started`), `waiting_for`,
+    `waiting_for_tool`, `waiting_for_about`.
 - `processing_start`, `processing_end`.
 - `user_input`: `content: str | list[dict]`.
 - `channel_message`: `channel`, `sender`, `content`, `message_id`,
