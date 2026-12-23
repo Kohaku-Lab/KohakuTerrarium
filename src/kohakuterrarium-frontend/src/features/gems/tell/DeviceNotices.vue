@@ -6,10 +6,10 @@
 </template>
 
 <script setup>
-import { useNotificationAccess } from "@/composables/useNotificationAccess"
+import { useNotificationAccess } from "@/features/attention/store/useNotificationAccess"
 import { HINT } from "@/features/gems/setup/words"
-import { useAttentionPrefs } from "@/stores/attentionPrefs"
-import { useI18n } from "@/utils/i18n"
+import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** Says when this device shows no notifications of the app, and turns them on. */
 const { t } = useI18n()

@@ -1,0 +1,152 @@
+import { flushPromises, mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+
+import AuthGate from "@/features/accounts/auth/AuthGate.vue"
+import { HOSTS_KEY, useHostsStore } from "@/platform/hosts/hosts"
+import { useAuthStore } from "@/platform/hosts/auth"
+import { stubServers } from "@/platform/hosts/testing/fakeServers"
+
+const reload = vi.fn()
+let page
+
+const card = () => page.find('[data-test^="gate-"][role="dialog"]')
+async function open() {
+  page = mount(AuthGate, { attachTo: document.body, slots: { default: "<main>shell</main>" } })
+  await flushPromises()
+  await vi.dynamicImportSettled()
+  await flushPromises()
+}
+async function giveToken(token) {
+  await page.find("input").setValue(token)
+  await page.find("form").trigger("submit")
+  await flushPromises()
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  reload.mockClear()
+  setActivePinia(createPinia())
+  vi.stubGlobal("location", {
+    ...window.location,
+    hostname: "localhost",
+    origin: "http://localhost",
+    reload,
+  })
+})
+afterEach(() => {
+  page.unmount()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+it("leaves a page alone whose server wants nothing", async () => {
+  stubServers({ "": {} })
+  await open()
+  expect(card().exists()).toBe(false)
+  expect(page.text()).toBe("shell")
+  expect(reload).not.toHaveBeenCalled()
+})
+
+it("asks for the token at the start and loads the page again with the right one", async () => {
+  stubServers({ "": { token: "t" } })
+  await open()
+  expect(card().attributes("data-test")).toBe("gate-token")
+  expect(page.find("main").element.parentElement.hasAttribute("inert")).toBe(true)
+  await giveToken("x")
+  expect(page.text()).toContain("not right")
+  expect(reload).not.toHaveBeenCalled()
+  await giveToken("t")
+  expect(card().exists()).toBe(false)
+  expect(reload).toHaveBeenCalledOnce()
+})
+
+it("goes on without loading again when the token changed while the page was in use", async () => {
+  stubServers({ "": {} })
+  await open()
+  stubServers({ "": { token: "t" } })
+  const waiting = useAuthStore().requestHostToken("")
+  await flushPromises()
+  await giveToken("t")
+  await waiting
+  expect(card().exists()).toBe(false)
+  expect(reload).not.toHaveBeenCalled()
+})
+
+it("takes the token another window saved", async () => {
+  stubServers({ "": { token: "t" } })
+  await open()
+  const saved = { schema: 2, hosts: [], activeHostId: null, page: { token: "t", adminToken: "" } }
+  localStorage.setItem(HOSTS_KEY, JSON.stringify(saved))
+  window.dispatchEvent(new StorageEvent("storage", { key: HOSTS_KEY }))
+  await flushPromises()
+  expect(card().exists()).toBe(false)
+})
+
+it("offers the way back from a server that is gone, and opens when it returns", async () => {
+  vi.useFakeTimers()
+  stubServers({ "": {} })
+  const hosts = useHostsStore()
+  hosts.setActive(hosts.addHost({ name: "Far", url: "http://far" }))
+  await open()
+  expect(card().attributes("data-test")).toBe("gate-unreachable")
+  stubServers({ "": {}, "http://far": {} })
+  await vi.advanceTimersByTimeAsync(5000)
+  await flushPromises()
+  expect(card().exists()).toBe(false)
+  stubServers({ "": {} })
+  await useAuthStore().check()
+  await flushPromises()
+  await page.find("[data-test=gate-home]").trigger("click")
+  await flushPromises()
+  expect(hosts.isSameOrigin).toBe(true)
+  expect(card().exists()).toBe(false)
+})
+
+it("asks for the code where the server does not know this website, and goes on when allowed", async () => {
+  vi.useFakeTimers()
+  const pages = { code: "ABCD-EFGH", key: "k", answer: "waiting" }
+  stubServers({ "": {}, "http://far": { pages } })
+  const hosts = useHostsStore()
+  const id = hosts.addHost({ name: "Far", url: "http://far" })
+  hosts.setActive(id)
+  await open()
+  expect(card().attributes("data-test")).toBe("gate-page")
+  expect(card().text()).toContain("Allow another page")
+  await giveToken("WRONG")
+  expect(card().find("[data-test=page-code-error]").exists()).toBe(true)
+  await giveToken(" ABCD-EFGH ")
+  expect(card().get("[data-test=page-number]").text()).toBe("4821")
+  pages.answer = "allowed"
+  await vi.advanceTimersByTimeAsync(1500)
+  await flushPromises()
+  expect(hosts.hosts[0].pageKey).toBe("k")
+  expect(card().exists()).toBe(false)
+
+  // Removed at the server: the question is back, and so is the field for the code.
+  pages.key = "other"
+  useAuthStore().notePageRefused()
+  await flushPromises()
+  expect(card().find("[data-test=page-code]").exists()).toBe(true)
+})
+
+it("says when the page is refused, and does not wait for a key that does not work", async () => {
+  vi.useFakeTimers()
+  const pages = { code: "C", key: "k", answer: "refused" }
+  stubServers({ "": {}, "http://far": { pages } })
+  const hosts = useHostsStore()
+  hosts.setActive(hosts.addHost({ name: "Far", url: "http://far" }))
+  await open()
+  await giveToken("C")
+  await flushPromises()
+  expect(card().find("[data-test=page-number]").exists()).toBe(false)
+  expect(card().get("[data-test=page-code-error]").text()).not.toBe("")
+  pages.answer = "allowed"
+  await giveToken("C")
+  pages.key = "changed"
+  hosts.updateHost(hosts.activeHostId, { pageKey: "" })
+  await useAuthStore().check()
+  await vi.advanceTimersByTimeAsync(4000)
+  await flushPromises()
+  expect(card().find("[data-test=page-code]").exists()).toBe(true)
+})

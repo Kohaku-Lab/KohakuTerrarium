@@ -77,8 +77,11 @@ async def test_the_file_of_the_worker_goes_and_its_pictures_only_with_the_tick(
             "node": "w1",
             "node_away": False,
         }
+        heirs = one.service._record.heirs
+        heirs.add(("creator",), None, {sid})
         asked = {"artifacts": "true"} if artifacts else {}
         answer = await one.http.delete(f"/sessions/{sid}", params=asked)
+        assert not heirs
         assert answer.status_code == 200, answer.text
         assert answer.json()["artifacts"] == ("deleted" if artifacts else "kept")
         assert (answer.json()["node"], answer.json()["node_waits"]) == ("w1", False)

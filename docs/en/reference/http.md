@@ -1079,6 +1079,8 @@ Sign in to Codex and show the user what to do, as one JSON object per line.
   "verification_url", "user_code", "expires_in"}`, `{"event": "ping"}` while
   waiting, and at the end `{"event": "completed", "expires_at"}` or
   `{"event": "error", "message"}`.
+- One sign-in runs at a time: a new one ends the earlier one, which gets an
+  `error` event.
 - Closing the connection ends the sign-in, except on a worker, where the code
   stays valid until it expires or a new sign-in begins.
 

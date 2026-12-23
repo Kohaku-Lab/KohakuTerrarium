@@ -1,0 +1,218 @@
+import { DOMWrapper, flushPromises } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+vi.mock("@/features/models/inventory/useModelInventory", async () => {
+  const { ref } = await import("vue")
+  const state = {
+    models: ref([]),
+    initialLoading: ref(false),
+    refreshing: ref(false),
+    ensureLoaded: vi.fn(async () => {}),
+    revalidateIfStale: vi.fn(async () => {}),
+    refresh: vi.fn(async () => {}),
+  }
+  return { __inventory: state, useModelInventory: () => state }
+})
+vi.mock("@/platform/api/api", () => ({
+  terrariumAPI: { switchCreatureModel: vi.fn() },
+  settingsAPI: { getUIPrefs: vi.fn(), updateUIPrefs: vi.fn().mockResolvedValue({ values: {} }) },
+}))
+vi.mock("element-plus", () => ({ ElMessage: { success: vi.fn(), error: vi.fn() } }))
+vi.mock("@/platform/navigation/useOpeningTap", () => ({ useOpeningTap: () => () => {} }))
+
+import ModelSheet from "./ModelSheet.vue"
+import { rememberModels } from "./recentModels"
+import { mountInSession, PHONE_INSTANCE, phoneChat } from "@/features/session/testing/phoneHost"
+import { __inventory } from "@/features/models/inventory/useModelInventory"
+import { terrariumAPI } from "@/platform/api/api"
+import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
+
+const MODELS = [
+  {
+    provider: "codex",
+    name: "gpt-6",
+    model: "gpt-6",
+    available: true,
+    is_default: true,
+    variation_groups: { reasoning: { low: {}, high: {} } },
+  },
+  {
+    provider: "codex",
+    name: "gpt-5",
+    model: "gpt-5",
+    available: true,
+    max_context: 272000,
+    context_window: 400000,
+  },
+  { provider: "openai", name: "mini", model: "gpt-mini", available: false },
+]
+
+const switched = terrariumAPI.switchCreatureModel
+const $ = (w, id) => w.find(`[data-test='${id}']`)
+const ids = (w, prefix) =>
+  w.findAll(`[data-test^='${prefix}']`).map((b) => b.attributes("data-test").slice(prefix.length))
+
+let mounted = null
+async function open(initialAgent, options = {}) {
+  mounted?.wrapper.unmount()
+  const stubs = { teleport: false }
+  mounted = mountInSession(ModelSheet, { props: { initialAgent }, stubs, ...options })
+  mounted.ctx.openSheet("model", { agent: initialAgent })
+  await flushPromises()
+  return { ...mounted, wrapper: new DOMWrapper(document.body) }
+}
+const workerOn = (llm_name, extra = {}) => ({
+  ...PHONE_INSTANCE,
+  creatures: PHONE_INSTANCE.creatures.map((c) =>
+    c.name === "worker" ? { ...c, llm_name, ...extra } : c,
+  ),
+})
+
+beforeEach(() => {
+  localStorage.clear()
+  _resetUIPrefsForTests()
+  setActivePinia(createPinia())
+  vi.clearAllMocks()
+  switched.mockImplementation(async (_sid, _name, model) => ({ model }))
+  __inventory.models.value = MODELS
+})
+
+afterEach(() => {
+  mounted?.wrapper.unmount()
+  mounted = null
+})
+
+describe("the phone's model sheet", () => {
+  it("switches with one tap, records it under both chat keys and closes", async () => {
+    const { wrapper, ctx, chat } = await open("lead")
+    expect(wrapper.text()).toContain("Model of lead")
+    expect($(wrapper, "model-gpt-6").attributes("aria-current")).toBe("true")
+    await $(wrapper, "model-gpt-6").trigger("click")
+    expect(switched).not.toHaveBeenCalled()
+
+    await $(wrapper, "model-provider-openai").trigger("click")
+    expect($(wrapper, "model-mini").text()).toContain("no key or login yet")
+    await $(wrapper, "model-mini").trigger("click")
+    await flushPromises()
+    expect(switched).toHaveBeenCalledWith("g1", "lead", "openai/mini")
+    expect([chat.modelByTab.root.llmName, chat.modelByTab.lead.llmName]).toEqual([
+      "openai/mini",
+      "openai/mini",
+    ])
+    expect(ctx.sheet.value).toBe(null)
+  })
+
+  it("offers the models used lately with their variations, then the other creatures'", async () => {
+    rememberModels(["openai/mini", "codex/gpt-6@reasoning=low", "gone/model"])
+    const { wrapper } = await open("worker")
+    expect(ids(wrapper, "model-recent-")).toEqual(["mini", "gpt-6"])
+    expect($(wrapper, "model-recent-gpt-6").text()).toContain("codex · reasoning=low")
+    await $(wrapper, "model-recent-gpt-6").trigger("click")
+    await flushPromises()
+    expect(switched).toHaveBeenCalledWith("g1", "worker", "codex/gpt-6@reasoning=low")
+
+    localStorage.clear()
+    _resetUIPrefsForTests()
+    const fresh = await open("worker")
+    expect($(fresh.wrapper, "model-recent-gpt-6").text()).toContain("reasoning=high")
+  })
+
+  it("remembers the model it came from, to go back to it", async () => {
+    const first = await open("worker")
+    await $(first.wrapper, "model-gpt-6").trigger("click")
+    await flushPromises()
+    const again = await open("worker", { instance: workerOn("codex/gpt-6") })
+    expect(ids(again.wrapper, "model-recent-")).toEqual(["gpt-5"])
+  })
+
+  it("changes a variation of the model in use and stays open", async () => {
+    const { wrapper, ctx } = await open("lead")
+    expect($(wrapper, "model-var-reasoning-high").attributes("aria-pressed")).toBe("true")
+    await $(wrapper, "model-var-reasoning-low").trigger("click")
+    await flushPromises()
+    expect(switched).toHaveBeenLastCalledWith("g1", "lead", "codex/gpt-6@reasoning=low")
+    expect($(wrapper, "model-var-reasoning-low").attributes("aria-pressed")).toBe("true")
+    await $(wrapper, "model-var-reasoning-low").trigger("click")
+    await flushPromises()
+    expect(switched).toHaveBeenLastCalledWith("g1", "lead", "codex/gpt-6")
+    expect(ctx.sheet.value.kind).toBe("model")
+  })
+
+  it("sets a context length, warns above the window, and takes it away again", async () => {
+    const instance = workerOn("codex/gpt-5", { max_context: 300000, context_window: 400000 })
+    const { wrapper } = await open("worker", { instance })
+    expect($(wrapper, "model-context-row").text()).toContain("300k")
+    await $(wrapper, "model-context-row").trigger("click")
+    const set = () => $(wrapper, "model-context-set")
+    const input = $(wrapper, "model-context-input")
+    expect(input.element.value).toBe("300k")
+    expect(set().attributes("disabled")).toBeDefined()
+    await input.setValue("lots")
+    expect(wrapper.find("[role='alert']").exists()).toBe(true)
+    expect(set().attributes("disabled")).toBeDefined()
+    await input.setValue("500k")
+    expect($(wrapper, "model-context-over").text()).toContain("400k")
+    await $(wrapper, "model-context").trigger("submit")
+    await flushPromises()
+    expect(switched).toHaveBeenLastCalledWith("g1", "worker", "codex/gpt-5@context=500000")
+    expect(input.element.value).toBe("500k")
+    await input.setValue("")
+    await $(wrapper, "model-context").trigger("submit")
+    await flushPromises()
+    expect(switched).toHaveBeenLastCalledWith("g1", "worker", "codex/gpt-5")
+  })
+
+  it("keeps the context length when a variation changes", async () => {
+    const instance = workerOn("codex/gpt-6@reasoning=high,context=200000")
+    const { wrapper } = await open("worker", { instance })
+    await $(wrapper, "model-var-reasoning-low").trigger("click")
+    expect(switched).toHaveBeenCalledWith(
+      "g1",
+      "worker",
+      "codex/gpt-6@reasoning=low,context=200000",
+    )
+  })
+
+  it("searches all providers at once", async () => {
+    const { wrapper } = await open("lead")
+    await $(wrapper, "model-search").setValue("mini")
+    expect($(wrapper, "model-current").exists()).toBe(false)
+    expect($(wrapper, "model-mini").text()).toContain("openai")
+    expect($(wrapper, "model-gpt-6").exists()).toBe(false)
+    await $(wrapper, "model-search").setValue("nothing like it")
+    expect(wrapper.text()).toContain("No model by that name.")
+  })
+
+  it("asks in a channel whose model it is", async () => {
+    const { wrapper } = await open("", { chat: phoneChat({ activeTab: "ch:tasks" }) })
+    expect(ids(wrapper, "model-agent-")).toEqual(["lead", "worker"].sort())
+    await $(wrapper, "model-agent-worker").trigger("click")
+    expect(wrapper.text()).toContain("Model of worker")
+  })
+
+  it("stays open with the reason when the switch fails", async () => {
+    switched.mockRejectedValue({ response: { data: { detail: "no such model" } } })
+    const { wrapper, ctx } = await open("worker")
+    await $(wrapper, "model-gpt-6").trigger("click")
+    await flushPromises()
+    expect($(wrapper, "model-error").text()).toContain("no such model")
+    expect(ctx.sheet.value.kind).toBe("model")
+    expect($(wrapper, "model-gpt-6").attributes("disabled")).toBeUndefined()
+  })
+
+  it("offers only what the creature's class may run", async () => {
+    const ext = { backend_type: "ext", exclusive_to: "pkg.mod:Ext" }
+    __inventory.models.value = [
+      ...MODELS.map((m) => ({ ...m, backend_type: m.provider, exclusive_to: null })),
+      { provider: "ext", name: "e-1", model: "e-1", available: true, ...ext },
+    ]
+    const as = (locked_backend) =>
+      workerOn("ext/e-1", { creature_class: ext.exclusive_to, locked_backend })
+    const providers = async (instance) =>
+      ids((await open("worker", { instance })).wrapper, "model-provider-")
+    expect(await providers(PHONE_INSTANCE)).toEqual(["codex", "openai"])
+    expect(await providers(as("ext"))).toEqual(["ext"])
+    expect(await providers(as(null))).toEqual(["codex", "ext", "openai"])
+  })
+})

@@ -17,6 +17,7 @@ WORDS: dict[str, dict[str, str]] = {
         "cause.unreachable": "KohakuTerrarium could not reach {service}.",
         "cause.not_saved": "The login could not be saved on this computer.",
         "cause.code_off": "{service} does not offer the sign-in with a code here. Use the browser.",
+        "cause.replaced": "Another sign-in took the place of this one.",
     },
     "zh-TW": {
         "close": "可以關閉這個分頁了。",
@@ -34,6 +35,7 @@ WORDS: dict[str, dict[str, str]] = {
         "cause.unreachable": "KohakuTerrarium 連不到 {service}。",
         "cause.not_saved": "登入資訊無法存到這台電腦。",
         "cause.code_off": "{service} 在這裡不提供用代碼登入。請改用瀏覽器。",
+        "cause.replaced": "另一次登入取代了這一次。",
     },
     "zh-CN": {
         "close": "可以关闭这个标签页了。",
@@ -51,6 +53,7 @@ WORDS: dict[str, dict[str, str]] = {
         "cause.unreachable": "KohakuTerrarium 连不上 {service}。",
         "cause.not_saved": "登录信息无法存到这台电脑。",
         "cause.code_off": "{service} 在这里不提供用代码登录。请改用浏览器。",
+        "cause.replaced": "另一次登录取代了这一次。",
     },
     "ja": {
         "close": "このタブは閉じてかまいません。",
@@ -68,6 +71,7 @@ WORDS: dict[str, dict[str, str]] = {
         "cause.unreachable": "KohakuTerrarium から {service} に接続できませんでした。",
         "cause.not_saved": "ログイン情報をこのコンピューターに保存できませんでした。",
         "cause.code_off": "ここでは {service} のコードによるログインを使えません。ブラウザーを使ってください。",
+        "cause.replaced": "別のログインが始まったため、終了しました。",
     },
     "ko": {
         "close": "이 탭은 닫아도 됩니다.",
@@ -85,6 +89,7 @@ WORDS: dict[str, dict[str, str]] = {
         "cause.unreachable": "KohakuTerrarium이 {service}에 연결하지 못했습니다.",
         "cause.not_saved": "로그인 정보를 이 컴퓨터에 저장하지 못했습니다.",
         "cause.code_off": "여기서는 {service}의 코드 로그인을 쓸 수 없습니다. 브라우저를 사용하세요.",
+        "cause.replaced": "다른 로그인이 시작되어 끝났습니다.",
     },
     "de": {
         "close": "Du kannst diesen Tab schließen.",
@@ -102,6 +107,7 @@ WORDS: dict[str, dict[str, str]] = {
         "cause.unreachable": "KohakuTerrarium konnte {service} nicht erreichen.",
         "cause.not_saved": "Die Anmeldung konnte auf diesem Computer nicht gespeichert werden.",
         "cause.code_off": "{service} bietet hier keine Anmeldung mit Code an. Nimm den Browser.",
+        "cause.replaced": "Eine andere Anmeldung hat diese abgelöst.",
     },
 }
 

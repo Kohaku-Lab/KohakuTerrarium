@@ -11,10 +11,10 @@
 <script setup>
 import { computed } from "vue"
 
-import InvitePanel from "@/components/guests/InvitePanel.vue"
+import InvitePanel from "@/features/guests/InvitePanel.vue"
 import SymbiontPage from "@/features/symbionts/page/SymbiontPage.vue"
-import { useTabsStore } from "@/stores/tabs"
-import { useI18n } from "@/utils/i18n"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** The tab of an outside agent that manages KT; without one, the way to invite one. */
 const props = defineProps({ tab: { type: Object, required: true } })

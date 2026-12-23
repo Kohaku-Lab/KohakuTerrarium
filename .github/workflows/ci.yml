@@ -233,9 +233,9 @@ jobs:
       - name: Run desktop development UI regression tests
         run: >-
           npm test -- --maxWorkers=4
-          src/utils/hostBridge.test.js
-          src/components/settings/DesktopAppSettings.test.js
-          src/composables/useBackendStatus.test.js
+          src/platform/desktop/hostBridge.test.js
+          src/features/settings/sections/DesktopAppSettings.test.js
+          src/platform/api/useBackendStatus.test.js
       - name: Run extension and Live2D regression tests
         run: >-
           npm test -- --maxWorkers=4
@@ -243,22 +243,22 @@ jobs:
       - name: Run history and branch regression tests
         run: >-
           npm test -- --maxWorkers=4
-          src/utils/api.historyPage.test.js
-          src/stores/historyPaging.test.js
-          src/stores/historyHead.test.js
-          src/stores/historyDetail.test.js
-          src/stores/chat.historyPage
-          src/stores/chat.branch
-          src/stores/chat.editRerunGuards.test.js
-          src/components/chat/ChatPanel.history
-          src/components/chat/chatHistoryExpand.test.js
+          src/platform/api/api.historyPage.test.js
+          src/features/chat/store/history/paging.test.js
+          src/features/chat/store/history/head.test.js
+          src/features/chat/store/historyDetail.test.js
+          src/features/chat/store/chat.historyPage
+          src/features/chat/store/chat.branch
+          src/features/chat/store/chat.editRerunGuards.test.js
+          src/features/chat/panel/ChatPanel.history
+          src/features/chat/transcript/chatHistoryExpand.test.js
       - name: Run tool and plugin settings regression tests
         run: >-
           npm test -- --maxWorkers=4
-          src/components/settings/modules
-          src/components/panels/modules/ModuleEditForm.test.js
-          src/components/settings/SettingsPage.test.js
-          src/components/session-v2/phone/PhoneTabs.test.js
+          src/features/settings/modules
+          src/features/settings/modules/ModuleEditForm.test.js
+          src/features/settings/SettingsPage.test.js
+          src/features/session/phone/PhoneTabs.test.js
       - run: npm run build
       - name: Verify frontend build output
         working-directory: .

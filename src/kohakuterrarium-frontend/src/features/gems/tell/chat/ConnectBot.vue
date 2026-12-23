@@ -23,7 +23,7 @@
 import { computed, ref } from "vue"
 
 import { stepParts } from "@/features/gems/tell/chat/steps"
-import { useI18n } from "@/utils/i18n"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** Connects a bot: the app, its steps and one field for the token, which is never shown again. */
 const props = defineProps({

@@ -1,0 +1,57 @@
+/** Whether this device may show notifications of the app, and the way to allow them. */
+
+import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+
+import { requestNotificationPermission } from "@/features/attention/store/useAttentionEffects"
+import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
+import { desktopCapabilities, hasDesktopHost, onHostReady } from "@/platform/desktop/hostBridge"
+
+function readPermission() {
+  if (hasDesktopHost()) return "desktop"
+  if (typeof Notification === "undefined" || window.isSecureContext === false) return "unsupported"
+  return Notification.permission || "default"
+}
+
+/**
+ * `permission` is what the browser says, or `desktop`. `mode` is what can be done here:
+ * `request` asks the browser, `switch` turns them on or off, `none` leaves nothing to do.
+ * `available` says whether they are on and shown.
+ */
+export function useNotificationAccess() {
+  const prefs = useAttentionPrefs()
+  const desktop = ref(hasDesktopHost())
+  const hostShows = ref(false)
+  const permission = ref(readPermission())
+  const asking = ref(false)
+
+  const allowed = computed(() => (desktop.value ? hostShows.value : permission.value === "granted"))
+  const available = computed(() => prefs.state.systemNotifications && allowed.value)
+  const mode = computed(() => {
+    if (allowed.value) return "switch"
+    return !desktop.value && permission.value === "default" ? "request" : "none"
+  })
+
+  async function request() {
+    if (desktop.value) return
+    asking.value = true
+    try {
+      permission.value = await requestNotificationPermission()
+      prefs.set("systemNotifications", permission.value === "granted")
+    } finally {
+      asking.value = false
+    }
+  }
+
+  async function detectDesktop() {
+    if (!hasDesktopHost()) return
+    desktop.value = true
+    permission.value = "desktop"
+    hostShows.value = (await desktopCapabilities())?.notifications === true
+  }
+
+  let stopHostReady = () => {}
+  onMounted(() => (stopHostReady = onHostReady(detectDesktop)))
+  onBeforeUnmount(() => stopHostReady())
+
+  return { desktop, hostShows, permission, asking, available, mode, request }
+}

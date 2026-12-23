@@ -9,7 +9,7 @@ vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
 import ChatApps from "@/features/gems/tell/chat/ChatApps.vue"
 import { stepParts } from "@/features/gems/tell/chat/steps"
 import { fakeGemsAPI } from "@/features/gems/testing"
-import { useLocaleStore } from "@/stores/locale"
+import { useLocaleStore } from "@/platform/i18n/locale"
 
 const APP = {
   name: "discord",

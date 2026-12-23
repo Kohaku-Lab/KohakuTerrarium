@@ -9,8 +9,8 @@ import { computed } from "vue"
 import GemPage from "@/features/gems/page/GemPage.vue"
 import GemSetup from "@/features/gems/setup/GemSetup.vue"
 import { useGemsStore } from "@/features/gems/store/gems"
-import { useTabsStore } from "@/stores/tabs"
-import "@/utils/i18n/gemsTexts"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import "@/platform/i18n/gemsTexts"
 
 /** The tab of a Gem; without one, its setup. */
 const props = defineProps({ tab: { type: Object, required: true } })

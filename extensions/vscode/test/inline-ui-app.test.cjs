@@ -232,7 +232,7 @@ test('built App announces kt.ui and kt.app, draws inline UI, runs apps in editor
     assert.match(JSON.stringify(inputs[0]), /"Use a 10% tip"/)
 
     // Another client moved the block's state: the frame for this block's address updates this view.
-    const { blockHash } = await import(pathToFileURL(path.join(frontendRoot, 'src/components/chat/widgets/ktui/blockId.js')))
+    const { blockHash } = await import(pathToFileURL(path.join(frontendRoot, 'src/features/chat/widgets/ktui/blockId.js')))
     app.frame({ type: 'inline_ui_state', ui_turn: 1, ui_branch: 1, block: `${blockHash(BLOCK)}.0`, state: { tip: 18 } })
     await settle(20)
     assert.equal(app.document.querySelector('[data-test="ktui-stat-value"]').textContent.trim(), '18%')

@@ -23,7 +23,8 @@ FRONTEND_DEADLINES = (
     / "src"
     / "kohakuterrarium-frontend"
     / "src"
-    / "utils"
+    / "platform"
+    / "api"
     / "apiDeadlines.js"
 )
 

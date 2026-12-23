@@ -18,8 +18,8 @@ import { LABEL } from "@/features/gems/setup/words"
 import ChatBot from "@/features/gems/tell/chat/ChatBot.vue"
 import ConnectBot from "@/features/gems/tell/chat/ConnectBot.vue"
 import { useChat } from "@/features/gems/tell/chat/useChat"
-import { useTabsStore } from "@/stores/tabs"
-import { useI18n } from "@/utils/i18n"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** The bots a Gem is reached through from chat apps, and the way to connect one. Each change holds at once. */
 const props = defineProps({

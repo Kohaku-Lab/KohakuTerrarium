@@ -4,7 +4,7 @@ import { onMounted, reactive, ref } from "vue"
 
 import { gemsAPI } from "@/features/gems/api"
 import { nameOf } from "@/features/gems/model/diary"
-import { configAPI, projectsAPI, settingsAPI } from "@/utils/api"
+import { configAPI, projectsAPI, settingsAPI } from "@/platform/api/api"
 
 const LOCAL = "_host"
 
