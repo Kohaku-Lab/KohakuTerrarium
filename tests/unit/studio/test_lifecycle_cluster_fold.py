@@ -11,7 +11,9 @@ frontend can render a single chat tab for the cluster.
 
 import pytest
 
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.stop import remote
@@ -281,6 +283,32 @@ class TestPersistClusterMembersToMirror:
             recorded = {(m["sid"], m["on_node"]) for m in store.meta["cluster_members"]}
             store.close(update_status=False)
             assert recorded == {("sa", "w1"), ("gb", "w2")}
+
+    def test_the_newest_file_of_a_converted_member_is_the_one_marked(self, tmp_path):
+        mirror_dir = tmp_path / "mirror"
+        mirror_dir.mkdir()
+        resumed, copy = tmp_path / "sa.kohakutr", mirror_dir / "gb.kohakutr"
+        newer = [
+            path.with_name(f"{path.name}.v{FORMAT_VERSION}") for path in (resumed, copy)
+        ]
+        for path in (resumed, copy, *newer):
+            store = SessionStore(path)
+            store.meta["format_version"] = FORMAT_VERSION if path in newer else 3
+            store.init_meta(path.name[:2], "agent", "/cfg", str(tmp_path), ["a"])
+            store.close(update_status=False)
+        svc = _FakeMultiNodeService({frozenset({("w1", "live"), ("w2", "gb")})})
+        entry = {"resumed_from": str(resumed), "remote_session_path": "/w1/live"}
+        remote.persist_cluster_members_to_mirror(
+            svc, "live", mirror_dir, {"live": entry}
+        )
+        for path in (resumed, copy):
+            assert "cluster_members" not in read_session_meta(path)
+        for path in newer:
+            members = read_session_meta(path)["cluster_members"]
+            assert {(m["sid"], m["on_node"]) for m in members} == {
+                ("sa", "w1"),
+                ("gb", "w2"),
+            }
 
     def test_no_persistence_when_session_not_clustered(self, tmp_path):
         mirror_dir = tmp_path / "mirror"

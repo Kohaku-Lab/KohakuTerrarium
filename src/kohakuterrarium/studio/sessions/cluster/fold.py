@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.external.access import normalize_capabilities
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions.here import creatures_here
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
@@ -286,7 +287,7 @@ def persist_cluster_members_to_mirror(
         if sid in members and path.exists()
     }
     files = {
-        sid: resumed.get(sid) or mirror_dir / f"{sid}.kohakutr"
+        sid: resumed.get(sid) or current_file(mirror_dir / f"{sid}.kohakutr")
         for sid in sorted(members)
     }
     payload = [

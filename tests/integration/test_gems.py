@@ -14,6 +14,7 @@ import pytest
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import stored_key
+from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.manage.unattended import started_by
@@ -175,7 +176,7 @@ class TestGemsIntegration:
         await life.host.remove("Ruby")
         assert Path(kept).exists() and not folder.exists()
         # It is listed by what the user made the Gem for, not by its first wake.
-        left = SessionStore(kept)
+        left = SessionStore(current_file(kept))
         assert saved_summary(left.load_meta())["text"] == "keep the project tidy"
         left.close(update_status=False)
         assert life.host.living() == []

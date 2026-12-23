@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
+from kohakuterrarium.session.machines import given_to
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import (
@@ -858,6 +859,38 @@ class TestWithdraw:
         mirror.close()
         # Opened for writing later, by the KT that made it.
         require_writable_format(copy)
+
+    @pytest.mark.parametrize("elsewhere", [False, True])
+    async def test_a_converted_session_is_known_by_its_newest_file(
+        self, tmp_path, elsewhere
+    ):
+        """This machine took the session of w1 over, converted it and restarted."""
+        folder = tmp_path if elsewhere else tmp_path / "mirror"
+        old = folder / "s.kohakutr"
+        new = old.with_name(f"{old.name}.v{FORMAT_VERSION}")
+        for path, version, meta in (
+            (old, 3, given_to({}, "w1")),
+            (new, FORMAT_VERSION, given_to(given_to({}, "w1"), "_host")),
+        ):
+            path.parent.mkdir(exist_ok=True)
+            store = SessionStore(str(path))
+            store.meta.update({**meta, "format_version": version})
+            store.append_event("a", "user_message", {"content": "hi"})
+            store.close()
+        mirror = SessionMirrorWriter(_FakeNode(), tmp_path / "mirror")
+        if elsewhere:
+            mirror.continue_in("s", old)
+        assert mirror.path_of("s") == new
+        assert mirror.owner_of("s") == "_host"
+        await mirror._dispatch(_message("event", _event("s", "a"), "w1"))
+        assert len(mirror.store_for("s").get_events("a")) == 1, "w1 has lost it"
+        mirror.hand_over("s", "w1", by=self)
+        await mirror._dispatch(_message("event", _event("s", "a"), "w1"))
+        mirror.close()
+        for path, count in ((old, 1), (new, 2)):
+            store = SessionStore(str(path), read_only=True)
+            assert len(store.get_events("a")) == count
+            store.close()
 
     async def test_a_saved_file_stays(self, mirror, tmp_path):
         saved = tmp_path / "s.kohakutr"

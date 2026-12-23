@@ -368,9 +368,12 @@ def test_a_converted_session_is_counted_and_deleted_as_one(tmp_path):
     old, new = _in_two_formats(tmp_path, "s", "w1")
     (tmp_path / "mirror").mkdir()
     PathList(tmp_path / "mirror" / SAVED_PATHS_FILE).add("s", old)
+    store = SessionStore(new)
+    store.meta.update(given_to(store.meta, "w2"))
+    store.close()
     about = describe_deletion("s", tmp_path)
     assert (about["files"], about["bytes"]) == (2, 12), "the old folder is freed too"
-    assert about["nodes"] == ["w1"], "it went on here, and w1 kept its copy"
+    assert about["nodes"] == ["w2", "w1"], "it went on here, then on w2"
     done = delete_saved("s", tmp_path, artifacts=True)
     assert {*done.files} >= {old, new} and done.artifacts == "deleted"
     assert not [*tmp_path.glob("s.*artifacts")]

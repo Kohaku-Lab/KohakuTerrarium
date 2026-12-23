@@ -30,7 +30,7 @@ from kohakuterrarium.session.machines import MACHINE_KEYS, ends_left_by
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, stop_reason
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
@@ -828,11 +828,11 @@ class SessionMirrorWriter:
         self._saved_paths.add(session_id, path)
 
     def path_of(self, session_id: str) -> Path:
-        """The file ``session_id`` is mirrored into."""
-        path = self._saved_paths.get(session_id)
-        if path is None or not path.exists():
-            path = self._mirror_dir / f"{session_id}.kohakutr"
-        return path
+        """The newest file of ``session_id``, which it is mirrored into."""
+        saved = self._saved_paths.get(session_id)
+        if saved is not None and (path := current_file(saved)).exists():
+            return path
+        return current_file(self._mirror_dir / f"{session_id}.kohakutr")
 
     def store_for(self, session_id: str) -> SessionStore:
         """Return the mirror store for ``session_id``, opening it lazily.
