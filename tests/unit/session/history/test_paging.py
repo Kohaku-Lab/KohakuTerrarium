@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.history import paging as hp
 from kohakuterrarium.session.history import records
 from kohakuterrarium.session.history.paging import (
@@ -752,3 +753,30 @@ def test_hook_timings_are_read_once_and_never_encoded(store, monkeypatch):
         isinstance(value, dict) and value.get("type") == "plugin_hook_timing"
         for value in encoded
     )
+
+
+@pytest.mark.parametrize("stored", [True, False])
+def test_a_page_around_a_message_goes_on_to_both_sides(store, stored):
+    rows = [{"message_id": f"m{i}", "content": str(i)} for i in range(40)]
+    for row in rows:
+        store.save_channel_message("room", row)
+
+    def page(**kwargs):
+        if stored:
+            return hp.page_channel_store(store, "room", session_id="g", **kwargs)
+        return page_channels(rows, session_id="g", channel="room", **kwargs)
+
+    def shown(found):
+        return [int(item["content"]) for item in found["items"]]
+
+    found = page(around="m25", limit=14)
+    assert shown(found) == list(range(15, 29))
+    meta = found["history_page"]
+    assert meta["has_older"] and meta["has_newer"]
+    assert shown(page(before=meta["before"], limit=3)) == [12, 13, 14]
+    assert shown(page(after=meta["after"], limit=3)) == [29, 30, 31]
+    first = page(around="m2", limit=5)
+    assert shown(first) == [0, 1, 2, 3, 4]
+    assert not first["history_page"]["has_older"]
+    with pytest.raises(NotFoundError):
+        page(around="gone")

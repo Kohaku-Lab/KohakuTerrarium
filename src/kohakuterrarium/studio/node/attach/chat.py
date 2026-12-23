@@ -167,9 +167,7 @@ def _channel_frame(channel: str, message: Any) -> dict[str, Any]:
         "type": "channel_message",
         "source": "channel",
         "channel": channel,
-        "sender": message.sender,
-        "content": message.content,
-        "message_id": message.message_id,
+        **message.fields(),
         "timestamp": ts.isoformat() if hasattr(ts, "isoformat") else str(ts),
         "ts": time.time(),
     }

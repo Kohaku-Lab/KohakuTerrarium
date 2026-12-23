@@ -946,6 +946,7 @@ class RemoteTerrariumService(
         *,
         sender: str = "human",
         message_id: str = "",
+        reply_to: str | None = None,
     ) -> SentToChannel:
         body = _maybe_raise(
             await self._req(
@@ -956,6 +957,7 @@ class RemoteTerrariumService(
                     "content": pack_content(content),
                     "sender": sender,
                     "message_id": message_id,
+                    "reply_to": reply_to,
                 },
             )
         )
