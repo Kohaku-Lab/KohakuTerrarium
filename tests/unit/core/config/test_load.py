@@ -34,6 +34,7 @@ from kohakuterrarium.core.config.serde import pack_agent_config, unpack_agent_co
 from kohakuterrarium.core.config.types import (
     AgentConfig,
     InputConfig,
+    SpawnConfig,
 )
 
 # ── file loaders ─────────────────────────────────────────────────
@@ -799,3 +800,33 @@ class TestMergeGlobalMcpServers:
         assert [s for s in merged["mcp_servers"] if s["name"] == "a"] == [
             {"name": "a", "url": "creature"}
         ]
+
+
+class TestSpawnLimits:
+    def _load(self, tmp_path, text):
+        path = tmp_path / "agent.yaml"
+        path.write_text(f"name: x\n{text}", encoding="utf-8")
+        return load_agent_config(path).spawn
+
+    def test_limits_are_read_and_default_to_unset(self, tmp_path):
+        assert self._load(tmp_path, "") == SpawnConfig()
+        spawn = self._load(tmp_path, "spawn: {generations: 0, total: unlimited}\n")
+        assert spawn == SpawnConfig(generations=0, total="unlimited")
+
+    @pytest.mark.parametrize(
+        ("text", "message"),
+        [
+            ("spawn: 3\n", "must be a mapping"),
+            ("spawn: {depth: 2}\n", "Unknown key in spawn: depth"),
+            ("spawn: {total: -1}\n", "spawn.total"),
+            ("spawn: {generations: true}\n", "spawn.generations"),
+            ("spawn: {generations: 1.5}\n", "spawn.generations"),
+        ],
+    )
+    def test_a_bad_limit_is_a_config_error(self, tmp_path, text, message):
+        with pytest.raises(ConfigError, match=message):
+            self._load(tmp_path, text)
+
+    def test_limits_survive_the_saved_config(self):
+        config = AgentConfig(name="x", spawn=SpawnConfig(generations=1, total=4))
+        assert unpack_agent_config(pack_agent_config(config)).spawn == config.spawn

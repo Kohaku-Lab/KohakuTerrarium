@@ -188,7 +188,7 @@ These are the rules that get most-violated by drive-by PRs. Read CLAUDE.md "Core
 - **Privileged node**: a creature *inside* a graph that has been granted the `group_*` graph-editor tools (spawn/remove creatures, channels, start/stop). The recipe `root:` keyword is just one way to promote a node. There is no "root agent outside the terrarium".
 - **Channels are broadcast-only**: every listener receives every send. No queue kind exists at the graph layer.
 - **Sub-agents inside a creature** are vertical (private internal delegation). **Creatures connected by a terrarium** are horizontal (peer, opaque). Never mix the two compositions.
-- **Controller is an orchestrator.** Its outputs should be short: tool calls, sub-agent dispatches, status updates. Long user-facing content comes from output sub-agents.
+- **Controller is an orchestrator.** Its outputs should be short: tool calls, sub-agent dispatches, status updates.
 - **Tool execution is async, non-blocking, parallel.** Start tools the moment `##tool##` is detected during streaming. Never queue them, never run sequentially, never block LLM output to wait for them.
 
 ### Post-implementation checklist

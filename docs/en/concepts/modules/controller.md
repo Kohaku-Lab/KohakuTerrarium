@@ -53,6 +53,10 @@ Three design choices worth naming:
   Triggers fire freely, but they enqueue rather than interrupt.
 - **Stackable batching.** Bursts of similar events (for example two
   tools completing in the same tick) merge into one turn.
+- **Messages while it works.** A user message that arrives during a turn
+  joins that turn after the running tools return. The model also reads a
+  short note that its current tasks still stand; the chat, the history and
+  exports show only what the user typed.
 - **Tools dispatched mid-stream.** The controller does not wait for the
   LLM to finish speaking before firing a tool. See
   [impl-notes/stream-parser](../impl-notes/stream-parser.md).

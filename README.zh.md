@@ -24,8 +24,7 @@
 ```bash
 # 安裝（不需要 Python）
 curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
-kt login codex                              # 認證模型提供者
-kt install @kt-biome                        # 抓官方生物套件包
+kt setup                                    # 接上模型（安裝程式會自己開啟）
 kt run @kt-biome/creatures/swe --mode cli   # 跑一個完整的 coding agent
 ```
 
@@ -124,7 +123,7 @@ curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manif
 irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
-裝完如果找不到 `kt`，請開一個新的終端機；Linux 與 macOS 上若仍然找不到，執行安裝程式印出的那行 `export PATH=...`。用 `kt self-update` 更新，用 `kt self-uninstall` 移除；細節見[終端機指令（英文）](docs/en/guides/terminal-commands.md)。
+裝完會接著開啟 `kt setup`，幫你接上模型並開始第一次對話。之後如果找不到 `kt`，請開一個新的終端機。用 `kt self-update` 更新，用 `kt self-uninstall` 移除；細節見[終端機指令（英文）](docs/en/guides/terminal-commands.md)。
 
 目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 晶片的 macOS、Windows x64。其他平台請用 pip。
 

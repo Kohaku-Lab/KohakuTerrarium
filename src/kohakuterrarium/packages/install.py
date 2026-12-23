@@ -230,6 +230,14 @@ def install_package(
         )
 
 
+def can_update(root: Path) -> bool:
+    """Whether the package at ``root`` came from git or from the marketplace."""
+    if (root / ".git").exists():
+        return True
+    spec = (_read_install_info(root) or {}).get("spec")
+    return bool(spec) and marketplace.is_spec(spec)
+
+
 def update_package(name: str, *, deps: str = "auto") -> str:
     """Move an installed, non-editable, git-backed package to its newest version.
 
@@ -254,7 +262,7 @@ def update_package(name: str, *, deps: str = "auto") -> str:
     if target is None:
         raise FileNotFoundError(f"Package not installed: {name}")
     target = target.resolve()
-    if not (target / ".git").exists():
+    if not can_update(target):
         raise PackageError(f"Package is not a git clone: {name}")
 
     info = _read_install_info(target) or {}

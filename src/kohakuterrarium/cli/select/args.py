@@ -78,8 +78,8 @@ def add_run_like_args(parser: argparse.ArgumentParser) -> None:
         metavar="CONFIG",
         dest="add_creatures",
         help=(
-            "Spawn an additional (non-privileged) creature into the same graph "
-            "at startup. Accepts a path or @pkg/creatures/<name>. Repeatable."
+            "Spawn an additional privileged creature into the same graph at "
+            "startup. Accepts a path or @pkg/creatures/<name>. Repeatable."
         ),
     )
     parser.add_argument(

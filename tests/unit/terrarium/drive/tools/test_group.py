@@ -40,7 +40,7 @@ async def _add(engine, cid, *, privileged=False, graph=None):
     creature = Creature(
         creature_id=cid, name=cid, agent=_FakeAgent(name=cid), is_privileged=privileged
     )
-    await engine.add_creature(creature, graph=graph)
+    await engine.add_creature(creature, graph=graph, is_privileged=privileged)
     return creature
 
 

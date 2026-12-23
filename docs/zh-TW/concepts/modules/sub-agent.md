@@ -32,15 +32,11 @@ tags:
 - 它會跑完整的 Agent 生命週期（start → event-loop → stop）；
 - 它可以有自己的統一 `budget` 外掛選項（`turn_budget`、`tool_call_budget`，以及可選的 `walltime_budget`）；
 - 它也可以繼承父級舊式 iteration budget、拿到自己的 `budget_allocation`，或完全不共享預算；
-- 它的結果會以父層上的 `subagent_output` 事件送達，
-  或在 `output_to: external` 時直接串流給使用者。
+- 它的結果會以父層上的 `subagent_output` 事件送達。
 
-有兩種重要型態：
+子代理執行到完成，只回傳一次。使用者讀到的是父生物的回答；子代理自己的對話可在網頁的子代理面板中查看。
 
-- **One-shot**（預設）：派生後執行到完成，只回傳一次。
-- **輸出型子代理**（`output_to: external`）：它的文字會和控制器的文字並行（或取而代之）串流到父生物的 `OutputRouter`。你可以把它想成：控制器在背後默默協調；真正讓使用者讀到的是子代理。
-
-兩種子代理在執行期間都能接收訊息：在網頁的子代理面板中送出，子代理會在下一次模型呼叫之前讀到。
+子代理在執行期間能接收訊息：在網頁的子代理面板中送出，子代理會在下一次模型呼叫之前讀到。
 
 ## 我們怎麼實作它
 
@@ -50,13 +46,12 @@ tags:
 
 執行期預算由統一的 `budget` 外掛執行，並透過 `plugins[].options` 設定 `turn_budget`、`tool_call_budget` 以及可選的 `walltime_budget`。自動壓縮另外透過 `auto-compact` 外掛包啟用（它展開為 `compact.auto`）。舊式共享 iteration budget 在派生時解析：`budget_allocation` 優先，否則 `budget_inherit: true` 會在存在父級預算時複用同一個預算物件。
 
-內建的任務型子代理：`explore` 與 `critic`；`fork` 預設啟用，從父代理上下文的快照開始。服務型 preset：`response`、`summarize`、`memory_read`、`memory_write`。
+內建的任務型子代理：`explore` 與 `critic`；`fork` 預設啟用，從父代理上下文的快照開始。服務型 preset：`summarize`、`memory_read`、`memory_write`。
 
 ## 因此你可以做什麼
 
 - **規劃 / 實作 / 審查。** 一個父生物配三個子代理。父生物負責協調；每個子代理專注在單一階段。
-- **靜默控制器。** 父生物對 `response` 子代理使用 `output_to: external`。控制器本身不輸出文字；只有子代理的回覆會到達使用者。這就是多數 kt-biome 聊天型生物的工作方式。
-- **巢狀生態瓶。** 子代理可以透過 `group_add_node`（若它是特權節點）把額外的生物生成到圖裡。底層基礎設施不在乎。
+- **巢狀生態瓶。** 子代理可以透過 `group_add_node` 把額外的生物生成到圖裡。底層基礎設施不在乎。
 - **縱向包在橫向裡。** 一個生態瓶中的生物本身還會使用子代理，混合兩種多代理軸向。
 
 ## 不要被它框住
@@ -67,6 +62,5 @@ tags:
 
 - [工具](tool.md)：「它也是一種工具」這個視角。
 - [多代理概覽](../multi-agent/README.md)：縱向（子代理）與橫向（生態瓶）的差異。
-- [模式：靜默控制器](../patterns.md)：輸出型子代理這個慣用法。
 - [子代理指南](../../guides/sub-agents.md)：設定內建/內聯子代理、預算與執行期外掛。
 - [reference/builtins.md：Sub-agents](../../reference/builtins.md)：內建子代理工具包。

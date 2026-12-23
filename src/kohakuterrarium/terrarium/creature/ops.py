@@ -39,6 +39,7 @@ from kohakuterrarium.core.conversation.continuation import (
     encode_branch_view,
     selected_branch_view,
 )
+from kohakuterrarium.core.jobs.output import job_output
 from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.history.replay import project_branch_metadata
@@ -672,6 +673,17 @@ def _resumable_events(
         return []
 
 
+async def agent_job_output(
+    agent: Any, job_id: str, after: int | None = None
+) -> dict[str, Any] | None:
+    """:func:`job_output` of a tool or sub-agent job; None when the agent knows no such job."""
+    for owner in (agent.executor, agent.subagent_manager):
+        found = await asyncio.to_thread(job_output, owner.job_store, job_id, after)
+        if found is not None:
+            return found
+    return None
+
+
 def agent_live_job_ids(agent: Any) -> set[str]:
     """Best-effort union of "still actually running" job ids on an agent.
 
@@ -874,6 +886,7 @@ def _graph_to_dict(
         "creatures": creatures,
         "channels": _channels_for_graph(engine, graph),
         "output_edges": _output_edges_for_graph(engine, graph, creatures),
+        "max_creatures": graph.max_creatures,
     }
 
 
@@ -940,6 +953,8 @@ def _channels_for_graph(engine: Terrarium, graph: GraphTopology) -> list[dict]:
                 "type": "broadcast",
                 "description": description or "",
                 "direct": bool(getattr(topo_info, "direct", False)),
+                "creator": getattr(topo_info, "creator", None),
+                "closed": bool(getattr(topo_info, "closed", False)),
                 "qsize": int(getattr(runtime_channel, "qsize", 0) or 0),
                 "message_count": len(history),
             }

@@ -104,11 +104,11 @@ subagents:
 
 ## 服务型 preset
 
-`response`、`summarize`、`memory_read` 与 `memory_write` 仍可使用，保有各自的服务行为。它们不会自动加入 kt-biome 的 general Creature。它们的默认预算是 40/60 次模型调用与 75/100 次工具调用，并选用 `auto-compact` 插件包。
+`summarize`、`memory_read` 与 `memory_write` 仍可使用，保有各自的服务行为。它们不会自动加入 kt-biome 的 general Creature。它们的默认预算是 40/60 次模型调用与 75/100 次工具调用，并选用 `auto-compact` 插件包。
 
 ## 从旧配置迁移
 
-`worker`、`plan`、`research` 与 `coordinator` 不是内置子代理。未知或已移除的内置条目会产生一则写明条目名称的警告并被跳过，严格启动时也一样。有效的条目仍会注册，Creature 也仍可运行。因此先更新 KT 再更新 kt-biome，不会让旧的 Creature 配置坏掉。
+`worker`、`plan`、`research`、`coordinator` 与 `response` 不是内置子代理。未知或已移除的内置条目会产生一则写明条目名称的警告并被跳过，严格启动时也一样。有效的条目仍会注册，Creature 也仍可运行。因此先更新 KT 再更新 kt-biome，不会让旧的 Creature 配置坏掉。
 
 请更新 kt-biome 或移除过时的条目。规划留给父代理，大量工作交给图中的 Creature；应用确实需要时，再声明自定义子代理。从已移除的内置 preset 模块 import 的 Python 代码必须迁移；这项兼容行为只涵盖配置加载。
 

@@ -1,0 +1,52 @@
+"""What decides which keys work right now, as plain data."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class KeyState:
+    """The shell's situation as the key line and esc / ctrl+c see it."""
+
+    fullscreen: bool = True
+    page: str = "chat"
+    # a dialog has the keys (it names them itself), or a form page has
+    dialog: bool = False
+    form: bool = False
+    # a page's own text field has the keys
+    writing: bool = False
+    # the kind of the control in an inline block that has the keys (``table.BLOCK``)
+    block: str = ""
+    # the palette is open; ``covered``: in place of the input box, not under it
+    picking: bool = False
+    covered: bool = False
+    # a page is open over the conversation
+    opened: bool = False
+    draft: bool = False
+    # a sent message is being edited in the input
+    editing: bool = False
+    # the creature whose conversation is shown works; empty: none does (or a channel is shown)
+    working: str = ""
+    # conversations to switch between, approvals waiting, queued messages, active-row entries
+    chats: int = 1
+    waiting: int = 0
+    queued: int = 0
+    active: int = 0
+    # what the keys of the shown page do where it is (its ``can``)
+    can: frozenset[str] = frozenset()
+
+    @property
+    def typing(self) -> bool:
+        """The input box has the keys."""
+        taken = self.dialog or self.form or self.covered or self.block
+        return self.page == "chat" and not taken
+
+    @property
+    def inside(self) -> bool:
+        """A control of an inline block has the keys."""
+        return bool(self.block) and not (self.dialog or self.form or self.picking)
+
+    @property
+    def paging(self) -> bool:
+        """A page has the keys."""
+        taken = self.dialog or self.form or self.covered or self.writing or self.block
+        return self.page != "chat" and not taken

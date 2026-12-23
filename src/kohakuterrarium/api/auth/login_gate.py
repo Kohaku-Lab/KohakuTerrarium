@@ -26,6 +26,7 @@ PUBLIC_PATHS: frozenset[str] = frozenset(
         "/api/auth/login",
         "/api/auth/logout",
         "/api/auth/register",
+        "/api/setup",
     }
 )
 

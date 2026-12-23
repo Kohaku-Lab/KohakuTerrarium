@@ -9,6 +9,9 @@
  */
 
 import { propKind, validateSpec } from "./validate.js"
+import { translate } from "@/utils/i18n"
+
+const english = (key, params) => translate("en", key, params)
 
 const MAX_ROUNDS = 8
 const TOP_LEVEL_DROPPABLE = new Set(["title", "layout", "version"])
@@ -36,13 +39,13 @@ function plainText(message) {
   return String(message).replaceAll("{{", "{ {").replaceAll("}}", "} }")
 }
 
-function placeholder(message, asTab) {
+function placeholder(t, message, asTab) {
   const note = {
     type: "callout",
     tone: "warning",
-    value: `This part could not be shown: ${plainText(message)}`,
+    value: t("chat.inlineUi.partFailed", { error: plainText(message) }),
   }
-  return asTab ? { type: "tab", label: "Skipped", children: [note] } : note
+  return asTab ? { type: "tab", label: t("chat.inlineUi.partSkipped"), children: [note] } : note
 }
 
 /** The deepest component on ``segs`` and the segments left after it. */
@@ -74,7 +77,7 @@ function replaceAt(spec, segs, replacement) {
 }
 
 /** Fix one ``[path, message]`` problem in place; returns false when it cannot be fixed. */
-function fixOne(spec, path, message) {
+function fixOne(spec, path, message, t) {
   const segs = pathSegments(path)
   const [top] = segs
   if (top !== "root") {
@@ -101,7 +104,7 @@ function fixOne(spec, path, message) {
     replaceAt(
       spec,
       nodeSegs,
-      placeholder(message, parentKind === "children" && locateParentIsTabs(spec, nodeSegs)),
+      placeholder(t, message, parentKind === "children" && locateParentIsTabs(spec, nodeSegs)),
     )
     return true
   }
@@ -112,11 +115,11 @@ function fixOne(spec, path, message) {
     typeof index === "number" &&
     Array.isArray(node[prop])
   ) {
-    node[prop][index] = placeholder(message, kind.kind === "tabs")
+    node[prop][index] = placeholder(t, message, kind.kind === "tabs")
     return true
   }
   if (kind?.kind === "child") {
-    node[prop] = placeholder(message, false)
+    node[prop] = placeholder(t, message, false)
     return true
   }
   if (!kind || (!kind.required && prop in node)) {
@@ -124,7 +127,7 @@ function fixOne(spec, path, message) {
     return true
   }
   if (nodeSegs.length <= 1) return false
-  replaceAt(spec, nodeSegs, placeholder(message, locateParentIsTabs(spec, nodeSegs)))
+  replaceAt(spec, nodeSegs, placeholder(t, message, locateParentIsTabs(spec, nodeSegs)))
   return true
 }
 
@@ -139,8 +142,9 @@ function locateParentIsTabs(spec, nodeSegs) {
  * ``{spec, skipped, fatal}``: a drawable copy of ``spec`` with every local
  * problem fixed, the ``[path, message]`` problems that were skipped, and the
  * problems that make the whole block undrawable (empty when it can be drawn).
+ * ``t`` words the notes left in place of what could not be drawn.
  */
-export function repairSpec(spec) {
+export function repairSpec(spec, t = english) {
   if (!spec || typeof spec !== "object") return { spec, skipped: [], fatal: validateSpec(spec) }
   // A spec is JSON data; a JSON copy also reads through reactive proxies.
   const work = JSON.parse(JSON.stringify(spec))
@@ -149,7 +153,7 @@ export function repairSpec(spec) {
     const errors = validateSpec(work)
     if (!errors.length) return { spec: work, skipped, fatal: [] }
     for (const [path, message] of errors) {
-      if (!fixOne(work, path, message)) return { spec: work, skipped, fatal: [[path, message]] }
+      if (!fixOne(work, path, message, t)) return { spec: work, skipped, fatal: [[path, message]] }
       skipped.push([path, message])
     }
   }

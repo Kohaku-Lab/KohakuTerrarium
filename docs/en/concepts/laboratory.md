@@ -238,10 +238,10 @@ a logical multi-creature graph spread across machines. The host's
 name), so the frontend sees one connected component even though
 each worker keeps its own engine graph.
 
-Hot-plug works the same way: `group_add_node` (a tool a privileged
-creature can call) hits the runtime adapter, which either spawns
-locally or routes via the service to another worker depending on
-whether the recipe specified a target node.
+Hot-plug works the same way: the service sends the new creature to the
+node it names. A creature spawned with `group_add_node` always runs on
+the node of the creature that spawned it, and the group tools change only
+the part of the graph on that node.
 
 ## Sessions: mirrored by syncing events
 

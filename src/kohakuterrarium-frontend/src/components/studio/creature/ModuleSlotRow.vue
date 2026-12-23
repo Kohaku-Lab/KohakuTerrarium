@@ -15,7 +15,7 @@
         {{ name }}
       </span>
 
-      <span v-if="inherited" class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-warm-200/60 dark:bg-warm-800/60 text-warm-500 dark:text-warm-400" :title="t('studio.creature.modules.inheritedFrom')"> inherit </span>
+      <span v-if="inherited" class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-warm-200/60 dark:bg-warm-800/60 text-warm-500 dark:text-warm-400" :title="t('studio.creature.modules.inheritedFrom')">{{ t("studio.creature.modules.inherited") }}</span>
       <span v-else-if="type !== 'builtin' && type !== 'trigger'" class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber/20 text-amber-shadow dark:text-amber">
         {{ type }}
       </span>

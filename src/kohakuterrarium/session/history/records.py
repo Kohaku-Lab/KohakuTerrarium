@@ -4,6 +4,7 @@ import re
 from typing import Any
 
 from kohakuterrarium.errors import ConflictError, NotFoundError
+from kohakuterrarium.core.conversation.model_notes import without_model_notes
 from kohakuterrarium.session.history.paging import (
     HistoryPagingError,
     _history_key,
@@ -19,9 +20,9 @@ from kohakuterrarium.session.history.paging import (
 
 
 def _snapshot_rows(messages: list[dict]) -> list[dict]:
-    """Expose workspace notice identity in chat snapshots."""
+    """Expose workspace notice identity in chat snapshots, without model notes."""
     rows = []
-    for message in messages:
+    for message in without_model_notes(messages):
         metadata = message.get("metadata")
         if isinstance(metadata, dict) and metadata.get("kind") == "workspace_moved":
             row = dict(message)

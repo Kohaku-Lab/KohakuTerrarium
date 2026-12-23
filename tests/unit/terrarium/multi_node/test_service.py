@@ -91,8 +91,14 @@ class _FakeService:
             send_channels=(),
         )
 
-    async def remove_creature(self, cid):
-        self.calls.append(("remove_creature", cid))
+    async def remove_creature(self, cid, *, subtree=False):
+        self.calls.append(("remove_creature", cid, subtree))
+
+    async def set_spawn_budget(self, cid, **limits):
+        self.calls.append(("set_spawn_budget", cid, limits))
+
+    async def update_channel(self, graph_id, name, **changes):
+        self.calls.append(("update_channel", graph_id, name, changes))
 
     async def start_creature(self, cid):
         self.calls.append(("start_creature", cid))
@@ -135,6 +141,9 @@ class _FakeService:
 
     async def stop_job(self, cid, jid):
         return True
+
+    async def job_output(self, cid, jid, after=None):
+        return {"job_id": jid, "start": after}
 
     async def promote_job(self, cid, jid):
         return False
@@ -481,8 +490,15 @@ class TestLifecycle:
     async def test_remove_creature_drops_home(self):
         svc = _make_service(remote_specs={"w1": [_info("c1")]})
         await svc.list_creatures()
-        await svc.remove_creature("c1")
+        await svc.remove_creature("c1", subtree=True)
+        assert ("remove_creature", "c1", True) in svc._remotes["w1"].calls
         assert "c1" not in svc._home
+
+    async def test_a_spawn_budget_goes_to_the_creatures_node(self):
+        svc = _make_service(remote_specs={"w1": [_info("c1")]})
+        await svc.set_spawn_budget("c1", generations=0)
+        call = ("set_spawn_budget", "c1", {"generations": 0})
+        assert call in svc._remotes["w1"].calls
 
     async def test_start_stop(self):
         svc = _make_service(remote_specs={"w1": [_info("c1")]})
@@ -588,6 +604,7 @@ class TestPerCreatureRoutes:
         assert await svc.list_jobs("c1") == [{"id": "j1"}]
         assert await svc.stop_job("c1", "j1") is True
         assert await svc.promote_job("c1", "j1") is False
+        assert await svc.job_output("c1", "j1", 5) == {"job_id": "j1", "start": 5}
         assert (await svc.chat_history("c1"))["messages"] == []
         assert await svc.chat_branches("c1") == [{"t": 1}]
         assert (await svc.regenerate("c1"))["status"] == "completed"

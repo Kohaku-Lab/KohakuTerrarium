@@ -6,9 +6,14 @@ vi.mock("@/composables/useOpeningTap", () => ({ useOpeningTap: () => () => {} })
 vi.mock("@/utils/api", () => ({
   default: { get: vi.fn() },
   runtimeGraphAPI: { snapshot: vi.fn(async () => TEAM) },
-  terrariumAPI: { wireCreature: vi.fn(), unwireCreature: vi.fn(), removeChannel: vi.fn() },
+  terrariumAPI: {
+    wireCreature: vi.fn(),
+    unwireCreature: vi.fn(),
+    removeChannel: vi.fn(),
+    updateChannel: vi.fn(),
+  },
   wiringAPI: { addOutput: vi.fn(), removeOutput: vi.fn() },
-  sessionAPI: { removeCreature: vi.fn() },
+  sessionAPI: { removeCreature: vi.fn(), setSpawnBudget: vi.fn() },
   settingsAPI: { getUIPrefs: vi.fn(), updateUIPrefs: vi.fn() },
 }))
 
@@ -93,6 +98,31 @@ describe("GraphPage", () => {
 })
 
 describe("LinksSheet", () => {
+  it("asks what happens to the creatures below before it takes one out", async () => {
+    const below = team(
+      creature("lead", { is_privileged: true }),
+      creature("worker", { parent_creature_id: "lead" }),
+      creature("tester", { parent_creature_id: "worker" }),
+    )
+    const { wrapper } = open(LinksSheet, { kind: "creature", id: "worker" }, below)
+    expect(at(wrapper, "links-maker").text()).toBe("Created by lead")
+    await at(wrapper, "links-remove").trigger("click")
+    expect(at(wrapper, "links-remove").exists()).toBe(false)
+    expect(at(wrapper, "links-remove-keep").text()).toContain("lead takes it over")
+    await at(wrapper, "links-remove-subtree").trigger("click")
+    await flushPromises()
+    expect(sessionAPI.removeCreature).toHaveBeenCalledWith("g1", "worker", { subtree: true })
+  })
+
+  it("closes a channel and opens it again", async () => {
+    const id = channelNodeId("g1", "tasks")
+    const { wrapper } = open(LinksSheet, { kind: "channel", id })
+    expect(at(wrapper, "links-closed").attributes("aria-checked")).toBe("false")
+    await at(wrapper, "links-closed").trigger("click")
+    await flushPromises()
+    expect(terrariumAPI.updateChannel).toHaveBeenCalledWith("g1", "tasks", { closed: true })
+  })
+
   it("joins and leaves a channel one way at a time, and turns an output wire off", async () => {
     const { wrapper } = open(LinksSheet, { kind: "creature", id: "worker" })
     expect(at(wrapper, "links-send-tasks").attributes("aria-pressed")).toBe("true")
@@ -113,7 +143,7 @@ describe("LinksSheet", () => {
     expect(sessionAPI.removeCreature).not.toHaveBeenCalled()
     await at(wrapper, "links-remove").trigger("click")
     await flushPromises()
-    expect(sessionAPI.removeCreature).toHaveBeenCalledWith("g1", "worker")
+    expect(sessionAPI.removeCreature).toHaveBeenCalledWith("g1", "worker", {})
 
     setActivePinia(createPinia())
     const alone = open(LinksSheet, { kind: "creature", id: "solo" }, team(creature("solo")))

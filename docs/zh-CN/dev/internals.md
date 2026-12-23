@@ -77,7 +77,7 @@ executor（`core/jobs/executor.py`）会维护 `{job_id: asyncio.Task}`，每次
 
 Sub-agent 由 `modules/subagent/manager.py:spawn` 启动。Sub-agent 不能再派生 sub-agent，因此没有深度设置。新的 `SubAgent`（`modules/subagent/base.py`）会复用父级的 registry、LLM 和 tool format，但拥有独立对话。
 
-执行完成后，它会将一个 `subagent_output` event 推回父 controller。如果该 sub-agent 配置了 `output_to: external`，输出就会直接流向某个具名 output module，而不再返回父级。
+执行完成后，它会将一个 `subagent_output` event 推回父 controller。
 
 相关文档见 [concepts/modules/sub-agent.md](../concepts/modules/sub-agent.md)。
 

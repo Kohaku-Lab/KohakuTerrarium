@@ -1,0 +1,69 @@
+"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.sessions`: the saved sessions listed."""
+
+import os
+import time
+
+from kohakuterrarium.builtins.ktui.palette.rank import found
+from kohakuterrarium.builtins.ktui.sessions import recent_sessions, saved_sessions
+from kohakuterrarium.session.store import SessionStore
+
+
+def _session(folder, name, messages=(), meta=None, age=0.0):
+    path = folder / f"{name}.kohakutr"
+    store = SessionStore(path)
+    store.init_meta(name, "agent", "creatures/coder", str(folder), ["coder"])
+    if messages:
+        store.save_conversation(
+            "coder", [{"role": r, "content": c} for r, c in messages]
+        )
+    for key, value in (meta or {}).items():
+        store.meta[key] = value
+    store.close()
+    os.utime(path, (time.time() - age,) * 2)
+    return path
+
+
+def test_a_session_says_what_it_is_about_who_and_how_far_then_when(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    talk = [
+        ("user", "why does the limiter drop calls"),
+        ("assistant", "the window is off by one"),
+        ("user", "fix it"),
+        ("assistant", "done, see window.py"),
+    ]
+    _session(tmp_path, "s-old", talk, {"name": "Limiter bug"}, age=7200)
+    summed = {"summary": {"text": "A cache for the index", "source": "model"}}
+    _session(tmp_path, "s-mid", talk[:2], summed, age=600)
+    _session(tmp_path, "s-new", talk[:2])
+    empty = _session(tmp_path, "s-none", age=90000)
+
+    new, mid, old, none = saved_sessions()
+    assert (new.name, new.about) == (talk[0][1], "coder · 1 turn")
+    assert (mid.name, mid.kind) == ("A cache for the index", "10m ago")
+    assert (old.name, old.about, old.kind) == (
+        "Limiter bug",
+        "coder · 2 turns",
+        "2h ago",
+    )
+    assert (none.name, none.about) == ("s-none", "coder · nothing said yet")
+    assert none.action == str(empty)
+
+    # words said in it find a session whose name does not have them
+    assert found([new, mid, old, none], "window.py") == [old]
+    assert recent_sessions()[2] == {
+        "label": "Limiter bug",
+        "detail": "coder · 2 turns · 2h ago",
+        "value": old.action,
+    }
+
+
+def test_no_folder_and_an_unreadable_file(monkeypatch, tmp_path):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "none"))
+    assert saved_sessions() == []
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    broken = tmp_path / "broken.kohakutr"
+    broken.write_bytes(b"not a session")
+    (entry,) = saved_sessions()
+    assert entry.name == "broken" and entry.action == str(broken)

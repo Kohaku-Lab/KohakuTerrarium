@@ -141,25 +141,23 @@ terrarium 配方里的 `root:` 关键字，用来指明哪一个节点是图中�
 
 ## Privileged node / 特权节点
 
-被授予[组工具](#group-tools--组工具)、可以变更所属图的 Creature：生成
-或移除其他 Creature、绘制或删除频道、启动或停止成员。被
-[`root:`](#root--root-关键字)指定的节点默认就是特权；配方可以在其他成
-员上 inline 标记为特权（`privileged: true`）；引擎也接受在
-add_creature 时传入 `is_privileged=True`。透过工具生成的工人 Creature
-（经由 `group_add_node`）**不是**特权：工人没被显式提权前不能再分叉
-同侪。特权是运行时 Creature handle 的属性，与底层 agent 配置无关，
-同一份配置可以在某个 terrarium 里以特权身份运行、在另一个里以非特权
-身份运行。完整说明：[特权节点](multi-agent/privileged-node.md)。
+可以用[组工具](#group-tools--组工具)变更整张[图](#graph--图)的 Creature：每一只
+本身不是特权的 Creature，以及每一条频道。一般 Creature 只能变更自己下面的团队，
+也就是它生成的 Creature 与它们再生成的 Creature。用户加入的 Creature 是特权；由
+另一只 Creature 生成的不是，并且有生成额度；配方中 [`root:`](#root--root-关键字)
+节点与标记 `privileged: true` 的成员是特权。特权是运行时 Creature handle 的属性，
+与底层 agent 配置无关：同一份配置可以在某个 terrarium 里以特权身份运行、在另一个
+里以非特权身份运行。完整说明：[特权节点](multi-agent/privileged-node.md)。
 
 ## Group tools / 组工具
 
-一组内建工具（`group_add_node`、`group_remove_node`、`group_start_node`、
-`group_stop_node`、`group_channel`、`group_wire`、`group_status`、
-`group_send`），用于从内部变更或检查一个[图](#graph--图)。仅注册在
-[特权节点](#privileged-node--特权节点)上。它们合在一起就是运行时的
-「图编辑器」，让 LLM 驱动的特权节点在执行中演化团队；每一次变更都
-会发出 `EngineEvent`，让 observer 与运行时提示词保持同步。完整说明：
-[builtins 参考](../reference/builtins.md)。
+从内部检查或变更一个[图](#graph--图)的内建工具：`group_status`、`group_send`、
+`group_add_node`、`group_remove_node`、`group_start_node`、`group_stop_node`、
+`group_pause_node`、`group_resume_node`、`group_kill_node`、`group_channel`、
+`group_wire`。每只 Creature 都有，用在自己的团队上；
+[特权节点](#privileged-node--特权节点)则用在整张图上。没有剩余代数的 Creature 没有
+`group_add_node`。每一次变更都会发出 `EngineEvent`，让 observer 与运行时提示词保持
+同步。完整说明：[builtins 参考](../reference/builtins.md)。
 
 ## Hot-plug / 热插拔
 
@@ -167,7 +165,7 @@ add_creature 时传入 `is_privileged=True`。透过工具生成的工人 Creatu
 频道、接线边，**不需要重启**。引擎处理记账：新成员的触发器注入与持久化
 绑定；被移除的成员的触发器拆除以及任何
 [自动分裂](#auto-split--auto-merge--自动分裂--自动合并)。可以透过命令式
-API（`Terrarium.add_creature`、`connect`、`disconnect`）或由特权节点
+API（`Terrarium.add_creature`、`connect`、`disconnect`）或由 Creature
 呼叫的[组工具](#group-tools--组工具)使用。
 
 ## Auto-split / Auto-merge / 自动分裂 / 自动合并

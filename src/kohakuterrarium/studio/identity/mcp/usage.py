@@ -19,28 +19,13 @@ logger = get_logger(__name__)
 
 
 def _candidate_roots() -> list[Path]:
-    """Return distinct existing roots that may contain installed packages.
+    """Return the existing roots that may contain installed packages.
 
     Package contents mirror a checkout under ``packages/<pkg>/``, including
     ``creatures`` and ``terrariums`` directories.
     """
-    roots = [
-        config_dir() / "packages",
-        Path.home() / ".kohakuterrarium" / "packages",
-    ]
-    seen: set[Path] = set()
-    out: list[Path] = []
-    for r in roots:
-        try:
-            resolved = r.resolve()
-        except OSError:
-            continue
-        if resolved in seen:
-            continue
-        if resolved.exists():
-            seen.add(resolved)
-            out.append(r)
-    return out
+    root = config_dir() / "packages"
+    return [root] if root.exists() else []
 
 
 def _scan_kind(root: Path, kind: str) -> list[tuple[Path, dict[str, Any]]]:

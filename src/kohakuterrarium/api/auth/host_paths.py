@@ -57,6 +57,8 @@ _MAX_PATH_CHARS = 32767
 # Keys whose value is a path even when it is a single name.
 _PATH_KEY_RE = re.compile(r"path|pwd|cwd|dir|root")
 _SCOPE_KEY = "kohakuterrarium.host_paths"
+# Its body is the bytes of a file and names no path.
+_UPLOAD_PATH = "/api/files/upload"
 _TOKEN_FILE_VARS = ("KT_AUTH_HOST_TOKEN_FILE", "KT_AUTH_ADMIN_TOKEN_FILE")
 _REFUSED_DETAIL = {
     "error": "host_path_refused",
@@ -85,6 +87,24 @@ def _marks(paths: Iterable[Path]) -> set[object]:
 
 def _is_marked(path: Path, marks: set[object]) -> bool:
     return os.path.normcase(path) in marks or _identity(path) in marks
+
+
+def _spellings(text: str) -> Iterator[Path]:
+    """``text`` as a path: with ``~`` and ``file:`` understood, and taken literally."""
+    for read in (coerce_fs_path, Path):
+        try:
+            yield read(text)
+        except (OSError, RuntimeError, ValueError):
+            continue
+
+
+def _places(path: Path) -> Iterator[Path]:
+    """Where ``path`` leads: ``..`` followed on disk, and ``..`` taken out of the text."""
+    for spelled in {path, Path(os.path.normpath(path))}:
+        try:
+            yield spelled.resolve()
+        except (OSError, RuntimeError, ValueError):
+            continue
 
 
 class HostPaths:
@@ -137,10 +157,10 @@ class HostPaths:
             return False
         try:
             path = coerce_fs_path(value)
-            path = (base / path if base else path).resolve()
         except (OSError, RuntimeError, ValueError):
             return False  # Not a path this host can open.
-        return self._refuses(path, access)
+        full = base / path if base else path
+        return any(self._refuses(place, access) for place in _places(full))
 
     def _refuses(self, path: Path, access: Access) -> bool:
         for node in (path, *path.parents):
@@ -178,26 +198,25 @@ class HostPaths:
         )
 
     def _text_refused(self, key: str, text: str, base: Path | None) -> bool:
-        if not text or text.startswith("data:"):
+        if not text or (text.startswith("data:") and ".." not in text):
             return False
-        try:
-            path = coerce_fs_path(text)
-            if len(str(path)) > _MAX_PATH_CHARS:
-                return False
-            starts: list[Path | None] = [None]
-            if not (path.drive or path.root):
-                a_name = len(path.parts) < 2 and ".." not in path.parts
-                if a_name and not _PATH_KEY_RE.search(key):
-                    return False
-                # A relative name is a path only when something is there.
-                starts = [
-                    start
-                    for start in {base, None}
-                    if (start or Path.cwd()).joinpath(path).exists()
-                ]
-        except (OSError, RuntimeError, ValueError):
+        return any(
+            self._path_refused(key, path, start)
+            for path in set(_spellings(text))
+            if len(os.path.normpath(path)) <= _MAX_PATH_CHARS
+            for start in {base, None}
+        )
+
+    def _path_refused(self, key: str, path: Path, start: Path | None) -> bool:
+        steps_out = ".." in path.parts
+        surely_a_path = bool(path.drive or path.root) or steps_out
+        if len(path.parts) < 2 and not (surely_a_path or _PATH_KEY_RE.search(key)):
             return False
-        return any(self.refuses(text, base=start) for start in starts)
+        # Any other relative name is a path only when something is there.
+        return any(
+            (surely_a_path or os.path.exists(place)) and self._refuses(place, "read")
+            for place in _places(start / path if start else path)
+        )
 
     def prune(self, node: dict[str, Any]) -> dict[str, Any]:
         """Drop refused entries from a file tree or folder listing."""
@@ -273,7 +292,9 @@ class HostPathMiddleware:
             receive = _checked_frames(paths, receive, send)
             values: Any = _query(conn)
         else:
-            body, receive = await _read_body(receive)
+            body = b""
+            if scope["path"] != _UPLOAD_PATH:
+                body, receive = await _read_body(receive)
             values = [_query(conn), _decoded(body)]
         if await run_in_threadpool(
             lambda: paths.refuses_url(scope["path"]) or paths.names_refused_path(values)

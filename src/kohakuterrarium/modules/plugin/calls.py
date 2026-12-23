@@ -23,7 +23,9 @@ class CallEnd:
 class StopTurn:
     """End the turn once the model has its results; the agent keeps running.
 
-    ``reason`` is the line the user reads.
+    ``reason`` is the line the user reads. ``parts`` holds what it is made of,
+    a ``code`` and its values, for a page that says it in the user's language.
     """
 
     reason: str
+    parts: dict[str, Any] = field(default_factory=dict)

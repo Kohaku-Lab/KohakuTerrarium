@@ -24,6 +24,8 @@ from kohakuterrarium.terrarium.creature.host import (
     apply_creature_name,
 )
 from kohakuterrarium.terrarium.creature.naming import record_key, show_name
+from kohakuterrarium.terrarium.spawn.budget import restore_generations
+from kohakuterrarium.terrarium.tools.group import sync_group_tools
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -180,6 +182,13 @@ async def _resume_reserved_manifest(
 
         graph = engine._topology.graphs[manifest.graph_id]
         environment = engine._environments[manifest.graph_id]
+        graph.max_creatures = manifest.max_creatures
+        restore_generations(
+            {creature.creature_id: creature for creature in created},
+            {item.creature_id: item.generations for item in manifest.creatures},
+        )
+        for creature in created:
+            sync_group_tools(creature)
         for channel in manifest.channels:
             info = _topology.add_channel(
                 engine._topology,
@@ -187,6 +196,8 @@ async def _resume_reserved_manifest(
                 channel.name,
                 description=channel.description,
                 direct=channel.direct,
+                creator=channel.creator,
+                closed=channel.closed,
             )
             _channels.register_channel_in_environment(
                 environment.shared_channels,

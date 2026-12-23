@@ -1,15 +1,20 @@
-import { onBeforeUnmount, onMounted } from "vue"
+import { onBeforeUnmount, onMounted, watch } from "vue"
 
 import { useInstancesStore } from "@/stores/instances"
 import { usePaletteStore } from "@/stores/palette"
 import { useTabsStore } from "@/stores/tabs"
+import { useSplitDrag } from "@/composables/useSplitDrag"
 import { openSessionScope } from "@/utils/attentionNavigation"
 import { popoutWindowsSupported } from "@/utils/hostBridge"
-import { POPOUT_RETURN_EVENT, popOutSession } from "@/utils/popout"
+import { useI18n } from "@/utils/i18n"
+import {
+  POPOUT_HOVER_EVENT,
+  POPOUT_RELEASE_EVENT,
+  POPOUT_RETURN_EVENT,
+  popOutSession,
+} from "@/utils/popout"
 
 export const POPOUT_COMMAND_ID = "session:pop-out"
-/** Pixels between the pointer and the window's top-left corner when a tab is dragged out. */
-const DRAG_OUT_OFFSET = { x: 120, y: 16 }
 
 function sessionTitle(scope) {
   const instances = useInstancesStore()
@@ -49,34 +54,44 @@ export async function moveTabToWindow(tab, position = null) {
   return opened
 }
 
-/** Where a window dragged out at the pointer (`screenX`, `screenY`) should appear. */
-export function dragOutPosition(event) {
-  return { x: event.screenX - DRAG_OUT_OFFSET.x, y: event.screenY - DRAG_OUT_OFFSET.y }
-}
-
-/** Whether a drag that ended at ``event`` was dropped outside the page, where nothing took it. */
-export function endedOutsideWindow(event, view = window) {
-  if (event.dataTransfer?.dropEffect && event.dataTransfer.dropEffect !== "none") return false
-  const { clientX: x, clientY: y } = event
-  return x < 0 || y < 0 || x > view.innerWidth || y > view.innerHeight
-}
-
 /**
  * Offer "pop out" in the command palette where the shell can open session windows,
- * and show a session again when its window hands it back.
- * Registered once and not from an effect: the palette's other registrations run in
- * effects that read the command list, and two such effects would retrigger each other.
+ * show a session again when its window hands it back, and follow a session window
+ * dragged over the main window's tab strips.
+ * The command is registered again only when its label changes: a registration that
+ * read the command list in its effect would retrigger the palette's others.
  */
 export function useDesktopPopout() {
   if (!popoutWindowsSupported()) return
-  usePaletteStore().register({
-    id: POPOUT_COMMAND_ID,
-    label: "Session: pop out into its own window",
-    icon: "i-carbon-launch",
-    keywords: "detach window separate",
-    handler: () => void popOutFocusedSession(),
+  const palette = usePaletteStore()
+  const { t } = useI18n()
+  watch(
+    () => t("shell.popout.command"),
+    (label) =>
+      palette.register({
+        id: POPOUT_COMMAND_ID,
+        label,
+        icon: "i-carbon-launch",
+        keywords: "session pop out detach window separate",
+        handler: () => void popOutFocusedSession(),
+      }),
+    { immediate: true },
+  )
+  const drag = useSplitDrag()
+  const onReturn = (event) => {
+    drag.onPopoutReturn(event.detail?.scope)
+    openSessionScope(event.detail?.scope)
+  }
+  const onHover = (event) => drag.onPopoutHover(event.detail)
+  const onRelease = (event) => drag.onPopoutRelease(event.detail)
+  onMounted(() => {
+    window.addEventListener(POPOUT_RETURN_EVENT, onReturn)
+    window.addEventListener(POPOUT_HOVER_EVENT, onHover)
+    window.addEventListener(POPOUT_RELEASE_EVENT, onRelease)
   })
-  const onReturn = (event) => openSessionScope(event.detail?.scope)
-  onMounted(() => window.addEventListener(POPOUT_RETURN_EVENT, onReturn))
-  onBeforeUnmount(() => window.removeEventListener(POPOUT_RETURN_EVENT, onReturn))
+  onBeforeUnmount(() => {
+    window.removeEventListener(POPOUT_RETURN_EVENT, onReturn)
+    window.removeEventListener(POPOUT_HOVER_EVENT, onHover)
+    window.removeEventListener(POPOUT_RELEASE_EVENT, onRelease)
+  })
 }

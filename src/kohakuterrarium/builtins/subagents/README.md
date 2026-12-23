@@ -13,10 +13,9 @@ report; the loop cap reports incomplete work if no final response arrives.
 Neither preset opts into automatic compaction. `critic` explicitly inherits the
 parent model; `explore` uses the sub-agent model mapping with a parent fallback.
 
-Service presets remain unchanged: `response`, `summarize`, `memory_read`, and
-`memory_write`. They retain their own prompt template and budget defaults.
+The service presets are `summarize`, `memory_read`, and `memory_write`. They retain their own prompt template and budget defaults.
 
-`worker`, `plan`, `research`, and `coordinator` are no longer builtins. Config
+`worker`, `plan`, `research`, `coordinator`, and `response` are no longer builtins. Config
 entries referring to unavailable builtins are warned about and skipped even
 under strict startup. Update kt-biome/configs; use graph creatures for substantial
 work or define an application-specific custom sub-agent. Direct Python imports
@@ -31,7 +30,7 @@ of removed preset modules are not supported.
 | `_inspection_prompt.md` | Shared bounded-inspection instructions |
 | `_base_prompt.md` | Existing service-agent prompt template |
 | `_prompt_loader.py` | Prompt rendering |
-| `response.py`, `summarize.py` | Output and continuation services |
+| `summarize.py` | Continuation service |
 | `memory_read.py`, `memory_write.py` | Memory services |
 | `__init__.py` | Lazy public exports |
 

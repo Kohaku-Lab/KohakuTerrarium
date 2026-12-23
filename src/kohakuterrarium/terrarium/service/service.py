@@ -60,6 +60,7 @@ from kohakuterrarium.terrarium.creature.ops import (
     agent_env as _agent_env,
     agent_get_module_options as _agent_get_module_options,
     agent_get_native_tool_options as _agent_get_native_tool_options,
+    agent_job_output as _agent_job_output,
     agent_list_modules as _agent_list_modules,
     agent_list_plugins as _agent_list_plugins,
     agent_native_tool_inventory as _agent_native_tool_inventory,
@@ -161,7 +162,7 @@ class TerrariumService(
         *,
         graph_id: str | None = None,
         creature_id: str | None = None,
-        is_privileged: bool = False,
+        is_privileged: bool | None = None,
         parent_creature_id: str | None = None,
         start: bool = True,
         pwd: str | None = None,
@@ -172,6 +173,7 @@ class TerrariumService(
     ) -> CreatureInfo:
         """Add a creature.
 
+        ``is_privileged`` None makes a creature without a parent privileged.
         ``name`` is the spawn-time display-name override (the name the
         user typed); when set, the spawned creature carries it instead
         of the config file's own ``name`` — on any node.
@@ -186,7 +188,11 @@ class TerrariumService(
         """
         ...
 
-    async def remove_creature(self, creature_id: str) -> None: ...
+    async def remove_creature(
+        self, creature_id: str, *, subtree: bool = False
+    ) -> None: ...
+
+    async def set_spawn_budget(self, creature_id: str, **limits: int | str) -> None: ...
 
     async def start_creature(self, creature_id: str) -> None: ...
 
@@ -201,6 +207,15 @@ class TerrariumService(
         graph_id: str,
         name: str,
         description: str = "",
+    ) -> ChannelInfo: ...
+
+    async def update_channel(
+        self,
+        graph_id: str,
+        name: str,
+        *,
+        description: str | None = None,
+        closed: bool | None = None,
     ) -> ChannelInfo: ...
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta: ...
@@ -297,6 +312,13 @@ class TerrariumService(
 
     async def promote_job(self, creature_id: str, job_id: str) -> bool:
         """Promote a running direct job to background. Returns ``True`` on hit."""
+        ...
+
+    async def job_output(
+        self, creature_id: str, job_id: str, after: int | None = None
+    ) -> dict[str, Any] | None:
+        """What a running or finished job has written from byte ``after`` on (None: its last
+        lines), as ``core.jobs.output.job_output`` gives it. None for an unknown job."""
         ...
 
     # === Per-creature chat ops (route-by-home) ===
@@ -599,7 +621,7 @@ class LocalTerrariumService(
         *,
         graph_id: str | None = None,
         creature_id: str | None = None,
-        is_privileged: bool = False,
+        is_privileged: bool | None = None,
         parent_creature_id: str | None = None,
         start: bool = True,
         pwd: str | None = None,
@@ -630,8 +652,11 @@ class LocalTerrariumService(
             await self._engine.enroll_members(creature.graph_id)
         return creature_to_info(creature)
 
-    async def remove_creature(self, creature_id: str) -> None:
-        await self._engine.remove_creature(creature_id)
+    async def remove_creature(self, creature_id: str, *, subtree: bool = False) -> None:
+        await self._engine.remove_creature(creature_id, subtree=subtree)
+
+    async def set_spawn_budget(self, creature_id: str, **limits: int | str) -> None:
+        await self._engine.set_spawn_budget(creature_id, **limits)
 
     async def start_creature(self, creature_id: str) -> None:
         await self._engine.start(creature_id)
@@ -651,6 +676,18 @@ class LocalTerrariumService(
         description: str = "",
     ) -> ChannelInfo:
         return await self._engine.add_channel(graph_id, name, description)
+
+    async def update_channel(
+        self,
+        graph_id: str,
+        name: str,
+        *,
+        description: str | None = None,
+        closed: bool | None = None,
+    ) -> ChannelInfo:
+        return await self._engine.update_channel(
+            graph_id, name, description=description, closed=closed
+        )
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta:
         return await self._engine.remove_channel(graph_id, name)
@@ -767,6 +804,12 @@ class LocalTerrariumService(
     async def promote_job(self, creature_id: str, job_id: str) -> bool:
         agent = self._engine.get_creature(creature_id).agent
         return bool(agent._promote_handle(job_id))
+
+    async def job_output(
+        self, creature_id: str, job_id: str, after: int | None = None
+    ) -> dict[str, Any] | None:
+        agent = self._engine.get_creature(creature_id).agent
+        return await _agent_job_output(agent, job_id, after)
 
     # ------------------------------------------------------------------
     # Per-creature ops — delegate to ``terrarium.creature_ops``.

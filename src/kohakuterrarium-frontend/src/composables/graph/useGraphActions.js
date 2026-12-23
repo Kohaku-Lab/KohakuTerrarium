@@ -163,8 +163,14 @@ export function useGraphActions(view) {
     })
   }
 
-  const removeCreature = (c) =>
-    run(t("graph.toast.removeFailed"), () => sessionAPI.removeCreature(c.sessionId, c.id))
+  const removeCreature = (c, options = {}) =>
+    run(t("graph.toast.removeFailed"), () => sessionAPI.removeCreature(c.sessionId, c.id, options))
+  const setSpawnBudget = (c, limits) =>
+    run(t("graph.toast.updateFailed"), () => sessionAPI.setSpawnBudget(c.sessionId, c.id, limits))
+  const updateChannel = (ch, changes) =>
+    run(t("graph.toast.updateFailed"), () =>
+      terrariumAPI.updateChannel(ch.sessionId, ch.name, changes),
+    )
   const removeChannel = (ch) =>
     run(t("graph.toast.removeFailed"), () => terrariumAPI.removeChannel(ch.sessionId, ch.name))
   const interrupt = (c) =>
@@ -235,6 +241,8 @@ export function useGraphActions(view) {
     updateWire,
     reverseWire,
     removeCreature,
+    setSpawnBudget,
+    updateChannel,
     removeChannel,
     interrupt,
     start,

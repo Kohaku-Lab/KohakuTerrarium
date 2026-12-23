@@ -497,6 +497,7 @@ _STREAM_METADATA_KEYS = (
     "error_type",
     "command",
     "stopped",
+    "stop_parts",
     "error",
     "messages_cleared",
     "background",

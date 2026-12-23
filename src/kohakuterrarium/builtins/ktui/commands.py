@@ -1,12 +1,19 @@
-"""Slash commands in ktui: the shell's own (``LOCAL_COMMANDS``) and the focused creature's
-registry, listed in the composer's ``/`` popup and run for the focused creature."""
+"""Slash commands in ktui: the shell's own (``LOCAL_COMMANDS``; ``args``: what one needs after
+its name) and the focused creature's registry, listed in the palette and run for the focused
+creature."""
 
 from typing import Any
 
 from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.ktui.format import one_line
-from kohakuterrarium.builtins.ktui.models import model_id
+from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
+from kohakuterrarium.builtins.ktui.models.items import model_id
+from kohakuterrarium.builtins.ktui.pages.settings.sections import (
+    LOOK,
+    MODEL,
+    PLUGINS,
+)
 from kohakuterrarium.builtins.ktui.servers import stop_session
 from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.terrarium.engine.cli.commands import _engine_command_context
@@ -16,21 +23,25 @@ LOCAL_COMMANDS = [
         "name": "agents",
         "desc": "creatures, sub-agents, jobs and approvals (↓ from the input)",
     },
-    {"name": "focus", "desc": "show another creature inline: /focus <name>"},
+    {"name": "focus", "args": "<name>", "desc": "show another creature"},
     {"name": "config", "desc": "settings: display, models, keys, providers, MCP"},
     {"name": "theme", "desc": "colour theme (remembered)"},
     {"name": "renderer", "desc": "inline · hybrid · fullscreen (remembered)"},
     {"name": "logs", "desc": "the newest log lines, warnings and stray output"},
-    {"name": "attach", "desc": "attach a file to the next message: /attach <path>"},
+    {
+        "name": "attach",
+        "args": "<path>",
+        "desc": "attach a file to the next message",
+    },
     {"name": "copy", "desc": "copy the last reply to the clipboard"},
-    {"name": "keys", "desc": "the keys (also ? or F1)"},
+    {"name": "keys", "desc": "every key (also ? or F1)"},
     {"name": "resume", "desc": "continue another saved session (this one is saved)"},
-    {"name": "older", "desc": "load the older turns of a resumed session"},
+    {"name": "older", "desc": "load the older turns not shown"},
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
-    {"name": "rename", "desc": "title this session: /rename <title>"},
+    {"name": "rename", "args": "<title>", "desc": "title this session"},
     {
         "name": "export",
-        "desc": "write the conversation to a file: /export [md|html|jsonl] [path]",
+        "desc": "write the conversation to a file · [md|html|jsonl] [path]",
     },
     {"name": "exit", "desc": "leave (attached to a server: the session keeps running)"},
     {
@@ -38,6 +49,19 @@ LOCAL_COMMANDS = [
         "desc": "attached to a server: stop the session there, then leave",
     },
 ]
+
+# commands that, without an argument, open the Settings page in full screen, and where
+SECTION_OF = {
+    "config": "",
+    "settings": "",
+    "model": MODEL,
+    "llm": MODEL,
+    "plugin": PLUGINS,
+    "plugins": PLUGINS,
+    "theme": LOOK,
+    "renderer": LOOK,
+    "mode": LOOK,
+}
 
 
 def registry_of(entry: Any) -> dict:
@@ -47,9 +71,10 @@ def registry_of(entry: Any) -> dict:
     return dict(registry or getattr(entry.agent.input, "_user_commands", {}) or {})
 
 
-def command_list(entry: Any) -> list[dict[str, str]]:
-    """The ``/`` popup: ktui's commands, then the creature's."""
-    listed = list(LOCAL_COMMANDS)
+def command_list(entry: Any, remote: bool = False) -> list[dict[str, str]]:
+    """ktui's commands, then the creature's. ``/stop`` is ktui's only for a session in a
+    server (``remote``)."""
+    listed = [c for c in LOCAL_COMMANDS if remote or c["name"] != "stop"]
     known = {c["name"] for c in listed}
     for name, cmd in sorted(registry_of(entry).items()):
         if name not in known:
@@ -59,11 +84,20 @@ def command_list(entry: Any) -> list[dict[str, str]]:
     return listed
 
 
+def help_text(entry: Any, remote: bool = False) -> str:
+    """``/help``: every command, and where the keys are listed."""
+    lines = [
+        f"- `/{c['name']}{' ' + c['args'] if c.get('args') else ''}` {c['desc']}"
+        for c in command_list(entry, remote)
+    ]
+    return "\n".join([*lines, "", "F1 lists every key."])
+
+
 async def stop_remote(shell: Any) -> None:
     """``/stop`` attached to a server: the session stops there (it stays saved), then ktui
     leaves; ``/exit`` would leave it running."""
     session = shell.engine.session
-    sure = await shell.app.run_dialog_async(
+    sure = await shell.dialog(
         Confirm(question=f"Stop {session.session_id} in the server, then leave?")
     )
     if not sure:
@@ -81,6 +115,11 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     entry = shell.focused
     view = entry.view
     name, args = parse_slash_command(text)
+    section = SECTION_OF.get(name)
+    if section is not None and not args.strip() and shell.mode == "fullscreen":
+        area = DETAIL if section else MAIN
+        shell.chrome.go(Place(page="settings", area=area, item=section))
+        return
     if echo:
         view.render("user_message", text, None)
     remote = getattr(shell.engine, "keeps_running", False)
@@ -109,23 +148,25 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         case "attach":
             shell.composing.attach(args)
             return
+        case "help" | "h" | "?":
+            shown = help_text(entry, remote)
+            view.render("markdown_notice", "/help", shown, False)
+            return
         case "keys":
-            await shell.show_help()
+            shell.spawn(shell.show_help())
             return
         case "resume" if not args.strip():
             await shell.sessions.resume()
             return
         case "login":
             provider = args.strip()
-            if not provider:
-                shell.app.notify(
-                    "usage: /login <provider> (codex signs in in the browser)", "info"
-                )
+            if provider:
+                await shell.sign_in.provider(provider)
             else:
-                await shell.config_edit.login(provider)
+                await shell.sign_in.choose()
             return
         case "older":
-            shell.messages.load_older(entry)
+            await shell.messages.load_older(entry)
             return
         case "rename":
             await shell.sessions.rename(args)
@@ -178,7 +219,6 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     elif result.output:
         shell.send(entry, str(result.output))
     view.usage.model = model_id(entry.agent) or view.usage.model
-    shell._update_commands()
     shell.refresh()
 
 

@@ -67,7 +67,7 @@ tools:
 
 - **纯量**：子层覆盖父层。
 - **字典** （`controller`、`input`、`output`、`memory`、`compact`……）：浅层合并。
-- **以识别键为准的列表** （`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`）：依 `name` 做 union。若名称冲突， **子层胜出**，并原地取代基底项目。没有 `name` 的项目则直接串接。
+- **以识别键为准的列表 ** （`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`）：依 `name` 做 union。若名称冲突， ** 子层胜出**，并原地取代基底项目。没有 `name` 的项目则直接串接。
 - **提示词文件**：`system_prompt_file` 会沿著继承链串接；行内 `system_prompt` 最后附加。
 - `base_config` 可解析 `@pkg/...`、`creatures/<name>`（往上寻找专案根目录），或相对路径。
 
@@ -87,16 +87,7 @@ system_prompt_file: prompts/brand_new.md
 
 ### 何时使用 `prompt_mode: replace`
 
-这对 **子代理** 与 **Terrarium 中的 Creature** 特别有用：它们可能继承同一个基底 persona，但需要完全不同的语气。
-
-```yaml
-# Creature 设置中的子代理项目
-subagents:
-  - name: niche_responder
-    base_config: "@kt-biome/subagents/response"
-    prompt_mode: replace
-    system_prompt_file: prompts/niche_persona.md
-```
+这对 **Terrarium 中的 Creature** 特别有用：它们可能继承同一个基底 persona，但需要完全不同的语气。
 
 ```yaml
 # Terrarium 中的 Creature，把 OOTB Creature重新用途化为团队专家

@@ -12,6 +12,3 @@ tools:
     module: kt_live2d.control
     class: Live2DControl
     purpose: companion
-subagents:
-  - name: response
-    type: builtin

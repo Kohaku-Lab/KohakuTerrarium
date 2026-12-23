@@ -1046,6 +1046,12 @@ export function _replayEvents(messages, events, branchView = null, tab = "") {
   return _replayPreparedEvents(messages, _prepareReplayEvents(events, branchView), tab)
 }
 
+/** What an error row keeps of a turn that a plugin stopped. */
+function _stopFields(event) {
+  if (!event.stopped) return {}
+  return { stopped: true, ...(event.stop_parts ? { stopParts: event.stop_parts } : {}) }
+}
+
 function _errorOwnsResponse(rows, end, turnIndex, branchId) {
   if (typeof turnIndex !== "number") return false
   for (let i = end - 1; i >= 0; i--) {
@@ -1666,7 +1672,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
             id: stableId("err_"),
             role: "error",
             errorType: evt.error_type || "Error",
-            ...(evt.stopped ? { stopped: true } : {}),
+            ..._stopFields(evt),
             content: evt.error || evt.detail || "Unknown error",
             timestamp: "",
             ...(typeof evt.turn_index === "number" ? { turnIndex: evt.turn_index } : {}),
@@ -1982,7 +1988,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
           id: stableId("err_"),
           role: "error",
           errorType: evt.error_type || "Error",
-          ...(evt.stopped ? { stopped: true } : {}),
+          ..._stopFields(evt),
           content: evt.error || "",
           timestamp: "",
           ...(typeof evt.turn_index === "number" ? { turnIndex: evt.turn_index } : {}),
@@ -3286,7 +3292,9 @@ const _chatStoreOptions = {
         const tabInfo = this.tabs[tab]
         const target = this._slashTargetByTab[tab]
         delete this._slashTargetByTab[tab]
-        if (runsAsCommand(slashCommand, target)) {
+        // A host page without a route for the command sends it as text, which runs it too.
+        const hasRoute = terrariumAPI.hasCommandRoute?.(slashCommand.command) ?? true
+        if (hasRoute && runsAsCommand(slashCommand, target)) {
           const result = await terrariumAPI.executeCreatureCommand(
             this._instanceGraphId || this._instanceId,
             tabInfo?.creature || tab,
@@ -4727,7 +4735,7 @@ const _chatStoreOptions = {
           id: "err_" + Date.now(),
           role: "error",
           errorType,
-          ...(data.stopped ? { stopped: true } : {}),
+          ..._stopFields(data),
           content: errorMsg,
           isResponse: _errorOwnsResponse(msgs, msgs.length, data.turn_index, data.branch_id),
           timestamp: new Date().toISOString(),

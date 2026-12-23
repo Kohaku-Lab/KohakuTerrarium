@@ -68,6 +68,9 @@ function normalizeCreature(raw, sessionId, sessionHost, hasRoot) {
     // The chat store aliases this creature as the "root" tab only when the session has a root.
     root: !!raw.is_root && hasRoot,
     parentId: raw.parent_creature_id || null,
+    // Generations it may still spawn; null is unlimited, undefined an older server.
+    generations: raw.generations_left,
+    spawn: raw.spawn || null,
     recipeRootId: raw.recipe_root_id || null,
     model: raw.llm_name || raw.model || "",
     llmName: raw.llm_name || "",
@@ -201,6 +204,8 @@ export function buildGraphModel(snapshot) {
         sessionId,
         description: raw.description || "",
         messageCount: raw.message_count || 0,
+        creatorId: raw.creator || null,
+        closed: !!raw.closed,
         senders: [],
         listeners: [],
       }
@@ -294,8 +299,27 @@ export function indexModel(model) {
   return byId
 }
 
+/** The creatures `creatureId` spawned or took over. */
+export function childrenOf(model, creatureId) {
+  return model.creatures.filter((c) => c.parentId === creatureId)
+}
+
+/** Every creature below `creatureId`, each after its own parent. */
+export function descendantsOf(model, creatureId) {
+  const found = []
+  const seen = new Set([creatureId])
+  let nearest = [creatureId]
+  while (nearest.length) {
+    const next = nearest.flatMap((id) => childrenOf(model, id)).filter((c) => !seen.has(c.id))
+    for (const c of next) seen.add(c.id)
+    found.push(...next)
+    nearest = next.map((c) => c.id)
+  }
+  return found
+}
+
 /**
- * Predict a session's connected components after removing one creature or
+ * Predict a session's connected components after removing creatures or
  * one channel. Mirrors the engine rule: creatures are connected when they
  * share a channel or an output wire. Returns arrays of creature names,
  * largest first.
@@ -303,10 +327,10 @@ export function indexModel(model) {
 export function predictComponents(
   model,
   sessionId,
-  { removeCreature = null, removeChannel = null } = {},
+  { removeCreatures = [], removeChannel = null } = {},
 ) {
   const members = model.creatures.filter(
-    (c) => c.sessionId === sessionId && c.id !== removeCreature,
+    (c) => c.sessionId === sessionId && !removeCreatures.includes(c.id),
   )
   const ids = new Set(members.map((c) => c.id))
   const parent = new Map(members.map((c) => [c.id, c.id]))
@@ -342,11 +366,12 @@ export function predictComponents(
   return [...groups.values()].sort((a, b) => b.length - a.length)
 }
 
-/** Components left after removing `creatureId` from its session. */
-export function predictRemoval(model, creatureId) {
+/** Components left after removing `creatureId`, with `subtree` also all below it. */
+export function predictRemoval(model, creatureId, { subtree = false } = {}) {
   const target = model.creatures.find((c) => c.id === creatureId)
   if (!target) return []
-  return predictComponents(model, target.sessionId, { removeCreature: creatureId })
+  const below = subtree ? descendantsOf(model, creatureId).map((c) => c.id) : []
+  return predictComponents(model, target.sessionId, { removeCreatures: [creatureId, ...below] })
 }
 
 /** Components left after removing channel node `channelId` from its session. */

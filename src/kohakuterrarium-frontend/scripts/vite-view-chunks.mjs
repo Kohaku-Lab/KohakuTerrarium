@@ -27,6 +27,7 @@ const UTILITIES = ["uno.css", "/src/style.css", "/src/print.css"]
 const VIEW_LISTS = [
   "/src/components/shell/registerBuiltins.js",
   "/src/components/shell/touch/lazyParts.js",
+  "/src/components/shell/newSession/lazyDialog.js",
   "/src/components/graph/lazyGraphSurface.js",
   "/src/stores/layoutPanels.js",
 ]
