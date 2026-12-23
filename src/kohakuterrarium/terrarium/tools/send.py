@@ -238,7 +238,7 @@ class SendChannelTool(BaseTool):
         }
         if sent.held_for:
             result["note"] = (
-                "These machines are away. The message is delivered when they are "
-                "back; you are told if it is given up."
+                "These machines are away. The message waits until they are back; "
+                "you are told if nobody listens there by then."
             )
         return ok(result)

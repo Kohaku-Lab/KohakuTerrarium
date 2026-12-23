@@ -101,23 +101,24 @@ class AgentSlipsMixin:
             self._record_slip(slip)
         return placed
 
-    def _carry_slips(self, message: Any) -> None:
-        """Record the slips of a message again for the branch it now opens.
-
-        Those of the user's messages go with the records of these messages.
-        """
-        for slip in placed_slips(message.metadata):
-            if slip.back is None:
-                self._record_slip(slip)
-
     def _carry_opening_slips(self, messages: list[Any]) -> int:
-        """Carry the slips of the message that opened the turn; return its index.
+        """Record the slips of the message that opened the turn again for its new branch.
 
-        Messages of others may follow it in the same turn.
+        Those of the user's messages go with the records of these messages. Messages
+        of others may follow it in the same turn. Returns its index.
         """
         opening = max(turn_opening_index(messages, self._turn_index), 0)
-        self._carry_slips(messages[opening])
+        for slip in placed_slips(messages[opening].metadata):
+            if slip.back is None:
+                self._record_slip(slip)
         return opening
+
+    def _keep_slips(self, messages: list[Any]) -> set[str]:
+        """Note the slips of messages the new branch keeps, and return their ids."""
+        slips = [slip for m in messages for slip in placed_slips(m.metadata)]
+        for slip in slips:
+            mark_slip(self, slip, self._slip_pair())
+        return {slip.id for slip in slips}
 
     def _record_slip(self, slip: Slip) -> None:
         output = getattr(self, "_session_output", None)

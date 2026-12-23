@@ -5,9 +5,12 @@ import re
 import pytest
 
 from kohakuterrarium.builtins.user_commands.clear import ClearCommand
+from kohakuterrarium.core.agent.history.last_answer import prepare_recorded_turn
 from kohakuterrarium.core.agent.history.message_history import replay_with_settled_tools
+from kohakuterrarium.core.conversation.source import PreparedHistorySource
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.history.raw import UserMessageSelector
+from kohakuterrarium.session.search.index import HistoryIndex
 from tests.helpers.queued_turns import CALL_GATE, queued_turns, typed_contents
 from tests.helpers.waiting import wait_until
 from tests.unit.core.agent.history.test_regenerated_compacted_turns import compact
@@ -129,6 +132,90 @@ KEPT = {
 }
 
 
+# What the new branch holds in the log between question and answer, and what a
+# rebuild makes of it.
+RECORDED = {
+    the_user_who_adds_something: (
+        [
+            ("tool_call", "gate"),
+            ("tool_result", "gate opened"),
+            ("user_input_injected", "and this"),
+        ],
+        [("assistant", "gate"), ("tool", "gate opened"), ("user", "and this")],
+    ),
+    the_user_who_is_answered_first: (
+        [
+            ("tool_call", "gate"),
+            ("user_input_injected", "and this"),
+            ("text_chunk", "early"),
+            ("tool_result", "gate opened"),
+        ],
+        [
+            ("assistant", CALL_GATE),
+            ("user", "and this"),
+            ("assistant", "early"),
+            ("tool", "gate opened"),
+        ],
+    ),
+}
+
+
+def spoken(messages):
+    """The messages somebody wrote; results of tools have another form in a log."""
+    machine = ("[Tool ", "## Running Jobs")
+    return [
+        (role, text)
+        for role, text in messages
+        if role != "tool" and text != "gate" and not text.startswith(machine)
+    ]
+
+
+@pytest.mark.parametrize("times", [1, 2], ids=["once", "twice"])
+@pytest.mark.parametrize("turn", TURNS, ids=lambda turn: turn.__name__)
+async def test_the_log_tells_what_the_conversation_holds(tmp_path, store, turn, times):
+    script = ["hello", *TURNS[turn], "again", "once more"]
+    async with queued_turns(tmp_path, script, store=store) as turns:
+        await say(turns, "hi")
+        await turn(turns)
+        for _ in range(times):
+            await retry(turns)
+        assert spoken(from_log(store)) == spoken(live(turns))
+        repeated = [row for row in store.get_events("queued") if row.get("carried")]
+        assert {row["branch_id"] for row in repeated} <= {2, 3}
+        assert not {"token_usage", "turn_token_usage", "plugin_hook_timing"} & {
+            row["type"] for row in repeated
+        }
+
+
+async def test_a_retry_that_never_began_keeps_the_earlier_answer(tmp_path, store):
+    """The new branch ends with what it repeats; that is not its last answer."""
+    async with queued_turns(tmp_path, ["hello", "early", "first"], store=store) as t:
+        await say(t, "hi")
+        await a_message_that_wakes(t)
+        assert await t.agent._regenerate_locked(request_id=None)
+        source = PreparedHistorySource.capture(t.agent)
+        found = prepare_recorded_turn(t.agent, source, 2, {2: 2}, None)
+        messages = found.conversation.to_messages()
+        assert [(m["role"], m["content"]) for m in messages[1:]] == WOKEN
+
+
+async def test_a_search_finds_what_a_new_branch_repeats_once(tmp_path, store):
+    async with queued_turns(tmp_path, ["hello", "early", "x", "y"], store=store) as t:
+        await say(t, "hi")
+        await a_message_that_wakes(t)
+        await retry(t)
+        index = HistoryIndex(str(store.path), store=store)
+        try:
+            index.index_events("queued", store.get_events("queued"))
+            for word in ("early", "way", "question"):
+                hits = index.search(word, agent="queued")
+                assert len(hits) == 1, word
+        finally:
+            index.close()
+        kinds = [hit["meta"]["type"] for hit in store.search("by the way")]
+        assert kinds.count("inbound_message") == 1
+
+
 @pytest.mark.parametrize("turn", KEPT, ids=lambda turn: turn.__name__)
 async def test_the_result_of_a_background_tool_stays_apart_from_the_user(
     tmp_path, store, turn
@@ -142,18 +229,15 @@ async def test_the_result_of_a_background_tool_stays_apart_from_the_user(
         assert all(message in said for message in KEPT[turn])
         await retry(turns)
         assert without_ids(live(turns)[-3:]) == [*KEPT[turn], ("assistant", "again")]
+        recorded, rebuilt = RECORDED[turn]
         assert rows(store)[1:] == [
             ("user_message", "question"),
-            ("tool_call", "gate"),
-            ("tool_result", "gate opened"),
-            ("user_input_injected", "and this"),
+            *recorded,
             ("text_chunk", "again"),
         ]
         assert from_log(store)[2:] == [
             ("user", "question"),
-            ("assistant", "gate"),
-            ("tool", "gate opened"),
-            ("user", "and this"),
+            *rebuilt,
             ("assistant", "again"),
         ]
 

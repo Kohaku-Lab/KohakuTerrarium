@@ -264,6 +264,8 @@ Flags the same as `kt run`: `--mode`, `--llm`, `--log-level`, plus `--pwd <dir>`
 After graphs merge, resuming a retired source file follows its recorded successor
 to the current graph and its latest conversation. If that graph is already
 running in the same engine, resume returns it without rebuilding its creatures.
+A session that runs already is always the answer as it is: other folders or another
+model in the request change nothing; change them on the running session.
 History viewing and explicit forks still use the file you selected. A missing
 successor, unfinished merge checkpoint, or ambiguous later split stops resume
 with an error; select the current session explicitly instead of reopening stale

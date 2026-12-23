@@ -224,3 +224,27 @@ def test_pictures_in_a_text():
     left, files = pictures_of(text)
     assert left == "[a]  ![web](https://x.y/c.png) [d](e)"
     assert files == ["C:/my pics/a.png", "b.png"]
+
+
+def _carried(*rows):
+    return [(kind, {**more, "carried": True}) for kind, more in rows]
+
+
+def test_what_a_new_branch_repeats_was_said_before():
+    """A retry of a turn with two answers says only what is new in it."""
+    picture = ("assistant_image", {"url": "/a/generated_images/x.png"})
+    joined = ("user_input_injected", {"content": "and this"})
+    first = [START, *_round("Early."), picture, joined, *_round("So."), END]
+    rows = [_user("hi"), *first, WAKE, START, *_round("Private."), END]
+    reader = Conversation()
+    assert _texts(reader.read(_events(*rows)))[:3] == ["hi", "Early.", "and this"]
+    again = [_user("hi"), *_carried(*first, WAKE), START, *_round("Again."), END]
+    found = reader.read(_events(*again))
+    assert _texts(found) == ["hi"]
+    assert [f.with_user for f in found if isinstance(f, TurnOver)] == [False]
+
+
+def test_the_new_answer_to_a_message_that_joined_goes_to_the_user():
+    joined = ("user_input_injected", {"content": "and this", "pending_id": "k"})
+    rows = [_user("hi"), *_carried(joined), START, *_round("Again."), END]
+    assert _texts(Conversation().read(_events(*rows))) == ["hi", "Again."]

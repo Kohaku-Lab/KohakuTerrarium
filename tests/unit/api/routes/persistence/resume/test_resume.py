@@ -11,6 +11,7 @@ from httpx import ASGITransport, AsyncClient
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.api.deps import (
+    get_present_service,
     get_service_factory,
     resolve_request_session_dir,
 )
@@ -42,6 +43,7 @@ from tests.unit.api.routes.persistence.resume.lookup import patch_session_lookup
 
 class _LocalService:
     mirror = None
+    _session_stores = {}
 
 
 @pytest.fixture(autouse=True)
@@ -275,6 +277,31 @@ class TestHostResume:
         assert response.json() == {"instance_id": "sid-quick"}
 
     @pytest.mark.asyncio
+    async def test_a_session_that_runs_is_the_answer_as_it_is(
+        self, tmp_path, monkeypatch
+    ):
+        async with Terrarium(session_dir=str(tmp_path)) as engine:
+            service = LocalTerrariumService(engine)
+            session = await lifecycle.start_creature(
+                service, config=AgentConfig(name="alice")
+            )
+            path = Path(engine._session_stores[session.session_id].path)
+            patch_session_lookup(monkeypatch, lambda name, session_dir: path)
+            app = _app(service=service, session_dir=tmp_path)
+            app.dependency_overrides[get_present_service] = lambda: service
+            transport = ASGITransport(app=app)
+            async with AsyncClient(transport=transport, base_url="http://kt") as http:
+                # Another machine, folder or window asks for the same session.
+                for body in ({}, {"pwd": str(tmp_path / "other")}, {"on_node": "w1"}):
+                    answer = await http.post(f"/sessions/{path.stem}/resume", json=body)
+                    assert answer.status_code == 200, answer.text
+                    told = answer.json()
+                    assert told["already_running"] is True
+                    assert told["instance_id"] == session.session_id
+                    assert (told["type"], told["on_node"]) == ("agent", "_host")
+            assert engine.list_graphs()[0].graph_id == session.session_id
+            assert len(engine.list_graphs()) == 1
+
     async def test_conflicting_target_returns_409(self, tmp_path, monkeypatch):
         path = tmp_path / "shared.kohakutr"
         path.write_bytes(b"session")
@@ -789,6 +816,9 @@ class TestRemoteResume:
 
             def connected_nodes(self):
                 return ("_host",)
+
+            async def list_creatures(self):
+                return ()
 
         client = TestClient(_app(service=_Svc()))
         resp = client.post("/sessions/sess/resume", json={"on_node": "w1"})

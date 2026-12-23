@@ -400,6 +400,11 @@ The route auto-discovers `members` from the primary's persisted
 `cluster_members` meta when you omit it, saved at `stop_session`
 time so cluster topology survives a complete restart.
 
+A session that runs already, here or on a worker, is not resumed again: the answer
+is the running session, with `"already_running": true` and its machine in
+`on_node`, whatever machine or folder the request names. Members of a team that
+still run stay as they are, and the others join them.
+
 > Resume requires every named worker to be connected. If one is
 > offline you get `404 not a connected lab node`; reconnect the
 > worker and retry, or name another worker.
@@ -440,17 +445,19 @@ again by itself. Until then the host remembers what it runs:
 
 - Its creatures, their ids and its sessions stay its own. Another worker
   that names one of them is ignored, and new creatures get other ids.
-- A team that spans it is a team again as soon as it is back.
+- A team that spans it is a team again as soon as it is back. When its process was
+  started again, the team is back once you resume the sessions that ran there.
 - What was recorded meanwhile is sent to the host's mirror.
 - `group_status` still lists its creatures, as they were known last and with
   the time it left. The other group tools change nothing that needs it, and say
   so.
 - Channel messages, `group_send` messages and wired outputs for its creatures
   wait on the sender's machine and arrive in order, each once, when it is back.
-  After an hour they are given up, and the creature that sent a message is
-  told. They do not
-  outlive the sender's process. When you send one yourself, a note names the
-  machines that did not confirm it.
+  They wait as long as it takes, on disk, so that they also outlive a restart of
+  the sender's machine; a direct message or a wired output then goes on once the
+  sender's session is resumed. The sender is told when the receiver was removed
+  or no longer listens. `group_status` shows a creature how many of its messages
+  wait, and for whom.
 - The list of saved sessions marks what ran there as `machine away`. Once the
   worker is back they are running again, or, if its process was killed, `cut
   off`.
@@ -466,8 +473,9 @@ lost. A note says that the message waits, and it arrives once, in order, when th
 worker answers again or is back, also when you have closed the page. While the
 worker is away the chat shows its creatures as `away`, and your message above
 the text box, where you can take it back. When the session goes on on another
-worker, the message arrives there. It waits at the host for up
-to an hour and does not outlive the host's process. On a worker with an older
+worker, the message arrives there. It waits at the host for as long as it takes,
+also over a restart of the host, and the chat shows since when. It is sent with
+the rights your account has when it goes out, and it is gone when you delete the session. On a worker with an older
 KohakuTerrarium, what had not arrived when it hung is lost.
 
 You need not wait for it: resume its session on another connected worker.
@@ -478,8 +486,9 @@ and the name of the worker (`Meeting notes (worker-1)`), which you can open and 
 are never merged.
 
 The host remembers this until it is restarted. After a restart it asks each worker
-that connects which sessions it runs, so they are back in the lists under their
-names. The saved session still says which worker it belongs to, so of two running copies the
+that connects which sessions it runs and which channels they share with other
+machines, so they are back in the lists under their names and in their teams. A
+session of the host itself joins its team again when it is resumed. The saved session still says which worker it belongs to, so of two running copies the
 other one stops, and is always kept as a separate session.
 
 ## Common workflows

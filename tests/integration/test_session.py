@@ -363,6 +363,15 @@ async def _answer_a_tool_turn_again(path, tool_format):
         await agent.regenerate_last_response()
         assert (await agent.run("go on")).text == "the end"
         spoken = plain(agent)
+        events = store.get_events("plain")
+        told = [m["content"] for m in replay_conversation(events)]
+        if not by_tool:
+            index = HistoryIndex(str(store.path), store=store)
+            try:
+                index.index_events("plain", events)
+                assert len(index.search("early", agent="plain")) == 1
+            finally:
+                index.close()
     finally:
         await agent.stop()
         store.close(update_status=False)
@@ -370,6 +379,8 @@ async def _answer_a_tool_turn_again(path, tool_format):
     if not by_tool:
         tail[1:1] = ["early", "[creature_output] a note"]
     assert [text for _, text in spoken][-len(tail) :] == tail
+    # The log alone tells the same, whichever answers were given again.
+    assert told[-len(tail) :] == tail
     assert await saved() == spoken
 
     results = {

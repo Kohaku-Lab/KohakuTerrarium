@@ -44,7 +44,9 @@ Rule = Callable[[Ask], bool]
 
 # Messages between workers that a worker sends again when they may not have arrived.
 # The receiver counts each once, so nobody has to wait for a silent worker.
-SENT_AGAIN = frozenset({("terrarium.broadcast", "inject")})
+SENT_AGAIN = frozenset(
+    {("terrarium.broadcast", "inject"), ("terrarium.broadcast", "hears")}
+)
 
 
 def always(ask: Ask) -> bool:
@@ -67,6 +69,7 @@ def told_to_subscribe(ask: Ask) -> bool:
 _CHANNELS: dict[str, Rule] = {
     "subscribe": told_to_subscribe,
     "unsubscribe": always,
+    "hears": always,
     "inject": always,
 }
 

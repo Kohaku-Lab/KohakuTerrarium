@@ -17,6 +17,7 @@ from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.images import MissingImagesPolicy
 from kohakuterrarium.session.resume.target import resolve_resume_path
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.running import running_session
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
@@ -34,6 +35,7 @@ from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.terrarium import TerrariumService
+from kohakuterrarium.terrarium.multi_node.bridges import hear_again
 from kohakuterrarium.terrarium.multi_node.claims import ids_apart
 from kohakuterrarium.terrarium.multi_node.record import resumed_on
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
@@ -60,7 +62,8 @@ async def resume_session(
     Studio listing and lookup APIs. With ``restore_runs``, creatures whose run
     record says ``stopped`` are stopped again after adoption. ``closed_members`` are
     creatures that may not resume in their saved folder. A session that a worker ran
-    before belongs to this computer from then on, under the same id.
+    before belongs to this computer from then on, under the same id. One that runs
+    already, here or on a worker, stays as it is and is the answer.
     """
     engine = as_engine(service)
     path = Path(path)
@@ -69,6 +72,8 @@ async def resume_session(
     if not path.exists() and not discover_versions(path):
         raise SessionNotFoundError(f"Session not found: {path}")
     path = await asyncio.to_thread(resolve_resume_path, path)
+    if (running := await running_session(service, path)) is not None:
+        return running
     classes = (
         await asyncio.to_thread(_read_classes_or_empty, path) if restore_runs else {}
     )
@@ -118,6 +123,7 @@ async def resume_session(
     _summary.track(engine)
     if classes:
         await apply_run_classes(engine, sid, classes, nudge=False)
+    await hear_again(service)
 
     logger.info(
         "Resumed session registered with studio",

@@ -128,6 +128,20 @@ def machine_links(engine: "Terrarium", graph_id: str) -> dict[str, list[str]]:
     return {machine: sorted(links[machine]) for machine in sorted(links)}
 
 
+def waiting_messages(engine: "Terrarium", creature_id: str) -> list[str]:
+    """Where messages of a creature wait to go, one entry for each."""
+    senders = (
+        getattr(engine, "_group_link", None),
+        getattr(engine, "_broadcast_adapter", None),
+    )
+    return [
+        place
+        for sender in senders
+        if sender is not None
+        for place in sender.waiting_of(creature_id)
+    ]
+
+
 def engine_is_in_cluster(engine: "Terrarium") -> bool:
     """Whether creatures on other machines can belong to a team of this engine.
 

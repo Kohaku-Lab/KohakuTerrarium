@@ -6,8 +6,9 @@ export default {
     "machine.messageWaits": "Not on {machines} yet: the message arrives there once it is back.",
     "machine.messageLost": "Not delivered to {machines}: nobody there hears this channel any more.",
     "machine.composer": "Message… {machine} gets it once it is back",
-    "machine.waitsFor": "waits for {machine}",
-    "machine.waitsForHint": "Arrives once {machine} is back. It is kept for up to an hour.",
+    "machine.waitsFor": "waits for {machine} since {time}",
+    "machine.waitsForHint":
+      "Arrives once {machine} is back. The server keeps it until then, also over a restart.",
     "machine.undelivered": "not delivered",
     "machine.undeliveredHint": "{machine} did not get this message. Take it back to send it again.",
     "machine.takeBack": "Take the message back",
@@ -41,8 +42,8 @@ export default {
     "machine.messageWaits": "{machines} 還沒收到，等它回來就會送達。",
     "machine.messageLost": "沒有送到 {machines}：那裡已經沒有生物在聽這個頻道。",
     "machine.composer": "輸入訊息… {machine} 回來後會收到",
-    "machine.waitsFor": "等待 {machine}",
-    "machine.waitsForHint": "{machine} 回來後就會送達，最多保留一小時。",
+    "machine.waitsFor": "{time} 起等待 {machine}",
+    "machine.waitsForHint": "{machine} 回來後就會送達。伺服器會一直保留，重新啟動也不會遺失。",
     "machine.undelivered": "未送達",
     "machine.undeliveredHint": "{machine} 沒有收到這則訊息。可以取回後再送一次。",
     "machine.takeBack": "取回訊息",
@@ -76,8 +77,8 @@ export default {
     "machine.messageWaits": "{machines} 还没收到，等它回来就会送达。",
     "machine.messageLost": "没有送到 {machines}：那里已经没有生物在听这个频道。",
     "machine.composer": "输入消息… {machine} 回来后会收到",
-    "machine.waitsFor": "等待 {machine}",
-    "machine.waitsForHint": "{machine} 回来后就会送达，最多保留一小时。",
+    "machine.waitsFor": "{time} 起等待 {machine}",
+    "machine.waitsForHint": "{machine} 回来后就会送达。服务器会一直保留，重新启动也不会丢失。",
     "machine.undelivered": "未送达",
     "machine.undeliveredHint": "{machine} 没有收到这条消息。可以取回后再发一次。",
     "machine.takeBack": "取回消息",
@@ -112,8 +113,9 @@ export default {
     "machine.messageLost":
       "{machines} には届きませんでした。このチャンネルを聞いている生物がもういません。",
     "machine.composer": "メッセージを入力… {machine} が戻ると届きます",
-    "machine.waitsFor": "{machine} を待っています",
-    "machine.waitsForHint": "{machine} が戻ると届きます。最長 1 時間保持されます。",
+    "machine.waitsFor": "{time} から {machine} を待っています",
+    "machine.waitsForHint":
+      "{machine} が戻ると届きます。それまでサーバーが保持し、再起動しても残ります。",
     "machine.undelivered": "未配信",
     "machine.undeliveredHint":
       "{machine} はこのメッセージを受け取っていません。取り戻して送り直せます。",
@@ -150,8 +152,9 @@ export default {
     "machine.messageLost":
       "{machines}에 전달되지 않았습니다. 그곳에는 이 채널을 듣는 생물이 더 이상 없습니다.",
     "machine.composer": "메시지 입력… {machine}이(가) 돌아오면 전달됩니다",
-    "machine.waitsFor": "{machine} 대기 중",
-    "machine.waitsForHint": "{machine}이(가) 돌아오면 전달됩니다. 최대 1시간 동안 보관됩니다.",
+    "machine.waitsFor": "{time}부터 {machine} 대기 중",
+    "machine.waitsForHint":
+      "{machine}이(가) 돌아오면 전달됩니다. 그때까지 서버가 보관하며 다시 시작해도 남아 있습니다.",
     "machine.undelivered": "전달되지 않음",
     "machine.undeliveredHint":
       "{machine}이(가) 이 메시지를 받지 못했습니다. 되돌려서 다시 보낼 수 있습니다.",
@@ -188,9 +191,9 @@ export default {
     "machine.messageLost":
       "Nicht bei {machines} angekommen: Dort hört niemand mehr auf diesen Kanal.",
     "machine.composer": "Nachricht … {machine} erhält sie nach der Rückkehr",
-    "machine.waitsFor": "wartet auf {machine}",
+    "machine.waitsFor": "wartet seit {time} auf {machine}",
     "machine.waitsForHint":
-      "Kommt an, sobald {machine} zurück ist. Sie wird bis zu einer Stunde aufbewahrt.",
+      "Kommt an, sobald {machine} zurück ist. Der Server bewahrt sie bis dahin auf, auch über einen Neustart.",
     "machine.undelivered": "nicht zugestellt",
     "machine.undeliveredHint":
       "{machine} hat diese Nachricht nicht erhalten. Hol sie zurück, um sie erneut zu senden.",

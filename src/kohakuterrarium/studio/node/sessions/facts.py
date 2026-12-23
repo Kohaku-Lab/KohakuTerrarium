@@ -55,6 +55,13 @@ def _facts(engine: Any, graph_ids: list[str]) -> dict[str, dict[str, Any]]:
     }
 
 
+@node_op("sessions.bridges")
+async def bridges(service: Any) -> list[dict[str, Any]]:
+    """The channels between sessions here and sessions on other nodes."""
+    adapter = getattr(service.engine, "_broadcast_adapter", None)
+    return adapter.bridges() if adapter is not None else []
+
+
 @node_op("sessions.live_facts")
 async def live_facts(service: Any) -> dict[str, dict[str, Any]]:
     """Per graph: the session file, its metadata and a workspace move under way."""

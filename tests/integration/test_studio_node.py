@@ -128,6 +128,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.get", session_id=sid)
     await ask("sessions.list")
     await ask("sessions.live_facts")
+    assert await ask("sessions.bridges") == []
     await ask("sessions.path", name=sid)
     await ask("sessions.conversation_id", name=sid)
     await ask("creatures.require_input", creature_id=alice)

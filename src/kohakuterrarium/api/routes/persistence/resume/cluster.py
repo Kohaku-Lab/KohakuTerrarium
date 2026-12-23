@@ -1,9 +1,10 @@
 """Cluster-member validation, persistence lookup, and remote adoption."""
 
 import asyncio
-from collections.abc import Awaitable, Callable, Collection
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import asdict
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 from fastapi import HTTPException, Request
@@ -36,8 +37,9 @@ from kohakuterrarium.studio.sessions.lifecycle import now_iso, register_session_
 from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.studio.sessions.registry import stores_for
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim, choose_for_saved
+from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.record import resumed_on
-from kohakuterrarium.terrarium.multi_node.routing import bind_home
+from kohakuterrarium.terrarium.multi_node.routing import bind_home, graph_members
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 
@@ -240,8 +242,12 @@ async def resume_cluster(
     persist_remote_workspace_meta: Callable[..., Any],
     partial_dirty: Callable[[BaseException, list], HTTPException],
     remote_mirror_rollback_error: type[BaseException],
+    running: Mapping[str, tuple[str, str]] = MappingProxyType({}),
 ) -> dict:
     """Resume all cluster members on their workers and restore their links.
+
+    A member in ``running`` runs already, as that session on that node: it stays as
+    it is and the others join it.
 
     Store paths and worker connectivity are validated before mutation. The
     refreshed roster supplies authoritative creature IDs for routing and
@@ -315,6 +321,8 @@ async def resume_cluster(
 
     folders: dict[str, ResumeFolders] = {}
     for member in ordered:
+        if member.sid in running:
+            continue
         chosen = folders[member.sid] = await limit_resume(
             work,
             paths[member.sid],
@@ -345,8 +353,19 @@ async def resume_cluster(
     controller_snapshots = []
     resumed_ids: set[str] = set()
     known: dict[str, dict[str, int] | None] = {}
+
+    def started() -> dict[str, tuple[str, dict, str]]:
+        """What to stop again on a failure: not what ran before."""
+        return {sid: one for sid, one in resumed.items() if sid not in running}
+
     try:
         for member in ordered:
+            if member.sid in running:
+                graph_id, node = running[member.sid]
+                meta = await asyncio.to_thread(read_session_meta, paths[member.sid])
+                resumed[member.sid] = (graph_id, meta, node)
+                resumed_ids |= graph_members(service, graph_id)
+                continue
             if member.on_node == HOST_NODE:
                 claim.resumes.add(normalize_session_stem(paths[member.sid]))
                 before = await asyncio.to_thread(
@@ -425,6 +444,8 @@ async def resume_cluster(
         ]
         for member in ordered:
             new_sid, new_meta, node = resumed[member.sid]
+            if member.sid in running and member.sid != primary_member.sid:
+                continue
             if node == HOST_NODE:
                 if member.sid == primary_member.sid:
                     saved_here = stores_for(service)[new_sid]
@@ -445,7 +466,7 @@ async def resume_cluster(
     except BaseException as exc:
         rollback_errors = await rollback_cluster_resume(
             service,
-            resumed,
+            started(),
             registered_session_ids,
             connected_pairs,
             mirror_snapshots,
@@ -480,8 +501,9 @@ async def resume_cluster(
             new_creature_ids_by_member.get(member.sid, []),
         )
         for member in ordered
+        if member.sid not in running
     )
-    for original_sid, (new_sid, _meta, node) in resumed.items():
+    for original_sid, (new_sid, _meta, node) in started().items():
         if node == HOST_NODE:
             continue
         resumed_on(service, new_sid, node, known[original_sid])
@@ -493,7 +515,7 @@ async def resume_cluster(
         except asyncio.CancelledError as exc:
             rollback_errors = await rollback_cluster_resume(
                 service,
-                resumed,
+                started(),
                 registered_session_ids,
                 connected_pairs,
                 mirror_snapshots,
@@ -515,7 +537,7 @@ async def resume_cluster(
     names = {str(c.creature_id): c.name for c in roster}
 
     try:
-        for original_sid, (new_sid, new_meta, node) in resumed.items():
+        for original_sid, (new_sid, new_meta, node) in started().items():
             if node == HOST_NODE:
                 continue
             creature_ids = new_creature_ids_by_member.get(original_sid, [])
@@ -551,7 +573,7 @@ async def resume_cluster(
     except BaseException as exc:
         rollback_errors = await rollback_cluster_resume(
             service,
-            resumed,
+            started(),
             registered_session_ids,
             connected_pairs,
             mirror_snapshots,
@@ -578,12 +600,16 @@ async def resume_cluster(
                 raise RuntimeError(
                     f"resumed member {member.sid!r} is missing from the roster"
                 )
+            # Links that came back with the members need no other channel.
+            team = session_scope(service, resumed[primary_member.sid][0])
+            if resumed[member.sid][0] in team:
+                continue
             connected_pairs.append((primary_cid, peer_cid))
             await service.connect(primary_cid, peer_cid, channel="default")
     except BaseException as exc:
         rollback_errors = await rollback_cluster_resume(
             service,
-            resumed,
+            started(),
             registered_session_ids,
             connected_pairs,
             mirror_snapshots,

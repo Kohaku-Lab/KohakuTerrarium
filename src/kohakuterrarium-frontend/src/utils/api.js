@@ -602,6 +602,12 @@ export const terrariumAPI = {
     return data
   },
 
+  /** The inputs that wait for a machine, for every creature of a session. */
+  async waitingInputs(id) {
+    const { data } = await api.get(`/sessions/${id}/input`)
+    return data
+  },
+
   /** Take back an input that waits; `withdrawn` is false when it is on its way. */
   async withdrawInput(id, name, eventId) {
     const { data } = await api.delete(

@@ -197,6 +197,7 @@ async def resume_into_engine(
 ) -> str:
     """Adopt a saved session into ``engine`` and return its graph ID.
 
+    One that runs in ``engine`` already stays as it is, and its graph is the answer.
     ``graph_id`` is the ID to use unless another live graph has it. The saved
     folders of ``closed_members`` may not be used and need a replacement.
     """
@@ -209,9 +210,7 @@ async def resume_into_engine(
     active = active_resume_graph(engine, path)
     if active is not None:
         if pwd is not None or workspace_overrides or llm is not None:
-            raise SessionNotResumableError(
-                "Session is already running; change its settings explicitly"
-            )
+            logger.info("session runs already, with its own settings", graph_id=active)
         return active
     if isinstance(store, SessionStore):
         store.close(update_status=False)

@@ -70,10 +70,9 @@ class TestAgentConfigInDefaults:
 
 
 class TestAgentConfigInRequiredFields:
-    def test_missing_name_raises(self):
+    def test_a_name_of_the_wrong_type_raises(self):
         with pytest.raises(ValidationError) as exc:
-            AgentConfigIn()
-        # The error names the missing required field.
+            AgentConfigIn(name=["alice"])
         assert any(e["loc"] == ("name",) for e in exc.value.errors())
 
     def test_wrong_type_for_temperature_raises(self):
@@ -162,6 +161,11 @@ class TestWhatLoadingAccepts:
     def test_both_accept(self, tmp_path, extra):
         build_agent_config({"name": "alice", **extra}, tmp_path)
         assert AgentConfigIn(name="alice", **extra).name == "alice"
+
+    @pytest.mark.parametrize("config", [{}, {"tools": []}])
+    def test_a_config_without_a_name_has_that_of_its_folder(self, tmp_path, config):
+        assert build_agent_config(config, tmp_path).name == tmp_path.name
+        assert AgentConfigIn(**config).name is None
 
     @pytest.mark.parametrize(
         "extra",

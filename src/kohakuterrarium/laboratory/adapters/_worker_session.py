@@ -15,6 +15,7 @@ from urllib.parse import quote
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.store import SessionStore
@@ -81,6 +82,10 @@ class WorkerSessionAttacher:
         )
         # Where a split puts new files when the engine has no session dir.
         engine._split_dir = self._session_dir
+        # The messages of creatures here that wait for another machine.
+        self.shelf = MessageShelf(
+            self._session_dir / f".kt-waiting-{quote(worker_name, safe='')}.db"
+        )
         engine._ended_session = self._listed.get
         # adopt_session bypasses the per-creature attach hook, so observe direct
         # store registration to install a tee for resumed graphs.
