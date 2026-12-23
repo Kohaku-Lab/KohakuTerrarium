@@ -6,11 +6,6 @@ import { SUPPORTED_LOCALES } from "@/stores/locale"
 const SOURCES = Object.entries({
   ...import.meta.glob("../**/*.{vue,js}", { query: "?raw", import: "default", eager: true }),
   ...import.meta.glob("../../memory/*.{vue,js}", { query: "?raw", import: "default", eager: true }),
-  ...import.meta.glob("../../{settings/sections/AppearanceSection,panels/StatePanel}.vue", {
-    query: "?raw",
-    import: "default",
-    eager: true,
-  }),
 })
   .filter(([path]) => !path.endsWith(".test.js") && !path.includes("/strings/"))
   .map(([path, text]) => ({ path, text }))

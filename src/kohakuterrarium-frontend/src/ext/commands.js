@@ -15,7 +15,6 @@ import { usePaletteStore } from "@/stores/palette"
 const MODIFIER_ORDER = ["Ctrl", "Alt", "Shift"]
 export const RESERVED_SHORTCUTS = new Set([
   "Ctrl+K",
-  "Ctrl+Shift+L",
   "Ctrl+Shift+0",
   "Ctrl+1",
   "Ctrl+2",

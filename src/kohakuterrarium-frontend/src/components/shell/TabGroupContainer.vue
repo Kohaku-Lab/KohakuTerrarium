@@ -86,7 +86,7 @@ function onKey(ev) {
   }
 
   // Ctrl+1..9 → focus the Nth group in tree order. Only claimed while the
-  // tabs are split, so a single group leaves the keys to the layout presets.
+  // tabs are split, so a single group leaves the keys to its session.
   if (!ev.altKey && !ev.shiftKey && /^[1-9]$/.test(ev.key)) {
     if (focusedIsChat()) return
     const order = tabs.groupOrder()

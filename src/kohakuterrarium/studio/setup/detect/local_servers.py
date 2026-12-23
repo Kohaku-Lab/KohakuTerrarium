@@ -2,9 +2,11 @@
 
 import asyncio
 
-import httpx
 
 from kohakuterrarium.studio.setup.detect.source import Source
+from kohakuterrarium.utils.deferred import deferred_module
+
+httpx = deferred_module("httpx")
 
 _TIMEOUT = 0.3
 _SERVERS = {
@@ -23,7 +25,7 @@ async def find_servers() -> list[Source]:
     return [source for source in found if source is not None]
 
 
-async def _ask(client: httpx.AsyncClient, name: str, url: str) -> Source | None:
+async def _ask(client: "httpx.AsyncClient", name: str, url: str) -> Source | None:
     try:
         response = await client.get(f"{url}/models")
         response.raise_for_status()

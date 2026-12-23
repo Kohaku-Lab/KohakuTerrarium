@@ -21,7 +21,7 @@ from kohakuterrarium.laboratory.config import HostConfig
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.terrarium.engine.engine import Terrarium
-from kohakuterrarium.terrarium.multi_node.routing import may_return
+from kohakuterrarium.terrarium.multi_node.routing import is_starting, may_return
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -95,6 +95,9 @@ class HostNode:
         )
         wires.set_is_away(self.record.is_away)
         wires.set_may_return(lambda graph_id: may_return(self.service, graph_id))
+        wires.set_is_starting(
+            lambda creature_id: is_starting(self.service, creature_id)
+        )
         wires.set_has_peers(self.has_workers)
         return wires
 

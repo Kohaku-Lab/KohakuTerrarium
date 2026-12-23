@@ -302,7 +302,8 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "where": {
                 "type": "string",
                 "enum": ["session", "kept"],
-                "description": "kept: later sessions have the note too",
+                "description": "Leave out for the work at hand. kept: only what "
+                "later sessions on other work need, such as how the project is built",
             },
         },
         "required": ["action"],

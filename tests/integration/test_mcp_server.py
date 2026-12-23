@@ -545,8 +545,13 @@ class TestMCPServer:
             assert cloudflare_secret not in str(cloudflare) + str(generated)
         finally:
             for root, owner in ((home, store), (other_home, other)):
-                if owner.record_path.exists():
+                if not owner.record_path.exists():
+                    continue
+                try:
                     cli("stop", root=root)
+                finally:
+                    if is_running(owner):
+                        os.kill(owner.runtime()["pid"], signal.SIGTERM)
 
     async def test_authenticated_tools_and_job_lifecycle(self, tmp_path, capsys):
         secret = "a" * 43

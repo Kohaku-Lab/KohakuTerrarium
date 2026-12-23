@@ -3,7 +3,6 @@
     <!-- Header strip — full viewport width so the session name +
          metadata line up with the tabs and content below. -->
     <div class="px-4 py-3 flex items-center gap-3 shrink-0">
-      <button class="btn-secondary" @click="goBack"><span class="i-carbon-arrow-left mr-1" /> Back</button>
       <div class="min-w-0 flex-1">
         <h1 class="text-xl font-bold text-warm-800 dark:text-warm-200 truncate">{{ displayName }}</h1>
         <p class="text-secondary text-xs truncate">
@@ -20,7 +19,7 @@
          page edge to edge. -->
     <div class="px-4 shrink-0 border-b border-warm-200 dark:border-warm-700">
       <div class="flex gap-0 overflow-x-auto">
-        <button v-for="tab in tabs" :key="tab.id" class="px-4 py-2 text-sm whitespace-nowrap border-b-2 transition-colors flex items-center gap-2" :class="detail.activeTab === tab.id ? 'border-iolite text-iolite' : 'border-transparent text-warm-500 hover:text-warm-700 dark:hover:text-warm-300'" @click="selectTab(tab.id)">
+        <button v-for="tab in tabs" :key="tab.id" class="px-4 py-2 text-sm whitespace-nowrap border-b-2 transition-colors flex items-center gap-2" :class="detail.activeTab === tab.id ? 'border-iolite text-iolite' : 'border-transparent text-warm-500 hover:text-warm-700 dark:hover:text-warm-300'" @click="detail.setTab(tab.id)">
           <div :class="tab.icon" class="text-base shrink-0" />
           <span>{{ tab.label }}</span>
         </button>
@@ -47,7 +46,6 @@
 
 <script setup>
 import { computed, onUnmounted, provide, ref, watch } from "vue"
-import { useRoute, useRouter } from "vue-router"
 
 import SessionDetail from "@/components/sessions/SessionDetail.vue"
 import SessionTreePane from "@/components/sessions/SessionTreePane.vue"
@@ -58,21 +56,16 @@ import { drivesAPI } from "@/utils/drivesApi"
 import { useI18n } from "@/utils/i18n"
 
 const { t } = useI18n()
-// Optional prop — when this page is embedded as a SessionViewerTab in
-// the v2 macro shell, the route params are not available; the tab passes
-// the session name directly. Falls back to route.params.name in v1.
 const props = defineProps({
-  sessionNameProp: { type: String, default: null },
+  sessionNameProp: { type: String, required: true },
   // The inspector embeds this page for a LIVE session (addressed by its
   // graph_id): the Drives tab must read the live route, since the saved
   // sidecar read returns [] under the live writer lock. Saved viewers
   // leave this false and read the persisted sidecar (UXI-01 / item 17).
   live: { type: Boolean, default: false },
 })
-const route = useRoute()
-const router = useRouter()
 
-const sessionName = computed(() => props.sessionNameProp ?? String(route.params.name || ""))
+const sessionName = computed(() => props.sessionNameProp)
 
 // Scope the session-viewer stores (sessionDetail / eventStream /
 // turnRollup) by session name. Two macro-shell session-viewer tabs
@@ -137,29 +130,6 @@ async function probeDrives(name) {
   }
 }
 
-// In v1 (page-routed) we deep-link the inner tab via ``?tab=trace`` etc.
-// In v2 (embedded as a SessionViewerTab) the URL is owned by the macro
-// shell's tabs store; mutating ``route.query`` here would race the
-// shell's URL sync. Detect via ``sessionNameProp`` — if it's set,
-// we're in v2 and only update local store state.
-const isEmbed = computed(() => props.sessionNameProp != null)
-
-function selectTab(tab) {
-  detail.setTab(tab)
-  if (!isEmbed.value) {
-    router.replace({ query: { ...route.query, tab } })
-  }
-}
-
-function goBack() {
-  if (isEmbed.value) {
-    // In a tab — just close the inner detail by clearing the store.
-    // The user can use the macro shell's tab close button to leave.
-    return
-  }
-  router.push("/sessions")
-}
-
 function formatDate(iso) {
   if (!iso) return ""
   try {
@@ -170,26 +140,13 @@ function formatDate(iso) {
 }
 
 watch(
-  () => [sessionName.value, props.live, isEmbed.value ? null : route.query.tab],
-  ([name, live, queryTab], previous) => {
+  () => [sessionName.value, props.live],
+  ([name, live]) => {
     if (!name) return
-    const tab = typeof queryTab === "string" ? queryTab : detail.activeTab
-    if (!previous || name !== previous[0] || live !== previous[1]) {
-      detail.live = live
-      detail.load(name, { tab })
-      probeDrives(name)
-    } else {
-      detail.setTab(tab)
-    }
+    detail.live = live
+    detail.load(name, { tab: detail.activeTab })
+    probeDrives(name)
   },
   { immediate: true },
 )
-
-onUnmounted(() => {
-  // The session-detail Pinia store is a singleton; we leave its
-  // ``meta``/``tree``/``summary`` cache in place for fast back-nav
-  // between viewer and listing pages. The chat store is reset by the
-  // SessionHistoryViewer when the conv tab unmounts — see
-  // ``components/sessions/SessionHistoryViewer.vue``.
-})
 </script>

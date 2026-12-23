@@ -3,23 +3,25 @@
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any
-
-from pydantic import AnyUrl, ValidationError
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium import mcp
 from kohakuterrarium.errors import MCPConfigError, MCPError
-from kohakuterrarium.mcp.diagnose import (
-    HandshakeObserver,
-    display_url,
-    explain_failure,
-    explain_timeout,
-    leaf_exceptions,
-)
 from kohakuterrarium.mcp.transports import normalize_mcp_transport
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.env_interp import interpolate_env_vars, unset_env_vars
 from kohakuterrarium.utils.limits import current_limits
 from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.mcp.diagnose import HandshakeObserver
+
+pydantic = deferred_module("pydantic")
+_observe = deferred("kohakuterrarium.mcp.diagnose:HandshakeObserver")
+display_url = deferred("kohakuterrarium.mcp.diagnose:display_url")
+explain_failure = deferred("kohakuterrarium.mcp.diagnose:explain_failure")
+explain_timeout = deferred("kohakuterrarium.mcp.diagnose:explain_timeout")
+leaf_exceptions = deferred("kohakuterrarium.mcp.diagnose:leaf_exceptions")
 
 logger = get_logger(__name__)
 
@@ -334,7 +336,7 @@ class MCPClientManager:
             logger.warning("MCP server already connected", server=config.name)
             return self._servers[config.name]
 
-        observer = HandshakeObserver(_observer_kind(config.transport))
+        observer = _observe(_observer_kind(config.transport))
         connect_task = asyncio.create_task(self._connect_impl(config, observer))
         failed_task = asyncio.create_task(observer.failed.wait())
         try:
@@ -394,7 +396,7 @@ class MCPClientManager:
         )
 
     async def _connect_impl(
-        self, config: MCPServerConfig, observer: HandshakeObserver
+        self, config: MCPServerConfig, observer: "HandshakeObserver"
     ) -> MCPServerInfo:
         from mcp import ClientSession
         from mcp.client.stdio import StdioServerParameters, stdio_client
@@ -608,8 +610,8 @@ class MCPClientManager:
         """
         session = self._resource_session(server_name)
         try:
-            target = AnyUrl(uri)
-        except ValidationError as e:
+            target = pydantic.AnyUrl(uri)
+        except pydantic.ValidationError as e:
             raise ValueError(f"Invalid resource URI: {uri}") from e
         result = await session.read_resource(target)
 

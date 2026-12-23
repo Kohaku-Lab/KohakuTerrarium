@@ -16,7 +16,8 @@ from kohakuterrarium.utils.file.private import ensure_private_file
 #: An invitation that nobody used by then is void.
 INVITATION_LASTS = 600.0
 # No characters that look alike: a person may have to type a code.
-_CODE_LETTERS = "abcdefghjkmnpqrstuvwxyz23456789"
+_LETTERS = "abcdefghjkmnpqrstuvwxyz"
+_CODE_LETTERS = _LETTERS + "23456789"
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS links (
@@ -87,7 +88,9 @@ class LinkKeys:
 
         Without a graph it is one to the whole KT.
         """
-        letters = "".join(secrets.choice(_CODE_LETTERS) for _ in range(16))
+        # A letter first: Codex on Windows refuses a bare word that starts with a digit.
+        rest = (secrets.choice(_CODE_LETTERS) for _ in range(15))
+        letters = secrets.choice(_LETTERS) + "".join(rest)
         link = Link(
             guest_id=f"guest_{uuid.uuid4().hex[:12]}",
             name="",

@@ -230,6 +230,26 @@ class TestOutsideText:
         assert notes.write("a", "x", CREATURE).after_web is False
 
 
+def test_an_edit_leaves_the_rest_of_a_note_as_old_as_it_was(notes, talk):
+    assert notes.age(notes.write("plan", "a b", CREATURE)) == (0, 0)
+    talk.live += [(2, 1), (3, 1)]
+    edited = notes.edit("plan", "b", "c", CREATURE)
+    talk.live.append((4, 2))
+    assert notes.age(edited) == (3, 1)
+    assert notes.age(edited, {(1, 1), (2, 1), (3, 1)}) == (2, 0)
+    assert notes.age(notes.write("plan", "d", CREATURE)) == (0, 0)
+    assert notes.age(notes.write("plan", "e", USER)) is None
+    assert notes.age(notes.write("plan", "f", USER)) is None
+
+
+def test_a_note_edited_on_a_branch_has_the_age_it_has_there(notes, talk):
+    notes.write("plan", "a", CREATURE)
+    talk.live.append((2, 1))
+    notes.write("plan", "b", CREATURE)
+    talk.live = [(1, 1), (2, 2), (3, 1)]
+    assert notes.age(notes.edit("plan", "a", "c", CREATURE)) == (2, 0)
+
+
 def test_loading_keeps_what_is_here_and_adds_what_is_not(notes, talk):
     mine = notes.write("a", "x", CREATURE)
     notes.load([mine, NoteChange(name="b", text="y", by=USER)], [("s", None)])

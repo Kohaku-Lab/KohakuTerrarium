@@ -14,7 +14,7 @@
 import { mount, flushPromises } from "@vue/test-utils"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import { defineComponent, h, reactive } from "vue"
+import { defineComponent, h, reactive, watch } from "vue"
 import { useChatStore } from "@/stores/chat"
 import { useSessionDetailStore } from "@/stores/sessionDetail"
 import { useTurnRollupStore } from "@/stores/turnRollup"
@@ -22,6 +22,7 @@ import { useProjectsStore } from "@/stores/projects"
 import { useTabsStore } from "@/stores/tabs"
 import { ElMessageBox } from "element-plus"
 
+// Which saved session the host of the page shows, and the inner tab a test asks for.
 let testRoute
 const routerMock = { push: vi.fn(), replace: vi.fn() }
 
@@ -147,13 +148,25 @@ const stubbedDetail = {
 }
 
 const wrappers = []
+const stops = []
 function mountPage(options = {}, { real = true } = {}) {
   const global = options.global || {}
   const stubs = {
     ...(real ? realLeafStubs : stubbedDetail),
     ...(global.stubs || {}),
   }
-  const wrapper = mount(SessionViewerPage, {
+  const { sessionNameProp: named } = options.props || {}
+  const Host = () => h(SessionViewerPage, { sessionNameProp: testRoute.params.name })
+  if (!named) {
+    const detail = useSessionDetailStore(testRoute.params.name)
+    const stop = watch(
+      () => testRoute.query.tab,
+      (tab) => tab && detail.setTab(tab),
+      { immediate: true, flush: "post" },
+    )
+    stops.push(stop)
+  }
+  const wrapper = mount(named ? SessionViewerPage : Host, {
     ...options,
     global: { ...global, stubs },
   })
@@ -181,10 +194,6 @@ beforeEach(() => {
   })
   setActivePinia(createPinia())
   testRoute = reactive({ params: {}, query: {} })
-  // SessionHistoryViewer relies on the auto-imported vue-router helpers
-  // (it has no explicit import), so the globals must resolve in tests.
-  vi.stubGlobal("useRoute", () => testRoute)
-  vi.stubGlobal("useRouter", () => routerMock)
   routerMock.push.mockReset()
   routerMock.replace.mockReset()
 
@@ -213,6 +222,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  stops.splice(0).forEach((stop) => stop())
   wrappers.splice(0).forEach((w) => {
     try {
       w.unmount()
@@ -225,7 +235,7 @@ afterEach(() => {
 })
 
 describe("SessionViewerPage — initial saved Conversation", () => {
-  it("keeps embedded scopes independent of the routed viewer's tab query", async () => {
+  it("keeps embedded scopes independent of each other", async () => {
     const first = useSessionDetailStore("embed-a")
     const second = useSessionDetailStore("embed-b")
     first.setTab("conv")
@@ -235,17 +245,12 @@ describe("SessionViewerPage — initial saved Conversation", () => {
     mountPage({ props: { sessionNameProp: "embed-b" } }, { real: false })
     await flushPromises()
     expect(sessionAPI.getSummary).not.toHaveBeenCalled()
-    testRoute.query.tab = "cost"
-    await flushPromises()
-    expect(first.activeTab).toBe("conv")
-    expect(second.activeTab).toBe("conv")
-    expect(sessionAPI.getSummary).not.toHaveBeenCalled()
     await first.setTab("trace")
     expect(sessionAPI.getSummary).toHaveBeenCalledExactlyOnceWith("embed-a", null)
     expect(second.activeTab).toBe("conv")
   })
 
-  it("uses the deep-linked tab before its first request and loads summary on later activation only", async () => {
+  it("uses the chosen tab before its first request and loads summary on later activation only", async () => {
     testRoute.params.name = "saved"
     testRoute.query.tab = "conv"
     drivesAPI.savedList.mockResolvedValue({ drives: [] })
@@ -270,8 +275,9 @@ describe("SessionViewerPage — initial saved Conversation", () => {
     await flushPromises()
     expect(sessionAPI.getSummary).toHaveBeenCalledTimes(1)
     expect(detail.loadEpoch).toBe(epoch)
-    testRoute.params.name = "other"
     testRoute.query.tab = "conv"
+    await flushPromises()
+    testRoute.params.name = "other"
     await flushPromises()
     expect(sessionAPI.getSummary).toHaveBeenCalledTimes(1)
     expect(detail.name).toBe("other")

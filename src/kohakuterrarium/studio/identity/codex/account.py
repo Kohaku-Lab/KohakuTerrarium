@@ -14,12 +14,13 @@ from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
-import httpx
-
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.codex.claims import account_id_from_id_token
 from kohakuterrarium.llm.codex.rate_limits import snapshots_from_usage_body
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+httpx = deferred_module("httpx")
 
 logger = get_logger(__name__)
 
@@ -103,7 +104,7 @@ def _map_consume_code(code: str) -> str:
 async def fetch_usage(
     tokens: CodexTokens,
     *,
-    transport: httpx.AsyncBaseTransport | None = None,
+    transport: "httpx.AsyncBaseTransport | None" = None,
     timeout: float = USAGE_TIMEOUT,
 ) -> dict[str, Any]:
     """Fetch usage snapshots and the available reset-credit count.
@@ -133,7 +134,7 @@ async def list_reset_credits(
     tokens: CodexTokens,
     *,
     fallback_count: int | None = None,
-    transport: httpx.AsyncBaseTransport | None = None,
+    transport: "httpx.AsyncBaseTransport | None" = None,
     timeout: float = RESET_CREDITS_TIMEOUT,
 ) -> dict[str, Any]:
     """Fetch detailed reset credits and their available count.
@@ -177,7 +178,7 @@ async def consume_reset_credit(
     idempotency_key: str,
     credit_id: str | None = None,
     *,
-    transport: httpx.AsyncBaseTransport | None = None,
+    transport: "httpx.AsyncBaseTransport | None" = None,
     timeout: float = CONSUME_TIMEOUT,
 ) -> str:
     """Redeem a reset credit and return its canonical outcome code.

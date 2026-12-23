@@ -22,7 +22,6 @@ export default {
     "studio.field.json": "JSON value",
     "studio.field.readOnly": "read-only",
     "studio.workspace.kind": "Workspace",
-    "registry.moreFiles": "… {n} more",
   },
   "zh-TW": {
     "shell.tab.waiting": "等待你的回應",
@@ -45,7 +44,6 @@ export default {
     "studio.field.json": "JSON 值",
     "studio.field.readOnly": "唯讀",
     "studio.workspace.kind": "工作區",
-    "registry.moreFiles": "… 還有 {n} 個",
   },
   "zh-CN": {
     "shell.tab.waiting": "等待你的回应",
@@ -68,7 +66,6 @@ export default {
     "studio.field.json": "JSON 值",
     "studio.field.readOnly": "只读",
     "studio.workspace.kind": "工作区",
-    "registry.moreFiles": "… 还有 {n} 个",
   },
   ja: {
     "shell.tab.waiting": "あなたの返答を待っています",
@@ -92,7 +89,6 @@ export default {
     "studio.field.json": "JSON 値",
     "studio.field.readOnly": "読み取り専用",
     "studio.workspace.kind": "ワークスペース",
-    "registry.moreFiles": "… 他 {n} 件",
   },
   ko: {
     "shell.tab.waiting": "응답을 기다리는 중",
@@ -116,7 +112,6 @@ export default {
     "studio.field.json": "JSON 값",
     "studio.field.readOnly": "읽기 전용",
     "studio.workspace.kind": "작업 공간",
-    "registry.moreFiles": "… {n}개 더",
   },
   de: {
     "shell.tab.waiting": "Wartet auf dich",
@@ -140,6 +135,5 @@ export default {
     "studio.field.json": "JSON-Wert",
     "studio.field.readOnly": "nur lesen",
     "studio.workspace.kind": "Arbeitsbereich",
-    "registry.moreFiles": "… {n} weitere",
   },
 }

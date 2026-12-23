@@ -6,22 +6,12 @@
 
 import { inboundRuns, waitingInboundOf } from "./inboundGroups.js"
 
-const ICONS = {
-  message: "i-carbon-email",
-  wire: "i-carbon-connect",
-  channel: "i-carbon-chat",
-  job: "i-carbon-checkmark",
-  drive: "i-carbon-flag",
-  trigger: "i-carbon-flash",
-}
-
 /** One waiting event as a row; a queued message of the user keeps its own shape. */
 function eventRow(item) {
   return {
     id: item.id,
     waitingEvent: true,
     kind: item.kind,
-    icon: ICONS[item.kind] || ICONS.trigger,
     from: item.from || "",
     channel: item.channel || "",
     preview: item.preview || "",

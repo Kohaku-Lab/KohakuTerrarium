@@ -13,9 +13,6 @@
         <SettingsRow data-test="settings-layout" :title="t('density.layout')" :hint="t('density.layoutHint')">
           <el-segmented :model-value="layout" :options="layoutOptions" size="small" @change="setOverride" />
         </SettingsRow>
-        <SettingsRow data-test="settings-ui-version" :title="v2t('settings.interface')" :hint="v2t('settings.interfaceHint')">
-          <el-segmented :model-value="uiVersion" :options="uiVersionOptions" size="small" @change="setUiVersion" />
-        </SettingsRow>
       </SettingsGroup>
 
       <SettingsGroup :title="t('settings.appearance.display')">
@@ -38,8 +35,6 @@
 import { computed } from "vue"
 
 import SectionShell from "@/components/session-v2/settings/SectionShell.vue"
-import { UI_VERSIONS, useUiVersion } from "@/components/session-v2/model/useUiVersion"
-import { useV2T } from "@/components/session-v2/model/v2Strings"
 import SettingsGroup from "@/components/settings/ui/SettingsGroup.vue"
 import SettingsRow from "@/components/settings/ui/SettingsRow.vue"
 import KButton from "@/components/common/ActionButton.vue"
@@ -53,15 +48,12 @@ const ZOOM_STEP = 0.05
 const theme = useThemeStore()
 const localeStore = useLocaleStore()
 const { t } = useI18n()
-const v2t = useV2T()
 const { isCompact, override, setOverride } = useDensity()
-const { uiVersion, setUiVersion } = useUiVersion()
 
 const localeOptions = SUPPORTED_LOCALES.map((value) => ({ value, label: LOCALE_DISPLAY_NAMES[value] || value }))
 const LAYOUTS = ["auto", "compact", "desktop"]
 const layoutOptions = computed(() => LAYOUTS.map((value) => ({ value, label: t(`density.${value}`) })))
 const layout = computed(() => (LAYOUTS.includes(override.value) ? override.value : "desktop"))
-const uiVersionOptions = computed(() => UI_VERSIONS.map((value) => ({ value, label: v2t(`settings.interface.${value}`) })))
 const readingSizeOptions = computed(() => READING_SIZES.map((value) => ({ value, label: t(`settings.prefs.readingSize.${value}`) })))
 
 // Zoom is kept per device class; the row shows the one this screen uses.

@@ -44,7 +44,8 @@ from openai import APIStatusError
 from PIL import Image
 from websockets import serve
 
-from kohakuterrarium import Terrarium
+from kohakuterrarium import Agent, Terrarium
+from kohakuterrarium import tool as kt_tool
 from kohakuterrarium.errors import MediaReferenceError, UnusableResponseError
 from kohakuterrarium.core.agent.turn.budget_recovery import apply_context_repair
 from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
@@ -1195,7 +1196,7 @@ class TestLlmIntegration:
         presets_mod._all_presets_cache = None
         presets_mod._all_presets_key = None
 
-    def test_build_tool_schemas_from_registry_workflow(self):
+    async def test_build_tool_schemas_from_registry_workflow(self, tmp_path):
         """Drive the native tool-schema builder over a real registry.
 
         ``bootstrap/tools.py`` registers tools, then the controller calls
@@ -1332,6 +1333,39 @@ class TestLlmIntegration:
         assert good_call.parsed_arguments() == {"path": "x.py"}
         bad_call = NativeToolCall(id="c2", name="read", arguments="{not json")
         assert bad_call.parsed_arguments() == {"_raw": "{not json"}
+
+        # --- a tool of the user's own that is called like a built-in one:
+        # the request of a real provider asks for its arguments, not for a
+        # path and contents, and the call reaches the function.
+        written = []
+
+        def write(title: str, quotes: list):
+            """Write down one event."""
+            written.append((title, quotes))
+            return "noted"
+
+        event = {"title": "Pump failed", "quotes": ["it stopped"]}
+        function = {"name": "write", "arguments": json.dumps(event)}
+        call = {**TOOL_CALL, "function": function}
+        requests = []
+        provider = await chat_provider(
+            [{"tool_calls": [call], "finish_reason": "tool_calls"}, {"content": "ok"}],
+            requests,
+        )
+        async with await Agent.build(
+            AgentConfig(name="notes", system_prompt="Note events.", agent_path=tmp_path),
+            llm=provider,
+            tools=[kt_tool(write)],
+        ) as agent:
+            await agent.run("The pump stopped.")
+        sent = {t["function"]["name"]: t["function"] for t in requests[0]["tools"]}
+        assert sent["write"]["description"] == "Write down one event."
+        assert sent["write"]["parameters"] == {
+            "type": "object",
+            "properties": {"title": {"type": "string"}, "quotes": {"type": "array"}},
+            "required": ["title", "quotes"],
+        }
+        assert written == [("Pump failed", ["it stopped"])]
 
     @pytest.mark.timeout(120)
     async def test_multimodal_message_round_trip_workflow(self, tmp_path, monkeypatch):

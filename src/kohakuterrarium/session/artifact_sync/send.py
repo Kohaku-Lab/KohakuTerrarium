@@ -67,6 +67,7 @@ class ArtifactTee:
         self._named: set[str] = set()
         self._compare = True
         self._ending = False
+        self._whole = False
         self._wake = asyncio.Event()
         self._wake.set()
         self._task = self._loop.create_task(self._run())
@@ -80,11 +81,12 @@ class ArtifactTee:
         self._named.add(name)
         self._wake.set()
 
-    async def finish(self) -> None:
-        """Return once the controller has every file."""
+    async def finish(self) -> bool:
+        """Send what is left; whether the controller has every file it can get."""
         self._ending = self._compare = True
         self._wake.set()
         await self._task
+        return self._whole
 
     def stop(self) -> None:
         """Send nothing more."""
@@ -100,9 +102,11 @@ class ArtifactTee:
             try:
                 await self._bring(None if compare else named)
             except (RequestRefusedError, ServiceNotAvailableError):
-                return  # An older controller keeps no artifacts.
+                self._whole = True  # An older controller keeps no artifacts.
+                return
             except Exception as exc:
                 if self._ending and isinstance(exc, _NotTaken):
+                    self._whole = False
                     return
                 logger.debug(
                     "artifacts wait to be sent",
@@ -123,18 +127,22 @@ class ArtifactTee:
     async def _bring(self, named: Iterable[str] | None) -> None:
         """Send the ``named`` files, or all, that the controller does not have."""
         files = await asyncio.to_thread(folder_files, self._folder, named)
+        left = False
         for some in _in_groups(files):
             answer = await self._ask("artifacts", files=some)
             if answer["missing"] is None:
                 raise _NotTaken(self._session_id)
             for name in answer["missing"]:
-                await self._send_or_leave(name)
+                left |= not await self._send_or_leave(name)
+        if named is None or left:
+            self._whole = not left
 
-    async def _send_or_leave(self, name: str) -> None:
+    async def _send_or_leave(self, name: str) -> bool:
+        """Whether the controller has the file, or can never get it."""
         for left in reversed(range(_TRIES)):
             try:
                 if await self._send_file(name):
-                    return
+                    return True
             except RequestFailedError as exc:
                 logger.debug("artifact not taken", artifact=name, error=str(exc))
             except _NotReadable as exc:
@@ -144,7 +152,7 @@ class ArtifactTee:
                     artifact=name,
                     error=str(exc),
                 )
-                return
+                return True
             if left:
                 await asyncio.sleep(_FIRST_RETRY_SECONDS)
         logger.warning(
@@ -152,6 +160,7 @@ class ArtifactTee:
             session_id=self._session_id,
             artifact=name,
         )
+        return False
 
     async def _send_file(self, name: str) -> bool:
         """Send one file in pieces; False when it changed or was not kept."""

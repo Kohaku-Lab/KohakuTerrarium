@@ -110,6 +110,10 @@ class SessionEventTee:
         self._final: tuple[dict[str, int], dict[str, Any]] | None = None
         self._last_meta: dict[str, Any] | None = None
         self._artifacts: ArtifactTee | None = None
+        # Set once the mirror has every record of a session that has ended.
+        self.records_sent = asyncio.Event()
+        # Whether the controller has all artifacts as well.
+        self.artifacts_sent = True
         # What the metadata said of the session's run before it ran here.
         self.lifecycle_before: dict[str, Any] = {}
 
@@ -263,8 +267,9 @@ class SessionEventTee:
                 except LinkLostError:
                     await self._continue_over_new_link()
             if wire_type == "end":
+                self.records_sent.set()
                 if self._artifacts is not None:
-                    await self._artifacts.finish()
+                    self.artifacts_sent = await self._artifacts.finish()
                 return
 
     async def _send_item(self, wire_type: str, body: dict[str, Any]) -> None:
@@ -390,9 +395,11 @@ class SessionEventTee:
             ended = {LIFECYCLE_KEY: lifecycle | {"live": False, "stop_reason": reason}}
         await self._send_last_meta(self._retirement(meta) | ended)
         if self._link is not None:
+            await mirror_ends(self._node, self._session_id, target_node=self._target)
+            self.records_sent.set()
             artifacts = self._send_artifacts()
             try:
-                await artifacts.finish()
+                self.artifacts_sent = await artifacts.finish()
             finally:
                 artifacts.stop()
 
@@ -566,24 +573,30 @@ async def complete_mirror(
     path: str | Path,
     *,
     session_at: SessionAt | None = None,
-) -> None:
+    records_sent: asyncio.Event | None = None,
+) -> bool:
     """Bring the mirror of a session that no longer runs up to date from its file.
 
     A mirror that holds anything the file does not was continued elsewhere and
-    is left alone. Raises when the controller does not answer.
+    is left alone. ``records_sent`` is set when only artifacts are still to come.
+    False when some of those were not taken. Raises when the controller does not
+    answer.
     """
     ends = await mirror_ends(node, session_id)
     if ends is None:
-        return
+        return True
     store = await asyncio.to_thread(SessionStore.open_readonly, path)
     try:
         if not await store.run(_continues, store, ends):
             logger.warning("session-sync: %r was continued elsewhere", session_id)
-            return
+            return True
         held = {name: count for name, (count, *_last) in ends.items()}
         tee = SessionEventTee(session_id, store, node, held=held, session_at=session_at)
+        if records_sent is not None:
+            tee.records_sent = records_sent
         await tee.send_rest()
         await mirror_ends(node, session_id)
+        return tee.artifacts_sent
     finally:
         await asyncio.to_thread(store.close, update_status=False)
 

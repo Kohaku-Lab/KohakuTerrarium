@@ -183,6 +183,11 @@ class Shell:
     def spawn(self, coro):
         self.tasks.append(coro)
 
+    def drop_unrun(self):
+        """Forgets what was started and never settled."""
+        while self.tasks:
+            self.tasks.pop().close()
+
     async def settle(self):
         """Runs what was started, and what that started."""
         while self.tasks:
@@ -206,10 +211,15 @@ class Shell:
         return None
 
 
+# The shells of the running test.
+made_shells: list[Shell] = []
+
+
 async def hosted(tmp_path, names=("alice",), **shell):
     """An engine with a creature per name, and the shell over it."""
     engine = Terrarium()
     made = Shell(engine, **shell)
+    made_shells.append(made)
     for name in names:
         folder = tmp_path / name
         folder.mkdir()

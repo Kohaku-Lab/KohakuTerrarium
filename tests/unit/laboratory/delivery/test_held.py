@@ -175,6 +175,19 @@ async def test_one_absent_target_holds_up_no_other():
     held.close()
 
 
+async def test_a_waiting_message_is_tried_at_once_when_its_target_may_be_back():
+    target = Target()
+    target.there = False
+    held = HeldMessages(target.deliver, target.give_up, retry_seconds=30)
+    assert await held.send("t", 1) is Delivery.HELD
+    held.try_now()
+    await asyncio.sleep(0.05)
+    assert held.has_waiting("t")
+    target.there = True
+    held.try_now()
+    await wait_until(lambda: not held.has_waiting("t"), timeout=5)
+
+
 async def test_a_message_counts_as_seen_only_when_it_was_taken_in():
     seen = SeenMessages(remembered=2)
     with pytest.raises(RuntimeError), seen.taking("a"):

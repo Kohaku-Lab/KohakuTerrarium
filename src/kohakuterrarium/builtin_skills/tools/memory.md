@@ -7,8 +7,7 @@ tags: [memory]
 
 # memory
 
-Long conversations are summarized from time to time, and a summary loses detail.
-Your memory does not: after each summary its notes stand behind it word for word.
+A summary of older messages loses detail. Your notes stand behind it word for word.
 
 ## Arguments
 
@@ -18,19 +17,20 @@ Your memory does not: after each summary its notes stand behind it word for word
 | name | string | no | Short name such as `plan`. `read` without it lists the notes |
 | content | string | no | The whole text for `write`; for `edit`, what replaces `old` |
 | old | string | no | For `edit`: the exact text to replace, found once in the note |
-| where | string | no | `session`, or `kept` for a note that later sessions have too |
+| where | string | no | Leave out for the work at hand (`session`). `kept`: only what later sessions on other work need |
 
 ## Behavior
 
-- Write down what later work depends on: the plan with what is done, decisions
-  and their reasons, findings, exact numbers, paths and names.
-- Keep one note per subject and update it with `edit` instead of adding another.
-- The user sees the notes and can change them. A note someone else changed is
-  shown to you before your own `write` or `edit` is accepted.
-- A note belongs to this session. With `where: kept` later sessions have it too:
-  what stays true, such as how the project is built or what the user prefers.
-- In a group with other creatures, `where: team` shares a note with all of them,
-  such as the agreed plan or an interface.
+- Write down what later work depends on: the plan and where it stands, decisions
+  and their reasons, findings, exact numbers, paths and names. A step without a
+  result needs no note.
+- Keep one note per subject. When a value in it changes, `edit` it: a note does
+  not follow by itself, and a later change told elsewhere holds over it.
+- `kept` is for what stays true once this work is done, such as how the project
+  is built or what the user prefers. The state of a task is not.
+- The user sees the notes and can change them. You are shown such a change before
+  your own `write` or `edit` is accepted.
+- With other creatures in the group, `where: team` shares a note with all of them.
 - What the user should receive is a file or an answer, not a note.
 
 ## Reference

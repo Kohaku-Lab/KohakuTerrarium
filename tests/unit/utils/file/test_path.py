@@ -5,7 +5,7 @@ from pathlib import Path, PureWindowsPath
 
 import pytest
 
-from kohakuterrarium.utils.file.path import coerce_fs_path
+from kohakuterrarium.utils.file.path import coerce_fs_path, real_path
 
 
 class TestCoerceFsPath:
@@ -81,3 +81,20 @@ class TestCoerceFsPath:
         coerce_fs_path(named.resolve().as_uri()).mkdir(parents=True, exist_ok=True)
         assert named.is_dir()
         assert not (cwd / "file:").exists()
+
+
+@pytest.mark.parametrize("written", ["C:/a/b", "//server/share/b"])
+def test_a_real_path_has_no_long_path_prefix(written, monkeypatch):
+    if os.name != "nt":
+        pytest.skip("the prefix belongs to Windows")
+    plain = Path(written)
+    long = "\\\\?\\" + ("UNC\\" + str(plain)[2:] if written[0] == "/" else str(plain))
+    monkeypatch.setattr(Path, "resolve", lambda self, *_args: Path(long))
+    assert str(real_path(plain)) == str(plain)
+    assert str(real_path(Path(long))) == long
+
+
+def test_a_real_path_follows_links(tmp_path):
+    folder = tmp_path / "folder"
+    folder.mkdir()
+    assert real_path(tmp_path / "x" / ".." / "folder") == folder.resolve()

@@ -3,6 +3,7 @@
 import asyncio
 from collections import deque
 from collections.abc import Awaitable, Callable, Hashable, Mapping
+from contextlib import suppress
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -67,6 +68,12 @@ class HeldMessages:
         self._queues: dict[Hashable, deque[_Waiting]] = {}
         self._pumps: dict[Hashable, asyncio.Task] = {}
         self._away: set[Hashable] = set()
+        self._soon = asyncio.Event()
+
+    def try_now(self) -> None:
+        """Try every message that waits again at once: a target may be back."""
+        soon, self._soon = self._soon, asyncio.Event()
+        soon.set()
 
     def keep_on(self, line: ShelfLine) -> None:
         """Keep messages on ``line``, and go on with those there; call it in the loop."""
@@ -139,6 +146,7 @@ class HeldMessages:
         queue = self._queues[target]
         try:
             while queue:
+                soon = self._soon
                 if (outcome := await self._try(target, queue[0])) is not Delivery.HELD:
                     self._away.discard(target)
                     self._end(queue.popleft(), outcome)
@@ -148,7 +156,8 @@ class HeldMessages:
                 self._away.add(target)
                 for waiting in queue:
                     _answer(waiting, Delivery.HELD)
-                await asyncio.sleep(self._retry_seconds)
+                with suppress(asyncio.TimeoutError):
+                    await asyncio.wait_for(soon.wait(), self._retry_seconds)
         finally:
             self._away.discard(target)
             del self._pumps[target], self._queues[target]

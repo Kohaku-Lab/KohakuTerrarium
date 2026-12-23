@@ -2429,7 +2429,7 @@ function _unionGroupTabs(groups, tree) {
 
 /** Storage key for the per-scope group state. ``scope`` is the
  *  store's ``_instanceId`` (creature_id or terrarium_id), or
- *  ``"default"`` for the v1 singleton path. */
+ *  ``"default"`` without one. */
 function _groupStorageKey(scope) {
   return `kt.chat.groupTree.${scope || "default"}`
 }
@@ -7435,7 +7435,7 @@ const _chatStoreOptions = {
     //
     // Every group-mutating action calls ``_syncLegacyFromGroups()``
     // before returning so back-compat readers (chat-store internals,
-    // the v1 ``SessionHistoryViewer`` viewer, tests) keep observing
+    // the ``SessionHistoryViewer``, tests) keep observing
     // a consistent ``tabs`` / ``activeTab``.
 
     /** Mirror ``tabs[]`` and ``activeTab`` from the current group

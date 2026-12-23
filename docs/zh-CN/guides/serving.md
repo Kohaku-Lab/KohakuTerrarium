@@ -139,7 +139,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 
 ## 延伸阅读
 
-- [前端布局指南](frontend-layout.md)：UI 中有哪些 panel 和 preset。
+- [前端布局指南](frontend-layout.md)：会话的各个页面，以及可以在聊天旁边打开的内容。
 - [参考 / HTTP API](../reference/http.md)：REST + WebSocket 端点。
 - [参考 / CLI](../reference/cli.md)：`kt web`、`kt app`、`kt serve` 的旗标。
 - [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)：规划中的 daemon 驱动工作流程。

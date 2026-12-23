@@ -1,5 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.core.memory.compaction`."""
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 from kohakuterrarium.core.memory.compaction import (
@@ -27,6 +28,10 @@ def _change(name, text, turn, by=CREATURE):
     return NoteChange(name=name, text=text, by=by, pair=turn and (turn, 1))
 
 
+def _edit(name, text, turn):
+    return replace(_change(name, text, turn), edited=True)
+
+
 def test_the_notes_are_those_of_the_summarized_turns_and_of_the_user():
     agent = _agent(
         _change("plan", "one", 1),
@@ -36,7 +41,7 @@ def test_the_notes_are_those_of_the_summarized_turns_and_of_the_user():
     noted = with_notes(agent, "S", [[1, 1]], WINDOW)
     text = noted.text
     assert text == f"S\n\n{AFTER_SUMMARY}\n\n## wish (last changed by the user)\nx" + (
-        f"\n\n## plan\none\n\n{END}"
+        f"\n\n## plan (written in the last turn summarized)\none\n\n{END}"
     )
     assert noted.added == len(text) - 1
     newest = with_notes(agent, "S", None, WINDOW).text
@@ -72,8 +77,9 @@ def test_kept_notes_stand_behind_those_of_the_session():
     }
     agent.kept_notes = SimpleNamespace(place_name=KEPT, current=lambda: kept)
     noted = with_notes(agent, "S", [[1, 1]], WINDOW)
-    assert "## plan\none\n\n## build (kept since 2001-09-09, last changed by b)" in (
-        noted.text
+    assert (
+        "summarized)\none\n\n## build (kept since 2001-09-09, last changed by b)"
+        in (noted.text)
     )
     assert [c.name for c in noted.whole] == ["plan", "build"]
     assert [c.name for c in noted.named] == ["long"]
@@ -107,3 +113,33 @@ def test_a_length_that_no_longer_fits_the_text_cuts_nothing():
     message = create_message("assistant", "a summary somebody rewrote")
     message.metadata = {NOTES_CHARS: 5}
     assert without_notes([message]) == [message]
+
+
+def test_a_note_older_than_a_change_in_the_summary_is_not_called_right():
+    agent = _agent(_change("settings", "spool /srv/old\nlog-06 done", 6))
+    notes = agent.session.scratchpad.notes
+    notes.load([_edit("settings", "spool /srv/old\nlog-09 done", 9)])
+    path = [[turn, 1] for turn in range(1, 10)]
+    text = with_notes(agent, "The spool is now /srv/new.", path, WINDOW).text
+    assert "The spool is now /srv/new." in text and "spool /srv/old" in text
+    assert "the memory is right" not in text
+    assert "tells of a later change, the change holds" in text
+    assert (
+        "## settings (written 3 turns before the last one summarized, "
+        "edited in the last turn summarized)\n"
+    ) in text
+
+
+def test_the_age_counts_the_summarized_turns_of_the_branch():
+    agent = _agent(_change("plan", "one", 2), _change("wish", "x", None, USER))
+    agent.session.scratchpad.notes.load([_edit("wish", "xy", 3)])
+    text = with_notes(agent, "S", [[1, 1], [2, 1], [4, 2], [3, 1]], WINDOW).text
+    assert "## plan (written 2 turns before the last one summarized)\none" in text
+    assert "## wish (edited 1 turn before the last one summarized)\nxy" in text
+
+
+def test_a_block_with_the_former_words_is_cut_too():
+    block = "\n\n[Your memory at this point, word for word. x]\n\n[End of memory]"
+    message = create_message("assistant", "S" + block)
+    message.metadata = {NOTES_CHARS: len(block)}
+    assert without_notes([message])[0].content == "S"
