@@ -1192,7 +1192,8 @@ From the client:
 - `{"type": "input_send", "event_id"}`: send a message that has `unsent: true` among
   what waits. KT stopped before a turn took it. `input_cancel` takes it back.
 - `{"type": "ui_reply", "event_id", "action_id", "values"?}`: answer a question or
-  an approval. The answer is `ui_reply_ack`.
+  an approval. The answer is `ui_reply_ack` with the `status` `accepted`,
+  `superseded` (answered elsewhere) or `unknown` (nobody waits for it any more).
 - `client_hello` (`{renderers: {...}}`), `widget_msg`, `widget_state` and
   `inline_ui_state`: which [widgets](../guides/chat-widgets.md) the client draws,
   and what happens in them.

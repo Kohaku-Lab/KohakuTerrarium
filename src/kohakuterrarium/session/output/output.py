@@ -87,6 +87,7 @@ class SessionOutput(
         self.position: int = 0
         # Ids of display-only widgets whose updates and close are not recorded.
         self._unrecorded_widgets: dict[str, None] = {}
+        self._widget_places: dict[str, tuple[int | None, int | None]] = {}
         # Retain tasks for child runs that lack SubAgentManager persistence.
         self._subagent_tasks: dict[str, dict] = {}
         # Secondary outputs may skip ``start``, so totals restore lazily before use.
@@ -109,6 +110,7 @@ class SessionOutput(
         self._run = RunTracker(store, self._event_key_prefix, self._submit_store_write)
         # Recover immediately so read-only resumes expose interrupted text.
         self._recover_open_text()
+        self._close_questions_left_open()
 
     def _current_turn_branch(
         self, kind: str = "", job_id: str = ""
@@ -128,11 +130,12 @@ class SessionOutput(
             return None
         return [tuple(p) for p in path]
 
-    def _record(self, event_type: str, data: dict) -> None:
+    def _record(self, event_type: str, data: dict, *, in_turn: bool = True) -> None:
         """Record a non-text event, closing the open text segment first.
 
         A routed non-text event defines a segment boundary, so buffered text
-        must be persisted first to preserve event order.
+        must be persisted first to preserve event order. Without ``in_turn``
+        the event belongs to no turn.
         """
         self.position = next(_POSITIONS)
         if event_type == "processing_start":
@@ -141,7 +144,10 @@ class SessionOutput(
             self._checkpoint_turn_ok = False
         self._recover_open_text()
         self._flush_text_segment()
-        self._append_event(event_type, data)
+        if in_turn:
+            self._append_event(event_type, data)
+        else:
+            self._append_event_at(event_type, data, None, None, None)
 
     def _append_event(self, event_type: str, data: dict) -> Future:
         """Append one event under this sink's configured namespace."""

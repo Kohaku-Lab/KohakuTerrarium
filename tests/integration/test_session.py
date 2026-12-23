@@ -1224,7 +1224,8 @@ class TestSessionIntegration:
             await asyncio.to_thread(legacy_store.close, update_status=False)
 
         # Resume interrupted output through the async API, then stop with a
-        # short tail that never reached the durable streaming checkpoint.
+        # short tail that never reached the durable streaming checkpoint. The
+        # interrupted process also waited for an answer.
         interrupted = SessionStore(str(session_path))
         interrupted_text = "interrupted async response" * 512
         try:
@@ -1234,11 +1235,18 @@ class TestSessionIntegration:
                     interrupted_text[offset : offset + 512]
                 )
             await interrupted_output.drain()
+            question = {"widget_id": "ask_dead", "renderer": "kt.ask_text"}
+            interrupted.append_event(
+                "scribe", "widget", {**question, "interactive": True}
+            )
         finally:
             interrupted.close(update_status=False)
         async_agent, async_store = await resume_agent_async(session_path)
         try:
             await async_agent._session_output.drain()
+            late = WidgetMessage("ask_dead", "cancel")
+            widgets = async_agent.output_router.widgets
+            assert widgets.submit_message(late) == "unknown"
             await async_agent._session_output.write_stream("graceful tail")
             await async_agent._session_output.stop()
             await async_agent._session_output.flush()
@@ -1252,6 +1260,12 @@ class TestSessionIntegration:
                 if e["type"] == "text_chunk"
             ]
             assert chunks[-2:] == [interrupted_text, "graceful tail"]
+            closes = [
+                (e["widget_id"], e["reason"])
+                for e in verified.get_events("scribe")
+                if e["type"] == "widget_close"
+            ]
+            assert closes == [("ask_dead", "cancelled")]
             assert not verified.state.get("scribe:open_text")
         finally:
             verified.close(update_status=False)
