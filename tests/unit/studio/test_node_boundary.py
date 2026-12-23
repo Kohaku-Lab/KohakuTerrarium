@@ -15,7 +15,12 @@ INTERNALS = {"_creatures", "_topology", "_environments", "_session_stores"}
 SERVICES = {"service", "svc", "here", "runtime", "local"}
 
 # Runs beside the engine: the operations of a node, and the Gem that lives in it.
-NODE_SIDE = ("studio/node/", "studio/gems/", "studio/manage/")
+NODE_SIDE = (
+    "studio/node/",
+    "studio/audit/creatures.py",
+    "studio/gems/",
+    "studio/manage/",
+)
 
 # File → what it still does itself.
 EXCEPTIONS = {
@@ -25,6 +30,7 @@ EXCEPTIONS = {
     "api/ext/__init__.py": "current_engine for packages",
     "studio/_runtime.py": "wraps an engine given in place of a service",
     "studio/facade_sessions.py": "the Python facade works beside its engine",
+    "studio/setup/tutorial/run.py": "the lessons beside the engine of this computer",
     "studio/hooks.py": "Python hooks on creatures of this process",
     "studio/attach/policies.py": "synchronous hints of the facade",
     "studio/persistence/resume.py": "adopts a saved session; run by the node",

@@ -6,6 +6,7 @@ layer while preserving the URL shapes expected by existing frontend callers.
 
 import asyncio
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -23,9 +24,9 @@ from kohakuterrarium.terrarium.service.service import TerrariumService
 router = APIRouter()
 
 
-def _check_here(paths: HostPaths) -> scoped_files.PathCheck | None:
+def _check_here(paths: HostPaths, use: str = "read") -> scoped_files.PathCheck | None:
     """The check of this server; for a limited account the machine of the file has it."""
-    return None if paths.limited else paths.check
+    return None if paths.limited else partial(paths.check, access=use)
 
 
 def _is_scoped(session: str | None, creature: str | None) -> bool:
@@ -139,9 +140,25 @@ async def upload_file(
     request: Request,
     path: str,
     replace: bool = False,
+    session: str | None = None,
+    creature: str | None = None,
+    service: Callable[[], TerrariumService] = Depends(get_service_factory),
     paths: HostPaths = Depends(get_host_paths),
 ):
-    """Save the request body, the bytes of one file, as ``path``."""
+    """Save the request body, the bytes of one file, as ``path``.
+
+    With ``session`` and ``creature`` the file is an attachment of a message:
+    ``path`` is its name, and the answer says where it was saved.
+    """
+    if _is_scoped(session, creature):
+        return await scoped_files.save_attachment(
+            service(),
+            session,
+            creature,
+            path,
+            request.stream(),
+            check=_check_here(paths, "write"),
+        )
     await asyncio.to_thread(paths.check, path, "write")
     return await workspace_files.upload_file(path, request.stream(), replace=replace)
 

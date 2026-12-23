@@ -795,7 +795,7 @@ async def live(site, browser_env, downloads):
     session = Bounded(
         BrowserSession(
             BrowserOptions.from_mapping(
-                {"allow_loopback": True, "action_timeout_s": 5}
+                {"allow_loopback": True, "allow_private": False, "action_timeout_s": 5}
             ),
             downloads_dir=downloads,
         )
@@ -1486,7 +1486,9 @@ async def test_a_page_read_goes_through_the_proxy_and_leaves_no_tab(site, browse
     target = f"http://127.0.0.1:{secret.port}/secret"
     site.redirect("/to-secret", target)
     session = Bounded(
-        BrowserSession(BrowserOptions(), proxy_factory=site_test_proxy(site))
+        BrowserSession(
+            BrowserOptions(allow_loopback=False), proxy_factory=site_test_proxy(site)
+        )
     )
     public = f"http://site.test:{site.port}"
     try:
@@ -1535,7 +1537,7 @@ async def test_webrtc_sends_no_udp_outside_the_proxy(live, site):
 
 
 @LIVE
-async def test_default_policy_blocks_loopback_fetch_redirect_and_popup(
+async def test_a_policy_without_loopback_blocks_fetch_redirect_and_popup(
     site, browser_env, tmp_path
 ):
     secret = FixtureSite()
@@ -1565,7 +1567,7 @@ async def test_default_policy_blocks_loopback_fetch_redirect_and_popup(
 
     session = Bounded(
         BrowserSession(
-            BrowserOptions.from_mapping({}),
+            BrowserOptions.from_mapping({"allow_loopback": False}),
             downloads_dir=tmp_path,
             proxy_factory=proxy,
         )

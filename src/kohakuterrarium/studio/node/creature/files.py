@@ -1,29 +1,39 @@
-"""Read files on behalf of one creature: its working directory and its session's artifacts.
+"""Files of one creature: its working directory and its session's artifacts.
 
 Paths come from chat text and inline UI blocks, so they are untrusted. A path
 that names anything outside those two places is refused. The asker sees the
-resolved path first and reads exactly the one it approved.
+resolved path first and reads or saves exactly the one it approved. Files attached
+to a message are saved in ``attachments`` inside the working directory.
 """
 
 import asyncio
 import mimetypes
 import re
+from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
 from typing import Any
 from urllib.parse import unquote
 
+from fastapi import HTTPException
+
 from kohakuterrarium.errors import KTError, WorkspaceFileError
 from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
-from kohakuterrarium.studio.attach.workspace.files import detect_language
-from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.studio.attach.workspace.files import (
+    detect_language,
+    upload_file,
+)
+from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
+from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.utils.limits import is_open
 
 MAX_TEXT_BYTES = 2 * 1024 * 1024
 MAX_RAW_BYTES = 32 * 1024 * 1024
+ATTACHMENTS_FOLDER = "attachments"
 
 _ARTIFACT_URL_RE = re.compile(r"/api/sessions/[^/?#]+/artifacts/([^?#]+)")
 _SCHEME_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+:")
+_UNSAFE_NAME_RE = re.compile(r'[<>:"|?*\x00-\x1f]')
 _ACTIVE_TYPES = frozenset({"text/html", "application/xhtml+xml"})
 
 
@@ -93,6 +103,27 @@ def _named(agent: Any, raw: str) -> Path:
     path = resolve_in_root(Path(root), raw)
     if not is_open(path):
         raise WorkspaceFileError("denied", f"{raw} is not open to your account.")
+    return path
+
+
+def _new_attachment(agent: Any, name: str) -> Path:
+    """A path in the attachments folder of ``agent`` that is not taken yet."""
+    plain = _UNSAFE_NAME_RE.sub("_", Path(name.replace("\\", "/")).name).strip(" .")
+    stem, suffix = Path(plain or "attachment").stem[:100], Path(plain).suffix[:20]
+    number = 1
+    while True:
+        tail = f"{stem}{suffix}" if number == 1 else f"{stem}-{number}{suffix}"
+        path = _named(agent, f"{ATTACHMENTS_FOLDER}/{tail}")
+        if not path.exists():
+            return path
+        number += 1
+
+
+def _approved_attachment(agent: Any, approved: str) -> Path:
+    """``approved`` once more, which must still be in the attachments folder."""
+    path = _named(agent, approved)
+    if str(path) != approved or path.parent != _named(agent, ATTACHMENTS_FOLDER):
+        raise WorkspaceFileError("denied", f"{approved} cannot be written.")
     return path
 
 
@@ -171,3 +202,32 @@ async def read_file(
     return await asyncio.to_thread(
         _read_raw if raw else _read_text, agent, path, approved
     )
+
+
+@node_op("creatures.new_attachment")
+async def new_attachment(service: Any, *, creature_id: str, name: str) -> str:
+    """The full path where an attachment called ``name`` can be saved."""
+    agent = service.engine.get_creature(creature_id).agent
+    return str(await asyncio.to_thread(_new_attachment, agent, name))
+
+
+async def _received(port: NodePort) -> AsyncIterator[bytes]:
+    """The parts of a file as the caller sends them, each acknowledged once used."""
+    while "data" in (frame := await port.receive()):
+        yield frame["data"]
+        await port.send({"taken": len(frame["data"])})
+
+
+@node_stream("creatures.write_attachment")
+async def write_attachment(
+    service: Any, port: NodePort, *, creature_id: str, path: str
+) -> None:
+    """Save the ``data`` frames up to one without; the last answer is ``saved``."""
+    agent = service.engine.get_creature(creature_id).agent
+    target = await asyncio.to_thread(_approved_attachment, agent, path)
+    port.ready()
+    try:
+        saved = await upload_file(str(target), _received(port), any_size=True)
+    except HTTPException as exc:
+        raise WorkspaceFileError("denied", str(exc.detail)) from exc
+    await port.send({"saved": {**saved, "path": str(target)}})

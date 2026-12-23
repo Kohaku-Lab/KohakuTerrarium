@@ -14,19 +14,22 @@
       </div>
     </div>
 
-    <!-- One-time token display -->
-    <div v-if="createdToken" class="card p-3 border-l-3 border-l-amber flex flex-col gap-2">
+    <p v-if="auth.registrationMode === 'admin_only'" class="text-[12px] text-amber-shadow dark:text-amber" data-test="invitations-closed">{{ t("admin.invitations.closed") }}</p>
+
+    <!-- One-time link display -->
+    <div v-if="createdLink" class="card p-3 border-l-3 border-l-amber flex flex-col gap-2">
       <div class="text-[12px] font-medium text-warm-700 dark:text-warm-200">
         {{ t("admin.invitations.newTitle") }}
       </div>
       <div class="flex items-center gap-2">
-        <code class="flex-1 min-w-0 truncate text-[12px] bg-warm-100 dark:bg-warm-800 rounded px-2 py-1">{{ createdToken }}</code>
-        <el-button size="small" @click="copy(createdToken)">
+        <code class="flex-1 min-w-0 truncate text-[12px] bg-warm-100 dark:bg-warm-800 rounded px-2 py-1">{{ createdLink }}</code>
+        <el-button size="small" @click="copy(createdLink)">
           <span class="i-carbon-copy mr-1" />
-          {{ t("admin.invitations.copyToken") }}
+          {{ t("admin.invitations.copyLink") }}
         </el-button>
       </div>
       <p class="text-[11px] text-warm-400 italic">{{ t("admin.invitations.linkHint") }}</p>
+      <p v-if="onlyHere" class="text-[11px] text-amber-shadow dark:text-amber" data-test="link-only-here">{{ t("admin.invitations.onlyHere") }}</p>
     </div>
 
     <div v-if="admin.loadingInvitations" class="text-[12px] text-warm-400 py-3">{{ t("common.loading") }}</div>
@@ -99,17 +102,23 @@
 </template>
 
 <script setup>
-import { ref } from "vue"
+import { computed, ref } from "vue"
 import { ElButton, ElDialog, ElMessage, ElMessageBox, ElOption, ElSelect, ElTable, ElTableColumn, ElTag } from "element-plus"
 
 import KindChoice from "@/components/admin/KindChoice.vue"
 import KindLabel from "@/components/admin/KindLabel.vue"
 import { kindForm, kindRequest } from "@/components/admin/accountKind"
 import { useAdminStore } from "@/stores/admin"
+import { useAuthStore } from "@/stores/auth"
+import { useHostsStore } from "@/stores/hosts"
 import { copyText } from "@/public/chat/clipboard"
+import { isLoopback, pageOrigin } from "@/utils/hosts/address"
 import { useI18n } from "@/utils/i18n"
+import { invitationLink } from "@/utils/invitation"
 
 const admin = useAdminStore()
+const auth = useAuthStore()
+const hosts = useHostsStore()
 const { t } = useI18n()
 
 const createOpen = ref(false)
@@ -118,6 +127,9 @@ const createError = ref("")
 const form = ref({ role: "user", expiresInHours: "" })
 const kind = ref(kindForm())
 const createdToken = ref("")
+const server = computed(() => hosts.activeHost?.url || pageOrigin())
+const createdLink = computed(() => (createdToken.value ? invitationLink(server.value, createdToken.value) : ""))
+const onlyHere = computed(() => isLoopback(new URL(server.value).hostname))
 
 function openCreate() {
   form.value = { role: "user", expiresInHours: "" }

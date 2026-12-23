@@ -1,5 +1,6 @@
 """Reads confined to one creature: working directory plus its session's artifacts."""
 
+import asyncio
 import os
 import subprocess
 import sys
@@ -9,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.errors import WorkspaceFileError
+from kohakuterrarium.studio.attach.workspace import files as workspace_files
 from kohakuterrarium.studio.attach.workspace import scoped
 from kohakuterrarium.studio.node.creature import files
 from kohakuterrarium.terrarium.creature.naming import rename_creature
@@ -262,3 +264,88 @@ async def test_a_name_taken_over_reads_the_folder_of_its_new_owner(tmp_path):
         assert got["content"] == owner
         raw = await scoped.read_file_raw(engine, sam.graph_id, shown, "who.txt")
         assert raw[0] == owner.encode()
+
+
+async def chunks(*parts):
+    for part in parts:
+        yield part
+
+
+@pytest.mark.asyncio
+class TestAttachments:
+    async def test_a_file_lands_in_the_attachments_folder_and_replaces_nothing(
+        self, world, monkeypatch
+    ):
+        monkeypatch.setattr(workspace_files, "MAX_UPLOAD_BYTES", 1)
+
+        async def save(name):
+            return await scoped.save_attachment(
+                world.service, world.g1, "alice", name, chunks(b"ab", b"cd")
+            )
+
+        folder = world.root / "attachments"
+        first, second = await save("log.txt"), await save("log.txt")
+        assert Path(first["path"]) == folder / "log.txt"
+        assert Path(second["path"]) == folder / "log-2.txt"
+        assert (folder / "log-2.txt").read_bytes() == b"abcd" and first["size"] == 4
+        for name in ("../../x.txt", "C:\\a\\x.txt", "..", "", "a:b.txt", "."):
+            saved = Path((await save(name))["path"])
+            assert saved.parent == folder and saved.read_bytes() == b"abcd", name
+
+    async def test_a_large_file_arrives_whole_in_parts(self, world, monkeypatch):
+        monkeypatch.setattr(scoped, "PART_BYTES", 1000)
+        data = os.urandom(50_123)
+        saved = await scoped.save_attachment(
+            world.service, world.g1, "alice", "big.bin", chunks(data[:7], data[7:])
+        )
+        assert Path(saved["path"]).read_bytes() == data
+
+    async def test_an_upload_that_breaks_off_leaves_nothing(self, world):
+        async def broken():
+            yield b"half"
+            await asyncio.sleep(0.05)
+            raise ConnectionResetError("the browser left")
+
+        with pytest.raises(ConnectionResetError):
+            await scoped.save_attachment(
+                world.service, world.g1, "alice", "x.txt", broken()
+            )
+        assert list((world.root / "attachments").iterdir()) == []
+
+    async def test_a_refused_creature_keeps_nothing(self, world):
+        def check(path):
+            raise PermissionError(str(path))
+
+        with pytest.raises(PermissionError):
+            await scoped.save_attachment(
+                world.service, world.g1, "alice", "x", chunks(b"a"), check=check
+            )
+        assert not (world.root / "attachments").exists()
+        for cid, code in (("nowhere", "missing"), ("nobody", "not_running")):
+            with pytest.raises(WorkspaceFileError) as caught:
+                await scoped.save_attachment(
+                    world.service, world.g1, cid, "x", chunks(b"a")
+                )
+            assert caught.value.code == code
+
+    async def test_only_the_attachments_folder_can_be_written(self, world):
+        alice = world.engine.get_creature("alice").creature_id
+        for path in ("src/new.py", str(world.other / "new.txt")):
+            with pytest.raises(WorkspaceFileError):
+                await world.service.node_stream(
+                    "creatures.write_attachment",
+                    {"creature_id": alice, "path": path},
+                    creature=alice,
+                )
+        assert not (world.root / "src/new.py").exists()
+
+    async def test_a_limited_account_attaches_only_in_its_folders(self, world):
+        here = OpenFolders((str(world.root / "src"),))
+        caller = CommandAuthority("user:1", False, {"_host": here, WORKER: here})
+        with acting_as(lambda: caller, Limits(here.scope)):
+            with pytest.raises(WorkspaceFileError) as caught:
+                await scoped.save_attachment(
+                    world.service, world.g1, "alice", "x", chunks(b"a")
+                )
+        assert caught.value.code == "denied"
+        assert not (world.root / "attachments").exists()

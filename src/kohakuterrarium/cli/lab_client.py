@@ -14,6 +14,7 @@ import os
 import signal
 import sys
 
+from kohakuterrarium import __version__
 from kohakuterrarium.cli._config_layers import load_layered_config
 from kohakuterrarium.laboratory import ClientConfig
 from kohakuterrarium.laboratory._internal.client import ClientConnector
@@ -193,6 +194,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
             heartbeat_interval_seconds=args.heartbeat_interval,
         ),
         WebSocketTransport(),
+        framework_version=__version__,
     )
     # Drive settings are node-local; invalid or disabled settings resolve to a
     # Drive-disabled engine rather than preventing worker startup.

@@ -13,6 +13,7 @@ vi.mock("@/utils/appShimsApi", () => ({ appShimsAPI: shimsApi }))
 
 import DesktopFirstRun from "@/components/chrome/DesktopFirstRun.vue"
 import DesktopStatusChip from "@/components/chrome/DesktopStatusChip.vue"
+import { setup } from "@/components/setup/state"
 import { resetShellSettings } from "@/composables/useShellSettings"
 import { useTabsStore } from "@/stores/tabs"
 import { openDesktopSettings } from "@/utils/desktopSettings"
@@ -144,6 +145,22 @@ describe("DesktopFirstRun", () => {
     expect(dismissed.find('[data-test="desktop-first-run"]').exists()).toBe(false)
   })
 
+  it("waits until a first session has answered", async () => {
+    shell()
+    Object.assign(setup, { view: { needed: true, fresh: false }, failed: false })
+    const wrapper = mount(DesktopFirstRun, { global: { stubs } })
+    const shown = () => wrapper.find('[data-test="desktop-first-run"]').exists()
+    await flushPromises()
+    expect(shown()).toBe(false)
+    setup.view = { needed: false, fresh: true }
+    await flushPromises()
+    expect(shown()).toBe(false)
+    setup.view = { needed: false, fresh: false }
+    await flushPromises()
+    expect(shown()).toBe(true)
+    setup.view = null
+  })
+
   it("changes settings in place and remembers that it was dismissed", async () => {
     const invoke = shell()
     const wrapper = mount(DesktopFirstRun, { global: { stubs } })
@@ -183,7 +200,6 @@ const COMMANDS = ["kt", "kt-cli", "kt-tui"]
 
 function shimsStatus(overrides = {}) {
   return {
-    local: true,
     supported: true,
     commands: COMMANDS,
     installed: [],
@@ -261,15 +277,6 @@ describe("DesktopFirstRun terminal command", () => {
   it("hides the terminal command row when the app does not support shims", async () => {
     shell()
     shimsApi.status.mockResolvedValue(shimsStatus({ supported: false }))
-    const wrapper = mountFirstRun()
-    await flushPromises()
-    expect(wrapper.find('[data-first-run="terminal"]').exists()).toBe(false)
-    wrapper.unmount()
-  })
-
-  it("hides the terminal command row for a browser on another machine", async () => {
-    shell()
-    shimsApi.status.mockResolvedValue(shimsStatus({ local: false }))
     const wrapper = mountFirstRun()
     await flushPromises()
     expect(wrapper.find('[data-first-run="terminal"]').exists()).toBe(false)

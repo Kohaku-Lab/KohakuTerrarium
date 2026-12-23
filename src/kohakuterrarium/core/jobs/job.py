@@ -53,6 +53,8 @@ class JobStatus:
     # where the job's command writes its output while it runs; a stopped one's stays readable
     # there until ``JobStore`` lets go of the job
     output_file: Path | None = None
+    # the job that holds the lock this one waits for
+    waiting_for: str = ""
 
     @property
     def duration(self) -> float:
@@ -84,6 +86,7 @@ class JobStatus:
             "output_bytes": self.output_bytes,
             "preview": self.preview,
             "error": self.error,
+            "waiting_for": self.waiting_for,
         }
 
     def to_context_string(self) -> str:
@@ -97,6 +100,9 @@ class JobStatus:
             f"status={status_str}",
             f"duration={duration_str}",
         ]
+
+        if self.waiting_for:
+            parts.append(f"waiting_for={self.waiting_for}")
 
         if self.output_lines > 0:
             parts.append(f"lines={self.output_lines}")

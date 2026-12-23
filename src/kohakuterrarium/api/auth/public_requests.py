@@ -18,7 +18,6 @@ from starlette.datastructures import Headers, State
 from starlette.responses import JSONResponse, PlainTextResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.config_write import write_auth_section
 from kohakuterrarium.api.auth.entrance_mark import device_of
 
@@ -105,11 +104,6 @@ def came_from_public(scope: Scope) -> bool:
     )
 
 
-def is_protected(cfg: AuthConfig) -> bool:
-    """Whether a caller must log in before the API answers."""
-    return cfg.host_token_enabled or cfg.multi_user == "required"
-
-
 def _public_name(scope: Scope) -> str:
     """The public name a request asked for; empty when it names none."""
     headers = Headers(scope=scope)
@@ -131,7 +125,7 @@ class PublicRequests:
 
     def refuses(self) -> bool:
         cfg = self._state.auth_config
-        return cfg.refuse_public_without_login and not is_protected(cfg)
+        return cfg.refuse_public_without_login and not cfg.guards_every_request
 
     def note_refused(self, name: str) -> None:
         """Keep the last refusal, so that a page can offer to let such requests in."""
@@ -153,7 +147,7 @@ class PublicRequests:
         """What a page shows; ``login`` says that a login decides instead."""
         cfg = self._state.auth_config
         return {
-            "login": is_protected(cfg),
+            "login": cfg.guards_every_request,
             "allowed": not cfg.refuse_public_without_login,
             "refused": self._refused,
         }
@@ -196,5 +190,4 @@ __all__ = [
     "PublicRequests",
     "came_from_public",
     "host_name",
-    "is_protected",
 ]

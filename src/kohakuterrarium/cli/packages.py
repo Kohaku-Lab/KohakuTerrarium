@@ -7,6 +7,7 @@ so the HTTP API and the CLI cannot drift.
 
 from pathlib import Path
 
+from kohakuterrarium.packages.install import untried_note
 from kohakuterrarium.studio.catalog.packages.packages import (
     install_package_op,
     list_installed_packages,
@@ -114,6 +115,8 @@ def install_cli(
         return 1
     tag = " (editable)" if editable else ""
     print(f"Installed: {pkg_name}{tag}")
+    if note := untried_note(pkg_name):
+        print(note)
     print()
     print("Usage:")
     print(f"  kt run @{pkg_name}/creatures/<name>")

@@ -92,6 +92,7 @@ def list_backends() -> list[dict[str, Any]]:
                 "api_key_env": backend.api_key_env or "",
                 "provider_name": backend.provider_name or "",
                 "provider_native_tools": effective_native_tools(backend),
+                "parallel": backend.parallel,
                 "model_discovery": supports_discovery(backend),
                 "built_in": source == "builtin",
                 "source": source,
@@ -118,8 +119,12 @@ def save_backend_record(
     provider_native_tools: list[str] | None = None,
     *,
     api_dialect: str | None | _Unset = _Unset.VALUE,
+    parallel: bool | None = None,
 ) -> LLMBackend:
-    """Save a backend, retaining an omitted dialect only for OpenAI."""
+    """Save a backend, retaining an omitted dialect only for OpenAI.
+
+    An omitted ``parallel`` keeps what is saved.
+    """
     if not name or not backend_type:
         raise ValueError("Name and backend type are required")
     if backend_type not in BUILTIN_BACKEND_TYPES and not package_backend(backend_type):
@@ -132,6 +137,7 @@ def save_backend_record(
         provider_name=provider_name or "",
         provider_native_tools=list(provider_native_tools or []),
         api_dialect=None if api_dialect is _Unset.VALUE else api_dialect,
+        parallel=parallel,
     )
     save_backend(backend, preserve_api_dialect=api_dialect is _Unset.VALUE)
     invalidate_discovery(name)

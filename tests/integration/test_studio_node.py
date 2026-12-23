@@ -110,6 +110,7 @@ class _Script:
 async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     ask, root = script.ask, script.root
     sessions = str(root / "sessions")
+    await ask("audit.ask")
     started = await ask(
         "sessions.start_creature",
         config_path=str(root / "alice"),
@@ -179,12 +180,19 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     data = await ask("creatures.read_file", **where, approved=approved, raw=True)
     assert data["data"] == b"remember"
     await ask("creatures.locate_file", creature_id=alice, path="../alice/config.yaml")
+    attached = await ask("creatures.new_attachment", creature_id=alice, name="a.txt")
+    assert Path(attached) == root / "work" / "attachments" / "a.txt"
     child = {"creature_id": alice, "name": "explore", "job_id": None}
     await ask("creatures.read_subagent", **child, run=None)
     await ask("creatures.message_subagent", **child, content="go on")
     caller = asdict(UICallContext(7, "", "plugin:counter", alice, True, False))
     await ask("owners.call", context=caller, action="add", args={"n": 3})
     assert await ask("owners.state", context=caller) == {"count": 3, "user": 7}
+
+    # What it leaves open.
+    left_open = await ask("audit.look")
+    assert "creatures.free" not in {finding["id"] for finding in left_open}
+    assert await ask("audit.forget", creature_id=alice, tool="bash") is False
 
     # Names and notes.
     await ask("sessions.set_title", name=sid, title="First talk")

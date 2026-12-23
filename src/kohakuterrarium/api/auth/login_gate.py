@@ -19,6 +19,7 @@ from kohakuterrarium.api.auth.dependencies import (
     holds_admin_token,
     login_required_error,
 )
+from kohakuterrarium.api.auth.link_paths import LINK_PATHS
 
 PUBLIC_PATHS: frozenset[str] = frozenset(
     {
@@ -27,6 +28,8 @@ PUBLIC_PATHS: frozenset[str] = frozenset(
         "/api/auth/login",
         "/api/auth/logout",
         "/api/auth/register",
+        # A guest's code or key is its login.
+        *LINK_PATHS,
         "/api/setup",
     }
 )

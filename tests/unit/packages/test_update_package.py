@@ -7,6 +7,7 @@ package, which is the documented primary install route.
 """
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -111,6 +112,21 @@ class TestMarketplaceRoute:
         written = json.loads((root / ".kt_install_info.json").read_text())
         assert written["version"] == "v2.0.0"
         assert written["pinned"] is False
+
+    def test_the_range_of_the_new_version_is_kept_for_the_note(
+        self, tmp_path, routed, monkeypatch
+    ):
+        _pkg(tmp_path, pinned=False, spec="@demo", version="v1.0.0")
+        assert install_mod.untried_note("demo") == ""
+        entry, version = _entry()
+        entry = replace(entry, framework=">=99")
+        monkeypatch.setattr(
+            install_mod.marketplace, "resolve_sync", lambda spec: (entry, version)
+        )
+        install_mod.update_package("demo")
+        note = install_mod.untried_note("demo")
+        assert "v2.0.0" in note and ">=99" in note
+        assert install_mod.untried_note("absent") == ""
 
     def test_source_alias_is_preserved_on_reresolution(self, tmp_path, routed):
         _pkg(tmp_path, pinned=False, spec="@myfork/demo", source_alias="myfork")

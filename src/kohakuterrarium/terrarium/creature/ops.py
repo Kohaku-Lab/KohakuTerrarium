@@ -41,6 +41,7 @@ from kohakuterrarium.core.conversation.continuation import (
 )
 from kohakuterrarium.core.jobs.output import job_output
 from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
+from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.history.replay import project_branch_metadata
 from kohakuterrarium.terrarium.creature.naming import record_key
@@ -915,7 +916,7 @@ def _creatures_for_graph(engine: Terrarium, graph: GraphTopology) -> list[dict]:
         except KeyError:
             continue
         raw.append((creature_id, creature))
-        if getattr(creature, "is_privileged", False):
+        if getattr(creature, "is_privileged", False) and not is_guest(creature):
             privileged_ids.append(creature_id)
     root_id = ""
     if privileged_ids:

@@ -87,6 +87,7 @@ from kohakuterrarium.terrarium.service.service import (
     TerrariumService,
 )
 from kohakuterrarium.terrarium.service.dto import BranchMutationResult, SentToChannel
+from kohakuterrarium.terrarium.service.guests import MultiNodeGuestServiceMixin
 from kohakuterrarium.terrarium.service.node.calls import MultiNodeCallsMixin
 from kohakuterrarium.terrarium.service.pearls import MultiNodePearlServiceMixin
 from kohakuterrarium.terrarium.service.subagent import MultiNodeSubagentServiceMixin
@@ -110,6 +111,7 @@ class MultiNodeTerrariumService(
     MultiNodeCallsMixin,
     MultiNodeHistoryServiceMixin,
     MultiNodePearlServiceMixin,
+    MultiNodeGuestServiceMixin,
     MultiNodeSubagentServiceMixin,
     MultiNodeDriveServiceMixin,
     MultiNodeRuntimeOptionsMixin,

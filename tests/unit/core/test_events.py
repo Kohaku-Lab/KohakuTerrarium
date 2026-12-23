@@ -11,6 +11,7 @@ from kohakuterrarium.core.events import (
     create_error_event,
     create_tool_complete_event,
     create_user_input_event,
+    message_source,
 )
 from kohakuterrarium.llm.message import ImagePart, TextPart
 
@@ -176,6 +177,12 @@ class TestCreateUserInputEvent:
     def test_explicit_source_propagated(self):
         e = create_user_input_event("hi", source="discord")
         assert e.context["source"] == "discord"
+
+    def test_message_source_is_the_users_way_in_or_the_kind_of_event(self):
+        assert message_source(create_user_input_event("hi", source="web")) == "web"
+        assert message_source(TriggerEvent(type=EventType.USER_INPUT)) == ""
+        timer = TriggerEvent(type="timer", context={"source": "web"})
+        assert message_source(timer) == "timer"
 
     def test_extra_context_merged(self):
         e = create_user_input_event("hi", source="cli", user_id="abc")

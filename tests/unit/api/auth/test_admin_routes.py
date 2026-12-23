@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.auth import router as auth_router
-from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
 from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
@@ -295,3 +295,28 @@ class TestTokenStatus:
         assert _mask_tail("") == ""
         assert _mask_tail("short") == "short"  # ≤6 chars: return as-is
         assert _mask_tail("0123456789abcdef") == "abcdef"  # last 6
+
+
+# ---------------------------------------------------------------------------
+# PUT /admin/registration
+# ---------------------------------------------------------------------------
+
+
+class TestRegistration:
+    def test_an_administrator_closes_it_for_the_next_request_and_restart(self, app):
+        _seed_admin(app)
+        client = TestClient(app)
+        ann = {"username": "ann", "password": "x"}
+        assert client.post("/api/auth/register", json=ann).status_code == 200
+        _login(client, "ann")
+        body = {"mode": "invite_only"}
+        refused = client.put("/api/auth/admin/registration", json=body)
+        assert refused.status_code == 403
+        assert app.state.auth_config.registration == "open"
+        _login(client)
+        assert client.put("/api/auth/admin/registration", json=body).json() == body
+        bob = {"username": "bob", "password": "x"}
+        assert client.post("/api/auth/register", json=bob).status_code == 400
+        assert load_auth_config().registration == "invite_only"
+        wrong = client.put("/api/auth/admin/registration", json={"mode": "nobody"})
+        assert wrong.status_code == 422

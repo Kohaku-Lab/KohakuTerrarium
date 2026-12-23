@@ -3,6 +3,8 @@
 import pytest
 
 from kohakuterrarium import Agent
+from kohakuterrarium.builtins.tools.files.read import ReadTool
+from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -50,6 +52,25 @@ class TestPwdGuardOnARunningAgent:
         assert guard.mode == "block"
         assert "Access denied" in guard.check(outside)
         assert "Access denied" in guard.check(outside)
+
+    async def test_warn_runs_the_call_and_says_so_once(self, tmp_path):
+        work = tmp_path / "work"
+        work.mkdir()
+        agent = await self._agent(work, "warn")
+        outside = tmp_path / "elsewhere.txt"
+
+        async def run(name, **args):
+            job = await agent.executor.submit(name, {"path": str(outside), **args})
+            return await agent.executor.wait_for(job)
+
+        for tool in (WriteTool(), ReadTool()):
+            agent.executor.register_tool(tool)
+        written = await run("write", content="hello")
+        assert written.error is None and outside.read_text() == "hello"
+        assert written.output.startswith("Note: ")
+        assert "outside the working directory" in written.output
+        read = await run("read")
+        assert "hello" in read.output and "Note: " not in read.output
 
     async def test_off_allows_outside_paths(self, tmp_path):
         agent = await self._agent(tmp_path, "off")

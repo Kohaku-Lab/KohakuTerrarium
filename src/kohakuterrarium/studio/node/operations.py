@@ -2,7 +2,7 @@
 
 from types import ModuleType
 
-from kohakuterrarium.studio.node import owners
+from kohakuterrarium.studio.node import audit, owners
 from kohakuterrarium.studio.node.attach import chat, file_watch, terminal
 from kohakuterrarium.studio.node.creature import files, runtime
 from kohakuterrarium.studio.node.sessions import (
@@ -19,6 +19,7 @@ from kohakuterrarium.studio.node.sessions import (
 )
 
 _MODULES: tuple[ModuleType, ...] = (
+    audit,
     chat,
     file_watch,
     terminal,

@@ -50,6 +50,7 @@ import TouchPage from "@/components/shell/touch/TouchPage.vue"
 import { toolRenderers } from "@/ext/renderers"
 import { safeMediaParts } from "@/public/chat/mediaRefs"
 import { useI18n } from "@/utils/i18n"
+import { waitingText } from "@/utils/jobWaiting"
 
 /** One job (`payload.id`): what it was given and its output, or the sub-agent's own conversation; stop it, or see it in its chat. */
 const props = defineProps({ payload: { type: Object, required: true } })
@@ -72,7 +73,7 @@ const sub = computed(() => {
   const { state, startedAt, duration } = job.value
   // `_jobTick` is the chat store's 1 s clock while jobs run.
   const time = state === "running" ? (void chat._jobTick, elapsedLabel(startedAt)) : durationLabel(duration)
-  return [who.value, t(state === "running" ? "touch.session.busy" : `touch.jobs.${state}`), time].filter(Boolean).join(" · ")
+  return [who.value, waitingText(job.value, t) || t(state === "running" ? "touch.session.busy" : `touch.jobs.${state}`), time].filter(Boolean).join(" · ")
 })
 const body = computed(() => toolRenderers.get(job.value.part.name) || builtinToolBody(job.value.part))
 const media = computed(() => safeMediaParts(job.value.part.resultParts))

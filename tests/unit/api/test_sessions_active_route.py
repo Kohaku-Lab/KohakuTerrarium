@@ -57,7 +57,8 @@ def _aget(get):
 
 
 class _FakeService:
-    pass
+    async def get_creature_info(self, creature_id):
+        return None
 
 
 def _client(monkeypatch_responses=None):

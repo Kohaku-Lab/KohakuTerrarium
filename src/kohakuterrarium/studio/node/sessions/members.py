@@ -92,7 +92,7 @@ def rename_creature(service: Any, creature_id: str, name: str) -> dict[str, Any]
         exclude_id=creature.creature_id,
     )
     _naming.show_creature_as(engine, creature, name)
-    if len(engine.get_graph(session_id).creature_ids) == 1:
+    if len(engine.get_graph(session_id).resident_ids) == 1:
         meta = meta_for(engine).get(session_id)
         if meta is not None:
             meta["name"] = name
@@ -106,7 +106,7 @@ def rename_session(service: Any, session_id: str, name: str) -> Session:
     if not has_session(engine, session_id):
         raise KeyError(f"session {session_id!r} not found")
     meta_for(engine).setdefault(session_id, {})["name"] = name
-    creature_ids = list(engine.get_graph(session_id).creature_ids)
+    creature_ids = list(engine.get_graph(session_id).resident_ids)
     if len(creature_ids) == 1 and creature_ids[0] in engine:
         _naming.show_creature_as(engine, engine.get_creature(creature_ids[0]), name)
     _naming.persist_session_name(service, session_id, name)

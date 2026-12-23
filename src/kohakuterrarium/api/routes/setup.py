@@ -22,11 +22,15 @@ from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.users import count_admins
-from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.setup.connect.attempt import Attempt
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.flow import SetupFlow
+from kohakuterrarium.studio.setup.tutorial import run
+from kohakuterrarium.studio.setup.tutorial.run import Tutorial
 from kohakuterrarium.studio.setup.view import build_guest
+from kohakuterrarium.terrarium.service.service import TerrariumService
 
 HEARTBEAT_SECONDS = 10
 
@@ -54,15 +58,29 @@ class CodeBody(BaseModel):
 
 
 class StartBody(BaseModel):
-    """``ready`` for the creatures of kt-biome, ``own`` for a plain new one."""
+    """``ready`` for the creatures of kt-biome, ``own`` for a plain new one.
 
-    choice: str
+    Empty keeps the creature that setup connected.
+    """
+
+    choice: str = ""
 
 
 class ApprovalsBody(BaseModel):
     """``ask`` before changes, or ``free``: never ask, running creatures too."""
 
     choice: str
+
+
+class TutorialBody(BaseModel):
+    """``start``, ``act``, ``done``, ``next``, ``leave`` or ``remove``.
+
+    ``demo`` starts without a model; ``lesson`` is the one that is done.
+    """
+
+    action: str
+    demo: bool = False
+    lesson: str = ""
 
 
 class SourceBody(BaseModel):
@@ -195,7 +213,10 @@ async def start(
     flow: SetupFlow = Depends(get_flow),
 ):
     """Prepare the first creature and its folder; the screen opens the session."""
-    creature = await flow.choose_start(body.choice)
+    if body.choice:
+        creature = await flow.choose_start(body.choice)
+    else:
+        creature = await flow.first_creature() or await flow.choose_start("ready")
     view = await flow.view(lang)
     folder = Path(view["defaults"]["folder"])
     await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)
@@ -212,6 +233,42 @@ async def approvals(
     """Choose whether creatures ask before they change something; returns the choice."""
     flow.choose_approvals(body.choice)
     return (await flow.view(lang))["approvals"]
+
+
+@router.get("/tutorial", dependencies=_owner)
+async def read_tutorial(
+    lang: str = Query(default="en"),
+    service: TerrariumService = Depends(get_service),
+):
+    """The practice session and the lesson the user is in."""
+    return await Tutorial(service).view(lang)
+
+
+@router.post("/tutorial", dependencies=_owner)
+async def tutorial(
+    body: TutorialBody,
+    lang: str = Query(default="en"),
+    service: TerrariumService = Depends(get_service),
+):
+    """One step of the tutorial; returns the view, and in ``todo`` what the screen does."""
+    lessons = Tutorial(service)
+    todo = None
+    match body.action:
+        case "start":
+            await lessons.start(lang, demo=body.demo)
+        case "act":
+            todo = await lessons.act(lang)
+        case "done":
+            await asyncio.to_thread(run.finish, body.lesson)
+        case "next":
+            await asyncio.to_thread(run.go_on)
+        case "leave":
+            await asyncio.to_thread(run.leave)
+        case "remove":
+            await lessons.remove()
+        case _:
+            raise InvalidRequestError(f"Unknown action: {body.action}")
+    return {**await lessons.view(lang), "todo": todo}
 
 
 @router.post("/answered", dependencies=_owner)

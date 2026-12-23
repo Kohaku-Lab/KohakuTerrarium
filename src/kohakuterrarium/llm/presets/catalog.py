@@ -163,6 +163,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     "gpt-5.6-luna-api": {
         "provider": "openai",
         "model": "gpt-5.6-luna",
+        "background": True,
         "max_context": 1050000,
         "max_output": 128000,
         "extra_body": {
@@ -291,6 +292,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     "gpt-6-luna-or": {
         "provider": "openrouter",
         "model": "openai/gpt-6-luna",
+        "background": True,
         "max_context": 1050000,
         "max_output": 128000,
         "extra_body": {"reasoning": {"enabled": True, "effort": "medium"}},
@@ -474,6 +476,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     "claude-haiku-5.5": {
         "provider": "anthropic",
         "model": "claude-haiku-5-5",
+        "background": True,
         "max_context": 1000000,
         "extra_body": {
             "thinking": {"type": "adaptive", "display": "summarized"},
@@ -588,6 +591,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     "claude-haiku-5.5-or": {
         "provider": "openrouter",
         "model": "anthropic/claude-haiku-5.5",
+        "background": True,
         "max_context": 1000000,
         "max_output": 128000,
         "extra_body": {
@@ -695,6 +699,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     "gemini-3.5-flash-lite": {
         "provider": "gemini",
         "model": "gemini-3.5-flash-lite",
+        "background": True,
         "max_context": 1048576,
         "max_output": 65536,
         "extra_body": _gemini_thinking("MEDIUM"),
@@ -738,6 +743,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     "gemini-3.5-flash-lite-or": {
         "provider": "openrouter",
         "model": "google/gemini-3.5-flash-lite",
+        "background": True,
         "max_context": 1048576,
         "max_output": 65536,
         "extra_body": {"reasoning": {"enabled": True, "effort": "high"}},
@@ -793,6 +799,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     "qwen3.8-flash": {
         "provider": "openrouter",
         "model": "qwen/qwen3.8-flash",
+        "background": True,
         "max_context": 1000000,
         "max_output": 131072,
         "extra_body": {"reasoning": {"enabled": True, "effort": "high"}},
@@ -861,6 +868,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     "minimax-m3.1-flash": {
         "provider": "openrouter",
         "model": "minimax/minimax-m3.1-flash",
+        "background": True,
         "max_context": 1048576,
         "max_output": 131072,
         "extra_body": {"reasoning": {"enabled": True, "effort": "max"}},
@@ -897,6 +905,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     "glm-5.3-flash": {
         "provider": "glm-coding",
         "model": "glm-5.3-flash",
+        "background": True,
         "max_context": 262144,
         "max_output": 131072,
         "extra_body": {"auth_as_bearer": True},
@@ -940,6 +949,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     "mimo-v2.6-flash": {
         "provider": "mimo",
         "model": "mimo-v2.6-flash",
+        "background": True,
         "max_context": 1048576,
         "max_output": 131072,
         "variation_groups": {"thinking": _MIMO_THINKING_GROUP},
@@ -1038,6 +1048,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     "mistral-small-4": {
         "provider": "openrouter",
         "model": "mistralai/mistral-small-2603",
+        "background": True,
         "max_context": 262144,
         "extra_body": {"reasoning": {"enabled": True, "effort": "high"}},
         "variation_groups": {"reasoning": _MISTRAL_REASONING_GROUP},
@@ -1088,6 +1099,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     "deepseek-v4.1-flash": {
         "provider": "openrouter",
         "model": "deepseek/deepseek-v4.1-flash",
+        "background": True,
         "max_context": 1048576,
         "max_output": 131072,
         "extra_body": {"reasoning": {"enabled": True, "effort": "high"}},

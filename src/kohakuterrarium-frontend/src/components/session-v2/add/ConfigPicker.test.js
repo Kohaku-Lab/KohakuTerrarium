@@ -1,0 +1,29 @@
+import { flushPromises, mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { beforeEach, expect, it, vi } from "vitest"
+
+const configs = vi.hoisted(() => ({ rows: [] }))
+vi.mock("@/utils/api", async (load) => ({
+  ...(await load()),
+  configAPI: { listCreatures: async () => configs.rows, listTerrariums: async () => configs.rows },
+}))
+
+import ConfigPicker from "./ConfigPicker.vue"
+import { useTabsStore } from "@/stores/tabs"
+
+beforeEach(() => setActivePinia(createPinia()))
+
+it("leads to the library where nothing is installed, not where the filter finds nothing", async () => {
+  configs.rows = [{ name: "general", path: "/g" }]
+  const some = mount(ConfigPicker)
+  await flushPromises()
+  await some.find("input").setValue("zzz")
+  expect(some.find("[data-test=add-library]").exists()).toBe(false)
+
+  configs.rows = []
+  const none = mount(ConfigPicker)
+  await flushPromises()
+  await none.find("[data-test=add-library]").trigger("click")
+  expect(useTabsStore().byId.catalog).toBeTruthy()
+  expect(none.emitted("left")).toHaveLength(1)
+})

@@ -113,7 +113,7 @@ A terrarium composes multiple creatures horizontally through channels, lifecycle
 > `kt`, `kt-cli` and `kt-tui` come with the app but stay off until you flip one switch —
 > see [Desktop app](#desktop-app) below.
 
-One line, for your user only, no administrator rights and no Python of your own needed (it downloads about 200 MB and uses about 800 MB on disk):
+One line, for your user only, no administrator rights and no Python of your own needed (it downloads about 150 MB and uses about 600 MB on disk):
 
 ```bash
 # Linux / macOS

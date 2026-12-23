@@ -697,7 +697,7 @@ def _refresh_graph_meta(
     g = engine._topology.graphs.get(graph_id)
     if g is None:
         return
-    creatures = list(g.creature_ids)
+    creatures = g.resident_ids
     agents: list[str] = []
     for cid in creatures:
         c = engine._creatures.get(cid)

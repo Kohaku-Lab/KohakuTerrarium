@@ -50,6 +50,7 @@ __all__ = [
     *("add_source", "remove_source", "reset_sources", "list_sources"),
     *("fetch_marketplace", "fetch_marketplace_sync", "invalidate_cache"),
     *("search", "search_sync", "resolve", "resolve_sync"),
+    *("fits", "tried_with", "untried_note"),
     *("parse_spec", "is_spec", "install_url"),
 ]
 
@@ -626,8 +627,8 @@ def _framework_compatible(constraint: str, current: Version | None) -> bool:
 async def resolve(spec: str) -> tuple[MarketplaceEntry, MarketplaceVersion]:
     """Resolve a spec to ``(entry, version)``.
 
-    - ``@name`` → newest non-yanked version satisfying the running
-      framework's compatibility constraint
+    - ``@name`` → newest non-yanked version whose author names the running
+      framework, else the newest non-yanked one with a warning
     - ``@name@v1.2.0`` → exact version (yanked + incompatible allowed
       for reproducibility; incompatible pin logs a warning)
     - ``@source/name`` → name restricted to a specific source alias
@@ -639,7 +640,7 @@ async def resolve(spec: str) -> tuple[MarketplaceEntry, MarketplaceVersion]:
     Raises:
         InvalidSpecError: malformed spec.
         MarketplaceNotFoundError: name not in any (or specified) source.
-        IncompatibleFrameworkError: no version satisfies the constraint.
+        IncompatibleFrameworkError: every listed version is yanked.
     """
     source_alias, name, version = parse_spec(spec)
     # NB: we use the raw (un-deduped) entries here so an explicit
@@ -664,7 +665,7 @@ async def resolve(spec: str) -> tuple[MarketplaceEntry, MarketplaceVersion]:
         for v in entry.versions:
             if v.tag == version:
                 constraint = v.framework or entry.framework
-                if not _framework_compatible(constraint, current):
+                if not fits(entry, v):
                     logger.warning(
                         "Installing marketplace version with incompatible "
                         "framework constraint (explicit pin)",
@@ -679,26 +680,39 @@ async def resolve(spec: str) -> tuple[MarketplaceEntry, MarketplaceVersion]:
             f"available: {', '.join(v.tag for v in entry.versions)}"
         )
 
-    # Un-pinned: walk newest-first, skip yanked + incompatible.
-    incompatible: list[str] = []
-    for v in entry.versions:
-        if v.yanked:
-            continue
-        constraint = v.framework or entry.framework
-        if not _framework_compatible(constraint, current):
-            incompatible.append(f"{v.tag} ({constraint})")
-            continue
-        return entry, v
-
-    # Nothing satisfied the running framework.  The error message
-    # carries both the incompatible candidates AND the running
-    # framework so the user knows exactly what to upgrade / downgrade.
-    if incompatible:
-        raise IncompatibleFrameworkError(
-            f"{name}: no version compatible with framework "
-            f"{current or 'unknown'} — listed: {', '.join(incompatible)}"
+    listed = [v for v in entry.versions if not v.yanked]
+    if not listed:
+        raise IncompatibleFrameworkError(f"{name}: every listed version is yanked")
+    chosen = next((v for v in listed if fits(entry, v)), listed[0])
+    if not fits(entry, chosen):
+        logger.warning(
+            "No listed version names this KohakuTerrarium; taking the newest",
+            pkg=name,
+            version=chosen.tag,
+            constraint=chosen.framework or entry.framework,
+            running=str(current),
         )
-    raise IncompatibleFrameworkError(f"{name}: every listed version is yanked")
+    return entry, chosen
+
+
+def fits(entry: MarketplaceEntry, version: MarketplaceVersion) -> bool:
+    """Whether the author names the running KohakuTerrarium for ``version``."""
+    return tried_with(version.framework or entry.framework)
+
+
+def tried_with(constraint: str) -> bool:
+    """Whether ``constraint``, a package's ``framework`` range, names the running version."""
+    return _framework_compatible(constraint, _current_framework_version())
+
+
+def untried_note(name: str, version: str, constraint: str) -> str:
+    """What to tell someone who gets a version the author has not tried here; empty when they have."""
+    if tried_with(constraint):
+        return ""
+    return (
+        f"The author of {name} has not tried {version} with KohakuTerrarium "
+        f"{_current_framework_version()} (they name {constraint})."
+    )
 
 
 def install_url(entry: MarketplaceEntry, version: MarketplaceVersion) -> str:

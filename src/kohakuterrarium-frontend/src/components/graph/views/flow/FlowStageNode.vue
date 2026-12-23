@@ -7,6 +7,7 @@
     <div class="flex-1 min-w-0 flex flex-col justify-center px-2.5">
       <div class="flex items-center gap-1.5 min-w-0">
         <span class="text-[13px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
+        <GuestMark v-if="c.guest" class="text-xs" />
         <span class="flex-1" />
         <SiteChip v-if="data.showHost" :node-id="c.hostId" always-show class="shrink-0" />
         <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
@@ -36,6 +37,7 @@
 import { computed, inject } from "vue"
 import { Handle, Position } from "@vue-flow/core"
 
+import GuestMark from "@/components/common/GuestMark.vue"
 import SiteChip from "@/components/cluster/SiteChip.vue"
 import { statusStyle } from "@/components/graph/graphTheme"
 import FullBadge from "@/components/graph/team/FullBadge.vue"

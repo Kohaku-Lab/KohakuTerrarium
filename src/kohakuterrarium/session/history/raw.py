@@ -226,11 +226,20 @@ def append_user_event_pair(
     turn_index: int | None,
     branch_id: int | None,
     parent_branch_path: list[tuple[int, int]] | None,
+    *,
+    replaces: tuple[int | None, int | None] | None = None,
 ) -> tuple[str, int]:
     """Append the input pair and return the canonical user-message key and ID.
 
+    ``replaces`` names the turn and branch whose message this one stands in
+    for; the pair keeps that message's ``source``.
+
     The returned identity does not acknowledge a cache flush or durable commit.
     """
+    if replaces is not None and "source" not in payload:
+        replaced = store.user_message_events(agent_name, *replaces)
+        if replaced and replaced[-1].get("source"):
+            payload = {**payload, "source": replaced[-1]["source"]}
     store.append_event(
         agent_name,
         "user_input",

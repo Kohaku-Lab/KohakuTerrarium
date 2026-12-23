@@ -4422,6 +4422,15 @@ const _chatStoreOptions = {
         this._historyMutationSeqByTab[source] = (this._historyMutationSeqByTab[source] || 0) + 1
         return key
       }
+      if (at === "tool_waiting") {
+        const job = this.runningJobs[data.job_id]
+        if (job?.tab === source) {
+          job.waitingFor = data.waiting_for
+            ? { name: data.waiting_for_tool || "", about: data.waiting_for_about || "" }
+            : null
+        }
+        return data.job_id || ""
+      }
       if (
         ["tool_done", "tool_error", "subagent_done", "subagent_error", "task_promoted"].includes(at)
       ) {
@@ -4892,7 +4901,7 @@ const _chatStoreOptions = {
         const saName = data.subagent || ""
         const saJobId = data.job_id || ""
         this._recordSubagentUsage(source, saJobId, data)
-        const sa = this._findSubagentPart(source, msgs, saName, saJobId)
+        const sa = this._findSubagentPart(source, msgs, saName, saJobId, !!saJobId)
         if (sa) {
           if (data.total_tokens) sa.total_tokens = data.total_tokens
           if (data.prompt_tokens) sa.prompt_tokens = data.prompt_tokens
@@ -6549,9 +6558,9 @@ const _chatStoreOptions = {
     /**
      * Find a sub-agent part. Indexed job_id match first, then name,
      * then any running sub-agent (scans below double as the index
-     * seeding fallback).
+     * seeding fallback). With ``exact`` only the job id counts.
      */
-    _findSubagentPart(tab, msgs, saName, saJobId) {
+    _findSubagentPart(tab, msgs, saName, saJobId, exact = false) {
       // 1. Match by job_id (most reliable - connects sub-agent tool events to parent)
       if (saJobId) {
         const hit = _tabIndexes(this, tab).tools.get(saJobId)
@@ -6565,6 +6574,7 @@ const _chatStoreOptions = {
           }
         }
       }
+      if (exact) return null
       // 2. Match by name (exact or partial - handles "researcher" matching "agent_researcher[abc]")
       if (saName) {
         for (let i = msgs.length - 1; i >= 0; i--) {

@@ -60,6 +60,7 @@ studio/
     ├── owners.py  find.py     plugin / tool / trigger pages; resolving an addressed creature
     ├── creature/              command, files, model, modules, plugins, runtime, state
     ├── sessions/              start, stopping, members, moving, recipe, reading, editing, ...
+    ├── audit.py               what a node leaves open, from `audit/` (one function per finding)
     └── attach/                chat, terminal, file_watch, input_ops, event_stream, pty/
 ```
 

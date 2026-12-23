@@ -17,6 +17,13 @@ def test_install_names_commands_that_exist(monkeypatch, capsys):
     assert [problem("kt", line, complete=True) for line in shown] == [""] * len(shown)
 
 
+def test_install_and_update_say_when_the_author_has_not_tried_it(monkeypatch, capsys):
+    monkeypatch.setattr(packages_cli, "install_package_op", lambda *a, **k: "demo")
+    monkeypatch.setattr(packages_cli, "untried_note", lambda name: f"untried {name}")
+    assert packages_cli.install_cli("@demo") == 0
+    assert "untried demo" in capsys.readouterr().out
+
+
 def test_info_takes_a_package_reference(monkeypatch, tmp_path, capsys):
     creature = tmp_path / "source" / "creatures" / "alice"
     creature.mkdir(parents=True)
