@@ -7,6 +7,7 @@ where they sit in the log) so those events need not be read again.
 
 from typing import Any
 
+from kohakuterrarium.session.store.events.former_names import current_type
 from kohakuterrarium.session.store.events.lineage import ROOT, LineageTree
 
 VERSION = 4
@@ -108,7 +109,7 @@ class EventDigest(LineageTree):
             self.last = [seq, eid]
         if self.count % MARK_EVERY == 0:
             self.marks.append([self.seq, self.max_id])
-        kind = event.get("type")
+        kind = current_type(event.get("type"))
         if kind in COMPACT_TYPES:
             self.compacts.append([seq, eid if type(eid) is int else 0])
         if kind in MEMORY_TYPES:
