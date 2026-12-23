@@ -1049,6 +1049,10 @@ export default {
   "app.cancel": "Abbrechen",
   "chat.processingWaitingBg": "KohakUwUing... (wartet auf {n} im Hintergrund)",
   "chat.queued": "wartet",
+  "chat.waiting": "wartet",
+  "chat.waitingResult": "Ergebnis von {name}",
+  "chat.waitingTrigger": "Auslöser",
+  "chat.waitingDrive": "Drive",
   "chat.selectTab": "Tab wählen...",
   "chat.sendToChannel": "In Kanal {channel} senden...",
 

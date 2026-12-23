@@ -1,21 +1,24 @@
 <template>
   <div class="kt-tap flex flex-col gap-1.5">
     <div v-if="queue.length" class="flex flex-col gap-1.5">
-      <div v-for="qm in visibleQueue" :key="qm.id" class="flex items-center gap-2 [@media(pointer:coarse)]:gap-7 px-3 py-1.5 kt-v2-b rounded-lg bg-amber/5 border border-amber/20 text-sm" :class="{ 'opacity-50': qm.cancelling }">
-        <span class="i-carbon-time text-amber/60 text-xs shrink-0" />
-        <template v-if="editingId === qm.eventId">
-          <input v-model="editText" class="flex-1 min-w-0 kt-v2-b bg-transparent border border-amber/30 rounded px-2 py-0.5 text-sm text-warm-800 dark:text-warm-100 focus:outline-none focus:border-amber" @keydown.enter.prevent="saveEdit(qm)" @keydown.esc.stop.prevent="editingId = null" />
-          <button class="text-xs text-iolite dark:text-iolite-light hover:underline shrink-0" @click="saveEdit(qm)">{{ it("common.save") }}</button>
-          <button class="text-xs text-warm-500 hover:underline shrink-0" @click="editingId = null">{{ t("composer.cancelEdit") }}</button>
-        </template>
-        <template v-else>
-          <span class="text-warm-500 dark:text-warm-400 truncate flex-1">{{ qm.content }}</span>
-          <span class="text-warm-300 dark:text-warm-600 text-xs shrink-0">{{ it("chat.queued") }}</span>
-          <button class="i-carbon-send text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey)" />
-          <button class="i-carbon-edit text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueEdit')" :disabled="qm.cancelling" @click="startEdit(qm)" />
-          <button class="i-carbon-close text-warm-400 hover:text-coral text-sm shrink-0" :title="it('chat.queueCancel')" :disabled="qm.cancelling" @click="cancelQueued(qm)" />
-        </template>
-      </div>
+      <template v-for="qm in visibleQueue" :key="qm.id">
+        <WaitingEventRow v-if="qm.waitingEvent" :row="qm" />
+        <div v-else class="flex items-center gap-2 [@media(pointer:coarse)]:gap-7 px-3 py-1.5 kt-v2-b rounded-lg bg-amber/5 border border-amber/20 text-sm" :class="{ 'opacity-50': qm.cancelling }">
+          <span class="i-carbon-time text-amber/60 text-xs shrink-0" />
+          <template v-if="editingId === qm.eventId">
+            <input v-model="editText" class="flex-1 min-w-0 kt-v2-b bg-transparent border border-amber/30 rounded px-2 py-0.5 text-sm text-warm-800 dark:text-warm-100 focus:outline-none focus:border-amber" @keydown.enter.prevent="saveEdit(qm)" @keydown.esc.stop.prevent="editingId = null" />
+            <button class="text-xs text-iolite dark:text-iolite-light hover:underline shrink-0" @click="saveEdit(qm)">{{ it("common.save") }}</button>
+            <button class="text-xs text-warm-500 hover:underline shrink-0" @click="editingId = null">{{ t("composer.cancelEdit") }}</button>
+          </template>
+          <template v-else>
+            <span class="text-warm-500 dark:text-warm-400 truncate flex-1">{{ qm.content }}</span>
+            <span class="text-warm-300 dark:text-warm-600 text-xs shrink-0">{{ it("chat.queued") }}</span>
+            <button class="i-carbon-send text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey)" />
+            <button v-if="!qm.locked" class="i-carbon-edit text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueEdit')" :disabled="qm.cancelling" @click="startEdit(qm)" />
+            <button class="i-carbon-close text-warm-400 hover:text-coral text-sm shrink-0" :title="it('chat.queueCancel')" :disabled="qm.cancelling" @click="cancelQueued(qm)" />
+          </template>
+        </div>
+      </template>
       <button v-if="queue.length > QUEUE_VISIBLE" class="self-start text-xs text-amber-shadow dark:text-amber-light hover:underline" @click="queueExpanded = !queueExpanded">
         {{ queueExpanded ? it("chat.queueCollapse") : it("chat.queueShowMore", { count: queue.length - QUEUE_VISIBLE }) }}
       </button>
@@ -55,6 +58,7 @@
 import { computed, nextTick, ref, useId } from "vue"
 
 import SlashCommandMenu from "@/components/chat/SlashCommandMenu.vue"
+import WaitingEventRow from "@/components/chat/shared/WaitingEventRow.vue"
 import { isOpenQuestion } from "@/components/chat/widgets/widgetModel"
 import ComposerContextMeter from "@/components/session-v2/chat/ComposerContextMeter.vue"
 import ComposerModelPicker from "@/components/session-v2/chat/ComposerModelPicker.vue"
@@ -69,9 +73,10 @@ import { MAX_ATTACHMENT_BYTES, MAX_IMAGE_BYTES } from "@/utils/chatAttachments"
 import { clipboardFilePaths, hasDesktopHost } from "@/utils/hostBridge"
 import { useI18n } from "@/utils/i18n"
 import { PROJECT_MOVE_HINT } from "@/utils/projectMove"
+import { waitingRows } from "@/utils/waitingEvents"
 
 /**
- * The v2 composer: queued messages, the pending-question banner, and the
+ * The v2 composer: queued messages and other events that wait for the creature, the pending-question banner, and the
  * chat-ui composer with the slash menu, the model pill and the context
  * meter in its toolbar. On phones the pill is the model chip and compact /
  * clear live in the session menu. State and actions come from the
@@ -101,7 +106,7 @@ const editText = ref("")
 // In the desktop app, pasted files become their paths, written as dropped files are.
 const pastedFilesText = hasDesktopHost() ? async () => formatDroppedPaths(await clipboardFilePaths()) : null
 
-const queue = computed(() => (props.tabKey ? props.chat.queuedMessagesByTab[props.tabKey] || [] : []))
+const queue = computed(() => waitingRows(props.chat.queuedMessagesByTab[props.tabKey], props.chat.waitingByTab?.[props.tabKey]))
 const visibleQueue = computed(() => (queueExpanded.value ? queue.value : queue.value.slice(0, QUEUE_VISIBLE)))
 
 const pending = computed(() => {
