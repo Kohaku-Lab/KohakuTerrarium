@@ -6,6 +6,7 @@ loads every default tool; individual queries load only their implementation.
 
 import importlib
 import threading
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any, Callable, TypeVar
 
 from kohakuterrarium.builtins.tool_manifest import TOOL_MODULES
@@ -56,6 +57,13 @@ _TOOL_ALIASES: dict[str, tuple[str, dict[str, Any]]] = {
 def canonical_tool_name(name: str) -> str:
     """The name a built-in tool goes by now."""
     return _TOOL_ALIASES.get(name, (name, {}))[0]
+
+
+def with_former_names(names: Iterable[str]) -> set[str]:
+    """``names`` and the former names a call may still use for them."""
+    known = set(names)
+    former = {old for old, (now, _) in _TOOL_ALIASES.items() if now in known}
+    return known | former
 
 
 def canonical_tool_call(name: str, args: dict[str, Any]) -> tuple[str, dict[str, Any]]:

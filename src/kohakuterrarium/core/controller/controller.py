@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any, AsyncIterator, Awaitable, Callable
 if TYPE_CHECKING:
     from kohakuterrarium.llm.base import ToolSchema
 
+from kohakuterrarium.builtins.tool_catalog import with_former_names
 from kohakuterrarium.commands.base import Command, CommandResult
 from kohakuterrarium.commands.read import (
     InfoCommand,
@@ -275,7 +276,7 @@ class Controller:
 
     def _get_parser(self) -> StreamParser:
         """Build a parser from the registry's current callable surface."""
-        known_tools = set(self.registry.list_tools())
+        known_tools = with_former_names(self.registry.list_tools())
         known_subagents = set(self.registry.list_subagents())
 
         # Resolve tool format for parser
