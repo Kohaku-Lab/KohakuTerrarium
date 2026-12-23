@@ -2,8 +2,9 @@
 
 from typing import TYPE_CHECKING
 
+from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.studio._runtime import as_engine
-from kohakuterrarium.terrarium.creature.naming import graph_members
+from kohakuterrarium.terrarium.creature.naming import as_member, graph_members, root_id
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
 
 if TYPE_CHECKING:
@@ -91,24 +92,10 @@ def find_creature(service: "TerrariumService", session_id: str, name_or_id: str)
         if len(had) == 1:
             return had[0]
 
-    # The UI uses ``root`` as a stable alias. If several privileged creatures
-    # share a graph, prefer the conventional ID, then the display name, then ID order.
+    # The UI uses ``root`` as a stable alias.
     if name_or_id == "root":
-        privileged: list = []
-        for cid in candidates:
-            try:
-                cand = engine.get_creature(cid)
-            except KeyError:
-                continue
-            if getattr(cand, "is_privileged", False):
-                privileged.append(cand)
-        for cand in privileged:
-            if getattr(cand, "creature_id", "") == "root":
-                return cand
-        for cand in privileged:
-            if getattr(cand, "name", "") == "root":
-                return cand
-        if privileged:
-            return sorted(privileged, key=lambda c: c.creature_id)[0]
+        there = [c for c in engine.list_creatures() if c.creature_id in candidates]
+        if lead := root_id(as_member(c) for c in there if not is_guest(c)):
+            return engine.get_creature(lead)
 
     raise KeyError(f"creature {name_or_id!r} not found in session {session_id!r}")

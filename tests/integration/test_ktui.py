@@ -179,11 +179,13 @@ async def _go_on_there(url: str, session_id: str) -> None:
 
 async def _begins_with_the_leader(url: str, folder: Path) -> None:
     """``kt attach`` without a creature's name opens a team on root, one without a root on its
-    privileged creature, wherever they stand in the list."""
+    privileged creature, wherever they stand in the list, and of several on the one the
+    server names, as the page does."""
     alone = (folder / "alice" / "config.yaml").read_text(encoding="utf-8")
     for lead, recipe in (
         ("root", "  root:\n    base_config: ./root\n"),
         ("chief", "    - {name: chief, base_config: ./chief, privileged: true}\n"),
+        ("boss", "    - {name: boss, base_config: ./boss, privileged: true}\n"),
     ):
         team = folder / f"team-{lead}"
         for name in ("aide", lead):
@@ -191,7 +193,11 @@ async def _begins_with_the_leader(url: str, folder: Path) -> None:
             config = alone.replace("alice", name)
             (team / name / "config.yaml").write_text(config, encoding="utf-8")
         members = "  creatures:\n    - {name: aide, base_config: ./aide}\n"
-        blocks = [members, recipe] if lead == "chief" else [recipe, members]
+        if lead == "boss":
+            members = members.replace("}", ", privileged: true}").replace(
+                "aide", "zoe", 1
+            )
+        blocks = [recipe, members] if lead == "root" else [members, recipe]
         (team / "terrarium.yaml").write_text(
             f"terrarium:\n  name: {lead}s-team\n" + "".join(blocks), encoding="utf-8"
         )
@@ -199,7 +205,10 @@ async def _begins_with_the_leader(url: str, folder: Path) -> None:
             made = await http.post(
                 "/api/sessions/active/terrariums", json={"config_path": str(team)}
             )
-        assert made.status_code == 200, made.text
+            assert made.status_code == 200, made.text
+            session_id = made.json()["terrarium_id"]
+            shown = (await http.get(f"/api/sessions/active/{session_id}")).json()
+        assert [c["name"] for c in shown["creatures"] if c["is_root"]] == [lead]
         apps = []
 
         def terminal(**given) -> App:
@@ -209,13 +218,13 @@ async def _begins_with_the_leader(url: str, folder: Path) -> None:
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(ktui_shell, "App", terminal)
             run = asyncio.create_task(
-                attach_ktui(url, made.json()["terrarium_id"], renderer="fullscreen")
+                attach_ktui(url, session_id, renderer="fullscreen")
             )
             await _until(
                 lambda: apps and f"message {lead}" in "\n".join(apps[0].screen()),
                 f"{lead}'s chat",
             )
-            assert "aide" in "\n".join(apps[0].screen())
+            assert ("zoe" if lead == "boss" else "aide") in "\n".join(apps[0].screen())
             await _type(apps[0], "/exit")
             assert await asyncio.wait_for(run, 10) == 0
 
@@ -1781,7 +1790,7 @@ class TestKtuiWorkflow:
             await _until(lambda: "other" in shell.entries, "another creature")
             graph = engine.get_graph(helper.graph_id)
             app.inject({"key": "alt+2"})
-            await says("Session", "x remove", "● other")
+            await says("Session", "x remove   enter open", "esc back", "● other")
             app.inject({"key": "down"})
             await says("helper is not on #review.")
             app.inject({"key": "s"})

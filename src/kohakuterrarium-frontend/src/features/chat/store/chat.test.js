@@ -335,11 +335,15 @@ describe("chat store — websocket ownership", () => {
     expect(chat.modelByTab.root.llmName).toBe("p/root")
 
     chat.resetForRouteSwitch()
-    // Without a root the privileged creature leads, wherever it stands in the list.
+    // Without a root the one the server names leads, wherever it stands in the list.
     vi.spyOn(sessionAPI, "getActive").mockResolvedValueOnce({
       session_id: "graph_led",
       name: "led",
-      creatures: [peer("aide"), { ...peer("chief"), is_privileged: true }],
+      creatures: [
+        peer("aide"),
+        { ...peer("boss"), is_privileged: true, is_root: false },
+        { ...peer("chief"), is_privileged: true, is_root: true },
+      ],
       channels: [],
     })
     chat.initForInstance(await useInstancesStore().fetchOne("graph_led"))

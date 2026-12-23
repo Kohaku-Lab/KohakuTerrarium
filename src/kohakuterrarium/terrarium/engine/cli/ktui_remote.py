@@ -13,11 +13,11 @@ import sys
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.launcher import pick_running
 from kohakuterrarium.builtins.ktui.remote import RemoteError, RemoteSession
-from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature
 from kohakuterrarium.builtins.ktui.servers import running_sessions, server_url
 from kohakuterrarium.builtins.ktui.shell import KtuiShell
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.scripted_server import require_scripted_server
+from kohakuterrarium.terrarium.creature.naming import as_member, root_id
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     RENDERER_ENV,
     ktui_unavailable,
@@ -90,7 +90,12 @@ async def _attach_once(
             print(said, file=sys.stderr)
             await session.close()
             return 1, "", None
-        focus = _to_begin_with(creatures)
+        # a server that does not mark the one to begin with is asked by the same rule
+        lead = root_id(as_member(c) for c in creatures)
+        focus = next(
+            (c for c in creatures if c.is_root),
+            next((c for c in creatures if c.creature_id == lead), creatures[0]),
+        )
 
     shell = KtuiShell(session.engine, focus.creature_id, config)
     shell.draft = draft
@@ -113,19 +118,6 @@ async def _attach_once(
         print()
     left = shell.stopped or attach_note(url, session.session_id)
     return 0, left, shell.next_attach
-
-
-def _to_begin_with(creatures: list[RemoteCreature]) -> RemoteCreature:
-    """Whose chat is shown first when nobody is named, as on the web page: root's, else a
-    privileged creature's, else that of the first one."""
-    for is_it in (
-        lambda c: c.creature_id == "root",
-        lambda c: c.name == "root",
-        lambda c: c.is_privileged,
-    ):
-        if found := next(filter(is_it, creatures), None):
-            return found
-    return creatures[0]
 
 
 async def draw(session: RemoteSession, shell: KtuiShell) -> None:

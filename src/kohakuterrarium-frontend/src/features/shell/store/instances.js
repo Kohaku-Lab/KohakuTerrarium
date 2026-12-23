@@ -248,7 +248,7 @@ function _mergeSession(data, previous) {
 }
 
 /** Index of the creature the backend's "root" alias resolves to, or -1.
- * Mirrors ``studio/node/find.py``: an ``is_root`` flag, then the id or
+ * The backend marks it with ``is_root``; for one that does not, the same rule: the id or
  * name "root", then the first privileged creature by id.
  */
 function _rootCreatureIndex(creatures) {
@@ -260,7 +260,7 @@ function _rootCreatureIndex(creatures) {
   if (byName >= 0) return byName
   let best = -1
   creatures.forEach((c, i) => {
-    if (!c?.is_privileged) return
+    if (!c?.is_privileged || c.guest) return
     if (best < 0 || String(c.creature_id || "") < String(creatures[best].creature_id || ""))
       best = i
   })
@@ -278,7 +278,8 @@ function _mapSession(data) {
   // Coerce both shapes here so callers stay uniform.
   const sessionHome = data.home_node || data.node_id || "_host"
   const rawCreatures = Array.isArray(data.creatures) ? data.creatures : []
-  const rootIndex = data.has_root ? _rootCreatureIndex(rawCreatures) : -1
+  const leadIndex = _rootCreatureIndex(rawCreatures)
+  const rootIndex = data.has_root ? leadIndex : -1
   const creatures = rawCreatures.map((c, i) => ({
     name: c.name || c.creature_id || "",
     config_name: c.config_name || "",
@@ -309,6 +310,8 @@ function _mapSession(data) {
     // Backend capability flags; absent means SUPPORTED (older backends).
     capabilities: c.capabilities || null,
     is_root: i === rootIndex,
+    // Whose chat opens first, also in a team without the "root" of a recipe.
+    is_lead: i === leadIndex,
     // Where it works, which may differ from the session's folder.
     pwd: c.pwd || data.pwd || "",
     // Per-creature lab cluster site; fall back to session-level home.

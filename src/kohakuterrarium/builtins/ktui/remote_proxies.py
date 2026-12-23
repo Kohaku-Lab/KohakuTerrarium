@@ -431,6 +431,8 @@ class RemoteCreature:
         self.listen_channels = list(info.get("listen_channels") or [])
         self.send_channels = list(info.get("send_channels") or [])
         self.is_privileged = bool(info.get("is_privileged"))
+        # whose chat is shown first
+        self.is_root = bool(info.get("is_root"))
         self.parent_creature_id = info.get("parent_creature_id")
         # last contact and whether it waits, for one whose agent runs outside KT
         self.guest = info.get("guest")

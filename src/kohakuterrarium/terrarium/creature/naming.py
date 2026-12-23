@@ -6,6 +6,7 @@ it: events, snapshots, state, plugin state, sub-agent runs, channel triggers.
 """
 
 import re
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.creature.ids import next_free
@@ -83,6 +84,23 @@ def graph_members(engine: "Terrarium", graph_id: str) -> list[Any]:
     graph = engine._topology.graphs.get(graph_id)
     ids = sorted(graph.creature_ids) if graph is not None else ()
     return [engine._creatures[cid] for cid in ids if cid in engine._creatures]
+
+
+def as_member(creature: Any) -> tuple[str, str, bool]:
+    """What :func:`root_id` asks of a creature."""
+    return creature.creature_id, creature.name, bool(creature.is_privileged)
+
+
+def root_id(members: Iterable[tuple[str, str, bool]]) -> str:
+    """Whom ``root`` means among ``members`` (id, name, privileged) of a graph: the privileged
+    one with that id, else with that name, else the one whose id comes first. Empty when
+    nobody leads. Agents from outside KT are for the caller to leave out."""
+    leaders = [(cid, name) for cid, name, privileged in members if privileged]
+    return min(
+        leaders,
+        key=lambda one: (one[0] != "root", one[1] != "root", one[0]),
+        default=("",),
+    )[0]
 
 
 def find_called(members: list[Any], name: str) -> Any | None:

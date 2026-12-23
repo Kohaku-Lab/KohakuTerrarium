@@ -3,6 +3,7 @@
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
+from kohakuterrarium.terrarium.creature.naming import as_member, root_id
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.routing import creatures_in
 
@@ -47,9 +48,10 @@ def pick_creature(
         if len(had) == 1:
             return had[0]
     if name_or_id == "root":
-        for info in roster:
-            if info.is_privileged:
-                return info
+        lead = root_id(
+            as_member(i) for i in roster if getattr(i, "guest", None) is None
+        )
+        return next((info for info in roster if info.creature_id == lead), None)
     return None
 
 

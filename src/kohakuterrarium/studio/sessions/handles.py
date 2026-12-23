@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from kohakuterrarium.terrarium.creature.naming import root_id
 from kohakuterrarium.terrarium.graph.attendance import attendance_rows
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 from kohakuterrarium.utils.file.look import is_dir
@@ -31,6 +32,24 @@ def channel_row(info: ChannelInfo) -> dict[str, Any]:
         "closed": info.closed,
         "attendance": attendance_rows(info),
     }
+
+
+def with_root(creatures: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The rows of a session's creatures, ``is_root`` on the one that ``root`` means: whose
+    chat a client opens first."""
+    lead = root_id(
+        (
+            row.get("creature_id") or "",
+            row.get("name") or "",
+            bool(row.get("is_privileged")),
+        )
+        for row in creatures
+        if not row.get("guest")
+    )
+    return [
+        {**row, "is_root": bool(lead) and row.get("creature_id") == lead}
+        for row in creatures
+    ]
 
 
 @dataclass

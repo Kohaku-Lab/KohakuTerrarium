@@ -358,9 +358,9 @@ class TestCreaturesForGraphRootResolution:
         by_id = {c["creature_id"]: c for c in out}
         assert by_id["cid-a"]["is_root"] is True
 
-    def test_root_falls_back_to_the_first_privileged(self):
-        """With neither id nor name ``root``, the first
-        privileged creature of the graph is annotated as root."""
+    def test_root_falls_back_to_the_privileged_one_of_the_lowest_id(self):
+        """With neither id nor name ``root``, it is the one the address ``root``
+        reaches, whatever the order they joined in."""
         a = _Creature(SimpleNamespace(), name="alpha", creature_id="cid-a")
         a.is_privileged = True
         b = _Creature(SimpleNamespace(), name="beta", creature_id="cid-b")
@@ -368,8 +368,8 @@ class TestCreaturesForGraphRootResolution:
         eng, graph = self._engine_with({"cid-b": b, "cid-a": a})
         out = co._creatures_for_graph(eng, graph)
         assert [(c["creature_id"], c["is_root"]) for c in out] == [
-            ("cid-b", True),
-            ("cid-a", False),
+            ("cid-b", False),
+            ("cid-a", True),
         ]
 
     def test_skips_missing_creature(self):

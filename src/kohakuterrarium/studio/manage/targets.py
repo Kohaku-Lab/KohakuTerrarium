@@ -19,6 +19,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
 )
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.node.find import find_addressed
+from kohakuterrarium.terrarium.creature.naming import as_member, root_id
 
 
 @dataclass(frozen=True)
@@ -69,11 +70,8 @@ def main_creature(service: Any, session_id: str) -> Any:
     creatures = residents(service, session_id)
     if not creatures:
         raise NotFoundError(f"Session {session_id} has no creature")
-    for fits in (lambda c: c.name == "root", lambda c: c.is_privileged):
-        for creature in creatures:
-            if fits(creature):
-                return creature
-    return creatures[0]
+    lead = root_id(as_member(c) for c in creatures)
+    return next((c for c in creatures if c.creature_id == lead), creatures[0])
 
 
 def find_running(service: Any, name: str) -> str | None:
