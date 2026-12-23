@@ -35,6 +35,7 @@ class BackgroundifyHandle:
         "_promotion_event",
         "_completed",
         "_result",
+        "report",
     )
 
     def __init__(
@@ -50,6 +51,8 @@ class BackgroundifyHandle:
         self._promotion_event = asyncio.Event()
         self._completed = False
         self._result: Any = None
+        # Tells ``on_bg_complete`` the result of a promoted task that ended.
+        self.report: asyncio.Task | None = None
 
         self._task.add_done_callback(self._on_task_done)
 
@@ -79,7 +82,9 @@ class BackgroundifyHandle:
             self._result = e
 
         if self._promoted and self._on_bg_complete:
-            asyncio.create_task(self._on_bg_complete(self._job_id, self._result))
+            self.report = asyncio.create_task(
+                self._on_bg_complete(self._job_id, self._result)
+            )
 
     def promote(self) -> bool:
         """Promote to background. Returns False if task already completed."""

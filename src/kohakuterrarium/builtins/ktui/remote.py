@@ -23,6 +23,7 @@ import httpx
 from websockets.asyncio.client import connect as ws_connect
 from websockets.exceptions import ConnectionClosed, InvalidHandshake
 
+from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.remote_frames import FrameDispatch
 from kohakuterrarium.builtins.ktui.remote_proxies import (
@@ -175,10 +176,15 @@ class RemoteSession(FrameDispatch):
         await self.refresh_creatures(announce=False)
         if not self.creatures:
             raise RemoteError(f"session {self.session_id} has no creatures")
-        await asyncio.gather(
-            *(c.agent.load_commands() for c in self.creatures.values()),
-            *(c.agent.load_state() for c in self.creatures.values()),
-        )
+        await asyncio.gather(*map(self._read, self._present()))
+
+    def _present(self) -> list[RemoteCreature]:
+        """The creatures whose machine is there."""
+        return [c for c in self.creatures.values() if absence_of(c) is None]
+
+    async def _read(self, creature: RemoteCreature) -> None:
+        agent = creature.agent
+        await asyncio.gather(agent.load_commands(), agent.load_state())
 
     async def _members(self) -> list[dict]:
         """The creatures of the session; of the one it is part of once a merge ended it."""
@@ -203,11 +209,18 @@ class RemoteSession(FrameDispatch):
                 continue
             seen.add(cid)
             self.moved.pop(cid, None)
-            if cid in self.creatures:
-                self.creatures[cid].update(info)
-                if not self.connected:
+            if (creature := self.creatures.get(cid)) is not None:
+                was_away = absence_of(creature) is not None
+                creature.update(info)
+                away = absence_of(creature) is not None
+                if away:
+                    creature.agent.processing = False
+                elif not self.connected:
                     # while it is, the frames say so
-                    self.creatures[cid].agent.processing = in_turn(info)
+                    creature.agent.processing = in_turn(info)
+                if was_away and not away:
+                    self.spawn(self._read(creature))
+                changed = changed or away != was_away
             else:
                 self.creatures[cid] = RemoteCreature(self, info)
                 changed = True
@@ -261,7 +274,8 @@ class RemoteSession(FrameDispatch):
 
     async def history(self, creature: RemoteCreature) -> list[dict]:
         """The creature's recorded events, page by page from the newest (up to
-        ``HISTORY_PAGES`` pages), for drawing its transcript and its versions."""
+        ``HISTORY_PAGES`` pages), for drawing its transcript and its versions. While its
+        machine is away: what the server keeps of it, or else what was read before."""
         path = (
             f"/api/sessions/{self.session_id}/creatures/{creature.creature_id}/history"
         )
@@ -282,7 +296,8 @@ class RemoteSession(FrameDispatch):
                 if not page.get("has_older") or not before:
                     break
         except RemoteError as exc:
-            self.on_state("warning", f"history of {creature.name} not read: {exc}")
+            if absence_of(creature) is None:
+                self.on_state("warning", f"history of {creature.name} not read: {exc}")
             return list(creature.agent.session_store.events)
         events = [e for page in reversed(pages) for e in page]
         for event in events:
@@ -345,7 +360,7 @@ class RemoteSession(FrameDispatch):
     # -- the socket -----------------------------------------------------
 
     def _ws_url(self) -> str:
-        first = next(iter(self.creatures))
+        first = next(iter(self._present() or self.creatures.values())).creature_id
         scheme = "wss" if self.base_url.startswith("https") else "ws"
         host = self.base_url.split("://", 1)[-1]
         return f"{scheme}://{host}/ws/sessions/{self.session_id}/creatures/{first}/chat"
@@ -453,7 +468,7 @@ class RemoteSession(FrameDispatch):
             if self.connected:
                 await self._quiet(self.refresh_creatures())
                 await asyncio.gather(
-                    *(c.agent.load_state() for c in list(self.creatures.values())),
+                    *(c.agent.load_state() for c in self._present()),
                     return_exceptions=True,
                 )
 

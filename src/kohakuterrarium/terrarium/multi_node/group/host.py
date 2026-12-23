@@ -223,6 +223,23 @@ class GroupHost:
         member = gctx.caller
         return [{"name": member.name, "machine": member.machine}]
 
+    async def start(self, creature_id: str) -> bool:
+        """Take back that a creature is stopped once its machine is back.
+
+        False when nothing is noted for it or its machine is there.
+        """
+        absent = unheard_creature(self.service, creature_id, None)
+        if absent is None:
+            return False
+        async with self.service._cluster_lock():
+            parts, gctx = await self._joined_absent(absent)
+            changes = ClusterChanges(self, parts, gctx)
+            try:
+                await changes.control(creature_id, "start", by_user=True)
+            except ChangeRefused:
+                return False
+        return True
+
     async def drives(
         self, machine: str, *, creature_id: str, tool: str, args: dict[str, Any]
     ) -> dict[str, Any]:

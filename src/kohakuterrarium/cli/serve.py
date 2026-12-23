@@ -338,7 +338,7 @@ def serve_start_cli(args: argparse.Namespace) -> int:
         print("KohakuTerrarium web daemon is already running")
         if state.get("idle_exit"):
             print(
-                "  (started on demand by kt-ui: it stops by itself once unused; "
+                "  (started on demand: it stops by itself once unused; "
                 "`kt serve restart` makes it stay)"
             )
         print(f"  pid:  {runtime['pid']}")

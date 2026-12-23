@@ -1312,12 +1312,12 @@ class TestWorkerSessionResume:
             shown = [c["creature_id"] for c in one.json().get("creatures", ())]
             return listed, one.status_code, sorted(shown)
 
-        # A short absence changes nothing, for the team neither.
+        # A short absence changes nothing, for the team neither; it goes on meanwhile.
         before = await active()
         assert before[1:] == (200, sorted([alpha, bravo]))
         service.drop_remote("w1")
         assert cluster_groups(service) == {}
-        assert await active() == ({stays.session_id: "w3"}, 404, [])
+        assert await active() == ({stays.session_id: "w3"}, *before[1:])
         service.add_remote("w1")
         await service.list_creatures()
         assert cluster_groups(service) == team

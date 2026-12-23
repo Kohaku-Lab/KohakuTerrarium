@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import time
+from ctypes import wintypes
 
 import pytest
 
@@ -15,7 +16,7 @@ if sys.platform != "win32":
     pytest.skip("asks Windows itself", allow_module_level=True)
 
 
-POPUP = 0x80000000
+POPUP, CHILD, COMMAND = 0x80000000, 0x40000000, 0x111
 
 
 def test_every_question_about_a_window_has_an_answer():
@@ -32,6 +33,26 @@ def test_every_question_about_a_window_has_an_answer():
         assert api.main_of(hidden) == hidden and not api.is_furniture(hidden)
     finally:
         user.DestroyWindow(ctypes.c_void_p(hidden))
+
+
+def test_a_dialog_hears_which_of_its_buttons_was_pressed():
+    api, user = WindowsApi(), ctypes.WinDLL("user32")
+    user.CreateWindowExW.restype = ctypes.c_void_p
+    dialog = user.CreateWindowExW(0, "#32770", "", POPUP, 0, 0, 90, 90, *[None] * 4)
+    parent = ctypes.c_void_p(dialog)
+    button = user.CreateWindowExW(
+        *(0, "Button", "OK", CHILD, 10, 10, 50, 20, parent, ctypes.c_void_p(7)),
+        *(None, None),
+    )
+    try:
+        # nobody can see it, so there is nothing to press at that point
+        assert api.button_at(dialog, 20, 20) == 0
+        assert api.press(button)
+        heard = wintypes.MSG()
+        assert user.PeekMessageW(ctypes.byref(heard), parent, COMMAND, COMMAND, 1)
+        assert (heard.wParam, heard.lParam) == (7, button)
+    finally:
+        user.DestroyWindow(parent)
 
 
 def test_the_desktop_has_a_size_and_the_user_a_last_input():

@@ -73,9 +73,13 @@ watch(
   chatTarget,
   (target) => {
     if (target) lastChatTarget.value = target
-    pending.value = null
   },
   { immediate: true },
+)
+// A new snapshot selects the same thing anew; its question stays.
+watch(
+  () => sel.value && `${sel.value.kind}:${sel.value.item?.id ?? sel.value.item?.key}`,
+  () => (pending.value = null),
 )
 
 const chatSessionId = computed(() => lastChatTarget.value?.sessionId || props.view.effectiveSessionId || null)

@@ -1,17 +1,17 @@
 <template>
   <div class="grid grid-cols-[1fr_1fr] gap-3">
-    <div>
+    <div data-control="provider.name">
       <label class="kt-text-caption text-warm-400 mb-1 block">{{ t("settings.backends.name") }}</label>
       <el-input :model-value="form.name" size="small" placeholder="my-provider" :disabled="isEditing" @update:model-value="updateField('name', $event)" />
     </div>
-    <div>
+    <div data-control="provider.kind">
       <label class="kt-text-caption text-warm-400 mb-1 block">{{ t("settings.backends.backendType") }}</label>
       <el-select :model-value="form.backend_type" size="small" class="w-full" @update:model-value="updateField('backend_type', $event)">
         <el-option v-for="type in typeOptions" :key="type.name" :value="type.name" :label="type.label" />
       </el-select>
     </div>
     <ApiDialectField v-if="form.backend_type === 'openai'" class="col-span-2" :model-value="form.api_dialect" :effective="form.effective_api_dialect" @update:model-value="updateField('api_dialect', $event)" />
-    <div v-if="needsEndpoint" class="col-span-2">
+    <div v-if="needsEndpoint" class="col-span-2" data-control="provider.address">
       <label class="kt-text-caption text-warm-400 mb-1 block">{{ t("settings.backends.baseUrl") }}</label>
       <el-input :model-value="form.base_url" size="small" placeholder="https://api.example.com/v1" @update:model-value="updateField('base_url', $event)" />
     </div>
@@ -39,7 +39,7 @@
       <el-button size="small" @click="$emit('cancel')">
         {{ t("common.cancel") }}
       </el-button>
-      <el-button type="primary" size="small" :disabled="!form.name || !form.backend_type" @click="$emit('save')">
+      <el-button type="primary" size="small" :disabled="!form.name || !form.backend_type" data-control="provider.save" @click="$emit('save')">
         {{ t("common.save") }}
       </el-button>
     </div>

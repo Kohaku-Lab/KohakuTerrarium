@@ -15,11 +15,11 @@
         </div>
         <div v-else-if="creature.error" class="h-full flex flex-col items-center justify-center gap-2 text-warm-500 px-6">
           <div class="i-carbon-warning text-2xl text-coral" />
-          <div class="text-sm text-coral">
+          <div class="max-w-full text-sm text-coral whitespace-pre-line [overflow-wrap:anywhere]">
             {{ creature.error.message || t("studio.common.error") }}
           </div>
           <KButton variant="ghost" size="sm" @click="reload">
-            {{ t("studio.common.confirm") }}
+            {{ t("common.retry") }}
           </KButton>
         </div>
         <CreatureMain v-else :config="creature.config" :prompts="creature.prompts" :effective="creature.effective" :validation-errors="creature.validationErrors" :validation-warnings="creature.validationWarnings" @patch="onPatch" @remove="onRemove" @patch-entry="onPatchEntry" @prompt="(file, text) => creature.setPromptFile(file, text)" @override="(kind, name) => creature.addModule(kind, name)" />

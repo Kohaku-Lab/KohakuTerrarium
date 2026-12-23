@@ -20,6 +20,8 @@ from kohakuterrarium.studio.setup.texts import message, text
 
 _DETAIL_LIMIT = 600
 _DEFAULT_WAIT = 30
+# A link to what a status code means in general, which httpx adds.
+_MORE = re.compile(r"\s*For more information check: \S+")
 
 _SECRETS = re.compile(
     r"\b(sk-[\w-]{6,}|AIza[\w-]{6,}|xai-[\w-]{6,}|eyJ[\w.-]{10,})|(?i:(?<=bearer )\S+)"
@@ -121,6 +123,7 @@ def explain(
         return error.problem
     chain = list(_chain(error))
     raw = " ".join(dict.fromkeys(provider_error_text(e) for e in chain)).strip()
+    raw = _MORE.sub("", raw)
     detail = without_secrets(raw or type(error).__name__, *secrets)
     found = _name(chain, raw.lower(), base_url, bool(model), signed_in)
     known = providers.info(provider)

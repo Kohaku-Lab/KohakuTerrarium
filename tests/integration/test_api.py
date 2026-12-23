@@ -532,6 +532,16 @@ class TestApiIntegration:
         assert resp.status_code == 409
         resp = client.get("/api/studio/creatures/ghost-creature")
         assert resp.status_code == 404
+        # A config broken by hand says where it is wrong, on load and on save.
+        broken = workspace_dir / "creatures" / "broken"
+        broken.mkdir()
+        (broken / "config.yaml").write_text("name: x\ntools: [read,\n", "utf-8")
+        for resp in (
+            client.get("/api/studio/creatures/broken"),
+            client.put("/api/studio/creatures/broken", json={"config": {}}),
+        ):
+            assert resp.status_code == 400
+            assert "line 3" in resp.json()["detail"]["message"]
         # Prompt-file round-trip: write then read back the exact bytes.
         resp = client.put(
             "/api/studio/creatures/wsbot/prompts/system.md",

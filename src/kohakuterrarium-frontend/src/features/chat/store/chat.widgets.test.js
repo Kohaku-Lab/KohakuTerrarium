@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { _replayEvents, useChatStore } from "./chat.js"
+import { isMediaPinned } from "@/features/chat/tools/pinnedMedia.js"
 import {
   isOpenQuestion,
   widgetFromLegacyMessage,
@@ -103,6 +104,46 @@ describe("chat store: pearl versions", () => {
     const cards = messages.filter((m) => m.role === "pearl")
     expect(cards.map((m) => m.id)).toEqual(["pearl_v1"])
     expect(cards[0].timestamp).toBe(new Date(5000).toISOString())
+  })
+})
+
+describe("chat store: pictures recorded before a call named its version", () => {
+  const url = (path) => `/api/sessions/s1/artifacts/${path}`
+  const replayed = (card, call) =>
+    _replayEvents(
+      [],
+      [
+        { type: "processing_start" },
+        { type: "tool_call", name: call.name, call_id: "c1", args: {} },
+        ...(card ? [{ type: "pearl_version", kind: "image", version_id: "v1", ...card }] : []),
+        { type: "tool_result", call_id: "c1", output: "", ...call },
+      ].map((event, i) => ({ turn_index: 1, branch_id: 1, ...event, event_id: i + 1 })),
+    ).messages
+  const canvasCall = (path) => ({
+    name: "canvas",
+    canvas_preview: { kind: "image", content: url(path) },
+  })
+  const callOf = (messages) => messages.flatMap((m) => m.parts || []).find((p) => p.jobId === "c1")
+
+  it.each([
+    ["its card shows it", { artifact: "canvas_images/a b.png" }, "canvas_images/a%20b.png", false],
+    ["it has no card", null, "canvas_images/a.png", true],
+    ["the card is of another", { artifact: "canvas_images/b.png" }, "canvas_images/a.png", true],
+  ])("a canvas picture stands in the call unless %s", (_, card, path, inCall) => {
+    const call = callOf(replayed(card && { pearl_id: "i1", ...card }, canvasCall(path)))
+    expect(isMediaPinned(call, true)).toBe(inCall)
+  })
+
+  it.each([
+    ["generated", "generated_images/a.png", { kind: "edited" }, "chat"],
+    ["restored", "generated_images/a.png", { kind: "restored", from: "v0" }, "canvas"],
+    ["changed on the canvas", "canvas_images/a.png", { kind: "edited" }, "canvas"],
+  ])("the card of a picture that was %s", (_, artifact, change, surface) => {
+    const messages = replayed(
+      { pearl_id: "i1", artifact, change, surface: "canvas" },
+      { name: "image_gen" },
+    )
+    expect(messages.find((m) => m.role === "pearl").surface).toBe(surface)
   })
 })
 

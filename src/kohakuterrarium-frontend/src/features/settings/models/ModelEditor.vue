@@ -4,7 +4,7 @@
       <header class="flex items-start gap-3 flex-wrap">
         <div class="flex-1 min-w-0 max-md:basis-full">
           <div class="flex items-center gap-2 flex-wrap">
-            <h3 class="text-lg font-semibold text-warm-800 dark:text-warm-100 break-all">{{ headerTitle }}</h3>
+            <h3 class="text-lg font-semibold text-warm-800 dark:text-warm-100 [overflow-wrap:anywhere]">{{ headerTitle }}</h3>
             <span v-if="builtin" class="chip-warm">{{ t("settings.models.builtin") }}</span>
             <span v-else-if="editing" class="chip-iolite">{{ t("settings.models.user") }}</span>
             <span v-else class="chip-amber">{{ t("settings.models.unsaved") }}</span>
@@ -13,7 +13,7 @@
           <p v-if="builtin" class="mt-1 kt-text-caption text-warm-500">{{ t("settings.models.builtinHint") }}</p>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
-          <KButton v-if="saved && !preset?.is_default" size="sm" :title="t('settings.models.setDefaultHint')" data-action="set-default" @click="emit('set-default', preset)"><span class="i-carbon-checkmark" />{{ t("settings.models.setAsDefault") }}</KButton>
+          <KButton v-if="saved && !preset?.is_default" size="sm" :title="t('settings.models.setDefaultHint')" data-control="model.default" data-action="set-default" @click="emit('set-default', preset)"><span class="i-carbon-checkmark" />{{ t("settings.models.setAsDefault") }}</KButton>
           <KButton v-if="saved" size="sm" variant="primary" data-action="clone" @click="emit('clone', preset)"><span class="i-carbon-copy" />{{ t("settings.models.clone") }}</KButton>
           <KButton v-if="editing" size="sm" variant="ghost" data-action="delete" @click="emit('delete', preset)"><span class="i-carbon-trash-can text-coral" />{{ t("common.delete") }}</KButton>
         </div>
@@ -22,15 +22,15 @@
 
       <SettingsGroup :title="t('settings.models.section.model')">
         <div class="p-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] max-md:grid-cols-1">
-          <label class="flex flex-col gap-1">
+          <label class="flex flex-col gap-1" data-control="model.name">
             <span :class="LABEL">{{ t("settings.models.field.name") }}</span>
             <el-input v-model="form.name" size="small" :disabled="builtin || editing" placeholder="my-model" data-field="name" />
           </label>
-          <label class="flex flex-col gap-1">
+          <label class="flex flex-col gap-1" data-control="model.id">
             <span :class="LABEL">{{ t("settings.models.field.model") }}</span>
             <el-input v-model="form.model" size="small" :disabled="builtin" placeholder="gpt-5.6" data-field="model" />
           </label>
-          <label class="flex flex-col gap-1">
+          <label class="flex flex-col gap-1" data-control="model.provider">
             <span :class="LABEL">{{ t("settings.models.field.provider") }}</span>
             <el-select :model-value="form.provider" size="small" class="w-full" :disabled="builtin" :placeholder="t('settings.models.field.providerPlaceholder')" data-field="provider" @update:model-value="changeProvider">
               <el-option v-for="backend in backends" :key="backend.name" :value="backend.name" :label="backendLabel(backend)" />
@@ -88,7 +88,7 @@
     </div>
 
     <footer v-if="!builtin" class="kt-v2-panel kt-v2-line shrink-0 px-5 max-md:px-3 py-3 flex items-center gap-2 border-t" data-editor-footer>
-      <KButton variant="primary" :disabled="!canSave" data-action="save" @click="save">{{ editing ? t("settings.models.update") : t("settings.models.create") }}</KButton>
+      <KButton variant="primary" :disabled="!canSave" data-control="model.save" data-action="save" @click="save">{{ editing ? t("settings.models.update") : t("settings.models.create") }}</KButton>
       <KButton variant="ghost" @click="emit('cancel')">{{ t("common.cancel") }}</KButton>
       <span v-if="saveHint" class="kt-text-caption text-warm-500">{{ saveHint }}</span>
     </footer>

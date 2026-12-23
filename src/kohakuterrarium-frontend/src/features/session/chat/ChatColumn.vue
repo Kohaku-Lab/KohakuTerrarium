@@ -20,7 +20,7 @@
             <span class="flex-1 min-w-0 truncate">{{ historyError }}</span>
             <button class="i-carbon-close shrink-0 hover:text-coral-shadow" :title="it('common.close')" @click="historyError = ''" />
           </div>
-          <TurnNotices :instance="ctx.instance.value" :tab-key="tabKey" :root-name="chat._rootSourceName" :processing="viewport.processing.value" />
+          <TurnNotices :instance="ctx.instance.value" :tab-key="tabKey" :root-name="chat._rootSourceName" :processing="viewport.processing.value" :kept="viewport.messages.value.length > 0 && !chat.awayMachine" />
           <RoomComposer v-if="room.channel.value" :composer="composer" :tab-key="tabKey" :move-pending="movePending" @pick-file="ctx.openSide('files', { pick: true })" />
           <ChatComposerBar v-else :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
         </div>
@@ -130,9 +130,10 @@ const columnEl = ref(null)
 const composerColumnEl = ref(null)
 
 const pageState = computed(() => (tabKey.value ? chat.historyPageByTab?.[tabKey.value] : null))
-const empty = computed(() => chat._historyLoaded && viewport.messages.value.length === 0 && !viewport.processing.value && !pageState.value?.hasOlder && !["loading", "failed"].includes(viewport.earlierState.value))
+const empty = computed(() => chat._historyLoaded && viewport.messages.value.length === 0 && !viewport.processing.value && !pageState.value?.hasOlder && !["loading", "failed", "away"].includes(viewport.earlierState.value))
 const earlierStatus = computed(() => {
   const state = viewport.earlierState.value
+  if (state === "away") return it("machine.keptThere", { machine: chat.machineAwayAt(tabKey.value) })
   const first = !pageState.value?.initialized
   if (state === "loading") return t(first ? "transcript.loading" : "transcript.earlierLoading")
   const error = first && pageState.value?.loadError

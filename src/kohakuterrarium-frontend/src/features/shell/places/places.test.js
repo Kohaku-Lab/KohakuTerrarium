@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 
+import { gemsAPI } from "@/features/gems/api"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { activeSection } from "@/features/settings/store/settingsNav"
 import { useAppMode } from "@/features/shell/rail/useAppMode"
@@ -72,13 +73,15 @@ describe("openPlace", () => {
     expect(tabs.byId.catalog).toMatchObject({ view: "browse", viewRequest: 1 })
   })
 
-  it("opens the first Gem, or the setup of one", () => {
+  it("opens the first Gem, or the setup of one, also before the page knows them", async () => {
+    const list = vi.spyOn(gemsAPI, "list").mockResolvedValue([])
     const tabs = useTabsStore()
     openPlace(["gems"])
-    expect(tabs.activeId).toBe("gem")
-    useGemsStore().gems = [{ id: "g1", name: "Ruby" }]
+    await vi.waitFor(() => expect(tabs.activeId).toBe("gem"))
+    useGemsStore().$reset()
+    list.mockResolvedValue([{ id: "g1", name: "Ruby" }])
     openPlace(["gems"])
-    expect(tabs.activeId).toBe("gem:g1")
+    await vi.waitFor(() => expect(tabs.activeId).toBe("gem:g1"))
   })
 
   it("leaves and enters Studio", () => {

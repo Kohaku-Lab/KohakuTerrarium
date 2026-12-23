@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 vi.mock("@/platform/api/api", async (original) => ({
   ...(await original()),
   sessionAPI: { getEvents: vi.fn() },
+  terrariumAPI: { stopCreature: vi.fn(), startCreature: vi.fn() },
 }))
 vi.mock("@/platform/clipboard/clipboardMedia", () => ({ copyText: vi.fn(async () => {}) }))
 
@@ -14,8 +15,9 @@ import CompactionsTable from "./CompactionsTable.vue"
 import JobsTable from "./JobsTable.vue"
 import SessionCard from "./SessionCard.vue"
 import UsageCard from "./UsageCard.vue"
-import { mountInSession, phoneChat } from "@/features/session/testing/phoneHost"
-import { sessionAPI } from "@/platform/api/api"
+import { mountInSession, PHONE_INSTANCE, phoneChat } from "@/features/session/testing/phoneHost"
+import PhoneAgentSheet from "@/features/session/phone/PhoneAgentSheet.vue"
+import { sessionAPI, terrariumAPI } from "@/platform/api/api"
 import { copyText } from "@/platform/clipboard/clipboardMedia"
 
 const SESSION = {
@@ -97,6 +99,37 @@ describe("compactions", () => {
     wrapper = await open()
     expect(wrapper.get("[role='alert']").text()).toContain("disk gone")
   })
+})
+
+it("shows a creature whose machine is away since when, and stops it or takes that back", async () => {
+  const noon = new Date()
+  noon.setHours(12, 5, 0, 0)
+  const far = {
+    name: "far",
+    creature_id: "far_1",
+    running: true,
+    status: "away",
+    home_node: "desk",
+  }
+  const open = async (more) => {
+    const instance = { ...PHONE_INSTANCE, creatures: [{ ...far, ...more }] }
+    const stubs = {
+      AppSheet: { template: "<div><slot name='title' /><slot /><slot name='footer' /></div>" },
+    }
+    const { wrapper } = mountInSession(PhoneAgentSheet, { props: { name: "far" }, instance, stubs })
+    await flushPromises()
+    return wrapper
+  }
+  terrariumAPI.stopCreature.mockResolvedValue({ waiting: [{ name: "far", machine: "desk" }] })
+  const w = await open({ awaySince: noon.getTime(), held: "" })
+  expect(w.get("[data-test='phone-agent-state']").text()).toMatch(/^away since 12:05/)
+  await w.get("[data-test='phone-agent-stop']").trigger("click")
+  expect(terrariumAPI.stopCreature).toHaveBeenCalledWith("g1", "far")
+
+  const held = await open({ awaySince: noon.getTime(), held: "stop" })
+  expect(held.get("[data-test='phone-agent-state']").text()).toMatch(/stops once it is back$/)
+  await held.get("[data-test='phone-agent-start']").trigger("click")
+  expect(terrariumAPI.startCreature).toHaveBeenCalledWith("g1", "far")
 })
 
 it("copies the id the session is saved under", async () => {

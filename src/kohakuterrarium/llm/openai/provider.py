@@ -575,6 +575,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                     segments.append_text(piece)
                     yield piece
 
+        self._answer_cut = outcome.cut
         outcome.ensure_usable(create_kwargs["model"], create_kwargs.get("max_tokens"))
         if pending_calls:
             segments.finalize_tool_call_refs(pending_calls)
@@ -710,6 +711,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         message = choice.message
         outcome = ChatOutcome()
         outcome.consume(choice, message)
+        self._answer_cut = outcome.cut
         outcome.ensure_usable(create_kwargs["model"], create_kwargs.get("max_tokens"))
 
         tool_extra = collect_tool_call_extra(

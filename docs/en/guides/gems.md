@@ -71,11 +71,13 @@ lets it sleep until the next morning.
 
 ## What it can do
 
-A Gem has six tools for the whole KT: `kt_look` (what runs, what is saved, what
-waits for an answer, the documentation, the settings, and the tokens used), `kt_start` (start or continue a session), `kt_send` (write
-to a creature, a channel or you), `kt_change` (interrupt, stop, end, rename, add
-creatures, channels and wires), `kt_set` (change a setting you asked for), and
-`kt_work` (its list and its next time).
+A Gem has seven tools for the whole KT: `kt_look` (what runs, what is saved, what
+waits for an answer, the documentation, the settings, the tokens used, and which page
+you have open), `kt_start` (start or continue a session), `kt_send` (write to a
+creature, a channel or you), `kt_change` (interrupt, stop, end, rename, add
+creatures, channels and wires), `kt_set` (change a setting you asked for),
+`kt_point` (show you in the page where to press) and `kt_work` (its list and its
+next time).
 Besides them it has the tools of the creature it is made from.
 
 Nothing in a Gem waits for you. Tool approval is off in its own session and in
@@ -94,6 +96,13 @@ phone": a Gem looks it up in the documentation of your version, sees what is set
 at the moment, and answers with both. Where you set something, it gives a link that
 opens the settings at that very place; in ktui and in chat apps it names the place.
 Keys, tokens and passwords it only knows as set or not set.
+
+It can also show you: a frame goes around the button or field in the page you have open,
+with a line of text, and moves on when you have done that step, into another part of the
+page too. Try "show me how to add my own provider". You do every step yourself; Esc,
+Close or a click beside the frame ends it. With no page open you get a link that
+begins it. The Gem sees which part of KT is open and which of these controls are in
+view, never what you type.
 
 Tell it to change a setting, and it does: theme, language, zoom, notifications, the
 default model, the model for compaction, who writes summaries, how long log files stay,

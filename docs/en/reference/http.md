@@ -131,7 +131,7 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 | `DELETE /api/sessions/active/{session_id}` | Stop the session. It stays saved and can be resumed. |
 | `POST /api/sessions/active/{session_id}/end` | End the conversation: stop it and take it off the list of open ones. |
 | `POST /api/sessions/open/{conversation_id}/end` | The same for a conversation that may not be running; it is not resumed for that. |
-| `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session. |
+| `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session, on every machine. One whose machine is away has `away_since` (seconds since the epoch, 0 when not known) and `held`: what the machine does to it once it is back (`stop`, `kill`, `pause` or empty). |
 | `POST /api/sessions/active/{session_id}/creatures` | Add a creature. Body: [`CreatureAdd`](#creatureadd). |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | Rename a creature: `{name}`. |
 | `POST /api/sessions/active/{session_id}/recipes` | Apply a recipe to the running session: `{config_path}`. |
@@ -1222,7 +1222,8 @@ updates, health. The guides explain what they are for:
 
 Frames are JSON objects with a `type`. There is no heartbeat and the server does not
 reconnect: when a connection closes, connect again. Close code `1012` says that the
-creature's machine went away. A client that can send no headers asks for a
+creature's machine went away or, with the reason `team changed`, that its session got
+or lost creatures on another machine. A client that can send no headers asks for a
 ticket first: `POST /api/auth/socket-ticket` with `{"path": "/ws/..."}`, then opens the
 socket with `?kt_ticket=<ticket>`. See [Authentication](../guides/authentication.md).
 
@@ -1328,6 +1329,19 @@ route again instead of polling it. No content is sent.
   `{type: "changed", kinds}` at most once every 4 seconds, `{type: "alive"}`
   after 20 seconds without another frame.
 - The lists are read as the connected user, with the same access as the routes.
+
+### `WS /ws/page`
+
+An open page tells the managers of the account (Gems, outside agents) where the user is,
+and shows what they point at with `kt_point`. What the user types is not in it.
+
+- Inbound: `{type: "here", place, layout, language, visible}` when one of them changes;
+  `{type: "answer", ask, controls}` or `{type: "answer", ask, shown}`;
+  `{type: "guide", guide, at, ended}` as the user goes on (`ended` is empty, `done` or
+  `closed`); `{type: "take", guide}` for the guide of a link `/?open=PLACE&point=ID`.
+- Outbound: `{type: "look", ask}` asks for the named controls in view;
+  `{type: "point", ask?, guide, steps}` with steps `{control, text, done, unless?}`. After
+  `take` it has no `ask`, and no steps when the guide is gone.
 
 ### `WS /ws/logs`
 

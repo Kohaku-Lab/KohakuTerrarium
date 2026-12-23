@@ -92,8 +92,8 @@ def spent(session_dir: Path, now: datetime, days: int = 7) -> Spent:
     rows = index.list(limit=_ALL).rows
     marks: set[tuple[Any, ...]] = set()
     for row in rows:
-        path = _file(index.folders, row["filename"])
-        if path is None or row.get("file_mtime", 0) < start:
+        path = index.path_of(row["filename"])
+        if not path.is_file() or row.get("file_mtime", 0) < start:
             continue
         try:
             found = recorded_in(path)
@@ -113,11 +113,6 @@ def _new(found: Iterable[Used], start: float, marks: set) -> Iterable[Used]:
     fresh = [used for used in found if used.at >= start and used.mark not in marks]
     marks.update(used.mark for used in fresh)
     return fresh
-
-
-def _file(folders: Iterable[Path], filename: str) -> Path | None:
-    paths = (folder / filename for folder in folders)
-    return next((path for path in paths if path.is_file()), None)
 
 
 __all__ = ["Session", "Spent", "Sum", "spent", "start_of_day"]

@@ -1,6 +1,8 @@
 const RING = 6
 const GAP = 12
 const EDGE = 12
+// Bars with no more than this between them stand together.
+const APART = 48
 
 const px = (n) => `${Math.round(n)}px`
 
@@ -27,4 +29,12 @@ export function around(rect, note, { width, height, field = false }) {
   const wanted = (ways.find((way) => way.fits) || { top: height - h - EDGE }).top
   const left = Math.max(EDGE, Math.min(rect.left - RING, width - w - EDGE))
   return { frame, note: { left: px(left), top: px(Math.max(EDGE, wanted)) } }
+}
+
+/** How far from the bottom a line stands above the `bars` there: the navigation, a composer. */
+export function aboveBars(bars, height) {
+  let top = height
+  for (const bar of [...bars].sort((a, b) => b.bottom - a.bottom))
+    if (bar.height && bar.bottom >= top - APART) top = Math.min(top, bar.top)
+  return top < height ? px(height - top + EDGE) : `calc(${EDGE}px + env(safe-area-inset-bottom))`
 }

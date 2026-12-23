@@ -104,6 +104,11 @@ export function historyRow(session) {
   }
 }
 
+/** One line that tells the session of `row` from others: its label, else what was asked in it. */
+export function knownBy({ label, labelFrom, line }) {
+  return (labelFrom === "recipe" && line) || label
+}
+
 /**
  * When a session was last active, for a row: the time today, "yesterday",
  * "N days ago" within a week, else the date. `t` supplies the words.

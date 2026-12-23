@@ -42,6 +42,7 @@ export default {
     "symbionts.did.finished": "finished on its list",
     "symbionts.did.changed": "changed something",
     "symbionts.did.set": "changed a setting",
+    "symbionts.did.point": "showed how",
   },
   "zh-TW": {
     "symbionts.kind": "整個 KT",
@@ -85,6 +86,7 @@ export default {
     "symbionts.did.finished": "清單上完成",
     "symbionts.did.changed": "改了設定",
     "symbionts.did.set": "改了設定",
+    "symbionts.did.point": "示範了怎麼做",
   },
   "zh-CN": {
     "symbionts.kind": "整个 KT",
@@ -127,6 +129,7 @@ export default {
     "symbionts.did.finished": "清单上完成",
     "symbionts.did.changed": "改了设置",
     "symbionts.did.set": "改了设置",
+    "symbionts.did.point": "示范了怎么做",
   },
   ja: {
     "symbionts.kind": "KT 全体",
@@ -170,6 +173,7 @@ export default {
     "symbionts.did.finished": "リストで完了",
     "symbionts.did.changed": "変更",
     "symbionts.did.set": "設定を変更",
+    "symbionts.did.point": "やり方を案内",
   },
   ko: {
     "symbionts.kind": "KT 전체",
@@ -213,6 +217,7 @@ export default {
     "symbionts.did.finished": "목록에서 완료",
     "symbionts.did.changed": "변경함",
     "symbionts.did.set": "설정 변경",
+    "symbionts.did.point": "방법을 안내함",
   },
   de: {
     "symbionts.kind": "Das ganze KT",
@@ -256,5 +261,6 @@ export default {
     "symbionts.did.finished": "auf der Liste erledigt",
     "symbionts.did.changed": "hat etwas geändert",
     "symbionts.did.set": "hat eine Einstellung geändert",
+    "symbionts.did.point": "hat gezeigt, wie es geht",
   },
 }

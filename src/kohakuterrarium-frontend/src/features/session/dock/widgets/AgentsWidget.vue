@@ -5,18 +5,18 @@
     <div v-for="c in creatures" :key="c.creature_id || c.name" class="group flex items-center gap-2.5 px-3 py-2 hover:bg-warm-100 dark:hover:bg-warm-800/60" :class="ctx.chat.activeTab === keyOf(c) ? 'bg-iolite/5' : ''">
       <span class="w-3.5 shrink-0 flex justify-center text-sm"><CreatureMark :state="creatureState(creatureStatus(c), isCreatureBusy(ctx.chat, keyOf(c)))" /></span>
       <div class="min-w-0 flex-1">
-        <div class="flex items-center gap-1.5 text-[13px] text-warm-800 dark:text-warm-100 min-w-0">
+        <div class="flex items-center gap-1.5 text-[13px] min-w-0" :class="creatureStatus(c) === 'away' ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">
           <InlineName class="truncate font-medium" :value="c.name" :disabled="!ctx.canRenameCreature(c)" :rename="(name) => ctx.renameCreature(c, name)" />
           <span v-if="isPrivileged(c)" class="i-carbon-security text-iolite text-xs shrink-0" :title="t('privileged')" />
           <GuestMark v-if="c.guest" class="text-xs" />
           <SiteChip v-if="mode === 'side'" :node-id="c.home_node || '_host'" />
         </div>
-        <div class="text-[11px] text-warm-500 truncate font-mono">{{ c.guest ? it("guests.mark") : creatureModel(c) || t("widget.noModel") }}</div>
+        <div v-if="creatureStatus(c) === 'away'" class="text-[11px] text-warm-500 truncate" :title="absentLine(c)">{{ absentLine(c) }}</div>
+        <div v-else class="text-[11px] text-warm-500 truncate font-mono">{{ c.guest ? it("guests.mark") : creatureModel(c) || t("widget.noModel") }}</div>
       </div>
       <button class="h-6 max-md:h-10 px-2 max-md:px-3 rounded text-[11px] max-md:text-sm text-iolite dark:text-iolite-light hover:bg-iolite/10 shrink-0" :data-test="`v2-agent-chat-${c.name}`" @click="openChat(c)">{{ t("widget.openChat") }}</button>
-      <template v-if="c.guest || creatureStatus(c) === 'away'" />
-      <button v-else-if="creatureStatus(c) === 'running'" class="h-6 max-md:h-10 px-2 max-md:px-3 rounded text-[11px] max-md:text-sm text-coral hover:bg-coral/10 shrink-0 disabled:opacity-40" :disabled="!!pending[c.name]" @click="lifecycle(c, 'stop')">{{ t("widget.stop") }}</button>
-      <button v-else class="h-6 max-md:h-10 px-2 max-md:px-3 rounded text-[11px] max-md:text-sm text-aquamarine-shadow dark:text-aquamarine-light hover:bg-aquamarine/10 shrink-0 disabled:opacity-40" :disabled="!!pending[c.name]" @click="lifecycle(c, 'start')">{{ t("widget.start") }}</button>
+      <button v-if="offeredAction(c, creatureStatus(c)) === 'stop'" class="h-6 max-md:h-10 px-2 max-md:px-3 rounded text-[11px] max-md:text-sm text-coral hover:bg-coral/10 shrink-0 disabled:opacity-40" :disabled="!!pending[c.name]" @click="lifecycle(c, 'stop')">{{ t("widget.stop") }}</button>
+      <button v-else-if="offeredAction(c, creatureStatus(c)) === 'start'" class="h-6 max-md:h-10 px-2 max-md:px-3 rounded text-[11px] max-md:text-sm text-aquamarine-shadow dark:text-aquamarine-light hover:bg-aquamarine/10 shrink-0 disabled:opacity-40" :disabled="!!pending[c.name]" @click="lifecycle(c, 'start')">{{ t("widget.start") }}</button>
     </div>
   </div>
 </template>
@@ -25,6 +25,8 @@
 import { computed, reactive, ref } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
+import { offeredAction } from "@/features/cluster/away/absent"
+import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import CreatureMark from "@/design/CreatureMark.vue"
 import GuestMark from "@/design/GuestMark.vue"
@@ -44,6 +46,7 @@ const ctx = useSessionV2()
 const t = useV2T()
 const { t: it } = useI18n()
 const sayWhatWaits = useWaitingToast()
+const { absentLine } = useMachineTexts()
 const pending = reactive({})
 const error = ref("")
 

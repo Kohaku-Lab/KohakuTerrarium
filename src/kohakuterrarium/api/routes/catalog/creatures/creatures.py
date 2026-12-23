@@ -9,6 +9,7 @@ from kohakuterrarium.api.routes.catalog._deps import get_workspace
 from kohakuterrarium.studio.editors.starters import UnknownStarterError
 from kohakuterrarium.studio.editors.utils_paths import UnsafePath
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
+from kohakuterrarium.studio.editors.yaml.creature import InvalidConfig
 
 router = APIRouter()
 
@@ -47,6 +48,8 @@ async def list_creatures(ws: Workspace = Depends(get_workspace)) -> list[dict]:
 async def load_creature(name: str, ws: Workspace = Depends(get_workspace)) -> dict:
     try:
         return await asyncio.to_thread(ws.load_creature, name)
+    except InvalidConfig as e:
+        raise HTTPException(400, detail={"code": "invalid_config", "message": str(e)})
     except ValueError as e:
         raise HTTPException(400, detail={"code": "unsafe_path", "message": str(e)})
     except FileNotFoundError:
@@ -108,6 +111,8 @@ async def save_creature(
                 "prompts": body.prompts,
             },
         )
+    except InvalidConfig as e:
+        raise HTTPException(400, detail={"code": "invalid_config", "message": str(e)})
     except (UnsafePath, ValueError) as e:
         raise HTTPException(400, detail={"code": "unsafe_path", "message": str(e)})
 

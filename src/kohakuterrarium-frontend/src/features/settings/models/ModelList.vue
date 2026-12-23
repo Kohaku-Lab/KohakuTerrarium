@@ -2,15 +2,15 @@
   <div class="h-full flex flex-col min-h-0" data-test="model-list">
     <div class="kt-v2-line border-b p-3 flex flex-col gap-2 shrink-0">
       <div class="flex items-center gap-2">
-        <el-input :model-value="query" size="small" clearable class="flex-1" :placeholder="t('settings.models.search')" data-model-search @update:model-value="(value) => emit('update:query', value)">
+        <el-input :model-value="query" size="small" clearable class="flex-1" data-control="model.search" :placeholder="t('settings.models.search')" data-model-search @update:model-value="(value) => emit('update:query', value)">
           <template #prefix><span class="i-carbon-search" /></template>
         </el-input>
         <el-dropdown trigger="click" @command="onNew">
-          <KButton variant="primary" size="sm" data-model-new><span class="i-carbon-add" />{{ t("settings.models.new") }}<span class="i-carbon-chevron-down" /></KButton>
+          <KButton variant="primary" size="sm" data-control="model.new" data-model-new><span class="i-carbon-add" />{{ t("settings.models.new") }}<span class="i-carbon-chevron-down" /></KButton>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item command="discover"><span class="i-carbon-search mr-2" />{{ t("discovery.title") }}</el-dropdown-item>
-              <el-dropdown-item command="blank">{{ t("settings.models.newBlank") }}</el-dropdown-item>
+              <el-dropdown-item command="discover" data-control="model.find"><span class="i-carbon-search mr-2" />{{ t("discovery.title") }}</el-dropdown-item>
+              <el-dropdown-item command="blank" data-control="model.blank">{{ t("settings.models.newBlank") }}</el-dropdown-item>
               <el-dropdown-item command="existing" data-model-from-existing>{{ t("settings.models.newFromExisting") }}</el-dropdown-item>
             </el-dropdown-menu>
           </template>
@@ -28,7 +28,7 @@
           <span>{{ group.presets.length }}</span>
         </h3>
         <div v-for="preset in group.presets" :key="presetKey(preset)" class="group relative">
-          <button type="button" class="w-full min-h-14 px-3 py-2 rounded-lg text-left flex flex-col gap-0.5 transition-colors" :class="[presetKey(preset) === selectedKey ? 'bg-iolite/10' : 'hover:bg-warm-200/60 dark:hover:bg-warm-800', preset.available === false && 'opacity-75']" :aria-current="presetKey(preset) === selectedKey ? 'true' : undefined" data-model-row @click="emit('select', preset)">
+          <button type="button" :data-control="`model.pick:${group.provider}/${preset.name}`" class="w-full min-h-14 px-3 py-2 rounded-lg text-left flex flex-col gap-0.5 transition-colors" :class="[presetKey(preset) === selectedKey ? 'bg-iolite/10' : 'hover:bg-warm-200/60 dark:hover:bg-warm-800', preset.available === false && 'opacity-75']" :aria-current="presetKey(preset) === selectedKey ? 'true' : undefined" data-model-row @click="emit('select', preset)">
             <span class="flex items-center gap-1.5 min-w-0 pr-7">
               <span class="kt-text-body font-medium truncate" :class="presetKey(preset) === selectedKey ? 'text-iolite dark:text-iolite-light' : 'text-warm-800 dark:text-warm-100'">{{ preset.name }}</span>
               <span v-if="preset.is_default" class="chip-aqua shrink-0">{{ t("settings.models.isDefault") }}</span>

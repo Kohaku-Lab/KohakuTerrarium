@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.builtins.ktui.frame.data as data
+from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.format import clock, one_line, tokens
 from kohakuterrarium.builtins.ktui.guests import guest_of
 from kohakuterrarium.builtins.ktui.pages.graph import growth
@@ -93,7 +94,9 @@ def brief(shell: "KtuiShell", team: Team, at: Spot) -> list[str]:
     if entry is not None:
         usage, pct = entry.view.usage, entry.view.usage.context_pct()
         parts = [entry.view.name, state(shell, entry)[2]]
-        if guest_of(entry.creature) is not None:
+        if (away := absence_of(entry.creature)) is not None:
+            parts += [f"on {away.machine}"] + ([away.later] if away.later else [])
+        elif guest_of(entry.creature) is not None:
             parts.append(OUTSIDE)
         else:
             parts.append(_model(usage.model)[0])
@@ -133,6 +136,10 @@ def _origin(shell: "KtuiShell", team: Team, cid: str) -> Rows:
 
 def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
     entry = shell.entries[cid]
+    if (away := absence_of(entry.creature)) is not None:
+        rows = [("state", str(away)), ("machine", away.machine)]
+        rows += [("then", away.later)] if away.later else []
+        return rows + _wired(team, cid) + _origin(shell, team, cid)
     if guest_of(entry.creature) is not None:
         rows = [("state", state(shell, entry)[2]), ("agent", OUTSIDE)]
         return rows + _wired(team, cid) + _origin(shell, team, cid)

@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-tap h-full flex flex-col bg-warm-50 dark:bg-warm-900 overflow-hidden">
+  <div class="kt-tap h-full flex flex-col bg-warm-50 dark:bg-warm-950 overflow-hidden">
     <!-- Header row: tab toggle + search + actions -->
     <div class="flex items-center gap-2 px-3 pt-3 shrink-0 flex-wrap">
       <div class="flex items-center gap-0.5 rounded bg-warm-100 dark:bg-warm-800 p-0.5">
@@ -11,7 +11,7 @@
 
       <div class="relative flex-1 min-w-[12rem]" :class="activeTab === 'pearls' ? '' : 'max-sm:basis-full'">
         <span class="absolute left-2 top-1/2 -translate-y-1/2 i-carbon-search text-[12px] text-warm-400 pointer-events-none" aria-hidden="true" />
-        <input v-model="query" type="search" class="input-field !pl-7 !py-1 !text-[11px]" :placeholder="searchPlaceholder" />
+        <input v-model="query" type="search" data-control="library.search" class="input-field !pl-7 !py-1 !text-[11px]" :placeholder="searchPlaceholder" />
       </div>
 
       <button type="button" class="btn-icon !w-7 !h-7" :title="t('library.refresh')" :disabled="loading" @click="onRefresh">
@@ -23,7 +23,7 @@
         {{ t("library.updateAll") }}
       </button>
 
-      <button v-if="auth.mayChangeHost && activeTab !== 'pearls'" type="button" class="btn-secondary !py-1 !px-2 !text-[11px]" :title="t('library.fromSource.hint')" @click="installFromSourceOpen = true">
+      <button v-if="auth.mayChangeHost && activeTab !== 'pearls'" type="button" class="btn-secondary !py-1 !px-2 !text-[11px]" :title="t('library.fromSource.hint')" data-control="library.from-source" @click="installFromSourceOpen = true">
         <span class="i-carbon-add text-[10px] mr-1" />
         {{ t("library.fromSource") }}
       </button>
@@ -114,6 +114,7 @@
 import { computed, onMounted, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import { useLibraryPlaceStore } from "@/features/canvas/library/libraryPlace"
 import PearlLibrary from "@/features/canvas/library/PearlLibrary.vue"
 import CatalogCard from "@/features/catalog/CatalogCard.vue"
 import InstallConfirmModal from "@/features/catalog/InstallConfirmModal.vue"
@@ -152,7 +153,7 @@ const modulesEl = ref(null)
 const moduleCount = ref(null)
 const pearlsEl = ref(null)
 const pearlCount = ref(null)
-const query = ref("")
+const query = ref((activeTab.value === "pearls" && useLibraryPlaceStore().returnTo()?.query) || "")
 const activeTag = ref(null)
 const sourcesOpen = ref(false)
 const installOpen = ref(false)
@@ -395,5 +396,5 @@ onMounted(() => {
 })
 useServerChanged(["packages"], loadInstalled)
 // The list of libraries is one of the settings.
-useServerChanged(["settings"], () => marketplace.fetch())
+useServerChanged(["settings"], () => marketplace.fetch({ force: true }))
 </script>

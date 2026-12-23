@@ -25,7 +25,10 @@ export function useLabBench() {
   const sessions = computed(() => {
     // Who keeps a session stands in the list of conversations.
     if (!conversations.asked) return []
-    return buildSessions(live.model).filter((s) => !conversations.keptRuntimeIds.has(s.id))
+    // One that waits for its machine is listed with that machine.
+    return buildSessions(live.model).filter(
+      (s) => s.status !== "away" && !conversations.keptRuntimeIds.has(s.id),
+    )
   })
   const active = computed(() => activeSessionIds(sessions.value, live.pulses, now.value))
   const digests = useSessionDigests(sessions)

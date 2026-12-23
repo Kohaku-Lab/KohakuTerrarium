@@ -83,9 +83,9 @@ describe("inside", () => {
   const row = (busy, status = "running") => ({ kind: "creature", busy, status })
 
   it("says how many work, or what one creature alone does", () => {
-    expect(stateLine([row(true), row(false)])[0]).toBe("touch.session.someBusy")
-    expect(stateLine([row(false), row(false)])[0]).toBe("touch.session.allIdle")
-    expect(stateLine([row(false, "stopped")])[0]).toBe("touch.session.stopped")
+    expect(stateLine([row(true), row(false)])[0][0]).toBe("touch.session.someBusy")
+    expect(stateLine([row(false), row(false)])[0][0]).toBe("touch.session.allIdle")
+    expect(stateLine([row(false, "stopped")])[0][0]).toBe("touch.session.stopped")
   })
 
   it("is stopped only when every creature is", () => {
@@ -93,6 +93,20 @@ describe("inside", () => {
     expect(sessionState([row(false, "stopped")])).toBe("stopped")
     expect(sessionState([row(false, "stopped"), row(true)])).toBe("processing")
     expect(sessionState([])).toBe("idle")
+  })
+
+  it("is away only when every creature is; else its line counts them apart", () => {
+    const away = row(false, "away")
+    expect(sessionState([away, away])).toBe("away")
+    expect(stateLine([away])[0][0]).toBe("machine.awayShort")
+    expect(sessionState([away, row(true)])).toBe("processing")
+    expect(stateLine([away, row(true), row(false), row(false), row(false, "stopped")])).toEqual([
+      ["lab.count.working", { n: 1 }],
+      ["touch.session.countIdle", { n: 2 }],
+      ["touch.session.countStopped", { n: 1 }],
+      ["machine.countAway", { n: 1 }],
+    ])
+    expect(sessionState([away, row(false, "stopped")])).toBe("stopped")
   })
 })
 

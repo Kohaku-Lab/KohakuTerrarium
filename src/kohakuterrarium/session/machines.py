@@ -8,6 +8,9 @@ _NOW = "on_node"
 _BEFORE = "former_nodes"
 _ENDS = "former_ends"
 
+# Beside the own sessions of a host: its copies of those that other machines run.
+MIRROR_FOLDER = "mirror"
+
 # What only the host says about its saved sessions.
 MACHINE_KEYS = (_NOW, _BEFORE, _ENDS)
 

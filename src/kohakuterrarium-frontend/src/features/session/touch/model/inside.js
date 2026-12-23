@@ -2,7 +2,7 @@
 
 import { creatureStatus } from "@/features/session/model/sessionModel"
 
-const isAway = (creatures) => creatures.some((row) => row.status === "away")
+const isPresent = (row) => row.status !== "away"
 
 /** A creature's status in the graph's words: busy, idle, stopped or away. */
 export function insideStatus(creature, busy) {
@@ -11,29 +11,40 @@ export function insideStatus(creature, busy) {
   return busy ? "busy" : "idle"
 }
 
-/** What a whole session does, for its `CreatureMark`: "processing" while one of its creatures is, stopped when all are, "away" with its machine. */
+/** What a whole session does, for its `CreatureMark`: "processing" while one of its creatures is, stopped when all are, "away" when all are; otherwise those that are away do not count. */
 export function sessionState(rows) {
-  const creatures = rows.filter((row) => row.kind === "creature")
-  if (isAway(creatures)) return "away"
+  const all = rows.filter((row) => row.kind === "creature")
+  const creatures = all.filter(isPresent)
+  if (all.length && !creatures.length) return "away"
   if (creatures.some((row) => row.busy)) return "processing"
   return creatures.length && creatures.every((row) => row.status === "stopped") ? "stopped" : "idle"
 }
 
 /**
- * The session's state in one line as `[string key, params]`: how many work, or
- * that all are idle; one creature alone has just its status, and so has a
- * session whose machine is away.
+ * The session's state in one line, as its parts `[string key, params]`: how many
+ * work, or that all are idle; one creature alone has just its status. While some
+ * are away it is how many do what.
  */
 export function stateLine(rows) {
-  const creatures = rows.filter((row) => row.kind === "creature")
-  if (isAway(creatures)) return ["machine.awayShort", {}]
+  const all = rows.filter((row) => row.kind === "creature")
+  const creatures = all.filter(isPresent)
+  if (all.length && !creatures.length) return [["machine.awayShort", {}]]
   const busy = creatures.filter((row) => row.busy).length
+  if (creatures.length < all.length) {
+    const stopped = creatures.filter((row) => !row.busy && row.status === "stopped").length
+    return [
+      ["lab.count.working", { n: busy }],
+      ["touch.session.countIdle", { n: creatures.length - busy - stopped }],
+      ["touch.session.countStopped", { n: stopped }],
+      ["machine.countAway", { n: all.length - creatures.length }],
+    ].filter(([, { n }]) => n)
+  }
   if (creatures.length === 1) {
-    if (creatures[0].status === "stopped") return ["touch.session.stopped", {}]
-    return [busy ? "touch.session.busy" : "touch.session.idle", {}]
+    if (creatures[0].status === "stopped") return [["touch.session.stopped", {}]]
+    return [[busy ? "touch.session.busy" : "touch.session.idle", {}]]
   }
   const n = creatures.length
-  return busy ? ["touch.session.someBusy", { n, busy }] : ["touch.session.allIdle", { n }]
+  return [busy ? ["touch.session.someBusy", { n, busy }] : ["touch.session.allIdle", { n }]]
 }
 
 /** The tools of the sheet, in display order: `{ id, icon, open: "tab" | "widget" | "side", label }`; `label` is a string key of its own. */

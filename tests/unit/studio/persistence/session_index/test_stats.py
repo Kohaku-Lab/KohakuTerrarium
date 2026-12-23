@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 
 import pytest
 
+from kohakuterrarium.session import run_state
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
 from kohakuterrarium.studio.persistence.session_index.stats import (
     _to_ts,
@@ -41,6 +42,7 @@ def _row(
     agents: list[str] | None = None,
     last_active: str = "",
     created_at: str = "",
+    lifecycle: dict | None = None,
 ) -> SessionIndexEntry:
     return SessionIndexEntry(
         filename=f"{name}.kohakutr",
@@ -57,6 +59,7 @@ def _row(
         created_at=created_at,
         format_version=format_version,
         node_id="",
+        lifecycle=lifecycle or {},
     )
 
 
@@ -126,6 +129,14 @@ class TestAggregateStatsCounts:
         idx.upsert(_row(name="c", status="paused"))
         out = aggregate_stats(idx)
         assert out["by_status"] == {"running": 1, "paused": 2}
+
+    def test_a_session_whose_process_ended_is_not_counted_as_running(self, idx):
+        here = {"live": True, "boot_id": run_state.BOOT_ID}
+        idx.upsert(_row(name="a", lifecycle=here))
+        idx.upsert(_row(name="b", lifecycle={"live": True, "boot_id": "gone"}))
+        idx.upsert(_row(name="c", lifecycle={**here, "stop_reason": "shutdown"}))
+        out = aggregate_stats(idx)
+        assert out["by_status"] == {"running": 1, "crashed": 1, "shutdown": 1}
 
     def test_empty_status_buckets_as_unknown(self, idx):
         idx.upsert(_row(name="a", status=""))

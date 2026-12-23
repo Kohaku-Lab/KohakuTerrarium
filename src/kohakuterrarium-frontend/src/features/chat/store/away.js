@@ -1,9 +1,10 @@
 /**
  * The chat of a session whose machine is away: nothing in it is shown as
  * running, and what the user types waits at the server until the machine is
- * back, however long that takes. A waiting message is a row of the queue with
- * `waitsFor`, the machine, and `waitsSince`; `undelivered` says that the
- * machine is back and did not take it.
+ * back, however long that takes. The same holds for single creatures of a
+ * session that goes on without their machine: `awayByTab` names it for each.
+ * A waiting message is a row of the queue with `waitsFor`, the machine, and
+ * `waitsSince`; `undelivered` says that the machine is back and did not take it.
  *
  * These actions are mixed into the chat store.
  */
@@ -20,6 +21,65 @@ function noteWaiting(row, waiting) {
 }
 
 export const awayActions = {
+  /** The machine the creature of `tab` waits for, or "". */
+  machineAwayAt(tab) {
+    return this.awayMachine || this.awayByTab[tab] || ""
+  },
+
+  /** Note which creatures of the session, as last read, are away; rest them, or ask what they got. */
+  _noteAway(instance) {
+    const away = {}
+    const present = {}
+    for (const c of instance.creatures || []) {
+      const tab = c.name === this._rootSourceName ? "root" : c.name
+      if (c.status === "away") away[tab] = c.home_node
+      else present[tab] = c.home_node || "_host"
+    }
+    const before = this.awayByTab
+    this.awayByTab = away
+    this._machineByTab = present
+    // A machine that comes back is not on a connection from before.
+    const there = Object.values(present)
+    if (this._machinesOnSocket)
+      this._machinesOnSocket = this._machinesOnSocket.filter((one) => there.includes(one))
+    const left = Object.keys(away).filter((tab) => !before[tab])
+    if (left.length) this._restTabs(left)
+    const back = Object.keys(before).filter((tab) => !away[tab])
+    if (left.length || back.length) void this._reviewWaiting()
+    for (const tab of back) this._readAgain(tab)
+  },
+
+  /** Note the machines that a connection opened now reaches; null: all of them. */
+  _noteSocketOpen() {
+    const machines = Object.values(this._machineByTab)
+    this._machinesOnSocket = machines.length ? machines : null
+  },
+
+  /** Whether the creature of `tab` is there and the socket was opened without its machine. */
+  _isOffSocket(tab) {
+    const machine = this._machineByTab[tab]
+    return !!(machine && this._machinesOnSocket && !this._machinesOnSocket.includes(machine))
+  },
+
+  /** Read the history of a creature that is back; one that nobody looks at when it is opened. */
+  _readAgain(tab) {
+    const page = this.historyPageByTab[tab]
+    if (!page) return
+    this.historyPageByTab[tab] = { ...page, stale: true, loadFailed: false, loadError: "" }
+    if (this.visibleTabs.includes(tab)) void this.ensureVisibleHistory(tab)
+  },
+
+  _restTabs(tabs) {
+    for (const tab of tabs) {
+      if (this.messagesByTab[tab]) this._closeStreamingAssistant(tab)
+      delete this.processingByTab[tab]
+    }
+    const goesOn = ([, job]) => !tabs.includes(job.tab)
+    this.runningJobs = Object.fromEntries(Object.entries(this.runningJobs).filter(goesOn))
+    this._checkJobTimer()
+    for (const tab of tabs) this._publishWorkSnapshot(tab)
+  },
+
   /** End every sign of work; the next history read tells what really runs. */
   _restWhileAway() {
     for (const [tab, rows] of Object.entries(this.messagesByTab)) {
@@ -34,6 +94,28 @@ export const awayActions = {
     this._checkJobTimer()
     for (const tab of tabs) this._publishWorkSnapshot(tab)
     void this._reviewWaiting()
+  },
+
+  /**
+   * After a gap in the connection: read the creatures that were at work again,
+   * but for the tabs in `read`. One that cannot be read is not shown as working.
+   */
+  async _readWorkAgain(read, generation) {
+    const jobs = Object.values(this.runningJobs).map((job) => job.tab)
+    const working = Object.keys(this.processingByTab).filter((tab) => this.processingByTab[tab])
+    const tabs = [...new Set([...working, ...jobs])].filter((tab) => tab && !read.has(tab))
+    await Promise.all(
+      tabs.map(async (tab) => {
+        if (await this._loadHistory(tab, generation)) return
+        if (generation !== this._instanceGeneration) return
+        for (const [id, job] of Object.entries(this.runningJobs)) {
+          if (job.tab === tab) delete this.runningJobs[id]
+        }
+        delete this.processingByTab[tab]
+        this._publishWorkSnapshot(tab, false)
+      }),
+    )
+    this._checkJobTimer()
   },
 
   /** Send `message` to the creature of `tab` without its chat connection. */
@@ -82,11 +164,14 @@ export const awayActions = {
 
   /** Ask which messages wait, show those the page lacks, and settle those that wait no more. */
   async _reviewWaiting() {
-    if ((this.sessionInfo?.homeNode || "_host") === "_host") return
+    const here = (this.sessionInfo?.homeNode || "_host") === "_host"
+    const waits = (rows) => rows.some((row) => row.waitsFor)
+    const known = Object.values(this.queuedMessagesByTab).some(waits)
+    if (here && !known && !Object.keys(this.awayByTab).length) return
     const generation = this._instanceGeneration
     const creatures = this.tabs.filter((tab) => !tab.startsWith("ch:"))
     for (const tab of new Set([...Object.keys(this.queuedMessagesByTab), ...creatures])) {
-      if (!this.awayMachine && !this.queuedMessagesByTab[tab]?.length) continue
+      if (!this.machineAwayAt(tab) && !this.queuedMessagesByTab[tab]?.length) continue
       let inputs
       try {
         ;({ inputs } = await terrariumAPI.waitingInput(this._instanceGraphId, tab))
@@ -117,7 +202,8 @@ export const awayActions = {
 
   /** Messages that wait no more either arrived, which the history shows, or were given up. */
   async _settleGone(tab, eventIds, generation) {
-    if (!this.awayMachine) await this._resyncHistory(tab, { generation, suppressErrors: true })
+    if (!this.machineAwayAt(tab))
+      await this._resyncHistory(tab, { generation, suppressErrors: true })
     if (generation !== this._instanceGeneration) return
     for (const eventId of eventIds) {
       const row = (this.queuedMessagesByTab[tab] || []).find((m) => m.eventId === eventId)
@@ -133,8 +219,10 @@ export const awayActions = {
     clearTimeout(this._reviewTimer)
     this._reviewTimer = null
     if (this.awayMachine) return
-    const rows = Object.values(this.queuedMessagesByTab).flat()
-    if (!rows.some((row) => row.waitsFor && !row.undelivered)) return
+    const due = Object.entries(this.queuedMessagesByTab).some(
+      ([tab, rows]) => !this.awayByTab[tab] && rows.some((row) => row.waitsFor && !row.undelivered),
+    )
+    if (!due) return
     this._reviewTimer = setTimeout(() => void this._reviewWaiting(), ASK_AGAIN_MS)
   },
 }

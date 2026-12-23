@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.ktui import servers
 from kohakuterrarium.computer.desks import note_used
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.protocol import Desk
+from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.deletion import session_ids, waiting_copies
 from tests.helpers.fake_computer import FakePlace
@@ -46,6 +47,8 @@ def _saved(folder, name, files=()):
     store.init_meta(name, "agent", "/p", "/w", ["ann"])
     for file in files:
         store.write_artifact(file, b"x" * 2048)
+        pearl = new_version(file, "image", "Cat", file, media_type="image/png")
+        store.append_event("ann", "pearl_version", pearl)
     store.append_event("ann", "user_input", {"content": "hello"})
     store.close()
     return path
@@ -73,8 +76,7 @@ def dialog(monkeypatch, tmp_path):
 async def test_the_files_of_a_deleted_session_go_only_when_chosen(dialog, tmp_path):
     picture = "generated_images/cat.png"
     paths = {
-        name: _saved(tmp_path, name, [picture, "apps/widgets/p.json"])
-        for name in ("one", "two", "three")
+        name: _saved(tmp_path, name, [picture]) for name in ("one", "two", "three")
     }
     shown = await dialog("one")
     assert "pictures, videos and other files: 1 (2 KB)" in shown

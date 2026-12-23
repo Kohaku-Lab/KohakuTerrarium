@@ -56,7 +56,7 @@
           </div>
         </div>
         <div v-else-if="tc.status === 'interrupted'" class="px-3 py-2 text-xs text-amber dark:text-amber-light bg-amber/6 dark:bg-amber/10">{{ t("chat.call.interrupted") }}</div>
-        <div v-else-if="tc.status === 'running'" class="px-3 py-2 text-xs text-warm-400 bg-taaffeite/4 dark:bg-taaffeite/6">{{ away ? t("machine.callAway", { machine: chat.awayMachine }) : t("chat.call.running") }}</div>
+        <div v-else-if="tc.status === 'running'" class="px-3 py-2 text-xs text-warm-400 bg-taaffeite/4 dark:bg-taaffeite/6">{{ away ? t("machine.callAway", { machine: awayAt }) : t("chat.call.running") }}</div>
         <!-- Sub-agent stats bar (solid dark strip) -->
         <div v-if="tc.turns || tc.total_tokens || tc.duration || tc.status === 'running'" class="px-3 py-1 text-[10px] text-taaffeite-shadow dark:text-taaffeite-light font-mono border-t border-taaffeite/20 dark:border-taaffeite/25 bg-taaffeite/15 dark:bg-taaffeite/20 flex flex-wrap gap-x-3">
           <span v-if="tc.status !== 'running' && tc.turns">{{ t("chat.call.turns", { count: tc.turns }) }}</span>
@@ -97,7 +97,7 @@
             </div>
           </template>
           <template v-else>
-            {{ tc.result || (away ? t("machine.callAway", { machine: chat.awayMachine }) : t("chat.call.noOutput")) }}
+            {{ tc.result || (away ? t("machine.callAway", { machine: awayAt }) : t("chat.call.noOutput")) }}
           </template>
         </div>
         <div v-if="tc.resultMeta?.truncated" class="px-3 py-1 text-[10px] border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/8 dark:bg-sapphire/10 text-amber-shadow dark:text-amber-light font-mono">
@@ -234,7 +234,8 @@ watch(
 )
 
 // The machine of a running call went away: how the call goes on is not known here.
-const away = computed(() => props.tc.status === "running" && !!chat.awayMachine)
+const awayAt = computed(() => chat.machineAwayAt(messageTab?.value || chat.activeTab))
+const away = computed(() => props.tc.status === "running" && !!awayAt.value)
 const running = computed(() => props.tc.status === "running" && !away.value)
 /** The window of the user's desktop this call works in, unless it waits for the user now. */
 const atWork = computed(() => {

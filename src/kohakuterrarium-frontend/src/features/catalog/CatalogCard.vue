@@ -37,7 +37,7 @@
         <span class="i-carbon-checkmark text-[10px] mr-1" />
         {{ t("library.installed") }}
       </button>
-      <button v-else-if="auth.mayChangeHost" type="button" class="btn-primary !py-1 !px-2 !text-[11px]" @click="$emit('install', pkg)">
+      <button v-else-if="auth.mayChangeHost" type="button" class="btn-primary !py-1 !px-2 !text-[11px]" :data-control="`package.install:${pkg.name}`" @click="$emit('install', pkg)">
         <span class="i-carbon-download text-[10px] mr-1" />
         {{ t("library.install") }}
       </button>
