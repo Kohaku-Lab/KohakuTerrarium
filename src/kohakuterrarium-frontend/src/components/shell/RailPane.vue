@@ -10,6 +10,7 @@
       <button class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md bg-iolite text-white hover:bg-iolite-shadow" :title="appMode === 'studio' ? t('studioApp.nav.new') : t('lab.new.title')" data-test="rail-strip-new" @click="onStripNew"><span class="i-carbon-add-large" /></button>
       <button class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-warm-600 dark:text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="railView === 'running' ? 'text-iolite' : ''" :title="t(railView === 'running' ? 'lab.rail.running' : 'lab.rail.projects.title')" data-test="rail-strip-projects" @click="toggleCollapsed"><span :class="railView === 'running' ? 'i-carbon-activity' : 'i-carbon-folders'" /></button>
       <button v-if="waiting.items.value.length" class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-amber hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="waitLine(waiting.items.value[0], '', t)" :aria-label="t('touch.lab.waiting')" data-test="rail-strip-waiting" @click="openWaiting"><span class="i-carbon-warning-alt" /></button>
+      <button v-if="update.running && !update.open" class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-iolite hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('software.progress.line', { percent: update.percent })" data-test="rail-strip-update" @click="update.open = true"><span class="i-carbon-upgrade" /></button>
       <button v-for="item in STRIP" :key="item.id" class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="stripActive(item) ? 'text-iolite' : 'text-warm-600 dark:text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="t(item.label)" @click="item.app ? goTo(item.app) : openShellTab(item.tab)"><span :class="item.icon" /></button>
       <span class="flex-1" />
       <DesktopStatusChip icon-only class="w-8 h-8 rounded-md text-warm-600 dark:text-warm-500 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" />
@@ -26,7 +27,7 @@
           <span class="font-light text-iolite dark:text-iolite-light">Terrarium</span>
         </span>
         <SitePill data-test="cluster-pill" @click.stop="togglePopover" />
-        <SitePopover :open="popoverOpen" @close="popoverOpen = false" />
+        <SitePopover class="left-2 right-2" :open="popoverOpen" @close="popoverOpen = false" />
         <button class="i-carbon-search w-4 h-4 text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :title="t('shell.rail.commandPalette')" @click="openPalette" />
         <button class="i-carbon-side-panel-close w-4 h-4 text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :title="t('shell.rail.collapse')" data-test="rail-collapse" @click="toggleCollapsed" />
       </div>
@@ -44,6 +45,7 @@
 
           <div class="shrink-0 mx-2 mt-1 border-t border-warm-200 dark:border-warm-700" />
 
+          <UpdateLine class="shrink-0 mx-2 mt-1 rounded" />
           <RailProjects v-if="railView === 'projects'" />
           <RailRunning v-else class="shrink-0" />
 
@@ -85,6 +87,7 @@ import HostChip from "@/components/hosts/HostChip.vue"
 import AuditCount from "@/components/settings/audit/AuditCount.vue"
 import BrandMark from "@/components/shell/BrandMark.vue"
 import { NewSessionDialog } from "@/components/shell/newSession/lazyDialog"
+import UpdateLine from "@/components/chrome/update/UpdateLine.vue"
 import RailAppSwitch from "@/components/shell/rail/RailAppSwitch.vue"
 import RailNav from "@/components/shell/rail/RailNav.vue"
 import RailProjects from "@/components/shell/rail/RailProjects.vue"
@@ -103,6 +106,7 @@ import { useLocaleStore } from "@/stores/locale"
 import { usePaletteStore } from "@/stores/palette"
 import { railGroups } from "@/stores/tabKindRegistry"
 import { useTabsStore } from "@/stores/tabs"
+import { useUpdateProgressStore } from "@/stores/updateProgress"
 import { useI18n } from "@/utils/i18n"
 
 /** The desktop shell's left rail, full or as a strip of icons. */
@@ -111,6 +115,7 @@ const locale = useLocaleStore()
 const palette = usePaletteStore()
 const tabs = useTabsStore()
 const auth = useAuthStore()
+const update = useUpdateProgressStore()
 const goTo = useGoToApp()
 const { appMode } = useAppMode()
 const { railView, setRailView } = useRailView()

@@ -389,3 +389,36 @@ def test_branch_view_error_parity(view):
         _outcome(lambda: history.select_live_event_ids(events, branch_view=view))
         == expected
     )
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_a_run_of_paths_answers_like_each_path_alone(seed):
+    """Extended, shortened and forked paths, in the order a log gives them."""
+    rng = random.Random(seed)
+    selected = {turn: rng.randint(1, 2) for turn in range(1, 30) if rng.random() < 0.9}
+    run = history_selection.SelectionCompatibility(selected)
+    path = ()
+    outcomes = set()
+    for _ in range(200):
+        match rng.randint(0, 9):
+            case 0:
+                path = path[: rng.randint(0, len(path))]
+            case 1 if path:
+                at = rng.randrange(len(path))
+                turn, branch = path[at]
+                path = (*path[:at], (turn, 3 - branch), *path[at + 1 :])
+            case _:
+                turn = len(path) + 1
+                path = (*path, (turn, selected.get(turn, 1)))
+        path = tuple(tuple(pair) for pair in path[-40:])
+        if not path:
+            continue
+        turn = rng.randint(1, len(path) + 1)
+        alone = all(
+            selected.get(earlier, branch) == branch
+            for earlier, branch in path
+            if earlier < turn
+        )
+        assert run.matches(path, turn) is alone
+        outcomes.add(alone)
+    assert outcomes == {True, False}

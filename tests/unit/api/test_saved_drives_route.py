@@ -23,6 +23,7 @@ from kohakuterrarium.terrarium.drive.store.store import (
     SqliteDriveRepository,
     drive_sidecar_path,
 )
+from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import _FakeAgent
@@ -87,6 +88,7 @@ async def test_read_saved_drives_redacted(tmp_path, monkeypatch):
     assert len(rows) == 1
     row = rows[0]
     assert row["title"] == "persisted watch"
+    assert row["status_change"]["what"] == "started"
     assert row["durability"] == "persistent"
     assert row["allowed_actions"] == []  # read-only viewer, no live ACL
     assert "spec" not in row  # redacted
@@ -267,12 +269,12 @@ async def test_route_live_session_writer_returns_409(tmp_path, monkeypatch):
 # ── live-session resolution by graph_id (inspector Drives tab) ──
 
 
-def _live_app(engine):
-    from kohakuterrarium.api.deps import get_service
-
+def _live_app(stores):
+    engine = Terrarium()
+    engine._session_stores = stores
     app = FastAPI()
     app.include_router(mod.router, prefix="/api/persistence/viewer")
-    app.dependency_overrides[get_service] = lambda: engine
+    app.dependency_overrides[get_service] = lambda: LocalTerrariumService(engine)
     return app
 
 
@@ -280,8 +282,6 @@ async def test_route_live_session_by_graph_id_returns_rows(tmp_path, monkeypatch
     # A live session is addressed by its graph_id (≠ creature_id file stem).
     # The route resolves it to the attached store's sidecar and returns rows
     # (pre-fix this 404'd via resolve_session_path_in).
-    import types
-
     from kohakuterrarium.session.store import SessionStore
 
     session_dir = tmp_path / "sessions"
@@ -293,8 +293,7 @@ async def test_route_live_session_by_graph_id_returns_rows(tmp_path, monkeypatch
     graph_id = "graph_e627ece2f20a"
     # Attached store not holding the writer lock, so the offline read proceeds.
     store = SessionStore(str(saved_path))
-    engine = types.SimpleNamespace(_session_stores={graph_id: store})
-    client = TestClient(_live_app(engine))
+    client = TestClient(_live_app({graph_id: store}))
     try:
         resp = client.get(f"/api/persistence/viewer/{graph_id}/drives")
         assert resp.status_code == 200
@@ -309,8 +308,6 @@ async def test_route_live_session_writer_locked_degrades_to_empty(
 ):
     # A genuinely-live store holds the parent writer lock, so the offline
     # sidecar read refuses — the tab degrades to an empty list, not 404/409.
-    import types
-
     from kohakuterrarium.session.store import SessionStore
 
     session_dir = tmp_path / "sessions"
@@ -321,8 +318,7 @@ async def test_route_live_session_writer_locked_degrades_to_empty(
 
     graph_id = "graph_locked00001"
     store = SessionStore(str(saved_path), writer_lock=True)  # holds path + ".lock"
-    engine = types.SimpleNamespace(_session_stores={graph_id: store})
-    client = TestClient(_live_app(engine))
+    client = TestClient(_live_app({graph_id: store}))
     try:
         resp = client.get(f"/api/persistence/viewer/{graph_id}/drives")
         assert resp.status_code == 200
@@ -332,8 +328,6 @@ async def test_route_live_session_writer_locked_degrades_to_empty(
 
 
 async def test_route_live_session_no_sidecar_returns_empty(tmp_path, monkeypatch):
-    import types
-
     from kohakuterrarium.session.store import SessionStore
 
     session_dir = tmp_path / "sessions"
@@ -344,8 +338,7 @@ async def test_route_live_session_no_sidecar_returns_empty(tmp_path, monkeypatch
 
     graph_id = "graph_nodrive0001"
     store = SessionStore(str(saved_path))
-    engine = types.SimpleNamespace(_session_stores={graph_id: store})
-    client = TestClient(_live_app(engine))
+    client = TestClient(_live_app({graph_id: store}))
     try:
         resp = client.get(f"/api/persistence/viewer/{graph_id}/drives")
         assert resp.status_code == 200
@@ -356,10 +349,7 @@ async def test_route_live_session_no_sidecar_returns_empty(tmp_path, monkeypatch
 
 def test_route_unknown_graph_id_404_with_live_engine(tmp_path, monkeypatch):
     # An id that is neither a live graph nor an on-disk session still 404s.
-    import types
-
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
-    engine = types.SimpleNamespace(_session_stores={})
-    client = TestClient(_live_app(engine))
+    client = TestClient(_live_app({}))
     resp = client.get("/api/persistence/viewer/graph_ghost/drives")
     assert resp.status_code == 404

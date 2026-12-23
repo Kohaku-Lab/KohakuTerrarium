@@ -1,0 +1,67 @@
+<template>
+  <div class="kt-v2 kt-tap" :class="strip ? 'machine-strip kt-v2-line kt-v2-panel shrink-0 border-b px-4 py-2' : 'h-full overflow-y-auto flex flex-col px-5 py-6'" role="status" :data-test="strip ? 'machine-strip' : 'machine-notice'">
+    <div class="flex gap-3" :class="strip ? 'items-start' : 'm-auto w-full max-w-2xl flex-col items-center text-center'">
+      <span v-if="!strip" class="w-12 h-12 rounded-full bg-warm-500/10 flex items-center justify-center"><span class="text-xl text-warm-500" :class="icon" /></span>
+      <span v-else class="shrink-0 mt-0.5 text-warm-500" :class="icon" />
+
+      <div class="min-w-0 flex-1 flex" :class="strip ? 'machine-strip__body flex-wrap items-start gap-x-4 gap-y-1.5' : 'flex-col items-center gap-3 w-full'">
+        <div class="min-w-0" :class="strip ? 'flex-1 basis-60' : ''">
+          <p class="m-0 text-warm-800 dark:text-warm-100" :class="strip ? 'text-[13px] leading-5 font-medium' : 'text-base font-semibold'" data-test="machine-sentence">{{ sentence }}</p>
+          <p class="m-0 text-warm-600 dark:text-warm-300" :class="strip ? 'text-xs leading-[18px]' : 'mt-1 text-sm'" data-test="machine-hint">{{ hint }}</p>
+        </div>
+
+        <div v-if="!machine.silent && targets.length" class="min-w-0" :class="strip ? 'flex-1 basis-72 flex flex-wrap items-center gap-x-3 gap-y-1' : 'w-full flex flex-wrap items-center justify-center gap-x-4 gap-y-2'">
+          <div class="shrink-0 flex items-center gap-2">
+            <select v-if="targets.length > 1" v-model="target" class="h-8 max-w-40 px-2 rounded-lg border kt-v2-edge kt-v2-panel text-[13px] text-warm-700 dark:text-warm-200 focus:outline-none focus:border-iolite" :disabled="busy" :aria-label="t('machine.takeover.choose')" data-test="machine-target">
+              <option v-for="nodeId in targets" :key="nodeId" :value="nodeId">{{ nodeId }}</option>
+            </select>
+            <button type="button" class="h-8 px-3 rounded-lg text-[13px] whitespace-nowrap bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-60 flex items-center gap-1.5" :disabled="busy" data-test="machine-resume" @click="resume"><span :class="busy ? 'i-carbon-renew animate-spin' : 'i-carbon-play'" />{{ busy ? resumeLabel(t, sessionName) : t("machine.takeover.resumeOn", { machine: target }) }}</button>
+          </div>
+          <p class="m-0 text-xs leading-[18px] text-warm-500 dark:text-warm-400" :class="strip ? 'min-w-0 flex-1 basis-44' : 'max-w-72 text-center sm:text-left'" data-test="machine-on-return">{{ onReturn(machine) }}</p>
+        </div>
+
+        <button v-if="!strip && sessionName" type="button" class="kt-tap-around mt-1 border-none bg-transparent text-[13px] text-iolite dark:text-iolite-light hover:underline" data-test="machine-read" @click="read">{{ t("machine.readSaved") }}</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed } from "vue"
+
+import { useMachineTexts } from "@/components/cluster/away/useMachineTexts"
+import { useTakeover } from "@/components/cluster/away/useTakeover"
+import { useTabsStore } from "@/stores/tabs"
+import { useI18n } from "@/utils/i18n"
+import { resumeLabel } from "@/utils/resumeProgress"
+
+/**
+ * An open session whose machine is away or does not answer: which machine it
+ * is, and what one can do. A whole page while there is nothing of the session
+ * to show, a `strip` over the session otherwise.
+ */
+const props = defineProps({
+  machine: { type: Object, required: true }, // {nodeId, since, silent}
+  sessionName: { type: String, default: "" },
+  title: { type: String, default: "" },
+  strip: { type: Boolean, default: false },
+})
+
+const { t } = useI18n()
+const { awaySentence, onReturn } = useMachineTexts()
+const { targets, target, busy, resume } = useTakeover(
+  () => props.sessionName,
+  () => props.machine,
+)
+
+const icon = computed(() => (props.machine.silent ? "i-carbon-pending" : "i-carbon-cloud-offline"))
+const sentence = computed(() => (props.machine.silent ? t("machine.silent", { machine: props.machine.nodeId }) : awaySentence(props.machine)))
+const hint = computed(() => {
+  if (props.machine.silent) return t("machine.silentHint")
+  return t(targets.value.length ? "machine.wait" : "machine.waitOnly")
+})
+
+function read() {
+  useTabsStore().openTab({ kind: "session-viewer", id: `session:${props.sessionName}`, name: props.sessionName, config_name: props.title || props.sessionName })
+}
+</script>

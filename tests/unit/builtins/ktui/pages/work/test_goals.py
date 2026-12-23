@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from kohakuterrarium.builtins.ktui.pages.work.goals import USER, Goals
+from kohakuterrarium.builtins.ktui.pages.work.goals import USER, Goals, _history
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.terrarium.creature.host import Creature
@@ -67,6 +67,11 @@ async def test_a_goal_is_made_edited_paused_and_resumed(tmp_path):
         assert (await now()).status.value == "active"
 
         await goals.act(record.drive_id, "cancel")
-        await goals.act(record.drive_id, "pause_resume")
-        assert notices[-1][1] == "error", "over: neither paused nor resumed"
         assert (await now()).status.value == "cancelled"
+        await goals.act(record.drive_id, "pause_resume")
+        assert (await now()).status.value == "active", "a cancelled one starts again"
+        audit = await goals.service.list_drive_audit(record.drive_id, **USER)
+        assert [line.split("  ", 1)[1] for line in _history(audit, {})][-2:] == [
+            "active → cancelled · the user",
+            "cancelled → active · the user",
+        ]

@@ -26,6 +26,16 @@ export function resumeNode(session, picked) {
   return picked || originNode(session) || "_host"
 }
 
+/**
+ * The machine whose own work this session holds, or "": a copy split off
+ * when another machine had taken the session, named "{name} ({machine})".
+ */
+export function keptFrom(session) {
+  const machine = session?.node_id
+  if (!machine || !session.parent_session_id) return ""
+  return (session.title || "").trim().endsWith(` (${machine})`) ? machine : ""
+}
+
 /** Whether `line` only repeats `label` (a summary cut from that same prompt). */
 function repeats(line, label) {
   const flat = (s) => s.replace(/\s+/g, " ").replace(/…$/, "").trim().toLowerCase()
@@ -54,8 +64,8 @@ export function sessionStatus(session) {
  * not the label. `line` is the summary when not already the label, else the
  * latest prompt; both read as plain text, and `summaryText` is the summary as it
  * was written. Plus the config, member count, working directory, the
- * project it belongs to (as the server says), status, turn count and the
- * latest exchange.
+ * project it belongs to (as the server says), its machine, status, origin,
+ * turn count and the latest exchange.
  */
 export function historyRow(session) {
   const recipe = savedSessionLabel(session)
@@ -86,7 +96,9 @@ export function historyRow(session) {
     lastUser,
     lastReply: (session?.last_reply || "").trim(),
     turns: session?.turn_count || 0,
+    node: originNode(session),
     status: sessionStatus(session),
+    keptFrom: keptFrom(session),
     forkedFrom: session?.parent_session_id || "",
     forks: session?.forked_children?.length || 0,
     migratedFrom: session?.migrated_from_version || 0,

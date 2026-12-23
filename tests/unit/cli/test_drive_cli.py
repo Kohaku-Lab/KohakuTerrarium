@@ -175,6 +175,7 @@ class TestExitCodes:
         out = capsys.readouterr().out
         assert code == drive_cli_mod.EXIT_OK
         assert "paused" in out
+        assert "Paused by the user, " in out
 
 
 class TestMultiGraphScoping:

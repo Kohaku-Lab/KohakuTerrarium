@@ -38,6 +38,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `pages/settings/` | The Settings page (`settings`): its sections (`sections`, `facts`), their rows (`rows`), plugins and tools with their options (`modules`, `options`; local or in a server) |
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
 | `config_edit.py` | Providers, models and MCP servers: add, edit, delete |
+| `guests.py` | `Guests`: `/invite`, agents outside KT in the session (Symbionts): the line that lets one join, who was invited, taking one out |
 | `sign_in.py` | `/login`, provider keys and the Codex sign-in card (esc cancels it) |
 | `sessions.py` | The saved sessions (`/resume`, the launcher), `/rename`, `/export` |
 | `palette/` | ctrl+k and `/`: what is listed (`sources`), what words find (`rank`), a row (`entry`), the list on screen (`palette`) |
@@ -59,6 +60,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `updates.py` | A newer release, said once at start (launcher-managed installs) |
 | `channels.py` | `ChannelView`: a channel's conversation (history, live traffic) in a document; the composer sends to it as `human` while it is shown |
 | `logtail.py` | `LogTail`: while ktui runs, `print`, stderr, Python warnings and log records (KT's from INFO, other packages' from WARNING) go to the Logs tab and `/logs` instead of over the UI |
+| `view_inbound.py` | `InboundCells`: messages of other creatures, those taken together as one cell that opens, and what still waits (live region) |
 | `view_notices.py` | `NoticeCells`: notices, errors, cards, the older-turns mark, pictures / videos / sounds, compaction and progress rows |
 | `transcript.py` | `Transcript`: a conversation's document; knows what scrollback lacks and keeps its recent part when it is shown inline |
 | `view_subagents.py` | `SubagentCells`: foreground sub-agents as ◆ cells with their tool calls nested (mixed into the view) |
@@ -267,9 +269,11 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `n` | a new channel |
 | `u` | undo the last change to a channel or to who sends or listens |
 | `a` | add a creature |
+| `i` | invite an agent outside KT; who was invited |
 | `↑ ↓ ← →` | over the creatures, the channels and where they cross |
 | **On the Work page** | |
 | `s` | stop the call or the sub-agent |
+| `w` | stop what the call waits for |
 | `b` | let the call run in the background |
 | `p` | pause or resume the goal |
 | `e` | edit the goal or the note |

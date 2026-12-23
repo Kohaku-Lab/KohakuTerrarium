@@ -4,13 +4,14 @@
     <DriveFilters v-if="pinned && (store.order.length || filtered)" :store="store" :creatures="creatures" />
     <div class="flex-1 min-h-0 overflow-y-auto">
       <div v-if="store.error && !store.order.length" class="px-3 py-1 text-[11px] text-coral">{{ store.error }}</div>
-      <div v-if="!rows.length" class="px-3 py-6 text-center text-xs text-warm-400" data-test="drives-empty">{{ store.order.length ? dt("list.noMatch") : t("widget.drives.empty") }}</div>
+      <div v-if="!store.loaded" class="px-3 py-6 text-center text-xs text-warm-400" role="status" data-test="drives-loading">{{ store.error ? "" : it("common.loading") }}</div>
+      <div v-else-if="!rows.length" class="px-3 py-6 text-center text-xs text-warm-400" data-test="drives-empty">{{ store.order.length ? dt("list.noMatch") : t("widget.drives.empty") }}</div>
       <section v-for="group in groups" :key="group.key" :data-test="`drive-group-${group.key}`">
         <h4 v-if="showGroups" class="kt-v2-panel kt-v2-line sticky top-0 z-1 flex items-center gap-1.5 px-3 py-1 border-b text-[11px] font-medium text-warm-500">
           <span :class="group.key === UNASSIGNED ? 'i-carbon-unlink' : 'i-carbon-bot'" /><span class="flex-1 min-w-0 truncate">{{ group.name || dt("unassignedGroup") }}</span
           ><span class="font-mono font-normal">{{ group.rows.length }}</span>
         </h4>
-        <DriveSummaryRow v-for="r in group.rows" :key="r.drive_id" :record="r" :assignee-name="names.get(r.assignee_creature_id)" :selected="isOpen(r)" :flags="store.deliveryFlags[r.drive_id]" @select="open" />
+        <DriveSummaryRow v-for="r in group.rows" :key="r.drive_id" :record="r" :names="names" :selected="isOpen(r)" :flags="store.deliveryFlags[r.drive_id]" @select="open" />
       </section>
     </div>
   </div>
@@ -28,6 +29,7 @@ import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useSessionDrives } from "@/components/session-v2/model/useSessionDrives"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useDriveText } from "@/composables/useDriveText"
+import { useI18n } from "@/utils/i18n"
 
 /**
  * The session's drives with status and assignee, and the button that creates
@@ -38,6 +40,7 @@ const props = defineProps({ mode: { type: String, default: "widget" } })
 
 const ctx = useSessionV2()
 const t = useV2T()
+const { t: it } = useI18n()
 const { t: dt } = useDriveText()
 const { store } = useSessionDrives(ctx)
 

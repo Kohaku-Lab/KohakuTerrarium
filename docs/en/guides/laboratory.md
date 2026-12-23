@@ -461,6 +461,12 @@ connection. After about one and a half heartbeats without a sign of life
 answer". Anything the worker sends counts as a sign of life, so a large answer
 over a slow line is waited for.
 
+What you send to a creature or channel on such a worker is not lost. A note says
+that the message waits, and it arrives once, in order, when the worker answers
+again or is back, also when you have closed the page. It waits at the host for up
+to an hour and does not outlive the host's process. On a worker with an older
+KohakuTerrarium, what had not arrived when it hung is lost.
+
 You need not wait for it: resume its session on another connected worker.
 The session belongs to that worker from then on. When the first one comes
 back, it stops its copy and says so in its log. If that copy did anything after the host's mirror

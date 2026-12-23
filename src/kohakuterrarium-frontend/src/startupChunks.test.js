@@ -8,22 +8,25 @@ import { describe, expect, it } from "vitest"
 import {
   foreignAssets,
   lazyAtStartup,
+  soonAssets,
   startupAssets,
   utilitiesLast,
 } from "../scripts/check-startup-assets.mjs"
 import { compressAssets } from "../scripts/compress-assets.mjs"
+import { startupLeaks } from "../scripts/vite-startup-guard.mjs"
 import { viewStages } from "../scripts/vite-view-chunks.mjs"
 
 /** Module info from `{id: [static imports, dynamic imports]}`; the first id is the entry. */
-function graph(modules) {
+function described(modules) {
   const ids = Object.keys(modules)
   const info = (id) => ({
     isEntry: id === ids[0],
     importedIds: modules[id][0],
     dynamicImporters: ids.filter((other) => modules[other][1]?.includes(id)),
   })
-  return viewStages(ids, info)
+  return [ids, info]
 }
+const graph = (modules) => viewStages(...described(modules))
 
 const ATTACH = "C:\\app\\src\\components\\shell\\tabs\\AttachTab.vue"
 
@@ -67,6 +70,59 @@ describe("chunks by when they are needed", () => {
     expect(apart("/app/src/shell.js")).toBe("startup")
   })
 
+  it("keeps what only a touch screen draws a session with out of the session", () => {
+    const TOUCH = "/app/src/components/session-v2/touch/TouchSession.vue"
+    const apart = graph({
+      "/app/src/main.js": [[], [ATTACH]],
+      [ATTACH]: [["/app/src/chat.js"], [TOUCH]],
+      [TOUCH]: [["/app/src/chat.js", "/app/src/strip.js"], []],
+      "/app/src/chat.js": [[], []],
+      "/app/src/strip.js": [[], []],
+    })
+    expect(apart(TOUCH)).toBe("touch-session")
+    expect(apart("/app/src/strip.js")).toBe("touch-session")
+    expect(apart("/app/src/chat.js")).toBe("session")
+  })
+
+  it("keeps what is drawn right after the first screen apart from the views it shares with", () => {
+    const SOON = "/app/src/components/settings/remote/DeviceRequest.vue"
+    const apart = graph({
+      "/app/src/main.js": [[], [SOON, ATTACH, "/app/src/Settings.vue"]],
+      [SOON]: [["/app/src/stores/remoteAccess.js"], []],
+      [ATTACH]: [["/app/src/stores/remoteAccess.js", "/app/src/chat.js"], []],
+      "/app/src/Settings.vue": [["/app/src/stores/remoteAccess.js", "/app/src/chat.js"], []],
+      "/app/src/stores/remoteAccess.js": [[], []],
+      "/app/src/chat.js": [[], []],
+    })
+    expect(apart(SOON)).toBe("soon")
+    expect(apart("/app/src/stores/remoteAccess.js")).toBe("soon")
+    expect(apart("/app/src/chat.js")).toBe("session")
+  })
+
+  it("sorts the parts of Element Plus by the first place that uses them", () => {
+    const LIST = "/app/src/components/common/dialog/laterDialogs.js"
+    const part = (name) => `/app/node_modules/element-plus/es/components/${name}/index.mjs`
+    const apart = graph({
+      "/app/src/main.js": [
+        [part("button"), LIST],
+        [ATTACH, "/app/src/Stats.vue"],
+      ],
+      [LIST]: [[], ["/app/src/dialog.js"]],
+      "/app/src/dialog.js": [[part("dialog"), part("button")], []],
+      [ATTACH]: [[part("select"), part("dialog")], []],
+      "/app/src/Stats.vue": [[part("table"), part("select")], []],
+      [part("button")]: [[], []],
+      [part("dialog")]: [[], []],
+      [part("select")]: [[], []],
+      [part("table")]: [[], []],
+    })
+    expect(apart(part("button"))).toBe("element-plus")
+    expect(apart(part("dialog"))).toBe("element-dialogs")
+    expect(apart(part("select"))).toBe("element-session")
+    expect(apart(part("table"))).toBe("element-views")
+    expect(apart("/app/src/dialog.js")).toBe("dialogs")
+  })
+
   it("leaves the entry, single views and libraries they share to the bundler", () => {
     for (const id of ["/app/src/main.js", "/app/src/Settings.vue", "/app/node_modules/big.js"])
       expect(stage(id), id).toBe(null)
@@ -80,10 +136,12 @@ describe("styles of lazily opened views", () => {
   const styles = (name) => `/app/src/${name}.vue?vue&type=style&index=0&lang.css`
   const stage = graph({
     "/app/src/main.js": [[LIST, "\0/__uno.css", "/app/src/style.css"], []],
-    [LIST]: [[], [TAB, SHELL, "/app/src/Terminal.vue"]],
+    [LIST]: [[], [TAB, SHELL, "/app/src/Terminal.vue", "/app/src/Stats.vue"]],
     [TAB]: [[styles("AttachTab"), "/app/src/chat.css"], [SHELL]],
     [SHELL]: [[styles("SessionShellV2"), "/app/src/chat.css"], []],
     "/app/src/Terminal.vue": [["/app/node_modules/@xterm/xterm/css/xterm.css"], []],
+    "/app/src/Stats.vue": [[styles("Stats")], []],
+    [styles("Stats")]: [[], []],
     "\0/__uno.css": [[], []],
     "/app/src/style.css": [[], []],
     "/app/src/chat.css": [[], []],
@@ -92,9 +150,10 @@ describe("styles of lazily opened views", () => {
     "/app/node_modules/@xterm/xterm/css/xterm.css": [[], []],
   })
 
-  it("come with the first screen, before the utility classes that win over them", () => {
-    expect(stage(styles("AttachTab"))).toBe("startup")
-    expect(stage("/app/src/chat.css")).toBe("startup")
+  it("load with the view, in sheets of their own apart from the utility classes", () => {
+    expect(stage(styles("AttachTab"))).toBe("styles-session")
+    expect(stage("/app/src/chat.css")).toBe("styles-session")
+    expect(stage(styles("Stats"))).toBe("styles-views")
     expect(stage("\0/__uno.css")).toBe("utilities")
     expect(stage("/app/src/style.css")).toBe("utilities")
   })
@@ -111,6 +170,65 @@ function files() {
   mkdirSync(join(dist, "assets"))
   return Object.assign((name, text) => writeFileSync(join(dist, name), text), { dist })
 }
+
+describe("what must not load with the first screen", () => {
+  const part = (name) => `C:\\app\\node_modules\\element-plus\\es\\components\\${name}\\index.mjs`
+  const later = {
+    settings: "/app/src/components/settings/SettingsPage.vue",
+    "setup guide": "/app/src/components/setup/screen/SetupScreen.vue",
+    "host dialogs": "/app/src/components/hosts/add/AddHost.vue",
+    chat: "/app/src/components/chat/ChatMessage.vue",
+    session: "/app/src/components/session-v2/SessionShellV2.vue",
+    studio: "/app/src/components/studio/app/StudioApp.vue",
+    "panel workbench": "/app/src/components/layout/WorkspaceShell.vue",
+    "folder picker": "/app/src/components/common/DirectoryPickerDialog.vue",
+    "desktop and overlay settings": "/app/src/ext/OverlaysSettings.vue",
+    "router pages": "/app/src/pages/index.vue",
+    "other languages": "/app/src/utils/i18n/locales/lab.zh-TW.js",
+    "Element Plus part": part("dialog"),
+    library: "/app/node_modules/katex/dist/katex.mjs",
+  }
+  const found = (at) =>
+    startupLeaks(
+      ...described({
+        "/app/src/main.js": at(Object.values(later)),
+        ...Object.fromEntries(Object.values(later).map((id) => [id, [[], []]])),
+      }),
+    ).map(({ what }) => what)
+
+  it("is found by name when it is imported and left alone when it is loaded later", () => {
+    expect(found((ids) => [ids, []])).toEqual(Object.keys(later))
+    expect(found((ids) => [[], ids])).toEqual([])
+  })
+
+  it("comes with the imports that bring it, and without what it imports itself", () => {
+    const SHELL = "/app/src/components/shell/MacroShell.vue"
+    const leaks = startupLeaks(
+      ...described({
+        "/app/src/main.js": [[SHELL, part("button")], []],
+        [SHELL]: [[later.settings], []],
+        [later.settings]: [[part("table")], []],
+        [part("table")]: [[], []],
+        [part("button")]: [[], []],
+      }),
+    )
+    expect(leaks).toEqual([{ what: "settings", path: ["/app/src/main.js", SHELL, later.settings] }])
+  })
+
+  it("leaves the marks and the small parts of the first screen alone", () => {
+    const first = [
+      "/app/src/components/settings/audit/AuditCount.vue",
+      "/app/src/components/settings/remote/DeviceRequest.vue",
+      "/app/src/components/setup/state.js",
+      "/app/src/components/session-v2/model/useUiVersion.js",
+      "/app/src/components/studio/app/state.js",
+      "/app/src/utils/i18n/locales/lab.en.js",
+      part("button"),
+    ]
+    const modules = Object.fromEntries(first.map((id) => [id, [[], []]]))
+    expect(startupLeaks(...described({ "/app/src/main.js": [first, []], ...modules }))).toEqual([])
+  })
+})
 
 describe("startup check", () => {
   it("wants the utility classes after every other stylesheet", () => {
@@ -143,6 +261,24 @@ describe("startup check", () => {
     const assets = startupAssets(dist)
     expect(assets).toEqual(["assets/index-a.js", "assets/session-c.js", "assets/startup-b.js"])
     expect(lazyAtStartup(assets)).toEqual(["assets/session-c.js"])
+    const names = ["element-views-a.js", "styles-session-a.css", "dialogs-a.js", "startup-a.css"]
+    expect(lazyAtStartup(["element-plus-a.js", ...names])).toEqual(names.slice(0, 3))
+  })
+})
+
+describe("what is drawn right after the first screen", () => {
+  it("is followed to the chunks it brings, which must not be those of a view", () => {
+    const put = files()
+    put("assets/soon-a.js", 'import{s}from"./startup-b.js";import("./session-c.js")')
+    put("assets/startup-b.js", "")
+    expect(lazyAtStartup(soonAssets(put.dist))).toEqual([])
+    put("assets/soon-a.js", 'import{s}from"./views-d.js"')
+    put("assets/views-d.js", 'import"./session-c.js"')
+    put("assets/session-c.js", "")
+    expect(lazyAtStartup(soonAssets(put.dist))).toEqual([
+      "assets/session-c.js",
+      "assets/views-d.js",
+    ])
   })
 })
 

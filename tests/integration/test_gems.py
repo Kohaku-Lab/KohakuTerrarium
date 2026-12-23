@@ -13,11 +13,14 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.llm.profiles.api_keys import stored_key
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live import live_sessions
+from kohakuterrarium.testing.chat_app import FakeChat
 
+from tests.helpers.fake_chat import install_fake_chat, until
 from tests.helpers.gem_life import DAY, HOUR, MONDAY, Life, Minds, call, new_life
 
 pytestmark = pytest.mark.timeout(180)
@@ -147,6 +150,7 @@ class TestGemsIntegration:
         await self._sessions(life, minds)
         await self._questions(life, minds)
         await self._others(life, minds)
+        await self._chat_apps(life, minds, install_fake_chat(monkeypatch))
 
         # Rest: nothing until the next morning; then removed, its session stays.
         await life.pass_time(60)
@@ -178,12 +182,13 @@ class TestGemsIntegration:
         start = life.clock.now()
         await life.settled()
         own = life.ruby.watcher.own_sessions()
-        assert len(own) == 2
+        assert len(own) == 3, "the two and the one it lives in"
         for session_id in own:
             mark = started_by(life.engine._session_stores[session_id])
             assert (mark["kind"], mark["id"]) == ("gem", "ruby")
             for creature in life.members(session_id):
                 assert not creature.agent.plugins.is_enabled("permgate")
+        own.remove(life.ruby.session.id)
         creature = await life.creature("helper", "Mine")
         assert creature.agent.plugins.is_enabled("permgate")
         await creature.agent.run("hello")
@@ -260,6 +265,102 @@ class TestGemsIntegration:
         assert '"please help me"' in read
         history = creature.agent.controller.conversation.snapshot_messages()
         assert any("[direct from Ruby] Here I am." in str(m) for m in history)
+
+    async def _chat_apps(self, life: Life, minds: Minds, chat: FakeChat) -> None:
+        """The user talks to it from a chat app; a group there is something else."""
+        await life.pass_time(60)
+        clock, start = life.clock, life.clock.now()
+        chat.bot("secret-1", "Ruby", "ann")
+        chat.place("dm", alone=True)
+        chat.place("#work", alone=False, where="Office")
+        said: list[str] = []
+
+        def answer(text: str):
+            def remember(last: str) -> str:
+                said.append(last)
+                return text
+
+            return remember
+
+        async def quiet() -> None:
+            """Let the places wait, then let the time pass in which they collect."""
+            await until(lambda: life.ruby.places.door.record.heard)
+            await life.pass_time(10)
+
+        def line(place: str, text: str) -> bool:
+            return text in chat.texts(place)
+
+        link = await life.ruby.places.add_link("fake", "secret-1")
+        await until(lambda: chat.online)
+        folder = life.ruby.folder.path
+        assert stored_key(link.token_name) == "secret-1"
+        assert b"secret-1" not in (folder / "chat" / "door.json").read_bytes()
+
+        # Strangers are not answered; the first words of the owner link the place.
+        chat.write("dm", "eve", "let me in", at=clock.now())
+        chat.write("#work", "eve", "hello bot", at=clock.now(), to_bot=True)
+        minds.gem = [answer("Hello Ann.")]
+        chat.write("dm", "ann", "hi", at=clock.now())
+        chat.write("dm", "ann", "how are you?", at=clock.now())
+        await quiet()
+        await until(lambda: line("dm", "Ruby: Hello Ann."))
+        assert said == ["hi\nhow are you?"], "two messages are one turn"
+        assert "dm" in chat.typed
+        assert life.wakes(start + 1) == [], "the words of the user are not a wake"
+        assert len(chat.messages["#work"]) == 1
+
+        # What is written in KT appears there; a wake of its own stays in the diary.
+        minds.gem = [call("kt_look") + "\nLet me see.", "All is well."]
+        await life.ruby.session.creature.agent.inject_input("status?", source="chat")
+        await until(lambda: line("dm", "Ruby: All is well."))
+        assert chat.texts("dm")[-3] == "ann: status?"
+        minds.gem = [call("kt_send", to="user", text="The build is green."), "Told."]
+        life.ruby.wake_now()
+        await life.settled()
+        await until(lambda: line("dm", "Ruby: The build is green."))
+        assert not line("dm", "Ruby: Told.")
+
+        # A group: its words come with names, the private talk is not shown there.
+        minds.gem = [
+            call("kt_send", to="#work", text="Tomorrow at nine."),
+            "I answered there.",
+        ]
+        before = len(chat.messages["dm"])
+        chat.write("#work", "ann", "when is it?", at=clock.now(), to_bot=True)
+        await quiet()
+        await until(lambda: line("#work", "Ruby: Tomorrow at nine."))
+        assert "ann (to you): when is it?" in minds.read[-2]
+        assert "nothing of this\nconversation" in minds.prompts[-1]
+        assert len(chat.messages["dm"]) == before
+        assert not any("status?" in text for text in chat.texts("#work"))
+
+        # The connection breaks, KT goes away in the middle of an answer, and a
+        # message is sent whose arrival nobody confirms: nothing is lost or doubled.
+        chat.troubles = ["lost"]
+        minds.gem = [answer("Yes, once.")]
+        chat.write("dm", "ann", "sure?", at=clock.now())
+        await quiet()
+        await until(lambda: line("dm", "Ruby: Yes, once."))
+        chat.cut()
+        minds.hold = asyncio.Event()
+        chat.write("dm", "ann", "late one", at=clock.now())
+        await life.end()
+        minds.hold = None
+        minds.gem = [answer("Good morning.")]
+        clock._now += 3600
+        await life.begin()
+        await until(lambda: life.ruby.places.door.record.heard)
+        await life.pass_time(10)
+        await until(lambda: line("dm", "Ruby: Good morning."))
+        assert "late one" in said[-1] and said[-1].startswith("[")
+        texts = chat.texts("dm")
+        assert texts.count("Ruby: Yes, once.") == 1
+        assert texts.count("Ruby: The build is green.") == 1
+        assert texts.count("ann: status?") == 1
+
+        await life.ruby.places.door.remove_link(link.id)
+        assert not stored_key(link.token_name)
+        assert chat.online == []
 
 
 async def _status(creature) -> str:

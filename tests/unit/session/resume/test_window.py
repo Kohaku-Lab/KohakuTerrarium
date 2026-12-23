@@ -313,32 +313,32 @@ async def test_replayable_history_is_read_only_when_a_front_end_wants_it(
         store.close()
 
 
-async def test_image_check_skips_the_whole_log_when_the_window_has_no_images(
+async def test_image_check_reads_the_whole_log_only_for_a_missing_image(
     tmp_path, monkeypatch
 ):
-    path = tmp_path / "s.kohakutr"
+    path, picture = tmp_path / "s.kohakutr", tmp_path / "seen.png"
+    picture.write_bytes(b"there")
     await _compacted_session(path)
+    agent, store = await _open(path)
+    try:
+        part = {"type": "image_url", "image_url": {"url": picture.as_uri()}}
+        await agent.run([{"type": "text", "text": "look"}, part])
+    finally:
+        await _close(agent, store)
     store = SessionStore(str(path))
     try:
         reads = _count_whole_reads(store, monkeypatch)
-        report, plans = images._inspect_store(store)
+        report, plans, read = images._inspect_store(store)
         assert (report.issues, plans, reads) == ((), [], [])
-        # Any image part in the window sends the check back to the whole log.
-        monkeypatch.setattr(images, "_has_images", lambda messages: True)
-        report, plans = images._inspect_store(store)
-        assert (report.issues, plans, reads) == ((), [], [NAME])
+        assert read[NAME].window is not None
+        assert part in read[NAME].final_messages()[-2]["content"]
+        picture.unlink()
+        report, plans, _ = images._inspect_store(store)
+        assert [issue.image.url for issue in report.issues] == [picture.as_uri()]
+        assert report.issues[0].image.repairable
+        assert (len(plans), reads) == (1, [NAME])
     finally:
         store.close()
-
-
-def test_has_images_finds_parts_inside_list_content_only():
-    part = {"type": "image_url", "image_url": {"url": "file:///gone.png"}}
-    assert images._has_images([{"role": "user", "content": [part]}])
-    assert images._has_images(
-        [{"content": "text"}, {"content": [{"type": "text"}, part]}]
-    )
-    assert not images._has_images([{"role": "user", "content": "image_url"}])
-    assert not images._has_images([{"content": [{"type": "text"}, "image_url"]}, None])
 
 
 @pytest.mark.parametrize("seed", range(int(os.environ.get("KT_WINDOW_SEEDS", "60"))))

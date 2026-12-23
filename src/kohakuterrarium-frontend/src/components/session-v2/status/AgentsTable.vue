@@ -1,5 +1,5 @@
 <template>
-  <StatusSection id="agents" :title="t('status.agents')" icon="i-carbon-bot" :count="rows.length" :empty="!rows.length" :empty-label="t('status.none.agents')">
+  <StatusSection id="agents" :title="t('status.agents')" icon="i-carbon-bot" :count="rows.length" :empty="!rows.length" :loading="rosterPending(ctx.instance.value)" :empty-label="t('status.none.agents')">
     <div v-if="error" class="px-4 py-2 text-xs text-coral">{{ error }}</div>
     <div v-if="isCompact" data-test="status-agents-phone">
       <button v-for="row in rows" :key="row.name" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 py-2 border-b last:border-b-0 text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`status-agent-${row.name}`" @click="ctx.openSheet('agent', { name: row.name })">
@@ -77,6 +77,7 @@ import SiteChip from "@/components/cluster/SiteChip.vue"
 import CreatureMark from "@/components/common/CreatureMark.vue"
 import GuestMark from "@/components/common/GuestMark.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
+import { rosterPending } from "@/components/session-v2/model/sessionModel"
 import { agentRows, formatTokens, STATE_TONE } from "@/components/session-v2/model/status/statusModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import StatusSection from "@/components/session-v2/status/StatusSection.vue"

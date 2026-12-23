@@ -3,13 +3,13 @@
     <header class="h-9 shrink-0 flex items-center gap-2 px-3 border-b kt-v2-line">
       <span class="i-carbon-folder text-warm-500" />
       <span class="text-xs font-medium text-warm-600 dark:text-warm-300 truncate flex-1" :title="root">{{ rootName }}</span>
-      <button v-if="editable" class="i-carbon-add text-base text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.file.add')" :aria-label="t('ws.file.add')" aria-haspopup="menu" data-test="v2-file-add" @click="treeEl?.openMenu($event)" />
+      <button v-if="root" class="i-carbon-add text-base text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.file.add')" :aria-label="t('ws.file.add')" aria-haspopup="menu" data-test="v2-file-add" @click="treeEl?.openMenu($event)" />
       <button class="i-carbon-renew text-sm text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.refresh')" @click="refreshAll" />
       <button class="i-carbon-side-panel-close text-sm text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.hideFiles')" @click="$emit('collapse')" />
     </header>
 
     <div class="flex-1 min-h-0">
-      <FileTreeView ref="treeEl" :root="root" :editable="editable" @select="$emit('open-file', $event)" />
+      <FileTreeView ref="treeEl" :root="root" :node="node" :editable="!!root" @select="$emit('open-file', $event)" />
     </div>
 
     <section class="shrink-0 border-t kt-v2-line flex flex-col" :class="touchedOpen ? 'max-h-[45%] min-h-32' : ''">
@@ -45,6 +45,7 @@ import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import FileTreeView from "@/components/session-v2/workspace/FileTreeView.vue"
 import { useEditorStore } from "@/stores/editor"
+import { THIS_SERVER } from "@/utils/filesAt"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 
 /**
@@ -67,8 +68,7 @@ const chat = session.chat
 const editor = useEditorStore()
 const treeEl = ref(null)
 const root = computed(() => session.instance.value?.pwd || "")
-// The file routes act on the host's own disk.
-const editable = computed(() => !!root.value && (session.instance.value?.home_node || "_host") === "_host")
+const node = computed(() => session.instance.value?.home_node || THIS_SERVER)
 const rootName = computed(() => baseName(root.value) || t("ws.files"))
 
 const openKey = () => `kt.v2.ws.${session.instanceId.value}.touched`

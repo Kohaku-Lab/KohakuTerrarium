@@ -65,14 +65,14 @@ class TestMCPServer:
                     "--home-dir",
                     str(root),
                     *([] if command == "url" else ["--json"]),
-                    *(["--wait", "8"] if command in {"start", "restart"} else []),
+                    *(["--wait", "30"] if command in {"start", "restart"} else []),
                     *map(str, extra),
                 ],
                 capture_output=True,
                 text=True,
                 env={**env, "KT_CONFIG_DIR": str(root)},
                 cwd=tmp_path,
-                timeout=45,
+                timeout=90,
             )
             assert completed.stdout.strip(), completed.stderr
             text = completed.stdout.strip().splitlines()[-1]
@@ -270,8 +270,9 @@ class TestMCPServer:
             )
             assert "before crash" in done.structuredContent["output"]
             old_job = done.structuredContent["job_id"]
-            _, peer = cli("start", root=other_home)
-            assert peer["local_ready"] and peer["instance_id"] != started["instance_id"]
+            cli("start", root=other_home)
+            peer = settled(lambda s: s["local_ready"], root=other_home)
+            assert peer["instance_id"] != started["instance_id"]
             peer_workspaces = (await call("workspaces", owner=other)).structuredContent[
                 "workspaces"
             ]

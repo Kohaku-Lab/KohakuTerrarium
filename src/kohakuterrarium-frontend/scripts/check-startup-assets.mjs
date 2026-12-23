@@ -1,6 +1,7 @@
 /**
  * Fails when index.html loads a chunk that belongs to a lazily opened
- * surface (a session, the touch screens, the code editor, diagrams, graphs, the terminal),
+ * surface (a session, the touch screens, dialogs, the code editor, diagrams, graphs, the
+ * terminal, the styles and Element Plus parts of any of them),
  * loads more than the first screen is allowed, loads anything from another
  * host, or does not end its stylesheets with the utility classes, which must
  * win over component styles.
@@ -10,7 +11,7 @@
  * Usage: node scripts/check-startup-assets.mjs [distDir]
  */
 
-import { readFileSync, statSync } from "node:fs"
+import { readdirSync, readFileSync, statSync } from "node:fs"
 import { dirname, join, posix } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -25,19 +26,20 @@ const LAZY = [
   "touch",
   "session",
   "views",
+  "dialogs",
+  "element-dialogs",
+  "element-session",
+  "element-views",
+  "styles",
 ]
-export const MAX_STARTUP_KB = 2055
+export const MAX_STARTUP_KB = 1550
 const STATIC_IMPORT =
   /(?:^|[;}\s])(?:import|export)\s*(?:[^"'()]*?from\s*)?["'](\.{1,2}\/[^"']+\.js)["']/g
 
-/** Asset paths, relative to `dist`, that load before the app's first paint. */
-export function startupAssets(dist) {
-  const html = readFileSync(join(dist, "index.html"), "utf8")
-  const listed = [...html.matchAll(/(?:src|href)="\/(assets\/[^"]+\.(?:js|css))"/g)].map(
-    (m) => m[1],
-  )
+/** `files` and every script they import statically, relative to `dist`. */
+function loadedWith(dist, files) {
   const seen = new Set()
-  const queue = [...listed]
+  const queue = [...files]
   while (queue.length) {
     const file = queue.pop()
     if (seen.has(file)) continue
@@ -48,6 +50,25 @@ export function startupAssets(dist) {
       queue.push(posix.join(posix.dirname(file), target))
   }
   return [...seen].sort()
+}
+
+/** Asset paths, relative to `dist`, that load before the app's first paint. */
+export function startupAssets(dist) {
+  const html = readFileSync(join(dist, "index.html"), "utf8")
+  const listed = [...html.matchAll(/(?:src|href)="\/(assets\/[^"]+\.(?:js|css))"/g)]
+  return loadedWith(
+    dist,
+    listed.map((m) => m[1]),
+  )
+}
+
+/** The same for the parts drawn right after it (`soon-…`), which every page loads. */
+export function soonAssets(dist) {
+  const parts = readdirSync(join(dist, "assets")).filter((name) => /^soon-.*\.js$/.test(name))
+  return loadedWith(
+    dist,
+    parts.map((name) => `assets/${name}`),
+  )
 }
 
 /** The startup assets that belong to a lazily opened surface. */
@@ -72,7 +93,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const here = dirname(fileURLToPath(import.meta.url))
   const dist = process.argv[2] || join(here, "../../kohakuterrarium/web_dist")
   const assets = startupAssets(dist)
-  const wrong = lazyAtStartup(assets)
+  const wrong = lazyAtStartup([...new Set([...assets, ...soonAssets(dist)])])
   const bytes = assets.reduce((sum, file) => sum + statSync(join(dist, file)).size, 0)
   if (wrong.length) {
     console.error(`startup loads lazy chunks:\n  ${wrong.join("\n  ")}`)

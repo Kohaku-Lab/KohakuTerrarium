@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="open" :title="t('shortcuts.title')" width="460px" :close-on-click-modal="true" append-to-body>
+  <LaterDialog v-model="open" :title="t('shortcuts.title')" width="460px" :close-on-click-modal="true" append-to-body>
     <div class="flex flex-col gap-3 text-sm">
       <section v-for="group in groups" :key="group.label" class="flex flex-col gap-1.5">
         <h3 class="text-xs font-semibold uppercase tracking-wide text-warm-400">
@@ -13,12 +13,13 @@
         </div>
       </section>
     </div>
-  </el-dialog>
+  </LaterDialog>
 </template>
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from "vue"
 
+import LaterDialog from "@/components/common/dialog/LaterDialog.vue"
 import { useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import { usePaletteStore } from "@/stores/palette"
 import { useI18n } from "@/utils/i18n"

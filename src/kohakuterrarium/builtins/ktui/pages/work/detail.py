@@ -122,7 +122,12 @@ class TraceDetail(Detail):
         self._stop()
 
 
-FINAL = {"ok": "finished", "error": "failed", "interrupted": "stopped"}
+FINAL = {
+    "ok": "finished",
+    "error": "failed",
+    "interrupted": "stopped",
+    "not_started": "not started",
+}
 
 
 def _result(trace: Trace) -> Cell:

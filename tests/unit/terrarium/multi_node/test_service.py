@@ -16,6 +16,7 @@ from kohakuterrarium.terrarium.events import (
     DisconnectionResult,
 )
 from kohakuterrarium.terrarium.multi_node.record import HostRecord
+from kohakuterrarium.terrarium.multi_node.sending import MessagesToWorkers
 from kohakuterrarium.terrarium.multi_node.service import (
     HOST_NODE,
     CrossNodeNotSupportedError,
@@ -280,6 +281,7 @@ def _make_service(remote_specs=None) -> MultiNodeTerrariumService:
     svc._cluster_links = set()
     svc._runtime_graph_meta_lookup = None
     svc._drive_routes = DriveRouteCache()
+    svc.messages = MessagesToWorkers(svc._host, svc._remotes)
     for node_id, creatures in (remote_specs or {}).items():
         svc._remotes[node_id] = _FakeService(node_id=node_id, creatures=creatures)
     return svc
@@ -517,8 +519,8 @@ class TestLifecycle:
         await svc.start_creature("c1")
         await svc.stop_creature("c1")
 
-    async def test_shutdown_is_noop(self):
-        # The host runs no agent engine — shutdown() is a no-op and
+    async def test_shutdown_leaves_the_workers_alone(self):
+        # The host runs no agent engine — shutdown() only stops sending and
         # does NOT reach into workers (separate processes own their own
         # lifecycle).
         svc = _make_service(remote_specs={"w1": []})

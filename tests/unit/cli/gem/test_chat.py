@@ -1,0 +1,103 @@
+"""``cli/gem/chat.py``: connecting a chat app, and who is heard in it."""
+
+import io
+
+import pytest
+
+from kohakuterrarium.cli.gem import chat as chat_module
+
+from tests.unit.cli.gem.conftest import run
+
+CHAT = "/api/gems/ruby/chat"
+APP = {
+    "name": "discord",
+    "title": "Discord",
+    "package": "kt-biome",
+    "steps": ["Open [the page](https://x.y) and press **New**."],
+}
+PLACE = {
+    "key": "l1/9/8",
+    "id": "9/8",
+    "address": "#work",
+    "where": "Office",
+    "kind": "group",
+    "everybody": False,
+    "people": {"1": "Ann"},
+    "passers_by": {"2": "Eve"},
+    "problem": "",
+}
+LINK = {
+    "id": "l1",
+    "app": "discord",
+    "name": "Rubybot",
+    "owner": "Ann",
+    "invite_url": "https://invite",
+    "pair": {"code": "c0de", "url": "https://t/start=c0de"},
+    "state": "connected",
+    "problems": [],
+    "places": [],
+}
+
+
+@pytest.fixture
+def typed(monkeypatch):
+    monkeypatch.setattr("sys.stdin", io.StringIO(" secret \n"))
+    monkeypatch.setattr(chat_module, "system_language", lambda: "zh-TW")
+    monkeypatch.setattr(chat_module.time, "sleep", lambda _seconds: None)
+
+
+def test_connect_waits_for_the_first_word(server, typed, capsys):
+    asked, answers = server
+    looks = iter([[], [], [{**LINK, "places": [PLACE]}]])
+    answers[CHAT] = lambda: (200, {"apps": [APP], "links": next(looks)})
+    answers[f"{CHAT}/links"] = (200, {**LINK, "problems": ["Click Save."]})
+    assert run("connect", "ruby") == 0
+    body = {"app": "discord", "token": "secret", "language": "zh-TW"}
+    assert asked[1] == ("POST", f"{CHAT}/links", body)
+    out, err = capsys.readouterr()
+    assert "1. Open the page (https://x.y) and press New." in err
+    assert "! Click Save." in err and "https://invite" in err
+    assert "press Start: https://t/start=c0de" in err
+    assert "#work in Office  a group" in out
+    assert "secret" not in out + err
+
+
+def test_connect_without_an_app(server, typed, capsys):
+    _, answers = server
+    answers[CHAT] = (200, {"apps": [], "links": []})
+    assert run("connect", "ruby") == 1
+    assert "kt install @kt-biome" in capsys.readouterr().err
+    answers[CHAT] = (200, {"apps": [APP, {**APP, "name": "tele"}], "links": []})
+    assert run("connect", "ruby") == 1
+    assert "--app: discord, tele" in capsys.readouterr().err
+
+
+def test_who_is_heard(server, capsys):
+    asked, answers = server
+    answers[CHAT] = (200, {"apps": [], "links": [{**LINK, "places": [PLACE]}]})
+    where = f"{CHAT}/links/l1/places/9/8"
+    answers[where] = answers[f"{CHAT}/links/l1"] = (200, {})
+    assert run("chat", "ruby") == 0
+    out = capsys.readouterr().out
+    assert "heard: Ann" in out and "not heard: Eve" in out
+    changes = [
+        (("--hear", "eve"), {"people": {"1": "Ann", "2": "Eve"}}),
+        (("--ignore", "Ann"), {"people": {}}),
+        (("--kind", "mine"), {"kind": "mine"}),
+        (("--everybody", "on"), {"everybody": True}),
+        (("--collect", "3"), {"collect_seconds": 3}),
+        (("--typing", "off"), {"shows_typing": False}),
+    ]
+    for words, body in changes:
+        asked.clear()
+        assert run("chat", "ruby", "--place", "work", *words) == 0
+        assert asked[1] == ("PATCH", where.replace("9/8", "9%2F8"), body)
+    assert run("chat", "ruby", "--place", "#work", "--forget") == 0
+    assert asked[-2][0] == "DELETE"
+    assert run("chat", "ruby", "--disconnect", "rubybot") == 0
+    assert asked[-2][:2] == ("DELETE", f"{CHAT}/links/l1")
+    capsys.readouterr()
+    assert run("chat", "ruby", "--hear", "Eve") == 1
+    assert "--place" in capsys.readouterr().err
+    assert run("chat", "ruby", "--place", "#work", "--hear", "Bob") == 1
+    assert "There are: Eve" in capsys.readouterr().err

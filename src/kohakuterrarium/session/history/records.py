@@ -5,6 +5,7 @@ from typing import Any
 
 from kohakuterrarium.errors import ConflictError, NotFoundError
 from kohakuterrarium.core.conversation.slips import without_slips
+from kohakuterrarium.session.history.page_paths import share_page_paths
 from kohakuterrarium.session.history.paging import (
     HistoryPagingError,
     _history_key,
@@ -44,9 +45,13 @@ def history_page(
     stream: str = "events",
     snapshot: list | None = None,
     envelope: dict | None = None,
+    shared_paths: bool = False,
     **kwargs,
 ) -> dict:
-    """Select a stored stream and return its complete response envelope."""
+    """Select a stored stream and return its complete response envelope.
+
+    ``shared_paths`` sends each branch path of an event page once.
+    """
     envelope = envelope or {}
     if target.startswith("ch:"):
         if stream not in ("events", "channel"):
@@ -77,15 +82,22 @@ def history_page(
             )
         else:
             page = page_events(
-                store, target, session_id=session_id, envelope=envelope, **kwargs
+                store,
+                target,
+                session_id=session_id,
+                envelope=envelope,
+                shared_paths=shared_paths,
+                **kwargs,
             )
     items = page.pop("items")
-    return {
+    is_events = page["history_page"]["stream"] == "events"
+    response = {
         **envelope,
         **page,
-        "events": items if page["history_page"]["stream"] == "events" else [],
-        "messages": items if page["history_page"]["stream"] != "events" else [],
+        "events": items if is_events else [],
+        "messages": [] if is_events else items,
     }
+    return share_page_paths(response) if shared_paths and is_events else response
 
 
 def history_detail(

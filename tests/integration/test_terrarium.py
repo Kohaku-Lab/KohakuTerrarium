@@ -63,7 +63,7 @@ from kohakuterrarium.terrarium.drive.store.store import (
     SqliteDriveRepository,
 )
 from kohakuterrarium.session.history.inbound import as_shown
-from kohakuterrarium.studio.sessions.naming import rename_creature
+from kohakuterrarium.studio.sessions.lifecycle import rename_creature
 from kohakuterrarium.terrarium.config import (
     ChannelConfig,
     CreatureConfig,
@@ -1902,8 +1902,8 @@ class TestTerrariumIntegration:
         host_policies = await service.attach_policies("host")
         assert "log" in host_policies and "trace" in host_policies
         assert "observer" in host_policies
-        # An unknown creature still gets the safe base policy list.
-        assert set(await service.attach_policies("ghost")) == {"log", "trace"}
+        with pytest.raises(KeyError):
+            await service.attach_policies("ghost")
         # session_attach_policies — graph-level; a privileged creature in
         # the graph means ``io`` is offered.
         sess_policies = await service.session_attach_policies(gid)
@@ -2999,7 +2999,7 @@ class TestTerrariumIntegration:
     async def test_drive_delivery_waits_for_startup_trigger(
         self, patched_llm, tmp_path
     ):
-        """Respect startup restoration, assignee waiting/resume, and owner pause.
+        """Respect startup restoration, waiting, and pauses that either side ends.
 
         Chats that wake the saved creature then share nothing with its startup
         turns: not the reply, the history, the resumed session, or a rerun.
@@ -3114,6 +3114,9 @@ class TestTerrariumIntegration:
                 expected_revision=current.revision,
                 actor=actor,
             )
+            # The creature may resume what the user paused; its spent budget
+            # still gives it no turn, and the user may pause it again.
+            before_resume = await manager.list_deliveries(record.drive_id)
             result = await worker.agent.registry.get_tool("drive_transition").execute(
                 {
                     "drive_id": record.drive_id,
@@ -3122,10 +3125,20 @@ class TestTerrariumIntegration:
                 },
                 context=_ctx_for(LocalTerrariumService(engine), "worker"),
             )
-            assert result.error is not None
-            assert (
-                await manager.get_drive(record.drive_id)
-            ).status is DriveStatus.PAUSED
+            assert result.error is None, result.error
+            assert "Resumed by worker, " in result.output
+            await manager._scan_ready()
+            await manager.dispatcher.dispatch_once()
+            await manager.dispatcher.drain()
+            assert await manager.list_deliveries(record.drive_id) == before_resume
+            resumed = await manager.get_drive(record.drive_id)
+            paused = await manager.transition(
+                record.drive_id,
+                DriveStatus.PAUSED,
+                expected_revision=resumed.revision,
+                actor=actor,
+            )
+            assert paused.status_change.by == actor
             before_completion = await manager.list_deliveries(record.drive_id)
             completed = await LocalTerrariumService(engine).propose_drive_transition(
                 record.drive_id,

@@ -14,7 +14,6 @@ from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     delivered_line,
     duration,
-    inbound_line,
     one_line,
     parse_detail,
     trigger_line,
@@ -26,6 +25,7 @@ from kohakuterrarium.builtins.ktui.replay import (
 )
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.view import CreatureView
+from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.llm.message import content_display_text
@@ -39,6 +39,12 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+# How a call ended, by its final state; other states go by whether there is an error.
+ENDED = {
+    "interrupted": "interrupted",
+    "cancelled": "interrupted",
+    "not_started": "not_started",
+}
 INTERACTIVE = {"confirm", "ask_text", "selection"}
 LEVEL_TONE = {"error": "error", "warning": "warning", "success": "success"}
 # why a question left the screen without an answer given here
@@ -199,11 +205,11 @@ class KtuiOutput(BaseOutputModule):
             case "tool_done" | "tool_error":
                 error = rest if kind == "tool_error" else ""
                 output = str(md.get("output_preview") or md.get("output") or rest)
-                stopped = md.get("final_state") in ("interrupted", "cancelled")
-                status = "error" if error else "ok"
-                job = view.end_job(job_id, "interrupted" if stopped else status, output)
+                status = ENDED.get(md.get("final_state"), "error" if error else "ok")
+                job = view.end_job(job_id, status, output)
                 args = job.args if job is not None else None
-                view.render("tool_end", job_id, name, output, error, _took(job), args)
+                ended = (name, output, error, _took(job), args, status)
+                view.render("tool_end", job_id, *ended)
                 for media, url, label in media_of(md.get("result")):
                     if media == "image":
                         view.render("image", url, label)
@@ -242,6 +248,7 @@ class KtuiOutput(BaseOutputModule):
                 job = view.jobs.get(job_id)
                 if job is not None:
                     job.waiting_for = _waited_for(md)
+                    job.holder = str(md.get("waiting_for") or "")
                     view.render("tool_waits", job_id, job.waiting_for)
             case "background_result":
                 delivered = md.get("jobs") or [{"job_id": job_id}]
@@ -283,7 +290,9 @@ class KtuiOutput(BaseOutputModule):
                     None,
                 )
             case "wire_inbound":
-                view.render("notice", inbound_line(md), "attention", None)
+                view.render("inbound", inbound_of(md))
+            case "trigger_fired" if md.get("channel"):
+                view.render("inbound", inbound_of(md))
             case "trigger_fired":
                 view.render("notice", trigger_line(md, name), "attention", None)
             case "drive_turn":

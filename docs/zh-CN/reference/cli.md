@@ -603,7 +603,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 | `show` | `show <drive_id>` | 完整记录（用它读当前 revision）。 |
 | `create` | `create --kind K --title T [--scope graph\|creature] [--creature ID] [--graph ID] [--priority N] [--spec-json JSON]` | operator 拥有的 Drive。`--scope creature` 需要 `--creature`；session 有多个图时需要 `--graph`。 |
 | `assign` | `assign <drive_id> <creature> --revision N` | 指派给一个图成员。 |
-| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | pause/resume/cancel/… |
+| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | pause/resume/cancel/…；`active` 也会重新开始一个已取消的。 |
 | `deliveries` | `deliveries <drive_id>` | 投递历史。 |
 | `replay` | `replay <delivery_id>` | 重放一个死信投递。 |
 
@@ -620,7 +620,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 里：每个命令都向运行中的 server 发出，没有就在后台启动一个。
 
 ```
-kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | remove}
+kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
 ```
 
 - `--json`：打印 server 的回答。`<gem>` 是名称或 id。
@@ -635,6 +635,8 @@ kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | r
 | `rest` | `rest <gem> [--end]` | 休息到第二天早上；`--end` 结束休息。 |
 | `diary` | `diary <gem> [-n N]` | 它做了什么，最新的在前（默认 10 条）。 |
 | `work` | `work <gem> [words ...] [--wake WHEN]` | 未完成的清单；带文字则新增一项。 |
+| `connect` | `connect <gem> [--app APP]` | 一步一步连接聊天应用（例如 Discord）的机器人；装了多个时用 `--app` 选择。见[指南](../guides/gems.md#在-discord-里)。 |
+| `chat` | `chat <gem> [--place NAME [--kind mine\|group] [--everybody on\|off] [--collect SECONDS] [--typing on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | 连到了哪里、谁会被听到；加上参数就是修改。 |
 | `set` | `set <gem> <key=value ...>` | 修改设置，见[指南](../guides/gems.md#设置)。 |
 | `remove` | `remove <gem>` | 连同清单与日记一起移除。它的会话留着。 |
 
@@ -854,7 +856,7 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-移除安装器放置的指令与运行环境。
+移除安装器放置的指令、它们在 PATH 中的条目与运行环境。
 
 ```
 kt self-uninstall [--purge] [-y|--yes]

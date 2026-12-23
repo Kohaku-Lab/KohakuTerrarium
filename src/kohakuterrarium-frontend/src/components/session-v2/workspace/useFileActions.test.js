@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/utils/api", () => ({
   filesAPI: {
+    at: vi.fn(),
+    freeSpace: vi.fn(async () => 1e12),
     getTree: vi.fn(),
     readFile: vi.fn(async (path) => ({ content: `text of ${path}`, language: "" })),
     readBlob: vi.fn(async () => new Blob(["x"])),
@@ -28,7 +30,7 @@ const TREES = {
   ],
   "/w/src": [FILE],
 }
-const conflict = { response: { status: 409, data: { detail: "Already exists" } } }
+const conflict = { response: { status: 409, data: { code: "exists", detail: "Already exists" } } }
 
 let wrapper
 let editor
@@ -142,6 +144,51 @@ describe("what can be done with the files of a tree", () => {
       ["/w/3.txt", three],
     ])
     expect(ElMessage.error).not.toHaveBeenCalled()
+  })
+
+  it("says when the disk is too small, and uploads all the same", async () => {
+    filesAPI.freeSpace.mockResolvedValueOnce(2048)
+    const big = new File([new Uint8Array(3000)], "big")
+    await tree()
+    await openMenu("src")
+    await pick("Upload files")
+    await choose(big)
+    expect(filesAPI.freeSpace).toHaveBeenCalledWith("/w/src")
+    expect(ElMessage.warning.mock.calls[0][0].message).toMatch(/2\.9 KB.*only 2\.0 KB/)
+    expect(filesAPI.upload).toHaveBeenCalledWith("/w/src/big", big)
+  })
+
+  it("does not take every conflict for a file that exists", async () => {
+    vi.spyOn(ElMessageBox, "confirm")
+    const data = { code: "remote", detail: "Update KohakuTerrarium on worker" }
+    filesAPI.upload.mockRejectedValueOnce({ response: { status: 409, data } })
+    await tree()
+    await openMenu()
+    await pick("Upload files")
+    await choose(new File(["x"], "1.txt"))
+    expect(ElMessageBox.confirm).not.toHaveBeenCalled()
+    expect(ElMessage.error).toHaveBeenCalledWith(expect.stringContaining("on worker"))
+  })
+
+  it("works on the machine of the session, and leaves this server's files alone", async () => {
+    const calls = Object.keys(filesAPI).filter((name) => name !== "at")
+    const worker = Object.fromEntries(
+      calls.map((name) => [name, vi.fn(filesAPI[name].getMockImplementation())]),
+    )
+    filesAPI.at.mockImplementation(() => worker)
+    vi.spyOn(ElMessageBox, "prompt").mockResolvedValue({ value: "b.md" })
+    await tree({ editable: true, node: "gpu-box" })
+    await editor.openFile("/w/notes.md")
+    editor.updateContent("/w/notes.md", "typed")
+    await editor.saveFile("/w/notes.md")
+    for (const call of calls) filesAPI[call].mockClear()
+    await openMenu("notes.md")
+    await pick("Rename")
+    expect(new Set(filesAPI.at.mock.calls.flat())).toEqual(new Set(["gpu-box"]))
+    expect(worker.writeFile).toHaveBeenCalledWith("/w/notes.md", "typed")
+    expect(worker.rename).toHaveBeenCalledWith("/w/notes.md", "/w/b.md")
+    expect(editor.openFiles["/w/b.md"].node).toBe("gpu-box")
+    expect(filesAPI.rename).not.toHaveBeenCalled()
   })
 
   it("says why an upload failed and shows what arrived before", async () => {

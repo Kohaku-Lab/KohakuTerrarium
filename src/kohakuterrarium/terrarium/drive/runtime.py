@@ -32,6 +32,7 @@ from kohakuterrarium.terrarium.drive.config import (
     default_registrations,
     validate_runtime_selection,
 )
+from kohakuterrarium.terrarium.drive.policy import UNFINISHED_STATUSES
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 from kohakuterrarium.terrarium.drive.injection import (
     install_drive_runtime,
@@ -125,9 +126,30 @@ class _EngineDriveSink:
 
     def __init__(self, engine: Any) -> None:
         self._engine = engine
+        # Deliveries on their way into a queue, and those called back meanwhile.
+        self._giving: set[str] = set()
+        self._called_back: set[str] = set()
 
     async def deliver(
         self, creature_id: str, event: Any, *, delivery_id: str
+    ) -> DeliveryOutcome:
+        self._giving.add(delivery_id)
+        try:
+            return await self._give(creature_id, event, delivery_id)
+        finally:
+            self._giving.discard(delivery_id)
+            self._called_back.discard(delivery_id)
+
+    def withdraw(self, creature_id: str, delivery_id: str) -> bool:
+        """Take back a delivery whose turn has not begun; ``False`` when it has."""
+        if delivery_id in self._giving:
+            self._called_back.add(delivery_id)
+            return True
+        creature = self._engine._creatures.get(creature_id)
+        return creature is not None and creature.withdraw_event(delivery_id)
+
+    async def _give(
+        self, creature_id: str, event: Any, delivery_id: str
     ) -> DeliveryOutcome:
         creature = self._engine._creatures.get(creature_id)
         # Paused creatures remain running but cannot admit turns; treating them
@@ -153,9 +175,16 @@ class _EngineDriveSink:
                 return DeliveryOutcome.rejected_stopped()
         if creature.stop_requested or not creature.is_running:
             return DeliveryOutcome.rejected_stopped()
+        if delivery_id in self._called_back:
+            return DeliveryOutcome.rejected_stopped()
         task = asyncio.ensure_future(
             creature.inject_event(event, correlation_id=delivery_id)
         )
+        # The task's first step puts the event on the queue.
+        await asyncio.sleep(0)
+        if delivery_id in self._called_back:
+            creature.withdraw_event(delivery_id)
+            return DeliveryOutcome.rejected_stopped()
 
         async def _settle() -> Settlement:
             result = await task
@@ -410,7 +439,9 @@ class DriveRuntime:
             )
         # Filtering by the current graph ID would omit persisted rows that still
         # carry the pre-resume graph identity.
-        for record in await manager.list_drives(DriveQuery(include_terminal=False)):
+        for record in await manager.list_drives(
+            DriveQuery(statuses=UNFINISHED_STATUSES)
+        ):
             if record.owner.kind == "creature" and record.owner.identity in resumed_as:
                 record = await manager.remap_owner(record.drive_id, resumed_as)
             assignment = await manager.get_assignment(record.drive_id)

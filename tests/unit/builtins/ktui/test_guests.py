@@ -1,0 +1,174 @@
+"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.guests`."""
+
+import asyncio
+import time
+from types import SimpleNamespace
+
+import pytest
+
+import kohakuterrarium.builtins.ktui.guests as mod
+from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+
+URL = "http://127.0.0.1:8001"
+CODE = "aaaa-bbbb-cccc-dddd"
+
+
+class _Engine:
+    """A server with one guest here, one away and one unused invitation."""
+
+    keeps_running = True
+
+    def __init__(self):
+        self.session = self
+        self.base_url = URL
+        self.calls = []
+        self.error = None
+        row = {"privileged": False}
+        self.guests_ = [
+            {**row, "guest_id": "g1", "name": "claude", "here": True, "waiting": True},
+            {**row, "guest_id": "g2", "name": "codex", "here": False},
+        ]
+        self.open_ = [{"guest_id": "i1", "privileged": True, "expires_at": time.time()}]
+
+    async def guests(self):
+        if self.error:
+            raise self.error
+        return {"guests": list(self.guests_), "invitations": list(self.open_)}
+
+    async def invite_guest(self, privileged):
+        self.calls.append(("invite", privileged))
+        made = {"guest_id": "i2", "privileged": privileged, "expires_at": time.time()}
+        self.open_.append(made)
+        return {**made, "code": CODE}
+
+    async def remove_guest(self, guest_id):
+        self.calls.append(("remove", guest_id))
+
+    async def refresh_creatures(self):
+        self.calls.append("read again")
+
+
+class _Shell:
+    """Dialogs answered from ``answers`` in turn; with none left the last one stays open."""
+
+    def __init__(self, *answers, engine=None):
+        self.engine = engine or _Engine()
+        self.answers = list(answers)
+        self.asked, self.said, self.copied = [], [], []
+        self.app = self
+        self.guests = mod.Guests(self)
+
+    def notify(self, text, level):
+        self.said.append((text, level))
+
+    def copy(self, text):
+        self.copied.append(text)
+
+    def sync_creatures(self):
+        self.engine.calls.append("shown again")
+
+    async def panel(self, spec):
+        self.asked.append(spec)
+        if not self.answers:
+            await asyncio.Event().wait()
+        return self.answers.pop(0)
+
+
+@pytest.fixture(autouse=True)
+def _quick(monkeypatch):
+    monkeypatch.setattr(mod, "LOOKS_EVERY", 0.01)
+
+
+async def _until(check):
+    for _ in range(300):
+        if check():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("never happened")
+
+
+async def test_a_session_without_a_server_says_what_is_needed():
+    shell = _Shell("close", engine=SimpleNamespace())
+    await shell.guests.open()
+    (card,) = shell.asked
+    assert "kt ui --daemon" in card.body
+
+
+async def test_the_list_has_both_kinds_and_who_was_invited():
+    shell = _Shell(None)
+    await shell.guests.open()
+    rows = {i["value"]: (i["label"], i["detail"]) for i in shell.asked[0].items}
+    assert list(rows)[:2] == ["invite:normal", "invite:privileged"]
+    assert rows["guest:g1"][0] == "◇ claude"
+    assert "normal · waits for messages" in rows["guest:g1"][1]
+    assert "away" in rows["guest:g2"][1]
+    assert "privileged · until" in rows["invitation:i1"][1]
+    assert shell.engine.calls == []
+
+
+@pytest.mark.parametrize("kind", ["normal", "privileged"])
+async def test_the_invitation_has_the_rights_that_were_chosen(kind):
+    shell = _Shell(f"invite:{kind}", "close")
+    await shell.guests.open()
+    assert shell.engine.calls == [("invite", kind == "privileged")]
+    assert f"kt-link join {CODE}\n" in shell.asked[1].body
+    assert kind in shell.asked[1].title
+
+
+async def test_copying_keeps_the_card_and_takes_the_lines_that_are_shown():
+    shell = _Shell("invite:normal", "copy", "machine", "copy", None)
+    await shell.guests.open()
+    fetch, run = shell.copied[1].splitlines()
+    assert shell.copied[0] == f"kt-link join {CODE}"
+    assert fetch == f"curl -fsSO {URL}/api/link/kt-link.py"
+    assert run == f"python kt-link.py join {CODE} --at {URL}"
+    assert run in shell.asked[3].body
+    assert len(shell.asked) == 5
+
+
+async def test_the_card_closes_when_the_agent_has_joined():
+    shell = _Shell("invite:normal")
+    engine = shell.engine
+    task = asyncio.create_task(shell.guests.open())
+    await _until(lambda: len(shell.asked) == 2)
+    # a server that is away for a moment and another invitation being used change nothing
+    engine.error = RemoteError("server not reachable")
+    await asyncio.sleep(0.05)
+    engine.error = None
+    engine.open_ = [i for i in engine.open_ if i["guest_id"] != "i1"]
+    await asyncio.sleep(0.05)
+    assert not task.done()
+    engine.open_ = []
+    await asyncio.wait_for(task, 5)
+    assert engine.calls[1:] == ["read again", "shown again"]
+    assert shell.said == []
+
+
+@pytest.mark.parametrize("sure, calls", [(True, ["g1"]), (False, []), (None, [])])
+async def test_taking_one_out_asks_first(sure, calls):
+    shell = _Shell("guest:g1", sure)
+    await shell.guests.open()
+    assert shell.asked[1].question == "Remove claude from the session?"
+    assert [c[1] for c in shell.engine.calls if c[0] == "remove"] == calls
+
+
+async def test_an_unused_invitation_is_taken_back():
+    shell = _Shell("invitation:i1", True)
+    await shell.guests.open()
+    assert ("remove", "i1") in shell.engine.calls
+    assert shell.said == [("the invitation is taken back", "success")]
+
+
+async def test_what_the_server_refuses_is_said():
+    shell = _Shell("invite:normal")
+    shell.engine.error = RemoteError("session 'x' is not open", 404)
+    await shell.guests.open()
+    assert shell.said == [("session 'x' is not open", "error")]
+    assert shell.asked == []
+
+
+def test_when_it_was_seen():
+    now = time.time()
+    assert mod.presence({"last_seen": now, "waiting": True}) == "waits for messages"
+    assert mod.presence({"last_seen": now, "waiting": False}) == "seen just now"
+    assert mod.presence({"last_seen": now - 190, "waiting": False}) == "seen 3m ago"

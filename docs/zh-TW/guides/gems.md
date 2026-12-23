@@ -55,6 +55,75 @@ Gem 的任何事都不會等你。它自己的工作階段與它開啟的工作�
 
 它自己想到的修改放在分支 `gem/<name>`。這是提示詞裡的指示，不是強制的限制。
 
+## 在 Discord 裡
+
+*3.0 新增。* 可以在 Discord 裡和 Gem 說話，用的是你自己的機器人。Discord 支援由 `kt-biome`
+提供（`kt install @kt-biome`）。
+
+```
+kt gem connect Ruby
+```
+
+1. 開啟 [Discord 的機器人頁面](https://discord.com/developers/applications)，登入後按
+   **New Application**。這裡取的名字就是大家看到的名字。
+2. 在左側選 **Bot**，按 **Reset Token**，再按 **Copy**。
+3. 把 token 貼進 KT。它存在 KT 的金鑰庫裡；KT 會替機器人打開「Message Content Intent」，
+   這樣它才讀得到你寫的內容。
+4. 開啟 KT 顯示的邀請連結，把機器人加進你的伺服器。只有你一個人的伺服器也可以。
+5. 在 Discord 裡寫給機器人：私訊，或在頻道裡寫 `@Ruby 你好`。
+
+你在哪個頻道或私訊裡做了第 5 步，那裡就成為一個**地點**。地點有兩種，KT 會先選比較可能的
+那一種，你可以改：
+
+- `mine`：只給你。整段對話都會出現在那裡，你在 KT 裡寫給 Gem 的話也會以你的名字出現。
+  Gem 自己醒來時做的事留在日記裡；它的結果在該響鈴的時間送到。
+- `group`：別人也看得到。你們的對話絕不會出現在那裡。Gem 會讀那裡的訊息，想說話時才說。
+
+你在每個地點都會被聽到；別人只有在你加入之後才會，在群組裡也可以讓所有人都被聽到。沒有被
+聽到的人不會得到回答。
+
+```
+kt gem chat Ruby                                 # 有哪些地點，誰會被聽到
+kt gem chat Ruby --place work --hear Eve         # Eve 在那裡寫過，讓它聽 Eve 的
+kt gem chat Ruby --place work --everybody on
+kt gem chat Ruby --place ruby --kind mine
+kt gem chat Ruby --place work --collect 30       # 等 30 秒，看還有沒有話
+kt gem chat Ruby --place work --typing off
+kt gem chat Ruby --disconnect Rubybot            # 移除機器人與它的 token
+```
+
+接連寫來的幾則訊息會一起回答。在 `mine` 的地點，Gem 等到 2 秒內沒有新訊息為止，你還在輸入時會等
+久一點；群組則收集 10 秒。Gem 一開始處理，應用裡就會顯示它正在輸入；在群組裡只有有人對它說話時
+才顯示。
+
+KT 關著時你寫的話，啟動後會讀到。模型連不上時，機器人只說一次，恢復後馬上回答。Gem 做的圖片
+會跟著回答一起送出，檔案最大 10 MB。其他聊天應用可以由擴充套件加入，見
+[自訂模組](custom-modules.md#聊天應用)。
+
+## 在 Telegram 裡
+
+*3.0 新增。* Telegram 支援也由 `kt-biome` 提供。連線由你的電腦向外建立，不需要公開的位址。
+
+```
+kt gem connect Ruby --app telegram
+```
+
+1. 在 Telegram 開啟 [@BotFather](https://t.me/BotFather)，傳送 `/newbot`，回答它的兩個
+   問題：名字，以及以 `bot` 結尾的使用者名稱。
+2. 複製它給你的 token，貼進 KT。KT 會替機器人關閉「Group Privacy」，這樣它才讀得到你把它
+   加進去的群組。
+3. 開啟 KT 顯示的連結，按 **Start**。KT 由此知道機器人是你的，並連上你的私訊。
+4. 要用在群組裡，就開啟第二個連結並選擇群組。群組裡的每個主題是一個單獨的地點。
+
+地點、誰會被聽到、`kt gem chat` 都和 Discord 一樣。不同的是：
+
+- 你在 KT 裡寫給 Gem 的話，由機器人以引用的形式送出，上面是你的名字。
+- Telegram 不告訴機器人有人正在輸入，也不讓它回頭查看：送出回答時如果斷線，同一則可能會
+  出現兩次。
+- KT 關著時你寫的話，Telegram 會保留 24 小時。
+- Gem 可以送出最大 50 MB 的檔案，讀取最大 20 MB 的檔案。
+- 一個機器人只能有一個讀取者。請用沒有被其他程式使用的機器人。
+
 ## 設定
 
 `kt gem set Ruby rhythm=patrol quiet_from=23:00`。除了 `name`、`purpose`、`looks_after`、

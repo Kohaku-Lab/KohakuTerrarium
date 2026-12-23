@@ -13,7 +13,7 @@ import time
 from itertools import islice
 from typing import TYPE_CHECKING, Any
 
-from kohakutui.ui import KV, Code, Picker, TabStrip, Text
+from kohakutui.ui import KV, Code, TabStrip, Text
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.frame.look import FRAME
@@ -338,19 +338,14 @@ class DebugPage:
         self.shell.chrome.go(Place(page=DEBUG, area=DETAIL, item=self.view))
 
     async def _find(self) -> None:
-        items = [
-            {
-                "label": one_line(f"{r.time} {r.kind} {r.text}".strip(), 240),
-                "value": r.id,
-            }
-            for r in reversed(self._all())
-        ]
-        rows = max(6, self.shell.size[1] // 2 - 2)
-        title = f"Find in {self.view}"
-        found = await self.shell.panel(
-            Picker(items=items, title=title, max_visible=rows)
+        newest = list(reversed(self._all()))
+        found = await self.shell.palette.pick(
+            f"Find in {self.view}", "reading the records…", lambda: _entries(newest)
         )
-        if found and self.frame.shown and any(r.id == found for r in self._all()):
+        if not self.frame.shown:
+            return
+        self.frame.focus()
+        if found and any(r.id == found for r in self._all()):
             self._go(str(found))
             if self.frame.narrow and not self.frame.inside:
                 self._inside()
@@ -364,6 +359,20 @@ def _row(record: Record) -> ListEntry:
     kind = f"{record.kind:<{KIND}} " if record.kind else ""
     name = f"{record.time}  {kind}{record.text}" if record.time else record.text
     return ListEntry(name, action=record.id, icon=record.icon, tone=record.tone)
+
+
+def _entries(records: list[Record]) -> list[ListEntry]:
+    """The records for the finder, which looks at all that is in them."""
+    return [
+        ListEntry(
+            one_line(f"{r.time} {r.kind} {r.text}".strip(), 240) or r.id,
+            action=r.id,
+            icon=r.icon,
+            tone=r.tone,
+            words=r.words,
+        )
+        for r in records
+    ]
 
 
 def _cut(text: str) -> str:

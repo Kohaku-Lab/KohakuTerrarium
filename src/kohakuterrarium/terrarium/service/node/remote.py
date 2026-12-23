@@ -1,5 +1,6 @@
 """The caller's end of a node stream that runs behind a link."""
 
+import math
 import uuid
 from collections import deque
 from typing import Any
@@ -10,7 +11,9 @@ from kohakuterrarium.terrarium.service.limited import addressed
 from kohakuterrarium.terrarium.service.node.link import (
     NAMESPACE,
     NodeLostError,
+    pack_value,
     unpack_error,
+    unpack_value,
 )
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
@@ -38,7 +41,7 @@ class RemoteNodeStream(NodeStream):
         self.setup = {}
         self._node = node
         self._demux = demux
-        self._target = target
+        self._target = self.node = target
         self._stream_id = uuid.uuid4().hex
         self._queue = demux.register(self._stream_id, target_node=target)
         self._frames: deque[dict[str, Any]] = deque()
@@ -71,6 +74,10 @@ class RemoteNodeStream(NodeStream):
             raise
         return stream
 
+    def patience(self) -> float:
+        patience_with = getattr(self._node, "patience_with", None)
+        return math.inf if patience_with is None else patience_with(self._target)
+
     async def __anext__(self) -> dict[str, Any]:
         while not self._frames:
             if self._ended:
@@ -87,7 +94,7 @@ class RemoteNodeStream(NodeStream):
                     )
                 elif group.get("failure"):
                     self._failure = unpack_error(group["failure"])
-        return self._frames.popleft()
+        return unpack_value(self._frames.popleft())
 
     async def send(self, frame: dict[str, Any]) -> None:
         try:
@@ -95,7 +102,7 @@ class RemoteNodeStream(NodeStream):
                 to_node=self._target,
                 namespace=NAMESPACE,
                 type="stream_input",
-                body={"stream_id": self._stream_id, "frame": frame},
+                body={"stream_id": self._stream_id, "frame": pack_value(frame)},
             )
         except KeyError:
             raise NodeLostError(f"{self._target} is not connected") from None

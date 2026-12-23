@@ -54,6 +54,13 @@ class FrameDispatch:
         if kind == "channel_message":
             self._channel_message(frame)
             return
+        if kind == "input_waits":
+            where = frame.get("machine", "")
+            self.on_state(
+                "warning",
+                f"not on {where} yet: the message arrives there once it is back",
+            )
+            return
         if kind == "error" and not frame.get("source"):
             self.on_state("error", str(frame.get("content", "")))
             return

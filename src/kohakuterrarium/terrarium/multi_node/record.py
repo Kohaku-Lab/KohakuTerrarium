@@ -174,6 +174,12 @@ def record_of(service: object) -> HostRecord:
     return getattr(service, "_record", None) or HostRecord()
 
 
+def is_being_resumed(service: object, graph_id: str) -> bool:
+    """Whether a resume of the graph runs: which worker gets it is not settled yet."""
+    claims = getattr(service, "_id_claims", ())
+    return any(graph_id in claim.resumes for claim in claims)
+
+
 @dataclass(frozen=True)
 class GraphHeld:
     """Where one graph was, to put it back when a resume fails."""
@@ -225,6 +231,7 @@ __all__ = [
     "HostRecord",
     "Resumed",
     "held_before",
+    "is_being_resumed",
     "put_back",
     "record_of",
     "resumed_on",

@@ -39,6 +39,10 @@ LOCAL_COMMANDS = [
     {"name": "older", "desc": "load the older turns not shown"},
     {"name": "setup", "desc": "connect a model: what was found, and every other way"},
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
+    {
+        "name": "invite",
+        "desc": "an agent outside KT (Claude Code, Codex, …) into this session; who was",
+    },
     {"name": "rename", "args": "<title>", "desc": "title this session"},
     {
         "name": "export",
@@ -168,6 +172,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
                 await shell.sign_in.provider(provider)
             else:
                 await shell.sign_in.choose()
+            return
+        case "invite":
+            await shell.guests.open()
             return
         case "older":
             await shell.messages.load_older(entry)

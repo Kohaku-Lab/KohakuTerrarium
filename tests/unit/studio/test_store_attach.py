@@ -15,6 +15,7 @@ import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.node.sessions import start as node_start
 from kohakuterrarium.studio.sessions import lifecycle, store_attach
 from kohakuterrarium.terrarium import EventKind, Terrarium
 from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
@@ -214,7 +215,7 @@ class TestNewSessionBeforeTheStart:
                 super().__init__(*args, **kwargs)
 
         monkeypatch.setattr(autosession, "SessionStore", Observed)
-        monkeypatch.setattr(lifecycle, "SessionStore", Observed)
+        monkeypatch.setattr(node_start, "SessionStore", Observed)
         start, stores, events = Creature.start, [], []
 
         async def recording(creature):

@@ -9,6 +9,12 @@ renderers and their unit tests stay deterministic.
 from datetime import datetime, timezone
 from typing import Any
 
+from kohakuterrarium.terrarium.drive.status_change import (
+    change_text,
+    change_time,
+    change_to_dict,
+)
+
 # Labels preserve status meaning when color or glyph rendering is unavailable.
 _STATUS_META: dict[str, tuple[str, str, str]] = {
     "draft": ("○", "draft", "bright_black"),
@@ -48,6 +54,14 @@ ACTIONS: list[dict[str, Any]] = [
         "label": "resume",
         "gate": "transition",
         "statuses": frozenset({"paused", "blocked"}),
+        "target": "active",
+    },
+    {
+        "id": "restart",
+        "key": "r",
+        "label": "start again",
+        "gate": "transition",
+        "statuses": frozenset({"cancelled"}),
         "target": "active",
     },
     {
@@ -93,6 +107,8 @@ def project_view(view: Any) -> dict[str, Any]:
     """Flatten a Drive view into the fields required by renderers."""
     record = view.record
     not_before = getattr(record, "not_before", None)
+    # A row read from a server carries the change as a dict already.
+    change = record.status_change
     return {
         "drive_id": record.drive_id,
         "kind": record.kind,
@@ -100,6 +116,7 @@ def project_view(view: Any) -> dict[str, Any]:
         "title": record.title,
         "status": record.status.value,
         "status_reason": record.status_reason,
+        "status_change": change if isinstance(change, dict) else change_to_dict(record),
         "priority": record.priority,
         "scope_type": record.scope_type,
         "owner": record.owner.format(),
@@ -110,6 +127,18 @@ def project_view(view: Any) -> dict[str, Any]:
         "allowed_actions": tuple(view.allowed_actions),
         "not_before": not_before.isoformat() if not_before else None,
     }
+
+
+def last_change(row: dict[str, Any]) -> str:
+    """Who gave the Drive its status, once it moved after it was started."""
+    change = row.get("status_change")
+    return "" if not change or change["what"] == "started" else change_text(change)
+
+
+def last_change_at(row: dict[str, Any]) -> str:
+    """:func:`last_change` with its time."""
+    text = last_change(row)
+    return f"{text}, {change_time(row['status_change'])}" if text else ""
 
 
 def status_meta(status: str) -> tuple[str, str, str]:
@@ -185,6 +214,8 @@ def _parse_dt(raw: Any) -> datetime | None:
 __all__ = [
     "ACTIONS",
     "TERMINAL_STATUSES",
+    "last_change",
+    "last_change_at",
     "action_enabled",
     "durability_label",
     "enabled_actions",

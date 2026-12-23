@@ -438,6 +438,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 
 唯讀的已存歷程。`target` 要 URL-encode，接受 `"root"`、生物名稱、或 `"ch:<channel_name>"`。
 
+- Query：`shared_paths=true` 時每條分支路徑只傳送一次，放在 `history_page.branch_paths`；每一項是 `[kept, added]`，即前一項的前 `kept` 對再接上 `added`，事件用 `parent_branch_path_ref` 指出自己的路徑。
 - Response：`{"session_name", "target", "meta", "messages", "events"}`。
 
 ### `GET /api/sessions/{session_name}/search`
@@ -459,6 +460,18 @@ Query 參數：
 Response：`{"session_name", "query", "mode", "k", "count", "results"}`。每筆 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
 
 Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會用 live embedder，否則從 config 載入。
+
+### `WS /ws/sessions/{session_name}/search/build`
+
+建立工作階段的搜尋索引並傳送進度。Query 參數：`embedder`、`model`、`dimensions`、`force`。一個工作階段同時只能有一次建立。每個 frame 是 `{"phase", "percent", "blocks_indexed", "blocks_total", "agent", "job_id"}`，最後一個是 `{"status": "ok"|"failed"|"cancelled", "error", "stats", "job_id"}`。連線關閉後建立仍會繼續。
+
+### `GET /api/jobs/{job_id}`
+
+長時間工作（例如建立索引）的狀態：`{"job_id", "operation", "state", "version", "progress", "started_at", "finished_at", "error", "result"}`。`state` 為 `running`、`done`、`failed` 或 `cancelled`；`done` 時才有 `result`。加上 `wait`（秒，最多 20）時，要等到工作比版本 `seen` 更新才回傳。結束的工作可讀取十分鐘；未知的編號回傳 `404`。
+
+### `DELETE /api/jobs/{job_id}`
+
+停止執行中的工作，回傳它最後的狀態。
 
 ---
 
@@ -544,6 +557,7 @@ job 不存在時回傳 404。
 | `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`，舊版本在前。creature 沒有工作階段時 `recorded` 為 `false`。Query `branch_view`：JSON 物件 `{"<turn>": <branch>}`；不給則用 creature 目前選取的分支。 |
 | `GET {base}/{pearl_id}/versions/{version_id}` | 一個版本。網頁帶有 `html`、`data`、`allowed_hosts` 和 `state`。 |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | 內容檔案。內容不會改變，可以快取。 |
+| `GET /api/sessions/{session_id}/pearls` | 一次取得工作階段中所有 creature 的清單：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。幾秒內讀不到的 creature 不會列出。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把該版本追加為最新版本，回傳更新後的清單。已經是最新版本時回傳 `409`。 |
 
 版本包含 `version_id`、`number`、`title`、`media_type`、`size`、`made_by`
@@ -625,6 +639,10 @@ job 不存在時回傳 404。
 | `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | 修改或移除一項；空的 `wake` 取消它的時間。 |
 | `GET /api/gems/{gem_id}/results` | 它告訴使用者的結果，最新的在前。 |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` | 標記為已讀。 |
+| `GET /api/gems/{gem_id}/chat` | 已安裝的聊天應用與設定步驟，以及這個 Gem 的機器人：狀態、問題、地點、誰會被聽到。擁有者把代碼傳給機器人之前有 `pair`（`{code, url}`）。 |
+| `POST /api/gems/{gem_id}/chat/links` | 連接機器人：`app`、`token`、`language`。不行時是 400，並用一句話說明該按哪裡。 |
+| `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再問一次應用並重新連線；或移除機器人與它的 token。 |
+| `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | 修改 `kind`（`mine`、`group`）、`everybody`、`people`（`{id: 名字}`）、`collect_seconds`（`null`：`mine` 為 2，`group` 為 10）、`shows_typing`；或忘掉這個地點。 |
 
 ---
 
@@ -646,7 +664,7 @@ job 不存在時回傳 404。
 | `POST /api/sessions/{session_id}/drives/{drive_id}/assign` | 指派/重新指派給一個圖成員（圖權限）。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/unassign` | 取消指派（圖權限）。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/owner` | 轉移所有權邊界（經稽核）。 |
-| `POST /api/sessions/{session_id}/drives/{drive_id}/transition` | pause/resume/wait/block/cancel（通用轉換）。 |
+| `POST /api/sessions/{session_id}/drives/{drive_id}/transition` | pause/resume/wait/block/cancel，或用 `active` 重新開始一個已取消的。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/propose` | 帶證據提議一次終態轉換（complete/fail）。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/approve` | 批准一個待定的終態提議。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/progress` | 追加一條進度觀測（僅追加）。 |
@@ -662,7 +680,9 @@ Body 與語義：
 - detail/回應形狀是 service 的 `DriveView` 序列化（record + assignment
   + 衍生的 `availability`/`durability` + 按 actor 限定的
   `allowed_actions`）。`pending_proposal_id` 是正在等待審批的終態
-  提案，沒有則為 null。
+  提案，沒有則為 null。`status_change` 是 `{"what", "by", "at"}`：什麼給了
+  Drive 目前的狀態（`resumed`、`restarted`、`paused`、`interrupted`、
+  `cancelled`……）、actor 與時間；較早寫下的記錄沒有它，為 null。
 - `propose` 在策略立即接受時回傳更新後的 detail，或在需要驗證器/另一個
   審批者定案時回傳 `{"proposal_id": ..., "target_status": ..., "pending": true}`——
   然後用那個 `proposal_id` 呼叫 `approve`。
@@ -695,6 +715,14 @@ Drive sidecar（`<name>.kohakutr.drives`）讀取而不 resume 它。列是遮�
 
 ## 檔案
 
+除 `browse` 外，這裡的每個端點都接受 query 參數 `node`：指已連線的哪一台機器的檔案。
+不帶時是本伺服器的檔案。另一台機器的上傳與下載會經由本伺服器串流傳輸。
+
+錯誤帶有 `{"code", "detail"}`：`outside`、`denied` → `403`；`missing`、`not_running` → `404`；
+`exists` → `409`；`remote`（那台機器上的 KohakuTerrarium 版本太舊）→ `409`；`too_large` → `413`；
+`binary` → `415`；`no_space` → `507`；`invalid`、`directory`、`not_a_folder` → `400`；`failed` → `500`。
+對帳戶未開放的路徑，有些會改為回傳[認證](../guides/authentication.md)中說明的 `403`。
+
 ### `GET /api/files/tree`
 
 巢狀檔案樹。
@@ -720,19 +748,25 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 - Query 參數：`path` (必填)、`session` 與 `creature` (選填，須一起提供)。
 - Response：`{"path", "content", "size", "modified", "language"}`。
-- 錯誤：binary 檔、權限不足 → `400`；不存在 → `404`。
 
 提供 `session` 與 `creature` 時，讀取範圍限於該 creature：`path` 可以相對於其工作目錄，
-也可以是該工作階段的 artifact URL；範圍外的路徑（經由 `..`、連結、網路共用或 URL）一律拒絕。
-creature 只在發出請求的使用者自己的 engine 中尋找。錯誤會帶 `{"code", "detail"}`：
-`outside`、`denied` → `403`；`missing`、`not_running` → `404`；`remote`（creature 在另一台機器上）→ `409`；
-`too_large`（超過 2 MB）→ `413`；`binary` → `415`；`invalid`、`directory` → `400`。
+也可以是該工作階段的 artifact URL；範圍外的路徑（經由 `..`、連結、網路共用或 URL）以 `outside` 拒絕，
+超過 2 MB 的文字以 `too_large` 拒絕。creature 只在發出請求的使用者自己的 engine 中尋找，
+檔案在執行該 creature 的機器上讀取。
 
 ### `GET /api/files/raw`
 
-傳回檔案的原始位元組與 media type。Query 參數、範圍與錯誤同 `GET /api/files/read`，限定範圍時上限為 32 MB。
+傳回檔案的原始位元組與 media type。Query 參數、範圍與錯誤同 `GET /api/files/read`，限定範圍時上限為 32 MB，
+帶 `download=true` 時沒有上限。
 回應帶有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另帶沙箱化的 `Content-Security-Policy`，
 限定範圍時 HTML 以 `text/plain` 傳回。
+
+### `GET /api/files/space`
+
+還能放下多大的檔案；`path` 可以尚不存在。
+
+- Query 參數：`path` (必填)。
+- Response：`{"free"}`，單位為位元組。
 
 ### `POST /api/files/write`
 
@@ -747,8 +781,9 @@ creature 只在發出請求的使用者自己的 engine 中尋找。錯誤會帶
 - Query 參數：`path` (必填)、`replace` (預設 `false`)。
 - Response：`{"success": true, "size"}`。
 - 帶 `session` 和 `creature` 時，檔案是訊息的附件，大小不限：`path` 是檔名，存進該生物工作目錄的
-  `attachments/`，不會蓋掉同名檔案，回應裡的 `path` 是完整路徑。
-- 錯誤：`path` 已存在且沒有設定 `replace` → `409`；超過 512 MB → `413`。
+  `attachments/`，在執行該生物的機器上，不會蓋掉同名檔案，回應裡的 `path` 是那裡的完整路徑。
+- 錯誤：`path` 已存在且沒有設定 `replace` → `409`。沒有大小限制；
+  磁碟寫滿時回傳 `507`，不留下任何部分檔案。
 
 ### `POST /api/files/rename`
 
@@ -1348,7 +1383,7 @@ Request / response 用到的 Pydantic 模型。
 - `text`：串流文字 chunk。
   - `content: str`。
 - `activity`：多種類型，以 `activity_type` 區分，例如 `session_info`、`tool_call`、`tool_result`、`token_usage`、`job_update`、`job_completed`、`model_switch`、`interrupt`、`regenerate`、`edit`、`rewind`、`promote`、`background_result`、`memory_compact`、`memory_search`、`memory_save`。
-  - 其他欄位視 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（僅在供應方回報時）、`round`、`summary`、`messages_compacted`、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`。
+  - 其他欄位視 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（僅在供應方回報時）、`round`、`summary`、`messages_compacted`、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。
 - `channel_message`：`channel`、`sender`、`content`、`message_id`、`timestamp`。

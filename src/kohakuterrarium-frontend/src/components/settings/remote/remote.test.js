@@ -54,10 +54,8 @@ import { ElMessageBox } from "element-plus"
 
 import DeviceRequest from "./DeviceRequest.vue"
 import RemoteSection from "./RemoteSection.vue"
-import {
-  registerBuiltinSettingsSections,
-  visibleSettingsSections,
-} from "@/stores/settingsSectionRegistry"
+import { registerBuiltinSettingsSections } from "@/components/settings/builtinSections"
+import { visibleSettingsSections } from "@/stores/settingsSectionRegistry"
 import { useRemoteAccessStore } from "@/stores/remoteAccess"
 import { toPairing } from "@/utils/remote/refusals"
 
@@ -95,8 +93,9 @@ const stubs = {
       '<input :value="modelValue" @input="$emit(`update:modelValue`, $event.target.value)" />',
   },
   "el-dialog": {
-    props: ["modelValue", "title"],
-    template: '<div v-if="modelValue"><h1>{{ title }}</h1><slot /><slot name="footer" /></div>',
+    props: ["modelValue", "title", "beforeClose"],
+    template:
+      '<div v-if="modelValue"><h1>{{ title }}</h1><button data-action="close-window" @click="beforeClose?.()" /><slot /><slot name="footer" /></div>',
   },
 }
 let mounted = []
@@ -170,6 +169,33 @@ describe("at the computer", () => {
     await flushPromises()
     expect(server.asked).toContainEqual(["answer", "r1", allow])
     expect(dialog.find("[data-number]").exists()).toBe(false)
+  })
+
+  it("lets the question wait, and asks it again from the settings", async () => {
+    const dialog = await show(DeviceRequest)
+    server.status = { ...OPEN, code: null, request: REQUEST }
+    await poller.callback()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    await button(dialog, "close-window").trigger("click")
+    expect(dialog.find("[data-number]").exists()).toBe(false)
+    await poller.callback()
+    await flushPromises()
+    expect(dialog.find("[data-number]").exists()).toBe(false)
+    expect(server.asked.some(([what]) => what === "answer")).toBe(false)
+
+    const section = await show(RemoteSection)
+    expect(section.text()).toContain("iPhone, Safari waits for your answer")
+    expect(button(section, "code").exists()).toBe(false)
+    await button(section, "answer").trigger("click")
+    await flushPromises()
+    expect(dialog.get("[data-number]").text()).toBe("4821")
+
+    await button(dialog, "close-window").trigger("click")
+    server.status = { ...server.status, request: { ...REQUEST, id: "r2", number: "1111" } }
+    await poller.callback()
+    await flushPromises()
+    expect(dialog.get("[data-number]").text()).toBe("1111")
   })
 
   it("says why it is closed or cannot open", async () => {
@@ -301,7 +327,7 @@ describe("at the computer", () => {
     expect(button(section, "open").attributes("disabled")).toBeDefined()
   })
 
-  it("lists devices and removes one after asking", async () => {
+  it("lists devices and removes one at once", async () => {
     const used_at = Date.now() / 1000 - 7200
     const devices = [
       { id: "d1", name: "iPad, Safari", used_at, connected: false },
@@ -314,9 +340,12 @@ describe("at the computer", () => {
     expect(section.get('[data-device="d1"]').find("[data-row-status]").exists()).toBe(false)
     expect(section.get('[data-device="d2"]').text()).toContain("Unknown device")
     expect(section.get('[data-device="d2"]').text()).toContain("Not used for 90 days")
+    expect(section.text()).toContain("cut off at once and has to pair again")
+    ElMessageBox.confirm.mockClear()
     server.status = CLOSED
     await section.get('[data-device="d1"] button').trigger("click")
     await flushPromises()
+    expect(ElMessageBox.confirm).not.toHaveBeenCalled()
     expect(server.asked).toContainEqual(["removeDevice", "d1"])
     expect(section.find("[data-device]").exists()).toBe(false)
   })

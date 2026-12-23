@@ -1,8 +1,12 @@
 """Connect a client's websocket to a creature, wherever the creature runs."""
 
+from functools import partial
+from typing import Any
+
 from fastapi import WebSocket
 
 from kohakuterrarium.studio.attach.bridge import bridge_stream
+from kohakuterrarium.studio.attach.inputs import ChatPlace, TypedInputs
 from kohakuterrarium.studio.attach.io_cluster import attach_io_cluster
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
@@ -37,18 +41,22 @@ async def attach_io(
     info = await find_session_creature(service, session_id, creature_id)
     if info is None:
         raise KeyError(creature_id)
+    place = ChatPlace(session_id, info.creature_id, creature_id)
     with typing_as(authority):
         stream = await service.node_stream(
-            "attach.chat",
-            {
-                "session_id": session_id,
-                "creature_id": info.creature_id,
-                "called": creature_id,
-                "authority": authority.identity(),
-            },
-            creature=info.creature_id,
+            "attach.chat", place.to_args(authority), creature=info.creature_id
         )
-    await bridge_stream(websocket, stream)
+    inputs = TypedInputs(service, authority, websocket.send_json)
+
+    async def show(frame: dict[str, Any]) -> dict[str, Any] | None:
+        return None if inputs.came(frame) else frame
+
+    try:
+        await bridge_stream(
+            websocket, stream, show=show, take=partial(inputs.send, stream, place)
+        )
+    finally:
+        inputs.close()
 
 
 __all__ = ["attach_io"]

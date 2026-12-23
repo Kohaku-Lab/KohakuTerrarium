@@ -16,12 +16,13 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.routes.persistence.live_paths import live_store_path
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import SessionError
+from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.terrarium.drive.errors import DriveError
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 from kohakuterrarium.terrarium.drive.snapshot.saved import DriveSidecarMissingError
+from kohakuterrarium.terrarium.drive.status_change import change_to_dict
 from kohakuterrarium.terrarium.drive.store.store import open_drive_repository_readonly
 from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_path
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -40,6 +41,7 @@ def _saved_row(record: Any, assignment: Any) -> dict[str, Any]:
         "title": r.title,
         "status": r.status.value,
         "status_reason": r.status_reason,
+        "status_change": change_to_dict(r),
         "scope_type": r.scope_type,
         "scope_id": r.scope_id,
         "priority": r.priority,
@@ -98,7 +100,10 @@ async def saved_session_drives(
     Saved sessions resolve only within the folders open to the caller. Missing
     sessions return 404, while locked or corrupt saved sidecars return 409.
     """
-    live = live_store_path(service, session_name)
+    try:
+        live = await ask_live(service, "sessions.path", session_name)
+    except SessionNotLiveError:
+        live = None
     if live is not None:
         try:
             return {"drives": await _read_saved_drives(live)}

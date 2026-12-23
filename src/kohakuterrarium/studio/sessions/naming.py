@@ -1,8 +1,7 @@
 """Session and creature display names, kept in the session file too.
 
 ``persist_session_name`` writes a user-chosen name into ``meta["name"]`` so
-history and resume show it; ``rename_creature`` renames a live creature and,
-when it is alone in its session, the session as well.
+history and resume show it.
 """
 
 from collections.abc import Mapping, Sequence
@@ -10,10 +9,10 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
+from kohakuterrarium.studio.sessions.remote_meta import own_name
 from kohakuterrarium.terrarium.creature.naming import (
     rename_creature as _rename_live_creature,
 )
-from kohakuterrarium.terrarium.graph.identity import ensure_graph_name_available
 from kohakuterrarium.terrarium.graph.manifest import save_display_name
 from kohakuterrarium.utils.logging import get_logger
 
@@ -70,47 +69,19 @@ def show_creature_as(engine: "Terrarium", creature: "Creature", name: str) -> No
         logger.warning("creature name persist failed", error=str(exc))
 
 
-def rename_creature(service: "TerrariumService", creature_id: str, name: str) -> dict:
-    """Rename a creature; a solo creature's session takes the name too.
+def rename_remote_creature(
+    service: "TerrariumService", creature_id: str, name: str
+) -> dict:
+    """Rename a creature that runs on another machine.
 
-    Lab-host path: the creature lives on a worker and no Protocol-level
-    rename verb exists, so only the host-side session ``_meta["name"]`` (the
-    rail label) changes and a synthesised status dict is returned; the
-    worker-side agent keeps its config name.
+    No service call renames it there, so only the host-side session ``_meta["name"]`` (the
+    rail label) changes; the worker-side agent keeps its own name, which the
+    synthesised status dict returns.
     """
     name = (name or "").strip()
     if not name:
         raise ValueError("name must not be empty")
-    engine = host_engine_or_none(service)
     meta_registry = meta_for(service)
-    if engine is not None:
-        creature = engine.get_creature(creature_id)
-        topology = getattr(engine, "_topology", None)
-        graph_id = (
-            topology.creature_to_graph.get(creature.creature_id)
-            if topology is not None
-            else None
-        )
-        if graph_id is not None:
-            ensure_graph_name_available(
-                engine._topology,
-                engine._creatures,
-                graph_id=graph_id,
-                name=name,
-                exclude_id=creature.creature_id,
-            )
-        show_creature_as(engine, creature, name)
-        sid = creature.graph_id
-        graph = next(
-            (g for g in engine.list_graphs() if g.graph_id == sid),
-            None,
-        )
-        if graph is not None and len(graph.resident_ids) == 1:
-            meta = meta_registry.get(sid)
-            if meta is not None:
-                meta["name"] = name
-            persist_session_name(service, sid, name)
-        return creature.get_status()
     home_lookup = getattr(service, "_home", None)
     if not isinstance(home_lookup, dict) or creature_id not in home_lookup:
         raise KeyError(f"creature {creature_id!r} not found")
@@ -123,7 +94,7 @@ def rename_creature(service: "TerrariumService", creature_id: str, name: str) ->
         meta_registry[sid]["name"] = name
     return {
         "creature_id": creature_id,
-        "name": name,
+        "name": own_name(meta_registry[sid]) if sid is not None else name,
         "graph_id": sid or "",
         "home_node": home_lookup.get(creature_id, ""),
     }

@@ -37,6 +37,10 @@ from kohakuterrarium.errors import (
     HistoryMutationConflictError,
     InvalidRequestError,
 )
+from kohakuterrarium.laboratory._internal.protocol import (
+    MESSAGE_IDS_SINCE,
+    host_can_serve,
+)
 from kohakuterrarium.laboratory.config import DEFAULT_REQUEST_TIMEOUT_SECONDS
 from kohakuterrarium.laboratory.protocols import LabSender
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
@@ -63,7 +67,10 @@ from kohakuterrarium.terrarium.service.history_remote import RemoteHistoryServic
 from kohakuterrarium.terrarium.service.guests import RemoteGuestServiceMixin
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.service.node.calls import RemoteNodeCallsMixin
-from kohakuterrarium.terrarium.service.node.link import CreatureNotHostedHere
+from kohakuterrarium.terrarium.service.node.link import (
+    CreatureNotHostedHere,
+    NodeLostError,
+)
 from kohakuterrarium.terrarium.service.pearls import RemotePearlServiceMixin
 from kohakuterrarium.terrarium.recipe.remote import RemoteRecipeServiceMixin
 from kohakuterrarium.terrarium.service.service import CreatureInfo
@@ -911,6 +918,12 @@ class RemoteTerrariumService(
         messages = body.get("messages") or []
         return [dict(m) for m in messages]
 
+    @property
+    def knows_message_ids(self) -> bool:
+        """Whether the worker takes a message that is sent again only once."""
+        version = getattr(self._sender, "lab_version_of", lambda _node: "")
+        return host_can_serve(MESSAGE_IDS_SINCE, version(self._target_node))
+
     async def send_channel_message(
         self,
         graph_id: str,
@@ -918,6 +931,7 @@ class RemoteTerrariumService(
         content: str | list[dict[str, Any]],
         *,
         sender: str = "human",
+        message_id: str = "",
     ) -> SentToChannel:
         body = _maybe_raise(
             await self._req(
@@ -927,6 +941,7 @@ class RemoteTerrariumService(
                     "name": name,
                     "content": pack_content(content),
                     "sender": sender,
+                    "message_id": message_id,
                 },
             )
         )
@@ -1020,6 +1035,8 @@ class RemoteTerrariumService(
                 token = frame.get("token")
                 if token is not None:
                     yield token
+            if rs.disconnected:
+                raise NodeLostError(f"{self._target_node} left during the answer")
 
     def subscribe(
         self,

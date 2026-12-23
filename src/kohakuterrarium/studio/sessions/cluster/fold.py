@@ -15,6 +15,7 @@ from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.handles import SessionListing
+from kohakuterrarium.studio.sessions.remote_meta import is_away, own_name
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.utils.logging import get_logger
 
@@ -139,7 +140,7 @@ def fold_session_creatures(
             )
     for sid in sorted(members):
         meta = meta_registry.get(sid)
-        if meta is None or not meta.get("on_node"):
+        if meta is None or not meta.get("on_node") or is_away(service, meta):
             continue
         cid = meta.get("creature_id") or sid
         if cid in seen:
@@ -149,7 +150,7 @@ def fold_session_creatures(
             {
                 "creature_id": cid,
                 "agent_id": cid,
-                "name": meta.get("name", ""),
+                "name": own_name(meta),
                 "home_node": meta.get("on_node", "_host") or "_host",
                 "running": bool(meta.get("running", True)),
                 "is_privileged": bool(meta.get("is_privileged", False)),

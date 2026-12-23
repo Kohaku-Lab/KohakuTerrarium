@@ -157,6 +157,7 @@ def _work_folder_of_an_account(client, headers, me, config):
     sent = {"path": os.path.join(at, "a.bin")}
     assert ask("POST", f"{files}/upload", params=sent, content=data).is_success
     assert ask("POST", f"{files}/upload", params=sent, content=b"").status_code == 409
+    assert ask("GET", f"{files}/space", params=sent).json()["free"] > 0
     moved = {"path": os.path.join(at, "b.bin")}
     names = {"old_path": sent["path"], "new_path": moved["path"]}
     assert ask("POST", f"{files}/rename", json=names).is_success
@@ -452,9 +453,12 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
     inside = config.relative_to(config.parent)
     for route in ("read", "raw"):
         for name in (f"users/{other}/notes.txt", "config.toml", "users/none.txt"):
-            for spelled in (inside / name, config / name):
-                query = named | {"path": spelled.as_posix()}
-                refused("GET", f"{files}/{route}", params=query)
+            whole = named | {"path": (config / name).as_posix()}
+            refused("GET", f"{files}/{route}", params=whole)
+            query = named | {"path": (inside / name).as_posix()}
+            answer = ask("GET", f"{files}/{route}", params=query)
+            assert answer.status_code == 403, (query, answer.text)
+            assert answer.json()["code"] == "denied"
         own = named | {"path": (inside / f"users/{me}/notes.txt").as_posix()}
         assert "secret" in ask("GET", f"{files}/{route}", params=own).text
     agent.executor._working_dir = str(code.root)

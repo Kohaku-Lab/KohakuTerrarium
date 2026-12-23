@@ -1,12 +1,15 @@
 import { flushPromises, mount } from "@vue/test-utils"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 const install = vi.hoisted(() => vi.fn())
 vi.mock("@/stores/marketplace", () => ({ useMarketplaceStore: () => ({ install }) }))
 vi.mock("@/utils/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
 
+import "@/components/common/dialog/elementDialog"
+import { ElementDialog } from "@/components/common/dialog/laterDialogs"
 import DeepLinkInstallDialog from "@/components/shell/DeepLinkInstallDialog.vue"
 import { DEEP_LINK_INSTALL_EVENT } from "@/utils/deepLink"
+import { loadView } from "@/utils/lazyView"
 
 const ElDialog = {
   props: ["modelValue"],
@@ -27,6 +30,7 @@ function mountDialog() {
 const link = (spec) =>
   window.dispatchEvent(new CustomEvent(DEEP_LINK_INSTALL_EVENT, { detail: { spec } }))
 
+beforeAll(() => loadView(ElementDialog))
 beforeEach(() => install.mockReset())
 afterEach(() => vi.restoreAllMocks())
 

@@ -20,7 +20,9 @@ was open opens again by itself.
 1. At the computer, open **Settings → Use from outside** and press **Open** next to
    **Home network**. KT checks that nobody gets in without pairing, then shows a QR code.
 2. Scan the code with the camera of the phone. The phone shows a number.
-3. The computer asks whether to allow the phone. Compare the number and allow it.
+3. The computer asks whether to allow the phone. Compare the number and allow it. If you
+   close the question, the phone keeps waiting for up to five minutes; answer it in the same
+   place in the settings.
 
 In a terminal, for example over SSH:
 
