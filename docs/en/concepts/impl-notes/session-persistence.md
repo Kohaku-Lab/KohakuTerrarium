@@ -42,8 +42,8 @@ with tables:
 - `events`: append-only log of every event (text chunk, tool call,
   tool result, trigger fire, channel message, token usage). Never
   rewritten.
-- `conversation`: one row per (agent, turn-boundary) snapshot of the
-  message list (via msgpack, preserves tool-call structures).
+- `messages`: the message list saved last for each agent and branch, in
+  shared segments (via msgpack, preserves tool-call structures).
 - `state`: the notes of the memory, for a quick start, and per-agent
   counters. The log of `note_changed` events is what counts.
 - `channels`: channel message history.
@@ -60,7 +60,7 @@ with tables:
 ### Resume path
 
 1. Load `meta` → session id, config path, creature list.
-2. Load `conversation[agent]` snapshot → rebuild the agent's
+2. Load the saved conversation of the agent → rebuild the agent's
    `Conversation` object.
 3. Load `state[agent]:*` → restore the memory.
 4. Load events with `type == "trigger_state"` → re-create triggers via
@@ -69,19 +69,40 @@ with tables:
    scrollback for TTY users.
 6. Load `subagents[parent:name:run]` → reattach sub-agent convos.
 
-### Branch paths on disk (format v3)
+### Branch paths on disk
 
 Every event belongs to a lineage: the `(turn, branch)` pairs it descends from.
-Format v2 wrote that whole list into each event, so a session's size grew with
-events times turns. Format v3 writes each distinct lineage step once, as a node
-in the `event_paths` table, and an event carries only its node's id. A node's id
-is derived from what it stands for, so two writers that record the same lineage
-name it alike. Reads give events back with `parent_branch_path` as before;
-nothing above the store sees the difference.
+Each distinct lineage step is stored once, as a node in the `event_paths` table,
+and an event carries only its node's id. A node's id is derived from what it
+stands for, so two writers that record the same lineage name it alike. Reads give
+events back with `parent_branch_path`; nothing above the store sees the
+difference.
 
-A v2 file is never rewritten in place. Resuming one writes a `.kohakutr.v3`
-copy beside it (every table is carried over, only event rows change) and leaves
-the original for older installations, which refuse to write a v3 file.
+### Conversations on disk
+
+A saved conversation is cut into segments of 32 messages. Each segment is stored
+once in the `messages` table, under a hash of its content, and a row per saved
+conversation lists the segments it is made of. The end that is still growing
+stays in the row. A save therefore writes what changed since the last one, not
+the whole conversation, and branches share the segments they have in common. A
+very large message, such as one with an image, is a segment of its own. A segment
+that no row lists any more is emptied in the same commit. The event log remains
+the second source: a segment that cannot be read costs the snapshots that use it,
+not the history.
+
+### Session formats
+
+New sessions are written in format 4. Formats 2 (branch paths in full in every
+event) and 3 (branch paths as nodes) store every conversation whole. A session in
+an older format is never rewritten in place. Opening it to continue writes a
+`.kohakutr.v4` file beside it, with its Drives and artifacts, and continues
+there. The new file is built out of sight, the conversations are read back and
+compared, and only a complete file gets its name; if anything differs, the
+session does not open and the source is as it was. The source stays for older
+installations, which refuse to write a session that has a newer file.
+
+A session that is running, in this process or another one, keeps its format and
+is converted the next time it is opened.
 
 ### Search path
 

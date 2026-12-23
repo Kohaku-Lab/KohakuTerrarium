@@ -59,7 +59,7 @@ checkpoint 可能已包含经过省略的工具输出，而原始历史重建可
 | `channels` | 按频道名索引的频道消息历史 |
 | `subagents` | 按父 Agent + 名称 + 运行编号索引的子代理对话快照 |
 | `jobs` | 工具与子代理的任务记录 |
-| `conversation` | 每个 Agent 最新的对话快照（用于快速恢复） |
+| `messages` | 每个 Agent 与分支保存的对话，切成共用的段（用于快速恢复） |
 | `history_blocks`, `history_vectors` | 事件上的关键字（FTS5）与向量索引（供 `kt search`） |
 | `vectors` | 可选的嵌入列（由 `kt embedding` 填充） |
 
@@ -67,6 +67,13 @@ checkpoint 可能已包含经过省略的工具输出，而原始历史重建可
 还可以放在同级的 `<session>.artifacts/` 目录里：一次运行生成过图片
 或其他二进制输出时，请把 `.kohakutr` 文件和它的 artifacts 目录一起
 归档。
+
+### 旧格式的会话
+
+打开旧格式的会话并继续时，会在旁边写出新文件 `<name>.kohakutr.v4`，并在新文件上
+继续。旧文件保持原样，所以两份文件会多占硬盘空间。旧版 KohakuTerrarium 会拒绝写入
+已经有新格式文件的会话。要退回旧版，把 `.kohakutr.v4` 文件移走：旧文件里是转换前
+的会话。
 
 ## 会话放在哪
 
@@ -130,7 +137,7 @@ Live Inspector 即使停留在 Conversation，也保持摘要和 header 总量�
 
 每个轮次 KohakuTerrarium 都会记录：
 
-- **对话快照**：经 msgpack 的原始消息 dict。保留 `tool_calls`、
+- **对话快照**：经 msgpack 的原始消息 dict，分段存放，分支之间共用。保留 `tool_calls`、
   多模态内容和元数据。
 - **事件日志**：每个文本块、工具调用、子代理输出、触发器触发、
   频道消息、压缩、中断或错误各一条。这是权威历史。

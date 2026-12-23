@@ -125,7 +125,7 @@ Resume 時，觸發器的狀態會從 session store 的 `events[agent]:*` 列重
 
 ### 2.1 工作階段持久化
 
-一個工作階段是一個 `.kohakutr` 檔案，底下是 KohakuVault (SQLite)。`session/store.py` 裡的資料表：`meta`、`state`、`events` (append-only)、`channels` (訊息歷史)、`subagents` (銷毀前的快照)、`jobs`、`conversation` (每個代理最新的快照)、`fts` (全文索引)。
+一個工作階段是一個 `.kohakutr` 檔案，底下是 KohakuVault (SQLite)。`session/store.py` 裡的資料表：`meta`、`state`、`events` (append-only)、`channels` (訊息歷史)、`subagents` (銷毀前的快照)、`jobs`、`messages` (儲存的對話，切成共用的段)、`fts` (全文索引)。
 
 寫入發生的時機：
 

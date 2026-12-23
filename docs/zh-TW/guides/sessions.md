@@ -58,11 +58,15 @@ checkpoint 可能已包含經過省略的工具輸出，而原始歷程重建可
 | `channels` | 以頻道名稱為 key 的頻道訊息歷史 |
 | `subagents` | 以 parent + name + run 為 key 的子代理對話快照 |
 | `jobs` | 工具與子代理的 job 紀錄 |
-| `conversation` | 各 agent 最新的對話快照 (為了快速恢復) |
+| `messages` | 各 agent 與分支儲存的對話，切成共用的段 (為了快速恢復) |
 | `history_blocks`, `history_vectors` | events 的關鍵字（FTS5）與向量索引 (給 `kt search` 用) |
 | `vectors` | 選用的 embedding 欄位 (由 `kt embedding` 填入) |
 
 事件資料是 append-only 的，版本管理透過 KohakuVault 的 auto-pack。二進位產物可以放在旁邊的 `<session>.artifacts/` 目錄，所以如果一次執行產生了圖片或其他二進位輸出，封存時要把 `.kohakutr` 檔和它的 artifacts 目錄一起帶走。
+
+### 舊格式的工作階段
+
+開啟舊格式的工作階段並繼續時，會在旁邊寫出新檔 `<name>.kohakutr.v4`，並在新檔上繼續。舊檔保持原樣，所以兩份檔案會多佔硬碟空間。舊版 KohakuTerrarium 會拒絕寫入已經有新格式檔案的工作階段。要退回舊版，把 `.kohakutr.v4` 檔移走：舊檔裡是轉換前的工作階段。
 
 ## 工作階段存在哪
 
@@ -126,7 +130,7 @@ key 的代理探索不會消除舊工作階段缺少持久化計數器時的 Sto
 
 每個輪次 KohakuTerrarium 會記錄：
 
-- **對話快照**：原始 message dict，透過 msgpack。保留 `tool_calls`、多模態內容與 metadata。
+- **對話快照**：原始 message dict，透過 msgpack，分段存放，分支之間共用。保留 `tool_calls`、多模態內容與 metadata。
 - **事件日誌**：每個 chunk、工具呼叫、子代理輸出、觸發器觸發、頻道訊息、壓縮、中斷或錯誤各一筆。這是正典的歷史。
 - **子代理對話**：在子代理被銷毀前保存，事後可以檢視它做了什麼。
 - **記憶與頻道訊息**：按 agent 與按頻道。

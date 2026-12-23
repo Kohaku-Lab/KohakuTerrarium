@@ -27,7 +27,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | `channels` | channel message history keyed by channel name |
 | `subagents` | sub-agent conversation snapshots keyed by parent + name + run |
 | `jobs` | tool and sub-agent job records |
-| `conversation` | latest conversation snapshot per agent (for fast resume) |
+| `messages` | saved conversations per agent and branch, in shared segments (for fast resume) |
 | `history_blocks`, `history_vectors` | Keyword (FTS5) and vector index over events (for `kt search`) |
 | `vectors` | optional embedding column (populated by `kt embedding`) |
 
@@ -105,6 +105,12 @@ writable workflows are outside the fast-path guarantee. Bulk/raw history edits
 must restore store counters and invalidate derived event indexes before reuse.
 
 ### Older session formats
+
+Opening a session of an older format to continue it writes a new file beside it,
+`<name>.kohakutr.v4`, and continues there. The old file stays as it was, so the
+two together need more disk space. Older KohakuTerrarium versions refuse to write
+a session that has a newer file. To go back to such a version, move the
+`.kohakutr.v4` file away: the old file holds the session as it was before.
 
 Some older writers recorded canonical messages with event, turn, and branch IDs
 without updating the session format marker. Migration preserves those event logs,
@@ -198,7 +204,7 @@ initialization scans when persisted counters are missing.
 
 On each turn KohakuTerrarium records:
 
-- **Conversation snapshots**: raw message dicts via msgpack. Preserves `tool_calls`, multimodal content, and metadata.
+- **Conversation snapshots**: raw message dicts via msgpack, in segments that branches share. Preserves `tool_calls`, multimodal content, and metadata.
 - **Event log**: one entry per chunk, tool call, sub-agent output, trigger fire, channel message, compact, interrupt, or error. This is the canonical history.
 - **Sub-agent conversations**: saved before the sub-agent is destroyed, so you can inspect what it did after the fact.
 - **Memory and channel messages**: per-agent and per-channel.

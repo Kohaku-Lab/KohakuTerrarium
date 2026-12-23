@@ -28,6 +28,7 @@ store/
 │   ├── lock.py          writer lock, table disposal helpers
 │   ├── open.py          open_owned_store        cancellation-safe off-loop open
 │   ├── tables.py        open_store_tables       native table open order
+│   ├── marker.py        the format a file says it has
 │   ├── table_policy.py  per-table cache and reader-pool sizing
 │   └── version.py       format detection and fail-closed writable admission
 ├── events/              the event log
@@ -58,7 +59,9 @@ store/
     ├── artifacts.py     session-local binary artifacts
     ├── rollup.py        denormalized per-turn summaries
     ├── resume_point.py  clean empty-tail continuation publication
-    └── snapshot.py      independent conversation checkpoints per branch lineage
+    ├── snapshot.py      independent conversation checkpoints per branch lineage
+    ├── segments.py      Segments                conversations cut into shared pieces
+    └── storage.py       ConversationTable       whole or segments, as the file has it
 ```
 
 ## Pseudo-class rules
@@ -110,8 +113,24 @@ name; a read-only open computes the same view and writes nothing.
 
 ## Conversation checkpoints
 
-`save_branch_snapshot` rewrites the agent's checkpoints and the latest
-conversation. A caller that passes `content_sequence(agent)` as `sequence` lets
+A file of format 4 keeps conversations in the table `messages`
+(`records/segments.py`). `c:<hash>` is a segment: 32 messages at fixed positions,
+fewer when they are large. `r:<agent>:<slot>` is one saved conversation: the
+segments it is made of, its unfinished end, and what a checkpoint records about
+it (path, watermark, compact counters). The row written last is the latest
+conversation, so it is not stored a second time. A save writes the segments that
+are new and one row, in one commit; it cuts only the groups of 32 that changed.
+Rows and segments no longer used are emptied in that commit. How often a segment
+is used is counted when the file is first written to and kept in memory.
+
+Formats 2 and 3 keep whole conversations: one per checkpoint in the state
+`<agent>:branch_snapshots`, and the latest in the table `conversation`.
+`store.conversation` is a `ConversationTable` that reads and writes whichever
+form the file has. Such a file is written on only while it cannot be converted,
+which is while it runs; `session/migrations/v4/` converts it at the next opening.
+
+`save_branch_snapshot` saves a checkpoint and makes it the latest conversation.
+A caller that passes `content_sequence(agent)` as `sequence` lets
 the store recognise a state it has already written: the messages, branch and
 compact counters are equal and nothing but hook timing was recorded for the
 agent since. Such a save updates only the small marks. The record of what was

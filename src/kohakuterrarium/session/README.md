@@ -28,7 +28,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `run_state.py`      | Crash-tolerant run records per process boot                                                                                  |
 | `job_reaper.py`     | Finds jobs a server restart killed                                                                                           |
 | `errors.py`         | Session-level exceptions                                                                                                     |
-| `migrations/`       | Format migrations                                                                                                            |
+| `migrations/`       | Format migrations: a new file beside the untouched source; `v4/` (from formats 2 and 3), `v1_to_v2`, `artifacts`             |
 
 ## Dependencies
 

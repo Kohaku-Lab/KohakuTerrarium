@@ -1,5 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.terrarium.session.record_copy`."""
 
+from contextlib import closing
+
 import pytest
 
 from kohakuterrarium.session.store import SessionStore
@@ -8,9 +10,12 @@ from kohakuterrarium.session.store.lifecycle.table_policy import (
     DEFAULT_TABLE_POLICY,
     TablePolicy,
 )
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.records.plugin_state import plugin_state_prefix
+from kohakuterrarium.session.store.records.snapshot import load_records
 from kohakuterrarium.terrarium.session.record_copy import RecordCopy
 from tests.helpers.event_copy import copy_events_into
+from tests.helpers.session_formats import store_whole
 
 
 @pytest.fixture
@@ -75,6 +80,43 @@ class TestAgentState:
         assert dst.load_conversation("a") == theirs
         assert save(dst, "own") == own
         assert dst.load_branch_snapshot("a", {1: 1})["messages"] == own
+
+    @pytest.mark.parametrize("whole", ["src", "dst"])
+    def test_conversations_change_to_the_form_of_the_file(self, tmp_path, whole):
+        paths = {n: tmp_path / f"{n}.kohakutr" for n in ("src", "dst")}
+        for path in paths.values():
+            with closing(SessionStore(path)) as store:
+                store.meta["format_version"] = FORMAT_VERSION
+        store_whole(paths[whole])
+        with (
+            closing(SessionStore(paths["src"])) as src,
+            closing(SessionStore(paths["dst"])) as dst,
+        ):
+            said = {}
+            for branch in (1, 2):
+                src.append_event("a", "text", {"content": "x"})
+                said[branch] = [{"role": "user", "content": f"branch {branch}"}] * 40
+                src.save_branch_snapshot(
+                    "a",
+                    said[branch],
+                    branch={
+                        "turn_index": 1,
+                        "branch_id": branch,
+                        "parent_branch_path": [],
+                    },
+                    watermark=src.max_event_id("a"),
+                )
+            dst.append_event("other", "text", {"content": "takes the first ids"})
+            _copy(src, dst, ["a"])
+            assert (dst.conversation.segments is None) == (whole == "dst")
+            assert (src.conversation.segments is None) == (whole == "src")
+            copied, original = load_records(dst, "a"), load_records(src, "a")
+            assert [r["messages"] for r in copied] == [said[1], said[2]]
+            assert [r["watermark"] for r in original] == [1, 2]
+            assert [r["watermark"] for r in copied] == [
+                event["event_id"] for event in dst.get_events("a")
+            ]
+            assert dst.load_conversation("a") == said[2]
 
     def test_plugin_state_of_a_departed_creature_fills_gaps(self, stores):
         src, dst = stores

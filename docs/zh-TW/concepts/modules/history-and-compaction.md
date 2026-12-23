@@ -56,7 +56,7 @@ agent 框架裡，這等於「控制器卡住，等待 50k token 被濃縮成 2k
 - `events`：append-only 事件日誌
 - `state`：記憶的筆記、計數器、每個 agent 的狀態
 - `channels`：訊息歷史
-- `conversation`：供快速 resume 使用的最新快照
+- `messages`：供快速 resume 使用的最新快照，切成共用的段
 - `subagents`：子代理的對話快照
 - `jobs`：工具 / 子代理執行紀錄
 - `fts`：事件的全文索引
