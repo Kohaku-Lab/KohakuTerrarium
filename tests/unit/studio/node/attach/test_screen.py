@@ -74,11 +74,19 @@ async def test_the_user_starts_sees_and_works_at_the_screen(engine, place, way):
         await stream.aclose()
 
 
-async def test_a_creature_whose_plugin_is_off_has_no_screen(engine):
-    engine.get_creature("alice").agent.plugins.enabled.clear()
-    async with node_under_test(engine, "local") as node:
-        with pytest.raises(Exception, match="has no computer"):
-            await open_stream(node)
+@pytest.mark.parametrize("way", WAYS)
+@pytest.mark.parametrize("why", ["plugin off", "no place chosen"])
+async def test_a_creature_without_a_computer_names_no_place(engine, place, way, why):
+    plugins = engine.get_creature("alice").agent.plugins
+    if why == "plugin off":
+        plugins.enabled.clear()
+    else:
+        plugins.get_plugin("computer").places = lambda: ()
+    async with node_under_test(engine, way) as node:
+        stream = await open_stream(node)
+        assert stream.setup == {"place": "", "places": []}
+        assert [frame async for frame in stream] == []
+    assert place.screens == []
 
 
 async def test_a_limited_account_has_no_screen(engine, place, monkeypatch):

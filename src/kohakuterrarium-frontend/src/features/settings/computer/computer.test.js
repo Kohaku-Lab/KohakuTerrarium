@@ -1,0 +1,171 @@
+import { flushPromises, mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+const api = vi.hoisted(() => ({ request: vi.fn() }))
+vi.mock("@/platform/api/api", () => ({ default: api }))
+vi.mock("@/features/cluster/NodeScope.vue", () => ({
+  default: {
+    props: ["modelValue"],
+    emits: ["update:modelValue"],
+    template: "<i data-test=node />",
+  },
+}))
+
+import "@/platform/i18n/settingsTexts"
+import ComputerSection from "./ComputerSection.vue"
+
+const place = (id, status, more = {}) => ({
+  id,
+  status,
+  chosen: false,
+  walled: true,
+  shared: false,
+  reason: "",
+  detail: "",
+  size_mb: null,
+  ...more,
+})
+
+let server
+let wrapper
+
+/** A server with these places, which remembers every call as "METHOD path". */
+function serve(known, desks = []) {
+  server = { places: [], network: true, project_folder: true, known, desks, calls: [], fail: null }
+  api.request.mockImplementation(async ({ method, url, params, data }) => {
+    const path = url.replace("/settings/computer", "")
+    server.calls.push([method, path, params.node, data])
+    if (server.fail && method !== "get") throw server.fail
+    if (path === "/desks") return { data: [...server.desks] }
+    if (method === "put") Object.assign(server, data)
+    if (method === "delete" && path.startsWith("/desks/")) server.desks.pop()
+    if (path.endsWith("/set-up")) server.known[1].status = "setting_up"
+    const chosen = server.known.map((one) => ({ ...one, chosen: server.places.includes(one.id) }))
+    return { data: { ...server, known: chosen } }
+  })
+}
+
+async function open() {
+  wrapper = mount(ComputerSection, {
+    global: {
+      stubs: {
+        ElSwitch: {
+          props: ["modelValue"],
+          emits: ["change"],
+          template:
+            "<input type=checkbox :checked=modelValue @change=\"$emit('change', !modelValue)\" />",
+        },
+        ElPopconfirm: {
+          emits: ["confirm"],
+          template:
+            "<span class=confirm @click=\"$emit('confirm')\"><slot name=reference /></span>",
+        },
+      },
+    },
+  })
+  await flushPromises()
+  const row = (id) => wrapper.find(`[data-place='${id}']`)
+  return { row, text: () => wrapper.text() }
+}
+
+const changes = () => server.calls.filter(([method]) => method !== "get")
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  setActivePinia(createPinia())
+})
+afterEach(() => {
+  wrapper.unmount()
+  vi.useRealTimers()
+})
+
+describe("ComputerSection", () => {
+  it("turns places on and off, the first one chosen staying first", async () => {
+    serve([place("linux.docker", "ready"), place("linux.wsl", "ready")])
+    const { row } = await open()
+    await row("linux.wsl").find("input").trigger("change")
+    await flushPromises()
+    await row("linux.docker").find("input").trigger("change")
+    await flushPromises()
+    expect(server.places).toEqual(["linux.wsl", "linux.docker"])
+    await row("linux.wsl").find("input").trigger("change")
+    await flushPromises()
+    expect(server.places).toEqual(["linux.docker"])
+    expect(row("linux.docker").find("input").element.checked).toBe(true)
+  })
+
+  it("setting up chooses the place, and is followed until it is ready", async () => {
+    const wsl = place("linux.wsl", "can_set_up", { reason: "system_missing", size_mb: 2500 })
+    serve([place("linux.docker", "not_here", { reason: "docker_missing" }), wsl])
+    const { row } = await open()
+    expect(row("linux.docker").text()).toContain("Docker is not installed")
+    expect(row("linux.docker").find("input").exists()).toBe(false)
+    expect(row("linux.wsl").text()).toContain("about 2.5 GB")
+    await row("linux.wsl").find("[data-action='set-up']").trigger("click")
+    await flushPromises()
+    expect(server.places).toEqual(["linux.wsl"])
+    expect(row("linux.wsl").text()).toContain("Being set up")
+    Object.assign(wsl, { status: "ready", reason: "" })
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(row("linux.wsl").text()).not.toContain("Being set up")
+    const asked = server.calls.length
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(server.calls.length).toBe(asked)
+  })
+
+  it("says why setting up failed and what an open place means", async () => {
+    const detail = "no space left on device"
+    serve([
+      place("linux.docker", "can_set_up", { reason: "image_missing", detail }),
+      place("linux.direct", "ready", { walled: false }),
+    ])
+    const { row } = await open()
+    expect(row("linux.docker").find("[data-row-status]").classes()).toContain("text-coral")
+    expect(row("linux.docker").text()).toContain(detail)
+    expect(row("linux.direct").text()).toContain("can reach your files")
+    expect(row("linux.direct").find("[data-action='clear']").exists()).toBe(false)
+  })
+
+  it("leaves out the places of other systems", async () => {
+    serve([
+      place("linux.docker", "ready"),
+      place("linux.wsl", "not_here", { reason: "not_windows" }),
+    ])
+    const { row } = await open()
+    expect(row("linux.wsl").exists()).toBe(false)
+  })
+
+  it("lists the desktops that are kept, whose session may be gone, and deletes one", async () => {
+    const desk = { place: "linux.docker", creature: "alice", running: false, size_bytes: 2_500_000 }
+    serve(
+      [place("linux.docker", "ready")],
+      [
+        { ...desk, id: "d1", session: "s1", about: "Draw a cat" },
+        { ...desk, id: "d2", session: "s2", about: "", running: true },
+      ],
+    )
+    const { text } = await open()
+    expect(text()).toContain("Draw a cat")
+    expect(text()).toContain("session s2")
+    await wrapper.find("[data-desk='d2'] .confirm").trigger("click")
+    await flushPromises()
+    expect(changes()).toEqual([["delete", "/desks/linux.docker/d2", undefined, undefined]])
+    expect(wrapper.find("[data-desk='d2']").exists()).toBe(false)
+  })
+
+  it("asks the machine that is picked, and keeps what is shown when a change fails", async () => {
+    serve([place("linux.docker", "ready")])
+    const { row, text } = await open()
+    wrapper.findComponent("[data-test='node']").vm.$emit("update:modelValue", "w1")
+    await flushPromises()
+    server.fail = Object.assign(new Error("x"), {
+      response: { data: { detail: "the machine is away" } },
+    })
+    await row("linux.docker").find("input").trigger("change")
+    await flushPromises()
+    expect(changes().at(-1)).toEqual(["put", "", "w1", { places: ["linux.docker"] }])
+    expect(text()).toContain("the machine is away")
+    expect(row("linux.docker").find("input").element.checked).toBe(false)
+  })
+})

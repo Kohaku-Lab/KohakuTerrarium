@@ -33,9 +33,6 @@ SYSTEM_MB = 2500
 SIZE_S = 120.0
 STOP_S = 30.0
 SAID_CHARS = 400
-NOT_INSTALLED = (
-    "WSL is installed first: Windows asks for an administrator and may need a restart"
-)
 RESTART = (
     "WSL is installed, but does not run yet. Restart Windows, then set this place up "
     "again"
@@ -101,8 +98,7 @@ class WslPlace:
         if await self.distribution.ready():
             return PlaceState(READY)
         if not await _wsl_works():
-            detail = work.fault or NOT_INSTALLED
-            return PlaceState(CAN_SET_UP, "wsl_not_installed", detail, SYSTEM_MB)
+            return PlaceState(CAN_SET_UP, "wsl_not_installed", work.fault, SYSTEM_MB)
         return PlaceState(CAN_SET_UP, "system_missing", work.fault, SYSTEM_MB)
 
     async def set_up(self, report: Report) -> None:

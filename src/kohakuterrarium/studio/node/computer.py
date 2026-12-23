@@ -8,9 +8,13 @@ from typing import Any
 from kohakuterrarium.computer.desks import kept_desks, used_places
 from kohakuterrarium.computer.errors import ComputerError
 from kohakuterrarium.computer.places.known import known_places
-from kohakuterrarium.computer.places.protocol import Place
+from kohakuterrarium.computer.places.protocol import DeskInfo, Place
 from kohakuterrarium.computer.settings import load_settings, save_settings
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.studio.node.sessions.deleting import files_of
+from kohakuterrarium.studio.persistence.session_index.reconcile import (
+    read_entry_from_disk,
+)
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.utils.logging import get_logger
 
@@ -67,14 +71,27 @@ async def clear(service: Any, *, place: str) -> dict[str, Any]:
 
 @node_op("computer.desks")
 async def desks(service: Any) -> list[dict[str, Any]]:
-    """The desks that are kept, with their sizes; this may take some seconds."""
-    return [asdict(desk) for desk in await kept_desks(used_places())]
+    """The desks that are kept, with their sizes; this may take some seconds.
+
+    ``about`` is how the session began, empty for one that is not saved here.
+    """
+    found = await kept_desks(used_places())
+    about = await asyncio.to_thread(_beginnings, service.engine, found)
+    return [asdict(desk) | {"about": about[desk.session]} for desk in found]
 
 
 @node_op("computer.delete_desk")
 async def delete_desk(service: Any, *, place: str, desk: str) -> None:
     """Delete a desk with everything in it."""
     await _known(place).remove(desk)
+
+
+def _beginnings(engine: Any, found: list[DeskInfo]) -> dict[str, str]:
+    about = {}
+    for session in {desk.session for desk in found}:
+        entries = map(read_entry_from_disk, sorted(files_of(engine, [session])))
+        about[session] = next((one.preview for one in entries if one), "")
+    return about
 
 
 def _known(place: str) -> Place:

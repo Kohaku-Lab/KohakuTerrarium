@@ -37,7 +37,7 @@ async def delete_saved(
             files.add(Path(store.path))
         if has_session(engine, session_id):
             await stop_session(service, session_id=session_id, end_conversation=True)
-    files |= await asyncio.to_thread(_files_of, engine, session_ids)
+    files |= await asyncio.to_thread(files_of, engine, session_ids)
     if artifacts:
         await delete_desks_of(session_ids)
     return {"files": await asyncio.to_thread(_delete, files, artifacts)}
@@ -49,7 +49,7 @@ async def saved_files(service: Any, *, session_ids: Sequence[str]) -> dict[str, 
     how many desktops."""
 
     def count() -> dict[str, int]:
-        paths = _files_of(service.engine, session_ids)
+        paths = files_of(service.engine, session_ids)
         counts = [count_files(folder) for folder in {*map(artifacts_folder, paths)}]
         return {
             "files": sum(count for count, _size in counts),
@@ -62,7 +62,7 @@ async def saved_files(service: Any, *, session_ids: Sequence[str]) -> dict[str, 
     return counts | {"desks": len(desks)}
 
 
-def _files_of(engine: Any, session_ids: Sequence[str]) -> set[Path]:
+def files_of(engine: Any, session_ids: Sequence[str]) -> set[Path]:
     """The files of sessions made here, and the copies sent here to be resumed."""
     wanted = set(session_ids)
     found = {path for one in wanted if (path := engine._ended_session(one))}
@@ -98,4 +98,4 @@ def _delete(files: set[Path], artifacts: bool) -> int:
     return deleted
 
 
-__all__ = ["delete_saved", "saved_files"]
+__all__ = ["delete_saved", "files_of", "saved_files"]

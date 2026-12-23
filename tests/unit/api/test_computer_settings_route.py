@@ -91,6 +91,7 @@ async def test_kept_desks_are_listed_and_deleted(place, http, monkeypatch):
         "alice",
         2_500_000,
     )
+    assert desk["about"] == ""
     url = f"{URL}/desks/{place.id}/{desk['id']}"
     remove = place.remove
 
