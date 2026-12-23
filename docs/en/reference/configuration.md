@@ -508,8 +508,9 @@ subagents:
 ```
 
 The inspection presets `explore`, `critic`, and `fork` use only `read`, `glob`,
-`grep`, and `tree`, with `turn_budget: [8, 12]`, `tool_call_budget: [24, 40]`,
-`max_turns: 14`, `timeout: 600`, and no automatic compaction. `fork` is registered
+`grep`, and `tree`. `turn_budget: [12, 0]` and `tool_call_budget: [40, 0]` ask them to
+finish and never stop them; they have no `max_turns`, no `timeout`, and no automatic
+compaction. `fork` is registered
 without an explicit entry unless `fork_enabled: false`; it captures the parent's
 effective context and defaults to `model: inherit` with an isolated provider.
 `explore` and `critic` still start with fresh task contexts. Service presets
