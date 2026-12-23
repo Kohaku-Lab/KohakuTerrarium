@@ -49,16 +49,20 @@ export function useSetupFlow({ again = false } = {}) {
     }
   }
 
+  let searches = 0
+  /** Of two searches, such as before and after a change of language, the later one counts. */
   async function search() {
+    const mine = ++searches
+    const counts = () => !gone && mine === searches
     searching.value = true
     error.value = ""
     try {
       const found = await setupAPI.detect()
-      if (!gone) keepView(found)
+      if (counts()) keepView(found)
     } catch (err) {
-      error.value = errorOf(err)
+      if (counts()) error.value = errorOf(err)
     } finally {
-      searching.value = false
+      if (counts()) searching.value = false
     }
   }
 

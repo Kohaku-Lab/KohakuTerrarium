@@ -35,6 +35,7 @@ vi.mock("../sessions", () => ({
 import SetupScreen from "./SetupScreen.vue"
 import { setup } from "../state"
 import { useClusterStore } from "@/stores/cluster"
+import { useLocaleStore } from "@/stores/locale"
 
 const at = (screen, name) => screen.find(`[data-test="${name}"]`)
 const done = { type: "done", model: "m/x", creature: "", text: said("Connected to x") }
@@ -170,6 +171,21 @@ describe("SetupScreen", () => {
     expect(wire.requests[1].same_computer).toBe(false)
     await type(screen, "code", "abc")
     expect(api.code).toHaveBeenCalledWith("a1", "abc")
+  })
+
+  it("keeps the search of the present language when an earlier one ends after it", async () => {
+    const answers = []
+    const screen = await open()
+    api.detect.mockImplementation(() => new Promise((resolve) => answers.push(resolve)))
+    for (const lang of ["ja", "de"]) {
+      useLocaleStore().locale = lang
+      await flushPromises()
+    }
+    expect(answers).toHaveLength(2)
+    answers[1](ownerView({ other: [source("key", { title: said("Schlüssel") })] }))
+    answers[0](ownerView({ other: [source("key", { title: said("キー") })] }))
+    await flushPromises()
+    expect(at(screen, "setup-source-key").text()).toContain("Schlüssel")
   })
 
   it("does not offer a login that needs the user outside KT first", async () => {
