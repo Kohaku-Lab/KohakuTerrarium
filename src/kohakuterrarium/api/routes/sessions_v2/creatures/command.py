@@ -46,7 +46,7 @@ async def execute_creature_command(
     try:
         tokens = body.command.strip().lstrip("/").lower().split(maxsplit=1)
         if tokens and tokens[0] in {"edit", "regen", "regenerate", "retry"}:
-            require_chat_workspace(service, resolved)
+            await require_chat_workspace(service, resolved)
         return await service.execute_command(
             resolved,
             body.command,

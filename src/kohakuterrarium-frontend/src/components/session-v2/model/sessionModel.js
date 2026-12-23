@@ -79,12 +79,27 @@ export function isGuestTab(instance, key, rootName = null) {
   return (instance?.creatures || []).some((c) => c.guest && tabKeyFor(c.name, rootName) === key)
 }
 
+/**
+ * Whether only the number of the session's creatures is known so far: the list
+ * of sessions carries no names, channels or states, a session's details do.
+ */
+export function rosterPending(instance) {
+  return !instance?.creatures?.length && (instance?.creature_count || 0) > 0
+}
+
 export function isPrivileged(c) {
   return !!(c?.is_privileged || c?.is_root)
 }
 
-/** "running" or "stopped" from a mapped instance creature. */
+/** The session as shown while its machine is away: it and its creatures are "away". */
+export function awayInstance(instance) {
+  const creatures = (instance?.creatures || []).map((c) => ({ ...c, status: "away" }))
+  return { ...instance, status: "away", creatures }
+}
+
+/** "running", "stopped" or, while its machine is, "away", from a mapped instance creature. */
 export function creatureStatus(c) {
+  if (c?.status === "away") return "away"
   return c?.running === false || c?.status === "stopped" ? "stopped" : "running"
 }
 
@@ -104,9 +119,9 @@ export function isSessionBusy(chat) {
   )
 }
 
-/** "stopped", "processing" or "idle", for the mark of a creature or session with this status. */
+/** "stopped", "away", "processing" or "idle", for the mark of a creature or session with this status. */
 export function creatureState(status, busy) {
-  if (status === "stopped") return "stopped"
+  if (status === "stopped" || status === "away") return status
   return busy ? "processing" : "idle"
 }
 

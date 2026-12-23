@@ -1,16 +1,14 @@
 """Unit tests for the easier attach helpers — policies, log parsing,
-observer, trace.
+trace.
 """
 
 import asyncio
 import os
 from types import SimpleNamespace
 
-import pytest
 
 from kohakuterrarium.studio.attach import (
     log as log_mod,
-    observer as observer_mod,
     policies as policies_mod,
     trace as trace_mod,
 )
@@ -225,47 +223,3 @@ class TestTraceHelpers:
         # Should silently drop, not raise.
         trace_mod._enqueue_or_drop(q, {"second": True})
         assert q.qsize() == 1
-
-
-# ── observer.stream_session_channels ────────────────────────
-
-
-class TestObserverStreams:
-    async def test_unknown_session_raises(self):
-        t = await TestTerrariumBuilder().build()
-        svc = LocalTerrariumService(t)
-        try:
-
-            async def _consume():
-                async for _ in observer_mod.stream_session_channels(svc, "ghost"):
-                    pass
-
-            with pytest.raises(KeyError):
-                await _consume()
-        finally:
-            await t.shutdown()
-
-    async def test_no_channels_stream_ends(self):
-        # Session with no channels and an empty registry → the iterator
-        # subscribes nothing and immediately exits via running_check.
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        svc = LocalTerrariumService(t)
-        try:
-            gid = t.get_creature("alice").graph_id
-            # Subscribe and immediately tear down by removing the env.
-            collected = []
-
-            async def collect():
-                async for ev in observer_mod.stream_session_channels(svc, gid):
-                    collected.append(ev)
-
-            task = asyncio.create_task(collect())
-            await asyncio.sleep(0.05)
-            # Remove the env so running_check goes False.
-            t._environments.pop(gid, None)
-            try:
-                await asyncio.wait_for(task, timeout=3.0)
-            except asyncio.TimeoutError:
-                task.cancel()
-        finally:
-            await t.shutdown()

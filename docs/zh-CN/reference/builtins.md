@@ -164,7 +164,8 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
  **`memory`**：Creature 的记忆：有名字的笔记，旧消息被摘要之后一字不差地回来。除非配置写 `memory: false`，每个 Creature 都有。`scratchpad` 是它的旧名；列出 `scratchpad` 的配置会得到旧的工具（`action` 为 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份笔记。
 
-- 参数：`action`（`write` | `edit` | `read` | `delete`）、`name`、`content`、`old`（`edit` 用：要被替换的文本）。
+- 参数：`action`（`write` | `edit` | `read` | `delete`）、`name`、`content`、`old`（`edit` 用：要被替换的文本）、`where`（`session` | `kept`）。
+- 保留（`kept`）的笔记在以后的会话也有；是哪些由配置的 `memory.folder` 决定。不写 `where` 时两处都找，新的笔记属于会话。
 - 已知格式的密钥在保存笔记时会被遮住。
 
  **`search_history`**：搜索本会话之前说过、做过的事。每个命中都附带前后的事件；工具事件各占一行。`search_memory` 是它的旧名，在配置和调用中仍然有效。
@@ -272,8 +273,8 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 | `explore` | `glob`, `grep`, `read`, `tree` | 范围有限的工作区查询，附上证据。 |
 | `critic` | `read`, `glob`, `grep`, `tree` | 范围有限的独立审查；不修改，也不跑测试套件。 |
 | `fork` | `read`, `glob`, `grep`, `tree` | 带着父代理上下文快照的小型支线任务，默认启用。不能写入、不能用 shell、不能协调图，也不能再往下委派。 |
-| `memory_read` | 在 memory 目录上使用 `tree`、`read`、`grep` | 从 agent 记忆中回想内容。 |
-| `memory_write` | `tree`, `read`, `write` | 将发现持久化到记忆中。 |
+| `memory_read` | 在 memory 目录上使用 `tree`、`read`、`grep` | 从记忆文件夹（`memory.path`）的文件里找出事实。 |
+| `memory_write` | `tree`, `read`, `write` | 把事实写进那些文件。 |
 | `summarize` | （无工具） | 为交接或重置压缩对话。 |
 
 ---

@@ -1,9 +1,10 @@
 """Unit tests for the persistence fork + history routes."""
 
 import threading
-import types
 from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
@@ -13,7 +14,12 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence import fork as fork_mod
 from kohakuterrarium.api.routes.persistence import history as history_mod
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.node.sessions import reading
 from kohakuterrarium.studio.persistence import fork as fork_handler_mod
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+from tests.helpers.node_link import node_under_test
 
 
 def _app(router) -> FastAPI:
@@ -22,34 +28,18 @@ def _app(router) -> FastAPI:
     return app
 
 
-class _FakeAgent:
-    def __init__(self, job_ids):
-        self._direct_job_meta = {jid: {} for jid in job_ids}
+def _live(store) -> LocalTerrariumService:
+    """An engine whose graph ``graph_live1`` writes to ``store``."""
+    engine = Terrarium()
+    engine._session_stores = {"graph_live1": store}
+    return LocalTerrariumService(engine)
 
 
-class _FakeCreature:
-    def __init__(self, agent):
-        self.agent = agent
-
-
-class _FakeGraph:
-    def __init__(self, creature_ids):
-        self.creature_ids = list(creature_ids)
-
-
-class _FakeEngine:
-    """Minimal host engine: not a ``TerrariumService`` Protocol instance,
-    so ``host_engine_or_none`` treats it as the engine directly."""
-
-    def __init__(self, graph, creatures):
-        self._graph = graph
-        self._creatures = creatures
-
-    def get_graph(self, session_name):
-        return self._graph
-
-    def get_creature(self, creature_id):
-        return self._creatures[creature_id]
+def _store(path) -> SessionStore:
+    store = SessionStore(str(path))
+    store.init_meta("alice", "agent", "/p", "/w", ["alice"])
+    store.checkpoint()
+    return store
 
 
 # ── fork ────────────────────────────────────────────────────────
@@ -102,8 +92,6 @@ class TestForkRoute:
         store.init_meta("alice", "agent", "/p", "/w", ["alice"])
         store.append_event("alice", "user_message", {"content": "hi"})
         store.checkpoint()
-        engine = _FakeEngine(graph=_FakeGraph([]), creatures={})
-        engine._session_stores = {"graph_live1": store}
 
         def _bomb(*a, **k):
             raise AssertionError("live fork must not open the source session file")
@@ -112,7 +100,7 @@ class TestForkRoute:
         monkeypatch.setattr(fork_handler_mod, "SessionStore", _bomb)
 
         app = _app(fork_mod.router)
-        app.dependency_overrides[get_service] = lambda: engine
+        app.dependency_overrides[get_service] = lambda: _live(store)
         client = TestClient(app)
         try:
             resp = client.post(
@@ -134,8 +122,6 @@ class TestForkRoute:
         store.init_meta("alice", "agent", "/p", "/w", ["alice"])
         store.append_event("alice", "user_message", {"content": "hi"})
         store.checkpoint()
-        engine = _FakeEngine(graph=_FakeGraph([]), creatures={})
-        engine._session_stores = {"graph_live1": store}
 
         real_find = fork_handler_mod.find_fork_point
 
@@ -151,7 +137,7 @@ class TestForkRoute:
         monkeypatch.setattr(fork_handler_mod, "find_fork_point", record_find)
 
         app = _app(fork_mod.router)
-        app.dependency_overrides[get_service] = lambda: engine
+        app.dependency_overrides[get_service] = lambda: _live(store)
         try:
             transport = ASGITransport(app=app)
             async with AsyncClient(
@@ -179,7 +165,6 @@ class TestHistoryRoutes:
             scanned.append("payload")
             return {"events": ["x"] * 10_000}
 
-        monkeypatch.setattr(history_mod, "live_store_entry", lambda *_a, **_k: None)
         monkeypatch.setattr(
             folders_mod,
             "resolve_session_path",
@@ -199,21 +184,18 @@ class TestHistoryRoutes:
             scanned.append("from_store")
             return {"events": ["x"] * 10_000}
 
-        fake_store = types.SimpleNamespace(_path="/x/live.kohakutr")
-        monkeypatch.setattr(
-            history_mod, "live_store_entry", lambda *_a, **_k: ("live_g", fake_store)
-        )
-        monkeypatch.setattr(history_mod, "history_page_from_store", fake_from_store)
-        engine = _FakeEngine(graph=_FakeGraph(["root"]), creatures={})
+        store = SimpleNamespace(_path="/x/live.kohakutr")
+        monkeypatch.setattr(reading, "history_page_from_store", fake_from_store)
         app = _app(history_mod.router)
-        app.dependency_overrides[get_service] = lambda: engine
-        resp = TestClient(app).get("/api/live_g/history/root", params={"paged": False})
+        app.dependency_overrides[get_service] = lambda: _live(store)
+        resp = TestClient(app).get(
+            "/api/graph_live1/history/root", params={"paged": False}
+        )
         assert resp.status_code == 400
         assert "paged" in resp.json()["detail"]
         assert scanned == []
 
     def test_zero_limit_is_rejected_as_unbounded(self, monkeypatch):
-        monkeypatch.setattr(history_mod, "live_store_entry", lambda *_a, **_k: None)
         monkeypatch.setattr(
             folders_mod,
             "resolve_session_path",
@@ -237,18 +219,14 @@ class TestHistoryRoutes:
             scanned.append("page")
             return {"events": []}
 
-        fake_store = types.SimpleNamespace(_path="/x/live.kohakutr")
-        monkeypatch.setattr(
-            history_mod, "live_store_entry", lambda *_a, **_k: ("live_g", fake_store)
-        )
-        monkeypatch.setattr(history_mod, "history_page_from_store", full_scan)
-        engine = _FakeEngine(graph=_FakeGraph(["root"]), creatures={})
+        store = SimpleNamespace(_path="/x/live.kohakutr")
+        monkeypatch.setattr(reading, "history_page_from_store", full_scan)
         app = _app(history_mod.router)
-        app.dependency_overrides[get_service] = lambda: engine
+        app.dependency_overrides[get_service] = lambda: _live(store)
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
             resp = await client.get(
-                "/api/live_g/history/root", params={"paged": "false"}
+                "/api/graph_live1/history/root", params={"paged": "false"}
             )
         assert resp.status_code == 400
         assert scanned == []
@@ -267,19 +245,15 @@ class TestHistoryRoutes:
         store = SessionStore(str(store_path))
         store.init_meta("alice", "agent", "/p", "/w", ["alice"])
         store.checkpoint()
-        monkeypatch.setattr(history_mod, "history_page_from_store", record_page)
-        monkeypatch.setattr(
-            history_mod, "live_store_entry", lambda *_a, **_k: ("live_g", store)
-        )
-        engine = _FakeEngine(graph=_FakeGraph(["alice"]), creatures={})
+        monkeypatch.setattr(reading, "history_page_from_store", record_page)
         app = _app(history_mod.router)
-        app.dependency_overrides[get_service] = lambda: engine
+        app.dependency_overrides[get_service] = lambda: _live(store)
         try:
             transport = ASGITransport(app=app)
             async with AsyncClient(
                 transport=transport, base_url="http://test"
             ) as client:
-                resp = await client.get("/api/live_g/history/alice")
+                resp = await client.get("/api/graph_live1/history/alice")
             assert resp.status_code == 200, resp.text
             assert worker_threads
             assert loop_thread not in worker_threads
@@ -300,20 +274,16 @@ class TestHistoryRoutes:
         store = SessionStore(str(store_path))
         store.init_meta("alice", "agent", "/p", "/w", ["alice"])
         store.checkpoint()
-        monkeypatch.setattr(history_mod, "history_detail", record_detail)
-        monkeypatch.setattr(
-            history_mod, "live_store_entry", lambda *_a, **_k: ("live_g", store)
-        )
-        engine = _FakeEngine(graph=_FakeGraph(["alice"]), creatures={})
+        monkeypatch.setattr(reading, "history_detail", record_detail)
         app = _app(history_mod.router)
-        app.dependency_overrides[get_service] = lambda: engine
+        app.dependency_overrides[get_service] = lambda: _live(store)
         try:
             transport = ASGITransport(app=app)
             async with AsyncClient(
                 transport=transport, base_url="http://test"
             ) as client:
                 resp = await client.get(
-                    "/api/live_g/history/alice/detail",
+                    "/api/graph_live1/history/alice/detail",
                     params={"stream": "events", "ref": "r", "history_id": "h1"},
                 )
             assert resp.status_code == 200, resp.text
@@ -336,19 +306,15 @@ class TestHistoryRoutes:
         store = SessionStore(str(store_path))
         store.init_meta("alice", "agent", "/p", "/w", ["alice"])
         store.checkpoint()
-        monkeypatch.setattr(history_mod, "history_index_from_store", record_index)
-        monkeypatch.setattr(
-            history_mod, "live_store_entry", lambda *_a, **_k: ("live_g", store)
-        )
-        engine = _FakeEngine(graph=_FakeGraph(["alice"]), creatures={})
+        monkeypatch.setattr(reading, "history_index_from_store", record_index)
         app = _app(history_mod.router)
-        app.dependency_overrides[get_service] = lambda: engine
+        app.dependency_overrides[get_service] = lambda: _live(store)
         try:
             transport = ASGITransport(app=app)
             async with AsyncClient(
                 transport=transport, base_url="http://test"
             ) as client:
-                resp = await client.get("/api/live_g/history")
+                resp = await client.get("/api/graph_live1/history")
             assert resp.status_code == 200, resp.text
             assert worker_threads
             assert loop_thread not in worker_threads
@@ -437,7 +403,6 @@ class TestHistoryRoutes:
         assert resp.json()["target"] == "a:b"
 
     def test_saved_target_page_does_not_thread_live_job_ids(self, monkeypatch):
-        monkeypatch.setattr(history_mod, "live_store_entry", lambda svc, n: None)
         monkeypatch.setattr(
             folders_mod,
             "resolve_session_path",
@@ -455,39 +420,32 @@ class TestHistoryRoutes:
         assert resp.status_code == 200
         assert "live_job_ids" not in captured["kwargs"]
 
-    def test_live_target_threads_running_job_ids(self, monkeypatch):
-        # A live-resolved session gathers the still-running job ids from
-        # the host engine's live agents and threads them into the paged
-        # payload so an in-flight sub-agent isn't synthesised as interrupted.
-        fake_store = types.SimpleNamespace(_path="/x/live.kohakutr", _closed=False)
-
-        async def _run(fn, *args, **kwargs):
-            return fn(*args, **kwargs)
-
-        fake_store.run = _run
-        monkeypatch.setattr(
-            history_mod, "live_store_entry", lambda svc, n: ("live_g", fake_store)
-        )
-        engine = _FakeEngine(
-            graph=_FakeGraph(["root"]),
-            creatures={"root": _FakeCreature(_FakeAgent(["job_abc"]))},
-        )
+    @pytest.mark.parametrize("way", ("local", "linked"))
+    async def test_a_page_of_a_running_session_knows_its_running_jobs(
+        self, monkeypatch, tmp_path, way
+    ):
+        """A sub-agent still at work is not shown as interrupted."""
+        engine = await TestTerrariumBuilder().with_creature("root").build()
+        root = engine.get_creature("root")
+        root.agent._direct_job_meta = {"job_abc": {}}
+        store = _store(tmp_path / "live.kohakutr")
+        engine._session_stores = {root.graph_id: store}
         captured = {}
 
         def fake_page(store, **kwargs):
-            captured["store"] = store
-            captured["session_name"] = kwargs.get("session_name")
-            captured["live"] = kwargs.get("live_job_ids")
-            return {"target": kwargs.get("target"), "events": []}
+            captured.update(kwargs, path=store.path)
+            return {"target": kwargs["target"], "events": []}
 
-        monkeypatch.setattr(history_mod, "history_page_from_store", fake_page)
-        app = _app(history_mod.router)
-        app.dependency_overrides[get_service] = lambda: engine
-        resp = TestClient(app).get("/api/live_g/history/root")
-        assert resp.status_code == 200
-        assert captured["live"] == {"job_abc"}
-        assert captured["store"] is fake_store
-        assert captured["session_name"] == "live"
+        monkeypatch.setattr(reading, "history_page_from_store", fake_page)
+        async with node_under_test(engine, way) as node:
+            page = await node.service.node_call(
+                "sessions.history_page",
+                {"name": root.graph_id, "target": "root", "limit": 5},
+            )
+        assert page == {"target": "root", "events": []}
+        assert captured["live_job_ids"] == {"job_abc"}
+        assert captured["path"] == store.path
+        assert (captured["session_name"], captured["limit"]) == ("live", 5)
 
     def test_live_history_never_reopens_the_store_file(self, monkeypatch, tmp_path):
         # THE CI bug (POSIX): a second SessionStore open of the live,
@@ -499,8 +457,6 @@ class TestHistoryRoutes:
         store = SessionStore(str(store_path))
         store.init_meta("alice", "agent", "/p", "/w", ["alice"])
         store.checkpoint()
-        engine = _FakeEngine(graph=_FakeGraph([]), creatures={})
-        engine._session_stores = {"graph_live1": store}
 
         def _bomb(*a, **k):
             raise AssertionError("live history must not open the session file")
@@ -510,7 +466,7 @@ class TestHistoryRoutes:
         monkeypatch.setattr(history_mod, "_saved_history_page", _bomb)
 
         app = _app(history_mod.router)
-        app.dependency_overrides[get_service] = lambda: engine
+        app.dependency_overrides[get_service] = lambda: _live(store)
         client = TestClient(app)
         try:
             for name in ("graph_live1", "alice_3f2a9c11"):

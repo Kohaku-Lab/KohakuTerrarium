@@ -8,7 +8,7 @@ from kohakuterrarium.builtins.kt_ui.expr import ExprError, evaluate
 from kohakuterrarium.builtins.kt_ui.salvage import LEFT_OUT
 from kohakuterrarium.builtins.ktui.ui.mount import REPEATED, mount, mount_children
 from kohakuterrarium.builtins.ktui.ui.slot import Slot
-from kohakuterrarium.builtins.ktui.ui.values import flag, number, rich, text
+from kohakuterrarium.builtins.ktui.ui.values import day, flag, number, rich, text
 
 MAX_EACH = 50
 # kinds that take one row, so entries of them need no gap
@@ -77,6 +77,8 @@ def _tabs(parent: Slot, node: dict, scope: dict) -> None:
 def _accordion(parent: Slot, node: dict, scope: dict) -> None:
     ui = parent.ui
     title = text(node.get("title"), scope)
+    if node.get("date"):
+        title = f"{title} · {day(node['date'], scope)}"
     box = parent.add(Stack(gap=0))
     if ui is not None and ui.line and ui.over:
         box.add(Text(title, tone="muted"))

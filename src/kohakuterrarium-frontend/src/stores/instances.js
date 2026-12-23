@@ -1,3 +1,4 @@
+import { useClusterStore } from "@/stores/cluster"
 import { useTabsStore } from "@/stores/tabs"
 import { useSessionRenameStore } from "@/stores/sessionRename"
 import { getRuntimeScope } from "@/stores/runtimeScope"
@@ -68,7 +69,11 @@ export const useInstancesStore = defineStore("instances", {
       let task
       task = (async () => {
         try {
-          const sessions = await sessionAPI.listActive()
+          const sessions = await sessionAPI.listActive({
+            onSilent: (nodeIds) => {
+              if (scope === this._syncHostScope()) useClusterStore().setSilent(nodeIds)
+            },
+          })
           if (
             scope !== this._syncHostScope() ||
             seq !== this._fetchSeq ||

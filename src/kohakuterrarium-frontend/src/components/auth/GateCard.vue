@@ -9,6 +9,7 @@
 
       <div class="kt-v2-float kt-v2-edge rounded-2xl border p-5">
         <TokenField v-if="kind === 'token'" :label="t('hosts.token.label')" :hint="t('hosts.token.where')" :command="TOKEN_COMMAND" :action="t('hosts.token.open')" :test="tryToken" test-id="gate-token" />
+        <PageCode v-else-if="kind === 'page'" :url="hosts.loginHost.url" @allowed="allowed" />
         <LoginPane v-else-if="kind === 'login'" />
         <div v-else class="flex flex-col gap-4">
           <p :class="HINT">{{ hostProblem({ status: kind }) }}</p>
@@ -29,6 +30,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import LoginPane from "@/components/auth/LoginPane.vue"
 import { HINT, LINK, PRIMARY, TOKEN_COMMAND } from "@/components/hosts/fields/styles"
+import PageCode from "@/components/hosts/fields/PageCode.vue"
 import TokenField from "@/components/hosts/fields/TokenField.vue"
 import { useHostWords } from "@/components/hosts/hostWords"
 import { useAuthStore } from "@/stores/auth"
@@ -37,7 +39,7 @@ import { shownAddress } from "@/utils/hosts/address"
 import { useI18n } from "@/utils/i18n"
 
 /** The one question between the page and its server. It goes away when the server says yes. */
-const ICONS = { token: "i-carbon-password", login: "i-carbon-user-avatar", unreachable: "i-carbon-cloud-offline" }
+const ICONS = { page: "i-carbon-connect", token: "i-carbon-password", login: "i-carbon-user-avatar", unreachable: "i-carbon-cloud-offline" }
 const RETRY_MS = 5000
 
 const { t } = useI18n()
@@ -57,6 +59,10 @@ const address = computed(() => shownAddress(hosts.loginHost.url))
 
 const tryToken = async (token) => hostProblem(await auth.submitHostToken(token))
 
+function allowed(pageKey) {
+  hosts.updateHost(hosts.activeHostId, { pageKey })
+  auth.check()
+}
 async function again() {
   asking.value = true
   await auth.check()

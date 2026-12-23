@@ -680,7 +680,7 @@ name: reviewer
 session_key: shared-workspace
 ```
 
-Both creatures now share `Scratchpad` and `ChannelRegistry`. Useful when multiple creatures run in the same process without a terrarium.
+Both creatures now share one memory and one set of channels. Useful when multiple creatures run in the same process without a terrarium.
 
 ## How do I configure the history search and its embeddings?
 

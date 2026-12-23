@@ -7,7 +7,13 @@ neighboring session modules.
 
 import os
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Any
+
+
+def now_iso() -> str:
+    """UTC ISO-8601 timestamp, the format of ``created_at``."""
+    return datetime.now(timezone.utc).isoformat()
 
 
 @dataclass

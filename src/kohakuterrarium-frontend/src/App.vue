@@ -16,6 +16,7 @@
     <DesktopFirstRun v-if="desktop" />
     <DesktopBackendBanner />
     <UpdateBar />
+    <UpdateProgress />
     <DeepLinkInstallDialog />
     <ToastCenter />
     <HostsSheet v-if="hostPickerOpen" @close="hostPickerOpen = false" />
@@ -34,6 +35,7 @@ import CommandPalette from "@/components/chrome/CommandPalette.vue"
 import DesktopBackendBanner from "@/components/chrome/DesktopBackendBanner.vue"
 import ShortcutHelp from "@/components/chrome/ShortcutHelp.vue"
 import UpdateBar from "@/components/chrome/update/UpdateBar.vue"
+import UpdateProgress from "@/components/chrome/update/UpdateProgress.vue"
 import ToastCenter from "@/components/chrome/ToastCenter.vue"
 import DeepLinkInstallDialog from "@/components/shell/DeepLinkInstallDialog.vue"
 import DesktopOpenHost from "@/components/shell/DesktopOpenHost.vue"
@@ -158,12 +160,16 @@ if (typeof window !== "undefined") {
   // dead end.
   const uninstallExternalLinkGuard = installExternalLinkGuard()
   const uninstallDeepLinks = installDeepLinks()
-  // Auto-open when an Android ``ktconnect://`` deep-link is
-  // queued — the sheet's own watcher will consume + apply the URI.
+  // Opens for a ``ktconnect://`` link of the Android app or of the page's own
+  // address; the sheet's own watcher takes the link.
   const { pendingUri } = useConnectIntent()
-  watch(pendingUri, (uri) => {
-    if (uri) hostPickerOpen.value = true
-  })
+  watch(
+    pendingUri,
+    (uri) => {
+      if (uri) hostPickerOpen.value = true
+    },
+    { immediate: true },
+  )
   onBeforeUnmount(() => {
     window.removeEventListener("kt-open-host-picker", openHostPicker)
     window.removeEventListener("kt:open-saved-session-history", openSavedSessionHistory)

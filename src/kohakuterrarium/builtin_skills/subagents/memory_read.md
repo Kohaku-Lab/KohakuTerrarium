@@ -1,13 +1,13 @@
 ---
 name: memory_read
-description: 'Search session memory and report what it found. Dispatch it to recall earlier notes and decisions. Not for searching files - use grep.'
+description: 'Find what the agent wrote down in its memory folder. Dispatch it to recall facts from earlier sessions. Not for searching files - use grep.'
 category: subagent
 tags: [memory]
 ---
 
 # memory_read
 
-Searches recorded session memory for information relevant to a question.
+Searches the files in the agent's memory folder for what answers a question.
 
 ## Task shape
 
@@ -19,4 +19,4 @@ Relevant recalled passages, or an explicit statement that nothing matched.
 
 ## Limits
 
-- Reads only what was recorded in this session.
+- Reads only that folder, not the notes of the `memory` tool or the conversation.

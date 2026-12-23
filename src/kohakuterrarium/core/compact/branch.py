@@ -17,7 +17,7 @@ from kohakuterrarium.core.compact.splice import (
     is_real_user_message,
     latest_user_index,
 )
-from kohakuterrarium.core.notes.compaction import NOTES_CHARS
+from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.session.store.records.snapshot import snapshot_tag
 from kohakuterrarium.utils.logging import get_logger
 

@@ -69,7 +69,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `mcp_servers` | list | `[]` | no | Per-agent MCP servers. See [MCP servers](#mcp-servers-in-agent-config). |
 | `plugins` | list | `[]` | no | Plugins. See [Plugins](#plugins). |
 | `no_inherit` | list[str] | `[]` | no | Keys that replace (not merge) base values. E.g. `[tools, subagents]`. |
-| `memory` | bool \| dict | `true` | no | `false` leaves out the [`memory`](builtins.md#interactive-and-memory) tool; `{enabled: false}` says the same. |
+| `memory` | bool \| dict | `true` | no | `false` leaves out the [`memory`](builtins.md#interactive-and-memory) tool; `{enabled: false}` says the same. `folder` says who shares the kept notes: `project` (default: all sessions in the same project folder), `creature` (all sessions of this creature), or the path of a folder, relative to the creature's. |
 | `history` | dict | `{}` | no | Search of the session history: `history.embedding.{provider,model}`. See [History search](#history-search). |
 | `spawn` | dict | `{}` | no | How many creatures may live below others: `first`, `ratio`, `limit`. See [Spawn limits](#spawn-limits). |
 | `output_wiring` | list | `[]` | no | Per-creature automatic round-output routing. See [Output wiring](#output-wiring). |

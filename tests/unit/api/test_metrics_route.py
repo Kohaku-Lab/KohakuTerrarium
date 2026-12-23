@@ -2,12 +2,17 @@
 
 from types import SimpleNamespace
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes import metrics as metrics_mod
 from kohakuterrarium.studio.sessions.handles import Session, SessionListing
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+from tests.helpers.node_link import node_under_test
 
 
 class _FakeAggregator:
@@ -18,25 +23,8 @@ class _FakeAggregator:
         return dict(self._snap)
 
 
-class _FakeEngine:
-    """Doubles as the ``service`` the metrics route receives.
-
-    The route is service-routed (``Depends(get_service)``).
-    ``_build_gauges`` runs ``host_engine_or_none(service)`` — for a
-    plain object (not a ``TerrariumService`` Protocol, no
-    ``connected_nodes``) that returns the object itself, so this fake
-    serves as both the "service" handed to the route AND the host
-    engine the MCP gauge walks.  ``list_sessions`` / ``get_session``
-    are monkeypatched, so they ignore what is passed.
-    """
-
-    def __init__(self, creatures_map=None):
-        self._creatures = creatures_map or {}
-
-    def get_creature(self, cid):
-        if cid not in self._creatures:
-            raise KeyError(cid)
-        return self._creatures[cid]
+def _service():
+    return LocalTerrariumService(Terrarium())
 
 
 def _session_lifecycle(monkeypatch, sessions=None, session_map=None):
@@ -49,13 +37,13 @@ def _session_lifecycle(monkeypatch, sessions=None, session_map=None):
     return lifecycle
 
 
-def _client(engine, monkeypatch, *, aggregator=None, sessions=None, session_map=None):
+def _client(service, monkeypatch, *, aggregator=None, sessions=None, session_map=None):
     monkeypatch.setattr(
         metrics_mod, "get_aggregator", lambda: aggregator or _FakeAggregator()
     )
     _session_lifecycle(monkeypatch, sessions, session_map)
     app = FastAPI()
-    app.dependency_overrides[get_service] = lambda: engine
+    app.dependency_overrides[get_service] = lambda: service
     app.include_router(metrics_mod.router, prefix="/metrics")
     return TestClient(app)
 
@@ -65,8 +53,8 @@ def _client(engine, monkeypatch, *, aggregator=None, sessions=None, session_map=
 
 class TestMetricsSnapshot:
     def test_basic_no_sessions(self, monkeypatch):
-        eng = _FakeEngine()
-        client = _client(eng, monkeypatch)
+        service = _service()
+        client = _client(service, monkeypatch)
         resp = client.get("/metrics/snapshot")
         assert resp.status_code == 200
         body = resp.json()
@@ -76,7 +64,7 @@ class TestMetricsSnapshot:
         assert gauges["agents_running"] == 0
 
     def test_solo_and_multi_classification(self, monkeypatch):
-        eng = _FakeEngine()
+        service = _service()
         sessions = [
             SessionListing(session_id="g1", name="x", creatures=1),
             SessionListing(session_id="g2", name="y", creatures=3),
@@ -97,7 +85,9 @@ class TestMetricsSnapshot:
                 ],
             ),
         }
-        client = _client(eng, monkeypatch, sessions=sessions, session_map=session_map)
+        client = _client(
+            service, monkeypatch, sessions=sessions, session_map=session_map
+        )
         resp = client.get("/metrics/snapshot")
         gauges = resp.json()["gauges"]
         assert gauges["creatures_running"] == 1  # solo
@@ -105,25 +95,21 @@ class TestMetricsSnapshot:
         assert gauges["sessions_open"] == 2
         assert gauges["agents_running"] == 4  # 1 + 3
 
-    def test_mcp_servers_connected(self, monkeypatch):
-        mgr = SimpleNamespace(_sessions={"server-a": object(), "server-b": object()})
-        ag = SimpleNamespace(_mcp_manager=mgr)
-        creature = SimpleNamespace(agent=ag)
-        eng = _FakeEngine(creatures_map={"c1": creature})
-        sessions = [SessionListing(session_id="g1", name="x", creatures=1)]
-        session_map = {
-            "g1": Session(
-                session_id="g1",
-                name="x",
-                creatures=[{"creature_id": "c1"}],
-            )
-        }
-        client = _client(eng, monkeypatch, sessions=sessions, session_map=session_map)
-        gauges = client.get("/metrics/snapshot").json()["gauges"]
+    @pytest.mark.parametrize("way", ("local", "cluster"))
+    async def test_mcp_servers_connected(self, monkeypatch, way):
+        engine = await (
+            TestTerrariumBuilder().with_creature("alice").with_creature("bob").build()
+        )
+        engine.get_creature("alice").agent._mcp_manager = SimpleNamespace(
+            _sessions={"server-a": object(), "server-b": object()}
+        )
+        _client(None, monkeypatch)
+        async with node_under_test(engine, way) as node:
+            gauges = (await metrics_mod.read_metrics(node.service))["gauges"]
         assert gauges["mcp_servers_connected"] == 2
 
     def test_get_session_failure_swallowed(self, monkeypatch):
-        eng = _FakeEngine()
+        service = _service()
         # ``get_session`` raises — the gauge computation tolerates it.
         lifecycle = _session_lifecycle(
             monkeypatch,
@@ -136,7 +122,7 @@ class TestMetricsSnapshot:
         lifecycle.get_session = boom
         monkeypatch.setattr(metrics_mod, "get_aggregator", lambda: _FakeAggregator())
         app = FastAPI()
-        app.dependency_overrides[get_service] = lambda: eng
+        app.dependency_overrides[get_service] = lambda: service
         app.include_router(metrics_mod.router, prefix="/metrics")
         client = TestClient(app)
         resp = client.get("/metrics/snapshot")
@@ -148,26 +134,4 @@ class TestMetricsSnapshot:
         assert gauges["sessions_open"] == 1
         assert gauges["creatures_running"] == 1
         assert gauges["agents_running"] == 0
-        assert gauges["mcp_servers_connected"] == 0
-
-
-# ── _build_gauges direct ───────────────────────────────────────
-
-
-class TestBuildGauges:
-    def test_handles_missing_creature_id(self, monkeypatch):
-        eng = _FakeEngine()
-        _session_lifecycle(
-            monkeypatch,
-            [SessionListing(session_id="g1", name="x", creatures=1)],
-            {
-                "g1": Session(
-                    session_id="g1",
-                    name="g1",
-                    creatures=[{"name": "noid-creature"}],  # no creature_id
-                )
-            },
-        )
-        gauges = metrics_mod._build_gauges(eng)
-        # creature_id missing → no MCP lookup attempted.
         assert gauges["mcp_servers_connected"] == 0

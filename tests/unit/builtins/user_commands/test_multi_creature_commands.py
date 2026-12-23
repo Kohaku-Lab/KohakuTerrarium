@@ -19,7 +19,8 @@ from kohakuterrarium.builtins.user_commands import (
     StopCommand,
     get_builtin_user_command,
 )
-from kohakuterrarium.core.notes.model import CREATURE, USER
+from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
+from kohakuterrarium.core.memory.model import CREATURE, USER
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 
@@ -223,6 +224,7 @@ class TestMemory:
     async def test_shows_every_note_whole_and_one_by_name(self):
         c = _FakeCreature(creature_id="c1", name="alice")
         c.agent.session = Session(key="notes")
+        c.agent.scratchpad = c.agent.session.scratchpad
         command, ctx = MemoryCommand(), _ctx(agent=c.agent)
         assert (await command.execute("", ctx)).output == "The memory is empty"
 
@@ -265,6 +267,34 @@ class TestMemory:
             notes.write(name, name, CREATURE)
         assert (await run("clear")).output == "Deleted 2 notes"
         assert (notes.current(), c.agent.scratchpad.get("skills.enabled")) == ({}, "{}")
+
+    @pytest.mark.asyncio
+    async def test_the_user_keeps_a_note_for_later_sessions(self, tmp_path):
+        c = _FakeCreature(creature_id="c1", name="alice")
+        agent, command = c.agent, MemoryCommand()
+        agent.session = Session(key="memory")
+        agent.scratchpad = agent.session.scratchpad
+        agent.config = SimpleNamespace(name="alice", memory={}, agent_path=None)
+        agent.executor = SimpleNamespace(_working_dir=tmp_path)
+        quiet = KeptHost(changed=lambda *_: None, noticed=lambda *_: None)
+        agent.kept_notes = KeptNotes(agent, agent.scratchpad.notes, quiet)
+
+        async def run(text):
+            return await command.execute(text, _ctx(agent=agent))
+
+        assert "no note 'plan'" in (await run("keep plan")).error
+        agent.scratchpad.notes.write("plan", "one", CREATURE)
+        assert "later sessions have it too" in (await run("keep plan")).output
+        assert (await run("")).output == "## plan (kept, you)\none"
+        assert (await run("set plan two")).output == "Saved kept note 'plan'"
+        assert (await run("plan")).output == "two"
+        agent.scratchpad.notes.write("own", "x", CREATURE)
+        assert (await run("clear")).output == "Deleted 1 notes; 1 kept notes stay"
+        agent.scratchpad.notes.write("plan", "other", CREATURE)
+        assert "says something else already:\ntwo" in (await run("keep plan")).error
+        await run("delete plan")
+        assert (await run("delete plan")).output == "Deleted kept note 'plan'"
+        assert (await run("")).output == "The memory is empty"
 
     def test_the_former_names_still_reach_it(self):
         for name in ("memory", "scratchpad", "pad"):

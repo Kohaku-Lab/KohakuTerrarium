@@ -389,6 +389,19 @@ class TestEmitDirectCompletion:
         kinds = [c[0] for c in agent.output_router.activity_calls]
         assert "tool_error" in kinds
 
+    def test_a_call_that_never_ran_ends_as_not_started(self, agent):
+        said = {"error": "Not started. The lock is held."}
+        for metadata, state, text in (
+            ({"command_started": False}, "not_started", "[bash[x]] Not started. "),
+            ({"command_started": True}, "error", "[bash[x]] ERROR: Not started. "),
+        ):
+            result = JobResult(job_id="bash_x", output="", metadata=metadata, **said)
+            agent._register_direct_job("bash_x", kind="tool", name="bash")
+            agent._emit_direct_completion_activity("bash_x", result)
+            kind, detail, meta = agent.output_router.activity_calls[-1]
+            assert (kind, meta["final_state"]) == ("tool_error", state)
+            assert detail.startswith(text) and meta["error"] == said["error"]
+
     def test_nonzero_exit_code_emits_tool_error(self, agent):
         agent._register_direct_job("bash_x", kind="tool", name="bash")
         result = JobResult(job_id="bash_x", output="bad", exit_code=2)

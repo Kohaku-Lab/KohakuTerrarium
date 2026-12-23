@@ -9,7 +9,7 @@ import os
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
 
 from kohakuterrarium.packages.locations import linked_folders, packages_dir, project_dir
 from kohakuterrarium.utils.config_dir import config_dir, saved_sessions_dir
@@ -84,12 +84,20 @@ class Judged:
         return closed_message(self.folders)
 
 
-def without_private() -> FolderScope:
+class CallerPlaces(TypedDict):
+    """Places of this computer for one caller: open ``own`` ones, and closed ones."""
+
+    own: list[str]
+    private: list[str]
+
+
+def without_private(places: CallerPlaces | None = None) -> FolderScope:
     """Everything of this machine except KohakuTerrarium's own data."""
+    places = places or CallerPlaces(own=[], private=[])
     return FolderScope(
-        own=[project_dir(), config_dir() / "work"],
+        own=[project_dir(), config_dir() / "work", *places["own"]],
         readable=[packages_dir()],
-        private=_private_places(),
+        private=[*_private_places(), *places["private"]],
         everywhere=True,
     )
 
@@ -114,4 +122,4 @@ def closed_message(folders: Sequence[str], where: str = "this server") -> str:
     return f"{what}. An administrator can name more folders in the account list."
 
 
-__all__ = ["Judged", "OpenFolders", "closed_message", "without_private"]
+__all__ = ["CallerPlaces", "Judged", "OpenFolders", "closed_message", "without_private"]

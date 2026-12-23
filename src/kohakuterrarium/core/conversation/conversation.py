@@ -20,7 +20,7 @@ from kohakuterrarium.llm.message import (
     messages_to_dicts,
     normalize_content_parts,
 )
-from kohakuterrarium.core.conversation.locator import is_answerable_message
+from kohakuterrarium.core.conversation.locator import opens_reply
 from kohakuterrarium.core.conversation.slips import (
     SLIPS_KEY,
     loaded_metadata,
@@ -388,7 +388,7 @@ class Conversation:
         return removed
 
     def find_last_user_index(self) -> int:
-        """Return the index of the last user message, or -1 if none.
+        """Return the index of the last message a reply began at, or -1 if none.
 
         A message filed under no turn, such as the startup prompt, counts only
         when there is no other.
@@ -396,7 +396,7 @@ class Conversation:
         outside_turns = -1
         for i in range(len(self._messages) - 1, -1, -1):
             message = self._messages[i]
-            if not is_answerable_message(message):
+            if not opens_reply(message):
                 continue
             if message.metadata.get("turn_index") != 0:
                 return i

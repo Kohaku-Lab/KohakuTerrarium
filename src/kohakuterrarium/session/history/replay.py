@@ -11,8 +11,8 @@ from kohakuterrarium.core.compact.branch import (
 from kohakuterrarium.core.conversation.locator import INBOUND_KIND
 from kohakuterrarium.core.conversation.slips import replay_slip
 from kohakuterrarium.core.jobs.label import canonical_tool_name, make_job_label
-from kohakuterrarium.core.notes.compaction import NOTES_CHARS
-from kohakuterrarium.core.notes.model import CHANGED_EVENT, SEEN_EVENT
+from kohakuterrarium.core.memory.compaction import NOTES_CHARS
+from kohakuterrarium.core.memory.model import CHANGED_EVENT, SEEN_EVENT
 from kohakuterrarium.core.slips.model import SLIP_EVENT, slip_from_info
 from kohakuterrarium.llm.message import coalesce_user_contents
 from kohakuterrarium.session.history.assistant import (
@@ -425,6 +425,34 @@ def compact_covered_event_ids(
     return covered
 
 
+# Messages from a place in a turn onward were taken out of the conversation.
+REWOUND_EVENT = "context_rewound"
+
+
+def _rewind(
+    messages: list[dict[str, Any]], turn_starts: dict[Any, int], event: dict[str, Any]
+) -> None:
+    """Drop what ``event`` took out: all behind the ``kept`` first messages of ``turn``.
+
+    Without a turn ``kept`` counts from the system prompt. A turn that is not
+    found loses as many messages as were removed.
+    """
+    leading = next(
+        (i for i, message in enumerate(messages) if message["role"] != "system"),
+        len(messages),
+    )
+    turn, kept = event.get("turn"), int(event.get("kept") or 0)
+    if turn is None:
+        end = leading + kept
+    elif turn in turn_starts:
+        end = turn_starts[turn] + kept
+    else:
+        end = max(leading, len(messages) - int(event.get("messages_removed") or 0))
+    del messages[end:]
+    for known in [t for t, start in turn_starts.items() if start >= len(messages)]:
+        del turn_starts[known]
+
+
 def replay_conversation(
     events: Iterable[dict[str, Any]],
     *,
@@ -486,6 +514,8 @@ def replay_conversation(
     # would break turn-targeted edit resolution and pollute the view.
     seen_user_messages: set[tuple[int, int]] = set()
     injected_at = -1
+    # Where the first message of each turn stands.
+    turn_starts: dict[Any, int] = {}
 
     def _flush_text() -> None:
         nonlocal merge_image
@@ -637,6 +667,10 @@ def replay_conversation(
                     "branch_id": evt.get("branch_id"),
                 }
             messages.append(message)
+            turn_starts.setdefault(evt.get("turn_index"), len(messages) - 1)
+        elif etype == REWOUND_EVENT:
+            _rewind(messages, turn_starts, evt)
+            injected_at = -1
         elif etype in ("user_input_injected", "inbound_message"):
             inbound = etype == "inbound_message"
             content = evt.get("content", "")
@@ -658,6 +692,7 @@ def replay_conversation(
                     }
                 messages.append(message)
                 injected_at = len(messages) - 1
+                turn_starts.setdefault(evt.get("turn_index"), injected_at)
         elif etype == "assistant_tool_calls":
             tool_calls = evt.get("tool_calls") or []
             if (

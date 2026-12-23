@@ -97,6 +97,15 @@ describe("openSocket", () => {
     expect([socket.readyState, real.sent, real.closedWith]).toEqual([1, ["hi"], 1000])
   })
 
+  it("gets a ticket with the key of an allowed page", async () => {
+    remote({ pageKey: "k" })
+    vi.stubGlobal("fetch", answer(200, { ticket: "T" }))
+    openSocket("/ws/logs")
+    await settled()
+    expect(fetch.mock.calls[0][1].headers["X-KT-Page-Key"]).toBe("k")
+    expect(FakeSocket.opened[0].url).toBe("wss://far:8001/ws/logs?kt_ticket=T")
+  })
+
   it("falls back to the host token on a host that knows no tickets", async () => {
     vi.stubGlobal("fetch", answer(404))
     remote({ token: "old", userToken: "u" })

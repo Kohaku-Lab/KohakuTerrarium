@@ -3,13 +3,13 @@
 from collections.abc import Callable
 from typing import Any
 
-from kohakuterrarium.core.notes.model import (
+from kohakuterrarium.core.memory.model import (
     CODE,
     EARLIER,
     NoteChange,
     is_reserved_name,
 )
-from kohakuterrarium.core.notes.store import Notes
+from kohakuterrarium.core.memory.store import Notes
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

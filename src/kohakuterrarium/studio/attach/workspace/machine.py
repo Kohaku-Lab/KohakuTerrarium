@@ -1,6 +1,5 @@
 """The files of another machine, asked through the node that runs there."""
 
-import base64
 from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
@@ -63,7 +62,7 @@ async def send_upload(
     async with stream:
         ahead = 0
         async for piece in _in_pieces(chunks):
-            await stream.send({"data": base64.b64encode(piece).decode("ascii")})
+            await stream.send({"data": piece})
             ahead += len(piece)
             while ahead >= _AHEAD_BYTES:
                 frame = await anext(stream, None)

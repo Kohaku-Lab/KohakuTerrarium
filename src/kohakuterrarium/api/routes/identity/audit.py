@@ -20,7 +20,7 @@ from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.pairing.devices import UNUSED_DAYS
 from kohakuterrarium.api.remote_access.ways.home import PLACE as HOME
 from kohakuterrarium.laboratory._internal.host import HostEngine
-from kohakuterrarium.studio.audit.finding import OTHERS, OWNER, Finding
+from kohakuterrarium.studio.audit.finding import NOTE, OTHERS, OWNER, Finding
 from kohakuterrarium.studio.audit.report import on_node, report
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.host_api import is_loopback
@@ -67,7 +67,8 @@ def account_findings(config: AuthConfig) -> list[Finding]:
 
 
 def remote_findings(remote: RemoteAccess) -> list[Finding]:
-    """The open address for other devices, and paired devices that nobody uses."""
+    """The open address for other devices, the website that was refused last, and paired
+    devices that nobody uses."""
     status = remote.status()
     devices = status["devices"]
     found = []
@@ -78,9 +79,13 @@ def remote_findings(remote: RemoteAccess) -> list[Finding]:
         values = {"address": status["address"], "devices": str(paired)}
         kind = "reach.home" if at_home else "reach.tunnel"
         found.append(Finding(kind, OWNER, values, fix="remote"))
+    refused = status["pages"]["refused"]
+    if refused:
+        values = {"page": refused["name"], "count": str(refused["count"])}
+        found.append(Finding("reach.page_refused", NOTE, values, fix="remote"))
     unused = tuple(
         {
-            "label": device["name"],
+            "label": device["page"] or device["name"],
             "detail": datetime.fromtimestamp(device["used_at"]).date().isoformat(),
             "device": device["id"],
         }

@@ -127,7 +127,7 @@ from tests.helpers.two_job_protocol import (
     exercise_two_job_trace,
 )
 from tests.helpers.response_stream import InterruptedResponseLLM
-from tests.helpers.notes_journey import exercise_notes
+from tests.helpers.memory_journey import exercise_memory
 from tests.helpers.stable_compact_history import exercise_compact_media_history
 
 # ---------------------------------------------------------------------------
@@ -3379,7 +3379,7 @@ class TestCoreIntegration:
             }
 
         serve = {"command": "echo ready; while true; do sleep 0.05; done"}
-        async with Terrarium() as engine:
+        async with Terrarium(session_dir=tmp_path / "saved") as engine:
             developer = await engine.add_creature(
                 AgentConfig(
                     name="developer",
@@ -3434,6 +3434,12 @@ class TestCoreIntegration:
                 assert "Not started." in early and f"job {server} (bash:" in early
                 assert "allow_concurrent=true" in early
                 assert "Not started." not in answers[f"again_{name}"]
+            ended = [
+                event.get("final_state")
+                for event in agent.session_store.get_events("developer")
+                if event["type"] == "tool_result"
+            ]
+            assert ended.count("not_started") == len(edits) and "error" not in ended
             assert at_the_fourth_request == [unchanged]
             assert contents() == dict.fromkeys(
                 ("a.txt", "b.txt", "c.txt", "d.txt"), "new"
@@ -3988,6 +3994,12 @@ class TestCoreIntegration:
             roles = [m.role for m in agent.controller.conversation.get_messages()]
             # Only the system prompt survives a rewind to index 1.
             assert roles == ["system"]
+            # The log knows it too: a conversation rebuilt from it is empty.
+            rewound = store.get_events("solo")
+            assert rewound[-1]["type"] == "context_rewound"
+            assert [
+                m for m in replay_conversation(rewound) if m["role"] != "system"
+            ] == []
             # rewind does not invoke the LLM.
             assert agent.llm.call_count == 6
             assert [key for key, _ in agent.controller.pinned.pinned()] == ["persona"]
@@ -4258,7 +4270,7 @@ class TestCoreIntegration:
             await agent.remove_trigger("feed")
 
         for mode in ("native", "bracket"):
-            await exercise_notes(tmp_path / "notes", mode)
+            await exercise_memory(tmp_path / "notes", mode)
             folder = tmp_path / mode
             folder.mkdir()
             config = folder / "config.yaml"

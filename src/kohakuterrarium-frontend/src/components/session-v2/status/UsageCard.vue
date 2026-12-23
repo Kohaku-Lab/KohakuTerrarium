@@ -8,19 +8,19 @@
     <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
       <div class="flex justify-between gap-2">
         <span class="text-warm-400">{{ t("status.promptIn") }}</span
-        ><span class="font-mono text-warm-700 dark:text-warm-300">{{ formatTokens(totals.prompt) }}</span>
+        ><span class="font-mono text-warm-700 dark:text-warm-300">{{ tokens(totals.prompt) }}</span>
       </div>
       <div class="flex justify-between gap-2">
         <span class="text-warm-400">{{ t("status.completion") }}</span
-        ><span class="font-mono text-warm-700 dark:text-warm-300">{{ formatTokens(totals.completion) }}</span>
+        ><span class="font-mono text-warm-700 dark:text-warm-300">{{ tokens(totals.completion) }}</span>
       </div>
       <div class="flex justify-between gap-2">
         <span class="text-warm-400">{{ t("status.cached") }}</span
-        ><span class="font-mono text-aquamarine">{{ formatTokens(totals.cached) }}</span>
+        ><span class="font-mono text-aquamarine">{{ tokens(totals.cached) }}</span>
       </div>
       <div class="flex justify-between gap-2">
         <span class="text-warm-400">{{ t("status.total") }}</span
-        ><span class="font-mono text-warm-700 dark:text-warm-300">{{ formatTokens(totalTokens) }}</span>
+        ><span class="font-mono text-warm-700 dark:text-warm-300">{{ tokens(totalTokens) }}</span>
       </div>
     </div>
     <div v-if="contexts.length" class="kt-v2-line mt-1 pt-2 border-t flex flex-col gap-2">
@@ -34,6 +34,7 @@
 
 <script setup>
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
+import { rosterPending } from "@/components/session-v2/model/sessionModel"
 import { formatTokens } from "@/components/session-v2/model/status/statusModel"
 import { useUsage } from "@/components/session-v2/model/status/useUsage"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
@@ -43,4 +44,5 @@ import ContextBar from "@/components/session-v2/status/ContextBar.vue"
 const ctx = useSessionV2()
 const t = useV2T()
 const { totals, totalTokens, contexts, activeContext } = useUsage(ctx)
+const tokens = (n) => (rosterPending(ctx.instance.value) ? "–" : formatTokens(n))
 </script>

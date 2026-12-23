@@ -245,7 +245,7 @@ class Controller:
         # consumers observe a coherent assistant turn.
         self.output_router: Any = None
         # Called before each LLM request so deferred prompt refreshes land between calls.
-        self.before_llm_request: Callable[[], Any] | None = None
+        self.before_llm_request: Callable[[], Awaitable[None]] | None = None
         # Awaited before each LLM request so a context over the window is compacted.
         self.fit_context: Callable[[], Awaitable[None]] | None = None
         self._measured_prompt: Any = None
@@ -878,7 +878,7 @@ class Controller:
             return
 
         if self.before_llm_request is not None:
-            self.before_llm_request()
+            await self.before_llm_request()
         if self.fit_context is not None:
             await self.fit_context()
         prompt_head = context_head(self.conversation)

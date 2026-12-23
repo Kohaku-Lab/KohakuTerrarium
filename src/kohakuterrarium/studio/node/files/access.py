@@ -7,6 +7,7 @@ from typing import Any
 
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.terrarium.service.open_folders import (
+    CallerPlaces,
     closed_message,
     without_private,
 )
@@ -20,16 +21,21 @@ def _nothing_refused(_path: str | Path, _access: Access = "read") -> Refusal:
     return ""
 
 
-def judge_for(private_closed: bool) -> Judge:
+def judge_for(private_closed: bool, here: CallerPlaces | None = None) -> Judge:
     """The rule of the caller: its folders, or all but the own files of this node."""
     limits = current_limits()
     if limits is not None:
         return limits.refusal
-    return without_private().refusal if private_closed else _nothing_refused
+    return without_private(here).refusal if private_closed else _nothing_refused
 
 
-def _check(path: str | Path, access: Access, private_closed: bool) -> None:
-    match judge_for(private_closed)(path, access):
+def _check(
+    path: str | Path,
+    access: Access,
+    private_closed: bool,
+    here: CallerPlaces | None = None,
+) -> None:
+    match judge_for(private_closed, here)(path, access):
         case "private":
             raise WorkspaceFileError(
                 "denied", "This path belongs to KohakuTerrarium's own data"
@@ -49,9 +55,11 @@ async def check(
     await asyncio.to_thread(_check, path, access, private_closed)
 
 
-def checker(private_closed: bool, access: Access = "read") -> Callable[[Path], None]:
+def checker(
+    private_closed: bool, access: Access = "read", here: CallerPlaces | None = None
+) -> Callable[[Path], None]:
     """:func:`check` for ``access``, to be called on a worker thread."""
-    return lambda path: _check(path, access, private_closed)
+    return lambda path: _check(path, access, private_closed, here)
 
 
 def prune(node: dict[str, Any], judge: Judge) -> dict[str, Any]:

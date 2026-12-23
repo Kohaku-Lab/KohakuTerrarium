@@ -116,6 +116,15 @@ def add_tunnel_subparser(serve_sub: Any) -> None:
     forget.add_argument(
         "forgotten_way", metavar="way", choices=("cloudflare-fixed", "ngrok")
     )
+    page = actions.add_parser(
+        "page", help="Let a page of another website use this KT, with a code"
+    )
+    page.add_argument(
+        "page",
+        nargs="?",
+        default="",
+        help="its address, for example https://kt.example.com: adds a link and QR code",
+    )
     actions.add_parser(
         "allow-public", help="Let your own tunnel or proxy reach KT without a login"
     )

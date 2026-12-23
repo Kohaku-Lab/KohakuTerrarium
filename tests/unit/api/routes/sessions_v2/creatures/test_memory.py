@@ -36,7 +36,8 @@ async def client():
 
 
 async def test_notes_are_read_written_and_deleted(client):
-    assert (await client.get("alice/memory")).json() == {"notes": []}
+    first = (await client.get("alice/memory")).json()
+    assert first["notes"] == [] and first["kept"]["kind"] == "project"
     body = {"name": "plan", "text": "one", "base": ""}
     saved = (await client.put("alice/memory", json=body)).json()
     assert saved["conflict"] is None
@@ -45,6 +46,12 @@ async def test_notes_are_read_written_and_deleted(client):
     )
     gone = (await client.put("alice/memory", json={"name": "plan"})).json()
     assert gone["notes"] == []
+    body["where"] = "kept"
+    saved = (await client.put("alice/memory", json=body)).json()
+    assert [(n["name"], n["where"]) for n in saved["notes"]] == [("plan", "kept")]
+    assert (await client.get("alice/memory")).json()["notes"] == saved["notes"]
+    body["where"] = "team"
+    assert (await client.put("alice/memory", json=body)).status_code == 400
 
 
 async def test_a_bad_name_is_400_and_a_missing_creature_404(client):

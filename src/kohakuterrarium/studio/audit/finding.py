@@ -8,6 +8,8 @@ from kohakuterrarium.studio.audit.texts import TEXTS
 # Who can make use of it: other people, or only whoever runs this KohakuTerrarium.
 OTHERS = "others"
 OWNER = "owner"
+# Nothing is open: something that is good to know. No page counts it as new.
+NOTE = "note"
 
 
 @dataclass(frozen=True)
@@ -39,4 +41,4 @@ class Finding:
         }
 
 
-__all__ = ["OTHERS", "OWNER", "Finding"]
+__all__ = ["NOTE", "OTHERS", "OWNER", "Finding"]

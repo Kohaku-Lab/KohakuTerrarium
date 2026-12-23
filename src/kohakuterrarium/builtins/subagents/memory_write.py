@@ -14,8 +14,8 @@ MEMORY_WRITE_SYSTEM_PROMPT = render_subagent_prompt(
 MEMORY_WRITE_CONFIG = SubAgentConfig(
     name="memory_write",
     description=(
-        "Record a durable note into session memory. Dispatch it to save decisions and "
-        "facts worth keeping. Not for files the user should see - use write."
+        "Write facts into the agent's memory folder for later sessions. Dispatch it to "
+        "save facts worth keeping. Not for files the user should see - use write."
     ),
     tools=["tree", "read", "write"],
     system_prompt=MEMORY_WRITE_SYSTEM_PROMPT,
