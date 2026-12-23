@@ -70,7 +70,7 @@ checkpoint 可能已包含經過省略的工具輸出，而原始歷程重建可
 ~/.kohakuterrarium/sessions/<name>.kohakutr
 ```
 
-`<name>` 由生物 / 生態瓶名稱加時間戳自動產生。`KT_SESSION_DIR` 會統一調整 CLI、Studio 與 web API 的根目錄；單次執行明確指定的 `--session <path>` 優先。產生的媒體存放在所屬執行的工作階段檔旁，包含自訂 `session=` 路徑或 `Terrarium(session_dir=...)` 指定的目錄；兩者不同時，不會改存到全域 `KT_SESSION_DIR` 下。目錄名稱固定為：provider 產生圖片使用 `generated_images/`，影片使用 `generated_videos/`，一般工具的二進位輸出仍使用 `tool_outputs/`。既有產物路徑仍可讀取且不會遷移。刪除工作階段時，其產物也會一併刪除；分叉出的工作階段有自己的副本。使用 `--no-session` 可停用工作階段持久化。
+`<name>` 由生物 / 生態瓶名稱加時間戳自動產生。`KT_SESSION_DIR` 會統一調整 CLI、Studio 與 web API 的根目錄；單次執行明確指定的 `--session <path>` 優先。產生的媒體存放在所屬執行的工作階段檔旁，包含自訂 `session=` 路徑或 `Terrarium(session_dir=...)` 指定的目錄；兩者不同時，不會改存到全域 `KT_SESSION_DIR` 下。目錄名稱固定為：provider 產生圖片使用 `generated_images/`，影片使用 `generated_videos/`，一般工具的二進位輸出仍使用 `tool_outputs/`。既有產物路徑仍可讀取且不會遷移。刪除工作階段時，其產物也會一併刪除；如果另一個已儲存的工作階段可能還要顯示它們（分叉、合併或拆分出的工作階段，或同一團隊的工作階段），產物會保留。使用 `--no-session` 可停用工作階段持久化。
 
 ### 執行期儲存邊界
 

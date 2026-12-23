@@ -178,30 +178,3 @@ class TestResolveArtifactHelper:
         # Both helpers got called in order.
         assert [c[0] for c in captured] == ["dir", "file"]
         assert captured[0] == ("dir", "sess", tmp_path)
-
-
-class TestCopiedSession:
-    """A fork's messages name the session it was made from, also when that is gone."""
-
-    def test_a_fork_shows_its_own_copy(self, tmp_path):
-        name = f"generated_images/{'ab' * 32}/cat.png"
-        fork = tmp_path / "alice-fork.artifacts"
-        for file, data in ((name, b"cat"), ("notes/plain.txt", b"other")):
-            (fork / file).parent.mkdir(parents=True, exist_ok=True)
-            (fork / file).write_bytes(data)
-        for one in ("alice-fork", "alice-other"):
-            (tmp_path / f"{one}.kohakutr").write_bytes(b"")
-        app = _app()
-        app.add_exception_handler(KTError, kt_error_handler)
-        app.dependency_overrides[art_mod.get_session_folders] = lambda: SessionFolders(
-            tmp_path
-        )
-        app.dependency_overrides[art_mod.get_service_factory] = lambda: lambda: None
-        client = TestClient(app)
-        assert client.get(f"/sessions/alice/artifacts/{name}").content == b"cat"
-        found = client.get(f"/sessions/alice/artifact-path/{name}").json()["path"]
-        assert found == str((fork / name).resolve())
-        # A name that is not unique may be another file.
-        assert (
-            client.get("/sessions/alice/artifacts/notes/plain.txt").status_code == 404
-        )

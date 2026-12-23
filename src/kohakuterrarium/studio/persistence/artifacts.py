@@ -4,22 +4,14 @@ Resolves session artifact directories and files while keeping transport
 response handling outside the persistence layer.
 """
 
-import re
 from pathlib import Path
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.store.records.artifacts import (
-    artifacts_folder,
     resolve_artifact_file as resolve_artifact_file,
 )
 from kohakuterrarium.studio.persistence.store import resolve_session_path_default
-from kohakuterrarium.studio.persistence.viewer.paths import (
-    all_session_files,
-    resolve_session_path,
-)
-
-# A content hash or random id in a file name: the same name is the same file.
-_UNIQUE_NAME = re.compile(r"(?<![0-9a-f])[0-9a-f]{32}(?:[0-9a-f]{32})?(?![0-9a-f])")
+from kohakuterrarium.studio.persistence.viewer.paths import resolve_session_path
 
 
 def resolve_artifacts_dir(
@@ -50,17 +42,3 @@ def resolve_artifacts_dir(
         if sibling.is_dir():
             return sibling
     raise NotFoundError("session artifacts not found")
-
-
-def find_copied_artifact(filepath: str, session_dir: Path) -> Path:
-    """An artifact of a session that is gone, from a session that was copied from it.
-
-    A fork, split or merge has the files, but its messages name the first session.
-    """
-    if _UNIQUE_NAME.search(filepath):
-        for session in all_session_files(session_dir):
-            try:
-                return resolve_artifact_file(artifacts_folder(session), filepath)
-            except NotFoundError:
-                continue
-    raise NotFoundError("artifact not found")

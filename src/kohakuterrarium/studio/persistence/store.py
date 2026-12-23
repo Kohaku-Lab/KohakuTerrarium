@@ -24,6 +24,7 @@ from kohakuterrarium.session.store.lifecycle.lock import (
     unique_lock_authorities as _unique_lock_authorities,
 )
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.studio.persistence.artifact_use import shown_elsewhere
 from kohakuterrarium.studio.persistence.delete_family import (
     detach_file_family,
     remove_detached_family,
@@ -333,8 +334,9 @@ def _enroll_delete_targets(stack: ExitStack, targets: list[Path]) -> None:
 def delete_session_files(
     session_name: str, session_dir: Path | None = None
 ) -> list[Path]:
-    """Delete a session file family and its artifacts; return the removed files.
+    """Delete a session file family; return the removed files.
 
+    Its artifacts go too, unless another saved session may show them.
     Legacy raw stems use fuzzy resolution. An empty result means no matching
     session exists. Index entries are purged immediately so list and stats
     views do not retain deleted sessions until reconciliation. Occupancy uses
@@ -367,13 +369,14 @@ def delete_session_files(
         for key in migration_paths:
             guards.enter_context(drive_migration_lock.drive_migration_guard(key))
 
+        kept = shown_elsewhere(targets)
         family = []
         for path in targets:
             family.extend([path, *_sidecars_for(path), *_drive_sidecars_for(path)])
             family.extend(path.parent.glob(f"{path.name}.drives.split-intent.json*"))
         detached = detach_file_family(family)
         deleted = remove_detached_family(detached, _unlink_with_retry)
-        for path in targets:
+        for path in () if kept else targets:
             _remove_artifacts(path)
 
     _purge_index_entries(targets, session_dir)

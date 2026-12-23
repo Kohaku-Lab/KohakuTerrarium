@@ -483,7 +483,7 @@ question of that creature; `count` is how many it has.
 
 ### `DELETE /api/sessions/{session_name}`
 
-Delete a session file and its artifacts. Response: `{"status": "deleted", "name"}`. Accepts
+Delete a session file, and its artifacts unless another saved session may show them. Response: `{"status": "deleted", "name"}`. Accepts
 stem or full filename.
 
 ### `POST /api/sessions/{session_name}/resume`
