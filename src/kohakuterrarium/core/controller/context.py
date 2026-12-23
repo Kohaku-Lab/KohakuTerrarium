@@ -4,6 +4,8 @@ import re
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
+from kohakuterrarium.core.conversation.model_notes import WORKING_NOTE
+from kohakuterrarium.core.conversation.sanitize import _is_empty_content
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import (
@@ -11,6 +13,7 @@ from kohakuterrarium.llm.message import (
     FilePart,
     ImagePart,
     TextPart,
+    join_user_contents,
     normalize_content_parts,
 )
 
@@ -82,6 +85,29 @@ def message_origin_metadata(controller: Any) -> dict:
 def declare_message_origin(controller: Any, origin: dict[str, Any] | None) -> None:
     """Record the branch the next user message will be written on."""
     controller._message_origin = dict(origin) if origin else None
+
+
+def _written_by_user(event: TriggerEvent) -> bool:
+    """Whether the user sent this event; a restart sends its own ``user_input``."""
+    return event.type == "user_input" and event.context.get("source") != "resume"
+
+
+def folded_message_notes(entries: list[tuple[TriggerEvent, Any]]) -> list[list[Any]]:
+    """Model note for the user message that folds ``entries`` into a running turn."""
+    content, starts = join_user_contents(
+        [normalize_content_parts(content) for _, content in entries]
+    )
+    first_user = next(
+        (
+            start
+            for (event, content), start in zip(entries, starts)
+            if _written_by_user(event) and not _is_empty_content(content)
+        ),
+        None,
+    )
+    if first_user is None:
+        return []
+    return [[first_user, WORKING_NOTE + "\n\n"]]
 
 
 def format_events_for_context(

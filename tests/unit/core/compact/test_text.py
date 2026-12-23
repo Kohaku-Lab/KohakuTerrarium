@@ -17,6 +17,27 @@ from kohakuterrarium.core.compact.text import (
 )
 from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.llm.message import ImagePart, TextPart, create_message
+
+
+def test_summary_input_shows_the_notes_the_model_read():
+    noted = create_message(
+        "user", "one two", metadata={"model_notes": [[0, "<1>"], [4, "<2>"]]}
+    )
+    assert extract_message_text(noted) == "one two"
+    assert format_messages_for_summary([noted, create_message("user", "plain")]) == (
+        "[user]: <1>one <2>two\n\n[user]: plain"
+    )
+
+
+def test_noted_image_is_not_summarized_as_an_empty_message():
+    notes = {"model_notes": [[0, "<1>"], [1, "<2>"]]}
+    content = [ImagePart(url="u"), TextPart(text="two")]
+    noted = create_message("user", content, metadata=notes)
+    assert format_messages_for_summary([noted]) == "[user]: <1>\n[image]\n<2>\ntwo"
+    assert format_messages_for_summary([create_message("user", content)]) == (
+        "[user]: two"
+    )
 
 
 class TestStringContent:

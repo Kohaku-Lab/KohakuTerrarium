@@ -633,7 +633,7 @@ class TestCompactOverflowRescue:
         )
         a.compact_manager = manager
         a.controller = types.SimpleNamespace(
-            conversation=types.SimpleNamespace(to_messages=lambda: spliced)
+            conversation=types.SimpleNamespace(to_messages=lambda **_: spliced)
         )
         assert await a._compact_overflow_rescue() == spliced
         assert calls == ["trigger", "wait"]
@@ -696,7 +696,7 @@ class TestCompactOverflowRescue:
             is_compacting=True, wait_for_current=wait
         )
         a.controller = types.SimpleNamespace(
-            conversation=types.SimpleNamespace(to_messages=lambda: spliced)
+            conversation=types.SimpleNamespace(to_messages=lambda **_: spliced)
         )
         assert await a._compact_overflow_rescue() == spliced
         assert waited == [True]
@@ -715,7 +715,7 @@ class TestCompactOverflowRescue:
         a.controller = types.SimpleNamespace(
             pinned=pins,
             conversation=types.SimpleNamespace(
-                to_messages=lambda: [
+                to_messages=lambda **_: [
                     {"role": "system", "content": "s"},
                     {"role": "user", "content": "summary"},
                 ]
