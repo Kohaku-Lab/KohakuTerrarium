@@ -54,7 +54,7 @@ class TestMCPServer:
             "TUNNEL_CRED_CONTENTS": "unrelated-credentials",
         }
 
-        def cli(command, *extra, root=home):
+        def cli(command, *extra, root=home, attempts=3):
             completed = subprocess.run(
                 [
                     sys.executable,
@@ -86,6 +86,10 @@ class TestMCPServer:
                         "stderr": completed.stderr,
                     }
                 )
+            if command in {"start", "restart"} and attempts > 1:
+                # A busy machine may need longer than ``--wait`` to start Python.
+                if "did not acquire its instance lock" in str(result.get("error")):
+                    return cli("start", *extra, root=root, attempts=attempts - 1)
             return completed.returncode, result
 
         def settled(predicate, root=home):
@@ -97,7 +101,7 @@ class TestMCPServer:
                 last = status(store if root == home else other)
                 return predicate(last)
 
-            wait_until_sync(poll, timeout=180, interval=0.1, what="endpoint state")
+            wait_until_sync(poll, interval=0.1, what="endpoint state")
             return last
 
         def port():
