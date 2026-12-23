@@ -29,7 +29,7 @@ other. The user does each step; the next one comes by itself, in another part of
 too. Say in each text what to do there and why, in the user's language, and use the words
 the page has. Name every control they have to use, until what they want works and not only
 to the first save. A control that only opens the next one is left out when that is open
-already.
+already, and shown when it is closed, also if you did not name it.
 A name that ends with ':' goes on with whose it is, such as key.edit:openrouter.
 More for a step, seldom needed: "unless", a control or a list of them: when one is in view and
 the control of the step is not, it is left out. "done", what ends it, when it is not what

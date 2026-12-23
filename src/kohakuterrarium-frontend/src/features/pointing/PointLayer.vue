@@ -3,12 +3,12 @@
     <div class="kt-v2 kt-point" data-test="point">
       <div v-show="box" class="kt-point__frame" :style="box?.frame" aria-hidden="true" data-test="point-frame" />
       <section v-show="box" ref="note" class="kt-point__note kt-v2-float kt-v2-edge border" :style="box?.note" role="status" data-test="point-note">
-        <p class="m-0 kt-point__text text-warm-800 dark:text-warm-100">{{ step.text }}</p>
+        <p class="m-0 kt-point__text text-warm-800 dark:text-warm-100">{{ first ? t("point.first") : step.text }}</p>
         <div class="mt-2.5 flex items-center gap-3">
           <span v-if="progress.of > 1" class="flex-1 min-w-0 flex gap-1" role="img" :aria-label="`${progress.at + 1} / ${progress.of}`"><i v-for="n in progress.of" :key="n" class="flex-1 max-w-4 h-1 rounded-full" :class="n <= progress.at ? 'bg-sage' : n === progress.at + 1 ? 'bg-iolite-mark' : 'bg-warm-300 dark:bg-warm-600'" /></span>
           <span v-else class="flex-1" />
           <button v-if="!last" type="button" :class="[LINK, 'shrink-0']" data-test="point-end" @click="end">{{ t("common.close") }}</button>
-          <button v-if="step.done === 'next'" ref="onward" type="button" :class="[PRIMARY, 'shrink-0']" data-test="point-next" @click="next">{{ t(last ? "point.done" : "point.next") }}</button>
+          <button v-if="step.done === 'next' && !first" ref="onward" type="button" :class="[PRIMARY, 'shrink-0']" data-test="point-next" @click="next">{{ t(last ? "point.done" : "point.next") }}</button>
         </div>
       </section>
       <section v-if="waits" :style="{ bottom: waitAt }" class="kt-point__wait kt-v2-float kt-v2-edge border" role="status" data-test="point-wait">
@@ -23,7 +23,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
-import { elementOf, end, isPassed, next, progress, skipTo, step } from "@/features/pointing/pointing"
+import { end, isPassed, next, progress, skipTo, step, wayTo } from "@/features/pointing/pointing"
 import { aboveBars, around } from "@/features/pointing/where"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useShellKind } from "@/platform/device/useShellKind"
@@ -31,7 +31,9 @@ import { useShellKind } from "@/platform/device/useShellKind"
 /** The frame around the control of the step, with its line of text; everything stays usable. */
 const { t } = useI18n()
 const { byFinger } = useShellKind()
-const last = computed(() => step.value?.done === "next" && progress.value.at === progress.value.of - 1)
+// Something has to be opened before the control of the step is there.
+const first = ref(false)
+const last = computed(() => !first.value && step.value?.done === "next" && progress.value.at === progress.value.of - 1)
 const box = ref(null)
 const note = ref(null)
 const onward = ref(null)
@@ -50,9 +52,11 @@ function follow() {
   if (!step.value) return
   frame = requestAnimationFrame(follow)
   if (!found && isPassed(step.value)) return next()
-  const control = elementOf(step.value.control)
+  const way = wayTo(step.value.control)
+  // What was just opened needs a moment to show what is in it.
+  const control = way?.first && performance.now() - (since || performance.now()) < OPENS_MS ? null : way?.element
   if (!control) {
-    if (found && step.value.done === "gone") return next()
+    if (found && !first.value && step.value.done === "gone") return next()
     if (found) leave()
     since ||= performance.now()
     waits.value = performance.now() - since > WAIT_MS
@@ -63,7 +67,8 @@ function follow() {
     )
     return (box.value = null)
   }
-  since = 0
+  if (!way.first) since = 0
+  first.value = way.first
   waits.value = false
   const rect = control.getBoundingClientRect()
   if (control !== found) meet(control)
@@ -75,13 +80,14 @@ function follow() {
 
 /** The control is here now: bring it into view, and to the keyboard. */
 function meet(control) {
+  leave()
   found = control
   moved = false
   control.dataset.pointed = ""
   bring(control)
   // A focused field would bring up the keyboard of a phone over the text.
   if (byFinger.value) return
-  if (step.value.done === "next") onward.value?.focus({ preventScroll: true })
+  if (step.value.done === "next" && !first.value) onward.value?.focus({ preventScroll: true })
   else focusable(control)?.focus({ preventScroll: true })
 }
 
@@ -99,6 +105,7 @@ function leave() {
   found = null
 }
 
+const OPENS_MS = 500
 // Shorter waits show nothing.
 const WAIT_MS = 1500
 // Longer than a smooth scroll takes.
@@ -120,10 +127,10 @@ function onClick(event) {
     if (found && !event.target.closest?.(".el-popper")) end()
     return
   }
-  if (step.value.done === "click") goOn()
+  if (step.value.done === "click" && !first.value) goOn()
 }
 function onChange(event) {
-  if (step.value.done === "filled" && found?.contains(event.target) && event.target.value) goOn()
+  if (step.value.done === "filled" && !first.value && found?.contains(event.target) && event.target.value) goOn()
 }
 function onKey(event) {
   if (event.key === "Escape") end()
@@ -149,7 +156,7 @@ function listen(on) {
 function begin() {
   leave()
   box.value = null
-  waits.value = false
+  waits.value = first.value = false
   since = 0
   listen(Boolean(step.value))
 }

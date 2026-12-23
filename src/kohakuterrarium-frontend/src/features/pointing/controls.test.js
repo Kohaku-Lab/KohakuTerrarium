@@ -29,5 +29,6 @@ it("knows for every control where it is, what it does and what ends a step on it
     expect(control.place, name).toMatch(/^(settings|library|gems|admin)(\/|$)/)
     expect(DONE, name).toContain(control.done)
     expect(control.what, name).toBeTruthy()
+    if (control.behind) expect(CONTROLS, name).toHaveProperty([control.behind])
   }
 })
