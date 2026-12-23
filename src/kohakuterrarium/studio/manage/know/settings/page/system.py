@@ -168,13 +168,14 @@ ENTRIES = (
     setting(
         "sites",
         "machines",
-        "Other computers that joined this KT, and joining one.",
+        "Other computers whose creatures work with this KT, see guide/laboratory.",
         _machines,
         "laboratory",
         more=machines,
         host=False,
         there=lambda here: here.server.get("machines", {}).get("takes", False),
         words=("second machine", "worker", "node", "cluster", "laboratory"),
+        matters_in=("use-from-outside",),
     ),
     setting(
         "software",
