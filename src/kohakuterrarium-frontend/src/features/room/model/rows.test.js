@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest"
+
+import { findRow, isMine, momentOf, opensRun, opensTime, quoteOf, textOf } from "./rows"
+
+const at = (time, extra = {}) => ({
+  role: "channel",
+  sender: "ann",
+  senderId: "ann_1",
+  timestamp: new Date(time).toISOString(),
+  ...extra,
+})
+
+describe("rows of a channel", () => {
+  it("are the user's only without a sender id, whatever a creature is called", () => {
+    expect(isMine({ sender: "human" })).toBe(true)
+    expect(isMine({ sender: "human", senderId: "c_1" })).toBe(false)
+    expect(isMine({ sender: "ann" })).toBe(false)
+  })
+
+  it("show the time at the start, after a pause and on a new day", () => {
+    const first = at("2026-12-23T12:00:00")
+    expect(opensTime(first, null)).toBe(true)
+    expect(opensTime(at("2026-12-23T12:20:00"), first)).toBe(false)
+    expect(opensTime(at("2026-12-23T12:26:00"), first)).toBe(true)
+    expect(opensTime(at("2026-12-24T00:05:00"), at("2026-12-23T23:55:00"))).toBe(true)
+    expect(opensTime({ role: "channel", timestamp: "" }, null)).toBe(false)
+  })
+
+  it("name the sender again after another one or a pause, not in between", () => {
+    const first = at("2026-12-23T12:00:00")
+    expect(opensRun(at("2026-12-23T12:01:00"), first)).toBe(false)
+    expect(opensRun(at("2026-12-23T12:01:00", { sender: "bob" }), first)).toBe(true)
+    expect(opensRun(at("2026-12-23T12:01:00", { senderId: "ann_2" }), first)).toBe(true)
+    expect(opensRun(at("2026-12-23T13:00:00"), first)).toBe(true)
+  })
+
+  it("say the day in words for today and yesterday, else as a date", () => {
+    const now = new Date("2026-12-23T18:00:00")
+    const say = (time) => momentOf(at(time), "en", now)
+    expect(say("2026-12-23T09:05:00")).toMatch(/^Today 09:05/)
+    expect(say("2026-12-22T23:59:00")).toMatch(/^Yesterday 11:59/)
+    expect(say("2026-12-03T09:05:00")).toMatch(/^Dec 3, 09:05/)
+    expect(say("2025-12-23T09:05:00")).toContain("2025")
+    expect(momentOf({ timestamp: "" }, "en", now)).toBe("")
+  })
+
+  it("quote on one line without marks or inline UI, and copy as written", () => {
+    const text = "**Which** one?\n\n<ui>\n<button>Go</button>\n</ui>\n`a`"
+    const row = { sender: "ann", senderId: "ann_1", content: text }
+    expect(quoteOf(row)).toEqual({ sender: "ann", sender_id: "ann_1", text: "Which one? a" })
+    expect(textOf(row)).toBe(text)
+    expect(quoteOf({ sender: "a", content: "x".repeat(500) }).text).toHaveLength(160)
+  })
+
+  it("are found by the id answers name, old ones by the page's", () => {
+    const rows = [{ id: "p1" }, { id: "p2", message_id: "m2" }]
+    expect(findRow(rows, "m2")).toBe(rows[1])
+    expect(findRow(rows, "p1")).toBe(rows[0])
+    expect(findRow([{}], "")).toBe(null)
+  })
+})

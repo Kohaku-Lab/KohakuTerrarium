@@ -3,6 +3,8 @@
  * Those that follow each other were taken (or will be) at one step: one row shows them.
  */
 
+import { extractTextPreview } from "@/features/chat/message/multimodal"
+
 const WAITING_KINDS = new Set(["message", "wire", "channel"])
 
 /** A row of the conversation as the message another creature sent; null for any other row. */
@@ -22,7 +24,7 @@ export function inboundOf(message) {
       id: message.id,
       from: message.sender || "",
       channel: message.channel,
-      text: message.triggerContent || "",
+      text: extractTextPreview(message.triggerContent, Infinity),
     }
   }
   return null

@@ -1,0 +1,80 @@
+/** What the page reads from the rows of a channel (see `chat/store/channelRow.js`). */
+
+import { extractTextPreview } from "@/features/chat/message/multimodal"
+
+const PAUSE_MS = 25 * 60 * 1000
+const QUOTE_CHARS = 160
+
+/** The channel a conversation key names, or "" for a creature's conversation. */
+export const channelOf = (tabKey) => (tabKey?.startsWith("ch:") ? tabKey.slice(3) : "")
+
+/** The id that answers name; rows of old sessions have only the one of the page. */
+export const messageId = (row) => row?.message_id || row?.id || ""
+
+/** Whether the user wrote it: only creatures have a sender id. */
+export const isMine = (row) => row?.sender === "human" && !row.senderId
+
+const timeOf = (row) => Date.parse(row?.timestamp || "") || 0
+const dayOf = (ms) => new Date(ms).toDateString()
+
+/** Whether the time stands over `row`: after a long pause and on a new day. */
+export function opensTime(row, before) {
+  const now = timeOf(row)
+  if (!now) return false
+  const last = before?.role === "channel" ? timeOf(before) : 0
+  return !last || now - last > PAUSE_MS || dayOf(now) !== dayOf(last)
+}
+
+/** Whether `row` names its sender: another one wrote before it, or the time stands between. */
+export function opensRun(row, before) {
+  if (before?.role !== "channel") return true
+  if (before.sender !== row.sender || (before.senderId || "") !== (row.senderId || "")) return true
+  return opensTime(row, before)
+}
+
+const TIME = { hour: "2-digit", minute: "2-digit" }
+
+/** The time of day of a row, or "". */
+export function clockOf(row, locale) {
+  const ms = timeOf(row)
+  return ms ? new Date(ms).toLocaleTimeString(locale || undefined, TIME) : ""
+}
+
+/** The day and time of a row: "Today 14:02", "Yesterday 09:10", "Dec 3, 09:10". */
+export function momentOf(row, locale, now = new Date()) {
+  const ms = timeOf(row)
+  if (!ms) return ""
+  const midnight = (at) => new Date(at).setHours(0, 0, 0, 0)
+  const days = Math.round((midnight(ms) - midnight(now)) / 86400000)
+  if (days === 0 || days === -1) {
+    const word = new Intl.RelativeTimeFormat(locale || undefined, { numeric: "auto" })
+    const day = word.format(days, "day")
+    return `${day[0].toLocaleUpperCase(locale || undefined)}${day.slice(1)} ${clockOf(row, locale)}`
+  }
+  const sameYear = new Date(ms).getFullYear() === now.getFullYear()
+  const day = { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) }
+  return new Date(ms).toLocaleString(locale || undefined, { ...day, ...TIME })
+}
+
+/** The text of a message as it was written; pictures and files as short words. */
+export function textOf(row) {
+  const parts = row?.contentParts?.length ? row.contentParts : row?.content
+  return extractTextPreview(parts, Infinity)
+}
+
+const plain = (text) =>
+  text
+    .replace(/<ui\b[\s\S]*?(<\/ui>|$)/g, " ")
+    .replace(/```\w*/g, " ")
+    .replace(/[*`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+
+/** The quote of a row on one line. */
+export function quoteOf(row) {
+  const text = Array.from(plain(textOf(row))).slice(0, QUOTE_CHARS)
+  return { sender: row.sender, sender_id: row.senderId || "", text: text.join("") }
+}
+
+/** The row of `rows` with message id `id`, or null. */
+export const findRow = (rows, id) => (id && rows.find((row) => messageId(row) === id)) || null
