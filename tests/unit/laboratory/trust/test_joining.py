@@ -6,16 +6,20 @@ import pytest
 
 import kohakuterrarium.serving.web as web
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.laboratory._internal.app.app import build_app_envelope
 from kohakuterrarium.laboratory._internal.client import (
     AuthFailedError,
     ClientConnector,
     ClientError,
     NameConflictError,
 )
+from kohakuterrarium.laboratory._internal.control import build_subscribe
 from kohakuterrarium.laboratory._internal.envelope import Envelope, EnvelopeKind
+from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketConnection
 from kohakuterrarium.utils.config_dir import config_dir
-from tests.helpers.lab_sockets import Heard, join, laboratory
+from tests.helpers.lab_sockets import Heard, connector, join, laboratory
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -37,6 +41,49 @@ async def test_a_name_in_use_stays_with_its_connection():
             await join(host, "gpu box")
         await host.request(to_node="gpu box", namespace="terrarium.files", type="read")
         assert len(heard.messages) == 1
+
+
+async def test_a_machine_speaks_only_under_the_name_of_its_connection():
+    async with laboratory("taken", "rogue") as (host, taken, rogue):
+        heard = Heard(host, "my.app")
+        host.rights.allow("host", "my.app", "say")
+        for name in ("taken", HOST_NODE_ID, "nobody", ""):
+            for build in (_say, _subscribe):
+                await rogue.send(build(name))
+        # What a machine says before it is let in is sent once it is, and not before.
+        late = connector(host, "taken")
+        await late.notify(to_node=HOST_NODE_ID, namespace="my.app", type="say")
+        with pytest.raises(NameConflictError):
+            await late.start()
+        early = connector(host, "early")
+        await early.notify(to_node=HOST_NODE_ID, namespace="my.app", type="say")
+        await early.start()
+        try:
+            for one in (rogue, taken):
+                await one.request(to_node=HOST_NODE_ID, namespace="my.app", type="say")
+            await wait_until(lambda: len(heard.messages) >= 3, timeout=10)
+        finally:
+            await early.stop()
+        assert sorted(one.sender_node for one in heard.messages) == [
+            "early",
+            "rogue",
+            "taken",
+        ]
+        assert not host.addressing.listeners("secrets")
+
+
+def _say(name):
+    return build_app_envelope(
+        from_node=name,
+        to_node=HOST_NODE_ID,
+        namespace="my.app",
+        type="say",
+        body={},
+    )
+
+
+def _subscribe(name):
+    return build_subscribe(from_node=name, to_node=HOST_NODE_ID, channel="secrets")
 
 
 async def test_one_of_two_that_join_at_once_gets_the_name(monkeypatch):

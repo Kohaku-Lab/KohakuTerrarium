@@ -23,7 +23,7 @@
           <ModelRow v-for="r in recents" :key="r.selector" :name="r.name" :detail="r.detail" :busy="going === r.selector" :disabled="!!going" :data-test="`model-recent-${r.name}`" @click="switchTo(r.selector)" />
         </template>
         <h3 :class="CAP">{{ t("touch.model.all") }}</h3>
-        <div class="flex gap-2 overflow-x-auto scrollbar-none px-4 pb-2" data-test="model-providers">
+        <div class="flex gap-2 overflow-x-auto scrollbar-none px-4 pb-2" data-test="model-providers" @wheel="wheelAlong">
           <button v-for="p in providers" :key="p.name" type="button" class="h-11 px-4 shrink-0 rounded-full border flex items-center gap-1.5 text-sm whitespace-nowrap" :class="[p.name === provider ? 'bg-iolite/12 border-iolite/60 text-iolite dark:text-iolite-light font-medium' : 'kt-v2-edge text-warm-700 dark:text-warm-200', p.available ? '' : 'opacity-60']" :aria-pressed="p.name === provider" :data-test="`model-provider-${p.name}`" @click="picked = p.name">
             {{ p.name }}<span class="text-xs text-warm-500">{{ p.count }}</span>
           </button>
@@ -43,6 +43,7 @@ import { ElMessage } from "element-plus"
 import { computed, onMounted, ref } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
+import { wheelAlong } from "@/design/dom/wheelAlong"
 import { buildSelector, findEntry, parseSelector, presetsFor, providerList, providerOf } from "@/features/session/model/phone/modelPick"
 import { contextOfCreature, modelOfCreature } from "@/features/session/model/phone/phoneModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"

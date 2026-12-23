@@ -53,6 +53,7 @@ from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE
 from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.builtins.ktui.view import CreatureView
+from kohakuterrarium.builtins.ktui.words import say, tell
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -73,6 +74,11 @@ class Entry:
     @property
     def agent(self) -> Any:
         return self.creature.agent
+
+
+def _modes() -> list[dict]:
+    """What a first character makes of the input."""
+    return [{"prefix": "!", "label": say("shell command")}]
 
 
 class KtuiShell(ShellInput):
@@ -229,7 +235,7 @@ class KtuiShell(ShellInput):
             if joined and cid not in self.entries:
                 self.attach(creature)
                 self.app.notify(
-                    f"{creature.name} joined · @{creature.name} or ↓", "info"
+                    say("{name} joined · @{name} or ↓", name=creature.name), "info"
                 )
         if self.focus_id in self.entries and self.focus_id not in alive:
             # the focus is leaving: back to its chat first (a shown channel or page gives
@@ -245,7 +251,7 @@ class KtuiShell(ShellInput):
             entry.view.set_focused(False)
             entry.view.doc.remove()
             if cid not in self.splits.moved:
-                self.app.notify(f"{entry.creature.name} left", "info")
+                self.app.notify(say("{name} left", name=entry.creature.name), "info")
         if self.focus_id not in self.entries and self.entries:
             # the next creature's chat
             self.focus_id = next(iter(self.entries))
@@ -316,15 +322,23 @@ class KtuiShell(ShellInput):
             self.setup.turn_finished(entry.agent)
         if not view.focused:
             where = "alt+↑↓" if self.mode == "fullscreen" else "↓"
-            self.app.notify(f"{view.name} finished · {where} to switch to it", "info")
+            self.app.notify(
+                say(
+                    "{name} finished · {where} to switch to it",
+                    name=view.name,
+                    where=where,
+                ),
+                "info",
+            )
         elif self.chrome.page != CHAT:
-            self.app.notify(f"{view.name} finished", "info")
+            self.app.notify(say("{name} finished", name=view.name), "info")
 
     # -- lifecycle ------------------------------------------------------
 
     async def run(self, resume_events: list[dict] | None = None) -> None:
         """Takes the terminal, replays ``resume_events`` into the focus view, serves events."""
         self.app.start()
+        tell(self.app)
         paint(self.app, self.config.theme)
         try:
             # nothing may print over the UI from here on: it goes to the Logs tab
@@ -386,7 +400,7 @@ class KtuiShell(ShellInput):
                 fold_paste=FOLD_PASTE_LINES,
                 report_draft=True,
                 history=self.history.load(),
-                modes=[{"prefix": "!", "label": "shell command"}],
+                modes=_modes(),
             )
         )
         self.keys.build()
@@ -513,11 +527,11 @@ class KtuiShell(ShellInput):
     def placeholder(self) -> str:
         channel = self.chrome.channel
         if channel is not None:
-            return f"say something on #{channel.name}"
+            return say("say something on #{name}", name=channel.name)
         name = self.focused.view.name
         if (away := absence_of(self.focused.creature)) is not None:
-            return f"message {name} · {away.kept}"
-        return f"message {name}"
+            return say("message {name} · {kept}", name=name, kept=away.kept)
+        return say("message {name}", name=name)
 
     async def command(self, text: str) -> None:
         """Runs a slash command for the focused creature and shows its result."""
@@ -584,11 +598,23 @@ class KtuiShell(ShellInput):
             # the tabs above the input name it
             name = ""
         if channel is not None:
-            return name, "you send as human"
+            return name, say("you send as human")
         pct = view.usage.context_pct()
         model = view.usage.model.rpartition("/")[2]
-        parts = (model, f"ctx {pct}%" if pct is not None else "")
+        parts = (model, say("ctx {pct}%", pct=pct) if pct is not None else "")
         return name, " · ".join(p for p in parts if p)
+
+    def reworded(self) -> None:
+        """The language of the user changed: what stands on the screen all the time is said
+        anew. The conversation stays as it was said."""
+        tell(self.app)
+        with self.app.batch():
+            self.composer.update(modes=_modes())
+            if self.active is not None:
+                self.active.remove()
+                self.active, self._active = None, []
+            self.chrome.relabel()
+            self.refresh()
 
     def refresh(self) -> None:
         """Redraws the input's border, the active-items row and the full-screen chrome when
@@ -620,7 +646,7 @@ class KtuiShell(ShellInput):
         if active == self._active:
             return
         self._active = active
-        hint = "  ←→ choose · enter opens · ↑ back to the input"
+        hint = say("  ←→ choose · enter opens · ↑ back to the input")
         if segments and self.active is None:
             self.active = self.app.bottom.add(
                 Button(segments=segments, focused_hint=hint), index=2

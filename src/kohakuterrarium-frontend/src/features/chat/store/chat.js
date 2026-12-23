@@ -41,6 +41,7 @@ import {
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelRow } from "@/features/chat/store/channelRow"
+import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { cardSurface, isPearlDeletion, pictureCards } from "@/features/chat/store/pictureCards"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
@@ -107,6 +108,7 @@ function _triggerMessage(data, id, timestamp) {
     why,
     channel,
     sender,
+    messageId: data.message_id || "",
     timestamp,
   }
 }
@@ -2554,6 +2556,8 @@ const _chatStoreOptions = {
     unreadCounts: {},
     /** @type {Object<string, string>} The first message of a channel that came while it was not shown */
     firstUnreadByTab: {},
+    /** @type {?{tab: string, answerTo: string}} A chat being opened at its answer to a channel message */
+    landing: null,
     attentionByTab: {},
     /**
      * Per-tab raw event log cached from the last ``getHistory`` so
@@ -3146,7 +3150,8 @@ const _chatStoreOptions = {
       if (instance.has_root) {
         defaultTab = "root"
       } else if (instance.creatures && instance.creatures.length > 0) {
-        defaultTab = instance.creatures[0].name
+        const { creatures } = instance
+        defaultTab = (creatures.find((c) => c.is_lead) || creatures[0]).name
       } else if (instance.channels && instance.channels.length > 0) {
         defaultTab = `ch:${instance.channels[0].name}`
       } else {
@@ -4710,6 +4715,8 @@ const _chatStoreOptions = {
       ) {
         this.tokenUsage[source] = { ...this.tokenUsage[source], lastPrompt: data.context_tokens }
       }
+
+      if (at === "processing_complete") this._noteAnswers(source, data.answered)
 
       if (at === "memory_changed") {
         this.memoryRevision += 1
@@ -7016,6 +7023,20 @@ const _chatStoreOptions = {
       if (Array.isArray(last.parts)) {
         for (const p of last.parts) {
           if (p && p.type === "text") p._streaming = false
+        }
+      }
+    },
+
+    /** Mark the channel messages `ids` as answered in the chat of `source`. */
+    _noteAnswers(source, ids) {
+      if (!ids?.length) return
+      const name = creatureNameFor(source, this._rootSourceName)
+      for (const [tab, rows] of Object.entries(this.messagesByTab)) {
+        if (!tab.startsWith("ch:")) continue
+        for (const row of rows) {
+          const known = row.answeredBy || []
+          if (ids.includes(row.message_id) && !known.includes(name))
+            row.answeredBy = [...known, name]
         }
       }
     },

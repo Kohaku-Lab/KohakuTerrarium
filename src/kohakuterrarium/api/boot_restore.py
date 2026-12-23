@@ -6,11 +6,14 @@ A node process brings its sessions back itself; here it is only asked how that w
 """
 
 import asyncio
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack, contextmanager
 from functools import partial
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.api.deps import _session_dir, get_service_legacy, has_accounts
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.scopes import user_id_for_session_dir
@@ -48,6 +51,24 @@ def service_resolver(app: Any):
     return resolve
 
 
+@contextmanager
+def _gathering(app: Any) -> Iterator[Callable[[str], Any]]:
+    """As :func:`service_resolver`; the teams of each service it gives gather until
+    the end.
+    """
+    find, marked = service_resolver(app), set()
+    with ExitStack() as marks:
+
+        def resolve(session_dir: str) -> Any:
+            service = find(session_dir)
+            if service is not None and id(service) not in marked:
+                marked.add(id(service))
+                marks.enter_context(record_of(service).gathers())
+            return service
+
+        yield resolve
+
+
 def folder_refusal(app: Any, session_dir: str, target: Path) -> str:
     """Why the session of a limited account may not come back in its saved folders."""
     auth = getattr(app.state, "auth_config", None)
@@ -62,9 +83,8 @@ def folder_refusal(app: Any, session_dir: str, target: Path) -> str:
     return judged.message if any(judged.refusals) else ""
 
 
-async def _brought_back(app: Any) -> list[dict]:
+async def _brought_back(resolve: Callable[[str], Any]) -> list[dict]:
     """Start the node process of every session that ran, and wait for their answers."""
-    resolve = service_resolver(app)
     services = {}
     for row in await asyncio.to_thread(live_sessions().rows):
         service = await asyncio.to_thread(resolve, row.get("session_dir") or "")
@@ -83,9 +103,8 @@ async def _brought_back(app: Any) -> list[dict]:
     return outcomes
 
 
-async def _rejoin_teams(app: Any, restored: list[dict]) -> None:
+async def _rejoin_teams(resolve: Callable[[str], Any], restored: list[dict]) -> None:
     """Bring back the members on other machines of the sessions that came back."""
-    resolve = service_resolver(app)
     for outcome in restored:
         path = Path(outcome["path"])
         session_dir = path.parent
@@ -106,20 +125,21 @@ def _user_of(session_dir: str | Path) -> User | None:
 
 async def restore_on_boot(app: Any) -> list[dict]:
     """Restore every live-session row an earlier boot left; outcomes go on ``app.state``."""
-    try:
-        if runs_separate():
-            await app.state.first_list.wait()
-            outcomes = await _brought_back(app)
-        else:
-            outcomes = await restore_live_sessions(
-                service_resolver(app), partial(folder_refusal, app)
-            )
-    except Exception:  # noqa: BLE001 - boot restore must never take the server down
-        logger.exception("boot session restore failed")
-        outcomes = []
-    app.state.restore_outcomes = outcomes
-    restored = [o for o in outcomes if o.get("status") == "restored"]
-    await _rejoin_teams(app, restored)
+    with _gathering(app) as resolve:
+        try:
+            if runs_separate():
+                await app.state.first_list.wait()
+                outcomes = await _brought_back(resolve)
+            else:
+                outcomes = await restore_live_sessions(
+                    resolve, partial(folder_refusal, app)
+                )
+        except Exception:  # noqa: BLE001 - boot restore must never take the server down
+            logger.exception("boot session restore failed")
+            outcomes = []
+        app.state.restore_outcomes = outcomes
+        restored = [o for o in outcomes if o.get("status") == "restored"]
+        await _rejoin_teams(resolve, restored)
     failed = [o for o in outcomes if o.get("status") == "failed"]
     if outcomes:
         logger.info(

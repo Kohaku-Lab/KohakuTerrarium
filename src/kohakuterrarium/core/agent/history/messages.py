@@ -35,6 +35,7 @@ from kohakuterrarium.core.agent.history.raw_history import (
     prepare_raw_prefix_for_target,
     raw_target_content,
 )
+from kohakuterrarium.core.agent.turn.pictures import keep_pictures
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.conversation.continuation import (
     live_branch_path,
@@ -450,6 +451,7 @@ class AgentMessagesMixin:
         running and deliver later as separate messages (PR3)."""
         self._validate_busy_options(on_busy)
         self._rerun_branch = None
+        new_content = await keep_pictures(new_content, self.session_store)
         if on_busy == "clear":
             return await self._clear_and_edit(
                 message_idx,

@@ -170,7 +170,7 @@ kt ui attach [session] [flags]
 | `--daemon` | 啟動 | 在背景的 KT server 裡執行工作階段。`/exit` 只會離開，工作階段繼續；用 `kt ui attach` 回來。 |
 | `--url` | 啟動、`attach` | 要使用的 KT server。預設是 `kt serve` 執行的那個。 |
 | `--pwd`、`--last`、`--missing-images` | `resume` | 同 `kt resume`。 |
-| `--creature` | `attach` | 先聚焦的生物。 |
+| `--creature` | `attach` | 先聚焦的生物（沒有指定時：root，否則特權生物，否則第一隻）。 |
 | `--inline`、`--hybrid`、`--fullscreen` | 全部 | 這次執行的版面。 |
 
 ### `kt attach`
@@ -184,7 +184,7 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | 旗標 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `--url` | str | `kt serve` 的 server | 要連線的 KT server。 |
-| `--creature` | str |（無）| 先聚焦的生物。 |
+| `--creature` | str |（無）| 先聚焦的生物（沒有指定時：root，否則特權生物，否則第一隻）。 |
 | `--mode` | `inline\|hybrid\|fullscreen` | 上次記住的 | 這次執行的版面。 |
 
 ### `kt setup`
@@ -833,17 +833,17 @@ host、token 與名稱也能來自 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_
 
 ### `kt service`
 
-在 Linux 上安裝與管理 systemd unit，見 [systemd 部署](../guides/deployment-systemd.md)。在 Windows 和 macOS 上，`--client` 管理[登入時啟動](../guides/laboratory.md#登入時啟動-worker)的 worker。
+`--client` 管理[登入時啟動](../guides/laboratory.md#登入時啟動-worker)的 worker。在 Linux 上加 `sudo` 時，安裝與管理整台電腦的 systemd unit，見 [systemd 部署](../guides/deployment-systemd.md)。
 
 ```
 kt service {install | uninstall | status | edit} {--host | --client | --all} [flags]
 ```
 
-必須指定一種角色：`--host`（lab host）、`--client`（worker）或 `--all`（兩者在同一個服務）。`--name` 指定 `--client` 的 worker：不給時是 `worker-1`，在 Windows 和 macOS 上 `status` 與 `edit` 則是全部。`install` 另外接受：
+必須指定一種角色：`--host`（lab host）、`--client`（worker）或 `--all`（兩者在同一個服務）。`--name` 指定 `--client` 的 worker：不給時是 `worker-1`；對登入時啟動的 worker，`status` 與 `edit` 則是全部。`install` 另外接受：
 
 | 旗標 | 預設 | 說明 |
 |---|---|---|
-| `--home-dir` | `/var/lib/kohakuterrarium…`；Windows、macOS：`~/.kohakuterrarium` | 設定目錄。對 `--client`：各 worker 資料夾的上層目錄。 |
+| `--home-dir` | `/var/lib/kohakuterrarium…`；登入時啟動的 worker：`~/.kohakuterrarium` | 設定目錄。對 `--client`：各 worker 資料夾的上層目錄。 |
 | `--host-url` |（無）| `--client`：lab host 的 WebSocket URL。 |
 | `--host-token` | `--host` 會自動產生 | 共享 token。 |
 | `--http-host`、`--http-port` | `0.0.0.0`、`8001` | `--host`：HTTP 位址。 |

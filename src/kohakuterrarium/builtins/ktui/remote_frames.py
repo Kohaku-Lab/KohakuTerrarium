@@ -5,6 +5,7 @@ questions, ``<ui>`` block state, channel messages and errors.
 
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
@@ -61,7 +62,10 @@ class FrameDispatch:
     def input_waits(self, machine: str) -> None:
         self.on_state(
             "warning",
-            f"not on {machine} yet: the message arrives there once it is back",
+            say(
+                "not on {where} yet: the message arrives there once it is back",
+                where=machine,
+            ),
         )
 
     async def dispatch(self, frame: dict) -> None:
@@ -169,7 +173,10 @@ class FrameDispatch:
             case "ui_supersede":
                 out.on_supersede(frame.get("event_id"))
             case "ui_reply_ack" if frame.get("status") not in (None, "accepted", "ok"):
-                self.on_state("warning", f"reply not taken ({frame.get('status')})")
+                self.on_state(
+                    "warning",
+                    say("reply not taken ({status})", status=frame.get("status")),
+                )
             case "error":
                 self.on_state("error", f"{creature.name}: {frame.get('content', '')}")
 

@@ -57,10 +57,12 @@ store/
     ├── jobs.py          JobRecordsMixin
     ├── plugin_state.py  keys of creature-owned plugin state
     ├── artifacts.py     session-local binary artifacts
+    ├── mentions.py                              words found in any record of the file
     ├── rollup.py        denormalized per-turn summaries
     ├── resume_point.py  clean empty-tail continuation publication
     ├── snapshot.py      independent conversation checkpoints per branch lineage
     ├── segments.py      Segments                conversations cut into shared pieces
+    ├── key_order.py                             the order of keys in messages and events
     └── storage.py       ConversationTable       whole or segments, as the file has it
 ```
 
@@ -160,6 +162,14 @@ conversation, so it is not stored a second time. A save writes the segments that
 are new and one row, in one commit; it cuts only the groups of 32 that changed.
 Rows and segments no longer used are emptied in that commit. How often a segment
 is used is counted when the file is first written to and kept in memory.
+
+KohakuVault returns the keys of a dict in alphabetical order. The parts, tool calls and
+provider fields of a message go back to the provider, whose prompt cache applies
+only to the same bytes, so `records/key_order.py` saves their order beside them:
+the field `_kt_key_order` holds, for each dict in sorted traversal, its keys as
+places in the sorted keys, 0 when they are sorted. Segments and events are
+written with it and read without it, and `session/sync.py` sends it to a mirror.
+A reader that does not know the field finds the values unchanged.
 
 Formats 2 and 3 keep whole conversations: one per checkpoint in the state
 `<agent>:branch_snapshots`, and the latest in the table `conversation`.

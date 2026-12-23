@@ -5,7 +5,7 @@
       <p class="m-0" :class="HINT" data-test="gem-reach">{{ t(reachText(choices.everywhere)) }}</p>
       <CarePart v-model:draft="draft" :projects="choices.projects" />
       <DayPart v-model:draft="draft" :slots="choices.slots" :standard="choices.standard" />
-      <TellPart v-model:draft="draft"><ChatApps :id="gem.id" :begin="beginChat" /></TellPart>
+      <TellPart v-model:draft="draft"><ChatApps :id="gem.id" :begin="beginChat" @begun="$emit('chat-begun')" /></TellPart>
       <div class="flex items-center gap-2">
         <button type="button" class="h-9 px-4 rounded-lg kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!changed || !canSend(draft)" data-test="gem-save" @click="$emit('save', draft)">{{ t("common.save") }}</button>
         <span class="kt-text-caption text-warm-600 dark:text-warm-400">{{ t("gems.settings.saveHint") }}</span>
@@ -37,7 +37,7 @@ const props = defineProps({
   // Begin at connecting a chat app.
   beginChat: { type: Boolean, default: false },
 })
-defineEmits(["save", "remove"])
+defineEmits(["save", "remove", "chat-begun"])
 
 const { t } = useI18n()
 const { choices, ready } = useChoices()

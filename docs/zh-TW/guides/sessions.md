@@ -232,7 +232,7 @@ engine = await Terrarium.resume("runs/swe_20240101.kohakutr", pwd="/work", llm=N
 graph_id = await engine.adopt_session("runs/other.kohakutr")
 ```
 
-兩者都接受路徑或 `SessionStore`；`llm=` 是選用的選擇器字串覆寫。圖的工作階段為每隻生物各存一個工作目錄。恢復在取得可寫入的 store、建立執行期、登記生命週期或接入生物之前，先做唯讀的工作目錄檢查。存下的目錄不能用時，呼叫端必須提供新的目錄、以唯讀打開歷史，或取消；不會默默退回 KohakuTerrarium 程序的目錄。
+兩者都接受路徑或 `SessionStore`；`llm=` 可以不寫，用來指定模型，可以是選擇器字串或模型物件，優先於這個工作階段裡先前用 `/model` 選的模型。圖的工作階段為每隻生物各存一個工作目錄。恢復在取得可寫入的 store、建立執行期、登記生命週期或接入生物之前，先做唯讀的工作目錄檢查。存下的目錄不能用時，呼叫端必須提供新的目錄、以唯讀打開歷史，或取消；不會默默退回 KohakuTerrarium 程序的目錄。
 
 用 `workspace_overrides={"creature-id": "/new/path"}` 只替換指定的生物。多隻生物共用的失效路徑也可以用檢查回傳的 `gap_id` 指定，只替換那一組的成員。單一值的 `pwd=` 把同一個目錄用於所有成員，不能和 `workspace_overrides` 一起用。
 
@@ -390,6 +390,8 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 
 檔案存不下 Python 物件。如果 creature 的模型、工具或外掛是以物件傳入的（`llm=provider`、`tools=[...]`），重新開啟後會用它設定裡的模型，也沒有那些工具和外掛；`NotRestoredWarning` 會說明少了什麼。在 `resume` 傳入 `llm=` 可以重新給所有 creature 一個模型，其他的用 `creature.agent.add_tool(...)` 和 `await creature.agent.add_plugin(...)` 加回來。
 
+以物件傳入模型的 creature，凡是設定裡沒有另外指定模型的地方都用這個物件：它自己的回合、壓縮、工作階段標題、子代理，以及它在同一台機器上啟動的 creature。物件沒辦法送到另一台機器；在那裡啟動的 creature 會用那台機器的預設模型，`group_add_node` 的結果會說明這一點。
+
 用 Python 建立、由較早版本儲存的團隊，檔案裡可能只有第一個 creature 的設定。其他 creature 會保留對話和最後的系統提示詞，並使用預設的模型和工具。
 
 ### 讀取：`SessionReader`
@@ -441,7 +443,7 @@ compact:
 
 壓縮在背景執行 (見 [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md))：控制器照常跑；新摘要好了，再把對話換過去。每次壓縮都會記錄成事件。
 
-寫摘要要付那個模型的完整輸入價格，所以可以為所有生物另選一個便宜的模型：設定 → **自訂模型** → **壓縮用的模型**，或 ktui 的 Settings 頁上的同一項。試過的例子是 DeepSeek V4.1 Flash (preset `openrouter/deepseek-v4.1-flash-1214`，不是較貴的 `openrouter/deepseek-v4.1-flash`)：在三段長對話的小規模試驗裡，靠它的摘要繼續工作，和靠 Claude Sonnet 5.6 的摘要一樣順利，每次花 0.003 到 0.014 美元、一到三分鐘。從下一次壓縮起生效，執行中的生物與 worker 機器上的也一樣。生物自己的 `compact_model` 優先；在那裡寫 `inherit` 表示用生物自己的模型。選定的模型失敗時，由生物自己的模型撰寫摘要，聊天裡那一行會寫出兩者。它的視窗比生物的小也沒關係：文字會分段摘要。
+寫摘要要付那個模型的完整輸入價格，所以可以為所有生物另選一個便宜的模型：設定 → **自訂模型** → **壓縮用的模型**，或 ktui 的設定頁上的同一項。試過的例子是 DeepSeek V4.1 Flash (preset `openrouter/deepseek-v4.1-flash-1214`，不是較貴的 `openrouter/deepseek-v4.1-flash`)：在三段長對話的小規模試驗裡，靠它的摘要繼續工作，和靠 Claude Sonnet 5.6 的摘要一樣順利，每次花 0.003 到 0.014 美元、一到三分鐘。從下一次壓縮起生效，執行中的生物與 worker 機器上的也一樣。生物自己的 `compact_model` 優先；在那裡寫 `inherit` 表示用生物自己的模型。選定的模型失敗時，由生物自己的模型撰寫摘要，聊天裡那一行會寫出兩者。它的視窗比生物的小也沒關係：文字會分段摘要。
 
 手動壓縮：
 

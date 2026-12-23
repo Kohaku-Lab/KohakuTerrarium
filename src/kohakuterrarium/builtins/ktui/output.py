@@ -12,13 +12,16 @@ from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.drawn import Recorded
+from kohakuterrarium.builtins.ktui.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     delivered_line,
+    model_shown,
     one_line,
     parse_detail,
     page_line,
     trigger_line,
+    written_by,
 )
 from kohakuterrarium.builtins.ktui.replay import (
     RESUME_TURNS,
@@ -30,18 +33,14 @@ from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.view_state import Job
-from kohakuterrarium.core.compact.shown import (
-    shown_summary,
-    skipped_words,
-    writer_words,
-)
+from kohakuterrarium.builtins.ktui.words import many, say
+from kohakuterrarium.core.compact.shown import shown_summary, skipped_words
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import token_snapshot
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.widgets.legacy import render_widget_as_legacy
-from kohakuterrarium.utils.counted import counted
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -106,7 +105,7 @@ class KtuiOutput(BaseOutputModule):
         self.view.processing = False
         self.view.render("status_off")
         # direct calls finish inside the turn, so a cell still open now never will
-        self.view.render("close_open", "no result")
+        self.view.render("close_open", say("no result"))
         self.shell.refresh()
         self.shell.turn_finished(self.view)
 
@@ -123,7 +122,9 @@ class KtuiOutput(BaseOutputModule):
         """A legacy widget closed with no legacy event; the payload says why."""
         self.shell.interactions.supersede(
             event.update_target or event.id,
-            CLOSE_WORDS.get(str(event.payload.get("reason")), "answered elsewhere"),
+            CLOSE_WORDS.get(
+                str(event.payload.get("reason")), say("answered elsewhere")
+            ),
         )
 
     def on_supersede(self, event_id: str | None) -> None:
@@ -361,15 +362,13 @@ class KtuiOutput(BaseOutputModule):
             case "session_info":
                 if "waiting" in md:
                     self._waits(md["waiting"] or [])
-                view.usage.model = (
-                    md.get("llm_name") or md.get("model") or view.usage.model
-                )
+                view.usage.model = model_shown(md) or view.usage.model
                 view.usage.take_sizes(md)
             case "compact_start":
                 view.render("compact_start", int(md.get("round", 0) or 0))
             case "compact_complete" | "compact_skipped":
                 skipped = (
-                    skipped_words(md.get("reason") or detail)
+                    say(skipped_words(md.get("reason") or detail))
                     if kind == "compact_skipped"
                     else ""
                 )
@@ -378,14 +377,17 @@ class KtuiOutput(BaseOutputModule):
                     int(md.get("round", 0) or 0),
                     shown_summary(md),
                     skipped,
-                    writer_words(md),
+                    written_by(md),
                 )
                 if "prompt_tokens" in md:
                     view.usage.add_beside(md)
             case "context_cleared":
+                cleared = many(
+                    md.get("messages_cleared", 0), "{n} message", "{n} messages"
+                )
                 view.render(
                     "notice",
-                    f"context cleared · {counted(md.get('messages_cleared', 0), 'message')}",
+                    say("context cleared · {messages}", messages=cleared),
                     "accent",
                     None,
                 )
@@ -398,7 +400,11 @@ class KtuiOutput(BaseOutputModule):
             case "page_message":
                 view.render("notice", page_line(md), "attention", None)
             case "drive_turn":
-                label = f"⟳ drive turn · {md.get('drive_kind') or 'drive'} {md.get('drive_id', '')}"
+                label = say(
+                    "⟳ drive turn · {kind} {id}",
+                    kind=say(md.get("drive_kind") or "drive"),
+                    id=md.get("drive_id", ""),
+                )
                 view.render(
                     "notice",
                     f"{label} · {one_line(md.get('objective', ''), 60)}",
@@ -406,14 +412,15 @@ class KtuiOutput(BaseOutputModule):
                     None,
                 )
             case "file_note":
-                view.render("notice", detail, "attention", None)
+                note = file_note_line(md["note"]) if md.get("note") else detail
+                view.render("notice", note, "attention", None)
             case "processing_error":
                 error = md.get("error", rest)
-                view.render("error", f"{md.get('error_type', 'Error')}: {error}")
+                view.render("error", f"{md.get('error_type') or say('Error')}: {error}")
             case "interrupt":
                 view.traces.interrupted()
                 view.render("close_open", "interrupted")
-                view.render("notice", "○ interrupted", "attention", None)
+                view.render("notice", say("○ interrupted"), "attention", None)
             case "command_result":
                 view.render("markdown_notice", f"/{_command(md)}", detail, False)
             case "command_error":
@@ -431,7 +438,7 @@ class KtuiOutput(BaseOutputModule):
             case "model_recovery":
                 view.render(
                     "notice",
-                    f"model recovered · {one_line(detail, 90)}",
+                    say("model recovered · {detail}", detail=one_line(detail, 90)),
                     "attention",
                     None,
                 )

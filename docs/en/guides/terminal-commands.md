@@ -161,7 +161,9 @@ Turn on **Settings → Desktop → Terminal command**. The switch writes the
 wrappers into a per-user directory and adds it to your PATH (the per-user registry value on
 Windows, a marked block in `~/.zprofile` on macOS), without administrator rights; turn it
 off to remove both. The wrappers run the app's bundled interpreter and release, so the
-commands follow the app's updates. `kt shims install` / `uninstall` do the same without
+commands follow the app's updates. On Windows, uninstalling the app removes them, their
+PATH entry and the workers it starts at login; commands of a one-line install stay as
+they are. `kt shims install` / `uninstall` do the same without
 touching PATH.
 
 `kt doctor` reports your shim status alongside its other checks.

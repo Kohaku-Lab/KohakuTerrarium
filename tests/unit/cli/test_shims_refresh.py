@@ -45,6 +45,20 @@ def test_a_shim_written_by_an_older_install_is_rewritten_for_this_one(installed)
     assert shims.refresh_installed_shims() == []
 
 
+def test_commands_of_another_install_that_works_stay_its_own(installed, tmp_path):
+    other = tmp_path / "terminal" / "python.exe"
+    shims.apply_plan(_plan(installed, (str(other), "C:/Terminal/bootstrap")))
+    text = (installed / "kt.cmd").read_text(encoding="utf-8")
+    other.parent.mkdir()
+    other.touch()
+
+    assert shims.refresh_installed_shims() == []
+    assert (installed / "kt.cmd").read_text(encoding="utf-8") == text
+
+    other.unlink()
+    assert len(shims.refresh_installed_shims()) == len(shims.SHIM_SUBCOMMANDS)
+
+
 def test_verbatim_paths_from_the_shell_are_written_as_plain_paths(tmp_path):
     runtime = (
         "\\\\?\\C:\\Kt\\python\\python.exe",

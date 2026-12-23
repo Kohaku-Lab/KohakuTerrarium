@@ -333,6 +333,22 @@ describe("chat store — websocket ownership", () => {
     expect(rooted.url).toContain("/ws/sessions/graph_rooted/creatures/root/chat")
     expect(chat._rootSourceName).toBe("root")
     expect(chat.modelByTab.root.llmName).toBe("p/root")
+
+    chat.resetForRouteSwitch()
+    // Without a root the one the server names leads, wherever it stands in the list.
+    vi.spyOn(sessionAPI, "getActive").mockResolvedValueOnce({
+      session_id: "graph_led",
+      name: "led",
+      creatures: [
+        peer("aide"),
+        { ...peer("boss"), is_privileged: true, is_root: false },
+        { ...peer("chief"), is_privileged: true, is_root: true },
+      ],
+      channels: [],
+    })
+    chat.initForInstance(await useInstancesStore().fetchOne("graph_led"))
+    expect(chat.activeTab).toBe("chief")
+    expect(sockets[sockets.length - 1].url).toContain("/graph_led/creatures/chief/chat")
   })
 
   it("seeds capabilitiesByTab from the roster including the root alias copy", async () => {
@@ -2105,6 +2121,32 @@ describe("chat store — interrupted task handling", () => {
     expect(row.timestamp).toBe(new Date(1766512646000).toISOString())
     expect(chat.unreadCounts["ch:team"]).toBe(2)
     expect(chat.firstUnreadByTab["ch:team"]).toBe("m1")
+  })
+
+  it("marks the message that a turn answered in the creature's own chat, once", () => {
+    const chat = useChatStore()
+    chat._instanceId = "g1"
+    chat._rootSourceName = "ren"
+    chat.messagesByTab = { "ch:team": [], root: [], mika: [] }
+    for (const message_id of ["m1", "m2"])
+      chat._onMessage({
+        type: "channel_message",
+        channel: "team",
+        sender: "human",
+        content: "?",
+        message_id,
+      })
+    for (const source of ["root", "mika", "root"])
+      chat._onMessage({
+        type: "activity",
+        activity_type: "processing_complete",
+        source,
+        answered: ["m2"],
+      })
+    expect(chat.messagesByTab["ch:team"].map((row) => row.answeredBy)).toEqual([
+      [],
+      ["ren", "mika"],
+    ])
   })
 
   it("_handleChannelMessage dedupes by message_id via the id set", () => {

@@ -4,7 +4,6 @@ Pictures, videos and other files stay when a session is deleted without them. Th
 from before an upgrade stay in their old folder when the older session file is gone.
 """
 
-import mimetypes
 import os
 import re
 import shutil
@@ -17,6 +16,7 @@ from urllib.parse import unquote
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.persistence.artifact_use import (
     Relations,
     files_gone_on,
@@ -25,16 +25,20 @@ from kohakuterrarium.studio.persistence.artifact_use import (
 )
 from kohakuterrarium.studio.persistence.viewer.paths import (
     all_session_files,
-    normalize_session_stem,
     resolve_session_path,
 )
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.media_types import media_type
 
 logger = get_logger(__name__)
 
 _FOLDER = ".artifacts"
 _UPGRADED = ".kohakutr"
-_PUT_ASIDE = f"*{_UPGRADED}*.damaged-*"
+_VERSIONED = re.compile(r"\.kohakutr[.-]v([0-9]+)", re.IGNORECASE)
+_ENDING = re.compile(r"\.(?:kohakutr|kt)(?:\Z|[.-])", re.IGNORECASE)
+_SESSION_FILE = re.compile(
+    r"(.+)(\.(?:kohakutr|kt)(?:[.-]v[0-9]+)?(?:\.damaged-.+)?)", re.IGNORECASE
+)
 _SAMPLES = 4
 _SHOWN = re.compile(r"/api/sessions/([^/\s\"']+)/artifacts/")
 
@@ -93,9 +97,9 @@ def find_leftovers(session_dirs: Collection[Path]) -> list[Leftover]:
     found = []
     for number, session_dir in enumerate(session_dirs):
         sessions = all_session_files(session_dir)
-        here = [*_in_folder(session_dir, sessions, f"{number}/")]
+        here = [*_in_folder(session_dir, f"{number}/")]
         mirror = session_dir / MIRROR_FOLDER
-        here += _in_folder(mirror, sessions, f"{number}/{MIRROR_FOLDER}/")
+        here += _in_folder(mirror, f"{number}/{MIRROR_FOLDER}/")
         if any(one.kind == "deleted_session" for one in here):
             shown = _names_shown(sessions)
             for one in here:
@@ -128,30 +132,46 @@ def _delete(one: Leftover) -> None:
     remove_gone_on(older, one.files)
 
 
-def _in_folder(folder: Path, sessions: list[Path], prefix: str) -> Iterator[Leftover]:
-    present = {normalize_session_stem(p) for p in sessions if p.parent == folder}
-    # A damaged file that was put aside is kept for the user, and its files with it.
-    present |= {p.name.split(_UPGRADED)[0] for p in folder.glob(_PUT_ASIDE)}
+def _in_folder(folder: Path, prefix: str) -> Iterator[Leftover]:
     by_name: dict[str, list[Path]] = {}
     for path in sorted(folder.glob(f"*{_FOLDER}")):
+        name = path.name.removesuffix(_FOLDER).removesuffix(_UPGRADED)
+        # A copy in progress has a hidden name, or one with more after the ending.
+        if name.startswith(".") or _ENDING.search(name):
+            continue
         if path.is_dir() and not path.is_symlink():
-            name = path.name.removesuffix(_FOLDER).removesuffix(_UPGRADED)
             by_name.setdefault(name, []).append(path)
+    # Read after the folders, so that a session that starts meanwhile is seen.
+    files_of = _session_files(folder)
     for name, folders in by_name.items():
-        if name not in present:
+        older = folder / f"{name}{_FOLDER}"
+        newer = folder / f"{name}{_UPGRADED}{_FOLDER}"
+        endings = files_of.get(name.casefold())
+        if not endings:
             files = [path for one in folders for path in session_files_in(one)]
             yield Leftover(prefix + name, "deleted_session", name, folders, files)
-        elif len(folders) > 1 and not _has_first_file(folder / name):
-            older = folder / (name + _FOLDER)
-            newer = folder / (name + _UPGRADED + _FOLDER)
+        elif len(folders) > 1 and _went_on_in_newer(endings):
             files = files_gone_on(older, newer)
             title = _title(resolve_session_path(name, folder, partial=False))
             yield Leftover(prefix + name, "before_upgrade", name, [older], files, title)
 
 
-def _has_first_file(session: Path) -> bool:
-    """Whether the session file is there that the files without a version belong to."""
-    return any(Path(f"{session}{end}").exists() for end in (_UPGRADED, ".kt"))
+def _session_files(folder: Path) -> dict[str, list[str]]:
+    """What follows the name of each session, in small letters, in the names of its files.
+
+    That are the files of every format, a later one too, and those put aside as damaged.
+    """
+    found: dict[str, list[str]] = {}
+    for path in folder.iterdir() if folder.is_dir() else ():
+        if (match := _SESSION_FILE.fullmatch(path.name)) and path.is_file():
+            found.setdefault(match[1].casefold(), []).append(match[2])
+    return found
+
+
+def _went_on_in_newer(endings: list[str]) -> bool:
+    """Whether a session is only in files that are known to have the newer folder."""
+    found = [_VERSIONED.fullmatch(one) for one in endings]
+    return all(one and int(one[1]) <= FORMAT_VERSION for one in found)
 
 
 def _names_shown(sessions: list[Path]) -> set[str] | None:
@@ -191,7 +211,7 @@ def _title(path: Path | None) -> str:
 
 
 def _kind(path: Path) -> str:
-    return (mimetypes.guess_type(path.name)[0] or "").split("/")[0]
+    return media_type(path.name, "").split("/")[0]
 
 
 def _stat(path: Path) -> os.stat_result | None:

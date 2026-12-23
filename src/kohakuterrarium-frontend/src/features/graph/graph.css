@@ -156,6 +156,10 @@ html.dark .kt-graph-action--danger {
   border: 1px solid var(--kt-color-warm-300);
   color: var(--kt-color-warm-500);
 }
+.kt-graph-toggle:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 html.dark .kt-graph-toggle {
   border-color: var(--kt-color-warm-700);
 }

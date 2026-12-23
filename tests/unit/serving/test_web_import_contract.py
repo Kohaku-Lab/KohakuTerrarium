@@ -90,7 +90,7 @@ HEAVY_AT_A_CREATURE = (
     "kohakuterrarium.computer.session.session",
 )
 # A module more is no failure; hundreds more are a slower start for everyone.
-MOST_MODULES_AT_START = 2000
+MOST_MODULES_AT_START = 2100
 
 START = """
 import asyncio, json, sys

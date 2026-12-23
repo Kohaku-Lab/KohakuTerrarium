@@ -75,7 +75,11 @@ def test_a_worker_keeps_its_folder_and_another_gets_its_own(system, started):
     assert (settings["host_token"], settings["host_url"]) == ("new", HOST[1])
 
 
-def test_install_needs_an_address_and_a_token(system, started, tmp_path, capsys):
+def test_install_needs_an_address_and_a_token(
+    system, started, tmp_path, monkeypatch, capsys
+):
+    # On Linux the files of a service of the whole computer are written here.
+    monkeypatch.chdir(tmp_path)
     assert _service("install", *HOST[:2]) == 2
     assert "--host-token is required" in capsys.readouterr().err
     assert _service("install", "--no-install", *HOST) == 0

@@ -197,7 +197,7 @@ Without a creature, the launcher opens.
 | `--daemon` | start | Run the session in the background KT server. `/exit` detaches and the session goes on; `kt ui attach` comes back to it. |
 | `--url` | start, `attach` | The KT server to use. Default: the one `kt serve` runs. |
 | `--pwd`, `--last`, `--missing-images` | `resume` | As `kt resume`. |
-| `--creature` | `attach` | Creature to focus first. |
+| `--creature` | `attach` | Creature to focus first. Without it: root, else the privileged creature, else the first. |
 | `--inline`, `--hybrid`, `--fullscreen` | all | Layout for this run. |
 
 ### `kt attach`
@@ -212,7 +212,7 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--url` | str | `kt serve`'s server | KT server to connect to. |
-| `--creature` | str | (none) | Creature to focus first. |
+| `--creature` | str | (none) | Creature to focus first. Without it: root, else the privileged creature, else the first. |
 | `--mode` | `inline\|hybrid\|fullscreen` | the remembered one | Layout for this run. |
 
 ### `kt setup`
@@ -948,23 +948,23 @@ The host, token and name can also come from `KT_HOST_URL`, `KT_HOST_TOKEN` and
 
 ### `kt service`
 
-On Linux, install and manage systemd units: see
-[systemd deployment](../guides/deployment-systemd.md). On Windows and macOS, `--client`
-keeps workers that
-[start when you log in](../guides/laboratory.md#start-a-worker-when-you-log-in).
+`--client` keeps workers that
+[start when you log in](../guides/laboratory.md#start-a-worker-when-you-log-in). On
+Linux with `sudo`, install and manage systemd units of the whole computer: see
+[systemd deployment](../guides/deployment-systemd.md).
 
 ```
 kt service {install | uninstall | status | edit} {--host | --client | --all} [flags]
 ```
 
 One role is required: `--host` (lab host), `--client` (worker) or `--all` (both
-in one service). `--name` picks the worker of `--client`: `worker-1` when it is not given, on Windows
-and macOS all of them for `status` and `edit`.
+in one service). `--name` picks the worker of `--client`: `worker-1` when it is not given; for
+`status` and `edit` of workers that start at login, all of them.
 `install` also takes:
 
 | Flag | Default | Description |
 |---|---|---|
-| `--home-dir` | `/var/lib/kohakuterrarium…`; Windows, macOS: `~/.kohakuterrarium` | Config folder. For `--client`: the parent of the workers' folders. |
+| `--home-dir` | `/var/lib/kohakuterrarium…`; a worker that starts at login: `~/.kohakuterrarium` | Config folder. For `--client`: the parent of the workers' folders. |
 | `--host-url` | (none) | `--client`: the lab host's WebSocket URL. |
 | `--host-token` | generated for `--host` | Shared token. |
 | `--http-host`, `--http-port` | `0.0.0.0`, `8001` | `--host`: HTTP address. |

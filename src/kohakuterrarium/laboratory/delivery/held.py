@@ -76,9 +76,15 @@ class HeldMessages:
         soon.set()
 
     def keep_on(self, line: ShelfLine) -> None:
-        """Keep messages on ``line``, and go on with those there; call it in the loop."""
+        """Keep messages on ``line``, and go on with those there; call it in the loop.
+
+        Called again, it adds those that another process has put there meanwhile.
+        """
         self._line = line
+        known = {one.number for queue in self._queues.values() for one in queue}
         for one in line.everything():
+            if one.number in known:
+                continue
             try:
                 target, message = self._unpack(one.message, one.number)
             except (AttributeError, KeyError, TypeError, ValueError) as exc:

@@ -67,6 +67,7 @@ export function useChat(id) {
     loaded,
     missing,
     error,
+    load,
     connect,
     check: (bot) => act(gemsAPI.checkBot(id, bot)),
     disconnect: (bot) => act(gemsAPI.removeBot(id, bot)),

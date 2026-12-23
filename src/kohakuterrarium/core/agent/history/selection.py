@@ -173,7 +173,9 @@ def _load_name_list(
     return [p for p in parsed if isinstance(p, str)], True
 
 
-def restore_selections(agent: Any, store: Any | None = None) -> None:
+def restore_selections(
+    agent: Any, store: Any | None = None, *, keep_model: bool = False
+) -> None:
     """Re-apply persisted model / tool / plugin selections on resume.
 
     Called after the conversation, scratchpad, and native-tool-option
@@ -182,9 +184,10 @@ def restore_selections(agent: Any, store: Any | None = None) -> None:
     best-effort: ``switch_model`` validates the profile, a model whose provider
     is gone stays chosen and waits for it, plugin toggles
     tolerate names that no longer exist, and turned-off tool names stay off
-    even before their tool is registered.
+    even before their tool is registered. ``keep_model`` leaves the model as it
+    is: whoever resumes the session chose it.
     """
-    selector = load_model_selection(agent, store)
+    selector = "" if keep_model else load_model_selection(agent, store)
     if selector:
         switch = getattr(agent, "switch_model", None)
         if callable(switch):

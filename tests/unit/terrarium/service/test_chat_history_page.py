@@ -48,6 +48,7 @@ def _fake_engine(store):
     creature = SimpleNamespace(agent=agent, graph_id="g", name="ag")
     return SimpleNamespace(
         get_creature=lambda cid: creature,
+        list_creatures=lambda: [creature],
         _session_stores={"g": store},
     )
 

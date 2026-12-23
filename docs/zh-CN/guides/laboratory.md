@@ -124,7 +124,7 @@ KohakuTerrarium on the host"。所以更新时先更新主机。`GET
 
 ## 登录时启动工作节点
 
-在 Windows 和 macOS 上，工作节点可以在你每次登录那台电脑时自己连回来。没有打开
+在 Windows、macOS 和 Linux 上，工作节点可以在你每次登录那台电脑时自己连回来。没有打开
 之前它是关着的。打开的方式有三种：
 
 - 设置 → **站点**：每台已连接的机器有一个开关。
@@ -140,9 +140,12 @@ kt service uninstall --client --name gpu1
 `install` 会立刻在后台启动工作节点。`uninstall` 会结束它，并保留它的文件夹。设置
 里的开关只改变下次登录时的行为，运行中的工作节点会继续。
 
-- 需要登录：电脑重启后，在你登录之前工作节点不会在线。不需要管理员权限。
+- 需要登录：电脑重启后，在你登录之前工作节点不会在线；你注销时它也会结束。不需要
+  管理员权限。
+- 在 Linux 上也可以不必登录：`sudo loginctl enable-linger <用户>` 会让它在注销后
+  （包括 ssh）继续运行，并随电脑启动。`install` 会打印这条命令。
 - 地址、token 和名称保存在工作节点文件夹的 `client.yaml`。系统的启动项和运行中
-  工作节点的命令行里都没有 token。在 macOS 上只有你能读这个文件；在 Windows 上它的访问权限和所在
+  工作节点的命令行里都没有 token。在 macOS 和 Linux 上只有你能读这个文件；在 Windows 上它的访问权限和所在
   文件夹相同。
 - 文件夹是 `~/.kohakuterrarium`；同一台电脑的另一个工作节点用
   `~/.kohakuterrarium-workers/<名称>`。加上 `--home-dir` 时，是那个文件夹下面以
@@ -155,10 +158,15 @@ kt service uninstall --client --name gpu1
   token 再运行一次 `install`。你自己指定给主机的 token 在主机重启后会再次生效，
   所以轮换出来的不会传给它们。
 
-Windows 把启动项保存在你用户的 `Run` 注册表项，也可以在“启动应用”列表里关掉它；
+Windows 把启动项保存在你用户的 `Run` 注册表项，也可以在“启动应用”列表里关掉它，
+那里的名称是 **KohakuTerrarium worker**（用 pip 安装时是 **pythonw**）；
 macOS 保存在 `~/Library/LaunchAgents`。在 macOS 的“登录项”里关掉也有效，但
-`status` 和设置页仍会显示为开启。在 Linux 上，同一条命令会安装
-[systemd unit](deployment-systemd.md)，需要 root，并随电脑启动工作节点。
+`status` 和设置页仍会显示为开启。Linux 把它保存为你用户的 systemd unit，放在
+`~/.config/systemd/user`；`systemctl --user disable` 可以关掉它。这需要你自己登录
+（在屏幕前或通过 ssh，不能用 `su`），容器里没有这个功能。
+
+在 Linux 上，同一条命令加上 `sudo` 则会安装[整台电脑的 unit](deployment-systemd.md)。
+它随电脑启动，并在 `/var/lib` 下有自己的文件夹。
 
 ## 机器之间的加密
 
@@ -505,9 +513,10 @@ answer" 结束。工作节点发来的任何内容都算动静，所以慢速线
 存成另一个独立的 session，名称是原来的标题加上工作节点（`会议记录 (worker-1)`），可以
 像其他 session 一样打开和 resume。两份不会合并。
 
-主机重启后就不再记得这些。工作节点重新连接时，主机会向它询问正在运行的
-session，以及它们和其他机器共用的频道，所以它们会带着原来的名称回到列表里，也回到
-原来的团队。主机自己的 session 在 resume 之后会重新加入团队。保存的 session 仍然写着它属于哪个工作节
+主机重启后，看到的几乎一样。主机在自己的 session 目录里记着哪些 session 在哪台机器上
+运行，以及每台机器最后在线的时间，所以那时不在线的工作节点会照原样显示：它的生物仍在原来的
+团队里，标出同一个离线时间。如果主机是突然中断的，这个时间最多会早五分钟。工作节点重新连接时，
+主机会向它询问正在运行的 session，以及它们和其他机器共用的频道。主机自己的 session 在 resume 之后会重新加入团队。保存的 session 仍然写着它属于哪个工作节
 点，所以有两份同时在运行时，另一份会停下，并且一定会存成独立的
 session。
 

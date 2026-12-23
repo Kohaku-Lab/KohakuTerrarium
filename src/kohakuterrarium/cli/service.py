@@ -1,9 +1,8 @@
 """``kt service`` — install / uninstall / status / edit systemd units.
 
-On Windows and macOS ``--client`` goes to :mod:`login_service`; the rest is for Linux.
-Reads unit-file templates from ``packaging/systemd/``
-shipped inside the wheel, fills in placeholders (path of ``kt`` /
-``kt-aio``, default working dir, default ports), writes the result to
+``--client`` of a user who is logged in goes to :mod:`login_service`; the rest is for
+Linux and needs root.
+Fills in the templates of ``kohakuterrarium/packaging/systemd/``, writes the result to
 ``/etc/systemd/system/``, and runs ``systemctl daemon-reload``.
 
 Three roles:
@@ -21,14 +20,22 @@ puppet) instead of letting the installer touch root paths.
 
 import argparse
 import os
+import re
 import secrets
+import shlex
 import shutil
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
-from kohakuterrarium.cli.login_service import login_service_cli
-from kohakuterrarium.serving.at_login.entries import login_entries
+try:
+    import pwd
+except ImportError:  # Windows
+    pwd = None
+
+from kohakuterrarium.cli.login_service import login_service_cli, starts_at_login
+from kohakuterrarium.serving.at_login.entries import UserUnits, login_entries
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -45,9 +52,10 @@ ENV_ALL = "all.env"
 DEFAULT_HOME_HOST = "/var/lib/kohakuterrarium-host"
 DEFAULT_HOME_CLIENT_BASE = "/var/lib/kohakuterrarium-client"
 DEFAULT_HOME_ALL = "/var/lib/kohakuterrarium"
+# Below it systemd itself makes the folder of a service and gives it its owner.
+STATE_ROOT = "/var/lib/"
 
-_PACKAGING_DIR = Path(__file__).resolve().parents[1] / "packaging" / "systemd"
-# Prefer wheel package data, with the repository copy as an editable-install fallback.
+_TEMPLATES = Path(__file__).resolve().parents[1] / "packaging" / "systemd"
 
 
 def _is_supported_platform() -> bool:
@@ -56,26 +64,12 @@ def _is_supported_platform() -> bool:
 
 
 def _read_template(name: str) -> str:
-    """Load a packaging/systemd template by filename.
-
-    Resolution order: package-data alongside the installed wheel
-    (``kohakuterrarium/packaging/systemd/``), then the repo-relative
-    ``packaging/systemd/`` (for editable installs).
-    """
-    candidates = [
-        _PACKAGING_DIR / name,
-        Path(__file__).resolve().parents[3] / "packaging" / "systemd" / name,
-    ]
-    for path in candidates:
-        if path.is_file():
-            return path.read_text(encoding="utf-8")
-    raise FileNotFoundError(
-        f"systemd template {name!r} not found in any of: {candidates!r}"
-    )
+    """The text of one unit template."""
+    return (_TEMPLATES / name).read_text(encoding="utf-8")
 
 
 def _find_console_script(name: str) -> str | None:
-    """Find a console script on PATH or beside the running interpreter."""
+    """Find a console script on PATH, beside the running interpreter or with the sudoer."""
     found = shutil.which(name)
     if found:
         return found
@@ -87,10 +81,92 @@ def _find_console_script(name: str) -> str | None:
         if os.name == "nt"
         else (bin_script, windows_script)
     )
+    if sudoer := os.environ.get("SUDO_USER"):
+        home = Path(os.path.expanduser(f"~{sudoer}"))
+        candidates = (*candidates, home / ".local" / "bin" / name)
     for candidate in candidates:
         if candidate.is_file():
             return str(candidate)
     return None
+
+
+@dataclass(frozen=True)
+class Service:
+    """One role of ``kt service``: its unit, its settings file and its folder."""
+
+    unit_file: str
+    env_file: str
+    home: str
+    # The one unit to act on, and all units that read the same settings.
+    unit: str
+    units: str
+
+
+def _service(role: str, name: str) -> Service:
+    match role:
+        case "host":
+            return Service(UNIT_HOST, ENV_HOST, DEFAULT_HOME_HOST, UNIT_HOST, UNIT_HOST)
+        case "all":
+            return Service(UNIT_ALL, ENV_ALL, DEFAULT_HOME_ALL, UNIT_ALL, UNIT_ALL)
+        case _:
+            unit = UNIT_CLIENT_TEMPLATE.replace("@", f"@{name}")
+            units = UNIT_CLIENT_TEMPLATE.replace("@", "@*")
+            home = f"{DEFAULT_HOME_CLIENT_BASE}/%i"
+            return Service(UNIT_CLIENT_TEMPLATE, ENV_CLIENT, home, unit, units)
+
+
+def _closed_folder(program: str) -> Path | None:
+    """The first folder on the way to ``program`` or its Python that others cannot enter."""
+    for start in (
+        Path(program),
+        Path(program).resolve(),
+        Path(sys.executable).resolve(),
+    ):
+        for folder in reversed(start.parents):
+            if folder.is_dir() and not folder.stat().st_mode & 0o001:
+                return folder
+    return None
+
+
+def _account_for(program: str) -> str:
+    """The user a service has to run as to reach ``program``; empty for any user."""
+    folder = _closed_folder(program) if os.name == "posix" else None
+    if folder is None:
+        return ""
+    owner = pwd.getpwuid(folder.stat().st_uid).pw_name
+    if owner == "root":
+        print(
+            f"WARNING: only root can enter {folder}, so the service cannot start "
+            "KohakuTerrarium. Install it where every user can read it.",
+            file=sys.stderr,
+        )
+        return ""
+    return owner
+
+
+def _render_place(home: str, default: str, program: str) -> str:
+    """The lines of a unit that say who runs it and which folder is its own."""
+    account = _account_for(program)
+    lines = [f"User={account}" if account else "DynamicUser=yes"]
+    own = home if home.startswith(STATE_ROOT) else default
+    if home == own or not account:
+        lines.append(f"StateDirectory={own.removeprefix(STATE_ROOT)}")
+    if home != own:
+        lines.append(f"ReadWritePaths={home}")
+        if not account:
+            # The user of a service is another one after each start.
+            lines.append(f"ExecStartPre=+/bin/chown -R --reference={own} {home}")
+    lines += [f"WorkingDirectory={home}", f"Environment=KT_CONFIG_DIR={home}"]
+    return "\n".join(lines)
+
+
+def _make_home(home: str, program: str) -> None:
+    """Make a folder that systemd does not make by itself."""
+    if home.startswith(STATE_ROOT):
+        return
+    Path(home).mkdir(parents=True, exist_ok=True)
+    if account := _account_for(program):
+        shutil.chown(home, account)
 
 
 def _resolve_kt_executable() -> str:
@@ -122,8 +198,10 @@ def _render_host_unit(
 ) -> str:
     """Render the lab-host systemd unit."""
     template = _read_template("kohakuterrarium-host.service.template")
+    kt_bin = _resolve_kt_executable()
     return template.format(
-        kt_bin=_resolve_kt_executable(),
+        kt_bin=kt_bin,
+        place=_render_place(home_dir, DEFAULT_HOME_HOST, kt_bin),
         home_dir=home_dir,
         http_host=http_host,
         http_port=http_port,
@@ -134,8 +212,12 @@ def _render_host_unit(
 def _render_client_unit(*, home_dir_base: str) -> str:
     """Render the lab-client systemd template unit."""
     template = _read_template("kohakuterrarium-client@.service.template")
+    kt_bin = _resolve_kt_executable()
     return template.format(
-        kt_bin=_resolve_kt_executable(),
+        kt_bin=kt_bin,
+        place=_render_place(
+            f"{home_dir_base}/%i", f"{DEFAULT_HOME_CLIENT_BASE}/%i", kt_bin
+        ),
         home_dir_base=home_dir_base,
     )
 
@@ -143,8 +225,10 @@ def _render_client_unit(*, home_dir_base: str) -> str:
 def _render_all_unit(*, home_dir: str) -> str:
     """Render the all-in-one systemd unit."""
     template = _read_template("kohakuterrarium-all.service.template")
+    kt_aio_bin = _resolve_kt_aio_executable()
     return template.format(
-        kt_aio_bin=_resolve_kt_aio_executable(),
+        kt_aio_bin=kt_aio_bin,
+        place=_render_place(home_dir, DEFAULT_HOME_ALL, kt_aio_bin),
         home_dir=home_dir,
     )
 
@@ -167,14 +251,20 @@ def _require_linux() -> None:
         raise SystemExit(2)
 
 
-def _require_root() -> None:
+def _require_root(role: str) -> None:
     """Exit when installation lacks permission to write system paths."""
     if os.geteuid() != 0:
         print(
-            "ERROR: `kt service install` writes to /etc/systemd/system/ "
-            "and /etc/kohakuterrarium/ — please re-run with sudo.",
+            "ERROR: a service of the whole computer needs root. Run it again as:\n"
+            f"  sudo {shlex.join([_find_console_script('kt') or 'kt', *sys.argv[1:]])}",
             file=sys.stderr,
         )
+        if role == "client":
+            print(
+                "A worker that starts when you log in needs no root, but a login of "
+                "your own with systemd: at the screen or over ssh, not with su.",
+                file=sys.stderr,
+            )
         raise SystemExit(2)
 
 
@@ -234,14 +324,22 @@ def _print_post_install(unit_full_name: str) -> None:
     print(f"  journalctl -fu {unit_full_name}")
     print("Status:")
     print(f"  systemctl status {unit_full_name}")
+    _print_restart(unit_full_name)
     print()
+
+
+def _print_restart(units: str) -> None:
+    """Say how units that run already come to use what was just installed."""
+    if subprocess.call(["systemctl", "is-active", "--quiet", units]) == 0:
+        print("It runs already, with the settings of before. To use the new ones now:")
+        print(f"  sudo systemctl restart '{units}'")
 
 
 def _cmd_install(args: argparse.Namespace) -> int:
     """Install or render the requested service role."""
     _require_linux()
     if not args.no_install:
-        _require_root()
+        _require_root(args.role)
 
     out_dir = SYSTEMD_UNIT_DIR if not args.no_install else Path.cwd()
     install = not args.no_install
@@ -292,6 +390,7 @@ def _install_host(args, *, out_dir: Path, install: bool) -> int:
         print("  sudo systemctl daemon-reload")
         return 0
 
+    _make_home(home_dir, _resolve_kt_executable())
     _systemctl("daemon-reload")
     print(f"\nLab token (write this down — workers need it):\n  {token}\n")
     _print_post_install("kohakuterrarium-host.service")
@@ -332,12 +431,14 @@ def _install_client(args, *, out_dir: Path, install: bool) -> int:
         print(f"  sudo systemctl enable --now kohakuterrarium-client@{args.name}")
         return 0
 
+    _make_home(f"{home_base}/{args.name}", _resolve_kt_executable())
     _systemctl("daemon-reload")
     print(f"\nWorker name: {args.name}\n")
     print("Enable + start this worker:")
     print(f"  sudo systemctl enable --now kohakuterrarium-client@{args.name}")
     print("Tail logs:")
     print(f"  journalctl -fu kohakuterrarium-client@{args.name}")
+    _print_restart(_service("client", args.name).units)
     print()
     return 0
 
@@ -375,6 +476,7 @@ def _install_all(args, *, out_dir: Path, install: bool) -> int:
         print("  sudo systemctl daemon-reload")
         return 0
 
+    _make_home(home_dir, _resolve_kt_aio_executable())
     _systemctl("daemon-reload")
     _print_post_install("kohakuterrarium-all.service")
     print(
@@ -389,53 +491,31 @@ def _install_all(args, *, out_dir: Path, install: bool) -> int:
 def _cmd_uninstall(args: argparse.Namespace) -> int:
     """Disable and remove the requested service role."""
     _require_linux()
-    _require_root()
+    _require_root(args.role)
+    service = _service(args.role, args.name)
+    unit_file = SYSTEMD_UNIT_DIR / service.unit_file
+    home = _home_in(unit_file) or service.home
 
-    if args.role == "host":
-        unit_full = "kohakuterrarium-host.service"
-        unit_file = SYSTEMD_UNIT_DIR / UNIT_HOST
-        state_dir = Path(DEFAULT_HOME_HOST)
-    elif args.role == "client":
-        unit_full = f"kohakuterrarium-client@{args.name}.service"
-        unit_file = SYSTEMD_UNIT_DIR / UNIT_CLIENT_TEMPLATE
-        state_dir = Path(DEFAULT_HOME_CLIENT_BASE) / args.name
-    elif args.role == "all":
-        unit_full = "kohakuterrarium-all.service"
-        unit_file = SYSTEMD_UNIT_DIR / UNIT_ALL
-        state_dir = Path(DEFAULT_HOME_ALL)
-    else:
-        print("ERROR: one of --host, --client, --all is required", file=sys.stderr)
-        return 2
-
-    _systemctl("disable", "--now", unit_full)
-
-    # Keep the shared client template until no installed instances remain.
-    if args.role == "client":
-        out = subprocess.run(
-            ["systemctl", "list-units", "--all", "kohakuterrarium-client@*"],
-            capture_output=True,
-            text=True,
+    _systemctl("disable", "--now", service.unit)
+    # Keep what the workers share until no installed one remains.
+    others = _other_workers(service) if args.role == "client" else []
+    if others:
+        print(
+            "Other workers are still installed; keeping the unit file they share: "
+            + ", ".join(others),
+            file=sys.stderr,
         )
-        still_enabled = [
-            line
-            for line in out.stdout.splitlines()
-            if "kohakuterrarium-client@" in line
-        ]
-        if still_enabled:
-            print(
-                "Other client instances are still installed; keeping the "
-                "@ template unit file in place. To remove the template "
-                "entirely, uninstall all instances first.",
-                file=sys.stderr,
-            )
-        else:
-            unit_file.unlink(missing_ok=True)
     else:
         unit_file.unlink(missing_ok=True)
+        (SYSTEMD_ENV_DIR / service.env_file).unlink(missing_ok=True)
+    if args.role == "client":
+        (SYSTEMD_ENV_DIR / f"client.{args.name}.env").unlink(missing_ok=True)
+    _remove_when_empty(SYSTEMD_ENV_DIR)
 
     _systemctl("daemon-reload")
 
     # State removal is a separate destructive decision from unit removal.
+    state_dir = Path(home.replace("%i", args.name))
     if state_dir.exists():
         ans = (
             input(
@@ -445,51 +525,95 @@ def _cmd_uninstall(args: argparse.Namespace) -> int:
             .strip()
             .lower()
         )
-        if ans == "y":
-            shutil.rmtree(state_dir, ignore_errors=True)
-            print(f"Removed: {state_dir}")
-        else:
+        if ans != "y":
             print(f"Kept: {state_dir}")
+        elif left := _remove_state(state_dir, shared="%i" in home):
+            print(f"ERROR: could not remove {state_dir}: {left}", file=sys.stderr)
+            return 1
+        else:
+            print(f"Removed: {state_dir}")
+    # A folder elsewhere leaves the empty one that systemd made for its owner.
+    beside = Path(service.home.replace("%i", args.name))
+    if home != service.home and beside.is_dir() and not any(beside.iterdir()):
+        _remove_state(beside, shared="%i" in home)
 
-    print(f"\nUninstalled: {unit_full}")
+    print(f"\nUninstalled: {service.unit}")
     return 0
+
+
+def _home_in(unit_file: Path) -> str:
+    """The folder that an installed unit works in; empty when there is none."""
+    try:
+        unit = unit_file.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    line = re.search(r"^WorkingDirectory=(.+)$", unit, re.MULTILINE)
+    return line[1] if line else ""
+
+
+def _other_workers(service: Service) -> list[str]:
+    """The further workers that are enabled or that systemd still knows."""
+    listed = subprocess.run(
+        ["systemctl", "list-units", "--all", "--plain", "--no-legend", service.units],
+        capture_output=True,
+        text=True,
+    )
+    known = {line.split()[0] for line in listed.stdout.splitlines() if line.strip()}
+    enabled = SYSTEMD_UNIT_DIR.glob(f"*.wants/{service.units}")
+    return sorted((known | {link.name for link in enabled}) - {service.unit})
+
+
+def _remove_state(folder: Path, *, shared: bool) -> str:
+    """Remove a state folder and what systemd's link to it points at; returns what failed."""
+    real = folder.resolve()
+    try:
+        shutil.rmtree(real)
+        if folder.is_symlink():
+            folder.unlink()
+    except OSError as exc:
+        return str(exc)
+    for parent in {folder.parent, real.parent}:
+        roots = (Path(STATE_ROOT), Path(STATE_ROOT, "private"))
+        if parent not in roots and (shared or roots[0] in parent.parents):
+            _remove_when_empty(parent)
+    return ""
+
+
+def _remove_when_empty(folder: Path) -> None:
+    if folder.is_dir() and not any(folder.iterdir()):
+        folder.rmdir()
 
 
 def _cmd_status(args: argparse.Namespace) -> int:
     """Show systemd status for the requested service role."""
     _require_linux()
-    if args.role == "host":
-        unit_full = "kohakuterrarium-host.service"
-    elif args.role == "client":
-        unit_full = f"kohakuterrarium-client@{args.name}.service"
-    elif args.role == "all":
-        unit_full = "kohakuterrarium-all.service"
-    else:
-        print("ERROR: one of --host, --client, --all is required", file=sys.stderr)
-        return 2
-    return _systemctl("status", unit_full)
+    return _systemctl("status", _service(args.role, args.name).unit)
 
 
 def _cmd_edit(args: argparse.Namespace) -> int:
     """Open a systemd override editor for the requested service role."""
     _require_linux()
-    _require_root()
-    if args.role == "host":
-        unit_full = "kohakuterrarium-host.service"
-    elif args.role == "client":
-        unit_full = f"kohakuterrarium-client@{args.name}.service"
-    elif args.role == "all":
-        unit_full = "kohakuterrarium-all.service"
-    else:
-        print("ERROR: one of --host, --client, --all is required", file=sys.stderr)
-        return 2
-    return _systemctl("edit", unit_full)
+    _require_root(args.role)
+    return _systemctl("edit", _service(args.role, args.name).unit)
+
+
+def _is_of_the_user(args: argparse.Namespace) -> bool:
+    """Whether the worker meant is one that starts at the login of this user."""
+    entries = login_entries()
+    if args.role != "client" or entries is None:
+        return False
+    if not isinstance(entries, UserUnits):
+        return True
+    if args.service_command == "install":
+        return not args.no_install
+    installed = (SYSTEMD_UNIT_DIR / UNIT_CLIENT_TEMPLATE).exists()
+    return starts_at_login(args.name) or not installed
 
 
 def service_cli(args: argparse.Namespace) -> int:
     """Top-level dispatch for ``kt service``."""
     sub = getattr(args, "service_command", None)
-    if args.role == "client" and login_entries() is not None:
+    if _is_of_the_user(args):
         return login_service_cli(args)
     args.name = args.name or "worker-1"
     if sub == "install":

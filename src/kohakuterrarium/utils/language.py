@@ -3,6 +3,8 @@
 import locale
 import os
 from collections.abc import Collection
+from dataclasses import dataclass
+from typing import Any
 
 DEFAULT = "en"
 # Those of the web page.
@@ -11,6 +13,14 @@ LANGUAGES = ("en", "zh-TW", "zh-CN", "ja", "de", "ko")
 _TRADITIONAL = ("tw", "hk", "mo", "hant")
 # Windows names a locale in words.
 _NAMES = {"chinese": "zh", "japanese": "ja", "german": "de", "korean": "ko"}
+
+
+@dataclass
+class _Chosen:
+    name: str | None = None
+
+
+_chosen = _Chosen()
 
 
 def closest(name: str | None, offered: Collection[str] = LANGUAGES) -> str:
@@ -32,6 +42,16 @@ def system_locale() -> str | None:
     return locale.getlocale()[0]
 
 
+def prefer(name: str | None) -> None:
+    """Say everything of this process in ``name``; nothing: in the computer's language."""
+    _chosen.name = name if name in LANGUAGES else None
+
+
 def system_language() -> str:
-    """The language of this computer, for what is said in a terminal."""
-    return closest(system_locale())
+    """The language for what is said in a terminal: the chosen one, else the computer's."""
+    return _chosen.name or closest(system_locale())
+
+
+def english(sentence: str, /, **values: Any) -> str:
+    """``sentence`` as it is written, filled in with ``values``: says it untranslated."""
+    return sentence.format(**values) if values else sentence

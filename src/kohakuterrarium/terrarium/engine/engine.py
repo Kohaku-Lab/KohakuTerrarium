@@ -608,8 +608,13 @@ class Terrarium:
         return c
 
     def list_creatures(self) -> list[Creature]:
-        """All currently-hosted creatures."""
-        return list(self._creatures.values())
+        """All currently-hosted creatures, those of a graph in the order they joined it."""
+        joined = (cid for g in self._topology.graphs.values() for cid in g.creature_ids)
+        place = {cid: at for at, cid in enumerate(joined)}
+        return sorted(
+            self._creatures.values(),
+            key=lambda c: place.get(c.creature_id, len(place)),
+        )
 
     # ------------------------------------------------------------------
     # pythonic accessors

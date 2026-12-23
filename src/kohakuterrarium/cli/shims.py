@@ -22,6 +22,7 @@ filesystem; :func:`apply_plan` performs the writes.
 import argparse
 import os
 import platform
+import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -45,6 +46,7 @@ SHIM_SUBCOMMANDS: dict[str, str | None] = {
     "kt-link": "link",
 }
 KT_SHIM_MARKER = "kohakuterrarium-shim"
+_SHIM_PYTHON = re.compile(r'KT_PYTHON="?([^"\n]+)"')
 
 MODE_CONSOLE = "console-symlink"
 MODE_BUNDLE = "bundle-wrapper"
@@ -328,11 +330,21 @@ def shims_status() -> int:
     return 0
 
 
+def _runs_another_install(current: str, ours: str) -> bool:
+    """Whether the wrapper text ``current`` runs an interpreter that is there and not
+    the one of ``ours``."""
+    theirs, mine = (_SHIM_PYTHON.search(text) for text in (current, ours))
+    if theirs is None or (mine is not None and theirs[1] == mine[1]):
+        return False
+    return Path(theirs[1]).exists()
+
+
 def refresh_installed_shims() -> list[str]:
     """Rewrite installed wrapper shims whose contents differ from what this install
     would write, so a reinstall or a move does not leave them pointing at nothing.
 
-    Only shims we own are touched, and none are created.
+    Only shims we own are touched, none are created, and those of another install
+    that is still there stay as they are.
     """
     plan = build_plan()
     if plan.mode == MODE_DEFER_PIPX:
@@ -347,7 +359,7 @@ def refresh_installed_shims() -> list[str]:
             current = item.dest.read_text(encoding="utf-8")
         except OSError:
             continue
-        if current != item.content:
+        if current != item.content and not _runs_another_install(current, item.content):
             stale.append(item)
     if not stale:
         return []

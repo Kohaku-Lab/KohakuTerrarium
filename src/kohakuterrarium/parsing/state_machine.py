@@ -15,6 +15,7 @@ from kohakuterrarium.parsing.events import (
 )
 from kohakuterrarium.parsing.format import ToolCallFormat
 from kohakuterrarium.parsing.patterns import (
+    ONE_LINE_ARGS,
     ParserConfig,
     is_command_tag,
     is_output_tag,
@@ -424,17 +425,23 @@ class StreamParser:
         return {self.config.content_arg_map.get(name, "content"): body, **args}
 
     def _parse_block_content(self, content: str) -> tuple[dict[str, str], str]:
-        """Split leading argument lines from the remaining block body."""
+        """Split leading argument lines from the remaining block body.
+
+        A text argument that is begun on its line goes on with the body.
+        """
         args: dict[str, str] = {}
         body_lines: list[str] = []
         in_args = True
+        blank = 0
         prefix = self._fmt.arg_prefix
         kv_sep = self._fmt.arg_kv_sep
 
         for line in content.split("\n"):
             if in_args and line.strip() == "":
+                blank += 1
                 continue
             if in_args and prefix and line.startswith(prefix):
+                blank = 0
                 arg_content = line[len(prefix) :]
                 if kv_sep in arg_content:
                     key, value = arg_content.split(kv_sep, 1)
@@ -446,8 +453,24 @@ class StreamParser:
                 in_args = False
                 body_lines.append(line)
 
-        body = "\n".join(body_lines).strip()
-        return args, body
+        body = "\n".join(body_lines).rstrip()
+        text_arg = self._text_argument()
+        if body and text_arg in args:
+            # Its own lines go on below it, or below the arguments after it.
+            begun = args.pop(text_arg)
+            whole = begun + "\n" * (blank + 1) + body if begun else body.strip()
+            return {**args, text_arg: whole}, ""
+        return args, body.strip()
+
+    def _text_argument(self) -> str:
+        """The argument of the open block that its body belongs to, if it is a text."""
+        name = self.current_name
+        if is_output_tag(name, self.config.known_outputs)[0]:
+            return ""
+        if is_tool_tag(name, self.config.known_tools):
+            found = self.config.content_arg_map.get(name, "content")
+            return "" if found in ONE_LINE_ARGS else found
+        return "task" if is_subagent_tag(name, self.config.known_subagents) else ""
 
     def _build_raw(self, name: str, args: dict[str, str], body: str) -> str:
         """Reconstruct a completed block in its configured syntax."""

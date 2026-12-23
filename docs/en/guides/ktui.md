@@ -89,7 +89,8 @@ opens it, whichever creature it comes from, and `alt+j` shows the next one. The 
 and `esc` keeps the question waiting. The Work page shows the whole question, such as a long command.
 
 Only at the very first start does a question open by itself: how to connect a model. `esc` leaves it
-waiting like the others.
+waiting like the others. Leaving a way to connect one leads back to the list, and in the tutorial a
+lesson you go on to opens as well.
 
 ## Several creatures
 
@@ -143,9 +144,15 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/invite` | Invite an agent from outside KT. |
 | `/exit` | Leave. A session in a KT server keeps running; `/stop` stops it there. |
 
+## Language
+
+ktui speaks the language of the computer. To choose another one, open **Look** → **Language** on the
+Settings page: English, 繁體中文, 简体中文, 日本語, Deutsch or 한국어. The whole screen changes at once, and a
+thing has the same name as on the web page.
+
 ## Where it is kept
 
-Layout, theme, panel widths and notifications are in `~/.kohakuterrarium/ktui.json`.
+Layout, theme, language, panel widths and notifications are in `~/.kohakuterrarium/ktui.json`.
 
 ## See also
 

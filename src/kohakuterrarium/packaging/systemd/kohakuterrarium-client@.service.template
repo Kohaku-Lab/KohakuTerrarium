@@ -6,15 +6,10 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-DynamicUser=yes
-StateDirectory=kohakuterrarium-client/%i
-WorkingDirectory={home_dir_base}/%i
-Environment=KT_CONFIG_DIR={home_dir_base}/%i
+{place}
 EnvironmentFile=/etc/kohakuterrarium/client.env
 EnvironmentFile=-/etc/kohakuterrarium/client.%i.env
 ExecStart={kt_bin} lab-client \
-    --host ${{KT_HOST_URL}} \
-    --token ${{KT_HOST_TOKEN}} \
     --name %i \
     --home-dir {home_dir_base}/%i
 Restart=on-failure

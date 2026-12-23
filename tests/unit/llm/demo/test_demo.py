@@ -7,7 +7,7 @@ import pytest
 from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
 from kohakuterrarium.llm.demo.profile import demo_profile, demo_selector, is_demo
 from kohakuterrarium.llm.demo.provider import DemoProvider
-from kohakuterrarium.llm.demo.script import CHECK_DONE, script
+from kohakuterrarium.llm.demo.script import CHECK_DONE, CHECK_TOOL, script
 from kohakuterrarium.llm.message import Message
 from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
@@ -74,6 +74,32 @@ def test_no_message_is_taken_for_another_one(lang):
     for part in parts:
         others = [other for other in parts if other is not part]
         assert not any(other.answers in part.answers for other in others)
+
+
+@pytest.mark.parametrize("joined", [True, False], ids=["one message", "two messages"])
+@pytest.mark.parametrize("last", ["check", "found"])
+async def test_what_arrives_together_is_all_answered(joined, last):
+    """What the user asked and what the reviewer said reach one model call in one message,
+    or in two that follow each other."""
+    words, provider = script("en"), DemoProvider("en")
+    found = words.parts[4].answers
+    asked = _user(words.send["check"])
+    heard = _user(f"[Channel 'review' from reviewer] {found}")
+    alone = [await _reply(provider, message) for message in (asked, heard)]
+    pair = [heard, asked] if last == "check" else [asked, heard]
+    if joined:
+        pair = [_user("\n".join(message["content"] for message in pair))]
+    text, calls = await _reply(provider, *pair)
+    assert all(said in text for said, _ in alone)
+    assert [name for name, _ in calls] == [CHECK_TOOL]
+
+
+async def test_a_message_that_was_answered_is_not_answered_again():
+    words, provider = script("en"), DemoProvider("en")
+    said = {"role": "assistant", "content": "Done."}
+    asked = [_user(words.send[name]) for name in ("list", "meanwhile")]
+    text, calls = await _reply(provider, asked[0], said, asked[1])
+    assert (text, calls) == await _reply(provider, asked[1])
 
 
 async def test_what_is_outside_the_script_gets_one_fixed_line():

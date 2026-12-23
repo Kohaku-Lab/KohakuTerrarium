@@ -38,6 +38,7 @@ async def run_engine_with_ktui(
 ) -> None:
     """Runs ktui on the engine until the user leaves; ``renderer`` overrides the saved one."""
     config = KtuiConfig.load()
+    config.speak()
     renderer = renderer or os.environ.get(RENDERER_ENV)
     if renderer:
         config.renderer = renderer

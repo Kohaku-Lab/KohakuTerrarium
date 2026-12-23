@@ -43,5 +43,5 @@ def _rank(entry: Entry, query: str, words: list[str]) -> int | None:
         parts = _PARTS.findall(name)
         starts = all(any(p.startswith(w) for p in parts) for w in words)
         return 2 if starts else 3
-    text = f"{name} {entry.about} {entry.kind} {entry.words}".casefold()
+    text = f"{name} {entry.about} {entry.said_kind} {entry.words}".casefold()
     return 4 if all(word in text for word in words) else None

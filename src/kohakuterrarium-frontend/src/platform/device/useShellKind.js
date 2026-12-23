@@ -9,9 +9,9 @@
 
 import { computed, ref } from "vue"
 
+import { isTouchScreen } from "@/platform/device/shellRule"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
-const DESKTOP_MIN = 768
 const TWO_COLUMNS_MIN = 700
 const FLAT_MAX = 480
 
@@ -20,7 +20,7 @@ export const SHELL_OVERRIDES = ["auto", "compact", "desktop", "regular", "expans
 
 /** Map a pointer and a viewport to `{ kind: "touch" | "desktop", columns }`. */
 export function shellFor({ coarse, width, height }) {
-  if (!coarse && width >= DESKTOP_MIN) return { kind: "desktop", columns: 1 }
+  if (!isTouchScreen({ coarse, width })) return { kind: "desktop", columns: 1 }
   const one = !coarse || width < TWO_COLUMNS_MIN || height <= FLAT_MAX
   return { kind: "touch", columns: one ? 1 : 2 }
 }

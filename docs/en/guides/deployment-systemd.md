@@ -36,6 +36,15 @@ systemd.
 - Root, for the install / uninstall paths (they write to
   `/etc/systemd/system/` and `/etc/kohakuterrarium/`).
 
+A worker that should run under your own user needs none of this: without `sudo`,
+`kt service install --client` makes one that
+[starts when you log in](laboratory.md#start-a-worker-when-you-log-in).
+
+KohakuTerrarium may also lie in your own home, as after the one-line install. `sudo`
+does not find it there, so give the full path: `sudo ~/.local/bin/kt service install …`.
+Other users cannot read your home, so such a service runs as you instead of as a user of
+its own.
+
 ## Three shapes, mirroring the Docker guide
 
 The same three deployment shapes apply: AIO, host + workers, or
@@ -56,10 +65,11 @@ sudo systemctl status kohakuterrarium-all.service
 The installer writes:
 
 - `/etc/systemd/system/kohakuterrarium-all.service`: the unit
-- `/etc/kohakuterrarium/all.env`: `KT_HOST_TOKEN` + `KT_CONFIG_DIR`
+- `/etc/kohakuterrarium/all.env`: `KT_HOST_TOKEN`
 
-Both are owned by root mode `0600`, so the token never appears in
-process arguments, only in the protected `EnvironmentFile`.
+The second one is owned by root with mode `0600`: the token is only there, neither in
+the unit nor in a process argument. The all-in-one service also writes its token to its
+log and to `host-token` in its folder.
 
 Curl the health endpoint to confirm:
 
@@ -148,6 +158,8 @@ SystemCallArchitectures=native
 
 `DynamicUser=yes` allocates a transient UID at start; `StateDirectory`
 becomes the user's writable home (`/var/lib/kohakuterrarium-host`).
+A folder given with `--home-dir` works below `/var/lib` in the same way; a folder
+elsewhere is handed to that UID at each start and may be written to as well.
 Combined with `ProtectSystem=strict`, the service has no filesystem
 write access beyond its own state directory; even if compromised,
 it cannot tamper with the rest of the system.
@@ -174,6 +186,16 @@ Use this to review what the installer would write, copy the file
 into your own configuration-management repo, and apply it via
 Ansible / Chef / Salt instead of running the installer on each box.
 
+## New settings
+
+`kt service install` again with another token or address writes the new settings. A
+service that runs keeps the old ones until you restart it; the command for that is
+printed. All workers of one computer share `client.env`:
+
+```bash
+sudo systemctl restart 'kohakuterrarium-client@*.service'
+```
+
 ## Status + logs
 
 ```bash
@@ -190,33 +212,30 @@ the journal, so `journalctl` is safe to share when troubleshooting.
 ## Uninstall
 
 ```bash
-# Stop and disable, then remove.
-sudo systemctl disable --now kohakuterrarium-client@worker-b.service
-sudo systemctl disable --now kohakuterrarium-client@worker-a.service
-sudo systemctl disable --now kohakuterrarium-host.service
 sudo kt service uninstall --client --name worker-b
 sudo kt service uninstall --client --name worker-a
 sudo kt service uninstall --host
 ```
 
-The client-instance uninstall is name-aware: removing the *last*
-instance also removes the `@.service` template; uninstalling
-intermediate instances leaves the template in place so other
-workers keep running.
+Each one stops the service, removes its unit and its file in
+`/etc/kohakuterrarium/`, and asks whether to remove its folder with the
+session history too. What the workers share, the `@.service` template and
+`client.env`, goes with the last of them.
 
 ## Troubleshooting
 
-- **Unit fails to start with "executable not found"** → `kt` /
-  `kt-aio` aren't on root's `PATH`. Either install system-wide, or
-  symlink them into `/usr/local/bin/` as shown above. The
-  installer resolves the absolute path of `kt` / `kt-aio` at install
-  time, so a venv on `PATH` for the installer user works too.
+- **`sudo: kt: command not found`** → `kt` is not on root's `PATH`. Give its
+  full path (`which kt`), or symlink it into `/usr/local/bin/` as shown above.
+- **Unit fails with `status=203/EXEC`** → the service may not read `kt` or its
+  Python, for example because one of them lies below `/root`. Install both
+  where every user can read them.
 - **`/healthz` 200 but `/readyz` 503 for >30s** → the Lab transport
   did not bind. Check `journalctl -u kohakuterrarium-host -e` for
   `address already in use`; port `8100` may be taken.
-- **Worker instance won't connect** → check the per-instance env
-  file: `sudo cat /etc/kohakuterrarium/client.<name>.env`. The
-  token and URL must match the host's.
+- **Worker instance won't connect** → check the per-instance settings:
+  `sudo cat /etc/kohakuterrarium/client.env`, and `client.<name>.env` when
+  you made one. The token and URL must match the host's; after a change
+  restart the worker.
 
 ## Locking down the API: `[auth]` via systemd credentials
 
