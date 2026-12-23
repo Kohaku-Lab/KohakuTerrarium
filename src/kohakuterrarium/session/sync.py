@@ -8,9 +8,11 @@ eventually consistent for local Studio reads.
 import asyncio
 import base64
 import json
+from collections import deque
 from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from typing import Any
+from weakref import WeakKeyDictionary
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.protocols import LabNotifier, LabRegistrar, LabSender
@@ -25,6 +27,9 @@ NAMESPACE = "terrarium.session.sync"
 
 # Events read from the store at once when the mirror is brought up to date.
 _HISTORY_BATCH = 256
+
+# Waiting events the mirror writes at once.
+_WRITE_BATCH = 256
 
 # How long the controller has to say what its mirror holds.
 _ANSWER_SECONDS = 30.0
@@ -67,6 +72,8 @@ class SessionEventTee:
         self._queue: asyncio.Queue = asyncio.Queue(maxsize=1024)
         self._pump_task: asyncio.Task | None = None
         self._attached = False
+        # The queued metadata nothing was queued behind, which more can join.
+        self._last_queued: dict[str, Any] | None = None
         # The metadata as last queued for the mirror.
         self._meta: dict[str, Any] = {}
         # Per namespace, the sequence after the last event the mirror got.
@@ -176,7 +183,12 @@ class SessionEventTee:
 
         When the queue is full, every queued event is left to be read from the
         store instead, before any newer one, and queued metadata becomes one item.
+        Metadata right behind metadata joins it.
         """
+        if item[0] == "meta" and self._last_queued is not None:
+            self._last_queued["meta"] |= item[1]["meta"]
+            return
+        self._last_queued = item[1] if item[0] == "meta" else None
         if self._queue.full():
             logger.debug("session-sync: queue full at %r, reading the store", key)
             waiting = [self._queue.get_nowait() for _ in range(self._queue.qsize())]
@@ -196,6 +208,8 @@ class SessionEventTee:
     async def _pump(self) -> None:
         while True:
             wire_type, body = await self._queue.get()
+            if body is self._last_queued:
+                self._last_queued = None
             if wire_type == "end":
                 return await self._send_end()
             if wire_type == "missed":
@@ -471,6 +485,8 @@ class SessionMirrorWriter:
         # Saved files outside ``mirror_dir`` that a worker continues.
         self._saved_paths = PathList(self._mirror_dir / _SAVED_PATHS_FILE)
         self._max_open_stores = max(1, max_open_stores)
+        # Per open store, the events that wait to be written, in order.
+        self._waiting: WeakKeyDictionary[SessionStore, deque] = WeakKeyDictionary()
         lab_node.register_app_extension(NAMESPACE, self._dispatch)
 
     def close(self) -> None:
@@ -698,7 +714,9 @@ class SessionMirrorWriter:
             event_type = data.get("type", "")
             # SessionStore re-stamps the event type; preserve all other payload data.
             payload = {k: v for k, v in data.items() if k not in ("type",)}
-            await store.run(store.append_event, agent, event_type, payload)
+            waiting = self._waiting.setdefault(store, deque())
+            waiting.append((agent, event_type, payload))
+            await store.run(_write_waiting, store, waiting)
             # Stamp origin only after persistence; the first stamp wins.
             if msg.sender_node:
                 store.meta.setdefault("on_node", msg.sender_node)
@@ -707,6 +725,13 @@ class SessionMirrorWriter:
                 "session-sync mirror: append failed for %s/%s", session_id, key
             )
         return None
+
+
+def _write_waiting(store: SessionStore, waiting: deque) -> None:
+    """Write what waits, up to a limit; every waiting event has a call of its own."""
+    count = min(len(waiting), _WRITE_BATCH)
+    if count:
+        store.append_together([waiting.popleft() for _ in range(count)])
 
 
 def _is_file_name(session_id: Any) -> bool:
