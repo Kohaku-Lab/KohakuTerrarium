@@ -25,4 +25,14 @@ defineProps({ name: { type: String, default: "" }, state: { type: String, defaul
   height: 12px;
   background: var(--room-under, var(--v2-panel));
 }
+/* The turning ring as a full line, which is seen at this size. */
+.room-face__mark :deep(.animate-spin) {
+  width: 9px;
+  height: 9px;
+  mask: none;
+  background: none;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
 </style>
