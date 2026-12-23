@@ -5,12 +5,12 @@
         <div class="flex items-center gap-3 shrink-0">
           <div class="min-w-0">
             <div class="font-medium text-warm-800 dark:text-warm-200 truncate">{{ sessionName }}</div>
-            <div class="text-secondary text-xs">Saved session history</div>
+            <div class="text-secondary text-xs">{{ t("sessionViewer.conv.title") }}</div>
           </div>
         </div>
 
         <div class="shrink-0 card p-2.5 lg:p-3">
-          <div class="text-xs uppercase tracking-wider text-warm-400 mb-2 px-1">Targets</div>
+          <div class="text-xs uppercase tracking-wider text-warm-400 mb-2 px-1">{{ t("sessionViewer.conv.targets") }}</div>
           <div class="flex gap-2 overflow-x-auto lg:grid lg:grid-cols-1 lg:gap-1 lg:overflow-visible">
             <button v-for="tab in chat.tabs" :key="tab" class="text-left px-3 py-2 rounded-lg border transition-colors whitespace-nowrap lg:w-full" :class="chat.activeTab === tab ? 'border-iolite bg-iolite/10 dark:bg-iolite/15' : 'border-warm-200 dark:border-warm-700 hover:border-iolite hover:bg-warm-50 dark:hover:bg-warm-800'" @click="selectTab(tab)">
               <span class="font-medium text-warm-800 dark:text-warm-200">{{ tabLabel(tab) }}</span>
@@ -21,26 +21,26 @@
         <div v-if="activeReasoningEntries.length" class="shrink-0 card p-3">
           <button class="flex items-center gap-2 text-xs font-medium text-iolite dark:text-iolite-light" @click="showReasoning = !showReasoning">
             <span class="i-carbon-chevron-down transition-transform" :class="{ 'rotate-180': showReasoning }" />
-            {{ showReasoning ? "Hide" : "Show" }} chain-of-thought ({{ activeReasoningEntries.length }})
+            {{ t(showReasoning ? "sessionViewer.conv.hideReasoning" : "sessionViewer.conv.showReasoning", { n: activeReasoningEntries.length }) }}
           </button>
           <div v-if="showReasoning" class="mt-2 max-h-80 overflow-y-auto flex flex-col gap-2">
             <details v-for="(entry, i) in activeReasoningEntries" :key="i" class="rounded-lg border border-warm-200 dark:border-warm-700 p-2">
-              <summary class="text-xs cursor-pointer select-none">[msg {{ entry.messageIndex }}] {{ entry.label }}</summary>
+              <summary class="text-xs cursor-pointer select-none">[{{ t("sessionViewer.conv.message", { n: entry.messageIndex }) }}] {{ entry.label }}</summary>
               <pre class="mt-2 text-xs whitespace-pre-wrap font-mono">{{ entry.text }}</pre>
             </details>
           </div>
         </div>
 
         <div class="flex-1 min-h-0 overflow-hidden">
-          <div v-if="loading" class="card h-full flex items-center justify-center text-secondary">Loading history...</div>
+          <div v-if="loading" class="card h-full flex items-center justify-center text-secondary">{{ t("sessionViewer.conv.loading") }}</div>
           <div v-else-if="error" class="card h-full flex flex-col items-center justify-center text-center p-6">
             <div class="i-carbon-warning-alt text-2xl text-coral mb-3" />
-            <div class="text-warm-700 dark:text-warm-300 mb-2">Failed to load session history</div>
+            <div class="text-warm-700 dark:text-warm-300 mb-2">{{ t("sessionViewer.conv.failed") }}</div>
             <div class="text-secondary text-xs mb-4">{{ error }}</div>
-            <button class="btn-secondary" @click="loadSession">Retry</button>
+            <button class="btn-secondary" @click="loadSession">{{ t("common.retry") }}</button>
           </div>
           <div v-else class="h-full min-h-0 overflow-hidden">
-            <ChatPanel :instance="viewerInstance" :read-only="true" empty-title="No saved messages" empty-subtitle="This target has no persisted history yet" />
+            <ChatPanel :instance="viewerInstance" :read-only="true" :empty-title="t('sessionViewer.conv.empty')" :empty-subtitle="t('sessionViewer.conv.emptyHint')" />
           </div>
         </div>
       </div>
@@ -53,7 +53,9 @@ import ChatPanel from "@/features/chat/panel/ChatPanel.vue"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { sessionAPI } from "@/platform/api/api"
+import { useI18n } from "@/platform/i18n/i18n"
 
+const { t } = useI18n()
 const detail = useSessionDetailStore()
 
 const sessionName = computed(() => detail.name)
@@ -141,7 +143,7 @@ async function loadTarget(tab) {
   const name = sessionName.value
   const result = store.historyPageByTab[tab]?.historyId ? await store.refreshHistoryHead(tab) : await store.initHistoryPage(tab, { kind: "saved", sessionName: name })
   if (store !== _chatStoreRef.value || name !== sessionName.value) return
-  if (!result.applied) error.value = "History changed on disk — reopen the session"
+  if (!result.applied) error.value = t("sessionViewer.conv.changed")
 }
 
 let loadSequence = 0
@@ -179,7 +181,7 @@ async function selectTab(tab) {
 }
 
 function tabLabel(tab) {
-  if (tab === "root") return "Root creature"
+  if (tab === "root") return t("common.rootAgent")
   if (tab.startsWith("ch:")) return `# ${tab.slice(3)}`
   return tab
 }

@@ -9,7 +9,7 @@
       </div>
       <div class="flex items-center gap-3 text-[11px] text-warm-500">
         <span v-if="event.ts" class="font-mono">{{ formatTime(event.ts) }}</span>
-        <span v-if="event.turn_index != null">turn {{ event.turn_index }}</span>
+        <span v-if="event.turn_index != null">{{ t("sessionViewer.turn", { n: event.turn_index }) }}</span>
         <span v-if="durationMs != null" class="font-mono">⏱ {{ formatDuration(durationMs) }}</span>
       </div>
     </div>
@@ -33,14 +33,14 @@
     <!-- Image artifact preview (single-image legacy fields) -->
     <div v-if="imageUrl" class="shrink-0 flex flex-col gap-1">
       <div class="text-[10px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.image") }}</div>
-      <img :src="imageUrl" class="max-h-64 object-contain rounded border border-warm-200 dark:border-warm-700" alt="event artifact" />
+      <img :src="imageUrl" class="max-h-64 object-contain rounded border border-warm-200 dark:border-warm-700" :alt="t('sessionViewer.detail.image')" />
     </div>
 
     <!-- Multi-modal images parsed out of structured content -->
     <div v-if="contentImages.length" class="shrink-0 flex flex-col gap-1">
       <div class="text-[10px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.image") }} ({{ contentImages.length }})</div>
       <div class="flex flex-wrap gap-2">
-        <img v-for="(url, i) in contentImages" :key="i" :src="url" class="max-h-32 object-contain rounded border border-warm-200 dark:border-warm-700" :alt="'attachment ' + (i + 1)" />
+        <img v-for="(url, i) in contentImages" :key="i" :src="url" class="max-h-32 object-contain rounded border border-warm-200 dark:border-warm-700" :alt="`${t('sessionViewer.detail.image')} ${i + 1}`" />
       </div>
     </div>
 
@@ -48,10 +48,18 @@
     <div v-if="tokens" class="shrink-0 flex flex-col gap-1">
       <div class="text-[10px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.tokens") }}</div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono">
-        <div v-if="tokens.in != null"><span class="text-warm-400">in:</span> {{ tokens.in }}</div>
-        <div v-if="tokens.out != null"><span class="text-warm-400">out:</span> {{ tokens.out }}</div>
-        <div v-if="tokens.cached != null"><span class="text-warm-400">cached:</span> {{ tokens.cached }}</div>
-        <div v-if="tokens.total != null"><span class="text-warm-400">total:</span> {{ tokens.total }}</div>
+        <div v-if="tokens.in != null">
+          <span class="text-warm-400">{{ t("common.in") }}:</span> {{ tokens.in }}
+        </div>
+        <div v-if="tokens.out != null">
+          <span class="text-warm-400">{{ t("common.completion") }}:</span> {{ tokens.out }}
+        </div>
+        <div v-if="tokens.cached != null">
+          <span class="text-warm-400">{{ t("common.cached") }}:</span> {{ tokens.cached }}
+        </div>
+        <div v-if="tokens.total != null">
+          <span class="text-warm-400">{{ t("sessionViewer.detail.tokensTotal") }}:</span> {{ tokens.total }}
+        </div>
       </div>
     </div>
 
@@ -60,7 +68,9 @@
       <div class="text-[10px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.reasoning") }}</div>
       <div class="flex flex-col gap-2">
         <details v-for="(segment, i) in reasoningSegments" :key="i" class="rounded border border-iolite/20 bg-iolite/5 p-2">
-          <summary class="text-[11px] text-iolite cursor-pointer select-none">{{ segment.source || "reasoning" }}<span v-if="segment.signature" class="text-warm-400"> · signed</span></summary>
+          <summary class="text-[11px] text-iolite cursor-pointer select-none">
+            {{ segment.source || t("sessionViewer.type.reasoning") }}<span v-if="segment.signature" class="text-warm-400"> · {{ t("sessionViewer.detail.signed") }}</span>
+          </summary>
           <pre class="mt-2 text-[11px] font-mono text-warm-700 dark:text-warm-300 whitespace-pre-wrap break-words max-h-48 overflow-y-auto">{{ reasoningSegmentText(segment) }}</pre>
         </details>
       </div>
@@ -204,7 +214,7 @@ const subagentRef = computed(() => {
   const isTerminalHere = type === "subagent_result" || type === "subagent_error"
   const done = isTerminalHere || (Boolean(jobId) && props.completedJobIds.includes(jobId))
   const run = e.run ?? e.subagent_run ?? null
-  const label = run != null ? `${name} (run ${run})` : String(name)
+  const label = run != null ? t("sessionViewer.detail.run", { name, run }) : String(name)
   return { jobId, name, run, parent: props.parentAgent, label, ready: Boolean(done) }
 })
 

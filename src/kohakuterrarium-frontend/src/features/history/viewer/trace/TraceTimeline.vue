@@ -8,7 +8,7 @@
       <span v-if="truncated" class="px-1 py-0 rounded bg-amber/15 text-amber font-mono" :title="t('sessionViewer.trace.timeline.truncatedHint')">{{ t("sessionViewer.trace.timeline.truncated") }}</span>
       <span class="ml-auto font-mono">
         <template v-if="range">{{ selectionLabel }}</template>
-        <template v-else-if="model">{{ model.spans.length }} events</template>
+        <template v-else-if="model">{{ t("sessionViewer.trace.timeline.events", { n: model.spans.length }) }}</template>
       </span>
     </div>
 
@@ -319,7 +319,7 @@ function formatClock(ms) {
 
 function bucketTitle(summary) {
   if (!summary) return ""
-  const parts = [`${summary.count} event${summary.count === 1 ? "" : "s"}`]
+  const parts = [t("sessionViewer.trace.timeline.events", { n: summary.count })]
   if (props.mode !== "sequence") {
     parts.push(`${formatClock(summary.minStart)} → ${formatClock(summary.maxEnd)}`)
     if (summary.count === 1) {
@@ -351,7 +351,7 @@ const selectionLabel = computed(() => {
   const r = props.range
   if (!r) return ""
   const width = Math.abs(r.end - r.start)
-  if (props.mode === "sequence") return `${Math.max(1, Math.round(width))} events`
+  if (props.mode === "sequence") return t("sessionViewer.trace.timeline.events", { n: Math.max(1, Math.round(width)) })
   return formatTimelineDuration(width)
 })
 

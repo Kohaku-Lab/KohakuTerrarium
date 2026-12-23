@@ -111,9 +111,6 @@ export default {
   "sessions.buildEmbeddings": "建立嵌入向量",
   "sessions.rebuildEmbeddings": "重建嵌入向量",
 
-  "sessionViewer.find.noIndex": "此工作階段還沒有向量索引。建立後即可啟用語意 / 混合搜尋。",
-  "sessionViewer.find.buildEmbeddings": "建立嵌入向量",
-
   "indexBuild.titleBuild": ({ name }) => `建立嵌入向量 — ${name}`,
   "indexBuild.titleRebuild": ({ name }) => `重建嵌入向量 — ${name}`,
   "indexBuild.embedderLabel": "嵌入器",
@@ -1009,8 +1006,6 @@ export default {
   "studio.module.hooks.group.subagent": "子代理",
   "studio.module.hooks.group.event": "事件",
   "studio.module.hooks.group.other": "其他",
-  "sessionViewer.trace.turn.loadMore": "載入更多事件",
-  "sessionViewer.detail.title": "事件詳情",
 
   // ── v2 巨型外殼 (macro shell) ──────────────────────────────────
   "shell.rail.openChat": "開啟聊天",
