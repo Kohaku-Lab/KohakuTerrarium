@@ -16,6 +16,7 @@ tags:
 ## 入門
 
 - [快速開始](getting-started.md)：安裝框架、安裝 kt-biome、跑起一個 agent。
+- [終端機介面](ktui.md)：ktui 的頁面、按鍵與指令。
 
 ## 撰寫
 
@@ -25,6 +26,7 @@ tags:
 - [組合代數](composition.md)：用 Python 的 `>>`、`&`、`|`、`*` 把 agent 與 async callable 串起來。
 - [程式化使用](programmatic-usage.md)：在你自己的 Python 程式碼裡驅動 `Terrarium`、`Creature`、`Studio` 與底層 `Agent`。
 - [Programmatic Drive](programmatic-drive.md)：持久承諾執行期——啟用它、建立/管理 Drive、提議完成、sidecar 持久化、resume。
+- [Studio](studio.md)：目錄、身分、工作階段、儲存與編輯器的管理層。
 - [Goal](goal.md)：`/goal` 作為 Drive 之上的選用組合——註冊項與外掛開關、命令集、完成語義。
 - [Gem](gems.md)：照看你整個 KT、會自己醒來的生物。
 
@@ -46,14 +48,21 @@ tags:
 
 ## 發佈與部署
 
+- [UI 擴充](ui-extensions.md)：在網頁介面加入自己的分頁、面板與渲染器（英文）。
 - [套件](packages.md)：透過 `kt install` 安裝、`kohaku.yaml` manifest、`@pkg/` 參照、發佈自己的套件。
 - [Serving](serving.md)：`kt serve` 提供的 HTTP API + WebSocket + 網頁 dashboard、`kt app` 提供桌面版。
 - [在外面使用](use-from-outside.md)：用手機使用你的 KT，以 QR code 配對。
+- [認證](authentication.md)：主機權杖、管理權杖與使用者帳戶。
 - [Laboratory](laboratory.md)：多節點部署：`kt serve start --mode lab-host` + `kt lab-client`、每個 worker 的憑證、多節點生態瓶、cluster resume。
 - [Docker 部署](deployment-docker.md)：三種 compose 模式（AIO、host + worker、分散式），均使用 GHCR 官方映像。
 - [systemd 部署](deployment-systemd.md)：透過 `kt service install` 安裝為強化後的 systemd 服務。
 - [反向代理部署](deployment-reverse-proxy.md)：TLS 終止的 nginx 與 Cloudflare Tunnel 設定。
 - [桌面應用程式](desktop-app.md)：已安裝的應用程式與 `kt app`、終端機指令、本機服務如何受保護、首次執行的放行。
 - [應用更新](app-update.md)：桌面 app 透過托管 venv 自我更新（不用重下載安裝器）。
-- [前端版面](frontend-layout.md)：Vue 3 dashboard 的組織方式、在哪裡擴充、事件從後端流到 UI 的路徑。
+- [前端版面](frontend-layout.md)：網頁介面裡一個工作階段的各個頁面。
+- [同時看兩個對話](multi-chat.md)：在第一個對話旁邊打開第二個。
+- [拆分標籤頁](split-tabs.md)：並排多個分頁。
+- [網頁聊天的 slash 指令](web-chat-slash-commands.md)
+- [CLI 與 UI 對照](cli-and-ui-equivalents.md)：每個 `kt` 指令在網頁介面的位置。
+- [Rich CLI](cli-multi-creature.md)：較早的行內前端。
 - [範例](examples.md)：內附範例生物、生態瓶、程式碼的導覽：先看哪個、為什麼。

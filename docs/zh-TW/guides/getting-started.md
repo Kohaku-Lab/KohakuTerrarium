@@ -116,21 +116,21 @@ kt model default <preset-name>
 ## 5. 執行一隻生物
 
 ```bash
-kt run @kt-biome/creatures/swe --mode cli
+kt-ui @kt-biome/creatures/swe
 ```
 
-你會進入 SWE agent 的互動式提示環境。輸入一個請求後，它會在目前工作目錄中使用 shell、檔案與編輯工具。Ctrl+C 會中斷正在執行的 turn；閒置時按兩次 Ctrl+C（或 Ctrl+D / `/exit`）可乾淨結束，並印出恢復提示。
+你會進入[終端機介面](ktui.md)，裡面是 SWE 生物。輸入一個請求後，它會在目前工作目錄中使用 shell、檔案與編輯工具。按兩次 Esc 停止正在執行的這一輪。沒有東西在執行時，按兩次 Ctrl+C 或輸入 `/exit` 離開；ktui 會印出恢復這個工作階段的指令。`F1` 列出按鍵。
 
-模式：
+沒有終端機時，例如腳本或 CI，可以直接給生物一件工作，回答會寫到 stdout：
 
-- `cli`：Rich 行內介面（TTY 時預設）
-- `tui`：全螢幕 Textual 應用程式
-- `plain`：純 stdout/stdin，適合 pipe 或 CI
+```bash
+kt run @kt-biome/creatures/swe --task "summarize the README"
+```
 
 覆寫單次執行的模型：
 
 ```bash
-kt run @kt-biome/creatures/swe --llm anthropic/claude-opus-4.7
+kt-ui @kt-biome/creatures/swe --llm anthropic/claude-opus-5.6
 ```
 
 ## 6. 恢復
@@ -143,7 +143,7 @@ kt resume                       # 互動式選擇器
 kt resume swe_20240101_1234     # 依名稱前綴
 ```
 
-agent 會根據儲存的設定重建、重播對話、重新註冊可恢復的觸發器，並還原 scratchpad 與頻道歷史。完整持久化模型請見[工作階段](sessions.md)。
+agent 會根據儲存的設定重建、重播對話、重新註冊可恢復的觸發器，並還原記憶與頻道歷史。完整持久化模型請見[工作階段](sessions.md)。
 
 ## 7. 搜尋工作階段歷史（提示）
 

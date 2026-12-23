@@ -113,24 +113,24 @@ kt model default <preset-name>
 
  **其他提供者**：`anthropic`、`openrouter`、`gemini`、`kimi-code`、`glm-coding` 等都是内置后端。详情请见 `kt config provider list` 与 [配置](configuration.md)。
 
-## 5. 执行一只 Creature
+## 5. 运行一只生物
 
 ```bash
-kt run @kt-biome/creatures/swe --mode cli
+kt-ui @kt-biome/creatures/swe
 ```
 
-你会进入 SWE agent 的交互式提示环境。输入一个请求后，它会在目前工作目录中使用 shell、文件与编辑工具。Ctrl+C 会中断正在运行的 turn；空闲时按两次 Ctrl+C（或 Ctrl+D / `/exit`）可干净结束，并打印恢复提示。
+你会进入[终端界面](ktui.md)，里面是 SWE 生物。输入一个请求后，它会在当前工作目录中使用 shell、文件与编辑工具。按两次 Esc 停止正在运行的这一轮。没有东西在运行时，按两次 Ctrl+C 或输入 `/exit` 离开；ktui 会打印恢复这个会话的命令。`F1` 列出按键。
 
-模式：
+没有终端时，例如脚本或 CI，可以直接给生物一件工作，回答会写到 stdout：
 
-- `cli`：Rich 行内介面（TTY 时默认）
-- `tui`：全萤幕 Textual 应用程式
-- `plain`：纯 stdout/stdin，适合 pipe 或 CI
+```bash
+kt run @kt-biome/creatures/swe --task "summarize the README"
+```
 
 覆盖单次执行的模型：
 
 ```bash
-kt run @kt-biome/creatures/swe --llm anthropic/claude-opus-4.7
+kt-ui @kt-biome/creatures/swe --llm anthropic/claude-opus-5.6
 ```
 
 ## 6. 恢复
@@ -143,7 +143,7 @@ kt resume                       # 交互式选择器
 kt resume swe_20240101_1234     # 依名称前缀
 ```
 
-agent 会根据储存的设置重建、回放对话、重新注册可恢复的触发器，并还原 scratchpad 与频道历史。完整持久化模型请见[会话](sessions.md)。
+agent 会根据储存的设置重建、回放对话、重新注册可恢复的触发器，并还原记忆与频道历史。完整持久化模型请见[会话](sessions.md)。
 
 ## 7. 搜索会话历史（提示）
 

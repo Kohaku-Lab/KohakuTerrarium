@@ -9,11 +9,13 @@ tags:
 
 # Rich CLI 多 creature
 
-`kt run --mode cli` 開啟 rich 行內 CLI。**單 creature 設定**與 1.4 行為
-一致：帶邊框的輸入框、live 區域、slash 指令、prompt-toolkit 歷史。
-**多 creature terrarium** 則在輸入框上方顯示一行 **roster**，並提供
-焦點切換、按 creature 保留的草稿、`@name` 重導向、以及拓樸感知的
-slash 指令。
+KT 的終端機介面是 [ktui](ktui.md)（`kt-ui`），一隻或多隻生物都用它。這一頁講的是
+rich CLI，較早的行內前端：`kt run --mode cli`，或 `legacy-cli` 指令。`kt run` 不寫
+`--mode` 時，輸入為 `cli` 的生物會用它打開。
+
+一隻生物時，有帶邊框的輸入框、live 區域、slash 指令與輸入歷史。**多隻生物的生態瓶**
+會在輸入框上方多一行 **roster**，並提供焦點切換、每隻生物各自的草稿、`@name`
+重導向，以及操作關係圖的 slash 指令。
 
 ## Roster
 
@@ -71,8 +73,7 @@ creature 的歷史,而不是所有 creature 的交錯日誌:
   的訊息還在
 - **終端捲動歷史會清空並重新回放**:新焦點 creature 的每一則已提交
   訊息、工具結果面板、提示都會重新送進捲動區。PgUp / 滑鼠向上捲動
-  之後只會看到該 creature 的歷史。共享的交錯日誌不復存在：Tab 是
-  真正的上下文切換,而不是「偷看」。
+  之後只會看到該 creature 的歷史。
 
 重繪由對話進行時在記憶體中捕捉的「每 creature commit 日誌」驅動。
 尚未完成的串流文字不會被捕捉(它還在產生它的 creature 的 live 區裡),
@@ -103,8 +104,8 @@ CLI 裡最慢的互動動作。
 
 ## Slash 指令
 
-既有的 slash 指令（`/clear`、`/model`、`/status`、`/memory` 等）
-作用於**焦點** creature。1.5 新增的拓樸感知指令：
+`/clear`、`/model`、`/status`、`/memory` 等 slash 指令作用於**焦點** creature。
+操作關係圖的指令：
 
 | 指令 | 作用 |
 |---|---|
@@ -157,15 +158,14 @@ CLI 裡最慢的互動動作。
 
 | 你想…… | 使用 |
 |---|---|
-| 單 creature 聊天，快速、寫入捲動歷史 | `kt run --mode cli`（本指南） |
-| 視覺化圖形編輯、多分頁、web | `kt app` / `kt serve`（web UI） |
-| creature 樹、channel 紀錄、滑鼠 | `kt run --mode tui`（Textual） |
-
-rich CLI 的多 creature 介面偏向鍵盤優先；如需視覺化拓樸編輯或瀏覽器
-attach，請使用 web UI。
+| 在終端機裡工作，用捲動內容或全螢幕 | [`kt-ui`](ktui.md) |
+| 在終端機裡修改關係圖、看正在執行的事、核准 | 全螢幕的 [`kt-ui`](ktui.md) |
+| 畫出來的關係圖、並排的工作階段、瀏覽器 | `kt app` / `kt serve`（網頁介面） |
+| 較早的前端 | `kt run --mode cli`（本頁）、`kt run --mode tui` |
 
 ## 另請參閱
 
+- [終端機介面](ktui.md)：ktui 的頁面與按鍵
 - [`kt --help`](../reference/cli.md)：完整 CLI 參考
 - [CLI 與 UI 對照](cli-and-ui-equivalents.md)：每個 `kt` 指令對應的 UI 位置
 - [設定指南](configuration.md)：terrarium recipe 的樣子

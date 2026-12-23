@@ -16,6 +16,7 @@ tags:
 ## 入门
 
 - [快速开始指南](getting-started.md)：安装框架、安装 kt-biome、启动一个 agent。
+- [终端界面](ktui.md)：ktui 的页面、按键与命令。
 
 ## 编写
 
@@ -25,6 +26,7 @@ tags:
 - [组合代数](composition.md)：用 Python 的 `>>`、`&`、`|`、`*` 把 agent 与 async callable 串起来。
 - [程序化使用指南](programmatic-usage.md)：在你自己的 Python 代码里驱动 `Terrarium`、`Creature`、`Studio` 与底层 `Agent`。
 - [Programmatic Drive](programmatic-drive.md)：持久承诺运行时——启用它、创建/管理 Drive、提议完成、sidecar 持久化、resume。
+- [Studio](studio.md)：目录、身份、会话、存储与编辑器的管理层。
 - [Goal](goal.md)：`/goal` 作为 Drive 之上的选用组合——注册项与插件开关、命令集、完成语义。
 - [Gem](gems.md)：照看你整个 KT、会自己醒来的 Creature。
 
@@ -46,14 +48,21 @@ tags:
 
 ## 发布与部署
 
+- [UI 扩展](ui-extensions.md)：在网页界面加入自己的标签页、面板与渲染器（英文）。
 - [包指南](packages.md)：通过 `kt install` 安装、`kohaku.yaml` manifest、`@pkg/` 参照、发布你自己的包。
 - [服务部署指南](serving.md)：`kt serve` 提供的 HTTP API + WebSocket + Web Dashboard、`kt app` 提供桌面版。
 - [在外面使用](use-from-outside.md)：用手机使用你的 KT，以二维码配对。
+- [认证](authentication.md)：主机令牌、管理令牌与用户账户。
 - [Laboratory 指南](laboratory.md)：多节点部署：`kt serve start --mode lab-host` + `kt lab-client`、每工作节点凭据、多节点 terrarium、集群 resume。
 - [Docker 部署](deployment-docker.md)：三种 compose 模式（AIO、host + worker、分布式），均基于 GHCR 官方镜像。
 - [systemd 部署](deployment-systemd.md)：通过 `kt service install` 安装为加固后的 systemd 服务。
 - [反向代理部署](deployment-reverse-proxy.md)：TLS 终止的 nginx 与 Cloudflare Tunnel 配置。
 - [桌面应用](desktop-app.md)：已安装的应用与 `kt app`、终端命令、本地服务如何受保护、首次运行的放行。
 - [应用更新](app-update.md)：桌面 app 通过托管 venv 自我更新（不必重下安装器）。
-- [前端布局指南](frontend-layout.md)：Vue 3 Dashboard 的组织方式、在哪里扩展、事件从后端流到 UI 的路径。
+- [前端布局](frontend-layout.md)：网页界面里一个会话的各个页面。
+- [同时看两个对话](multi-chat.md)：在第一个对话旁边打开第二个。
+- [拆分标签页](split-tabs.md)：并排多个标签页。
+- [网页聊天的 slash 命令](web-chat-slash-commands.md)
+- [CLI 与 UI 对照](cli-and-ui-equivalents.md)：每个 `kt` 命令在网页界面的位置。
+- [Rich CLI](cli-multi-creature.md)：较早的行内前端。
 - [示例指南](examples.md)：内置示例 Creature、Terrarium、代码的阅读指引，建议先看哪些、为什么。
