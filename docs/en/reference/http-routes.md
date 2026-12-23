@@ -314,6 +314,7 @@ server shows the types.
 | `PUT /api/catalog/modules/{kind}/{name}/doc` |  | `{content}` |
 | `POST /api/catalog/modules/{kind}/{name}/plug` | Wire the module into the named workspace creatures. | `{creatures*}` |
 | `POST /api/catalog/modules/{kind}/{name}/unplug` | Remove the module from the named workspace creatures. | `{creatures*}` |
+| `POST /api/catalog/modules/{kind}/{name}/view` | Unsaved edits as source and as form: what a save would write, not written. | `{mode, form, execute_body, raw_source}` |
 | `GET /api/catalog/modules/{kind}/{name}/wiring` | How a creature config loads this module, and which creatures do. |  |
 | `GET /api/catalog/packages` | List installed catalog entries without blocking the event loop. |  |
 | `POST /api/catalog/packages/install` | Install a package from a git URL. | `{url*, name}` |
@@ -411,7 +412,7 @@ server shows the types.
 | `PUT /api/settings/module-defaults/{module_type}/{name}` | Save one module without applying anything to existing sessions. | `{values, enabled}` |
 | `GET /api/settings/native-tools` | Return metadata for every provider-native built-in tool. |  |
 | `GET /api/settings/node` | Whether creatures run in a process of their own, and what decides it. |  |
-| `PUT /api/settings/node` | Store `process`; null brings the default back. |  |
+| `PUT /api/settings/node` | Store the values given; null brings a default back. |  |
 | `GET /api/settings/prices` | What a million tokens of one model cost, and whether a subscription pays. | `?model*` |
 | `GET /api/settings/profiles` | Return all configured model profiles in API form. |  |
 | `POST /api/settings/profiles` | Validate and persist a model profile for an existing provider. | `{name*, model*, provider, create_only, catalog_model_id, max_context, max_output, context_window, temperature, reasoning_effort, service_tier, extra_body, provider_native_tools, api_dialect, variation_groups, context_aliases, background}` |
@@ -643,6 +644,7 @@ server shows the types.
 | `PUT /api/studio/modules/{kind}/{name}/doc` |  | `{content}` |
 | `POST /api/studio/modules/{kind}/{name}/plug` | Wire the module into the named workspace creatures. | `{creatures*}` |
 | `POST /api/studio/modules/{kind}/{name}/unplug` | Remove the module from the named workspace creatures. | `{creatures*}` |
+| `POST /api/studio/modules/{kind}/{name}/view` | Unsaved edits as source and as form: what a save would write, not written. | `{mode, form, execute_body, raw_source}` |
 | `GET /api/studio/modules/{kind}/{name}/wiring` | How a creature config loads this module, and which creatures do. |  |
 | `GET /api/studio/skills` | List skills discoverable from the workspace context with persisted state. |  |
 | `POST /api/studio/skills/{name}/toggle` | Flip and persist the enabled state of a discoverable skill. |  |
