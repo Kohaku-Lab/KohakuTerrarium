@@ -24,6 +24,7 @@ export const STATUS_STYLE = Object.freeze({
   idle: { glyph: "○", text: "text-amber", ring: "ring-amber/30", dot: "bg-amber" },
   paused: { glyph: "‖", text: "text-amber", ring: "ring-amber/40", dot: "bg-amber" },
   stopped: { glyph: "■", text: "text-warm-400", ring: "ring-warm-400/30", dot: "bg-warm-400" },
+  away: { glyph: "–", text: "text-warm-400", ring: "ring-warm-400/30", dot: "bg-warm-400" },
   error: { glyph: "!", text: "text-coral", ring: "ring-coral/50", dot: "bg-coral" },
 })
 

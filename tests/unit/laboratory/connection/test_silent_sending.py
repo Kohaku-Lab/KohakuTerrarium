@@ -6,9 +6,15 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
-from fastapi import WebSocketDisconnect
+from fastapi import HTTPException, WebSocketDisconnect
 
 from kohakuterrarium.api.app import _watch_membership
+from kohakuterrarium.api.routes.sessions_v2.creatures.waiting import (
+    TypedInput,
+    list_waiting_input,
+    send_input,
+    take_input_back,
+)
 from kohakuterrarium.api.routes.sessions_v2.topology import send_session_channel
 from kohakuterrarium.api.schemas import ChannelSend
 from kohakuterrarium.core.config.types import AgentConfig
@@ -20,6 +26,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
 )
 from kohakuterrarium.studio.attach.io import attach_io
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from tests.helpers.lab_sockets import Wire, join, laboratory
 from tests.helpers.waiting import wait_until
@@ -216,3 +223,58 @@ async def test_what_is_typed_arrives_although_the_page_is_closed(monkeypatch):
         await wait_until(lambda: "two" in far.heard(), timeout=15)
         await asyncio.sleep(0.5)
         assert far.heard() == ["one", "two"]
+
+
+async def test_what_is_typed_waits_for_a_machine_that_is_away(monkeypatch):
+    async with _creature_far_away(monkeypatch) as far:
+        here = (far.info.graph_id, "alice")
+        you = CommandAuthority()
+
+        async def type_(text, event_id):
+            typed = TypedInput(content=text, event_id=event_id)
+            return (await send_input(*here, typed, far.service, you))["waiting"]
+
+        async def waiting():
+            answer = await list_waiting_input(*here, far.service)
+            return [(one["event_id"], one["content"]) for one in answer["inputs"]]
+
+        # A creature that is there has it at once.
+        assert await type_("zero", "e0") is None
+        await wait_until(lambda: far.heard() == ["zero"], timeout=5)
+
+        far.wire.cut()
+        await wait_until(lambda: far.service.connected_nodes() == ())
+        began = time.time()
+        one = await type_("one", "e1")
+        assert (one["machine"], one["event_id"]) == ("w1", "e1")
+        assert 3500 < one["seconds_left"] <= 3600
+        assert began - 1 <= one["typed_at"] <= time.time()
+        assert (await type_("one", "e1"))["typed_at"] == one["typed_at"]
+        parts = [{"type": "text", "text": "two"}]
+        assert await type_(parts, "e2")
+        assert await type_("never", "e3")
+        assert await waiting() == [("e1", "one"), ("e2", parts), ("e3", "never")]
+        back = await take_input_back(*here, "e3", far.service)
+        assert back == {"withdrawn": True}
+        back = await take_input_back(*here, "e3", far.service)
+        assert back == {"withdrawn": False}
+        said = ChannelSend(content="to all")
+        answer = await send_session_channel(here[0], "news", said, far.service)
+        assert answer["held_for"] == ["w1"]
+        for session, name in ((here[0], "bob"), ("graph_other", "alice")):
+            with pytest.raises(HTTPException) as failure:
+                await list_waiting_input(session, name, far.service)
+            assert failure.value.status_code == 404
+
+        far.wire.repair()
+        await wait_until(lambda: len(far.heard()) >= 3, timeout=15)
+        await asyncio.sleep(0.5)
+        assert far.heard()[0] == "zero"
+        assert [_words(text) for text in far.heard()] == ["zero", "one", "two"]
+        await wait_until(lambda: far.news.history, timeout=15)
+        assert [m.content for m in far.news.history] == ["to all"]
+        assert await waiting() == []
+
+
+def _words(content) -> str:
+    return content if isinstance(content, str) else content[0]["text"]

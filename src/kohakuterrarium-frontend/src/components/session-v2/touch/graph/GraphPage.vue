@@ -44,9 +44,9 @@ import { ACTION, FOOT, NOTE } from "@/components/session-v2/touch/files/look"
 import GraphMap from "@/components/session-v2/touch/graph/GraphMap.vue"
 import GraphWords from "@/components/session-v2/touch/graph/GraphWords.vue"
 import { phoneGraph } from "@/components/session-v2/touch/graph/phoneGraph"
-import { asksOf, waitersOf } from "@/components/session-v2/touch/model/asks"
+import { waitersOf } from "@/components/session-v2/touch/model/asks"
 import { stripTabs } from "@/components/session-v2/touch/model/strip"
-import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
+import { useSessionWaits } from "@/components/session-v2/model/useSessionWaits"
 import TouchPage from "@/components/shell/touch/TouchPage.vue"
 import { useGraphLiveStore } from "@/stores/graph/live"
 import { useI18n } from "@/utils/i18n"
@@ -64,7 +64,7 @@ const STATES = { busy: "touch.session.busy", stopped: "touch.session.stopped", p
 const ctx = useSessionV2()
 const { t } = useI18n()
 const live = useGraphLiveStore()
-const waiting = useWaiting()
+const { asks } = useSessionWaits(ctx)
 
 const view = ref("map")
 const selected = ref(null)
@@ -77,7 +77,7 @@ const order = computed(() =>
 const graph = computed(() => phoneGraph(live.model, live.model.memberToSession?.[ctx.sessionId.value] || ctx.sessionId.value, { focusId: selected.value, order: order.value }))
 const channels = computed(() => graph.value.rows.filter((row) => row.kind === "channel"))
 const counts = computed(() => (graph.value.columns.length ? `${t("touch.session.creatures")} ${graph.value.columns.length} · ${t("touch.session.channels")} ${channels.value.length}` : ""))
-const waiters = computed(() => waitersOf(asksOf(waiting.items.value, ctx.sessionId.value, ctx.instanceId.value)))
+const waiters = computed(() => waitersOf(asks.value))
 const both = computed(() => channels.value.some((row) => row.cells.some((cell) => cell.send && cell.listen)))
 const legend = computed(() => [{ id: "sends", tone: AQUA }, { id: "listens", tone: AQUA }, ...(both.value ? [{ id: "both", tone: AQUA }] : []), ...["direct", "wire"].filter((kind) => graph.value.rows.some((row) => row.kind === kind)).map((id) => ({ id, arrow: true, tone: id === "wire" ? "text-sapphire dark:text-sapphire-light" : "text-sage" }))].filter((item) => item.arrow || channels.value.length))
 

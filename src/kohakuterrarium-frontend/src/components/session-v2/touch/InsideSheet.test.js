@@ -15,7 +15,8 @@ vi.mock("@/stores/graph/live", () => ({
 vi.mock("@/components/lab/model/labSessions", () => ({ buildSessions: () => [] }))
 
 import InsideSheet from "./InsideSheet.vue"
-import { mountInSession, phoneChat } from "@/components/session-v2/phone/phoneHost"
+import { awayInstance } from "@/components/session-v2/model/sessionModel"
+import { PHONE_INSTANCE, mountInSession, phoneChat } from "@/components/session-v2/phone/phoneHost"
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -75,6 +76,16 @@ describe("InsideSheet", () => {
     expect(at("inside-tile-jobs").text()).toContain("–")
     expect(wrapper.text()).toMatch(/Creatures 10/)
     expect(wrapper.text()).not.toMatch(/(Creatures|Channels) 0/)
+  })
+
+  it("offers nothing that needs the machine while that is away", async () => {
+    const { at, ctx } = open({ instance: awayInstance(PHONE_INSTANCE) })
+    ctx.column.actions.value = { compact: vi.fn(), clear: vi.fn() }
+    await flushPromises()
+    expect(at("inside-creature-worker").text()).toContain("away")
+    expect(at("inside-creature-worker").text()).not.toContain("waits for you")
+    expect(at("inside-compact").attributes("disabled")).toBeDefined()
+    expect(at("inside-stop").exists()).toBe(false)
   })
 
   it("compacts through the open conversation, which must be loaded, and asks to stop the session", async () => {

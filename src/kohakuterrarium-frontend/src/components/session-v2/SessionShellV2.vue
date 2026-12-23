@@ -20,6 +20,7 @@ import ChatTab from "@/components/session-v2/chat/ChatTab.vue"
 import { provideSessionCanvas } from "@/components/session-v2/model/canvas/sessionCanvas"
 import { TABS } from "@/components/session-v2/model/registry"
 import { createSessionV2, provideSessionV2 } from "@/components/session-v2/model/sessionContext"
+import { awayInstance } from "@/components/session-v2/model/sessionModel"
 import { useSessionCommands } from "@/components/session-v2/model/useSessionCommands"
 import { useUnseenWork } from "@/components/session-v2/model/useUnseenWork"
 import { TouchSession } from "@/components/shell/touch/lazyParts"
@@ -53,7 +54,7 @@ const chat = useChatStore()
 provide("chatStore", chat)
 const ctx = provideSessionV2(
   createSessionV2({
-    instance: computed(() => props.instance),
+    instance: computed(() => (props.machine && !props.machine.silent ? awayInstance(props.instance) : props.instance)),
     instanceId: toRef(props, "instanceId"),
     chat,
     focused: toRef(props, "focused"),

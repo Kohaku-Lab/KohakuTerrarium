@@ -26,16 +26,6 @@ export function resumeNode(session, picked) {
   return picked || originNode(session) || "_host"
 }
 
-/**
- * The machine whose own work this session holds, or "": a copy split off
- * when another machine had taken the session, named "{name} ({machine})".
- */
-export function keptFrom(session) {
-  const machine = session?.node_id
-  if (!machine || !session.parent_session_id) return ""
-  return (session.title || "").trim().endsWith(` (${machine})`) ? machine : ""
-}
-
 /** Whether `line` only repeats `label` (a summary cut from that same prompt). */
 function repeats(line, label) {
   const flat = (s) => s.replace(/\s+/g, " ").replace(/…$/, "").trim().toLowerCase()
@@ -98,7 +88,8 @@ export function historyRow(session) {
     turns: session?.turn_count || 0,
     node: originNode(session),
     status: sessionStatus(session),
-    keptFrom: keptFrom(session),
+    // The machine whose own part this is, when the session went on on another one.
+    keptFrom: session?.kept_from || "",
     forkedFrom: session?.parent_session_id || "",
     forks: session?.forked_children?.length || 0,
     migratedFrom: session?.migrated_from_version || 0,
