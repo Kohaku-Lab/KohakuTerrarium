@@ -783,7 +783,13 @@ Run the native desktop build (requires pywebview).
 
 ```
 kt app [--port 8001] [--log-level ...]
+kt app --quit
 ```
+
+- While a Gem lives in it, KT keeps running after the window is closed; the next `kt app`
+  opens a window on it. See [the guide](../guides/desktop-app.md#kt-app-and-a-gem).
+- `--quit`: end a KT that runs without a window. While a window is open it changes
+  nothing and exits with 1; quit it there.
 
 ### `kt serve`
 
