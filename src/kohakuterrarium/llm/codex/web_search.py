@@ -15,14 +15,15 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlparse
 
-import httpx
-
 from kohakuterrarium.llm.codex.auth import (
     BorrowedLoginError,
     CodexTokens,
     refresh_tokens,
 )
 from kohakuterrarium.llm.codex.image.budget import CODEX_BASE_URL
+from kohakuterrarium.utils.deferred import deferred_module
+
+httpx = deferred_module("httpx")
 
 AsyncOpenAI = None
 HAS_OPENAI = importlib.util.find_spec("openai") is not None

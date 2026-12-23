@@ -50,6 +50,7 @@ import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { useStatusStore } from "@/features/session/store/status"
 import { agentAPI, sessionAPI, terrariumAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { costIn, sumCosts, sumUsage } from "@/platform/cost/cost"
 import { createHistoryPageController } from "@/features/chat/store/history/pageController"
 import { carriedEvents } from "@/features/chat/store/carry"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
@@ -2453,7 +2454,7 @@ const _chatStoreOptions = {
     toolArgsProgressByTab: {},
     // Tab -> what a tool call writes for the user to see, see `tools/toolDraft.js`.
     toolDraftByTab: {},
-    /** @type {Object<string, {prompt: number, completion: number, total: number, cached: number}>} Per-source token usage */
+    /** @type {Object<string, {prompt: number, completion: number, total: number, cached: number, cost: object}>} Per-source token usage and its cost */
     tokenUsage: {},
     /**
      * Latest CUMULATIVE token snapshot per sub-agent ``job_id``. The
@@ -2466,6 +2467,8 @@ const _chatStoreOptions = {
      * @type {Object<string, {prompt: number, completion: number, total: number, cached: number}>}
      */
     subagentUsageByJob: {},
+    /** What the server counted for all sub-agents of the session, see `keepSubagentUsage`. */
+    savedSubagentUsage: null,
     /** @type {Object<string, {name: string, type: string, startedAt: number}>} Running background jobs */
     runningJobs: {},
     /** @type {Object<string, number>} Unread message counts per tab */
@@ -2704,26 +2707,22 @@ const _chatStoreOptions = {
       return state.messagesByTab[state.activeTab] || []
     },
     /**
-     * Session token totals INCLUDING sub-agents: every creature's own
-     * usage (``tokenUsage``, parent-controller LLM only) plus each
-     * sub-agent job's latest cumulative snapshot. The two are disjoint
-     * on the backend, so this sums each exactly once (UXI-03).
+     * What all sub-agents used: their jobs as seen here, or the saved
+     * session's when that is more (this page loads only a part of the history).
      */
-    sessionTokenTotals: (state) => {
-      const totals = { prompt: 0, completion: 0, cached: 0, total: 0 }
-      for (const u of Object.values(state.tokenUsage || {})) {
-        totals.prompt += u.prompt || 0
-        totals.completion += u.completion || 0
-        totals.cached += u.cached || 0
-        totals.total += u.total || 0
-      }
-      for (const u of Object.values(state.subagentUsageByJob || {})) {
-        totals.prompt += u.prompt || 0
-        totals.completion += u.completion || 0
-        totals.cached += u.cached || 0
-        totals.total += u.total || 0
-      }
-      return totals
+    subagentUsage: (state) => {
+      const seen = sumUsage(Object.values(state.subagentUsageByJob || {}))
+      const saved = state.savedSubagentUsage
+      return saved && saved.total > seen.total ? saved : seen
+    },
+    /**
+     * Session token totals INCLUDING sub-agents: every creature's own
+     * usage (``tokenUsage``, parent-controller LLM only) plus that of the
+     * sub-agents. The two are disjoint on the backend, so this counts each
+     * exactly once (UXI-03).
+     */
+    sessionTokenTotals() {
+      return sumUsage([...Object.values(this.tokenUsage || {}), this.subagentUsage])
     },
     hasRunningJobs: (state) => Object.keys(state.runningJobs).length > 0,
     // Jobs owned by one tab must not light up indicators / stop
@@ -2945,6 +2944,7 @@ const _chatStoreOptions = {
       this.inlineUiStateByTab = {}
       this.tokenUsage = {}
       this.subagentUsageByJob = {}
+      this.savedSubagentUsage = null
       this.runningJobs = {}
       this.unreadCounts = {}
       this.firstUnreadByTab = {}
@@ -3381,6 +3381,8 @@ const _chatStoreOptions = {
       const branchView = this.branchViewByTab[tab]
       if (this._browsedBranchByTab[tab] && branchView && Object.keys(branchView).length)
         payload.branch_view = { ...branchView }
+      // The server answers a command that has no route of its own from here.
+      if (slashCommand) payload.language = useLocaleStore().locale
       if (!connected) return this._sendWithoutChat(tab, msg, payload)
 
       if (this.processingByTab[tab]) {
@@ -3787,6 +3789,7 @@ const _chatStoreOptions = {
             total: prev.total + (evt.total_tokens || 0),
             cached: prev.cached + (evt.cached_tokens || 0),
             lastPrompt: evt.prompt_tokens || prev.lastPrompt,
+            cost: sumCosts([prev.cost, costIn(evt, evt.total_tokens)]),
           }
         }
         // Sub-agent cumulative snapshots persist as ``subagent_token_usage``
@@ -3810,6 +3813,7 @@ const _chatStoreOptions = {
         cached: Number(usage.cached) || 0,
         total: Number(usage.total) || prompt + completion,
         lastPrompt: Number(contextTokens) || 0,
+        cost: costIn(usage, prompt + completion),
         backend: true,
       }
     },
@@ -3845,6 +3849,7 @@ const _chatStoreOptions = {
         completion: Number(data.completion_tokens) || 0,
         cached: Number(data.cached_tokens) || 0,
         total,
+        cost: costIn(data, total),
       }
     },
 
@@ -4698,6 +4703,7 @@ const _chatStoreOptions = {
             total: prev.total + (data.total_tokens || 0),
             cached: prev.cached + (data.cached_tokens || 0),
             lastPrompt: data.prompt_tokens || prev.lastPrompt,
+            cost: sumCosts([prev.cost, costIn(data, data.total_tokens)]),
           }
         }
         if (onScreen) return
@@ -7277,6 +7283,7 @@ const _chatStoreOptions = {
       this.inlineUiStateByTab = {}
       this.tokenUsage = {}
       this.subagentUsageByJob = {}
+      this.savedSubagentUsage = null
       this.runningJobs = {}
       this.unreadCounts = {}
       this.firstUnreadByTab = {}

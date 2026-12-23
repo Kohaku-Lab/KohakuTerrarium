@@ -1,5 +1,6 @@
 """Edit a prior conversation message and regenerate from that point."""
 
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -7,7 +8,6 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandContext,
     UserCommandResult,
 )
-from kohakuterrarium.utils.counted import counted
 
 
 def _parse_args(args: str) -> tuple[int | None, str]:
@@ -34,11 +34,14 @@ class EditCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         if not context.agent:
-            return UserCommandResult(error="No agent context.")
+            return UserCommandResult(error=say("No agent context."))
         idx, content = _parse_args(args)
         if idx is None or not content:
-            return UserCommandResult(error="Usage: /edit <message_index> <new content>")
+            return UserCommandResult(
+                error=say.usage("/edit <message_index> <new content>")
+            )
         # Negative indices follow Python sequence semantics for recent messages.
         msgs = context.agent.controller.conversation.get_messages()
         n = len(msgs)
@@ -46,8 +49,14 @@ class EditCommand(BaseUserCommand):
             idx += n
         if idx < 0 or idx >= n:
             return UserCommandResult(
-                error=f"Index {idx} out of range (conversation has {counted(n, 'message')})"
+                error=say(
+                    "Index {index} out of range (conversation has {messages})",
+                    index=idx,
+                    messages=say.messages(n),
+                )
             )
         await context.wake_for_rerun()
         await context.agent.edit_and_rerun(idx, content)
-        return UserCommandResult(output=f"Edited message {idx} and re-running...")
+        return UserCommandResult(
+            output=say("Edited message {index} and re-running...", index=idx)
+        )

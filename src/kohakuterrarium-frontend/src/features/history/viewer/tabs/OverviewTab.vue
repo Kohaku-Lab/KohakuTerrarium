@@ -40,7 +40,11 @@
           <Stat :label="t('common.in')" :value="formatTokens(totals.tokens && totals.tokens.prompt)" />
           <Stat :label="t('common.completion')" :value="formatTokens(totals.tokens && totals.tokens.completion)" />
           <Stat :label="t('common.cached')" :value="formatTokens(totals.tokens && totals.tokens.cached)" />
-          <Stat :label="t('sessionViewer.overview.cost')" :value="totals.cost_usd != null ? `$${totals.cost_usd.toFixed(2)}` : t('sessionViewer.overview.noCost')" />
+          <div class="flex flex-col gap-0.5" data-test="overview-cost">
+            <span class="text-[10px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.overview.cost") }}</span>
+            <CostAmount v-if="cost" class="font-medium" :cost="cost" :digits="2" />
+            <span v-else class="font-medium text-warm-700 dark:text-warm-300">{{ t("sessionViewer.overview.noCost") }}</span>
+          </div>
         </div>
       </div>
 
@@ -96,6 +100,8 @@ import { useRoute, useRouter } from "vue-router"
 import SessionIdentityCard from "@/features/history/viewer/tabs/SessionIdentityCard.vue"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { sessionAPI } from "@/platform/api/api"
+import { costIn, hasCost } from "@/platform/cost/cost"
+import CostAmount from "@/platform/cost/CostAmount.vue"
 import { dateText } from "@/platform/time/dateText"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -106,6 +112,7 @@ const route = useRoute()
 
 const summary = computed(() => detail.summary || {})
 const totals = computed(() => summary.value.totals || {})
+const cost = computed(() => (hasCost(totals.value) ? costIn(totals.value) : null))
 
 const lineageDescription = computed(() => {
   const lin = summary.value.lineage

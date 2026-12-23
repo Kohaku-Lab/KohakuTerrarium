@@ -174,7 +174,7 @@ streams; these routes do not.
 | `GET {creature}/input`, `GET /api/sessions/{session_id}/input` | The messages that wait for a machine, of one creature or of the session. |
 | `DELETE {creature}/input/{event_id}` | Withdraw one. `withdrawn` is false when it is on its way. |
 | `POST {creature}/command` | Run a [slash command](builtins.md#user-commands). Body: [`SlashCommand`](#slashcommand). |
-| `GET {creature}/command-inventory` | The commands and skills this creature has. |
+| `GET {creature}/command-inventory` | The commands and skills this creature has, their descriptions also in other languages (`description_i18n`). |
 | `POST {creature}/interrupt` | Stop the current turn; the creature stays. With `{"send_now": true}` the turn makes way for a message of the user, and the model is told which requests were cut off. Returns `{"status": "interrupted"}`. |
 | `POST {creature}/start`, `POST {creature}/stop` | Start or stop the creature itself. |
 
@@ -503,7 +503,7 @@ privileged), `first` and `ratio` the rule of the line. `null` is unlimited.
 
 | Method + path | Purpose |
 |---|---|
-| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | Remove a creature. Its children and channels go to its creator; with `?subtree=true` everything below it is removed too. |
+| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | Remove a creature. Its children and channels go to its creator; with `?subtree=true` everything below it is removed too. `waiting` in the answer lists each one (`name`, `machine`) that goes only when its machine is back. |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `limit` (this creature; 400 for a privileged one), `first` and/or `ratio` (its whole line). Counts are a number from 0 or `"unlimited"`, `ratio` is from 0 to 1, and `"default"` clears one. Returns `{"spawn"}`. |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a channel: body `description` and/or `closed`. Returns the channel. |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message: body `content`, `sender` (default `"human"`) and `reply_to`, the id of the message it answers. Returns `message_id`, with `held_for` / `not_delivered_to` naming machines that do not have it. |
@@ -1024,6 +1024,15 @@ Response: `{"status": "deleted", "name"}`.
 
 Same as `GET /api/catalog/models`.
 
+#### `GET /api/settings/prices`
+
+- Query: `model`, a selector (`provider/preset@variation`) or a model id.
+- Response: `{model, provider, subscription, price, long, long_above, source, read_on}`.
+  `price` is `{input, cached, cache_write, output}` in US dollars per million
+  tokens, or `null` when the price is not known. `long` holds the rates of a
+  request with more input than `long_above` tokens. `subscription` says that a
+  flat plan pays. `source` is the price page and `read_on` the day it was read.
+
 ### Tool and plugin defaults
 
 #### `GET /api/settings/spawn`, `PUT /api/settings/spawn`
@@ -1184,8 +1193,9 @@ another one.
 
 From the client:
 
-- `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?}`:
-  a message or a slash command. `event_id` is your own id for it.
+- `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?, "language"?}`:
+  a message or a slash command. `event_id` is your own id for it. A slash command
+  answers in `language`, as [`SlashCommand`](#slashcommand) does.
 - `{"type": "input_edit", "event_id", "content"}` and
   `{"type": "input_cancel", "event_id"}`: change or withdraw a message that
   waits. The answer (`input_edit_ack`, `input_cancel_ack`) has the `status`
@@ -1380,6 +1390,10 @@ At least one of `message` or `content` must be provided.
 |---|---|---|---|
 | `command` | str | yes | |
 | `args` | str | no | `""` |
+| `language` | str | no | `"en"` |
+
+Built-in commands answer in `language`: `en`, `zh-TW`, `zh-CN`, `ja`, `de` or `ko`.
+Another value means English.
 
 ### `ModelSwitch`
 

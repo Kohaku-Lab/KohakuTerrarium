@@ -1,5 +1,6 @@
 """List the channels available to the focused creature."""
 
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -20,23 +21,26 @@ class ChannelsCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         engine = (context.extra or {}).get("engine")
         cid = (context.extra or {}).get("creature_id", "")
         if engine is None or not cid:
-            return UserCommandResult(error="no creature context")
+            return UserCommandResult(error=say("no creature context"))
         try:
             creature = engine.get_creature(cid)
         except Exception:
-            return UserCommandResult(error=f"unknown creature: {cid}")
+            return UserCommandResult(error=say("unknown creature: {name}", name=cid))
         listen = list(getattr(creature, "listen_channels", []) or [])
         send = list(getattr(creature, "send_channels", []) or [])
         if not listen and not send:
             return UserCommandResult(
-                output=f"{creature.name}: no channels (single-creature setup?)"
+                output=say(
+                    "{name}: no channels (single-creature setup?)", name=creature.name
+                )
             )
-        lines = [f"Channels for {creature.name}:"]
+        lines = [say("Channels for {name}:", name=creature.name)]
         if listen:
-            lines.append(f"  listen: {', '.join(listen)}")
+            lines.append("  " + say("listen: {channels}", channels=", ".join(listen)))
         if send:
-            lines.append(f"  send:   {', '.join(send)}")
+            lines.append("  " + say("send:   {channels}", channels=", ".join(send)))
         return UserCommandResult(output="\n".join(lines))

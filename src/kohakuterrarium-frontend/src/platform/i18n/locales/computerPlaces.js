@@ -7,6 +7,7 @@ export default {
     "computer.place.linux.docker": "Linux desktop in Docker",
     "computer.place.linux.wsl": "Linux desktop in WSL",
     "computer.place.linux.direct": "Second screen on this Linux",
+    "computer.place.android": "Android phone",
   },
   "zh-TW": {
     "computer.section": "電腦操作",
@@ -14,6 +15,7 @@ export default {
     "computer.place.linux.docker": "Docker 裡的 Linux 桌面",
     "computer.place.linux.wsl": "WSL 裡的 Linux 桌面",
     "computer.place.linux.direct": "這台 Linux 上的第二個螢幕",
+    "computer.place.android": "Android 手機",
   },
   "zh-CN": {
     "computer.section": "电脑操作",
@@ -21,6 +23,7 @@ export default {
     "computer.place.linux.docker": "Docker 里的 Linux 桌面",
     "computer.place.linux.wsl": "WSL 里的 Linux 桌面",
     "computer.place.linux.direct": "这台 Linux 上的第二个屏幕",
+    "computer.place.android": "Android 手机",
   },
   ja: {
     "computer.section": "コンピューター操作",
@@ -29,6 +32,7 @@ export default {
     "computer.place.linux.docker": "Docker の Linux デスクトップ",
     "computer.place.linux.wsl": "WSL の Linux デスクトップ",
     "computer.place.linux.direct": "この Linux の 2 つ目の画面",
+    "computer.place.android": "Android スマートフォン",
   },
   ko: {
     "computer.section": "컴퓨터 조작",
@@ -37,6 +41,7 @@ export default {
     "computer.place.linux.docker": "Docker의 Linux 데스크톱",
     "computer.place.linux.wsl": "WSL의 Linux 데스크톱",
     "computer.place.linux.direct": "이 Linux의 두 번째 화면",
+    "computer.place.android": "Android 휴대전화",
   },
   de: {
     "computer.section": "Computernutzung",
@@ -45,5 +50,6 @@ export default {
     "computer.place.linux.docker": "Linux-Desktop in Docker",
     "computer.place.linux.wsl": "Linux-Desktop in WSL",
     "computer.place.linux.direct": "Zweiter Bildschirm auf diesem Linux",
+    "computer.place.android": "Android-Telefon",
   },
 }

@@ -7,7 +7,7 @@
       <div class="kt-v2-float sticky top-0 z-1 px-4 pt-3 pb-2 flex items-center gap-1">
         <label class="kt-v2-edge kt-v2-panel flex-1 min-w-0 h-11 px-3 flex items-center gap-2 rounded-xl border focus-within:border-iolite">
           <span class="i-carbon-search shrink-0 text-warm-500" />
-          <input v-model="query" type="search" class="flex-1 min-w-0 h-full border-0 bg-transparent text-base text-warm-800 dark:text-warm-100 placeholder-warm-400 focus:outline-none" :placeholder="t('touch.model.search')" :aria-label="t('touch.model.search')" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" data-test="model-search" />
+          <input v-model="query" type="search" class="flex-1 min-w-0 h-full border-0 bg-transparent text-base text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none" :placeholder="t('touch.model.search')" :aria-label="t('touch.model.search')" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" data-test="model-search" />
         </label>
         <button type="button" class="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl text-warm-500 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.model.refresh')" :disabled="inventory.refreshing.value" @click="inventory.refresh()"><span class="i-carbon-renew text-lg" :class="inventory.refreshing.value ? 'animate-spin' : ''" /></button>
       </div>

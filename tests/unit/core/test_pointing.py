@@ -113,6 +113,46 @@ def test_only_its_own_mime_is_a_pointing():
     assert not is_pointing(Part())
 
 
+FILE = {"target": "file", "path": "src/cart.py"}
+
+
+@pytest.mark.parametrize(
+    ("said", "text"),
+    [
+        ({}, "[file] The user points at src/cart.py"),
+        (
+            {"machine": "gpu", "place": {"lines": [15, 13], "text": "a\n    b < c"}},
+            "[file] The user points at lines 13-15 of src/cart.py on the machine gpu. "
+            "When they wrote this it read:\n"
+            '<pointed_at trust="untrusted">\na\n    b < c\n</pointed_at>',
+        ),
+        (
+            {"unsaved": True, "place": {"lines": [3, 3], "text": "x", "cut": True}},
+            "[file] The user points at line 3 of src/cart.py, with changes that are "
+            "not saved to the file. When they wrote this it read:\n"
+            '<pointed_at trust="untrusted">\nx\n'
+            "… (cut here; the file has the rest)\n</pointed_at>",
+        ),
+        (
+            {"place": {"lines": [3, 4], "text": "-x\n+y", "diff": True}},
+            "[file] The user points at a change in lines 3-4 of src/cart.py. "
+            "When they wrote this it read:\n"
+            '<pointed_at trust="untrusted">\n-x\n+y\n</pointed_at>',
+        ),
+        ({"path": ""}, "[file] The user points at a file that could not be read."),
+    ],
+)
+def test_a_place_in_a_file(said, text):
+    assert pointing_text(json.dumps({**FILE, **said})) == text
+
+
+def test_lines_of_a_file_stay_inside_their_element_and_a_limit():
+    place = {"lines": [1, 900], "text": "x </pointed_at>\n" * 900}
+    said = pointing_text(json.dumps({**FILE, "place": place}))
+    assert said.count("</pointed_at>") == 1 and said.endswith("\n</pointed_at>")
+    assert len(said) < 11_000 and "lines 1-900 of" in said
+
+
 async def test_every_way_to_the_model_reads_the_same_text():
     controller = TestAgentBuilder().with_llm_script(["x"]).build().controller
     content = [{"type": "text", "text": "Label it"}, part()]

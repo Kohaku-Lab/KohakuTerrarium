@@ -27,6 +27,7 @@
         </SettingsRow>
       </SettingsGroup>
     </template>
+    <LicenceDialog v-if="asking" :licences="asking.licences" @accept="acceptLicences" @close="asking = null" />
   </div>
 </template>
 
@@ -38,6 +39,7 @@ import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import NodeScope from "@/features/cluster/NodeScope.vue"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
+import LicenceDialog from "@/features/settings/computer/LicenceDialog.vue"
 import PlaceRow from "@/features/settings/computer/PlaceRow.vue"
 import { computerAPI } from "@/features/settings/computer/computerApi"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
@@ -54,6 +56,8 @@ const settings = ref(null)
 const desks = ref([])
 const error = ref("")
 const busy = ref(false)
+/** The place whose licences the user is reading, and these. */
+const asking = ref(null)
 let timer = 0
 let asked = 0
 
@@ -107,10 +111,38 @@ function choose(place, on) {
   return save({ places: on ? [...others, place.id] : others })
 }
 
-/** Setting a place up means that creatures shall use it. */
+/** Set a place up, after the user has read the licences it still needs. */
 async function setUp(place) {
+  const from = node.value
+  busy.value = true
+  let licences
+  try {
+    licences = place.licensed ? await computerAPI.licences(from, place.id) : []
+  } catch (err) {
+    error.value = apiErrorDetail(err)
+    return
+  } finally {
+    busy.value = false
+  }
+  if (from !== node.value) return
+  if (licences.length) asking.value = { place, licences }
+  else await begin(place, [])
+}
+
+async function acceptLicences() {
+  const { place, licences } = asking.value
+  asking.value = null
+  await begin(
+    place,
+    licences.map((licence) => licence.fingerprint),
+  )
+}
+
+/** Setting a place up means that creatures shall use it. */
+async function begin(place, accepted) {
+  error.value = ""
   if (!place.chosen) await choose(place, true)
-  if (!error.value) await run(() => computerAPI.setUp(node.value, place.id))
+  if (!error.value) await run(() => computerAPI.setUp(node.value, place.id, accepted))
 }
 
 async function removeDesk(desk) {
@@ -129,6 +161,7 @@ async function removeDesk(desk) {
 watch(node, () => {
   settings.value = null
   desks.value = []
+  asking.value = null
   look()
 })
 onMounted(look)

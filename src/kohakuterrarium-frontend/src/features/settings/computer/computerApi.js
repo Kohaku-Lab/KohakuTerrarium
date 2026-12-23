@@ -12,7 +12,10 @@ export const computerAPI = {
   /** `{places, network, project_folder, known: [{id, chosen, status, reason, detail, size_mb, …}]}` */
   read: (node) => send("get", "", node),
   save: (node, values) => send("put", "", node, values),
-  setUp: (node, place) => send("post", `${placePath(place)}/set-up`, node),
+  /** Terms to accept before the place can be set up: `[{id, text, fingerprint}]` */
+  licences: (node, place) => send("get", `${placePath(place)}/licences`, node),
+  setUp: (node, place, accepted = []) =>
+    send("post", `${placePath(place)}/set-up`, node, { accepted }),
   clear: (node, place) => send("delete", placePath(place), node),
   desks: (node) => send("get", "/desks", node),
   deleteDesk: (node, desk) =>

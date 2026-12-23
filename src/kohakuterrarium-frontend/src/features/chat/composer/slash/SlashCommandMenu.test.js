@@ -116,15 +116,9 @@ describe("SlashCommandMenu", () => {
             type: "command",
             name: "btw",
             description: "Ask a context-aware side question; --continue/--open/--stop JOB_ID",
+            description_i18n: { "zh-CN": "就当前上下文提出旁支问题" },
             source: "builtin",
             origin: null,
-          },
-          {
-            type: "command",
-            name: "goal",
-            description: "Manage durable Goal drives (set/show/list/pause/…)",
-            source: "plugin",
-            origin: "goal",
           },
           {
             type: "skill",
@@ -137,14 +131,13 @@ describe("SlashCommandMenu", () => {
       },
     })
 
-    expect(wrapper.text()).toContain("就当前上下文提出旁支问题；--continue/--open/--stop JOB_ID")
-    expect(wrapper.text()).toContain("管理持久化目标驱动（set/show/list/pause/…）")
+    expect(wrapper.text()).toContain("就当前上下文提出旁支问题")
     expect(wrapper.text()).toContain("审查改动")
     expect(wrapper.text()).not.toContain("Ask a context-aware side question")
     expect(wrapper.text()).not.toContain("Review the change")
   })
 
-  it("keeps a third-party command's own description when its name matches a builtin", () => {
+  it("shows a command without a translation in the server's words", () => {
     useLocaleStore().setLocale("zh-CN")
     const wrapper = mount(SlashCommandMenu, {
       props: {
@@ -170,8 +163,6 @@ describe("SlashCommandMenu", () => {
 
     expect(wrapper.text()).toContain("Third-party side questions")
     expect(wrapper.text()).toContain("App-injected goal manager")
-    expect(wrapper.text()).not.toContain("旁支问题")
-    expect(wrapper.text()).not.toContain("持久化目标驱动")
   })
 
   it("updates the menu text immediately when the interface language changes", async () => {
@@ -182,6 +173,10 @@ describe("SlashCommandMenu", () => {
         type: "command",
         name: "btw",
         description: "Ask a context-aware side question; --continue/--open/--stop JOB_ID",
+        description_i18n: {
+          "zh-CN": "就当前上下文提出旁支问题",
+          "zh-TW": "就目前上下文提出旁支問題",
+        },
         source: "builtin",
         origin: null,
       },
@@ -201,13 +196,13 @@ describe("SlashCommandMenu", () => {
 
     locale.setLocale("zh-CN")
     await nextTick()
-    expect(wrapper.text()).toContain("就当前上下文提出旁支问题；--continue/--open/--stop JOB_ID")
+    expect(wrapper.text()).toContain("就当前上下文提出旁支问题")
     expect(wrapper.text()).toContain("审查改动")
     expect(wrapper.text()).not.toContain("Ask a context-aware side question")
 
     locale.setLocale("zh-TW")
     await nextTick()
-    expect(wrapper.text()).toContain("就目前上下文提出旁支問題；--continue/--open/--stop JOB_ID")
+    expect(wrapper.text()).toContain("就目前上下文提出旁支問題")
     expect(wrapper.text()).toContain("審查改動")
 
     locale.setLocale("en")

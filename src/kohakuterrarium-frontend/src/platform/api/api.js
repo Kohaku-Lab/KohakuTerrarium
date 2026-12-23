@@ -58,6 +58,7 @@ import {
 import { hostHeaders } from "@/platform/api/hostHeaders"
 import { PAGE_NOT_ALLOWED } from "@/platform/hosts/probe"
 import { withBranchPaths } from "@/platform/api/historyPagePaths"
+import { useLocaleStore } from "@/platform/i18n/locale"
 import { noteSaved } from "@/platform/pageVersion/unsavedWork"
 import { sayWhyRequestsFail } from "@/platform/api/readableErrors"
 import { readRefusal } from "@/platform/api/refusals"
@@ -594,6 +595,7 @@ export const terrariumAPI = {
       {
         command,
         args,
+        language: useLocaleStore().locale,
       },
     )
     return data
@@ -1544,6 +1546,11 @@ export const settingsAPI = {
       params: { presets },
     })
     invalidateProviderModels(name)
+    return data
+  },
+  /** What the server knows of a model's price: `{price, subscription, read_on, source}`. */
+  async getModelPrice(model) {
+    const { data } = await api.get("/settings/prices", { params: { model } })
     return data
   },
   async getNativeTools() {

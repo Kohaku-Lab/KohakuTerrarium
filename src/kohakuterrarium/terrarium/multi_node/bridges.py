@@ -8,7 +8,7 @@ the record joins the team when all its members run.
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.terrarium.multi_node.channel_edits import drop_deleted_channels
+from kohakuterrarium.terrarium.multi_node.left_behind import carry_out
 from kohakuterrarium.terrarium.multi_node.names import is_here
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
@@ -66,9 +66,9 @@ async def hear_again(service: "MultiNodeTerrariumService") -> None:
     """Pass channels on again between graphs that run again and the others.
 
     What a graph heard, and who heard it, ends with the process it ran in. Channels
-    that were deleted meanwhile go first.
+    and creatures that were removed meanwhile go first.
     """
-    await drop_deleted_channels(service)
+    await carry_out(service)
     record = record_of(service)
     waiting = record.unheard
     adapter = await local_broadcast_adapter(service) if waiting else None

@@ -8,17 +8,23 @@ keeps existing comments anchored to their keys.
 import copy
 import io
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from ruamel.yaml import YAML
-from ruamel.yaml.comments import CommentedMap
 
 from kohakuterrarium.core.config.history import move_former_embedding
+from kohakuterrarium.utils.deferred import deferred_module
+
+if TYPE_CHECKING:
+    from ruamel.yaml import YAML
+    from ruamel.yaml.comments import CommentedMap
+
+ruamel_yaml = deferred_module("ruamel.yaml")
+comments = deferred_module("ruamel.yaml.comments")
 
 
-def _yaml() -> YAML:
+def _yaml() -> "YAML":
     """Return a fresh round-trip YAML serializer for creature configs."""
-    y = YAML(typ="rt")
+    y = ruamel_yaml.YAML(typ="rt")
     y.indent(mapping=2, sequence=4, offset=2)
     y.width = 120
     y.preserve_quotes = True
@@ -75,9 +81,9 @@ def merge_yaml_text(text: str, incoming: dict) -> str:
     return out.getvalue()
 
 
-def _merged(doc: CommentedMap | None, incoming: dict) -> CommentedMap:
+def _merged(doc: "CommentedMap | None", incoming: dict) -> "CommentedMap":
     """``doc`` with ``incoming`` merged in, former places of settings moved in both."""
-    doc = doc or CommentedMap()
+    doc = doc or comments.CommentedMap()
     incoming = copy.deepcopy(incoming)
     move_former_embedding(doc)
     move_former_embedding(incoming)
@@ -87,15 +93,11 @@ def _merged(doc: CommentedMap | None, incoming: dict) -> CommentedMap:
 
 def _deep_merge(target: Any, incoming: Any) -> None:
     """Recursively merge *incoming* into *target* in place."""
-    if isinstance(target, CommentedMap) and isinstance(incoming, dict):
+    if isinstance(target, comments.CommentedMap) and isinstance(incoming, dict):
         # Omitted keys remain because ``incoming`` is a patch; full replacement
         # uses ``save_creature_file``.
         for k, v in incoming.items():
-            if (
-                k in target
-                and isinstance(target[k], (CommentedMap, dict))
-                and isinstance(v, dict)
-            ):
+            if k in target and isinstance(target[k], dict) and isinstance(v, dict):
                 _deep_merge(target[k], v)
             else:
                 target[k] = v

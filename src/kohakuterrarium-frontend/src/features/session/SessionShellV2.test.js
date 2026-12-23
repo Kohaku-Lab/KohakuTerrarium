@@ -16,6 +16,7 @@ import SessionShellV2 from "./SessionShellV2.vue"
 import SessionBar from "@/features/session/bar/SessionBar.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { _resetWaitingForTests, useWaiting } from "@/features/shell/waiting/useWaiting"
+import { leaveFirstMessage } from "@/features/shell/newSession/firstMessage"
 import { useChatStore } from "@/features/chat/store/chat"
 
 beforeEach(() => setActivePinia(createPinia()))
@@ -69,4 +70,28 @@ it("a question leads to the chat of its own session, open or opened just now", a
   await flushPromises()
   expect(pages.s2.tab.value).toBe("chat")
   _resetWaitingForTests()
+})
+
+it("a message left for the session is sent in its chat, whatever page is open", async () => {
+  conversations.liveRows = []
+  let page
+  const Bar = {
+    setup() {
+      page = useSessionV2()
+      return () => null
+    },
+  }
+  const instance = { id: "s3", graph_id: "s3", creatures: [{ name: "guide" }], channels: [] }
+  const chat = useChatStore()
+  chat._instanceId = "s3"
+  shallowMount(SessionShellV2, {
+    props: { instance, instanceId: "s3" },
+    global: { stubs: { [SessionBar.__name]: Bar } },
+  })
+  page.setTab("graph")
+  await flushPromises()
+  expect(page.tab.value).toBe("graph")
+  leaveFirstMessage("s3", { text: "Ask" })
+  await flushPromises()
+  expect(page.tab.value).toBe("chat")
 })

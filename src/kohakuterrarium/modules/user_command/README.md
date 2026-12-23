@@ -35,7 +35,8 @@ leaf module.
   `execute` with built-in error wrapping; override `_execute`)
 - `CommandLayer.INPUT` / `CommandLayer.AGENT`: where the command runs
 - `UserCommandContext`: passed to `_execute`; holds `agent`, `session`,
-  `input_module`, `output_fn`, `extra`
+  `input_module`, `output_fn`, `extra`, and `language` (of who typed the
+  command: `en`, `zh-TW`, ...)
 - `UserCommandResult`: return type; `output`, `data`, `consumed`, `error`
 - `parse_slash_command(text)`: `"/model gpt-5"` → `("model", "gpt-5")`
 - UI payload constructors: return plain dicts that frontends switch on

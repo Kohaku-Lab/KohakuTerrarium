@@ -7,9 +7,9 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ValidationError
 
+import kohakuterrarium.link as link
 from kohakuterrarium.api.link.door import GuestRefusedError, call, join
 from kohakuterrarium.errors import error_text
-from kohakuterrarium.link import client
 
 router = APIRouter()
 _Payload = TypeVar("_Payload", bound=BaseModel)
@@ -81,4 +81,6 @@ async def guest_call(
 @router.get("/kt-link.py")
 async def link_program() -> FileResponse:
     """The ``kt-link`` program, for a machine that has no KT."""
-    return FileResponse(Path(client.__file__), media_type="text/x-python")
+    return FileResponse(
+        Path(link.__file__).with_name("client.py"), media_type="text/x-python"
+    )

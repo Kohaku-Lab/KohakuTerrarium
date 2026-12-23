@@ -12,19 +12,14 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import verify_admin_token
 from kohakuterrarium.api.routes._local import is_source_development
-from kohakuterrarium.cli.shims import (
-    MODE_DEFER_PIPX,
-    SHIM_SUBCOMMANDS,
-    apply_plan,
-    build_plan,
-    is_ours,
-    shim_path,
-)
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.user_path import (
     add_to_user_path,
     is_on_user_path,
     remove_from_user_path,
 )
+
+shims = deferred_module("kohakuterrarium.cli.shims")
 
 router = APIRouter()
 
@@ -47,14 +42,18 @@ def _refuse_in_source_mode(request: Request) -> None:
 def _status(request: Request) -> dict[str, Any]:
     if is_source_development(request):
         return {"supported": False, "installed": [], "commands": []}
-    plan = build_plan()
-    installed = [name for name in SHIM_SUBCOMMANDS if is_ours(shim_path(plan, name))]
+    plan = shims.build_plan()
+    installed = [
+        name
+        for name in shims.SHIM_SUBCOMMANDS
+        if shims.is_ours(shims.shim_path(plan, name))
+    ]
     return {
-        "supported": plan.mode != MODE_DEFER_PIPX,
+        "supported": plan.mode != shims.MODE_DEFER_PIPX,
         "mode": plan.mode,
         "note": plan.note,
         "target_dir": str(plan.target_dir),
-        "commands": list(SHIM_SUBCOMMANDS),
+        "commands": list(shims.SHIM_SUBCOMMANDS),
         "installed": installed,
         "on_path": is_on_user_path(plan.target_dir),
     }
@@ -73,10 +72,10 @@ async def get_shims(request: Request) -> dict[str, Any]:
 async def install_shims(request: Request, body: InstallRequest) -> dict[str, Any]:
     """Write the launcher scripts and optionally put their directory on PATH."""
     _refuse_in_source_mode(request)
-    plan = build_plan()
-    if plan.mode == MODE_DEFER_PIPX:
+    plan = shims.build_plan()
+    if plan.mode == shims.MODE_DEFER_PIPX:
         raise HTTPException(409, plan.note)
-    messages = apply_plan(plan)
+    messages = shims.apply_plan(plan)
     if body.add_to_path:
         add_to_user_path(plan.target_dir)
     return {**_status(request), "messages": messages}
@@ -89,11 +88,11 @@ async def install_shims(request: Request, body: InstallRequest) -> dict[str, Any
 async def uninstall_shims(request: Request, body: UninstallRequest) -> dict[str, Any]:
     """Remove the launcher scripts this app wrote, and optionally the PATH entry."""
     _refuse_in_source_mode(request)
-    plan = build_plan()
+    plan = shims.build_plan()
     removed = []
-    for name in SHIM_SUBCOMMANDS:
-        path = shim_path(plan, name)
-        if is_ours(path):
+    for name in shims.SHIM_SUBCOMMANDS:
+        path = shims.shim_path(plan, name)
+        if shims.is_ours(path):
             path.unlink()
             removed.append(name)
     if body.remove_from_path:

@@ -13,8 +13,10 @@ from kohakuterrarium.api.routes.persistence.viewer import (
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
-from kohakuterrarium.studio.persistence.viewer.views import read_view
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.deferred import deferred
+
+read_view = deferred("kohakuterrarium.studio.persistence.viewer.views:read_view")
 
 router = APIRouter()
 

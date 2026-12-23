@@ -1,5 +1,6 @@
 """Stop the focused creature or resolve and stop a named creature."""
 
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -44,15 +45,18 @@ class StopCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         target = _resolve_target(args, context)
         if target is None:
             return UserCommandResult(
-                error=f"unknown creature: {args.strip() or 'focus'}"
+                error=say("unknown creature: {name}", name=args.strip() or "focus")
             )
         if not target.is_running:
-            return UserCommandResult(output=f"{target.name} is already stopped")
+            return UserCommandResult(
+                output=say("{name} is already stopped", name=target.name)
+            )
         try:
             await target.stop()
         except Exception as e:  # pragma: no cover
-            return UserCommandResult(error=f"stop failed: {e}")
-        return UserCommandResult(output=f"Stopped {target.name}")
+            return UserCommandResult(error=say("stop failed: {error}", error=e))
+        return UserCommandResult(output=say("Stopped {name}", name=target.name))

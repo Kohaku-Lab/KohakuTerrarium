@@ -75,7 +75,7 @@ class TestWrite:
 
     def test_a_large_file_is_written_and_read(self, client):
         url = "/api/settings/config-files/ui-prefs/content"
-        text = "note: " + "x" * 1_200_000 + "\n"
+        text = '{"note": "' + "x" * 1_200_000 + '"}\n'
         assert client.put(url, json={"content": text}).status_code == 200
         assert client.get(url).json()["content"] == text
 
