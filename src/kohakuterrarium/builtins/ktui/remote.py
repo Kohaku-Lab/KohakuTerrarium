@@ -275,9 +275,7 @@ class RemoteSession(FrameDispatch):
     async def history(self, creature: RemoteCreature) -> list[dict]:
         """The creature's recorded events, page by page from the newest (up to
         ``HISTORY_PAGES`` pages), for drawing its transcript and its versions. While its
-        machine is away: those read before."""
-        if absence_of(creature) is not None:
-            return list(creature.agent.session_store.events)
+        machine is away: what the server keeps of it, or else what was read before."""
         path = (
             f"/api/sessions/{self.session_id}/creatures/{creature.creature_id}/history"
         )
@@ -298,7 +296,8 @@ class RemoteSession(FrameDispatch):
                 if not page.get("has_older") or not before:
                     break
         except RemoteError as exc:
-            self.on_state("warning", f"history of {creature.name} not read: {exc}")
+            if absence_of(creature) is None:
+                self.on_state("warning", f"history of {creature.name} not read: {exc}")
             return list(creature.agent.session_store.events)
         events = [e for page in reversed(pages) for e in page]
         for event in events:
