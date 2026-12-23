@@ -232,7 +232,7 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 
 ### `POST /api/agents/{agent_id}/regenerate`
 
-用目前 model/settings 重跑上一則 assistant 回應。Response：`{"status": "regenerating"}`。
+用目前 model/settings 重跑上一則 assistant 回應。新回應從舊回應開始的地方接續：提問、中途加入該回合的訊息以及該回合較早的回應都會保留。可選 body 欄位 `turn_index` 與 `target` 可指定較早的回合，規則相同，其後的回合不會進入新的 branch。Response：`{"status": "regenerating"}`。
 
 ### `POST /api/agents/{agent_id}/messages/{msg_idx}/edit`
 

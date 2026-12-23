@@ -229,7 +229,7 @@ Creature名称到状态 dict 的 map。
 
 ### `POST /api/agents/{agent_id}/regenerate`
 
-用目前 model/settings 重跑上一则 assistant 回应。Response：`{"status": "regenerating"}`。
+用目前 model/settings 重跑上一则 assistant 回应。新回应从旧回应开始的地方接续：提问、中途加入该回合的消息以及该回合较早的回应都会保留。可选 body 字段 `turn_index` 与 `target` 可指定较早的回合，规则相同，其后的回合不会进入新的 branch。Response：`{"status": "regenerating"}`。
 
 - 可选 body 字段 `on_busy`：`"reject"`（默认）或 `"clear"`，含义见下方编辑路由。
 
