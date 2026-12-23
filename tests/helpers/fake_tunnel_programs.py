@@ -24,13 +24,14 @@ LOGIN_PAGE = "https://dash.cloudflare.com/argotunnel?aud=&callback=x"
 
 def launcher(folder: Path, name: str) -> Path:
     """A program called ``name`` that behaves like the real one, kept in ``folder``."""
-    folder.mkdir(parents=True, exist_ok=True)
+    programs = folder / "programs"
+    programs.mkdir(parents=True, exist_ok=True)
     start = f'"{sys.executable}" "{__file__}" {name} "{folder}"'
     if os.name == "nt":
-        path = folder / f"{name}.cmd"
+        path = programs / f"{name}.cmd"
         path.write_text(f"@{start} %*\r\n", encoding="utf-8")
     else:
-        path = folder / name
+        path = programs / name
         path.write_text(f'#!/bin/sh\nexec {start} "$@"\n', encoding="utf-8")
         path.chmod(0o755)
     return path

@@ -48,13 +48,13 @@ async def family(start=False):
     )
     for name in ("root", "boss"):
         engine.get_creature(name).is_privileged = True
-    for child, parent, left in (
-        ("lead", "root", 2),
-        ("kid", "lead", 1),
-        ("aide", "boss", 2),
+    for child, parent, generation in (
+        ("lead", "root", 1),
+        ("kid", "lead", 2),
+        ("aide", "boss", 1),
     ):
         link(engine, child, parent)
-        engine.get_creature(child).generations = left
+        engine.get_creature(child).generation = generation
     if start:
         for creature in engine.list_creatures():
             await creature.agent.start()

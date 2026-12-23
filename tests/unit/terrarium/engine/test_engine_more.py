@@ -370,7 +370,7 @@ class TestAddCreatureBranches:
                 False,
                 False,
             ]
-            assert spawned.generations == 2 and member.generations == 2
+            assert [c.generation for c in (spawned, member)] == [1, 1]
 
     async def test_joining_a_watched_graph_makes_a_creature_watched(self):
         """A worker added while its team's page is closed still has somebody to ask."""

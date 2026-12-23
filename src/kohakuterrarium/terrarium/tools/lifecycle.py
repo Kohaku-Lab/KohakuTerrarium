@@ -1,4 +1,4 @@
-"""Remove, start, stop, pause, resume and kill members of the caller's team."""
+"""Remove members of the caller's team, and start, stop, pause, resume or kill them."""
 
 from typing import Any
 
@@ -24,7 +24,7 @@ class GroupRemoveNodeTool(MemberTool):
     def description(self) -> str:
         return (
             "Remove a member of your team. Use it when its work is finished. Not for "
-            "stopping one for now - use group_stop_node."
+            "stopping one for now - use group_control_node."
         )
 
     def get_parameters_schema(self) -> dict:
@@ -71,120 +71,76 @@ class GroupRemoveNodeTool(MemberTool):
         return ok(result)
 
 
-@register_builtin("group_start_node")
-class GroupStartNodeTool(MemberTool):
-    verb = "start"
+#: What ``group_control_node`` does to a member.
+ACTIONS = ("pause", "resume", "stop", "start", "kill")
 
+
+@register_builtin("group_control_node")
+class GroupControlNodeTool(MemberTool):
     @property
     def tool_name(self) -> str:
-        return "group_start_node"
-
-    @property
-    def description(self) -> str:
-        return "Start a stopped member of your team. Use it to put it back to work."
-
-    async def _act(
-        self, gctx: GroupContext, target: Any, args: dict[str, Any]
-    ) -> ToolResult:
-        if target.is_running:
-            return err(f"creature {target.name!r} is already running")
-        await gctx.engine.start(target.creature_id)
-        return ok({"started": target.creature_id})
-
-
-@register_builtin("group_stop_node")
-class GroupStopNodeTool(MemberTool):
-    verb = "stop"
-
-    @property
-    def tool_name(self) -> str:
-        return "group_stop_node"
+        return "group_control_node"
 
     @property
     def description(self) -> str:
         return (
-            "Stop a member of your team and keep it. Use it to end its work for now; "
-            "group_start_node brings it back."
+            "Start, stop, pause, resume or kill a member of your team. Use it to hold "
+            "one back for now, to end its work and keep it, or to bring it back."
         )
+
+    def get_parameters_schema(self) -> dict:
+        return {
+            "type": "object",
+            "properties": {
+                "creature_id": {"type": "string"},
+                "action": {
+                    "type": "string",
+                    "enum": list(ACTIONS),
+                    "description": (
+                        "pause: messages queue, no new turns, until resume. stop: "
+                        "cancels its work, until start. kill: stop for one that hangs"
+                    ),
+                },
+            },
+            "required": ["creature_id", "action"],
+        }
+
+    def verb_of(self, args: dict[str, Any]) -> str:
+        return str(args.get("action") or "").strip().lower()
+
+    async def _run(self, gctx: GroupContext, args: dict[str, Any]) -> ToolResult:
+        if self.verb_of(args) not in ACTIONS:
+            return err(
+                f"action must be one of {', '.join(ACTIONS)}, got "
+                f"{args.get('action')!r}"
+            )
+        return await super()._run(gctx, args)
 
     async def _act(
         self, gctx: GroupContext, target: Any, args: dict[str, Any]
     ) -> ToolResult:
-        if not target.is_running:
+        action, cid = self.verb_of(args), target.creature_id
+        if action in ("pause", "stop", "kill") and not target.is_running:
             return err(f"creature {target.name!r} is not running")
-        await gctx.engine.stop(target.creature_id)
-        return ok({"stopped": target.creature_id})
-
-
-@register_builtin("group_pause_node")
-class GroupPauseNodeTool(MemberTool):
-    verb = "pause"
-
-    @property
-    def tool_name(self) -> str:
-        return "group_pause_node"
-
-    @property
-    def description(self) -> str:
-        return (
-            "Hold a member of your team: messages queue, no new turns. Use it for a "
-            "short wait."
-        )
-
-    async def _act(
-        self, gctx: GroupContext, target: Any, args: dict[str, Any]
-    ) -> ToolResult:
-        if not target.is_running:
-            return err(f"creature {target.name!r} is not running")
-        if target.paused:
-            return err(f"creature {target.name!r} is already paused")
-        target.pause()
-        return ok({"paused": target.creature_id})
-
-
-@register_builtin("group_resume_node")
-class GroupResumeNodeTool(MemberTool):
-    verb = "resume"
-
-    @property
-    def tool_name(self) -> str:
-        return "group_resume_node"
-
-    @property
-    def description(self) -> str:
-        return (
-            "Resume a paused member of your team. Use it to let it take turns again, "
-            "queued messages first."
-        )
-
-    async def _act(
-        self, gctx: GroupContext, target: Any, args: dict[str, Any]
-    ) -> ToolResult:
-        if not target.paused:
-            return err(f"creature {target.name!r} is not paused")
-        target.resume()
-        return ok({"resumed": target.creature_id})
-
-
-@register_builtin("group_kill_node")
-class GroupKillNodeTool(MemberTool):
-    verb = "kill"
-
-    @property
-    def tool_name(self) -> str:
-        return "group_kill_node"
-
-    @property
-    def description(self) -> str:
-        return (
-            "Stop a stuck member of your team and mark it killed. Use it when it hangs."
-        )
-
-    async def _act(
-        self, gctx: GroupContext, target: Any, args: dict[str, Any]
-    ) -> ToolResult:
-        if not target.is_running:
-            return err(f"creature {target.name!r} is not running")
-        await gctx.engine.stop(target.creature_id)
+        match action:
+            case "start":
+                if target.is_running:
+                    return err(f"creature {target.name!r} is already running")
+                await gctx.engine.start(cid)
+                return ok({"started": cid})
+            case "stop":
+                await gctx.engine.stop(cid)
+                return ok({"stopped": cid})
+            case "pause":
+                if target.paused:
+                    return err(f"creature {target.name!r} is already paused")
+                target.pause()
+                return ok({"paused": cid})
+            case "resume":
+                if not target.paused:
+                    return err(f"creature {target.name!r} is not paused")
+                target.resume()
+                return ok({"resumed": cid})
+        await gctx.engine.stop(cid)
         target._killed = True
-        return ok({"killed": target.creature_id, "hard_kill_supported": False})
+        return ok({"killed": cid, "hard_kill_supported": False})

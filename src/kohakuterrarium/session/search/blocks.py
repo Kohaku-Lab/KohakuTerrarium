@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
+from kohakuterrarium.core.events import EventType
 from kohakuterrarium.session.history.record_json import PATH_FIELD, RecordEncoder
 
 TOOL_RESULT_INDEX_CHARS = 50_000
@@ -128,6 +129,9 @@ def _event_parts(event: dict) -> tuple[str, list[str], str, str]:
             if channel:
                 return "channel", [f"[trigger:{channel}] {content}"], "", channel
             return "trigger", [content], "", ""
+        case "inbound_message" if event.get("event_type") == EventType.CREATURE_OUTPUT:
+            # Channel messages and timers are read from their ``trigger_fired``.
+            return "channel", [content], "", ""
         case "text" | "text_chunk":
             # Paragraph splits improve retrieval precision for long responses.
             long = len(content) > _PARAGRAPH_CHARS

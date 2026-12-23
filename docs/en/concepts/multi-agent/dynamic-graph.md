@@ -88,7 +88,7 @@ them.
 
 The same mutations are surfaced to the creatures inside the graph as the
 [group tools](../glossary.md#group-tools) (`group_add_node`,
-`group_remove_node`, `group_start_node`, `group_stop_node`,
+`group_remove_node`, `group_control_node`,
 `group_channel`, `group_wire`). Together they act as the in-graph
 **graph editor**: a creature evolves its own team mid-run by calling
 tools, a [privileged node](privileged-node.md) the whole graph, with every mutation
@@ -171,8 +171,8 @@ A creature changes its own team: the creatures it spawned, the ones they
 spawned, and the channels they made. A
 [privileged node](privileged-node.md) changes the whole graph except other
 privileged nodes. Creatures the user adds are privileged; spawned ones are
-not, and how far they may spawn in turn is limited by generations and a
-total. A change that cuts the graph in two is left to privileged nodes and
+not, and how many creatures may live below them is
+[limited](privileged-node.md#how-far-a-team-may-grow). A change that cuts the graph in two is left to privileged nodes and
 the user. The [privileged node](privileged-node.md#who-may-do-what) page has
 the full table.
 
