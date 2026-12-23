@@ -293,6 +293,7 @@ async def lifespan(app: FastAPI):
         # do not require a remote round trip.
         mirror_dir = Path(_session_dir()) / "mirror"
         mirror_writer = SessionMirrorWriter(host_engine, mirror_dir)
+        multi_node_service._record.saved_owner = mirror_writer.owner_of
         # Membership events are the source of truth for the service's remote registry.
         membership_task = asyncio.create_task(
             _watch_membership(host_engine, multi_node_service)

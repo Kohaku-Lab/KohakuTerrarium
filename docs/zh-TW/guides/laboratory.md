@@ -121,8 +121,8 @@ OpenAI key：
 3. 主機的 identity 儲存（透過 Lab APP `studio.identity`
    namespace），只有在 (1) 和 (2) 都 miss 的情況下。
 
-主機只在為該 worker 啟動生物、套用 recipe 或切換模型期間借出登入資
-訊，而且只借出該模型使用的那一個。如果生物的設定放在 worker 上，主機
+主機只在為該 worker 啟動生物、套用 recipe、resume session 或切換模型
+期間借出登入資訊，而且只借出該模型使用的那一個。如果生物的設定放在 worker 上，主機
 無從得知是哪一個，此時最多借出兩個。
 
 Codex 登入以 access token 的形式借出，不含 refresh token；過期後
@@ -371,7 +371,8 @@ POST /api/sessions/{primary_sid}/resume
 `stop_session` 時被存下，所以 cluster 拓樸可以撐過完整的重啟。
 
 > Resume 要求每一個指定的 worker 都已連線。如果有一個離線，
-> 你會拿到 `404 not a connected lab node`；重連 worker 後再試。
+> 你會拿到 `404 not a connected lab node`；重連 worker 後再試，
+> 或指定另一個 worker。
 
 線路上實際發生什麼（完整機制見[概念文件](../concepts/laboratory.md)）：
 主機打開每個 member 的鏡像檔案、checkpoint 記憶體裡的寫入、
@@ -379,6 +380,26 @@ POST /api/sessions/{primary_sid}/resume
 呼叫 worker 的 `terrarium.session.resume` adapter；worker 重建
 引擎圖並重新附上 session store。後續事件像平常一樣流回主機
 鏡像。
+
+## worker 離線時
+
+斷線的 worker 會繼續執行它的生物，並自己重新加入。在那之前，主機
+記得它在執行什麼：
+
+- 它的生物、生物的 id 和 session 仍然屬於它。其他 worker 報出同樣的
+  名字會被忽略，新的生物會拿到別的 id。
+- 橫跨到它的團隊，在它回來後立刻又是一個團隊。
+- 期間記錄的內容會補送到主機的鏡像。
+
+你不必等它：把它的 session 在另一個已連線的 worker 上 resume 即可。
+從那時起，這個 session 就屬於那個 worker。原來的 worker 回來後會停下
+自己的那一份；如果那一份在主機鏡像的結尾之後還做了事，就會完整地存成
+另一個獨立的 session，以 worker 命名（`alpha (worker-1)`），可以像其他
+session 一樣打開和 resume。兩份不會合併。
+
+主機重新啟動後就不再記得這些。但儲存的 session 仍然寫著它屬於哪個
+worker，所以有兩份同時在執行時，另一份會停下，並且一定會存成獨立的
+session。
 
 ## 常見工作流
 
