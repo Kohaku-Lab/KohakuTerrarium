@@ -121,3 +121,31 @@ class TestReadSavedClusterMembers:
         assert read("a") == read("b") == [("a", "w1"), ("b", "w2")]
         # A file that belongs to neither member keeps what it recorded.
         assert read("other") == [("live-a", "w1"), ("live-b", "w2")]
+
+
+class TestDeletedMembers:
+    @staticmethod
+    def _left(names, saved, requested=None):
+        return resume_cluster.without_deleted(
+            requested,
+            saved,
+            primary_sid="a",
+            find=lambda name: name if name in names else None,
+        )
+
+    def test_a_deleted_member_is_left_out_of_both_lists(self):
+        a, b, c = (
+            resume_cluster.ClusterMember(sid=sid, on_node="w1", file=file)
+            for sid, file in (("a", "gone too"), ("b", "renamed"), ("c", ""))
+        )
+        assert self._left({"renamed"}, [a, b, c], [c, b, a]) == ([b, a], [a, b])
+        assert self._left({"renamed"}, [a, b, c]) == (None, [a, b])
+        assert self._left({"renamed", "c"}, [a, b, c], [a]) == ([a], [a, b, c])
+
+    def test_a_team_with_one_member_left_resumes_alone(self):
+        members = [resume_cluster.ClusterMember(sid=s, on_node="w1") for s in "ab"]
+        assert self._left(set(), members, members) == (None, None)
+
+    def test_a_requested_member_the_team_never_had_stays_an_error(self):
+        members = [resume_cluster.ClusterMember(sid=s, on_node="w1") for s in "ab"]
+        assert self._left({"a"}, None, members) == (members, None)

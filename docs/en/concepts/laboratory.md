@@ -266,10 +266,14 @@ The other group tools and the Drive tools cover the whole graph. A node knows
 only its own part, so it asks the host (`terrarium.group`). The host gathers the
 parts of the other nodes, applies the same rules as on one node, and has each
 node carry out its part. It answers a node only for the creatures that node runs.
-A graph on one node never asks the host.
+A graph on one node asks the host only before it starts a creature, because one
+may be starting on another node.
 
 - While a node that a change needs is away, nothing changes and the answer says
   since when. It is not carried out later either. A `group_send` message waits.
+- When a creature is removed while the node of one of its children is away, that
+  child goes to the creator above when its node is back, unless the host was
+  restarted in between.
 - A channel that you delete yourself is deleted on the nodes that are there. One
   that is away deletes it when it is back, unless the graph has a new channel of
   that name by then. A host that is restarted meanwhile no longer knows of it.

@@ -66,8 +66,10 @@ class ClusterChanges:
             if not subtree:
                 await self._hand_over_elsewhere(creature_id)
             for one in going:
+                member, heir = self._gctx.engine._creatures[one], self._heir_of(one)
                 changed += (await self._on(one, "remove"))["graph_ids"]
                 self._service.forget_creature(one)
+                self._group.kin.removed((one, *member.former_ids), heir)
         finally:
             await self._service.list_creatures()
             await self._settle(changed)
@@ -75,14 +77,21 @@ class ClusterChanges:
     async def _hand_over_elsewhere(self, creature_id: str) -> None:
         """Give the children on other machines to the creator of a leaving creature.
 
-        Its own machine does so with those it runs.
+        Its own machine does so with those it runs. Those on a machine that is away
+        follow when it is back (:class:`KinAcrossMachines`).
         """
         graph, home = self._gctx.graph, self._part_of(creature_id)["machine"]
-        heir = graph.parent_links.get(creature_id)
+        heir = self._heir_of(creature_id)
         for child in children_of(graph, creature_id):
             part = self._part_of(child)
             if part["machine"] != home and not absence(part):
                 await self._on(child, "adopt", parent_id=heir)
+
+    def _heir_of(self, creature_id: str) -> str | None:
+        """The creator of a creature, also one whose session does not run now."""
+        creatures = self._part_of(creature_id)["creatures"]
+        said = next(c for c in creatures if c["creature_id"] == creature_id)
+        return self._gctx.graph.parent_links.get(creature_id) or said["parent_id"]
 
     async def create_channel(
         self, graph_id: str, name: str, **settings: Any
