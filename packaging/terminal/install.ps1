@@ -75,9 +75,12 @@ function Install-KohakuTerrarium {
             [System.IO.File]::WriteAllText((Join-Path $fresh $KtRecord), $wanted)
 
             $old = Join-Path $runtime "terminal.old"
-            if (Test-Path $old) { Remove-Item -Recurse -Force $old }
+            Get-ChildItem $runtime -Filter "terminal.old*" |
+                Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+            # what still runs from an earlier runtime keeps its folder
+            if (Test-Path $old) { $old += "-" + [guid]::NewGuid().ToString("N").Substring(0, 8) }
             $had = Test-Path $terminal
-            if ($had) { Rename-Item $terminal "terminal.old" }
+            if ($had) { Rename-Item $terminal (Split-Path -Leaf $old) }
             try {
                 Move-Item $fresh $terminal
             } catch {

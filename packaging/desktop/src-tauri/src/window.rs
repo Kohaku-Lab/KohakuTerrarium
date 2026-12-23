@@ -77,6 +77,8 @@ pub fn create(app: &App) -> tauri::Result<()> {
         })
         .inner_size(1280.0, 800.0)
         .min_inner_size(800.0, 500.0)
+        .prevent_overflow()
+        .center()
         .transparent(material != Material::None)
         .background_color(if material == Material::None {
             Color(0xe3, 0xdd, 0xd5, 0xff)
