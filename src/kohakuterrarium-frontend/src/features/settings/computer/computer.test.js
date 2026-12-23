@@ -20,6 +20,7 @@ const place = (id, status, more = {}) => ({
   status,
   chosen: false,
   walled: true,
+  installs: true,
   shared: false,
   reason: "",
   detail: "",
@@ -163,7 +164,7 @@ describe("ComputerSection", () => {
     const detail = "no space left on device"
     serve([
       place("linux.docker", "can_set_up", { reason: "image_missing", detail }),
-      place("linux.direct", "ready", { walled: false }),
+      place("linux.direct", "ready", { walled: false, installs: false }),
     ])
     const { row } = await open()
     expect(row("linux.docker").find("[data-row-status]").classes()).toContain("text-coral")
@@ -183,6 +184,11 @@ describe("ComputerSection", () => {
     expect(row("windows.seat").text()).toContain("One creature at a time")
     expect(row("windows.seat").find("[data-row-status]").classes()).not.toContain("text-amber")
     expect(row("windows.background").text()).toMatch(/One creature at a time.*can reach your files/)
+    // its programs can be deleted, and the user's files are not what is asked about
+    expect(row("windows.background").find("[data-action='clear']").exists()).toBe(true)
+    expect(row("windows.background").text()).toMatch(
+      /shortcuts with ctrl or alt.*mouse wheel.*menus/i,
+    )
   })
 
   it("tells the stage in the language of the page, and an unknown one as it came", async () => {

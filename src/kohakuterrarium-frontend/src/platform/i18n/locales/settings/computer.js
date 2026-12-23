@@ -12,6 +12,8 @@ export default {
       "An invisible screen beside yours, with the programs of this computer. Nothing to set up.",
     "computer.place.android.hint":
       "Each creature gets a phone of its own in Google's emulator, without a window, apart from your phone and your files. The project folder is not on it.",
+    "computer.place.windows.background.hint":
+      "Creatures open programs of this Windows in windows behind yours. Your mouse, your keyboard and the window you are in stay yours. Clicks, typing and single keys work there. Shortcuts with Ctrl or Alt, the mouse wheel and menus mostly do not.",
     "computer.unwalled": "Programs there can reach your files, as in a terminal.",
     "computer.shared": "One creature at a time can use it; the others are told who has it.",
     "computer.setUp": "Set up",
@@ -27,7 +29,11 @@ export default {
     "computer.clear": "Delete everything",
     "computer.clear.confirm":
       "Delete all desktops of this place with the files on them, and what was set up for it?",
+    "computer.clear.confirm.open":
+      "Close the programs creatures opened here and delete what was set up? Your files stay.",
     "computer.reason.image_missing": "Not set up yet; takes about {size} GB.",
+    "computer.reason.driver_missing": "Not set up yet; takes about {size} GB.",
+    "computer.reason.no_driver": "There is no driver for the processor of this computer.",
     "computer.reason.system_missing": "Not set up yet; takes about {size} GB.",
     "computer.reason.wsl_not_installed":
       "Not set up yet; takes about {size} GB. WSL is installed first: Windows asks for an administrator and may need a restart.",
@@ -73,6 +79,8 @@ export default {
       "在你的螢幕旁多一個看不見的螢幕，直接用這台電腦上的程式，不用安裝。",
     "computer.place.android.hint":
       "每隻生物在 Google 的模擬器裡有自己的手機，不會開視窗，與你的手機和檔案分開。手機上沒有專案資料夾。",
+    "computer.place.windows.background.hint":
+      "生物在你的視窗後面打開這台 Windows 的程式。你的滑鼠、鍵盤和正在用的視窗都不會被動到。那裡可以點擊、打字、按單一按鍵；Ctrl 或 Alt 快速鍵、滑鼠滾輪和選單大多不能用。",
     "computer.unwalled": "那裡的程式碰得到你的檔案，就像終端機一樣。",
     "computer.shared": "同一時間只有一隻生物能用，其他生物會知道現在是誰在用。",
     "computer.setUp": "安裝",
@@ -87,7 +95,11 @@ export default {
     "computer.failed": "安裝沒成功：{detail}",
     "computer.clear": "全部刪除",
     "computer.clear.confirm": "刪除這個地方的所有桌面和裡面的檔案，以及為它安裝的東西？",
+    "computer.clear.confirm.open":
+      "要關閉生物在這裡打開的程式，並刪除安裝的東西嗎？你的檔案會留著。",
     "computer.reason.image_missing": "還沒安裝，約需 {size} GB。",
+    "computer.reason.driver_missing": "還沒安裝，約需 {size} GB。",
+    "computer.reason.no_driver": "這台電腦的處理器沒有可用的驅動程式。",
     "computer.reason.system_missing": "還沒安裝，約需 {size} GB。",
     "computer.reason.wsl_not_installed":
       "還沒安裝，約需 {size} GB。會先安裝 WSL：Windows 會要求系統管理員同意，可能需要重新開機。",
@@ -132,6 +144,8 @@ export default {
       "在你的屏幕旁多一个看不见的屏幕，直接用这台电脑上的程序，不用安装。",
     "computer.place.android.hint":
       "每只生物在 Google 的模拟器里有自己的手机，不会开窗口，与你的手机和文件分开。手机上没有项目文件夹。",
+    "computer.place.windows.background.hint":
+      "生物在你的窗口后面打开这台 Windows 的程序。你的鼠标、键盘和正在用的窗口都不会被动到。那里可以点击、打字、按单个按键；Ctrl 或 Alt 快捷键、鼠标滚轮和菜单大多不能用。",
     "computer.unwalled": "那里的程序碰得到你的文件，就像终端一样。",
     "computer.shared": "同一时间只有一只生物能用，其他生物会知道现在是谁在用。",
     "computer.setUp": "安装",
@@ -146,7 +160,11 @@ export default {
     "computer.failed": "安装没成功：{detail}",
     "computer.clear": "全部删除",
     "computer.clear.confirm": "删除这个地方的所有桌面和里面的文件，以及为它安装的东西？",
+    "computer.clear.confirm.open":
+      "要关闭生物在这里打开的程序，并删除安装的东西吗？你的文件会留着。",
     "computer.reason.image_missing": "还没安装，约需 {size} GB。",
+    "computer.reason.driver_missing": "还没安装，约需 {size} GB。",
+    "computer.reason.no_driver": "这台电脑的处理器没有可用的驱动程序。",
     "computer.reason.system_missing": "还没安装，约需 {size} GB。",
     "computer.reason.wsl_not_installed":
       "还没安装，约需 {size} GB。会先安装 WSL：Windows 会要求管理员同意，可能需要重启。",
@@ -192,6 +210,8 @@ export default {
       "あなたの画面とは別の見えない画面で、このコンピューターのプログラムを使います。準備は不要です。",
     "computer.place.android.hint":
       "クリーチャーごとに、Google のエミュレーターの中に専用のスマートフォンを用意します。ウィンドウは開かず、あなたの端末やファイルとは分かれています。プロジェクトフォルダーは入りません。",
+    "computer.place.windows.background.hint":
+      "クリーチャーがこの Windows のプログラムを、あなたのウィンドウの後ろで開きます。あなたのマウス、キーボード、使用中のウィンドウには触れません。クリック、文字入力、単独のキーは使えますが、Ctrl や Alt のショートカット、マウスホイール、メニューはほとんど使えません。",
     "computer.unwalled":
       "そこのプログラムは、ターミナルと同じようにあなたのファイルにアクセスできます。",
     "computer.shared":
@@ -209,7 +229,12 @@ export default {
     "computer.clear": "すべて削除",
     "computer.clear.confirm":
       "この場所のすべてのデスクトップとその中のファイル、準備したものを削除しますか？",
+    "computer.clear.confirm.open":
+      "クリーチャーがここで開いたプログラムを閉じ、インストールしたものを削除しますか？あなたのファイルは残ります。",
     "computer.reason.image_missing": "まだ準備されていません。約 {size} GB 必要です。",
+    "computer.reason.driver_missing": "まだ準備されていません。約 {size} GB 必要です。",
+    "computer.reason.no_driver":
+      "このコンピューターのプロセッサーに対応するドライバーがありません。",
     "computer.reason.system_missing": "まだ準備されていません。約 {size} GB 必要です。",
     "computer.reason.wsl_not_installed":
       "まだ準備されていません。約 {size} GB 必要です。先に WSL をインストールします。Windows が管理者の許可を求め、再起動が必要な場合があります。",
@@ -257,6 +282,8 @@ export default {
       "내 화면 옆의 보이지 않는 화면에서 이 컴퓨터의 프로그램을 씁니다. 설치할 것이 없습니다.",
     "computer.place.android.hint":
       "크리처마다 Google 에뮬레이터 안에 자기 휴대전화를 둡니다. 창은 열리지 않으며 내 휴대전화나 파일과 분리됩니다. 프로젝트 폴더는 들어 있지 않습니다.",
+    "computer.place.windows.background.hint":
+      "크리처가 이 Windows의 프로그램을 내 창 뒤에서 엽니다. 내 마우스, 키보드, 사용 중인 창은 건드리지 않습니다. 클릭, 입력, 단일 키는 되지만 Ctrl이나 Alt 단축키, 마우스 휠, 메뉴는 대부분 되지 않습니다.",
     "computer.unwalled": "그곳의 프로그램은 터미널처럼 내 파일에 접근할 수 있습니다.",
     "computer.shared":
       "한 번에 한 크리처만 쓸 수 있습니다. 다른 크리처는 누가 쓰고 있는지 알게 됩니다.",
@@ -272,7 +299,11 @@ export default {
     "computer.failed": "설치하지 못했습니다: {detail}",
     "computer.clear": "모두 삭제",
     "computer.clear.confirm": "이곳의 모든 데스크톱과 그 안의 파일, 설치한 것을 삭제할까요?",
+    "computer.clear.confirm.open":
+      "크리처가 여기서 연 프로그램을 닫고 설치한 것을 삭제할까요? 내 파일은 그대로 남습니다.",
     "computer.reason.image_missing": "아직 설치되지 않았습니다. 약 {size} GB가 필요합니다.",
+    "computer.reason.driver_missing": "아직 설치되지 않았습니다. 약 {size} GB가 필요합니다.",
+    "computer.reason.no_driver": "이 컴퓨터의 프로세서에 맞는 드라이버가 없습니다.",
     "computer.reason.system_missing": "아직 설치되지 않았습니다. 약 {size} GB가 필요합니다.",
     "computer.reason.wsl_not_installed":
       "아직 설치되지 않았습니다. 약 {size} GB가 필요합니다. 먼저 WSL을 설치합니다. Windows가 관리자 허가를 묻고 다시 시작해야 할 수 있습니다.",
@@ -321,6 +352,8 @@ export default {
       "Ein unsichtbarer Bildschirm neben deinem, mit den Programmen dieses Computers. Nichts einzurichten.",
     "computer.place.android.hint":
       "Jede Kreatur bekommt ein eigenes Telefon in Googles Emulator, ohne Fenster, getrennt von deinem Telefon und deinen Dateien. Der Projektordner ist nicht darauf.",
+    "computer.place.windows.background.hint":
+      "Kreaturen öffnen Programme dieses Windows in Fenstern hinter deinen. Deine Maus, deine Tastatur und dein aktives Fenster bleiben unberührt. Klicken, Tippen und einzelne Tasten gehen dort. Tastenkürzel mit Strg oder Alt, das Mausrad und Menüs gehen meistens nicht.",
     "computer.unwalled": "Programme dort erreichen deine Dateien, wie in einem Terminal.",
     "computer.shared":
       "Nur eine Kreatur auf einmal kann ihn benutzen; die anderen erfahren, wer ihn hat.",
@@ -337,7 +370,11 @@ export default {
     "computer.clear": "Alles löschen",
     "computer.clear.confirm":
       "Alle Desktops dieses Orts samt ihren Dateien und allem, was dafür eingerichtet wurde, löschen?",
+    "computer.clear.confirm.open":
+      "Die hier geöffneten Programme der Kreaturen schließen und das Eingerichtete löschen? Deine Dateien bleiben.",
     "computer.reason.image_missing": "Noch nicht eingerichtet; braucht etwa {size} GB.",
+    "computer.reason.driver_missing": "Noch nicht eingerichtet; braucht etwa {size} GB.",
+    "computer.reason.no_driver": "Für den Prozessor dieses Computers gibt es keinen Treiber.",
     "computer.reason.system_missing": "Noch nicht eingerichtet; braucht etwa {size} GB.",
     "computer.reason.wsl_not_installed":
       "Noch nicht eingerichtet; braucht etwa {size} GB. Zuerst wird WSL installiert: Windows fragt nach einem Administrator und muss eventuell neu starten.",
