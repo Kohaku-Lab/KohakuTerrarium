@@ -132,21 +132,33 @@ async def join(conn: HTTPConnection, code: str, name: str) -> dict[str, Any]:
     return {"key": key, **seat}
 
 
-async def call(
-    conn: HTTPConnection, key: str, verb: str, body: dict[str, Any]
-) -> dict[str, Any]:
-    """Run one request of the guest who holds ``key``, seating it first if needed."""
-    keys = LinkKeys()
+async def _holder(keys: LinkKeys, key: str) -> Link:
     link = await asyncio.to_thread(keys.find, key)
     if link is None:
         raise GuestRefusedError(_NO_KEY)
+    return link
+
+
+async def call(
+    conn: HTTPConnection, key: str, verb: str, body: dict[str, Any]
+) -> dict[str, Any]:
+    """Run one request of the guest who holds ``key``, seating it first if needed.
+
+    ``leave`` also gives the key back.
+    """
+    keys = LinkKeys()
+    link = await _holder(keys, key)
     service = await _service_of(conn, link)
-    try:
-        return await service.guest_request(link.guest_id, verb=verb, body=body)
-    except (NotFoundError, KeyError):
-        if await service.get_creature_info(link.guest_id) is not None:
-            raise
     if verb == "leave":
-        return {"left": True}
-    await _seat(service, keys, link, link.name)
-    return await service.guest_request(link.guest_id, verb=verb, body=body)
+        await asyncio.to_thread(keys.forget, link.guest_id)
+    while True:
+        try:
+            return await service.guest_request(link.guest_id, verb=verb, body=body)
+        except (NotFoundError, KeyError):
+            if await service.get_creature_info(link.guest_id) is not None:
+                raise
+        if verb == "leave":
+            return {"left": True}
+        # The key may have been given back or taken away while the request ran.
+        link = await _holder(keys, key)
+        await _seat(service, keys, link, link.name)

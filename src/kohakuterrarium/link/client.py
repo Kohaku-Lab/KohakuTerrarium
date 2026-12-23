@@ -6,6 +6,7 @@ One file that needs only Python, so a machine without KT can run it too:
 
 import argparse
 import json
+import math
 import os
 import re
 import shutil
@@ -24,6 +25,8 @@ DEFAULT_URL = "http://127.0.0.1:8001"
 POLL_SECONDS = 25
 # Environment variables that name the session of the agent that runs the command.
 _AGENT_SESSIONS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID")
+# A command that waits gives up when KT is away for this long.
+_GIVES_UP = 3600.0
 _READ_PAUSE = 2.0
 _WAKE_AGAIN = 600.0
 
@@ -129,7 +132,10 @@ class Place:
         return self.path.stem
 
     def load(self) -> dict[str, Any]:
-        return json.loads(self.path.read_text(encoding="utf-8"))
+        try:
+            return json.loads(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError as exc:
+            raise LinkError("You are not in this session any more.") from exc
 
     def update(self, **changes: Any) -> dict[str, Any]:
         """Change some values; another command may have changed others meanwhile."""
@@ -284,14 +290,15 @@ def send_cmd(args: argparse.Namespace) -> None:
 
 
 def _patiently(request: Callable[[], dict], until: float | None) -> dict[str, Any]:
-    """Repeat a request while KT is down or its session is closed."""
+    """Repeat a request while KT is down or its session is closed, for an hour."""
     pause, told = 2.0, False
+    until = min(until or math.inf, time.time() + _GIVES_UP)
     while True:
         try:
             return request()
         except LinkError as exc:
             waits = isinstance(exc, Unreachable) or exc.status in (409, 502, 503, 504)
-            if not waits or (until is not None and time.time() + pause > until):
+            if not waits or time.time() + pause > until:
                 raise
             if not told:
                 _note(f"{exc} Waiting for it.")
