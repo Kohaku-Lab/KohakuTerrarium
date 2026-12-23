@@ -403,6 +403,14 @@ async def refresh_subscription_tokens(stale: CodexTokens) -> CodexTokens:
         except BorrowedLoginError:
             raise
         except Exception as exc:
+            # Another process may have renewed it in the meantime.
+            current = await asyncio.to_thread(CodexTokens.load)
+            if (
+                current is not None
+                and not current.is_expired()
+                and current.access_token != stale.access_token
+            ):
+                return current
             raise LLMNotConfiguredError(
                 "Codex subscription login expired. Run: kt login codex"
             ) from exc

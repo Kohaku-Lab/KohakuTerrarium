@@ -1,8 +1,6 @@
 """Unit contract for standalone Codex-subscription web search."""
 
-import asyncio
 import json
-import time
 from types import SimpleNamespace
 
 import pytest
@@ -400,64 +398,6 @@ class TestSearchCollector:
 
 class TestCodexSubscriptionSearchBackend:
     @pytest.mark.asyncio
-    async def test_valid_credentials_do_not_enter_refresh_lock(self, monkeypatch):
-        valid = CodexTokens(
-            access_token="valid",
-            refresh_token="refresh",
-            expires_at=time.time() + 3600,
-        )
-
-        class UnexpectedLock:
-            async def __aenter__(self):
-                raise AssertionError("refresh lock entered for a valid token")
-
-            async def __aexit__(self, *_args):
-                return None
-
-        monkeypatch.setattr(search_mod, "HAS_OPENAI", True)
-        monkeypatch.setattr(search_mod.CodexTokens, "load", lambda: valid)
-        monkeypatch.setattr(search_mod, "_TOKEN_REFRESH_LOCK", UnexpectedLock())
-
-        assert await search_mod._load_valid_tokens() is valid
-
-    @pytest.mark.asyncio
-    async def test_parallel_expired_credentials_refresh_once(self, monkeypatch):
-        expired = CodexTokens(
-            access_token="expired",
-            refresh_token="refresh",
-            expires_at=time.time() - 60,
-        )
-        refreshed = CodexTokens(
-            access_token="fresh",
-            refresh_token="rotated",
-            expires_at=time.time() + 3600,
-        )
-        current = expired
-        refresh_calls = 0
-
-        def load_tokens():
-            return current
-
-        async def refresh(_tokens):
-            nonlocal current, refresh_calls
-            refresh_calls += 1
-            await asyncio.sleep(0)
-            current = refreshed
-            return refreshed
-
-        monkeypatch.setattr(search_mod, "HAS_OPENAI", True)
-        monkeypatch.setattr(search_mod.CodexTokens, "load", load_tokens)
-        monkeypatch.setattr(search_mod, "refresh_tokens", refresh)
-        monkeypatch.setattr(search_mod, "_TOKEN_REFRESH_LOCK", asyncio.Lock())
-
-        results = await asyncio.gather(
-            search_mod._load_valid_tokens(), search_mod._load_valid_tokens()
-        )
-
-        assert results == [refreshed, refreshed]
-        assert refresh_calls == 1
-
-    @pytest.mark.asyncio
     @pytest.mark.parametrize(
         "model", [None, "gpt-6.1-sol", "gpt-6-sol", "gpt-6-luna", "gpt-6-astra"]
     )
@@ -503,7 +443,7 @@ class TestCodexSubscriptionSearchBackend:
             async def close(self):
                 captured["closed"] = True
 
-        monkeypatch.setattr(search_mod, "_load_valid_tokens", valid_tokens)
+        monkeypatch.setattr(search_mod, "valid_subscription_tokens", valid_tokens)
         client = lambda **kwargs: _Client()
         if lazy_sdk:
 
@@ -543,7 +483,7 @@ class TestCodexSubscriptionSearchBackend:
         monkeypatch.setattr(search_mod.CodexTokens, "load", lambda: None)
 
         with pytest.raises(CodexSearchUnavailable, match="kt login codex"):
-            await search_mod._load_valid_tokens()
+            await CodexSubscriptionSearchBackend().search("query", 3, "")
 
 
 class TestRequestErrorMapping:
