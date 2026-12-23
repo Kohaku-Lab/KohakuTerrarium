@@ -84,16 +84,34 @@ describe("chat store: events that wait for a creature", () => {
     expect(chat.messagesByTab.bob[0]._streaming).toBe(false)
     expect(shown()).toEqual([])
 
-    const { messages } = _replayEvents(
-      [],
+    const fired = { channel: "team", sender: "carol", content: "two" }
+    const inbound = (content, activity, notice) => ({
+      type: "inbound_message",
+      content,
+      notice: { activity, ...notice },
+    })
+    const logs = [
       [
-        { type: "text_chunk", content: "first round", turn_index: 1, branch_id: 1 },
-        { type: "activity:wire_inbound", ...direct("one") },
-        { type: "trigger_fired", channel: "team", sender: "carol", content: "two" },
-        { type: "text_chunk", content: "second round", turn_index: 1, branch_id: 1 },
+        inbound("[direct from alice] one", "wire_inbound", direct("one")),
+        inbound("[team] carol: two", "trigger_fired", fired),
       ],
-    )
-    expect(shape(messages)).toEqual(order)
+      // Sessions of earlier versions.
+      [
+        { type: "activity:wire_inbound", ...direct("one") },
+        { type: "trigger_fired", ...fired },
+      ],
+    ]
+    for (const taken of logs) {
+      const { messages } = _replayEvents(
+        [],
+        [
+          { type: "text_chunk", content: "first round", turn_index: 1, branch_id: 1 },
+          ...taken,
+          { type: "text_chunk", content: "second round", turn_index: 1, branch_id: 1 },
+        ],
+      )
+      expect(shape(messages)).toEqual(order)
+    }
   })
 
   it("orders own queued messages among the rest and drops none that is not listed", () => {

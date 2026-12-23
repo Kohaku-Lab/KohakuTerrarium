@@ -71,7 +71,7 @@
       <h4 class="kt-graph-section">{{ t("graph.section.lineage") }}</h4>
       <button v-if="parent" class="text-xs text-left hover:underline" @click="view.select('creature', parent.id)">↑ {{ t("graph.team.madeBy", { name: parent.name }) }}</button>
       <div v-else class="text-xs text-warm-500">{{ t("graph.team.addedByUser") }}</div>
-      <SpawnLimits :model="view.model" :actions="actions" :creature="creature" />
+      <SpawnLimits :actions="actions" :creature="creature" />
       <button v-for="c in children" :key="c.id" class="text-xs text-left hover:underline" @click="view.select('creature', c.id)">↓ {{ c.name }}</button>
     </section>
 

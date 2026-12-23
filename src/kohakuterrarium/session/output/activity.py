@@ -51,6 +51,9 @@ class SessionActivityMixin:
     def _record_activity(
         self, activity_type: str, name: str, detail: str, metadata: dict
     ) -> None:
+        if metadata.get("logged"):
+            # Its record in the log holds this notice.
+            return
         handler_name = self._ACTIVITY_HANDLERS.get(activity_type)
         if handler_name:
             getattr(self, handler_name)(name, detail, metadata)

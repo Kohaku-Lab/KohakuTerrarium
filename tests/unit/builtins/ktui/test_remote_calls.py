@@ -2,9 +2,10 @@
 
 import pytest
 
+from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
-from kohakuterrarium.builtins.ktui.remote_proxies import RemoteEngine
+from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature, RemoteEngine
 from kohakuterrarium.terrarium.drive.requests import DrivePatch
 
 
@@ -23,6 +24,11 @@ class _Session:
 
     async def patch(self, path, body=None):
         self.calls.append((path, body))
+
+    put = delete = patch
+
+    async def refresh_creatures(self):
+        self.calls.append("read again")
 
 
 async def test_job_output_reads_on_and_an_unknown_job_is_none():
@@ -48,3 +54,31 @@ async def test_a_goal_edit_sends_only_what_changed():
     path, body = session.calls[0]
     assert path.endswith("/drives/d1")
     assert body == {"title": "new", "expected_revision": 3}
+
+
+async def test_the_team_edits_reach_the_routes_of_the_server():
+    session = _Session()
+    engine = RemoteEngine(session)
+    await engine.remove_creature("c")
+    await engine.remove_creature("c", subtree=True)
+    await engine.set_spawn_budget("c", first="unlimited", ratio=0.25)
+    await engine.update_channel("s1", "a b", closed=True)
+    active, topology = "/api/sessions/active/s1", "/api/sessions/topology/s1"
+    assert session.calls[::2] == [
+        (f"{active}/creatures/c", None),
+        (f"{active}/creatures/c?subtree=true", None),
+        (f"{active}/creatures/c/spawn", {"first": "unlimited", "ratio": 0.25}),
+        (f"{topology}/channels/a%20b", {"closed": True}),
+    ]
+    assert set(session.calls[1::2]) == {"read again"}
+
+
+def test_a_creature_in_a_server_says_what_it_may_spawn():
+    told = {"limit": 8, "child_limit": 4, "first": 16, "ratio": 0.5, "generation": 2}
+    info = {"creature_id": "c", "spawn": told}
+    creature = RemoteCreature(_Session(), info)
+    assert growth(creature) == Growth(False, 8, 4, 16, 0.5)
+    creature.update({**info, "spawn": {"child_generations": 1, "total": 20}})
+    assert growth(creature) is None, "limits of another kind"
+    creature.update({"creature_id": "c"})
+    assert growth(creature) is None, "a server that does not say"

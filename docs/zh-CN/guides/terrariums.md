@@ -191,7 +191,7 @@ async with Terrarium() as engine:
 
 频道接线、组消息和 output wiring 等路由操作只会在调用者当前的逻辑图内解析目标。请优先使用精确的运行时 Creature ID；显示名或配置名只有在图内唯一时才会被接受，歧义、过期或属于其他图的目标都会被拒绝。这些操作不会隐式合并彼此断开的图；请先用精确端点调用 `connect()`。
 
-同样的 mutation 也开放给图中的 Creature 透过组工具呼叫：`group_add_node`、`group_remove_node`、`group_start_node`、`group_stop_node`、`group_channel`、`group_wire`。Creature 用它们演化自己的团队，特权节点则演化整张图。团队能长多大有上限，见[特权节点](../concepts/multi-agent/privileged-node.md#团队可以长多大)。
+同样的 mutation 也开放给图中的 Creature 透过组工具呼叫：`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。Creature 用它们演化自己的团队，特权节点则演化整张图。团队能长多大有上限，见[特权节点](../concepts/multi-agent/privileged-node.md#团队可以长多大)。
 
 热插拔很适合临时补一个专员、又不用重启。既有频道会自动吸收新的 listener；新 Creature 会在它的 system prompt 看到自己的频道拓扑。
 

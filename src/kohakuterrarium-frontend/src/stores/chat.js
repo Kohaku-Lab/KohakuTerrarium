@@ -59,6 +59,7 @@ import { ensureBuiltinWidgetRenderers } from "@/components/chat/widgets/builtin"
 import { legacyKindOf, widgetFromMessage } from "@/components/chat/widgets/widgetModel"
 import { helloRenderers, watchHelloRenderers } from "@/ext/widgets"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/utils/uiPrefs"
+import { asShown } from "@/utils/inboundMessage"
 import { syncQueuedMessages } from "@/utils/waitingEvents"
 import { openSocket } from "@/utils/wsUrl"
 
@@ -1421,7 +1422,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     return compact
   }
 
-  for (const evt of events) {
+  for (const logged of events) {
+    const evt = asShown(logged)
     const t = evt.type
     const jobId = evt.job_id || evt.call_id || ""
     if (jobId && (t === "tool_call" || t === "subagent_call")) {

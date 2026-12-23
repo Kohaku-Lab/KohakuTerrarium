@@ -112,7 +112,11 @@ def test_a_resumed_history_shows_taken_events_at_the_same_place(app):
         {"type": "user_input", "content": "go"},
         {"type": "text_chunk", "content": "round one"},
         {"type": "activity:wire_inbound", **TAKEN[0][1]},
-        {"type": "trigger_fired", **TAKEN[1][1]},
+        {
+            "type": "inbound_message",
+            "content": "[team] carol: news",
+            "notice": {"activity": "trigger_fired", **TAKEN[1][1]},
+        },
         {"type": "background_result", "job_id": "b", "label": "bash[1]"},
         {"type": "text_chunk", "content": "round two"},
     ]

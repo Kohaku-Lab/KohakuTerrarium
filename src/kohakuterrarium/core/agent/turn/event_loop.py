@@ -9,6 +9,9 @@ import asyncio
 from typing import Any
 
 from kohakuterrarium.core.agent.restore_hold import RestoreHold
+from kohakuterrarium.core.agent.turn.inbound import (
+    inbound_metadata,
+)
 from kohakuterrarium.core.agent.turn.mid_turn import _to_serializable_content
 from kohakuterrarium.core.agent.turn.startup_output import StartupOutput, output_turn
 from kohakuterrarium.core.controller.context import declare_message_origin
@@ -562,6 +565,7 @@ class AgentEventLoopMixin:
             "turn_index": turn_index,
             "branch_id": branch_id,
             "origin_known": pure_feedback or not carries_results,
+            **inbound_metadata(events),
         }
 
     def _clear_rerun_execution_error(self, event) -> None:

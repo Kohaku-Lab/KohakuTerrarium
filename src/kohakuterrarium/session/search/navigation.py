@@ -42,6 +42,7 @@ CONTEXT_TYPES = frozenset(
         "subagent_call",
         "subagent_result",
         "trigger_fired",
+        "inbound_message",
         "processing_error",
         "compact_complete",
     }

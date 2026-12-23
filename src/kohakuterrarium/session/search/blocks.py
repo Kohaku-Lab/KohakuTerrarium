@@ -5,6 +5,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
+from kohakuterrarium.core.events import EventType
+from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.record_json import PATH_FIELD, RecordEncoder
 
 TOOL_RESULT_INDEX_CHARS = 50_000
@@ -128,6 +130,11 @@ def _event_parts(event: dict) -> tuple[str, list[str], str, str]:
             if channel:
                 return "channel", [f"[trigger:{channel}] {content}"], "", channel
             return "trigger", [content], "", ""
+        case "inbound_message" if event.get("event_type") == EventType.CREATURE_OUTPUT:
+            return "channel", [content], "", ""
+        case "inbound_message" if event.get("notice"):
+            channel = str(event.get("channel") or "")
+            return "channel" if channel else "trigger", [content], "", channel
         case "text" | "text_chunk":
             # Paragraph splits improve retrieval precision for long responses.
             long = len(content) > _PARAGRAPH_CHARS
@@ -217,7 +224,7 @@ class BlockReader:
 
     def _advance_round(self, event: dict) -> None:
         turn = event.get("turn_index")
-        opens = event.get("type") in ("user_input", "trigger_fired")
+        opens = as_shown(event).get("type") in ("user_input", "trigger_fired")
         if type(turn) is int and turn > 0:
             if opens or turn != self._cursor["round"]:
                 self._cursor["block"] = 0

@@ -209,7 +209,7 @@ Cross-graph `connect()` merges the two graphs: environments union, attached sess
 
 Routing operations such as channel wiring, group messaging, and output wiring resolve targets inside the caller's current logical graph. Prefer an exact runtime creature ID. A display or config name is accepted only when it is unique in that graph; ambiguous, stale, and foreign-graph targets are rejected. These operations never merge disconnected graphs implicitly: call `connect()` first with exact endpoints.
 
-The same mutations are available to the creatures inside the graph through the group tools: `group_add_node`, `group_remove_node`, `group_start_node`, `group_stop_node`, `group_channel`, `group_wire`. A creature evolves its own team with them, a privileged node the whole graph. How far a team may grow is limited; see [privileged node](../concepts/multi-agent/privileged-node.md#how-far-a-team-may-grow).
+The same mutations are available to the creatures inside the graph through the group tools: `group_add_node`, `group_remove_node`, `group_control_node`, `group_channel`, `group_wire`. A creature evolves its own team with them, a privileged node the whole graph. How far a team may grow is limited; see [privileged node](../concepts/multi-agent/privileged-node.md#how-far-a-team-may-grow).
 
 Hot-plug is useful for provisioning ad-hoc specialists without restarting. Existing channels pick up the new listener; the new creature receives its channel topology in its system prompt.
 

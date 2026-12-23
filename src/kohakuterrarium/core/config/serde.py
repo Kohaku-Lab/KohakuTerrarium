@@ -61,7 +61,8 @@ def unpack_agent_config(d: dict[str, Any]) -> AgentConfig:
     if "input" in payload and isinstance(payload["input"], dict):
         payload["input"] = InputConfig(**payload["input"])
     if isinstance(payload.get("spawn"), dict):
-        payload["spawn"] = SpawnConfig(**payload["spawn"])
+        stated = {f.name: payload["spawn"].get(f.name) for f in fields(SpawnConfig)}
+        payload["spawn"] = SpawnConfig(**stated)
     if "output" in payload and isinstance(payload["output"], dict):
         out_dict = dict(payload["output"])
         named = out_dict.pop("named_outputs", {}) or {}

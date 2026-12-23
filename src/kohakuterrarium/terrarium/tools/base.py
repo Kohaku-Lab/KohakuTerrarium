@@ -43,6 +43,10 @@ class MemberTool(GroupTool):
     #: What the tool does to the member, as the model reads it in a refusal.
     verb = ""
 
+    def verb_of(self, args: dict[str, Any]) -> str:
+        """:attr:`verb`, for a tool that does one of several things."""
+        return self.verb
+
     def get_parameters_schema(self) -> dict:
         return {
             "type": "object",
@@ -55,13 +59,13 @@ class MemberTool(GroupTool):
         target, failed = resolve_target_or_error(gctx, ident)
         if failed is not None:
             return failed
-        refusal = lifecycle_refusal(gctx, target, self.verb)
+        refusal = lifecycle_refusal(gctx, target, self.verb_of(args))
         if refusal:
             return err(refusal)
         try:
             return await self._act(gctx, target, args)
         except Exception as exc:
-            return err(f"{self.verb} failed: {exc}")
+            return err(f"{self.verb_of(args)} failed: {exc}")
 
     async def _act(
         self, gctx: GroupContext, target: Any, args: dict[str, Any]

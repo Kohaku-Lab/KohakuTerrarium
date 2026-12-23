@@ -9,6 +9,11 @@ session records, while background completions share a delivery banner.
 
 from typing import Any
 
+from kohakuterrarium.core.agent.turn.inbound import (
+    inbound_metadata,
+    is_inbound,
+    record_inbound,
+)
 from kohakuterrarium.core.agent.turn.waiting import COMPLETION_TYPES
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.controller.context import (
@@ -149,10 +154,11 @@ class AgentMidTurnMixin:
         """Append one user message for ``claimed`` and show each event."""
         drained: list[TriggerEvent] = [env.event for env in claimed]
         pairs = [(evt, self._resolve_injected_content(evt)) for evt in drained]
+        contents = {id(evt): content or "" for evt, content in pairs}
         # Empty events cannot form a meaningful user message.
         pairs = [(evt, c) for evt, c in pairs if c is not None and c != ""]
         if not pairs:
-            await self._show_claimed(drained, record_inputs=False)
+            await self._show_claimed(drained, record_inputs=False, contents=contents)
             return 0
         self._note_turn_events([evt for evt, _ in pairs])
 
@@ -172,7 +178,11 @@ class AgentMidTurnMixin:
             controller.conversation.append(
                 "user",
                 combined,
-                metadata={"origin_known": False, **slips_metadata(slips)},
+                metadata={
+                    "origin_known": False,
+                    **inbound_metadata([evt for evt, _ in pairs]),
+                    **slips_metadata(slips),
+                },
             )
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning(
@@ -182,7 +192,8 @@ class AgentMidTurnMixin:
 
         kept = {id(evt) for evt, _ in pairs}
         await self._show_claimed(
-            [evt for evt in drained if evt.type not in INPUT_TYPES or id(evt) in kept]
+            [evt for evt in drained if evt.type not in INPUT_TYPES or id(evt) in kept],
+            contents=contents,
         )
         logger.info(
             "Drained %d mid-turn folded event(s)",
@@ -198,26 +209,33 @@ class AgentMidTurnMixin:
         primary: TriggerEvent | None = None,
         opener: TriggerEvent | None = None,
         record_inputs: bool = True,
+        contents: dict[int, Any] | None = None,
     ) -> None:
-        """Show each event a turn has taken, in the order the events arrived.
+        """Record and show each event a turn has taken, in the order they arrived.
 
-        A notice is emitted, an input gets its record and its own frame, and all
-        completions share one banner at the place of the first. ``primary`` was
-        already shown as the turn's input; ``opener`` is the input recorded as
-        the start of the turn.
+        An input gets its record and its own frame, a message from elsewhere one
+        record that holds its text and its notice, and all completions share one
+        banner at the place of the first. ``primary`` was already shown as the
+        turn's input; ``opener`` is the input recorded as the start of the turn.
+        ``contents`` maps ``id(event)`` to the text the model reads, if made.
         """
         self._publish_waiting()
         banner_shown = False
         for evt in events:
-            if evt.notice is not None:
-                self.output_router.notify_activity(
-                    evt.notice.activity, evt.notice.detail, metadata=evt.notice.metadata
-                )
             if evt.type in COMPLETION_TYPES:
                 if not banner_shown:
                     self._emit_batch_background_banner(events)
                 banner_shown = True
-            elif record_inputs and evt.type in INPUT_TYPES and evt is not primary:
+                continue
+            shown = dict(evt.notice.metadata) if evt.notice is not None else {}
+            if evt.type not in INPUT_TYPES and is_inbound(evt):
+                if await record_inbound(self, evt, (contents or {}).get(id(evt))):
+                    shown["logged"] = True
+            if evt.notice is not None:
+                self.output_router.notify_activity(
+                    evt.notice.activity, evt.notice.detail, metadata=shown
+                )
+            if record_inputs and evt.type in INPUT_TYPES and evt is not primary:
                 await self._record_folded_user_event(evt, opens_turn=evt is opener)
 
     def _resolve_injected_content(self, evt: TriggerEvent) -> Any:

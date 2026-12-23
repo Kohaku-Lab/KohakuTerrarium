@@ -17,6 +17,7 @@ from kohakuterrarium.builtins.ktui.format import (
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     collect_branch_metadata,
     dedupe_adjacent_duplicate_events,
@@ -117,6 +118,7 @@ class _Replay:
             self.view.render("assistant_end")
 
     def handle(self, event: dict) -> None:
+        event = as_shown(event)
         kind = event.get("type") or event.get("etype") or ""
         data: Any = event.get("data") if isinstance(event.get("data"), dict) else event
         view, usage = self.view, self.view.usage
