@@ -8,6 +8,14 @@ export const CONTROLS = {
   "key.edit:": { place: "settings/providers", what: "opens the field for the key of a provider" },
   "key.field:": { place: "settings/providers", what: "takes the key; only the user fills it in" },
   "key.save:": { place: "settings/providers", what: "saves the key" },
+  "setup.way:": { place: "settings/setup", what: "a way to connect a model" },
+  "setup.value:": { place: "settings/setup", what: "a field: key, address, model or code" },
+  "setup.send": { place: "settings/setup", what: "sends what was typed" },
+  "setup.key-page": { place: "settings/setup", what: "opens the page where the key is made" },
+  "setup.sign-in": { place: "settings/setup", what: "opens the page to sign in" },
+  "setup.models": { place: "settings/setup", what: "the models to choose from" },
+  "setup.problem": { place: "settings/setup", what: "says what went wrong" },
+  "setup.done": { place: "settings/setup", what: "a model has answered" },
 }
 
 /** What is known about the control `name`; undefined when no page has it. */
