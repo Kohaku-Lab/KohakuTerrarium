@@ -11,6 +11,7 @@ TEXTS: dict[str, str] = {
     "source.opencode.title": "xAI-Anmeldung von OpenCode",
     "source.opencode.detail": "Unter {path} liegt eine Anmeldedatei. KT liest sie, wenn du sie wählst.",
     "source.server.title": "{name} auf diesem Computer",
+    "source.server.unnamed": "Lokaler Server auf Port {port}",
     "source.server.detail": "{name} läuft, Modelle: {count}. Nichts verlässt diesen Computer.",
     "source.server.empty": "{name} läuft, hat aber noch kein Modell.",
     "source.codex.title": "Mit ChatGPT anmelden",

@@ -404,7 +404,7 @@ async def _first_run(monkeypatch, tmp_path) -> None:
     creature.agent._adopt_llm(DeferredLLMProvider("No key. Run something."), "")
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "new-install"))
     monkeypatch.setenv("LC_ALL", "en")
-    monkeypatch.setattr(local_servers, "_SERVERS", {})
+    monkeypatch.setattr(local_servers, "_ADDRESSES", {})
     monkeypatch.setattr(logins.shutil, "which", lambda _name: None)
     app = App(backend="test", size=(110, 40), interrupt="event")
 

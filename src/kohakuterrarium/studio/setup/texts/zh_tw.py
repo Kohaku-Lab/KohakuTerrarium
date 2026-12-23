@@ -10,6 +10,7 @@ TEXTS: dict[str, str] = {
     "source.opencode.title": "OpenCode 的 xAI 登入",
     "source.opencode.detail": "找到登入檔案：{path}。選了它，KT 才會讀取。",
     "source.server.title": "這台電腦上的 {name}",
+    "source.server.unnamed": "連接埠 {port} 上的本機伺服器",
     "source.server.detail": "{name} 正在執行，有 {count} 個模型。資料不會離開這台電腦。",
     "source.server.empty": "{name} 正在執行，但還沒有模型。",
     "source.codex.title": "用 ChatGPT 登入",
