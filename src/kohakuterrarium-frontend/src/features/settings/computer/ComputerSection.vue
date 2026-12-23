@@ -44,6 +44,7 @@ import PlaceRow from "@/features/settings/computer/PlaceRow.vue"
 import { computerAPI } from "@/features/settings/computer/computerApi"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** Settings: the places where creatures work at a screen, what a new desktop reaches, and the desktops that are kept. */
 const POLL_MS = 2000
@@ -165,6 +166,7 @@ watch(node, () => {
   look()
 })
 onMounted(look)
+useServerChanged(["settings"], () => busy.value || take(() => computerAPI.read(node.value)))
 onBeforeUnmount(() => {
   asked++
   clearTimeout(timer)

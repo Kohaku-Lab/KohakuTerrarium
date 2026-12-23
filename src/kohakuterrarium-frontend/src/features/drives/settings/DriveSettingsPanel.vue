@@ -193,6 +193,7 @@ import NumberField from "@/features/drives/settings/DriveNumberField.vue"
 import SitePicker from "@/features/cluster/SitePicker.vue"
 import { useDriveSettingsStore } from "@/features/drives/store/driveSettings"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 defineEmits(["open-drives"])
 
@@ -209,6 +210,9 @@ const conflictMessage = computed(() => {
 onMounted(() => {
   if (!store.draft && !store.loading) store.load()
 })
+
+// What the user has typed and not saved stays.
+useServerChanged(["settings"], () => store.dirty || store.loading || store.load())
 
 function onNodeChange(node) {
   store.setNode(node)
