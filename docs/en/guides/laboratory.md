@@ -525,6 +525,9 @@ again by itself. Until then the host remembers what it runs:
 - In a team that goes on without it, and in the graph, its creatures stay visible in
   grey with `away since` and what waits for them. Stop, start and remove are there as
   for any other creature. The graph does not show which outputs they are wired to.
+- The chat of such a creature, in the browser and in ktui, shows what the host's mirror
+  has of it, with the time up to which that reaches. What the mirror does not have
+  shows once the worker is back.
 - Channel messages, `group_send` messages and wired outputs for its creatures
   wait on the sender's machine and arrive in order, each once, when it is back.
   They wait as long as it takes, on disk, so that they also outlive a restart of

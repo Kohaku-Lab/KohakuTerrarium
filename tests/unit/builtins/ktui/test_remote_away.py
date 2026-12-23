@@ -97,6 +97,7 @@ async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
         assert "where are you" in said
         await session.refresh_creatures()
         assert absence_of(shown).since and not absence_of(shown).held
+        assert "w1 is away" in absence_of(shown).kept
         assert await session.engine.stop(far.creature_id)
         assert absence_of(shown).stop_waits
         await session.engine.start(far.creature_id)

@@ -30,6 +30,12 @@ class Absence:
         then = f"then {LATER[self.held]}" if self.held else ""
         return f"away {self._left()}".rstrip() + f"\n{then}"
 
+    @property
+    def kept(self) -> str:
+        """Up to when what is shown of it reaches, and why."""
+        upto = f"as of {left}; " if (left := self._left()) else ""
+        return f"{upto}{self.machine} is away"
+
     def _left(self) -> str:
         if not self.since:
             return ""
