@@ -7,6 +7,11 @@ families: bracket format (`[/tool]...@@arg=val...[tool/]`, default) and
 XML format (`<tool arg="val">...</tool>`). The parser emits typed
 `ParseEvent` objects consumed by the output router and the executor.
 
+Plain text is emitted with the chunk it came in. Only a tail that can still become
+the marker of a registered name is held, and the block of such a name until it closes.
+Everything else is text exactly as written, a block of an unregistered name with all
+that stands in it included.
+
 ## Files
 
 | File               | Description                                                                                                                                                       |
