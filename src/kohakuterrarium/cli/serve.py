@@ -200,16 +200,6 @@ def _spawn_server_process(
     return proc.pid
 
 
-def _wait_until_alive(pid: int, timeout: float = 3.0) -> bool:
-    """Wait briefly for a subprocess to become observable."""
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        if is_running(pid):
-            return True
-        time.sleep(0.1)
-    return is_running(pid)
-
-
 def _wait_until_bound(pid: int, timeout: float = 30.0) -> str:
     """Wait for the subprocess to publish its actual bound port.
 

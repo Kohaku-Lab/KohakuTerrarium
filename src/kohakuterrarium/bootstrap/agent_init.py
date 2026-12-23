@@ -339,7 +339,6 @@ class AgentInitMixin:
         )
         if getattr(self, "plugins", None):
             self.controller.plugins = self.plugins
-            self._apply_plugin_hooks()
 
     def _build_aggregated_prompt(self) -> str:
         """Build a system prompt from the current registry and runtime context."""

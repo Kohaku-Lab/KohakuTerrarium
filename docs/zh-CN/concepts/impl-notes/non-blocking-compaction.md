@@ -82,6 +82,6 @@ prompt 会超出模型的上下文预算。标准解法是进行压缩：
 
 ## 另请参阅
 
-- [记忆与压缩](../modules/memory-and-compaction.md)：概念层面的说明。
+- [历史与压缩](../modules/history-and-compaction.md)：概念层面的说明。
 - [reference/configuration.md 的 `compact` 参考](../../reference/configuration.md)：
   各Creature可调整的配置项目。

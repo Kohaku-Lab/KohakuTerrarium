@@ -64,6 +64,7 @@ def bearer_mcp_server(token: str) -> Iterator[str]:
         _bearer_app(token),
         host="127.0.0.1",
         port=0,
+        log_config=None,  # Setting logging up again closes the handlers of other threads.
         log_level="warning",
         lifespan="on",
         timeout_graceful_shutdown=_GRACEFUL_SHUTDOWN_SECONDS,

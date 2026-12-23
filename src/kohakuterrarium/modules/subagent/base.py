@@ -136,7 +136,7 @@ class SubAgent:
         parser_tool_format = self._resolve_parser_format(tool_format)
 
         self._parser_config = ParserConfig(
-            known_tools=set(self.registry.list_tools()),
+            known_tools=self.registry.callable_names(),
             tool_format=parser_tool_format,
         )
         self._parser = StreamParser(self._parser_config)
@@ -476,13 +476,10 @@ class SubAgent:
                         "function": {"name": tc.name, "arguments": tc.arguments},
                     }
                 )
-                tool_calls.append(
-                    ToolCallEvent(
-                        name=tc.name,
-                        args={**tc.parsed_arguments(), "_tool_call_id": tc.id},
-                        raw=tc.arguments,
-                    )
+                name, args = self.registry.current_call(
+                    tc.name, {**tc.parsed_arguments(), "_tool_call_id": tc.id}
                 )
+                tool_calls.append(ToolCallEvent(name=name, args=args, raw=tc.arguments))
                 logger.info(
                     "Sub-agent native tool call",
                     subagent_name=self.config.name,

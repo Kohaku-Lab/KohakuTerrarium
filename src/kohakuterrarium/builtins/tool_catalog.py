@@ -6,12 +6,12 @@ loads every default tool; individual queries load only their implementation.
 
 import importlib
 import threading
-from collections.abc import Iterable
-from typing import TYPE_CHECKING, Any, Callable, TypeVar
+from typing import TYPE_CHECKING, Callable, TypeVar
 
 from kohakuterrarium.builtins.tool_manifest import TOOL_MODULES
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import is_mobile_profile
+from kohakuterrarium.utils.tool_names import current_tool_name
 
 if TYPE_CHECKING:
     from kohakuterrarium.modules.tool.base import BaseTool, ToolConfig
@@ -41,35 +41,6 @@ def _is_hidden_under_mobile_profile(name: str) -> bool:
     is the only runtime cost.
     """
     return is_mobile_profile() and name in _MOBILE_HIDDEN_TOOLS
-
-
-# Names of merged tools that configs and saved sessions may still say: the tool
-# each is now, and the arguments the name stood for.
-_TOOL_ALIASES: dict[str, tuple[str, dict[str, Any]]] = {
-    "group_spawn_child": ("group_add_node", {}),
-    **{
-        f"group_{action}_node": ("group_control_node", {"action": action})
-        for action in ("start", "stop", "pause", "resume", "kill")
-    },
-}
-
-
-def canonical_tool_name(name: str) -> str:
-    """The name a built-in tool goes by now."""
-    return _TOOL_ALIASES.get(name, (name, {}))[0]
-
-
-def with_former_names(names: Iterable[str]) -> set[str]:
-    """``names`` and the former names a call may still use for them."""
-    known = set(names)
-    former = {old for old, (now, _) in _TOOL_ALIASES.items() if now in known}
-    return known | former
-
-
-def canonical_tool_call(name: str, args: dict[str, Any]) -> tuple[str, dict[str, Any]]:
-    """A call by a merged tool's former name as a call of the tool it is now."""
-    current, implied = _TOOL_ALIASES.get(name, (name, {}))
-    return current, {**args, **implied}
 
 
 # Global registry of built-in tool classes, populated by @register_builtin
@@ -143,12 +114,13 @@ def _load_default_tool(name: str) -> None:
 
 
 def _lookup_tool(name: str) -> type["BaseTool"] | None:
-    name = canonical_tool_name(name)
     tool_cls = _BUILTIN_TOOLS.get(name)
     if tool_cls is None:
         _load_default_tool(name)
         _run_deferred_loaders()
         tool_cls = _BUILTIN_TOOLS.get(name)
+    if tool_cls is None and (current := current_tool_name(name)) != name:
+        return _lookup_tool(current)
     return tool_cls
 
 

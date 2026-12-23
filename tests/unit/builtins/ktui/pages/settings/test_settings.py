@@ -22,6 +22,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     save_backend,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend
+from kohakuterrarium.studio.setup import approvals
 from tests.helpers.ktui_settings import hosted, inside
 
 SECRET = "sk-proj-0123456789abcdefghij"
@@ -177,6 +178,21 @@ async def test_the_default_model_and_its_variations_are_saved(tmp_path):
         now = page.row()
         assert now.choice.value == choice.choice.step(1)
         assert f"{choice.label}={now.choice.value}" in get_default_model()
+    finally:
+        await engine.shutdown()
+
+
+async def test_never_ask_again_and_back(tmp_path):
+    engine, shell, page = await _shown(tmp_path, inside("approvals"))
+    try:
+        assert page.frame.values["approvals"] == "on"
+        for label, value in (("Never ask again", "off"), ("Ask again", "on")):
+            row = page.row()
+            assert row.label == label
+            page.picked(page._tree.id, row.key)
+            await shell.settle()
+            assert page.frame.values["approvals"] == value
+            assert approvals.asks() is (value == "on")
     finally:
         await engine.shutdown()
 

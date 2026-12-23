@@ -172,9 +172,19 @@ tools:
 Python API 不会因此询问。
 
 它就是上面所说新会话默认值里的 [`permgate`](../reference/builtin-plugins.md#permgate) 一项，只决定
-一次。已经有保存的会话、或已经设过 `permgate` 默认值的安装保持原样。要开关它，或调整
-哪些工具不需要询问，请到 **Tools & Plugins**。自己的配置里写了 `permgate` 的生物以它
-自己的设置为准。
+一次。已经有保存的会话、或已经设过 `permgate` 默认值的安装保持原样。要调整哪些
+工具不需要询问，请到 **Tools & Plugins**。
+
+设置向导在每个界面都会问一次要不要先询问；脚本里用 `kt setup --approvals ask|free` 回答。
+答案适用于整个 KT：
+
+- **先询问**：对之后开始的会话生效。
+- **永远不再询问**：立刻对所有生物生效，包括正在运行的，以及自己的配置里写了 `permgate`
+  的；正在等回答的调用也会放行。每个问题上都有这个选项，设置里也有按钮。想再被询问，请在
+  设置里选回来，或在某只生物上打开 `permgate`。
+
+启用账号时，普通用户在自己生物的问题上选「永远不再询问」，只对该用户自己的生物有效。答案存在
+配置目录的 `approvals.json`。
 
 ## 怎么加子代理？
 
@@ -403,16 +413,16 @@ session_key: shared-workspace
 
 这两只Creature现在会共用 `Scratchpad` 与 `ChannelRegistry`。当多只Creature跑在同一个程序、又不想搭Terrarium时很方便。
 
-## 怎么设置记忆 / embedding？
+## 怎么设置历史搜索与 embedding？
 
 ```yaml
-memory:
+history:
   embedding:
     provider: model2vec
     model: "@retrieval"
 ```
 
-详情看 [记忆指南](memory.md)。
+详情看 [历史搜索指南](history-search.md)。
 
 ## 怎么把Creature固定在特定工作目录？
 
@@ -434,4 +444,4 @@ kt run /path/to/creature
 
 - [配置参考](../reference/configuration.md)：每个字段、型别、默认值。
 - [Creatures 指南](creatures.md)：目录结构与解剖。
-- [插件指南](plugins.md)、[自定义模块指南](custom-modules.md)、[MCP 指南](mcp.md)、[记忆指南](memory.md)：特定介面怎么接。
+- [插件指南](plugins.md)、[自定义模块指南](custom-modules.md)、[MCP 指南](mcp.md)、[历史搜索指南](history-search.md)：特定介面怎么接。

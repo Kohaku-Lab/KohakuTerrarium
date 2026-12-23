@@ -766,9 +766,6 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
     def _commit_blank_line(self) -> None:
         self.committer.blank_line()
 
-    def _commit_ansi(self, ansi: str) -> None:
-        self.committer.ansi(ansi)
-
     def replay_session(self, events: list[dict]) -> None:
         """Restore footer metrics and replay session events to scrollback."""
         self._restore_footer_from_events(events)

@@ -6,7 +6,7 @@ from typing import Any
 from kohakuvault import KVault
 from kohakuvault.errors import KohakuVaultError
 
-from kohakuterrarium.session.memory.legacy import copy_legacy_memory_only
+from kohakuterrarium.session.search.legacy import copy_legacy_index_only
 from kohakuterrarium.session.occupancy.gate import ResourceReleaseError, acquire_legacy
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import read_prefix
@@ -46,7 +46,7 @@ class MetaTableRead:
     ``released`` is False only while a native handle may still be open, which
     is what an occupancy lease must report when it finishes. Any undecodable
     key or value fails the read. A missing table reads as ``{}`` when
-    ``missing_ok`` or when strict admission recognizes legacy memory.
+    ``missing_ok`` or when strict admission recognizes a search index file.
     """
 
     def __init__(
@@ -89,7 +89,7 @@ class MetaTableRead:
                     and str(exc) == "SQLite error: no such table: meta"
                 ):
                     self.released = True
-                    if copy_legacy_memory_only(self.source):
+                    if copy_legacy_index_only(self.source):
                         return {}
                     raise
                 raise ResourceReleaseError(

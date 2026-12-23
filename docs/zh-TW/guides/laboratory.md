@@ -81,9 +81,10 @@ kt lab-client \
 
 旗標：
 
-- `--host`：純文字用 `ws://`、TLS 用 `wss://`。如果你用
-  Cloudflare 或 nginx 代理，這裡填公開端點；Lab 協定可以
-  不變樣地穿越懂 WebSocket 的代理。
+- `--host`：直接連主機時用 `ws://<主機>:<lab 埠>`；該埠本身
+  沒有 TLS。如果前面有加上 TLS 的 Cloudflare 或 nginx 代理，
+  就填公開的 `wss://` 端點；Lab 協定可以不變樣地穿越懂
+  WebSocket 的代理。
 - `--token`：必須與主機的 `--lab-token` 相符。
 - `--name`：主機認識這個 worker 用的 node id。在連線的
   workers 中必須唯一。
@@ -95,6 +96,11 @@ kt lab-client \
 
 worker 連上時，主機會記錄一條 CONTROL `register_creature`
 trace，dashboard 的 site 選單會出現新項目。
+
+第一次連線就被拒絕的 worker 會帶著原因停止。連上過的 worker
+在每次斷線後都會一直重試，主機拒絕它時也一樣：token 改變後它
+會記錄拒絕原因，等自己的 token 再次被接受就立刻重新加入。要換
+token，請重新啟動它。
 
 ## 每個 worker 的 provider 憑證
 
@@ -384,7 +390,7 @@ kt serve start --mode lab-host --foreground \
                --lab-bind 0.0.0.0:8100 --lab-token T
 
 # 比較大的遠端機器執行真正的 agent。
-ssh gpu-box "kt lab-client --host wss://laptop.tailnet:8100 \
+ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
                            --token T --name gpu-box \
                            --home-dir ~/.kohakuterrarium-gpu"
 
@@ -412,7 +418,7 @@ ssh gpu-box "kt lab-client --host wss://laptop.tailnet:8100 \
 
 ### 分散式除錯
 
-每個 worker 各有自己的檔案系統、terminal（`TerrariumPtyAdapter`）
+每個 worker 各有自己的檔案系統、terminal
 與 process group。`worker-test` 上的生物可以跑 `pytest` 而不
 碰到開發機。主機的 PTY 面板會透明地代理 stdin/stdout/stderr。
 

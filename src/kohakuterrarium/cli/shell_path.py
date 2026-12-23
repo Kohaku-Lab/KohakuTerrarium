@@ -13,6 +13,7 @@ def _start_files(home: Path) -> list[Path]:
     return [
         home / ".bashrc",
         home / ".bash_profile",
+        home / ".bash_login",
         home / ".profile",
         *dict.fromkeys((zsh / ".zshrc", home / ".zshrc")),
         config / "fish" / "conf.d" / "kohakuterrarium.fish",

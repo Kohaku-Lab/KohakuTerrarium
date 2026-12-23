@@ -23,8 +23,9 @@ from kohakuterrarium.studio.sessions.module_defaults import (
     initialize_modules,
     session_defaults,
 )
+from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.studio.setup.approvals import gate_defaults
-from kohakuterrarium.studio.sessions.find import (
+from kohakuterrarium.studio.node.find import (
     find_creature,  # noqa: F401 — re-export for external callers
 )
 from kohakuterrarium.studio.sessions.handles import Session, SessionListing
@@ -66,11 +67,6 @@ logger = get_logger(__name__)
 
 # Session metadata and stores are scoped to the runtime anchor so independent
 # engines or services in one process cannot share bookkeeping.
-
-# Preserve private aliases used by compatibility callers and tests.
-_cluster_groups = cluster_fold.cluster_groups
-_sid_to_primary = cluster_fold.sid_to_primary
-_fold_session_listings = cluster_fold.fold_session_listings
 
 
 def _fold_session_creatures(service, primary_sid, *, live_creatures=None):
@@ -139,6 +135,8 @@ async def start_creature(
         # The engine must receive the display name before autosession attaches;
         # persisted event keys are derived from the configured name at attach time.
         engine = as_engine(service)
+        if engine.host_resources:
+            choose_login_of(llm)
         if config_path:
             creature = await engine.add_creature(
                 config_path,
@@ -351,6 +349,8 @@ async def start_terrarium(
 
     defaults = session_defaults(watched)
     engine = _resolve_engine_for_recipe(service)
+    if engine.host_resources:
+        choose_login_of(llm)
     pwd = _normalize_pwd(pwd)
     if config_path:
         # The config loader resolves package references.
@@ -768,13 +768,6 @@ def rename_session(service: "TerrariumService", session_id: str, name: str) -> S
         raise KeyError(f"session {session_id!r} not found")
     meta["name"] = name
     return get_session(service, session_id)
-
-
-def _persist_cluster_members_to_mirror(service, session_id):
-    """Thin delegator — see ``cluster_fold.persist_cluster_members_to_mirror``."""
-    cluster_fold.persist_cluster_members_to_mirror(
-        service, session_id, Path(_session_dir()) / "mirror"
-    )
 
 
 async def stop_session(service: "TerrariumService", session_id: str) -> None:

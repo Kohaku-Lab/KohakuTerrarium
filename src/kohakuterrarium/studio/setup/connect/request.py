@@ -18,7 +18,6 @@ class ConnectRequest:
     key: str = ""
     base_url: str = ""
     model: str = ""
-    consent: bool = False
     same_computer: bool = False
 
     def __repr__(self) -> str:
@@ -27,13 +26,16 @@ class ConnectRequest:
 
 @dataclass(frozen=True)
 class Target:
-    """Where the check goes and what is saved once it succeeded."""
+    """Where the check goes and what is saved once it succeeded.
+
+    ``login`` names the other application whose login is used.
+    """
 
     provider: str
     base_url: str = ""
     backend: LLMBackend | None = None
     key: str = ""
-    consent: str = ""
+    login: str = ""
     signed_in: bool = False
     starts_program: bool = False
 

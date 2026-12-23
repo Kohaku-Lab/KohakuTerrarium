@@ -584,21 +584,6 @@ class TestDisconnect:
         assert out.channels == ["ch"]
 
 
-# ── cross-sub bookkeeping ─────────────────────────────────────
-
-
-class TestCrossSubBookkeeping:
-    def test_record_drop(self):
-        svc = _make_service()
-        svc._record_cross_sub("a", "b", "g", "ch")
-        svc._record_cross_sub("a", "b", "g", "ch")
-        assert svc._cross_subs[("a", "b", "g", "ch")] == 2
-        svc._drop_cross_sub("a", "b", "g", "ch")
-        assert svc._cross_subs[("a", "b", "g", "ch")] == 1
-        svc._drop_cross_sub("a", "b", "g", "ch")
-        assert ("a", "b", "g", "ch") not in svc._cross_subs
-
-
 # ── per-creature routes (smoke) ───────────────────────────────
 
 

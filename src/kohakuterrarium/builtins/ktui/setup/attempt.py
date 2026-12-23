@@ -1,0 +1,138 @@
+"""One attempt to connect a model, on screen while it runs."""
+
+import asyncio
+from contextlib import aclosing
+from typing import TYPE_CHECKING, Any
+
+from kohakutui.ui import Card, Component, Node, Prompt
+
+from kohakuterrarium.cli.setup.attempt import has_browser
+from kohakuterrarium.studio.setup.connect.attempt import Attempt
+from kohakuterrarium.studio.setup.texts import text
+
+if TYPE_CHECKING:
+    from kohakuterrarium.builtins.ktui.shell import KtuiShell
+
+
+class AttemptCard:
+    """Lists the checks as they pass and shows the page of a sign-in; esc stops it."""
+
+    def __init__(self, shell: "KtuiShell", attempt: Attempt, lang: str) -> None:
+        self._shell = shell
+        self._attempt = attempt
+        self._lang = lang
+        self._lines: list[str] = []
+        self._running = False
+        self._url = ""
+        self._pastes = False
+        self._changed = asyncio.Event()
+        self._node: Node | None = None
+
+    async def run(self) -> dict[str, Any] | None:
+        """The last event, ``done``, ``problem`` or ``models``; None when stopped."""
+        reading = asyncio.create_task(self._read())
+        try:
+            while not reading.done():
+                self._changed.clear()
+                changed = asyncio.create_task(self._changed.wait())
+                panel = asyncio.create_task(
+                    self._shell.panel(self._panel(), on_open=self._opened)
+                )
+                try:
+                    await asyncio.wait(
+                        {reading, panel, changed}, return_when=asyncio.FIRST_COMPLETED
+                    )
+                finally:
+                    self._node = None
+                    changed.cancel()
+                    if not panel.done():
+                        panel.cancel()
+                        await asyncio.wait({panel})
+                if panel.cancelled() or reading.done():
+                    continue
+                if not self._answered(panel.result()):
+                    return None
+            return await reading
+        finally:
+            reading.cancel()
+            await asyncio.gather(reading, return_exceptions=True)
+
+    def _answered(self, answer: Any) -> bool:
+        """Act on what the user did; False stops the attempt."""
+        if answer == "copy":
+            self._shell.app.copy(self._url)
+            self._shell.app.notify(self._text("ktui.copied"), "success")
+            return True
+        if self._pastes and answer and str(answer).strip():
+            self._attempt.paste_code(str(answer).strip())
+            self._pastes = False
+            return True
+        # a panel that closed because the next one takes its place
+        return answer is None and self._changed.is_set()
+
+    async def _read(self) -> dict[str, Any]:
+        event: dict[str, Any] = {}
+        async with aclosing(self._attempt.events()) as events:
+            async for event in events:
+                match event["type"]:
+                    case "check":
+                        self._check(event["state"] == "ok", event["text"]["text"])
+                    case "notice":
+                        self._line(event["text"]["text"])
+                    case "note":
+                        self._shell.app.notify(event["text"]["text"], "warning")
+                    case "sign_in":
+                        self._sign_in(event)
+        return event
+
+    def _sign_in(self, event: dict[str, Any]) -> None:
+        self._url = event["url"]
+        self._line(event["text"]["text"])
+        if event.get("paste"):
+            self._line(event["paste_text"]["text"])
+        else:
+            self._line(self._text("sign_in.waiting"))
+        self._pastes = bool(event.get("paste"))
+        if has_browser():
+            self._shell.app.open_url(self._url)
+        self._changed.set()
+
+    def _check(self, passed: bool, line: str) -> None:
+        """A finished check takes the row of its beginning."""
+        if self._running:
+            self._lines.pop()
+        self._running = False
+        self._line(f"{'✓' if passed else '…'} {line}")
+        self._running = not passed
+
+    def _line(self, line: str) -> None:
+        self._running = False
+        self._lines.append(line)
+        if self._node is not None and not self._pastes:
+            self._node.update(body=self._body())
+
+    def _opened(self, node: Node) -> None:
+        if not self._pastes:
+            self._node = node
+            node.update(body=self._body())
+
+    def _panel(self) -> Component:
+        if self._pastes:
+            question = [*self._lines, self._text("ktui.code")]
+            return Prompt(question="\n".join(question))
+        actions = [{"id": "cancel", "label": self._text("ktui.cancel")}]
+        if self._url:
+            copy = {"id": "copy", "label": self._text("ktui.copy")}
+            actions.insert(0, copy)
+        return Card(
+            title=self._text("ktui.connecting"), body=self._body(), actions=actions
+        )
+
+    def _body(self) -> str:
+        return "\n\n".join([*self._lines, self._text("ktui.esc")])
+
+    def _text(self, key: str) -> str:
+        return text(key, self._lang)
+
+
+__all__ = ["AttemptCard"]

@@ -131,6 +131,8 @@ class Terrarium:
         self._recipe_identities = _recipe_identity.RecipeIdentityReservations()
         self._recipe_graph_locks: dict[str, asyncio.Lock] = {}
         self._environments: dict[str, Environment] = {}
+        # Long operations at work on this engine (service/node/jobs.py).
+        self._node_jobs: Any = None
         self._session_stores: dict[str, "SessionStore"] = {}
         # Saved sessions of graphs whose creatures are still being restored.
         self._restoring_stores: dict[str, "SessionStore"] = {}
@@ -298,6 +300,11 @@ class Terrarium:
         was constructed without ``drive_config`` — no manager exists.
         """
         return self._drive_runtime
+
+    @property
+    def session_dir(self) -> str | None:
+        """Where new sessions are saved by themselves, or None."""
+        return self._session_dir
 
     @property
     def host_resources(self) -> bool:
@@ -970,6 +977,8 @@ class Terrarium:
 
         Called automatically by ``__aexit__``.
         """
+        if self._node_jobs is not None:
+            await self._node_jobs.cancel_all()
         if not self._creatures and not self._running:
             return
         self._shutting_down = True

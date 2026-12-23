@@ -688,7 +688,7 @@ export default {
 
   "state.tab.drives": "Drives",
   "state.tab.scratchpad": "Scratchpad",
-  "state.tab.memory": "Memory",
+  "state.tab.history": "History",
   "state.tab.compact": "Compaction",
   "state.noDrives": "No drives for this creature yet.",
   "state.noDrivesInGraph": "No drives in this graph yet.",
@@ -700,12 +700,11 @@ export default {
   "state.loading": "Loading...",
   "state.scratchpadEmpty": "Scratchpad is empty",
   "state.scratchpadUnavailable": "Scratchpad is only available for root and creature tabs.",
-  "state.searchMemory": "Search session memory...",
+  "state.searchHistory": "Search this session...",
   "state.searching": "Searching...",
-  "state.noMemoryResults": 'No results for "{query}"',
-  "state.memoryPrompt": "Type a query and press Enter to search.",
-  "state.memoryHint":
-    "Memory search works on indexed sessions. Running sessions may not have indexed events yet.",
+  "state.noHistoryResults": 'No results for "{query}"',
+  "state.historyPrompt": "Type a query and press Enter to search.",
+  "state.historyHint": "Search everything the session has said and done.",
   "state.noSessionId": "No session id available",
   "state.noCompactions": "No compactions in this session yet.",
   "state.roundMessages": ({ round, count }) => `round ${round} | ${count} messages`,
@@ -779,7 +778,7 @@ export default {
   "layout.panelDesc.jobs": "Model, context usage, and running jobs.",
   "layout.panelDesc.settings": "Per-instance settings.",
   "layout.panelDesc.creatureState":
-    "Drives, scratchpad, memory search, and compaction for the focused creature.",
+    "Drives, scratchpad, history search, and compaction for the focused creature.",
   "layout.panelDesc.creatures": "Graph members and channels for a multi-creature session.",
   "layout.panelDesc.canvas": "Pages and images the creature made.",
   "layout.panelDesc.debug": "Runtime logs and diagnostics.",
@@ -867,21 +866,21 @@ export default {
   "studio.newModule.manifestSyncAdded": ({ name }) => `Added ${name} to kohaku.yaml`,
   "studio.newModule.manifestSyncAlready": ({ name }) => `${name} is already listed in kohaku.yaml`,
 
-  // ─── Memory / embedding ─────────────────────────────────────
-  "studio.memory.provider": "Provider",
-  "studio.memory.providerHint":
+  // ─── History search / embedding ─────────────────────────────────────
+  "studio.historySearch.provider": "Provider",
+  "studio.historySearch.providerHint":
     "Leave on (inherit) to use the runtime default — `auto` picks the lightest available backend.",
-  "studio.memory.providerInherit": "(inherit default)",
-  "studio.memory.model": "Model",
-  "studio.memory.modelHintPreset": "Use a @preset shorthand or a full HuggingFace path.",
-  "studio.memory.modelHintApi":
+  "studio.historySearch.providerInherit": "(inherit default)",
+  "studio.historySearch.model": "Model",
+  "studio.historySearch.modelHintPreset": "Use a @preset shorthand or a full HuggingFace path.",
+  "studio.historySearch.modelHintApi":
     "Remote embedding endpoint identifier (e.g. text-embedding-3-small).",
-  "studio.memory.modelPlaceholder": "@multilingual-best",
-  "studio.memory.device": "Device",
-  "studio.memory.dimensions": "Dimensions",
-  "studio.memory.dimensionsHint":
+  "studio.historySearch.modelPlaceholder": "@multilingual-best",
+  "studio.historySearch.device": "Device",
+  "studio.historySearch.dimensions": "Dimensions",
+  "studio.historySearch.dimensionsHint":
     "Matryoshka truncation — only effective on models that support it.",
-  "studio.memory.dimensionsPlaceholder": "auto",
+  "studio.historySearch.dimensionsPlaceholder": "auto",
 
   // ─── MCP servers ────────────────────────────────────────────
   "studio.mcp.name": "Name",
@@ -1001,7 +1000,7 @@ export default {
   "studio.schema.optional": "optional",
   "studio.schema.noOptions": "(this module has no configurable options)",
 
-  "studio.creature.advanced.memory": "Memory / embedding",
+  "studio.creature.advanced.historySearch": "History search / embedding",
   "studio.creature.advanced.mcp": "MCP servers",
   "studio.creature.advanced.compact": "Compaction",
 
@@ -1307,25 +1306,25 @@ export default {
     "This session has no vector index. Build one to enable Semantic / Hybrid search.",
   "sessionViewer.find.buildEmbeddings": "Build embeddings",
 
-  "memoryBuild.titleBuild": ({ name }) => `Build embeddings — ${name}`,
-  "memoryBuild.titleRebuild": ({ name }) => `Rebuild embeddings — ${name}`,
-  "memoryBuild.embedderLabel": "Embedder",
-  "memoryBuild.embedderAuto": "auto (uses model2vec)",
-  "memoryBuild.embedderModel2vec": "model2vec (built-in, fast)",
-  "memoryBuild.embedderSentenceTransformer": "sentence-transformer (higher quality, ~80 MB)",
-  "memoryBuild.modelPlaceholder": "model (optional)",
-  "memoryBuild.dimensionsPlaceholder": "dimensions (optional)",
-  "memoryBuild.rebuildWarning":
+  "indexBuild.titleBuild": ({ name }) => `Build embeddings — ${name}`,
+  "indexBuild.titleRebuild": ({ name }) => `Rebuild embeddings — ${name}`,
+  "indexBuild.embedderLabel": "Embedder",
+  "indexBuild.embedderAuto": "auto (uses model2vec)",
+  "indexBuild.embedderModel2vec": "model2vec (built-in, fast)",
+  "indexBuild.embedderSentenceTransformer": "sentence-transformer (higher quality, ~80 MB)",
+  "indexBuild.modelPlaceholder": "model (optional)",
+  "indexBuild.dimensionsPlaceholder": "dimensions (optional)",
+  "indexBuild.rebuildWarning":
     "Rebuild clears the existing vector index before re-indexing every event.",
-  "memoryBuild.build": "Build",
-  "memoryBuild.rebuild": "Rebuild",
-  "memoryBuild.cancelRunning": "Cancel build",
-  "memoryBuild.events": "events",
-  "memoryBuild.workingOn": "Working on",
-  "memoryBuild.successMsg": ({ blocks }) =>
+  "indexBuild.build": "Build",
+  "indexBuild.rebuild": "Rebuild",
+  "indexBuild.cancelRunning": "Cancel build",
+  "indexBuild.events": "events",
+  "indexBuild.workingOn": "Working on",
+  "indexBuild.successMsg": ({ blocks }) =>
     `Index built — ${blocks} vector block${blocks === 1 ? "" : "s"} written.`,
-  "memoryBuild.cancelled": "Build cancelled.",
-  "memoryBuild.disconnected": "Connection lost before the build finished.",
+  "indexBuild.cancelled": "Build cancelled.",
+  "indexBuild.disconnected": "Connection lost before the build finished.",
 
   "sessionViewer.diff.pickOther": "Compare with",
   "sessionViewer.diff.agent": "Agent",
@@ -1534,7 +1533,7 @@ export default {
   "cluster.wizard.title": "Spawn a lab client",
   "cluster.wizard.description":
     "Run the command below on the worker host. The wizard never executes anything remotely — you paste the command into the worker's own terminal.",
-  "cluster.wizard.hostUrl": "Host URL (wss://…)",
+  "cluster.wizard.hostUrl": "Host URL (ws://…)",
   "cluster.wizard.token": "Pairing token",
   "cluster.wizard.tokenPlaceholder": "Paste the freshly-rotated token",
   "cluster.wizard.tokenHint":
@@ -1547,66 +1546,9 @@ export default {
   "cluster.wizard.runHint":
     "Run this on the worker. The worker keeps its own ~/.kohakuterrarium and connects when ready.",
 
-  // ── Host picker (L1 — backend host the frontend talks to) ─────────
-  "hostPicker.title": "Backend host",
-  "hostPicker.chipTitle": ({ name }) => `Backend host: ${name}`,
-  "hostPicker.sameOrigin": "Same origin",
-  "hostPicker.sameOriginHint": "Talk to the host that served this page",
-  "hostPicker.listTitle": "Saved hosts",
-  "hostPicker.tokenSet": "token set",
-  "hostPicker.add": "Add host",
-  "hostPicker.edit": "Edit host",
-  "hostPicker.name": "Name",
-  "hostPicker.namePlaceholder": "My home server",
-  "hostPicker.url": "URL",
-  "hostPicker.urlPlaceholder": "http://kt.home.lan:8001",
-  "hostPicker.token": "Token",
-  "hostPicker.tokenOptional": "(optional)",
-  "hostPicker.tokenPlaceholder": "kt-host-token",
-  "hostPicker.submitAdd": "Add & activate",
-  "hostPicker.submitEdit": "Save",
-  "hostPicker.qrTitle": "Or scan / paste the host QR",
-  "hostPicker.qrFromUri": ({ host }) => `Applied host from QR: ${host}`,
-  "hostPicker.qrFailed": ({ error }) => `Failed to apply QR URI: ${error}`,
-  "hostPicker.removeConfirm": ({ name }) => `Remove host "${name}"?`,
-  "hostPicker.activate": "Activate",
-  "hostPicker.removeAction": "Remove",
-  "hostPicker.editAction": "Edit",
-  "hostPicker.noHosts": "No hosts saved yet. Add one above, or scan a host QR.",
-  "hostPicker.adminToken": "Admin token",
-  "hostPicker.adminTokenOptional": "(only if host has admin token)",
-  "hostPicker.adminTokenPlaceholder": "kt-admin-token",
-  "hostPicker.adminTokenSet": "admin set",
-  "hostPicker.session": "Session",
-  "hostPicker.notSignedIn": "Not signed in",
-
   // ── Auth — L4 user accounts ─────────────────────────────────────
-  "auth.login.title": "Log in",
-  "auth.login.hint": ({ host }) => (host ? `Log in to ${host}` : "Log in to this host"),
-  "auth.login.username": "Username",
-  "auth.login.password": "Password",
-  "auth.login.submit": "Log in",
-  "auth.login.register": "Register",
-  "auth.login.toggleToRegister": "Need an account? Register",
-  "auth.login.toggleToLogin": "Have an account? Log in",
-  "auth.login.invitationToken": "Invitation token",
-  "auth.login.invitationHint": "This host requires an invitation token to register.",
-  "auth.login.registrationClosed":
-    "This host does not allow self-registration. Ask the operator to add you (kt admin users add).",
-  "auth.login.invalidCredentials": "Invalid username or password.",
-  "auth.login.connectionFailed":
-    "Could not reach the host. Check the URL and host token, then try again.",
-  "auth.login.cancel": "Cancel",
   "auth.user.menuTitle": ({ username }) => `Logged in as ${username}`,
   "auth.user.logout": "Log out",
-  "auth.gate.required": "This host requires login. Please sign in to continue.",
-  "auth.admin.title": "Admin token required",
-  "auth.admin.hint":
-    "This operation needs the host's admin token (X-Admin-Token). Paste it below — it will be stored locally and sent on future config-mutating requests.",
-  "auth.admin.placeholder": "kt-admin-token",
-  "auth.admin.submit": "Save & retry",
-  "auth.admin.cancel": "Cancel",
-
   // ── Account self-service (L4 — current user) ────────────────────
   "auth.account.signedInAs": ({ username }) => `Signed in as ${username}`,
   "auth.account.lastLogin": "Last login",
@@ -1684,22 +1626,22 @@ export default {
   "admin.invitations.none": "No active invitations.",
 
   "admin.security.subtitle":
-    "Rotate the host (L2) and admin (L3) tokens. Rotation is live — clients must use the new value immediately.",
-  "admin.security.hostToken": "Host token (L2)",
-  "admin.security.adminToken": "Admin token (L3)",
+    "Rotate the server token and the admin token. Rotation is live — clients must use the new value immediately.",
+  "admin.security.hostToken": "Server token",
+  "admin.security.adminToken": "Admin token",
   "admin.security.enabled": "enabled",
   "admin.security.disabled": "disabled",
   "admin.security.tail": ({ tail }) => `enabled — ends with …${tail}`,
-  "admin.security.rotateHost": "Rotate host token",
+  "admin.security.rotateHost": "Rotate server token",
   "admin.security.rotateAdmin": "Rotate admin token",
   "admin.security.rotateHostConfirm":
-    "Rotate the host token now? Existing clients must update to the new token or they will be rejected.",
+    "Rotate the server token now? Existing clients must update to the new token or they will be rejected.",
   "admin.security.rotateAdminConfirm":
     "Rotate the admin token now? You must use the new token for further config changes.",
   "admin.security.rotated": "Token rotated.",
   "admin.security.newTokenTitle": "New token — copy it now",
   "admin.security.newTokenHint":
-    "Shown once. Your local copy for this host was updated automatically.",
+    "Shown once. Your local copy for this server was updated automatically.",
   "admin.security.copy": "Copy",
 
   // ── Codex login modal (URL + device-code path, Android-friendly) ─

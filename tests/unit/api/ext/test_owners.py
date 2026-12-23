@@ -16,9 +16,14 @@ from kohakuterrarium.api.ext.owners import (
     resolve_owner,
 )
 from kohakuterrarium.errors import InvalidRequestError
-from kohakuterrarium.modules.ui_owner import OwnerHasNoUIError, OwnerNotLoadedError
+from kohakuterrarium.modules.ui_owner import (
+    OwnerHasNoUIError,
+    OwnerNotLoadedError,
+    UICallContext,
+)
 from kohakuterrarium.packages.slots.ui import get_package_ui, invalidate_ui_cache
 from kohakuterrarium.studio.identity import ui_extensions
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 
 
 async def test_bus_delivers_on_subscriber_loop_from_any_thread():
@@ -83,12 +88,25 @@ async def test_package_owner_failures(ui_package):
         await resolve_owner(None, auth, "gadget:x")
 
 
-async def test_runtime_owner_needs_scope_and_a_local_service():
+async def test_runtime_owner_needs_scope_and_a_node_that_knows_owners():
+    class OutdatedNode:
+        async def list_creatures(self):
+            return [SimpleNamespace(creature_id="c", name="c", graph_id="s")]
+
+        async def node_call(self, name, args, *, creature):
+            raise NodeOperationError(name)
+
+        node_stream = node_call
+
     auth = AuthConfig()
     with pytest.raises(InvalidRequestError):
         await resolve_owner(None, auth, "plugin:budget")
+    owner = await resolve_owner(OutdatedNode(), auth, "plugin:budget", "s", "c")
+    context = UICallContext(None, "", owner.owner, "c", False, True)
     with pytest.raises(OwnerUnsupportedError):
-        await resolve_owner(SimpleNamespace(), auth, "plugin:budget", "s", "c")
+        await owner.state(context)
+    with pytest.raises(OwnerUnsupportedError):
+        await owner.follow(print, print, context)
 
 
 async def test_installing_another_package_keeps_existing_handlers(

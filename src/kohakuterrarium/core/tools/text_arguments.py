@@ -19,11 +19,12 @@ _BODY = "content"
 
 
 def decode_tool_call(event: ToolCallEvent, registry: Registry | None) -> ToolCallEvent:
-    """Return ``event`` with its list and object arguments decoded."""
+    """``event`` under the tool's current name, its list and object arguments decoded."""
     if registry is None:
         return event
-    args = decode_text_arguments(event.args, tool_parameters(registry, event.name))
-    return ToolCallEvent(name=event.name, args=args, raw=event.raw)
+    name, args = registry.current_call(event.name, event.args)
+    args = decode_text_arguments(args, tool_parameters(registry, name))
+    return ToolCallEvent(name=name, args=args, raw=event.raw)
 
 
 def decode_text_arguments(

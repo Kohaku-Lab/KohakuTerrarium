@@ -22,8 +22,10 @@ paths, see [guides/getting-started](../guides/getting-started.md) and
 
 - `kt`: installed console script.
 - `python -m kohakuterrarium`: equivalent.
-- Invoked with no subcommand (e.g. from a Briefcase double-click), `kt`
-  starts the desktop app automatically.
+- `kt` with no subcommand opens the terminal UI ([`kt ui`](#kt-ui-kt-cli-kt-tui)).
+  On a new install it connects a model first.
+  Without a terminal (a script, a pipe) it prints the help. `kt app` opens the desktop window; so
+  does the packaged app when it is opened by its icon.
 
 ## Global flags
 
@@ -205,13 +207,15 @@ kt setup
 kt setup --source key --key-env OPENAI_API_KEY [--provider openai] [--model NAME]
 kt setup --source env --provider openai
 kt setup --source server --url http://127.0.0.1:11434/v1 --model qwen3:8b
-kt setup --source codex-cli --yes
+kt setup --source codex-cli
+kt setup --approvals free
 kt setup --check [--json]
 ```
 
 - `--source`: `key`, `env`, `server`, `codex`, `openrouter`, a login of another
   program (`codex-cli`, `grok-cli`, `opencode`) or a program of its own
-  (`claude-code`, `agy`).
+  (`claude-code`, `agy`). Naming a login allows KT to read it; naming a program
+  installs its package.
 - `--provider`: the company of the key.
 - `--key-env NAME`: the variable that holds the key. `key` copies it into KT;
   `env` uses the variable each time and copies nothing.
@@ -219,7 +223,8 @@ kt setup --check [--json]
 - `--model`: the model to use. Needed when a server offers several.
 - `--start`: `ready` begins with the creatures of kt-biome, `own` creates a
   plain creature of yours.
-- `--yes`, `-y`: agree to reading the named login or installing its package.
+- `--approvals`: `ask` or `free`: whether creatures ask before they change something;
+  see [Asking before changes](../guides/configuration.md#asking-before-changes).
 - `--check`: only say whether a model is connected. Exit code `0` when it is.
 - `--if-needed`: do nothing when KT was set up or used before.
 - `--json`: print the result as JSON.
@@ -565,9 +570,12 @@ kt model show <name>
 
 ---
 
-## Memory and search
+## History search: `kt history`
 
-### `kt embedding`
+`kt search` and `kt embedding` are short forms of `kt history search` and
+`kt history index`.
+
+### `kt history index`, `kt embedding`
 
 Build FTS and vector indices for a saved session. `<session>` accepts a
 name prefix, full filename, or path; the legacy `.kt` extension is also
@@ -583,12 +591,13 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 | `--model` | str | provider-dependent | Provider-specific model, including aliases like `@tiny`, `@best`, `@multilingual-best`. |
 | `--dimensions` | int | (none) | Matryoshka truncation (shorter vectors). |
 
-### `kt memory rebuild`
+### `kt history rebuild`, `kt memory rebuild`
 
-Rebuild derived memory indexes for an entire offline Session.
+Build the search index of an offline Session again and compact its file.
+The former name `kt memory rebuild` still works.
 
 ```bash
-kt memory rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]
+kt history rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]
                           [--provider auto|model2vec|sentence-transformer|api]
                           [--model ...] [--dimensions N]
 ```
@@ -596,13 +605,14 @@ kt memory rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]
 Existing vectors require an explicit policy or interactive confirmation.
 Provider, model and dimensions apply to vector rebuilding. If maintenance
 fails after updates start, keep the Session offline until a rebuild succeeds
-or the backup is restored. See the [memory guide](../guides/memory.md) for
+or the backup is restored. See the [history search guide](../guides/history-search.md) for
 backup, compatibility and recovery.
 
-### `kt search`
+### `kt history search`, `kt search`
 
-Search a session's memory. `<session>` accepts the same forms as
-`kt embedding` (legacy `.kt` also recognized).
+Search a session's history. `<session>` accepts the same forms as
+`kt history index` (legacy `.kt` also recognized). New events are indexed first,
+also while the session is running.
 
 ```
 kt search <session> <query> [flags]
@@ -612,6 +622,8 @@ kt search <session> <query> [flags]
 |---|---|---|---|
 | `--mode` | `fts\|semantic\|hybrid\|auto` | `auto` | Search mode. Auto uses hybrid when embeddings are available, otherwise FTS. |
 | `--agent` | str | (none) | Restrict to events from one agent. |
+| `--type` | `user\|text\|tool_call\|tool_result\|trigger\|channel\|subagent` | (all) | Only events of this type. Repeatable. |
+| `--tool` | str | (none) | Only calls and results of this tool or sub-agent. |
 | `-k` | int | `10` | Max results. |
 
 ---

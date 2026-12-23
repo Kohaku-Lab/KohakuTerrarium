@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING, Any, AsyncIterator, Awaitable, Callable
 if TYPE_CHECKING:
     from kohakuterrarium.llm.base import ToolSchema
 
-from kohakuterrarium.builtins.tool_catalog import with_former_names
 from kohakuterrarium.commands.base import Command, CommandResult
 from kohakuterrarium.commands.read import (
     InfoCommand,
@@ -276,7 +275,7 @@ class Controller:
 
     def _get_parser(self) -> StreamParser:
         """Build a parser from the registry's current callable surface."""
-        known_tools = with_former_names(self.registry.list_tools())
+        known_tools = self.registry.callable_names()
         known_subagents = set(self.registry.list_subagents())
 
         # Resolve tool format for parser
@@ -500,7 +499,9 @@ class Controller:
                     tool_name=tc.name,
                     tool_args=tc.arguments[:100],
                 )
-                call_args = {**tc.parsed_arguments(), "_tool_call_id": tc.id}
+                name, call_args = self.registry.current_call(
+                    tc.name, {**tc.parsed_arguments(), "_tool_call_id": tc.id}
+                )
                 if tc.name in known_subagents:
                     pending_native_events.append(
                         SubAgentCallEvent(
@@ -509,7 +510,7 @@ class Controller:
                     )
                 else:
                     pending_native_events.append(
-                        ToolCallEvent(name=tc.name, args=call_args, raw=tc.arguments)
+                        ToolCallEvent(name=name, args=call_args, raw=tc.arguments)
                     )
             append_kwargs["tool_calls"] = tool_calls_data
 
@@ -549,21 +550,6 @@ class Controller:
             else:
                 materialized.append(part)
         return materialized
-
-    def _persist_image_part(self, part: ImagePart) -> ImagePart:
-        """Persist a data-URL image and return a session-backed part.
-
-        Without a session store, or for an unrecognized URL, the original part
-        is retained so ephemeral agents do not lose generated content.
-        """
-        rewritten = materialize_image_part(
-            part,
-            getattr(self, "session_store", None),
-            subdir="generated_images",
-            stem_hint=part.source_name,
-            elide_without_store=False,
-        )
-        return rewritten if isinstance(rewritten, ImagePart) else part
 
     async def _run_text_completion(
         self, messages: list[dict]

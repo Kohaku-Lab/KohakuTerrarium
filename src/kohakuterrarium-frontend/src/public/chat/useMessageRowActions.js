@@ -14,6 +14,7 @@ import {
 import { apiErrorDetail } from "@/utils/apiErrors"
 import { snapshotContent } from "./contentSnapshot.js"
 import { useMessageActions } from "./messageActions.js"
+import { fitPicture, isPictureOver } from "./pictureFit.js"
 
 /** Extract plain text from content that may be a string or array of content parts. */
 export function contentToText(content) {
@@ -237,17 +238,22 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
     return true
   }
 
-  function onEditFileChange(e, kind = "file") {
+  async function onEditFileChange(e, kind = "file") {
     const targetIndex = e.target?.dataset?.editTarget
     const files = Array.from(e.target.files || [])
-    if (targetIndex != null && targetIndex !== "") {
-      const index = Number(targetIndex)
-      const file = files[0]
-      if (file) replaceEditAttachment(index, file, kind)
-    } else {
-      for (const file of files) _pushEditAttachment(file, kind)
-    }
     e.target.value = ""
+    const replaces = targetIndex != null && targetIndex !== ""
+    const replaced = replaces ? editAttachments.value[Number(targetIndex)] : null
+    if (replaces && !replaced) return
+    const row = rowRevision
+    const ownsTarget = captureTarget()
+    for (const chosen of replaces ? files.slice(0, 1) : files) {
+      const over = isPictureOver(chosen, kind, MAX_IMAGE_BYTES)
+      const file = over ? await fitPicture(chosen, MAX_IMAGE_BYTES) : chosen
+      if (over && !(editing.value && ownsTarget() && rowRevision === row)) return
+      if (replaces) replaceEditAttachment(editAttachments.value.indexOf(replaced), file, kind)
+      else _pushEditAttachment(file, kind)
+    }
   }
 
   function removeEditAttachment(index) {

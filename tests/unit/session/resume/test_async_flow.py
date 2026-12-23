@@ -4,11 +4,18 @@ import asyncio
 import gc
 import threading
 import weakref
+from concurrent.futures import Future
 
 import pytest
 
 from kohakuterrarium.session.resume import async_flow as resume_async
+from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.session.resume.async_flow import resume_agent_async
+from kohakuterrarium.session.resume.images import (
+    MissingResumeImagesError,
+    MissingResumeImagesWarning,
+)
+from kohakuterrarium.session.resume.resume import resume_agent
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -233,3 +240,92 @@ async def test_cancelled_open_closes_unclaimed_vaults(
             vault = ref()
             if vault is not None:
                 await asyncio.to_thread(vault.close)
+
+
+def _turn(agent):
+    """One more turn on the resumed agent; what its model was sent."""
+
+    async def drive():
+        async with agent:
+            assert (await agent.run("again", timeout=20)).ok
+        return [m["content"] for m in agent.llm.call_log[-1] if m["role"] != "system"]
+
+    return drive()
+
+
+def test_blocking_resume_works_without_a_running_loop(tmp_path):
+    path = _interrupted_session(tmp_path)
+    agent, store = resume_agent(path, llm=ScriptedLLM(["reply"]))
+    try:
+        assert asyncio.run(_turn(agent))[-1] == "again"
+    finally:
+        store.close()
+
+
+async def test_blocking_resume_works_inside_a_running_loop(tmp_path, monkeypatch):
+    heard = []
+
+    class Listener(BasePlugin):
+        name = "listener"
+
+        async def on_session_attach(self):
+            heard.append(asyncio.get_running_loop())
+
+    build = resume_async._rebuild_resumed_agent
+
+    def with_listener(*args, **kwargs):
+        agent, name = build(*args, **kwargs)
+        agent.plugins.register(Listener())
+        return agent, name
+
+    monkeypatch.setattr(resume_async, "_rebuild_resumed_agent", with_listener)
+    path = _interrupted_session(tmp_path)
+    agent, store = resume_agent(path, llm=ScriptedLLM(["reply"]))
+    try:
+        await agent._session_attach_notice
+        assert heard == [asyncio.get_running_loop()]
+        assert (await _turn(agent))[-1] == "again"
+    finally:
+        store.close()
+
+
+def test_blocking_resume_applies_the_missing_image_policy(tmp_path):
+    path = _interrupted_session(tmp_path)
+    store = SessionStore(str(path))
+    gone = {"type": "image_url", "image_url": {"url": (tmp_path / "no.png").as_uri()}}
+    try:
+        store.append_event(
+            "resumee",
+            "user_message",
+            {"content": [gone]},
+            turn_index=2,
+            branch_id=1,
+            parent_branch_path=[(1, 1)],
+        )
+        for kind in ("processing_start", "processing_end"):
+            store.append_event("resumee", kind, {}, turn_index=2, branch_id=1)
+        store.save_conversation("resumee", [{"role": "user", "content": [gone]}])
+    finally:
+        store.close(update_status=False)
+    with pytest.raises(MissingResumeImagesError):
+        resume_agent(path, llm=ScriptedLLM(["x"]), missing_images="error")
+    with pytest.warns(MissingResumeImagesWarning):
+        _, store = resume_agent(path, llm=ScriptedLLM(["x"]))
+    store.close()
+
+
+def test_interrupted_blocking_resume_releases_the_session(tmp_path, monkeypatch):
+    path = _interrupted_session(tmp_path)
+    result, calls = Future.result, []
+
+    def interrupted_once(self, timeout=None):
+        if threading.current_thread() is threading.main_thread() and not calls:
+            calls.append(self)
+            raise KeyboardInterrupt
+        return result(self, timeout)
+
+    monkeypatch.setattr(Future, "result", interrupted_once)
+    with pytest.raises(KeyboardInterrupt):
+        resume_agent(path, llm=ScriptedLLM(["x"]))
+    assert calls
+    SessionStore(str(path), writer_lock=True).close(update_status=False)

@@ -761,14 +761,14 @@ class TestCollectEvents:
         assert c._pending_events == []
 
 
-class TestPersistImagePart:
+class TestProviderImagePart:
     def test_passthrough_when_no_data_url(self):
         from kohakuterrarium.llm.message import ImagePart
 
         env = TestAgentBuilder().with_llm_script(["x"]).build()
-        c = env.controller
         part = ImagePart(url="https://example.com/x.png")
-        out = c._persist_image_part(part)
+        env.controller.llm.last_assistant_content_parts = [part]
+        (out,) = env.controller._collect_structured_assistant_parts()
         # Non-data URL passes through.
         assert out is part
 
@@ -1033,10 +1033,10 @@ class TestResolveMessageFilesExtras:
         assert "X" in joined
 
 
-# ── _persist_image_part materialises with store ─────────────────
+# ── provider images are written to the store ─────────────────
 
 
-class TestPersistImagePartWithStore:
+class TestProviderImagePartWithStore:
     def test_persists_data_url(self, tmp_path):
         import base64
 
@@ -1058,7 +1058,8 @@ class TestPersistImagePartWithStore:
         env.controller.session_store = _Store(tmp_path)
         url = "data:image/png;base64," + base64.b64encode(b"PNG-RAW").decode()
         part = ImagePart(url=url, source_name="x.png")
-        new_part = env.controller._persist_image_part(part)
+        env.controller.llm.last_assistant_content_parts = [part]
+        (new_part,) = env.controller._collect_structured_assistant_parts()
         # Rewritten URL points to served artifact.
         assert new_part.url != part.url
 
@@ -1396,6 +1397,25 @@ class TestNativeCompletion:
             "assistant",
             "tool",
         ]
+
+    @pytest.mark.parametrize("native", [True, False])
+    async def test_a_call_of_a_renamed_tool_carries_its_current_name(self, native):
+        from kohakuterrarium.parsing import ToolCallEvent
+
+        class Renamed(_DummyEchoTool):
+            tool_name = "search_history"
+
+        text, calls = "[/search_memory]\n@@query=x\n[search_memory/]", []
+        if native:
+            text = "Searching."
+            calls = [_NativeToolCall("c1", "search_memory", '{"query": "x"}')]
+        env = TestAgentBuilder().with_llm(_NativeScriptedLLM([(text, calls)])).build()
+        env.controller.config.tool_format = "native" if native else "bracket"
+        env.registry.register_tool(Renamed())
+        await env.controller.push_event(create_user_input_event("go"))
+        events = [event async for event in env.controller.run_once()]
+        (call,) = [event for event in events if isinstance(event, ToolCallEvent)]
+        assert call.name == "search_history" and call.args["query"] == "x"
 
     async def test_native_subagent_call_emitted(self):
         llm = _NativeScriptedLLM(
@@ -1865,21 +1885,19 @@ class TestTextCompletionCommandFlush:
             events.append(evt)
 
 
-# ── _persist_image_part non-data URL no-op (line 799) ───────────
+# ── provider images without a store ───────────
 
 
-class TestPersistImagePartNoOp:
+class TestProviderImagePartWithoutStore:
     def test_no_session_store(self):
         from kohakuterrarium.llm.message import ImagePart
 
         env = TestAgentBuilder().with_llm_script(["x"]).build()
         env.controller.session_store = None
         part = ImagePart(url="data:image/png;base64,XYZ")
-        out = env.controller._persist_image_part(part)
-        # No store → either same part or TextPart placeholder. With
-        # elide_without_store=False (the controller path), returns same.
-        # We just check the call doesn't raise.
-        assert out is not None
+        env.controller.llm.last_assistant_content_parts = [part]
+        (out,) = env.controller._collect_structured_assistant_parts()
+        assert out is part
 
 
 # ── _collect_structured_assistant_parts non-image part (lines 897-898) ──

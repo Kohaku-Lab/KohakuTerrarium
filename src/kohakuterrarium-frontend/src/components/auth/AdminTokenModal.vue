@@ -1,66 +1,21 @@
 <template>
-  <el-dialog v-model="visible" :title="t('auth.admin.title')" width="460px" :close-on-click-modal="false" align-center>
-    <div class="flex flex-col gap-3 text-[13px]">
-      <p class="text-[12px] text-warm-500 dark:text-warm-300">
-        {{ t("auth.admin.hint") }}
-      </p>
-      <div>
-        <label class="text-[11px] text-warm-400 block mb-1">
-          {{ t("hostPicker.adminToken") }}
-        </label>
-        <input v-model="token" type="password" autocomplete="off" class="input-field font-mono" :placeholder="t('auth.admin.placeholder')" @keydown.enter="onSubmit" />
-      </div>
-      <p v-if="errorMessage" class="text-[12px] text-coral">{{ errorMessage }}</p>
-      <div class="flex items-center justify-end gap-2 mt-1">
-        <el-button size="small" @click="onCancel">{{ t("auth.admin.cancel") }}</el-button>
-        <el-button size="small" type="primary" :disabled="!token.trim()" @click="onSubmit">
-          {{ t("auth.admin.submit") }}
-        </el-button>
-      </div>
-    </div>
-  </el-dialog>
+  <AppSheet :title="t('hosts.admin.title')" body-class="px-4 py-4" test-id="admin-token" @close="auth.rejectAdminPrompt()">
+    <TokenField :label="t('hosts.admin.label')" :hint="t('hosts.admin.hint')" :action="t('hosts.admin.go')" :test="save" test-id="admin-token" />
+  </AppSheet>
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue"
-import { ElButton, ElDialog } from "element-plus"
-
+import AppSheet from "@/components/common/sheet/AppSheet.vue"
+import TokenField from "@/components/hosts/fields/TokenField.vue"
 import { useAuthStore } from "@/stores/auth"
 import { useI18n } from "@/utils/i18n"
 
+/** Asks for the admin token while a change waits for it; the change goes on once the token is right. */
 const auth = useAuthStore()
 const { t } = useI18n()
 
-const token = ref("")
-const errorMessage = ref("")
-
-/** The modal is visible whenever the auth store has a pending admin-
- *  prompt request (set by the api.js interceptor on a 401 +
- *  X-Auth-Required: admin response). */
-const visible = computed({
-  get: () => auth.pendingAdminPrompt !== null,
-  set: (v) => {
-    if (!v) onCancel()
-  },
-})
-
-// Reset form state when the modal opens so a previous cancel doesn't
-// leak a stale value into the next prompt.
-watch(visible, (v) => {
-  if (v) {
-    token.value = ""
-    errorMessage.value = ""
-  }
-})
-
-function onSubmit() {
-  const trimmed = token.value.trim()
-  if (!trimmed) return
-  auth.setAdminToken(trimmed)
+async function save(token) {
+  if (!(await auth.submitAdminToken(token))) return t("hosts.token.wrong")
   auth.resolveAdminPrompt()
-}
-
-function onCancel() {
-  auth.rejectAdminPrompt()
 }
 </script>

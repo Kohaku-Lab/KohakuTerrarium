@@ -69,7 +69,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `mcp_servers` | list | `[]` | no | Per-agent MCP servers. See [MCP servers](#mcp-servers-in-agent-config). |
 | `plugins` | list | `[]` | no | Plugins. See [Plugins](#plugins). |
 | `no_inherit` | list[str] | `[]` | no | Keys that replace (not merge) base values. E.g. `[tools, subagents]`. |
-| `memory` | dict | `{}` | no | `memory.embedding.{provider,model}`. See [Memory](#memory). |
+| `history` | dict | `{}` | no | Search of the session history: `history.embedding.{provider,model}`. See [History search](#history-search). |
 | `spawn` | dict | `{}` | no | How many creatures may live below others: `first`, `ratio`, `limit`. See [Spawn limits](#spawn-limits). |
 | `output_wiring` | list | `[]` | no | Per-creature automatic round-output routing. See [Output wiring](#output-wiring). |
 | `skills` | list[str] | `[]` | no | Package-skill opt-in list. Package skills default disabled unless named here; `"*"` enables all discovered package skills. |
@@ -667,10 +667,10 @@ Shorthand: a bare string is treated as a package-resolved plugin name.
 Plugins may also add controller commands and termination voters at runtime;
 those are Python-level extension points, not YAML fields on the creature.
 
-### Memory
+### History search
 
 ```yaml
-memory:
+history:
   embedding:
     provider: model2vec       # or sentence-transformer, api
     model: "@best"            # preset alias or HuggingFace path
@@ -681,6 +681,10 @@ Provider options:
 - `model2vec` (default, no torch dependency).
 - `sentence-transformer` (torch-based, higher quality).
 
+`embedding` under `memory:` is the former place of this block and is read the
+same way; `history:` wins where one config gives both, and a creature's own
+config wins over its base in either place.
+
 Preset aliases: `@tiny`, `@base`, `@retrieval`, `@best`,
 `@multilingual`, `@multilingual-best`, `@science`, `@nomic`, `@gemma`.
 
@@ -690,7 +694,7 @@ Preset aliases: `@tiny`, `@base`, `@retrieval`, `@best`,
 unified rule set for every field:
 
 - **Scalars**: child overrides.
-- **Dicts** (`controller`, `input`, `output`, `memory`, `compact`, …):
+- **Dicts** (`controller`, `input`, `output`, `history`, `compact`, …):
   shallow merge; child keys override at the top level.
 - **Identity-keyed lists** (`tools`, `subagents`, `plugins`,
   `mcp_servers`, `triggers`): union by `name`. On name collision

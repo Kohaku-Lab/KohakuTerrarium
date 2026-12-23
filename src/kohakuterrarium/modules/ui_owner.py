@@ -15,8 +15,11 @@ when the caller may not do this; anything else counts as an owner failure.
 ``"state"`` replaces the UI's ``state``.
 """
 
+import asyncio
 import inspect
+import threading
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, KTError, NotFoundError
@@ -43,6 +46,23 @@ class OwnerForbiddenError(KTError):
 
 class OwnerFailedError(KTError):
     """An owner method raised something other than the two errors above."""
+
+
+@dataclass(frozen=True)
+class UICallContext:
+    """Who is calling an owner; passed as ``context=`` to ``ui_state`` / ``ui_call``.
+
+    ``multi_user`` tells a single-user host (False) from multi-user mode,
+    where ``user_id`` is ``None`` for an anonymous caller. ``is_admin`` says
+    whether the caller passes the server's administrator check.
+    """
+
+    user_id: int | None
+    role: str
+    owner: str
+    creature_id: str
+    multi_user: bool
+    is_admin: bool
 
 
 class UIOwnerMixin:
@@ -151,3 +171,71 @@ def resolve_runtime_owner(agent: Any, kind: str, name: str) -> Any:
     if instance is None:
         raise OwnerNotLoadedError(f"{kind}:{name} is not loaded on this creature")
     return instance
+
+
+@dataclass(frozen=True)
+class _Subscriber:
+    loop: asyncio.AbstractEventLoop
+    deliver: Any
+    user_id: int | None
+    multi_user: bool
+
+
+class OwnerEventBus:
+    """Process-wide fan-out from ``ui_emit`` to WebSocket subscribers.
+
+    Package keys are shared by every user of the host: a push targeted with
+    ``user_id`` reaches only that user's subscribers, and an untargeted push
+    reaches only single-user subscribers. Runtime keys already belong to one
+    user's engine, so their pushes reach every subscriber of the key.
+    """
+
+    def __init__(self) -> None:
+        self._subs: dict[tuple, dict[int, _Subscriber]] = {}
+        self._lock = threading.Lock()
+        self._next = 0
+
+    def subscribe(
+        self,
+        key: tuple,
+        deliver: Any,
+        *,
+        user_id: int | None = None,
+        multi_user: bool = False,
+    ) -> int:
+        """Register ``deliver(event, data)`` on ``key``; runs on the caller's loop."""
+        sub = _Subscriber(asyncio.get_running_loop(), deliver, user_id, multi_user)
+        with self._lock:
+            self._next += 1
+            self._subs.setdefault(key, {})[self._next] = sub
+            return self._next
+
+    def unsubscribe(self, key: tuple, token: int) -> None:
+        with self._lock:
+            subs = self._subs.get(key)
+            if subs is not None:
+                subs.pop(token, None)
+                if not subs:
+                    self._subs.pop(key, None)
+
+    def subscriber_count(self, key: tuple) -> int:
+        with self._lock:
+            return len(self._subs.get(key, {}))
+
+    def publish(
+        self, key: tuple, event: str, data: Any = None, user_id: int | None = None
+    ) -> None:
+        """Deliver to the matching subscribers of ``key``; safe from any thread."""
+        with self._lock:
+            targets = list(self._subs.get(key, {}).values())
+        shared = bool(key) and key[0] == "package"
+        for sub in targets:
+            if shared:
+                if user_id is not None and sub.user_id != user_id:
+                    continue
+                if user_id is None and sub.multi_user:
+                    continue
+            try:
+                sub.loop.call_soon_threadsafe(sub.deliver, str(event), data)
+            except RuntimeError:
+                continue

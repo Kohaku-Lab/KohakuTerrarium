@@ -1,8 +1,8 @@
 /**
- * The credentials of a remote host, each in its own header.
+ * The credentials of a host, each in its own header.
  *
  * @param {{ token?: string, adminToken?: string, userToken?: string } | null} host
- * @returns {Record<string, string>} empty for the page's own origin
+ * @returns {Record<string, string>} empty for a host with no saved login
  */
 export function hostHeaders(host) {
   const headers = {}

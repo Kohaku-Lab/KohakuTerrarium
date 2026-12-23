@@ -14,6 +14,7 @@ from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.pages.graph import growth
 from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Team
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
+from kohakuterrarium.studio.sessions.module_defaults import ask_first
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -186,6 +187,8 @@ class GraphEdit:
             io="none",
             name=str(name).strip() or None,
         )
+        if not getattr(shell.engine, "keeps_running", False):
+            await ask_first(shell.engine, creature.creature_id)
         shell.app.notify(f"added {creature.name}", "success")
 
     async def _pick_config(self) -> str:

@@ -11,6 +11,7 @@ import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
 import kohakuterrarium.terrarium.graph.identity_engine as _identity
 import kohakuterrarium.terrarium.graph.topology as _topo
 import kohakuterrarium.terrarium.wiring.wiring as _wiring
+from kohakuterrarium.core.agent.tools.gate import one_prompt_refresh
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.store import SessionStore
@@ -140,20 +141,20 @@ async def add_creature(
     _share_attendance(engine, creature)
     _wiring.install_output_wiring_resolver(engine)
 
-    if sync_tools is not None:
-        sync_tools(creature)
-    if engine._drive_runtime is not None:
-        await engine._drive_runtime.attach_creature(creature, graph_env)
-
-    engine._emit(
-        EngineEvent(
-            kind=EventKind.CREATURE_ADDED,
-            creature_id=creature.creature_id,
-            graph_id=gid,
-        )
-    )
     minted = None
     try:
+        with one_prompt_refresh(creature.agent):
+            if sync_tools is not None:
+                sync_tools(creature)
+            if engine._drive_runtime is not None:
+                await engine._drive_runtime.attach_creature(creature, graph_env)
+        engine._emit(
+            EngineEvent(
+                kind=EventKind.CREATURE_ADDED,
+                creature_id=creature.creature_id,
+                graph_id=gid,
+            )
+        )
         minted = await _autosession.mint_for_new_creature(
             engine, creature, config=config, session=session
         )

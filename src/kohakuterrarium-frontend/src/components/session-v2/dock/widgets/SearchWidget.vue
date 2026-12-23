@@ -38,7 +38,7 @@ import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useDensity } from "@/composables/useDensity"
 import { sessionAPI } from "@/utils/api"
 
-/** Session memory search; a result opens its creature's conversation. */
+/** History search; a result opens its creature's conversation. */
 defineProps({ mode: { type: String, default: "widget" } })
 
 const MODES = ["auto", "fts", "semantic", "hybrid"]
@@ -72,7 +72,7 @@ async function run() {
   error.value = ""
   searched.value = true
   try {
-    const data = await sessionAPI.searchMemory(name, { q, mode: mode_.value, k: 20 })
+    const data = await sessionAPI.searchHistory(name, { q, mode: mode_.value, k: 20 })
     if (mine === gen) results.value = data?.results || []
   } catch (err) {
     if (mine === gen) {

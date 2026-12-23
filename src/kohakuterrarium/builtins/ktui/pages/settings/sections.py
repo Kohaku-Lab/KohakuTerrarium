@@ -33,6 +33,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.modules import (
 )
 from kohakuterrarium.builtins.ktui.pages.settings.rows import Choice, Row
 from kohakuterrarium.llm.profiles.resolve import get_default_model
+from kohakuterrarium.studio.setup import approvals
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
@@ -46,6 +47,7 @@ MODEL = "model"
 PLUGINS = "plugins"
 LOOK = "look"
 KEYS = "keys"
+APPROVALS = "approvals"
 DEFAULT_MODEL = "default"
 PACKAGES = "packages"
 LAYOUT = "renderer"
@@ -257,6 +259,12 @@ def _listed(items: list[dict]) -> list[Row]:
     return rows
 
 
+def _approvals(source: Source, entry: "Entry") -> Reading:
+    [item] = source.shell.settings.items_of(APPROVALS)
+    row = Row(item["label"], item["detail"], action=item["value"], enter="choose")
+    return Reading("on" if approvals.asks() else "off", [row])
+
+
 def _keys(source: Source, entry: "Entry") -> Reading:
     items = source.shell.settings.items_of(KEYS)
     known = [bool(item.get("known")) for item in items]
@@ -362,6 +370,15 @@ SECTIONS = (
         YOUR_KT,
         _default_model,
         listed="models",
+    ),
+    Section(
+        APPROVALS,
+        "Ask before changes",
+        "Whether creatures ask before they run a command or change something.",
+        YOUR_KT,
+        _approvals,
+        listed="approvals",
+        seen=lambda source, entry: approvals.asks(),
     ),
     Section(
         KEYS,

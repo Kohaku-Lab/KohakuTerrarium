@@ -59,7 +59,7 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 | `mcp_servers` | list | `[]` | 否 | 每隻代理的 MCP server。見 [MCP server](#生物-config-裡的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | 外掛。見 [外掛](#外掛)。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成**取代**而非合併的 key。例如 `[tools, subagents]`。 |
-| `memory` | dict | `{}` | 否 | `memory.embedding.{provider,model}`。見 [記憶](#記憶)。 |
+| `history` | dict | `{}` | 否 | 工作階段歷史的搜尋：`history.embedding.{provider,model}`。見 [歷史搜尋](#歷史搜尋)。 |
 | `spawn` | dict | `{}` | 否 | 生物底下可以活著多少生物：`first`、`ratio`、`limit`。見 [生成上限](#生成上限)。 |
 | `output_wiring` | list | `[]` | 否 | 每隻生物的回合輸出自動路由。見 [輸出接線](#輸出接線)。 |
 
@@ -367,10 +367,10 @@ output_wiring:
 
 簡寫：裸字串會被當成套件解析的外掛名。
 
-### 記憶
+### 歷史搜尋
 
 ```yaml
-memory:
+history:
   embedding:
     provider: model2vec       # 或 sentence-transformer、api
     model: "@best"            # preset 別名或 HuggingFace 路徑
@@ -381,6 +381,8 @@ Provider 選項：
 - `model2vec` (預設，不用 torch)。
 - `sentence-transformer` (torch，品質較高)。
 
+寫在 `memory:` 底下的 `embedding` 是這個區塊的舊位置，讀法相同；同一個設定檔兩處都寫時以 `history:` 為準；無論寫在哪一處，creature 自己的設定都優先於它繼承的設定。
+
 Preset 別名：`@tiny`、`@base`、`@retrieval`、`@best`、`@multilingual`、`@multilingual-best`、`@science`、`@nomic`、`@gemma`。
 
 ### 繼承規則
@@ -388,7 +390,7 @@ Preset 別名：`@tiny`、`@base`、`@retrieval`、`@best`、`@multilingual`、`
 `base_config` 走前面路徑解析規則。合併用一套規則套在所有欄位上：
 
 - **純量**：子層覆寫。
-- **Dict** (`controller`、`input`、`output`、`memory`、`compact`…)：淺層合併；子層 key 在頂層覆寫父層。
+- **Dict** (`controller`、`input`、`output`、`history`、`compact`…)：淺層合併；子層 key 在頂層覆寫父層。
 - **以 identity 為 key 的 list** (`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`)：依 `name` 聯集。撞名時**子層勝出**並原地取代 base 條目 (保留 base 順序)。沒 `name` 的項目會串接。
 - **其他 list**：子層取代父層。
 - **Prompt 檔**：`system_prompt_file` 沿繼承鏈串接；行內 `system_prompt` 最後附上。

@@ -63,7 +63,7 @@ from kohakuterrarium.studio.persistence import store as _persistence_store_mod
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
-from kohakuterrarium.session.memory.embedding import BaseEmbedder
+from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.resume.images import (
     MissingResumeImagesError,
@@ -74,7 +74,7 @@ from kohakuterrarium.studio.identity.module_defaults import patch_defaults
 from kohakuterrarium.studio.persistence.projects import normalize_path, project_id
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions.live import live_sessions
-from kohakuterrarium.studio.sessions.memory import search as _session_memory_mod
+from kohakuterrarium.studio.sessions.search import search as _session_search_mod
 from kohakuterrarium.utils.file.lock import FileLock
 from kohakuterrarium.studio.catalog.packages.scan import scan_creatures_in_dirs
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
@@ -147,7 +147,7 @@ def scripted_llm(monkeypatch):
 def deterministic_embedder(monkeypatch):
     """Keep auto memory search on its real path without downloading a model."""
     monkeypatch.setattr(
-        _session_memory_mod,
+        _session_search_mod,
         "create_embedder",
         lambda _config: _HashEmbedder(),
     )
@@ -932,11 +932,11 @@ class TestStudioIntegration:
             with pytest.raises(InvalidRequestError):
                 projects_ns.add(str(project_root / "missing"))
 
-            # --- sessions.search_memory: FTS over the saved session ----
+            # --- sessions.search_history: FTS over the saved session ----
             # The session is not live in this engine, so the search
             # opens the .kohakutr off disk. ``ping one`` was a recorded
             # user_input — an FTS query for it must hit.
-            mem = await studio.sessions.search_memory(
+            mem = await studio.sessions.search_history(
                 saved_stem, "ping", mode="fts", k=10, agent=None
             )
             assert mem["query"] == "ping"
@@ -945,7 +945,7 @@ class TestStudioIntegration:
             assert mem["count"] >= 1
             # ``auto`` resolves the deterministic embedder and exercises
             # hybrid search; its FTS side still finds the recorded turn.
-            mem_auto = await studio.sessions.search_memory(
+            mem_auto = await studio.sessions.search_history(
                 saved_path,  # a direct .kohakutr path works too
                 "ping",
                 mode="auto",
@@ -957,7 +957,7 @@ class TestStudioIntegration:
             assert mem_auto["count"] >= 1
             # An agent-scoped search narrows to the named creature; every
             # hit is attributed to ``scout``.
-            mem_scoped = await studio.sessions.search_memory(
+            mem_scoped = await studio.sessions.search_history(
                 saved_stem,
                 "ping",
                 mode="fts",
@@ -966,7 +966,7 @@ class TestStudioIntegration:
             )
             assert all(r["agent"] == "scout" for r in mem_scoped["results"])
             # A query with no matches is a clean empty result, not an error.
-            mem_miss = await studio.sessions.search_memory(
+            mem_miss = await studio.sessions.search_history(
                 saved_stem,
                 "zzz-no-such-token-zzz",
                 mode="fts",
@@ -980,7 +980,7 @@ class TestStudioIntegration:
             # session dir as a lookup side effect.
             before = sorted(isolated_paths["session_dir"].glob("*.kohakutr*"))
             with pytest.raises(SessionNotFoundError):
-                await studio.sessions.search_memory("no-such-session", "x")
+                await studio.sessions.search_history("no-such-session", "x")
             assert sorted(isolated_paths["session_dir"].glob("*.kohakutr*")) == before
 
             image_path = isolated_paths["tmp_path"] / "resume-image.png"
@@ -2034,20 +2034,20 @@ class TestStudioIntegration:
             scanned = studio.catalog.packages.scan()
             assert "general" in {e.name for e in scanned}
 
-    async def test_search_memory_releases_file_handle(
+    async def test_search_history_releases_file_handle(
         self, scripted_llm, deterministic_embedder, isolated_paths, monkeypatch
     ):
         """A search over a saved session must not leave the .kohakutr
         locked — deleting it right after the search should succeed.
 
         Regression guard for B-fat-studio-1 (FIXED):
-        ``search_session_memory`` constructed a ``SessionMemory`` over
-        the saved ``.kohakutr`` but never closed it — ``SessionMemory``
+        ``search_session_history`` constructed a ``HistoryIndex`` over
+        the saved ``.kohakutr`` but never closed it — ``HistoryIndex``
         opens its own ``TextVault`` / ``KVault`` / ``VectorKVault``
         SQLite handles, and only the ``SessionStore`` was closed. On
         Windows the leaked handles kept the file locked, so a subsequent
         ``persistence.delete`` failed with WinError 32. The fix adds
-        ``SessionMemory.close()`` and calls it from ``memory_search``.
+        ``HistoryIndex.close()`` and calls it from the search.
         """
         scripted_llm["script"] = ["A reply."]
         workspace_root = isolated_paths["tmp_path"] / "mem_workspace"
@@ -2075,14 +2075,14 @@ class TestStudioIntegration:
             with monkeypatch.context() as fault:
                 fault.setattr(_HashEmbedder, "encode", fail_encode)
                 with pytest.raises(SessionError, match="embedding unavailable"):
-                    await studio.sessions.search_memory(
+                    await studio.sessions.search_history(
                         saved_stem, "index", mode="auto"
                     )
             released_path = saved_path.with_suffix(".released")
             saved_path.rename(released_path)
             released_path.rename(saved_path)
 
-            mem = await studio.sessions.search_memory(
+            mem = await studio.sessions.search_history(
                 saved_stem,
                 "index",
                 mode="fts",
@@ -2109,7 +2109,7 @@ class TestStudioIntegration:
                 assert not alias.is_symlink()
                 assert saved_path.read_bytes() == original
                 assert not GATE.snapshot(saved_path).registered
-                again = await studio.sessions.search_memory(
+                again = await studio.sessions.search_history(
                     saved_stem, "index", mode="fts"
                 )
                 assert again["count"] >= 1

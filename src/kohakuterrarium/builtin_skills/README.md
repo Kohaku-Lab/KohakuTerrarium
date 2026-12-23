@@ -19,7 +19,7 @@ override any file by placing a same-named file in their agent's
 ask_user, bash, edit, glob, grep, image_gen, info,
 mcp_call, mcp_connect, mcp_disconnect, mcp_list, mcp_list_resources,
 mcp_read_resource, multi_edit, python, read,
-scratchpad, search_memory, send_message, skill, stop_task, tree, web_fetch,
+scratchpad, search_history, send_message, skill, stop_task, tree, web_fetch,
 web_search, write
 
 ## Sub-agent Docs (5)

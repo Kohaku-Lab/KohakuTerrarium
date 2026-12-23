@@ -43,7 +43,7 @@ Task-oriented docs: "how do I do X".
 - [Terrariums](guides/terrariums.md): the `Terrarium` runtime engine, multi-creature wiring, and privileged nodes.
 - [Studio](guides/studio.md): the `Studio` management facade over catalog, identity, sessions, persistence, attach, and editors.
 - [Sessions](guides/sessions.md): `.kohakutr` persistence and resume.
-- [Memory](guides/memory.md): FTS, semantic, hybrid search over session history.
+- [History search](guides/history-search.md): FTS, semantic, hybrid search over session history.
 - [Configuration](guides/configuration.md): task-oriented "how do I configure X".
 - [Programmatic Usage](guides/programmatic-usage.md): `Terrarium`, `Studio`, `Creature`, and lower-level `Agent` embedding.
 - [Composition](guides/composition.md): `>>`, `&`, `|`, `*` pipelines.
@@ -104,7 +104,7 @@ src/kohakuterrarium/
   studio/           Management layer: catalog, identity, sessions, persistence, attach, editors
   builtins/         Built-in tools, sub-agents, I/O modules, TUI, user commands
   builtin_skills/   Markdown skill manifests for on-demand tool and sub-agent docs
-  session/          Session store, migrations, memory search primitives, embeddings
+  session/          Session store, migrations, history search, embeddings
   serving/          Web / desktop launch helpers
   api/              FastAPI HTTP and WebSocket adapters over Studio + Terrarium
   modules/          Protocols for tools, inputs, outputs, triggers, sub-agents

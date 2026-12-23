@@ -81,6 +81,13 @@ class WorkerSessionAttacher:
         # adopt_session bypasses the per-creature attach hook, so observe direct
         # store registration to install a tee for resumed graphs.
         self._wrap_engine_session_stores()
+        # Events on their way when the connection ends are lost with it.
+        if (on_disconnect := getattr(lab_node, "on_node_disconnect", None)) is not None:
+            on_disconnect(self._recheck_mirrors)
+
+    def _recheck_mirrors(self, _node_id: str) -> None:
+        for tee in self._graph_tees.values():
+            tee.recheck()
 
     def _wrap_engine_session_stores(self) -> None:
         """Observe store registration without wrapping an existing observer twice."""

@@ -71,7 +71,9 @@ class Pending:
         """What its notice says: :attr:`about` or the choices, after the question itself when
         the title cuts it."""
         parts = [self.question] if self.title != self.question else []
-        if self.event.type == "selection":
+        if about := (self.event.payload or {}).get("about"):
+            parts.append(str(about))
+        elif self.event.type == "selection":
             labels = [str(o.get("label", o.get("id", ""))) for o in self.options()]
             parts.append(" · ".join(labels))
         else:
@@ -141,6 +143,7 @@ def _choices(options: list[dict], default: Any, multi: bool) -> list[dict]:
                 "label": str(option.get("label", option.get("id", ""))),
                 "value": value,
                 "detail": option.get("description"),
+                "group": option.get("group"),
                 "checked": (value in ticked) if multi else None,
                 "current": (value == str(default)) if not multi else None,
             }

@@ -4,13 +4,7 @@ import importlib
 
 from kohakuterrarium.studio import hooks as _hooks
 
-_name_apply_hook = _hooks.name_apply_hook
-_resolve_workspace_hook = _hooks.resolve_workspace_hook
-_spawnable_hook = _hooks.spawnable_hook
-_store_attach_hook = _hooks.store_attach_hook
-_wire_group_hooks = _hooks.register_group_hooks
-
-_wire_group_hooks()
+_hooks.register_group_hooks()
 
 _EXPORTS = {"Studio": "kohakuterrarium.studio.studio"}
 

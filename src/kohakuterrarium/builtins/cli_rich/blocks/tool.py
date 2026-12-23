@@ -58,6 +58,7 @@ _TOOL_COMMIT_POLICY: dict[str, int | None] = {
     "sh": 8,
     "web_fetch": 8,
     "web_search": 8,
+    "search_history": 8,
     "search_memory": 8,
     "stop_task": 8,
 }

@@ -125,13 +125,14 @@ describe("admin store — token rotation keeps the client in sync", () => {
     expect(hosts.activeHost.adminToken).toBe("new-admin")
   })
 
-  it("rotation in same-origin mode does not throw (no host record to update)", async () => {
+  it("rotateHostToken keeps the new token of the page's own server", async () => {
     authApi.rotateHostToken.mockResolvedValueOnce({ token: "new-host", field: "host_token" })
     authApi.tokenStatus.mockResolvedValueOnce({
       host_token: { enabled: true, tail: "w-host" },
       admin_token: { enabled: false, tail: "" },
     })
     const admin = useAdminStore()
-    await expect(admin.rotateHostToken()).resolves.toBeTruthy()
+    await admin.rotateHostToken()
+    expect(useHostsStore().loginHost.token).toBe("new-host")
   })
 })

@@ -60,13 +60,13 @@ One process, no network, no Lab module imported. This is what
         │       ▼                                          │
         │  HostEngine (Lab L1–L4)                          │
         └───────┬───────────────────────────────┬──────────┘
-                │ wss://host:8100               │
+                │ ws://host:8100                │
                 │                               │
         ┌───────▼─────── WORKER 1 ──────┐   ┌───▼────── WORKER N ──────┐
         │  ClientConnector              │   │  ClientConnector         │
         │     ├ TerrariumRuntimeAdapter │   │     ├ …adapters…         │
         │     ├ TerrariumEventsAdapter  │   │     │                    │
-        │     ├ TerrariumAttachAdapter  │   │     ▼                    │
+        │     ├ TerrariumNodeAdapter    │   │     ▼                    │
         │     ├ TerrariumFilesAdapter   │   │  Terrarium               │
         │     ├ TerrariumSessionAdapter │   │     │                    │
         │     ├ StudioDeployAdapter     │   │     ▼                    │
@@ -315,9 +315,9 @@ Two reasons it's mirror-by-event rather than mirror-by-snapshot:
    surprises on the order of seconds.
 2. **Disconnection survival.** If a worker drops mid-conversation,
    the host still has every event up to the disconnect (Studio
-   keeps responding to history queries), and when the worker
-   reconnects, the mirror is already current; the tee picks up
-   from the next event with no resync RPC.
+   keeps responding to history queries). When the worker reconnects,
+   the tee asks what the mirror holds, sends what is missing from
+   the worker's file, and goes on with the next event.
 
 The trade-off is that a session lives in two places. We always treat
 the worker's file as authoritative; the mirror exists for read
@@ -385,7 +385,7 @@ host: terrarium.files.write_stream → worker (config://resume/<sid>.kohakutr)
 host: terrarium.session.resume(path) → worker
 worker: engine.adopt_session(path)
         → resume_into_engine → _resume_agent_into_engine
-        → resume_agent (reads meta, rebuilds Agent, injects saved
+        → resume_agent_async (reads meta, rebuilds Agent, injects saved
           conversation + scratchpad + triggers, attaches store)
         → add_creature(rebuilt_creature)
         → attach_session(graph_id, store)
@@ -558,9 +558,12 @@ Two invariants carry over from the rest of the Lab design:
   atomic rename into `recipe://<name>/...`. Re-pushes are
   idempotent via the hash check, so a worker that already has a
   recipe doesn't redownload it.
-- **`terrarium.pty`**: proxy a worker shell session to a host-side
-  WebSocket. Frontend's terminal panel works against a remote
-  creature's working directory unchanged.
+- **`terrarium.node`**: node operations. Studio asks them by name and
+  they run on the node that hosts the creature, with the same code for
+  the local engine and for a worker: chat, terminal, file watching, and
+  the pages of plugins, tools and triggers. When a node is lost, the
+  WebSockets of its creatures close with code 1012 and the shells it ran
+  for the host end.
 - Path-form `add_creature("./my-creature/")` is REJECTED if the
   worker's filesystem can't see the path. Use `studio.deploy` to
   push the bundle first, then spawn with the worker-side

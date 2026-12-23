@@ -93,29 +93,6 @@ class TestToolsPrompt:
         assert "- b: beta" in out
 
 
-# ── Registry — commands ──────────────────────────────────────────
-
-
-class TestRegistryCommands:
-    def test_register_and_get(self):
-        r = Registry()
-
-        def handler():
-            return "ok"
-
-        r.register_command("read", handler)
-        assert r.get_command("read") is handler
-
-    def test_unknown_command_none(self):
-        assert Registry().get_command("nope") is None
-
-    def test_list_commands(self):
-        r = Registry()
-        r.register_command("a", lambda: 1)
-        r.register_command("b", lambda: 2)
-        assert set(r.list_commands()) == {"a", "b"}
-
-
 # ── Registry — subagents ─────────────────────────────────────────
 
 
@@ -207,11 +184,9 @@ class TestClear:
         r = Registry()
         r.register_tool(_FakeTool(name="t"), origin=ToolOrigin("runtime"))
         r.set_tool_enabled("t", False)
-        r.register_command("c", lambda: 1)
         r.register_subagent("s", object())
         r.clear()
         assert r.list_tools() == []
-        assert r.list_commands() == []
         assert r.list_subagents() == []
         assert r.get_origin("t") is None
         assert r.disabled_tools == frozenset()
@@ -221,3 +196,59 @@ class TestClear:
 # decorators were dead surface (nothing read them into an agent) and
 # were removed (E7).  ``@kohakuterrarium.tool`` — the real adapter — is
 # covered in ``tests/unit/core/agent/test_extensions.py``.
+
+
+class TestRenamedTool:
+    """``search_memory`` is the former name of ``search_history``."""
+
+    def test_every_lookup_takes_the_former_name(self):
+        r = Registry()
+        tool = _FakeTool(name="search_history")
+        r.register_tool(tool, origin=ToolOrigin("package", "p"))
+        assert r.get_tool("search_memory") is tool
+        assert r.get_tool_info("search_memory").tool_name == "search_history"
+        assert r.get_origin("search_memory") == ToolOrigin("package", "p")
+        assert r.current_name("search_memory") == "search_history"
+        assert r.callable_names() == {"search_history", "search_memory"}
+        # Only the current name is listed.
+        assert r.list_tools() == ["search_history"]
+        assert "search_memory" not in r.get_tools_prompt()
+        assert r.unregister_tool("search_memory") and r.list_tools() == []
+
+    def test_a_saved_off_state_under_the_former_name_still_counts(self):
+        r = Registry()
+        assert r.set_tool_enabled("search_memory", False)
+        r.register_tool(_FakeTool(name="search_history"))
+        assert not r.is_tool_enabled("search_history")
+        assert r.disabled_tools == frozenset({"search_history"})
+        assert r.set_tool_enabled("search_history", True)
+        assert r.is_tool_enabled("search_memory") and not r.disabled_tools
+
+    def test_a_tool_of_somebody_else_keeps_that_name(self):
+        r = Registry()
+        own, builtin = _FakeTool(name="search_memory"), _FakeTool(name="search_history")
+        r.register_tool(own)
+        r.register_tool(builtin)
+        assert r.get_tool("search_memory") is own
+        assert r.get_tool("search_history") is builtin
+        r.set_tool_enabled("search_memory", False)
+        assert r.is_tool_enabled("search_history")
+
+    def test_the_former_name_of_a_merged_tool_brings_its_action(self):
+        r = Registry()
+        r.register_tool(_FakeTool(name="group_control_node"))
+        assert "group_stop_node" in r.callable_names()
+        assert r.current_call("group_stop_node", {"creature_id": "kid"}) == (
+            "group_control_node",
+            {"creature_id": "kid", "action": "stop"},
+        )
+        own = _FakeTool(name="group_stop_node")
+        r.register_tool(own)
+        assert r.current_call("group_stop_node", {"x": 1}) == (
+            "group_stop_node",
+            {"x": 1},
+        )
+
+    def test_without_the_tool_the_former_name_calls_nothing(self):
+        assert Registry().callable_names() == set()
+        assert Registry().get_tool("search_memory") is None

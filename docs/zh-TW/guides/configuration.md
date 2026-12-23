@@ -172,9 +172,19 @@ tools:
 Python API 不會因此詢問。
 
 它就是上面所說新工作階段預設值裡的 [`permgate`](../reference/builtin-plugins.md#permgate) 一項，只決定
-一次。已經有儲存的工作階段、或已經設過 `permgate` 預設值的安裝保持原樣。要開關它，或調整
-哪些工具不需要詢問，請到 **Tools & Plugins**。自己的設定裡寫了 `permgate` 的生物以它
-自己的設定為準。
+一次。已經有儲存的工作階段、或已經設過 `permgate` 預設值的安裝保持原樣。要調整哪些
+工具不需要詢問，請到 **Tools & Plugins**。
+
+設定精靈在每個介面都會問一次要不要先詢問；腳本裡用 `kt setup --approvals ask|free` 回答。
+答案適用於整個 KT：
+
+- **先詢問**：對之後開始的工作階段生效。
+- **永遠不再詢問**：立刻對所有生物生效，包括正在執行的，以及自己的設定裡寫了 `permgate`
+  的；正在等回答的呼叫也會放行。每個問題上都有這個選項，設定裡也有按鈕。想再被詢問，請在
+  設定裡選回來，或在某隻生物上開啟 `permgate`。
+
+啟用帳號時，一般使用者在自己生物的問題上選「永遠不再詢問」，只對該使用者自己的生物有效。答案存在
+設定目錄的 `approvals.json`。
 
 ## 怎麼加子代理？
 
@@ -403,16 +413,16 @@ session_key: shared-workspace
 
 這兩隻生物現在會共用 `Scratchpad` 與 `ChannelRegistry`。當多隻生物跑在同一個程序、又不想搭生態瓶時很方便。
 
-## 怎麼設定記憶 / embedding？
+## 怎麼設定歷史搜尋與 embedding？
 
 ```yaml
-memory:
+history:
   embedding:
     provider: model2vec
     model: "@retrieval"
 ```
 
-詳情看 [記憶](memory.md)。
+詳情看 [歷史搜尋](history-search.md)。
 
 ## 怎麼把生物釘在特定工作目錄？
 
@@ -434,4 +444,4 @@ kt run /path/to/creature
 
 - [Reference / configuration](../reference/configuration.md)：每個欄位、型別、預設值。
 - [撰寫生物](creatures.md)：資料夾結構與解剖。
-- [外掛](plugins.md)、[自訂模組](custom-modules.md)、[MCP](mcp.md)、[記憶](memory.md)：特定介面怎麼接。
+- [外掛](plugins.md)、[自訂模組](custom-modules.md)、[MCP](mcp.md)、[歷史搜尋](history-search.md)：特定介面怎麼接。

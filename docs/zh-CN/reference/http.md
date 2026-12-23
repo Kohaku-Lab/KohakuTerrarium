@@ -46,8 +46,9 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 |---|---|
 | `GET /api/setup` | 设置界面要显示的内容。无权设置的人只会得到 `{audience: "guest", reason, needed, texts}`，`reason` 为 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主机信息。不需登录即可读取。 |
 | `POST /api/setup/detect` | 在主机上寻找登录、key 与模型服务器，再返回同样的内容。 |
-| `POST /api/setup/connect` | 检查一个选择，模型回答之后才保存。内容：`{kind, provider?, key?, base_url?, model?, consent?, same_computer?}`。以 JSON 行流式返回：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最后是 `models`、`problem` 或 `done`。关闭连接即取消。 |
+| `POST /api/setup/connect` | 检查一个选择，模型回答之后才保存。内容：`{kind, provider?, key?, base_url?, model?, same_computer?}`。指定另一个应用的登录，就是允许 KT 读取它。以 JSON 行流式返回：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最后是 `models`、`problem` 或 `done`。关闭连接即取消。 |
 | `POST /api/setup/code` | 交出登录页面显示的代码：`{attempt, code}`。 |
+| `POST /api/setup/approvals` | creature 改东西之前是否先询问：`{choice}` 为 `ask` 或 `free`。`free` 对正在运行的 creature 也生效。 |
 | `POST /api/setup/start` | 准备第一只生物：`{choice}` 为 `ready` 或 `own`。返回 `{creature, folder, message}`。 |
 | `POST /api/setup/answered` | 第一个问题已得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供设置。 |
@@ -428,9 +429,10 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 
 - Response：`{"session_name", "target", "meta", "messages", "events"}`。
 
-### `GET /api/sessions/{session_name}/memory/search`
+### `GET /api/sessions/{session_name}/search`
 
 在已存会话上跑 FTS5 / semantic / hybrid 搜索。
+旧路径 `/api/sessions/{session_name}/memory/search` 仍可使用。
 
 Query 参数：
 
@@ -440,6 +442,8 @@ Query 参数：
 | `mode` | `auto\|fts\|semantic\|hybrid` | `auto` | 搜索模式。 |
 | `k` | int | `10` | 最多回几笔。 |
 | `agent` | str | （无） | 依代理过滤。 |
+| `type` | str，可重复 | （无） | 只要这些类型的事件：`user`、`text`、`tool_call`、`tool_result`、`trigger`、`channel`、`subagent`。其他值返回 `400`。 |
+| `tool` | str | （无） | 只要这个工具的调用与结果。 |
 
 Response：`{"session_name", "query", "mode", "k", "count", "results"}`。每笔 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
 
