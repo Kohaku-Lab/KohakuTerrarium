@@ -457,7 +457,7 @@ describe("HistoryPage: row actions", () => {
     messages.confirm.mockResolvedValueOnce()
     await row(w, "saved").find('[data-cmd="delete"]').trigger("click")
     await flushPromises()
-    expect(api.delete).toHaveBeenCalledWith("saved")
+    expect(api.delete).toHaveBeenCalledWith("saved", { artifacts: false })
     expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ refresh: true }))
   })
 })
