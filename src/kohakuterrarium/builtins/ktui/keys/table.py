@@ -310,6 +310,14 @@ KEYS = (
         page="work",
     ),
     Key(
+        "w",
+        "stop what the call waits for",
+        WORK,
+        (("w", "work_stop_holder"),),
+        _can("stop_holder", "stop what it waits for"),
+        page="work",
+    ),
+    Key(
         "b",
         "let the call run in the background",
         WORK,

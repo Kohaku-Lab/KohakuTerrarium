@@ -126,7 +126,7 @@ class GemPlaces:
             if path != self._path:
                 since = position.get("event") if path == position.get("path") else None
                 if self._conversation is None:
-                    self._conversation = Conversation(bool(position.get("to_user")))
+                    self._conversation = Conversation()
                 if since is None or self._path:
                     since, after = None, self._last_ts or position.get("ts", 0)
             agent = creature.agent.config.name

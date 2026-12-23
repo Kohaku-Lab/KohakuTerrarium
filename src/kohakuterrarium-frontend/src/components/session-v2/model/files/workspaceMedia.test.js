@@ -151,7 +151,7 @@ describe("files in kt.ui blocks", () => {
     expect(notes[0]).toContain("outside the creature's working directory")
     expect(notes[0]).toContain("../secret.png")
     expect(notes[1]).toContain("does not exist")
-    expect(notes[2]).toContain("another machine")
+    expect(notes[2]).toContain("too old to show its files")
     await wrapper.find(".ktui-gallery-open").trigger("click")
     expect(wrapper.find('[data-test="ktui-gallery-zoom"] img').attributes("src")).toBe(made[0])
   })
