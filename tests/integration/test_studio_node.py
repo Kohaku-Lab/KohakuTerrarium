@@ -24,12 +24,12 @@ from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.service.node.registry import operation_names
+from kohakuterrarium.utils.file.look import file_key
 from tests.helpers.fake_computer import FakePlace
 from tests.helpers.node_link import node_under_test
 
 # A message too long for a page of the history, which then shows a part of it.
 _LONG = "hello there " + "and so on " * 4_000
-from kohakuterrarium.utils.file.look import file_key
 
 
 class _Counter(BasePlugin):
