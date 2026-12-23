@@ -7,16 +7,13 @@ the package's git repository are local; the only seam is the model
 (``KT_TEST_LLM_SCRIPT``).
 """
 
-import functools
 import json
-import threading
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 import httpx
 import pytest
 
 from tests.e2e._kt import Kt, free_port
-from tests.helpers.git_tree import Tree
+from tests.helpers.market import market
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -26,41 +23,21 @@ SCRIPT = [
 ]
 
 
-class _Quiet(SimpleHTTPRequestHandler):
-    def log_message(self, *_args) -> None:
-        pass
+HELPERS = {
+    "kohaku.yaml": "name: helpers\ncreatures:\n  - name: helper\n",
+    "creatures/helper/config.yaml": "name: helper\nsystem_prompt: You help.\n",
+}
 
 
 @pytest.fixture
-def market(tmp_path):
-    """The address of a marketplace that offers ``@helpers`` in version 1.0.0."""
-    # ``kt install`` takes an address for git when it ends in ``.git``.
-    package = Tree(tmp_path / "helpers.git")
-    package.write("kohaku.yaml", "name: helpers\ncreatures:\n  - name: helper\n")
-    package.write(
-        "creatures/helper/config.yaml", "name: helper\nsystem_prompt: You help.\n"
-    )
-    package.commit()
-    package.git("tag", "v1.0.0")
-    folder = tmp_path / "market"
-    folder.mkdir()
-    (folder / "registry.yaml").write_text(
-        "packages:\n  - name: helpers\n    description: helps with meetings\n"
-        f"    repo: {package.root.as_uri()}\n    versions:\n      - tag: v1.0.0\n",
-        encoding="utf-8",
-    )
-    server = ThreadingHTTPServer(
-        ("127.0.0.1", 0), functools.partial(_Quiet, directory=str(folder))
-    )
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{server.server_port}/registry.yaml"
-    server.shutdown()
-    server.server_close()
+def market_address(tmp_path):
+    with market(tmp_path, "helpers", HELPERS, "helps with meetings") as address:
+        yield address
 
 
-def test_a_person_works_with_the_kt_command(tmp_path, market):
+def test_a_person_works_with_the_kt_command(tmp_path, market_address):
     kt = Kt(tmp_path / "home", SCRIPT)
-    kt.env["KT_MARKETPLACE_SOURCES"] = market
+    kt.env["KT_MARKETPLACE_SOURCES"] = market_address
 
     def said(*args, ends=0, lines=""):
         done = kt.run(*args, lines=lines)
